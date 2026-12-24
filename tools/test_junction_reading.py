@@ -191,6 +191,27 @@ class Files(unittest.TestCase):
         self.assertFalse([m for m in arm["moves"] + arm["never"] if a in m])
         self.assertEqual(jr.stood_by(RECORD), RECORD)
 
+    def test_a_second_look_at_an_arm(self):
+        def look(first, second, says, never=("A", "C", "arrow")):
+            r = changed(arms={**RECORD["arms"], "A": arm(first)}, moves=RECORD["moves"][:1], never=[list(never)], missing=[],
+                        again={"A": {"arrows": [second], "ways": {"C": says}, "note": ""}})
+            self.assertEqual(jr.problems(r, LEG), [])
+            got = jr.looked_again(r)
+            self.assertEqual(r["arms"]["A"], arm(first))       # (the first reading stays as it is)
+            return got["arms"]["A"]["strips"][1][5], got["never"], got.get("borne")
+        self.assertEqual(look("?", "left", ["closed", "arrow"]), ("left", [["A", "C", "arrow"]], ["A-C"]))
+        self.assertEqual(look("?", "?", ["closed", "arrow"]), ("?", [["A", "C", "arrow"]], None))
+        self.assertEqual(look("left", "through", ["open", "arrow"]), ("?", [], None))
+        self.assertEqual(look("left", "?", ["?", ""]), ("left", [["A", "C", "arrow"]], None))
+        self.assertEqual(look("none", "none", ["closed", "line"]), ("none", [], None))
+        r = changed(again={"C": {"arrows": ["?"], "ways": {}, "note": "", "unseen": [RECORD["arms"]["C"]["strips"][0][2:4]]}})
+        self.assertEqual((jr.problems(r, LEG), [s[4] for s in jr.looked_again(r)["arms"]["C"]["strips"]]), ([], ["guess", "paint"]))
+        r["again"]["C"]["unseen"] = [[7, 9]]
+        self.assertTrue(jr.problems(r, LEG))
+        self.assertTrue(jr.problems(changed(again={"A": {"arrows": [], "ways": {}, "note": ""}}), LEG))
+        self.assertTrue(jr.problems(changed(again={"A": {"arrows": ["left"], "ways": {"A": ["open", ""]}, "note": ""}}), LEG))
+        self.assertEqual(jr.looked_again(RECORD), RECORD)
+
     def test_a_draw_is_its_seeds(self):
         plan = {"junctions": [{"n": n} for n in range(1, 101)]}
         self.assertEqual(jr.drawn(plan, 10, 1), jr.drawn(plan, 10, 1))

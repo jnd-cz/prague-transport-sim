@@ -778,6 +778,13 @@ def problems(r, leg):
     for x in r.get("withdrawn", ()):
         if not (isinstance(x, str) and all(a in arms for a in x.split("-")) and len(x.split("-")) < 3):
             out.append(f"withdrawn {x!r}: an arm, or a way as A-C")
+    for k, x in r.get("again", {}).items():
+        if k not in known or len(x["arrows"]) != n_in[k] or not set(x["arrows"]) <= set(ARROWS):
+            out.append(f"again {k}: arrows {x['arrows']}")
+        if not all(b in arms and b != k and v[0] in ("open", "closed", "?") and (v[0] != "closed" or v[1] in NEVER) for b, v in x["ways"].items()):
+            out.append(f"again {k}: ways {x['ways']}")
+        if not all(any([s[2], s[3]] == u for s in arms[k]["strips"]) for u in x.get("unseen", ())):
+            out.append(f"again {k}: no strip {x['unseen']}")
     for x in r.get("islands", ()):
         if not (isinstance(x, list) and len(x) == 5 and number(*x[:4]) and x[0] <= x[2] and x[1] <= x[3] and x[4] in ISLANDS):
             out.append(f"island {x}")
@@ -1092,6 +1099,39 @@ def stood_by(r):
             "missing": [m for m in r.get("missing", ()) if kept(m[0], m[2])]}
 
 
+def looked_again(r):
+    """A record with what a second reader saw who was asked about some of its arms alone, on enlarged pictures of two flights and
+    without the first answer (`again`: {arm: {"arrows": a word a lane in, "ways": {other arm: [open, closed or ?, why]}, "note"}}).
+    An arrow the first did not see is filled in, one they read otherwise is not known (`?`). A way the first gives as closed is
+    borne out (`borne`) where the second reads an arrow on every car lane and has it closed by them; it is taken out where the
+    second has it open or closed by something else. Ways the first does not name stay out. `unseen`: strips ([from, to]) whose lane the second does not see: a guess
+    from then on. The first part stays in the readers' file."""
+    if not r.get("again"):
+        return r
+    arms, never, borne = dict(r["arms"]), [], []
+    for k, x in r["again"].items():
+        if arms[k]["q"] == "unreadable":
+            continue
+        words, strips = iter(x["arrows"]), []
+        for s in arms[k]["strips"]:
+            if s[0] in DRIVEN and s[1] in ("in", "both"):
+                w = next(words)
+                s = [*s[:5], w if s[5] in ("?", "none") and w != "?" or s[5] == w else s[5] if w == "?" else "?"]
+            strips.append([*s[:4], "guess", s[5]] if [s[2], s[3]] in x.get("unseen", ()) else s)
+        arms[k] = {**arms[k], "strips": strips}
+    for a, b, why in r.get("never", ()):
+        x = r["again"].get(a) or {"ways": {}}
+        says, by = x["ways"].get(b, ("?", ""))
+        if says == "open" or says == "closed" and by != why:
+            continue
+        if says == "closed" and by == "arrow":
+            cars = [w for w, s in zip(x["arrows"], lanes_read(arms[a], "in")) if s[0] != "bus"]
+            if all(w not in ("?", "none") for w in cars):
+                borne.append(f"{a}-{b}")
+        never.append([a, b, why])
+    return {**r, "arms": arms, "never": never, **({"borne": borne} if borne else {})}
+
+
 def network():
     """{track edge: its line} of the city's tracks, for `gather`."""
     with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
@@ -1112,17 +1152,18 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None):
         for n, r in got.items():
             if n not in done and r["quality"] != "unreadable":
                 gone.update("ways" if "-" in x else "arms" for x in r.get("withdrawn", ()))
-                r = stood_by(r)
+                gone["arms looked at again"] += len(r.get("again", ()))
+                r = stood_by(looked_again(r))
                 leg = legend_of(n, out)
                 done[n] = {"id": of[n]["id"], "node": of[n]["node"], "centre": leg["centre"], "reader": name, "frames": leg["arms"],
-                           **{k: r[k] for k in ("quality", "arms", "islands", "moves", "never", "note") if k in r},
+                           **{k: r[k] for k in ("quality", "arms", "islands", "moves", "never", "borne", "note") if k in r},
                            "paths": {str(k): r["paths"][str(p[0])] for p, k in zip(leg["paths"], leg["k"]) if r["paths"][str(p[0])]},
                            "missing": r.get("missing", [])}
     doc = {"format": 1, "flight": plan.get("flight", "leafoff"), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}
     if tracks:
         log(json.dumps(jp.tracks_at(doc, tracks)))
     squeezed(path, doc)
-    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}, withdrawn by their readers {dict(gone)}")
+    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}, withdrawn by their readers or looked at again {dict(gone)}")
     return doc
 
 

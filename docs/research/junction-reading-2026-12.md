@@ -126,13 +126,18 @@ The same caveat as above: two readings by one model.
 build drives: arrow 10 confirmed, 2 contradicted, 1 not spoken of; island 14, 0, 5; line 0, 1, 2 (each reader's statements held to the other's, so a pair counts twice). Shining rails and lines broken in the shade are read as solid ones: four of the 34 such
 lines were taken back by their own reader. So the line is out of the rule (`CLOSED_BY`), and 55 such statements stay in the records.
 
-**An arrow closes only what the arrows read bear out** (`arrows_close`): one read on every car lane in of the arm, and none that leads that way by the arms' directions. 93 of the 116 ways given as closed by an arrow hold; 23 are open again: in 19 a lane's arrow
-is hidden or was not there (806 B→C, given for a solid line, and 47 C→D and C→E, a queue on the third lane, among them), in 4 an arrow leads that way (1 J→B, 460 A→B, 461 A→B, 475 A→C). By street edges 195 ways are closed, 219 before; the build drives 98 of them, 103 before. The records keep the statements:
+**An arrow closes only what the arrows read bear out** (`arrows_close`): one read on every car lane in of the arm, and none that leads that way by the arms' directions. 93 of the 116 ways given as closed by an arrow held; 23 did not: in 19 a lane's arrow
+is hidden or was not there (806 B→C, given for a solid line, and 47 C→D and C→E, a queue on the third lane, among them), in 4 an arrow leads that way (1 J→B, 460 A→B, 461 A→B, 475 A→C).
 
-1 J→B, 17 B→D, 18 F→A, 28 D→C, 33 D→C, 47 C→D, 47 C→E, 67 A→B, 108 B→C, 125 B→C, 183 A→B, 183 B→C, 200 C→D, 206 E→B, 304 B→C, 316 C→D, 333 A→B, 369 C→A, 460 A→B, 461 A→B, 475 A→C, 630 A→B, 806 B→C.
+Those 22 arms were then read again by five readers who were not told the first answer, on pictures twice as large and with the summer flight of 2024 beside the April one, where other cars stand (`again` in the records). An arrow then seen on every lane and none leading there closes the way after all:
+
+- **closed, 12**: 17 B→D, 18 F→A, 28 D→C, 47 C→D and C→E (the hidden lane turns right), 108 B→C, 125 B→C, 183 A→B, 206 E→B, 333 A→B, 369 C→A, 630 A→B;
+- **open, 11**: the second reader has 33 D→C and 316 C→D open and leaves 460 A→B, 461 A→B and 475 A→C undecided; has 1 J→B and 806 B→C closed by an island, not by an arrow (for 806 its note says that no sign or line shows it); has 67 A→B, 183 B→C, 200 C→D and 304 B→C closed, but one lane has no arrow it could read.
+
+By street edges 201 ways are closed, 219 before the rule; the build drives 99 of them, 103 before. The reader asked about 645 C sees no BUS on its outgoing track: that lane counts as a guess.
 
 **Lanes made out by guess are not handed on.** Of the 7,344 lanes read, 1,437 have no paint, kerb, rails or car to go by, mostly on streets without paint; 656 of the 3,419 arms read have no other. `read_mouths` gives the street division only lanes that were seen, and says with each street end how many more were guessed:
-2,918 street ends instead of 3,627 (244 instead of 302 on the first 60 junctions), 193 of them with a guessed lane left out. The arms whose ruler lies under a bridge (1 D, 5 E, 62 A, 101 E, 164 B, 199 C, 453 C) hand on nothing; 640 A has one lane its reader saw a car in.
+2,918 street ends instead of 3,627 (244 instead of 302 on the first 60 junctions), 194 of them with a guessed lane left out. The arms whose ruler lies under a bridge (1 D, 5 E, 62 A, 101 E, 164 B, 199 C, 453 C) hand on nothing; 640 A has one lane its reader saw a car in.
 
 **Tracks are the network's to say, not the reader's** (`tracks_at`): gathering notes where the tracks cross each arm's ruler. They cross 1,555 arms. At 126 a track runs inside a lane read as a plain car lane (67 B and C among them): those lanes are handed on as lanes on the rails. The readers' other words
 for a tracks' bed (a BUS lane, hatching, a median) are no contradiction. At 21 arms a reader saw tracks where the network has none: 28 E, 31 A, 93 D, 181 E, 206 A, 259 D, 303 D, 311 A, 351 D, 464 B, 608 A, 610 A, 635 D, 667 A and B, 815 C, 859 B, 881 B and C, 940 B, 961 B. Nothing built uses those.

@@ -209,6 +209,10 @@ class ReadClosed(unittest.TestCase):
             self.assertEqual((got, n), ({}, {"ways an arrow closes to the reader, not borne out by the arrows read": 1}), arrows)
         self.assertTrue(self.closed("arrow", arrows=["left", "through"])[0])
         self.assertTrue(self.closed("island", arrows=["none"])[0])
+        doc = read_junction(["right"])
+        doc["frames"]["B"] = {**doc["frames"]["A"], "in": [-1.0, 0.0]}
+        self.assertFalse(jp.arrows_close(doc, "A", "B"))
+        self.assertTrue(jp.arrows_close({**doc, "borne": ["A-B"]}, "A", "B"))
 
     def test_a_solid_line_closes_nothing(self):
         got, n = self.closed("line")

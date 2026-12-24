@@ -106,3 +106,9 @@ part saved after its build was opened is no reading of its own and is thrown awa
 say so in the note and name what you take back in `"withdrawn"`: ["B", "A-C"], an arm or a way from one arm to another; nothing is built from it.
 Open only pictures named to you or in the json; guess no names.
 Answer at the end in one line of at most 15 words: the batch, how many junctions, how many unreadable. What you trust least belongs in the records' notes.
+
+## A second look at an arm
+
+Where a record's own words do not bear out what it closes, another reader is asked about that arm alone, on an enlarged picture of each flight, with the lanes' places and without the first answer: each lane's arrow (`none` only where
+the surface is seen over its last 25 m), and for every other arm whether the way there is open, closed or not to be told, and why. It goes into the first reader's record as `again`: {"C": {"arrows": ["through", "right"], "ways": {"D": ["closed", "arrow"]}, "note": "", "unseen": [[-3.2, 0.6]]}}
+(`unseen`: strips whose lane is not seen). What the build takes of the two: `junction_reading.looked_again`.
