@@ -72,8 +72,8 @@ function figure(key, far) {
   s.paint(TUBE);
   if (!far) {
     const w = (out - FROM) * 0.5, h = hi - lo;
-    s.pipe([[FROM + w, lo + 0.012], [0.26, lo + 0.012], [0.20, lo + 0.07], [0.20, hi - 0.07], [0.26, hi - 0.012], [FROM + w, hi - 0.012]], 0.012, 4);
-    for (const k of [0.3, 0.72]) s.tube([0.20, lo + h * k, 0], [FROM + w * 1.5, lo + h * k, 0], 0.008, 0.008, 3, 0).box([0.15, lo + h * (0.5 + (k - 0.5) * 0.9), 0], [0.10, 0.06, 0.05], 'x-x+');
+    s.rod([[FROM + w, lo + 0.012], [0.26, lo + 0.012], [0.20, lo + 0.07], [0.20, hi - 0.07], [0.26, hi - 0.012], [FROM + w, hi - 0.012]], 0.012, 4);
+    for (const k of [0.3, 0.72]) s.tube([0.20, lo + h * k, 0], [FROM + w * 1.5, lo + h * k, 0], 0.008, 0.008, 3, 1).box([0.12, lo + h * (0.5 + (k - 0.5) * 0.9), 0], [0.16, 0.06, 0.05]);
   }
   s.paint(DAY);
   const lines = (far ? d.rope : [...d.rope, ...d.small]).map((P) => P.map(put)), glow = [];
@@ -83,7 +83,7 @@ function figure(key, far) {
     for (; left < l; left += 0.4) glow.push([a[0] + (b[0] - a[0]) * left / l, a[1] + (b[1] - a[1]) * left / l, 0, 'rope']);
     left -= l;
   }
-  s.shining([...glow, [(FROM + out) / 2, (lo + hi) / 2, 0, 'figure']], () => { for (const P of lines) if (far) strip(s, P, 0.055); else s.pipe(P, e, 3); }, ROPE);
+  s.shining([...glow, [(FROM + out) / 2, (lo + hi) / 2, 0, 'figure']], () => { for (const P of lines) if (far) strip(s, P, 0.055); else s.rod(P, e, 3); }, ROPE);
   if (!far && d.cold) s.shining([], () => { for (const p of d.cold.map(put)) s.paint(DAY).box([p[0], p[1], 0], [0.016, 0.03, 0.016]); }, COLD);
   return s;
 }

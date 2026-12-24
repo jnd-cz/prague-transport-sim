@@ -39,6 +39,9 @@ export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope,
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;
 
+// a hull's section [x, half width, bottom, top]: its corners, the underside's two first
+const corners = ([x, w, a, b]) => [[x, a, -w], [x, a, w], [x, b, w * 0.72], [x, b, -w * 0.72]];
+
 // a solid that also keeps which of its faces shine: the colour's fourth byte (src/solids.js leaves it free)
 export class LampSolid extends Solid {
   constructor() { super(); this.lit = []; this.shines = 0; this.lights = []; }
@@ -60,13 +63,27 @@ export class LampSolid extends Solid {
   }
 
   // a four-sided body along x through sections [x, half width, bottom, top]; the ends closed
-  hull(sections) {
-    const P = ([x, w, a, b]) => [[x, a, -w], [x, a, w], [x, b, w * 0.72], [x, b, -w * 0.72]];
-    const Q = sections.map(P);
-    for (let i = 0; i + 1 < Q.length; i++) for (let j = 0; j < 4; j++) { const k = (j + 1) % 4; this.quad(Q[i][j], Q[i + 1][j], Q[i + 1][k], Q[i][k]); }
+  hull(sections, under = true) {
+    const Q = sections.map(corners);
+    for (let i = 0; i + 1 < Q.length; i++) for (let j = under ? 0 : 1; j < 4; j++) { const k = (j + 1) % 4; this.quad(Q[i][j], Q[i + 1][j], Q[i + 1][k], Q[i][k]); }
     const e = Q.at(-1);
     this.quad(Q[0][0], Q[0][1], Q[0][2], Q[0][3]);
     return this.quad(e[3], e[2], e[1], e[0]);
+  }
+
+  // the far level's luminaire: one length of hull, its underside shining from the share `f` of it outwards
+  farHead(a, b, f, at) {
+    const A = corners(a), B = corners(b), [m, n] = [0, 1].map((j) => A[j].map((v, i) => v + (B[j][i] - v) * f));
+    this.hull([a, b], false).quad(A[0], m, n, A[1]);
+    return this.shining(at, () => this.paint(BOWL).quad(m, B[0], B[1], n));
+  }
+
+  // a pipe with both ends closed (src/solids.js leaves them open), for one that ends in the air
+  rod(line, r, n) {
+    const i0 = this.pos.length / 3, at = (i) => this.pos.slice(3 * i, 3 * i + 3), all = Array.from({ length: n }, (_, j) => j);
+    this.pipe(line, r, n);
+    const i1 = this.pos.length / 3 - n - 1, a = all.map((j) => at(i0 + n - 1 - j)), b = all.map((j) => at(i1 + j));
+    return this.fan(a).fan(b);
   }
 
   geometry(name) {
@@ -85,13 +102,14 @@ function tubes(s, steps, y0, far) {
   const p = [[steps[0][0] / 2, y0]];
   steps.forEach(([d, top], i) => { const next = steps[i + 1]; p.push([d / 2, next ? top - 0.05 : top]); if (next) p.push([next[0] / 2, top + 0.05]); });
   // (far: one tapered tube)
-  return s.paint(WHITE).turned([0, 0, 0], UP, far ? [p[0], p.at(-1)] : p, sides(far), far ? 0 : 1);
+  return s.paint(WHITE).turned([0, 0, 0], UP, far ? [p[0], p.at(-1)] : p, sides(far), 1);
 }
 
-function foot(s, [wide, under, h], colour, far) {
+// the shell round the foot, closing on a column `d` thick
+function foot(s, [wide, under, h], d, colour, far) {
   s.paint(colour);
-  if (far) return s.tube([0, 0, 0], [0, h, 0], wide / 2, under / 2, 3, 0);
-  return s.turned([0, 0, 0], UP, [[wide / 2, 0], [under / 2, h - 0.14], [under * 0.38, h - 0.03], [0.09, h]], 8, 0);
+  if (far) return s.tube([0, 0, 0], [0, h, 0], wide / 2, d / 2, 3, 0);
+  return s.turned([0, 0, 0], UP, [[wide / 2, 0], [under / 2, h - 0.14], [under * 0.38, h - 0.03], [d / 2, h]], 8, 0);
 }
 
 // a pipe from (0, y0) up, over a quarter of an ellipse rx wide and ry high to `crest`, and on to x, `drop` lower
@@ -105,15 +123,11 @@ function bend(y0, crest, rx, ry, x, drop = 0, far = false) {
 // the luminaire along +x, its neck at (x, y): a dark shell, wider and deeper outwards, the clear bowl under its outer half
 function luminaire(s, x, y, far) {
   const [l, w, d] = DIM.luminaire, b = DIM.bowl;
+  const y1 = y - d * 0.4, x0 = x + l * 0.44, x1 = x + l * 0.9, W = w * 0.42, at = [(x0 + x1) / 2, y1 - b / 2, 0];
   s.paint(SHELL);
-  if (far) s.hull([[x, w * 0.4, -d * 0.4 + y, d * 0.6 + y], [x + l, w * 0.5, -d * 0.4 + y, d * 0.4 + y]]);
-  else s.hull([[x, 0.05, y - 0.045, y + 0.045], [x + l * 0.42, w / 2, y - d * 0.4, y + d * 0.6], [x + l * 0.86, w / 2, y - d * 0.4, y + d * 0.5], [x + l, w * 0.3, y - d * 0.3, y + d * 0.2]]);
-  const y1 = y - d * 0.4, x0 = x + l * 0.44, x1 = x + l * 0.9, W = w * 0.42;
-  return s.shining([(x0 + x1) / 2, y1 - b / 2, 0], () => {
-    s.paint(BOWL);
-    if (far) s.quad([x0, y1 - 0.01, W], [x0, y1 - 0.01, -W], [x1, y1 - 0.01, -W], [x1, y1 - 0.01, W]);
-    else s.hull([[x0, W * 0.8, y1 - b * 0.6, y1 + 0.005], [(x0 + x1) / 2, W, y1 - b, y1 + 0.005], [x1, W * 0.7, y1 - b * 0.7, y1 + 0.005]]);
-  });
+  if (far) return s.farHead([x, w * 0.4, y1, d * 0.6 + y], [x + l, w * 0.5, y1, d * 0.4 + y], 0.44, at);
+  s.hull([[x, 0.05, y - 0.045, y + 0.045], [x + l * 0.42, w / 2, y - d * 0.4, y + d * 0.6], [x + l * 0.86, w / 2, y - d * 0.4, y + d * 0.5], [x + l, w * 0.3, y - d * 0.3, y + d * 0.2]]);
+  return s.shining(at, () => s.paint(BOWL).hull([[x0, W * 0.8, y1 - b * 0.6, y1 + 0.005], [(x0 + x1) / 2, W, y1 - b, y1 + 0.005], [x1, W * 0.7, y1 - b * 0.7, y1 + 0.005]]));
 }
 
 // an arm with its luminaire: the pipe from y0 up to `crest` and out, the luminaire's far end at `reach`
@@ -127,14 +141,14 @@ function arm(y0, crest, reach, rx, ry, far, drop = 0) {
 function crook(far) {
   const s = new LampSolid(), top = DIM.column.at(-1)[1];
   tubes(s, DIM.column, far ? 0 : DIM.foot[2] - 0.05, far);
-  foot(s, DIM.foot, WHITE, far);
+  foot(s, DIM.foot, DIM.column[0][0], WHITE, far);
   return s.add(arm(top - 0.05, DIM.crookCrest, DIM.crookReach, 0.95, 1.0, far));
 }
 
 function level(far) {
   const s = new LampSolid(), [l] = DIM.luminaire, x = DIM.levelReach - l, y = DIM.levelTop - 0.05, r = DIM.armPipe / 2;
   tubes(s, [DIM.column[0], [DIM.column[1][0], DIM.levelTop]], far ? 0 : DIM.foot[2] - 0.05, far);
-  foot(s, DIM.foot, WHITE, far);
+  foot(s, DIM.foot, DIM.column[0][0], WHITE, far);
   s.paint(WHITE).tube([0, y, 0], [x + 0.02, y, 0], r, r, far ? 3 : 6, 0);
   if (!far) s.box([DIM.levelStub / 2, y, 0], [DIM.levelStub, 0.10, 0.08], 'x-');
   return luminaire(s, x, y, far);
@@ -162,21 +176,21 @@ function quad(far) {
 function scroll(far) {
   const s = new LampSolid(), out = DIM.lanternOut, g = DIM.globe / 2, y = DIM.globeAt, crest = DIM.lanternCrest, n = far ? 4 : 8, top = DIM.lantern.at(-1);
   if (!far) {
-    s.paint(WHITE).turned([0, 0, 0], UP, [[top[0] / 2, top[1] - 0.08], [0.13, top[1]], [0.05, top[1] + 0.1], [0.06, top[1] + 0.2], [0.01, DIM.lanternTop]], 6, 0);
+    s.paint(WHITE).turned([0, 0, 0], UP, [[top[0] / 2, top[1] - 0.08], [0.13, top[1]], [0.05, top[1] + 0.1], [0.06, top[1] + 0.2], [0.01, DIM.lanternTop]], 6, 1);
     const rx = (out - 0.24) / 2, line = [[0.24, y - 0.1], [0.24, crest - rx * 1.4]];
     for (let i = 1; i <= 8; i++) { const f = Math.PI - i / 8 * Math.PI * 1.02; line.push([0.24 + rx + rx * Math.cos(f), crest - rx * 1.4 + rx * 1.4 * Math.sin(f)]); }
-    s.pipe(line, 0.028, 5);
+    s.rod(line, 0.028, 5);
     // (the scroll inside the bow, as one flat curl of iron)
     const curl = Array.from({ length: 9 }, (_, i) => { const f = i / 8 * Math.PI * 1.7, r = 0.20 - 0.013 * i; return [0.24 + rx + r * Math.cos(f), crest - 0.42 + r * Math.sin(f)]; });
-    s.pipe(curl.reverse(), 0.014, 4);
+    s.rod(curl.reverse(), 0.014, 4);
     s.box([0.13, y - 0.02, 0], [0.26, 0.05, 0.05], 'x-').box([0.13, crest - rx * 1.4 - 0.25, 0], [0.26, 0.04, 0.04], 'x-');
   } else {
-    s.paint(WHITE).tube([0, crest - 0.5, 0], [out * 0.55, crest, 0], 0.035, 0.035, 3, 0).tube([out * 0.55, crest, 0], [out, y + 0.6, 0], 0.035, 0.035, 3, 0);
+    s.paint(WHITE).rod([[0, crest - 0.5], [out * 0.55, crest], [out, y + 0.5]], 0.035, 3);
   }
   s.paint(0x9a9a9a);
   const cap = y + g * 0.75;
   if (far) s.tube([out, cap, 0], [out, y + 0.95, 0], 0.12, 0, 4, 0);
-  else s.turned([out, 0, 0], UP, [[0.15, cap], [0.17, cap + 0.12], [0.09, cap + 0.18], [0.10, cap + 0.55], [0.03, cap + 0.62], [0.025, crest - 0.45]], n, 2);
+  else s.turned([out, 0, 0], UP, [[0.15, cap], [0.17, cap + 0.12], [0.09, cap + 0.18], [0.10, cap + 0.55], [0.03, cap + 0.62], [0.025, crest - 0.45]], n, 3);
   return s.shining([out, y, 0], () => {
     s.paint(GLOBE);
     if (far) s.tube([out, y - g, 0], [out, y, 0], 0, g, 4, 0).tube([out, y, 0], [out, cap, 0], g, 0.12, 4, 0);
@@ -194,7 +208,7 @@ function lantern(far) {
 // (on a mast of 8.5 m the lantern's own mast goes on from there: its top tube, the same height over the street)
 function lanternHead(far) {
   const s = new LampSolid(), y = DIM.lantern[1][1], [d, top] = DIM.lantern[2], n = sides(far);
-  s.paint(WHITE).tube([0, y - DIM.socket, 0], [0, top, 0], d / 2, d / 2, n, 0);
+  s.paint(WHITE).tube([0, y - DIM.socket, 0], [0, top, 0], d / 2, d / 2, n, far ? 1 : 0); // (near: the finial's foot closes it)
   s.add(scroll(far));
   return new LampSolid().add(s, 0, [0, -y, 0]);
 }
@@ -202,16 +216,13 @@ function lanternHead(far) {
 function park(far) {
   const s = new LampSolid(), [l, w, h] = DIM.parkBox, T = DIM.parkTop, x0 = -0.1, x1 = x0 + l * 0.5, x2 = x0 + l;
   tubes(s, DIM.park, far ? 0 : DIM.parkFoot[2] - 0.05, far);
-  foot(s, DIM.parkFoot, CONCRETE, far);
+  foot(s, DIM.parkFoot, DIM.park[0][0], CONCRETE, far);
   // (a box over the post, its lid going on over the bowl)
   s.paint(CAST);
-  if (far) s.hull([[x0, w / 2, T - h * 0.8, T], [x2, w / 2, T - h * 0.4, T - 0.02]]);
-  else s.hull([[x0, w / 2, T - h, T], [x1, w / 2, T - h, T], [x2, w * 0.4, T - h * 0.4, T - 0.03]]);
-  return s.shining([(x1 + x2) / 2, T - h * 0.8, 0], () => {
-    s.paint(BOWL);
-    if (far) s.quad([x0 + 0.1, T - h * 0.8, w / 2], [x0 + 0.1, T - h * 0.8, -w / 2], [x2, T - h * 0.5, -w / 2], [x2, T - h * 0.5, w / 2]);
-    else s.hull([[x1 + 0.005, w * 0.46, T - h * 0.98, T - h * 0.6], [x2 - 0.03, w * 0.34, T - h * 0.62, T - h * 0.35]]);
-  });
+  const at = [(x1 + x2) / 2, T - h * 0.8, 0];
+  if (far) return s.farHead([x0, w / 2, T - h * 0.8, T], [x2, w / 2, T - h * 0.4, T - 0.02], 0.3, at);
+  s.hull([[x0, w / 2, T - h, T], [x1, w / 2, T - h, T], [x2, w * 0.4, T - h * 0.4, T - 0.03]]);
+  return s.shining(at, () => s.paint(BOWL).hull([[x1 + 0.005, w * 0.46, T - h * 0.98, T - h * 0.6], [x2 - 0.03, w * 0.34, T - h * 0.62, T - h * 0.35]]));
 }
 
 const MAKE = { crook, level, lantern, park, head, twin, quad, 'lantern-head': lanternHead };

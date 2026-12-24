@@ -20,9 +20,9 @@ import street_models  # noqa: E402
 from test_street_models import table  # noqa: E402
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"crook": (240, 45), "level": (180, 35), "lantern": (540, 40), "park": (140, 30), "head": (140, 35), "twin": (270, 65),
-          "quad": (540, 130), "lantern-head": (385, 40),
-          "star": (1250, 110), "comet": (440, 110), "angel": (980, 200), "girl": (1050, 220), "bell": (600, 140)}
+BUDGET = {"crook": (240, 45), "level": (180, 35), "lantern": (560, 40), "park": (140, 30), "head": (140, 35), "twin": (270, 65),
+          "quad": (540, 130), "lantern-head": (405, 40),
+          "star": (1250, 110), "comet": (455, 110), "angel": (1015, 200), "girl": (1085, 220), "bell": (625, 140)}
 FIGURES = lamp_types.FIGURES
 LIGHTS = {"twin": 2, "quad": 4}
 SEEN = 6  # pixels of a part's pictures that may show a face's back: the seams' own (tools/test_street_models.py)

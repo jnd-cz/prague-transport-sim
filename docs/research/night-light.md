@@ -26,6 +26,21 @@ rails where a street has no lamps.
 Real lights of the renderer would not do: three.js computes every light for every pixel of every material, and a street view
 holds 30 to 90 lamps.
 
+**What the trial costs**, own time a frame on the development machine (Intel Arc A770, 1280 x 720, standing in the cab for
+7 s, 24 December, two rounds, Na Poříčí one), lamps alone against lamps, figures and night:
+
+| Place | Lamps, ms | With the night, ms | Longest frame, ms |
+|---|---|---|---|
+| Chmelnice, a wide street | 1.36 / 1.41 | 1.75 / 2.22 | 340 / 122, by night 446 / 404 |
+| Karlovo náměstí, a square | 6.99 / 7.95 | 8.52 / 12.75 | 78 / 141, by night 455 / 431 |
+| Štvanice, a bridge | 3.49 / 3.65 | 5.88 / 5.61 | 140 / 145, by night 370 / 726 |
+| Bílá labuť, Na Poříčí with its stars | 4.06 | 7.32 | 139, by night 564 |
+
+That is 0.4 to 4.8 ms more, too much to put into the game as it is: it has not been tried on the N100 of the roadmap's goal.
+Two things to try first, neither measured yet. The picture is drawn anew every frame for the headlights alone, which could
+be a shape of their own. The long frame is probably the shaders of every material made again at once, since the trial changes
+materials already in use; the game would set this where it makes them.
+
 ## Real light by the clock and the weather
 
 - **The sun's place** needs no data: a formula of ten lines from the date and the clock. Tried against the forecast's own
