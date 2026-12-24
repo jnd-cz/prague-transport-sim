@@ -14,9 +14,9 @@ NEAR m from a route's track, on the ground, with a path a car drives. Of those t
 or more a working day past them. A corridor counts as far as `along` m of its own streets from a junction of the tram's set. The
 largest first, numbered from FIRST on, so no number is one of the tram set's.
 
-**Works**: a photo shows the paint of its day. works.json beside the plan ({"3073": {"A": "temporary"}}, by hand from what the readers say in
-`why` and their notes) names the arms read during road works, by a word of WORKS. --keep puts it with the records (`works`, by junction), so that
-such an arm can be left out of what is built.
+**Works**: a photo shows the paint of its day. A reader names the arms read during road works (`works`), and `junction_reading.under_works`
+finds them in the words of the records from before that field. works.json beside the plan ({"3073": {"A": "temporary"}}, by hand from the
+readers' notes, a word of WORKS an arm) adds those neither has: --keep marks them the same way, and nothing is built from them.
 
 **Bus trips** are the timetable's (raw/PID_GTFS.zip) on the Wednesday that has the most of them, by the shapes within BESIDE m of the
 junction's hull. **An edge is a bus street** where one shape passes both its ends and its middle within BESIDE m.
@@ -48,7 +48,7 @@ KEPT_READERS = os.path.join(ROOT, "raw", "junction-reading", "corridors-readers.
 FIRST = 2001
 MAIN = ("motorway", "trunk", "primary", "secondary", "tertiary")   # (and their links)
 WORKS = {"temporary": "its lanes are those of the works' own paint, not the lasting ones", "closed": "dug up or shut off, its lasting lanes not seen",
-         "part": "some of its lanes lie under the works", "lasting": "read by the lasting paint, which the works overrule for now"}
+         "part": "some of its lanes lie under the works", "lasting": "read by the lasting paint, which the works overrule for now: left as it is"}
 BUS_TRIPS = 20       # bus trips a working day, both ways together, from which a street is a bus street
 BESIDE = 10.0        # m from a bus shape to the street it runs in
 ALONG = 800.0        # m along the corridors from a junction of the tram's set
@@ -244,14 +244,18 @@ def keep(names, out):
         plan = json.load(f)
     works = works_of(os.path.join(out, "works.json"), plan)
     doc = jr.gather(names, out, KEPT, tracks=jr.network())
-    of = {j["id"]: works[j["n"]] for j in plan["junctions"] if j["n"] in works}
+    n = {j["id"]: j["n"] for j in plan["junctions"]}
+    added = 0
     for j in doc["junctions"]:
-        if j["id"] in of:
-            j["works"] = of[j["id"]]
+        for arm, word in works.get(n[j["id"]], {}).items():
+            if word != "lasting" and not j["arms"][arm].get("works"):
+                j["arms"][arm]["works"] = 1
+                added += 1
     jr.squeezed(KEPT, doc)
     jr.PACKED = tuple(dict.fromkeys((*jr.PACKED, "works.json")))   # (packed and unpacked beside the plan)
     jr.pack(out, KEPT_READERS)
-    print(f"arms read during road works: {sum(map(len, of.values()))} at {len(of)} junctions")
+    marked = [j["id"] for j in doc["junctions"] for arm in j["arms"].values() if arm.get("works")]
+    print(f"arms under road works: {len(marked)} at {len(set(marked))} junctions, {added} of them by works.json alone")
 
 
 def main(argv=None):
