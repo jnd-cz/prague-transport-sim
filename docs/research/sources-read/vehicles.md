@@ -45,8 +45,9 @@ A row is a document; parts of one kind and folders of pictures share a row.
 - **ROPID's standard of 2016**, pp. 11–31: how stop signs look; superseded.
 - **Two wheel contracts**: penalties, termination and secrecy clauses.
 
-**Not in the store:** the K2's pantograph section (missing from the scan), any paper giving the T3's shoe brake in newtons or its doors' times, anything on the 52T beyond a
-catalogue page, anything on the 14T beyond two theses and photos of its desk.
+**Not in the store:** the K2's pantograph section (missing from the scan), any paper giving the T3's shoe brake in newtons or its doors' times, the 52T's width, height and doors,
+the 15T's wheelbase, the 14T's height. DPP's textbooks for the 14T, 15T, T6A5 and KT8D5R.N2P and its exam sets are held too, under `dpp/`, in the section on
+infrastructure and operation (#1531): masses, sanded wheels and speeds with a fault are there.
 
 ## The T3SU’s equipment TR 37, ČKD 1981–88: `ckd-t3su/`
 
