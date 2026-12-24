@@ -155,6 +155,10 @@ Each answer keeps the finding's kind, place, street and info with it, so it can 
   (`tools/bed_troughs.py`, #548), by how the ground 4 m out stands to the bed's edge. The stairs flights a rule change
   moved (`tools/stairs_review.py --flights --before <the build before>`, #1010): two builds' ground compared inside
   each flight, those moved 0.5 m or more by whether they lie nearer their outline's heights than before.
+- **Settled on the photos** (the maintainer, 2026-12-23, #1487; #1545): a card the photos answer is withdrawn by moving it from
+  `findings` to `settled` in its set, with the answer (`v`), `by: "photo"` and what was seen (`look`): neither the page nor the
+  directory shows or counts it, and in a set by rule it counts as answered. A fact it writes says in its `source` that it was
+  read on the orthophoto and of which flights. What stays says on its card what was tried.
 
 ## Working with answers
 
@@ -195,6 +199,12 @@ no set holds any more, a reading that has changed, a piece whose length (by more
 what the answered card said, an end placed more than 80 m from its piece; and it says how many metres each answer writes. The sets are cut from the built styles: write them again after a rebuild that moves the
 styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
+**Read twice** (#1545, `tools/style_second.py`): the pieces with a card were read again, apart from the first reading, on both
+flights of 2026. Where both say alike over two thirds of a piece, its card goes: read as built, it stays; read as something else
+in setts, panels, grass or ballast, a fact is written (`--facts`); setts that read as asphalt stay setts (the maintainer,
+2026-12-24, #1114). Asphalt read over anything else, what goes against an answer of the maintainer, what the two read
+differently and what neither saw stay cards, which say so. A third blind reading (`--third`) checks a fifth of what was settled.
+Read and write in this order: `--third`, `--facts`, then `tools/style_pieces.py --cards`.
 
 ### Loops and lanes
 

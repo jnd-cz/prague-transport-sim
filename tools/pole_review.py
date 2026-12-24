@@ -4,6 +4,7 @@ the orthophoto, and the answers into data/truth.json.
 
     python -P -E tools/pole_review.py            # reports/review/pole-gaps.json
     python -P -E tools/pole_review.py --import   # the answers (reports/reviews/line*.json) into data/truth.json
+    python -P -E tools/pole_review.py --photo    # the poles two readers saw on the photos into data/truth.json (#1545)
 
 **The supports known** (`known`): the archive's poles and wall brackets (raw/dtmpoints/city.json, of June 2024), the
 supports the TI map service drew in the archive's gaps (raw/dtm-ti-wms/supports.json `gaps`, tools/ti_supports.py
@@ -29,6 +30,10 @@ archive's, tools/dsm_spikes.py) and its brackets over the track (tools/dsm_bars.
   is kept once, and one placed on a support already known (ON_KNOWN) is kept with `on`, the source it confirms (#277);
 - the wire hangs from the buildings there (wall brackets), the window's centre kept as the place;
 - unsure: held.
+**Read on the photos** (`photo_facts`, #1545): reports/review/pole-readings.json has the supports two readers who did not know of
+each other saw at the gaps on the flights of April and August 2026 (#1511's reading, tools/support_reading.py, and one more).
+A mast or a gate's foot both saw within READ_NEAR m, neither unsure of it, is a fact where no support is known; where the
+archive has a standing thing (a lamp post, a pole) that near, at the archive's place. What only one saw is a mark on its card.
 The card's line is LINE: the sets open on that line's page, whose orthophoto shows the whole city.
 """
 import argparse
@@ -57,12 +62,16 @@ TWICE = 2.5      # m: a pole another card's answer placed this near is the same 
                  # across neighbours 0.0-1.95 m apart; two poles of one card 2.26 m apart, a pair in a depot)
 ON_KNOWN = 1.5   # m: a pole placed this near a support known (the cards' marks) is that support (16 of the first 213,
                  # 0.06-1.44 m, all the archive's)
+READINGS = os.path.join("reports", "review", "pole-readings.json")
+READ_NEAR = 1.0  # m: two readers' supports this near are one (half of the pairs 0.1 m apart, nine in ten 0.3 m; the next pole 2 m off and more)
+READ_SURE = ("high", "medium")
 COLORS = {"archive": "#ffffff", "service": "#3e9dff", "osm": "#7cff6b", "lamp": "#ffd60a", "placed": "#c070ff",
-          "gap": "#ff9e31", "dsm": "#ff4fd8"}
+          "gap": "#ff9e31", "dsm": "#ff4fd8", "one": "#00e0c8"}
 LABELS = {"archive": "the archive's support (June 2024)", "service": "the map service's support, newer than the archive",
           "osm": "OSM's catenary mast", "lamp": "a lamp post on a bridge (carries the wire)", "placed": "a pole you placed",
           "gap": "a stretch with no support known begins or ends",
           "dsm": "the surface model's spike no source explains: a pole, a lamp or a tree (look on the photo)",
+          "one": "a mast one of two readers saw on the photos",
           "bracket": "the surface model's arm over the track: a pole's bracket or a span's hangers, the pole at one end"}
 EXPLAINED = 2.5  # m: a spike of the surface model this near a support or a standing thing known is that one
 STANDING = (606560, 606570, 706010, 606021, 605250, 605161, 605240, 605270, 605280, 606780, 736750, 606650)
@@ -75,6 +84,84 @@ NOTE = ("The overhead line's supports the maintainer placed on the orthophoto wh
         "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire."
         " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer."
         " `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto.")
+
+
+def read_supports(root=ROOT):
+    """(the supports of READINGS as [{"x", "y", "kind", "by", "sure"}], when the photos were flown); none without the file."""
+    path = os.path.join(root, READINGS)
+    if not os.path.exists(path):
+        return [], ""
+    with open(path, encoding="utf-8") as f:
+        d = json.load(f)
+    return [dict(zip(d["fields"], q)) for q in d["supports"]], d["flown"]
+
+
+def agreed(read, near=READ_NEAR):
+    """([(x, y)] of the supports two readers saw, halfway between their two places, [(x, y)] that one did): masts and the feet of
+    gates, a support of each reader in one pair at most, the nearest pairs first; an unsure one pairs with none."""
+    ok = [q for q in read if q["kind"] in ("mast", "gate") and q["sure"] in READ_SURE]
+    pairs = sorted((np.hypot(a["x"] - b["x"], a["y"] - b["y"]), i, j) for i, a in enumerate(ok) for j, b in enumerate(ok[i + 1:], i + 1)
+                   if a["by"] != b["by"] and abs(a["x"] - b["x"]) <= near and abs(a["y"] - b["y"]) <= near)
+    used, two = set(), []
+    for d, i, j in pairs:
+        if d <= near and i not in used and j not in used:
+            used |= {i, j}
+            two.append((round((ok[i]["x"] + ok[j]["x"]) / 2, 2), round((ok[i]["y"] + ok[j]["y"]) / 2, 2)))
+    apart = lambda q, ps, m: all(np.hypot(q[0] - x, q[1] - y) > m for x, y in ps)  # noqa: E731
+    out, one = [], []
+    for q in two:     # (a place on two pictures is read twice by each)
+        if apart(q, out, ON_KNOWN):
+            out.append(q)
+    for i, q in enumerate(ok):
+        if i not in used and apart((q["x"], q["y"]), out + one, ON_KNOWN):
+            one.append((q["x"], q["y"]))
+    return out, one
+
+
+def photo_facts(two, sup, standing, stretch, frame, source, half=HALF):
+    """`two` (`agreed`) as facts of `tractionPoles`: those within REACH m of the track without a support known (`stretch`, a
+    geometry) that are none of the supports known (`sup`, (n, 2)), at the archive's place where a standing thing of its
+    (`standing`) is within READ_NEAR m; each with the card's id of its square."""
+    import shapely
+    out = []
+    for x, y in two:
+        if len(sup) and np.min(np.hypot(sup[:, 0] - x, sup[:, 1] - y)) <= ON_KNOWN or stretch.distance(shapely.Point(x, y)) > T.REACH:
+            continue
+        how = "read on the orthophoto"
+        if len(standing):
+            d = np.hypot(standing[:, 0] - x, standing[:, 1] - y)
+            if d.min() <= READ_NEAR:
+                (x, y), how = standing[int(np.argmin(d))], how + ", at the archive's standing point there"
+        c = [(np.floor(v / (2 * half)) + 0.5) * 2 * half for v in (x, y)]
+        e, n = (float(v) for v in frame.to_jtsk(*c))
+        out.append({"id": f"poles@{e:.0f},{n:.0f}", "x": round(float(x), 2), "y": round(float(y), 2), "how": how, "source": source})
+    return out
+
+
+def do_photo(root=ROOT, day=None):
+    """The poles two readers saw at the gaps into data/truth.json `tractionPoles`, in place of those an earlier reading of
+    these gave; the maintainer's stay."""
+    import time
+
+    import shapely
+    from shapely.ops import substring
+    from city_stops_review import write_section
+    read, flown = read_supports(root)
+    lines, sources, F, covered = load(root)
+    source = f"read on IPR's orthophoto of {flown} by two readers apart (tools/pole_review.py --photo), {day or time.strftime('%Y-%m-%d')} (#1545)"
+    truth_p = os.path.join(root, "data", "truth.json")
+    with open(truth_p, encoding="utf-8") as f:
+        sec = json.load(f)["tractionPoles"]
+    old = [q for q in sec["poles"] if "pole_review.py --photo" not in q.get("source", "")]
+    sources["placed"] = np.array([[q["x"], q["y"]] for q in old], float).reshape(-1, 2)
+    st = T.gaps(lines, known(sources), covered=covered)
+    stretch = shapely.MultiLineString([substring(lines[e], a, b) for e, a, b, _ in st])
+    with open(os.path.join(root, "raw", "dtmpoints", "city.json"), encoding="utf-8") as f:
+        standing = archive_points(json.load(f), F, STANDING)
+    new = photo_facts(agreed(read)[0], known(sources), standing, stretch, F, source)
+    write_section(truth_p, "tractionPoles", {**sec, "poles": sorted(old + new, key=lambda q: (q["id"], q["x"], q["y"]))})
+    print(f"data/truth.json tractionPoles: {len(new)} poles read on the photos ({sum('archive' in q['how'] for q in new)} at a point of the "
+          f"archive's), {len(old)} others kept")
 
 
 def archive_points(raw, frame, kods):
@@ -337,6 +424,15 @@ def write_set(root=ROOT):
         print(f"{sum(len(v) for v in arms.values())} brackets of the surface model on {len(arms)} cards")
     else:
         print("no raw/ipr-dsm: the cards go without the surface model's spikes (python -I tools/snapshot.py fetch)")
+    read, flown = read_supports(root)
+    if read:
+        sup = known(sources)
+        for c in found:
+            one = [q for q in agreed([r for r in read if np.hypot(r["x"] - c["x"], r["y"] - c["y"]) <= MARKS])[1]
+                   if not len(sup) or np.min(np.hypot(sup[:, 0] - q[0], sup[:, 1] - q[1])) > ON_KNOWN]
+            c["marks"] += [{"x": x, "y": y, "label": LABELS["one"], "color": COLORS["one"]} for x, y in one]
+            c["info"] += (f" Two readers looked for them on the photos of {flown}: what both saw is known by now"
+                          + (f", {len(one)} that only one saw {'is' if len(one) == 1 else 'are'} marked in green-blue." if one else "; neither saw more."))
     path = os.path.join(root, SET)
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "title": "The overhead line's supports where no source has one",
@@ -443,9 +539,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--import", dest="imp", action="store_true", help="the answers into data/truth.json")
     ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
+    ap.add_argument("--photo", action="store_true", help="the poles two readers saw on the photos into data/truth.json")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if a.imp:
+    if a.photo:
+        do_photo()
+    elif a.imp:
         _, sources, _, _ = load()
         do_import(reviews=a.reviews, known_src={k: v for k, v in sources.items() if k != "placed"})
     else:

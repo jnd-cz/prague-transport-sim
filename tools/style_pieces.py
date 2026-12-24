@@ -94,7 +94,9 @@ SPLIT = (40.0, 150.0)   # m: a class an answer goes against parts into short, mi
 TRUTH_NOTE = ("The maintainer's exact track style pieces (reports/review/track-pieces-N.json and city-track-pieces.json, "
               "tools/style_pieces.py, #1114): the style of the track between two points, laid as marked: no hole is cut "
               "into it and no junction rule changes it. `ends` are the points on each track it is laid on, end to end. `placed` says the two points were set on the map; else they are "
-              "the card's, where the rules' division ended.")
+              "the card's, where the rules' division ended. A `source` that says it was read on the orthophoto (#1545) is not the "
+              "maintainer's own answer: two readers saw the same there, apart, on two flights (tools/style_second.py).")
+PHOTO = "read on"      # a fact's `source` begins so where a reading of the photos gave it
 READER = "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
 
 
@@ -565,11 +567,21 @@ def verdict(card_style, answer):
 
 def write_set(path, body):
     """A set's file, a card a line: a card that changes is one line of a diff, and the file is half as long."""
-    head = {k: v for k, v in body.items() if k != "findings"}
+    head = {k: v for k, v in body.items() if k not in ("findings", "settled")}
     with replacing(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(head, ensure_ascii=False, indent=1)[:-2] + ',\n "findings": [\n')
         f.write(",\n".join("  " + json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in body["findings"]))
-        f.write("\n ]\n}\n")
+        f.write("\n ]")
+        if body.get("settled"):
+            f.write(',\n "settled": [\n' + ",\n".join("  " + json.dumps(c, ensure_ascii=False, separators=(",", ":")) for c in body["settled"]) + "\n ]")
+        f.write("\n}\n")
+
+
+def withdrawn(i, p, c, how, evidence):
+    """A card settled on the photos as its set keeps it: what it was, what it is settled as, what was seen (#1545)."""
+    v = {"built": f"stays as built: {NAME[p['style']]}", "ruled": "setts stay, which read as asphalt (the maintainer, 2026-12-24, #1114)",
+         "read": "as read on the photos (data/truth.json trackPieces)"}[how]
+    return {"id": i, "title": c["title"], "x": c["x"], "y": c["y"], "class": c["class"], "v": v, "by": "photo", "look": evidence}
 
 
 def cards(lines, root=ROOT, log=print):
@@ -593,8 +605,17 @@ def cards(lines, root=ROOT, log=print):
         all_.append((p, card(p, F, near(m.x, m.y), r, table, flight, mine), group(p, r, table, mine), read_as(p, r)))
     both = own_ids([c for _, c, _, _ in all_])
     log(f"{len(all_)} pieces, {len(both)} ids shared by two and lengthened{': ' if both else ''}{', '.join(both)}")
-    for p, c, h, was in all_:
-        made[c["id"]], how[c["id"]], saw[c["id"]] = (p, c), h, was
+    import style_second
+    seen_twice = style_second.verdicts([q[0] for q in all_], lambda p, c: answers_at(p, ev, c), root) or [(None, "", None, [])] * len(all_)
+    gone = {}
+    photo = lambda i: i in done and str(done[i].get("source", "")).startswith(PHOTO)  # noqa: E731
+    for (p, c, h, was), (settled, why, two, rows) in zip(all_, seen_twice):
+        i = c["id"]
+        made[i], how[i], saw[i] = (p, c), h, was
+        if settled and h:
+            gone[i] = withdrawn(i, p, c, settled, style_second.look(two, rows))
+        elif why:
+            c["info"] += " " + style_second.WHY[why][0].upper() + style_second.WHY[why][1:] + "."
     asked, review = set(), os.path.join(root, "reports", "review")
     for ln in sorted({*lines, *LINES.split(",")}, key=int):    # (every line, whichever are written: a piece is asked in one set)
         along = {}
@@ -605,15 +626,17 @@ def cards(lines, root=ROOT, log=print):
         mine = {}
         for i, (p, c) in made.items():
             s = route_s(p, along)
-            if s is not None and i not in asked and i not in done and how[i]:
+            if s is not None and i not in asked and (i not in done or i in gone and photo(i)) and how[i]:
                 mine.setdefault(how[i], []).append((s, i))
         for v in mine.values():
             v.sort()
         asked |= {i for v in mine.values() for _, i in v}
+        off = [gone[i] for v in mine.values() for _, i in v if i in gone]
+        mine = {h: got for h, v in mine.items() if (got := [q for q in v if q[1] not in gone])}
         if ln not in lines:
             continue
         path = os.path.join(review, f"track-pieces-{ln}.json")
-        if not mine:
+        if not mine and not off:
             if os.path.exists(path):
                 os.remove(path)
             log(f"line {ln}: no cards")
@@ -623,10 +646,10 @@ def cards(lines, root=ROOT, log=print):
         out = [{**c, "line": ln, "s0": round(s), "mag": len(rows) - n} for n, (_, s, c) in enumerate(rows)]   # (the list's order)
         body = {"schema": 1, "issue": 1114, "line": ln, "graph": g["build"],
                 "title": "Track style pieces along the line: what each is laid in, and where it begins and ends; read otherwise than "
-                         "built first", "findings": out}
+                         "built first", "findings": out, **({"settled": off} if off else {})}
         write_set(path, body)
         log(f"line {ln}: {len(out)} cards (" + ", ".join(
-            f"{h} {len(mine[h])}" for h in RANK if h in mine) + ")")
+            f"{h} {len(mine[h])}" for h in RANK if h in mine) + f"), {len(off)} settled on the photos")
     # the city's set by rule and sample: a class is a built style with the one read there
     members, rules, verdicts = {}, {}, {}
 
@@ -638,7 +661,11 @@ def cards(lines, root=ROOT, log=print):
     for i, (p, c) in made.items():
         if i in asked:
             continue
-        if i in done:
+        if i in gone:     # (two readings alike count as an answer that keeps the class's rule: no other card in its place)
+            verdicts[i] = True
+        elif photo(i):
+            verdicts[i] = True
+        elif i in done:
             verdicts[i] = how[i] == "offered" if done[i].get("asRead") else verdict(
                 saw[i] if how[i] == "offered" else p["style"], done[i].get("style"))
         if how[i] in ("offered", "doubtful"):
@@ -666,7 +693,8 @@ def cards(lines, root=ROOT, log=print):
                 "rule": "A piece is the track of one style between two style borders; its class is the built style with the "
                         "one read on the orthophoto. The sample says how far the readings can be trusted; they do not enter the "
                         "build by themselves.",
-                "classes": classes, "findings": sorted(out, key=lambda c: (c["class"], -c["mag"]))}
+                "classes": classes, "findings": sorted(out, key=lambda c: (c["class"], -c["mag"])),
+                "settled": [gone[i] for i in made if i in gone and i not in asked]}
         write_set(path, body)
     elif os.path.exists(path):
         os.remove(path)

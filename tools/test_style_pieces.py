@@ -317,7 +317,7 @@ class Sets(unittest.TestCase):
 
     def test_a_piece_is_asked_once(self):
         ids = [c["id"] for c in self.cards]
-        self.assertGreater(len(ids), 500)
+        self.assertGreater(len(ids), 100)
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_the_first_answer_writes_nothing_and_a_key_means_one_thing(self):
@@ -338,7 +338,7 @@ class Sets(unittest.TestCase):
             self.assertFalse(writes and c.get("counter"), c["id"])
             for q in writes:
                 self.assertTrue(q["sure"] == "sure" and R.trusted(self.table, q["style"], q["sure"]) and q["style"] != c["style"], c["id"])
-        self.assertGreater(n, 50)
+        self.assertGreater(n, 10)     # (22 since two readings settled most of them, #1545)
 
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
@@ -362,7 +362,7 @@ class Sets(unittest.TestCase):
                         if e["id"] not in c.get("yours", ()) or e["answer"] not in ("border", "none", "note") and q["style"] not in fits:
                             bad.append((c["id"], q["style"], e["id"], e["answer"]))
         self.assertEqual(bad, [])
-        self.assertGreater(n, 20)
+        self.assertGreater(n, 3)      # (6 since two readings settled most of them, #1545)
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
     def test_no_card_of_the_sets_writes_on_a_track_that_is_not_its_pieces(self):

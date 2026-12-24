@@ -79,7 +79,7 @@
     -334.65
    ],
    "place_option": "the timetable's point is wrong: place the stop's sign",
-   "info": "Bílá Hora C (U31Z3P; lines 25, 97): the OSM platform bound to it (way 901196321, blue) does not lie along its stop point, so the stop has no platform ends along its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign."
+   "info": "Bílá Hora C (U31Z3P; lines 25, 97): the OSM platform bound to it (way 901196321, blue) does not lie along its stop point, so the stop has no platform ends along its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"platform\", too little for an answer."
   },
   {
    "kind": "stop with no platform",
@@ -154,7 +154,7 @@
     1528.79
    ],
    "place_option": "the timetable's point is wrong: place the stop's sign",
-   "info": "Divoká Šárka C (U85Z3P; lines 91): the OSM platform bound to it (way 180465694, blue) does not lie along its stop point, so the stop has no platform ends along its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign."
+   "info": "Divoká Šárka C (U85Z3P; lines 91): the OSM platform bound to it (way 180465694, blue) does not lie along its stop point, so the stop has no platform ends along its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"platform\", too little for an answer."
   },
   {
    "kind": "stop with no platform",
@@ -229,7 +229,7 @@
     127.33
    ],
    "place_option": "the timetable's point is wrong: place the stop's sign",
-   "info": "Královka G (U362Z7P; lines 23): the OSM platform bound to it (way 901968364, blue) does not lie along its stop point, so the stop has no platform ends along its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign."
+   "info": "Královka G (U362Z7P; lines 23): the OSM platform bound to it (way 901968364, blue) does not lie along its stop point, so the stop has no platform ends along its track. What kind of stop is it? A platform OSM lacks: place its two ends. Street-level, its sign on the sidewalk: its two ends, or its length in T3 cars back from the white mark. The timetable's point wrong: place the stop's sign. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"platform\", too little for an answer."
   }
  ]
 }

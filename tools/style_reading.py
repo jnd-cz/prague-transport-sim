@@ -323,6 +323,8 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
         if i in cards:
             add(i, v, xy(cards[i]["between"]), "surface " + cards[i]["what"], note)
     for a in truth["trackPieces"]["answers"]:
+        if str(a.get("source", "")).startswith(SP.PHOTO):    # (a reading's fact, tools/style_second.py: no answer of theirs to judge readings by)
+            continue
         add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece", one="ends" in a)
     passes, out = track_marks.passes_of(T), []
     for e in got.values():

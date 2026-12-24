@@ -98,7 +98,7 @@
     "each track differently (say which in the note)",
     "unsure"
    ],
-   "info": "Vítězná near Újezd (s 8862-8966, 104 m): OSM says setts here, the game draws panels. What is the track laid in between the two marks? (Where one track differs from the other, as at Drinopol, say which in the note: that answer is kept for per-track styles, not imported.)"
+   "info": "Vítězná near Újezd (s 8862-8966, 104 m): OSM says setts here, the game draws panels. What is the track laid in between the two marks? (Where one track differs from the other, as at Drinopol, say which in the note: that answer is kept for per-track styles, not imported.) Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"same\" and \"none\"."
   },
   {
    "kind": "track surface",
@@ -899,7 +899,7 @@
     "no change here",
     "unsure"
    ],
-   "info": "near Národní divadlo (s 9460): OSM's surface changes here from asphalt (Masarykovo nábřeží, Vítězná, most Legií) to setts (Národní). Does the track's surface change within these 20 m?"
+   "info": "near Národní divadlo (s 9460): OSM's surface changes here from asphalt (Masarykovo nábřeží, Vítězná, most Legií) to setts (Národní). Does the track's surface change within these 20 m? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"same\" and \"change\"."
   },
   {
    "kind": "track surface",
@@ -1035,51 +1035,6 @@
     "unsure"
    ],
    "info": "near Národní třída (s 10044): OSM's surface changes here from setts (Spálená) to asphalt (Spálená). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
-   "what": "switch",
-   "id": "surface-switch-50.07932-14.41958",
-   "line": "9",
-   "x": -246.0,
-   "y": -869.5,
-   "s0": 10238,
-   "s1": 10258,
-   "status": "review",
-   "place": [
-    50.079325,
-    14.419575
-   ],
-   "between": [
-    [
-     50.0794147,
-     14.4195795
-    ],
-    [
-     50.0792399,
-     14.4196168
-    ]
-   ],
-   "marks": [
-    {
-     "x": -244.4,
-     "y": -859.6,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -244.4,
-     "y": -879.2,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Lazarská (s 10248): OSM's surface changes here from asphalt (Spálená) to setts (Lazarská, Spálená). Does the track's surface change within these 20 m?"
   },
   {
    "kind": "track surface",
@@ -1304,7 +1259,7 @@
     "no change here",
     "unsure"
    ],
-   "info": "near Jindřišská (s 11438): OSM's surface changes here from setts (Senovážné náměstí) to nothing (unnamed). Does the track's surface change within these 20 m?"
+   "info": "near Jindřišská (s 11438): OSM's surface changes here from setts (Senovážné náměstí) to nothing (unnamed). Does the track's surface change within these 20 m? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both could not tell."
   },
   {
    "kind": "track surface",
@@ -2810,6 +2765,39 @@
     "unsure"
    ],
    "info": "a junction (road) near Zborovská (s 20415-20435), in or beside OSM's setts or where OSM's surface changes. The game draws it asphalt (#546). What is it laid in?"
+  }
+ ],
+ "settled": [
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.07932-14.41958",
+   "line": "9",
+   "x": -246.0,
+   "y": -869.5,
+   "s0": 10238,
+   "s1": 10258,
+   "place": [
+    50.079325,
+    14.419575
+   ],
+   "between": [
+    [
+     50.0794147,
+     14.4195795
+    ],
+    [
+     50.0792399,
+     14.4196168
+    ]
+   ],
+   "info": "near Lazarská (s 10248): OSM's surface changes here from asphalt (Spálená) to setts (Lazarská, Spálená). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "setts south of the zebra plainly, the same mottled setts between the rails north of it; only the zebra's paint and small cut patches in between",
+   "look1": "setts south of the zebra; north of it the surface by the rails is somewhat smoother but shows the same grain in August; no clear edge outside the zebra",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }

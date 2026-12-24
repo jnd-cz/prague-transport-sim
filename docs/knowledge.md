@@ -2409,6 +2409,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
 
+### What the orthophoto tells of the overhead line's supports
+
+- **Two readers find the same masts** (#1545, `tools/pole_review.py --photo`, 2026-12-24): at the 87 squares where no source has a
+  support, 440 masts and gate feet seen by two readers apart within 1 m of each other, half of them within 0.1 m. 224 of the 314
+  new ones stand within 1 m of a standing point of the archive (a lamp post or a pole) that the readers were not shown: the
+  archive has the post and not that it carries the wire. The track with no support known fell from 8.8 to 1.5 km.
+
 ### What the orthophoto tells of the track's surface
 
 - **Read by eye on the leaf-off flight of 7 and 8 April 2026** (#1114, `tools/style_reading.py`, 2026-12-23; 7 cm a
@@ -2434,6 +2441,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
+- **Two readings that agree are nearly the maintainer's own answer, but not in asphalt** (#1545, `tools/style_second.py`,
+  2026-12-24: 101 km read again, apart, on the flights of April and August 2026; `--figures`). Where both say the same, the
+  maintainer's answer is that in 12 of 12 for ballast, 12 of 12 for grass, 23 of 24 for panels, 40 of 41 for setts, and 16 of 21
+  for asphalt (four of the other five are setts). Places both read against an answer: Klapkova's junction (50.12235 N, 14.45579 E),
+  setts where the answer is panels.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).

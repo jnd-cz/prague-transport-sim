@@ -152,7 +152,7 @@
     "no stairs here",
     "unsure"
    ],
-   "info": "Stairs of 11 m², 1.5 m across. The survey has 100 % of their outline at one level, 324.67 m (the white pin), the lidar's foot; IPR's lidar inside them falls 1.6 m as one plane, from 327.18 m (the orange pin) to 325.54 m (the blue pin). The ground draws them at the survey's level, 96 % of them over 1 m off the lidar (area 8265 of line 9 in this build). How do these stairs run?"
+   "info": "Stairs of 11 m², 1.5 m across. The survey has 100 % of their outline at one level, 324.67 m (the white pin), the lidar's foot; IPR's lidar inside them falls 1.6 m as one plane, from 327.18 m (the orange pin) to 325.54 m (the blue pin). The ground draws them at the survey's level, 96 % of them over 1 m off the lidar (area 8265 of line 9 in this build). How do these stairs run? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both could not tell."
   },
   {
    "kind": "stairs level",

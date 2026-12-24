@@ -74,6 +74,13 @@ class Index(unittest.TestCase):
         self.write("a-9.json", {"issue": 1, "findings": [{"x": 1, "y": 2}]})
         self.assertEqual(review_sets.stubs(self.folder), ["empty.json"])
 
+    def test_a_card_settled_on_the_photos_is_no_finding(self):
+        settled = [{"x": 5, "y": 6, "v": "right", "by": "photo"}]
+        self.write("a-9.json", {"issue": 1, "findings": [{"x": 1, "y": 2}], "settled": settled})
+        self.write("all.json", {"issue": 1, "findings": [], "settled": settled})
+        self.assertEqual(self.sets()["a-9.json"]["findings"], 1)
+        self.assertEqual(review_sets.stubs(self.folder), ["all.json"])
+
     def test_build_without_github(self):
         self.write("a-9.json", {"issue": 1, "findings": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]})
         with mock.patch.object(review_sets, "lines_of", return_value=LINES):

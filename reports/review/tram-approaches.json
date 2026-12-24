@@ -8512,7 +8512,7 @@
    "place_options": {
     "elsewhere: click each head where it stands, one or more, then here": "many"
    },
-   "info": "Trams running the orange way meet 2 heads here, side by side on two tracks (yellow: where each stands; orange: its stop line). Is that how they stand? If not, click each head where it stands, one or more, then this answer again to save. A head serves the track it stands on the right of: click one for each track. A head before a switch serves every branch without a head of its own past the switch.",
+   "info": "Trams running the orange way meet 2 heads here, side by side on two tracks (yellow: where each stands; orange: its stop line). Is that how they stand? If not, click each head where it stands, one or more, then this answer again to save. A head serves the track it stands on the right of: click one for each track. A head before a switch serves every branch without a head of its own past the switch. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"one\", too little for an answer.",
    "near": [
     50.0929089,
     14.3310343
@@ -9145,7 +9145,7 @@
    "place_options": {
     "elsewhere: click each head where it stands, one or more, then here": "many"
    },
-   "info": "Trams running the orange way meet 2 heads here, side by side on two tracks (yellow: where each stands; orange: its stop line). Is that how they stand? If not, click each head where it stands, one or more, then this answer again to save. A head serves the track it stands on the right of: click one for each track. A head before a switch serves every branch without a head of its own past the switch.",
+   "info": "Trams running the orange way meet 2 heads here, side by side on two tracks (yellow: where each stands; orange: its stop line). Is that how they stand? If not, click each head where it stands, one or more, then this answer again to save. A head serves the track it stands on the right of: click one for each track. A head before a switch serves every branch without a head of its own past the switch. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"several\" and \"one\".",
    "near": [
     50.068047,
     14.4026028
@@ -9825,7 +9825,7 @@
    "place_options": {
     "elsewhere: click each head where it stands, one or more, then here": "many"
    },
-   "info": "Trams running the orange way meet 2 heads here, side by side on two tracks (yellow: where each stands; orange: its stop line). Is that how they stand? If not, click each head where it stands, one or more, then this answer again to save. A head serves the track it stands on the right of: click one for each track. A head before a switch serves every branch without a head of its own past the switch.",
+   "info": "Trams running the orange way meet 2 heads here, side by side on two tracks (yellow: where each stands; orange: its stop line). Is that how they stand? If not, click each head where it stands, one or more, then this answer again to save. A head serves the track it stands on the right of: click one for each track. A head before a switch serves every branch without a head of its own past the switch. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"several\" and \"one\".",
    "near": [
     50.1032504,
     14.4503003
