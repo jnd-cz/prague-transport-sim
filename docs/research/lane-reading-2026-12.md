@@ -228,10 +228,12 @@ A lane that runs on keeps its number and its place, and the one that begins is o
 22 edges have such lanes, 13 on the left and 9 on the right, 30 to 210 m long, half of them under 52 m. One more had no room for them.
 All ten turn lanes the second review named as missing are among them.
 
-**Cars do not use them yet.** A turn goes from the lane that is marked or placed for it, so a turn may now belong only to a lane that begins
-along its edge. The game's cars change lane to pass a slow or standing car, never to reach a turn (`src/traffic.js` `_wantChange`). Such a lane
-stays empty and its turn loses its cars (at 22038 the turn onto 39115). The game has to learn that change before a rebuild takes these
-lanes in.
+**They are built only with `carriageway.py --turn-lanes`** (the maintainer, 2026-12-24: cars learn to change lane before a junction first,
+#1508). A turn goes from the lane that is marked or placed for it, so a turn may belong only to a lane that begins along its edge. The game's
+cars change lane to pass a slow or standing car, never to reach a turn (`src/traffic.js` `_wantChange`): such a lane stays empty and its turn
+loses its cars (at 22038 the turn onto 39115). Without the switch these edges have one count all along, by the vote of their readings: the
+longer at 8 of the 22, the shorter at 14. The build counts them ("not built"), and all else is the same. On the edges read, 154 of the test's
+339 rows are right without them and 159 with them.
 
 The junctions' own reading (#1505) could not use 43 of its 111 arms with an arrow, because the division has another count of lanes there. This
 rule was the cause at one of them. At 26 the junction's tool adds up the lanes of two edges or more that lie under one arm, at 12 nobody had

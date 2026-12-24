@@ -53,7 +53,7 @@ division and its numbers), on our data and along the street, not at one cut:
    **A street that was read** (`Read`, raw/street-reading/readings.json.gz: the tram routes' streets, tools/street_reading.py)
    is divided as read, whatever the rules above say, within the station's share and with OSM's direction on a one-way street
    (`as_read` has where a reading does not hold and `along_read` what an edge makes of its stations' readings: one count of
-   lanes along it, or one more count where lanes begin before its junction, `pocket`; the counts say how often each). Two readers who differ in the lanes leave the rules'.
+   lanes along it, or, with --turn-lanes, one more count where lanes begin before its junction, `pocket`; the counts say how often each). Two readers who differ in the lanes leave the rules'.
    **The tram's kind** at a station: `bed` (a separate bed beside the carriageway), `reserved` (every lane fits beside
    the space), `shared` (a lane on the rails), else none.
 7. **Along the edge**: a direction's lane is on the rails or beside them as most of the stations round it
@@ -1771,9 +1771,11 @@ def truth_half():
     return float((t.get("tramHalf") or {}).get("m", TRAM_HALF))
 
 
-def build(inp, box=None, log=print):
+def build(inp, box=None, log=print, turn_lanes=False):
     """The division of every edge open to cars or buses (those with a station in `box`): (edges for the file, the
-    stations' table for the counts and the sample)."""
+    stations' table for the counts and the sample). turn_lanes: the lanes read as beginning along an edge are built
+    (`pocket`); without, they are counted and every edge has one count of lanes: a car does not change lane to reach a
+    turn yet (#1508), and a turn only such a lane has would lose its cars (the maintainer, 2026-12-24)."""
     global TRAM_HALF
     TRAM_HALF = truth_half()
     R, G, surf = inp["R"], inp["G"], inp["surface"]
@@ -1988,8 +1990,13 @@ def build(inp, box=None, log=print):
                 continue
             read[q] = {**new, "tram": new["tram"] or (1 if a["bed"] else 0)}
         if read:
+            leads = [d for d in (1, -1) if deg[E["b" if d > 0 else "a"][e]] > 1]
+            if not turn_lanes:
+                heur["edges read with lanes that begin before the junction, not built (--turn-lanes, #1508)"] += any(
+                    pocket({q: (r["fit"].get(d, 0), r["read"]) for q, r in read.items()}, d, len(ks)) for d in leads)
+                leads = []
             new, count, buses, note, pockets = along_read(got, read, res, args, count, inp["told"].get(E["way"][e]), len(ks),
-                                                          [d for d in (1, -1) if deg[E["b" if d > 0 else "a"][e]] > 1],
+                                                          leads,
                                                           (inp.get("arms") or {}).get(e), sum(lanes))   # (the junctions' own readings, #1505: {edge: {direction: lanes}})
             for q, r in new.items():
                 res[q] = r
@@ -2682,6 +2689,8 @@ def main(argv=None):
     ap.add_argument("--picture", help="x,y[,half]: the division over the orthophoto there (reports/places/), written "
                                       "to --picture-out; builds the box round it only, writes nothing else")
     ap.add_argument("--picture-out")
+    ap.add_argument("--turn-lanes", action="store_true", help="build the lanes read as beginning before a junction too: not before "
+                                                              "cars change lane to reach a turn (#1508)")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.score:
@@ -2704,7 +2713,7 @@ def main(argv=None):
     t0 = time.perf_counter()
     inp = read_inputs(print)
     t_read = time.perf_counter() - t0
-    edges, table, st, extra = build(inp, box)
+    edges, table, st, extra = build(inp, box, turn_lanes=a.turn_lanes)
     numbers = counts(table, inp["R"], edges)
     numbers["heuristics"] = extra["heuristics"]
     numbers["seconds"] = {"read": round(t_read, 1), **extra["seconds"]}

@@ -705,11 +705,11 @@ class City:
 class Wired(unittest.TestCase):
     """What `build` hands on, on a synthetic street read with three lanes where the maintainer's fact names two."""
 
-    def inputs(self, **more):
-        E = {"a": [0], "b": [1], "way": [77], "length": [100000], "xy": [[0, 0, 10000, 0]], "cls": [0], "oneway": [1], "lanes": [[2, 0]], "level": [0],
+    def inputs(self, counts=(3, 3, 3, 3), **more):
+        E = {"a": [0], "b": [1], "way": [77], "length": [100000], "xy": [[0, 0, 100000, 0]], "cls": [0], "oneway": [1], "lanes": [[2, 0]], "level": [0],
              "car": [1], "psv": [0], "bike": [0], "cyc": [[0, 0]], "contra": [0]}
         read = C.Read({"pictures": [{"n": 1, "line": [[0, 0], [100, 0]], "length": 100.0, "readers": 1, "rows":
-                                     [[y, [["drive", 1, 10 * i / 3 - 5, 10 * (i + 1) / 3 - 5, "paint", "asphalt"] for i in range(3)], 0.0] for y in (12.0, 36.0, 60.0, 84.0)]}]})
+                                     [[y, [["drive", 1, 10 * i / k - 5, 10 * (i + 1) / k - 5, "paint", "asphalt"] for i in range(k)], 0.0] for y, k in zip((12.0, 36.0, 60.0, 84.0), counts)]}]})
         return {"R": {"edges": E, "classes": ["secondary"], "junctions": []}, "G": {"edges": {"xy": []}}, "surface": City(), "survey": ([], []), "tags": {},
                "osm_areas": [], "tsk": None, "mk": None, "bus_stops": None, "paint": None, "read": read, "told": {}, **more}
 
@@ -723,6 +723,17 @@ class Wired(unittest.TestCase):
         lanes, heur = self.built(told={77: {1: 2}})
         self.assertEqual(lanes, {0, 1})
         self.assertGreater(heur["not divided as read: another count than the maintainer's"], 0)
+
+    def test_the_lanes_that_begin_before_a_junction_are_built_only_when_asked_for(self):
+        inp = self.inputs(counts=(2, 2, 3, 3))
+        E = inp["R"]["edges"]
+        for k in E:        # (a second edge on from the first: its end is no dead end)
+            E[k] = E[k] + ([1] if k == "a" else [2] if k == "b" else [[100000, 0, 100000, 0]] if k == "xy" else [78] if k == "way" else E[k])
+        for on in (False, True):
+            edges, _, _, extra = C.build(inp, log=lambda *_: None, turn_lanes=on)
+            part = [s for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive") and None in s[3]]
+            said = extra["heuristics"].get("edges read with lanes that begin before the junction, not built (--turn-lanes, #1508)", 0)
+            self.assertEqual((len(part), said), (1, 0) if on else (0, 1))
 
     def test_a_build_without_the_maintainer_s_facts_stops(self):
         with self.assertRaises(KeyError):
