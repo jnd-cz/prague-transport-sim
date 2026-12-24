@@ -58,11 +58,17 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   where it names one. Track the scheme does not name (depots, yards) has no section, as before. The other drawn
   tracks take its grass, setts and asphalt (`schemed`: the lidar's ballast, laid after the heights, still wins there).
 
+- **The orthophoto's readings** (#1114, the maintainer, 2026-12-24; tools/style_reading.py `settled`): ballast, grass and
+  setts read for sure, on whole pieces of track where none of the above has a section, so where the default panels lay.
+  They are laid once for the whole city (tools/edge_styles.py), after everything else, and a line takes them from
+  data/city.styles.json along its route (`with_photo`, `source: "photo"`). No hole is cut into them: they
+  end where the photo shows the surface change. They win over nothing: a fact or an answer given later takes their place.
+
 - **The exact pieces** (#1114; truth.json `trackPieces`, the answers to tools/style_pieces.py's cards): the style
   between two points, on each of the tracks it names (`ends`: that track's points, two or more), laid as marked over everything above (`exact`): a piece's ends are the style's real borders.
 
 `styles` is a list of {s0, s1, style, source, mark | stretch | card | hole}, by s0: `source` 'user', 'review', 'list',
-'survey', 'lidar', 'scheme', 'junction', 'hole' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
+'survey', 'lidar', 'scheme', 'junction', 'hole', 'photo' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
 `grassTrack.stretches`, `card` the review card's id. How high the rails stand over each style is a fact in truth.json (`railAboveDeck`), which the
 page reads with the sections. Where ground-level areas overlap at a point, the higher rank counts. The page picked the
 one whose surface lay nearest the lidar ground, then the rank (src/terrain.js DtmSurface._hitTri): on all five lines
@@ -754,6 +760,24 @@ def sections(data, truth, survey, opens=(), track="ours", scheme=None):
     return exact(sorted(secs + fill, key=lambda x: x["s0"]), data, truth)
 
 
+def with_photo(secs, data, root=ROOT):
+    """A line's sections with what the orthophoto's readings laid along its route in the city's styles
+    (data/city.styles.json, tools/edge_styles.py `lay_photo`, #1114), where the line has none. A line on no graph, or on
+    another than the city's styles, has none of them."""
+    route, p = data.get("route") or {}, Path(root) / "data" / "city.styles.json"
+    if not route.get("path") or not there(p, root):
+        return secs
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    if doc.get("graph") != route.get("graph"):
+        return secs
+    import edge_lists
+    out = list(secs)
+    for style in sorted({x[2] for v in doc["styles"] for x in v if x[3] == "photo"}):
+        runs = edge_lists.intervals(route["path"], [[x for x in v if x[3] == "photo" and x[2] == style] for v in doc["styles"]])
+        out += [{"s0": a, "s1": b, "style": style, "source": "photo"} for s0, s1 in runs for a, b in minus(s0, s1, secs) if b - a >= 1]
+    return sorted(out, key=lambda x: x["s0"])
+
+
 def exact(secs, data, truth):
     """The maintainer's exact pieces over the sections (truth.json `trackPieces`, tools/style_pieces.py, #1114;
     docs/decisions/2026-12-01-world-and-service.md, decision 1): the style between an answer's two points on the
@@ -1064,9 +1088,9 @@ def main():
     import open_track
     opens = open_track.found(data)
     scheme = Scheme.load(ROOT)
-    data["styles"] = sections(data, truth, survey, opens, scheme=scheme)
+    data["styles"] = with_photo(sections(data, truth, survey, opens, scheme=scheme), data)
     # (the other direction's track beside the route, by route s, where it differs from ours: #584)
-    back = sections(data, truth, survey, opens, "back", scheme) if len(data.get("pathBack") or []) > 1 else data["styles"]
+    back = with_photo(sections(data, truth, survey, opens, "back", scheme), data) if len(data.get("pathBack") or []) > 1 else data["styles"]
     if back != data["styles"]:
         data["stylesBack"] = back
     else:

@@ -4,6 +4,7 @@
     python -P -E tools/style_reading.py                      # the kept readings against the built styles, by class
     python -P -E tools/style_reading.py --pictures [--fetch] [--only 0-16]   # the sheets to read (in the heavy queue)
     python -P -E tools/style_reading.py --keep [--answers FOLDER]            # the readers' rows -> track-style-readings.json
+    python -P -E tools/style_reading.py --amend FILE         # later looks at single tracks into the kept readings
     python -P -E tools/style_reading.py --figures            # how well they read, from the files of the repository alone
     python -P -E tools/style_reading.py --osm                # ... and against OSM's surface tags of the tram ways
     python -P -E tools/style_reading.py --check 203,517      # rows with their reading and the built style beside them
@@ -26,7 +27,8 @@ says how the other track beside a stretch looks: {"strip": 12, "from": 3.0, "to"
 comes next, with how they stand to the maintainer's answers (`judged`): a third of the answers, by squares of SQUARE m,
 may teach the readers what a style looks like (`teaches`); the readings are judged on the rest. A reading is offered
 on a card as an answer only where BAR of all those read so, FEW at least, were that style, whatever is built there
-(`trusted`): what nobody looked at may be any of them. reports/review/track-style-calibration.json keeps what the
+(`trusted`): what nobody looked at may be any of them. The build itself lays the same readings, but only where nothing else than the
+default panels lies (`settled`, tools/edge_styles.py `lay_photo`; the maintainer, 2026-12-24). reports/review/track-style-calibration.json keeps what the
 figures come from: each answer with its reading, the rows a second reader read blind, the rows read again.
 """
 import argparse
@@ -469,6 +471,16 @@ class Reading:
         a, b, style, sure, why = min(self.runs[k], key=lambda r: max(r[0] - s, s - r[1], 0.0))   # (the first of two that meet at s)
         return (style, sure, why, off) if max(a - s, s - b) <= 0.6 else None
 
+    def at_twin(self, x, y, hx, hy):
+        """Whose reading holds at a place on a track: "own" (the strip's axis is this track), else how this track was seen
+        beside it: "same", "differs", "unseen"."""
+        got = self.seen.near(x, y, hx, hy)
+        if got is None:
+            return "unseen"
+        if abs(got[2]) <= OWN:
+            return "own"
+        return next((w for p, r, w in self.twins.get(got[0], ()) if p - 1.5 <= got[1] <= r + 1.5), "unseen")
+
     def twin(self, line, a, b):
         """How the other track looks beside a track from a to b m along it: "same", "differs", "unseen" (said so, or not
         looked at): the worst of what was said along it."""
@@ -685,6 +697,48 @@ KEPT = os.path.join("reports", "review", "track-style-readings.json")
 JUDGED = os.path.join("reports", "review", "track-style-calibration.json")
 
 
+ABOUT = ("What the track is laid in, read by eye (Claude) on IPR's leaf-off orthophoto (tools/style_reading.py, #1114): along each "
+         "strip [from, to, style, sure, why not seen] in metres. Readings, not facts: the build lays them only where nothing "
+         "but the default panels would lie, and only the trusted ones (`settled`).")
+
+
+def write_kept(body, root=ROOT):
+    head = json.dumps({k: v for k, v in body.items() if k != "strips"}, ensure_ascii=False, indent=1)[:-2]
+    with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
+        f.write(head + ',\n "strips": [\n' + ",\n".join("  " + json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in body["strips"]) + "\n ]\n}\n")
+
+
+def amend(looks, root=ROOT, log=print):
+    """Later looks at single tracks into the kept readings: each {"line": [[x, y], ...] (city metres), and "runs":
+    [[from, to, style, sure, why]] of a track in a strip's axis, taking the place of what was read there, or "other":
+    "same" | "differs" | "unseen" of a track beside a strip, looked at itself: how it is laid against what was read of the
+    strip's own track}. The strips under them are what was read before."""
+    reading, body = kept(root)
+    done = [0, 0]
+    for look in looks:
+        line = LineString(look["line"])
+        on = [(s, reading.seen.near(*q)) for s, *q in samples(line, 1.0)]
+        for a, b, *said in look.get("runs", ()):
+            by = {}
+            for s, g in on:
+                if g and abs(g[2]) <= OWN and a <= s <= b:
+                    by.setdefault(g[0], []).append(g[1])
+            for k, at in by.items():
+                runs, lo, hi = body["strips"][k]["runs"], round(min(at), 1), round(max(at), 1)
+                left = [[max(r[0], x), min(r[1], y), *r[2:]] for r in runs for x, y in ((-1e9, lo), (hi, 1e9)) if min(r[1], y) - max(r[0], x) > 0.05]
+                body["strips"][k]["runs"] = sorted(left + [[lo, hi, *said, *[""] * (3 - len(said))]])
+                done[0] += 1
+        by = {}
+        for s, g in on if look.get("other") else ():
+            if g and abs(g[2]) > OWN:
+                by.setdefault(g[0], []).append(g[1])
+        for k, at in by.items():
+            body["strips"][k]["twins"] = [[round(min(at), 1), round(max(at), 1), look["other"]], *body["strips"][k].get("twins", ())]
+            done[1] += 1
+    write_kept({**body, "about": ABOUT}, root)
+    log(f"{KEPT}: {done[0]} stretches read again, {done[1]} looks at the track beside a strip")
+
+
 def keep(answers=None, root=ROOT, out=OUT, log=print):
     """The readers' rows into reports/review/track-style-readings.json, judged by the maintainer's answers."""
     from geo import Frame
@@ -703,15 +757,12 @@ def keep(answers=None, root=ROOT, out=OUT, log=print):
     ev, noted = [e for e in ev if e["answer"] != "note" and not e.get("loose")], [e for e in ev if e["answer"] == "note" or e.get("loose")]
     lines = [s["line"] for s in d["strips"]]
     marks = judged(ev, Reading(lines, runs))
-    body = {"about": "What the track is laid in, read by eye (Claude) on IPR's leaf-off orthophoto (tools/style_reading.py, #1114): along each "
-                     "strip [from, to, style, sure, why not seen] in metres. Readings, not facts: the build does not use them.",
+    body = {"about": ABOUT,
             "flight": d["flight"], "flown": FLOWN.get(d["flight"], ""), "agreement": tally(marks),
             "strips": [{"tier": s["tier"], "line": [[round(x, 1), round(y, 1)] for x, y in s["line"].simplify(0.05).coords],
                         "length": round(s["line"].length, 1), "runs": runs[k],
                         **({"twins": twins[k]} if k in twins else {})} for k, s in enumerate(d["strips"]) if k in runs]}
-    head = json.dumps({k: v for k, v in body.items() if k != "strips"}, ensure_ascii=False, indent=1)[:-2]
-    with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
-        f.write(head + ',\n "strips": [\n' + ",\n".join("  " + json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in body["strips"]) + "\n ]\n}\n")
+    write_kept(body, root)
     was = {m["id"]: m for m in judged(ev, Reading(lines, on_strips(first, d)))}
     places = {e["id"]: [round(float(v), 5) for v in F.ll(*e["line"].interpolate(0.5, normalized=True).coords[0])] for e in ev}
     cal = {"about": "What the figures of tools/style_reading.py come from (`--figures`, #1114): every answer of the maintainer that names what a "
@@ -748,6 +799,88 @@ def kept(root=ROOT):
         runs[k] = [[a * z, b * z, *q] for a, b, *q in s["runs"]]
         twins[k] = [[a * z, b * z, w] for a, b, w in s.get("twins", ())]
     return Reading(lines, runs, twins), body
+
+
+OWN = 1.5        # m: a track this near a strip's axis is the one that was read; one farther beside it is another track
+SOURCE = "photo"   # what the styles' file calls a section laid by a reading (data/city.styles.json)
+
+
+def seen_on(line, a, b, reading):
+    """Whether what was read from a to b m along a track is of that track: it lies in the axis of the strips that were
+    read there, or whoever looked at the other track beside them saw it laid the same (all but NEAR m of it)."""
+    said = [reading.at_twin(*q) for s, *q in samples(line, 1.0) if a <= s <= b]
+    no = sum(w not in ("own", "same") for w in said)
+    return "differs" not in said and no <= NEAR and no < len(said) / 2
+
+
+def to_lay(p, reading, table):
+    """What a reading lays of a piece the default laid, along each of its tracks: [[(from, to, style), ...], ...] in
+    metres; what was not read of that track itself (`seen_on`) is left out, None where nothing remains. Each track is read by its own place
+    (the two of a piece need not end side by side), a style as far as it was read itself (`cores`), and to the track's
+    end where it was read to within NEAR m of it."""
+    out = []
+    for t in p["tracks"]:
+        rs = []
+        for a, b, style, sure in cores(reading.along(t)):
+            if style and against(p["style"], (a, b, style, sure)) and trusted(table, style, sure) and seen_on(t, a, b, reading):
+                rs.append((0.0 if a < NEAR else a, t.length if t.length - b < NEAR else b, style))
+        out.append(rs)
+    return out if any(out) else None
+
+
+def settled(T, styles, truth, root=ROOT, frame=None, log=print):
+    """The pieces of track only the default laid (`panels` where no fact, source or rule says) that the readings settle
+    (the maintainer, 2026-12-24, #1114): [(piece, its comparison, `to_lay`)]. What a card would offer "as read"
+    (tools/style_pieces.py `group`: every style read against the built one read for sure and trusted, the other track of
+    a double track seen the same, nothing against an answer of the maintainer) on a piece of MIN_CARD m and more, no metre of
+    which anything but the default laid; and not where only the track beside it was looked at (`seen_on`)."""
+    got = kept(root)
+    if got is None:
+        return []
+    if frame is None:
+        from geo import Frame
+        frame = Frame()
+    reading, table = got[0], got[1]["agreement"]
+    ps = [p for p in SP.pieces(T, styles) if p["length"] >= SP.MIN_CARD and set(p["by"]) == {"default"}]
+    ev, out, beside = evidence(T, truth, frame, root, notes=True), [], []
+    for p, c in zip(ps, compared(ps, reading)):
+        if SP.group(p, c, table, SP.answers_at(p, ev, c)) != "offered":
+            continue
+        lay = to_lay(p, reading, table)
+        (beside if lay is None else out).append((p, c, lay))
+    log(f"  read on the orthophoto: {len(out)} of {len(ps)} pieces only the default laid"
+        + (f"; {len(beside)} more only on the track beside them, left as they are" if beside else ""))
+    return out
+
+
+def on_edges(T, found, styles):
+    """The settled pieces as sections {edge: [[from, to, style, SOURCE], ...]} in metres from its first node, only where
+    the edge has no section."""
+    out = {}
+    for p, _, lay in found:
+        for line, parts, runs in zip(p["tracks"], p["parts"], lay):
+            z, at = line.length / sum(abs(b - a) for _, a, b in parts), 0.0
+            for e, a, b in parts:
+                n = abs(b - a) * z
+                for s0, s1, style in runs:
+                    u, v = max(s0, at), min(s1, at + n)
+                    if v - u <= 0.05:
+                        continue
+                    lo, hi = sorted(a + (b - a) * (s - at) / n for s in (u, v))
+                    for x0, x1 in free(lo, hi, styles[e]):
+                        out.setdefault(e, []).append([round(x0, 1), round(x1, 1), style, SOURCE])
+                at += n
+    return out
+
+
+def free(lo, hi, secs, least=0.5):
+    """What of [lo, hi] no section covers, `least` m and more."""
+    out, at = [], lo
+    for a, b, *_ in sorted(secs):
+        if a - at >= least and at < hi:
+            out.append((at, min(a, hi)))
+        at = max(at, b)
+    return out + ([(at, hi)] if hi - at >= least else [])
 
 
 def calibration(marks, log=print):
@@ -959,6 +1092,7 @@ def main():
     ap.add_argument("--only", type=numbers, help="sheets, as 0-40,55")
     ap.add_argument("--fetch", action="store_true", help="ask IPR for the tiles the cache has not")
     ap.add_argument("--keep", action="store_true", help="the readers' rows into " + KEPT.replace(os.sep, "/"))
+    ap.add_argument("--amend", metavar="FILE", help="later looks at single tracks (JSON lines, `amend`) into the kept readings")
     ap.add_argument("--answers", help="a folder of review stores, for answers data/truth.json does not hold")
     ap.add_argument("--figures", action="store_true", help="how well the readings read, from the repository's files")
     ap.add_argument("--osm", action="store_true", help="the kept readings against OSM's surface tags")
@@ -969,6 +1103,9 @@ def main():
         pictures(a.only, a.fetch)
     elif a.keep:
         keep(a.answers)
+    elif a.amend:
+        with open(a.amend, encoding="utf-8") as f:
+            amend([json.loads(q) for q in f if q.strip()])
     elif a.figures:
         figures()
     elif a.check:

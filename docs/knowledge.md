@@ -2432,6 +2432,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     squares that may have taught the readers), and two blind readings agree within 0.3 m on nine in ten of the borders
     both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes of surface
     4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
+  - **The build lays what is read only where nothing but the default panels lies** (the maintainer, 2026-12-24;
+    `tools/style_reading.py` `settled`, `photo` in `data/city.styles.json`): ballast, grass and setts read for sure, on
+    whole pieces of 10 m and more, and on a track beside the one read only where it was looked at itself. 51 pieces,
+    4.1 km of track (ballast 3.0, setts 1.0, grass 0.06). Read again blind on every one of their tracks (2026-12-24),
+    the readable metres agreed on 99 %. The one place that did not, 39 m at Belárie (50.0127 N 14.4018 E), was a
+    building site on the day of the flight: **a photo shows a day**, and fresh gravel or bare sleepers in a slab are works.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure

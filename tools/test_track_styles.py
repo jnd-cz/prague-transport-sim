@@ -342,6 +342,27 @@ class Exact(unittest.TestCase):
         self.assertEqual([spans_of([x])[0] for x in T.sections(data, truth, None) if x["source"] == "piece"], [(400, 420, "setts")])
 
 
+class Photo(unittest.TestCase):
+    """#1114: what the orthophoto's readings laid on the city's edges, along a line's route."""
+
+    def test_a_line_takes_it_where_it_has_no_section(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        doc = {"graph": "g1", "styles": [[[0.0, 50.0, "ballast", "photo"], [60.0, 100.0, "grass", "survey"]], [[20.0, 80.0, "ballast", "photo"]]]}
+        data = {"route": {"graph": "g1", "path": [[0, 1, 0.0, 100.0, 0.0, 100.0], [1, -1, 100.0, 0.0, 100.0, 200.0]]}}
+        secs = [{"s0": 30.0, "s1": 40.0, "style": "embedded", "source": "junction"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(T.with_photo(secs, data, tmp), secs)     # (no city styles yet)
+            (Path(tmp) / "data").mkdir()
+            (Path(tmp) / "data" / "city.styles.json").write_text(json.dumps(doc), encoding="utf-8")
+            got = T.with_photo(secs, data, tmp)
+            self.assertEqual([(*spans_of([x])[0], x["source"]) for x in got],
+                             [(0, 30, "ballast", "photo"), (30, 40, "embedded", "junction"), (40, 50, "ballast", "photo"), (120, 180, "ballast", "photo")])
+            self.assertEqual(T.with_photo(secs, {"route": {**data["route"], "graph": "g0"}}, tmp), secs)
+            self.assertEqual(T.with_photo(secs, {}, tmp), secs)
+
+
 def styled(style, **extra):
     """A 600 m straight route, one mark of `style` over all of it, and what crosses it."""
     data = {"line": "x", "path": [[0.0, 0.0], [600.0, 0.0]], "stops": [{"name": "A", "s": 0.0}, {"name": "B", "s": 600.0}], **extra}

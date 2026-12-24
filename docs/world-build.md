@@ -369,6 +369,10 @@ graph 0ffcad51, 2,404 edges:
   have its pad: line 23 at s 787-803, line 22 at s 4251-4265), the city's survey against the line's (line 9 at s
   8683-8706, line 17 at s 16426-16445), and the ends of the lidar's ballast runs, read every 2 m from a path's start
   and so up to 2 m apart.
+- After every edge has its sections, the pieces of track that only the default panels lay take what was read on the
+  orthophoto, where such readings are trusted (`lay_photo`, source `photo`, #1114; `tools/style_reading.py` `settled`,
+  half a minute): a piece runs over many edges, so this is one pass over the city, and a line's `track_styles` copies it from
+  this file along its route (`with_photo`). `--check` leaves it out on both sides.
 - The rails' lift over the bed, in the same file, is one field over the graph (`tools/edge_lift.py`: the offset
   blended by the distance along the tracks to the lifted bed's nearest end), not each edge's own reading: read edge by
   edge the bed stepped by over 10 mm at 46 of the graph's 2,799 passes between edges (110 mm where two ballast tracks
