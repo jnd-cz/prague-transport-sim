@@ -86,10 +86,17 @@ class Frame(unittest.TestCase):
 
             def download(self, i, j):
                 asked.append((i, j))
-                return True
+                return self.gives
+
+            def path(self, i, j):
+                return __file__
+
+            gives = True
         plan = {"pictures": [{"n": 1, "at": [100.0, 100.0], "heading": [1.0, 0.0]}]}     # (it lies on a corner of four tiles)
         self.assertEqual(S.tiles(plan, photo=Photo(), log=lambda *_: None), 0)
         self.assertEqual(sorted(asked), [(0, 1), (1, 0), (1, 1)])
+        Photo.gives = False       # (one that is not given ends it)
+        self.assertEqual((S.tiles(plan, photo=Photo(), log=lambda *_: None), len(asked)), (3, 4))
 
 
 class Rules(unittest.TestCase):

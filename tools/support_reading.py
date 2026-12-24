@@ -448,7 +448,8 @@ def over(view, d, supports):
 
 
 def tiles(plan, only=None, flight="leafoff", log=print, photo=None):
-    """The photo's tiles the pictures need and the cache lacks, asked for."""
+    """The photo's tiles the pictures need and the cache lacks, asked for one by one until all are here or one is not given. Nothing but
+    the fetch: next to no computing, so it needs no turn in the heavy queue."""
     import lane_marks
     photo, need = photo or lane_marks.Photo(flight, log=log), {}
     for p in plan["pictures"]:
@@ -458,9 +459,21 @@ def tiles(plan, only=None, flight="leafoff", log=print, photo=None):
             x0, x1, y0, y1 = (math.floor(f(q[k] for q in c) / lane_marks.TILE) for k in (0, 1) for f in (min, max))
             need.update({(i, j): 1 for i in range(x0, x1 + 1) for j in range(y0, y1 + 1)})
     lack = [q for q in need if not photo.has(*q)]
-    failed = sum(not photo.download(*q) for q in lack)
-    log(f"{len(need)} tiles of {flight}, {len(lack)} asked for, {failed} not given")
-    return failed
+    log(f"{len(need)} tiles of {flight}, {len(lack)} to ask for")
+    size = 0
+    for i, q in enumerate(lack):
+        try:
+            given = photo.download(*q)
+        except lane_marks.Refused as err:
+            log(f"refused: {err}")
+            given = False
+        if not given:
+            log(f"stopped at tile {q}: {len(lack) - i} still lacking")
+            return len(lack) - i
+        size += os.path.getsize(photo.path(*q))
+        if (i + 1) % 100 == 0 or i + 1 == len(lack):
+            log(f"{i + 1} of {len(lack)}, {size / 1e6:.0f} MB")
+    return 0
 
 
 def pictures_august(plan, only=None, out=OUT, fetch=False, log=print, photo=None):
