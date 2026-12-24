@@ -4,6 +4,7 @@
 // modules shown.
 import * as THREE from 'three';
 import * as H from '/src/historicTrams.js';
+import * as M from '/docs/research/museum-trams/models.js';
 import { gearProblems, placeUnit, restPoints } from '/src/articulated.js';
 import { TrackGraph } from '/src/trackGraph.js';
 
@@ -101,6 +102,12 @@ export async function measure(copy = '') {
   }
   return { cars: m.CARS, types: m.TYPES, shapes: out, overlap: m.OVERLAP };
 }
+// the cars of docs/research/museum-trams: each one's meshes, and its drawing, year, width and length over the couplers
+// (or its ploughs)
+export const museum = () => Object.fromEntries(Object.entries(M.CARS).map(([id, c]) => {
+  const { body, glass } = M.shape(id);
+  return [id, { inv: c.inv, year: c.year, width: 2 * c.x, length: 2 * (c.coupler?.z ?? c.plough?.z[1] ?? c.nose ?? c.ends), body: one(body), glass: glass && one(glass) }];
+}));
 // the collector at each wire height: [the wire, collectorTop, the strips' top as their bars lie]
 export function collector(id, wires) {
   const car = H.makeCar(id), M = new THREE.Matrix4(), out = wires.map((w) => {
@@ -202,9 +209,15 @@ export async function viewer() {
   const bar = document.createElement('div'), pick = document.createElement('select'), night = document.createElement('input'), far = document.createElement('input'), note = document.createElement('span');
   bar.style.cssText = 'position:fixed;left:8px;top:8px;background:#fffd;padding:6px;font:13px sans-serif'; night.type = far.type = 'checkbox';
   for (const k of Object.keys(SHEETS)) pick.append(new Option(SHEETS[k].title, k));
+  for (const [k, c] of Object.entries(M.CARS)) pick.append(new Option(`${c.city}: ${c.name} (${c.year})`, k));
   bar.append(pick, ' ', night, 'night ', far, 'far level ', note); document.body.append(bar);
   let s, cars = [], az = -0.6, el = 0.12, d = 16;
-  const make = () => { for (const c of cars) H.disposeCar(c); s = scene(night.checked); cars = stand(SHEETS[pick.value].ids, night.checked); for (const c of cars) H.detailCar(c, far.checked ? 1 : 100); s.add(...cars); };
+  const make = () => {
+    for (const c of cars) if (c.userData.id) H.disposeCar(c);
+    s = scene(night.checked);
+    if (!SHEETS[pick.value]) { cars = [M.makeCar(pick.value)]; s.add(...cars); return; }
+    cars = stand(SHEETS[pick.value].ids, night.checked); for (const c of cars) H.detailCar(c, far.checked ? 1 : 100); s.add(...cars);
+  };
   for (const o of [pick, night, far]) o.onchange = make; make();
   renderer.domElement.onpointermove = (e) => { if (e.buttons) { az -= e.movementX / 200; el = Math.max(-0.05, Math.min(1.5, el + e.movementY / 200)); } };
   renderer.domElement.onwheel = (e) => { d = Math.max(3, Math.min(150, d * (e.deltaY > 0 ? 1.1 : 0.9))); };

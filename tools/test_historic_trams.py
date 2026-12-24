@@ -10,6 +10,8 @@ src/articulated.js, both axles on the track of a straight and of the network's t
 through the five tightest curves of the city's graph both ways (data/city.curvature.json, those of one long edge): the
 bodies apart, the drawbars' length kept, each axle on the track. The switch's show (src/historicShow.js) on the city's
 data: 349's front at its stop, each stop of the pair's served, the run done, its speed, its draws near and far.
+The cars of docs/research/museum-trams, which the game does not load: no face without area or against its normal, the
+width and the length of their figures, a budget of triangles, and the tables of that folder's README against them.
 """
 import faulthandler
 import json
@@ -27,6 +29,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\d+)\.(\w+)` \| `([^`]+)` \|", re.M)
 # near and far triangles and draw calls at most: a car that grows past its budget is a decision, not a slip
 BUDGET = {"motor": (5600, 300, 5), "trailer": (2600, 200, 5)}
+# a row of the museum cars' README: its id, its year, its drawing
+MUSEUM = re.compile(r"^\| `([a-z0-9-]+)` [^|]*\| ([^|]+) \| \[(\d{5})\]\(https://sbirkytmb\.museion\.cz/\?kolekce=150533260&id=(\d+)\) \|", re.M)
+MUSEUM_MOST = 5600  # triangles
 SEEN = 0.002      # of a car's pixels that may show a face's back: the seams' own
 WINDOW = 5.0      # m of the curvature's mean
 PAIR = ["2272", "1419"]
@@ -67,7 +72,7 @@ def main():
         m, again, bad = call("measure"), call("measure", "copy"), call("problems")
         lengths = {i: c["length"] for i, c in m["cars"].items()}
         curves = tightest(sum(lengths[i] for i in PAIR) + 5)
-        show = call("show")
+        show, museum = call("show"), call("museum")
         pair = call("through", PAIR, [e for e, _ in curves])
         radius = curves[0][1]
         on = {i: (call("onCurve", i, 0), call("onCurve", i, radius)) for i in m["cars"]}
@@ -123,6 +128,21 @@ def main():
     check(show["gap"] > 2.6 and show["z"] < 0.1, f"the show: the pair {show['gap']:.2f} m past 349, {show['z']:.2f} m off the rail")
     check(show["near"]["draws"] <= 15 and show["far"]["draws"] == 3, f"the show: draws {show['near']} near, {show['far']} far")
 
+    rows = MUSEUM.findall((ROOT / "docs/research/museum-trams/README.md").read_text(encoding="utf-8"))
+    listed = {i: (year, inv) for i, year, inv, _ in rows}
+    check(len(rows) == len(listed) == len({x for *_, x in rows}), "the museum cars' README: a car or a drawing's link stands twice")
+    check(listed == {i: (c["year"], c["inv"]) for i, c in museum.items()}, f"the museum cars' README and cars.js: {sorted(set(listed.items()) ^ {(i, (c['year'], c['inv'])) for i, c in museum.items()})}")
+    for i, c in museum.items():
+        for g in (c["body"], c["glass"]):
+            check(not g or g["finite"] and not g["bad"] and not g["flipped"], f"museum {i}: {g and (g['finite'], g['bad'], g['flipped'])}")
+        a, b = c["body"]["min"], c["body"]["max"]
+        # (steps, mouldings and running boards stand past the walls, a transformer's beams further)
+        check(-0.02 <= (b[0] - a[0]) - c["width"] <= (0.66 if i == "praha-transformatorovy" else 0.52), f"museum {i}: {b[0] - a[0]:.2f} m wide, its figure {c['width']:.2f}")
+        check(abs((b[2] - a[2]) - c["length"]) < 0.45, f"museum {i}: {b[2] - a[2]:.2f} m long, its figure {c['length']:.2f}")
+        check(-0.05 <= a[1] <= 0.06, f"museum {i}: its lowest point {a[1]:.3f} m over the rail")
+        check(c["body"]["triangles"] + (c["glass"]["triangles"] if c["glass"] else 0) <= MUSEUM_MOST, f"museum {i}: {c['body']['triangles']} triangles")
+
+    print(f"museum: {len(museum)} cars, {min(c['body']['triangles'] for c in museum.values()):.0f} to {max(c['body']['triangles'] for c in museum.values()):.0f} triangles")
     print("the show:", json.dumps({k: show[k] for k in ("time", "near", "far", "gap")}))
     for i, s in m["shapes"].items():
         print(f"{i}: near {s['car']['triangles']:.0f} triangles in {s['car']['draws']} draws, far {s['far']['triangles']:.0f} in 1")

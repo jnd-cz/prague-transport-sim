@@ -4,7 +4,8 @@
     python -P -E tools/historic_trams.py --out reports/1519/sheets        # every sheet as a JPEG
     python -P -E tools/historic_trams.py --out reports/1519/sheets pair   # this one alone
     python -P -E tools/historic_trams.py --table                          # triangles, draw calls, bytes, sizes, ms
-    python -P -E tools/historic_trams.py --serve                          # the viewer page, on a free port
+    python -P -E tools/historic_trams.py --serve                          # the viewer page, on a free port; the cars of
+                                                                          # docs/research/museum-trams stand in its list too
 
 The page is tools/bench/historic_trams.js: src/historicTrams.js with the game's import map, no line, no city. Its own
 server on a free port; pictures by tools/gpu.py's browser, so run them through tools/heavy.py beside other jobs.

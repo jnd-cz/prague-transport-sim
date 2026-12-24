@@ -13,9 +13,12 @@ Each value says whose it is.
 
 ## The type drawings
 
-The Technical Museum in Brno has 1,027 drawings of Prague's trams online as large scans, from the works and from the Electric
-Company ([Výkresy MHD](https://sbirkytmb.museion.cz/?kolekce=150533260), read on 2026-12-24). They carry the museum's
-watermark, and reproducing them needs its consent. So none is kept here: only figures written on them are used.
+The Technical Museum in Brno has 1,027 drawings of trams online as large scans, nearly all of Prague's cars, from the works
+and from the Electric Company ([Výkresy MHD](https://sbirkytmb.museion.cz/?kolekce=150533260), read on 2026-12-24). They
+carry the museum's watermark, and reproducing them needs its consent. So none is kept here: only figures written on them are used.
+
+57 other cars are modelled from these drawings, for a museum in the game (#1530): 47 of Prague's, one of Brno's, nine of other
+places. The game does not load them. [museum-trams](museum-trams/README.md) lists them by city.
 
 | Drawing | Shows | Figures read on it, mm |
 |---|---|---|
@@ -147,9 +150,9 @@ cars and are bogie cars: types for the other trams' models, not for this module.
 
 | | Near: triangles, draw calls | Far (under 12 px a metre) | Shapes made in |
 |---|---|---|---|
-| 349 | 5,210 in 5 | 240 in 1 | |
-| 2272 | 4,242 in 5 | 240 in 1 | |
-| 1419 | 2,180 in 5 | 144 in 1 | |
+| 349 | 5,210 in 5 | 240 in 1 | 1.5 ms |
+| 2272 | 4,242 in 5 | 240 in 1 | 1.1 ms |
+| 1419 | 2,180 in 5 | 144 in 1 | 0.8 ms |
 
 - A car is a body with a colour at each vertex, its glass, its lamps, a small sheet of lettering and the bars that move: the
   collector, which stands at the wire's height, and the coupled drawbars. Both ends are alike, built once and turned round.
@@ -160,6 +163,9 @@ cars and are bogie cars: types for the other trams' models, not for this module.
   that are not alike. Through the five tightest curves of the city's graph (19.3 to 19.8 m of
   radius) the bodies of 2272 and 1419 stay 0.55 m apart at least, and a drawbar turns up to 46° against its car as the
   pair enters or leaves a curve.
+- **In the city**, behind `?historic=1` (`src/historicShow.js`): all three cars near add 15 draw calls and 11,632 triangles
+  (211 to 226 calls, 543,791 to 555,423 triangles at Královský letohrádek), from afar 3 calls and 636 triangles. They are made
+  one a turn of the page's loop. Posing them takes 0.2 ms a frame (41 ms over 226 frames).
 - **By night** the saloon's windows and the signs light up. The game has no night: only the tool's sheets and
   `?historic=night` show it.
 
@@ -171,7 +177,7 @@ Not built. Estimates are of work, in sessions of an agent, with what was found i
 |---|---|---|---|
 | Trips | `src/gtfsRuns.js` cuts the day's vehicle runs from the pinned feed; the graph covers every stop of 42 | a small timetable of our own: 17 rides of 42 a day and the days of 41, written as trips with their stops, source and validity in `data/truth.json`; the run cutter must take trips from two sources | 1–2 |
 | The way | shapes are matched for the feed's trips (`tools/graph_routes.py`) | the loop of 42 matched from its stop list, its turning at Dlabačov | 1 |
-| The type | #1520 gives the timetable's low-floor trams their types by line and depot, one geometry a type posed by bones | 42 drawn with 2272 + 1419, 349, 412 + 723 or the K2 in turn; the cars' length in the followers' gaps and the stops' places | under 1 on top of that work |
+| The type | #1520 gives the timetable's low-floor trams their types by line and depot, one geometry a type posed by bones; it has no hook yet for a geometry built elsewhere, a car without a collector or a set of unlike cars | 42 drawn with 2272 + 1419, 349, 412 + 723 or the K2 in turn; the cars' length in the followers' gaps and the stops' places | under 1 on top of that work |
 | Speed | the other trams drive between their times at up to 50 km/h and 1.0 m/s² (`src/cityRuns.js` VMAX, ACC) | both by type. A photo caption gives 35 km/h for 2222; DPP's rule book states no limit for historic cars. About 0.5 m/s² is an estimate | 1, with the traffic checks before and after |
 | Stops | trams stand 20 s and open their doors | longer stands (boarding by steps, a conductor), no doors to animate on these models | under 1 |
 | Checks | city drives by seed on five routes | the trams behind a slow car: how late lines 22 and 23 run. On the real street they share its track too | 1, a night's runs |

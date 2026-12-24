@@ -52,6 +52,7 @@ export const TYPES = Object.fromEntries(IDS.map((id) => {
     sections: [{ from: gap, to: c.length - gap, bogies: [-1, 1].map((d) => ({ at: m + d * c.wheelbase / 2, turn: 'fixed', wheelbase: AXLE_READ })) }] }];
 }));
 
+export { axle, band, grown, ledge, outline, rect, round, sheet, strip, wall }; // (docs/research/museum-trams builds its cars with them too)
 // ---- drawing on walls. A wall runs from R to L, [x, z] each, right to left as seen from outside
 function wall(R, L) {
   const l = Math.hypot(L[0] - R[0], L[1] - R[1]), r = [(R[0] - L[0]) / l, (R[1] - L[1]) / l], n = [-r[1], r[0]];
