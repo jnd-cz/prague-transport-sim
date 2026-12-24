@@ -195,7 +195,8 @@ class HeightGuard:
                                           style_sources=candidate.get('style_sources',[]))
             return out
 
-        # The current DI height is used as supplied. Archive/deck disagreements remain visible,
+        # The current DI height is used as supplied (but for the lone vertices tools/height_vertices.py leaves out before
+        # this, #1510). Archive/deck disagreements remain visible,
         # but neither the archive nor the optional review file substitutes a different DI value.
         usable_archived = [c for c in archived if 'excluded' not in c]
         spans = self.spans.at(identity,x,y,usable_archived)
