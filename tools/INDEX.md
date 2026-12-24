@@ -201,6 +201,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `stop_platform.py` (-P -E): A stop's platform as the game reads it, for any track and direction (#1058): its widths, whether the survey draws
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#7… · docs/world-build.md › Tiles and survey
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
+- `street_corridors.py` (-P -E): The streets between the read junctions beyond the tram streets (#1541, part of #556): their sections for tools/street_reading…
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
 - `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2,… · docs/world-build.md › The city's steps
