@@ -108,6 +108,7 @@ RAW = {
     "ortho": (True, "CC BY 4.0 open data"),
     "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "street-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -170,6 +171,9 @@ SOURCES = {
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
+    "streets-read": Source("the tram streets' strips and marks, read from IPR Praha's leaf-off orthophoto (tools/street_reading.py)",
+                           "street-reading", f"Streets read (orthophoto): {IPR}",
+                           "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12-23", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),
@@ -193,9 +197,9 @@ SOURCES = {
 LAYERS = {
     "terrain": ("ipr-dtm", "dmr5g", "coarse"),
     "streets": ("zps", "dtmp", "osm"),  # areas and kerbs; OSM: road centre lines with widths
-    # where a lane's edges lie (tools/carriageway.py): on the photo's painted lines, by the rules between the
-    # survey's kerbs, about OSM's line
-    "lanes": ("paint", "zps", "osm"),
+    # where a lane's edges lie (tools/carriageway.py): as the street's picture was read (#556), on the photo's painted
+    # lines, by the rules between the survey's kerbs, about OSM's line
+    "lanes": ("streets-read", "paint", "zps", "osm"),
     "tracks": ("ortho", "dtm-di", "dtmp-tracks", "osm"),  # centrelines (#20); the orthophoto only where the maintainer took
                                                           # it (truth.json photoTracks, #204); OSM reviewed gaps only
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
@@ -222,7 +226,7 @@ LAYERS = {
     "crossings": ("osm",),  # where roads and paths cross the tracks (#24)
     "areas": ("osm",),  # water, green, landuse
     # the carriageway's division (#556, tools/carriageway.py): where cars park at the kerb, and the class that caps a lane
-    "parking": ("zps", "tsk-parking", "osm", "rule:parking"),
+    "parking": ("streets-read", "zps", "tsk-parking", "osm", "rule:parking"),
     "roadclass": ("tsk-streets", "osm"),
 }
 

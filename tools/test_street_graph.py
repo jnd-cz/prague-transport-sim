@@ -81,6 +81,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(sg.road_bike({"highway": "secondary"}), (1, [0, 0], 0))
         self.assertEqual(sg.road_bike({"highway": "secondary", "cycleway:right": "lane"}), (1, [1, 0], 0))
         self.assertEqual(sg.road_bike({"highway": "primary", "cycleway:both": "share_busway"}), (1, [3, 3], 0))
+        self.assertEqual(sg.road_bike({"highway": "tertiary", "cycleway:right": "soft_lane"}), (1, [6, 0], 0))
         # (a one-way street open to bikes both ways, its contraflow lane on the left; and against the way's own run)
         self.assertEqual(sg.road_bike({"highway": "residential", "oneway": "yes", "oneway:bicycle": "no",
                                        "cycleway:left": "lane"}), (1, [0, 1], 1))

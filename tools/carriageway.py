@@ -40,7 +40,9 @@ division and its numbers), on our data and along the street, not at one cut:
 4. **The tram space**: each of the track graph's axes in the share, not on a separate bed, ± TRAM_HALF m (data/truth.json
    `carriageway.tramHalf`, the maintainer's word); spaces under MIN_LANE m apart are one. A two-way edge's directions
    part at its middle.
-5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane) CYCLE m at their direction's kerb.
+5. **Cycle lanes** (the roads file's `cyc`: a painted lane, a contraflow lane, a dashed strip cars may run over) CYCLE m
+   at their direction's kerb. The dashed strip (OSM's `soft_lane`) stands where a full one has no room: it is made where
+   each car lane beside it keeps SOFT_LANE m, and takes no lane away.
 6. **Driving lanes** per direction: OSM's count (one where it tags none), at most as many as fit beside the tram space
    at MIN_LANE m (one, narrow, from BESIDE_MIN m); a two-way carriageway with under SINGLE m to drive on and no track is one lane used both ways
    (direction 0); what does not fit drives on the rails (one lane a direction; the rest is counted as dropped). An
@@ -48,6 +50,10 @@ division and its numbers), on our data and along the street, not at one cut:
    at most the class's cap (`cap`: 3.75 m on TSK's MK I, a motorway or a trunk; 4.5 m on residential, unclassified
    and service roads; else 4 m); what is left, from SHOULDER m, is a shoulder at the kerb. Bus lanes: OSM's
    `bus:lanes` / `psv:lanes` where `designated`, `busway:<side>=lane`, a busway.
+   **A street that was read** (`Read`, raw/street-reading/readings.json.gz: the tram routes' streets, tools/street_reading.py)
+   is divided as read, whatever the rules above say, within the station's share and with OSM's direction on a one-way street
+   (`as_read` has where a reading does not hold and `along_read` what an edge makes of its stations' readings: one count of
+   lanes along it, or, with --turn-lanes, one more count where lanes begin before its junction, `pocket`; the counts say how often each). Two readers who differ in the lanes leave the rules'.
    **The tram's kind** at a station: `bed` (a separate bed beside the carriageway), `reserved` (every lane fits beside
    the space), `shared` (a lane on the rails), else none.
 7. **Along the edge**: a direction's lane is on the rails or beside them as most of the stations round it
@@ -72,7 +78,8 @@ shoulders the side: -1 left, 1 right, 0 inside), [left edge cm a station], [righ
 parking strip's source a station (a digit of `sources`, `-` none), a driving lane's `1` where it is on the rails and a
 bus lane's `t` where taxis may use it; a parking strip has a seventh, its orientation a station (p parallel, a angled,
 r perpendicular: TSK states none, so its sections' is orient_tsk's from their depth and length per stall); a strip
-absent at a station has null there.
+absent at a station has null there. An edge with a station divided as read has `read`, a digit a station: 2 as its picture
+was read, 1 so with half the weight (a guessed edge, deep shade, a very wide lane), 0 by the rules.
 
 **The calibration** (--sample; AGENTS.md: calibrate before it holds): stations in classes by the rule that decided them
 (the tram's kind, the parking's source, how the lanes fit), tools/review_rule.py's sample of each drawn on the city's
@@ -128,6 +135,7 @@ BESIDE_MIN = 2.0    # m beside the tram's space: one lane fits there, narrow (th
 RIDE_ROUND = 3      # stations either way whose lanes say whether a station's are on the rails
 SHOULDER = 1.0      # m: what is left beside the lanes is a shoulder from this (rules.md 7)
 CYCLE = 1.5         # m: a painted cycle lane (rules.md 3)
+SOFT_LANE = 2.2     # m: the narrowest car lane beside a dashed cycle strip (2.35 and 2.65 m read on the orthophoto, #556)
 PARK_MIN = 1.0      # m: a parking strip narrower than this in the carriageway is cars on the kerb: no strip
 BAY = 3.0           # m: a bus bay's strip at its kerb (a bus is 2.55 m wide; Ohrada's bay is 3.4 m on the photo)
 BAY_ROOM = 2.5      # m left beside the lanes at their widest: from this a bus stop's kerb has a bay
@@ -173,8 +181,9 @@ ARROWS_READ = False  # the reading's arrows are not used: tools/lane_marks.py's 
                      # sample of 12 stations on the photo, 2026-12-12: 2 of 10 were a symbol of paint, the rest pale
                      # cars, a lorry, hatching's bars, a lamp's light; 2 of a station's 3 arrows not found)
 KINDS = ("drive", "bus", "cycle", "parking", "shoulder", "tram", "median")
-SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate", "bus stop")
+SOURCES = ("survey", "tsk", "osm area", "osm tag", "estimate", "bus stop", "read")
 BAY_SRC = SOURCES.index("bus stop")
+READ_SRC = SOURCES.index("read")
 TRAM = ("none", "bed", "reserved", "shared")
 # a parking strip's orientation (its letter in the file); a strip's `extra` in the division is source + 10 * orientation
 ORIENT = ("unknown", "parallel", "angled", "perpendicular")
@@ -339,21 +348,27 @@ def divide(lo, hi, tracks, oneway, lanes, widest, park=((0.0, None), (0.0, None)
             kind, c_side = 5, -d
         else:
             c_side = d
-        if kind in (1, 5) and bands:
+        soft = {}   # the band a dashed strip was cut from -> the car lanes it keeps
+        if kind in (1, 5, 6) and bands:
             bnd = bands[-1] if c_side > 0 else bands[0]
             at_kerb = (bnd[1] >= b0 - 0.05 and kerb[1]) if c_side > 0 else (bnd[0] <= a0 + 0.05 and kerb[0])
-            if at_kerb and bnd[1] - bnd[0] - CYCLE >= MIN_LANE:
+            wide = bnd[1] - bnd[0]
+            k = max(1, min(int((wide + 0.01) / MIN_LANE), (force or want)[d]))
+            if at_kerb and (wide - CYCLE >= k * SOFT_LANE if kind == 6 else wide - CYCLE >= MIN_LANE):
+                if kind == 6:
+                    soft[len(bands) - 1 if c_side > 0 else 0] = k
                 if c_side > 0:
                     took[(len(bands) - 1, 1)] = len(strips)
-                    strips.append(("cycle", d if kind == 1 else -d, 1, bnd[1] - CYCLE, bnd[1], None))
+                    strips.append(("cycle", d if kind != 5 else -d, 1, bnd[1] - CYCLE, bnd[1], None))
                     bnd[1] -= CYCLE
                 else:
                     took[(0, 0)] = len(strips)
-                    strips.append(("cycle", d if kind == 1 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
+                    strips.append(("cycle", d if kind != 5 else -d, -1, bnd[0], bnd[0] + CYCLE, None))
                     bnd[0] += CYCLE
         room = [int((b - a + 0.01) / MIN_LANE) for a, b in bands]
         if cuts:   # (beside the tram's space a narrow lane fits: BESIDE_MIN)
             room = [max(r, int(b - a + 0.01 >= BESIDE_MIN)) for r, (a, b) in zip(room, bands)]
+        room = [max(r, soft.get(i, 0)) for i, r in enumerate(room)]
         n = (force or want)[d]
         take = [0] * len(bands)
         told = (ride or {}).get(d) if cuts else None
@@ -871,6 +886,378 @@ def settle(got, res, args):
     return moved, carried
 
 
+READ = os.path.join(ROOT, "raw", "street-reading", "readings.json.gz")   # tools/street_reading.py --gather
+READ_ROW = 14.0        # m along the street a read row speaks (the rows stand 23 m apart)
+READ_HALF = 18.0       # m either side a picture shows: a share that goes past it is not read (every reader misses the lane cut there)
+# what is not taken, and what weighs less: by how often two readers of one row agree (4,514 rows, #556): right in every respect
+# 81 % of the rows with none of these, 52 % with a lane under READ_LANE, 33 % with one over READ_WIDE; 64-66 % where a lane's
+# edge was guessed or its road lies in the shade (READ_DARK of it), 41 % with a lane from READ_LOOSE to READ_WIDE
+READ_LANE = 2.2        # m: the narrowest lane taken
+READ_WIDE = 7.0        # m: the widest
+READ_LOOSE = 6.0
+READ_DARK = 0.4        # of the road read
+HALF_TRUST = 0.5       # such a station's voice in its edge's count (a sure one's: 1), and its weight along the street (street_lay)
+POCKET = 3             # stations (30 m): the least length of lanes that begin along an edge before its junction (`pocket`)
+POCKET_MOUTH = 2       # the last stations, the junction's own mouth: a picture shows the road past the stop line there
+POCKET_AGREE = 0.8     # of the readings on each side of the change, by their trust, that have the side's count
+READ_ON = 3            # stations: a station not read takes the division of the nearest one read, this near, where the
+READ_ON_KERB = 0.75    # m: road's two sides are within this of where they are there (`run_on`)
+READ_FEWER = 2 / 3     # more than this of an edge's readings, two stations at the least, before they take away a lane OSM tags
+READ_COVER = 1 / 3     # of an edge's stations: with fewer read the edge's count is the rules'
+READ_SAME = 0.7        # m: two readings with a lane's middle this near have the same lane there (tools/junction_reading.py SEAM)
+READ_KERB = 1.0        # m: an outer edge read this near the share's end is the survey's kerb
+DRIVEN = ("drive", "rails", "bus")
+
+
+class Read:
+    """The streets read from their pictures (tools/street_reading.py, docs/research/street-reading.md): the strips at
+    a station, in the station's own frame."""
+
+    def __init__(self, doc):
+        self.pics = [p for p in doc["pictures"] if p["rows"]]
+        self.lines = [shapely.LineString(p["line"]) for p in self.pics]
+        self.tree = shapely.STRtree(self.lines)
+
+    def at(self, x, y, nx, ny, lo, hi):
+        """The strips read across the share [lo, hi] at the station (x, y), nx, ny its right: [(kind, direction along
+        the edge, from, to, basis)] of the picture whose line lies nearest and shows the share, and the part of that road in
+        deep shade, and whether the station lies past the picture's rows; None where none does."""
+        tx, ty, here, best = -ny, nx, shapely.Point(x, y), None
+        for i in self.tree.query(here, predicate="dwithin", distance=READ_HALF).tolist():
+            line = self.lines[i]
+            m = line.project(here)
+            a, b = line.interpolate(max(m - 1, 0)), line.interpolate(min(m + 1, line.length))
+            d = math.hypot(b.x - a.x, b.y - a.y)
+            ux, uy = (b.x - a.x) / d, (b.y - a.y) / d
+            cos = ux * tx + uy * ty
+            foot = line.interpolate(m)
+            along = (x - foot.x) * ux + (y - foot.y) * uy     # (past the line's end)
+            off = (x - foot.x) * uy - (y - foot.y) * ux       # the station's place across the picture
+            sign = 1 if cos > 0 else -1
+            ends = sorted((off + sign * lo, off + sign * hi))
+            if abs(cos) < 0.94 or abs(along) > STATION / 2 or ends[0] < -READ_HALF or ends[1] > READ_HALF:
+                continue
+            if best is None or abs(off) < abs(best[1]):
+                best = (i, off, sign, m)
+        if best is None:
+            return None
+        i, off, sign, m = best
+        got = between(self.pics[i]["rows"], m)
+        if got is None:
+            return None
+        out = [(s[0], s[1] * sign, *sorted((sign * (s[2] - off), sign * (s[3] - off))), s[4]) for s in got[0]]
+        at = [r[0] for r in self.pics[i]["rows"]]
+        return sorted(out, key=lambda s: s[2]), got[1], not min(at) <= m <= max(at)
+
+
+def between(rows, m):
+    """(The strips at `m` m along a picture, their share in the shade): between two rows with the same strips by the place
+    between them, else the nearer row's; None past READ_ROW of any."""
+    rows = sorted(rows, key=lambda r: r[0])
+    near = min(rows, key=lambda r: abs(r[0] - m))
+    if abs(near[0] - m) > READ_ROW:
+        return None
+    dark = near[2] if len(near) > 2 else 0.0
+    a = max((r for r in rows if r[0] <= m), key=lambda r: r[0], default=None)
+    b = min((r for r in rows if r[0] > m), key=lambda r: r[0], default=None)
+    if a is None or b is None or [s[:2] for s in a[1]] != [s[:2] for s in b[1]]:
+        return near[1], dark
+    f = (m - a[0]) / (b[0] - a[0])
+    return [[p[0], p[1], p[2] + f * (q[2] - p[2]), p[3] + f * (q[3] - p[3]), p[4]] for p, q in zip(a[1], b[1])], dark
+
+
+def as_read(strips, lo, hi, oneway, tracks=(), lanes=0, dark=0.0, past=False):
+    """One station's division as read: what `divide` returns, of the strips read across its share [lo, hi]; or the
+    words for why the reading does not hold there. A track no `tram` strip was read at (`tracks`: cars or buses drive on it)
+    has its space under the lanes, as `divide` gives it. The survey's kerb goes before a read one (READ_KERB) and OSM's
+    oneway before a read direction: on a one-way street a lane read the other way is the tram's where a track of it lies in
+    the lane (cars drive on the track of their own way alone), else a second lane along where OSM counts as many (`lanes`),
+    else the reading does not hold. But the two halves of a road no line parts, which a reader is told to see as one lane each way
+    (an edge by `guess`), are one lane where OSM has it one-way with no more than one. One lane for both ways does not hold `past`
+    the picture's rows where the surveyed street is a lane wider: its mouth has widened there. `trust`: what the station's reading weighs (HALF_TRUST)."""
+    own = [s for s in strips if min(s[3], hi) - max(s[2], lo) > 0.5 * (s[3] - s[2])]
+    if not any(s[0] in DRIVEN for s in own):
+        return "no lane read on the share"
+    two = [k for k, s in enumerate(own) if s[0] in DRIVEN]
+    if oneway and lanes <= 1 and len(two) == 2 and two[1] == two[0] + 1:
+        a, b = (own[k] for k in two)
+        if a[0] == b[0] == "drive" and a[1] * b[1] < 0 and "guess" in (a[4], b[4]) and "cut" not in (a[4], b[4]) and abs(b[2] - a[3]) < 0.3:
+            own[two[0]:two[1] + 1] = [("drive", oneway, a[2], b[3], "guess")]
+    if any(s[4] == "cut" for s in own if s[0] in DRIVEN):
+        return "the picture ends in a lane"
+    rows, placed = [], []
+    for k, s in enumerate(own):
+        a, b = s[2], s[3]
+        if k == 0 and abs(a - lo) <= READ_KERB or a < lo:
+            a = lo
+        if k == len(own) - 1 and abs(b - hi) <= READ_KERB or b > hi:
+            b = hi
+        if s[0] in DRIVEN and b - a < READ_LANE:
+            return f"a lane under {READ_LANE:g} m" if s[3] - s[2] < READ_LANE else "a read lane wider than the share leaves"
+        if s[0] in DRIVEN and b - a > READ_WIDE:
+            return f"a lane over {READ_WIDE:g} m"
+        if b - a > 0.2:
+            rows.append((s[0], s[1], a, b, s[4]))
+    first, last = rows[0], rows[-1]
+    against = [s for s in rows if s[0] in DRIVEN and s[1] == -oneway] if oneway else []
+    if against and any(s[0] in DRIVEN and s[1] == oneway for s in rows):
+        trams = [s for s in against if any(s[2] < t < s[3] for t in tracks)]
+        if len(trams) < len(against) and lanes != sum(s[0] in DRIVEN for s in rows) - len(trams):
+            return "a lane read against OSM's one way"
+        rows = [s for s in rows if s not in trams]
+    ways = {s[1] for s in rows if s[0] in DRIVEN}
+    n = sum(s[0] in DRIVEN for s in rows)
+    if oneway:
+        turn = lambda d: oneway   # noqa: E731
+    elif n == 1:
+        if past and hi - lo - sum(s[3] - s[2] for s in rows) > MIN_LANE:
+            return "one lane for both ways, read where the street is a lane narrower"
+        turn = lambda d: 0        # noqa: E731
+    elif not {1, -1} <= ways:
+        return "one way read on a two-way road"
+    else:
+        turn = lambda d: d        # noqa: E731
+    out, fit, sides = [], Counter(), Counter()
+    for s in rows:
+        kind, d, a, b = s[:4]
+        side = -1 if s is first else 1 if s is last else 0
+        if kind in DRIVEN:
+            placed.append((kind, turn(d), a, b))
+        elif kind in ("parking", "angled"):
+            by = max(2, orient_by_depth(b - a)) if kind == "angled" else 1
+            out.append(("parking", 0, side, a, b, READ_SRC + 10 * by))
+        elif kind == "cycle":
+            out.append(("cycle", turn(d) or (1 if a + b > lo + hi else -1), 0, a, b, None))
+        elif kind == "tram":
+            out.append(("tram", 0, sides["tram"], a, b, None))
+            sides["tram"] += 1
+        elif b - a >= SHOULDER:          # (a median, an island, a shoulder: road nobody drives on)
+            out.append(("shoulder", 0, side, a, b, None))
+    for a, b, _ in tram_spaces([t for t in tracks if not any(s[0] == "tram" and s[3] <= t <= s[4] for s in out)], lo, hi):
+        out.append(("tram", 0, sides["tram"], a, b, None))
+        sides["tram"] += 1
+    placed.sort(key=lambda s: s[2])
+    for d in {s[1] for s in placed}:
+        mine = [s for s in placed if s[1] == d]
+        for i, (kind, _, a, b) in enumerate(mine if d >= 0 else mine[::-1]):
+            out.append(("bus" if kind == "bus" else "drive", d, i, a, b, "1" if kind == "rails" else None))
+        fit[d] = len(mine)
+    tram = 3 if any(s[0] == "rails" for s in placed) else 2 if sides["tram"] else 0
+    loose = dark >= READ_DARK or any(s[4] == "guess" or s[3] - s[2] > READ_LOOSE for s in rows if s[0] in DRIVEN)
+    return {"strips": out, "tram": tram, "fit": dict(fit), "dropped": 0, "narrow": any(s[3] - s[2] < MIN_LANE - 0.01 for s in placed),
+            "read": HALF_TRUST if loose else 1.0}
+
+
+def at_mouth(mouth, d, places):
+    """The lanes a junction's reading has across this edge's end (`junction_paths.read_mouths`, #1505): (the edge's station
+    that lies nearest the ruler they were read on, the strips in that station's frame as `Read.at` gives them); None
+    where a lane was left out as a guess (their count is not the street's), one's way was not told, or no station lies
+    by the ruler. d: 1 where the edge's line runs into that junction, else -1. places: a station's (x, y, nx, ny) each."""
+    lanes = mouth["lanes"]
+    if mouth["guessed"] or any(s[1] not in ("in", "out") for s in lanes if s[0] in DRIVEN) or not any(s[0] in DRIVEN for s in lanes):
+        return None
+    ax, ay = mouth["at"]
+    along, q = min((abs((ax - x) * -ny + (ay - y) * nx), q) for q, (x, y, nx, ny) in enumerate(places))
+    if along > STATION:
+        return None
+    x, y, nx, ny = places[q]
+    out = []
+    for kind, way, (mx, my), w, basis, *_ in lanes:
+        m = (mx - x) * nx + (my - y) * ny
+        out.append((kind, d if way == "in" else -d if way == "out" else 0, m - w / 2, m + w / 2, basis))
+    return q, sorted(out, key=lambda s: s[2])
+
+
+def with_mouths(read, mouths, rule, n):
+    """An edge's street readings `read` with its junctions' readings in ({station: `as_read`} each; #1505): at the stop line the
+    junction's goes before the street's (its picture is nearer), so `mouths`' station takes it. Its count of lanes is the
+    edge's where the edge is no longer than POCKET stations: it is all stop line, and a street reading with another count
+    goes. On a longer edge a mouth with a lane more than the rules (`rule`) says nothing of the street: there the
+    street's own readers had that lane 50 to 100 m back at 12 of 61 edges, and with a lane fewer at 9 of 15. It is a lane that
+    begins before the junction (#1508), so the station keeps the street's reading. So it does where the two agree, every lane's
+    middle within READ_SAME: there is nothing to settle, and one station of another reader among its neighbours is a step."""
+    short = n <= POCKET
+    more = {q for q, r in mouths.items() if any(m > rule.get(d, 0) for d, m in r["fit"].items()) and 0 not in rule}
+    middles = lambda r: [(s[1], s[2], (s[3] + s[4]) / 2) for s in sorted(r["strips"], key=lambda s: s[1:3]) if s[0] in ("drive", "bus")]   # noqa: E731
+    same = {q for q, r in mouths.items() if q in read and read[q]["fit"] == r["fit"]
+            and all(abs(a[2] - b[2]) <= READ_SAME for a, b in zip(middles(read[q]), middles(r)))}
+    take = {q: read[q] if q in same else r for q, r in mouths.items() if short or q not in more}
+    if short and take:
+        said = {tuple(sorted(r["fit"].items())) for r in take.values()}
+        read = {q: r for q, r in read.items() if tuple(sorted(r["fit"].items())) in said}
+    return {**read, **take}, len(set(take) - same), len(same), len(mouths) - len(take)
+
+
+def pocket(fits, d, n, asked=None):
+    """The lanes of direction d (1 along the edge, -1 against it) that begin along an edge of n stations before the junction
+    they lead to: (the first of the stations with them, counted along d, the count before, the count there); None where
+    the readings show none. fits: {station: (that direction's lanes as read, the reading's trust)}.
+
+    The count may change once. It grows; the lanes that begin are there for POCKET stations at the least; and on both
+    sides POCKET_AGREE of the readings, by their trust, have the side's count, two readings at the least. The last
+    POCKET_MOUTH stations are the junction's own mouth, where a picture shows the road past the stop line: they are not
+    asked where others before them are. A change within POCKET stations of the edge's first two is none: that is the
+    mouth of the junction behind, where a street is read narrower or wider, and the lanes run on from there. asked: the count the junction's own reading has there, which goes before."""
+    seen = sorted((q if d > 0 else n - 1 - q, *v) for q, v in fits.items())      # (counted along the way the cars go)
+    best = None
+    for i in range(2, len(seen) - 1):
+        first = seen[i][0]
+        if n - first < POCKET:
+            break
+        if first < POCKET + POCKET_MOUTH:
+            continue
+        before, there = seen[:i], [s for s in seen[i:] if s[0] < n - POCKET_MOUTH]
+        there = there if len(there) >= 2 else seen[i:]
+        sides = []
+        for side in (before, there):
+            c = Counter()
+            for _, k, trust in side:
+                c[k] += trust
+            k, most = max(c.items(), key=lambda x: (x[1], -x[0]))
+            sides.append((k, most, sum(c.values()), sum(s[1] == k for s in side)))
+        (a, m0, t0, n0), (b, m1, t1, n1) = sides
+        if not 0 < a < b or min(n0, n1) < 2 or m0 < POCKET_AGREE * t0 or m1 < POCKET_AGREE * t1 or seen[i][1] != b or (asked and b != asked):
+            continue
+        off = t0 - m0 + t1 - m1      # (the readings the change does not explain: the fewest; at a tie the earliest)
+        if best is None or off < best[0]:
+            best = (off, first, a, b)
+    return best and best[1:]
+
+
+def left_of(before, there, d, a, b):
+    """How many of the lanes that begin (a before, b after) lie left of the ones that run on, for the driver: where the
+    a lanes of the station `before` lie nearest a lanes in a row of the station `there`."""
+    mids = lambda r: [(s[3] + s[4]) / 2 for s in sorted((s for s in r["strips"] if s[0] in ("drive", "bus") and s[1] == d), key=lambda s: s[2])]   # noqa: E731
+    x, y = mids(before), mids(there)
+    return min(range(b - a + 1), key=lambda o: (sum(abs(p - q) for p, q in zip(x, y[o:o + a])), o))
+
+
+def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=None, tagged=0):
+    """An edge's stations with its readings (`read`: station -> `as_read`) in: ({station: its division}, the edge's count,
+    its bus lanes {(direction, number)} as read, what was not taken, its pockets).
+
+    An edge has one count of lanes a direction, read or ruled, and a lane is the same kind along it: a lane there at one
+    station and not at the next is none a car can drive (taken station by station, 844 of the city's lanes ended or began
+    within their edge). The count is what most of the readings say, by their trust; the rules' (`count`) where fewer than
+    READ_COVER of the stations were read, or where a station not read has no room for the read one; and always what the
+    maintainer says of the way (`told`: {direction: lanes}). A station whose reading counts otherwise is the rules', with
+    the edge's count. A lane is a bus lane where most of its readings have it one.
+
+    One station's reading may add a lane to the rules' count and may not take one away that OSM tags too (`tagged`: the lanes
+    OSM counts, both ways): that takes two stations and more than READ_FEWER of the readings. A reader misses a lane in the shade or
+    at the picture's side, and the tag lags behind the paint: of twenty edges whose count one station had carried, looked
+    at on the photo, the reading was right at all seven clear ones with a lane more and at three of the seven with a lane
+    fewer (the second review's Milady Horákové, two lanes and one built).
+
+    **The one change of count**: lanes that begin before the junction at the direction's far end (`leads`: the directions
+    that lead to one, or on into the street's next edge; `pocket`; the coordinating session's finding, #1505: a turn lane of the last tens of metres). Pockets:
+    {direction: (the stations with them, how many of them lie left of the lanes that run on, the lanes before, there)}; the
+    numbers of the lanes there are still the station's own, from the driver's left. asked: {direction: the lanes the
+    junction's reading has at that end}. n: the edge's stations."""
+    key = lambda f: tuple(sorted(f.items()))   # noqa: E731
+    note = Counter()
+    ok = {q: r for q, r in read.items() if all(r["fit"].get(d) == n_ for d, n_ in (told or {}).items())}
+    at_pocket = ()
+    note["another count than the maintainer's"] = len(read) - len(ok)
+    n = n or max(got) + 1
+    found = {}
+    for d in leads:
+        if d not in (told or {}) and all(0 not in r["fit"] for r in ok.values()):
+            p = pocket({q: (r["fit"].get(d, 0), r["read"]) for q, r in ok.items()}, d, n, (asked or {}).get(d))
+            if p:
+                found[d] = ({q for q in range(n) if (q if d > 0 else n - 1 - q) >= p[0]}, p[1], p[2])
+    for pockets in ((found, {}) if found else ({},)):
+        votes = Counter()
+        for q, r in ok.items():      # (a station with the lanes that begin speaks for the count before them)
+            votes[key({**r["fit"], **{d: a for d, (at, a, b) in pockets.items() if q in at and r["fit"].get(d) == b}})] += r["read"]
+        rule = key(count)
+        best = min(votes, key=lambda f: (-votes[f], f != rule, sum(m for _, m in f), f), default=rule)
+        if best != rule and len(ok) < READ_COVER * len(got):
+            best = rule
+        lanes = sum(m for _, m in best)
+        if best != rule and lanes < min(tagged, sum(m for _, m in rule)) and not pockets \
+                and (sum(key(r["fit"]) == best for r in ok.values()) < 2 or votes[best] <= READ_FEWER * sum(votes.values()) + 1e-9):
+            best = rule
+            note["edges where too few readings had fewer lanes than OSM tags: the rules' count kept"] += 1
+        for f in (best, rule):
+            here = lambda q: key({**dict(f), **{d: b for d, (at, a, b) in pockets.items() if q in at}})   # noqa: B023, E731
+            if any(dict(f).get(d) != a for d, (_, a, _) in pockets.items()):
+                fits = False
+                continue
+            use = {q: r for q, r in ok.items() if key(r["fit"]) == here(q)}
+            rest = {q: res[q] if key(res[q]["fit"]) == here(q) else {**divide(**args[q], force=dict(here(q))), "dropped": res[q]["dropped"]}
+                    for q in got if q not in use}
+            fits = all(key(r["fit"]) == here(q) and all(s[4] - s[3] >= READ_LANE for s in r["strips"] if s[0] == "drive")
+                       for q, r in rest.items())
+            if fits or (f == rule and not pockets):
+                break
+            note["edges whose read count has no room at a station not read: the rules' kept"] += not pockets
+        if fits or not pockets:
+            at_pocket = {q for at, _, _ in pockets.values() for q in at}
+            break
+        note["edges with lanes read as beginning before the junction, but no room for them: one count kept"] += 1
+    for q in rest:
+        near = min((x for x in use if abs(x - q) <= READ_ON and (x in at_pocket) == (q in at_pocket)), key=lambda x: (abs(x - q), x), default=None) \
+            if q not in read else None
+        on = run_on(use[near]["strips"], args[near], args[q]) if near is not None else None
+        if on:
+            rest[q] = {**rest[q], "strips": on, "tram": use[near]["tram"], "narrow": use[near]["narrow"]}
+            note["edges' stations between two read or beside one: its division run on"] += 1
+    out = {**rest, **use}
+    laid = {}
+    for d, (at, a, b) in pockets.items():
+        first = min(at) if d > 0 else max(at)
+        # (which side they begin on: by the stations read nearest the change on either side of it)
+        near, there = (min((q for q in out if (q in at) == x), key=lambda q: (q not in use, abs(q - first))) for x in (False, True))  # noqa: B023
+        laid[d] = (at, left_of(out[near], out[there], d, a, b), a, b)
+        note["edges where lanes begin before the junction, as read"] += 1
+        note["edges' stations with them"] += len(at)
+    note["another count than the edge's"] = len(ok) - len(use)
+    note["edges whose count is the readings', not the rules'"] = int(f != rule)
+    bus = Counter()
+    for q, r in use.items():
+        for s in r["strips"]:
+            if s[0] in ("drive", "bus"):
+                at, left, *_ = laid.get(s[1], ((), 0))
+                bus[(s[1], s[2] - (left if q in at else 0))] += r["read"] * (1 if s[0] == "bus" else -1)
+    plain = {q: {**r, "strips": [("drive",) + tuple(s[1:]) if s[0] == "bus" else s for s in r["strips"]]} for q, r in use.items()}
+    return {**rest, **plain}, dict(f), {lane for lane, m in bus.items() if m > 0}, note, laid
+
+
+def run_on(strips, a, b):
+    """The strips read at one station (its share and tracks `a`: divide's arguments) at another of the edge (`b`), or None where the road
+    is another there: a side or a track over READ_ON_KERB away. Its sides are the station's own, what lies between them moves
+    with the road's middle."""
+    if max(abs(a["lo"] - b["lo"]), abs(a["hi"] - b["hi"])) > READ_ON_KERB or len(a["tracks"]) != len(b["tracks"]) \
+            or any(abs(s - t) > READ_ON_KERB for s, t in zip(sorted(a["tracks"]), sorted(b["tracks"]))):
+        return None
+    by = (b["lo"] + b["hi"] - a["lo"] - a["hi"]) / 2
+    # (a bus lane is the edge's to say, `along_read`)
+    move = lambda v: b["lo"] if abs(v - a["lo"]) < 0.01 else b["hi"] if abs(v - a["hi"]) < 0.01 else min(max(v + by, b["lo"]), b["hi"])   # noqa: E731
+    out = [("drive" if s[0] == "bus" else s[0], *s[1:3], move(s[3]), move(s[4]), *s[5:]) for s in strips]
+    return out if all(s[4] - s[3] >= (READ_LANE if s[0] == "drive" else 0.2) for s in out) else None
+
+
+def numbered(strips, q, pockets, back=False):
+    """A station's driving lanes by the number of the lane that runs on (0 the first of them from the driver's left; one that
+    begins on their left is -1), of `along_read`'s pockets; back: from those to the edge's own numbers, from 0, the same
+    for a lane all along the edge."""
+    out = []
+    for s in strips:
+        at, left, *_ = pockets.get(s[1], ((), 0)) if s[0] in ("drive", "bus") else ((), 0)
+        by = left if back else -left if q in at else 0
+        out.append((*s[:2], s[2] + by, *s[3:]) if by else s)
+    return out
+
+
+def read_streets(path=READ):
+    """The readings' file, or None without it."""
+    if not os.path.exists(path):
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return Read(json.load(f))
+
+
 class Paint:
     """tools/lane_marks.py's reading by OSM way and place: a station's marks in the station's own frame."""
 
@@ -1154,12 +1541,13 @@ def survey_above():
 
 
 def sources_missing(root=None):
-    """The snapshot's files the city's file is built from that are not in raw/: TSK's layers, the paint's reading
-    and the timetable (the bus stops' posts).
+    """The snapshot's files the city's file is built from that are not in raw/: TSK's layers, the paint's and
+    the streets' readings and the timetable (the bus stops' posts).
     A build without them goes by the rules alone where they would speak, which a --box try may do and the city's
     file may not: it would be another division, under the same name (#1223, question 2: they come with its batch)."""
     root = root or ROOT
-    want = [f"raw/ipr-layers/{n}.json.gz" for n in (*TSK_PARKING, TSK_CLASS)] + ["raw/lane-marks/marks.json.gz", "raw/PID_GTFS.zip"]
+    want = [f"raw/ipr-layers/{n}.json.gz" for n in (*TSK_PARKING, TSK_CLASS)] + \
+        ["raw/lane-marks/marks.json.gz", "raw/PID_GTFS.zip", os.path.relpath(READ, ROOT).replace(os.sep, "/")]
     return [p for p in want if not os.path.exists(os.path.join(root, p))]
 
 
@@ -1375,6 +1763,17 @@ def turn_counts(facts=None):
     return out
 
 
+def told_lanes(facts=None):
+    """{way: {1 | -1: n}}: the lanes the maintainer names for a direction of a way (`lane_facts`): no reading goes before
+    them (`along_read`)."""
+    out = {}
+    for way, t in (lane_facts() if facts is None else facts).items():
+        got = {d: len(t[k].split("|")) for d, k in ((1, "turn:lanes:forward"), (-1, "turn:lanes:backward")) if t.get(k)}
+        if got:
+            out[way] = got
+    return out
+
+
 def more_lanes(lanes, turns):
     """An edge's lanes each way [forward, backward] with a direction's count raised to what its `turn:lanes` lists,
     where OSM counts that direction at all (a count of 0 is no count: the rules' own)."""
@@ -1410,8 +1809,8 @@ def read_inputs(log):
     posts = bus_stops(F)
     log(f"bus stops: {len(posts) if posts is not None else 'no timetable'} posts in {time.perf_counter() - t0:.1f} s")
     return {"R": R, "G": G, "survey": (polys, cls), "tags": tags, "osm_areas": osm_areas, "tsk": tsk, "mk": mk,
-            "turns": turn_counts(), "bus_stops": posts,
-            "surface": Surface(), "paint": Paint(doc) if doc is not None else None, "above": survey_above()}
+            "turns": turn_counts(), "told": told_lanes(), "bus_stops": posts,
+            "read": read_streets(), "surface": Surface(), "paint": Paint(doc) if doc is not None else None, "above": survey_above()}
 
 
 def truth_half():
@@ -1423,9 +1822,11 @@ def truth_half():
     return float((t.get("tramHalf") or {}).get("m", TRAM_HALF))
 
 
-def build(inp, box=None, log=print):
+def build(inp, box=None, log=print, turn_lanes=False):
     """The division of every edge open to cars or buses (those with a station in `box`): (edges for the file, the
-    stations' table for the counts and the sample)."""
+    stations' table for the counts and the sample). turn_lanes: the lanes read as beginning along an edge are built
+    (`pocket`); without, they are counted and every edge has one count of lanes: a car does not change lane to reach a
+    turn yet (#1508), and a turn only such a lane has would lose its cars (the maintainer, 2026-12-24)."""
     global TRAM_HALF
     TRAM_HALF = truth_half()
     R, G, surf = inp["R"], inp["G"], inp["surface"]
@@ -1498,6 +1899,7 @@ def build(inp, box=None, log=print):
     T["across"] = time.perf_counter() - t0
     t0 = time.perf_counter()
     node_j = {nd: j for j, ns in enumerate(R["junctions"]) for nd in ns}
+    deg = Counter(E["a"]) + Counter(E["b"])     # (of a node: 1 the road's end, 2 two edges of one street, more a junction)
     mid = len(offs) // 2
     out, table, heur = [], [], Counter()
 
@@ -1629,14 +2031,62 @@ def build(inp, box=None, log=print):
             m, c = settle(got, res, args)
             heur["stations whose lanes were laid along the edge (their neighbours' median, or a painted station's)"] += m
             heur["of them by a painted station's lanes"] += c
+        read, buses, pockets, mouths, beside, asked = {}, (), {}, {}, {}, {}
+        for q in got if inp.get("read") else ():      # the street as read from its picture, where one shows it
+            k, a = ks[q], args[q]
+            seen = inp["read"].at(*(float(st[c][k]) for c in ("x", "y", "nx", "ny")), a["lo"], a["hi"])
+            beside[q] = seen
+            new = as_read(seen[0], a["lo"], a["hi"], ow, a["tracks"], max(lanes), *seen[1:]) if seen else "no picture"
+            if isinstance(new, str):
+                heur["not divided as read: " + new] += 1
+                continue
+            read[q] = {**new, "tram": new["tram"] or (1 if a["bed"] else 0)}
+        for d in (1, -1) if got and inp.get("mouths") else ():      # its two ends as the junctions' own pictures were read
+            m = inp["mouths"].get((e, d))
+            m = m and at_mouth(m, d, [tuple(float(st[c][k]) for c in ("x", "y", "nx", "ny")) for k in ks])
+            if not m or m[0] not in got:
+                continue
+            q, strips = m
+            a, clear = args[q], lambda s, over: all(min(s[1], o[1]) - max(s[0], o[0]) < 0.3 for o in over)
+            rest = [s for s in (beside.get(q) or ((), 0))[0] if s[0] not in DRIVEN and s[0] != "cycle" and clear(s[2:4], [o[2:4] for o in strips])]
+            new = as_read(sorted(strips + rest, key=lambda s: s[2]), a["lo"], a["hi"], ow, a["tracks"], max(lanes))
+            if isinstance(new, str):
+                heur["a junction's reading of a street's end not taken: " + new] += 1
+                continue
+            if not beside.get(q):      # (the junction's reader wrote no parking down: the rules')
+                new["strips"] += [s for s in res[q]["strips"] if s[0] == "parking" and clear(s[3:5], [o[3:5] for o in new["strips"] if o[0] != "shoulder"])]
+            mouths[q], asked[d] = {**new, "tram": new["tram"] or (1 if a["bed"] else 0)}, new["fit"].get(d)
+        if mouths:
+            read, taken, same, more = with_mouths(read, mouths, count, len(ks))
+            heur["streets' ends taken as the junction's picture was read"] += taken
+            heur["streets' ends the street's and the junction's reading agree on"] += same
+            heur["streets' ends with a lane more in the junction's reading than along the street: not built (#1508)"] += more
+        if read:
+            leads = [d for d in (1, -1) if deg[E["b" if d > 0 else "a"][e]] > 1]
+            if not turn_lanes:
+                heur["edges read with lanes that begin before the junction, not built (--turn-lanes, #1508)"] += any(
+                    pocket({q: (r["fit"].get(d, 0), r["read"]) for q, r in read.items()}, d, len(ks)) for d in leads)
+                leads = []
+            new, count, buses, note, pockets = along_read(got, read, res, args, count, inp["told"].get(E["way"][e]), len(ks),
+                                                          leads, asked, sum(lanes))
+            for q, r in new.items():
+                res[q] = r
+                heur["stations divided as read"] += bool(r.get("read"))
+                heur["of them at half weight (a guessed edge, deep shade, a very wide lane)"] += r.get("read") == HALF_TRUST
+            for k, n in note.items():
+                heur[k if k.startswith("edges") else "not divided as read: " + k] += n
         bus = tag.get("bus") or ({1: "all", -1: "all"} if base == "busway" else {})
         strips_at = []
         for q, k in enumerate(ks):
             if res[q]:
                 strips = lot_parking(res[q]["strips"], shares[q]["lot"], bool(tag.get("aisle")))
             else:
-                strips = on_line(cls, ow, lanes, count)
-            strips = [bus_lane(s, bus, count or {}, strips, tag.get("taxi") or {}) for s in strips]
+                strips = on_line(cls, ow, lanes, {**(count or {}), **{d: b for d, (at, _, _, b) in pockets.items() if q in at}})
+            strips = numbered(strips, q, pockets)
+            strips = [("bus",) + tuple(s[1:]) if s[0] == "drive" and s[1:3] in buses else s for s in strips]
+            run_on = [s for s in strips if s[1] not in pockets or s[0] not in ("drive", "bus") or 0 <= s[2] < pockets[s[1]][2]]
+            strips = [bus_lane(s, bus, count or {}, run_on, tag.get("taxi") or {}) if s in run_on else s for s in strips]
+            strips = numbered(strips, q, pockets, back=True)
             strips_at.append(strips)
             r_ = res[q] or {}
             table.append({"k": k, "e": e, "src": src[q], "cls": base, "mk": mk_of.get(e, 0), "tram": r_.get("tram", 0),
@@ -1644,10 +2094,14 @@ def build(inp, box=None, log=print):
                           "lim": tuple(shares[q]["lim"]) if shares[q] else None, "tagged": bool(lanes[0] or lanes[1]),
                           "moved": tuple(shares[q]["moved"]) if shares[q] else (False, False), "oneway": ow,
                           "lot": bool(shares[q] and (shares[q]["lot"] or tag.get("aisle"))),
-                          "paint": bool(r_.get("paint")),
+                          "paint": bool(r_.get("paint")), "read": r_.get("read") or 0,
                           "under": bool(shares[q] and any(a < shares[q]["lim"][1] and b > shares[q]["lim"][0]
                                                           for a, b in over.get(k, ())))})
         out.append(edge_record(e, ks, src, [r["tram"] if r else 0 for r in res], shares, strips_at))
+        if any(p[1] for p in pockets.values()):
+            out[-1]["first"] = {d: p[1] for d, p in pockets.items()}    # (for the smoothing: street_lay.apply)
+        if read:   # (what stands there as read: 2 a station as its picture was read, 1 the same at half weight, 0 the rules')
+            out[-1]["read"] = "".join(str(int(round(2 * ((r or {}).get("read") or 0)))) for r in res)
     T["division"] = time.perf_counter() - t0
     return out, table, st, {"seconds": {k: round(v, 2) for k, v in T.items()}, "heuristics": dict(heur)}
 
@@ -1896,7 +2350,7 @@ def bus_lane(s, bus, count, strips, taxi=()):
     if s[0] != "drive" or s[1] not in bus:
         return s
     which = bus[s[1]]
-    n = sum(1 for x in strips if x[0] == "drive" and x[1] == s[1])
+    n = sum(1 for x in strips if x[0] in ("drive", "bus") and x[1] == s[1])   # (a bus lane as read counts too)
     hit = which == "all" or (which == "kerb" and s[2] == n - 1 and n > 1) or (which == "left" and s[2] == 0 and n > 1) \
         or (isinstance(which, list) and s[2] in which)
     if not hit:
@@ -1990,6 +2444,7 @@ def counts(table, R, edges):
             "km with the lanes' edges on the photo's painted lines": round(sum(painted.values()), 1),
             "stations with the lanes' edges on the photo's painted lines": sum(1 for t in table if t.get("paint")),
             "painted km by OSM class": r1(painted),
+            "stations divided as their picture was read": sum(1 for t in table if t.get("read")),
             "km under a level over the road (not read, not sampled)": round(under, 1)}
 
 
@@ -1997,6 +2452,8 @@ def write(edges, R, numbers, path=OUT):
     import sources
     n_s = sum(rec["src"].count("s") for rec in edges)
     n_o = sum(len(rec["src"]) for rec in edges) - n_s
+    n_r = numbers.get("stations divided as their picture was read", 0)
+    n_p = numbers.get("stations with the lanes' edges on the photo's painted lines", 0)
     park = Counter()
     for rec in edges:
         for s in rec["strips"]:
@@ -2008,10 +2465,8 @@ def write(edges, R, numbers, path=OUT):
            "tram": list(TRAM), "srcs": SRC, "edges": edges, "counts": numbers}
     doc["provenance"] = sources.stamp("carriageway.py", {
         "edges": sources.entry("streets", [n_s, 0, n_o], "stations"),
-        "lanes": sources.entry("lanes", [numbers.get("stations with the lanes' edges on the photo's painted lines", 0),
-                                         n_s - numbers.get("stations with the lanes' edges on the photo's painted lines", 0),
-                                         n_o], "stations"),
-        "parking": sources.entry("parking", [park[0], park[1], park[2] + park[3], park[4]], "stations with a strip")})
+        "lanes": sources.entry("lanes", [n_r, n_p, n_s - n_r - n_p, n_o], "stations"),
+        "parking": sources.entry("parking", [park[READ_SRC], park[0], park[1], park[2] + park[3], park[4]], "stations with a strip")})
     doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
@@ -2305,6 +2760,8 @@ def main(argv=None):
     ap.add_argument("--picture", help="x,y[,half]: the division over the orthophoto there (reports/places/), written "
                                       "to --picture-out; builds the box round it only, writes nothing else")
     ap.add_argument("--picture-out")
+    ap.add_argument("--turn-lanes", action="store_true", help="build the lanes read as beginning before a junction too: not before "
+                                                              "cars change lane to reach a turn (#1508)")
     a = ap.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.score:
@@ -2320,22 +2777,26 @@ def main(argv=None):
         return 0
     if box and not (a.out or a.no_write or a.sample):
         raise SystemExit("carriageway: a --box build is not the city's file: give --out or --no-write")
-    if not (box or a.out or a.no_write):
+    if not box:      # (the city's division, wherever it is written: without them it would look whole and be another one)
         miss = sources_missing()
         if miss:
-            raise SystemExit(f"carriageway: the city's file needs {', '.join(miss)}: python -I tools/snapshot.py fetch")
+            raise SystemExit(f"carriageway: the city's division needs {', '.join(miss)}: python -I tools/snapshot.py fetch")
     t0 = time.perf_counter()
     inp = read_inputs(print)
     t_read = time.perf_counter() - t0
-    edges, table, st, extra = build(inp, box)
+    edges, table, st, extra = build(inp, box, turn_lanes=a.turn_lanes)
     numbers = counts(table, inp["R"], edges)
     numbers["heuristics"] = extra["heuristics"]
     numbers["seconds"] = {"read": round(t_read, 1), **extra["seconds"]}
     # (the street's line laid on its carriageway, the strips moved onto it: tools/street_lay.py, rule 9)
     import street_lay
     t1, E = time.perf_counter(), inp["R"]["edges"]
+    read = defaultdict(list)
+    for t in table:
+        read[t["e"]].append(t["read"])
     numbers["laid"] = street_lay.apply(edges, E, {r["e"]: points(E["xy"][r["e"]]) for r in edges}, street_lay.ring(E),
-                                       (KINDS.index("drive"), KINDS.index("bus")), print)
+                                       (KINDS.index("drive"), KINDS.index("bus")), print, read,
+                                       {r["e"]: r.pop("first") for r in edges if "first" in r})
     numbers["seconds"]["laid"] = round(time.perf_counter() - t1, 1)
     if not a.no_write and not (box and not a.out):
         size = write(edges, inp["R"], numbers, a.out or OUT)
