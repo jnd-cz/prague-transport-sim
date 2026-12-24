@@ -39,7 +39,7 @@ trams. The catalogue's "announcement button" is one in a driver's cab. Neither h
 
 ## Which railing stands where
 
-The survey draws a railing's line, not its make, and the build writes `railing-glass` for all of them. The photos tell it for ten
+The survey draws a railing's line, not its make, and the build writes `railing-glass` for all of them. The photos tell it for twelve
 stops, which can be facts of `data/truth.json` once `tools/features.py` reads one (`railKey` in `src/stopModels.js` already takes
 `railing-red-white` and `railing-three-bars`):
 
