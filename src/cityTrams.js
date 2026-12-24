@@ -135,9 +135,11 @@ export class CityTrams {
   // CityJunctions or null (no signals then); `player`: () => { route, s, length } (its front on its route) or null;
   // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model);
   // `skip`: the fleet's vehicles that are the player's tram (its run's), planned with the others but not driven here;
-  // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null
-  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null } = {}) {
-    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire });
+  // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null; `types`:
+  // src/cityTramTypes.js TramTypes, which draws the low-floor ones as their own types (#1520), or null
+  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null, types = null } = {}) {
+    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire, types });
+    types?.assign(fleet);
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
     this.looked = -Infinity;
@@ -806,6 +808,8 @@ export class CityTrams {
   // carried one: fb-20261213-184807-bf5882bd)
   _model(v) {
     let model = this.models.get(v);
+    if (!model && (model = this.types?.model(v))) this.models.set(v, model);
+    if (model?.userData.tramType) { this.types.show(model, true); return model; }
     if (model && this.dealer && !this.dealer.again(model.userData.dealt?.numbers)) {
       disposeModel(model);
       this.models.delete(v);
@@ -877,6 +881,7 @@ export class CityTrams {
     let m = p.slice(Math.max(0, i)).find((x) => x.kind === 'trip');
     if (!m) for (let k = i; k >= 0 && !m; k--) if (p[k]?.kind === 'trip') m = p[k];
     if (!m) return;
+    if (model.userData.tramType) { this.types.sign(model, String(m.trip.line), m.trip.head || null); return; }
     setConsistLine(model, String(m.trip.line), m.trip.head || null, model.userData.run);
   }
 
@@ -893,6 +898,7 @@ export class CityTrams {
     n.place.unlock();
     this.junctions?.forget(v);
     this.world.remove(n.model);
+    if (n.model.userData.tramType) { this.types.show(n.model, false); this.types.forget(n.model); this.models.delete(v); }
     this.dealer?.give(n.model.userData.dealt?.numbers); // (its numbers free for another; it takes them again where they still are)
     this.near.delete(v);
   }
@@ -902,6 +908,7 @@ export class CityTrams {
     for (const [v, n] of this.near) this._drop(v, n);
     for (const model of this.models.values()) disposeModel(model);
     this.models.clear();
+    this.types?.dispose();
   }
 
   _at(R, q) {
@@ -946,9 +953,11 @@ export class CityTrams {
   // Their looks posed too (#1313): the brake lamps, the indicators, the doors and the collector at the wire's height over
   // its first car's pantograph (read as it moves), on a detailed model's full level (its light one has none, src/rigged.js)
   pose(u = 1) {
+    this.types?.begin();
     for (const [v, n] of this.near) {
       const s = u < 1 && n.wasR === n.R && n.was !== undefined && Math.abs(n.place.s - n.was) <= JUMP ? n.was + (n.place.s - n.was) * u : n.place.s;
       const M = n.model, d = M.userData;
+      if (d.tramType) { this.types.pose(n, s, n.at ||= (q) => this._at(n.R, q), this.looks(n), (this.t ?? 0) + 0.17 * ((v.run | 0) % 4)); continue; }
       // (one standing where it was drawn stays as it was, its matrices too: most of the near ones stand at stops and
       // signals, and their running gear was solved again every frame, #1284; its doors and collector move them too)
       if (s !== n.posed || n.R !== n.posedR) {
