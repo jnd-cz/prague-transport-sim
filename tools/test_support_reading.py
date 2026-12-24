@@ -141,6 +141,11 @@ class Two(unittest.TestCase):
                           ("B", record(supports=[mast(1, 5.5, 4), mast(2, 30, 4, by=["foot", "august"])]))])
         self.assertEqual([(s["at"], who, of, second) for s, who, of, second in sups], [([5, 4], ["A", "B"], 2, False), ([30, 4], ["B"], 2, True)])
 
+    def test_a_sources_pole_goes_on_nobodys_none(self):
+        self.assertEqual(S.of_a_source("none", None), {"said": "none", "mark": "to look at"})
+        self.assertEqual(S.of_a_source(None, None), {"said": "at odds", "mark": "to look at"})
+        self.assertEqual(S.of_a_source("off", {"is": "there", "note": "a deck"}), {"said": "off", "mark": "there", "note": "a deck"})
+
     def test_whose_places_count(self):
         self.assertEqual([S.firm(*q, {7}) for q in (("A", 6), ("A", 7), ("E", 7), ("B", 6))], [True, False, True, False])
 

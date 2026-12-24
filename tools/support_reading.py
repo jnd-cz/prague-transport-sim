@@ -823,6 +823,12 @@ def displaced(dx, dy, azimuth, deck):
     return abs(dx * uy - dy * ux) > SAME or abs(dx * ux + dy * uy) > ALONG
 
 
+def of_a_source(what, look):
+    """The verdict on a source's pole the readers deny or are at odds over. It goes on nobody's "none": it is looked at, one
+    by one (looked.json: {"is", "note"}), and stays "to look at" until then."""
+    return {"said": what or "at odds", **({"mark": look["is"], "note": look.get("note", "")} if look else {"mark": "to look at"})}
+
+
 def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
     """Every reading in the city's frame: {"supports", "built", "verdicts", "loose", "nodes", "pictures"}. A node hangs in the
     air: the photo shows it aside of its place on the ground, the way the masts lean."""
@@ -888,8 +894,8 @@ def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
             continue
         what, at = verdict(ws, (b["x"], b["y"]), shadows.way(b["x"], b["y"]), shapely.contains_xy(decks, b["x"], b["y"]))
         verdicts[i] = {"mark": what or "at odds", **({"at": at} if at else {})}
-        if not b["src"].startswith("rule") and what in ("none", "off"):      # (a source's pole goes on nobody's "none": each is looked at)
-            verdicts[i] = {"mark": looked[i]["is"], "said": what, **({"note": looked[i]["note"]} if looked[i].get("note") else {})} if i in looked else {"mark": "to look at", "said": what}
+        if not b["src"].startswith("rule") and what in ("none", "off", None):
+            verdicts[i] = of_a_source(what, looked.get(i))
     log(f"{sum(v for k, v in n.items() if k != 'not read')} pictures read ({dict(n)}), {len(rows)} supports, {len(kept)} by place, {len(said)} built ones judged")
     return {"supports": kept, "built": dict(said), "verdicts": verdicts, "loose": loose, "nodes": nodes, "pictures": dict(n)}
 
