@@ -24,7 +24,7 @@ import gpu  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
 PLACES = [("17", "Palackého náměstí"), ("22", "Karlovo náměstí")]
-SECONDS, LEFT = 40, 0
+SECONDS, LEFT = 75, 0  # (the 17 leaves Palackého náměstí after half a minute)
 
 DRIVE = r"""async ([line, stop, seconds]) => {
   const page = window.perfTest.page, ctx = await page.day(), { cityReference } = await import('/src/perfTest.js');

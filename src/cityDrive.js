@@ -1086,9 +1086,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
   // (every program of the world compiled behind the loading screen, the hidden and the unseen objects' and the mirror's
-  // too: each compiled in the frame its material first showed in, 11 to 41 ms of it at half this processor's rate, #908)
-  const compiled = performance.now();
-  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target]);
+  // too: each compiled in the frame its material first showed in, 11 to 41 ms of it at half this processor's rate, #908;
+  // the samples: the walkers' and the tiles' that are not in the scene yet)
+  const compiled = performance.now(), samples = new THREE.Group();
+  for (const m of [...(objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
+  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], samples);
   S.compiledAhead = { ms: Math.round(performance.now() - compiled), programs: renderer.info.programs.length };
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
     run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), byStops: run.trips.filter((x) => x.byStops).map((x) => [x.id, x.byStops]), length: run.rec.length, why: run.why } : null,
