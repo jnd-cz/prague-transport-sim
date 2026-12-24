@@ -429,6 +429,27 @@ class Surveyed(unittest.TestCase):
         self.assertEqual(len(air), 6)
         self.assertTrue(all(len(o["ties"]) == 2 for o in recs if o["kind"] == "catenary_node"))
 
+    def test_across_a_street_from_one_pole_the_span_hangs_from_an_air_node(self):
+        # (#1234, the maintainer, 2026-12-24: poles on the left at 60, 80 and 100 m, on the right at 60 and 100 only: the
+        # right end of the span at 80 m is a node tied to the two, a third of the way from the outer track, y -3, to them)
+        def run(*pts, rule=None, posts=None, nodes=True):
+            sup = (rule or C.Rule(line())).supports(survey=sv(*pts), nodes=nodes, posts=posts)
+            return [(round(a[1], 2), a[4]["ties"]) if len(a) == 5 else "rule" for s, side, a in sup if round(s) == 80 and side < 0]
+        left, right = [(s, 11, False, f"l{s}") for s in (60, 80, 100)], [(s, -12, False, f"r{s}") for s in (60, 100)]
+        self.assertEqual(run(*left, *right), [(6.0, [[60, -12], [100, -12]])])
+        self.assertEqual(run(*left, *right, nodes=False), ["rule"])
+        # (the opposite support a rosette: the same; a row end that is one, or poles too far apart: the rule's as before)
+        self.assertEqual(run(*left[::2], (80, 11, True, "w"), *right), [(6.0, [[60, -12], [100, -12]])])
+        self.assertEqual(run(*left, right[0], (100, -12, True, "w")), ["rule"])
+        self.assertEqual(run(*left, (56, -12, False, "a"), (104, -12, False, "b")), ["rule"])
+        # (a lamp post at the mark may carry the span; one in the row beside it does not count)
+        self.assertEqual(run(*left, *right, posts=sv((82, -7, False, "lamp"))), ["rule"])
+        self.assertEqual(len(run(*left, *right, posts=sv((70, -7, False, "lamp")))[0]), 2)
+        # (a track between the two poles: a fork)
+        fork = line()
+        fork["tracks"] = [*fork["tracks"], {"p": [[70, -3], [75, -20]]}]
+        self.assertEqual(run(*left, *right, rule=C.Rule(fork)), ["rule"])
+
     def test_a_second_pole_on_a_side_half_an_interval_on_is_a_station_of_its_own(self):
         # (#1332: two poles on the left 8 m apart; on the straight, 25 m spans, the farther from the tracks stands by; on a
         # curve under 50 m, 12 m spans, each is a station, as the loop at Sidliste Dablice has them)

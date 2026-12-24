@@ -931,9 +931,11 @@ def city_supports(root, roads):
         lamps = catenary.bridge_lamps(catenary.archive_lamps(root), edges, files['structures']['bridges'], pts)
         print(f"  supports: {len(pts)} surveyed, {len(lamps)} lamp posts on bridges carrying the wire")
         survey = catenary.Survey(pts + lamps, none=catenary.none_places(root))
+    poles = catenary.archive_poles(root) if survey else []
+    posts = catenary.Survey(poles + [(x, y, False, {"sid": sid}) for x, y, sid in catenary.archive_lamps(root)]) if survey else None
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
                                  files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']),
-                                 decks=decks, spare=catenary.Survey(catenary.archive_poles(root)) if survey else None)
+                                 decks=decks, spare=catenary.Survey(poles) if survey else None, posts=posts)
 
 
 def check(city, line, inside=None):

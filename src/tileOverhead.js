@@ -6,8 +6,8 @@
 // - the track's pieces (tools/tile_tracks.py): [edge, points, sides, m] with x, y, z per point;
 // - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
 //   drawn), `lat` (m off the track), `hz` (the height the span hangs from at the support, m), `also` [[edge, span, side,
-//   lat, hz], ...] for the further spans a support carries, `gz`; a catenary_node is an air node between a bridge's poles
-//   (#1174): no pole, the span from it, and its `ties`, the two points the wire that holds it runs to.
+//   lat, hz], ...] for the further spans a support carries, `gz`; a catenary_node is an air node between two poles, a
+//   bridge's (#1174) or a street's (#1234): no pole, the span from it, and its `ties`, the two points the wire that holds it runs to.
 // The wire hangs at the build's height where the tile's track points carry it (their `wire` value, tools/edge_wire.py,
 // #1059: lower under a structure and near one), at its normal height on data without it. A span hangs from the heights
 // the build gives its anchors (tools/tile_features.py hangs, #1059: SPAN_OVER over the rail, a pair's highest over

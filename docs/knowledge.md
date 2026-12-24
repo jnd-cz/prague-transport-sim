@@ -4147,6 +4147,16 @@ Review these when realism matters; most move into the build in M2.
   track to the poles' line, at least 1 m past the track. Between centre poles (Trojský most's) the wire hangs from their
   arms: no node. The city has 36 nodes, their ties 30–48 m apart; the eight river bridges 34, where the rule's poles fell
   from 115 to 85 (with the 18 poles of those two cards).
+  **Air nodes across a street** (#1234, `street_node`, the maintainer, 2026-12-24): where a street has a pole or a
+  rosette on one side only, the other end of its span hangs from a node tied to the poles before and after on that
+  side. The rule stood its own pole or rosette there. Read on both flights (April 2026, June 2024) at 40 places with
+  real poles each way: no pole of the wire's at any mark, the node seen at 6 and likely at 7, up to 4.5 m along from our
+  station; most of the others are in shade or under crowns. One of the 40 has masts with arms over both tracks that
+  DPP's map lacks (−284, −1114): a node there is as wrong as the pole was. The rule hangs one only between two poles no
+  more than 45 m apart, on a straight, with no lamp post or pole of the archive's at or past the mark and no other track
+  between them: 83 places. Where both sides are the rule's (a long gap between real supports) no node was seen at 28
+  places; at 4 with 38-39 m between real poles, a cross wire shows at each end and nothing between, so what is wrong
+  there is the span itself (SURVEY_GAP_CURVE between two walls, #1487).
 - **A track beside another hangs from its span only where the span crosses it** (#1174, `tools/catenary.py`
   `city_records`): a run's station beside one a run before it carries hung from that one's supports, a span or an arm
   over its own track alone; under the arm the other track's wire hung from nothing. And a run passing a place twice (up
