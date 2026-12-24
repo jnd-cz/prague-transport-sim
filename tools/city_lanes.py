@@ -266,17 +266,18 @@ JUNCTIONS_READ = {"tram": os.path.join(ROOT, "raw", "junction-reading", "reading
 
 def junctions_read(paths=None):
     """The junctions' readings (#1505), every set's (`paths`: {set: file}, else JUNCTIONS_READ) in one document, or None without
-    a file: `junctions`, each with its `set`, and `sets`: how many each gives. A junction two sets have (its OSM node) is the first's."""
+    a file: `junctions`, each with its `set`, and `sets`: how many each gives, 0 without its file. A junction two sets have (its OSM node) is the first's."""
     out, sets, seen = [], {}, set()
     for name, path in (JUNCTIONS_READ if paths is None else paths).items():
         if not os.path.exists(path):
+            sets[name] = 0
             continue
         with gzip.open(path, "rt", encoding="utf-8") as f:
             mine = [{**j, "set": name} for j in json.load(f)["junctions"] if j["node"] not in seen]
         seen |= {j["node"] for j in mine}
         sets[name] = len(mine)
         out += mine
-    return {"format": 1, "sets": sets, "junctions": out} if sets else None
+    return {"format": 1, "sets": sets, "junctions": out} if out else None
 
 
 def read_turns(turns, reading, E, P, into, facts=None):

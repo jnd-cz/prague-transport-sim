@@ -274,7 +274,7 @@ class Tool(unittest.TestCase):
                     json.dump({"junctions": rows}, f)
             got = T.junctions_read(files)
             self.assertEqual([(j["id"], j["set"]) for j in got["junctions"]], [("a", "tram"), ("c", "corridors")])   # (node 1 is the tram set's)
-            self.assertEqual(got["sets"], {"tram": 1, "corridors": 1})
+            self.assertEqual(got["sets"], {"tram": 1, "corridors": 1, "none": 0})     # (a set with no file is told, not silent)
             self.assertIsNone(T.junctions_read({"none": files["none"]}))
 
     def test_turn_lanes_say_which_lane_a_movement_leaves_by(self):
