@@ -135,7 +135,7 @@ Those 22 arms were then read again by five readers who were not told the first a
 - **open, 11**: the second reader has 33 D→C and 316 C→D open and leaves 460 A→B, 461 A→B and 475 A→C undecided; has 1 J→B and 806 B→C closed by an island, not by an arrow (for 806 its note says that no sign or line shows it); has 67 A→B, 183 B→C, 200 C→D and 304 B→C closed, but one lane has no arrow it could read.
 
 Those 11 were then read by a third reader, alone and on both flights. Closed, 6: 67 A→B, 183 B→C, 200 C→D, 304 B→C, and by an island 1 J→B and 806 B→C. Open, 2: 33 D→C (a slip road) and 316 C→D (the arrow has left in it). Left to OSM, 3: 460 A→B,
-461 A→B and 475 A→C. So of the 116, 111 close their way.
+461 A→B and 475 A→C. So of the 116, 111 close their way. (With the arms read again, below, the readings hold 110 such statements, and 106 close their way.)
 
 Before that third look, by street edges 201 ways are closed, 219 before the rule; the build drives 99 of them, 103 before. The reader asked about 645 C sees no BUS on its outgoing track: that lane counts as a guess.
 
@@ -156,16 +156,17 @@ the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
 
 ## What the readings change in the build
 
-The city's lanes built with all the readings on #1497's division (24 December, 07:54), the tram junctions' paths held to the survey:
+The city's lanes built with all the readings on #1497's division (24 December, 13:14, with the arms read again), the tram junctions' paths held to the survey:
 
 | | main | #1497 | paths led round | and all the readings |
 |---|---|---|---|---|
 | over an obstacle | 1,189 | 1,144 | 802 | 785 |
-| of an unnatural shape | 441 | 442 | 439 | 426 |
-| s-bends | 115 | 112 | 135 | 130 |
+| of an unnatural shape | 441 | 442 | 439 | 427 |
+| s-bends | 115 | 112 | 135 | 131 |
 
-548 approaches take their arrows from the picture: at 191 OSM has none, at 299 it says the same, at 50 something else, at 8 it counts other lanes. 72 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,191, approaches with no way
+569 approaches take their arrows from the picture: at 205 OSM has none, at 305 it says the same, at 50 something else, at 9 it counts other lanes. 74 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,191, approaches with no way
 out 149 both times, the lanes themselves unchanged. The gain is small beside the way round, because what readers fault most is the lane a path begins or ends on, and that is the division's.
+For the same reason the 1,123 arms read again hardly move the build: 548 → 569 approaches with their arrows read, paths over an obstacle 785 both times. They count once the division takes the lanes `read_mouths` hands over.
 
 ## The arms read again, alone and on two flights
 
