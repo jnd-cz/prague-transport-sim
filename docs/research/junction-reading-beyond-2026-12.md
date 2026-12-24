@@ -87,7 +87,33 @@ beside their set's plan ([2490 B, 23 A, 420 A and 508 A, April left, August righ
 
 **The summer flight is the newer one.** It was flown on 12-13 August 2026, not in June 2024 as its service says and as the readers of both sets were told
 ([data](prague-geodata-2026-12.md)). The lanes stay April's, but where a note says that the summer has other paint, August's is what lies there now: the notes of 157 junctions speak of a second flight or of older paint, many only for what a shadow or a roof hid.
-The arms under works in April (127 and 100) are worth reading again on August's picture.
+The arms under works in April (127 and 100) are worth reading again on August's picture: for this set done since, below.
+
+## Held to August's picture
+
+The same day 637 arms of this set were read again on both flights, with August's as the newer: those under works, those guessed for shade, crowns or a blur, and all of the junctions not
+usable before. `gather --august U` takes them in (`by_august`):
+
+- **Under works in April, clear in August**: the new lanes take the arm's place whole, also where they are guesses, for the first ones were the works' own. What those closed goes with them.
+- **Under works in August**: the arm hands nothing over, whatever April shows.
+- **Any other arm**: a lane seen now fills in a guess. Where the two flights' lanes differ April's would stay; it does not happen among these.
+- **`august: 1`** marks an arm whose lanes were seen on August's picture. `street_ends` hands it on with each street end.
+
+| | before | with the August looks |
+|---|---:|---:|
+| junctions that can be used, of 1,122 | 1,112 | 1,120 |
+| arms under works, left out | 100 | 54 |
+| street ends handed over | 2,562 | 2,899 |
+| of them with no guess left out and every lane's way told | 2,261 | 2,487 |
+| of them whose lanes hold on August's picture | 0 | 301 |
+
+No street end is lost, and none of the 2,562 has other lanes than before. So **2,598 of the 2,899 still rest on April's picture alone**: a street painted anew or dug up since hands over what lay
+there in April, as 508 A of the tram's set does.
+
+Of the 127 arms two readers held to August, they differ at 15: at 3 on whether it is under works (2437 B, 2671 A, 2874 C), at 12 on the lanes seen (2015 A and B, 2027 D, 2056 B, 2086 D, 2150 C, 2219 A,
+2475 D, 2571 C, 2700 C, 2791 B, 3092 A). The first of the two is taken; nobody has decided between them.
+
+The gathered file is not in use: it waits for an independent check, made blind. `corridors.json.gz` is still April's.
 
 ## The files
 

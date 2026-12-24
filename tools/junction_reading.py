@@ -1308,15 +1308,44 @@ def anew(r, looks, casting=None):
         else:
             told[k] = "seen now" if sees == len(two) else "seen in part"
             arms[k] = second
+    return with_arms(r, arms), told
+
+
+def with_arms(r, arms, fresh=()):
+    """A record with its `arms` as read since. A way whose lanes changed in number, or that is an arm's of `fresh` (its first lanes were
+    not the lasting ones), names no lane there any more (0); it goes only where no lane is left for it."""
     n = {k: [[len(lanes_read(a.get(k, {}), w)) for w in ("in", "out")] for a in (r["arms"], arms)] for k in arms}
-    names = lambda k, w, lane: lane if n[k][0][w] == n[k][1][w] else 0  # noqa: E731
+    names = lambda k, w, lane: lane if n[k][0][w] == n[k][1][w] and k not in fresh else 0  # noqa: E731
     moves = []
     for m in r.get("moves", ()):
         way = [m[0], names(m[0], 0, m[1]), m[2], names(m[2], 1, m[3]), m[4]]
         if n[m[0]][1][0] and n[m[2]][1][1] and way not in moves:
             moves.append(way)
     pairs = {(m[0], m[2]) for m in moves}
-    return {**r, "arms": arms, "moves": moves, "missing": [m for m in r.get("missing", ()) if (m[0], m[2]) in pairs]}, told
+    return {**r, "arms": arms, "moves": moves, "missing": [m for m in r.get("missing", ()) if (m[0], m[2]) in pairs]}
+
+
+def by_august(r, looks, works):
+    """A record held to the looks at some of its arms with August's picture as the newer (`alone`: {arm: record}, `works` said in each), the
+    arms then under works and what became of each: (record, works, {arm: word}). works: the arms under works in April.
+    Under works in August: left out, whatever April shows. Under works in April alone: the look takes the arm's place whole, also
+    where it only guesses, for the first lanes were the works' own; what those closed to the arm's cars goes with them. Any other arm as
+    in `anew`: a lane April shows otherwise stays April's. An arm whose lanes the look saw on August's picture and bears out or
+    gives is marked (`august`). One without the mark has April's lanes alone, and its street may have been painted or dug up since."""
+    out = {k for k, x in looks.items() if x["works"]}
+    over = (set(looks) - out) & set(works)
+    got, told = anew(r, {k: x for k, x in looks.items() if k not in out | over})
+    held = {k for k in {k for k, word in told.items() if word != "none seen again" and not word.startswith("seen otherwise")} | over
+            if looks[k]["by"] != "leafoff" and seen_lanes(looks[k])[1]}
+    arms = {**got["arms"], **{k: {f: v for f, v in looks[k].items() if f not in ("n", "arm", "works")} for k in over}}
+    got = with_arms(got, {k: {**a, "august": 1} if k in held else a for k, a in arms.items()}, over)
+    if over:
+        got["never"] = [m for m in got.get("never", ()) if m[0] not in over]
+        if "borne" in got:
+            got["borne"] = [w for w in got["borne"] if w.split("-")[0] not in over]
+    told |= {k: "still under works in August" if k in works else "under works in August" for k in out}
+    told |= {k: "open in August, " + ("every lane seen" if len(a) == s and s else "some lanes seen" if s else "no lane seen") for k in over for a, s in (seen_lanes(looks[k]),)}
+    return got, (set(works) - over) | out, told
 
 
 def network():
@@ -1358,12 +1387,14 @@ def shut_perhaps(doc):
     return out
 
 
-def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=None):
+def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=None, august=None):
     """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame, and where
     the network's `tracks` cross each arm's ruler (`junction_paths.tracks_at`).
     A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`). `why` goes with it, and an arm read under
     road works or temporary marking is marked (`works`: `under_works`, and by hand those of works.json, `works_of`): nothing is built from its lanes. second: the reader of the
-    arms read again alone (`anew`), third: the one who read those where the two differ; a junction unreadable as a whole is there with the arms seen since."""
+    arms read again alone (`anew`), third: the one who read those where the two differ; a junction unreadable as a whole is there with the arms seen since.
+    august: the reader of arms read again with August's picture as the newer (`by_august`), after all of that; a record of theirs that does not
+    say in its field `works` whether August shows the arm under works is refused: the first readers, and `second`, held April's to be the newer."""
     with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
         plan = json.load(f)
     of = {j["n"]: j for j in plan["junctions"]}
@@ -1376,11 +1407,18 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=
             bad[name] += len(refused)
         for (n, k), x in got.items():
             into[n][k] = x
+    since = defaultdict(dict)
+    if august:
+        got, refused = alone(august, out)
+        bad[august] += len(refused) + sum("works" not in x for x in got.values())
+        for (n, k), x in got.items():
+            if "works" in x:
+                since[n][k] = x
     for name in names:
         got, refused = reader(name, out)
         bad[name] += len(refused)
         for n, r in got.items():
-            if n not in done and r["quality"] == "unreadable" and looks.get(n):
+            if n not in done and r["quality"] == "unreadable" and (looks.get(n) or any(seen_lanes(x)[1] and not x["works"] for x in since.get(n, {}).values())):
                 r = {**r, "quality": "partly", "moves": [], "never": [], "missing": [], "again": {}, "withdrawn": [], "paths": {k: "?" for k in r["paths"]},
                      "arms": {k: {"q": "unreadable", "strips": []} for k in legend_of(n, out)["arms"]}}
             if n not in done and r["quality"] != "unreadable":
@@ -1393,6 +1431,9 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=
                 by_hand = {k for k, word in marked.get(n, {}).items() if word != "lasting"} - works
                 gone["arms under road works by works.json alone"] += len(by_hand)
                 works |= by_hand
+                if n in since:
+                    r, works, told_ = by_august(r, since[n], works)
+                    became.update(told_.values())
                 r = {**r, "arms": {k: {**a, "works": 1} if k in works else a for k, a in r["arms"].items()}}
                 gone["arms under road works or temporary marking"] += len(works)
                 leg = legend_of(n, out)
@@ -1443,6 +1484,7 @@ def main(argv=None):
     ap.add_argument("--seams", nargs="+", metavar=("JSON", "READER"), help="each arm's lanes held to its street's readings, and to the reader's")
     ap.add_argument("--gather", nargs="+", metavar="READER")
     ap.add_argument("--anew", nargs="+", metavar="READER", help="with --gather: the reader of the arms read again alone, and the one of those where the two differ")
+    ap.add_argument("--august", metavar="READER", help="with --gather: the reader of arms read again with August's picture as the newer")
     ap.add_argument("--lefts", metavar="TSV", help="of the gathered readings: each arm's left turns, stop line and signal (#33)")
     ap.add_argument("--pack", action="store_true")
     ap.add_argument("--unpack", action="store_true")
@@ -1500,7 +1542,8 @@ def main(argv=None):
             n = {j["id"]: j["n"] for j in json.load(f)["junctions"]}
         print(",".join(f"{n[i]}{k}" for i, k, _ in shut_perhaps(cl.junctions_read()) if i in n))
     if a.gather:
-        gather(a.gather, a.out, tracks=network(), second=(a.anew or [None])[0], third=(a.anew or [None])[-1] if len(a.anew or ()) > 1 else None)
+        gather(a.gather, a.out, tracks=network(), second=(a.anew or [None])[0], third=(a.anew or [None])[-1] if len(a.anew or ()) > 1 else None,
+               august=a.august)
     if a.lefts:
         with gzip.open(RAW, "rt", encoding="utf-8") as f:
             doc = json.load(f)

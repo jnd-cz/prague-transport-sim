@@ -327,6 +327,54 @@ class Files(unittest.TestCase):
         self.assertEqual((told["A"], jr.seen_lanes(got["arms"]["A"])[1]), ("seen three ways, a guess", 0))
         self.assertEqual(jr.anew(RECORD, {}), (RECORD, {}))
 
+    def test_an_arm_held_to_august(self):
+        def look(works, *bases, by="summer", at=0, **more):
+            x = self.look(*bases, by=by, **more)
+            return {**x, "works": works, "strips": [[*s[:2], s[2] + at, s[3] + at, *s[4:]] for s in x["strips"]]}
+        guessed, april = changed(), [list(s) for s in RECORD["arms"]["A"]["strips"]]
+        for s in guessed["arms"]["A"]["strips"]:
+            s[4] = "guess"
+        here, there = look(0, "paint", "paint"), look(0, "paint", "paint", at=1.5)
+        for r, x, works, word, lanes, after, mark in (
+                # works in April alone: the look's lanes take the place of the works' own, however they lie, and the mark goes
+                (RECORD, there, {"A"}, "open in August, every lane seen", there["strips"], set(), 1),
+                (RECORD, look(0, "guess", "guess", hid="unpainted"), {"A"}, "open in August, no lane seen", look(0, "guess", "guess")["strips"], set(), None),
+                # works in August: left out, seen before or not
+                (RECORD, look(1, "paint", "paint", at=1.5), {"A"}, "still under works in August", april, {"A"}, None),
+                (RECORD, look(1, "paint", "paint"), set(), "under works in August", april, {"A"}, None),
+                # no works: a guess is filled in; of a lane seen otherwise in April the first stays, unmarked
+                (guessed, there, set(), "seen now", there["strips"], set(), 1),
+                (guessed, look(0, "paint", "paint", by="leafoff"), set(), "seen now", here["strips"], set(), None),
+                (RECORD, here, set(), "no more seen, the first kept", april, set(), 1),
+                (RECORD, there, set(), "seen otherwise, the first kept", april, set(), None)):
+            got, left, told = jr.by_august(r, {"A": x}, works)
+            a = got["arms"]["A"]
+            self.assertEqual((told, left, a.get("august")), ({"A": word}, after, mark), word)
+            self.assertEqual([s[:5] for s in a["strips"]], [s[:5] for s in lanes], word)
+        # (what the works' lanes closed goes with them, and the ways name no lane; another arm's stay)
+        r = changed(never=[["A", "B", "arrow"], ["C", "A", "arrow"]], borne=["A-B", "C-A"])
+        got = jr.by_august(r, {"A": there}, {"A", "C"})
+        self.assertEqual((got[0]["never"], got[0]["borne"], got[1]), ([["C", "A", "arrow"]], ["C-A"], {"C"}))
+        self.assertTrue(got[0]["moves"] and all(m[1] == 0 for m in got[0]["moves"] if m[0] == "A"))
+        self.assertEqual(r["arms"], RECORD["arms"])
+
+    def test_gathered_with_the_looks_on_august(self):
+        quiet = lambda *_: None  # noqa: E731
+        with tempfile.TemporaryDirectory() as d:
+            jr.save(os.path.join(d, "plan.json"), {"lanes": "x", "junctions": [{"n": 3, "id": "0,0", "node": 5}]})
+            jr.save(os.path.join(d, "0003.json"), LEG)
+            jr.save(os.path.join(d, "read", "A-001.json"), {"reader": "A", "junctions": [RECORD]})
+            jr.save(os.path.join(d, "works.json"), {"3": {"A": "temporary"}})
+            raw = os.path.join(d, "raw", "r.json.gz")
+            of = lambda **more: jr.gather(["A"], d, raw, quiet, **more)["junctions"][0]["arms"]["A"]  # noqa: E731
+            x = {**self.look("paint", "paint"), "works": 0}
+            jr.save(os.path.join(d, "arms", "read", "U-1.json"), {"arms": [x]})
+            self.assertEqual((of().get("works"), of(august="U").get("works"), of(august="U").get("august")), (1, None, 1))
+            # (a second reader of before held April's picture to be the newer: their field lifts no mark; and a look on August has to say it)
+            self.assertEqual(of(second="U").get("works"), 1)
+            jr.save(os.path.join(d, "arms", "read", "U-1.json"), {"arms": [{k: v for k, v in x.items() if k != "works"}]})
+            self.assertEqual(of(august="U").get("works"), 1)
+
     def test_moves_of_an_arm_whose_lanes_change(self):
         r = changed()
         for t in r["arms"]["A"]["strips"]:

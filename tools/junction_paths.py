@@ -253,7 +253,7 @@ def of_a_road_beside(lane, street, others):
 
 
 def read_mouths(doc, P, ways=None):
-    """{(edge, direction in): {"id", "set", "arm", "q", "at", "lanes", "guessed", "against", "beside"}} for the street division (#556, #1505): the lanes read across a
+    """{(edge, direction in): {"id", "set", "arm", "q", "at", "lanes", "guessed", "against", "beside", "august"}} for the street division (#556, #1505): the lanes read across a
     street's last metres before its junction, only where one edge alone lies under the arm's ruler and under no other
     arm's, or a street's two carriageways, one driven in and one out (each has its own way's lanes). direction: 1 where the edge's line runs into the junction. at: the ruler's 0, SET_BACK m outside the junction's
     mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
@@ -264,7 +264,8 @@ def read_mouths(doc, P, ways=None):
     one-way by `ways` the lanes read against it are left out (`with_one_way`), `against` of them. An arm read under road works or temporary
     marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay. With `ways` a lane of a road beside
     the street that no car may drive is left out too (`of_a_road_beside`), `beside` of them. set: which of the sets of
-    `city_lanes.junctions_read` the junction is of. Of two junctions that read one end (a short street between them), the one it ends nearest.
+    `city_lanes.junctions_read` the junction is of. august: whether the lanes hold on the picture of August 2026 (`junction_reading.by_august`);
+    else they are April's alone, and the street may have been painted or dug up since. Of two junctions that read one end (a short street between them), the one it ends nearest.
     P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
     asked = ways is not None
@@ -307,7 +308,8 @@ def read_mouths(doc, P, ways=None):
                 if any(x[0] in DRIVEN for x in seen) and far < held.get(v[1:], math.inf):
                     held[v[1:]] = far
                     out[v[1:]] = {"id": j["id"], "set": j.get("set"), "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
-                                  "lanes": seen, "guessed": len(mine) - len(seen), "against": against, "beside": beside}
+                                  "lanes": seen, "guessed": len(mine) - len(seen), "against": against, "beside": beside,
+                                  "august": bool(j["arms"][a].get("august"))}
     return out
 
 

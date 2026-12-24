@@ -127,9 +127,9 @@ driver's right, so on a two-way street the way in lies on its higher side; up th
 `NNNN.jpg` is the whole junction, north up, its arms named.
 
 One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", "strips": [...], "stop": [...], "zebra": [...], "signal": 0, "works": 0, "note": ""}
-- `works`: 1 where the newer flight shows the arm under road works or temporary marking, also where you then read its lanes off the older one; else 0.
+- `works`: 1 where the August flight, the newer, shows the arm under road works or temporary marking, also where you then read its lanes off the older one; else 0.
 - Look at BOTH flights before you write. What a roof, a crown, a parked car or shade hides in one is often plain in the other. Follow a line or a kerb along the whole 48 m, and carry it to the ruler where
-  it is hidden only there. Where the two show different paint or kerbs the leaf-off one is newer and holds.
+  it is hidden only there. Where the two show different paint or kerbs the summer one (August 2026) is newer and holds: give the arm as August has it, and say in the note what was otherwise in April.
 - `by`: the flight that told you the lanes: `leafoff`, `summer` or `both`.
 - a strip's basis is what you SEE its edges by: `paint` a line, `kerb` a kerb, `rails` the tracks, `cars` moving or waiting cars in that lane, or the rows of parked cars it runs between. A lane with one edge seen and
   the other only reckoned is `guess`: so are the two halves of a two-way street without a middle line, unless a car driving or waiting in its half shows them. A one-way lane between two kerbs or rows of parked cars is seen.
@@ -142,3 +142,6 @@ One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", 
 - `unreadable` with `strips` [] where neither flight shows the road. An honest guess or gap is worth more than a lane made up: how much is still hidden is what is asked here.
 
 Where this reading and the first see a lane otherwise, a third reader has the same task and picture, and is told of neither (`--gather A --anew L N`).
+
+Until 24 December 2026 these lines called the leaf-off flight the newer, and the readers L to N of the tram's set worked by that. What is read by the lines as they stand now is
+gathered with `--august READER`: an arm under works in April and clear in August then takes the lanes read since, one under works in August is left out, and an arm whose lanes were seen in August is marked `august`.

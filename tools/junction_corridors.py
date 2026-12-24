@@ -224,9 +224,9 @@ def tiles(city, doc, only, flights=("leafoff",)):
     return out
 
 
-def keep(names, out):
-    """The readers' records so far into raw/: gathered by place with their works, and every reader's file."""
-    doc = jr.gather(names, out, KEPT, tracks=jr.network())
+def keep(names, out, august=None):
+    """The readers' records so far into raw/: gathered by place with their works, and every reader's file. august: `junction_reading.gather`'s."""
+    doc = jr.gather(names, out, KEPT, tracks=jr.network(), august=august)
     jr.pack(out, KEPT_READERS)
     marked = [j["id"] for j in doc["junctions"] for arm in j["arms"].values() if arm.get("works")]
     print(f"arms under road works: {len(marked)} at {len(set(marked))} junctions")
@@ -240,6 +240,7 @@ def main(argv=None):
     ap.add_argument("--along", type=float, default=ALONG)
     ap.add_argument("--tiles", metavar="2001-2030")
     ap.add_argument("--keep", nargs="+", metavar="READER", help="the readers' records so far, gathered by place, and every reader's file, into raw/")
+    ap.add_argument("--august", metavar="READER", help="with --keep: the reader of arms read again with August's picture as the newer")
     ap.add_argument("--unpack", metavar="GZ", help="a pack of --keep, wherever it lies, written back into --out")
     a = ap.parse_args(argv)
     path = os.path.join(a.out, "plan.json")
@@ -254,7 +255,7 @@ def main(argv=None):
     if a.unpack:
         jr.unpack(a.out, a.unpack)
     if a.keep:
-        keep(a.keep, a.out)
+        keep(a.keep, a.out, a.august)
     return 0
 
 
