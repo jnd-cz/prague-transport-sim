@@ -137,6 +137,11 @@ class Places(unittest.TestCase):
         self.assertEqual([S.displaced(*d, 0.0, deck) for d, deck in (((0, 2), False), ((2, 0), False), ((0, 3), False), ((2, 2), True), ((3, 3), True))],
                          [False, True, True, False, True])
 
+    def test_table_by_line(self):
+        rows = S.table({"lines": {"22": {"there": 3, "none": 2, "none, rule's": 2, "?": 1}, "no line": {"missing": 1}, "3": {"off": 1}}}).splitlines()
+        self.assertEqual([x.split(" | ")[0] for x in rows[2:]], ["| 3", "| 22", "| no line"])
+        self.assertEqual(rows[3], "| 22 | 6 | 3 | 0 | 2 | 0 | 1 | 0 | 0 |")
+
     def test_walls_are_not_read(self):
         wall = {"id": 3, "k": "wall", "at": [20, 9], "hold": "span", "by": ["wire"], "sure": "high"}
         self.assertEqual([s["id"] for s in S.stands(record(supports=[mast(1, 5, 4), wall]))], [1])

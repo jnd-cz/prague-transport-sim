@@ -919,7 +919,9 @@ def compare(got, built, shadows, log=print, reach=9.0):
     out, decks = {}, covered(ROOT, built.graph, "bridges", 12.0)
     for i, b in place.items():
         what = verdict(got["built"].get(i, ()))
-        if i not in got["built"]:
+        if b["kind"] == "wall_rosette":      # (what holds a wire on a front is not seen from above)
+            what = "wall"
+        elif i not in got["built"]:
             what = "not on a picture"
         elif what is None:
             what = "at odds"
@@ -946,6 +948,18 @@ def compare(got, built, shadows, log=print, reach=9.0):
             lines[ln]["missing"] += 1
     log(json.dumps({"by source": {k: dict(v) for k, v in sorted(count.items())}, "missing": Counter(r["k"] for r in missing)}, ensure_ascii=False, indent=1))
     return {"built": out, "missing": missing, "lines": {k: dict(v) for k, v in lines.items()}, "sources": {k: dict(v) for k, v in count.items()}}
+
+
+def table(got):
+    """compare()'s counts by line as Markdown: of the build's supports along each line the ones the photo shows, shows elsewhere,
+    denies (the rule's and the sources'), cannot tell or has readers at odds over; then the masts and gates the build lacks."""
+    out = ["| Line | Built | There | Off its place | Denied, rule's | Denied, a source's | Cannot tell | On walls, not judged | Lacking |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    for ln, n in sorted(got["lines"].items(), key=lambda q: (not q[0].isdigit(), int(q[0]) if q[0].isdigit() else 0, q[0])):
+        known = {k: n.get(k, 0) for k in ("there", "off", "none", "?", "at odds", "not on a picture", "wall")}
+        out.append(f"| {ln} | {sum(known.values())} | {known['there']} | {known['off']} | {n.get("none, rule's", 0)} | {n.get("none, source's", 0)} | "
+                   f"{known['?'] + known['at odds'] + known['not on a picture']} | {known['wall']} | {n.get('missing', 0)} |")
+    return "\n".join(out) + "\n"
 
 
 def main(argv=None):
@@ -1004,7 +1018,9 @@ def main(argv=None):
         plan, built = load(os.path.join(a.out, "plan.json")), Built(a.supports)
         got = gather(plan, built, a.supports, a.out) if a.gather else load(os.path.join(RAW, "readings.json.gz"))
         if a.compare:
-            save(os.path.join(a.out, "compare.json"), compare(got, built, Shadows(load(os.path.join(a.out, "sun.json"))["poles"])))
+            told = compare(got, built, Shadows(load(os.path.join(a.out, "sun.json"))["poles"]))
+            save(os.path.join(a.out, "compare.json"), told)
+            print(table(told))
     return 0
 
 
