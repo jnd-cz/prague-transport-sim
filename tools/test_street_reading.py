@@ -54,6 +54,12 @@ class Plan(unittest.TestCase):
         self.assertEqual((got[2]["line"][0], got[2]["line"][-1]), ([80.0, 115.0], [80.0, 65.0]))      # (away from the junction, against its edge)
         self.assertEqual(len(doc["pictures"]), 1)
 
+    def test_a_picture_of_the_street_it_crosses_does_not_count(self):
+        edges = {1: (0, 1, straight(0, 0, 0, 100))}
+        doc = {"pictures": [{"n": 1, "length": 50.0, "line": straight(-25, 0, 25, 0).tolist()}, {"n": 2, "length": 40.0, "line": straight(6, 100, 6, 60).tolist()}]}
+        got = S.added(doc, edges, [[1, 2, 52], [1, 95, 65]], log=quiet)["pictures"]
+        self.assertEqual([(p["n"], p["line"][0], p["length"]) for p in got[2:]], [(3, [0.0, 2.0], 50.0)])
+
     def test_a_short_edge_goes_on_straight_and_only_what_is_not_shown_is_taken(self):
         edges = {1: (0, 1, straight(0, 0, 0, 20)), 2: (2, 1, straight(0, 90, 0, 20)), 3: (1, 3, straight(0, 20, 50, 20))}
         got = S.added({"pictures": [{"n": 1, "length": 20.0, "line": straight(0, 40, 0, 60).tolist()}]}, edges, [[1, 4, 54]], log=quiet)["pictures"]

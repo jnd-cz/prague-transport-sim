@@ -59,6 +59,7 @@ HALF = 18.0                 # m across, either way
 SCALE = 20                  # px a metre
 STEP = 2.0                  # m between the frame's points
 TURN_ON = 40.0              # degrees: an edge this straight on past a node goes on the chain
+SAME_WAY = 20.0            # degrees: two streets nearer than this run along each other
 BESIDE = 13.0               # m across from a planned picture's line: read there
 CUT_MIN = 2.2               # m: a strip cut by the picture's side is compared from this
 SAME_ROW = 3.0              # m: two readers' rows this near are one
@@ -257,9 +258,20 @@ def stretch(edges, at, e, a, b):
     return np.concatenate([ends[:1], p[keep], ends[1:]])
 
 
+def along(line, pts):
+    """Which of the points of a line run the way the picture's line `line` does there, or against it (within SAME_WAY degrees):
+    a picture of the street they cross shows them, but was not read for them."""
+    def way(p):
+        t = np.gradient(np.asarray(p, float), axis=0)
+        return t / np.hypot(t[:, 0], t[:, 1])[:, None]
+    p = np.asarray(line, float)
+    near = np.hypot(*(np.asarray(pts, float)[:, None] - p[None]).transpose(2, 0, 1)).argmin(axis=1)
+    return np.abs((way(pts) * way(p)[near]).sum(axis=1)) >= math.cos(math.radians(SAME_WAY))
+
+
 def added(doc, edges, wanted, log=print):
     """The plan with a picture for each stretch of `wanted` ([edge, from m, to m], `stretch`; at most CORE m), numbered on from its
-    last. Of a stretch only the longest part no picture shows is taken; nothing where that is under SHORT m."""
+    last. Of a stretch only the longest part no picture along it shows is taken; nothing where that is under SHORT m."""
     at, n = defaultdict(list), Counter()
     for e, (a, b, _) in edges.items():
         at[a].append(e)
@@ -272,7 +284,7 @@ def added(doc, edges, wanted, log=print):
         seen = np.zeros(len(line), bool)
         for p, (u, v) in zip(pics, boxes):
             if (u <= hi).all() and (v >= lo).all():
-                seen |= inside(p["line"], line)
+                seen |= inside(p["line"], line) & along(p["line"], line)
         runs = np.flatnonzero(np.diff(np.concatenate([[1], seen.astype(int), [1]])))
         i, j = max(zip(runs[::2], runs[1::2]), key=lambda r: r[1] - r[0], default=(0, 0))
         line = line[i:j]
