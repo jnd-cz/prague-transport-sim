@@ -27,6 +27,8 @@ is not in context yet.
    name it takes from the title says little; `--fetch-raw` if the issue needs a rebuild). It makes
    `../<repo>-$ARGUMENTS` on its branch from `origin/main`, sets the author email, fetches the built data from the
    machine cache and labels the issue `agent:claude`. Give the issue its lane label if it has none.
+   Then sign it with this chat's title and link (`get_session` with `"self"` gives both):
+   `python -I tools/session.py claim $ARGUMENTS --title "…" --link …` (DEVELOPING.md, Signing an issue).
 5. **Plan:** say in a few lines what you will change (files, the rule, not a spot fix), and which checks
    prove it: the issue's Checks and the tier of the change (`python -I tools/tiers.py`),
    with `/regress` before the PR. If the issue changes built data, the plan ends with rebuild, the checks,

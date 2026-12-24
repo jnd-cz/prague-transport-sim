@@ -129,6 +129,9 @@ export class Loader {
       m.noteError('load', error.message || error);
       m.failNote('load', this.el?.querySelector('.loadBox') || step);
     }, () => {});
+    // (a host in the middle of an update, or serving another commit by now: the player told so in place of the
+    // developer's message, which goes to the console, #1459; loaded only now, as report.js)
+    import('./deployState.js').then((m) => m.playerMessage(error)).then((msg) => { if (msg) step.textContent = msg; }, () => {});
     this.render(true);
   }
 
