@@ -5,7 +5,7 @@
     python -P -E tools/support_reading.py --plan                     # the pictures of the network: plan.json
     python -P -E tools/support_reading.py --order                    # ... their batches, those with most to settle first
     python -P -E tools/support_reading.py --pictures [--batches 1-20] [--only 12,13]   # (in the heavy queue; goes on where it stopped)
-    python -P -E tools/support_reading.py --sun --pictures --flight summer     # the same of the flight of June 2024
+    python -P -E tools/support_reading.py --sun --pictures --flight summer     # the same of the flight of August 2026
     python -P -E tools/support_reading.py --tiles --flight summer    # its tiles alone (--batches as above)
     python -P -E tools/support_reading.py --check FILE [--first]     # a reader's file held to the rules
     python -P -E tools/support_reading.py --agree A B                # two readers' records of the same pictures
@@ -20,8 +20,8 @@ What a reader is told: docs/research/support-reading.md. What was found: docs/re
 the way running to the right, SIDE m either side, `SCALE` px a metre, from the leaf-off flight. A strip's piece that others
 already show, or that lies in a tunnel or a hall, has none. NNNN.jpg is the bare photo with rulers, NNNN.lift.jpg the same
 with its shade taken out where there is much of it, NNNN.build.jpg the build's supports over it, numbered, without saying what
-placed them. NNNN.2024.jpg is the flight of 8 June 2024, whose light has more contrast and whose masts lean another way, for what April
-leaves unclear (the maintainer's advice, 2026-12-24). `u` is m along from the picture's left edge, `v` m up from its middle.
+placed them. NNNN.aug.jpg is the flight of 12 and 13 August 2026, whose light has more contrast and whose masts lean another way, for what
+April leaves unclear (the maintainer's advice, 2026-12-24). `u` is m along from the picture's left edge, `v` m up from its middle.
 
 **The sun** (`sun`): a mast's shadow is the best evidence of it. DPP's surveyed poles say which way shadows fall round each
 place: the darkest ray from each pole, the median of the SUN_NEAR nearest (`shadow_way`). Its azimuth and the date
@@ -74,8 +74,9 @@ BATCH = 12         # pictures a batch
 YELLOW, CYAN, BUILD = (255, 225, 0), (0, 235, 235), (255, 120, 0)
 
 FLOWN = datetime.date(2026, 4, 7)    # (tools/lane_marks.py FLIGHTS: 7 and 8 April 2026)
-FLOWN_BY = {"leafoff": FLOWN, "summer": datetime.date(2024, 6, 8)}
-SUN_FILE = {"leafoff": "sun.json", "summer": "sun-2024.json"}
+FLOWN_BY = {"leafoff": FLOWN, "summer": datetime.date(2026, 8, 12)}   # (the summer service still describes itself as 8.6.2024; its
+# picture is IPR's archive layer ort_hist_2026, 12 and 13 August, pixel for pixel at six places, 2026-12-24)
+SUN_FILE = {"leafoff": "sun.json", "summer": "sun-august.json"}
 LATITUDE = 50.08
 SUN_NEAR = 15      # poles whose rays give a place's shadow
 SUN_CLEAR = 0.25   # the ray's measure from which a pole's own shadow counts
@@ -85,7 +86,7 @@ KINDS = {"mast": "a pole that holds the wire: an arm, a span or a gate leads fro
          "gate": "two feet and a beam over the tracks",
          "pole": "a tall pole of the tram's street of which no wire or arm to the tracks is seen"}   # (walls: of 60 known anchors readers had 2)
 HOLDS = ("arm", "both", "span", "arm+span", "beam", "?")
-SEEN_BY = ("foot", "shadow", "lean", "wire", "2024")
+SEEN_BY = ("foot", "shadow", "lean", "wire", "august")
 SURE = ("high", "medium", "low")
 WITH = ("lamp", "signal", "sign")
 QUALITY = ("clear", "partly", "unreadable")
@@ -459,14 +460,14 @@ def tiles(plan, only=None, flight="leafoff", log=print):
     return failed
 
 
-def pictures_2024(plan, only=None, out=OUT, fetch=False, log=print, photo=None):
-    """NNNN.2024.jpg of the pictures without one: the flight of June 2024 with its own shadows beside it."""
+def pictures_august(plan, only=None, out=OUT, fetch=False, log=print, photo=None):
+    """NNNN.aug.jpg of the pictures without one: the flight of August 2026 with its own shadows beside it."""
     import lane_marks
     photo = photo or lane_marks.Photo("summer", fetch=fetch, log=log)
     shadows = Shadows(load(os.path.join(out, SUN_FILE["summer"]))["poles"])
     n = missing = 0
     for p in plan["pictures"]:
-        name = os.path.join(out, f"{p['n']:04d}.2024.jpg")
+        name = os.path.join(out, f"{p['n']:04d}.aug.jpg")
         if only is not None and p["n"] not in only or os.path.exists(name):
             continue
         view = view_of(p)
@@ -475,12 +476,12 @@ def pictures_2024(plan, only=None, out=OUT, fetch=False, log=print, photo=None):
             missing += 1
             continue
         with replacing(name, "wb") as f:
-            sheet(view, stretched(a), f"{p['n']:04d}   8 JUNE 2024; the way runs to the right; u along it, v up; metres", shadows.way(view.x, view.y),
+            sheet(view, stretched(a), f"{p['n']:04d}   AUGUST 2026; the way runs to the right; u along it, v up; metres", shadows.way(view.x, view.y),
                   FLOWN_BY["summer"])[0].save(f, format="JPEG", quality=88)
         n += 1
         if n % 100 == 0:
-            log(f"{n} of 2024 drawn, up to {p['n']}")
-    log(f"{n} pictures of 2024 drawn, {missing} without a tile; {photo.asked} tiles fetched")
+            log(f"{n} of August drawn, up to {p['n']}")
+    log(f"{n} pictures of August drawn, {missing} without a tile; {photo.asked} tiles fetched")
     return missing
 
 
@@ -569,7 +570,7 @@ def problems(r, build=None):
         by = s.get("by")
         if not isinstance(by, list) or not by or set(by) - set(SEEN_BY):
             out.append(f"support {k}: by is a list of {SEEN_BY}")
-        elif set(by) - {"2024"} == {"wire"} and s.get("sure") != "low":
+        elif set(by) - {"august"} == {"wire"} and s.get("sure") != "low":
             out.append(f"support {k}: a mast known by its wire alone is `low`")
         if s.get("sure") not in SURE:
             out.append(f"support {k}: sure is one of {SURE}")
@@ -832,7 +833,7 @@ def squeezed(path, doc):
     return os.path.getsize(path)
 
 
-PACKED = ("plan.json", "sun.json", "sun-2024.json", "batches.json", "calibration.json")
+PACKED = ("plan.json", "sun.json", "sun-august.json", "batches.json", "calibration.json")
 
 
 def gather(plan, built, build_path, out=OUT, raw=RAW, log=print):
@@ -1019,7 +1020,7 @@ def main(argv=None):
         save(path, {**ordered(load(os.path.join(a.out, "plan.json")), Built(a.supports), [int(n) for n in kept]), **old})
     if a.pictures:
         if a.flight == "summer":
-            return 1 if pictures_2024(load(os.path.join(a.out, "plan.json")), only, a.out, a.fetch) else 0
+            return 1 if pictures_august(load(os.path.join(a.out, "plan.json")), only, a.out, a.fetch) else 0
         return 1 if pictures(load(os.path.join(a.out, "plan.json")), Built(a.supports), only, a.out, a.fetch) else 0
     if a.check:
         return 1 if checked(a.check, a.out, a.first) else 0
