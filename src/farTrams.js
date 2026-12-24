@@ -137,8 +137,8 @@ function lampMaterial() {
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float fn;\nattribute vec4 instanceLampA;\nattribute vec3 instanceLampB;')
-      .replace('#include <color_vertex>', `float lv = fn < 0.5 ? instanceLampA.x : fn < 1.5 ? instanceLampA.y : fn < 2.5 ? instanceLampA.z : fn < 3.5 ? instanceLampA.w
-    : fn < 4.5 ? instanceLampB.x : fn < 5.5 ? instanceLampB.y : instanceLampB.z;\n  vColor = color * lv;`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n  float lv = fn < 0.5 ? instanceLampA.x : fn < 1.5 ? instanceLampA.y : fn < 2.5 ? instanceLampA.z : fn < 3.5 ? instanceLampA.w
+    : fn < 4.5 ? instanceLampB.x : fn < 5.5 ? instanceLampB.y : instanceLampB.z;\n  vColor.rgb = color * lv;`) // (over three's own: vColor is a vec3 on r160 and a vec4 since r183)
       // (an indicator's glow is there while it is lit, its lens is the body's)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (fn > 4.5 && lv < 0.5) transformed *= 0.0;');
   };
