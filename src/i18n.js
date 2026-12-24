@@ -124,6 +124,8 @@ const DICT = {
     'pr.parts': "Where a frame's time went", 'pr.hitches': 'Hitches (frames of 50 ms or more)', 'pr.hitchesAre': '{n}, the longest {ms} ms',
     'pr.browser': 'Browser', 'pr.score': 'Processor speed (higher is faster)', 'pr.note': 'Where did it stutter, freeze or lag, and what were you doing? (optional)',
     'pr.none': 'Nothing measured yet: drive {s} s or more, then report.',
+    'pr.gpuYes': 'available', 'pr.gpuSoft': 'only in software', 'pr.gpuNone': 'not in this browser', 'pr.gpuNoChip': 'not for this graphics chip',
+    'pr.gpuFailed': 'could not be found out', 'pr.gpuAsked': 'not known yet',
     // feedback (src/report.js, #350)
     'fb.button': '✉ Feedback', 'fb.buttonTitle': 'write to the authors about what you see here (F9)', 'fb.title': 'Write to us',
     'fb.note': 'What do you notice here? What feels wrong or right, and how should it be?', 'fb.shot': 'with a screenshot',
@@ -483,6 +485,8 @@ const DICT = {
     'pr.parts': 'Kam šel čas snímku', 'pr.hitches': 'Zaškobrtnutí (snímky od 50 ms)', 'pr.hitchesAre': '{n}, nejdelší {ms} ms',
     'pr.browser': 'Prohlížeč', 'pr.score': 'Rychlost procesoru (víc je rychlejší)', 'pr.note': 'Kde se hra zasekla, škubala nebo zpomalila a co jste zrovna dělali? (nepovinné)',
     'pr.none': 'Zatím nic nezměřeno: jeďte aspoň {s} s, pak nahlaste.',
+    'pr.gpuYes': 'k dispozici', 'pr.gpuSoft': 'jen softwarově', 'pr.gpuNone': 'v tomto prohlížeči ne', 'pr.gpuNoChip': 'pro tuto grafiku ne',
+    'pr.gpuFailed': 'nepodařilo se zjistit', 'pr.gpuAsked': 'zatím není známo',
     // zpětná vazba (src/report.js, #350)
     'fb.button': '✉ Zpětná vazba', 'fb.buttonTitle': 'napište autorům, čeho si tu všímáte (F9)', 'fb.title': 'Napište nám',
     'fb.note': 'Čeho si tu všímáte? Co působí špatně nebo dobře a jak by to mělo být?', 'fb.shot': 's obrázkem obrazovky',

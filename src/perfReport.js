@@ -23,6 +23,15 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 
+// whether the browser could draw with WebGPU (src/webgpu.js), as a player reads it
+function webgpuText(w) {
+  if (w?.state === 'yes') {
+    const chip = [w.vendor, w.architecture].filter(Boolean).join(' ');
+    return t(w.software ? 'pr.gpuSoft' : 'pr.gpuYes') + (chip ? ` (${chip})` : '');
+  }
+  return t({ none: 'pr.gpuNone', 'no adapter': 'pr.gpuNoChip', failed: 'pr.gpuFailed' }[w?.state] || 'pr.gpuAsked');
+}
+
 // the summary's rows as the dialog shows them: [[label, value], ...]
 export function reportRows(s, m, ua = navigator.userAgent) {
   const rows = [[t('pr.measured'), t('pr.seconds', { s: s.seconds, n: s.frames })], [t('pt.fps'), String(s.fps)],
@@ -32,7 +41,7 @@ export function reportRows(s, m, ua = navigator.userAgent) {
   if (parts.length) rows.push([t('pr.parts'), parts.map(([k, v]) => `${k} ${v.ms}`).join(' · ') + ' ms']);
   if (s.hitches) rows.push([t('pr.hitches'), t('pr.hitchesAre', { n: s.hitches.n, ms: s.hitches.longest ?? '–' })]);
   if (s.cpuScore !== undefined) rows.push([t('pr.score'), String(s.cpuScore)]);
-  rows.push([t('pt.gpuName'), m.gpu || '?'], [t('pr.browser'), browserOf(ua)],
+  rows.push([t('pt.gpuName'), m.gpu || '?'], [t('pr.browser'), browserOf(ua)], ['WebGPU', webgpuText(m.webgpu)],
     [t('pt.screen'), `${m.viewport} @${m.dpr}${m.pixelRatio !== undefined && m.pixelRatio !== m.dpr ? ` (${m.pixelRatio})` : ''}`]);
   return rows;
 }

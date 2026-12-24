@@ -13,6 +13,7 @@
 // replay of the same departure with Low traffic.
 
 import { GFX } from './gfx.js';
+import { askWebGPU, webgpuFacts } from './webgpu.js';
 
 const BINS = 201;          // 1 ms bins of the frame interval, the last one 200 ms and over
 const GAP = 250;           // ms: the historical histogram drops these, even during continuous driving
@@ -496,7 +497,7 @@ export class PageClock {
 const clock = !GFX.nolog && typeof document !== 'undefined' && new PageClock(performance.now(), Date.now(), document.hidden);
 function pulse(event) {
   clock.tick(performance.now(), Date.now(), document.hidden, event);
-  if (clock.phase === 'load' && window.loadTimes) clock.phase = 'ready';
+  if (clock.phase === 'load' && window.loadTimes) { clock.phase = 'ready'; askWebGPU(); } // (for the reports: nothing waits for it, #1539)
 }
 export function testPhase(phase) {
   if (!clock) return;
@@ -894,6 +895,7 @@ export function machine(renderer) {
     controls: document.body.classList.contains('touch'), fullscreen: !!(document.fullscreenElement || document.webkitFullscreenElement),
     standalone: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches, orientation: screen.orientation?.type ?? null };
   if (clock) { pulse(); out.pageTiming = clock.snapshot(); }
+  out.webgpu = webgpuFacts();
   try {
     const gl = renderer.getContext();
     out.webgl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
