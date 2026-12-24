@@ -195,7 +195,8 @@ is 6.50–6.80 m between the band's 25 cm kerbs (OP3), radius kerbs at its corne
 
   `docs/knowledge.md` (platforms) says no fact gives a platform's height over the rail top. The 24 cm is for new and
   rebuilt stops; IPR does not say from what it is measured (p. 208 draws it at the track-side kerb), while ČSN 73
-  6425-1 (2007) puts a low-floor edge at most 160 mm over the rail top.
+  6425-1 (2007, 7.3.6, p. 28) limits the step from the edge up to a low floor to 160 mm, no height over the rail
+  ([norms-streets-stops.md](../norms-streets-stops.md)); the two do not conflict.
 - **Poles.**
 
   | | ours (`src/catenary.js` :161) | IPR |
