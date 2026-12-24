@@ -105,4 +105,4 @@ bending the numbers. Work in turns of three or four junctions: their plain pictu
 part saved after its build was opened is no reading of its own and is thrown away. If the build's picture shows the first part wrong, leave it
 and say so in the note.
 Open only pictures named to you or in the json; guess no names.
-Answer at the end in at most 80 words: how many junctions, how many unreadable, the one or two readings you trust least. The rest belongs in the notes of the records.
+Answer at the end in one line of at most 15 words: the batch, how many junctions, how many unreadable. What you trust least belongs in the records' notes.
