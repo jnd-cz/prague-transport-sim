@@ -6,6 +6,7 @@ pictures and readers, on the main streets and bus streets that cross or feed the
     python -P -E tools/junction_corridors.py --plan --along 1500    # farther along those streets from a tram junction (m)
     python -P -E tools/junction_corridors.py --tiles 2001-2030      # orthophoto tiles their pictures need, here and to fetch
     python -P -E tools/junction_corridors.py --keep A               # the reader's records so far, by place: raw/junction-reading/corridors*.gz
+    python -P -E tools/junction_corridors.py --unpack corridors-readers.json.gz   # another machine's records back into --out
     python -P -E tools/junction_reading.py --out reports/junction-reading-corridors --pictures 2001-2030 --fetch
 
 **The set** (`beyond`): the junctions of the lanes' build that `junction_reading.planned` would take but for their distance: over
@@ -266,6 +267,7 @@ def main(argv=None):
     ap.add_argument("--along", type=float, default=ALONG)
     ap.add_argument("--tiles", metavar="2001-2030")
     ap.add_argument("--keep", nargs="+", metavar="READER", help="the readers' records so far, gathered by place, and every reader's file, into raw/")
+    ap.add_argument("--unpack", metavar="GZ", help="a pack of --keep, wherever it lies, written back into --out")
     a = ap.parse_args(argv)
     path = os.path.join(a.out, "plan.json")
     if a.plan:
@@ -276,6 +278,8 @@ def main(argv=None):
             doc = json.load(f)
         for f, (here, lacking) in tiles(jr.City(a.data), doc, jr.ranged(a.tiles), ("leafoff", "summer")).items():
             print(f"{f}: {len(here) + len(lacking)} tiles, {len(here)} here, {len(lacking)} to fetch")
+    if a.unpack:
+        jr.unpack(a.out, a.unpack)
     if a.keep:
         keep(a.keep, a.out)
     return 0
