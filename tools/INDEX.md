@@ -119,6 +119,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `heavy.py` (-I): Heavy jobs take turns (#280, #536): a command, or a tool run alone, waits for the machine's othe… · docs/heavy-jobs.md › Monitor and recover
 - `height_answers.py` (-P -E): The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 - `height_survey.py` (-P -E): The survey polygons visible to the shared track height samples, in survey order (#1381).
+- `height_vertices.py` (-P -E): A supplied track height that no track can have and the ground contradicts is not used… · docs/world-build.md › The city's steps
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometr… · docs/heavy-jobs.md › Choose a queue turn
 - `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain

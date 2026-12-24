@@ -61,7 +61,7 @@ KINDS = [
     ("world", ("data/MANIFEST.json", "data/truth.json", "snapshots/*"),  # (and the tools a rebuild runs: world())
      f"the tool's test; the lines rebuilt; --checks {STATIC} on them; tools/datadiff.py or tools/track_moves.py per "
      "line; a smoke drive per line (--checks u3 --seeds 1)", "redruns, traffic, seeds 2-5"),
-    ("track heights", ("tools/line_heights.py", "tools/track_profile.py", "tools/track_curve.py"),
+    ("track heights", ("tools/line_heights.py", "tools/track_profile.py", "tools/track_curve.py", "tools/height_vertices.py"),
      "also heights", ""),
     ("drawn geometry", ("src/terrain.js", "src/world.js", "src/worldMesh.js", "src/railStrip.js", "src/groundDraw.js", "src/streets.js",
                         "src/features.js", "src/heights.js", "src/platforms.js", "src/pedestrianCrossings.js", "src/structures.js",
