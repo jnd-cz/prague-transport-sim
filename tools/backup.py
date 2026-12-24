@@ -30,7 +30,7 @@ Where things are on a machine is not the repository's business: the config is a 
 
 Further keys: "state" (the folder of the local index, lock and logs; default the config's own), "cache" (default
 $TRAMDATA_CACHE), "links" (true or false instead of trying the destination), "gone_runs" and "gone_hours" (2 and 20),
-"patience" (3), "keep_out" (the names of logins, below). A path may name environment variables (%NAME%, $NAME, ~).
+"patience" (3), "fsck_days" (7: how often a mirror's objects are checked), "keep_out" (the names of logins, below). A path may name environment variables (%NAME%, $NAME, ~).
 A set's mode:
   tree     the folder `root`, stored as current/<set>/<path>. Where some of its files are links into the machine
            cache (the main checkout's raw/), the table counts those that are not: they exist nowhere else. A root
@@ -85,8 +85,12 @@ copied, when last verified): an ordinary night lists and reads nothing of the de
   run), else copied and counted as held twice; a linked path shows the time of the first copy. A file with other
   links is read once per run, however many paths it has.
 - A source is opened with delete sharing and read whole from its own disk into a local spool before anything goes
-  to the destination: a job can remove or rename it meanwhile, and a job's rename over it, which Windows refuses
-  over any open file, is in the way only for that reading, not for the copy's time on the network.
+  to the destination. On Windows it is read under a read-handle oplock (Guarded): a job that renames a new file
+  over it (tools/atomic.py's write), which Windows refuses over any open file, waits a moment instead; the backup
+  lets go of the file at once and takes it at the next run. Where no oplock is granted (a network source, a writer
+  inside, another system) the file is read without one.
+- An error nobody expected fails its file, or at most its set, and the run goes on to the other sets, the scrub
+  and the mirrors; only the destination going away or the index failing ends a run.
 - A file that changes or goes while it is read is tried once more, then left for the next run (skipped); one that
   cannot be read is reported and fails the run's exit code, not the run. A file skipped so at "patience" runs in a
   row (a log written all day) is copied at the last of them as it is read, and at every run after.
@@ -97,7 +101,10 @@ copied, when last verified): an ordinary night lists and reads nothing of the de
   marks what it did not read as unverified: the scrub takes those first, and nothing is linked to them before.
 - A destination that stops answering ends the run: a file not found there while the destination itself is not
   there is not a missing file, and nothing is recorded of what could not be done.
-- The scrub hashes the files verified longest ago up to its budget (always one, however large; linked paths once).
+- The scrub hashes the files verified longest ago up to its budget (always one, however large; linked paths once,
+  and each other name of the link looked at: there, and the same file or the same content). history/ is in the
+  index and in the scrub's turn too; it has no source, so damage there is reported the night it is found and
+  counted after. A mirror's objects are checked with `git fsck --connectivity-only` every "fsck_days".
   A mismatch or a missing file is reported and copied again when the source still has the indexed size and time and
   the recorded hash; else it stays reported, and the exit code 1, until the source's next version replaces it.
 Exit code: 0 clean; 1 a file failed, a scrub finding remains or another run holds the lock; 2 usage or config;
@@ -109,6 +116,7 @@ import contextlib
 import ctypes
 import fnmatch
 import hashlib
+import heapq
 import json
 import os
 import pathlib
@@ -155,7 +163,13 @@ CREATE INDEX IF NOT EXISTS files_size ON files(size);
 CREATE INDEX IF NOT EXISTS files_verified ON files(verified);
 CREATE TABLE IF NOT EXISTS gone(aset TEXT, unit TEXT, first REAL, runs INTEGER, PRIMARY KEY(aset, unit));
 CREATE TABLE IF NOT EXISTS late(path TEXT PRIMARY KEY, runs INTEGER);
+CREATE TABLE IF NOT EXISTS hist(path TEXT PRIMARY KEY, size INTEGER NOT NULL, sha256 TEXT, moved REAL NOT NULL,
+    verified REAL NOT NULL, bad TEXT);
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value);
 """
+# (hist: what was moved to history/, by its path from there; sha256 NULL: not known when it was moved or found, the
+# scrub's first reading records it. meta: "history" once history/ was listed into hist, "fsck/<set>" a mirror's
+# last check. Both tables are made on an index that lacks them: nothing else of an earlier index changes)
 # (verified 0: taken from an index that was not checked against the file, --reindex; linked: the path was made by a
 # link, so its file has the time of the first copy, not this row's)
 Row = collections.namedtuple("Row", "path size mtime sha copied verified lid bad linked")
@@ -176,6 +190,10 @@ class NoCache(Unavailable):
 
 class Busy(Exception):
     """A file that changed or went while it was read: left for the next run."""
+
+
+class Wanted(Busy):
+    """Another program wants the file out of its way while it is read (Guarded): let go at once, for the next run."""
 
 
 class Dest(Exception):
@@ -256,6 +274,100 @@ def reading(path):
         raise
 
 
+class _Overlapped(ctypes.Structure):
+    _fields_ = [("internal", ctypes.c_void_p), ("internal_high", ctypes.c_void_p), ("offset", ctypes.c_uint32),
+                ("offset_high", ctypes.c_uint32), ("event", ctypes.c_void_p)]
+
+
+class _OplockAsk(ctypes.Structure):  # (REQUEST_OPLOCK_INPUT_BUFFER)
+    _fields_ = [("version", ctypes.c_uint16), ("length", ctypes.c_uint16), ("level", ctypes.c_uint32), ("flags", ctypes.c_uint32)]
+
+
+_KERNEL = []
+
+
+def _kernel():
+    """kernel32 with the types of the calls Guarded makes, loaded once."""
+    if not _KERNEL:
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateFileW.restype = k.CreateEventW.restype = ctypes.c_void_p
+        k.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+                                  ctypes.c_uint32, ctypes.c_void_p]
+        k.CreateEventW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
+        k.DeviceIoControl.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p,
+                                      ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
+        k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        k.CloseHandle.argtypes = [ctypes.c_void_p]
+        _KERNEL.append(k)
+    return _KERNEL[0]
+
+
+class Guarded:
+    """A source read under a read-handle oplock, held on a second handle that reads nothing (the second review of
+    #1506: its measurement, and its patch in the main). Windows tells the holder of such an oplock when another
+    program needs the file out of its way (a rename over it: tools/atomic.py's write, a removal, a write), and makes
+    that program wait for the holder instead of refusing it. read() looks first: once the oplock is broken the file
+    is closed at once and Wanted says so; nothing of it has reached the destination (copy() reads into a local spool),
+    it is not tried again in this run (the other program's rename is still on its way), and the next run takes it.
+    Where no oplock is granted (another system, a network source, a writer inside) the file is read as reading()
+    gives it. A reader that hangs between two reads would hold the other program for the system's own limit, 35 s."""
+
+    def __init__(self, path):
+        self.path, self.f, self.lock, self.event = path, reading(path), None, None
+        if os.name != "nt":
+            return
+        try:
+            k = self.k = _kernel()
+            # (FILE_READ_ATTRIBUTES; every sharing; OPEN_EXISTING; FILE_FLAG_OVERLAPPED: the request stays pending)
+            h = k.CreateFileW(lp(path), 0x80, 1 | 2 | 4, None, 3, 0x40000000, None)
+            if h is None or h == ctypes.c_void_p(-1).value:
+                return
+            event = k.CreateEventW(None, 1, 0, None)
+            self.ov = _Overlapped(None, None, 0, 0, event)
+            self.ask = _OplockAsk(1, 12, 1 | 2, 1)  # (version 1, its length, CACHE_READ | CACHE_HANDLE, a request)
+            self.out = ctypes.create_string_buffer(64)
+            # (FSCTL_REQUEST_OPLOCK; it is held while the call is pending: ERROR_IO_PENDING, 997)
+            ok = k.DeviceIoControl(h, 0x00090240, ctypes.byref(self.ask), 12, self.out, 64, None, ctypes.byref(self.ov))
+            if ok or ctypes.get_last_error() != 997 or not event:
+                k.CloseHandle(h)
+                if event:
+                    k.CloseHandle(event)
+                return
+            self.lock, self.event = h, event
+        except BaseException:
+            self.f.close()
+            raise
+
+    def read(self, n=-1):
+        if self.lock is not None and self.k.WaitForSingleObject(self.event, 0) == 0:
+            self.close()
+            raise Wanted("another program wants it out of the way")
+        return self.f.read(n)
+
+    def close(self):
+        self.f.close()  # (the reading handle first: it is what stands in the other program's way)
+        if self.lock is not None:
+            self.k.CloseHandle(self.lock)  # (and this lets the other program go on)
+            self.k.CloseHandle(self.event)
+            self.lock = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def part_of(dst):
+    """The name of a copy under way beside dst. A name too long to take the suffix as well (255 in all) gets a short
+    one of its hash: such a file failed at every run."""
+    d, name = os.path.split(dst)
+    tail = f".part-{os.getpid()}"
+    if len(name.encode("utf-8", "surrogatepass")) + len(tail) > 255:
+        name = hashlib.sha256(name.encode("utf-8", "surrogatepass")).hexdigest()[:32]
+    return os.path.join(d, name + tail)
+
+
 def fold(text):
     """A name as the file system compares it: without case on Windows."""
     return text.lower() if os.name == "nt" else text
@@ -301,9 +413,10 @@ def made_of(data):
     return (*make(), make)
 
 
-def sha_of(path):
+def sha_of(path, guard=False):
+    """The file's hash; guard: a source, read so that a job's write over it is not refused (Guarded: Wanted)."""
     h = hashlib.sha256()
-    with reading(path) as f:
+    with (Guarded(path) if guard else reading(path)) as f:
         while b := f.read(CHUNK):
             h.update(b)
     return h.hexdigest()
@@ -474,6 +587,7 @@ class Config:
         try:
             self.settle = float(raw.get("settle_seconds", 60))
             self.scrub = int(float(raw.get("scrub_gb", 2)) * 1e9)
+            self.fsck = float(raw.get("fsck_days", 7)) * 86400
             self.gone_runs, self.gone_hours = int(raw.get("gone_runs", 2)), float(raw.get("gone_hours", 20))
             self.patience = int(raw.get("patience", PATIENCE))
         except (TypeError, ValueError) as e:
@@ -584,6 +698,8 @@ def restore_text(cfg, when):
                     "  `refs/worktree-heads/<worktree>` is the commit each worktree stood on (a detached worktree's is on",
                     "  no branch) and `refs/stashes/<commit>` each stash: in a clone, `git fetch origin",
                     "  \"+refs/worktree-heads/*:refs/worktree-heads/*\" \"+refs/stashes/*:refs/stashes/*\"` brings them.",
+                    "  A stash comes back with `git stash apply <commit>` (`git stash list` is empty in a clone); a",
+                    "  worktree with `git worktree add <folder> <commit>`, before its patch is applied.",
                     "  Point the clone's `origin` back at GitHub afterwards (`git remote set-url origin URL`)."]
         elif s.mode == "release":
             out += [f"- **{s.name}**: `current/{s.name}/<tag>/` holds a release's files as GitHub published them."]
@@ -635,6 +751,7 @@ class Backup:
         self.where = {}     # ((set, checkout): its folder, as this run found it)
         self.changes, self.saved = 0, self.start
         self.dest_fails = 0
+        self.sure = set()   # (the paths of the backup read this run before something was linked to them)
 
     # ------------------------------------------------------------------ saying
     def say(self, line):
@@ -696,7 +813,7 @@ class Backup:
             try:
                 self.db.execute("SELECT 1 FROM files, gone LIMIT 1").fetchall()
             except sqlite3.Error as e:
-                raise Usage(f"the index {path} cannot be read ({e}): a run or --reindex mends it") from e
+                raise Usage(f"the index {path} cannot be read ({e}): --reindex sets it aside and makes it again") from e
         else:
             self.db = sqlite3.connect(":memory:")
             self.db.executescript(SCHEMA)
@@ -723,24 +840,26 @@ class Backup:
 
     def holder(self, sha, n, key, look=True):
         """A path of the backup that holds this content, to link to: not found damaged, not taken unread from an
-        index (verified 0), the copied ones first and the newest (it has the fewest links). look: its file is looked
-        at first, since a row may name what the path no longer holds (a run killed between a rename and its row):
-        the size and, for a path that was copied, the time must be the row's; where the time cannot say (a linked
-        path has its first copy's) the file is read. None when no path holds it for sure."""
+        index (verified 0), the copied ones first and the newest (it has the fewest links). look: its file is read
+        first, once a run: a row may name what the path no longer holds (bytes that changed in the destination under
+        the same size and time; the second review of #1506). A path that does not hold its row's content is marked
+        for the scrub, which copies it again. None when no path holds the content for sure."""
         q = self.db.execute(f"SELECT {COLUMNS}, rowid FROM files WHERE sha256=? AND size=? AND bad IS NULL AND verified>0 "
                             "AND path<>? ORDER BY linked, copied DESC LIMIT 3", (sha, n, key)).fetchall()
         for r in q:
             row = Row(*r[:9])
-            if not look:
+            if not look or row.path in self.sure:
                 return row, r[9]
             try:
-                st = os.stat(lp(self.cur(row.path)))
-                if st.st_size != row.size:
+                if os.stat(lp(self.cur(row.path))).st_size != row.size:
                     continue
-                if (not row.linked and abs(st.st_mtime_ns - row.mtime) <= 2e9) or sha_of(self.cur(row.path)) == sha:
+                if sha_of(self.cur(row.path)) == sha:
+                    self.sure.add(row.path)
                     return row, r[9]
             except OSError:
                 continue
+            self.db.execute("UPDATE files SET bad='mismatch' WHERE path=?", (row.path,))
+            self.detail("damaged", f"{row.path} does not hold what its row says: nothing is linked to it, the scrub mends it")
         return None
 
     # ------------------------------------------------------------------ the destination's files
@@ -811,12 +930,18 @@ class Backup:
         return q
 
     def retire(self, key, dst, dst_st, row):
-        """What the destination holds at dst goes to history before its place is taken, and out of the index."""
+        """What the destination holds at dst goes to history before its place is taken, and out of the index of
+        current/ into that of history, with its hash where the index was sure of it (else the scrub's first reading
+        of it there records one)."""
         if dst_st is not None:
             with dest():
                 q = self.history_path(key, corrupt=bool(row and row.bad == "mismatch"))
                 self.folder_for(q)
                 os.replace(lp(dst), lp(q))
+            known = row is not None and not row.bad and row.verified > 0 and row.size == dst_st.st_size
+            self.db.execute("INSERT OR REPLACE INTO hist(path, size, sha256, moved, verified, bad) VALUES(?,?,?,?,?,NULL)",
+                            (os.path.relpath(q, os.path.join(self.cfg.dest, "history")).replace(os.sep, "/"), dst_st.st_size,
+                             row.sha if known else None, self.clock(), row.verified if known else 0))
             self.t["hist"] += 1
             self.detail("history", f"{key} -> {os.path.relpath(q, self.cfg.dest)}")
         elif row and not row.bad:
@@ -835,14 +960,15 @@ class Backup:
         if row is not None:
             self.db.commit()
 
-    def copy(self, src, part, head=None):
+    def copy(self, src, part, head=None, guard=True):
         """src into part, hashed as it is read; flushed to the disk before it is closed. (its hash, its length as
         read, the hash of its first `head` bytes: None when it is shorter or none was asked). The source is read
-        whole into a local spool and closed before the destination is opened: a job cannot rename over a file that
-        is open (reading()), and the destination may be a slow share."""
+        whole into a local spool and closed before the destination is opened: the destination may be a slow share,
+        and a source let go of half read (Guarded: Wanted) has left nothing there. guard False: a file taken as it
+        is read, whose own writer must not end every copy of it."""
         h, n, first = hashlib.sha256(), 0, None
         with tempfile.SpooledTemporaryFile(max_size=SPOOL, dir=self.cfg.state) as spool:
-            with reading(src) as f:
+            with (Guarded(src) if guard else reading(src)) as f:
                 while b := f.read(CHUNK):
                     if head is not None and first is None and n + len(b) >= head:
                         start = h.copy()
@@ -868,7 +994,7 @@ class Backup:
 
     def source_sha(self, src, st):
         """The source's hash, read at the size and time of st: Busy when it changed meanwhile."""
-        sha = sha_of(src)
+        sha = sha_of(src, guard=True)
         now = os.stat(lp(src))
         if (now.st_size, now.st_mtime_ns) != (st.st_size, st.st_mtime_ns):
             raise Busy("changed while it was read")
@@ -881,7 +1007,7 @@ class Backup:
         # (a set without history: the earlier copy needs none where the new file only adds to it, copy() says)
         grows = s is not None and not s.history and row is not None and not row.bad and dst_st is not None
         other = self.holder(sha, st.st_size, key, look=bool(self.links)) if sha and st.st_size else None
-        part = f"{dst}.part-{os.getpid()}"
+        part = part_of(dst)
         if other and self.links:
             self.flight(part)
             self.folder_for(dst)
@@ -905,7 +1031,7 @@ class Backup:
         self.flight(part)
         self.folder_for(dst)
         try:
-            got, n, start = self.copy(src, part, row.size if grows else None)
+            got, n, start = self.copy(src, part, row.size if grows else None, not loose)
             if not loose:
                 now = os.stat(lp(src))
                 if (now.st_size, now.st_mtime_ns) != (st.st_size, st.st_mtime_ns) or (sha and got != sha):
@@ -979,7 +1105,7 @@ class Backup:
             try:
                 return self.put_once(key, src, st, row, loose)
             except (Busy, FileNotFoundError) as e:
-                if again:
+                if again or isinstance(e, Wanted):  # (wanted by another program: not opened again under its hands)
                     raise Busy(str(e) if isinstance(e, Busy) else "went while it was read") from e
                 try:
                     st = os.stat(lp(src))
@@ -1000,6 +1126,12 @@ class Backup:
             self.refused(key, e)
         except OSError as e:
             self.problem(f"{key}: cannot be read ({e.strerror or e})")
+        except (Away, sqlite3.Error):
+            raise
+        except Exception as e:  # (what nobody expected of one file fails that file, not the run: the second review)
+            self.problem(f"{key}: {type(e).__name__}: {e}")
+            if self.log:
+                self.log.write(traceback.format_exc())
         else:
             t[what] += 1
             if what != "same":
@@ -1386,8 +1518,12 @@ class Backup:
                 name = key.rsplit("/", 1)[-1].lower()
                 if compare and not self.fast and ident not in shas:
                     try:
-                        shas[ident] = sha_of(path)
+                        shas[ident] = sha_of(path, guard=True)
                         read += st.st_size
+                    except Busy as e:  # (a run would leave it for the next: so does the plan)
+                        t["skip"] += 1
+                        self.detail("busy", f"{key} {e}")
+                        continue
                     except OSError:
                         shas[ident] = None
                 sha = shas.get(ident)
@@ -1412,17 +1548,28 @@ class Backup:
         t = self.table("(scrub)")
         get = lambda where, *a: [Row(*r) for r in self.db.execute(f"SELECT {COLUMNS} FROM files WHERE {where}", a)]  # noqa: E731
         bad = get("bad IS NOT NULL ORDER BY path")
-        todo, used, groups = [], 0, set()
-        if self.cfg.scrub > 0:
+        todo, old, used, groups = [], [], 0, set()
+
+        def firsts():
             for r in get("bad IS NULL AND verified < ? ORDER BY verified, path", self.start):
                 if r.lid is not None:  # (paths linked to one file in the destination: read once)
                     if (r.lid, r.sha) in groups:
                         continue
                     groups.add((r.lid, r.sha))
-                if todo and used + r.size > self.cfg.scrub:
+                yield r.verified, 0, r.size, r
+
+        if self.cfg.scrub > 0:
+            past = self.db.execute("SELECT verified, 1, size, path, sha256 FROM hist WHERE bad IS NULL AND verified < ? "
+                                   "ORDER BY verified, path", (self.start,)).fetchall()
+            # (current/ and history/ in one turn: whichever was read longest ago)
+            for _, kind, n, *r in heapq.merge(firsts(), past, key=lambda x: x[:2]):
+                if (todo or old) and used + n > self.cfg.scrub:
                     break
-                todo.append(r)
-                used += r.size
+                if kind:
+                    old.append((n, *r))
+                else:
+                    todo.append(r[0])
+                used += n
         for r in todo:
             try:
                 with dest():
@@ -1438,7 +1585,11 @@ class Backup:
             t["verified"] += 1
             t["verified_b"] += r.size
             if got == r.sha:
-                self.db.executemany("UPDATE files SET verified=? WHERE path=?", [(self.clock(), m.path) for m in same])
+                fine, lost = self.names(r, same) if len(same) > 1 else ([r], [])
+                self.db.executemany("UPDATE files SET verified=? WHERE path=?", [(self.clock(), m.path) for m in fine])
+                for m, why in lost:
+                    self.db.execute("UPDATE files SET bad=? WHERE path=?", (why, m.path))
+                    bad.append(m._replace(bad=why))
                 continue
             why = "mismatch" if got else "missing"
             for m in (same if got else [r]):  # (a damaged file is damaged under each of its names; a missing name is one)
@@ -1448,17 +1599,104 @@ class Backup:
             why = "does not hold what was copied" if r.bad == "mismatch" else "is missing in the destination"
             try:
                 mended, said = self.repair(r)
-            except (Busy, Dest, OSError) as e:
+            except (Away, sqlite3.Error):
+                raise
+            except Exception as e:
                 mended, said = False, f"copying it again failed ({getattr(e, 'strerror', None) or e})"
             if mended:
                 t["repaired"] += 1
                 self.say(f"  {r.path} {why}: {said}")
             else:
                 self.problem(f"{r.path} {why}: {said}")
+        read = lost = 0
+        for n, path, sha in old:
+            try:
+                with dest():
+                    got = sha_of(os.path.join(self.cfg.dest, "history", *path.split("/")))
+            except Dest as e:
+                if not isinstance(e.__cause__, (FileNotFoundError, NotADirectoryError)):
+                    self.refused("history/" + path, e)
+                    continue
+                if not os.path.isdir(lp(self.cfg.dest)):
+                    raise Away("the destination does not answer any more") from e
+                got = None
+            read += n
+            if got is not None and sha in (None, got):  # (None: not known when it was moved; this reading is its record)
+                self.db.execute("UPDATE hist SET sha256=?, verified=? WHERE path=?", (got, self.clock(), path))
+                continue
+            # (history has no source: said the night it is found, counted in the run's last line after)
+            lost += 1
+            self.db.execute("UPDATE hist SET bad=? WHERE path=?", ("mismatch" if got else "missing", path))
+            self.problem(f"history/{path} " + ("does not hold what was moved there" if got else "is missing in the destination")
+                         + ": history has no source to copy it from again")
         self.db.commit()
-        if todo or bad:
+        if todo or bad or old:
             self.say(f"scrub: {t['verified']} files ({size(t['verified_b'])}) read again in the destination, "
-                     f"{len(bad)} damaged or missing, {t['repaired']} copied again")
+                     f"{len(bad)} damaged or missing, {t['repaired']} copied again"
+                     + (f"; of history {len(old)} files ({size(read)}), {lost} damaged or missing" if old else ""))
+
+    def names(self, r, same):
+        """The other names of a link group, after r's file was read and holds its content: each is looked at, since
+        a name deleted in the destination was called verified with the rest (the second review of #1506). A name is
+        fine when it is r's file (its identity) or holds the content itself. ([the rows that are], [(row, why not)])."""
+        fine, lost = [r], []
+        try:
+            with dest():
+                ref = os.stat(lp(self.cur(r.path)))
+        except Dest:
+            ref = None
+        for m in same:
+            if m.path == r.path:
+                continue
+            try:
+                st = self.dest_stat(self.cur(m.path), expected=True)
+                if st is None:
+                    lost.append((m, "missing"))
+                    continue
+                if ref is not None and st.st_ino and (st.st_dev, st.st_ino, st.st_size) == (ref.st_dev, ref.st_ino, ref.st_size):
+                    fine.append(m)
+                    continue
+                with dest():
+                    got = sha_of(self.cur(m.path))
+            except Dest as e:
+                self.refused(m.path, e)
+                continue
+            if got == m.sha:
+                fine.append(m)
+            else:
+                lost.append((m, "mismatch"))
+        return fine, lost
+
+    def history_known(self, again=False):
+        """history/ listed into the index: once, for a destination written before the index knew history, and again
+        by --reindex. The files found are taken unread (the scrub reads them first, and that reading is their
+        record); with `again` the rows whose file is not there are dropped. How many were taken."""
+        if not again and self.db.execute("SELECT 1 FROM meta WHERE key='history'").fetchone():
+            return 0
+        root, new, lost = os.path.join(self.cfg.dest, "history"), 0, []
+        known = dict(self.db.execute("SELECT path, size FROM hist"))
+        try:
+            for rel, _, st in walk(root, Globs(), Globs(), lost=lost) if os.path.isdir(lp(root)) else ():
+                if known.pop(rel, None) != st.st_size:
+                    self.db.execute("INSERT OR REPLACE INTO hist(path, size, sha256, moved, verified, bad) VALUES(?,?,NULL,?,0,NULL)",
+                                    (rel, st.st_size, self.clock()))
+                    new += 1
+        except (Unavailable, OSError):
+            lost.append(("", ""))
+        if again:
+            self.db.executemany("DELETE FROM hist WHERE path=?", [(p,) for p in known
+                                                                   if not any(not d or p == d or p.startswith(d + "/") for d, _ in lost)])
+        if not lost:  # (else at the next run again)
+            self.db.execute("INSERT OR REPLACE INTO meta VALUES('history', 1)")
+        self.db.commit()
+        return new
+
+    def held(self):
+        """(files, bytes, damaged) of history/, by the index."""
+        with contextlib.suppress(sqlite3.Error):
+            if self.db:
+                return self.db.execute("SELECT COUNT(*), COALESCE(SUM(size), 0), COALESCE(SUM(bad IS NOT NULL), 0) FROM hist").fetchone()
+        return 0, 0, 0
 
     def repair(self, r):
         """(whether a damaged or missing file is whole again, how or why not). It is copied again when its source is
@@ -1537,14 +1775,33 @@ class Backup:
         except (subprocess.TimeoutExpired, OSError, Dest) as e:
             self.problem(f"{s.name}: the mirror's fetch failed: {e}")
         else:
-            self.say(f"{s.name:<{NAME}}git mirror fetched in {lasted(self.clock() - t0)}: {len(names)} worktrees' HEADs, "
-                     f"{len(extra) - len(names)} stashes beside the refs")
+            took = lasted(self.clock() - t0)
+            self.say(f"{s.name:<{NAME}}git mirror fetched in {took}: {len(names)} worktrees' HEADs, "
+                     f"{len(extra) - len(names)} stashes beside the refs" + self.fsck(s, there, run))
+
+    def fsck(self, s, there, run):
+        """A mirror's objects, all there and connected (`git fsck --connectivity-only`: no object's content is read
+        again, 2 s on this repository), every "fsck_days": nothing else reads a mirror again. What to say of it."""
+        key = f"fsck/{s.name}"
+        last = self.db.execute("SELECT value FROM meta WHERE key=?", (key,)).fetchone()
+        if self.cfg.fsck <= 0 or (last and self.clock() - float(last[0]) < self.cfg.fsck):
+            return ""
+        try:
+            r = run(there + ["fsck", "--connectivity-only", "--no-dangling", "--no-progress"], check=False)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            self.problem(f"{s.name}: the mirror's check (git fsck) did not end: {e}")
+            return ""
+        if r.returncode:
+            self.problem(f"{s.name}: git fsck finds the mirror damaged: {(r.stderr or r.stdout or '').strip()[-300:]}")
+            return ""
+        self.db.execute("INSERT OR REPLACE INTO meta VALUES(?, ?)", (key, self.clock()))
+        return "; its objects are all there (git fsck)"
 
     # ------------------------------------------------------------------ a run
     def put_file(self, src, name):
         """A file of the tool's own (the index, the config, a log) into the destination's root, whole."""
         dst = os.path.join(self.cfg.dest, *name.split("/"))
-        part = self.flight(f"{dst}.part-{os.getpid()}")
+        part = self.flight(part_of(dst))
         try:
             self.folder_for(dst)
             self.copy(src, part)
@@ -1605,23 +1862,28 @@ class Backup:
             self.say(f"backup: run of {time.strftime('%Y-%m-%d %H:%M', time.localtime(self.start))} to {cfg.dest}")
             self.open_index()
             self.clean_parts()
+            if taken := self.history_known():
+                self.say(f"history/: {taken} files of earlier runs taken into the index unread: the scrub reads them first")
             if self.links is None:
                 self.links = self.probe()
             self.say("content the backup holds already is " + ("linked" if self.links else "copied: the destination makes no hard links"))
             self.header()
             try:
                 for s in cfg.sets:
-                    if s.mode == "release":
-                        self.release(s)
-                    elif s.mode != "git":
-                        self.do_set(s)
-                self.scrub()
+                    if s.mode != "git":
+                        self.step(s.name, lambda: self.release(s) if s.mode == "release" else self.do_set(s))  # noqa: B023
+                self.step("(scrub)", self.scrub)
                 for s in cfg.sets:
                     if s.mode == "git":
-                        self.mirror(s)
-                self.finish()
+                        self.step(s.name, lambda: self.mirror(s))  # noqa: B023
+                self.step("(end)", self.finish)
             except Away as e:
                 stopped = f"; stopped: {e}"
+        except sqlite3.DatabaseError as e:
+            stopped = (f"; stopped: the local index cannot be used ({e}): where it is damaged, --reindex sets it aside "
+                       "and makes it again from the destination")
+            if self.log:
+                self.log.write(traceback.format_exc())
         except Exception as e:  # (said in the log and the status, not a traceback on a scheduler's hidden screen only)
             stopped = f"; stopped by {type(e).__name__}: {e}"
             if self.log:
@@ -1630,13 +1892,15 @@ class Backup:
             if self.db:
                 with contextlib.suppress(sqlite3.Error):
                     self.db.commit()
-            bad = self.damaged()
+            bad, (past, past_b, past_bad) = self.damaged(), self.held()
             line = (f"backup: copied {self.total('copy')} files ({size(self.total('copy_b'))}), linked {self.total('link')} "
                     f"({size(self.total('link_b'))}), {self.total('hist')} to history, {self.total('skip')} skipped, verified "
                     f"{self.total('verified')} ({size(self.total('verified_b'))}), {self.total('fail')} failed"
                     + (f", {size(self.total('dup_b'))} held twice (no links there)" if self.total("dup_b") else "")
                     + (f", {bad} damaged in the destination" if bad else "")
-                    + f", in {lasted(time.time() - t0)}{stopped}")
+                    + f", in {lasted(time.time() - t0)}"
+                    + (f"; history holds {past} files ({size(past_b)})" + (f", {past_bad} of them damaged" if past_bad else "")
+                       if past else "") + stopped)
             code = 1 if stopped or bad or self.total("fail") else 0
             self.say(line)
             self.remember(code, line)
@@ -1651,6 +1915,22 @@ class Backup:
                 self.db.close()
             os.close(held)
         return code
+
+    def step(self, name, action):
+        """A set, the scrub, a mirror or the run's end. An error nobody expected fails it, and the run goes on with
+        the next: one file's odd time ended every night's run before its later sets, its scrub and its mirrors (the
+        second review of #1506). A destination that went, or an index that fails, still ends the run."""
+        try:
+            action()
+        except (Away, sqlite3.Error):
+            raise
+        except Exception as e:
+            if self.t is None or self.t["name"] != name:
+                self.table(name)
+            self.problem(f"{name}: stopped by {type(e).__name__}: {e}; the run goes on")
+            if self.log:
+                self.log.write(traceback.format_exc())
+            self.db.commit()
 
     def finish(self):
         """RESTORE.md, the config and the index beside the backup: what a restore without this machine needs."""
@@ -1720,6 +2000,19 @@ class Backup:
             return 1
         try:
             local, theirs = os.path.join(cfg.state, "index.sqlite"), os.path.join(cfg.dest, "index.sqlite")
+            if os.path.exists(local):  # (a damaged one is set aside, never removed: the run's message sends here)
+                try:
+                    with contextlib.closing(sqlite3.connect(local)) as db:
+                        whole = db.execute("PRAGMA quick_check(1)").fetchone()[0] == "ok"
+                except sqlite3.DatabaseError:
+                    whole = False
+                if not whole:
+                    aside, n = f"{local}.damaged-{self.day}", 1
+                    while os.path.exists(aside):
+                        n += 1
+                        aside = f"{local}.damaged-{self.day}.{n}"
+                    os.replace(local, aside)
+                    print(f"backup: the local index is damaged: set aside as {os.path.basename(aside)}", file=self.out)
             took = not os.path.exists(local) and os.path.isfile(theirs)
             if took:
                 shutil.copyfile(theirs, local)
@@ -1750,10 +2043,12 @@ class Backup:
                     os.remove(lp(p))
             dropped = [p for p in known if not any(p == d or p.startswith(d + "/") for d, _ in lost)]
             self.db.executemany("DELETE FROM files WHERE path=?", [(p,) for p in dropped])
+            past = self.history_known(again=True)
             self.db.commit()
             self.db.close()
             print(f"backup: index {'taken from the destination and ' if took else ''}checked against current/: {kept} files "
                   f"as indexed (unverified: the scrub reads them first), {read} read and hashed, {len(dropped)} paths dropped (not there), {len(parts)} parts removed"
+                  + (f", {past} files of history/ taken unread" if past else "")
                   + (f", {len(lost)} folders could not be listed" if lost else ""), file=self.out)
             return 1 if lost else 0
         finally:

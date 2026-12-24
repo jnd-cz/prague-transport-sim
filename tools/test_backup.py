@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -48,11 +49,21 @@ def state_of(root):
     return out
 
 
+def remove_tree(path):
+    """The test's folder away, a git repository's read-only objects too (on Windows rmtree alone left those: five
+    folders in the temp folder at every run of the tests; the second review of #1506)."""
+    def again(fn, p, _):
+        with contextlib.suppress(OSError):
+            os.chmod(p, 0o700)
+            fn(p)
+    shutil.rmtree(path, onexc=again)
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="tram-backup-"))
         # (a long path's folders are removed in the form Windows takes at any length)
-        self.addCleanup(shutil.rmtree, LONG + self.root, ignore_errors=True)
+        self.addCleanup(remove_tree, LONG + self.root)
         self.src, self.dst, self.state = (os.path.join(self.root, n) for n in ("src", "nas", "state"))
         os.makedirs(self.src)
         os.makedirs(self.dst)
@@ -1278,6 +1289,192 @@ class Review(Case):
             self.assertRegex(board.backup_line(), r"^Backup: .* is not JSON")
 
 
+    # ---- the second review (2026-12-24)
+    @unittest.skipUnless(os.name == "nt", "the refusal, and the oplock that ends it, are Windows'")
+    def test_a_jobs_write_over_a_file_being_read_waits_and_is_not_refused(self):
+        """A job's os.replace over a file the backup read was refused for the whole read (130 to 263 times in the
+        review's measurement). Under the oplock it waits for the backup, which lets go at once and stores nothing."""
+        p = self.write("a", "big.bin", data=b"old!" * (1 << 20), age=5000)
+        self.write("a", "small.txt", data=b"s", age=5000)
+        self.config([{"name": "a"}])
+        real, job = backup.Guarded.read, {}
+
+        def replace():  # (tools/atomic.py's write: no second try)
+            try:
+                with open(p + ".tmp", "wb") as f:
+                    f.write(b"the job's new version")
+                os.replace(p + ".tmp", p)
+                job["met"] = "ok"
+            except OSError as e:
+                job["met"] = repr(e)
+
+        def read(g, n=-1):
+            b = real(g, n)
+            if g.path == p and "thread" not in job:  # (the first megabyte is read: now the job writes)
+                job["thread"] = threading.Thread(target=replace)
+                job["thread"].start()
+                time.sleep(0.5)
+            return b
+
+        with mock.patch.object(backup.Guarded, "read", read):
+            out = self.ok()
+        job["thread"].join(20)
+        self.assertEqual(job.get("met"), "ok", out)
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), b"the job's new version")
+        self.assertEqual((self.table(out)["a"]["copy"], self.table(out)["a"]["skip"]), (1, 1), out)
+        self.assertEqual(tree(self.dst + os.sep + "current"), {"a/small.txt": b"s"})  # (no half of it, no part)
+        self.ok()
+        self.assertEqual(tree(self.current("a"))["big.bin"], b"the job's new version")
+
+    def test_one_files_unexpected_error_fails_that_file_and_the_run_goes_on(self):
+        """A file dated before 1677 raised OverflowError where its time goes into the index, and the run ended there,
+        every night: no later file, no later set, no scrub, no mirror, no index beside the backup."""
+        for name, data in (("one/a.txt", b"a"), ("one/b.txt", b"bb"), ("one/c.txt", b"ccc"), ("two/x.txt", b"dddd")):
+            self.write(*name.split("/"), data=data, age=5000)
+        self.config([{"name": "one"}, {"name": "two"}], scrub_gb=1)
+        real, real_set = backup.Backup.record, backup.Backup.do_set
+
+        def record(job, key, *a, **k):
+            if key == "one/b.txt":
+                raise OverflowError("Python int too large to convert to SQLite INTEGER")
+            return real(job, key, *a, **k)
+
+        with mock.patch.object(backup.Backup, "record", record):
+            code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAILED one/b.txt: OverflowError: Python int too large to convert to SQLite INTEGER", out)
+        self.assertNotIn("stopped", out)
+        self.assertIn("1 failed", out)
+        got = tree(self.current())
+        self.assertEqual({k: got.get(k) for k in ("one/a.txt", "one/c.txt", "two/x.txt")}, {"one/a.txt": b"a", "one/c.txt": b"ccc", "two/x.txt": b"dddd"})
+        self.assertTrue(os.path.isfile(os.path.join(self.dst, "RESTORE.md")))  # (the run reached its end)
+        self.assertEqual(self.run_tool("--status")[0], 1)
+
+        def do_set(job, s):  # (and what is no file's: its set fails, the next is done)
+            if s.name == "one":
+                raise RuntimeError("nobody expected this")
+            return real_set(job, s)
+
+        self.write("two", "y.txt", data=b"later", age=4000)
+        with mock.patch.object(backup.Backup, "do_set", do_set):
+            code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAILED one: stopped by RuntimeError: nobody expected this; the run goes on", out)
+        self.assertEqual(tree(self.current("two")), {"x.txt": b"dddd", "y.txt": b"later"})
+        self.ok()
+
+    def test_the_scrub_looks_at_every_name_of_a_link(self):
+        """Five paths of one content, three of the names deleted in the destination: two whole scrubs said nothing was
+        missing, and the three rows were called verified."""
+        data = b"one content under five names\n" * 50
+        for i in range(5):
+            self.write("s", f"f{i}.bin", data=data, age=5000)
+        self.config([{"name": "s"}], scrub_gb=1)
+        self.ok(links=True)
+        self.assertEqual(os.stat(self.current("s", "f0.bin")).st_nlink, 5)
+        for i in (1, 2, 3):
+            os.remove(self.current("s", f"f{i}.bin"))
+        os.remove(self.current("s", "f4.bin"))  # (and a name that is a file of its own by now, with other bytes)
+        with open(self.current("s", "f4.bin"), "wb") as f:
+            f.write(data.upper())
+        out = self.ok(links=True)
+        self.assertIn("4 damaged or missing, 4 copied again", out)
+        self.assertEqual(tree(self.current("s")), {f"f{i}.bin": data for i in range(5)})
+        self.assertEqual(self.rows(), [])
+        self.assertIn("0 damaged or missing", self.ok(links=True))
+
+    def test_a_path_whose_bytes_changed_is_read_before_another_is_linked_to_it(self):
+        """A holder damaged under the same size and time: the next duplicate was linked to it, and both rows named the
+        good hash."""
+        old = b"A" * 5000
+        self.write("s", "z", "p.bin", data=old, age=9000)
+        self.config([{"name": "s"}])
+        self.ok(links=True)
+        p = self.current("s", "z", "p.bin")
+        st = os.stat(p)
+        with open(p, "r+b") as f:
+            f.write(b"X")
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.write("s", "a", "twin.bin", data=old, age=7000)
+        out = self.ok(links=True)
+        self.assertEqual(tree(self.current("s")), {"z/p.bin": old, "a/twin.bin": old}, out)  # (and the holder is mended)
+        self.assertEqual(self.rows(), [])
+        self.assertEqual(list(tree(os.path.join(self.dst, "history"))), [f"{DAY}/s/z/p.bin.corrupt"])
+
+    def test_history_is_in_the_index_read_again_and_its_size_said(self):
+        """Nothing read history/ again, and nothing said how much it holds: after a cleanup it has the only copy."""
+        self.write("s", "a.txt", data=b"first version", age=5000)
+        self.write("s", "b.txt", data=b"stays", age=5000)
+        self.config([{"name": "s"}], scrub_gb=1)
+        self.ok()
+        self.write("s", "a.txt", data=b"second version!", age=4000)
+        out = self.ok()
+        self.assertIn("history holds 1 files (13 B)", out)
+        self.assertIn("history holds 1 files (13 B)", self.run_tool("--status")[1])
+        first = hashlib.sha256(b"first version").hexdigest()
+        self.assertEqual(self.index("SELECT path, size, sha256, bad FROM hist"), [(f"{DAY}/s/a.txt", 13, first, None)])
+        # (a destination written before the index knew history: listed once, nothing copied, read at the scrub's turn)
+        with contextlib.closing(sqlite3.connect(os.path.join(self.state, "index.sqlite"))) as db:
+            db.executescript("DROP TABLE hist; DROP TABLE meta;")
+        self.assertEqual(self.table(self.ok("--plan"))["s"], dict(files=2, copy=0, link=0, hist=0, same=2, skip=0, fail=0))
+        with mock.patch.object(backup.Backup, "store", side_effect=AssertionError("copied")):
+            out = self.ok()
+        self.assertIn("history/: 1 files of earlier runs taken into the index unread", out)
+        self.assertIn("; of history 1 files (13 B), 0 damaged or missing", out)
+        self.assertEqual(self.index("SELECT path, size, sha256, bad FROM hist"), [(f"{DAY}/s/a.txt", 13, first, None)])
+        self.assertNotIn("taken into the index", self.ok())  # (once)
+        # (damage there: said the night it is found, with exit 1; counted after, since nothing can mend it)
+        with open(self.history("s", "a.txt"), "r+b") as f:
+            f.write(b"F")
+        code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"FAILED history/{DAY}/s/a.txt does not hold what was moved there", out)
+        self.assertIn("history holds 1 files (13 B), 1 of them damaged", self.ok())
+        # (a file that went from history)
+        self.write("s", "b.txt", data=b"changed too", age=3000)
+        self.ok()
+        os.remove(self.history("s", "b.txt"))
+        code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"FAILED history/{DAY}/s/b.txt is missing in the destination", out)
+        # (--reindex on a lost disk finds history again from the destination)
+        shutil.rmtree(self.state)
+        self.ok("--reindex")
+        self.assertEqual([r[0] for r in self.index("SELECT path FROM hist")], [f"{DAY}/s/a.txt"])
+
+    def test_a_name_too_long_for_the_parts_suffix_is_copied(self):
+        """A name over about 244 characters failed at every run: name.part-<pid> passed 255."""
+        name = "n" * 250 + ".txt"
+        try:
+            self.write("a", name, data=b"long")
+        except OSError as e:
+            self.skipTest(f"no such name can be made here: {e}")
+        self.config([{"name": "a"}])
+        self.ok()
+        self.assertEqual(tree(self.current("a")), {name: b"long"})
+        self.write("a", name, data=b"longer", age=50)
+        self.ok()
+        self.assertEqual((tree(self.current("a")), tree(self.history("a"))), ({name: b"longer"}, {name: b"long"}))
+        self.assertEqual(os.path.basename(backup.part_of(os.path.join("d", "short.txt"))), f"short.txt.part-{os.getpid()}")
+
+    def test_a_damaged_index_is_said_and_reindex_sets_it_aside(self):
+        """The run ended `stopped by DatabaseError` every night, and --reindex died of the same file."""
+        self.write("a", "x.txt", age=5000)
+        self.config([{"name": "a"}])
+        self.ok()
+        with open(os.path.join(self.state, "index.sqlite"), "wb") as f:
+            f.write(b"no database any more " * 400)
+        code, out = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn("stopped: the local index cannot be used (file is not a database): where it is damaged, --reindex", out)
+        out = self.ok("--reindex")
+        self.assertIn(f"the local index is damaged: set aside as index.sqlite.damaged-{DAY}", out)
+        self.assertIn(f"index.sqlite.damaged-{DAY}", os.listdir(self.state))
+        with mock.patch.object(backup.Backup, "store", side_effect=AssertionError("copied")):
+            self.assertEqual(self.table(self.ok())["a"]["same"], 1)
+
+
 class Releases:
     """A fetcher of releases for the tests: no gh, no network."""
 
@@ -1494,6 +1691,33 @@ class Git(Case):
         self.git(repo, "stash", "drop", "--quiet")  # (a stash dropped since stays in the mirror)
         self.ok()
         self.assertEqual(self.git(mirror, "rev-parse", f"refs/stashes/{stashes[1]}"), stashes[1])
+
+    def test_a_mirrors_objects_are_checked_once_in_a_while(self):
+        """Nothing read a mirror again (the second review of #1506): `git fsck --connectivity-only` every "fsck_days"."""
+        self.repo()
+        self.config([{"name": "repo", "mode": "git", "root": os.path.join("work", "tram")}])
+        self.assertIn("its objects are all there (git fsck)", self.ok())
+        self.assertNotIn("git fsck", self.ok())  # (not at every run)
+        self.now += 8 * 86400
+        self.assertIn("its objects are all there (git fsck)", self.ok())
+        self.assertNotIn("git fsck", self.ok())
+        self.now += 8 * 86400
+        real = backup.Backup.fsck
+
+        def fsck(job, s, there, run):  # (its objects go after the fetch, which would only fetch them again)
+            objects = os.path.join(self.dst, "git", "repo.git", "objects")
+            for folder, _, names in os.walk(objects):
+                for n in names:
+                    os.chmod(os.path.join(folder, n), 0o700)
+                    os.remove(os.path.join(folder, n))
+            return real(job, s, there, run)
+
+        with mock.patch.object(backup.Backup, "fsck", fsck):
+            code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAILED repo: git fsck finds the mirror damaged", out)
+        self.config([{"name": "repo", "mode": "git", "root": os.path.join("work", "tram")}], fsck_days=0)
+        self.assertNotIn("git fsck", self.ok())
 
     def test_a_checkout_git_refuses_keeps_what_the_backup_holds_of_it(self):
         repo = self.repo()

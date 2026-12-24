@@ -304,9 +304,21 @@ logged on. A network share is mapped per user and logon, so a task run as SYSTEM
 on or not", does not see the drive and ends with exit 3. `python -I tools/board.py` says one line while the last
 run failed, did not end or is over 36 h old, and nothing otherwise.
 
+- Create the task from a terminal that is not elevated, and without `/RL HIGHEST`: an elevated token is another
+  logon session and does not see the mapped drive either (exit 3). A destination written as `\\server\share\…`
+  in the config does not depend on the mapping at all.
+- `schtasks` does not catch up a missed start: a machine off, asleep or logged out at 07:15 has no run that day,
+  and the board says so 36 h after the last one.
+- The run does not take a turn in the heavy queue. A job that writes a file the backup is reading waits a moment
+  for it (an oplock) instead of failing; a timing job that runs past 07:15 is disturbed by the copying.
+
+`history/` only grows: the run's last line and `--status` say how many files and bytes it holds, and the scrub
+reads it again in turn with `current/`. Nothing prunes it; remove old days by hand, then `--reindex`.
+
 To restore, copy folders back by hand: `RESTORE.md` in the destination says how for each set, and how `raw/` and
-`data/` go into a checkout so that `python -I tools/snapshot.py status` reports a match. After a lost disk
-`python -I tools/backup.py --reindex` takes the tool's index back from the destination.
+`data/` go into a checkout so that `python -I tools/snapshot.py status` reports a match. After a lost disk, or
+when a run says its local index cannot be used, `python -I tools/backup.py --reindex` takes the tool's index back
+from the destination (a damaged local one is set aside, not removed).
 
 ## Maintain the guides
 
