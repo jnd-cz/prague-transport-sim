@@ -107,8 +107,8 @@ The others are small, or can be dropped by a decision.
 
 | | What the line game does | The city | Evidence |
 |---|---|---|---|
-| **M1** | The browser tab names its line | always "Line 22" | `i18n.js` `currentLine`, `applyStatic`, `index.html:20` |
-| M2 | The touch buttons change with the language | after a reload only | `main.js:426`; `cityMenu.js:176` |
+| **M1** | The browser tab names its line | **done with step 1:** the tab says "Tatra T3 — Prague tram" | `i18n.js` `applyStatic` |
+| M2 | The touch buttons change with the language | **done with step 1** | `cityDrive.js` `driveCity` |
 | M3 | The sound of a crash fades at a shift's end | cut in 0.05 s | `audio.js:662-672`; `cityDrive.js:1196` |
 | M4 | The feedback note holds the seed, weather, obstacles and passengers | none of them | `main.js:761-783`; `cityDrive.js:980-992` |
 | M5 | The far scenery is left out if made for another build | not tested | `main.js:141-148`; `cityMain.js:49-54` |
@@ -174,7 +174,7 @@ five routes before a compare, because the baseline's key covers both. "City comp
 
 | | Step | Needs | Size | Checks | Gain |
 |---|---|---|---|---|---|
-| 1 | **Small faults now:** the tab's title, 12 unused texts, the second performance test button hidden on the city, the touch buttons' language, the guides' outdated sentences | – | about 100 | quick, menu tests | no wrong words |
+| 1 | **Small faults:** the tab's title, 12 unused texts, the second performance test button hidden on the city, the touch buttons' language, the guides' outdated sentences. **Done** (24 December 2026) | – | about 100 | `test_city_menu.py` | no wrong words |
 | 2 | **Shared code moved out** of `game.js`, `gameView.js`, `lineJunctions.js`, `lineFiles.js`, `route.js`, `terrain.js`; the signs' font started by the city (section 3.2). Moves only | the drafts on `rideGame.js`, `cityJunctions.js`, `cityTraffic.js` and `hud.js` | about 700 moved | five lines and city compare: no number may move | the line game is one closed part |
 | 3 | **The line game loaded on demand:** `main.js` from its line 91 on becomes a module that is imported when the address names a line | 2 for the full gain | about 1,020 moved | full browser matrix | **395 kB, 139 kB gzip, 18 fewer requests at every start** |
 | 4 | **The rules' gaps:** R1, R3, R4, R6, R9, P1, P2, then #1311, #1060, #380; the small R and P with them | 2; R2 comes with #1447 | R and P about 300, the issues beside | city compare with a reason for each moved number | parity |
@@ -187,7 +187,7 @@ five routes before a compare, because the baseline's key covers both. "City comp
 | 11 | **The build's and the files' end:** the lines' steps, `lineN.*` out of the manifest, 14 tools, the line mode of 39, the documents (section 3.7) | 7, 9; #1194 (its shared parts moved first) | about 4,000-6,000 | a full rebuild: the city's files the same byte for byte | 262 MB off the host, about 30 min a rebuild |
 | 12 | **The names:** `city17` becomes `17`, `CityPerfTest` and the like lose their first word | all | names only | quick, one city compare | no word tells two games apart |
 
-Steps 1, 2, 3 and 7 need no parity and can start now. 4, 5, 6 and 7 can run side by side. Step 8 is the point where a player
+Step 1 is done. Steps 2, 3 and 7 need no parity and can start now. 4, 5, 6 and 7 can run side by side. Step 8 is the point where a player
 loses something, and 9 follows it directly. Until 8 `#btnPerfRef` stays in `index.html`: a line's page puts its listener on
 it (`PerfTest`), `touch.js` `STARTS` names it, `test_menu.py` looks for it and `test_perf.py` clicks it.
 
@@ -195,7 +195,6 @@ Open drafts on the steps' files (23 December; #1477 and #1483 are merged):
 
 | Step | Drafts |
 |---|---|
-| 1 | #1468 (`cityMenu.js`, `i18n.js`, both guides), #1470 (`i18n.js`), #1482 (`index.html`) |
 | 2 | `rideGame.js` #1447, #1468, #1470, #1479, #1480; `cityJunctions.js` #1364, #1447, #1470; `cityTraffic.js` #1454; `cityMain.js` #1364, #1494; `hud.js` #1468, #1470, #1479; `traffic.js` #1354, #1454 |
 | 3 | #1482 (`main.js`) |
 | 4 | those of step 2 without `cityMain.js`; `cityDrive.js` #1467, #1468, #1470, #1479; `cityTrams.js` #1447, #1467, #1470 |
@@ -272,13 +271,12 @@ run are in the list after the tables.
 | `src/speedSwitch.js` | 13 | 44 | 0.8 | legOf (31-36), switchSignal (38-44) |
 | `src/cameras.js` | 12 | 117 | 0.5 | previewSpot (106-110), previewCamera (111-117) |
 | `src/buildId.js` | 10 | 35 | 0.7 | checkBuild (26-35) |
-| `src/tileObjects.js` | 10 | 650 | 0.5 | TileObjects.whole (333-342) |
 | `src/trackGraph.js` | 8 | 169 | 0.5 | checkGraph (162-169) |
 | `src/cityJunctions.js` | 7 | 462 | 0.3 | CityJunctions.holdLeft (428-434) |
 | `src/runPicker.js` | 5 | 89 | 0.2 | hereIndex (75-79) |
 | `src/trafficAuto.js` | 2 | 99 | 0.2 | levelFor (88-89) |
-| `src/i18n.js` | 1 | 752 | 0.0 | setLine (735) |
-| **together** | **7438** | | **441** | 11 modules whole, parts of 32 |
+| `src/i18n.js` | 1 | 746 | 0.0 | setLine (729) |
+| **together** | **7428** | | **441** | 11 modules whole, parts of 31 |
 
 <!-- /one_game.py -->
 
@@ -375,12 +373,12 @@ city's footways there (#1192): it is ported or goes with step 9.
 | `#selLine`, the list "Line" with the group "Legacy: the line games" | 299 | goes; what is left of it, the free ride, needs no list |
 | `#selStop`, `#selTrip`, `#routeName`, `#legacyNote` | 296-301 | go; the city has the list of runs |
 | `#menuLine`, the number in the menu's head | 265 | goes |
-| `#btnPerfRef` | 342 | on the city it starts the same test as the button above it: hidden there now, gone at step 8 |
+| `#btnPerfRef` | 342 | hidden on the city (it started the same test as the button above it), gone at step 8 |
 | `#btnPerfTest` | 341 | takes the text `menu.perfCity` |
 | `#optObst` | 326 | hidden on the city; #1311 decides |
 | `#optCars` | 364 | stays, for the free ride only (section 3.4) |
 | `#freeBox` | 305 | always shown |
-| `<title>` | 20 | M1 |
+| `<title>` | 20 | names no line since step 1 |
 
 Every other option is read by both.
 
@@ -456,11 +454,11 @@ use. `tram-review:line9` to `line37` are answers given in a line's review: expor
 
 | key | Czech | English | then |
 |---|---|---|---|
-| `doc.title` | Tatra T3 – linka {line} | Tatra T3 – Line {line} | **Fault on the city now:** `setLine` is never called there, so the tab always says "Line 22" / "linka 22" (default at `currentLine` in i18n.js; index.html:20 the same). New: cs "Tatra T3 — pražská tramvaj", en "Tatra T3 — Prague tram" (the text of `menu.title`: use that key and drop `doc.title`, `currentLine`, `setLine`) |
+| `doc.title` | Tatra T3 – linka {line} | Tatra T3 – Line {line} | goes with `currentLine` and `setLine`: the city's tab has the text of `menu.title` already |
 | `load.missing` | pro tuto linku není | not for this line | cs "v datech není", en "not in the data" |
 | `gl.lostWhy` | Prohlížeč odebral hře grafickou kartu (možná jí došla grafická paměť). Pro pokračování stránku znovu načtěte; pomoci může menší linka nebo zavření jiných záložek. | The browser took back the graphics card (it may have run out of graphics memory). Reload the page to continue; a smaller line or closing other tabs may help. | drop the smaller line: cs "… Pro pokračování stránku znovu načtěte; pomoci může zavření jiných záložek.", en "… Reload the page to continue; closing other tabs may help." |
 | `menu.perfCity` | Test výkonu (město, linka 17, 1 min) | Performance test (the city, line 17, 1 min) | cs "Test výkonu (linka 17, 1 min)", en "Performance test (line 17, 1 min)" |
-| `menu.perfRef` | Referenční test (město, linka 17, 1 min) | Reference test (the city, line 17, 1 min) | on the city this button starts the same test as the one above it (cityMenu.js:170-171). Hide it there now; the button and the key go at step 8 |
+| `menu.perfRef` | Referenční test (město, linka 17, 1 min) | Reference test (the city, line 17, 1 min) | the button is a line game's only now (hidden on the city): it and the key go at step 8 |
 | `pt.titleCity` | Test výkonu ve městě (linka 17) | Performance test in the city (line 17) | cs "Test výkonu (linka 17)", en "Performance test (line 17)" |
 | `k.skipWait` | přeskočit čekání před odjezdem pořadí (město: jede autopilot, do minuty před ním) | skip a wait before a run's departure (the city: the autopilot drives, to a minute before it) | cs "přeskočit čekání před odjezdem pořadí (jede autopilot, do minuty před ním)", en "skip a wait before a run's departure (the autopilot drives, to a minute before it)" |
 | `pick.noteCity` | {n} spojů: {city} na stránce města, {other} ve hře na lince, {not} zatím ne.{more} | {n} trips: {city} on the city's page, {other} on a line game, {not} not built yet.{more} | cs "{n} spojů: {city} lze jet, {not} zatím ne.{more}", en "{n} trips: {city} can be driven, {not} not yet.{more}" |
@@ -472,31 +470,12 @@ use. `tram-review:line9` to `line37` are answers given in a line's review: expor
 | `data.resetAbout` | Zpět na výchozí hodnoty, jazyk a linka zůstanou; stránka se znovu načte. | Back to the defaults, the language and the line kept; the page loads again. | cs "Zpět na výchozí hodnoty, jazyk zůstane; stránka se znovu načte.", en "Back to the defaults, the language kept; the page loads again." |
 | `fb.what` | S poznámkou dostaneme: místo na lince, verzi a nastavení hry, prohlížeč, velikost obrazovky a případné chyby. Žádné jméno ani účet. | With the note we receive: the place on the line, the game version and settings, the browser, screen size and any errors. No name or account. | cs "… místo ve městě, verzi …", en "… the place in the city, the game version …" |
 
-**Used by nobody already:** they can go now. `pick.notBuilt` is still named in `initRunPicker`, in a branch no trip reaches
-(`whereDriven` gives every trip it refuses its reason): the branch goes with it. The tool lists seven of the twelve: it
-keeps every `tb.` text, since the buttons' names are looked up at run time.
-
-| key | Czech | English |
-|---|---|---|
-| `menu.settings` | Nastavení | Settings |
-| `menu.vehicles` | Vozidla… | Vehicles… |
-| `sub.sending` | Posílám… | Sending… |
-| `k.irc` | IRC: postavit rádiovou výhybku vlevo / rovně / vpravo | IRC: set radio switch left / straight / right |
-| `pick.notBuilt` | její trasa zatím není postavená | its route is not built yet |
-| `tb.saloon` | Topení | Saloon heat |
-| `tb.cab` | Kalorifer | Cab heat |
-| `tb.flash` | Problik | Flash |
-| `tb.beam` | Dálková | High beam |
-| `notch.drive` | J{n} | P{n} |
-| `notch.brake` | B{n} | B{n} |
-| `notch.emerg` | KB | EB |
-
 **The players' guides** ([README.md](../README.md), [README.en.md](../README.en.md)), by line. The part between the `help`
-marks is also the game's Help, so every row but the first shows there too.
+marks is also the game's Help. The lines are of 23 December; step 1 has corrected the sentences that were wrong for the city,
+and those rows are gone. Added by it: `Tab`'s row and the panel's last bullet name the fold "in a line game", to drop at step 8.
 
 | README.md | README.en.md | It says | Then |
 |---|---|---|---|
-| 5-6 | 5-6 | "on lines 9, 17, 22, 23 and 37 (lines 17 and 22 with their surveyed streets)" | reword: every tram line of Prague by the timetable, and free rides. Outside the help; the repository's front text |
 | 26-28 | 26-29 | the game opens over the city | keep |
 | 29-30 | 29-30 | "The games on the five built lines stay in the line list as legacy…", their stop posts, trams ahead | delete |
 | 31 | 31 | Free ride "first in the menu's line list" | "in the menu": the list goes |
@@ -504,33 +483,25 @@ marks is also the game's Help, so every row but the first shows there too.
 | 56-58 | 57-58 | at a line's first stop the tram starts empty; people waiting for other lines stand only where other lines stop | first keep; second is the line game's only: gap P6 |
 | 58-59 | 58-59 | comers "as many as come in the line's interval by the timetable" | the city uses 600 s for all: gap P5 |
 | 76-78 | 79-81 | a trip that changes its number (9 → 10), those aboard may stay | reword for a run's next trip; "may stay aboard" is not so on the city: gap P2 |
-| 105 | 108 | Tab folds the driver's panel | on the city Tab sets the radio (31-36 say so): the fold is on #734 |
 | 111 | 114 | `T` "the city, a run: skip…" | drop "the city, a run:"; say "a run" |
 | 113 | 116 | F2 "the current trip from terminus to terminus" | keep |
 | 134-136 | 139-142 | the wire's voltage falls with distance and other trams | line game only until #1060; keep if #1060 lands first |
 | 148 | 154 | lateral comfort in curves | #1308 (PR #1480) |
-| 159-161 | 166-168 | sets: most lines two cars, line 23 one; "Set" in the menu changes it | reword: a run has its vehicle's cars; "Set" is for the free ride (one car by default) |
 | 175-181 | 182-189 | speed switches; "In the city without automatic switches, Tab…" (180-181 / 188-189) | keep; drop "In the city" / "Ve městě" |
-| 191-193 | 198-200 | junction controllers "with a fixed cycle", the cross street | check against the city's controllers (docs/review.md:347-366): most run on demand. Reword |
-| 194-196 | 201-204 | Letenská: held "until the section is clear plus 6 s" | the city's section has 3 s after the warning (`SETTLE`, junction.js:66) and counts collectors. Drop the 6 s |
-| 242-244 | 251-253 | trams ahead and oncoming, each "turns off (fades out) after the last stop it shares with your line" | reword: they are the day's timetable trams, each on its own run, from depot to depot |
 | 249-255 | 258-265 | Traffic: low "as in the line game" (250-251 / 260); automatic on "a city ride" (252 / 262) | drop the comparison; drop "městem" / "city" |
 | 256 | 266 | Obstacles | the city has none and hides the option: #1311. Keep or delete by its outcome |
 | 276 | 286 | the Drive tab: "the free ride and the line games" | drop the line games |
 | 283-286 | 293-297 | "In the menu over the city" | "In the menu" |
 | 304-307 | 315-317 | "In a line game a trip of this line sets the stop and the trip…, one of another built line opens its world, the rest say their route is not built yet" | delete; one sentence stays: a trip whose route the city's tracks do not cover says why (also at 325-326 / 336-337) |
 | 309-310 | 319-320 | Gameplay: "obstacles" | #1311 |
-| 311-312 | 321-323 | Performance test "in a line game that line's, in the city a run of line 17", the Reference test | one test: line 17 from Palackého náměstí |
+| 311-312 | 321-322 | Performance test "(… in a line game that line's)" | drop the line game |
 | 320-321 | 330-331 | Reset: "the language and the line stay" | "the language stays" |
 | 330-331 | 341-342 | greyed choices "(line, tram, weather…)" | "(tram, weather…)" |
 | 335-336 | 346-347 | automatic switches "in the city those of a run's route and of the way to the end stop" | drop "in the city" |
-| 337-339 | 348-350 | Performance test and Reference test | one test |
 | 345-348 | 356-360 | with the simple model the other trams run as T3, T3SUCS, T3M | keep |
 | 383 | 394 | touch: "In free ride, tap Route" | keep; on a run without automatic switches the button is there too (touch.js:305) |
-| 437-445 | 447-456 | the autopilot "in the menu, or O during a shift"; "obstacles" (438 / 448) | add: on a run, not in the free ride (it is said only at 39 / 39); obstacles by #1311 |
-| 459-460 | 470-471 | feedback adds "the place on the line" | "the place in the city" |
-| 462-464 | 474-477 | smoothness: a fixed stretch of a line; Reference test always line 17; the Performance test measures the line you have loaded | one test |
-| 469-471 | 482-484 | leave for now: "driving in one direction only and the missing depots" | delete both: runs go both ways and from the depots (#1247). True of the line game only |
+| 437-445 | 447-456 | "obstacles" (438 / 448) | by #1311 |
+| 462-464 | 474-476 | "(in a line game it measures that line)" | drop |
 
 `docs/vehicles.md` and `docs/vehicles.cs.md`, lines 21 and 28: the tram and the credits are made in `src/cityDrive.js`,
 `src/cityTrams.js` and `src/cityMain.js`, not in `src/main.js`. The changelogs need an entry for the release that removes the
@@ -571,7 +542,7 @@ Who names each kind today:
 | `lineN.geo.json` | - | `bench/ipr_dsm.py`, `bench/object_container.py`, `bench/survey_planes.py` | 2 |
 | `lineN.ground.bin` | - | `bench/street_at_walls.py`, `bench/style_borders.py`, `bench/tile_sizes.py`, `ground_mesh.py`, `ground_place.py`, `network.py`, `stairs_review.py` | 4 |
 | `lineN.ground.json` | `groundFile.js`:46, `main.js`:139 | `bench/deck_ramps.py`, `bench/street_at_walls.py`, `bench/street_pits.py`, `bench/style_borders.py`, `bench/tile_sizes.py`, `city_tiles.py`, `ground_mesh.py`, `ground_place.py`, `network.py`, `stairs_review.py` | 10 |
-| `lineN.json` | `buildId.js`:29, `lineFiles.js`:40 | `announcements.py`, `audit_run_timetable.py`, `bed_troughs.py`, `bench/city_run.js`, `bench/city_signals.py`, `bench/deck_planes.py`, `bench/decks.py`, `bench/edge_lists.py`, `bench/graph_curvature.py`, `bench/graph_heights.py`, `bench/graph_routes.py`, `bench/graph_speeds.py`, `bench/graph_structures.py`, `bench/ipr_dsm.py`, `bench/kerb_causes.py`, `bench/paved_ipr.py`, `bench/street_scatter.py`, `bench/styles_facts.py`, `bench/survey_ground.py`, `bench/survey_planes.py`, `bench/terrain_mesh.py`, `bench/tile_sizes.py`, `bench/track_deviation.py`, `bench/track_fit.py`, `bench/track_holes.py`, `bench/track_topology.py`, `bridge_poles_review.py`, `build_id.py`, `build_line.py`, `cant.py`, `catenary.py`, `city_ground.py`, `city_heads.py`, `city_landmarks.py`, `city_placement_check.py`, `city_platforms.py`, `city_stops_review.py`, `city_tile.py`, `clearances.py`, `cross_level.py`, `datadiff.py`, `deck_fit.py`, `di_network.py`, `dtm.py`, `dtm_points.py`, `edge_beds.py`, `edge_cant.py`, `edge_cross_level.py`, `edge_strings.py`, `edge_structures.py`, `edge_styles.py`, `fact_review.py`, `features.py`, `fork_review.py`, `frametime.py`, `geo.py`, `geoportal.py`, `grass_review.py`, `ground_mesh.py`, `ground_partition.py`, `line_heights.py`, `line_structures.py`, `lint.js`, `network.py`, `open_track.py`, `osm_signals.py`, `osm_speeds.py`, `osm_validate.py`, `place_files.py`, `placement.py`, `platforms.py`, `pole_review.py`, `registration.py`, `route.py`, `sidewalk_walls_review.py`, `speed_survey.py`, `stairs_levels_review.py`, `stairs_review.py`, `street_profile.py`, `style_pieces.py`, `submission_check.py`, `surface_review.py`, `ti_review.py`, `track_beds.py`, `track_curve.py`, `track_decks.py`, `track_sources.py`, `track_span_evidence.py`, `track_styles.py`, `walk_graph.py`, `zps_source.py` | 84 |
+| `lineN.json` | `buildId.js`:29, `lineFiles.js`:40 | `announcements.py`, `audit_run_timetable.py`, `bed_troughs.py`, `bench/city_run.js`, `bench/city_signals.py`, `bench/deck_planes.py`, `bench/decks.py`, `bench/edge_lists.py`, `bench/graph_curvature.py`, `bench/graph_heights.py`, `bench/graph_routes.py`, `bench/graph_speeds.py`, `bench/graph_structures.py`, `bench/ipr_dsm.py`, `bench/kerb_causes.py`, `bench/paved_ipr.py`, `bench/street_scatter.py`, `bench/styles_facts.py`, `bench/survey_ground.py`, `bench/survey_planes.py`, `bench/terrain_mesh.py`, `bench/tile_sizes.py`, `bench/track_deviation.py`, `bench/track_fit.py`, `bench/track_holes.py`, `bench/track_topology.py`, `bridge_poles_review.py`, `build_id.py`, `build_line.py`, `cant.py`, `catenary.py`, `city_ground.py`, `city_heads.py`, `city_landmarks.py`, `city_placement_check.py`, `city_platforms.py`, `city_stops_review.py`, `city_tile.py`, `clearances.py`, `cross_level.py`, `datadiff.py`, `deck_fit.py`, `di_network.py`, `dtm.py`, `dtm_points.py`, `edge_beds.py`, `edge_cant.py`, `edge_cross_level.py`, `edge_strings.py`, `edge_structures.py`, `edge_styles.py`, `fact_review.py`, `features.py`, `fork_review.py`, `frametime.py`, `geo.py`, `geoportal.py`, `grass_review.py`, `ground_mesh.py`, `ground_partition.py`, `line_heights.py`, `line_structures.py`, `lint.js`, `network.py`, `open_track.py`, `osm_signals.py`, `osm_speeds.py`, `osm_validate.py`, `place_files.py`, `placement.py`, `platforms.py`, `pole_review.py`, `registration.py`, `route.py`, `route_review.py`, `sidewalk_walls_review.py`, `speed_survey.py`, `stairs_levels_review.py`, `stairs_review.py`, `street_profile.py`, `style_pieces.py`, `style_reading.py`, `submission_check.py`, `surface_review.py`, `ti_review.py`, `track_beds.py`, `track_curve.py`, `track_decks.py`, `track_sources.py`, `track_span_evidence.py`, `track_styles.py`, `walk_graph.py`, `zps_source.py` | 87 |
 | `lineN.lint.json` | - | - | 2 |
 | `lineN.network.json` | `lineFiles.js`:155, `traffic.js`:564 | `bench/network_layer.py`, `network.py`, `walk_graph.py` | 5 |
 | `lineN.partition.json` | - | `ground_partition.py` | 0 |
@@ -581,7 +552,7 @@ Who names each kind today:
 | `lineN.streets.json` | - | `street_profile.py` | 2 |
 | `lineN.surfaces.json` | - | `bench/kerb_causes.py` | 0 |
 | `lineN.validate.json` | - | `osm_validate.py`, `validation.py` | 2 |
-| `lineN.zps.json` | `review.js`:659 | `zps_source.py` | 4 |
+| `lineN.zps.json` | `review.js`:660 | `zps_source.py` | 4 |
 
 <!-- /one_game.py -->
 
