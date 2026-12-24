@@ -34,7 +34,7 @@ export const DIM = {
 export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light: 0xc3c8c9 };
 export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
 // the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
-const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffd873, size: 0.55 }, figure: { colour: 0xffdf90, size: 4.5, power: 0.22, glow: 0.12 } };
+const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffc850, size: 0.7 }, figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 } };
 export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;
@@ -237,7 +237,7 @@ export function lampMaterial() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
       .replace('#include <color_vertex>', '#include <color_vertex>\nvLit = lit;\nif (lit > 0.1) vColor.rgb = color.rgb;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uGlow;\nvarying float vLit;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLit * (vLit > 0.9 ? uGlow * 1.6 : vLit > 0.5 ? vec3(1.5, 1.05, 0.36) : vLit > 0.1 ? vec3(0.9, 1.0, 1.25) : vec3(0.0));');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLit * (vLit > 0.9 ? uGlow * 1.6 : vLit > 0.5 ? vec3(1.25, 0.72, 0.09) : vLit > 0.1 ? vec3(0.9, 1.0, 1.25) : vec3(0.0));');
   };
   material.customProgramCacheKey = () => 'street-lamps';
   return material;
@@ -318,6 +318,11 @@ export class LampField {
   update(camera, fog, renderer = null) {
     this._fill(camera, fog);
     if (this.light && renderer) { let s = this.group; while (s.parent) s = s.parent; this.light.update(renderer, s, camera); }
+  }
+
+  // the paint of the masts that carry a lamp of `records`, by their place: the lantern's green goes down to the street
+  paints(records) {
+    return new Map(records.filter((r) => r.mast && partOf(r)).map((r) => [`${r.mast[0]},${r.mast[1]}`, paintOf(r, partOf(r))]));
   }
 
   // the driven tram's headlights on the street: its leading car and its front, m ahead of the car's middle

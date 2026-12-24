@@ -128,6 +128,7 @@ export function fieldCheck(types) {
   const at = (k) => { const m = f.meshes.get(k), M4 = new THREE.Matrix4(); return m ? Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M4); return [...new THREE.Vector3().setFromMatrixPosition(M4)].map((v) => +v.toFixed(2)); }) : []; };
   const out = { first: { ...f.drawn }, near: at('crook/near').length, far: at('crook/far').length, xs: [...at('crook/near'), ...at('crook/far')].map((p) => p[0]),
     head: at('head/near'), twin: at('twin/near'), counts: f.counts(), switch: SWITCH, reach: REACH };
+  out.mastPaints = [...f.paints([one({ x: 1, y: 2, lamp: 'lantern', mast: [1, 2] }), one({ x: 3, y: 4, mast: [3, 4] }), one({ x: 5, y: 6, lamp: 'lantern' })])];
   const n = f.drawn.refills;
   f.update(eye(3), 950); out.still = f.drawn.refills - n;
   f.update(eye(1000), 950); out.moved = f.drawn.refills - n; out.after = { ...f.drawn };

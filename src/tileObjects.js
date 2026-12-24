@@ -394,6 +394,7 @@ export class TileObjects {
     if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
     if ((GFX.lamps || GFX.night) && feats && !this.lamps) { const L = await import('./lampModels.js'); if (GFX.xmas) await import('./xmasModels.js'); this.lamps ??= new L.LampField(this.group, { night: GFX.night }); }
+    const lamps = feats && GFX.lamps ? LAMPS.flatMap((k) => feats.of(k)) : null;
     let masts = null;
     const t0 = performance.now();
     out.push(...placed);
@@ -406,13 +407,13 @@ export class TileObjects {
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())));
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), lamps && this.lamps.paints(lamps));
       out.push(...oh.meshes);
       masts = oh.masts;
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
     }
-    if (feats && GFX.lamps) this.lamps.set(key, LAMPS.flatMap((k) => feats.of(k)), masts);
+    if (lamps) this.lamps.set(key, lamps, masts);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));

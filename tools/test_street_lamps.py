@@ -78,6 +78,8 @@ def main():
     if one != two:
         fails.append(f"two loads differ: {[k for k in one if one[k] != two.get(k)]}")
     f = field
+    if f["mastPaints"] != [["1,2", 0x3F5A4C], ["3,4", 0xA3A8AA]]:
+        fails.append(f"the masts' paints by their lamps: {f['mastPaints']}")
     inside_reach = [i * 10 for i in range(200) if i * 10 <= f["reach"] + f["switch"] / 10]
     if sorted(f["xs"]) != inside_reach or f["near"] != sum(1 for x in inside_reach if x < f["switch"]):
         fails.append(f"near {f['near']}, far {f['far']} of {len(inside_reach)} lamps within {f['reach']} m")
