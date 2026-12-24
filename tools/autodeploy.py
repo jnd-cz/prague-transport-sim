@@ -14,7 +14,7 @@ At night (NIGHT, local hours) it measures main's regression baseline once per ch
 checks depend on (tools/baseline_store.py: the game, the checks, the data manifest, truth.json), with 2 pages at
 once, and publishes it to the data store for `headless.py --compare` (#157). Not while another heavy
 job runs on this computer (headless.py, rebuild.py) or memory is short; a merge of docs or tools only
-costs nothing, and several merges in a day cost one run. The five lines' routes on the city's page (`--lines city`,
+costs nothing, and several merges in a day cost one run. The five lines' drives on the city's page (`--lines city`,
 #1308: the checks that page has, CITY_CHECKS) are measured first and kept on this machine, and the line games' run
 publishes them with its own: a city run that fails leaves main's baseline of the line games as it was.
 
@@ -39,7 +39,8 @@ RETRY = 3600  # s after a failed deploy of the same commit
 NIGHT = range(1, 5)  # local hours in which the nightly baseline may start
 # (stops rides on the u3 drive at no extra run, #708: a tram or autopilot change compares it with main's)
 LINES, CHECKS = "9,17,22,23,37", "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
-# (the routes as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same baseline)
+# (the line games' drives as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same
+# baseline; since 2026-12-21 each line game's own trip, before the trip leaving nearest 08:00)
 CITY, CITY_CHECKS = "city", "u3,redruns,stops,traffic,lint,giveway"
 # (under pythonw a console child would open a window of its own on every run)
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}

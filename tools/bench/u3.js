@@ -39,6 +39,145 @@ function bodyTo(route, p, c) {
   return best;
 }
 
+// The cars round our tram on a drive, counted as u3 counts them (#602, #560), every step a watcher on whatever page
+// drives: before() ahead of the step (the lights the cars come to, each car's lane as it was), after() past it;
+// result(), u3's car counts. G: the drive's route (at, nearest), the track's height along it, our tram, the cars
+// crossing our track ahead (the game's carsCrossing), the clock; rel(s): a place as the drive reports it (the line
+// game's route s; on the city's page m from the run's start, tools/bench/city_run.js). Each count:
+// - carsIntoJunctions: cars entering a junction from a lane with a light: on red / red-amber without having committed
+//   on amber = a red run; on amber = a pass. Judged where the car's front crossed its stop line (lane.light.back
+//   before the lane end, up to 40 m), else at the junction's entry;
+// - bodyHits: cars inside our tram's body, every step, once per car (its deepest moment), not on another level;
+// - fouls, stance, inPath (ours) and inPathBack (the opposite track, where the drive has one): every 0.5 s the standing
+//   cars across a track whose body fouls it with a tram there or coming;
+// - yielded, bumperToTrackCentre; crossedAhead, closeCuts (cuts: their places); waits (the traffic's own counts).
+export function carsWatch(traffic, G, rel = (s) => Math.round(s)) {
+  const R = { cuts: [] }, W = { steps: 0 }, yielded = new Set(), crossed = new Set(), cut = new Set();
+  let lit = null;
+  return {
+    before() {
+      lit = new Map(traffic.cars.filter((c) => c.active && !c.conn && c.lane?.light).map((c) => [c, { lane: c.lane, a: traffic.lightAspect(c.lane.light), go: c.lightGo === c.lane, v: c.vNow, age: c._age = (c._lane === c.lane ? (c._age || 0) + 1 : 0), spawnedOn: c._spawnLane === c.lane, front: c.toEnd - c.lane.light.back - 3.2 }]));
+      for (const c of traffic.cars) { if (c.active && c._lane !== c.lane) { if (c._lane === undefined || c.id !== c._id) { c._spawnLane = c.lane; c._spawnS = c.s; } c._lane = c.lane; c._id = c.id; } }
+    },
+    after() {
+      W.steps++;
+      const tr = G.tram;
+      // #602: cars inside our tram's body, every step, whichever moved into the other (a car passing it standing, the
+      // tram into a car the rules let stand there): once per car, its deepest moment. Not on another level (a bridge)
+      {
+        const F = G.route.at(tr.s), L = tr.length ?? T3.length, tb = bodies(G.route, tr.s, tr.cars || 1);
+        const zT = G.height(Math.max(0, tr.s - L / 2));
+        for (const c of traffic.cars) {
+          if (!c.active || (c.alpha ?? 1) < 0.5 || !c.path) continue;
+          if (c.z !== undefined && Math.abs(c.z - zT) > 2.5) continue;
+          const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
+          if (Math.abs(p.x - F.x) > L + 8 || Math.abs(p.y - F.y) > L + 8) continue;
+          const box = carBoxOf(p, c);
+          let d = Infinity;
+          for (const b of tb) d = Math.min(d, sep(box, b));
+          if (d >= -0.05) continue;
+          const was = (R.body ||= new Map()).get(c.id);
+          if (!was || was.depth < -d) {
+            R.body.set(c.id, { id: c.id, s: rel(tr.s), depth: +(-d).toFixed(2), tramKmh: +(tr.v * 3.6).toFixed(0), carV: +(c.vNow ?? 0).toFixed(1),
+              on: c.conn ? `conn ${c.conn.from?.id}>${c.conn.to?.id}` : `lane ${c.lane?.id}`, why: c.why ?? null, yielding: !!c.yielding });
+          }
+        }
+      }
+      for (const [c, b] of lit) {
+        if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
+        // (a lane whose line is at its start: the car crossed it coming onto the lane, judged by the aspect then; one that
+        // stood on it, past its line, for the next lane's red was counted on its own red when it went on, #566)
+        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { lane: b.lane, a: b.a, go: b.go };
+      }
+      for (const [c, b0] of lit) {
+        if (!c.conn || c.lane !== b0.lane) continue;
+        const b = c._atLine?.lane === b0.lane ? { ...b0, a: c._atLine.a, go: c._atLine.go } : b0;
+        if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: b.lane.light.sig ? Math.round(b.lane.light.sig.cross) : b.lane.light.group, kind: b.lane.light.kind }); }
+        else if (b.a === 'amber') R.carAmber = (R.carAmber || 0) + 1;
+        else R.carGreen = (R.carGreen || 0) + 1;
+      }
+      // #602: every 0.5 s, the standing cars across a track (not along it, as a car in a lane on the rails) whose body
+      // fouls it with a tram there or coming (its front within 40 m before, or its body over the place); and where each
+      // yielding car stands against both tracks (its body's nearest corner)
+      if (W.steps % 15 === 0) {
+        const tracks = [[G.route, [tr, ...traffic.ahead], 'ours'], [traffic.back, traffic.oncoming, 'back']];
+        for (const c of traffic.cars) {
+          if (!c.active || (c.vNow ?? 1) > 0.3 || (c.alpha ?? 1) < 0.5 || !c.path) continue;
+          const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
+          // (not a car on another level: a road over the tracks, as Balabenka's flyover 7.5 m above line 37 s 4675-4687)
+          const lv = c.z !== undefined && G.route.nearest(p.x, p.y);
+          if (lv && Math.abs(c.z - G.height(lv.s)) > 2.5) continue;
+          for (const [route, trams, k] of tracks) {
+            if (!route) continue;
+            const b = bodyTo(route, p, c);
+            if (!b || b.d > 8) continue;
+            const h = route.at(b.s);
+            if (Math.abs(p.hx * h.hx + p.hy * h.hy) > 0.7) continue;
+            if (c.yielding && !(R.stance ||= new Map()).has(`${k}${c.id}`)) R.stance.set(`${k}${c.id}`, +b.d.toFixed(2));
+            const tram = trams.find((t) => t && b.s - t.s < 40 && b.s > t.s - (t.length ?? 0) - 1);
+            if (b.d < FOUL && tram && !(R.foul ||= new Map()).has(`${k}${c.id}`)) {
+              R.foul.set(`${k}${c.id}`, { track: k, s: rel(b.s), d: +b.d.toFixed(2), tram: tram === tr ? 'ours' : 'ai', ahead: Math.round(b.s - tram.s), yielding: !!c.yielding, why: c.why ?? null, conn: !!c.conn });
+            }
+            // (in the tram's way there, by its body: the swept body at the car's nearest route position; standing so at two
+            // samples running, 0.5 s, once per car and track)
+            const key = `${k}${c.id}`, n = route.nearest(p.x, p.y);
+            const t2 = n && trams.find((t) => t && n.s - t.s < 40 && n.s > t.s - (t.length ?? 0) - 1);
+            const least = t2 && b.d < 3 ? swept(route, n.s, carBoxOf(p, c)) : Infinity;
+            if (least < 0) {
+              const seen = (R.pathSeen ||= new Map()).get(key);
+              if (seen === W.steps - 15 && !(R.inPath ||= new Map()).has(key)) {
+                R.inPath.set(key, { id: c.id, track: k, s: rel(n.s), depth: +(-least).toFixed(2), tram: t2 === tr ? 'ours' : 'ai', ahead: Math.round(n.s - t2.s), tramKmh: +(t2.v * 3.6).toFixed(0),
+                  on: c.conn ? `conn ${c.conn.from?.id}>${c.conn.to?.id}` : `lane ${c.lane?.id}`, yielding: !!c.yielding, keepClear: !!c.keepClear, why: c.why ?? null });
+              }
+              R.pathSeen.set(key, W.steps);
+            }
+          }
+        }
+      }
+      for (const c of traffic.cars) if (c.active && c.yielding && c.xing && Math.abs(c.xing.sx - tr.s) < 150) {
+        yielded.add(c.id);
+        // where a yielding car stands: its front bumper's (half its length ahead of its middle) distance from the track centre line
+        if ((c.vNow ?? 1) < 0.05 && !(R.bumper ||= new Map()).has(c.id)) {
+          const seq = traffic._seq(c); let fp = null;
+          for (const [path, off] of seq) { const s = c.half - off; if (s <= path.length) { fp = path.at(s); break; } }
+          const n = fp && G.route.nearest(fp.x, fp.y);
+          if (n) R.bumper.set(c.id, n.d);
+        }
+      }
+      for (const xc of G.crossing() || []) {
+        const d = xc.s - tr.s;
+        if (d > 0 && d < 100 && tr.v > 0.5) crossed.add(xc.car.id);
+        if (xc.onTrack && d > 0 && tr.v > 2 && d < (tr.v * tr.v) / 2 + 10 && !cut.has(xc.car.id)) {
+          cut.add(xc.car.id);
+          R.cuts.push({ s: rel(tr.s), d: Math.round(d), v: +(tr.v * 3.6).toFixed(0), bold: !!xc.car.bold,
+            // (#560: seconds since a circle of cars let it go, if within a minute)
+            letGo: G.clock() - (xc.car.letGoAt ?? -Infinity) < 60 ? Math.round(G.clock() - xc.car.letGoAt) : null });
+        }
+      }
+    },
+    result() {
+      const bump = [...(R.bumper || new Map()).values()].sort((a, b) => a - b);
+      const q = (p) => (bump.length ? +bump[Math.min(bump.length - 1, Math.floor(p * bump.length))].toFixed(1) : null);
+      return {
+        // (#560: the heads of chains standing a minute or more, by kind; the circles let go by class; those through a tram
+        // broken; cars given up)
+        waits: { chainHeads: traffic.longChainCount || {}, circlesLetGo: traffic.circlesLetGo || {}, cyclesBroken: traffic.cyclesBroken || 0, givenUp: traffic.givenUp || 0 },
+        carsIntoJunctions: { green: R.carGreen || 0, amber: R.carAmber || 0, red: R.carRed || 0 }, carRedWhy: R.carRedWhy || [], bumperToTrackCentre: { n: bump.length, min: q(0), median: q(0.5), max: q(0.999) },
+        // #602: yielding cars' nearest body corner to each track (stood within FOUL of it: on it); the fouls by track and tram
+        stance: (() => { const out = {}; for (const k of ['ours', 'back']) { const v = [...(R.stance || new Map())].filter(([key]) => key.startsWith(k)).map(([, d]) => d).sort((a, b) => a - b); out[k] = { n: v.length, min: v[0] ?? null, median: v[Math.floor(v.length / 2)] ?? null, within: v.filter((d) => d < FOUL).length }; } return out; })(),
+        fouls: { ours: [...(R.foul || new Map()).values()].filter((f) => f.track === 'ours').length, back: [...(R.foul || new Map()).values()].filter((f) => f.track === 'back').length,
+          places: [...(R.foul || new Map()).values()].slice(0, 30) },
+        // #602: cars inside our tram's body (bodyHits, once per car, its deepest moment); cars standing 0.5 s and more across a
+        // track in the swept body of a tram there or coming within 40 m: on ours (inPath) and the opposite one (inPathBack)
+        bodyHits: (R.body || new Map()).size, bodyAt: [...(R.body || new Map()).values()].sort((a, b) => b.depth - a.depth).slice(0, 20),
+        inPath: [...(R.inPath || new Map()).values()].filter((f) => f.track === 'ours').length, inPathBack: [...(R.inPath || new Map()).values()].filter((f) => f.track === 'back').length,
+        inPathAt: [...(R.inPath || new Map()).values()].slice(0, 30),
+        yielded: yielded.size, crossedAhead: crossed.size, closeCuts: R.cuts.length, closeCutsBold: R.cuts.filter((c) => c.bold).length, cuts: R.cuts,
+      };
+    },
+  };
+}
+
 export async function run(seed = 1, opts = {}) {
   // (opts.stopAt: end where our tram reaches this route s, opts.stopT: once the run's clock has gone this many s, a
   // replay of the moment, ?replay=CHECK&seed=N&at=S or &t=T, src/main.js replayTo; opts.progress: a line per chunk)
@@ -54,9 +193,9 @@ export async function run(seed = 1, opts = {}) {
   // traffic as drawn, src/trafficView.js)
   const also = (opts.also || []).map((make) => make(game, traffic, { view: run.trafficView }));
   game.paused = false;
-  const R = window._u3 = { seed, steps: 0, done: false, bells: 0, hits: [], cuts: [] };
+  const R = window._u3 = { seed, steps: 0, done: false, bells: 0, hits: [] };
   const t0 = R.t0 = game.clock; // (the run's clock at its start: a replay's t counts from it)
-  const yielded = new Set(), crossed = new Set(), cut = new Set();
+  const carCounts = carsWatch(traffic, { route: game.route, height: (s) => game.profile.height(s), tram: game.tram, crossing: () => game.carsCrossing, clock: () => game.clock });
   const ring = game.ringBell.bind(game);
   game.ringBell = () => { R.bells++; ring(); };
   // our own signal penalties, with the signal's state (what led to it)
@@ -95,47 +234,10 @@ export async function run(seed = 1, opts = {}) {
         // tram's front whatever it shows, traffic.focus, #722)
         const tr = game.tram, q = game.route.at(tr.s);
         camera.position.set(q.x, game.profile.height(tr.s) + 2.6, -q.y);
-        // (D2: cars entering a junction from a lane with a light: on red / red-amber without having
-        // committed on amber = a red run; on amber = a pass. Judged where the car's front crossed its stop
-        // line (lane.light.back before the lane end, up to 40 m), else at the junction's entry)
-        const lit = new Map(traffic.cars.filter((c) => c.active && !c.conn && c.lane?.light).map((c) => [c, { lane: c.lane, a: traffic.lightAspect(c.lane.light), go: c.lightGo === c.lane, v: c.vNow, age: c._age = (c._lane === c.lane ? (c._age || 0) + 1 : 0), spawnedOn: c._spawnLane === c.lane, front: c.toEnd - c.lane.light.back - 3.2 }]));
-        for (const c of traffic.cars) { if (c.active && c._lane !== c.lane) { if (c._lane === undefined || c.id !== c._id) { c._spawnLane = c.lane; c._spawnS = c.s; } c._lane = c.lane; c._id = c.id; } }
+        carCounts.before();
         run.step(h, null, camera); R.steps++;
         also.forEach((w, i) => w.after(alsoBefore[i]));
-        // #602: cars inside our tram's body, every step, whichever moved into the other (a car passing it standing, the
-        // tram into a car the rules let stand there): once per car, its deepest moment. Not on another level (a bridge)
-        {
-          const F = game.route.at(tr.s), L = tr.length ?? T3.length, tb = bodies(game.route, tr.s, tr.cars || 1);
-          const zT = game.profile.height(Math.max(0, tr.s - L / 2));
-          for (const c of traffic.cars) {
-            if (!c.active || (c.alpha ?? 1) < 0.5 || !c.path) continue;
-            if (c.z !== undefined && Math.abs(c.z - zT) > 2.5) continue;
-            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
-            if (Math.abs(p.x - F.x) > L + 8 || Math.abs(p.y - F.y) > L + 8) continue;
-            const box = carBoxOf(p, c);
-            let d = Infinity;
-            for (const b of tb) d = Math.min(d, sep(box, b));
-            if (d >= -0.05) continue;
-            const was = (R.body ||= new Map()).get(c.id);
-            if (!was || was.depth < -d) {
-              R.body.set(c.id, { id: c.id, s: Math.round(tr.s), depth: +(-d).toFixed(2), tramKmh: +(tr.v * 3.6).toFixed(0), carV: +(c.vNow ?? 0).toFixed(1),
-                on: c.conn ? `conn ${c.conn.from?.id}>${c.conn.to?.id}` : `lane ${c.lane?.id}`, why: c.why ?? null, yielding: !!c.yielding });
-            }
-          }
-        }
-        for (const [c, b] of lit) {
-          if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
-          // (a lane whose line is at its start: the car crossed it coming onto the lane, judged by the aspect then; one that
-          // stood on it, past its line, for the next lane's red was counted on its own red when it went on, #566)
-          else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { lane: b.lane, a: b.a, go: b.go };
-        }
-        for (const [c, b0] of lit) {
-          if (!c.conn || c.lane !== b0.lane) continue;
-          const b = c._atLine?.lane === b0.lane ? { ...b0, a: c._atLine.a, go: c._atLine.go } : b0;
-          if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: b.lane.light.sig ? Math.round(b.lane.light.sig.cross) : b.lane.light.group, kind: b.lane.light.kind }); }
-          else if (b.a === 'amber') R.carAmber = (R.carAmber || 0) + 1;
-          else R.carGreen = (R.carGreen || 0) + 1;
-        }
+        carCounts.after();
         // (optional watch: every step, the cars within 40 m of route position opts.watch while the tram is
         // within 150 m before it: their lane, plan, crossings seen, decision)
         if (opts.watch && tr.s > opts.watch - 150 && tr.s < opts.watch + 5) {
@@ -159,64 +261,6 @@ export async function run(seed = 1, opts = {}) {
           const nx = game.signals.find((x) => x.s > tr.s - 1);
           if (nx && nx.s - tr.s < 120) { (R.trail ||= []).push(`${Math.round(game.clock)} s${Math.round(tr.s)} v${tr.v.toFixed(1)} ${Math.round(nx.s)}:${nx.state} t${nx.t?.toFixed(1) ?? (nx.gauntlet ? "gauntlet" : "-")} x${nx.ext?.toFixed(1) ?? "-"}${nx.backCommitted ? ' B' : ''} P${game.pilot?.goThrough === nx ? 'go' : game.pilot?.stopFor === nx ? 'stop' : '-'}:${game.pilot?.stopWhy ?? '-'}@${game.pilot?.stopAtS == null ? '-' : Math.round(game.pilot.stopAtS)} n${tr.notch} a${tr.a.toFixed(2)}${nx.aheadCommitted ? ' A' : ''}`); if (R.trail.length > 40) R.trail.shift(); }
         }
-        // #602: every 0.5 s, the standing cars across a track (not along it, as a car in a lane on the rails) whose body
-        // fouls it with a tram there or coming (its front within 40 m before, or its body over the place); and where each
-        // yielding car stands against both tracks (its body's nearest corner)
-        if (R.steps % 15 === 0) {
-          const tracks = [[game.route, [tr, ...traffic.ahead], 'ours'], [traffic.back, traffic.oncoming, 'back']];
-          for (const c of traffic.cars) {
-            if (!c.active || (c.vNow ?? 1) > 0.3 || (c.alpha ?? 1) < 0.5 || !c.path) continue;
-            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
-            // (not a car on another level: a road over the tracks, as Balabenka's flyover 7.5 m above line 37 s 4675-4687)
-            const lv = c.z !== undefined && game.route.nearest(p.x, p.y);
-            if (lv && Math.abs(c.z - game.profile.height(lv.s)) > 2.5) continue;
-            for (const [route, trams, k] of tracks) {
-              if (!route) continue;
-              const b = bodyTo(route, p, c);
-              if (!b || b.d > 8) continue;
-              const h = route.at(b.s);
-              if (Math.abs(p.hx * h.hx + p.hy * h.hy) > 0.7) continue;
-              if (c.yielding && !(R.stance ||= new Map()).has(`${k}${c.id}`)) R.stance.set(`${k}${c.id}`, +b.d.toFixed(2));
-              const tram = trams.find((t) => t && b.s - t.s < 40 && b.s > t.s - (t.length ?? 0) - 1);
-              if (b.d < FOUL && tram && !(R.foul ||= new Map()).has(`${k}${c.id}`)) {
-                R.foul.set(`${k}${c.id}`, { track: k, s: Math.round(b.s), d: +b.d.toFixed(2), tram: tram === tr ? 'ours' : 'ai', ahead: Math.round(b.s - tram.s), yielding: !!c.yielding, why: c.why ?? null, conn: !!c.conn });
-              }
-              // (in the tram's way there, by its body: the swept body at the car's nearest route position; standing so at two
-              // samples running, 0.5 s, once per car and track)
-              const key = `${k}${c.id}`, n = route.nearest(p.x, p.y);
-              const t2 = n && trams.find((t) => t && n.s - t.s < 40 && n.s > t.s - (t.length ?? 0) - 1);
-              const least = t2 && b.d < 3 ? swept(route, n.s, carBoxOf(p, c)) : Infinity;
-              if (least < 0) {
-                const seen = (R.pathSeen ||= new Map()).get(key);
-                if (seen === R.steps - 15 && !(R.inPath ||= new Map()).has(key)) {
-                  R.inPath.set(key, { id: c.id, track: k, s: Math.round(n.s), depth: +(-least).toFixed(2), tram: t2 === tr ? 'ours' : 'ai', ahead: Math.round(n.s - t2.s), tramKmh: +(t2.v * 3.6).toFixed(0),
-                    on: c.conn ? `conn ${c.conn.from?.id}>${c.conn.to?.id}` : `lane ${c.lane?.id}`, yielding: !!c.yielding, keepClear: !!c.keepClear, why: c.why ?? null });
-                }
-                R.pathSeen.set(key, R.steps);
-              }
-            }
-          }
-        }
-        for (const c of traffic.cars) if (c.active && c.yielding && c.xing && Math.abs(c.xing.sx - tr.s) < 150) {
-          yielded.add(c.id);
-          // where a yielding car stands: its front bumper's (half its length ahead of its middle) distance from the track centre line
-          if ((c.vNow ?? 1) < 0.05 && !(R.bumper ||= new Map()).has(c.id)) {
-            const seq = traffic._seq(c); let fp = null;
-            for (const [path, off] of seq) { const s = c.half - off; if (s <= path.length) { fp = path.at(s); break; } }
-            const n = fp && game.route.nearest(fp.x, fp.y);
-            if (n) R.bumper.set(c.id, n.d);
-          }
-        }
-        for (const xc of game.carsCrossing || []) {
-          const d = xc.s - tr.s;
-          if (d > 0 && d < 100 && tr.v > 0.5) crossed.add(xc.car.id);
-          if (xc.onTrack && d > 0 && tr.v > 2 && d < (tr.v * tr.v) / 2 + 10 && !cut.has(xc.car.id)) {
-            cut.add(xc.car.id);
-            R.cuts.push({ s: Math.round(tr.s), d: Math.round(d), v: +(tr.v * 3.6).toFixed(0), bold: !!xc.car.bold,
-              // (#560: seconds since a circle of cars let it go, if within a minute)
-              letGo: game.clock - (xc.car.letGoAt ?? -Infinity) < 60 ? Math.round(game.clock - xc.car.letGoAt) : null });
-          }
-        }
       }
       R.tramS = Math.round(game.tram.s);
       progress(`drive: ${Math.round(game.clock)} s, s ${R.tramS}, stop ${game.nextStop}`);
@@ -226,24 +270,11 @@ export async function run(seed = 1, opts = {}) {
     };
     tick();
   });
-  const bump = [...(R.bumper || new Map()).values()].sort((a, b) => a - b);
-  const q = (p) => (bump.length ? +bump[Math.min(bump.length - 1, Math.floor(p * bump.length))].toFixed(1) : null);
   return { seed, watch: R.watch || [], stuck: R.stuck ?? null,
     // (#560: the heads of chains standing a minute or more, by kind; the circles let go by class; those through a tram
     // broken; cars given up)
-    waits: { chainHeads: traffic.longChainCount || {}, circlesLetGo: traffic.circlesLetGo || {}, cyclesBroken: traffic.cyclesBroken || 0, givenUp: traffic.givenUp || 0 },
-    carsIntoJunctions: { green: R.carGreen || 0, amber: R.carAmber || 0, red: R.carRed || 0 }, carRedWhy: R.carRedWhy || [], stuckScene: R.stuckScene || null, bumperToTrackCentre: { n: bump.length, min: q(0), median: q(0.5), max: q(0.999) },
-    // #602: yielding cars' nearest body corner to each track (stood within FOUL of it: on it); the fouls by track and tram
-    stance: (() => { const out = {}; for (const k of ['ours', 'back']) { const v = [...(R.stance || new Map())].filter(([key]) => key.startsWith(k)).map(([, d]) => d).sort((a, b) => a - b); out[k] = { n: v.length, min: v[0] ?? null, median: v[Math.floor(v.length / 2)] ?? null, within: v.filter((d) => d < FOUL).length }; } return out; })(),
-    fouls: { ours: [...(R.foul || new Map()).values()].filter((f) => f.track === 'ours').length, back: [...(R.foul || new Map()).values()].filter((f) => f.track === 'back').length,
-      places: [...(R.foul || new Map()).values()].slice(0, 30) },
-    // #602: cars inside our tram's body (bodyHits, once per car, its deepest moment); cars standing 0.5 s and more across a
-    // track in the swept body of a tram there or coming within 40 m: on ours (inPath) and the opposite one (inPathBack)
-    bodyHits: (R.body || new Map()).size, bodyAt: [...(R.body || new Map()).values()].sort((a, b) => b.depth - a.depth).slice(0, 20),
-    inPath: [...(R.inPath || new Map()).values()].filter((f) => f.track === 'ours').length, inPathBack: [...(R.inPath || new Map()).values()].filter((f) => f.track === 'back').length,
-    inPathAt: [...(R.inPath || new Map()).values()].slice(0, 30),
-    yielded: yielded.size, crossedAhead: crossed.size, closeCuts: R.cuts.length, closeCutsBold: R.cuts.filter((c) => c.bold).length,
-    bells: R.bells, hits: R.hits.length, collisions: R.hits, cuts: R.cuts, signalPenalty: game.penalties.signal || 0, signalEvents: R.sig || [], collisionPenalty: Math.round(game.penalties.collision || 0),
+    ...carCounts.result(), stuckScene: R.stuckScene || null,
+    bells: R.bells, hits: R.hits.length, collisions: R.hits, signalPenalty: game.penalties.signal || 0, signalEvents: R.sig || [], collisionPenalty: Math.round(game.penalties.collision || 0),
     // #32: the facing switches driven over on the graph, ours and the AI trams': each in the leg its route request asked
     // for (onRoute), or against it (wrong: the tram stood at its tip); null on a line without a route over the graph
     switches: game.tram.place ? { ours: { ...game.tram.place.log }, theirs: { ...game.aiSwitchLog } } : null,
