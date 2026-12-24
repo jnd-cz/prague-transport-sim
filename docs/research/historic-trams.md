@@ -166,14 +166,19 @@ cars and are bogie cars: types for the other trams' models, not for this module.
 
 ## The models
 
-| | Near: triangles, draw calls | Far (under 12 px a metre) | Shapes made in |
-|---|---|---|---|
-| 349 | 5,154 in 5 | 258 in 1 | 1.5 ms |
-| 412 | 5,238 in 5 | 274 in 1 | not timed yet |
-| 723 | 3,940 in 5 | 238 in 1 | not timed yet |
-| 2272 | 4,186 in 5 | 258 in 1 | 1.1 ms |
-| 1419 | 2,124 in 5 | 144 in 1 | 0.8 ms |
+| | Near: triangles, draw calls | Far (under 12 px a metre) | Shapes made in | Then a car set up in |
+|---|---|---|---|---|
+| 349, the first made | 5,154 in 5 | 258 in 1 | 14.0 ms | 15.4 ms |
+| 412 | 5,238 in 5 | 274 in 1 | 7.4 ms | 1.5 ms |
+| 723 | 3,940 in 5 | 238 in 1 | 3.9 ms | 0.8 ms |
+| 1419 | 2,124 in 5 | 144 in 1 | 2.0 ms | 0.4 ms |
+| 2272 | 4,186 in 5 | 258 in 1 | 2.9 ms | 0.5 ms |
 
+- **The times** are one run of `tools/historic_trams.py --table` on the development PC, in the order the cars were made. The first
+  one costs the most: 412 is as large as 349 and took half as long for its shapes and a tenth to set up, as the page had run the
+  code once by then. The near shapes, the far shape and the setting up are a turn of the page's loop each, so the longest stop
+  was about 15 ms. A slower machine will need longer (not measured): before these cars run in the game, the first car's work
+  should be split or done ahead.
 - A car is a body with a colour at each vertex, its glass, its lamps, a small sheet of lettering and the bars that move: the
   collector, which stands at the wire's height, and the coupled drawbars. Both ends are alike, built once and turned round.
 - **Two axles on the track.** `src/articulated.js` places a rigid section on two supports. Each axle is a fixed bogie there,
@@ -185,8 +190,8 @@ cars and are bogie cars: types for the other trams' models, not for this module.
   46° against its car as a pair enters or leaves a curve.
 - **In the city**, behind `?historic=1` (`src/historicShow.js`): 349 stands by the track, 2272 with 1419 runs past it, or 412
   with 723 on `&historicRun=412`. 349, 2272 and 1419 near add 15 draw calls and 11,464 triangles
-  (to 211 calls and 543,791 triangles at Královský letohrádek), from afar 3 calls and 660 triangles. They are made
-  one a turn of the page's loop. Posing them takes 0.2 ms a frame (41 ms over 226 frames).
+  (to 211 calls and 543,791 triangles at Královský letohrádek), from afar 3 calls and 660 triangles; 349, 412 and 723 add 15
+  and 14,332. Posing them takes 0.06 to 0.2 ms a frame (five runs of 226 to 2,571 frames).
 - **By night** the saloon's windows and the signs light up. The game has no night: only the tool's sheets and
   `?historic=night` show it.
 
