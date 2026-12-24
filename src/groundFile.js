@@ -15,6 +15,7 @@
 // the lints read (#509); where no tile is held it answers null, and the 10 m grid answers (src/terrain.js useGroundLookup).
 import { farTile } from './farGround.js';
 import { FAR_MARGIN } from './weather.js';
+import { failed } from './deployState.js';
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
@@ -264,6 +265,7 @@ export class GroundTiles {
     this.failed.set(key, f);
     console.warn(`ground tile ${key} failed (${f.n}×), asked again in ${Math.round(f.next - performance.now())} ms:`, f.error);
     if (this.onFail) this.onFail(key, f);
+    failed('tile'); // (the host read again, #1459: at the next pause when a ride is driven)
   }
   // every tile's lookup (the world is placed on it) and its far ground; a tile that fails stops the load (the world
   // would stand on the 10 m grid there)

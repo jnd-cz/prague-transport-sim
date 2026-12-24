@@ -133,6 +133,14 @@ the same meaning (`reports/headless/beside.md`):
 python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops --seeds 1-3
 ```
 
+**A player's trip on its day** (#1471): the trip and date of a note's `run` with `--timetables alpha`, this machine's copy of
+the public host's nightly archive ([where it comes from](deployment.md#timetable-archive)). It is for such runs alone, with
+no baseline. Every run without the option reads the pinned feed.
+
+```bash
+python -P -E tools/headless.py --lines city@9_26298_261219@2026-12-20 --timetables alpha --checks u3,redruns,stops
+```
+
 **Whole shifts** (#1017): `tools/city_shifts.py --runs 31/10,26/18 --date …` drives vehicles' whole days of the
 timetable on the city's page, depot to depot, by the autopilot among the timetable's trams alone, and lists what went
 wrong in each (trips not driven, collisions, heads passed, trams waiting for each other in a circle, our stands over a

@@ -40,7 +40,7 @@
 // served by the stop rules, none with a departure, and the autopilot drives it as any run. No trip of a day is its
 // own; the trams round it are a weekend day's (QUIET_DAY; `&day=` names another), and it begins at 10:00 or at
 // `&clock=HH:MM[:SS]`. `&intro=ride` is the first screen's "Take a ride" (src/welcome.js): begun on the autopilot in the outside view,
-// a strip naming the two things to try (src/rideStrip.js), the desk and the key line away, no points until the player
+// a strip naming the two things to try (src/rideStrip.js), the desk away, no points until the player
 // takes over; `&intro=drive` its "First drive": the player's from the start with the simple controls, no points at
 // all, and the lesson's prompts one at a time (src/lesson.js, src/lessonPrompt.js) until it ends or is skipped.
 //
@@ -116,9 +116,10 @@ import { Lesson, readLesson } from './lesson.js';
 import { LessonPrompt } from './lessonPrompt.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
-import { t, onLangChange } from './i18n.js';
+import { t } from './i18n.js';
 import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
 import { RunEnd } from './runEnd.js';
+import { playerMessage } from './deployState.js';
 import { Autopilot } from './autopilot.js';
 import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
 import { Inspect } from './inspect.js';
@@ -240,10 +241,6 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const device = () => ({ touch: !!touch?.on, pad: !!pad?.active });
   const strip = new RideStrip(device); // ("Take a ride": the two things to try, #1450)
   const lessonPrompt = new LessonPrompt(() => cur?.skipLesson(), device); // ("First drive": the lesson's prompt, #1450)
-  // the key line over the desk, in the language now: it was written once as a ride began, and stayed in that
-  // language when the player changed it in the menu over the ride (#1450)
-  const showHelp = () => { $('help').textContent = `${t('help')} · ${t('ride.keys')}`; };
-  onLangChange(showHelp);
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('#dash, #touch')) cur?.unskip('taken'); }, true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
@@ -325,7 +322,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, weather, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0, index, carFiles: null,
-    skipBtn, strip, lessonPrompt, device, showHelp, deviceWas: '', again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
+    skipBtn, strip, lessonPrompt, device, deviceWas: '', again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
     back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }), // (back to a stop: a kept state of this ride)
     // (the day's timetable by its date, '' the game's first day: read once a page)
     day: (k = '') => {
@@ -374,7 +371,9 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       if (S.first) throw e;
       console.error('the ride not started', e);
       load.wait(null);
-      menu.open(t('menu.startFailed', { err: String(e?.message || e) }));
+      // (a host updating or serving another commit since: the player's message in place of the developer's, #1459)
+      const msg = await playerMessage(e, 'ride').catch(() => null);
+      menu.open(msg || t('menu.startFailed', { err: String(e?.message || e) }));
       return null;
     }
     S.first = false;
@@ -755,7 +754,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
   if (run && $('optAuto').checked) { page.pilot = new Autopilot(); game.autopilot = true; }
   // "Take a ride" (#1450): on the autopilot from the start in the outside view (the V key's own, behind the tram: the
-  // maintainer, 2026-12-21), the strip naming what to try, the desk and the key line away (`body.watching`); the
+  // maintainer, 2026-12-21), the strip naming what to try, the desk away (`body.watching`); the
   // player's from the takeover (`taken`), the desk back, with points from there.
   // "First drive": the lesson (src/lesson.js), stepped with the game and read through its one reader; a ride
   // continued has it where the device kept none ended. `prompted`: what its prompt or the strip says, which the desk's
@@ -1169,7 +1168,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const digit = run?.vehicle?.digit ?? run?.run?.digit;
     if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
   };
-  S.showHelp();
   // (warn at startup only if the selected trip itself reaches the track's end, as in the picker, #1382)
   if (run?.endAt && run.trips.length === 1) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);

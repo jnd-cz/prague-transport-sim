@@ -12,6 +12,7 @@
 // Under it the first screen's two rides (#1450, src/welcome.js): First drive and Take a ride, begun as Start begins one.
 import { t, getLang, setLang, onLangChange } from './i18n.js';
 import { initMenu } from './menu.js';
+import { loadedVersion, versionLine } from './deployState.js';
 import { initHelp } from './help.js';
 import { initPackages } from './packagesMenu.js';
 import { loadInstalled } from './packages.js';
@@ -196,10 +197,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   $('btnPerfRef').hidden = !perfTest;
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
-  if (!['localhost', '127.0.0.1'].includes(location.hostname)) fetch('version.json').then((r) => (r.ok ? r.json() : null)).then((v) => {
-    if (v) $('attrib').textContent += ` · Version ${v.tag ? `${v.tag}, ` : ''}${v.commit.slice(0, 7)} (${v.deployed.slice(0, 10)}), data ${v.data?.snapshot ?? '?'}.`;
-    window.deployVersion = v;
-  }).catch(() => { /* not deployed */ });
+  void loadedVersion.then((v) => { $('attrib').textContent += versionLine(v); });
   onLangChange(() => { legacy.label = t('menu.legacyLines'); showStart(); showKept(); showFirst(); vehicleMenu?.refresh(); });
   // (last: a kept setting is put back through its control's own change handler, every one of them set by now)
   initMenu({ audio, city: true });
