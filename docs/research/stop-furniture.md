@@ -26,7 +26,7 @@ sure scale.
 | older shelter: a square steel frame, two barrel vaults of dulled plastic, a concrete slab, a map | 11 Dec Ke Stírce, the only one on 1,334 photos | kerbside | `shelter:old` | none |
 | railing, red and white tube | 31 Oct and 7 Nov Strážní, 7 Nov Štvanice, 8 Nov Okrouhlická, 10 Nov Chmelnice, 3 Dec Kněžská luka | older islands | `rail:red-white` | none: see below |
 | railing, black tube, three rails | 22 Nov Národní divadlo, 4 Dec Starý Hloubětín and Palmovka | islands | `rail:black` | none |
-| railing, black with dotted glass | 30 Oct Kobylisy, 31 Oct Moráň, 3 Dec Nádraží Libeň, 5 Dec Vozovna Žižkov | newer islands | `rail:glass` | the survey's railings (3,933, every one said to be glass: a default) |
+| railing, black, glass with small rings held by clips between two tubes | 30 Oct Kobylisy, 31 Oct Moráň, 3 Dec Nádraží Libeň, 5 Dec Vozovna Žižkov | newer islands | `rail:glass` | the survey's railings (3,933, every one said to be glass: a default) |
 | railing, black upright bars | 19 Nov Krejcárek | on a wall by a ramp | `rail:bars` | none |
 | bench on concrete sides, slatted seat and back | 27 Nov Kobylisy | by a loop, a park | `bench:concrete` | none; IPR's two benches (`src/benches.js`) take the 1,931 records |
 | litter bin: oval, expanded metal, a sloped hood | 30 Oct Kobylisy, 22 Nov Palmovka, 19 Dec Vozovna Žižkov | all | `bin` | the bins (966) |
@@ -95,7 +95,7 @@ Metres; a pair of heights is from and to over the paving. `tools/test_stop_model
 | `railTube` | `0.0483` | S | IPR's railings, the top tube |
 | `railInfill` | `0.0337` | S | IPR's railings, the rails under it |
 | `railBay` | `2.0` | S | IPR p. 29: bays of 1 and 2 m; the red and white one's posts about 2 m apart (M) |
-| `railGlass` | `[0.15, 0.95]` | S | IPR p. 29: panes 0.80 m high |
+| `railGlass` | `[0.19, 0.99]` | S | IPR p. 29: panes 0.80 m high; between the two tubes by 3 Dec Nádraží Libeň (E) |
 | `bin` | `[0.675, 0.375, 1.015]` | S | IPR, the large bin with a sloped hood |
 | `concreteBench` | `[1.8, 0.6, 0.8]` | E | 27 Nov Kobylisy |
 | `cycleStand` | `[0.59, 0.99]` | S | IPR's stand, as the pack's |

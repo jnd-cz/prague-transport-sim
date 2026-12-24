@@ -31,7 +31,7 @@ export const DIM = {
   shelterRibs: [6, 12],      // the spaces between ribs, from the first column to the last, of the 4 m and the 7 m one
   fascia: [1.87, 2.31], glass: [0.23, 2.245], glassDots: [0.90, 1.50], dotPitch: 0.15, seat: 0.485, seatLength: 1.80,
   oldShelter: [2.75, 1.45, 2.35], // the older one: length, depth, the eaves' height
-  railHeight: 1.10, railTube: 0.0483, railInfill: 0.0337, railBay: 2.0, railGlass: [0.15, 0.95],
+  railHeight: 1.10, railTube: 0.0483, railInfill: 0.0337, railBay: 2.0, railGlass: [0.19, 0.99],
   bin: [0.675, 0.375, 1.015],     // width, depth, height with the hood
   concreteBench: [1.80, 0.60, 0.80], // length, depth, height
   cycleStand: [0.59, 0.99], cycleTube: 0.050,
@@ -43,7 +43,7 @@ export const DIM = {
 
 const RED = 0xc8141c, DARK_RED = 0x8f1016, WHITE = 0xf4f4f0, PAPER = 0xe9e7df, INK = 0x1c1c1c, BLUE = 0x1d57a5, YELLOW = 0xf2c81d;
 const BLACK = 0x2f3234, NOTICE = 0x6a4c93, ORANGE = 0xe0862c, WOOD = 0x8f5636, CONCRETE = 0xa7a49b, STEEL = 0x8d949b;
-const ROOF_FAR = 0x343b3d, DOTS_FAR = 0x6d7578, PANE_FAR = 0x8fa3a6, GREY_BLUE = 0x4a5258, RAIL_RED = 0xc22a26, RAIL_WHITE = 0xe9e9e4, MACHINE = 0xf0b81f;
+const ROOF_FAR = 0x343b3d, DOTS_FAR = 0x6d7578, GREY_BLUE = 0x4a5258, RAIL_RED = 0xc22a26, RAIL_WHITE = 0xe9e9e4, MACHINE = 0xf0b81f;
 
 export const SWITCH = 60; // m from the camera: the near level, the glass and the text inside, the far level outside
 
@@ -285,10 +285,10 @@ function rail(kind, short, far) {
     for (let i = 1; i < k; i++) upright(s, -L / 2 + L * i / k, [0.155, y], 0, far ? 0.03 : 0.014, 0.014, 'y+y-');
     return s;
   }
-  // glass between two rails, far away only the line of its dots
+  // glass between two tubes, held by three clips on each; far away none
   const [g0, g1] = DIM.railGlass;
-  for (const h of [g0 - 0.015, g1 + 0.015]) s.box([0, h, 0], [2 * x, 0.03, 0.03], 'x+x-');
-  if (far) { s.paint(PANE_FAR); for (const k of [1, -1]) s.quad([-k * x, 0.86, 0], [k * x, 0.86, 0], [k * x, 0.90, 0], [-k * x, 0.90, 0]); }
+  run(g0 - 0.06, R, n, -x, x);
+  if (!far) for (const k of short ? [-0.25, 0.25] : [-0.68, 0, 0.68]) for (const [a, b] of [[g0 - 0.05, g0 + 0.02], [g1 - 0.02, y]]) upright(s, k, [a, b], 0, 0.045, 0.03, a < 0.5 ? 'y-' : 'y+');
   return s;
 }
 
@@ -420,10 +420,10 @@ class Panes {
     return this;
   }
 
-  // an upright pane from [x, z] to [x, z], y0 to y1: its dots at their heights over the paving
-  pane([x0, z0], [x1, z1], y0, y1) {
+  // an upright pane from [x, z] to [x, z], y0 to y1: its dots at their heights over the paving, `up` m higher on the picture
+  pane([x0, z0], [x1, z1], y0, y1, up = 0) {
     const l = Math.hypot(x1 - x0, z1 - z0) / (DOTS * DIM.dotPitch);
-    return this.quad([[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]], [[0, paneV(y0)], [l, paneV(y0)], [l, paneV(y1)], [0, paneV(y1)]]);
+    return this.quad([[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]], [[0, paneV(y0 + up)], [l, paneV(y0 + up)], [l, paneV(y1 + up)], [0, paneV(y1 + up)]]);
   }
 
   geometry(name) {
@@ -453,8 +453,9 @@ function oldGlass() {
   return p;
 }
 function railGlass(short) {
-  const x = (short ? 1 : DIM.railBay) / 2 - 2 * DIM.railTube;
-  return new Panes().pane([-x, 0], [x, 0], DIM.glass[0], DIM.railGlass[1]);
+  // (the small rings only: both halves from the picture over the upper row of dots, two rings' rows, 0.15 m, the period)
+  const x = (short ? 1 : DIM.railBay) / 2 - 2 * DIM.railTube, [a, b] = DIM.railGlass, mid = (a + b) / 2;
+  return new Panes().pane([-x, 0], [x, 0], a, mid, 1.35).pane([-x, 0], [x, 0], mid, b, 1.05);
 }
 
 let paneMat = null;
