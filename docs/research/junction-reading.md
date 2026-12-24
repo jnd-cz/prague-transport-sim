@@ -39,7 +39,7 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
 - `q`: clear, partly or unreadable for this arm.
 - `strips`: what lies under the ruler, from its low end to its high end, kerb to kerb, without gaps: [kind, way, from, to, basis, arrow]. No sidewalks.
   - kind: `drive` a car lane; `bus` a lane with BUS painted (also on the tracks); `rails` a car lane where cars must drive on the rails; `tram` tracks no car lane
-    is on; `cycle` a painted cycle strip; `parking`; `shoulder` over 0.8 m of road nobody drives on (hatching); `median` an island, grass or
+    is on; `cycle` a painted cycle strip; `parking`; `shoulder` over 0.8 m of road nobody drives on (hatching, also over tracks); `median` an island, grass or
     kerb between lanes; `platform` a raised tram or bus stop.
   - way: `in` towards the junction, `out` away from it, `both` one lane used both ways, `-` nobody drives (tracks too),
     `?` a car lane whose way you do not see (it has no moves; not a word for a lane you would rather not decide).
@@ -52,11 +52,12 @@ quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you wo
   - A lane that widens or shifts between the ruler and the stop line: its place is the one under the ruler.
   - Lanes that begin between the ruler and the stop line: give the lanes as they are at the stop line.
   - A car lane is 2.0 to 7.0 m wide, and no strip reaches more than 4 m past the ruler's end: what lies farther is for the note.
+  - A mouth that flares: one lane of at most 7 m where cars drive, the rest `shoulder`.
   - A bus stop's bay beside the lane is `shoulder`. A lane that only begins to open under the ruler belongs to the lane it opens from. Tracks on
     a bed of their own beyond the kerb are left out. A track that lies within a car lane makes it `rails`, one strip.
   - Tracks beside car lanes are `tram`, unless cars are seen on them or no other lane is left for that way (then `rails`).
   - A two-way street without paint: two lanes where 5.5 m or more is left between the parked cars, one `both` lane where less is; basis `guess`, or
-    `cars` where cars show it. A one-way road without paint is one lane, however wide, unless cars side by side show two.
+    `cars` where cars show it. A `both` lane has an arrow word as well, `none` as a rule. A one-way road without paint is one lane, however wide, unless cars side by side show two.
   - An arm you cannot see (deep shade, works, crowns): `q` unreadable and `strips` []. Do not make lanes up to fill the ruler.
   - A slip road round a corner's island that passes beside the ruler's end is a strip too if it is within 4 m of the end; else put it in the arm's note.
   - A cycle strip with a dashed line that cars may cross is still `cycle`, and the car lane is what lies beside it.
@@ -76,7 +77,7 @@ One entry for each incoming lane and each arm it may drive to: [from arm, lane, 
 - basis: `arrow` a painted arrow says so; `line` guide lines painted through the junction; `cars` cars are seen driving it; `shape` only the kerbs and the one possible way say so.
 - A lane without an arrow may drive where the kerbs let it and no paint forbids it. No way back into its own arm unless the paint leads there.
 `never`: [from arm, to arm, why]: a way that kerbs would allow and that is not allowed: `arrow` (no lane's arrow leads there), `line` (a solid line or hatching across it),
-  `one-way` (arrows, or cars all parked and driving one way, show the other arm runs only towards the junction), `island` (a kerb closes it).
+  `one-way` (arrows, or cars all parked and driving one way, show the other arm runs only towards the junction), `island` (a kerb or posts close it).
   A way you can neither confirm nor rule out is in neither list: say it in the note.
 
 ## paths: the build's, one entry a number
@@ -86,7 +87,8 @@ One entry for each incoming lane and each arm it may drive to: [from arm, lane, 
 - `oncoming` in the lane of cars coming the other way, or through where they wait; `tram` along the tracks' own bed where cars do not drive (crossing it is right);
 - `kink` a sharp corner in the line; `s-bend` it swings to and fro where a car would drive one curve; `wide` a detour no driver would take; `tight` a turn no car can make;
 - `lane` it begins or ends off the lane it should: between two lanes, in parked cars, in the wrong lane; also where it runs over parked cars on its way;
-- `forbidden` paint or a kerb does not let a car drive this way; `other`: say what in the note.
+- `forbidden` paint, a kerb or posts do not let a car drive this way, also a path over hatching; `other`: say what in the note.
+- A path that begins or ends in a BUS lane while a car lane leads the same way: `lane`; where only the BUS lane leads there: `forbidden`.
 Mark `kerb`, `corner`, `island` or `platform` only where half a metre or more of the car is over it. A path right in its way but slightly beside where cars
 drive is right. Do not mark a path for what another one does.
 `missing`: [from arm, lane, to arm]: a way in your `moves` with no path of the build between those two arms at all; not one you gave by `shape` alone.
@@ -102,4 +104,5 @@ bending the numbers. Work in turns of three or four junctions: their plain pictu
 `missing` [] for now) and hold it to the rules (`--first --check FILE`), mending what it names; only then their json files and the build's pictures, and add the second part. The order is checked in your tool calls: a first
 part saved after its build was opened is no reading of its own and is thrown away. If the build's picture shows the first part wrong, leave it
 and say so in the note.
-Answer at the end with one line: how many junctions, how many unreadable, and what in these instructions was unclear or did not fit what you saw.
+Open only pictures named to you or in the json; guess no names.
+Answer at the end in at most 80 words: how many junctions, how many unreadable, the one or two readings you trust least. The rest belongs in the notes of the records.

@@ -649,6 +649,8 @@ def pictures(city, doc, only, fetch=False, out=OUT, log=print):
             im.save(os.path.join(out, f"{j['n']:04d}{name}.jpg"), quality=90)
         save(os.path.join(out, f"{j['n']:04d}.json"), told(j, leg, [n for n, _ in a], [n for n, _ in b]))
         done, shots = done + 1, shots + len(a) + len(b)
+        if done % 25 == 0:
+            log(f"{done} of {len(only)} junctions drawn")
     log(f"{done} junctions, {shots} pictures in {out}; tiles fetched {photo.asked} leaf-off, {other.asked} summer"
         + (f"; a tile missing at {missing} (--fetch)" if missing else ""))
     return missing

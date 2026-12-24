@@ -576,6 +576,19 @@ class Tool(unittest.TestCase):
         self.assertEqual(T.onto_rails(L, P, frames, (tl, shapely.STRtree(tl)), levels=([-1], {"bridges": [[]], "tunnels": [[]]})), 0)
         self.assertEqual(L["off"][0], -30)
 
+    def test_a_path_is_judged_as_the_file_holds_it(self):
+        """A quarter turn of 6 m radius has no kink on the page's points, whatever it was fitted on (#1505)."""
+        import junction_paths as jp
+        k = 6 * 0.5523
+        q = T.as_written(np.array([0.0, 0]), np.array([6.0, 6]), [round(k * 10), 0, 0, round(-k * 10), 1])
+        self.assertEqual(jp.shape_faults(*jp.evenly(q)), set())
+        self.assertTrue(np.allclose(q[-1], [6, 6]))
+        self.assertTrue(np.allclose(np.hypot(q[:, 0], q[:, 1] - 6), 6, atol=0.05))
+        kn = [(np.array([0.0, 0]), None, np.array([2.0, 0])), (np.array([6.0, 1]), np.array([2.0, 0]), np.array([2.0, 0])),
+              (np.array([12.0, 0]), np.array([2.0, 0]), None)]
+        q = T.as_written(np.array([0.0, 0]), np.array([12.0, 0]), [20, 0, -20, 0, 1], kn)
+        self.assertAlmostEqual(float(q[:, 1].max()), 1.0, places=2)
+
     def test_a_way_back_runs_round_the_island_s_end(self):
         # a lane ending heading south at the origin, the next lane 8.75 m east heading north, 1 m further back: the way
         # back run on 19 m past the further end turns on a half circle of half the gap, its tip no tighter

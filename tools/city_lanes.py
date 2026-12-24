@@ -1618,6 +1618,14 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     return scaled, first, kept
 
 
+def as_written(p0, p1, h, kn=None, n=25):
+    """A path's points from what the file holds of it, its handles h in dm (`handles`), its knots kn if it has any, as finely
+    as the page draws it: what a check of the drawn paths looks at (a curve on N_FIT points shows corners it has not)."""
+    a, b = np.asarray(h[:2], float) / 10, -np.asarray(h[2:4], float) / 10
+    mid = [(np.round(q, 2), np.round(i, 1), np.round(o, 1)) for q, i, o in (kn or ())[1:-1]]
+    return knotted([(p0, None, a), *mid, (p1, b, None)], n)
+
+
 def held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, routes, structures, G):
     """The counts of tools/junction_paths.py for the paths as they are written (#1505): over a kerb, an island or a
     platform, or of a shape no car drives, by the tram line whose track is at their junction."""
@@ -2184,7 +2192,11 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         "curves kept with other handles": sum(c < len(pairs) for c in scaled),
         "joins kept with other handles": sum(c >= len(pairs) for c in scaled)}
     if by_area and surface is not None and routes is not None:
-        numbers["junction paths held to the survey"] = held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, routes, structures, G)
+        drawn = list(lines[:len(pairs)])
+        for pt in parts:
+            if pt[0] < len(pairs) and drawn[pt[0]] is not None and pt[7] != "none":
+                drawn[pt[0]] = as_written(np.asarray(pt[1], float), np.asarray(pt[3], float), handles[pt[0]], knots.get(pt[0]))
+        numbers["junction paths held to the survey"] = held_to_survey(found, R, L, pairs, ends, drawn, surface, track, platforms, routes, structures, G)
     lap("junctions")
     numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head)
     lap("lights")
