@@ -83,7 +83,8 @@ class:
 | 23 | 6.0 | 3.1 | 0.7 | 0.0 |
 | 37 | 15.0 | 0.4 | 0.1 | 1.4 |
 
-Our trams run mostly along MK I, the main network: lanes of about 3.5 m by ČSN 73 6110, capped at 3.75 m in
+Our trams run mostly along MK I, the main network: lanes of 3.25 or 3.00 m by ČSN 73 6110 (group B; 3.50 m is
+group A's alone, table 3, p. 21), capped at 3.75 m in
 profily-ulic's A/B.
 
 **OSM's cross-section tags in our Prague extract** (`raw/osm/praha.osm.pbf`, 7,203 km of car roads; share of
