@@ -3,6 +3,7 @@
 line with its type, the arrows, words and symbols, stop lines, zebras with their width, and what the surface is.
 
     python -P -E tools/street_reading.py --plan                  # the tram routes' streets cut into pictures: plan.json
+    python -P -E tools/street_reading.py --add more.json         # further stretches put behind the plan's pictures, as `added` cuts them
     python -P -E tools/street_reading.py --pictures 1-200        # NNNN.jpg of them (--fetch asks IPR for a missing tile)
     python -P -E tools/street_reading.py --check read/A-01.json  # is a reader's file well formed; what is wrong, by picture
     python -P -E tools/street_reading.py --agree A B             # two readers' files against each other
@@ -23,7 +24,8 @@ the heights the strips are read at. NNNN.lift.jpg has its dark parts lifted, whe
 **The plan** (`planned`): the road edges a timetable route's track runs in or beside (lane_reading.network) joined into
 chains straight on through their junctions, the longest first; a stretch nine tenths of which lies in pictures already
 planned (a street OSM draws as two ways) is left out. A picture keeps its own frame (`line`, a point each STEP m), so
-that a reading finds its place in the city without the road graph it was planned on.
+that a reading finds its place in the city without the road graph it was planned on. The streets' ends at the tram junctions
+and the other stretches no picture showed came later (`added`): they follow with numbers of their own, the first ones stay.
 
 **A reading** (reports/street-reading/read/<reader>-<batch>.json): how is in docs/research/street-reading.md. Its
 vocabulary is LINES, MARKS and SURFACES here; `problems` holds a file to it.
@@ -223,6 +225,67 @@ def plan(log=print):
         p["id"] = f"{round(x)},{round(y)}"
     log(f"{len(doc['pictures'])} pictures, {sum(p['length'] for p in doc['pictures']) / 1000:.1f} km of street, of {len(used)} road edges")
     return doc
+
+
+def stretch(edges, at, e, a, b):
+    """The line of edge e from `a` m along it to `b` m, against its own way where b < a; past its end on along the edge that
+    goes straight on (TURN_ON), as far as there is one. at: {node: its edges}."""
+    na, nb, p = edges[e]
+    p = np.asarray(p, float)
+    if b < a:
+        whole = float(np.hypot(*np.diff(p, axis=0).T).sum())
+        p, nb, a, b = turned(p), na, whole - a, whole - b
+    used = {e}
+    while True:
+        cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        if cum[-1] >= b:
+            break
+        on = []
+        for o in at[nb]:
+            if o not in used:
+                u, v, q = edges[o]
+                on += [(bend(p, r), o, far, r) for far, r in [(v, np.asarray(q, float))] * (u == nb) + [(u, turned(q))] * (v == nb)]
+        best = min(on, key=lambda x: x[:2], default=None)
+        if best is None or best[0] > TURN_ON:
+            break
+        _, o, nb, q = best
+        used.add(o)
+        p = np.concatenate([p, q[1:]])
+    b = min(b, cum[-1])
+    keep = (cum > a) & (cum < b)
+    ends = [[np.interp(s, cum, p[:, k]) for k in (0, 1)] for s in (a, b)]
+    return np.concatenate([ends[:1], p[keep], ends[1:]])
+
+
+def added(doc, edges, wanted, log=print):
+    """The plan with a picture for each stretch of `wanted` ([edge, from m, to m], `stretch`; at most CORE m), numbered on from its
+    last. Of a stretch only the longest part no picture shows is taken; nothing where that is under SHORT m."""
+    at, n = defaultdict(list), Counter()
+    for e, (a, b, _) in edges.items():
+        at[a].append(e)
+        at[b].append(e)
+    pics = list(doc["pictures"])
+    boxes = [(np.min(p["line"], axis=0), np.max(p["line"], axis=0)) for p in pics]
+    for e, a, b in wanted:
+        line, length = evenly(stretch(edges, at, e, a, b))
+        lo, hi = line.min(axis=0) - BESIDE, line.max(axis=0) + BESIDE
+        seen = np.zeros(len(line), bool)
+        for p, (u, v) in zip(pics, boxes):
+            if (u <= hi).all() and (v >= lo).all():
+                seen |= inside(p["line"], line)
+        runs = np.flatnonzero(np.diff(np.concatenate([[1], seen.astype(int), [1]])))
+        i, j = max(zip(runs[::2], runs[1::2]), key=lambda r: r[1] - r[0], default=(0, 0))
+        line = line[i:j]
+        length = float(np.hypot(*np.diff(line, axis=0).T).sum()) if j - i > 1 else 0.0
+        if length < SHORT or length > CORE + STEP:
+            n["shown already, or too short"] += 1
+            continue
+        x, y = line[len(line) // 2]
+        pics.append({"n": pics[-1]["n"] + 1, "length": round(length, 2), "line": np.round(line, 2).tolist(), "id": f"{round(x)},{round(y)}", "added": e})
+        boxes.append((line.min(axis=0), line.max(axis=0)))
+        n["pictures added"] += 1
+    log(", ".join(f"{v} {k}" for k, v in n.items()))
+    return {**doc, "pictures": pics}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -636,6 +699,7 @@ def ranged(text):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--plan", action="store_true")
+    ap.add_argument("--add", metavar="JSON", help="[[edge, from m, to m], ...]: a picture more for each")
     ap.add_argument("--pictures", metavar="N,N-M")
     ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--check", nargs="+", metavar="FILE")
@@ -660,6 +724,14 @@ def main(argv=None):
             json.dump(plan(), f, separators=(",", ":"))
     with open(at, encoding="utf-8") as f:
         doc = json.load(f)
+    if a.add:
+        net = lane_reading.Network()
+        if net.R["build"] != doc["roads"]:
+            raise SystemExit(f"street_reading: the plan is of roads {doc['roads']}, data/city.roads.json is {net.R['build']}: its edges have other numbers")
+        with open(a.add, encoding="utf-8") as f:
+            doc = added(doc, {e: (net.E["a"][e], net.E["b"][e], np.asarray(p)) for e, p in net.P.items() if net.E["car"][e]}, json.load(f))
+        with replacing(at, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(doc, f, separators=(",", ":"))
     if a.pictures:
         pictures(doc, ranged(a.pictures), a.fetch, a.out)
     bad = 0
