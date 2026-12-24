@@ -551,6 +551,7 @@ body.review #gl { touch-action: none }
   select(i) {
     const f = this.list[i];
     if (!f) return;
+    if (this.placing?.f !== f) this.placing = null;   // (points not yet placed are this card's: the next clicks are not theirs)
     this.cur = i;
     this.atPlace = false;
     this.T = { x: f.x, y: f.y, z: f.z };
@@ -723,6 +724,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   verdict(v) {
     const f = this.list[this.cur];
     if (!f) return;
+    this.placing = null;   // (another answer in place of the one being placed)
     this._record(f, v, this.$('rvNote')?.value.trim() || '');
     const n = this.list.length;
     let next = null;
