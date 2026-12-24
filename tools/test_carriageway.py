@@ -643,6 +643,53 @@ class Pocket(unittest.TestCase):
         self.assertEqual((buses, pockets[1][1:]), ({(1, 1)}, (1, 2, 3)))
 
 
+class NoLine(unittest.TestCase):
+    """A road no line parts, read as a lane each way, on a street OSM has one-way (#556)."""
+    HALVES = [("drive", -1, -2.9, 0.1, "guess"), ("drive", 1, 0.1, 3.0, "kerb"), ("parking", 0, 3.0, 5.0, "cars")]
+
+    def test_it_is_one_lane_the_way_osm_says(self):
+        for way in (1, -1):
+            got = C.as_read(self.HALVES, -3.0, 5.0, way, lanes=1)
+            self.assertEqual(got["fit"], {way: 1})
+            self.assertEqual([(s[0], s[3], s[4]) for s in got["strips"]], [("parking", 3.0, 5.0), ("drive", -3.0, 3.0)])
+
+    def test_a_line_between_them_or_two_lanes_in_osm_leave_it_refused_or_two(self):
+        painted = [(*s[:4], "paint") for s in self.HALVES[:2]]
+        self.assertEqual(C.as_read(painted, -3.0, 3.0, 1, lanes=1), "a lane read against OSM's one way")
+        self.assertEqual(C.as_read(self.HALVES[:2], -3.0, 3.0, 1, lanes=2)["fit"], {1: 2})
+        self.assertEqual(C.as_read(self.HALVES[:2], -3.0, 3.0, 0, lanes=1)["fit"], {-1: 1, 1: 1})
+
+
+class Mouths(unittest.TestCase):
+    """A street's readings with its junctions' readings (#1505) at its ends."""
+    def lanes(self, n, by=0.0):
+        w = 10 / n
+        return C.as_read([("drive", 1, -5 + w * i + by * (0 < i), -5 + w * (i + 1) + by * (i + 1 < n), "paint") for i in range(n)], -5.0, 5.0, 1)
+
+    def test_a_short_street_is_all_stop_line(self):
+        read, taken, same, more = C.with_mouths({0: self.lanes(2), 1: self.lanes(2)}, {2: self.lanes(3)}, {1: 2}, 3)
+        self.assertEqual((sorted(read), taken, same, more), ([2], 1, 0, 0))
+        read, taken, same, more = C.with_mouths({0: self.lanes(2), 1: self.lanes(2)}, {8: self.lanes(3)}, {1: 2}, 9)
+        self.assertEqual((sorted(read), taken, same, more), ([0, 1], 0, 0, 1))
+
+    def test_where_both_agree_the_street_s_stays(self):
+        street = {8: self.lanes(2)}
+        read, taken, same, _ = C.with_mouths(street, {8: self.lanes(2, by=0.5)}, {1: 2}, 9)
+        self.assertEqual((taken, same), (0, 1))
+        self.assertIs(read[8], street[8])
+        read, taken, same, _ = C.with_mouths(street, {8: self.lanes(2, by=2.0)}, {1: 2}, 9)
+        self.assertEqual((taken, same), (1, 0))
+
+    def test_the_strips_in_the_station_s_frame(self):
+        # (north-going street, its line drawn southwards: the junction's "in" runs against it)
+        places = [(0.0, 95.0 - 10 * q, -1.0, 0.0) for q in range(10)]
+        m = {"at": (0.0, 96.0), "guessed": 0, "lanes": [["drive", "out", (-3.0, 96.0), 3.0, "paint", ""], ["rails", "in", (2.0, 96.0), 3.4, "rails", "none"]]}
+        q, strips = C.at_mouth(m, -1, places)
+        self.assertEqual((q, [(s[0], s[1], round(s[2], 2), round(s[3], 2)) for s in strips]), (0, [("rails", -1, -3.7, -0.3), ("drive", 1, 1.5, 4.5)]))
+        self.assertIsNone(C.at_mouth({**m, "guessed": 1}, -1, places))
+        self.assertIsNone(C.at_mouth({**m, "at": (0.0, 120.0)}, -1, places))
+
+
 class Fewer(unittest.TestCase):
     """What it takes before readings take away a lane that OSM tags (`along_read`)."""
 
@@ -734,6 +781,36 @@ class Wired(unittest.TestCase):
             part = [s for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive") and None in s[3]]
             said = extra["heuristics"].get("edges read with lanes that begin before the junction, not built (--turn-lanes, #1508)", 0)
             self.assertEqual((len(part), said), (1, 0) if on else (0, 1))
+
+    def mouth(self, *lanes, guessed=0, d=1):
+        """A junction's reading 4 m before the street's end: lanes (kind, way, from, to) across it, from its right."""
+        x = 96.0 if d > 0 else 4.0
+        return {(0, d): {"at": (x, 0.0), "guessed": guessed, "lanes": [[k, w, (x, -(a + b) / 2), b - a, "paint", "none"] for k, w, a, b in lanes]}}
+
+    def middles(self, **more):
+        edges, _, _, extra = C.build(self.inputs(**more), log=lambda *_: None)
+        s = [s for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive")]
+        at = lambda v, q: v[q] if len(v) > 1 else v[0]   # noqa: E731
+        return [[(at(x[3], q) + at(x[4], q)) / 200 for x in s if at(x[3], q) is not None] for q in range(edges[0]["n"])], extra["heuristics"]
+
+    def test_a_junction_s_reading_goes_before_the_street_s_at_the_stop_line(self):
+        self.assertEqual([len(q) for q in self.middles(counts=(2, 2, 2, 2))[0]], [2] * 10)
+        got, heur = self.middles(counts=(2, 2, 2, 2), mouths=self.mouth(("drive", "in", -5, -2), ("drive", "in", -2, 5)))
+        self.assertEqual(heur["streets' ends taken as the junction's picture was read"], 1)
+        self.assertLess(got[9][0], got[4][0] - 0.2)      # (its place at the end, the street's own further back)
+        self.assertEqual({len(q) for q in got}, {2})
+
+    def test_a_lane_more_at_the_stop_line_is_not_carried_along_the_street(self):
+        got, heur = self.middles(counts=(2, 2, 2, 2), mouths=self.mouth(("drive", "in", -5, -1.7), ("drive", "in", -1.7, 1.7), ("drive", "in", 1.7, 5)))
+        self.assertEqual({len(q) for q in got}, {2})
+        self.assertEqual(heur["streets' ends with a lane more in the junction's reading than along the street: not built (#1508)"], 1)
+
+    def test_a_junction_s_guess_is_not_taken_and_the_maintainer_goes_before_it(self):
+        three = (("drive", "in", -5, -1.7), ("drive", "in", -1.7, 1.7), ("drive", "in", 1.7, 5))
+        _, heur = self.middles(counts=(2, 2, 2, 2), mouths=self.mouth(("drive", "in", -5, 5), guessed=1))
+        self.assertNotIn("streets' ends taken as the junction's picture was read", heur)
+        got, heur = self.middles(counts=(3, 3, 3, 3), told={77: {1: 2}}, mouths=self.mouth(*three))
+        self.assertEqual({len(q) for q in got}, {2})
 
     def test_a_build_without_the_maintainer_s_facts_stops(self):
         with self.assertRaises(KeyError):

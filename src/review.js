@@ -551,6 +551,7 @@ body.review #gl { touch-action: none }
   select(i) {
     const f = this.list[i];
     if (!f) return;
+    if (this.placing?.f !== f) this.placing = null;   // (points not yet placed are this card's: the next clicks are not theirs)
     this.cur = i;
     this.atPlace = false;
     this.T = { x: f.x, y: f.y, z: f.z };
@@ -561,9 +562,9 @@ body.review #gl { touch-action: none }
     // (the list scrolls on its own beside the map; on a phone the sheet scrolls, and stays at the card)
     if (getComputedStyle(this.$('rvList')).overflowY === 'auto') this.box.querySelector(`.rvItem[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
     else this.box.scrollTop = 0;
-    // (a card whose answer places many points opens on the flat photo, #1046: a point clicked lands on the photo's
-    // pixel whatever the ground or a bridge does there)
-    if (manyOf(f) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
+    // (a card whose answer places many points opens on the flat photo, #1046, as does one that says so, #1114: a point
+    // clicked lands on the photo's pixel whatever the ground or a bridge does there)
+    if ((manyOf(f) || f.flat) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
     else if (this.layers.flat) { this.orthoAt = null; this._ortho(); }
     this._card(f);
     if (this.pano) this._pano(f);
@@ -723,6 +724,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   verdict(v) {
     const f = this.list[this.cur];
     if (!f) return;
+    this.placing = null;   // (another answer in place of the one being placed)
     this._record(f, v, this.$('rvNote')?.value.trim() || '');
     const n = this.list.length;
     let next = null;

@@ -18,6 +18,7 @@ timetable's trams run in, with `tools/lane_reading.py`; the readings are in `rep
   lane or parking on the photo, and the network has 2,014 such stations in 1,002 stretches.
 - **Then every tram street was read** (below): the division agrees in every respect with one more reader at 23 % of a random test's
   rows as built, at 44 % by the readings, where one reader agrees with another at 71 %. All of them are the same model; the street itself was not checked.
+- **Then the unread street ends at the junctions beside the trams** ([below](#the-street-ends-nobody-had-read)): 24 % right without a reading, 43 % with one.
 - **Method**: fix the rules first, then read only where the build shows a sign of a fault, with two readers and the long
   view, and let the maintainer confirm classes by sample cards.
 
@@ -146,7 +147,7 @@ map alone. What is missing there is the place across the street, which neither o
 
 Every tram street was read: 3,911 pictures, 178 km. A second reader read 1,969 of them blind (a sample, the ones hard to read
 and the ones that differ from the build), a third the 652 where the two had other lanes. `tools/carriageway.py` divides a
-street as it was read at 18,475 stations of 3,079 road edges.
+street as it was read at 18,411 stations of 2,993 road edges; with the street ends read later, at 24,736 of 4,764.
 
 **The test.** 120 pictures drawn at random from all but the road works (`--draw 120 --seed 1223`), read by one more reader whose
 records are in no build (343 rows; a row is right when every lane, width, strip and place in it is):
@@ -216,6 +217,46 @@ A station nobody read takes the division of the nearest one read within 30 m, wh
 there (`run_on`, 812 stations). Before, its lanes were even shares and stood aside of the read ones. Among the edges read, steps over 2 m
 fall from 123 to 108 and over 1 m from 713 to 665 by this alone; the second reader's rows stay as they are (1,800 and 1,804 of 5,066 right).
 
+### At the stop line the junction's reading goes first
+
+The junctions were read from pictures of their own (#1505), and their reading of a street's last metres comes over as `inp["mouths"]`
+(`junction_paths.read_mouths`, on that issue's branch: without it the division is built from the streets' readings alone). The order is the
+maintainer's fact, the junction's reading, the street's, the rules'.
+
+- **A lane fewer or as many** as the rules have: the station at the stop line takes the junction's reading.
+- **A lane more**: the street keeps its count, unless it is no longer than 30 m. Where the junction's reader had a lane more than the rules, the
+  street's own readers had it 20 to 50 m back at 34 of 87 edges, 50 to 100 m back at 12 of 61 and further at 2 of 25. With a lane fewer they had
+  the same at 15 of 24 and 9 of 15. Such a lane begins before the junction and waits for #1508.
+- **Where both agree** to 0.7 m the street's stays: another reader's one station among its neighbours is a step and settles nothing.
+- A reading with a guessed lane is not taken.
+
+Of 2,962 street ends handed over 977 are taken, 1,387 agree already and 102 have a lane more. Of the 2,491 that can be compared in the city's
+build, 1,665 had the junction's lanes before and 1,882 have them now (15 lost). The random test of the streets does not move (151 and 150 of 343
+rows), and the lanes get a little less even: steps over 2 m 696 to 709, lanes wider than 5 m 2,144 to 2,433 of 542,000, kinks 3,316 to 3,384.
+Paths kept over an obstacle 4,689 to 4,652.
+
+**The 157 arms where both readings stand against the build** (#1505's list): 53 were right in the division, 6 are mended, 98 remain.
+
+| Why an arm remains | Arms |
+|---|---:|
+| a lane more at the stop line than along the street, for #1508 (at 5 a lane's place too) | 27 |
+| OSM has the street one-way and both readings two-way: OSM stands | 27 |
+| a lane's place | 18 |
+| the arm lies on two of our street ends or more, or on none: nothing is handed over | 17 |
+| a lane fewer than OSM tags or the street's other readings | 5 |
+| a lane of it is a guess | 4 |
+
+`--turn-lanes` mends one of the 27 more: at the rest no street reading shows where the lane begins.
+
+**By #1505's own check** (`junction_reading.seams`, which looks at the lanes' file) the build has the junction's lanes at 1,661 of 3,361 arms for 1,465
+(208 arms gained, 12 lost), and its street's at 628 of 1,098 for 652. Of the 157 it still names 151: four are mended there and two were no longer
+off. So 54 arms that are right in the division stay on that list. At 37 a car lane on the rails lies on the track's line by the maintainer's rule
+(2026-12-13), 0.7 to 1.5 m beside the strip a reader sees (once 2.2 m). At the other 17 the lanes' file has another lane at the ruler than the
+division has on the street that ends there; why is not looked into.
+
+At five of the arms where the place is off (179 A and C, 689 A, 731 B, 946 C) the car lane lies on the rails between two carriageways and the
+street's share ends before the track, so the build refuses the reading.
+
 ### Lanes that begin before a junction
 
 One count for an edge loses the turn lanes of a junction's last tens of metres. Of the 3,495 directions of an edge that were read, 3,088
@@ -273,6 +314,45 @@ second reader's rows the weights 1, 3, 10, 30 give 33.4, 34.6, 35.1, 35.1 %: tak
 **More readers do not raise the score**: one reader's build 44.9 %, all three 44.3 %. They tell how sure a reading is. Where no two of a
 picture's readers have the same lanes (367 of 9,432 rows kept) the build keeps its rules.
 
+### The street ends nobody had read
+
+1,552 of the 3,551 street ends at the junctions #1505 read had no reading of the street. On 24 December 1,424 pictures more were read (62 km; up to 50 m from
+the junction, and what else lies unread within 15 m of a tram track), with the same instructions: 716 clear, 637 partly readable, 71 not.
+129 ends have no picture (96 of them closed to cars), and driveways were left out. A second reader read a random tenth blind (142), a third the
+40 of them with a row in dispute; ten still have one, which the build leaves out.
+
+**The test**: the build with the first reader's records alone at the tenth, against the second reader's (338 rows of 136 pictures).
+
+| | Right | Lane count or way | Width | Place | Parking missing | Parking not there | Cycle lane |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| without the street ends | 24.0 % (81) | 117 | 79 | 21 | 70 | 28 | 15 |
+| **with them** | **42.6 % (144)** | **110** | **49** | **9** | **42** | **17** | **9** |
+| the first reader's own record (305 rows) | 68.9 % (210) | 70 | 13 | 5 | 7 | 7 | 3 |
+
+- **The lane count hardly gains**: at 46 of the 110 the reader has one lane for both ways where OSM has the street one-way, and OSM's word stands. Readers
+  take a narrow street's way from how the parked cars stand, so they differ on it too: 21 of the 142 pictures.
+- **Nothing is gained where nobody read**: with the whole tenth left out of the build it is right at the same 81 rows.
+- **A road with no line, read as a lane each way, is one lane where OSM has it one-way** with one lane at most. The readers are told to halve such a
+  road; the build had refused it and lost its width and its parking (225 stations, now 78 refused for a lane against the one way).
+- **A lane read only at the stop line is not carried along a long street**: the edge keeps the rules' count while fewer than READ_COVER of its
+  stations are read.
+
+City-wide: parking as read 50 to 126 km; lanes that overlap by over 1.5 m 66 to 60 station pairs; steps over 2 m 696 to 721, kinks 3,316 to 3,361, paths over a
+cycle strip 60 to 68, lane stations wider than 7 m 5 to 16. The tram streets' random test does not move (151 and 150 of 343). `city.lanes.json` 15.78 to 15.80 MB.
+
+**With the junctions' readings** (#1505's file of `7f2a2c7f`, 3,351 street ends on OSM's lines), its own check of the build's lanes, arms with the lanes
+the reading has:
+
+| | The junction's reading (3,454 arms) | The street's reading | Both against the build |
+|---|---:|---:|---:|
+| before | 1,583 | 652 of 1,098 | 181 |
+| the junctions' hand-over alone | 1,814 | 628 of 1,098 | 178 |
+| the street ends alone | 1,738 | 1,524 of 2,211 | 255 |
+| **both** | **1,866** | **1,464 of 2,211** | **254** |
+
+The arms with both readings went from 1,089 to 2,176, so more of them can stand against the build. The two readings have the same lanes at 1,358 of the 2,176.
+With the hand-over steps over 2 m are 735 and kinks 3,449.
+
 ### A street with no reading
 
 The rules divide it, as before, but not to the last figure: the dashed cycle strip (`soft_lane`) changes `cyc` on 839 road edges, so the roads' build
@@ -296,8 +376,8 @@ to 379 km; car lanes 5,369 to 5,362 km. The page's `city.lanes.json` grows from 
 
 ### Doing it again
 
-`raw/street-reading/readers.json.gz` (2.2 MB) holds every reader's records, the plan, the list of temporary pictures and the judge's draw;
-`raw/street-reading/readings.json.gz` (1.8 MB) is what the build reads, gathered from them. Both belong in the snapshot.
+`raw/street-reading/readers.json.gz` (2.7 MB) holds every reader's records, the plan, the list of temporary pictures and the judge's draw;
+`raw/street-reading/readings.json.gz` (2.3 MB) is what the build reads, gathered from them. Both belong in the snapshot.
 
 ```bash
 python -P -E tools/street_reading.py --unpack               # the readers' files, into reports/street-reading
