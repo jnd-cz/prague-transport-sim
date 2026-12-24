@@ -115,6 +115,8 @@ CUT = 4.0        # m either side of a tunnel's track the ground is its floor, no
 LANE = 3.5       # m: a lane's width, for the strip of a road that is over the cut
 ABUT = 5.0       # m past a deck's end the ground may still be the cutting's slope: the span stands on the ground there
 PIECE = 10.0     # m: a shorter piece of a way beside or between its stretches on a deck is the deck's
+PIECE_END = 25.0  # m: and one this short up to the way's end (the division reads the ground by a station each 10 m: at
+#                  Těšnov 20 m between the deck and the merge lost one of its two lanes)
 STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
 CLEAR = 1.5      # m: the least a stop line stands from the street's start (another junction)
 # m before a zebra's crossing node (mid-crosswalk) the stop line stands where none is mapped: OSM's own signal stop
@@ -427,8 +429,8 @@ def deck_stretches(ways, passed, tracks, spans, decks=(), facts=None):
     each of `passed` stands on: "deck", "fact" or "ground"). `passed`: track_crossings' crossings over a tunnel;
     `spans`: `tubes`. On a deck where the survey has one within DECK_BY m of the crossing, or a fact says "over". The
     stretch: where the way's strip (its lanes) is over the cut (CUT m either side of the tunnel's tracks), and on along
-    the survey's deck as long as the way's line lies on it, and ABUT m more at both ends; one less than PIECE m from the way's end or from the next
-    stretch runs on to it."""
+    the survey's deck as long as the way's line lies on it, and ABUT m more at both ends; one less than PIECE_END m from
+    the way's end or PIECE m from the next stretch runs on to it."""
     found, by = defaultdict(list), []
     tree = shapely.STRtree(decks) if len(decks) else None
     cuts = [shapely.ops.substring(tracks[e], a, b).buffer(CUT, cap_style="flat") for e, rs in enumerate(spans) for a, b in rs]
@@ -453,15 +455,19 @@ def deck_stretches(ways, passed, tracks, spans, decks=(), facts=None):
                 if a <= hi and b >= lo:
                     lo, hi = min(lo, a), max(hi, b)
         found[wi].append((max(0.0, lo - ABUT), min(line.length, hi + ABUT)))
-    out = {}
-    for wi, v in found.items():
-        L, keep = shapely.LineString(ways[wi][1]).length, []
+    out, ends = {}, set()
+    # (the ways of the most lanes first: only one runs on to a node by PIECE_END, two there would be one span turned back)
+    for wi, v in sorted(found.items(), key=lambda q: (-sum(ways[q[0]][3].get("lanes") or ()), q[0])):
+        L, ids, keep = shapely.LineString(ways[wi][1]).length, ways[wi][2], []
         for lo, hi in sorted(v):
-            lo, hi = 0.0 if lo < PIECE else lo, L if L - hi < PIECE else hi
+            lo = 0.0 if lo < (PIECE if ids[0] in ends else PIECE_END) else lo
+            hi = L if L - hi < (PIECE if ids[-1] in ends else PIECE_END) else hi
             if keep and lo - keep[-1][1] < PIECE:
                 keep[-1] = (keep[-1][0], max(hi, keep[-1][1]))
             else:
                 keep.append((lo, hi))
+        ends |= {ids[0]} if keep[0][0] == 0 else set()
+        ends |= {ids[-1]} if keep[-1][1] == L else set()
         out[wi] = keep
     return out, by
 

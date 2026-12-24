@@ -289,6 +289,16 @@ class OverTunnels(unittest.TestCase):
         self.assertEqual({o["by"] for o in res["over"]}, {"deck"})
         self.assertEqual([round(e["length"]) for e in res["roads"].edges], [85, 60, 155])
 
+    def test_a_short_rest_of_the_way_is_the_decks_too_but_one_only_at_a_merge(self):
+        import shapely
+        decks = [shapely.box(90, 20, 120, 60)]
+        two = (1, [(0, 25), (145, 25)], [1, 2], {"highway": "primary", "lanes": "2", "oneway": "yes"})
+        ramp = (3, [(0, 45), (120, 40), (145, 25)], [3, 4, 2], {"highway": "primary_link", "lanes": "1", "oneway": "yes"})
+        on = (4, [(145, 25), (300, 25)], [2, 5], {"highway": "primary", "lanes": "3", "oneway": "yes"})
+        res = self.built([ramp, two, on], decks=decks)
+        # (20 m from the deck's span to the merge: the street of two lanes runs on to it, the ramp comes down before it)
+        self.assertEqual([q[:2] + (q[2] >= 145,) for q in self.level1(res["roads"])], [(3, 85, False), (1, 85, True)])
+
     def test_a_fact_puts_it_on_a_deck_the_survey_lacks_or_in_the_tunnel(self):
         res = self.built(facts={1: "over"})
         self.assertEqual(self.level1(res["roads"]), [(1, 91, 119)])    # (CUT m either side of the tracks, and ABUT)
