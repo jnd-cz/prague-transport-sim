@@ -282,7 +282,8 @@ export async function signPlates(signs, load) {
   const [picture, cells, places] = await Promise.all(['assets/signs/atlas.png', 'assets/signs/atlas.json', 'data/city.plates.json']
     .map((u) => load.get(u).catch(() => null)));
   if (!picture?.ok || !cells?.ok) throw new Error('assets/signs: the atlas not read');
-  const map = new THREE.Texture(await createImageBitmap(await picture.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
+  // (the page's loader gives a body with arrayBuffer() and json() alone: src/loading.js)
+  const map = new THREE.Texture(await createImageBitmap(new Blob([await picture.arrayBuffer()], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
   map.flipY = false;
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;

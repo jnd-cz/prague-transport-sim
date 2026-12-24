@@ -31,7 +31,7 @@ import os
 import sys
 import threading
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
@@ -138,7 +138,7 @@ def main():
     faulthandler.dump_traceback_later(1200, exit=True)  # the whole test: page.evaluate has no time limit
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base, fails, out = f"http://127.0.0.1:{server.server_port}", [], {}
+    base, fails, out, warned = f"http://127.0.0.1:{server.server_port}", [], {}, []
 
     def check(ok, what):
         if not ok:
@@ -149,6 +149,7 @@ def main():
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("console", lambda m: warned.append(m.text) if m.type in ("warning", "error") else None)
             page.add_init_script(COUNT_CALLS)
             open_at(page, base, R07)
             r = out["contacts"] = page.evaluate(STATE)
@@ -178,6 +179,9 @@ def main():
                         out[f"{name} {gfx or 'before'}"] = page.evaluate(FRAME_CALLS)
             browser.close()
             check(not errors, f"page errors: {errors[:3]}")
+    except PlaywrightError:
+        print("the page's last warnings:", *warned[-10:], sep="\n  ")
+        raise
     finally:
         server.shutdown()
     print(json.dumps(out, ensure_ascii=False))
