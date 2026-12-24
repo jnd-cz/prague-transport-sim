@@ -161,6 +161,10 @@ SOURCES = {
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
                          "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state",
                          licence="unstated"),
+    # the times and stops of one car's day, read off two published sheets: the facts are kept, not the sheets (#1554)
+    "greasing-runs": Source("Dopravní podnik hl. m. Prahy, the two run sheets of the Christmas greasing car 5572", "reference",
+                            "Christmas greasing car's run: Dopravní podnik hl. m. Prahy, dpp.cz/vanoce",
+                            "sheets of 23 and 25 December 2026, read 2026-12-24", "state", licence="unstated"),
     # TSK's open data on IPR's portal (tools/ipr_layers.py, #556)
     "tsk-parking": Source("TSK Praha, parking sections of the paid zones and reserved stalls", "ipr-layers",
                           "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched", licence="cc-by"),

@@ -254,6 +254,8 @@ tram, dark glass is the game.
 - From the first Sunday of Advent to 6 January a few of the city's timetable trams wear strings of lights,
   like the real Christmas trams; the runs the operator published for the day decide which, otherwise the day
   does (the same for every player).
+- In the same weeks the lit greasing car 5572 goes round the city in the afternoon and evening, on its real route
+  and by the operator's run sheet (not on 24 and 31 December); it passes the stops without stopping. F8 says where it is.
 - Cars drive in the lanes beside the tracks, following the real road geometry and one-way streets, and on
   the surrounding road network, continuing across junctions. They give way at junctions, keep their
   distance, queue behind trams on shared track and stop for walkers; trams stop behind cars on their track.

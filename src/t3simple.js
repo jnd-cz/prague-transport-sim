@@ -138,6 +138,7 @@ function ring(h) {
   for (let i = n - 2; i >= 1; i--) left.push(new THREE.Vector2(-r[i].x, r[i].y));
   return [...r.slice(SEAM), ...left, ...r.slice(0, SEAM + 1)];
 }
+export { ring as outline }; // (src/greasingCarModel.js, a T3's body cut down)
 
 // the texture's layout: the sides in the top 512 rows (u along the outline at REF_H, v by height), the
 // roof's top in the 128 below (u along the car, v across)

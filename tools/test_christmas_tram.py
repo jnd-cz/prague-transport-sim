@@ -164,10 +164,12 @@ class ChristmasTram(unittest.TestCase):
     def test_the_drawing_loads_on_a_day_of_the_season_alone(self):
         """No script of the game imports the drawing at its start: only the city's page asks for it, behind the season."""
         for name in os.listdir(os.path.join(ROOT, "src")):
-            if name.endswith(".js"):
-                self.assertNotRegex(read(f"src/{name}"), r"(?m)^import .*christmasTram\.js", name)
+            if name.endswith(".js") and name != "greasingCarModel.js":  # (the greasing car's model hangs its strings with it, #1554)
+                self.assertNotRegex(read(f"src/{name}"), r"(?m)^import .*(christmasTram|greasingCar|greasingCarModel)\.js", name)
         drive = read("src/cityDrive.js")
         self.assertRegex(drive, r"if \(christmasSeason\(ctx\.day\.date\)\) \{\s*import\('\./christmasTram\.js'\)")
+        self.assertRegex(drive, r"if \(christmasSeason\(day\.date\)\) \{\s*try \{\s*const \{ greasingCar \} = await import\('\./greasingCar\.js'\)")
+        self.assertEqual(drive.count("greasingCar.js"), 1)
         self.assertNotIn("three", re.findall(r"(?m)^import .*$", read("src/season.js")).__repr__())
 
 

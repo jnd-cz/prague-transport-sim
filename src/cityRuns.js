@@ -268,14 +268,14 @@ const driveTime = (d) => (d > 0 ? d / VMAX + VMAX / ACC : 0);
 // that each finds the ones waiting there before it.
 // A stretch driven at the track's limits from a stand to a stand (#1195; the maintainer on its PR, 2026-12-10: the
 // timetable's trams keep close to their speed limit and wait at the stop for their departure): `lim.at(s)` km/h along
-// the route, the speed up and down by ACC. { total (s), pos(τ): m from s0 at time τ }, a metre a step.
+// the route, the speed up and down by ACC. { total (s), pos(τ): m from s0 at time τ, when(s): the time it is there }, a metre a step.
 export function runProfile(lim, s0, s1) {
   const n = Math.max(1, Math.ceil(s1 - s0)), ds = (s1 - s0) / n;
   const v = new Float32Array(n + 1), T = new Float32Array(n + 1);
   for (let i = 1; i < n; i++) v[i] = Math.min(lim.at(s0 + i * ds) / 3.6, Math.sqrt(v[i - 1] * v[i - 1] + 2 * ACC * ds));
   for (let i = n - 1; i > 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * ACC * ds));
   for (let i = 0; i < n; i++) T[i + 1] = T[i] + (2 * ds) / Math.max(0.2, v[i] + v[i + 1]);
-  return { total: T[n], pos(tau) {
+  return { total: T[n], when(s) { const x = Math.max(0, Math.min(n, (s - s0) / ds)), i = Math.min(n - 1, Math.floor(x)); return T[i] + (T[i + 1] - T[i]) * (x - i); }, pos(tau) {
     if (tau <= 0) return 0;
     if (tau >= T[n]) return s1 - s0;
     let lo = 0, hi = n;
@@ -301,7 +301,9 @@ export class Fleet {
   // spare track: its run keeps its trips' platforms (src/cityRun.js), so a spare's platform was another's place, and
   // 26/18 drove behind 26/20 all day, 8 to 18 min late (#1017)
   // `limits`: data/city.limits.json (null: a trip's stretch spread evenly over its time in the timetable, as before #1195)
-  constructor(ways, routes, day, { rests = null, single = null, limits = null, ours = null } = {}) {
+  // `works`: a vehicle of the day the timetable does not have, on its own sheet (src/greasingCar.js: a record as below, its
+  // trips with their `drive`, its routes among `routes`), planned among the others; null: none
+  constructor(ways, routes, day, { rests = null, single = null, limits = null, ours = null, works = null } = {}) {
     this.limits = limits;
     this.ours = ours;
     this.lims = new WeakMap();  // a route -> its limits along it
@@ -321,6 +323,7 @@ export class Fleet {
       this.vehicles.push({ run: r.number, digit: v.digit ?? r.digit, depot: v.depot, depotIn: v.depotIn || v.depot, line: trips[0].line,
         night: !!r.night, cars, trips, t0: trips[0].dep, t1: trips[trips.length - 1].arr, plan: null, why: null });
     }
+    if (works) this.vehicles.push(works);
     this.cache = new Map(); // the ways between shapes and depots, by their ends
     this.rests = rests;
     this.restAt = new Map(); // `ARR>DEP` (the arriving route's last stop, the departing one's first) -> { p, i, cand, spare }
@@ -717,7 +720,7 @@ export class Fleet {
     if (spare && best && v.trips[0].id !== this.ours) {
       for (const o of this._mine) if (o.key === trackKey(tracks[best.k]) && o.arr > end && o.arr < L0) best.rank[0] = Math.max(best.rank[0], L0 - o.leave);
     }
-    if (spare && v.trips[0].id !== this.ours && (!best || best.rank[0] > SPARE_GAIN)) {
+    if (spare && !v.works && v.trips[0].id !== this.ours && (!best || best.rank[0] > SPARE_GAIN)) {
       for (const [ks, rec] of Object.entries(spare)) {
         const k = +ks, w = this._spareWay(r, nx, pi, k, tracks[k], rec);
         if (!w) continue;
@@ -904,6 +907,11 @@ export class Fleet {
   // from the route's start to its end, none sooner than the tram can drive it (from `ready` on)
   _knots(trip, r, ready = -Infinity) {
     const R = this._tripRoute(r);
+    if (trip.drive) { // (a works car's: it stands at its ends alone and is driven between them as its sheet has it)
+      const { start, run } = trip.drive(R, ready), K = [[0, start], [R.length, start + run.total]];
+      this.runBy.set(K[0], { total: run.total, pos: (u) => Math.min(K[1][0], run.pos(u)) }); // (K cut short by a full terminus, _rest)
+      return K;
+    }
     const out = callsOn(this.day, trip.i, r.stops).map(([k, t]) => [r.stops[k][1], t]);
     if (out.length < 2) out.splice(0, out.length, [0, trip.dep], [r.length, trip.arr]);
     // (the feed's times are whole minutes: stops a few hundred metres apart share one. Each run of a time is spread

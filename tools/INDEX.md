@@ -109,6 +109,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `graph_routes.py` (-P -E): The tram routes of the pinned timetable over the city's track graph (#715 step 2; docs/decisions/2026-11-29-city-data-model.md §2…
 - `graph_structures.py` (-P -E): OSM's structures along the city's track graph (#715 step 1; docs/decisions/2026-11-29-city-data-model.md §2).
 - `grass_review.py` (-P -E): OSM's grass over our track: candidates for the user's review, and how well the built styl… · docs/review.md › Working with answers
+- `greasing_run.py` (-P -E): The Christmas greasing car's day (#1554): the operator's two run sheets of car 5572, read and put on the city's
 - `ground_at.py` (-P -E): The page's ground reads on the ground file, for the build (#682): what Start places s… · docs/world-build.md › Line files and network
 - `ground_mesh.py` (-P -E): The ground triangulated, welded and encoded: one mesh file per line (#508, #276 ste… · docs/world-build.md › Line files and network
 - `ground_partition.py` (-P -E): The ground partition of a line's box: survey, OSM street, track bed, building plot… · docs/heavy-jobs.md › Choose a queue turn

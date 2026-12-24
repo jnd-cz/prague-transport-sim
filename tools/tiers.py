@@ -85,6 +85,8 @@ KINDS = [
                  "src/landmarks.js", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
                  "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js",
                  "src/season.js", "src/christmasTram.js", "tools/test_christmas_tram.py",  # (the season's trams, #1547)
+                 "src/greasingCar.js", "src/greasingCarModel.js", "src/greasingRun.json", "tools/greasing_run.py",
+                 "tools/test_greasing_run.py", "tools/test_greasing_car.py",  # (the season's greasing car, #1554)
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",

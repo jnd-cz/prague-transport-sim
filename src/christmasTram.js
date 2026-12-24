@@ -114,15 +114,15 @@ export function strings(style) {
 
 const laid = new Map(); // style -> { at: Float32Array (x, y, z in a car's frame), col: Float32Array }: every T3 body is alike
 
-// lay the strings on a car's body: a look from the side or the end at each place, the bulb where it meets the body
-function lay(car, style) {
-  if (laid.has(style)) return laid.get(style);
+// Lay strings on a car's body: `looks` as `strings` gives them, a look from the side or the end at each place, the bulb
+// where it meets the body: { at (x, y, z each, in the car's frame), col }
+export function placesOn(car, looks) {
   const meshes = [];
   car.updateMatrixWorld(true);
   car.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.name !== 'plate' && o.name !== 'display') meshes.push(o); });
   const inv = car.matrixWorld.clone().invert(), ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
   const at = [], col = [];
-  for (const [from, y, a, c] of strings(style)) {
+  for (const [from, y, a, c] of looks) {
     if (from === 'L' || from === 'R') { o.set(from === 'L' ? 3 : -3, y, a); d.set(from === 'L' ? -1 : 1, 0, 0); }
     else { o.set(a, y, from === 'F' ? 9 : -9); d.set(0, 0, from === 'F' ? -1 : 1); }
     ray.set(o.clone().applyMatrix4(car.matrixWorld), d.clone().transformDirection(car.matrixWorld));
@@ -135,27 +135,31 @@ function lay(car, style) {
     at.push(p.x, p.y, p.z);
     col.push(...c);
   }
-  const got = { at: new Float32Array(at), col: new Float32Array(col) };
-  laid.set(style, got);
-  return got;
+  return { at: new Float32Array(at), col: new Float32Array(col) };
+}
+function lay(car, style) {
+  if (!laid.has(style)) laid.set(style, placesOn(car, strings(style)));
+  return laid.get(style);
+}
+
+// the bulbs at `placesOn`'s places on a car: one draw
+export function bulbs(car, { at, col }) {
+  const m = new THREE.Matrix4(), c = new THREE.Color(), count = at.length / 3;
+  const mesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(BULB, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), count);
+  for (let i = 0; i < count; i++) {
+    mesh.setMatrixAt(i, m.makeTranslation(at[3 * i], at[3 * i + 1], at[3 * i + 2]));
+    mesh.setColorAt(i, c.setRGB(col[3 * i], col[3 * i + 1], col[3 * i + 2]));
+  }
+  mesh.name = 'christmas-lights';
+  mesh.frustumCulled = false; // (the strings lie on the car's body and are seen with it)
+  car.add(mesh);
 }
 
 // hang the lights on a timetable tram's model (src/t3simple.js makeT3: its cars in userData.cars): one draw a car
 export function dress(model, style = 'single') {
   if (model.userData.festive) return;
   model.userData.festive = style;
-  const m = new THREE.Matrix4(), c = new THREE.Color();
-  for (const car of model.userData.cars ?? []) {
-    const { at, col } = lay(car, style), count = at.length / 3;
-    const mesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(BULB, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), count);
-    for (let i = 0; i < count; i++) {
-      mesh.setMatrixAt(i, m.makeTranslation(at[3 * i], at[3 * i + 1], at[3 * i + 2]));
-      mesh.setColorAt(i, c.setRGB(col[3 * i], col[3 * i + 1], col[3 * i + 2]));
-    }
-    mesh.name = 'christmas-lights';
-    mesh.frustumCulled = false; // (the strings lie on the car's body and are seen with it)
-    car.add(mesh);
-  }
+  for (const car of model.userData.cars ?? []) bulbs(car, lay(car, style));
 }
 
 // { has(vehicle), dress(model), runs: what the console and game.trams.festive say } for src/cityTrams.js CityTrams.wear
