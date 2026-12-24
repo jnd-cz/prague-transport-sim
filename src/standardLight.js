@@ -5,7 +5,8 @@
 // colours were chosen on the older light, and it has no environment map, so the shaders' pieces are put back before the
 // first program compiles: a sun's highlight and the diffuse light, nothing else. It is also the cheaper shader.
 // A piece not found is an error on the console, and tools/test_standard_light.py fails: read the new version's
-// lights_physical_pars_fragment then.
+// lights_physical_pars_fragment then. A bridge, not for good: the colours are to be tuned for three.js's own light, then
+// this file goes (the maintainer, 2026-12-22; #734).
 import * as THREE from 'three';
 
 export const PIECES = [
