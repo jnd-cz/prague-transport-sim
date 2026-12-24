@@ -135,7 +135,7 @@ Those 22 arms were then read again by five readers who were not told the first a
 - **open, 11**: the second reader has 33 D→C and 316 C→D open and leaves 460 A→B, 461 A→B and 475 A→C undecided; has 1 J→B and 806 B→C closed by an island, not by an arrow (for 806 its note says that no sign or line shows it); has 67 A→B, 183 B→C, 200 C→D and 304 B→C closed, but one lane has no arrow it could read.
 
 Those 11 were then read by a third reader, alone and on both flights. Closed, 6: 67 A→B, 183 B→C, 200 C→D, 304 B→C, and by an island 1 J→B and 806 B→C. Open, 2: 33 D→C (a slip road) and 316 C→D (the arrow has left in it). Left to OSM, 3: 460 A→B,
-461 A→B and 475 A→C. So of the 116, 111 close their way.
+461 A→B and 475 A→C. So of the 116, 111 close their way. (With the arms read again, below, the readings hold 110 such statements, and 106 close their way.)
 
 Before that third look, by street edges 201 ways are closed, 219 before the rule; the build drives 99 of them, 103 before. The reader asked about 645 C sees no BUS on its outgoing track: that lane counts as a guess.
 
@@ -156,16 +156,17 @@ the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
 
 ## What the readings change in the build
 
-The city's lanes built with all the readings on #1497's division (24 December, 07:54), the tram junctions' paths held to the survey:
+The city's lanes built with all the readings on #1497's division (24 December, 14:12, with the arms read again and without those under road works), the tram junctions' paths held to the survey:
 
 | | main | #1497 | paths led round | and all the readings |
 |---|---|---|---|---|
 | over an obstacle | 1,189 | 1,144 | 802 | 785 |
-| of an unnatural shape | 441 | 442 | 439 | 426 |
-| s-bends | 115 | 112 | 135 | 130 |
+| of an unnatural shape | 441 | 442 | 439 | 427 |
+| s-bends | 115 | 112 | 135 | 131 |
 
-548 approaches take their arrows from the picture: at 191 OSM has none, at 299 it says the same, at 50 something else, at 8 it counts other lanes. 72 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,191, approaches with no way
+550 approaches take their arrows from the picture: at 198 OSM has none, at 297 it says the same, at 46 something else, at 9 it counts other lanes. 70 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,192, approaches with no way
 out 149 both times, the lanes themselves unchanged. The gain is small beside the way round, because what readers fault most is the lane a path begins or ends on, and that is the division's.
+For the same reason the 1,123 arms read again hardly move the build: 548 → 569 approaches with their arrows read, 550 without the arms under road works, paths over an obstacle 785 each time. They count once the division takes the lanes `read_mouths` hands over.
 
 ## The arms read again, alone and on two flights
 
@@ -182,6 +183,8 @@ the leaf-off flight of April 2026 beside the summer flight of June 2024 (`juncti
 | street ends handed to the division | 2,918 | **3,385** |
 | of them whole: no lane left out, every way told | 2,518 | **2,919** |
 
+(3,228 and 2,901 since road works and lanes against a one-way street are left out: next section.)
+
 (Before: 1,001 junctions, 3,523 arms. Now the nine that were unreadable as a whole are in with the arms seen since: 3,551. "No lane read" counts arms with no car lane too.)
 
 **The 656 guessed arms**: at 330 every lane is now seen, at 56 some, at 270 still none. What is left is mostly no matter of the picture: of the 456 arms still without all their lanes for a reason the reader named, 316 are streets seen from kerb to kerb with nothing painted, 75 in shade, 28 under crowns, 27 under a bridge. No other
@@ -197,11 +200,32 @@ flight can help the 316; there the rule decides. By the readers' word 1,003 of t
 **The way of a street's only lane is OSM's.** At 35 of the replaced arms OSM has both ways and the reader one, mostly a single lane between parked cars, its way taken from how they stand. That shows a habit, not a rule of the road. `read_mouths` hands such a lane on as going both ways, as the streets' division does: 334 street ends.
 The left turns' table does not know OSM's ways: 23 left turns are not in it for this reason. 57 more went that OSM's one-way streets do not allow either.
 
+## Road works, and lanes against a one-way street
+
+The reading of 30 junctions beyond the tram streets (PR #1524) showed two kinds of lanes that were handed to the division as if they were the street's own. Counted on the tram's 1,010 junctions, of 3,385 street ends:
+
+| | street ends |
+|---|---|
+| handed over before | 3,385 |
+| read under road works or temporary marking: not handed over | 126 |
+| read as a two-way road, or the other way only, where OSM has one way: not handed over | 31 |
+| **handed over now** | **3,228** |
+| of them whole: no lane left out as a guess, every way told | 2,901 (2,919 before) |
+| kept, without the lanes that run against the one way | 63 |
+
+**Road works.** Readers wrote them in a record's words (`why`, an arm's note), and `gather` dropped `why`. It now keeps it, and marks the arm (`works`): 124 arms at 62 junctions. New records have a field for it; the older ones are held to their words (`under_works`). That errs to the side of leaving out: works on the
+sidewalk count too, and where `why` names no arm all the junction's arms do. Works that only the summer flight of 2024 shows are over and do not count. 28 of the marked arms have a painted arrow; those arrows, and the ways such an arm has closed, no longer go into the lanes' build either.
+
+**Against the one way.** At 98 street ends a seen lane ran against OSM's one-way street. A lane of the carriageway or street beside it, or on the tram's other track, is left out and the rest handed over (63). Where such a lane touches the street's own and the street's line lies between them, the reader saw this very road as two-way: neither half is its lane, so
+nothing is handed over. The same where the only lane was seen the other way. Whether OSM or the picture is right there is not settled; OSM's `oneway` stands ("One-way streets the readers see otherwise", below). At 6 of the 31 the lane against it was only a guess. A cycle strip against the one way stays. An only lane whose way was not told, or read as both ways, has OSM's one way (106 ends).
+
+What this does not see: a lane of the street beside it that runs the *same* way is still handed over with the street's own (2007 D of PR #1524).
+
 ## The arms against their streets
 
 Of 3,551 arms the build's lanes and the junction's reading can be compared at 3,454: the same lanes at 1,582 (1,467 of 3,411 before the arms were read again). Another count of lanes in at 609, out at 562; the rest lie more than the tolerance aside. Where the street's own reading (#1497) reaches the junction too (1,089 arms), it and
-the junction's reading give the same lanes at 673, and at 180 of those the build has something else: both readings against it. 159 of them, where the build also
-differs from the junction's reading, are listed with their places in [junction-arms-2026-12.tsv](junction-arms-2026-12.tsv). At 154 of the 159 the junction's reader guessed no lane, at 5 every one: the table says how many of each row's.
+the junction's reading give the same lanes at 673, and at 180 of those the build has something else: both readings against it. 157 of them, where the build also
+differs from the junction's reading, are listed with their places in [junction-arms-2026-12.tsv](junction-arms-2026-12.tsv). Two more were read under road works and are not listed. At 152 of the 157 the junction's reader guessed no lane, at 5 every one: the table says how many of each row's.
 
 ## One-way streets the readers see otherwise
 

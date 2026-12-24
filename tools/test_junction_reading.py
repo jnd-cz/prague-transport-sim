@@ -178,6 +178,34 @@ class Files(unittest.TestCase):
             with open(os.path.join(back, "read", "A-001.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["junctions"][0], RECORD)
 
+    def test_an_arm_under_road_works_is_marked_in_the_build_s_file(self):
+        quiet = lambda *_: None  # noqa: E731
+        why = "Road works at A: yellow lines put both ways on one carriageway"
+        with tempfile.TemporaryDirectory() as d:
+            jr.save(os.path.join(d, "plan.json"), {"lanes": "x", "junctions": [{"n": 3, "id": "0,0", "node": 5}]})
+            jr.save(os.path.join(d, "0003.json"), LEG)
+            jr.save(os.path.join(d, "read", "A-001.json"), {"reader": "A", "junctions": [changed(why=why)]})
+            j = jr.gather(["A"], d, os.path.join(d, "raw", "readings.json.gz"), quiet)["junctions"][0]
+        self.assertEqual((j["why"], sorted(k for k, a in j["arms"].items() if a.get("works"))), (why, ["A"]))
+
+    def test_the_arms_a_record_has_under_works(self):
+        arms = set(RECORD["arms"])
+        note = lambda text: changed(arms={**RECORD["arms"], "A": {**RECORD["arms"]["A"], "note": text}})  # noqa: E731
+        for r, want in ((RECORD, set()),
+                        (changed(why="road works beside A, B half in shade"), {"A"}),
+                        (changed(why="temporary yellow paint and signs"), arms),               # (none named: all)
+                        (changed(note="path 1 runs over the works"), set()),
+                        (changed(note="temporary orange markings at the time of the photo"), arms),
+                        (note("the left lane's arrow is crossed out in yellow"), {"A"}),
+                        (note("yellow zigzag of a stop; an orange car waits; a yellow keep-clear box"), set()),
+                        (note("yellow lines of works in the summer flight"), set()),           # (over by the newer one)
+                        (note("yellow works arrows of the summer flight are gone in the newer one"), set()),
+                        (note("the lanes are the summer flight's, works stand there in the leaf-off one"), {"A"}),
+                        (changed(why="road works at A", works=["B"]), {"B"}),                  # (the field goes before the words)
+                        (changed(why="road works at A", works=[]), set())):
+            self.assertEqual(jr.under_works(r), want, (r["why"], r["note"], r["arms"]["A"]["note"]))
+        self.assertTrue(jr.problems(changed(works=["Z"]), LEG))
+
     def test_what_its_reader_takes_back_is_not_built_from(self):
         a, b = RECORD["moves"][0][0], RECORD["moves"][0][2]
         self.assertTrue(jr.problems(changed(withdrawn=["Z"]), LEG))

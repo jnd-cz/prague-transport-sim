@@ -41,6 +41,7 @@ import math
 import os
 import pickle
 import random
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -819,6 +820,8 @@ def problems(r, leg):
     for x in r.get("withdrawn", ()):
         if not (isinstance(x, str) and all(a in arms for a in x.split("-")) and len(x.split("-")) < 3):
             out.append(f"withdrawn {x!r}: an arm, or a way as A-C")
+    if not set(r.get("works", ())) <= set(arms):
+        out.append(f"works {r['works']}: arms")
     for k, x in r.get("again", {}).items():
         if k not in known or len(x["arrows"]) != n_in[k] or not set(x["arrows"]) <= set(ARROWS):
             out.append(f"again {k}: arrows {x['arrows']}")
@@ -850,6 +853,8 @@ def alone_problems(x, out=OUT):
         bad.append(f"{x['arm']}: unreadable, with strips")
     if x.get("by") not in BY:
         bad.append(f"{x['arm']}: by {x.get('by')!r}")
+    if x.get("works", 0) not in (0, 1):
+        bad.append(f"{x['arm']}: works {x['works']!r}")
     return bad
 
 
@@ -1226,6 +1231,35 @@ def looked_again(r):
     return {**r, "arms": arms, "never": never, **({"borne": borne} if borne else {})}
 
 
+# Words by which a reader says that the lanes are not the street's to stay: works, and paint that is there for their time (orange, or yellow
+# over the white). Yellow alone says nothing: a stop's zigzag, a no-parking line and a keep-clear box are yellow too.
+WORKS = re.compile(r"\bworks\b|roadworks|building site|under construction|\bdigger|excavator|dug[ -]up|torn[ -]up|\bbeacons|"
+                   r"temporar|(crossed|struck) out|\borange (?!car|van|lorry|truck|bus|vehicle)|yellow arrow|arrow[^.;]* in yellow", re.I)
+LASTING = re.compile(r"leaf-?off|newer|2026|April|both", re.I)
+OVER = re.compile(r"\bgone in\b", re.I)
+
+
+def works_in(text):
+    """The parts of a reader's sentence(s) that speak of works or temporary marking, but of the older flight's alone (summer 2024): those are over."""
+    return [c for c in re.split(r"[.;]\s|[.;]$", text or "") if WORKS.search(c)
+            and not ("summer" in c.lower() and (OVER.search(c) or not LASTING.search(c)))]
+
+
+def under_works(r):
+    """The arms of a junction's record that were read under road works or temporary marking: those the reader names in `works`; a
+    record from before that field (#1505) says it in words. An arm's own note speaks of that arm; `why` of the arms it names
+    beside the works, between two commas, or of them all where it names none; the junction's note only of paint."""
+    if "works" in r:
+        return set(r["works"])
+    arms = set(r["arms"])
+    out = {k for k, a in r["arms"].items() if works_in(a.get("note"))}
+    said = [c for part in works_in(r.get("why")) for c in part.split(",") if WORKS.search(c)]
+    said += [c for c in works_in(r.get("note")) if re.search(r"(temporary|orange|yellow)[^.;]*(paint|marking|order|signs)|paint[^.;]*temporary", c, re.I)]
+    for c in said:
+        out |= {x for x in re.findall(r"\b[A-Z]\b", c) if x in arms} or arms
+    return out
+
+
 def seen_lanes(a):
     """(an arm's car lanes, how many of them were seen and not guessed)."""
     got = [s for s in a.get("strips") or () if s[0] in DRIVEN]
@@ -1292,7 +1326,8 @@ def network():
 def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=None):
     """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame, and where
     the network's `tracks` cross each arm's ruler (`junction_paths.tracks_at`).
-    A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`). second: the reader of the
+    A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`). `why` goes with it, and an arm read under
+    road works or temporary marking is marked (`works`, `under_works`): nothing is built from its lanes. second: the reader of the
     arms read again alone (`anew`), third: the one who read those where the two differ; a junction unreadable as a whole is there with the arms seen since."""
     with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
         plan = json.load(f)
@@ -1315,11 +1350,15 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=
             if n not in done and r["quality"] != "unreadable":
                 gone.update("ways" if "-" in x else "arms" for x in r.get("withdrawn", ()))
                 gone["arms looked at again"] += len(r.get("again", ()))
+                works = under_works(r)
                 r, told_ = anew(stood_by(looked_again(r)), looks.get(n), casting.get(n))
                 became.update(told_.values())
+                works |= {k for k, x in looks.get(n, {}).items() if x.get("works", bool(works_in(x.get("note"))))}
+                r = {**r, "arms": {k: {**a, "works": 1} if k in works else a for k, a in r["arms"].items()}}
+                gone["arms under road works or temporary marking"] += len(works)
                 leg = legend_of(n, out)
                 done[n] = {"id": of[n]["id"], "node": of[n]["node"], "centre": leg["centre"], "reader": name, "frames": leg["arms"],
-                           **{k: r[k] for k in ("quality", "arms", "islands", "moves", "never", "borne", "note") if k in r},
+                           **{k: r[k] for k in ("quality", "why", "arms", "islands", "moves", "never", "borne", "note") if k in r},
                            "paths": {str(k): r["paths"][str(p[0])] for p, k in zip(leg["paths"], leg["k"]) if r["paths"][str(p[0])]},
                            "missing": r.get("missing", [])}
     doc = {"format": 1, "flight": plan.get("flight", "leafoff"), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}

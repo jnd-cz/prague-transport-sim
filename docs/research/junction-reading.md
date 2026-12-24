@@ -28,9 +28,12 @@ and write `paths` and `missing`. Do not change the first part to fit the build.
 
 **One record a junction:**
 
-{"n": 12, "quality": "clear", "why": "", "arms": {"A": {...}}, "islands": [...], "moves": [...], "never": [...], "paths": {...}, "missing": [...], "note": ""}
+{"n": 12, "quality": "clear", "why": "", "arms": {"A": {...}}, "islands": [...], "moves": [...], "never": [...], "paths": {...}, "missing": [...], "works": [], "note": ""}
 
 quality: `clear`; `partly` (say in `why` what is not sure); `unreadable` (you would have to guess the lanes: deep shade, crowns, a bridge, road works). The same for one arm: a ruler under a bridge is `unreadable`, not lanes carried over from both sides.
+
+`works`: the arms, by letter, whose lanes under the ruler are not the street's to stay: road works on or beside them, temporary paint (orange, or yellow over the white), arrows crossed out, posts or beacons that shift or close a lane.
+Read such an arm as it stands and name it here; nothing is built from it. `[]` where there is none. A stop's yellow zigzag, a yellow no-parking line and a yellow keep-clear box are not works. A record without this field is held to its words (`junction_reading.under_works`).
 
 ## arms, by name
 
@@ -123,7 +126,8 @@ summer flight (June 2024: trees in leaf, other cars, another shade, roofs that l
 driver's right, so on a two-way street the way in lies on its higher side; up the right edge the metres further in (+) or out (-). Shade is brightened (bluish, grainy). Where it is not clear what lies around the arm,
 `NNNN.jpg` is the whole junction, north up, its arms named.
 
-One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", "strips": [...], "stop": [...], "zebra": [...], "signal": 0, "note": ""}
+One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", "strips": [...], "stop": [...], "zebra": [...], "signal": 0, "works": 0, "note": ""}
+- `works`: 1 where the newer flight shows the arm under road works or temporary marking, also where you then read its lanes off the older one; else 0.
 - Look at BOTH flights before you write. What a roof, a crown, a parked car or shade hides in one is often plain in the other. Follow a line or a kerb along the whole 48 m, and carry it to the ruler where
   it is hidden only there. Where the two show different paint or kerbs the leaf-off one is newer and holds.
 - `by`: the flight that told you the lanes: `leafoff`, `summer` or `both`.
