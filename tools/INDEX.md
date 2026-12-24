@@ -130,6 +130,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
+- `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
 - `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network… · docs/heavy-jobs.md › Choose a queue turn

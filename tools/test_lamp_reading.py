@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The street lamps read from the orthophoto (tools/lamp_reading.py, #1542): each lamp once, what a track sees, the panels' frame, the height
+a shadow gives, the rules a record is held to, two readers against each other. python -P -E tools/test_lamp_reading.py."""
+import math
+import os
+import random
+import sys
+import unittest
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import lamp_reading as L  # noqa: E402
+import support_reading as SR  # noqa: E402
+
+SECOND = "DTMP_CUR_TMISZNAK_ADS_B"
+
+
+def record(n=1, **more):
+    return {"n": n, "stands": "there", "form": "arm", "family": "street", "wire": "no", "sure": "high", "by": ["shadow"],
+            "shadow": {"apr": {"foot": [0.0, 0.0], "bend": [0.1, 9.0], "lamps": [[-1.8, 9.4]]}}, "others": [], "note": "", **more}
+
+
+class TheSet(unittest.TestCase):
+    def test_each_lamp_once(self):
+        got = L.once([(0.4, 0, "pole", "ads:1", SECOND), (0, 0, "pole", "a", L.FIRST), (20, 0, "pole", "ads:2", SECOND), (21.2, 0, "pole", "ads:3", SECOND),
+                      (40, 0, "building", "b", L.FIRST)])
+        self.assertEqual([(p["id"], p["also"]) for p in got], [("a", ["ads:1"]), ("b", []), ("ads:2", ["ads:3"])])
+
+    def test_seen_past_the_houses(self):
+        eyes = np.array([[x, 0.0] for x in range(-20, 21, 10)], float)
+        wall = np.array([shapely.box(-60, 20, 60, 30)], object)
+        got = L.seen(np.array([[0.0, 10.0], [0.0, 40.0], [0.0, 400.0], [0.0, 19.5]]), eyes, wall, log=lambda *_: None)
+        self.assertEqual(got.tolist(), [True, False, False, True])
+
+    def test_controls_stand_clear_of_lamps_and_houses(self):
+        lamps = [{"at": [30.0 * i, 0.0], "id": str(i), "kind": "pole", "also": []} for i in range(64)]
+        got = L.controls(lamps, np.array([shapely.box(-50, 3, 2000, 40)], object), random.Random(1))
+        self.assertEqual(len(got), 4)
+        for p in got:
+            self.assertIsNone(p["id"])
+            self.assertGreaterEqual(min(math.dist(p["at"], q["at"]) for q in lamps), 5.0)
+            self.assertLessEqual(p["at"][1], 1.5)
+
+    def test_order_takes_every_lamp_once_and_a_tenth_again(self):
+        plan = {"lamps": [{"n": n} for n in range(1, 1001)]}
+        got = L.ordered(plan, {"streets": {"x": [1, 2]}, "random": [3], "controls": [4]}, log=lambda *_: None)
+        first = [n for b, s in got["batches"].items() if int(b) < L.SECOND for v in s.values() for n in v]
+        again = [n for b, s in got["batches"].items() if int(b) >= L.SECOND for v in s.values() for n in v]
+        self.assertEqual(sorted(first), list(range(1, 1001)))
+        self.assertEqual(len(again), 100)
+        self.assertFalse({1, 2, 3, 4} & set(again))
+        sheets = [s for b in got["batches"].values() for s in b]
+        self.assertEqual(len(sheets), len(set(sheets)))
+
+
+class Panels(unittest.TestCase):
+    def test_a_shadow_falls_straight_up(self):
+        for way in (-20.0, 0.0, 35.0):
+            v, a = L.panel([100.0, 50.0], way), math.radians(way)
+            x, y = L.place(v, 0.0, 0.0)
+            self.assertAlmostEqual(math.dist((x, y), (100.0, 50.0)), 0.0, places=6)
+            x, y = L.place(v, 0.0, 8.0)
+            self.assertAlmostEqual(math.dist((x, y), (100 + 8 * math.sin(a), 50 + 8 * math.cos(a))), 0.0, places=6)
+
+    def test_height_from_the_shadow(self):
+        long = SR.shadow_length(12.0, 9.0)
+        got = L.measured({"foot": [0, 0], "bend": [0, long], "lamps": [[2.0, long]]}, 12.0, SR.FLOWN)
+        self.assertAlmostEqual(got["high"], 9.0, places=6)
+        self.assertEqual(got["arms"], [[2.0, 0.0]])
+        # a shadow read aside of the panel's up has the sun of its own direction
+        t = math.radians(15)
+        turned = L.measured({"foot": [0, 0], "bend": [long * math.sin(t), long * math.cos(t)], "lamps": []}, -3.0, SR.FLOWN)
+        self.assertAlmostEqual(turned["high"], 9.0, places=6)
+        self.assertIsNone(L.measured({"foot": [0, 0], "bend": None, "lamps": []}, 12.0, SR.FLOWN))
+
+
+class Records(unittest.TestCase):
+    def test_good_ones(self):
+        self.assertEqual(L.problems(record()), [])
+        self.assertEqual(L.problems({"n": 1, "stands": "none", "others": [["apr", 4.0, 9.0]], "note": ""}), [])
+        self.assertEqual(L.problems(record(stands=["off", 2.0, -1.0], shadow={"apr": {"foot": [2.0, -1.0], "bend": None, "lamps": []}})), [])
+
+    def test_bad_ones(self):
+        for r in (record(stands="yes"), record(stands=["off", 0.2, 0.1]), record(form="crook"), record(family="tall"), record(wire=None), record(sure="yes"), record(by=[]),
+                  {"n": 1, "stands": "?", "note": ""}, {"n": 1, "stands": "none", "form": "arm"}, record(form="two"),
+                  record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 1.0], "lamps": []}}),
+                  record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
+            self.assertTrue(L.problems(r), r)
+
+    def test_a_wire_needs_a_track(self):
+        self.assertEqual(L.problems(record(wire="yes"), track=6.0), [])
+        self.assertTrue(L.problems(record(wire="yes"), track=60.0))
+
+    def test_two_readers(self):
+        legends = {n: {"apr": {"way": 10.0}} for n in (1, 2, 3)}
+        n, words, off = L.agree({1: record(1), 2: record(2), 3: {"n": 3, "stands": "none"}}, {1: record(1), 2: record(2, form="top"), 3: record(3)}, legends, log=lambda *_: None)
+        self.assertEqual((n["lamps"], n["stands the same"], n["form: both tell"], n["form: the same"]), (3, 2, 2, 1))
+        self.assertEqual(words["none / there"], 1)
+        self.assertEqual(off["height, two readers"], [0.0, 0.0])
+
+
+if __name__ == "__main__":
+    unittest.main()

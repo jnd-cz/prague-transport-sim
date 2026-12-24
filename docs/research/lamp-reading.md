@@ -1,0 +1,49 @@
+# Reading street lamps from pictures (#1542)
+
+The instructions each reader of `tools/lamp_reading.py`'s sheets has, as given. The readers know nothing of each other. The method is
+[support-reading.md](support-reading.md)'s (#1511).
+
+You look at orthophoto pictures of Prague's streets, taken from above, and say of numbered places whether a street lamp stands there, what it looks
+like and where its shadow lies. An honest "cannot be told" is worth more than a guess. Read the pictures yourself with the Read tool and read the
+metres off the rulers and dots by eye, to 0.2 or 0.3 m. No scripts, no crops, no enlargements; do not look into the repository.
+
+**A sheet** has up to eight places, each with its number `n` and its distance from the nearest tram track. A place has two or three panels:
+`APRIL` (7 and 8 April 2026, trees bare), sometimes `APRIL, shade out` (the same photo with the shade lightened, bluish and grainy), and mostly `AUGUST`
+(12 and 13 August 2026, trees in leaf). A panel is 11 m wide and 18 m high. `x` is metres aside (-5 to 5), `y` metres up (-3 to 15), a small yellow dot
+each 5 m. **An old survey has a lamp at [0, 0]. Some of these lamps are gone, some stand a little aside, and some places never had one.**
+
+**Each panel is turned so that shadows fall straight up it**, in August up to 25 degrees aside of that. So the two panels of a place are turned
+differently; what is at [0, 0] is the same spot in both.
+
+## What a lamp looks like from above
+
+- **Its shadow is the best evidence**: a thin, straight, dark line of even width that begins at the foot, near [0, 0], and runs up the panel, 4 to 11 m long. At
+  its far end it bends into the arm, a thinner line, and ends in the luminaire, a dark blob; or it ends in a blob with no arm.
+- **The lamp itself** is a thin streak, light or dark, that begins at the same foot and leans some way off, with the arm and a light blob at its end. It leans another
+  way in April than in August. Do not take its top for its foot. The foot is where streak and shadow meet.
+- **On a bridge** or by a wall's edge the shadow can fall onto water, a lower street or a roof, far off or broken: then only the streak tells the form.
+- In a street's shade there is no shadow, only the streak. A lamp on a wall is a short streak out from the house's edge. A lamp on a wire hangs in mid-street, with a hairline across.
+- **Not a lamp**: a tree (its shadow grows a crown and branches, it wavers), a traffic sign or signal (shadow under 4 m, a box on it), a fence post, a person, a chimney.
+- Bare ground, a road, grass or a roof in plain light at [0, 0], with no foot and no shadow near it, is `none`.
+
+## One record a place
+
+{"n": 123, "stands": "there", "form": "arm", "family": "street", "wire": "no", "sure": "high", "by": ["foot", "shadow"],
+ "shadow": {"apr": {"foot": [0.1, -0.1], "bend": [0.2, 9.4], "lamps": [[-1.7, 9.9]]}, "aug": {...}}, "others": [], "note": ""}
+
+- `stands`: `"there"`, its foot within 1 m of [0, 0]; `["off", x, y]`, the lamp stands more than 1 m and up to 6 m away, its foot in the APRIL panel's metres (August's if only that shows it);
+  `"none"`, the ground there can be seen well enough that a lamp or its shadow would show, and there is none; `"?"`, a roof, a crown, a car or deep shade hides it (say which in `note`).
+  With `none` and `"?"` the record is only `n`, `stands`, `others` and `note`.
+- `form`: `arm` one luminaire out on an arm; `two` two luminaires; `more` three or more; `top` a luminaire on the column's top without an arm; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
+- `family`: `street` a tall plain lamp of a street; `park` a low one, shadow under about 6 m, luminaire on top; `historic` ornate, a thick stepped mast, a lantern or several; `?`.
+- `wire`: does a tram's overhead wire or its arm hang from this same column? `yes` only if you see a hairline or an arm run from it to the tracks; `no` where the ground round it is plain and
+  nothing does, or the track is over 25 m away; else `?`.
+- `sure`: of the whole record: `high` you would bet on it; `medium`; `low`.
+- `by`: what you saw: `foot`, `shadow`, `lean` (the streak), `wire`, `august` (that photo settled it).
+- `shadow`: for **each** flight whose panel shows the shadow whole: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
+  lamp without an arm; `lamps` the middle of each luminaire's shadow. Points of the shadow, never of the leaning lamp itself. Where the foot shows and the top does not (a car, shade, another roof), `bend` is null and `lamps` []. {} if no shadow shows.
+- `others`: ["apr" or "aug", x, y], the foot of another street lamp on the panel, more than 2 m from [0, 0]. [] if none. Not masts without a luminaire, not signs.
+
+**Your file**: `read/<your letter>-<batch>.json`: {"reader": "A", "batch": "0001", "lamps": [records]}, written with the Write tool and mended with Edit, never by a script. Look at a sheet, write down its
+records, then the next; save after every two sheets. At the end run the check you are given and mend what it names by looking again, not by bending the numbers. Open no `.json` but your own.
+Answer at the end in one line of at most 15 words: the batch, how many places, how many `?`.
