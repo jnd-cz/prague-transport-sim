@@ -324,9 +324,9 @@ both sides ([vertical profile](2026-11-02-vertical-profile.md), #20), as asked f
 height is used as supplied, with one exception: a lone vertex 0.5 m and more off the line through its neighbours,
 in a bend tighter than 500 m, that the 2023 lidar and the 2026 surface model both contradict while both
 neighbours lie on them (`tools/height_vertices.py`). The archive's takes its neighbours' line. DI's, and what
-hangs on it in a straight line, is dropped, and the priority above gives the archive there. The staging lists them
+hangs on it (in a straight line from it, or off the archive the same way), is dropped, and the priority above gives the archive there. The staging lists them
 (`rejected_vertices`), `data/city.heights.json` carries them (`rejected`) and F8 marks them. The staged `geometry`
-keeps every height as supplied. 31 points in the city ([knowledge](../knowledge.md)).
+keeps every height as supplied. 28 points in the city ([knowledge](../knowledge.md)).
 
 **A tram's structure stays one while OSM maps the track disused or under construction (#190).** The
 structure mask (`tools/dtmp_tracks.py` `structure_mask`) takes `railway=tram` and the tram values of

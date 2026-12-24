@@ -5,7 +5,7 @@
     python -P -E tools/height_vertices.py --json reports/height-vertices.json
 
 The archive's track records are survey points ~10 m apart, typed or copied with a height each, and a few carry a wrong
-digit: the rule finds 31 points among 54,191 of them and DI's 105,907, 18 within 6 cm of a whole number of metres off
+digit: the rule finds 28 points among 54,191 of them and DI's 105,907, 18 within 6 cm of a whole number of metres off
 (docs/knowledge.md, "A lone height a whole metre off"). DI's newer records copied some, three as a record's end with straight
 lines to it: at Nádražní one point 1.00 m too high on each track made a hump 72 m long.
 
@@ -18,11 +18,13 @@ A vertex is rejected where all of this holds (`lone`):
   same way, once the two neighbours' own offset to it is taken off. On a deck or in a tunnel one of the two reads
   another level and the vertex is not judged by it alone;
 - both neighbours lie within CALM m of both: the points either side are the ground's, so it is the one between that is
-  wrong, not the reverse.
+  wrong, not the reverse. Where they do not, the ground has changed since a flight and is no judge: a record of 2024 at
+  the depot Hostivař, 0.5 m over the lidar of 2023 along its length.
 
 What is used instead (`settled`): in the archive the line through the two neighbours, as between any two of its
 vertices. DI's heights that hang on such a point (its own lone vertex, or one repeating the archive's: `hung`) are left
-out as far as the record runs straight from it, and the staging then takes the archive there, else the curve bridges it.
+out as far as the record runs straight from it, and a repeated one's as far as they stand off the archive its way (`ramp`); the
+staging then takes the archive there, else the curve bridges it.
 """
 import argparse
 import json
@@ -37,12 +39,15 @@ from dtmp_tracks import good_z  # noqa: E402
 LONE_OFF = 0.5    # m off the line through its neighbours, and off each ground
 LONE_NEAR = 1.0   # m: a neighbour nearer than this is the same point again (two records' ends, a doubled vertex)
 LONE_SPAN = 60.0  # m between the two neighbours: past it the line between them says nothing (track_profile.HELD_GAP)
-CALM = 0.6        # m: a neighbour's height off the lidar and off the surface model. Beside a wrong vertex the next ones look
-                  # wrong too, by half as much; they have the wrong one for a neighbour, 1 m and more off the ground
+CALM = 0.45       # m: a neighbour's height off the lidar and off the surface model. The 33 vertices rejected at 0.6 have
+                  # neighbours up to 0.40 m off, and three 0.51-0.59 m, all three in records newer than the lidar's flight.
+                  # Beside a wrong vertex the next ones look wrong too, by half as much: they have it, off the ground, beside them
 JOIN = 0.3        # m between two records' ends that go on into each other (the chains' own join)
 STRAIGHT = 0.95   # cosine between them there
+HANG_REACH = 100.0  # m round a rejected point the archive is read in for that
 SAME_XY, SAME_Z = 0.3, 0.05  # m: a DI vertex this near a rejected one of the archive is the same measurement
 RAMP = 0.02       # m: a DI vertex this near the straight line from a wrong one hangs on it
+RAMP_OFF = 0.05   # m: and one further off the archive's settled height than this, the wrong one's way
 
 
 def _ends(paths):
@@ -141,9 +146,10 @@ def hung(paths, wrong):
     return out
 
 
-def ramp(coords, i, step):
+def ramp(coords, i, step, apart=lambda v: 0.0):
     """The vertices that hang on a wrong one, i, going `step`: as far as the record runs straight in height from it, the
-    straight run's far end left out (it is a height of its own; the record's end too)."""
+    straight run's far end left out (it is a height of its own; the record's end too), and on while `apart(v)`, how far a
+    vertex stands off the archive the wrong one's way, is over RAMP_OFF."""
     at, d = [], 0.0
     j = i + step
     while 0 <= j < len(coords) and good_z(coords[j][2]):
@@ -154,7 +160,31 @@ def ramp(coords, i, step):
             at.pop()
             break
         j += step
-    return [n for n, _ in at[:-1]]
+    out = [n for n, _ in at[:-1]]
+    j = out[-1] + step if out else i + step
+    while 0 <= j < len(coords) and good_z(coords[j][2]) and apart(coords[j]) > RAMP_OFF:
+        out.append(j)
+        j += step
+    return out
+
+
+def _off_archive(archive, w):
+    """How far a vertex stands off the archive's settled records round the rejected point w, w's way (0 off them)."""
+    x, y = w['xy']
+    near = [(a, b) for p in archive for a, b in zip(p['coords'], p['coords'][1:]) if good_z(a[2]) and good_z(b[2])
+            and min(a[0], b[0]) - HANG_REACH < x < max(a[0], b[0]) + HANG_REACH
+            and min(a[1], b[1]) - HANG_REACH < y < max(a[1], b[1]) + HANG_REACH]
+
+    def apart(v):
+        best = None
+        for a, b in near:
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            t = max(0.0, min(1.0, ((v[0] - a[0]) * dx + (v[1] - a[1]) * dy) / (dx * dx + dy * dy or 1.0)))
+            d = math.dist(v[:2], (a[0] + t * dx, a[1] + t * dy))
+            if d <= SAME_XY and (best is None or d < best[0]):
+                best = (d, a[2] + t * (b[2] - a[2]))
+        return math.copysign(1.0, w['off']) * (v[2] - best[1]) if best else 0.0
+    return apart
 
 
 def settled(di, archive, ground, surface, radius):
@@ -172,8 +202,8 @@ def settled(di, archive, ground, surface, radius):
     own += [{**w, 'path': k, 'vertex': i, 'id': di[k]['id'], 'dataset': 'di', 'repeats': w['id']} for k, i, w in copies]
     gone = defaultdict(set)
     for w in own:
-        c = di[w['path']]['coords']
-        at = {w['vertex'], *ramp(c, w['vertex'], -1), *ramp(c, w['vertex'], 1)}
+        c, more = di[w['path']]['coords'], [_off_archive(archive, w)] if 'repeats' in w else []
+        at = {w['vertex'], *ramp(c, w['vertex'], -1, *more), *ramp(c, w['vertex'], 1, *more)}
         gone[w['path']] |= at
         w['heights'] = len(at)
     for k, at in gone.items():

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests of the supplied heights no track can have (tools/height_vertices.py, #1510) on synthetic records:
 python -P -E tools/test_height_vertices.py"""
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -105,6 +106,13 @@ class Lone(unittest.TestCase):
         self.assertEqual([w['vertex'] for w in out], [2, 3])
 
 
+    def test_a_ground_rebuilt_since_the_lidar_judges_nothing(self):
+        # (the depot Hostivař: the record of 2024 lies 0.5 m over the lidar of 2023 all along, the surface model with it)
+        recs = [record(1, range(0, 101, 10), {50: -0.75})]
+        self.assertEqual(run([], recs, ground=flat(-0.5))[2], [])
+        self.assertEqual(len(run([], recs, ground=flat(-0.4))[2]), 1)
+
+
 class Hung(unittest.TestCase):
     def nadrazni(self):
         """The archive's record with one vertex 1 m too high, DI's two records cut there, straight to its height."""
@@ -127,6 +135,15 @@ class Hung(unittest.TestCase):
         di[0]['coords'] = bend[:-1] + di[0]['coords']
         got = run(di, archive)[0][0]['coords']
         self.assertTrue(all((z is not None) == (x <= 10) for x, _, z in got), got)
+
+    def test_on_while_it_stands_off_the_archive_the_wrong_points_way(self):
+        # (Nádražní's records bend: 5 cm out of straight halfway, the last vertices back on the incline)
+        di, archive = self.nadrazni()
+        di[0]['coords'] = [(x, y, z - 0.06 * math.sin(math.pi * (x - 10) / 40)) for x, y, z in di[0]['coords']]
+        got = run(di, archive)[0][0]['coords']
+        left = [(x, z - track(x)) for x, _, z in got if z is not None]
+        self.assertTrue(left and all(off <= hv.RAMP_OFF for _, off in left), left)
+        self.assertLess(max(x for x, _ in left), 20)
 
     def test_dis_own_lone_vertex_goes_alone(self):
         di, _, out = run([record('d', range(0, 101, 10), {50: 1.0})], [])

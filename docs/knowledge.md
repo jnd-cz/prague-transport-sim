@@ -647,19 +647,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   90 m while the return track 3 m beside it, the archive and the lidar under both agreed within 0.2 m. Where DI is the
   source, the archive sided with the lidar at every such stretch of the network; on a bridge it does not (the bare-earth
   lidar and the archive both lie under the deck, DI 6-14 m over them: the `structure_hint` flag). `archive_over_di`.
-- **A lone height a whole metre off is a wrong digit in the record** (#1510, 2026-12-24, snapshot 2026-12-14a). At Nádražní
+- **A lone height a whole metre off is a wrong digit in the record** (#1510, 2026-12-24, snapshot 2026-12-18a). At Nádražní
   (50.05587 N 14.40901 E) one vertex of the archive's as-built record of 2020 reads 194.95 m on both tracks, its
   neighbours 10 m either side 194.07 and 193.79 m. DI's records (entered 2026-03-08) end at that vertex and run
   straight between their ends' heights, so one wrong point became a hump 1.0 m high and 72 m long, the rail level for
   60 m and then falling at 44 ‰ where the lidar (2023), the survey (2021) and the surface model (2026) have a steady
-  14 ‰. Of the 160,098 supplied vertices with a height, 31 points stand 0.5 m and more off the line through their
+  14 ‰. Of the 160,098 supplied vertices with a height, 28 points stand 0.5 m and more off the line through their
   neighbours with both the lidar and the surface model against them: 18 within 6 cm of a whole number of metres
-  (1, 2, 4 and 100 m), 28 in the archive, 3 in DI alone. DI repeats four of the archive's 28; at ten others it has a
-  height of its own, within 6 cm of the neighbours' line at nine (the tenth is a street record over the tunnel DI
+  (1, 2, 4 and 100 m), 25 in the archive, 3 in DI alone. DI repeats four of the archive's 25; at nine others it has a
+  height of its own, within 6 cm of the neighbours' line at eight (the ninth is a street record over the tunnel DI
   measured, at Kobylisy). `tools/height_vertices.py` leaves them out before the heights are staged; F8 marks them with
   a red ball. Why no ramp, bridge or portal goes with them: their grades join in vertical curves of 500 m and more, on
   a deck or in a tunnel the lidar and the surface model do not both contradict the rail, and the vertices beside a
-  rejected one must lie on the ground. Two wrong vertices side by side are not found.
+  rejected one must lie on the ground. Two wrong vertices side by side are not found, nor one in a record newer than
+  the lidar's flight where the ground was rebuilt: at the depot Hostivař (7615, -2823) two vertices of a record of 2024
+  lie 0.75 m under their neighbours, the surface model with the neighbours, the lidar 0.5 m under those. Left out, they
+  would have raised the depot's fan 0.23 m: `held_settled` takes the rail's offset over the lidar from the heights
+  within 100 m, and that record's is the rebuilt ground's.
 - **The lidar settles most held heights** (#202, 2026-11-08): where the archive and the survey disagree by over 0.3 m and
   DI has a height too, the source the 1 m lidar lies within 10 cm of matched DI at 148 of 155 bins (the archive 137 of
   141, the survey 11 of 14). On ordinary track the rail lies a median +1 cm over the lidar (p10 -7, p90 +18 cm). The
