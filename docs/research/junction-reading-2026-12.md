@@ -149,6 +149,19 @@ the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
 
 **The survey's check against them**: an obstacle both 753, the reader alone 306, the check alone 330, neither 5,724; a shape both 92, the reader alone 39, the check alone 326.
 
+## What the readings change in the build
+
+The city's lanes built with all the readings on #1497's division (24 December, 07:54), the tram junctions' paths held to the survey:
+
+| | main | #1497 | paths led round | and all the readings |
+|---|---|---|---|---|
+| over an obstacle | 1,189 | 1,144 | 802 | 785 |
+| of an unnatural shape | 441 | 442 | 439 | 426 |
+| s-bends | 115 | 112 | 135 | 130 |
+
+548 approaches take their arrows from the picture: at 191 OSM has none, at 299 it says the same, at 50 something else, at 8 it counts other lanes. 72 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,191, approaches with no way
+out 149 both times, the lanes themselves unchanged. The gain is small beside the way round, because what readers fault most is the lane a path begins or ends on, and that is the division's.
+
 ## The arms against their streets
 
 Of 3,551 arms the build's lanes and the junction's reading can be compared at 3,411: the same lanes at 1,467. Another count of lanes in at 643, out at 594; the rest lie more than the tolerance aside. Where the street's own reading (#1497) reaches the junction too (1,078 arms), it and
