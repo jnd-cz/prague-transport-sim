@@ -68,14 +68,34 @@ the drawing follows from the material, not from a picture.
 ## Junctions
 
 The build lays a bed along each track by itself, in that track's own style. In a junction that leaves road showing between the tracks, and
-legs of another style. **Of 248 junctions 98 are of setts; 4,189 m² of road between their beds in 894 pieces; 41 of the 98 have 9,775 m² of another
-style in them** (`tools/junction_setts.py`). On the orthophoto 17 of 18 junctions looked at are one field of setts over the area below; at the 18th
-(Nuselská) the photograph does not tell.
+stretches of asphalt where the orthophoto has setts. `tools/junction_setts.py` finds both, and the page draws what it writes.
 
-**The area.** A junction goes from fork to fork: the tracks' stretches where two lie nearer than a street's two do, 2 m on at each end, and what
-is between two such stretches of one track within 40 m. It is setts where 35 % of its beds are. Its area is its beds, the
-gaps between them narrower than 4 m, and the holes no wider than 9 m; a larger hole keeps its own surface, as the asphalt triangles at two
-of the junctions looked at do. Only a street's surface is taken: never an island, a platform or a pavement.
+**Where a junction is.** From fork to fork: the tracks' stretches where two lie nearer than a street's two do, 2 m on at each end, and what
+is between two such stretches of one track within 40 m.
+
+**Which asphalt becomes setts.** Only what something tells to be setts, stretch by stretch:
+
+| Asphalt in the 104 junctions of setts | Metres of track | |
+|---|---:|---|
+| The maintainer answered asphalt | 182 | stays |
+| The orthophoto reads as asphalt (`tools/style_reading.py`, #1498) | 408 | stays |
+| It reads as setts | 1,171 | becomes setts |
+| It cannot be read, and what was read in that junction is setts by 10 to 1 | 696 | becomes setts, with the rest |
+| It cannot be read, and that is not so | 491 | stays |
+
+A junction is of setts where they are then more than half of its paved beds: 104 of 248. The rest are left as built. 5,362 m² turn, in 28 junctions.
+A reading is not a fact: of those #1498 checked, the ones sure of setts were right 20 times of 20, of asphalt 9 of 12. Its cards ask the
+maintainer; an answer goes in the styles, and the rule then follows it.
+
+**The first version of this rule was wrong** (8832b644, found by review). It took a junction for setts from 35 % on and turned all of its asphalt:
+7,200 m², 182 m of track against the maintainer's own answers.
+
+**The area** is the beds of setts, 59,323 m² in all, with 3,734 m² of road between them: gaps up to 4 m between two beds side by side, less where they run
+apart, and holes no wider than 9 m. A larger hole keeps its own surface, as the asphalt triangles at two of the junctions looked at do.
+Only a street's surface is taken: never an island, a platform or a pavement.
+
+**Not every junction is one surface.** 82 of the 104 have no asphalt left in them, 22 have. In 30 a leg lies in grass, ballast or panels
+(3,690 m²): it keeps its own bed and is no part of the area.
 
 **The stones.** No stone is cut in the mesh. Each vertex in a junction also carries its place in the frames of the two rails nearest to it, and the
 drawing decides at each pixel:
@@ -89,9 +109,10 @@ drawing decides at each pixel:
 So at a switch, in a curve and at a crossing the rows are cut at a course of stones along a rail, as the pavers do it, or along that one line. Over 27 tiles
 with junctions 98.6 % of the courses' area is drawn so; the rest lies in triangles that reach three rails.
 
-**It is a prototype's way.** The areas are in a file the page reads (`assets/track/junctions.json`, 121 KB, 46 compressed) and the page cuts the
-street's triangles along them. The build is to do both: the styles in `tools/track_styles.py`, the areas in
-`tools/ground_partition.py`. That changes the data and needs a rebuild.
+**It is a prototype's way.** The areas are in a file the page reads (`assets/track/junctions.json`, 161 KB, 58 compressed) and the page cuts the
+street's triangles along them. In the end the build is to do both: the styles in `tools/track_styles.py`, the areas in
+`tools/ground_partition.py`. **Not yet:** the styles also decide the track's lift, the bed's width and the heights, so it takes a full rebuild, and players
+without the switch would see more of today's brown setts. It waits for the answers on #1498's cards and for this look as the default.
 
 ## How it is drawn
 
@@ -125,8 +146,10 @@ measure used here before, "within 5 cm", would have passed 55 % of them so, and 
 
 Two tracks with another bed each (1,827 places) or at more than 18° (891) are left out: their rows cannot meet. Of the setts that miss, most are 2 to 5 cm off
 where the two are not quite parallel, or belong to a track between two others, which can follow only one. Before the rows moved by one row at
-a time, switches met at 54 % and 47 %; between two tracks it was 83 % and 70 %, slightly better than now. In a junction's area the table says less: there the
-rows end at the courses along the rails.
+a time, switches met at 54 % and 47 %; between two tracks it was 83 % and 70 %, slightly better than now.
+
+**The last column says little of a junction's setts.** Nearly all of their places at switches (314 of 315 setts places, by the review) lie inside a junction's area. There
+the page draws by the rails and not by this frame, so the figure is of rows nobody sees. What is seen there is a course along each rail with the rows ending at it.
 
 **The sheet.** One picture of five layers (a street's setts, a junction's setts, panels, grass, ballast), each 3.6 m
 across and up to 6 m along. A layer is a factor on the bed's colour with a mean of 1, so its mipmaps give the plain colour far
@@ -156,11 +179,12 @@ head only: 0.28 of it seen from above, 0.5 at a grazing look. The gloss in the w
 
 | | Today | With `bed=1` |
 |---|---:|---:|
-| First load, compressed | | +140 KB: the sheet 79 KB, the junctions' areas 46 KB, the code 14 KB. The sheet is not waited for. Without the switch +0.3 KB. The areas go when the build lays them |
+| First load, compressed | | +152 KB: the sheet 79 KB, the junctions' areas 58 KB, the code 14 KB. The sheet is not waited for. Without the switch +0.3 KB. The areas go when the build lays them |
 | Files of a tile | | none |
-| Triangles, draw calls | | one draw call more for a tile with a filled junction; bed vertices +67 % over 45 tiles, junctions among them (+33 % without the junctions' areas) |
+| Triangles, draw calls | | one draw call more for a tile with a filled junction; bed vertices +67 % over 45 tiles, junctions among them (+33 % without the junctions' areas). **On four tiles with a large junction 2.0 to 2.9 times** (Palmovka 30,943 to 90,908), triangles +32 to 58 % |
+| A bed vertex | 36 bytes | 61: its place on the track, its layer, its place by the two nearest rails |
 | Graphics memory | | +7 MB for the sheet |
-| Page's time a tile, once, on the thread that draws (a fast PC) | | **median 10 ms, one in ten over 480, the longest 870** (29 tiles at four large junctions). Without the junctions' areas a mean of 22. The net's frame 0.3-0.6 s at the start |
+| Page's time a tile, once, on the thread that draws (a fast PC) | | **median 10 ms, one in ten over 480, the longest 870** (29 tiles at four large junctions), all of it in one frame, when the tile comes into view and again when it comes back after it was dropped. Without the junctions' areas a mean of 22. The net's frame 0.3-0.6 s at the start |
 | A frame's graphics time, 3840 × 2160, Dlabačov | 1.29 ms | 1.39 ms |
 | the same, Plzeňská | 1.26 ms | 1.43 ms |
 | the same, 1920 × 1080 | 1.19 and 0.73 ms | 1.17 and 0.74 ms |
@@ -206,11 +230,14 @@ falls; the head's own light is the same.
 
 ## Before it is the default
 
-1. **The build writes the junctions and the beds' place on their track** (next section). Until then a tile with a large junction stops the picture for up to
+1. **The junctions' styles are settled:** the maintainer's answers on #1498's cards, and at Národní divadlo and Újezd. Their
+   earlier answer, asphalt from Újezd to Národní třída, goes through both junctions, while their own photograph shows setts at Národní divadlo and the
+   orthophoto reads 59 m of the answered 152 m there as setts and none as asphalt.
+2. **The build writes the junctions and the beds' place on their track** (next section). Until then a tile with a large junction stops the picture for up to
    most of a second when it comes into view: too long for a drive.
-2. The frame time on an N100.
-3. The rails' mirrored sky shut off under roofs, and the look on bridges' decks (6.9 km of track on 84 spans, 2.6 km of it panels).
-4. The browser matrix and the smoke drives.
+3. The frame time on an N100.
+4. The rails' mirrored sky shut off under roofs, and the look on bridges' decks (6.9 km of track on 84 spans, 2.6 km of it panels).
+5. The browser matrix and the smoke drives.
 
 ## What the build takes over
 
