@@ -2374,7 +2374,7 @@
    "y": 1416.14,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"two\", too little for an answer.",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -2869,6 +2869,168 @@
    "oneway": 1,
    "place": "Balabenka",
    "now": 0
+  },
+  {
+   "kind": "junction join",
+   "id": "junction@26164846-26164847",
+   "title": "Balabenka: primary_link, 16 m, one-way",
+   "x": 4576.25,
+   "y": 1303.11,
+   "mag": 1,
+   "status": "review",
+   "info": "Are the two orange nodes one junction? The rule joins them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka.",
+   "options": [
+    "one junction: a car drives on between them, no stop line",
+    "two junctions: a stop line between them, or a place a car waits",
+    "unsure"
+   ],
+   "marks": [
+    {
+     "x": 4583.33,
+     "y": 1306.54,
+     "label": "the edge's end (OSM's node)",
+     "color": "#ff9e31"
+    },
+    {
+     "x": 4569.17,
+     "y": 1299.68,
+     "label": "the edge's end (OSM's node)",
+     "color": "#ff9e31"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       4583.33,
+       1306.54
+      ],
+      [
+       4569.17,
+       1299.68
+      ]
+     ],
+     "color": "#ff9e31",
+     "label": "the edge asked about"
+    },
+    {
+     "pts": [
+      [
+       4586.57,
+       1303.05
+      ],
+      [
+       4583.33,
+       1306.54
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "primary"
+    },
+    {
+     "pts": [
+      [
+       4620.59,
+       1322.79
+      ],
+      [
+       4605.85,
+       1316.93
+      ],
+      [
+       4604.18,
+       1316.27
+      ],
+      [
+       4600.17,
+       1314.82
+      ],
+      [
+       4583.33,
+       1306.54
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "secondary"
+    },
+    {
+     "pts": [
+      [
+       4563.95,
+       1311.52
+      ],
+      [
+       4564.88,
+       1309.43
+      ],
+      [
+       4566.76,
+       1304.98
+      ],
+      [
+       4569.17,
+       1299.68
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "primary"
+    },
+    {
+     "pts": [
+      [
+       4583.33,
+       1306.54
+      ],
+      [
+       4579.17,
+       1312.13
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "primary"
+    },
+    {
+     "pts": [
+      [
+       4569.17,
+       1299.68
+      ],
+      [
+       4550.03,
+       1292.48
+      ],
+      [
+       4548.0,
+       1291.71
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "secondary"
+    },
+    {
+     "pts": [
+      [
+       4569.17,
+       1299.68
+      ],
+      [
+       4570.26,
+       1296.85
+      ]
+     ],
+     "color": "#ffffff",
+     "label": "primary"
+    }
+   ],
+   "nodes": [
+    26164846,
+    26164847
+   ],
+   "length": 15.7,
+   "cls": "primary_link",
+   "oneway": 1,
+   "place": "Balabenka",
+   "now": 1
   },
   {
    "kind": "junction join",
@@ -3886,7 +4048,7 @@
    "y": 1223.09,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"one\", too little for an answer.",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -9666,7 +9828,7 @@
    "y": -1931.56,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). The sample's band 15-20 m. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"one\", too little for an answer.",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). The sample's band 15-20 m.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -9788,7 +9950,7 @@
    "y": 1204.49,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"two\", too little for an answer.",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -10428,7 +10590,7 @@
    "y": -226.34,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Spojovací. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"two\", too little for an answer.",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Spojovací.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -14648,7 +14810,7 @@
    "y": -130.58,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Ohrada. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"two\" and \"one\".",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Ohrada.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -14818,7 +14980,7 @@
    "y": -24.83,
    "mag": 1,
    "status": "review",
-   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Vozovna Žižkov. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"two\", too little for an answer.",
+   "info": "Are the two orange nodes one junction? The rule parts them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Vozovna Žižkov.",
    "options": [
     "one junction: a car drives on between them, no stop line",
     "two junctions: a stop line between them, or a place a car waits",
@@ -14971,32 +15133,6 @@
    "oneway": 0,
    "place": "Vozovna Žižkov",
    "now": 0
-  }
- ],
- "settled": [
-  {
-   "kind": "junction join",
-   "id": "junction@26164846-26164847",
-   "title": "Balabenka: primary_link, 16 m, one-way",
-   "x": 4576.25,
-   "y": 1303.11,
-   "mag": 1,
-   "info": "Are the two orange nodes one junction? The rule joins them now (an edge of 15 m or less joins, 20 m one-way or a link, never across a stop line or crossing mapped on it). A junction the maintainer named: Balabenka.",
-   "nodes": [
-    26164846,
-    26164847
-   ],
-   "length": 15.7,
-   "cls": "primary_link",
-   "oneway": 1,
-   "place": "Balabenka",
-   "now": 1,
-   "v": "one junction: a car drives on between them, no stop line",
-   "by": "photo",
-   "look": "the inside of one big signalled junction: only dashed guide lines along the lanes; the zebras and stop lines lie on its arms, the nearest zebra 6 m or more north of the ticks",
-   "look1": "inside a large junction, south of the island nose; only dashed guide lines along the lanes; the zebras and stop lines lie on the arms outside",
-   "seen": "april 2026, august 2026",
-   "readers": 2
   }
  ]
 }

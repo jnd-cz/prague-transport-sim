@@ -38934,19 +38934,6 @@
     "kept": true,
     "answer": "on the deck: on the bridge or the raised surface",
     "source": "read on IPR's orthophotos of 7-8 April and 12-13 August 2026, by two readers alike, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/deck-points.json, #1174, #1545): a signal post on the upper sidewalk at the zebra, its white heads 0.3 m W 0.3 m S in August (0.1 m E 1.7 m N in April) with its own shadow on the sidewalk and zebra; the lower street lies W beyond the wall"
-   },
-   {
-    "id": "dtmp:842829",
-    "kind": "light_on_pole",
-    "x": -8265.7,
-    "y": -1396.25,
-    "on": "ground",
-    "class": "street/light",
-    "deck": "road",
-    "under": "street",
-    "kept": false,
-    "answer": "under the deck: on the ground or the street below",
-    "source": "read on IPR's orthophotos of 7-8 April and 12-13 August 2026, by two readers alike, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/deck-points.json, #1174, #1545): bare cycle lane of the raised road beside its walk, no post nor shadow at the ticks on both flights; lower ground to the W and a lower street passing under to the SW; the thing itself is hidden"
    }
   ]
  }

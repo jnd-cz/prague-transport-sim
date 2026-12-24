@@ -4920,7 +4920,7 @@
    "place_options": {
     "elsewhere: click where the head stands": 1
    },
-   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"neither\", too little for an answer.",
+   "info": "Where does this tram head stand? The rule (with no survey signal point there, the head hangs on the traction pole nearest it in that window) decides 75 heads like it.",
    "node": 1826645264,
    "edge": 1348,
    "dir": 1,

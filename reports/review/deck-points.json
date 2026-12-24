@@ -54,9 +54,9 @@
    "class": "street/light",
    "rule": "on the deck, though the survey has a street under it too (the issue's proposal; until it is confirmed the build keeps these on the ground)",
    "members": 352,
-   "answered": 2,
-   "against": 1,
-   "cards": 8,
+   "answered": 1,
+   "against": 0,
+   "cards": 9,
    "byRule": 342
   },
   {
@@ -25100,7 +25100,7 @@
     "under the deck: on the ground or the street below",
     "unsure"
    ],
-   "info": "Does this traffic_sign lie on the deck (sidewalk, 15.4 m up) or under it? Under the deck the survey has the water or no surface. The rule (on the deck: under it the survey has the water or no surface (the build's rule, #1138's deckOver)) decides 23 points like it. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both could not tell.",
+   "info": "Does this traffic_sign lie on the deck (sidewalk, 15.4 m up) or under it? Under the deck the survey has the water or no surface. The rule (on the deck: under it the survey has the water or no surface (the build's rule, #1138's deckOver)) decides 23 points like it.",
    "pointKind": "traffic_sign",
    "deck": "sidewalk",
    "under": "open",
@@ -35650,6 +35650,519 @@
   },
   {
    "kind": "deck point",
+   "id": "dtmp:842829",
+   "class": "street/light",
+   "title": "light_on_pole: on the deck or under it? (road, street)",
+   "x": -8265.7,
+   "y": -1396.25,
+   "mag": 1,
+   "status": "review",
+   "marks": [
+    {
+     "x": -8265.7,
+     "y": -1396.25,
+     "color": "#ffd60a",
+     "label": "the survey's light_on_pole"
+    }
+   ],
+   "lines": [
+    {
+     "pts": [
+      [
+       -8265.83,
+       -1391.64
+      ],
+      [
+       -8265.42,
+       -1389.21
+      ],
+      [
+       -8265.0,
+       -1386.78
+      ],
+      [
+       -8264.58,
+       -1384.34
+      ],
+      [
+       -8264.17,
+       -1381.91
+      ],
+      [
+       -8263.74,
+       -1379.41
+      ],
+      [
+       -8263.31,
+       -1376.9
+      ],
+      [
+       -8262.89,
+       -1374.39
+      ],
+      [
+       -8262.46,
+       -1371.89
+      ],
+      [
+       -8262.04,
+       -1369.45
+      ],
+      [
+       -8261.63,
+       -1367.0
+      ],
+      [
+       -8261.22,
+       -1364.55
+      ],
+      [
+       -8260.8,
+       -1362.11
+      ],
+      [
+       -8260.39,
+       -1359.71
+      ],
+      [
+       -8259.99,
+       -1357.3
+      ],
+      [
+       -8259.58,
+       -1354.9
+      ],
+      [
+       -8259.17,
+       -1352.5
+      ],
+      [
+       -8258.76,
+       -1350.08
+      ],
+      [
+       -8258.34,
+       -1347.65
+      ],
+      [
+       -8257.92,
+       -1345.23
+      ],
+      [
+       -8257.51,
+       -1342.81
+      ],
+      [
+       -8257.09,
+       -1340.32
+      ],
+      [
+       -8256.67,
+       -1337.84
+      ],
+      [
+       -8256.24,
+       -1335.36
+      ],
+      [
+       -8255.82,
+       -1332.87
+      ],
+      [
+       -8255.39,
+       -1330.34
+      ],
+      [
+       -8254.95,
+       -1327.8
+      ],
+      [
+       -8254.52,
+       -1325.26
+      ],
+      [
+       -8254.09,
+       -1322.73
+      ],
+      [
+       -8253.67,
+       -1320.28
+      ],
+      [
+       -8253.25,
+       -1317.83
+      ],
+      [
+       -8252.83,
+       -1315.38
+      ],
+      [
+       -8252.41,
+       -1312.93
+      ],
+      [
+       -8251.9,
+       -1310.06
+      ],
+      [
+       -8251.4,
+       -1307.18
+      ],
+      [
+       -8250.89,
+       -1304.31
+      ],
+      [
+       -8248.27,
+       -1304.77
+      ],
+      [
+       -8245.64,
+       -1305.22
+      ],
+      [
+       -8243.02,
+       -1305.68
+      ],
+      [
+       -8243.5,
+       -1308.59
+      ],
+      [
+       -8243.99,
+       -1311.5
+      ],
+      [
+       -8244.47,
+       -1314.41
+      ],
+      [
+       -8244.88,
+       -1316.85
+      ],
+      [
+       -8245.3,
+       -1319.28
+      ],
+      [
+       -8245.71,
+       -1321.72
+      ],
+      [
+       -8246.12,
+       -1324.15
+      ],
+      [
+       -8246.54,
+       -1326.63
+      ],
+      [
+       -8246.97,
+       -1329.12
+      ],
+      [
+       -8247.39,
+       -1331.6
+      ],
+      [
+       -8247.81,
+       -1334.08
+      ],
+      [
+       -8248.24,
+       -1336.57
+      ],
+      [
+       -8248.67,
+       -1339.07
+      ],
+      [
+       -8249.1,
+       -1341.56
+      ],
+      [
+       -8249.53,
+       -1344.05
+      ],
+      [
+       -8249.95,
+       -1346.52
+      ],
+      [
+       -8250.37,
+       -1348.99
+      ],
+      [
+       -8250.78,
+       -1351.47
+      ],
+      [
+       -8251.2,
+       -1353.94
+      ],
+      [
+       -8251.62,
+       -1356.41
+      ],
+      [
+       -8252.04,
+       -1358.89
+      ],
+      [
+       -8252.46,
+       -1361.37
+      ],
+      [
+       -8252.88,
+       -1363.84
+      ],
+      [
+       -8253.3,
+       -1366.26
+      ],
+      [
+       -8253.71,
+       -1368.68
+      ],
+      [
+       -8254.12,
+       -1371.11
+      ],
+      [
+       -8254.54,
+       -1373.53
+      ],
+      [
+       -8254.96,
+       -1375.94
+      ],
+      [
+       -8255.37,
+       -1378.36
+      ],
+      [
+       -8255.78,
+       -1380.78
+      ],
+      [
+       -8256.2,
+       -1383.19
+      ],
+      [
+       -8256.62,
+       -1385.68
+      ],
+      [
+       -8257.04,
+       -1388.16
+      ],
+      [
+       -8257.46,
+       -1390.65
+      ],
+      [
+       -8257.88,
+       -1393.14
+      ],
+      [
+       -8258.3,
+       -1395.56
+      ],
+      [
+       -8258.71,
+       -1397.97
+      ],
+      [
+       -8259.12,
+       -1400.38
+      ],
+      [
+       -8259.54,
+       -1402.8
+      ],
+      [
+       -8259.96,
+       -1405.28
+      ],
+      [
+       -8260.38,
+       -1407.76
+      ],
+      [
+       -8260.8,
+       -1410.23
+      ],
+      [
+       -8261.22,
+       -1412.71
+      ],
+      [
+       -8261.63,
+       -1415.11
+      ],
+      [
+       -8262.04,
+       -1417.51
+      ],
+      [
+       -8262.45,
+       -1419.9
+      ],
+      [
+       -8262.86,
+       -1422.3
+      ],
+      [
+       -8263.28,
+       -1424.75
+      ],
+      [
+       -8263.7,
+       -1427.21
+      ],
+      [
+       -8264.13,
+       -1429.66
+      ],
+      [
+       -8264.55,
+       -1432.12
+      ],
+      [
+       -8264.99,
+       -1434.72
+      ],
+      [
+       -8265.44,
+       -1437.32
+      ],
+      [
+       -8265.89,
+       -1439.91
+      ],
+      [
+       -8266.33,
+       -1442.51
+      ],
+      [
+       -8268.97,
+       -1442.06
+      ],
+      [
+       -8271.62,
+       -1441.61
+      ],
+      [
+       -8274.26,
+       -1441.16
+      ],
+      [
+       -8274.25,
+       -1441.05
+      ],
+      [
+       -8273.83,
+       -1438.53
+      ],
+      [
+       -8273.4,
+       -1436.02
+      ],
+      [
+       -8272.97,
+       -1433.51
+      ],
+      [
+       -8272.55,
+       -1430.99
+      ],
+      [
+       -8272.17,
+       -1428.83
+      ],
+      [
+       -8271.79,
+       -1426.66
+      ],
+      [
+       -8271.41,
+       -1424.5
+      ],
+      [
+       -8271.11,
+       -1422.67
+      ],
+      [
+       -8270.81,
+       -1420.85
+      ],
+      [
+       -8270.41,
+       -1418.47
+      ],
+      [
+       -8270.01,
+       -1416.09
+      ],
+      [
+       -8269.6,
+       -1413.72
+      ],
+      [
+       -8269.2,
+       -1411.34
+      ],
+      [
+       -8268.78,
+       -1408.86
+      ],
+      [
+       -8268.35,
+       -1406.38
+      ],
+      [
+       -8267.93,
+       -1403.91
+      ],
+      [
+       -8267.51,
+       -1401.43
+      ],
+      [
+       -8267.09,
+       -1398.98
+      ],
+      [
+       -8266.67,
+       -1396.54
+      ],
+      [
+       -8266.25,
+       -1394.09
+      ],
+      [
+       -8265.83,
+       -1391.64
+      ]
+     ],
+     "color": "#3e9dff",
+     "label": "the deck's outline (road, 6.4 m over the ground)"
+    }
+   ],
+   "options": [
+    "on the deck: on the bridge or the raised surface",
+    "under the deck: on the ground or the street below",
+    "unsure"
+   ],
+   "info": "Does this light_on_pole lie on the deck (road, 6.4 m up) or under it? Under the deck the survey has a street too. The rule (on the deck, though the survey has a street under it too (the issue's proposal; until it is confirmed the build keeps these on the ground)) decides 352 points like it.",
+   "pointKind": "light_on_pole",
+   "deck": "road",
+   "under": "street",
+   "dz": 348.32,
+   "gz": 341.92
+  },
+  {
+   "kind": "deck point",
    "id": "dtmp:615059",
    "class": "street/light",
    "title": "light_on_pole: on the deck or under it? (deck, street)",
@@ -38868,7 +39381,7 @@
     "under the deck: on the ground or the street below",
     "unsure"
    ],
-   "info": "Does this light_on_pole lie on the deck (road, 8.5 m up) or under it? Under the deck the survey has a street too. The rule (on the deck, though the survey has a street under it too (the issue's proposal; until it is confirmed the build keeps these on the ground)) decides 352 points like it. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"under\", too little for an answer.",
+   "info": "Does this light_on_pole lie on the deck (road, 8.5 m up) or under it? Under the deck the survey has a street too. The rule (on the deck, though the survey has a street under it too (the issue's proposal; until it is confirmed the build keeps these on the ground)) decides 352 points like it.",
    "pointKind": "light_on_pole",
    "deck": "road",
    "under": "street",
@@ -63531,27 +64044,6 @@
    "by": "photo",
    "look": "the ticks lie on the lower paved ground in the gap between two raised roads; a small dark spot at the ticks on both flights (0.1 m W), no shadow of a post",
    "look1": "ticks on the lower ground strip between two bridge decks (the decks' and a gantry's shadows fall down onto it); a small dark dot 0.1 m from the ticks on both flights, no mast and no long shadow",
-   "seen": "april 2026, august 2026",
-   "readers": 2
-  },
-  {
-   "kind": "deck point",
-   "id": "dtmp:842829",
-   "class": "street/light",
-   "title": "light_on_pole: on the deck or under it? (road, street)",
-   "x": -8265.7,
-   "y": -1396.25,
-   "mag": 1,
-   "info": "Does this light_on_pole lie on the deck (road, 6.4 m up) or under it? Under the deck the survey has a street too. The rule (on the deck, though the survey has a street under it too (the issue's proposal; until it is confirmed the build keeps these on the ground)) decides 352 points like it.",
-   "pointKind": "light_on_pole",
-   "deck": "road",
-   "under": "street",
-   "dz": 348.32,
-   "gz": 341.92,
-   "v": "under the deck: on the ground or the street below",
-   "by": "photo",
-   "look": "bare cycle lane of the raised road beside its walk, no post nor shadow at the ticks on both flights; lower ground to the W and a lower street passing under to the SW; the thing itself is hidden",
-   "look1": "bridge roadway edge and cycle lane at the ticks plainly bare on both flights, no post and no shadow; lower street with a zebra goes under the bridge 12-15 m south; the thing itself is not seen",
    "seen": "april 2026, august 2026",
    "readers": 2
   },
