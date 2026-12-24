@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Prague's historic two-axle trams as light exterior models built in code (#1519): the motor cars 349 (1915) and 2272
-// (1931) and the trailer 1419 (1933), which runs behind 2272. Sizes from the published data sheets of the cars or of
-// their series, the shapes between them measured on the maintainer's photos of 2026-11-21, 12-06 and 12-19; both, with
-// what no source says, in docs/research/historic-trams.md. Not driveable: no cab, no saloon, no sound.
+// Prague's historic two-axle trams as light exterior models built in code (#1519): the motor cars 349 (1915), 412 (1920)
+// and 2272 (1931) and the trailers 723 (1920), which runs behind 412, and 1419 (1933), behind 2272. Sizes from the
+// published data sheets of the cars or of their series and from the works' drawings, the shapes between them measured on
+// the maintainer's photos of 2026-11-21, 12-06 and 12-19; both, with what no source says, in
+// docs/research/historic-trams.md. Not driveable: no cab, no saloon, no sound.
 //
 // A car stands on the rail plane (y 0), x to its left, z ahead, its middle at the origin. Both ends of a car are alike:
 // an end is built once and turned half round. A car near by draws five meshes: the body (a colour a vertex), the glass,
@@ -15,27 +16,44 @@ import { poseSection } from './consist.js';
 import { carLamps, setLamps } from './lamps.js';
 
 const C = { red: 0xb51d20, white: 0xe9e6da, yellow: 0xe9d773, gold: 0xe0a93a, wood: 0x9c5f2c, darkWood: 0x6b3d20, black: 0x1a1918, iron: 0x2a2928,
-  tyre: 0x4a443d, roof: 0xd9d8d2, board: 0x5e452c, brass: 0x8d7a4a, chrome: 0xc9ccd0, collector: 0xb84a2c, strip: 0x26272a, grey: 0xb9b9b4 };
+  tyre: 0x4a443d, roof: 0xd9d8d2, board: 0x5e452c, brass: 0x8d7a4a, chrome: 0xc9ccd0, collector: 0xb84a2c, strip: 0x26272a, grey: 0xb9b9b4, canvas: 0x8f7a55 };
 
 // ---- the cars. `length`: over the couplers; `body`: over the dashes (the trailer's end walls); heights over the rail.
 // The outlines are half an end's, [x, z] from the saloon's corner round to the middle of the dash.
 const MOTOR = { kind: 'motor', length: 10.82, body: 9.62, width: 2.13, wheelbase: 3.1, wheel: 0.865, floor: 0.77, eave: 2.67,
-  corner: 2.90, bumper: [0.65, 0.76], dash: 0.77, clerestory: { x: 0.58, z: 2.90, foot: 2.9 } };
+  corner: 2.90, bumper: [0.65, 0.76], dash: 0.77, crown: 0.34,
+  // (`cut`: its panes, from the car's middle)
+  clerestory: { x: 0.58, z: 2.90, foot: 2.9, cut: [[0.02, 0.5], [0.56, 0.83], [0.89, 1.5], [1.56, 1.83], [1.89, 2.5], [2.56, 2.86]] } };
+const mirrored = (half) => [...half.map(([a, b]) => [-b, -a]).reverse(), ...half];
 export const CARS = {
   349: { ...MOTOR, number: '349', year: 1915, length: 10.8, body: 9.6, height: 3.262, sill: 1.80, sillFoot: 1.73, top: 2.62, red: 1.22, skirt: 0.91,
     // (the windows of a side, z from its middle; the narrow ones by the doors)
     windows: [[-2.74, -2.18], [-2.05, -0.77], [-0.64, 0.64], [0.77, 2.05], [2.18, 2.74]], panels: [-1.12, 1.12], frame: C.wood, rise: 0.07,
     door: { to: 3.66, leaves: 1 }, facets: [[1.065, 2.90], [1.05, 3.66], [1.0, 4.42], [0.62, 4.76]], lamp: 'brass', sign: 'disc',
     text: 'ELEKTRICKÉ DRÁHY KRÁL. HLAV. MĚSTA PRAHY.' },
+  // (narrow and wide windows in turn, the narrow ones with a transom)
+  412: { ...MOTOR, number: '412', year: 1920, length: 10.8, body: 9.6, height: 3.24, sill: 1.74, sillFoot: 1.68, top: 2.59, eave: 2.64, red: 1.17, skirt: 0.81, crown: 0.30,
+    windows: [...mirrored([[0.29, 1.03], [1.15, 1.49], [1.62, 2.35], [2.48, 2.82]]).slice(0, 4), [-0.17, 0.17], [0.29, 1.03], [1.15, 1.49], [1.62, 2.35], [2.48, 2.82]], transom: 2.295,
+    panels: [-1.1, 1.1], frame: C.wood, rise: 0, doorRise: 0.05, endRise: 0.03, door: { to: 3.88, leaves: 2 }, facets: [[1.065, 2.90], [1.05, 3.88], [0.965, 4.53], [0.57, 4.765]],
+    line: [[1.05, 3.88], [1.03, 4.3], [0.99, 4.5], [0.9, 4.63], [0.76, 4.72], [0.55, 4.78], [0.28, 4.797], [0, 4.8]], lamp: 'chrome', sign: 'number', // (its disc at the front alone)
+    clerestory: { x: 0.58, z: 2.90, foot: 2.86, cut: [[0.03, 0.3], [0.36, 0.93], [0.99, 1.27], [1.33, 1.6], [1.66, 2.24], [2.3, 2.76]] },
+    text: 'ELEKTRICKÉ DRÁHY HLAV. MĚSTA PRAHY.' },
   2272: { ...MOTOR, number: '2272', year: 1931, height: 3.305, sill: 1.74, sillFoot: 1.69, top: 2.60, red: 1.15, skirt: 0.82,
     windows: [[-2.77, -1.806], [-1.617, -0.66], [-0.477, 0.477], [0.66, 1.617], [1.806, 2.77]], panels: [-1.71, 1.71], frame: null, rise: 0,
     door: { to: 4.05, leaves: 2 }, facets: [[1.065, 2.90], [1.05, 4.05], [1.0, 4.47], [0.62, 4.77]], lamp: 'chrome', sign: 'box',
     text: 'ELEKTRICKÉ DRÁHY HLAV. MĚSTA PRAHY.' },
+  // (a motor car's body, small: `end`: what is higher at its platforms; `line`: its dash's outline, half)
+  723: { kind: 'trailer', number: '723', year: 1920, length: 7.99, body: 6.99, width: 2.1, height: 2.93, wheelbase: 2.5, wheel: 0.6, floor: 0.68,
+    eave: 2.38, corner: 2.10, dash: 0.60, crown: 0.34, sill: 1.40, sillFoot: 1.34, top: 2.27, red: 1.0, skirt: 0.73, end: { sill: 1.56, sillFoot: 1.51, top: 2.34 },
+    windows: mirrored([[0.045, 0.975], [1.055, 1.965]]), panels: [-1.02, 1.02], frame: C.wood, rise: 0.07, door: { to: 2.98, leaves: 2 }, blind: 2.32,
+    facets: [[1.05, 2.10], [1.05, 2.98], [0.87, 3.31], [0.48, 3.465]], line: [[1.05, 2.98], [1.01, 3.14], [0.92, 3.275], [0.8, 3.37], [0.65, 3.43], [0.45, 3.475], [0, 3.495]],
+    clerestory: { x: 0.62, z: 1.93, foot: 2.68, cut: [[0.04, 0.35], [0.43, 0.95], [1.03, 1.56], [1.64, 1.87]] }, sign: 'red' },
   1419: { kind: 'trailer', number: '1419', year: 1933, length: 11.61, body: 10.41, width: 2.13, height: 2.935, wheelbase: 3.65, wheel: 0.58, floor: 0.39,
     eave: 2.50, corner: 3.879, sill: 1.485, sillFoot: 1.40, top: 2.39, red: 0.83, yellow: 0.74, skirt: 0.33, low: 0.16, arch: 0.49, doors: 1.04,
     windows: [[1.302, 2.452], [2.636, 3.786]], facets: [[1.065, 3.879], [0.77, 5.205]] },
 };
 export const IDS = Object.keys(CARS);
+const platforms = (c) => !!c.door; // (a body with an entrance platform at each end: every car but 1419, whose doors are in the middle)
 // coupled, the two Prague heads lie side by side: 0.9 m between the bodies of 2272 and 1419 on the photo of 2026-12-06
 // where the published lengths over the couplers would leave 1.2 m
 export const OVERLAP = 0.3;
@@ -129,10 +147,31 @@ function sheet(s, grid, up = new THREE.Vector3(0, 1, 0)) {
 // ---- the parts of an end, for z > 0, and of a side, x > 0
 // the dash's round outline, half: from the door's far post to the middle; the facets' corners lie on or inside it
 const dashLine = (c) => {
+  if (c.line) return c.line;
   const [, [x0, z0], [x1, z1], [x2, z2]] = c.facets, nose = c.body / 2;
   return [[x0, z0], [x1 + 0.03, z1 - 0.12], [x1 - 0.03, z1 + 0.08], [(x1 + x2) / 2 + 0.03, (z1 + z2) / 2 + 0.05], [x2, z2 + 0.015], [x2 / 2, nose - 0.012], [0, nose]];
 };
-function motorEnd(k, c) {
+// the sign on the roof of an end, in its middle: a round lamp, plain (349) or with a red spot (723), a disc with the
+// line's number (412), or a box with the number on two sides (2272)
+function roofSign(k, c) {
+  const s = k.body, z = c.body / 2, y = c.eave + 0.32; // (a disc straight on the roof, which is 0.13 m over the eave there)
+  if (c.sign === 'box') {
+    s.paint(C.black).box([-0.7, 3.03, z - 0.5], [0.33, 0.33, 0.33], 'y-');
+    k.mark('box', wall([-0.535, z - 0.334], [-0.865, z - 0.334]), 0, 0.33, 2.865, 3.195, 0.004); k.mark('box', wall([-0.866, z - 0.335], [-0.866, z - 0.665]), 0, 0.33, 2.865, 3.195, 0.004);
+    return;
+  }
+  s.paint(C.black).box([0, y - 0.18, z - 0.19], [0.26, 0.08, 0.16]).turned([0, y, z - 0.3], [0, 0, 1], [[0.13, 0], [0.19, 0.12], [0.19, 0.22]], 14, 2);
+  s.paint(c.sign === 'disc' ? C.black : C.chrome).ring([0, y, z - 0.08], [0, 0, 1], 0.19, c.sign === 'disc' ? 0.125 : 0.155, 14);
+  if (c.sign === 'number') {
+    s.paint(C.black).disc([0, y, z - 0.082], [0, 0, 1], 0.157, 14);
+    k.mark('box', wall([0.11, z - 0.08], [-0.11, z - 0.08]), 0, 0.22, y - 0.11, y + 0.11, 0.004);
+    return;
+  }
+  k.lamp('sign', [0, y, z - 0.081], c.sign === 'red' ? 0.157 : 0.127, c.sign === 'red' ? 0xf2c877 : 0xe8e6dc);
+  if (c.sign === 'red') k.lamp('tail', [0, y, z - 0.077], 0.05, 0xe03020);
+}
+function motorEnd(k, car) {
+  const c = { ...car, ...car.end }, motor = c.kind === 'motor';
   const s = k.body, door = wall(c.facets[0], c.facets[1]), other = wall(...[c.facets[1], c.facets[0]].map(([x, z]) => [-x, z]));
   const dash = round(dashLine(c)), F = round([...c.facets.slice(1)]);
   // the door: its leaves, each a pane over a red panel
@@ -143,29 +182,41 @@ function motorEnd(k, c) {
       const u = post + i * lw, m = n > 1 ? 0.1 : 0.09;
       rect(s.paint(C.white), w, u, u + lw, foot, c.sill, -0.02);
       const inside = { ...w, at: (a, h, d = 0) => w.at(a, h, d - 0.02) };
-      pane(k, inside, [u, u + lw, c.sill, c.eave], [u + m, u + lw - m, c.sill + 0.02, c.eave - 0.12], { rise: c.rise });
+      pane(k, inside, [u, u + lw, c.sill, c.eave], [u + m, u + lw - m, c.sill + 0.02, c.eave - 0.12], { rise: c.doorRise ?? c.rise });
       panel(s, inside, u + m - 0.03, u + lw - m + 0.03, foot + 0.06, c.sill - 0.09);
     }
     // the step under it and its slatted riser, the handrails
     const mid = w.at(w.l / 2, 0), sx = Math.sign(mid[0]);
-    s.paint(C.board).box([sx * 0.99, 0.37, mid[2]], [0.3, 0.04, w.l - 0.12]);
+    s.paint(motor ? C.board : C.black).box([sx * 0.99, 0.37, mid[2]], [0.3, 0.04, w.l - 0.12]);
     s.paint(C.iron).box([sx * 0.86, 0.57, mid[2]], [0.03, 0.38, w.l - 0.16]);
     for (const u of [0.035, w.l - 0.035]) s.paint(c.lamp === 'brass' ? C.brass : C.chrome).tube(w.at(u, 1.25, 0.05), w.at(u, 2.1, 0.05), 0.014, 0.014, 5);
   }
   // the platform's windows on their facets, between posts, and the dash under the sill
   for (let i = 0; i + 1 < F.length; i++) {
     const w = wall(F[i], F[i + 1]), p = 0.04;
-    pane(k, w, [0, w.l, c.sill, c.eave], [p, w.l - p, c.sill + 0.01, c.top + 0.01], { frame: C.wood, rise: c.rise && 0.05 });
+    pane(k, w, [0, w.l, c.sill, c.eave], [p, w.l - p, c.sill + 0.01, c.top + 0.01], { frame: C.wood, rise: c.endRise ?? (c.rise && 0.05) });
   }
   strip(s.paint(C.red), dash, c.dash, c.sillFoot);
   for (const h of [c.sillFoot - 0.045, c.sillFoot - 0.075]) strip(s.paint(C.gold), grown(dash, 0.004), h - 0.008, h + 0.008);
   const out = grown(dash, 0.035);
   strip(s.paint(C.white), out, c.sillFoot, c.sill); ledge(s, out, grown(dash, -0.16), c.sill); ledge(s, out, dash, c.sillFoot, false);
+  const z = c.body / 2, face = wall([0.7, z], [-0.7, z]);
+  if (c.sign !== 'number') roofSign(k, c);
+  if (!motor) {
+    // a trailer's dash goes down past the floor: the sockets on it, the coupler's frame under it, the number and the plate
+    ledge(s.paint(C.black), dash, grown(dash, -0.3), c.dash, false);
+    for (const x of [-0.75, 0.75]) s.paint(C.red).box([x, 1.32, z - 0.09], [0.14, 0.15, 0.14]);
+    for (const x of [-0.55, 0.55]) s.paint(C.iron).box([x, 0.47, z - 0.4], [0.07, 0.26, 0.07]);
+    s.box([0, 0.34, z - 0.4], [1.17, 0.06, 0.07]);
+    k.mark('number', face, 0.35, 1.05, 0.97, 1.335, 0.012); k.mark('plate', face, 0.42, 0.98, 1.34, 1.57, 0.07);
+    k.mark('plateBack', { l: 1.4, at: (u, h, d = 0) => face.at(1.4 - u, h, d) }, 0.42, 0.98, 1.34, 1.57, 0.068);
+    return;
+  }
   // the bumper beam
   const [b0, b1] = c.bumper, rim = grown(dash, 0.12);
   strip(s.paint(C.black), rim, b0, b1); ledge(s, rim, grown(dash, -0.02), b1); ledge(s, rim, grown(dash, -0.3), b0, false);
   // the headlight in the dash: its round housing, the lens a lamp
-  const z = c.body / 2, L = 1.14, metal = c.lamp === 'brass' ? C.brass : C.chrome;
+  const L = 1.14, metal = c.lamp === 'brass' ? C.brass : C.chrome;
   s.paint(C.red).turned([0, L, z - 0.03], [0, 0, 1], [[0.215, 0], [0.205, 0.06]], 16, 1);
   s.paint(metal).turned([0, L, z + 0.03], [0, 0, 1], [[0.185, 0], [0.178, 0.05], [0.15, 0.11]], 16, 0);
   s.ring([0, L, z + 0.14], [0, 0, 1], 0.15, 0.125, 16);
@@ -177,16 +228,6 @@ function motorEnd(k, c) {
   for (const x of [-0.62, 0.62]) s.paint(C.iron).box([x, 0.4, z - 0.12], [0.05, 0.55, 0.05]);
   s.paint(C.black).box([0, 0.2, z - 0.04], [1.96, 0.07, 0.035]).box([0, 0.12, z + 0.1], [1.96, 0.07, 0.035]);
   for (const x of [-0.62, 0.62]) s.box([x, 0.16, z], [0.04, 0.035, 0.3]);
-  // the sign on the roof: a round lamp (349) or a box with the line's number on two sides (2272)
-  if (c.sign === 'disc') {
-    const y = 2.99, x = 0; // (in the middle, straight on the roof, which is 2.80 m high there)
-    s.paint(C.black).box([x, 2.81, z - 0.19], [0.26, 0.08, 0.16]).turned([x, y, z - 0.3], [0, 0, 1], [[0.13, 0], [0.19, 0.12], [0.19, 0.22]], 14, 2).ring([x, y, z - 0.08], [0, 0, 1], 0.19, 0.125, 14);
-    k.lamp('sign', [x, y, z - 0.081], 0.127, 0xe8e6dc);
-  } else {
-    s.paint(C.black).box([-0.7, 3.03, z - 0.5], [0.33, 0.33, 0.33], 'y-');
-    k.mark('box', wall([-0.535, z - 0.334], [-0.865, z - 0.334]), 0, 0.33, 2.865, 3.195, 0.004); k.mark('box', wall([-0.866, z - 0.335], [-0.866, z - 0.665]), 0, 0.33, 2.865, 3.195, 0.004);
-  }
-  const face = wall([0.7, z], [-0.7, z]);
   k.mark('number', face, 0.35, 1.05, 1.29, 1.655, 0.012); k.mark('plate', face, 0.42, 0.98, 1.64, 1.87, 0.07);
   k.mark('plateBack', { l: 1.4, at: (u, h, d = 0) => face.at(1.4 - u, h, d) }, 0.42, 0.98, 1.64, 1.87, 0.068);
   // the round side lamp at the saloon's corner
@@ -198,6 +239,7 @@ function motorSide(k, c) {
   c.windows.forEach(([a, b], i) => {
     const lo = i ? (c.windows[i - 1][1] + a) / 2 : -zc, hi = i + 1 < c.windows.length ? (b + c.windows[i + 1][0]) / 2 : zc;
     pane(k, w, [U(hi), U(lo), c.sill, c.eave], [U(b), U(a), c.sill, c.top], { frame: c.frame, rise: c.rise });
+    if (c.transom && b - a < 0.4) rect(s.paint(c.frame), w, U(b) + 0.045, U(a) - 0.045, c.transom, c.transom + 0.045, -0.018);
   });
   // the sill, the red panels on black, the yellow band, the sole bar
   rect(s.paint(C.white), w, 0, w.l, c.sillFoot, c.sill, 0.025);
@@ -209,8 +251,9 @@ function motorSide(k, c) {
   rect(s.paint(C.black), w, 0.05, w.l - 0.05, c.red - 0.035, c.red - 0.028, 0.004); rect(s, w, 0.05, w.l - 0.05, c.skirt + 0.028, c.skirt + 0.035, 0.004);
   rect(s, w, 0, w.l, c.floor - 0.03, c.skirt, -0.04);
   const m = zc, h = (c.red + c.sillFoot) / 2, P = (c.panels[1] + zc) / 2;
-  k.mark('text', w, m - 1.55, m + 1.55, c.skirt + 0.05, c.red - 0.045, 0.008); k.mark('crest', w, m - 0.13, m + 0.13, h - 0.15, h + 0.15, 0.012);
+  if (c.text) k.mark('text', w, m - 1.55, m + 1.55, c.skirt + 0.05, c.red - 0.045, 0.008); k.mark('crest', w, m - 0.13, m + 0.13, h - 0.15, h + 0.15, 0.012);
   for (const z of [-P, P]) k.mark('small', w, U(z) - 0.21, U(z) + 0.21, h - 0.09, h + 0.09, 0.01);
+  if (c.blind) s.paint(C.canvas).tube([x + 0.05, c.blind, -zc + 0.1], [x + 0.05, c.blind, zc - 0.1], 0.04, 0.04, 6); // (the rolled sun blind)
 }
 // the roof over an outline [x, z] (half an end's, the side's corner added): up from the eave to the ridge, drawn in to
 // `ridge` m from the car's middle; both sides of the end
@@ -224,11 +267,11 @@ function roof(s, half, eave, rise, ridge, steps = [0, 0.18, 0.4, 0.68, 1]) {
 }
 function clerestory(k, c) {
   const { x, z, foot } = c.clerestory, s = k.body, edge = c.height - 0.05, over = 0.165;
-  // (half: z from 0) its long and short panes in turn, as 349's; the end wall
+  // (half: z from 0) its panes; the end wall
   for (const w of [wall([x, 0], [x, z]), wall([-x, z], [-x, 0])]) {
-    const cut = [0.02, 0.5, 0.56, 0.83, 0.89, 1.5, 1.56, 1.83, 1.89, 2.5, 2.56, 2.86], out = w.at(0, 0)[0] > 0;
+    const out = w.at(0, 0)[0] > 0;
     rect(s.paint(C.white), w, 0, w.l, foot, edge - 0.17); rect(s, w, 0, w.l, edge - 0.17, edge, -0.012);
-    for (let i = 0; i < cut.length; i += 2) { const u = out ? [w.l - cut[i + 1], w.l - cut[i]] : [cut[i], cut[i + 1]]; rect(k.glass, w, ...u, edge - 0.145, edge - 0.035, -0.006); }
+    for (const [a, b] of c.clerestory.cut) { const u = out ? [w.l - b, w.l - a] : [a, b]; rect(k.glass, w, ...u, edge - 0.145, edge - 0.035, -0.006); }
   }
   rect(s.paint(C.white), wall([x, z], [-x, z]), 0, 2 * x, foot, edge);
   // the flat top, a little higher along its middle, past the walls all round
@@ -317,6 +360,16 @@ function trailerEnd(k, c) {
   s.paint(C.white);
   for (const v of [3.78, 2.2]) s.turned([0, 2.86, v], [0, 1, 0], v > 3 ? [[0.16, 0], [0.16, 0.18]] : [[0.05, 0], [0.12, 0.1], [0.1, 0.17]], 8, 1);
 }
+// 723's: a leaf spring over each box, the guard boards along the rails, the frame (half: z from 0)
+function smallGear(s, c) {
+  const z = c.wheelbase / 2;
+  axle(s, c, z, 0.2);
+  for (const x of [-0.93, 0.93]) {
+    s.paint(C.iron).box([x, 0.5, z], [0.08, 0.034, 1.1]).box([x, 0.465, z], [0.08, 0.034, 0.7]).box([x * 0.98, 0.56, 0.45], [0.05, 0.2, 0.05]);
+    s.paint(C.black).box([x * 1.04, 0.13, 0.95], [0.045, 0.16, 1.9], 'z-');
+  }
+  s.box([0, c.floor - 0.1, 1.5], [1.9, 0.12, 3.0], 'z-').box([0, 0.34, 0.4], [1.1, 0.14, 0.8], 'z-');
+}
 function trailerGear(s, c) {
   axle(s, c, c.wheelbase / 2, 0.2);
   for (const x of [-0.93, 0.93]) s.paint(C.black).box([x, 0.12, c.wheelbase / 2 + 0.1], [0.045, 0.11, 1.25]).box([x, 0.46, c.wheelbase / 2], [0.07, 0.05, 0.8]);
@@ -389,16 +442,20 @@ function markShape(list) {
 
 function buildNear(id) {
   const c = CARS[id], car = new Kit(), side = new Kit(), end = new Kit(), once = new Kit();
-  if (c.kind === 'motor') {
-    motorSide(side, c); motorEnd(end, c); motorGear(end.body, c); clerestory(end, c);
+  if (platforms(c)) {
+    motorSide(side, c); motorEnd(end, c); (c.kind === 'motor' ? motorGear : smallGear)(end.body, c); clerestory(end, c);
     const dash = dashLine(c), tip = grown(round(dash), 0.1).slice(1, dash.length);
-    roof(end.body, [[c.width / 2 + 0.07, c.corner], [c.width / 2 + 0.06, dash[0][1]], ...tip], c.eave, 0.34, c.corner - 0.3);
+    roof(end.body, [[c.width / 2 + 0.07, c.corner], [c.width / 2 + 0.06, dash[0][1]], ...tip], c.eave, c.crown, c.corner - 0.3);
+  }
+  if (c.kind === 'motor') {
     // on the roof once: the collector's base on its two beams, the box of the new electrics at one end
     const s = once.body, h = c.height;
     s.paint(C.white).box([0, h + 0.05, 0], [1.0, 0.07, 0.14]); for (const x of [-0.42, 0.42]) s.paint(C.strip).box([x, h + 0.12, 0], [0.09, 0.07, 1.95]);
     s.paint(C.collector).box([0, h + 0.17, 0.35], [0.95, 0.06, 0.07]).box([0, h + 0.17, -0.35], [0.95, 0.06, 0.07]);
-    s.paint(C.white).box([0.1, 3.1, -3.4], [0.62, 0.32, 0.5]).box([0.1, 3.03, -3.8], [0.4, 0.14, 0.26]);
-  } else {
+    if (c.sign === 'number') roofSign(once, c);
+    const lift = c.eave + c.crown - 3.01;
+    s.paint(C.white).box([0.1, 3.1 + lift, -3.4], [0.62, 0.32, 0.5]).box([0.1, 3.03 + lift, -3.8], [0.4, 0.14, 0.26]);
+  } else if (!platforms(c)) {
     trailerSide(side, c); trailerEnd(end, c); trailerGear(end.body, c);
     const o = c.width / 2 + 0.05;
     roof(end.body, [[o, c.corner], [0.975, 4.6], [0.84, 5.2], [0.7, 5.29], [0, 5.32]], c.eave, c.height - c.eave - 0.06, c.corner + 0.1, [0, 0.12, 0.3, 0.55, 0.8, 1]);
@@ -409,11 +466,11 @@ function buildNear(id) {
 }
 // far off: the outline with its bands of colour, the windows as dark panels between the posts, no wheels' detail
 function buildFar(id) {
-  const c = CARS[id], s = new Solid(), motor = c.kind === 'motor', x = c.width / 2, k = new Kit();
+  const c = CARS[id], s = new Solid(), motor = platforms(c), x = c.width / 2, k = new Kit();
   const half = c.facets, line = round(half), yellow = motor ? c.red : c.yellow, glass = 0x23282b;
   for (let i = 0; i + 1 < line.length; i++) {
     const w = wall(line[i], line[i + 1]), door = motor && (i === 0 || i === line.length - 2);
-    rect(k.body.paint(motor || i === 1 ? C.red : C.yellow), w, 0, w.l, motor ? c.floor : c.skirt, yellow);
+    rect(k.body.paint(motor || i === 1 ? C.red : C.yellow), w, 0, w.l, motor ? c.dash : c.skirt, yellow);
     rect(k.body.paint(C.red), w, 0, w.l, yellow, c.sillFoot); rect(k.body.paint(C.white), w, 0, w.l, c.sillFoot, c.eave + 0.06);
     if (door) rect(k.body.paint(C.white), w, 0, 0.12, yellow, c.sillFoot, 0.01);
     rect(k.body.paint(glass), w, 0.09, w.l - 0.09, c.sill, c.top, 0.012);
@@ -422,15 +479,15 @@ function buildFar(id) {
   rect(side.body.paint(C.yellow), w, 0, w.l, c.skirt, yellow); rect(side.body.paint(C.red), w, 0, w.l, yellow, c.sillFoot); rect(side.body.paint(C.white), w, 0, w.l, c.sillFoot, c.eave + 0.06);
   for (const [a, b] of motor ? c.windows : [...c.windows, ...c.windows.map(([p, q]) => [-q, -p]), [-0.95, -0.1], [0.1, 0.95]]) rect(side.body.paint(glass), w, U(b), U(a), c.sill, c.top, 0.012);
   if (!motor) rect(side.body.paint(C.white), w, U(c.doors), U(-c.doors), c.floor, c.sillFoot, 0.01);
-  const o = x + 0.06, tip = c.body / 2 + 0.1;
+  const o = x + 0.06, tip = c.body / 2 + 0.1; // (the roof's end)
   sheet(k.body.paint(C.roof), [0, 0.35, 1].map((t) => round([[o, 0], [o, c.corner], [half[half.length - 1][0] + 0.12, tip - 0.1], [0, tip]]).map(([a, z]) => {
-    const r = Math.min(z, c.corner); return [a * (1 - t), c.eave + 0.06 + (motor ? 0.34 : c.height - c.eave - 0.06) * (1 - (1 - t) ** 2), r + (z - r) * (1 - t)]; })));
+    const r = Math.min(z, c.corner); return [a * (1 - t), c.eave + 0.06 + (motor ? c.crown : c.height - c.eave - 0.06) * (1 - (1 - t) ** 2), r + (z - r) * (1 - t)]; })));
   if (motor) {
-    const b = k.body;
-    b.paint(C.roof).box([0, (2.9 + c.height) / 2, 1.5], [1.44, c.height - 2.9, 3.0], 'z-y-');
-    b.paint(C.black).box([0, 0.5, 4.2], [1.3, 0.5, 1.0], 'z-y+');
+    const b = k.body, { x: X, z, foot } = c.clerestory;
+    b.paint(C.roof).box([0, (foot + c.height) / 2, z / 2 + 0.05], [2 * X + 0.28, c.height - foot, z + 0.1], 'z-y-');
+    if (c.kind === 'motor') b.paint(C.black).box([0, 0.5, 4.2], [1.3, 0.5, 1.0], 'z-y+');
   }
-  k.body.paint(C.black).box([0, 0.45, 1.5], [1.7, motor ? 0.65 : 0.4, 3.0], 'z-y+');
+  k.body.paint(C.black).box([0, 0.45, c.corner > 2.5 ? 1.5 : 0.95], [1.7, motor ? 0.65 : 0.4, c.corner > 2.5 ? 3.0 : 1.9], 'z-y+');
   const car = new Kit(); add(car, k); add(car, side);
   s.pos = car.body.pos; s.nor = car.body.nor; s.col = car.body.col; s.idx = car.body.idx;
   return s.geometry(`historic:${id}/far`);

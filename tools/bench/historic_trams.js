@@ -10,7 +10,8 @@ import { TrackGraph } from '/src/trackGraph.js';
 
 const WIRE = 5.34;
 export const SHEETS = { 349: { ids: ['349'], title: 'motor car 349 (1915)' }, 2272: { ids: ['2272'], title: 'motor car 2272 (1931)' },
-  1419: { ids: ['1419'], title: 'trailer 1419 (1933)' }, pair: { ids: ['2272', '1419'], title: '2272 with trailer 1419, coupled' } };
+  1419: { ids: ['1419'], title: 'trailer 1419 (1933)' }, 412: { ids: ['412'], title: 'motor car 412 (1920)' }, 723: { ids: ['723'], title: 'trailer 723 (1920)' },
+  pair412: { ids: ['412', '723'], title: '412 with trailer 723, coupled' }, pair: { ids: ['2272', '1419'], title: '2272 with trailer 1419, coupled' } };
 let renderer = null;
 const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 400);
 const look = (from, to, fov) => { camera.position.set(...from); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...to); };
@@ -36,8 +37,10 @@ function stand(ids, night) {
   cars.forEach((car, k) => H.poseCar(car, { wire: WIRE, head: k ? 0 : 1, tail: k === cars.length - 1 ? -1 : 0, lit: night }));
   return cars;
 }
+// (a set's middle, its first car's at 0)
+const middle = (ids) => (H.TYPES[ids[0]].length - ids.reduce((t, id) => t + H.TYPES[id].length, 0) + H.OVERLAP * (ids.length - 1)) / 2;
 export function sheet(name, w = 640, h = 420) {
-  const { ids, title } = SHEETS[name], pair = ids.length > 1, mid = pair ? -5.6 : 0, k = pair ? 1.9 : 1;
+  const { ids, title } = SHEETS[name], pair = ids.length > 1, mid = middle(ids), k = pair ? 1.9 : 1;
   init(w, h);
   const day = scene(false), night = scene(true), a = stand(ids, false), b = stand(ids, true);
   day.add(...a); night.add(...b);
@@ -180,11 +183,11 @@ export async function through(ids, edges, step = 0.5) {
 // The switch's show (src/historicShow.js) on the city's own graph, heights and stops, with no page round it: one run of
 // the pair in steps of 0.1 s. Where 349's front stands against its stop, the calls served, the run's time, the largest
 // speed, the least gap between the pair and 349, the draws, and the triangles near and far.
-export async function show() {
+export async function show(ids) {
   const { HistoricShow, STAND, RUN } = await import('/src/historicShow.js'), get = async (n) => (await fetch(`/data/city.${n}.json`)).json();
   const [file, heights, placement] = await Promise.all(['graph', 'heights', 'placement'].map(get));
   const cam = new THREE.PerspectiveCamera(60, 1.6, 0.3, 1500), sc = new THREE.Scene(), tracks = heights.z.map((z, e) => ({ e, zs: z?.map((v) => v / 1000) }));
-  const make = () => new HistoricShow({ scene: sc, camera: cam, renderer: { domElement: { height: 800 }, getPixelRatio: () => 1 }, graph: new TrackGraph(file), tracks, step: heights.step, stops: placement.stops });
+  const make = () => new HistoricShow({ scene: sc, camera: cam, renderer: { domElement: { height: 800 }, getPixelRatio: () => 1 }, graph: new TrackGraph(file), tracks, step: heights.step, stops: placement.stops, ids });
   const s = await make().make(), served = [], T = s.track, out = { calls: s.calls.length, stops: RUN.stops.length, vMax: 0, gap: Infinity, time: 0, z: 0 };
   let wait = 0;
   for (; out.time < 600; out.time += 0.1) {
@@ -192,8 +195,8 @@ export async function show() {
     if (s.s < was) break; // (round again)
     if (s.wait > 0 && wait <= 0) served.push(s.s);
     wait = s.wait; out.vMax = Math.max(out.vMax, s.v);
-    const poses = s._place(RUN.ids, s.running, T, s.s);
-    for (const [k, car] of s.running.entries()) { out.gap = Math.min(out.gap, Math.hypot(car.position.x - s.standing[0].position.x, car.position.z - s.standing[0].position.z)); out.z = Math.max(out.z, Math.abs(car.position.y - T.at(poses[k].front - H.TYPES[RUN.ids[k]].length / 2)[2])); }
+    const poses = s._place(s.ids, s.running, T, s.s);
+    for (const [k, car] of s.running.entries()) { out.gap = Math.min(out.gap, Math.hypot(car.position.x - s.standing[0].position.x, car.position.z - s.standing[0].position.z)); out.z = Math.max(out.z, Math.abs(car.position.y - T.at(poses[k].front - H.TYPES[s.ids[k]].length / 2)[2])); }
   }
   out.off = served.map((x, i) => x - s.calls[i]);
   const stop = placement.stops.find((x) => x.id === STAND.stop), front = s.at349.at(s.at349.s(stop.point[1])), c = s.standing[0].position, m = H.TYPES[STAND.id].length / 2;
@@ -221,6 +224,6 @@ export async function viewer() {
   for (const o of [pick, night, far]) o.onchange = make; make();
   renderer.domElement.onpointermove = (e) => { if (e.buttons) { az -= e.movementX / 200; el = Math.max(-0.05, Math.min(1.5, el + e.movementY / 200)); } };
   renderer.domElement.onwheel = (e) => { d = Math.max(3, Math.min(150, d * (e.deltaY > 0 ? 1.1 : 0.9))); };
-  const mid = () => (cars.length > 1 ? -5.6 : 0);
+  const mid = () => (SHEETS[pick.value] ? middle(SHEETS[pick.value].ids) : 0);
   (function frame() { requestAnimationFrame(frame); look([d * Math.sin(az) * Math.cos(el), 1.8 + d * Math.sin(el), mid() + d * Math.cos(az) * Math.cos(el)], [0, 1.8, mid()], 40); renderer.render(s, camera); note.textContent = `${renderer.info.render.calls} calls, ${renderer.info.render.triangles} triangles`; })();
 }

@@ -1,8 +1,8 @@
 # Prague's historic two-axle trams
 
 Five cars on the maintainer's photos of November and December 2026 (#1519): the motor cars 349, 412 and 2272 and the
-trailers 723 and 1419. The motor cars 349 and 2272 and the trailer 1419 are built in code as light exterior models
-(`src/historicTrams.js`, drawn alone by `tools/historic_trams.py`). None is driveable.
+trailers 723 and 1419. All five are built in code as light exterior models (`src/historicTrams.js`, drawn alone by
+`tools/historic_trams.py`). None is driveable.
 
 The photos stay with the maintainer. No pixel of one is in the repository, `raw/` or on GitHub. The models' areas of
 colour, their lettering in a general serif face and the plain shield where the city's arms are were drawn anew. Christmas
@@ -26,8 +26,8 @@ places. The game does not load them. [museum-trams](museum-trams/README.md) list
 | [866], Electric Company, June 1915 | outline sketches "348–358" | wheelbase 3,600, height 3,270 |
 | [39695], Ringhoffer, 10 June 1928, 1:10 | the series of 2272 | 10,820, body 9,620, wheelbase 3,100, width 2,130, height 3,305.5, the same clerestory; the box with the line's number stands at the side of the roof |
 | [74116], Ringhoffer-Tatra, 1:50 | trailers 1420–1480, the batch after 1419's | 11,610, body 10,410, wheelbase 3,650, width 2,130, height 2,935, end wall 1,540 wide, windows 1,150, mass 6,950 kg |
-| [1124], Electric Company, March 1922, 1:10 | "359–418", the series of 412 as built | 10,800, body 9,600 |
-| [977], Electric Company, January 1918, 1:10 | trailers 623–692 and, added in red, 708–767: the series of 723 | 7,990, body 6,990, wheelbase 2,500, axle 300 high (a wheel of 600) |
+| [1124], Electric Company, March 1922, 1:10 | "359–418", the series of 412 as built | 10,800, body 9,600, height 3,240 |
+| [977], Electric Company, January 1918, 1:10 | trailers 623–692 and, added in red, 708–767: the series of 723 | 7,990, body 6,990, width 2,100, height 2,930, wheelbase 2,500, axle 300 high (a wheel of 600) |
 | [1395], Electric Company, 20 November 1929 | every motor car of the time with its main dimensions | 348–358, 359–498 and 2001–2050 with 3,600; from 359 on with the note "the wheelbase is being reduced to 3100" |
 
 [24360a]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=147844016
@@ -50,12 +50,24 @@ Metres, heights over the rail. `tools/test_historic_trams.py` holds the module's
 | `349.height` | `3.262` | its own series | [24360a] |
 | `349.wheelbase` | `3.1` | **read from the photo**: built with 3.6, shortened since (below) | photo of 2026-12-19, [24360a] |
 | `349.wheel` | `0.865` | 205, a diameter | [205] |
+| `412.length` | `10.8` | its series as built | [1124] |
+| `412.body` | `9.6` | its series as built; the photo fits it | [1124] |
+| `412.width` | `2.13` | 349's and 2272's series, before and after it | [24360a], [39695] |
+| `412.height` | `3.24` | its series as built | [1124] |
+| `412.wheelbase` | `3.1` | **read from the photo**: built with 3.6, which was "being reduced to 3100" in 1929 | photo of 2026-12-06, [1395] |
+| `412.wheel` | `0.865` | 205, once Prague's 430 of the next batch, a diameter | [205] |
 | `2272.length` | `10.82` | its own series | [39695], [2238] |
 | `2272.body` | `9.62` | its own series | [39695], [2051] |
 | `2272.width` | `2.13` | its own series | [39695], [2238] |
 | `2272.height` | `3.305` | its own series, 3.3055 | [39695], [2238] |
 | `2272.wheelbase` | `3.1` | its own series | [39695], [2238] |
 | `2272.wheel` | `0.865` | 2238 and 2051 | [2238], [2051] |
+| `723.length` | `7.99` | its own series | [977] |
+| `723.body` | `6.99` | its own series | [977] |
+| `723.width` | `2.1` | its own series | [977] |
+| `723.height` | `2.93` | its own series | [977] |
+| `723.wheelbase` | `2.5` | its own series | [977] |
+| `723.wheel` | `0.6` | its own series, twice the axle's height | [977] |
 | `1419.length` | `11.61` | over the couplers, the next batch and 1404 of its own | [74116], [1404] |
 | `1419.body` | `10.41` | the same | [74116], [1404] |
 | `1419.width` | `2.13` | the same | [74116], [1404] |
@@ -79,12 +91,21 @@ published figures check it:
 | 2272 | wheelbase 3.10 | body 9.6–9.7 m, eave 2.69 m | body 9.62 (2051) |
 | 1419 | body 10.41 | wheelbase 3.6–3.7 m, axle 0.30 m high, door sill 0.41 m | wheelbase 3.65, wheel 0.58, floor about 0.39 m |
 | 349 | body 9.62 | **wheelbase 3.1–3.2 m**, roof 3.23 m at the clerestory's edge | 3.6 (1905–09 and 1923 cars), height 3.26 |
+| 412 | body 9.6 | **wheelbase 3.0–3.17 m**, window frames 0.87 m high | 3.6 as built, 3.1 after |
+| 723 | body 6.99 | axles 1.27 m either side of the middle | wheelbase 2.5 |
 
 - **349's wheelbase.** On the photo it is a third of the length over the dashes, as 2272's is. With 3.6 m between the axles
   the body would be 11 m long. The series was built with 3.6 m ([24360a]), and Prague shortened its cars of 3.6 m to 3.1 m: the
   list of 1929 says so of 359 to 498 and 2001 to 2050 ([1395]), though not yet of 348 to 358. No source read says when 349 was.
   The model follows the photo.
-- **The coupled pair.** On the photo of 2026-12-06 the bodies of 2272 and 1419 stand 0.9 m apart. The published lengths
+- **412 and 723** have no photo square on. The cameras of two photos at an angle were fitted to the drawings' posts
+  (2.3 and 3 px off on average).
+- **412's body is not its first.** A locomotive hit the car in 1944. [DPP's museum](https://muzeum.dpp.cz/cz/historicky-provoz/historicka-linka-41)
+  says that the repaired car had a body built like the 2000 series'. An [enthusiasts' page](https://tram.rusign.com/cz/histor-c.htm)
+  of about 2001 has the first body destroyed, a "somewhat atypical" new one in 1946, and another being built for the overhaul of
+  1998 to 2000. The photos of 2026 show nine windows a side, narrow and wide in turn, where the drawing of its own series as
+  built has them ([1124]). 2272's series has five equal ones ([39695]). The model follows the photos and that drawing.
+- **The coupled pairs.** On the photo of 2026-12-06 the bodies of 2272 and 1419 stand 0.9 m apart. The published lengths
   over the couplers would leave 1.2 m. Coupled Prague heads lie side by side, so the model lets them overlap by 0.3 m.
   Where the drawbars turn (0.75 m behind the coupler's face) is an estimate.
 - 1419's windows, corners and end wall are the drawing's ([74116]). Read off the photos alone: the motor cars' windows, doors
@@ -103,17 +124,14 @@ its number, which also gives the works numbers and motors).
 | Motors | 2 × TM 60 since 1954 | 2 × TM 60 since 1933 | 2 × TM 60 | – | – |
 | Mass empty | 12.0 or 12.7 t (351) | 12.0 t (205, 2051) | 12.0 t (2238, 2051) | 4.4 t (series) | 6.7 t (1404), 7.6 t (series) |
 | Seats | 24 (351) | 24 | 24 (2238) | 18 (series) | 32 (1404) |
-| Body | five windows a side, closed platforms with one-leaf doors, clerestory | as the 2000s, two-leaf doors, clerestory | five equal windows, two-leaf doors, clerestory | small, two glazed platforms | riveted steel, plain rounded roof, four-leaf entrance in the middle |
+| Body | five windows a side, closed platforms with one-leaf doors, clerestory | nine windows a side, narrow and wide in turn, two-leaf doors, clerestory | five equal windows, two-leaf doors, clerestory | small, four windows a side, two glazed platforms with two-leaf doors, clerestory | riveted steel, plain rounded roof, four-leaf entrance in the middle |
 | Collector today | pantograph | pantograph | pantograph | – | – |
-| History | plough 4022, 4212 from 1963, line 91 since 1993 | plough 4037, 4225 after 1965, back since 2000 | withdrawn 1973, back since 2009 | museum since 1997 | museum since 2002 |
-
-**412 and 723 are studied, not modelled.** After hitting a locomotive in 1944, 412 got a body like the 2000 series
-([DPP's museum](https://muzeum.dpp.cz/cz/historicky-provoz/historicka-linka-41)). Its wheelbase was 3.6 m as built and was to be
-shortened to 3.1 m ([1124], [1395]). For 723 every main dimension is on its series' drawing ([977]), so both can be built. The trailer 1207 of another series is not a stand-in.
+| History | plough 4022, 4212 from 1963, line 91 since 1993 | crash in 1944, plough 4037, 4225 after 1965, back since 2000 with a new body | withdrawn 1973, back since 2009 | museum since 1997 | museum since 2002 |
 
 **Livery.** Red dashes and panels on black, lined in gold, off-white posts, doors and window band, a cream-yellow lower
 band with "ELEKTRICKÉ DRÁHY (KRÁL.) HLAV. MĚSTA PRAHY." on the motor cars, a white roof, black running gear. 349 has brown
-window frames and a brass headlight, 2272 white posts and a chrome one. No source read names the livery of these cars; the
+window frames and a brass headlight, 412 and 723 frames of light wood, 2272 white posts. 412 and 2272 have a chrome
+headlight, 723 none: a lamp with a red spot stands on its roof. No source read names the livery of these cars; the
 colours are read off the photos by eye.
 
 ### Which photo shows what
@@ -123,8 +141,8 @@ Each is cited as the maintainer's photo of its date.
 | Car | Photos | Shown | Not shown |
 |---|---|---|---|
 | 349 | 2026-11-21, one, on line 42 near Královský letohrádek; 2026-12-19, 23 in the loop at Radošovická on a special run | one side square on, both ends, the open door, the running gear, the panels without a banner (November) | the roof from above, the underside |
-| 412 | 2026-12-06, eight at Královský letohrádek, line 42 | front, three-quarter, running gear | the roof, the far side |
-| 723 | 2026-12-06, three behind 412 | side at an angle, rear | square on, the roof, the running gear |
+| 412 | 2026-12-06, eight at Královský letohrádek, line 42 | front, three-quarter, one side at an angle, running gear, the disc with the line's number at the front only | square on, the roof from above, the far side |
+| 723 | 2026-12-06, three behind 412 | side at an angle, rear | square on, the roof from above, the front end, most of the running gear (drawn simply) |
 | 2272 | 2026-12-06, fourteen in the loop at Malovanka, line 42 | one side, roof and front from above, an open platform | the front without decorations, the clerestory's side (a banner covers it: 349's panes are used) |
 | 1419 | 2026-12-06, fourteen behind 2272 | one side square on, rear, roof, the coupling | the front end free, the underside |
 
@@ -151,6 +169,8 @@ cars and are bogie cars: types for the other trams' models, not for this module.
 | | Near: triangles, draw calls | Far (under 12 px a metre) | Shapes made in |
 |---|---|---|---|
 | 349 | 5,210 in 5 | 240 in 1 | 1.5 ms |
+| 412 | 5,294 in 5 | 256 in 1 | not timed yet |
+| 723 | 4,004 in 5 | 220 in 1 | not timed yet |
 | 2272 | 4,242 in 5 | 240 in 1 | 1.1 ms |
 | 1419 | 2,180 in 5 | 144 in 1 | 0.8 ms |
 
@@ -161,9 +181,10 @@ cars and are bogie cars: types for the other trams' models, not for this module.
   What the flanges take up shows as the pose's angle of attack.
 - **Coupled.** `hangUnits` hangs each car on the drawbars of the one ahead, as `src/consist.js` does for two T3s, for cars
   that are not alike. Through the five tightest curves of the city's graph (19.3 to 19.8 m of
-  radius) the bodies of 2272 and 1419 stay 0.55 m apart at least, and a drawbar turns up to 46° against its car as the
-  pair enters or leaves a curve.
-- **In the city**, behind `?historic=1` (`src/historicShow.js`): all three cars near add 15 draw calls and 11,632 triangles
+  radius) the bodies of 2272 and 1419 stay 0.55 m apart at least, those of 412 and 723 0.60 m, and a drawbar turns up to
+  46° against its car as a pair enters or leaves a curve.
+- **In the city**, behind `?historic=1` (`src/historicShow.js`): 349 stands by the track, 2272 with 1419 runs past it, or 412
+  with 723 on `&historicRun=412`. 349, 2272 and 1419 near add 15 draw calls and 11,632 triangles
   (211 to 226 calls, 543,791 to 555,423 triangles at Královský letohrádek), from afar 3 calls and 636 triangles. They are made
   one a turn of the page's loop. Posing them takes 0.2 ms a frame (41 ms over 226 frames).
 - **By night** the saloon's windows and the signs light up. The game has no night: only the tool's sheets and
@@ -171,7 +192,8 @@ cars and are bogie cars: types for the other trams' models, not for this module.
 
 ## What a nostalgic line in the city game would still need
 
-Not built. Estimates are of work, in sessions of an agent, with what was found in the code.
+Not built. **Decided by the maintainer on 2026-12-24:** line 42 is to run on its real days and times, after the modern trams'
+types (#1520), and 2272 is to be the first of these cars one can drive. Estimates are of work, in sessions of an agent, with what was found in the code.
 
 | Step | What is there | What is missing | Size |
 |---|---|---|---|

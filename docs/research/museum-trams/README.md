@@ -16,8 +16,8 @@ the one exception is the T4D (00613), which ČKD made for East Germany.
 | **Brno** | **1** |
 | Vienna 2, Vienna–Baden 1, Copenhagen 3, Düsseldorf 1, Paris 1, a metre-gauge line 1 | 9 |
 
-Prague's 349, 2272 and 1419 are not among them: they are the game's own models, with a finer build
-([historic-trams.md](../historic-trams.md)).
+Prague's 349, 412, 2272, 723 and 1419 are not among them: they are the game's own models, with a finer build
+([historic-trams.md](../historic-trams.md)). The series of 412 and 723 are here as their drawings show them.
 
 - `cars.js`: each car's figures. `models.js`: what builds a car from them, on the game's `src/solids.js`.
 - To see them: `python -P -E tools/historic_trams.py --serve`, then the list at the top left.
@@ -94,8 +94,8 @@ Doors on the left of the cars of 1936 and 1937 are no mistake: traffic kept left
 | `praha-855-1134` Trailers 855–1134 | 1925–1928 | [00803](https://sbirkytmb.museion.cz/?kolekce=150533260&id=150186684) | steel body, doors at the ends. In service to 1973 |
 | `praha-1135-1219` Trailers 1135–1219 | 1929–1931 | [00850](https://sbirkytmb.museion.cz/?kolekce=150533260&id=150191484) | steel body, wide doors at the ends, by Ringhoffer and by the Kolín works. In service to 1973 |
 
-Of the historic cars that run today, **723** belongs to a series that is here. 412 runs with another body than its series was built with
-(rebuilt after a crash in 1944), so its shape needs photos of today's car, not 00141.
+Of the historic cars that run today, **723** and 412 belong to series that are here. 412 has had new bodies since a
+crash in 1944, but today's windows stand as on 00141.
 
 ## Prague: works, goods and post cars
 

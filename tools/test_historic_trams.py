@@ -6,8 +6,8 @@ docs/research/historic-trams.md, key by key; each body's width, length and heigh
 figures; triangles and draw calls within a budget, the far level fewer and of the same size; no face without area, none
 whose winding goes against its normal, no back of a face seen from outside; a second copy of the module makes the same
 shapes to the tenth of a millimetre; the collector on the wire over its range; the running gear accepted by
-src/articulated.js, both axles on the track of a straight and of the network's tightest curve; and 2272 with 1419 coupled
-through the five tightest curves of the city's graph both ways (data/city.curvature.json, those of one long edge): the
+src/articulated.js, both axles on the track of a straight and of the network's tightest curve; and 2272 with 1419 and 412
+with 723 coupled through the five tightest curves of the city's graph both ways (data/city.curvature.json, those of one long edge): the
 bodies apart, the drawbars' length kept, each axle on the track. The switch's show (src/historicShow.js) on the city's
 data: 349's front at its stop, each stop of the pair's served, the run done, its speed, its draws near and far.
 The cars of docs/research/museum-trams, which the game does not load: no face without area or against its normal, the
@@ -28,13 +28,13 @@ import historic_trams  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\d+)\.(\w+)` \| `([^`]+)` \|", re.M)
 # near and far triangles and draw calls at most: a car that grows past its budget is a decision, not a slip
-BUDGET = {"motor": (5600, 300, 5), "trailer": (2600, 200, 5)}
+BUDGET = {"motor": (5600, 300, 5), "trailer": (2600, 200, 5), "723": (4200, 260, 5)}  # (723: a motor car's body, small)
 # a row of the museum cars' README: its id, its year, its drawing
 MUSEUM = re.compile(r"^\| `([a-z0-9-]+)` [^|]*\| ([^|]+) \| \[(\d{5})\]\(https://sbirkytmb\.museion\.cz/\?kolekce=150533260&id=(\d+)\) \|", re.M)
 MUSEUM_MOST = 5600  # triangles
 SEEN = 0.002      # of a car's pixels that may show a face's back: the seams' own
 WINDOW = 5.0      # m of the curvature's mean
-PAIR = ["2272", "1419"]
+PAIRS = [["2272", "1419"], ["412", "723"]]
 
 
 def table():
@@ -71,9 +71,9 @@ def main():
     with sync_playwright() as p, historic_trams.bench(p) as call:
         m, again, bad = call("measure"), call("measure", "copy"), call("problems")
         lengths = {i: c["length"] for i, c in m["cars"].items()}
-        curves = tightest(sum(lengths[i] for i in PAIR) + 5)
-        show, museum = call("show"), call("museum")
-        pair = call("through", PAIR, [e for e, _ in curves])
+        curves = tightest(sum(lengths[i] for i in PAIRS[0]) + 5)
+        shows, museum = {"+".join(ids): call("show", ids) for ids in PAIRS}, call("museum")
+        pair = {f"{'+'.join(ids)} on {k}": r for ids in PAIRS for k, r in call("through", ids, [e for e, _ in curves]).items()}
         radius = curves[0][1]
         on = {i: (call("onCurve", i, 0), call("onCurve", i, radius)) for i in m["cars"]}
         backs = {f"{i} {lv}": call("insideOut", i, lv) for i in m["cars"] for lv in ("near", "far")}
@@ -83,7 +83,7 @@ def main():
     for i, c in m["cars"].items():
         for key in ("length", "body", "width", "height", "wheelbase", "wheel"):
             check(want.get(i, {}).get(key) == c[key], f"{i}.{key}: the module has {c[key]}, the document {want.get(i, {}).get(key)}")
-        s, (near, far, draws) = m["shapes"][i], BUDGET[c["kind"]]
+        s, (near, far, draws) = m["shapes"][i], BUDGET.get(i, BUDGET[c["kind"]])
         check(s["car"]["triangles"] <= near and s["car"]["draws"] <= draws, f"{i}: {s['car']} near, the budget {near} triangles and {draws} draws")
         check(s["far"]["triangles"] <= far, f"{i}: {s['far']['triangles']} triangles far, the budget {far}")
         for name, g in [*s["near"].items(), ("far", s["far"])]:
@@ -116,17 +116,18 @@ def main():
         for wire, top, bars in rows:
             check(abs(top - wire) < 1e-6 and abs(bars - wire) < 0.012, f"{i}: the collector's top {bars:.3f} m under a wire at {wire}")
     for key, r in pair.items():
-        check(r["n"] > 5, f"edge {key}: only {r['n']} places")
-        check(r["gap"] > 0.25, f"edge {key}: the bodies {r['gap']:.2f} m apart")
-        check(r["link"][1] - r["link"][0] < 1e-3, f"edge {key}: the drawbars {r['link']} m")
-        check(r["rest"] < 0.03, f"edge {key}: an axle {r['rest']:.3f} m off the track")
-        check(r["bar"] < 0.9, f"edge {key}: a drawbar at {math.degrees(r['bar']):.0f} degrees to its car")
+        check(r["n"] > 5, f"{key}: only {r['n']} places")
+        check(r["gap"] > 0.25, f"{key}: the bodies {r['gap']:.2f} m apart")
+        check(r["link"][1] - r["link"][0] < 1e-3, f"{key}: the drawbars {r['link']} m")
+        check(r["rest"] < 0.03, f"{key}: an axle {r['rest']:.3f} m off the track")
+        check(r["bar"] < 0.9, f"{key}: a drawbar at {math.degrees(r['bar']):.0f} degrees to its car")
 
-    check(show["calls"] == show["stops"] == len(show["off"]) and all(abs(v) < 0.1 for v in show["off"]), f"the show: {show['calls']} calls of {show['stops']} stops, off by {show['off']} m")
-    check(60 < show["time"] < 599 and show["vMax"] <= 25 / 3.6 + 1e-6, f"the show: a run of {show['time']:.0f} s at up to {show['vMax'] * 3.6:.1f} km/h")
-    check(abs(show["stand"]) < 0.05, f"the show: 349's front {show['stand']:.2f} m from its stop")
-    check(show["gap"] > 2.6 and show["z"] < 0.1, f"the show: the pair {show['gap']:.2f} m past 349, {show['z']:.2f} m off the rail")
-    check(show["near"]["draws"] <= 15 and show["far"]["draws"] == 3, f"the show: draws {show['near']} near, {show['far']} far")
+    for key, show in shows.items():
+        check(show["calls"] == show["stops"] == len(show["off"]) and all(abs(v) < 0.1 for v in show["off"]), f"the show of {key}: {show['calls']} calls of {show['stops']} stops, off by {show['off']} m")
+        check(60 < show["time"] < 599 and show["vMax"] <= 25 / 3.6 + 1e-6, f"the show of {key}: a run of {show['time']:.0f} s at up to {show['vMax'] * 3.6:.1f} km/h")
+        check(abs(show["stand"]) < 0.05, f"the show of {key}: 349's front {show['stand']:.2f} m from its stop")
+        check(show["gap"] > 2.6 and show["z"] < 0.1, f"the show of {key}: the pair {show['gap']:.2f} m past 349, {show['z']:.2f} m off the rail")
+        check(show["near"]["draws"] <= 15 and show["far"]["draws"] == 3, f"the show of {key}: draws {show['near']} near, {show['far']} far")
 
     rows = MUSEUM.findall((ROOT / "docs/research/museum-trams/README.md").read_text(encoding="utf-8"))
     listed = {i: (year, inv) for i, year, inv, _ in rows}
@@ -143,12 +144,13 @@ def main():
         check(c["body"]["triangles"] + (c["glass"]["triangles"] if c["glass"] else 0) <= MUSEUM_MOST, f"museum {i}: {c['body']['triangles']} triangles")
 
     print(f"museum: {len(museum)} cars, {min(c['body']['triangles'] for c in museum.values()):.0f} to {max(c['body']['triangles'] for c in museum.values()):.0f} triangles")
-    print("the show:", json.dumps({k: show[k] for k in ("time", "near", "far", "gap")}))
+    for key, show in shows.items():
+        print(f"the show of {key}:", json.dumps({k: show[k] for k in ("time", "near", "far", "gap")}))
     for i, s in m["shapes"].items():
         print(f"{i}: near {s['car']['triangles']:.0f} triangles in {s['car']['draws']} draws, far {s['far']['triangles']:.0f} in 1")
     print("tightest curves:", ", ".join(f"edge {e} {r:.1f} m" for e, r in curves))
     for key, r in pair.items():
-        print(f"  {'+'.join(PAIR)} on {key}: bodies {r['gap']:.2f} m apart at least, drawbars to {math.degrees(r['bar']):.0f} degrees")
+        print(f"  {key}: bodies {r['gap']:.2f} m apart at least, drawbars to {math.degrees(r['bar']):.0f} degrees")
     for f in fails:
         print("FAIL", f)
     print(f"{'FAILED' if fails else 'OK'}: {len(fails)} failures")
