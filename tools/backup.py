@@ -15,9 +15,9 @@ Where things are on a machine is not the repository's business: the config is a 
     {"destination": "D:\\\\backup\\\\tram",            (must exist: a missing share never becomes a local folder)
      "scrub_gb": 2,                                 (read again on the destination each run, oldest check first; 0: none)
      "settle_seconds": 60,                          (a file changed more recently waits for the next run)
-     "exclude": ["__pycache__", "*.pyc", "auth*", "*.key", "*token*", ".credentials*"],      (for every set)
+     "exclude": ["__pycache__", "*.pyc", "Thumbs.db"],                                  (for every set)
      "sets": [
-       {"name": "reports", "mode": "reports", "root": "D:\\\\work", "exclude": ["rebuild/cache/"]},
+       {"name": "reports", "mode": "reports", "root": "D:\\\\work", "exclude": ["rebuild/cache/"], "unreadable": ["vendor-*"]},
        {"name": "raw", "mode": "tree", "root": "D:\\\\work\\\\tram\\\\raw"},
        {"name": "data", "mode": "tree", "root": "D:\\\\work\\\\tram\\\\data"},
        {"name": "data-local", "mode": "local", "root": "D:\\\\work", "skip": ["tram"], "exclude": ["truth.json", "MANIFEST.json"]},
@@ -29,31 +29,47 @@ Where things are on a machine is not the repository's business: the config is a 
        {"name": "repo", "mode": "git", "root": "D:\\\\work\\\\tram"}]}
 
 Further keys: "state" (the folder of the local index, lock and logs; default the config's own), "cache" (default
-$TRAMDATA_CACHE), "links" (true or false instead of trying the destination), "gone_runs" and "gone_hours" (2 and 20).
-A path may name environment variables (%NAME%, $NAME, ~). A set's mode:
+$TRAMDATA_CACHE), "links" (true or false instead of trying the destination), "gone_runs" and "gone_hours" (2 and 20),
+"patience" (3), "keep_out" (the names of logins, below). A path may name environment variables (%NAME%, $NAME, ~).
+A set's mode:
   tree     the folder `root`, stored as current/<set>/<path>. Where some of its files are links into the machine
-           cache (the main checkout's raw/), the table counts those that are not: they exist nowhere else;
+           cache (the main checkout's raw/), the table counts those that are not: they exist nowhere else. A root
+           that is itself a junction or a link is followed: the config named it;
   reports  the reports/ of every checkout under `root`: a folder there with tools/ and reports/, found on each run
-           (worktrees come and go), stored as current/<set>/<checkout>/<path>; `skip` leaves checkouts out by name;
+           (worktrees come and go), stored as current/<set>/<checkout>/<path>; `skip` leaves checkouts out by name,
+           "depth": 2 finds them one folder deeper (stored as <folder>+<checkout>). A file there that is a link
+           into the machine cache is left out and counted (a clone kept under reports/ links its raw/ and data/);
   local    the data/ (or the `folder` named: "raw") of every checkout under `root`, or of `root`, a checkout itself:
            only the files that are not links into the machine cache, so what a checkout built and did not publish,
            or readings not yet in a snapshot. A link is known by the file's identity (the same file as one under
            the cache's sources/, builds/ or unzipped/), without reading it;
-  work     what a lost disk would cost between pushes, of every checkout under `root` (a folder with .git): the
-           output of `git diff HEAD --binary` as current/<set>/<checkout>/uncommitted.patch, its first line naming
-           the commit, and the untracked files git does not ignore under .../untracked/. A clean checkout has none;
+  work     what a lost disk would cost between pushes, of every checkout under `root` (a folder with .git): its
+           changes against HEAD as current/<set>/<checkout>/uncommitted.patch (`git diff-index -p --binary HEAD`,
+           which never writes the checkout's index), its first line naming the commit, and the untracked files git
+           does not ignore under .../untracked/. A clean checkout has none;
   release  the files of the newest release of the checkout `root`'s GitHub repository (`gh`, pre-releases too), once
            per tag as current/<set>/<tag>/<file>. Without `gh` or the network the set is skipped, not failed;
   git      a bare mirror of the repository `root` in git/<set>.git, fetched without pruning, its reflogs kept: a
-           branch that was never pushed, deleted or rewritten survives there.
+           branch that was never pushed, deleted or rewritten survives there. Each worktree's HEAD is kept as
+           refs/worktree-heads/<worktree> (a detached worktree's commits are on no branch, and its patch names
+           one), each stash as refs/stashes/<commit>.
 `include` and `exclude` are globs: one without "/" is a name at any depth ("*.pyc", "__pycache__"), one with "/" a path
-from the set's folder ("kept/", "rebuild/cache/*.bin"); a folder that matches goes with all in it. Keep logins out
-with the globs: an assistant's folder holds its tokens beside its transcripts.
+from the set's folder ("kept/", "rebuild/cache/*.bin"); a folder that matches goes with all in it.
+Logins are kept out of every set by name, and counted in the table: auth, auth.* (not authority.png), *.key, *token*,
+.credentials*, .env*, *.pem, id_*, .netrc, *.pfx. An assistant's folder holds its tokens beside its transcripts, an
+untracked .env lies in a checkout. "keep_out" in the config replaces the list.
+"unreadable" names folders this user may not list (another user's): they are named in the table as expected, and
+do not fail the run as any other folder that cannot be read does.
 A symbolic link or a junction is never followed, in any mode (a worktree's raw/ that is a junction to another
 checkout's would be copied once per worktree): it is written down instead, with where it points, in LINKS.txt at
 the top of its checkout's or set's folder, so that a restore can make it again.
-"history": false is for large files that grow every day (session transcripts): a changed file replaces the backup's
-copy and no earlier state is kept; a file deleted at the source still moves to history.
+A name Windows cannot show (nul, aux.txt, a trailing dot or space) is stored escaped (%nul, name%2E, name%20) and
+counted; a name that is not valid Unicode is not copied and fails the run's exit code.
+"history": false is for large files that grow every day (session transcripts): a file that only grew replaces the
+backup's copy and no earlier state is kept. It only grew when it is at least as long and its start, as long as the
+earlier copy, has that copy's recorded hash (taken while it is copied: nothing is read twice). A file that became
+shorter, or other at its start (truncated by a crash, rewritten), sends the earlier copy to history like any set's,
+and so does a file deleted at the source.
 
 The destination holds plain files, readable with no tool (RESTORE.md there says how each set goes back):
   current/<set>/...        each set as it was at the last run
@@ -68,10 +84,19 @@ copied, when last verified): an ordinary night lists and reads nothing of the de
 - Content the backup holds already under another path is hard-linked there where the destination can (tried once a
   run), else copied and counted as held twice; a linked path shows the time of the first copy. A file with other
   links is read once per run, however many paths it has.
+- A source is opened with delete sharing and read whole from its own disk into a local spool before anything goes
+  to the destination: a job can remove or rename it meanwhile, and a job's rename over it, which Windows refuses
+  over any open file, is in the way only for that reading, not for the copy's time on the network.
 - A file that changes or goes while it is read is tried once more, then left for the next run (skipped); one that
-  cannot be read is reported and fails the run's exit code, not the run.
+  cannot be read is reported and fails the run's exit code, not the run. A file skipped so at "patience" runs in a
+  row (a log written all day) is copied at the last of them as it is read, and at every run after.
 - A source that is not there or cannot be listed (an unplugged disk, an empty mount) is reported and nothing of it is
   read as deleted. A checkout that went has its files moved to history at the second run without it, 20 h on.
+- The index never names content a path does not hold: its row is saved before a changed file is renamed into place,
+  a path is linked to only after its file is looked at (size and time; read, where those cannot say), and --reindex
+  marks what it did not read as unverified: the scrub takes those first, and nothing is linked to them before.
+- A destination that stops answering ends the run: a file not found there while the destination itself is not
+  there is not a missing file, and nothing is recorded of what could not be done.
 - The scrub hashes the files verified longest ago up to its budget (always one, however large; linked paths once).
   A mismatch or a missing file is reported and copied again when the source still has the indexed size and time and
   the recorded hash; else it stays reported, and the exit code 1, until the source's next version replaces it.
@@ -93,11 +118,19 @@ import sqlite3
 import stat as stat_
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 
 CHUNK = 1 << 20
-LONG = 240  # (characters from which Windows needs the \\?\ form: a folder's limit is 248, a file's 260)
+# (what holds a login, by name, kept out of every set: a config's "keep_out" replaces it. auth and auth.*, not auth*:
+# reports/authority-37.png is a picture)
+KEEP_OUT = ("auth", "auth.*", "*.key", "*token*", ".credentials*", ".env*", "*.pem", "id_*", ".netrc", "*.pfx")
+# (a name Windows opens as a device, or strips, unless the path is in its \\?\ form; no file manager shows it)
+RESERVED = re.compile(r"(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?", re.I)
+ODD = re.compile(r"(^|/)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.[^/]*)?(/|$)|[. ](/|$)", re.I)
+SPOOL = 64 << 20  # (bytes of a source kept in memory between its reading and its writing; a longer one in a local file)
+PATIENCE = 3  # (runs in a row a file may be skipped as changing; at the last it is copied as it is read)
 PART = re.compile(r"\.part-\d+$")  # (a copy under way; such a name in a source is some tool's, and is left out)
 CACHE_CONTENT = ("sources", "builds", "unzipped")  # (the cache's folders whose files checkouts link: tools/snapshot.py)
 FOLDER = {"reports": "reports", "local": "data"}  # (the folder such a mode takes of each checkout, unless one is named)
@@ -109,19 +142,24 @@ DETAIL = 2000  # (a set's lines of one kind in the log; the rest are counted)
 NAME = 26  # (a set's name in the table: its column)
 SHOWN = 20  # (a set's problem lines on the screen; all are in the log)
 LOCK_AT = 1 << 30  # (the byte the run locks: far from the lock's text, which another run reads)
+# (a commit named by its hash is asked of the local repository: a worktree's detached HEAD, a stash, are on no ref)
+UPLOAD = "git -c uploadpack.allowAnySHA1InWant=true upload-pack"
 MIRROR = (("core.logAllRefUpdates", "always"), ("gc.reflogExpire", "never"), ("gc.reflogExpireUnreachable", "never"),
           ("gc.pruneExpire", "never"), ("fetch.unpackLimit", "1"))  # (nothing a fetch replaced is ever pruned)
 QUIET = {"GIT_OPTIONAL_LOCKS": "0"}  # (git reads a checkout without refreshing its index file: nothing is written there)
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime INTEGER NOT NULL,
-    sha256 TEXT NOT NULL, copied REAL NOT NULL, verified REAL NOT NULL, lid INTEGER, bad TEXT);
+    sha256 TEXT NOT NULL, copied REAL NOT NULL, verified REAL NOT NULL, lid INTEGER, bad TEXT, linked INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS files_sha ON files(sha256);
 CREATE INDEX IF NOT EXISTS files_size ON files(size);
 CREATE INDEX IF NOT EXISTS files_verified ON files(verified);
 CREATE TABLE IF NOT EXISTS gone(aset TEXT, unit TEXT, first REAL, runs INTEGER, PRIMARY KEY(aset, unit));
+CREATE TABLE IF NOT EXISTS late(path TEXT PRIMARY KEY, runs INTEGER);
 """
-Row = collections.namedtuple("Row", "path size mtime sha copied verified lid bad")
-COLUMNS = "path, size, mtime, sha256, copied, verified, lid, bad"
+# (verified 0: taken from an index that was not checked against the file, --reindex; linked: the path was made by a
+# link, so its file has the time of the first copy, not this row's)
+Row = collections.namedtuple("Row", "path size mtime sha copied verified lid bad linked")
+COLUMNS = "path, size, mtime, sha256, copied, verified, lid, bad, linked"
 
 
 class Usage(Exception):
@@ -158,11 +196,64 @@ def dest():
 
 
 def lp(path):
-    """The path as Windows takes it at any length: over LONG characters in its \\\\?\\ form, which needs it absolute."""
-    if os.name != "nt" or len(path) < LONG or path.startswith("\\\\?\\"):
+    """The path as Windows takes it whatever its length and names: its \\\\?\\ form, in which nothing is normalised,
+    so that a name the plain form cannot say (nul, aux.txt, a trailing dot or space) is the file of that name, and a
+    path of over 260 characters is a path. The form needs the path absolute and clean, as every path here is: the
+    config's are made so, the rest are joined to them (os.path.abspath would turn ...\\nul into the device)."""
+    if os.name != "nt" or path.startswith("\\\\?\\"):
         return path
-    path = os.path.abspath(path)
+    path = (path if os.path.isabs(path) else os.path.abspath(path)).replace("/", "\\")
     return "\\\\?\\UNC\\" + path[2:] if path.startswith("\\\\") else "\\\\?\\" + path
+
+
+def stored(rel):
+    """A path as the backup holds it: a name Windows cannot show is escaped (%nul, name%2E, name%20), so that the
+    backup stays readable with a file manager."""
+    out = []
+    for name in rel.split("/"):
+        if name[-1:] in (".", " "):
+            name = name[:-1] + ("%2E" if name[-1] == "." else "%20")
+        out.append("%" + name if RESERVED.fullmatch(name) else name)
+    return "/".join(out)
+
+
+def unstored(rel):
+    """stored()'s path as its source has it."""
+    out = []
+    for name in rel.split("/"):
+        if name.startswith("%") and RESERVED.fullmatch(name[1:]):
+            name = name[1:]
+        if name.endswith(("%2E", "%20")):
+            name = name[:-3] + ("." if name.endswith("%2E") else " ")
+        out.append(name)
+    return "/".join(out)
+
+
+def reading(path):
+    """A file opened to be read, refusing others as little as Windows lets it. Python's open there shares reading and
+    writing but not deleting: while the backup read a file, a job's os.remove or rename of it failed with
+    PermissionError (the review of #1506). With delete sharing both go through, and the reader still reads the file
+    it opened to its end. A rename OVER a file that is open (os.replace: tools/atomic.py's write) Windows refuses
+    whatever the sharing, and atomic.py does not try again: so no source is held open for longer than it takes to
+    read it from its own disk (Backup.copy reads it into a local spool before anything goes to the destination)."""
+    path = lp(path)
+    if os.name != "nt":
+        return open(path, "rb")
+    import msvcrt
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = ctypes.c_void_p
+    k.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32,
+                              ctypes.c_uint32, ctypes.c_void_p]
+    # (GENERIC_READ; FILE_SHARE_READ | WRITE | DELETE; OPEN_EXISTING; FILE_FLAG_SEQUENTIAL_SCAN)
+    h = k.CreateFileW(path, 0x80000000, 1 | 2 | 4, None, 3, 0x08000000, None)
+    if h is None or h == ctypes.c_void_p(-1).value:
+        code = ctypes.get_last_error()
+        raise OSError(0, ctypes.FormatError(code).strip(), path, code)  # (its class by the code: not found, no access)
+    try:
+        return os.fdopen(msvcrt.open_osfhandle(h, os.O_RDONLY | os.O_BINARY), "rb")
+    except BaseException:
+        k.CloseHandle(ctypes.c_void_p(h))
+        raise
 
 
 def fold(text):
@@ -197,7 +288,7 @@ def links_text(found):
     """LINKS.txt of the links found: [(path, target)]."""
     return ("# Links in the source (junctions, symbolic links): not followed and not copied. Path, tab, where it points;\n"
             "# \".\" is the folder itself. On Windows `mklink /J PATH TARGET` makes a folder's junction again.\n"
-            + "".join(f"{p or '.'}\t{to}\n" for p, to in sorted(found))).encode("utf-8")
+            + "".join(f"{p or '.'}\t{to}\n" for p, to in sorted(found))).encode("utf-8", "backslashreplace")
 
 
 def made_of(data):
@@ -212,7 +303,7 @@ def made_of(data):
 
 def sha_of(path):
     h = hashlib.sha256()
-    with open(lp(path), "rb") as f:
+    with reading(path) as f:
         while b := f.read(CHUNK):
             h.update(b)
     return h.hexdigest()
@@ -257,13 +348,13 @@ class Globs:
         return False
 
 
-def walk(root, include, exclude, avoid=(), lost=None, parts=None, links=None):
+def walk(root, include, exclude, avoid=(), lost=None, parts=None, links=None, secret=None, hidden=None):
     """(path from root with "/", full path, os.stat) of every regular file under root that the globs take, in order.
     Links and junctions are not followed. A folder that cannot be listed, or a file that cannot be looked at, goes to
     `lost` (its path from root, and why): what the index holds beneath is not gone. A root that cannot be listed: Unavailable.
     os.stat, not the listing's own: on Windows the listing has no identity, and a hard link's size and time there
     may be an earlier state's. `parts`: the copies under way found (left out as files); `links`: the links and
-    junctions found, with where they point."""
+    junctions found, with where they point; `hidden`: what the `secret` globs kept out (logins, by name)."""
     stack = [("", not include)]
     while stack:
         d, inside = stack.pop()
@@ -282,6 +373,10 @@ def walk(root, include, exclude, avoid=(), lost=None, parts=None, links=None):
             rel = f"{d}/{e.name}" if d else e.name
             path = os.path.join(folder, e.name)
             try:
+                if secret and secret.hit(rel, e.name):
+                    if hidden is not None:
+                        hidden.append(rel)
+                    continue
                 if e.is_symlink() or e.is_junction():
                     if links is not None and not exclude.hit(rel, e.name):
                         links.append((rel, link_target(path)))
@@ -380,17 +475,21 @@ class Config:
             self.settle = float(raw.get("settle_seconds", 60))
             self.scrub = int(float(raw.get("scrub_gb", 2)) * 1e9)
             self.gone_runs, self.gone_hours = int(raw.get("gone_runs", 2)), float(raw.get("gone_hours", 20))
+            self.patience = int(raw.get("patience", PATIENCE))
         except (TypeError, ValueError) as e:
             raise Usage(f"{self.path}: {e}") from e
         self.links = raw.get("links")
         if self.links not in (None, True, False):
             raise Usage(f'{self.path}: "links" is true, false or left out')
         everywhere = self.globs(raw, "exclude", "the config")
+        secret = Globs(self.globs(raw, "keep_out", "the config") if "keep_out" in raw else KEEP_OUT)
         self.sets = []
         for s in raw["sets"]:
             if not isinstance(s, dict) or not re.fullmatch(r"[A-Za-z0-9][\w.-]*", str(s.get("name", ""))):
                 raise Usage(f'{self.path}: a set needs a "name" of letters, digits, ".", "_" and "-"')
             name = s["name"]
+            if RESERVED.fullmatch(name) or name.endswith("."):  # (a folder of the destination: Windows has no such one)
+                raise Usage(f"{self.path}: a set cannot be named {name}: no folder on Windows has that name")
             if s.get("mode") not in MODES or not s.get("root"):
                 raise Usage(f'{self.path}: set {name} needs a "root" and a "mode" of {", ".join(MODES)}')
             if fold(name) in {fold(o.name) for o in self.sets}:
@@ -400,8 +499,12 @@ class Config:
             folder = s.get("folder", FOLDER.get(s["mode"]))
             if (folder is not None and s["mode"] not in FOLDER) or not re.fullmatch(r"[\w.-]+", str(folder or "x")):
                 raise Usage(f'{self.path}: "folder" of {name} is one folder\'s name, for the modes {", ".join(FOLDER)}')
+            depth = s.get("depth", 1)
+            if depth not in (1, 2, 3):
+                raise Usage(f'{self.path}: "depth" of {name} is 1, 2 or 3 folders down to the checkouts')
             self.sets.append(argparse.Namespace(
                 name=name, mode=s["mode"], root=self.place(s["root"]), history=s.get("history", True), folder=folder,
+                depth=depth, secret=secret, unreadable=Globs(self.globs(s, "unreadable", name)),
                 include=Globs(self.globs(s, "include", name)), skip=Globs(self.globs(s, "skip", name)),
                 exclude=Globs(self.globs(s, "exclude", name) + everywhere)))
         self.by_name = {s.name: s for s in self.sets}
@@ -461,6 +564,8 @@ def restore_text(cfg, when):
            "- `history/<day>/<set>/`: what a file held before it changed or went, moved here on that day (a second",
            "  time that day: `name.2`). A file the nightly check found damaged is kept as `name.corrupt`.",
            "- `git/<set>.git`: a bare mirror of the repository, never pruned.",
+           "- A name Windows cannot show is stored escaped: `%nul` for `nul`, `name%2E` for `name.`, `name%20` for a",
+           "  trailing space. Rename it back where the restored file must have its own name.",
            f"- `{LINKS}` at the top of a set's or a checkout's folder: the junctions and symbolic links that were there,",
            "  with where they pointed. They were not followed; `mklink /J PATH TARGET` makes a folder's junction again.",
            "- `logs/<day>.log`: what each run did. `index.sqlite` and `config.json`: the tool's index and the config",
@@ -476,13 +581,18 @@ def restore_text(cfg, when):
             out += [f"- **{s.name}**: `git clone git/{s.name}.git` gives the repository of `{s.root}` with its branches;",
                     f"  `git --git-dir=git/{s.name}.git for-each-ref` lists every ref the machine had (other clones'",
                     "  remote branches, stashes), `git reflog` there what a ref held before a fetch replaced it.",
+                    "  `refs/worktree-heads/<worktree>` is the commit each worktree stood on (a detached worktree's is on",
+                    "  no branch) and `refs/stashes/<commit>` each stash: in a clone, `git fetch origin",
+                    "  \"+refs/worktree-heads/*:refs/worktree-heads/*\" \"+refs/stashes/*:refs/stashes/*\"` brings them.",
                     "  Point the clone's `origin` back at GitHub afterwards (`git remote set-url origin URL`)."]
         elif s.mode == "release":
             out += [f"- **{s.name}**: `current/{s.name}/<tag>/` holds a release's files as GitHub published them."]
         elif s.mode == "work":
             out += [f"- **{s.name}** (uncommitted work of the checkouts under `{s.root}`): in a checkout at the commit",
                     f"  the first line of `current/{s.name}/<checkout>/{PATCH}` names, `git apply {PATCH}`",
-                    "  brings the changes back; copy what is under `untracked/` into the checkout's root."]
+                    "  brings the changes back; copy what is under `untracked/` into the checkout's root. The commit of",
+                    "  a detached worktree is in the mirror as `refs/worktree-heads/<worktree>`. Files named like logins",
+                    "  (`.env`, `auth.json`, keys) and what git ignores are not here."]
         else:
             what = "a checkout's own files, not links into the machine cache" if s.mode == "local" else "each checkout's scratch"
             out += [f"- **{s.name}** ({what}): copy `current/{s.name}/<checkout>/` into that checkout's",
@@ -522,6 +632,7 @@ class Backup:
         self.made = set()   # (the destination's folders made this run)
         self.ids = None     # (the identities of the cache's files, once a run)
         self.cands = []     # (a plan's files to copy, judged together at its end)
+        self.where = {}     # ((set, checkout): its folder, as this run found it)
         self.changes, self.saved = 0, self.start
         self.dest_fails = 0
 
@@ -551,7 +662,8 @@ class Backup:
 
     def table(self, name):
         self.t = dict.fromkeys(("files", "bytes", "copy", "copy_b", "link", "link_b", "dup", "dup_b", "hist", "same",
-                                "skip", "wait", "fail", "verified", "verified_b", "repaired", "cached", "own", "own_b"), 0)
+                                "skip", "wait", "fail", "verified", "verified_b", "repaired", "cached", "own", "own_b",
+                                "left", "secret", "odd", "denied"), 0)
         self.t.update(name=name, lines={})
         self.tables.append(self.t)
         return self.t
@@ -563,11 +675,15 @@ class Backup:
 
     def line(self, t):
         both = lambda n, b: f"{t[n]:>7} {size(t[b]):>10}"  # noqa: E731
+        notes = [f"{t['wait']} of checkouts that went: to history at a later run"] * bool(t["wait"])
+        if t["cached"]:
+            notes.append(f"{t['own']} files, {size(t['own_b'])}, are not links into the machine cache: they exist nowhere else")
+        notes += [f"{t['left']} links into the machine cache left out"] * bool(t["left"])
+        notes += [f"{t['secret']} kept out as logins, by name"] * bool(t["secret"])
+        notes += [f"{t['odd']} names Windows cannot show are stored escaped"] * bool(t["odd"])
+        notes += [f"{t['denied']} folders cannot be read, as the config expects"] * bool(t["denied"])
         self.say(f"{t['name']:<{NAME}}{t['files']:>8}{size(t['bytes']):>10}  {both('copy', 'copy_b')}  {both('link', 'link_b')}  "
-                 f"{t['hist']:>10}  {t['same']:>13}  {t['skip']:>7}  {t['fail']:>10}"
-                 + (f"  ({t['wait']} of checkouts that went: to history at a later run)" if t["wait"] else "")
-                 + (f"  ({t['own']} files, {size(t['own_b'])}, are not links into the machine cache: they exist nowhere else)"
-                    if t["cached"] else ""))
+                 f"{t['hist']:>10}  {t['same']:>13}  {t['skip']:>7}  {t['fail']:>10}" + "".join(f"  ({n})" for n in notes))
 
     # ------------------------------------------------------------------ the index
     def open_index(self):
@@ -598,17 +714,34 @@ class Backup:
             self.db.commit()
             self.changes, self.saved = 0, self.clock()
 
-    def record(self, key, st, sha, lid=None, verified=None):
+    def record(self, key, st, sha, lid=None, verified=None, linked=0, size=None):
         now = self.clock()
-        self.db.execute(f"INSERT OR REPLACE INTO files({COLUMNS}) VALUES(?,?,?,?,?,?,?,NULL)",
-                        (key, st.st_size, st.st_mtime_ns, sha, now, now if verified is None else verified, lid))
+        self.db.execute(f"INSERT OR REPLACE INTO files({COLUMNS}) VALUES(?,?,?,?,?,?,?,NULL,?)",
+                        (key, st.st_size if size is None else size, st.st_mtime_ns, sha, now,
+                         now if verified is None else verified, lid, linked))
         self.tick()
 
-    def holder(self, sha, n, key):
-        """A path of the backup that holds this content and was not found damaged: the newest (it has the fewest links)."""
-        r = self.db.execute(f"SELECT {COLUMNS}, rowid FROM files WHERE sha256=? AND size=? AND bad IS NULL AND path<>? "
-                            "ORDER BY copied DESC LIMIT 1", (sha, n, key)).fetchone()
-        return (Row(*r[:8]), r[8]) if r else None
+    def holder(self, sha, n, key, look=True):
+        """A path of the backup that holds this content, to link to: not found damaged, not taken unread from an
+        index (verified 0), the copied ones first and the newest (it has the fewest links). look: its file is looked
+        at first, since a row may name what the path no longer holds (a run killed between a rename and its row):
+        the size and, for a path that was copied, the time must be the row's; where the time cannot say (a linked
+        path has its first copy's) the file is read. None when no path holds it for sure."""
+        q = self.db.execute(f"SELECT {COLUMNS}, rowid FROM files WHERE sha256=? AND size=? AND bad IS NULL AND verified>0 "
+                            "AND path<>? ORDER BY linked, copied DESC LIMIT 3", (sha, n, key)).fetchall()
+        for r in q:
+            row = Row(*r[:9])
+            if not look:
+                return row, r[9]
+            try:
+                st = os.stat(lp(self.cur(row.path)))
+                if st.st_size != row.size:
+                    continue
+                if (not row.linked and abs(st.st_mtime_ns - row.mtime) <= 2e9) or sha_of(self.cur(row.path)) == sha:
+                    return row, r[9]
+            except OSError:
+                continue
+        return None
 
     # ------------------------------------------------------------------ the destination's files
     def cur(self, key):
@@ -691,22 +824,38 @@ class Backup:
         if row:
             self.db.execute("DELETE FROM files WHERE path=?", (key,))
 
-    def make_way(self, key, dst, dst_st, row):
-        """Before a new version takes dst: the earlier one to history, but in a set with "history": false, whose
-        earlier version the rename replaces (a damaged file is kept there too: it is evidence)."""
-        s = self.cfg.by_name.get(key.split("/", 1)[0])
-        if s is None or s.history or (row and row.bad == "mismatch"):
+    def make_way(self, key, dst, dst_st, row, grown=False):
+        """Before a new version takes dst: the earlier one to history, or, where it only grew in a set without
+        history, left for the rename to replace. The index is saved before the rename, so that it never names the
+        earlier content at a path that holds the new (a run killed between the two linked a later file to it)."""
+        if grown:
+            self.db.execute("DELETE FROM files WHERE path=?", (key,))
+        else:
             self.retire(key, dst, dst_st, row)
+        if row is not None:
+            self.db.commit()
 
-    def copy(self, src, part):
-        """src into part, hashed as it is read; flushed to the disk before it is closed."""
-        h = hashlib.sha256()
-        with open(lp(src), "rb") as f:
+    def copy(self, src, part, head=None):
+        """src into part, hashed as it is read; flushed to the disk before it is closed. (its hash, its length as
+        read, the hash of its first `head` bytes: None when it is shorter or none was asked). The source is read
+        whole into a local spool and closed before the destination is opened: a job cannot rename over a file that
+        is open (reading()), and the destination may be a slow share."""
+        h, n, first = hashlib.sha256(), 0, None
+        with tempfile.SpooledTemporaryFile(max_size=SPOOL, dir=self.cfg.state) as spool:
+            with reading(src) as f:
+                while b := f.read(CHUNK):
+                    if head is not None and first is None and n + len(b) >= head:
+                        start = h.copy()
+                        start.update(b[:head - n])
+                        first = start.hexdigest()
+                    h.update(b)
+                    n += len(b)
+                    spool.write(b)
+            spool.seek(0)
             with dest():
                 g = open(lp(part), "wb")
             try:
-                while b := f.read(CHUNK):
-                    h.update(b)
+                while b := spool.read(CHUNK):
                     with dest():
                         g.write(b)
                 with dest():
@@ -715,7 +864,7 @@ class Backup:
             finally:
                 with dest():
                     g.close()
-        return h.hexdigest()
+        return h.hexdigest(), n, hashlib.sha256().hexdigest() if head == 0 else first
 
     def source_sha(self, src, st):
         """The source's hash, read at the size and time of st: Busy when it changed meanwhile."""
@@ -725,10 +874,13 @@ class Backup:
             raise Busy("changed while it was read")
         return sha
 
-    def store(self, key, src, st, dst, dst_st, row, sha):
+    def store(self, key, src, st, dst, dst_st, row, sha, loose=False):
         """The file into the backup at dst: linked to its content where the backup has it, else copied; what dst held
-        goes to history first. "link" or "copy"."""
-        other = self.holder(sha, st.st_size, key) if sha and st.st_size else None
+        goes to history first. loose: a file that changes at every run is taken as it is read. "link" or "copy"."""
+        s = self.cfg.by_name.get(key.split("/", 1)[0])
+        # (a set without history: the earlier copy needs none where the new file only adds to it, copy() says)
+        grows = s is not None and not s.history and row is not None and not row.bad and dst_st is not None
+        other = self.holder(sha, st.st_size, key, look=bool(self.links)) if sha and st.st_size else None
         part = f"{dst}.part-{os.getpid()}"
         if other and self.links:
             self.flight(part)
@@ -747,47 +899,56 @@ class Backup:
                     raise
                 lid = other[0].lid if other[0].lid is not None else other[1]
                 self.db.execute("UPDATE files SET lid=? WHERE rowid=?", (lid, other[1]))
-                self.record(key, st, sha, lid, other[0].verified)  # (the content was not read again: its last check stands)
+                # (the content was not read again: its last check stands)
+                self.record(key, st, sha, lid, other[0].verified, linked=1)
                 return "link"
         self.flight(part)
         self.folder_for(dst)
         try:
-            got = self.copy(src, part)
-            now = os.stat(lp(src))
-            if (now.st_size, now.st_mtime_ns) != (st.st_size, st.st_mtime_ns) or (sha and got != sha):
-                raise Busy("changed while it was copied")
+            got, n, start = self.copy(src, part, row.size if grows else None)
+            if not loose:
+                now = os.stat(lp(src))
+                if (now.st_size, now.st_mtime_ns) != (st.st_size, st.st_mtime_ns) or (sha and got != sha):
+                    raise Busy("changed while it was copied")
             with dest():
-                if sha_of(part) != got:
+                if sha_of(part) != got:  # (read back on the length that was copied)
                     raise OSError("the copy read back differs from what was written")
                 os.utime(lp(part), ns=(st.st_atime_ns, st.st_mtime_ns))
-            self.make_way(key, dst, dst_st, row)
+            self.make_way(key, dst, dst_st, row, grown=grows and n >= row.size and start == row.sha)
             with dest():
                 os.replace(lp(part), lp(dst))
         except BaseException:
             self.drop_part(part)
             raise
-        if st.st_nlink > 1 and st.st_ino:
+        if st.st_nlink > 1 and st.st_ino and not loose:
             self.seen[(st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)] = got
         if other:
             self.t["dup"] += 1
-            self.t["dup_b"] += st.st_size
-        self.record(key, st, got)
+            self.t["dup_b"] += n
+        self.record(key, st, got, size=n)
         return "copy"
 
-    def dest_stat(self, dst):
+    def dest_stat(self, dst, expected=False):
+        """os.stat of a file of the destination; None when it is not there. expected: the index says it is. Then a
+        destination that is itself not there (a share that dropped) has no missing file: Away ends the run, and
+        nothing is recorded of a file that could not be looked at."""
         try:
             with dest():
                 return os.stat(lp(dst))
         except Dest as e:
-            if not isinstance(e.__cause__, FileNotFoundError):
+            if not isinstance(e.__cause__, (FileNotFoundError, NotADirectoryError)):
                 raise
-            return None
+        if expected and not os.path.isdir(lp(self.current)):
+            raise Away("the destination does not answer any more")
+        return None
 
-    def put_once(self, key, src, st, row):
+    def put_once(self, key, src, st, row, loose=False):
         dst = self.cur(key)
+        dst_st = self.dest_stat(dst, expected=row is not None)
+        if loose:
+            return self.store(key, src, st, dst, dst_st, row, None, loose=True)
         ident = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns) if st.st_nlink > 1 and st.st_ino else None
         sha = self.seen.get(ident)
-        dst_st = self.dest_stat(dst)
         # (a file the destination has at the source's size and time, unknown to the index or known otherwise: copied
         # by a run that was killed before its index was saved, or the index was rebuilt. Read there, not copied again)
         adopt = (dst_st is not None and dst_st.st_size == st.st_size and abs(dst_st.st_mtime - st.st_mtime) <= 2
@@ -798,11 +959,12 @@ class Backup:
             if ident:
                 self.seen[ident] = sha
         if sha and dst_st is not None:
-            if row and row.sha == sha and not row.bad:  # (touched: the same content at a new time)
+            known = row is not None and row.sha == sha and not row.bad
+            if known and row.verified:  # (touched: the same content at a new time)
                 self.db.execute("UPDATE files SET size=?, mtime=? WHERE path=?", (st.st_size, st.st_mtime_ns, key))
                 self.tick()
                 return "same"
-            if adopt:
+            if adopt or known:  # (known from an index that was not checked: the file says)
                 with dest():
                     there = sha_of(dst)
                 if there == sha:
@@ -810,11 +972,12 @@ class Backup:
                     return "same"
         return self.store(key, src, st, dst, dst_st, row, sha)
 
-    def put(self, key, src, st, row):
-        """One new or changed file: "copy", "link" or "same". Busy when it changed or went twice while read."""
+    def put(self, key, src, st, row, loose=False):
+        """One new or changed file: "copy", "link" or "same". Busy when it changed or went twice while read; loose:
+        it is taken as it is read (do_set: it changed at every run)."""
         for again in (False, True):
             try:
-                return self.put_once(key, src, st, row)
+                return self.put_once(key, src, st, row, loose)
             except (Busy, FileNotFoundError) as e:
                 if again:
                     raise Busy(str(e) if isinstance(e, Busy) else "went while it was read") from e
@@ -824,13 +987,15 @@ class Backup:
                     raise Busy("went while it was read") from e
 
     def attempt(self, key, n, action):
-        """One file's step with its outcome counted: copied, linked, the same, left for the next run, or failed."""
+        """One file's step with its outcome counted, and returned: "copy", "link", "same"; "busy" (left for the next
+        run) or "fail"."""
         t = self.t
         try:
             what = action()
         except (Busy, Unavailable) as e:
             t["skip"] += 1
             self.detail("busy", f"{key} {e}: next run")
+            return "busy"
         except Dest as e:
             self.refused(key, e)
         except OSError as e:
@@ -840,6 +1005,8 @@ class Backup:
             if what != "same":
                 t[what + "_b"] += n
                 self.detail(what, key)
+            return what
+        return "fail"
 
     def refused(self, key, e):
         """The destination refused a file: counted; a destination that went (a share dropped) ends the run instead
@@ -852,24 +1019,36 @@ class Backup:
     # ------------------------------------------------------------------ the sets
     def units(self, s):
         """[(unit, folder)] of a set: ("", root) for a tree; else each checkout by its name, with its reports/ or
-        data/, or itself for its uncommitted work."""
+        data/, or itself for its uncommitted work. The checkouts are the folders `depth` levels under the root (2:
+        named <folder>+<checkout>), or the root itself where it is one."""
         if not os.path.isdir(lp(s.root)):
             raise Unavailable(f"{s.root} is not there")
         if s.mode == "tree":
             return [("", s.root)]
         sub, mark = s.folder or "", "tools" if s.folder else ".git"
-        if os.path.exists(os.path.join(s.root, mark)):  # (the root is a checkout itself)
-            names, parent = [os.path.basename(s.root)], os.path.dirname(s.root)
+        if os.path.exists(os.path.join(s.root, mark)):
+            found = [(os.path.basename(s.root), s.root)]
         else:
-            try:
-                with os.scandir(lp(s.root)) as it:
-                    names = sorted(e.name for e in it if e.is_dir(follow_symlinks=False) and not e.is_junction())
-            except OSError as e:
-                raise Unavailable(f"{s.root} cannot be listed ({e.strerror or e})") from e
-            parent = s.root
-        return [(n, os.path.join(parent, n, sub) if sub else os.path.join(parent, n)) for n in names
-                if not s.skip.hit(n, n) and os.path.exists(os.path.join(parent, n, mark))
-                and os.path.isdir(os.path.join(parent, n, sub))]
+            found = [("", s.root)]
+            for _ in range(s.depth):
+                below = []
+                for name, folder in found:
+                    try:
+                        with os.scandir(lp(folder)) as it:
+                            names = sorted(e.name for e in it if e.is_dir(follow_symlinks=False) and not e.is_junction())
+                    except OSError as e:
+                        if not name:
+                            raise Unavailable(f"{s.root} cannot be listed ({e.strerror or e})") from e
+                        continue
+                    below += [(f"{name}+{n}" if name else n, os.path.join(folder, n)) for n in names]
+                found = below
+        out = []
+        for name, folder in found:
+            if (not s.skip.hit(name, name) and os.path.exists(os.path.join(folder, mark))
+                    and os.path.isdir(os.path.join(folder, sub))):
+                self.where[(s.name, name)] = folder
+                out.append((name, os.path.join(folder, sub) if sub else folder))
+        return out
 
     def published(self, st):
         """Whether a checkout's file is a link into the machine cache: the same file as one there, by identity
@@ -887,9 +1066,11 @@ class Backup:
                     self.ids.update((c.st_dev, c.st_ino) for _, _, c in walk(d, Globs(), Globs()))
         return (st.st_dev, st.st_ino) in self.ids
 
-    def work(self, s, unit, root, entries, gen, links):
+    def work(self, s, unit, root, entries, gen, links, hidden):
         """A checkout's uncommitted work into the scan: its untracked files that git does not ignore, as files; and
-        its changes against HEAD as a patch that is made, not found (gen: its size, hash and maker)."""
+        its changes against HEAD as a patch that is made, not found (gen: its size, hash and maker). Nothing is
+        written in the checkout: `git diff` would refresh its index file, also for a plan and with
+        GIT_OPTIONAL_LOCKS=0 (a file touched and not changed makes it), so the patch is diff-index's, which reads."""
         git = shutil.which("git")
         if not git:
             raise Unavailable("git is not on PATH")
@@ -908,6 +1089,9 @@ class Backup:
         for rel in r.stdout.decode("utf-8", "surrogateescape").split("\0"):
             if not rel or s.exclude.takes(rel) or (s.include and not s.include.takes(rel)):
                 continue
+            if s.secret.takes(rel):
+                hidden.append(rel)
+                continue
             parts = rel.rstrip("/").split("/")
             for i in range(1, len(parts) + 1):  # (git walks through a junction as through a folder: the backup does not)
                 at = "/".join(parts[:i])
@@ -922,12 +1106,12 @@ class Backup:
                 with contextlib.suppress(OSError):
                     if stat_.S_ISREG(os.lstat(lp(path)).st_mode) and not PART.search(rel):
                         entries[f"{s.name}/{unit}/untracked/{rel}"] = (path, os.stat(lp(path)))
-        first = ("# git diff HEAD --binary at " + " ".join(head.stdout.decode("utf-8", "replace").split()) + "\n").encode()
+        first = ("# git diff-index -p --binary HEAD at " + " ".join(head.stdout.decode("utf-8", "replace").split()) + "\n").encode()
 
         def make(to=None):
             """(size, hash) of the patch, written to `to` when given; (0, None) for no change."""
-            p = subprocess.Popen([git, "-C", root, "diff", "HEAD", "--binary", "--no-color", "--no-ext-diff"], env=env,
-                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+            p = subprocess.Popen([git, "-C", root, "diff-index", "-p", "--binary", "--no-color", "--no-ext-diff", "HEAD"],
+                                 env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
             h, n, f = hashlib.sha256(first), len(first), None
             try:
                 b = p.stdout.read(CHUNK)
@@ -947,7 +1131,7 @@ class Backup:
                     f.close()
                 p.stdout.close()
                 if p.wait():
-                    raise Unavailable(f"git diff HEAD failed in {root}")
+                    raise Unavailable(f"git diff-index HEAD failed in {root}")
             return n, h.hexdigest() if n else None
 
         n, sha = make()
@@ -959,22 +1143,19 @@ class Backup:
         return self.ids is not None or bool(self.cfg.cache and os.path.isdir(self.cfg.cache))
 
     def source_of(self, key):
-        """Where the file of an index path lies in its source, by the config; None when there is no such file (a set
-        no longer in the config, a patch, a release's file)."""
+        """Where the file of an index path lies in its source, by the config and the checkouts this run found; None
+        when there is no such file (a set no longer in the config, a checkout that went, a patch, a release's file)."""
         name, _, rest = key.partition("/")
         s = self.cfg.by_name.get(name)
         if s is None or s.mode in ("git", "release"):
             return None
+        rest = unstored(rest)
         if s.mode == "tree":
             return os.path.join(s.root, *rest.split("/"))
         unit, _, rel = rest.partition("/")
-        mark = "tools" if s.folder else ".git"
-        if os.path.exists(os.path.join(s.root, mark)):
-            if fold(unit) != fold(os.path.basename(s.root)):
-                return None
-            base = s.root
-        else:
-            base = os.path.join(s.root, unit)
+        base = self.where.get((name, unit))
+        if base is None:
+            return None
         if s.mode == "work":
             return os.path.join(base, *rel.split("/")[1:]) if rel.startswith("untracked/") else None
         return os.path.join(base, s.folder, *rel.split("/"))
@@ -1000,17 +1181,21 @@ class Backup:
         try:
             units = self.units(s)
             for unit, folder in units:
-                under, links = [], []
+                under, links, hidden = [], [], []
                 at = f"{s.name}/{unit}/" if unit else f"{s.name}/"
                 try:
                     if s.mode == "work":
-                        self.work(s, unit, folder, entries, gen, links)
+                        self.work(s, unit, folder, entries, gen, links, hidden)
                     elif unit and link_target(folder) is not None:
                         # (a checkout's raw/ or data/ that is a junction to another checkout's: that one's own)
                         links.append(("", link_target(folder)))
                     else:
-                        for rel, path, st in walk(folder, s.include, s.exclude, self.avoid, under, links=links):
-                            if s.mode == "local" and self.published(st):
+                        for rel, path, st in walk(folder, s.include, s.exclude, self.avoid, under, links=links,
+                                                  secret=s.secret, hidden=hidden):
+                            # (a link into the machine cache is the store's file: no checkout's own, a clone's under
+                            # reports/ neither. A reports set without a cache takes all it finds)
+                            if s.mode != "tree" and (s.mode == "local" or self.cache_known()) and self.published(st):
+                                t["left"] += s.mode == "reports"  # (said for reports: a local set is nothing else)
                                 continue
                             entries[at + rel] = (path, st)
                             if s.mode == "tree" and self.cache_known():
@@ -1025,27 +1210,51 @@ class Backup:
                     under.append(("", str(e)))  # (a checkout that cannot be read: its files are not gone)
                 if links and at + LINKS not in entries:
                     gen[at + LINKS] = made_of(links_text(links))
+                t["secret"] += len(hidden)
+                for d in hidden:
+                    self.detail("kept out", at + d)
                 for d, why in under:
                     lost.append(f"{unit}/{d}".strip("/"))
-                    self.problem(f"{s.name}/{lost[-1]} cannot be read ({why}): what the backup holds of it is left as it is")
+                    if d and s.unreadable.takes(d):  # (another user's folder: the config says so, and it is said here)
+                        t["denied"] += 1
+                        (self.say if self.plan else lambda ln: self.detail("unreadable", ln.strip()))(
+                            f"  {s.name}/{lost[-1]} cannot be read ({why}), as the config expects: left out")
+                    else:
+                        self.problem(f"{s.name}/{lost[-1]} cannot be read ({why}): what the backup holds of it is left as it is")
             if s.mode == "tree" and rows and not entries and not os.listdir(lp(s.root)):
                 raise Unavailable(f"{s.root} is empty while the backup holds {len(rows)} files of it (a disk that is "
                                   "not mounted reads so)")
         except Unavailable as e:
             self.problem(f"{s.name}: {e}: nothing of it is changed")
             return
+        for key in [k for k in entries if not k.isascii()]:
+            try:
+                key.encode("utf-8")
+            except UnicodeEncodeError:  # (a lone surrogate: no index, log or screen takes the name; the run goes on)
+                del entries[key]
+                self.problem(f"{key.encode('utf-8', 'backslashreplace').decode()}: its name is not valid Unicode: not copied")
+        for key in [k for k in entries if ODD.search(k)]:
+            if stored(key) not in entries:
+                entries[stored(key)] = entries.pop(key)
+                t["odd"] += 1
+                self.detail("escaped", f"{key!r} is stored as {stored(key)}")
+        late = {} if self.plan and not rows else dict(self.db.execute(
+            "SELECT path, runs FROM late WHERE path >= ? AND path < ?", (s.name + "/", s.name + "0")))
         now, todo, made = self.clock(), [], []
         for key, (path, st) in entries.items():
             t["files"] += 1
             t["bytes"] += st.st_size
             row = rows.get(key)
+            # (skipped at the runs before: this time it is taken as it is read, whatever it does meanwhile)
+            loose = late.get(key, 0) + 1 >= self.cfg.patience
             if row and row.size == st.st_size and row.mtime == st.st_mtime_ns:
                 t["same"] += 1
-            elif 0 <= now - st.st_mtime < self.cfg.settle:
+            elif 0 <= now - st.st_mtime < self.cfg.settle and not loose:
                 t["skip"] += 1
                 self.detail("recent", f"{key} changed in the last {self.cfg.settle:.0f} s: next run")
+                self.later(key)
             else:
-                todo.append((key, path, st, row))
+                todo.append((key, path, st, row, loose))
         for key, (n, sha, make) in gen.items():  # (a patch is known by its content: it has no file to look at)
             t["files"] += 1
             t["bytes"] += n
@@ -1078,19 +1287,24 @@ class Backup:
         if s.mode != "tree" and not self.plan:
             self.db.executemany("DELETE FROM gone WHERE aset=? AND unit=?", [(s.name, u) for u in live])
         if self.plan:
-            self.cands += [(t, *c) for c in todo]
+            self.cands += [(t, *c[:4]) for c in todo]
             t["hist"] += len(gone)
             for key in gone:
                 self.detail("history", key)
             return
-        for key, path, st, row in todo:
-            self.attempt(key, st.st_size, lambda: self.put(key, path, st, row))  # noqa: B023 (called at once)
+        self.db.executemany("DELETE FROM late WHERE path=?", [(k,) for k in late if k not in entries])
+        for key, path, st, row, loose in todo:
+            got = self.attempt(key, st.st_size, lambda: self.put(key, path, st, row, loose))  # noqa: B023 (called at once)
+            if got == "busy":
+                self.later(key)
+            elif key in late and not loose and got != "fail":  # (a file once taken as it is read stays so)
+                self.db.execute("DELETE FROM late WHERE path=?", (key,))
         staged = os.path.join(self.cfg.state, f"staged-{os.getpid()}")
         for key, n, make, row in made:
             def patch():
                 make(staged)  # noqa: B023 (called at once)
                 dst = self.cur(key)  # noqa: B023
-                return self.store(key, staged, os.stat(staged), dst, self.dest_stat(dst), row, None)  # noqa: B023
+                return self.store(key, staged, os.stat(staged), dst, self.dest_stat(dst, row is not None), row, None)  # noqa: B023
             try:
                 self.attempt(key, n, patch)
             finally:
@@ -1108,13 +1322,18 @@ class Backup:
                         if os.path.exists(lp(self.cur(new))) and os.path.samefile(lp(dst), lp(self.cur(new))):
                             self.db.execute("DELETE FROM files WHERE path=?", (key,))
                             continue
-                    dst_st = os.stat(lp(dst)) if os.path.lexists(lp(dst)) else None
-                self.retire(key, dst, dst_st, rows[key])
+                # (not there while the destination itself is not: Away, and the row stays for the run that can move it)
+                self.retire(key, dst, self.dest_stat(dst, expected=True), rows[key])
                 self.tick()
             except Dest as e:
                 self.refused(key, e)
         self.db.commit()
         self.line(t)
+
+    def later(self, key):
+        """A file left for the next run, counted: at its `patience`-th run in a row it is copied as it is read."""
+        if not self.plan:
+            self.db.execute("INSERT INTO late VALUES(?, 1) ON CONFLICT(path) DO UPDATE SET runs = runs + 1", (key,))
 
     def release(self, s):
         """The newest release's files, once per tag: asked of GitHub only while the index lacks one of them."""
@@ -1209,9 +1428,11 @@ class Backup:
                 with dest():
                     got = sha_of(self.cur(r.path))
             except Dest as e:
-                if not isinstance(e.__cause__, FileNotFoundError):
+                if not isinstance(e.__cause__, (FileNotFoundError, NotADirectoryError)):
                     self.refused(r.path, e)
                     continue
+                if not os.path.isdir(lp(self.current)):  # (the destination went: none of its files is "missing")
+                    raise Away("the destination does not answer any more") from e
                 got = None
             same = [r] if r.lid is None else get("lid=? AND sha256=? AND bad IS NULL", r.lid, r.sha)
             t["verified"] += 1
@@ -1226,36 +1447,42 @@ class Backup:
         for r in bad:
             why = "does not hold what was copied" if r.bad == "mismatch" else "is missing in the destination"
             try:
-                left = self.repair(r)
+                mended, said = self.repair(r)
             except (Busy, Dest, OSError) as e:
-                left = f"copying it again failed ({getattr(e, 'strerror', None) or e})"
-            if left:
-                self.problem(f"{r.path} {why}: {left}")
-            else:
+                mended, said = False, f"copying it again failed ({getattr(e, 'strerror', None) or e})"
+            if mended:
                 t["repaired"] += 1
-                self.say(f"  {r.path} {why}: copied again from its unchanged source")
+                self.say(f"  {r.path} {why}: {said}")
+            else:
+                self.problem(f"{r.path} {why}: {said}")
         self.db.commit()
         if todo or bad:
             self.say(f"scrub: {t['verified']} files ({size(t['verified_b'])}) read again in the destination, "
                      f"{len(bad)} damaged or missing, {t['repaired']} copied again")
 
     def repair(self, r):
-        """A damaged or missing file copied again when its source is still the one that was copied: the indexed size
-        and time, and the recorded hash. Else the reason it is only reported."""
+        """(whether a damaged or missing file is whole again, how or why not). It is copied again when its source is
+        still the one that was copied: the indexed size and time, and the recorded hash. A file called missing that
+        is there after all (the destination was away when it was looked for) is read, and nothing is copied."""
+        dst = self.cur(r.path)
+        dst_st = self.dest_stat(dst, expected=True)
+        if r.bad == "missing" and dst_st is not None and dst_st.st_size == r.size:
+            with dest():
+                there = sha_of(dst)
+            if there == r.sha:
+                self.db.execute("UPDATE files SET bad=NULL, verified=? WHERE path=?", (self.clock(), r.path))
+                return True, "it is there after all, and holds what was copied"
         src = self.source_of(r.path)
         try:
             st = os.stat(lp(src)) if src else None
         except OSError:
             st = None
         if st is None or (st.st_size, st.st_mtime_ns) != (r.size, r.mtime):
-            return "its source has changed or gone since, so it is only reported"
+            return False, "its source has changed or gone since, so it is only reported"
         if self.source_sha(src, st) != r.sha:
-            return "its source does not hold the recorded content either"
-        dst = self.cur(r.path)
-        with dest():
-            dst_st = os.stat(lp(dst)) if os.path.lexists(lp(dst)) else None
+            return False, "its source does not hold the recorded content either"
         self.store(r.path, src, st, dst, dst_st, r, r.sha)
-        return None
+        return True, "copied again from its unchanged source"
 
     # ------------------------------------------------------------------ git
     def mirror(self, s):
@@ -1270,24 +1497,48 @@ class Backup:
         dst, t0 = os.path.join(self.cfg.dest, "git", s.name + ".git"), self.clock()
         # (safe.directory on these command lines only: a share's files are not this user's, and git refuses them)
         there = [git, "-c", "safe.directory=*", "-C", dst]
-        run = lambda cmd: subprocess.run(cmd, check=True, capture_output=True, text=True, encoding="utf-8",  # noqa: E731
-                                         errors="replace", timeout=3600, stdin=subprocess.DEVNULL, env={**os.environ, **QUIET})
+        run = lambda cmd, check=True: subprocess.run(  # noqa: E731
+            cmd, check=check, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3600,
+            stdin=subprocess.DEVNULL, env={**os.environ, **QUIET})
         try:
             if not os.path.isfile(os.path.join(dst, "HEAD")):
                 self.folder_for(dst)
                 run([git, "init", "--bare", "--quiet", dst])
                 for k, v in MIRROR:
                     run(there + ["config", k, v])
-                head = subprocess.run([git, "-C", s.root, "symbolic-ref", "-q", "HEAD"], capture_output=True, text=True)
+                head = run([git, "-C", s.root, "symbolic-ref", "-q", "HEAD"], check=False)
                 if head.returncode == 0 and head.stdout.strip():
                     run(there + ["symbolic-ref", "HEAD", head.stdout.strip()])
-            run(there + ["fetch", "--quiet", s.root, "+refs/*:refs/*"])
+            # (what is on no ref, by its hash: each worktree's HEAD, since a detached worktree's commits are on no
+            # branch and its uncommitted patch names one; each stash, of which refs/stash is only the newest)
+            extra, names = [], set()
+            for block in run([git, "-C", s.root, "worktree", "list", "--porcelain"], check=False).stdout.split("\n\n"):
+                at = dict(ln.split(" ", 1) for ln in block.splitlines() if " " in ln)
+                if re.fullmatch(r"[0-9a-f]{40,64}", at.get("HEAD", "")) and at.get("worktree"):
+                    name = base = re.sub(r"[^\w.-]|\.\.|\.lock$|^\.|\.$", "_", os.path.basename(os.path.normpath(at["worktree"])))
+                    n = 1
+                    while name.lower() in names:
+                        n += 1
+                        name = f"{base}-{n}"
+                    names.add(name.lower())
+                    extra.append(f"+{at['HEAD']}:refs/worktree-heads/{name}")
+            stashes = run([git, "-C", s.root, "reflog", "show", "--format=%H", "refs/stash"], check=False)
+            extra += [f"+{h}:refs/stashes/{h}" for h in dict.fromkeys(stashes.stdout.split()) if re.fullmatch(r"[0-9a-f]{40,64}", h)]
+            try:
+                run(there + ["fetch", "--quiet", "--upload-pack", UPLOAD, s.root, "+refs/*:refs/*", *extra])
+            except subprocess.CalledProcessError as e:
+                if not extra:
+                    raise
+                run(there + ["fetch", "--quiet", s.root, "+refs/*:refs/*"])  # (the refs at least, and the failure said)
+                self.problem(f"{s.name}: the worktrees' HEADs and the stashes were not fetched: {(e.stderr or '').strip()[-300:]}")
+                return
         except subprocess.CalledProcessError as e:
             self.problem(f"{s.name}: git {e.cmd[5] if len(e.cmd) > 5 else 'init'} failed: {(e.stderr or e.stdout or '').strip()[-300:]}")
         except (subprocess.TimeoutExpired, OSError, Dest) as e:
             self.problem(f"{s.name}: the mirror's fetch failed: {e}")
         else:
-            self.say(f"{s.name:<{NAME}}git mirror fetched in {lasted(self.clock() - t0)}")
+            self.say(f"{s.name:<{NAME}}git mirror fetched in {lasted(self.clock() - t0)}: {len(names)} worktrees' HEADs, "
+                     f"{len(extra) - len(names)} stashes beside the refs")
 
     # ------------------------------------------------------------------ a run
     def put_file(self, src, name):
@@ -1303,12 +1554,22 @@ class Backup:
             self.drop_part(part)
             raise
 
-    def remember(self, code, line):
+    def remember(self, code=None, line=None):
+        """The run's end for --status; without a code its start: a run that has a start and no end was killed, and
+        --status says so instead of showing the run before it."""
         os.makedirs(self.cfg.state, exist_ok=True)
-        tmp = os.path.join(self.cfg.state, f"last-run.json.{os.getpid()}.part")
+        path = os.path.join(self.cfg.state, "last-run.json")
+        now = {"started": self.start, "ended": self.clock(), "exit": code, "line": line}
+        if code is None:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    now = {**json.load(f), "running": {"started": self.start, "pid": os.getpid()}}
+            except (OSError, ValueError, TypeError):
+                now = {"running": {"started": self.start, "pid": os.getpid()}}
+        tmp = f"{path}.{os.getpid()}.part"
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-            json.dump({"started": self.start, "ended": self.clock(), "exit": code, "line": line}, f)
-        os.replace(tmp, os.path.join(self.cfg.state, "last-run.json"))
+            json.dump(now, f)
+        os.replace(tmp, path)
 
     def total(self, key):
         return sum(t[key] for t in self.tables)
@@ -1337,8 +1598,10 @@ class Backup:
             return 1
         stopped, code = "", 1
         try:
+            self.remember()
             os.makedirs(os.path.join(cfg.state, "logs"), exist_ok=True)
-            self.log = open(os.path.join(cfg.state, "logs", f"{self.day}.log"), "a", encoding="utf-8", newline="\n")
+            self.log = open(os.path.join(cfg.state, "logs", f"{self.day}.log"), "a", encoding="utf-8", newline="\n",
+                            errors="backslashreplace")
             self.say(f"backup: run of {time.strftime('%Y-%m-%d %H:%M', time.localtime(self.start))} to {cfg.dest}")
             self.open_index()
             self.clean_parts()
@@ -1442,7 +1705,10 @@ class Backup:
     def reindex(self):
         """The local index made again from the destination: its own copy of the index where the local one is lost,
         then current/ listed against it. A file the index does not know, or knows at another size, is read and
-        hashed; a path whose file is not there is dropped. Parts that dead runs left are removed."""
+        hashed; a path whose file is not there is dropped. Parts that dead runs left are removed. What is taken
+        from the index unread is marked unverified (verified 0): the index copy may be older than current/ (a run
+        killed before its end), so the scrub reads those first, and nothing is linked to them or taken on their
+        word before (holder, put_once)."""
         cfg = self.cfg
         if not os.path.isdir(lp(cfg.dest)):
             print(f"backup: the destination {cfg.dest} is not there: nothing done", file=self.out)
@@ -1459,6 +1725,7 @@ class Backup:
                 shutil.copyfile(theirs, local)
             self.open_index()
             self.table("(reindex)")
+            self.db.execute("UPDATE files SET verified=0")
             known = {r[0]: r[1] for r in self.db.execute("SELECT path, size FROM files")}
             parts, lost, links, kept, read = [], [], {}, 0, 0
             now = self.clock()
@@ -1471,8 +1738,8 @@ class Backup:
                 if sha is None:
                     sha = sha_of(path)
                     read += 1
-                self.db.execute(f"INSERT OR REPLACE INTO files({COLUMNS}) VALUES(?,?,?,?,?,?,?,NULL)",
-                                (rel, st.st_size, st.st_mtime_ns, sha, st.st_mtime, now, lid))
+                self.db.execute(f"INSERT OR REPLACE INTO files({COLUMNS}) VALUES(?,?,?,?,?,?,?,NULL,?)",
+                                (rel, st.st_size, st.st_mtime_ns, sha, st.st_mtime, now, lid, int(lid is not None)))
                 if ident and ident not in links:  # (the destination's own links: one group, read once)
                     lid = self.db.execute("SELECT rowid FROM files WHERE path=?", (rel,)).fetchone()[0]
                     self.db.execute("UPDATE files SET lid=? WHERE path=?", (lid, rel))
@@ -1486,7 +1753,7 @@ class Backup:
             self.db.commit()
             self.db.close()
             print(f"backup: index {'taken from the destination and ' if took else ''}checked against current/: {kept} files "
-                  f"as indexed, {read} read and hashed, {len(dropped)} paths dropped (not there), {len(parts)} parts removed"
+                  f"as indexed (unverified: the scrub reads them first), {read} read and hashed, {len(dropped)} paths dropped (not there), {len(parts)} parts removed"
                   + (f", {len(lost)} folders could not be listed" if lost else ""), file=self.out)
             return 1 if lost else 0
         finally:
@@ -1494,20 +1761,34 @@ class Backup:
 
 
 def status(cfg, out=None, now=None):
-    """--status: the last run's time, age and final line; 1 when it failed, is STALE old, or no run is known."""
+    """--status: the last run's time, age and final line; 1 when it failed, is STALE old, or no run is known. A run
+    that started and did not end (killed, the machine went down) is a failed run, whatever the one before it was;
+    one that is going now (it holds the lock) is said, with the last that ended."""
     out, now = out or sys.stdout, now or time.time()
+    when = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(t))  # noqa: E731
     try:
         with open(os.path.join(cfg.state, "last-run.json"), encoding="utf-8") as f:
             last = json.load(f)
-        ended, code, line = float(last["ended"]), int(last["exit"]), str(last["line"])
+        going = float(last["running"]["started"]) if last.get("running") else None
+        ended = (float(last["ended"]), int(last["exit"]), str(last["line"])) if "ended" in last else None
     except (OSError, ValueError, KeyError, TypeError):
         print(f"backup: no run is recorded in {cfg.state}", file=out)
         return 1
-    age = now - ended
+    if going is not None:
+        held, who = lock(os.path.join(cfg.state, "backup.lock"))
+        if held is not None:  # (nothing holds the lock: that run is dead)
+            os.close(held)
+            print(f"backup: the run started {when(going)} did not end (killed, or the machine went down): a failed run"
+                  + (f"; the last that ended, {when(ended[0])}: exit {ended[1]}" if ended else ""), file=out)
+            return 1
+        print(f"backup: a run started {when(going)} is going ({who})", file=out)
+        if ended is None:
+            return 0
+    age = now - ended[0]
     old = age > STALE
-    print(f"backup: last run {time.strftime('%Y-%m-%d %H:%M', time.localtime(ended))}, {lasted(age)} ago"
-          + (f" (over {STALE // 3600} h: a night was missed)" if old else "") + f", exit {code}: {line}", file=out)
-    return 1 if code or old else 0
+    print(f"backup: last run {when(ended[0])}, {lasted(age)} ago" + (f" (over {STALE // 3600} h: a night was missed)" if old else "")
+          + f", exit {ended[1]}: {ended[2]}", file=out)
+    return 1 if ended[1] or old else 0
 
 
 def main(argv=None, out=None, **kw):

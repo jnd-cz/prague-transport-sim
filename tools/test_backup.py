@@ -3,6 +3,7 @@
 python -I tools/test_backup.py"""
 import builtins
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -119,11 +120,15 @@ class Case(unittest.TestCase):
         """What is opened and listed meanwhile: [(what, mode, path)] with plain paths."""
         seen = []
         plain = lambda p: os.fspath(p).replace("\\\\?\\", "") if isinstance(p, (str, os.PathLike)) else ""  # noqa: E731
-        real = builtins.open, os.scandir, os.listdir
+        real = builtins.open, os.scandir, os.listdir, backup.reading
 
         def opened(file, mode="r", *a, **k):
             seen.append(("open", mode, plain(file)))
             return real[0](file, mode, *a, **k)
+
+        def read(path):  # (how the tool opens what it reads: not through open() on Windows)
+            seen.append(("open", "rb", plain(path)))
+            return real[3](path)
 
         def scanned(path="."):
             seen.append(("list", "", plain(path)))
@@ -134,7 +139,7 @@ class Case(unittest.TestCase):
             return real[2](path)
 
         with mock.patch("builtins.open", opened), mock.patch.object(os, "scandir", scanned), \
-                mock.patch.object(os, "listdir", listed):
+                mock.patch.object(os, "listdir", listed), mock.patch.object(backup, "reading", read):
             yield seen
 
 
@@ -222,13 +227,13 @@ class Run(Case):
             out = self.ok()
         there = [s for s in seen if s[2].startswith(self.dst)]
         self.assertEqual([s for s in there if s[0] == "list"], [])
-        self.assertEqual([s[2] for s in there if s[0] == "open" and "r" in s[1]], [self.current("a", "1.txt")])
+        self.assertEqual(sorted({s[2] for s in there if s[0] == "open" and "r" in s[1]}), [self.current("a", "1.txt")])
         self.assertEqual(self.table(out)["a"], dict(files=3, copy=0, link=0, hist=0, same=3, skip=0, fail=0))
         self.assertIn("copied 0 files (0 B), linked 0 (0 B), 0 to history, 0 skipped, verified 1 (50 B), 0 failed", out)
         # (the next night takes the next: the whole backup is read again over time)
         with self.watched() as seen:
             self.ok()
-        self.assertEqual([s[2] for s in seen if s[0] == "open" and "r" in s[1] and s[2].startswith(self.current())],
+        self.assertEqual(sorted({s[2] for s in seen if s[0] == "open" and "r" in s[1] and s[2].startswith(self.current())}),
                          [self.current("a", "2.txt")])
 
     def test_a_second_change_the_same_day_keeps_the_earlier_one_under_its_name(self):
@@ -299,7 +304,9 @@ class Run(Case):
         if os.name == "nt":
             self.assertTrue(backup.lp(p).startswith("\\\\?\\" + self.root[:2]))
             self.assertEqual(backup.lp("\\\\nas\\share\\" + "x" * 300), "\\\\?\\UNC\\nas\\share\\" + "x" * 300)
-            self.assertEqual(backup.lp("C:\\short"), "C:\\short")
+            # (always the long form: the plain one opens ...\\nul as the device and strips a trailing dot)
+            self.assertEqual(backup.lp("C:\\short\\nul"), "\\\\?\\C:\\short\\nul")
+            self.assertEqual(backup.lp("C:/a/b. "), "\\\\?\\C:\\a\\b. ")
         self.config([{"name": "a"}])
         self.ok()
         self.assertEqual(tree(self.current("a")), {"/".join(long): b"deep"})
@@ -368,7 +375,7 @@ class Sources(Case):
         shut = os.path.join(self.src, "a", "shut")
 
         def scandir(path="."):
-            if path == shut:
+            if path == backup.lp(shut):
                 raise PermissionError(13, "Access is denied", path)
             return real(path)
 
@@ -378,19 +385,30 @@ class Sources(Case):
         self.assertIn("FAILED a/shut cannot be read (Access is denied): what the backup holds of it is left as it is", out)
         self.assertEqual(sorted(tree(self.current("a"))), ["shut/deep/z.txt", "shut/y.txt"])
         self.assertEqual(sorted(tree(self.history("a"))), ["open/x.txt"])
+        # (another user's folder, which the config names: said as expected, in the plan too, and no failure)
+        self.config([{"name": "a", "unreadable": ["sh*"]}])
+        with mock.patch.object(os, "scandir", scandir):
+            out = self.ok("--plan")
+            self.assertIn("a/shut cannot be read (Access is denied), as the config expects: left out", out)
+            self.assertIn("(1 folders cannot be read, as the config expects)", out)
+            out = self.ok()
+        self.assertIn("(1 folders cannot be read, as the config expects)", out)
+        self.assertEqual(sorted(tree(self.current("a"))), ["shut/deep/z.txt", "shut/y.txt"])
+        self.assertEqual(sorted(tree(self.history("a"))), ["open/x.txt"])
+        self.assertEqual(self.table(self.ok())["a"]["same"], 2)  # (readable again: read like any folder)
 
     def test_a_file_that_cannot_be_read_is_reported_and_the_rest_is_copied(self):
         locked = self.write("a", "locked.db", data=b"in use")
         self.write("a", "free.txt")
         self.config([{"name": "a"}])
-        real = builtins.open
+        real = backup.reading
 
-        def opened(file, mode="r", *a, **k):
-            if file == locked:
-                raise PermissionError(13, "The process cannot access the file", file)
-            return real(file, mode, *a, **k)
+        def reading(path):
+            if path == locked:
+                raise PermissionError(13, "The process cannot access the file", path)
+            return real(path)
 
-        with mock.patch("builtins.open", opened):
+        with mock.patch.object(backup, "reading", reading):
             code, out = self.run_tool()
         self.assertEqual(code, 1)
         self.assertIn("FAILED a/locked.db: cannot be read (The process cannot access the file)", out)
@@ -404,8 +422,8 @@ class Sources(Case):
         self.config([{"name": "a"}])
         real, calls = backup.Backup.copy, []
 
-        def copy(job, src, part):
-            got = real(job, src, part)
+        def copy(job, src, part, *a):
+            got = real(job, src, part, *a)
             if src == p and (not calls or calls[0] == "always"):
                 with open(p, "ab") as f:  # (written while it was read)
                     f.write(b"+")
@@ -429,8 +447,8 @@ class Sources(Case):
         self.config([{"name": "a"}])
         real = backup.Backup.copy
 
-        def copy(job, src, part):
-            got = real(job, src, part)
+        def copy(job, src, part, *a):
+            got = real(job, src, part, *a)
             if src == p:
                 os.remove(p)
             return got
@@ -615,6 +633,37 @@ class Checkouts(Case):
         got = tree(self.current("wip"))
         self.assertEqual(sorted(got), ["tram/LINKS.txt", "tram/untracked/new.txt"])
         self.assertIn(("scratch/linked\t" + os.path.join(self.src, "big")).encode(), got["tram/LINKS.txt"])
+
+    def test_reports_leave_out_links_into_the_cache(self):
+        """Point 6 of the review of #1506: clones kept under reports/ link their raw/ and data/ into the cache, 30.6 GB
+        of the first plan's duplicates. They are the store's, and a destination's links are not to be relied on."""
+        cache = self.links()
+        clone = os.path.join(self.src, "work", "tram-7", "reports", "rebuild", "issue-1")
+        os.makedirs(os.path.join(clone, "raw"))
+        os.link(os.path.join(cache, "sources", "s1"), os.path.join(clone, "raw", "a.json"))
+        self.write("work", "tram-7", "reports", "rebuild", "issue-1", "raw", "plain-copy.json", data=b"a cell's answer")
+        self.write("work", "tram-7", "reports", "rebuild", "issue-1", "result.txt", data=b"measured")
+        self.config([{"name": "reports", "mode": "reports", "root": "work"}], cache=cache)
+        out = self.ok(links=False)
+        self.assertEqual(tree(self.current("reports")), {"tram-7/rebuild/issue-1/raw/plain-copy.json": b"a cell's answer",
+                                                         "tram-7/rebuild/issue-1/result.txt": b"measured"})
+        self.assertIn("(1 links into the machine cache left out)", out)
+        self.assertIn("(1 links into the machine cache left out)", self.ok("--plan"))
+        self.config([{"name": "reports", "mode": "reports", "root": "work"}])  # (no cache to tell by: all of it)
+        self.ok(links=False)
+        self.assertEqual(len(tree(self.current("reports"))), 3)
+
+    def test_checkouts_one_folder_deeper_are_found_with_depth(self):
+        """An assistant's own worktrees lie one folder down, each in a folder of its own, all under the same name."""
+        for n in ("a1b2", "c3d4"):
+            os.makedirs(os.path.join(self.src, "wts", n, "tram", "tools"))
+            self.write("wts", n, "tram", "reports", "r.txt", data=n.encode())
+        self.write("wts", "notes", "x.txt")
+        self.config([{"name": "reports", "mode": "reports", "root": "wts", "depth": 2}], scrub_gb=1)
+        self.ok()
+        self.assertEqual(tree(self.current("reports")), {"a1b2+tram/r.txt": b"a1b2", "c3d4+tram/r.txt": b"c3d4"})
+        os.remove(self.current("reports", "c3d4+tram", "r.txt"))  # (and the scrub finds such a checkout's source)
+        self.assertIn("reports/c3d4+tram/r.txt is missing in the destination: copied again", self.ok())
 
     def test_without_the_cache_a_data_set_is_left_as_it_is(self):
         self.links()
@@ -813,10 +862,10 @@ class Control(Case):
         self.config([{"name": "a"}])
         real = backup.Backup.put_once
 
-        def put_once(job, key, src, st, row):
+        def put_once(job, key, *a):
             if key == "a/2.txt":
                 os.rename(self.dst, self.dst + ".away")
-            return real(job, key, src, st, row)
+            return real(job, key, *a)
 
         with mock.patch.object(backup.Backup, "put_once", put_once):
             code, out = self.run_tool()
@@ -845,7 +894,8 @@ class Control(Case):
         self.ok()
         before = self.index("SELECT path, size, mtime, sha256 FROM files ORDER BY path")
         shutil.rmtree(self.state)  # (the local disk is lost: the destination has the index of the last run)
-        self.assertIn("index taken from the destination and checked against current/: 2 files as indexed, 0 read", self.ok("--reindex"))
+        self.assertIn("index taken from the destination and checked against current/: 2 files as indexed (unverified: the "
+                      "scrub reads them first), 0 read", self.ok("--reindex"))
         self.assertEqual(self.index("SELECT path, size, mtime, sha256 FROM files ORDER BY path"), before)
         self.assertEqual(self.table(self.ok())["a"], dict(files=2, copy=0, link=0, hist=0, same=2, skip=0, fail=0))
         # (no index anywhere: every file is read; one that is gone from the destination is dropped, a part removed)
@@ -854,7 +904,8 @@ class Control(Case):
         with open(self.current("a", "left.bin.part-123"), "wb") as f:
             f.write(b"half")
         out = self.ok("--reindex")
-        self.assertIn("0 files as indexed, 2 read and hashed, 0 paths dropped (not there), 1 parts removed", out)
+        self.assertIn("0 files as indexed (unverified: the scrub reads them first), 2 read and hashed, 0 paths dropped "
+                      "(not there), 1 parts removed", out)
         self.assertEqual(self.index("SELECT path, size, sha256 FROM files ORDER BY path"), [r[:2] + r[3:] for r in before])
         self.assertEqual(sorted(tree(self.current("a"))), ["sub/y.txt", "x.txt"])
         with mock.patch.object(backup.Backup, "store", side_effect=AssertionError("copied")):
@@ -879,6 +930,352 @@ class Control(Case):
         with mock.patch.dict(os.environ, {"TRAMDATA_CACHE": os.path.join(self.root, "tramdata", "cache")}):
             os.environ.pop("TRAM_BACKUP", None)
             self.assertEqual(backup.default_config(), os.path.join(self.root, "tramdata", "backup", "backup.json"))
+
+
+class Review(Case):
+    """What the independent review of PR #1506 found (2026-12-24), each as it was reproduced."""
+
+    def rows(self):
+        """Every row of the index against the destination's file: what disagrees."""
+        cur = tree(self.current()) if os.path.isdir(self.current()) else {}
+        rows = dict(self.index("SELECT path, sha256 FROM files"))
+        return ([(p, "a row without a file") for p in rows if p not in cur]
+                + [(p, "a file without a row") for p in cur if p not in rows]
+                + [(p, "the row's hash is not the file's") for p in rows if p in cur and hashlib.sha256(cur[p]).hexdigest() != rows[p]])
+
+    def test_a_file_being_read_can_be_removed_and_renamed(self):
+        """Point 4: a job's os.remove or rename of a file the backup read got PermissionError on Windows."""
+        q, r = (self.write("a", n, data=b"old" * 100) for n in ("scratch.bin", "log.txt"))
+        with backup.reading(q) as f, backup.reading(r):
+            first = f.read(3)
+            os.remove(q)
+            os.rename(r, r + ".moved")
+            self.assertEqual(first + f.read(), b"old" * 100)  # (the reader has the file it opened, to its end)
+        self.assertFalse(os.path.exists(q))
+        with self.assertRaises(FileNotFoundError):
+            backup.reading(q)
+        with self.assertRaises((IsADirectoryError, PermissionError)):
+            backup.reading(self.src)
+
+    def test_no_source_is_open_while_the_destination_is_written(self):
+        """Point 4: a rename over an open file Windows refuses whatever the sharing, and tools/atomic.py's write is
+        one. So a job's write over a source succeeds while the file's copy goes to the destination, however slow."""
+        p = self.write("a", "out.json", data=b"old" * 100)
+        self.config([{"name": "a"}])
+        real, job = builtins.open, []
+
+        def opened(file, mode="r", *a, **k):
+            if ".part-" in str(file) and "out.json" in str(file) and not job:  # (the destination's part is being made)
+                with real(p + ".tmp", "wb") as tmp:
+                    tmp.write(b"written by a job meanwhile")
+                os.replace(p + ".tmp", p)
+                job.append("wrote")
+            return real(file, mode, *a, **k)
+
+        with mock.patch("builtins.open", opened):
+            out = self.ok()
+        self.assertEqual(job, ["wrote"], out)
+        self.assertEqual(tree(self.current("a")), {"out.json": b"written by a job meanwhile"})  # (seen, and copied again)
+
+    def test_a_set_without_history_keeps_what_a_file_held_unless_it_only_grew(self):
+        """Point 2: a transcript truncated to nothing replaced the backup's only copy, with exit 0."""
+        good = b"good transcript line\n" * 1000
+        for n in ("cut.jsonl", "short.jsonl", "rewritten.jsonl", "longer.jsonl", "grown.jsonl", "grown-by-none.jsonl"):
+            self.write("tr", n, data=good, age=4000)
+        self.config([{"name": "tr", "history": False}])
+        self.ok()
+        self.write("tr", "cut.jsonl", data=b"", age=2000)                        # (truncated by a crash)
+        self.write("tr", "short.jsonl", data=good[:500], age=2000)
+        self.write("tr", "rewritten.jsonl", data=b"G" + good[1:], age=2000)       # (the same length, another start)
+        self.write("tr", "longer.jsonl", data=b"another file\n" + good, age=2000)
+        self.write("tr", "grown.jsonl", data=good + b"one more line\n", age=2000)
+        self.write("tr", "grown-by-none.jsonl", data=good, age=2000)               # (touched)
+        self.ok()
+        self.assertEqual(tree(self.current("tr")), tree(os.path.join(self.src, "tr")))
+        self.assertEqual(tree(self.history("tr")), dict.fromkeys(("cut.jsonl", "short.jsonl", "rewritten.jsonl", "longer.jsonl"), good))
+        self.assertEqual(self.rows(), [])
+
+    def kill(self, key, when="record"):
+        """A run whose process ends, with no cleanup, as it reaches the index's row of `key` (the file is under its
+        name by then) or its rename."""
+        p = subprocess.run([sys.executable, "-I", "-c", (
+            "import os, sys; sys.path.insert(0, sys.argv[1]); import backup\n"
+            "real = backup.Backup.record\n"
+            "backup.Backup.record = lambda job, key, *a, **k: os._exit(9) if key == sys.argv[3] else real(job, key, *a, **k)\n"
+            "sys.exit(backup.main(['--config', sys.argv[2]]))"), TOOLS, self.cfg, key], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 9, p.stderr)
+
+    def test_a_run_killed_after_a_rename_leaves_no_row_of_the_earlier_content(self):
+        """Point 3: the row still named the old content at a path that held the new, and a later file with the old
+        content was linked to it: a backup of the wrong bytes, with exit 0."""
+        old, new = b"OLD-" * 2000, b"NEW-content-of-another-length" * 500
+        self.write("s", "z", "p.bin", data=old, age=9000)
+        self.config([{"name": "s"}])
+        self.ok(links=True)
+        self.write("s", "z", "p.bin", data=new, age=8000)
+        self.kill("s/z/p.bin")
+        self.assertEqual(tree(self.current("s")), {"z/p.bin": new})
+        self.assertEqual(self.index("SELECT path FROM files WHERE sha256=?", hashlib.sha256(old).hexdigest()), [])
+        self.write("s", "a", "copy-of-old.bin", data=old, age=7000)  # (the old state, kept under another name)
+        self.ok(links=True)
+        self.assertEqual(tree(self.current("s")), {"z/p.bin": new, "a/copy-of-old.bin": old})
+        self.assertEqual(self.rows(), [])
+        # (and history has the old version once, not the new as well; under the day of the killed run)
+        self.assertEqual(list(tree(os.path.join(self.dst, "history")).values()), [old])
+
+    def test_a_path_is_looked_at_before_another_is_linked_to_it(self):
+        """Point 3: whatever made a row stale, a link goes only to a file that is what its row says."""
+        old = b"OLD-" * 2000
+        self.write("s", "z", "p.bin", data=old, age=9000)
+        self.write("s", "z", "q.bin", data=b"QQQQ" * 2000, age=9000)
+        self.config([{"name": "s"}])
+        self.ok(links=True)
+        for name, data in (("p.bin", b"other bytes of another length"), ("q.bin", b"qqqq" * 2000)):
+            with open(self.current("s", "z", name), "wb") as f:  # (the path holds something else now; q at the same size)
+                f.write(data)
+        self.write("s", "a", "p-again.bin", data=old, age=7000)
+        self.write("s", "a", "q-again.bin", data=b"QQQQ" * 2000, age=7000)
+        out = self.ok(links=True)
+        got = tree(self.current("s"))
+        self.assertEqual((got["a/p-again.bin"], got["a/q-again.bin"]), (old, b"QQQQ" * 2000), out)
+        self.assertEqual(self.table(out)["s"]["link"], 0)
+
+    def test_reindex_does_not_take_an_older_index_on_its_word(self):
+        """Point 3: the destination's copy of the index was older than current/ (the run after it was killed before
+        its end); --reindex kept its rows by size, and the next run linked to one."""
+        old, new = b"OLD-" * 2000, b"NEW-" * 2000  # (the same size)
+        self.write("s", "z", "p.bin", data=old, age=9000)
+        self.write("s", "z", "kept.bin", data=b"kept", age=9000)
+        self.config([{"name": "s"}], scrub_gb=1)
+        self.ok(links=True)
+        with open(os.path.join(self.dst, "index.sqlite"), "rb") as f:
+            earlier = f.read()
+        self.write("s", "z", "p.bin", data=new, age=8000)
+        self.ok(links=True)
+        with open(os.path.join(self.dst, "index.sqlite"), "wb") as f:
+            f.write(earlier)
+        shutil.rmtree(self.state)  # (the disk was lost)
+        self.ok("--reindex")
+        self.assertEqual(self.index("SELECT COUNT(*) FROM files WHERE verified > 0"), [(0,)])
+        self.write("s", "a", "copy-of-old.bin", data=old, age=7000)
+        out = self.ok(links=True)
+        self.assertEqual(tree(self.current("s"))["a/copy-of-old.bin"], old, out)
+        self.assertEqual(self.rows(), [])
+        self.assertIn("scrub: 1 files (4 B) read again", out)  # (what was taken unread is read first: kept.bin)
+        self.assertEqual(self.index("SELECT COUNT(*) FROM files WHERE verified = 0"), [(0,)])
+        # (a row taken unread whose file is damaged: a touched source does not make it "the same")
+        shutil.rmtree(self.state)
+        self.ok("--reindex")
+        with open(self.current("s", "z", "kept.bin"), "wb") as f:
+            f.write(b"kepT")
+        os.utime(os.path.join(self.src, "s", "z", "kept.bin"), (time.time() - 50,) * 2)
+        self.ok(links=True)
+        self.assertEqual(tree(self.current("s"))["z/kept.bin"], b"kept")
+        self.assertEqual(self.rows(), [])
+
+    def test_status_after_a_killed_run_says_so(self):
+        """Point 7: it showed the run before, with exit 0."""
+        self.write("a", "x.txt")
+        self.config([{"name": "a"}])
+        self.ok()
+        self.assertEqual(self.run_tool("--status")[0], 0)
+        self.write("a", "y.txt", data=b"later")
+        self.kill("a/y.txt")
+        code, out = self.run_tool("--status")
+        self.assertEqual(code, 1, out)
+        self.assertRegex(out, r"^backup: the run started \d{4}-\d\d-\d\d \d\d:\d\d did not end .*: a failed run; the last that ended, .*: exit 0")
+        self.ok()
+        self.assertEqual(self.run_tool("--status")[0], 0)
+        # (a run that is going holds the lock: said, with the last that ended)
+        p = subprocess.Popen([sys.executable, "-I", "-c", "import sys, json; sys.path.insert(0, sys.argv[1]); import backup\n"
+                              "fd, who = backup.lock(sys.argv[2]); print('held', flush=True); sys.stdin.read()", TOOLS,
+                              os.path.join(self.state, "backup.lock")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            self.assertEqual(p.stdout.readline().strip(), "held")
+            with open(os.path.join(self.state, "last-run.json"), encoding="utf-8") as f:
+                last = json.load(f)
+            with open(os.path.join(self.state, "last-run.json"), "w", encoding="utf-8") as f:
+                json.dump({**last, "running": {"started": time.time(), "pid": p.pid}}, f)
+            code, out = self.run_tool("--status")
+            self.assertEqual(code, 0, out)
+            self.assertRegex(out, rf"backup: a run started .* is going \(pid {p.pid} since")
+        finally:
+            p.communicate("", timeout=30)
+
+    def test_a_file_written_at_every_run_is_copied_at_the_third(self):
+        """Point 7: a live transcript was skipped at every run and never copied, with exit 0."""
+        p = self.write("tr", "live.jsonl", data=b"line\n" * 10)
+        self.write("tr", "quiet.jsonl", data=b"quiet\n", age=7200)
+        self.config([{"name": "tr", "history": False}], settle_seconds=3600)
+        self.now = time.time()
+        for run in (1, 2):
+            t = self.table(self.ok())
+            self.assertEqual((run, t["tr"]["skip"], sorted(tree(self.current("tr")))), (run, 1, ["quiet.jsonl"]))
+            with open(p, "ab") as f:
+                f.write(b"line\n")
+        out = self.ok()
+        self.assertEqual(self.table(out)["tr"]["copy"], 1, out)
+        self.assertEqual(tree(self.current("tr"))["live.jsonl"], b"line\n" * 12)
+        with open(p, "ab") as f:  # (and at every run after, while it goes on)
+            f.write(b"line\n")
+        self.ok()
+        self.assertEqual(tree(self.current("tr"))["live.jsonl"], b"line\n" * 13)
+        self.assertFalse(os.path.exists(os.path.join(self.dst, "history")))
+
+    def test_a_file_that_changes_in_every_copy_is_taken_as_it_was_read(self):
+        """Point 7: the read-back is on the length copied; the next run copies what came after."""
+        p = self.write("a", "busy.log", data=b"1")
+        self.config([{"name": "a"}])
+        real = backup.Backup.copy
+
+        def copy(job, src, part, *a):
+            got = real(job, src, part, *a)
+            if src == p:
+                with open(p, "ab") as f:
+                    f.write(b"+")
+            return got
+
+        with mock.patch.object(backup.Backup, "copy", copy):
+            for run in (1, 2):
+                self.assertEqual((run, self.table(self.ok())["a"]["skip"]), (run, 1))
+            out = self.ok()
+        self.assertEqual(self.table(out)["a"]["copy"], 1, out)
+        self.assertEqual(tree(self.current("a")), {"busy.log": b"1++++"})  # (as the third run read it)
+        self.assertEqual(self.index("SELECT size FROM files"), [(5,)])
+        self.assertEqual(self.rows(), [])
+        self.ok()
+        self.assertEqual(tree(self.current("a")), {"busy.log": b"1+++++"})
+
+    def test_names_windows_cannot_show_are_stored_escaped_and_counted(self):
+        """Point 7: `nul` was recorded as the same with nothing stored; COM1, aux.txt and a trailing space were dropped."""
+        odd = {"nul": "%nul", "aux.txt": "%aux.txt", "COM1": "%COM1", "trailing-dot.": "trailing-dot%2E",
+               "trailing-space ": "trailing-space%20", "trailing-dot": "trailing-dot", "folder./in.txt": "folder%2E/in.txt"}
+        try:
+            for name in odd:
+                self.write("s", "odd", *name.split("/"), data=f"content of {name!r}".encode(), age=5000)
+        except OSError as e:
+            self.skipTest(f"no such names can be made here: {e}")
+        self.config([{"name": "s"}], scrub_gb=1)
+        out = self.ok()
+        want = {f"odd/{to}": f"content of {name!r}".encode() for name, to in odd.items()}
+        self.assertEqual(tree(self.current("s")), want)
+        self.assertIn("(6 names Windows cannot show are stored escaped)", out)
+        self.assertEqual(self.table(self.ok())["s"], dict(files=7, copy=0, link=0, hist=0, same=7, skip=0, fail=0))
+        self.assertEqual([backup.unstored(backup.stored(n)) for n in odd], list(odd))
+        os.remove(self.current("s", "odd", "%nul"))  # (and the scrub finds such a file's source again)
+        self.assertIn("s/odd/%nul is missing in the destination: copied again", self.ok())
+        self.assertEqual(tree(self.current("s")), want)
+        with mock.patch("sys.stderr", io.StringIO()):  # (a set is a folder of the destination)
+            for name in ("nul", "x.", "com1.old"):
+                self.config([{"name": name, "root": "s"}])
+                self.assertEqual(self.run_tool()[0], 2, name)
+
+    def test_a_name_that_is_not_unicode_fails_its_file_and_the_run_goes_on(self):
+        """Point 7: the run stopped at it, and the sets after it were never reached."""
+        self.write("one", "ok.txt", data=b"1", age=5000)
+        try:
+            self.write("one", "bad-\udcff-name.txt", data=b"2", age=5000)
+        except OSError as e:
+            self.skipTest(f"no such name can be made here: {e}")
+        self.write("two", "later.txt", data=b"3", age=5000)
+        self.config([{"name": "one"}, {"name": "two"}])
+        code, out = self.run_tool()
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAILED one/bad-\\udcff-name.txt: its name is not valid Unicode: not copied", out)
+        self.assertEqual(tree(self.current()), {"one/ok.txt": b"1", "two/later.txt": b"3"})
+
+    def test_a_destination_that_goes_while_files_move_to_history_loses_none_of_them(self):
+        """Point 7: with the share gone, "not there" read as missing: the rows went, and the files stayed in current/
+        for good."""
+        for i in range(12):
+            self.write("s", f"f{i:02}.txt", data=f"file {i}".encode(), age=5000)
+        self.config([{"name": "s"}])
+        self.ok()
+        for i in range(10):
+            os.remove(os.path.join(self.src, "s", f"f{i:02}.txt"))
+        away, real, n = self.dst + "-unplugged", backup.Backup.tick, [0]
+
+        def tick(job):
+            n[0] += 1
+            if n[0] == 2:
+                os.rename(self.dst, away)  # (the share drops after the second file went to history)
+            return real(job)
+
+        with mock.patch.object(backup.Backup, "tick", tick):
+            code, out = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn("stopped: the destination does not answer any more", out)
+        self.assertFalse(os.path.exists(self.dst))
+        os.rename(away, self.dst)
+        self.assertEqual(len(self.index("SELECT path FROM files")), 10)  # (the eight not moved are still known)
+        self.ok()
+        self.assertEqual(sorted(tree(self.current("s"))), ["f10.txt", "f11.txt"])
+        self.assertEqual(sorted(tree(self.history("s"))), [f"f{i:02}.txt" for i in range(10)])
+        self.assertEqual(self.rows(), [])
+
+    def test_a_destination_that_goes_before_the_scrub_marks_no_file_missing(self):
+        """Point 7: every file of the slice was marked missing, and the next run sent the good files to history."""
+        for i in range(6):
+            self.write("s", f"f{i}.txt", data=f"file {i}".encode() * 10, age=5000)
+        self.config([{"name": "s"}], scrub_gb=1)
+        self.ok()
+        away, real = self.dst + "-unplugged", backup.Backup.scrub
+
+        def scrub(job):
+            os.rename(self.dst, away)
+            return real(job)
+
+        with mock.patch.object(backup.Backup, "scrub", scrub):
+            code, out = self.run_tool()
+        self.assertEqual(code, 1)
+        self.assertIn("stopped: the destination does not answer any more", out)
+        os.rename(away, self.dst)
+        self.assertEqual(self.index("SELECT COUNT(*) FROM files WHERE bad IS NOT NULL"), [(0,)])
+        self.ok()
+        self.assertFalse(os.path.exists(os.path.join(self.dst, "history")))
+        # (a file an earlier version did call missing, and which is there: read, and nothing copied or moved)
+        with contextlib.closing(sqlite3.connect(os.path.join(self.state, "index.sqlite"))) as db:
+            db.execute("UPDATE files SET bad='missing' WHERE path='s/f0.txt'")
+            db.commit()
+        with mock.patch.object(backup.Backup, "store", side_effect=AssertionError("copied")):
+            self.assertIn("s/f0.txt is missing in the destination: it is there after all, and holds what was copied", self.ok())
+        self.assertFalse(os.path.exists(os.path.join(self.dst, "history")))
+
+    def test_logins_are_kept_out_by_name_and_counted(self):
+        """Point 6: an untracked .env and a key went into the backup; `auth*` dropped authority-37.png."""
+        keep = ("authority-37.png", "notes.txt", "author.md", "identity.json", "env.txt")
+        out_ = ("auth", "auth.json", "auth.json.lock", "my.key", "api-token.txt", ".credentials.json", ".env", ".env.local",
+                "server.pem", "id_rsa", "id_ed25519.pub", ".netrc", "cert.pfx")
+        for n in keep + out_:
+            self.write("a", "sub", n, data=n.encode())
+        self.write("a", "auth", "inner.txt")  # (a folder of that name, with all in it)
+        self.config([{"name": "a"}])
+        out = self.ok()
+        self.assertEqual(sorted(tree(self.current("a"))), sorted(f"sub/{n}" for n in keep))
+        self.assertIn(f"({len(out_) + 1} kept out as logins, by name)", out)
+        self.config([{"name": "a"}], keep_out=["*.pem"])  # (the config's list instead)
+        self.ok()
+        self.assertEqual(len(tree(self.current("a"))), len(keep) + len(out_))
+
+    def test_the_board_says_one_line_only_when_the_backup_failed_or_is_old(self):
+        """Point 8."""
+        import board
+        self.write("a", "x.txt")
+        with mock.patch.dict(os.environ, {"TRAM_BACKUP": os.path.join(self.root, "none", "backup.json")}):
+            self.assertEqual(board.backup_line(), "")  # (no config on this machine: nothing to say)
+        with mock.patch.dict(os.environ, {"TRAM_BACKUP": self.cfg}):
+            self.config([{"name": "a"}])
+            self.assertEqual(board.backup_line(), f"Backup: no run is recorded in {self.state} (python -I tools/backup.py --status)")
+            self.now = time.time()
+            self.ok()
+            self.assertEqual(board.backup_line(), "")
+            self.assertRegex(board.backup_line(now=time.time() + 40 * 3600), r"^Backup: last run .* \(over 36 h: a night was missed\), exit 0: ")
+            os.rename(self.dst, self.dst + ".away")
+            self.run_tool()
+            self.assertRegex(board.backup_line(), r"^Backup: last run .*, exit 3: backup: the destination .* is not there")
+            with open(self.cfg, "w", encoding="utf-8") as f:
+                f.write("{")
+            self.assertRegex(board.backup_line(), r"^Backup: .* is not JSON")
 
 
 class Releases:
@@ -964,6 +1361,7 @@ class Git(Case):
         os.makedirs(repo)
         self.git(repo, "init", "--quiet", "-b", "main")
         self.write("work", name, "a.txt", data=b"first\n")
+        self.write("work", name, "same.txt", data=b"never changed\n")
         self.write("work", name, "pic.bin", data=bytes(range(256)))
         self.write("work", name, ".gitignore", data=b"ignored/\n")
         self.git(repo, "add", ".")
@@ -1005,7 +1403,7 @@ class Git(Case):
         repo = self.repo()
         self.repo("clean")
         self.write("work", "not-a-repo", "x.txt")
-        self.config([{"name": "wip", "mode": "work", "root": "work"}], exclude=["*token*"])
+        self.config([{"name": "wip", "mode": "work", "root": "work"}])
         self.assertEqual(tree(self.current()), {})  # (nothing yet)
         self.ok()
         self.assertEqual(tree(self.current()), {})
@@ -1013,15 +1411,27 @@ class Git(Case):
         self.write("work", "tram", "pic.bin", data=bytes(range(255, -1, -1)))
         self.write("work", "tram", "new", "note.txt", data=b"untracked")
         self.write("work", "tram", "ignored", "big.bin", data=b"scratch")
-        self.write("work", "tram", "api-token.txt", data=b"secret")
-        before = state_of(repo)
+        self.write("work", "tram", "api-token.txt", data=b"secret")  # (logins by name: kept out without a word in the config)
+        self.write("work", "tram", ".env", data=b"API_KEY=not-a-real-one")
+        self.write("work", "tram", "notes", "id_rsa", data=b"a key")
+        # (a file touched and not changed, as a rebuilt one is: `git diff` writes the checkout's index for it, and did so
+        # for a plan too; the review of #1506. The index's bytes and time say whether anything wrote it)
+        later = time.time() + 30
+        os.utime(os.path.join(repo, "same.txt"), (later, later))
+        index = os.path.join(repo, ".git", "index")
+        before, was = state_of(repo), (tree(os.path.join(repo, ".git"))["index"], os.stat(index).st_mtime_ns)
+        self.assertEqual(self.table(self.ok("--plan"))["wip"]["copy"], 2)
+        self.assertEqual((tree(os.path.join(repo, ".git"))["index"], os.stat(index).st_mtime_ns), was)
         out = self.ok()
-        self.assertEqual(state_of(repo), before)  # (git wrote nothing into the checkout, its index file neither)
+        self.assertEqual((tree(os.path.join(repo, ".git"))["index"], os.stat(index).st_mtime_ns), was)
+        self.assertEqual(state_of(repo), before)  # (nothing was written anywhere in the checkout)
         got = tree(self.current("wip"))
         self.assertEqual(sorted(got), ["tram/uncommitted.patch", "tram/untracked/new/note.txt"])
         self.assertEqual(self.table(out)["wip"]["copy"], 2)
+        self.assertIn("(3 kept out as logins, by name)", out)
+        self.assertNotIn(b"same.txt", got["tram/uncommitted.patch"])
         head = self.git(repo, "rev-parse", "HEAD")
-        self.assertTrue(got["tram/uncommitted.patch"].startswith(f"# git diff HEAD --binary at {head} main\n".encode()))
+        self.assertTrue(got["tram/uncommitted.patch"].startswith(f"# git diff-index -p --binary HEAD at {head} main\n".encode()))
         with mock.patch.object(backup.Backup, "store", side_effect=AssertionError("copied")):
             self.assertEqual(self.table(self.ok())["wip"]["same"], 2)  # (unchanged: not copied again)
         self.assertEqual(self.table(self.ok("--plan"))["wip"], dict(files=2, copy=0, link=0, hist=0, same=2, skip=0, fail=0))
@@ -1039,10 +1449,51 @@ class Git(Case):
                          got["tram/uncommitted.patch"])
         self.git(repo, "add", "a.txt", "pic.bin", "new")
         self.git(repo, "commit", "--quiet", "-m", "second")
-        os.remove(os.path.join(repo, "api-token.txt"))
+        for n in ("api-token.txt", ".env", os.path.join("notes", "id_rsa")):
+            os.remove(os.path.join(repo, n))
         self.ok()
         self.assertEqual(tree(self.current()), {})
         self.assertEqual(sorted(tree(self.history("wip", "tram"))), ["uncommitted.patch", "uncommitted.patch.2", "untracked/new/note.txt"])
+
+    def test_a_detached_worktrees_commit_and_the_stashes_are_in_the_mirror(self):
+        """Point 1 of the review of #1506: a detached worktree's commits are on no ref, so `+refs/*:refs/*` left them
+        out and its uncommitted patch named a commit the backup did not have."""
+        repo = self.repo()
+        wt = os.path.join(self.src, "work", "wt")
+        self.git(repo, "worktree", "add", "--quiet", "--detach", wt, "main")
+        self.write("work", "wt", "only-here.txt", data=b"committed on a detached HEAD\n")
+        self.git(wt, "add", ".")
+        self.git(wt, "commit", "--quiet", "-m", "a commit no branch holds")
+        self.write("work", "wt", "a.txt", data=b"first\nchanged in the worktree, not committed\n")
+        stashes = []
+        for text in (b"first\nstashed once\n", b"first\nstashed twice\n"):
+            self.write("work", "tram", "a.txt", data=text)
+            self.git(repo, "stash", "--quiet")
+            stashes.append(self.git(repo, "rev-parse", "refs/stash"))
+        self.config([{"name": "wip", "mode": "work", "root": "work"}, {"name": "repo", "mode": "git", "root": os.path.join("work", "tram")}])
+        out = self.ok()
+        self.assertIn("2 worktrees' HEADs, 2 stashes beside the refs", out)
+        mirror, head = os.path.join(self.dst, "git", "repo.git"), self.git(wt, "rev-parse", "HEAD")
+        self.assertNotEqual(head, self.git(repo, "rev-parse", "main"))
+        self.assertEqual(self.git(mirror, "rev-parse", "refs/worktree-heads/wt"), head)
+        self.assertEqual(self.git(mirror, "rev-parse", "refs/worktree-heads/tram"), self.git(repo, "rev-parse", "main"))
+        for h in stashes:  # (refs/stash is only the newest: each by its own commit)
+            self.assertEqual(self.git(mirror, "rev-parse", f"refs/stashes/{h}"), h)
+        # (the restore RESTORE.md describes: a clone of the mirror, the worktree's commit, its patch)
+        patch = self.current("wip", "wt", "uncommitted.patch")
+        with open(patch, "rb") as f:
+            self.assertTrue(f.readline().decode().strip().endswith(f"at {head} HEAD"))
+        clone = os.path.join(self.root, "restored")
+        subprocess.run([GIT, "clone", "--quiet", "-c", "core.autocrlf=false", mirror, clone], check=True, capture_output=True)
+        self.git(clone, "fetch", "--quiet", "origin", "+refs/worktree-heads/*:refs/worktree-heads/*", "+refs/stashes/*:refs/stashes/*")
+        self.git(clone, "checkout", "--quiet", head)
+        self.git(clone, "apply", patch)
+        got = tree(clone)
+        self.assertEqual((got["a.txt"], got["only-here.txt"]), (b"first\nchanged in the worktree, not committed\n", b"committed on a detached HEAD\n"))
+        self.assertEqual(self.git(clone, "show", f"{stashes[0]}:a.txt"), "first\nstashed once")
+        self.git(repo, "stash", "drop", "--quiet")  # (a stash dropped since stays in the mirror)
+        self.ok()
+        self.assertEqual(self.git(mirror, "rev-parse", f"refs/stashes/{stashes[1]}"), stashes[1])
 
     def test_a_checkout_git_refuses_keeps_what_the_backup_holds_of_it(self):
         repo = self.repo()
