@@ -3,8 +3,10 @@
 
     python -P -E tools/test_junction_corridors.py          # no data needed
 """
+import json
 import os
 import sys
+import tempfile
 import types
 import unittest
 
@@ -54,6 +56,23 @@ class Corridors(unittest.TestCase):
         run = lambda n: jc.bus_edges(city, [(bus, n, {"1"})], shapely.STRtree([bus]))  # noqa: E731
         self.assertEqual(run(jc.BUS_TRIPS), {0})
         self.assertEqual(run(jc.BUS_TRIPS - 1), set())
+
+
+class Works(unittest.TestCase):
+    def read(self, doc):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "works.json")
+            if doc is not None:
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(doc, f)
+            return jc.works_of(path, {"junctions": [{"n": 2001}]})
+
+    def test_the_list_is_held_to_the_plan_and_the_words(self):
+        self.assertEqual(self.read(None), {})
+        self.assertEqual(self.read({"2001": {"A": "temporary"}}), {2001: {"A": "temporary"}})
+        for bad in ({"2001": {"A": "yellow"}}, {"9": {"A": "closed"}}):
+            with self.assertRaises(SystemExit):
+                self.read(bad)
 
 
 if __name__ == "__main__":
