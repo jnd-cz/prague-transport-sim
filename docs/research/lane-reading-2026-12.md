@@ -203,7 +203,7 @@ on the photo, drawn at random. With a lane **more** than the rules the reading w
 a lane **fewer** it was right at three of seven: it had missed a lane in the shade or at the picture's side (Milady Horákové, picture 2286: two
 lanes and a cycle lane, one built).
 
-So one station may add a lane. To take away one that OSM tags takes two stations and two thirds of the readings (`READ_FEWER`): 58 edges
+So one station may add a lane. To take away one that OSM tags takes two stations and more than two thirds of the readings (`READ_FEWER`): 58 edges
 keep the rules' count. The two thirds are a choice, not a measurement: only eight edges the second reader read lie below them.
 
 ### A station not read beside one that was

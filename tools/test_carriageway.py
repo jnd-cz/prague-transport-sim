@@ -663,6 +663,8 @@ class Fewer(unittest.TestCase):
     def test_a_toss_up_is_the_tag_s(self):
         self.assertEqual(self.count({0: (2, 1.0), 1: (2, 1.0), 2: (2, .5), 3: (3, 1.0), 4: (3, .5)}, 3, 3), 3)        # (2.5 of 4)
         self.assertEqual(self.count({0: (2, 1.0), 1: (2, 1.0), 2: (2, 1.0), 3: (3, 1.0)}, 3, 3), 2)
+        self.assertEqual(self.count({0: (2, 1.0), 1: (2, .5), 2: (2, .5), 3: (3, .5), 4: (3, .5), 5: (3, .5), 6: (2, 1.0)}, 3, 3, n=7), 3)   # (Vinohradská
+        #                                                    e29109, there one lane against two: just two thirds, and the photo has the two over most of it)
         self.assertEqual(self.count({0: (3, 1.0), 1: (3, 1.0), 2: (3, .5), 3: (2, 1.0), 4: (2, .5)}, 2, 2), 3)        # (one more needs no such majority)
 
 

@@ -902,7 +902,7 @@ POCKET_MOUTH = 2       # the last stations, the junction's own mouth: a picture 
 POCKET_AGREE = 0.8     # of the readings on each side of the change, by their trust, that have the side's count
 READ_ON = 3            # stations: a station not read takes the division of the nearest one read, this near, where the
 READ_ON_KERB = 0.75    # m: road's two sides are within this of where they are there (`run_on`)
-READ_FEWER = 2 / 3     # of an edge's readings, two stations at the least, before they take away a lane OSM tags
+READ_FEWER = 2 / 3     # more than this of an edge's readings, two stations at the least, before they take away a lane OSM tags
 READ_COVER = 1 / 3     # of an edge's stations: with fewer read the edge's count is the rules'
 READ_KERB = 1.0        # m: an outer edge read this near the share's end is the survey's kerb
 DRIVEN = ("drive", "rails", "bus")
@@ -1093,7 +1093,7 @@ def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=N
     the edge's count. A lane is a bus lane where most of its readings have it one.
 
     One station's reading may add a lane to the rules' count and may not take one away that OSM tags too (`tagged`: the lanes
-    OSM counts, both ways): that takes two stations and READ_FEWER of the readings. A reader misses a lane in the shade or
+    OSM counts, both ways): that takes two stations and more than READ_FEWER of the readings. A reader misses a lane in the shade or
     at the picture's side, and the tag lags behind the paint: of twenty edges whose count one station had carried, looked
     at on the photo, the reading was right at all seven clear ones with a lane more and at three of the seven with a lane
     fewer (the second review's Milady Horákové, two lanes and one built).
@@ -1125,7 +1125,7 @@ def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=N
             best = rule
         lanes = sum(m for _, m in best)
         if best != rule and lanes < min(tagged, sum(m for _, m in rule)) and not pockets \
-                and (sum(key(r["fit"]) == best for r in ok.values()) < 2 or votes[best] < READ_FEWER * sum(votes.values())):
+                and (sum(key(r["fit"]) == best for r in ok.values()) < 2 or votes[best] <= READ_FEWER * sum(votes.values()) + 1e-9):
             best = rule
             note["edges where too few readings had fewer lanes than OSM tags: the rules' count kept"] += 1
         for f in (best, rule):
