@@ -102,7 +102,7 @@ tool and mended with Edit (not by a program). At the end hold it all to the rule
 `python -X utf8 -P -E tools/junction_reading.py --out FOLDER --check FOLDER/read/A-001.json` and mend what it names by looking again, not by
 bending the numbers. Work in turns of three or four junctions: their plain pictures and nothing else, then SAVE the first part of their records (`paths` {} and
 `missing` [] for now) and hold it to the rules (`--first --check FILE`), mending what it names; only then their json files and the build's pictures, and add the second part. The order is checked in your tool calls: a first
-part saved after its build was opened is no reading of its own and is thrown away. If the build's picture shows the first part wrong, leave it
-and say so in the note.
+part saved after its build was opened is no reading of its own and is thrown away. If the build's picture shows the first part wrong, leave it,
+say so in the note and name what you take back in `"withdrawn"`: ["B", "A-C"], an arm or a way from one arm to another; nothing is built from it.
 Open only pictures named to you or in the json; guess no names.
 Answer at the end in one line of at most 15 words: the batch, how many junctions, how many unreadable. What you trust least belongs in the records' notes.

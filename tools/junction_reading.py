@@ -775,6 +775,9 @@ def problems(r, leg):
     for m in r.get("missing", ()):
         if not (isinstance(m, list) and len(m) == 3 and (m[0], m[2]) in pairs):
             out.append(f"missing {m}: no such move")
+    for x in r.get("withdrawn", ()):
+        if not (isinstance(x, str) and all(a in arms for a in x.split("-")) and len(x.split("-")) < 3):
+            out.append(f"withdrawn {x!r}: an arm, or a way as A-C")
     for x in r.get("islands", ()):
         if not (isinstance(x, list) and len(x) == 5 and number(*x[:4]) and x[0] <= x[2] and x[1] <= x[3] and x[4] in ISLANDS):
             out.append(f"island {x}")
@@ -1077,18 +1080,32 @@ def unpack(out=OUT, path=READERS, log=print):
     log(f"{len(doc['read'])} files, {len(doc['legend'])} junctions into {out}")
 
 
+def stood_by(r):
+    """A record without what its reader takes back after the build's picture (`withdrawn`: an arm, or a way "A-C"): the first
+    part stays as it was read in the readers' file, but nothing is built from what its own reader no longer holds."""
+    gone = set(r.get("withdrawn", ()))
+    if not gone:
+        return r
+    kept = lambda a, b: not {a, b, f"{a}-{b}"} & gone  # noqa: E731
+    return {**r, "arms": {k: {"q": "unreadable", "note": "withdrawn by its reader"} if k in gone else a for k, a in r["arms"].items()},
+            "moves": [m for m in r.get("moves", ()) if kept(m[0], m[2])], "never": [m for m in r.get("never", ()) if kept(m[0], m[1])],
+            "missing": [m for m in r.get("missing", ()) if kept(m[0], m[2])]}
+
+
 def gather(names, out=OUT, path=RAW, log=print):
     """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame.
-    A record `problems` refuses is left out and counted."""
+    A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`)."""
     with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
         plan = json.load(f)
     of = {j["n"]: j for j in plan["junctions"]}
-    done, bad = {}, Counter()
+    done, bad, gone = {}, Counter(), Counter()
     for name in names:
         got, refused = reader(name, out)
         bad[name] += len(refused)
         for n, r in got.items():
             if n not in done and r["quality"] != "unreadable":
+                gone.update("ways" if "-" in x else "arms" for x in r.get("withdrawn", ()))
+                r = stood_by(r)
                 leg = legend_of(n, out)
                 done[n] = {"id": of[n]["id"], "node": of[n]["node"], "centre": leg["centre"], "reader": name, "frames": leg["arms"],
                            **{k: r[k] for k in ("quality", "arms", "islands", "moves", "never", "note") if k in r},
@@ -1096,7 +1113,7 @@ def gather(names, out=OUT, path=RAW, log=print):
                            "missing": r.get("missing", [])}
     doc = {"format": 1, "flight": plan.get("flight", "leafoff"), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}
     squeezed(path, doc)
-    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}")
+    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}, withdrawn by their readers {dict(gone)}")
     return doc
 
 

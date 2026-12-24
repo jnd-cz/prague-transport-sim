@@ -178,6 +178,19 @@ class Files(unittest.TestCase):
             with open(os.path.join(back, "read", "A-001.json"), encoding="utf-8") as f:
                 self.assertEqual(json.load(f)["junctions"][0], RECORD)
 
+    def test_what_its_reader_takes_back_is_not_built_from(self):
+        a, b = RECORD["moves"][0][0], RECORD["moves"][0][2]
+        self.assertTrue(jr.problems(changed(withdrawn=["Z"]), LEG))
+        self.assertTrue(jr.problems(changed(withdrawn=[f"{a}-{b}-{a}"]), LEG))
+        way = changed(withdrawn=[f"{a}-{b}"])
+        self.assertEqual(jr.problems(way, LEG), [])
+        self.assertFalse([m for m in jr.stood_by(way)["moves"] if (m[0], m[2]) == (a, b)])
+        self.assertEqual(jr.stood_by(way)["arms"], RECORD["arms"])
+        arm = jr.stood_by(changed(withdrawn=[a]))
+        self.assertEqual(arm["arms"][a]["q"], "unreadable")
+        self.assertFalse([m for m in arm["moves"] + arm["never"] if a in m])
+        self.assertEqual(jr.stood_by(RECORD), RECORD)
+
     def test_a_draw_is_its_seeds(self):
         plan = {"junctions": [{"n": n} for n in range(1, 101)]}
         self.assertEqual(jr.drawn(plan, 10, 1), jr.drawn(plan, 10, 1))
