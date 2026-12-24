@@ -6,7 +6,7 @@
 // Lengths along the vehicle (`d`) in m from its front end (the KT8D5R.N2P's: its front coupler's face), heights over the
 // rail top, x to the vehicle's left. The right side is the doors' side. A paint is a key of COLOURS.
 //   body      { width, height (of the roof's top), bottom, roof: [[height, m in from the side], ...] over the eaves }
-//   shells    the sections' bodies from-to; between two the bellows (`bellows` { bottom, top, c })
+//   shells    the sections' bodies from-to; between two the bellows (`bellows` { bottom, top, in, c: two paints })
 //   bands     the paint by height, the whole length; blocks: { d, y, c, side } painted over them, in order
 //   windows   { d, y, side ('R', 'L', none: both), c }
 //   doors     { d, y, kind: 'slide' (two leaves outside the body) | 'fold' (four leaves folding in) | 'shut', side }
@@ -17,7 +17,7 @@
 //   bogie     { wheel, cover: { half, y, c } }; pantograph: { base: [d, height], head: d, arms: [lower, upper], knee: 1 to
 //             the front, -1 to the rear }
 export const COLOURS = {
-  black: '#17191c', bellows: '#2b2d30', pleat: '#1b1c1e', under: '#26282a', steel: '#5b5e60', gap: '#0d0e0f',
+  black: '#17191c', bellows: '#2b2d30', pleat: '#1b1c1e', foldGrey: '#74777a', pleatGrey: '#4b4e50', under: '#26282a', steel: '#5b5e60', gap: '#0d0e0f',
   glass: '#2a333a', sky: '#6d7f8a', cab: '#27313a', saloon: '#d8d3c4', step: '#77797a',
   red15: '#c3161c', white15: '#e6e8e9', silver: '#aeb3b6',
   redKT: '#c2151b', whiteKT: '#efeee8', greyKT: '#4e5254', doorKT: '#8a8c8b',
@@ -121,7 +121,7 @@ const T14 = {
   gear: { sections: [sec(0, 6.65, S14[0]), sec(6.65, 12.98), sec(12.98, 17.27, S14[1]), sec(17.27, 23.60), sec(23.60, 30.25, S14[2])], joints: [6.65, 12.98, 17.27, 23.60].map((at) => pin(at)) },
   body: { width: 2.46, height: 3.20, bottom: 0.28, roof: [[2.50, 0], [2.62, 0.02], [2.90, 0.12], [3.10, 0.28], [3.20, 0.52]] },
   shells: [[0, 6.27], [7.03, 12.60], [13.36, 16.89], [17.65, 23.22], [23.98, 30.25]],
-  bellows: { bottom: 0.28, top: 3.14, in: 0.04 },
+  bellows: { bottom: 0.28, top: 3.14, in: 0.04, c: ['foldGrey', 'pleatGrey'] },
   bands: [[0.28, 1.20, 'greyPID'], [1.20, 2.50, 'blackPID'], [2.50, 3.20, 'greyPID']],
   blocks: [
     ...[[1.90, 4.50], [8.55, 11.08], [19.17, 21.70], [25.75, 28.35]].map((d) => ({ d, y: [2.50, 3.20], c: 'redPID' })),

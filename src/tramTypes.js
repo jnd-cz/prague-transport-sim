@@ -313,7 +313,7 @@ export function digitBits(line) {
 // the bellows between sections k and k + 1: rings that share the two sections' poses, in pleats
 function bellows(M, T, k, far) {
   const S = T.gear.sections, m0 = (S[k].from + S[k].to) / 2, m1 = (S[k + 1].from + S[k + 1].to) / 2, d0 = T.shells[k][1], d1 = T.shells[k + 1][0], n = far ? 1 : 8;
-  const { bottom, top, in: inn } = T.bellows, e = T.body.roof[0][0], scale = (top - e) / (T.body.height - e);
+  const { bottom, top, in: inn, c: paint = ['bellows', 'pleat'] } = T.bellows, e = T.body.roof[0][0], scale = (top - e) / (T.body.height - e);
   const ring = (i) => {
     const t = i / n, x = inn + (i % 2 ? 0.07 : 0);
     const half = [[T.body.width / 2, bottom], ...(far ? [T.body.roof[0], T.body.roof[2]] : T.body.roof).map(([y]) => [halfWidth(T, y), e + (y - e) * scale])].map(([w, y]) => [w - x, y - (y > e ? x * 0.5 : 0)]);
@@ -324,7 +324,7 @@ function bellows(M, T, k, far) {
     const A = ring(i), B = ring(i + 1);
     for (let j = 0; j < A.length - 1; j++) {
       const Q = [A[j], A[j + 1], B[j + 1], B[j]], c = [0, 1].map((q) => (A[j].p[q] + A[j + 1].p[q]) / 2);
-      M.face(k, Q.map((q) => q.p), [c[0], c[1] - 1.7, 0], RGB[i % 2 ? 'bellows' : 'pleat'], { bones: Q.map((q) => q.b), open: shift });
+      M.face(k, Q.map((q) => q.p), [c[0], c[1] - 1.7, 0], RGB[paint[i % 2 ? 0 : 1]], { bones: Q.map((q) => q.b), open: shift });
     }
   }
 }

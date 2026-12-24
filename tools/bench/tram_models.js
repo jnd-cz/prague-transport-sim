@@ -22,16 +22,16 @@ const curve = (R) => (s) => (s <= 0 ? [0, s, 0, 0] : [-R + R * Math.cos(s / R), 
 async function stage(w, h) {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   r.setSize(w, h);
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
   const scene = new THREE.Scene(), T = new TramTypes({ lines: {}, depots: {}, all: {} }, scene);
   await T.build();
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6), sky = new THREE.HemisphereLight(0xdfe8f0, 0x6a665e, 1.7);
-  sun.position.set(-30, 50, 20);
+  // (the city's page's lights, and as there no tone mapping: src/cityMain.js)
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.6), sky = new THREE.HemisphereLight(0xdfe9f5, 0x6b6a5c, 1.6);
+  sun.position.set(-300, 500, 200);
   scene.add(sun, sky);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x8b8880 }));
   ground.position.y = -0.02;
   scene.add(ground);
-  const light = (night) => { sun.intensity = night ? 0.05 : 1.6; sky.intensity = night ? 0.16 : 1.7; scene.background = new THREE.Color(night ? 0x0d1220 : 0xc4ccd2); T.night(night ? 1 : 0); };
+  const light = (night) => { sun.intensity = night ? 0.05 : 1.6; sky.intensity = night ? 0.16 : 1.6; scene.background = new THREE.Color(night ? 0x0d1220 : 0xc4ccd2); T.night(night ? 1 : 0); };
   light(false);
   return { r, scene, T, light };
 }
