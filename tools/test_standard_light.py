@@ -5,9 +5,12 @@ A ball of each of six materials under the game's two lights (src/cityMain.js), d
 importmap and read at nine points: the colours three.js r160 gave there (R160: `--print` with r160's importmap in the
 page wrote them, 2026-12-22), within 2 of 255. Every piece of three.js the module changes is found, and without the
 module the colours part from r160's by more than that (so the check would see the module left out).
+Without a browser: the module is the first of the game's own that src/main.js imports, so nothing compiles before it
+(tools/test_csp.py asks the game's page whether three.js holds the pieces).
 """
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -69,6 +72,13 @@ def draw(importmap=None):
 def apart(rows):
     """The largest difference from r160's colours, of 255, per material."""
     return [max(abs(a - b) for p, q in zip(m, n) for a, b in zip(p, q)) for m, n in zip(rows, R160, strict=True)]
+
+
+class Static(unittest.TestCase):
+    def test_the_game_loads_it_first(self):
+        main = (ROOT / 'src/main.js').read_text(encoding='utf-8')
+        own = re.findall(r"""^import\s[^;]*?['"](\./[^'"]+)['"]""", main, re.M)
+        self.assertEqual(own[0], './standardLight.js', 'src/main.js must import the light before its other modules')
 
 
 class StandardLight(unittest.TestCase):

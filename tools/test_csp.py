@@ -2,11 +2,13 @@
 """The pages' Content-Security-Policy (#713): index.html (the game, its review mode and the package installer),
 overview.html and reviews.html. Without a browser: each page has one policy before anything it loads, no inline code but
 index.html's importmap, whose sha256 the policy names (a changed map needs its hash changed), and no handler attributes;
-the importmap's three.js is the policy's version, with an integrity hash for each file it names (#1006).
+the importmap's three.js is the policy's version, with an integrity hash for each file it names and for each three.js
+file a module of src/ imports (#1006).
 In a browser: the game loads a line, starts a run and opens the packages' menu, review mode opens at a place, and the two
 review pages load, each with no violation of its policy; a script put into the page is refused (the policy holds). Every three.js file the
 game and review mode load has a hash in the importmap, the hash of the bytes that came; a page whose hash of three.js is
-another refuses it (the browser holds the hashes).
+another refuses it (the browser holds the hashes). The game's three.js holds r160's light (src/standardLight.js) before the test
+itself loads that module.
 python -P -E tools/test_csp.py (its own server on a free port)."""
 
 import base64
@@ -38,6 +40,15 @@ document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`$
 # a script put into the page by a script: refused by the policy, and noted
 INJECT = """() => { window.__ran = false; const s = document.createElement('script'); s.textContent = 'window.__ran = true';
   document.head.append(s); return new Promise((r) => setTimeout(() => r(window.__ran), 200)); }"""
+
+
+# whether the page's three.js holds each piece of src/standardLight.js: its text is taken before the module is asked for
+# (asked for by a page that has not loaded it, the module would put the pieces in itself)
+LIGHT = """async () => {
+  const { ShaderChunk } = await import('three'), had = { ...ShaderChunk };
+  const { PIECES, lost } = await import('/src/standardLight.js');
+  return { lost, missing: PIECES.filter(([chunk, , to]) => !had[chunk]?.includes(to)).map(([chunk, , to]) => `${chunk}: ${to}`), pieces: PIECES.length };
+}"""
 
 
 def text(page):
@@ -93,6 +104,22 @@ class Static(unittest.TestCase):
             self.assertRegex(digest, r"^sha384-[A-Za-z0-9+/]{64}$", url)
         self.assertIn(m["imports"]["three"], m["integrity"])
 
+    def test_three_hash_for_each_import(self):
+        # (the browser's test sees the files its two visits load; a mode they do not reach is held here)
+        m, addon = importmap(), "three/addons/"
+        self.assertEqual(sorted(m["imports"]), ["three", addon])
+        found = {}
+        for f in sorted((ROOT / "src").rglob("*.js")):
+            js = f.read_text(encoding="utf-8")
+            self.assertNotRegex(js, r"three@\d|jsdelivr\.net/npm/three", f"{f.name}: three.js by its address, not by the importmap")
+            for spec in re.findall(r"""['"`](three/[^'"`]*)['"`]""", js):
+                found.setdefault(spec, f.name)
+        self.assertGreater(len(found), 2)
+        for spec, f in found.items():
+            with self.subTest(spec=spec, file=f):
+                self.assertTrue(spec.startswith(addon), f"{f}: {spec} is not in the importmap")
+                self.assertIn(m["imports"][addon] + spec.removeprefix(addon), m["integrity"], f"{f} imports {spec}: no hash")
+
 
 class InTheBrowser(unittest.TestCase):
     def test_no_violations(self):
@@ -100,7 +127,7 @@ class InTheBrowser(unittest.TestCase):
             self.skipTest("no line data in data/ (snapshot.py data-fetch)")
         faulthandler.dump_traceback_later(300, exit=True)
         handler = functools.partial(Quiet, directory=ROOT)
-        seen, three = {}, {}  # three: the bytes of each three.js file a page loaded, by its address
+        seen, three, light = {}, {}, {}  # three: the bytes of each three.js file a page loaded, by its address
         with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             base = f"http://127.0.0.1:{server.server_port}"
@@ -126,6 +153,7 @@ class InTheBrowser(unittest.TestCase):
 
                 def game(page):
                     # (the menu's Vehicles and add-ons tab: the installer, src/packagesMenu.js; then a run)
+                    light.update(page.evaluate(LIGHT))
                     page.click("#btnVehicles")
                     page.wait_for_function("() => document.getElementById('pkgBody').childElementCount > 0", timeout=30000)
                     page.evaluate("""async () => { window.headless = true;
@@ -153,6 +181,9 @@ class InTheBrowser(unittest.TestCase):
         hashes = importmap()["integrity"]
         print(f"three.js: {len(three)} files loaded, {sum(map(len, three.values()))} bytes; a wrong hash refused: {refused}")
         self.assertTrue(refused)
+        print(f"the game's light: {light}")
+        self.assertEqual((light["lost"], light["missing"]), ([], []), "the game draws with three.js's own light (src/standardLight.js)")
+        self.assertGreater(light["pieces"], 0)
         for url in sorted(three.keys() | hashes.keys()):
             with self.subTest(three=url):
                 self.assertIn(url, hashes, f"loaded without a hash in the importmap: {sri(three[url])}")
