@@ -75,6 +75,7 @@ KINDS = [
                  "src/announcementPacks.js",
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
+                 "src/chips.js", "src/controlsHelp.js", "src/overlays.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/pedals.js", "src/pedalMenu.js",
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/deployState.js", "src/debugOverlay.js", "src/inspect.js",
@@ -97,6 +98,7 @@ KINDS = [
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
                     "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
+                    "src/hypot.js", "tools/test_hypot.py",  # (the steps' lengths with no garbage, #1481)
                     "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
                     "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
@@ -193,11 +195,13 @@ def kinds(paths, build=None, benches=None):
         if p.startswith("tools/bench/") and not got:
             benches = bench_checks() if benches is None else benches
             loads, seedless, used = benches
-            if checks := loads.get(p, set()):
-                got = ["simulation"] if checks - seedless else ["static check"]
-            else:  # (loaded by no check: the row of a script that imports it, as tools/autopilot.js imports shift.js)
-                got = [k for k, pats, *_ in KINDS[:-1]
-                       if any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
+            checks = loads.get(p, set())
+            if checks - seedless:
+                got = ["simulation"]
+            else:  # (loaded by static checks or by none: the row of a page script that imports it as well, shift.js, #735)
+                got = ["static check"] if checks else []
+                got += [k for k, pats, *_ in KINDS[:-1] if k not in got
+                        and any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
         if not got and p.startswith("tools/"):
             got = ["tool"]
         for k in got or ["unplaced"]:
@@ -314,6 +318,7 @@ FOCUS = [
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
     (("src/input.js", "src/keys.js"), ("touch", "gamepad")),
+    (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
     (TRAM, ("traction", "electric", "drives")),
 ]

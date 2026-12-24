@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What lies by a route, found on the track graph's edges (src/trackView.js, #1193): nearest, passes and
 nearestOnHeading in the route's s through its pieces, a piece against its edge, a route taking one edge twice, a piece
-covering part of its edge, the route made again, at() from the graph; on a made-up graph (no data needed).
+covering part of its edge, the route made again, at() from the graph, a replaced ride's view let go; on a made-up graph
+(no data needed).
 
     python -P -E tools/test_track_view.py
 A browser test (a few seconds): the module is the page's, imported as the page imports it.
@@ -44,6 +45,8 @@ CASES = """async () => {
   r.short = r2(V.nearest(97, 20, null, 2.9));
   r.reach = [[3, 2.9], [2.9, 2.9], [9, 8], [9, 9]].map(([d, r]) => r2(V.nearestOnHeading(50, d, 1, 0, 0.5, r)));
   r.heading = [V.nearestOnHeading(50, 2, 1, 0), V.nearestOnHeading(50, 2, -1, 0)].map(r2);
+  const along = V.nearestOnHeading(50, 2, 1, 0, 0.5, 40, out);
+  r.headingInto = [along === out, r2(out), V.nearestOnHeading(50, 2, -1, 0, 0.5, 40, out)];
   r.at = [V.at(150), V.at(50)].map((p) => [p.x, p.y, p.hx, p.hy].map((v) => Math.round(v * 100) / 100));
   r.length = V.length;
   const made = V.made;
@@ -61,6 +64,24 @@ CASES = """async () => {
   const VA = trackView(graph, () => A, drawn);
   r.drawn = [VA.at(10).x, VA.length, VA.distance(0, 0), r2(VA.nearest(50, 2))];
   return r;
+}"""
+
+
+# Three rides one after another on a page nothing was collected on: each a view of its route, then an object that begins
+# as a view does (src/cityDrive.js inspectTrack), only the last kept. The view's own getter held the page's first ride
+# through the shape the two shared (#1481).
+RIDES = """async () => {
+  const { trackView, lineGraph } = await import('/src/trackView.js');
+  const { graph, routes } = lineGraph([[[0, 0], [100, 0]]]);
+  window.rides = [];
+  const ride = () => {
+    const it = { route: routes[0] };
+    rides.push(new WeakRef(it));
+    const view = trackView(graph, () => it.route);
+    if (view.graphRoute !== it.route || view.length !== 100) throw new Error("not the ride's route");
+    return [view, { nearest: () => it, offset: () => it, at: () => it, height: () => it }];
+  };
+  for (let i = 0; i < 3; i++) { window.last = ride(); await new Promise((r) => setTimeout(r, 30)); }
 }"""
 
 
@@ -86,6 +107,13 @@ class TrackView(unittest.TestCase):
                     page.on("pageerror", lambda e: cls.errors.append(str(e)))
                     page.goto(f"http://127.0.0.1:{server.server_port}/src/trackView.js", timeout=60000)
                     cls.r = page.evaluate(CASES)
+                    page = browser.new_context().new_page()
+                    page.goto(f"http://127.0.0.1:{server.server_port}/src/trackView.js", timeout=60000)
+                    page.evaluate(RIDES)
+                    cdp = page.context.new_cdp_session(page)
+                    for _ in range(2):
+                        cdp.send("HeapProfiler.collectGarbage")
+                    cls.alive = page.evaluate("() => rides.map((r) => !!r.deref())")
                 finally:
                     browser.close()
         finally:
@@ -103,8 +131,9 @@ class TrackView(unittest.TestCase):
         self.assertEqual(self.r["reach"], [None, [2.9, 50], None, [9, 50]])
 
     def test_heading(self):
-        """Along the route's way only: A runs east on edge 0."""
+        """Along the route's way only: A runs east on edge 0; into `out` when given."""
         self.assertEqual(self.r["heading"], [[2, 50], None])
+        self.assertEqual(self.r["headingInto"], [True, [2, 50], None])
 
     def test_at_from_the_graph(self):
         """Without a drawn route: the point and heading at s from the graph, the length the route's."""
@@ -128,6 +157,10 @@ class TrackView(unittest.TestCase):
     def test_drawn_route_kept(self):
         """With a drawn route: its at(), length and the rest are its own, the lookups the edges'."""
         self.assertEqual(self.r["drawn"], [7, 999, 3, [2, 50]])
+
+    def test_a_replaced_ride_is_let_go(self):
+        """Of three rides one after another only the last stays in memory."""
+        self.assertEqual(self.alive, [False, False, True])
 
     def test_no_page_errors(self):
         self.assertEqual(self.errors, [])
