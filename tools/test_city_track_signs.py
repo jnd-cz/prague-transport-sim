@@ -18,6 +18,7 @@ With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same plac
   atlas, and all of them take two draw calls at most;
 - the records are the files': the boards, and of data/city.plates.json (skipped where the build has none) the section
   insulators', the photographed and, with the radio, the receivers' signs; F8 marks those a rule or a photo put there;
+- with the supports' switch too (`gfx=signs,supports`, #1234) the insulators' diamonds are here unless its models have one;
 - R07's plate hangs ahead on the right as without the switch, and fewer draw calls are made in a frame.
 `--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed), and
 at PLATES without and with the switch, with the draw calls of a frame.
@@ -166,6 +167,8 @@ def main():
             out["signs"] = page.evaluate(SIGNS)
             open_at(page, base, R07, gfx="signs")
             out["signsContacts"] = page.evaluate(SIGNS)
+            open_at(page, base, R07, radio=1, gfx="signs,supports")
+            out["withSupports"] = page.evaluate("async () => ({ insulators: window.ride.trackSigns.plates.counts().records.insulator || 0, theirs: !!(await import('/src/supportModels.js')).DIM.diamond })")
             if args.shots:
                 os.makedirs(args.shots, exist_ok=True)
                 for name, at in SHOTS.items():
@@ -214,6 +217,8 @@ def main():
     if files:
         check(sg["records"].get("receiver") == files["receiver"] and "radio" not in sg["records"], f"the receivers with the radio: {sg['records']}, the file {files}")
         check(sg["marks"] > 0, f"F8's marks: {sg['marks']}")
+        ws = out["withSupports"]
+        check(ws["insulators"] == (0 if ws["theirs"] else files["insulator"]), f"the insulators' diamonds with the supports' switch, theirs or these: {ws}")
     else:
         print("(data/city.plates.json not built: the insulators and receivers not checked; python -P -E tools/track_plates.py)")
     for f in fails:

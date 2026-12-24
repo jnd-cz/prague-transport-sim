@@ -26,13 +26,14 @@
 //            costs a tenth less of the traffic's time. `trafficscan`, the switch that asked for it, still reads
 //   signs    city only: the driver's signs as plates of one atlas, two draw calls for all of them, with the section
 //            insulators', the radio receivers' and the photographed ones (src/signPlates.js, #1521)
+//   supports  city only: the overhead line's masts, arms and rosettes as Prague has them (src/supportModels.js, #1234)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
 // A performance test's result and a note carry the list, the scale and what the canvas got (src/perf.js machine),
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'trafficscan', 'notrafficscan', 'signs'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'trafficscan', 'notrafficscan', 'signs', 'supports'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -59,6 +60,7 @@ export const GFX = {
   antialias: !list.includes('noaa') && setting('aa') === 'on',
   snowAlways: list.includes('snowall'),
   trafficScan: !list.includes('notrafficscan'),
+  supports: list.includes('supports'),
   tramDetail: list.includes('tramdetail'),
   signs: list.includes('signs'),
   side: list.includes('front') ? THREE.FrontSide : THREE.DoubleSide,

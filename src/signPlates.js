@@ -149,7 +149,8 @@ class Batch {
 export class SignPlates {
   // `signs`: the page's CityTrackSigns, whose boards, contact and radio signs and number plates it takes over; `atlas`:
   // assets/signs/atlas.json; `map`: its picture; `file`: data/city.plates.json, or null (the build has none yet)
-  constructor(signs, { atlas, map, file = null }) {
+  // `diamonds`: the insulators' are drawn here, not by the supports' models
+  constructor(signs, { atlas, map, file = null, diamonds = true }) {
     Object.assign(this, { signs, atlas, file });
     this.graph = signs.graph;
     if (file && file.graph !== this.graph.build) { console.warn(`signs: data/city.plates.json is of graph ${file.graph}, the graph is ${this.graph.build}`); this.file = file = null; }
@@ -170,7 +171,7 @@ export class SignPlates {
     }
     for (const p of file?.plates || []) {
       if (p.rule === 'receiver' && !signs.radio) continue;
-      if (p.rule === 'insulator' && GFX.supports) continue; // (its support draws its own: src/supportModels.js, #1234)
+      if (p.rule === 'insulator' && !diamonds) continue;
       if (!atlas.cells[p.kind]) { this.missing.add(p.kind); continue; }
       const [x, y] = p.at || this.graph.pointAlong(p.edge, 0, p.m);
       this.recs.push({ id: p.id, key: p.kind, rule: p.rule, edge: p.edge, m: p.m, dir: p.dir, twin: p.twin, x, y, at: p.at,
@@ -282,6 +283,8 @@ export async function signPlates(signs, load) {
   const [picture, cells, places] = await Promise.all(['assets/signs/atlas.png', 'assets/signs/atlas.json', 'data/city.plates.json']
     .map((u) => load.get(u).catch(() => null)));
   if (!picture?.ok || !cells?.ok) throw new Error('assets/signs: the atlas not read');
+  // (with the supports' switch their models draw the insulators' diamonds, once they have one: src/supportModels.js, #1234)
+  const diamonds = !(GFX.supports && (await import('./supportModels.js')).DIM.diamond);
   // (the page's loader gives a body with arrayBuffer() and json() alone: src/loading.js)
   const map = new THREE.Texture(await createImageBitmap(new Blob([await picture.arrayBuffer()], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }));
   map.flipY = false;
@@ -289,5 +292,5 @@ export async function signPlates(signs, load) {
   map.anisotropy = 8;
   map.needsUpdate = true;
   if (!places?.ok) console.warn('signs: data/city.plates.json not read (python -P -E tools/track_plates.py): the boards and the switches\' signs alone');
-  return new SignPlates(signs, { atlas: await cells.json(), map, file: places?.ok ? await places.json() : null });
+  return new SignPlates(signs, { atlas: await cells.json(), map, file: places?.ok ? await places.json() : null, diamonds });
 }
