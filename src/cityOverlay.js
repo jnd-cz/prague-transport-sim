@@ -14,6 +14,9 @@
 //     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
 //       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
 //     yellow ball          a car's signal head (its pole)
+//     lilac / white /      a road or footway over a track's tunnel (data/city.roads.json `over`, #449), no crossing
+//       blue ball          there: on the survey's deck / on the ground over the tunnel / on a deck by a fact of
+//                          data/truth.json; 1.5 m over the ground, 8 m where that is the floor under a deck
 //     posts, boxes         the feature kinds no model draws yet (src/features.js PLACEHOLDER), as the line's overlay
 //     outlined strips      the carriageway's division (data/city.carriageway.json, tools/carriageway.py, #556; where the
 //                          file is there): at each station of a road edge every strip's outline, half a station either
@@ -38,6 +41,7 @@ const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cf
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;
+const OVER = { deck: 0xc8a2ff, ground: 0xffffff, fact: 0x3a6cff };
 const CONNECTOR = 0x22e5e5, JOIN = 0x1f8f8f;
 
 // a road edge's points (m) from data/city.roads.json (flat mm, each point after the first the difference from the one
@@ -284,6 +288,8 @@ export function createCityOverlay(scene, ctx) {
           if (q) put(tiles.keyAt(q.x, q.y), { stop: q, src: hd.stopSrc });
         }
       }
+      // (the roads and footways over a track's tunnel; none in a file of before #449)
+      for (const o of r.over || []) put(tiles.keyAt(o.xy[0] / MM, o.xy[1] / MM), { over: o.by, x: o.xy[0] / MM, y: o.xy[1] / MM });
       // (the carriageway's division, where the build has written it: each station's strips by its ground tile)
       try {
         const res = await ctx.load.get('data/city.carriageway.json');
@@ -358,7 +364,7 @@ export function createCityOverlay(scene, ctx) {
       if (z === null || z === undefined) { const k = tiles.keyAt(x, y); if (tiles.tiles.has(k) && !tiles.lookups.has(k)) short.add(k); }
       return z;
     };
-    const n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0 };
+    const n = { carHead: 0, carStop: 0, over: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0 };
     const outlines = new Map();
     for (const j of junctions?.get(key) || []) {
       if (j.strips) { // (a station's strips: each one's outline on the ground, 0.1 m in from its edges)
@@ -386,6 +392,11 @@ export function createCityOverlay(scene, ctx) {
         if (z === null || z === undefined) continue;
         add(g, 'ball', 0xffee00, j.pole[0], z + 3.2, -j.pole[1]);
         n.carHead++;
+      } else if (j.over) {
+        const z = ground(j.x, j.y);
+        if (z === null || z === undefined) continue;
+        add(g, 'ball', OVER[j.over] ?? 0xffffff, j.x, z + (j.over === 'ground' ? 1.5 : 8), -j.y);
+        n.over++;
       } else {
         const q = j.stop, z = ground(q.x, q.y);
         if (z === null || z === undefined) continue;
@@ -450,7 +461,7 @@ export function createCityOverlay(scene, ctx) {
     // what is drawn, by layer (for the page's test and the console: window.ride.overlay.counts)
     get counts() {
       if (!root) return {};
-      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, tiles: perTile.size };
+      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, over: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, tiles: perTile.size };
       for (const t of perTile.values()) for (const [k, v] of Object.entries(t.n)) out[k] += v;
       return out;
     },

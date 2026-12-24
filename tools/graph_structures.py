@@ -7,7 +7,9 @@ For every edge of data/city.graph.json (tools/track_graph.py), from the city's O
 - `bridges`, `tunnels`: the runs along the edge [from, to] in metres from its first node where an OSM tram way lies
   along it tagged as on a bridge (`bridge` not "no"), or in a tunnel (`tunnel` not "no", `covered=yes` or a layer
   under 0 that is no cutting's), as tools/build_line.py reads a line's; runs under BRIDGE_MIN / TUNNEL_MIN m left out,
-  as there.
+  as there. A tunnel of its own (`tube`, below) is whole where OSM's ways only seem to break it (`whole`, #449): they
+  lie 3-5 m off the graph's tracks underground, past NEAR, and Barrandov's west tunnel had 103 m without a tunnel under
+  a roundabout on one track, beside the other's; its streets were level crossings there.
 - `tunnel_kinds`: what each of the edge's `tunnels` runs is, from the tags of the ways along it (#1152): `tube`, a
   tunnel of its own (`tunnel=yes`: Vysehrad, Barrandov's two), or `hall`, a track under a roof or inside a building
   (`covered=yes`, `tunnel=covered`, `tunnel=building_passage`: the depots' halls), which is its building's to draw.
@@ -37,6 +39,9 @@ WALK = {"footway", "cycleway", "path", "pedestrian", "steps", "track", "bridlewa
 SAMPLE = 1.0                 # m along an edge where the tram ways are read
 NEAR, ALONG = 2.0, 0.7       # m, |cos|: a tram way along the edge (tools/osm_speeds.py)
 BRIDGE_MIN, TUNNEL_MIN = 8.0, 3.0  # m: shorter runs are left out (tools/build_line.py spans)
+TUBE_JOIN, TUBE_BESIDE = 6.0, 8.0  # m: a tube's runs this near end to end are one; the stretch between two of an edge's
+                             # this near another track's tube along all of it is in the tunnel (tools/tile_tunnels.py
+                             # JOIN, BESIDE: how it makes one tunnel of them)
 CELL = 20.0
 
 
@@ -134,9 +139,10 @@ def runs(g, trams, xy):
     from shapely.geometry import LineString
     grid = _grid(trams, xy)
     ends = _structure_ends(trams, xy)
-    bridges, tunnels, kinds = [], [], []
+    bridges, tunnels, kinds, lines = [], [], [], []
     for i in range(len(g["edges"]["a"])):
         line = LineString(track_graph.edge_points(g, i))
+        lines.append(line)
         n = max(1, math.ceil(line.length / SAMPLE - 1e-9))
         flags, subs = [], []
         for k in range(n + 1):
@@ -167,7 +173,36 @@ def runs(g, trams, xy):
             got = [s for s in subs[max(0, math.floor(a / SAMPLE)):math.ceil(b / SAMPLE) + 1] if s]
             ks.append("hall" if got and 2 * got.count("hall") > len(got) else "tube")
         kinds.append(ks)
-    return bridges, tunnels, kinds
+    return bridges, *whole(lines, tunnels, kinds)
+
+
+def whole(lines, tunnels, kinds):
+    """The edges' tunnel runs with a tube's false breaks closed, in new lists (runs, kinds): two tube runs next to each
+    other on an edge are one where they lie TUBE_JOIN m or nearer end to end, or where the track between them lies all
+    the way beside another edge's tube (within TUBE_BESIDE m of it, between its ends)."""
+    from shapely.geometry import Point
+    from shapely.ops import substring
+    out = [[list(r) for r in rs] for rs in tunnels], [list(ks) for ks in kinds]
+
+    def close(shut):
+        for e, (rs, ks) in enumerate(zip(*out)):
+            k = 0
+            while k + 1 < len(rs):
+                if ks[k] == ks[k + 1] == "tube" and shut(e, rs[k][1], rs[k + 1][0]):
+                    rs[k:k + 2], ks[k:k + 2] = [[rs[k][0], rs[k + 1][1]]], ["tube"]
+                else:
+                    k += 1
+
+    close(lambda e, a, b: b - a <= TUBE_JOIN)
+    tubes = [(e, substring(lines[e], a, b)) for e, (rs, ks) in enumerate(zip(*out)) for (a, b), k in zip(rs, ks) if k == "tube"]
+
+    def beside(e, a, b):
+        def by(p):
+            return any(o != e and t.distance(p) <= TUBE_BESIDE and 0 < t.project(p) < t.length for o, t in tubes)
+        n = max(1, math.ceil((b - a) / SAMPLE))
+        return all(by(Point(lines[e].interpolate(a + (b - a) * i / n))) for i in range(n + 1))
+    close(beside)
+    return out
 
 
 def under(g, roads, xy, bridges):

@@ -55,7 +55,8 @@
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
-  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
+  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
+  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks (deck_stretches, #449)"
  },
  "t3PhotoModel": [
   {
@@ -24869,6 +24870,30 @@
      403.58
     ],
     "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
+   }
+  ]
+ },
+ "tunnelRoads": {
+  "note": "Roads and footways at a track's tunnel, over the rule (tools/street_graph.py, #449). The rule: a way OSM puts at the street's level that crosses a track inside its tunnel passes over it, on the survey's deck where it has one, else on the ground over the tunnel. Per fact: `id`; `way`, OSM's way; `passes`: `over` (it lies on a deck over the tracks: over the cut its edges are a bridge's, level 1, whether the survey has the deck or not) or `through` (it runs through the tunnel at the rails and crosses them there); `osm`, what the way tagged when the fact was recorded; `at`, x, y in the city frame where it crosses the track.",
+  "facts": [
+   {
+    "id": "hlavni-nadrazi-ramp-over-the-tram-cutting",
+    "way": 121249695,
+    "passes": "over",
+    "at": [
+     1088.0,
+     -335.0
+    ],
+    "osm": {
+     "highway": "primary_link",
+     "lanes": "3",
+     "oneway": "yes",
+     "bridge": null,
+     "tunnel": null,
+     "layer": null
+    },
+    "place": "the three-lane ramp beside the Magistrála over the tram cutting east of the stop Hlavní nádraží",
+    "source": "maintainer 2026-12-24 (#449): the road is the three-lane one on top, its cars must not meet the tracks at the lower level; the same on IPR Praha's leaf-off orthophoto of 7-8 April 2026: three lanes and their arrows on the deck, no road in the cutting"
    }
   ]
  }
