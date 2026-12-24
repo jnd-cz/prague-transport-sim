@@ -168,14 +168,33 @@ metres per line and kind; `--table` alone, `--list N` each kind's longest stretc
 `data/truth.json` `sidewalkWallsReview`, keyed by the edge's point.
 `?line=22&review=reports/review/track-pieces-22.json` asks what each piece of track is laid in and where it begins
 and ends (#1114; `python -P -E tools/style_pieces.py --cards`; without `--cards` it counts the city's pieces by
-class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,539 in the
-city on 2026-12-07, 2,361 of 10 m and more. A line's set lists its pieces in route order, a piece on two lines on the
-first (783 cards on the five lines); `?line=city&review=reports/review/city-track-pieces.json` is the city's set by
-rule and sample, a class a style with what laid it (20 classes, 183 cards). A card draws its piece's tracks in the
-style's colour. Its answers: the style as drawn between the marks, another style, or a style with its two ends placed
-on the map (the answer's button, then the start, then the end). `--import` takes them into `data/truth.json`
-`trackPieces` as exact pieces, which `tools/track_styles.py` lays as marked over every other section (`exact`). The
-sets are cut from the built styles: write them again after a rebuild that moves the styles.
+class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,510 in the
+city on 2026-12-23, 2,336 of 10 m and more. A card opens on the flat photo with the built style as a strip beside the
+track and, outside it, what `tools/style_reading.py` read there on the same photo. **A reading is a suggestion**: the
+first answer writes nothing. "As read" is offered only where every style read against the built one was read for sure
+and is trusted: 90 % of at least five of the maintainer's own earlier answers read so were that style, whatever was
+built there (asphalt is not: it is mistaken for closely laid setts), and where the other track of a double track was seen
+to be the same: an answer holds on both tracks of such a piece, and on a piece of one track on that one alone. It writes the stretches it names and no more. It is
+never offered where it would write anything else than an earlier answer of the maintainer within 4.5 m or on a track the build would lay that answer on, whether the build
+laid that answer or not and whether `data/truth.json` or only a review store holds it (those are kept in
+`reports/review/track-style-calibration.json`): 270 of the city's pieces are offered, 84 stand against an answer. Every card
+names each such answer along its piece, and says where a reading took a gap seen only as paved, or hidden for 3 m and more, as the style on both sides. **A key means one
+thing on every card**, on any version of the page (a key is the answer's place in the list): 1 unsure, 2 setts, 3 asphalt,
+4 panels, 5 grass, 6 open ballast, 7 "each track differently", 8 as read, or nothing written where no reading is offered, 9 "something else". An answer with its ends placed is clicked, never keyed. A line's set lists the readings
+that differ and are offered first, then those that differ in doubt, those against an earlier answer, those the photo
+does not tell, and last the pieces read as they are built. A piece is asked once: on the first of its lines, or in the city's set. A piece the maintainer pinned is not
+asked again; one laid by another of their marks only where the reading differs; one read as built against an answer has a card of its own. The other answers: a style between the
+marks, or a style with its two ends placed on the map (the answer's button, then the start, then the end), for a border
+that lies elsewhere.
+`?line=city&review=reports/review/city-track-pieces.json` is the city's set by rule and sample, a class the built
+style with the read one. `--import` takes the answers into `data/truth.json` `trackPieces` as exact pieces ("as read"
+one for each style read), each with the points of every track it is laid on (`ends`;
+two placed points are carried to the piece's own tracks), which `tools/track_styles.py` lays as marked over every
+other section (`exact`). "Unsure" takes no other answer back, and the import names every answer it leaves out: a card
+no set holds any more, a reading that has changed, a piece whose length (by more than 2 m) or number of tracks is no longer
+what the answered card said, an end placed more than 80 m from its piece; and it says how many metres each answer writes. The sets are cut from the built styles: write them again after a rebuild that moves the
+styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
+`python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
 ### Loops and lanes
 
