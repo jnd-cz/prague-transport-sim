@@ -4,9 +4,10 @@
 Usage: python -P -E tools/test_far_trams.py [--synthetic] [--pictures DIR]
 
 Part 1 (no world data needed; the T3 is in git): a set of two cars drawn by its own model and then by the instances, at
-the size they take over (10 px a metre) and at 4, from the front, the side and the rear, with its doors shut and open,
-the collector low; its brake lamps and indicators counted at 30: the two pictures' difference over the tram's pixels; three draw
-calls for any number of sets; the levels change with a gap between; a set back near is posed as it stands.
+the size they take over (10 px a metre) and at 4 and 2, each a simpler body, from the front, the side and the rear, with its
+doors shut and open, the collector low; its brake lamps and indicators counted at 30: the two pictures' difference over the
+tram's pixels; the bodies' triangles; five draw calls at most for any number of sets, the mirror's own cars alone in its
+picture; the switch from its own model with a gap between; a set back near is posed as it stands.
 Part 2 (with the city's data): the reference place's draw calls stay under a budget with the instances, the state of the
 trams is the same with and without them, and each set is drawn once.
 --pictures: both pictures of every case side by side, five times enlarged, and the page's own at the reference place.
@@ -30,6 +31,10 @@ NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.js
 # the difference allowed over a tram's pixels: its mean (of 255) and the share of them more than 48 apart (24 Dec 2026:
 # at most 3.4 and 1.7 %, with the collector low)
 MEAN, SHARE = 5.0, 0.03
+# the triangles of a car's body at each level at most (whole: 50,476)
+BODIES = (23000, 14000, 9000)
+# and of the far trams at the reference place, main view and mirror: 656,000 and as many with the whole bodies (24 Dec 2026)
+TRIANGLES = 300000
 # the draw calls of the main draw at the reference place, where 26 sets stand: 1,244 with every set its own model, 539 so (24 Dec 2026)
 CALLS = 600
 
@@ -68,7 +73,7 @@ SYNTHETIC = r"""async () => {
   const n = make((s) => [s, 0, 0, 0]);
   const shot = () => {
     scene.updateMatrixWorld();
-    far.sync([n], camera);
+    far.sync([n], camera, H / (2 * Math.tan(camera.fov * Math.PI / 360)));
     R.render(scene, camera);
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
@@ -97,9 +102,9 @@ SYNTHETIC = r"""async () => {
   // (the set's middle at the origin of the view: its cars run along map x from 20 m back)
   const mid = new THREE.Vector3(4.5, 1.6, 0), views = { front: 0.5, side: Math.PI / 2, rear: Math.PI - 0.5, 'other side': -Math.PI / 2 };
   const pick = (view, state) => view === 'rear' || (state === 'shut' || state === 'open' || state === 'low wire' ? true : view === 'front');
-  for (const px of [30, FAR_PX, 4]) for (const [view, a] of Object.entries(views)) for (const [state, s] of Object.entries(states)) {
+  for (const px of [30, FAR_PX, 4, 2]) for (const [view, a] of Object.entries(views)) for (const [state, s] of Object.entries(states)) {
     const lamps = ['braking', 'left', 'right'].includes(state);
-    if (px === 30 ? !lamps || view.includes('side') : !pick(view, state) || (px === 4 && state !== 'shut' && state !== 'open')) continue;
+    if (px === 30 ? !lamps || view.includes('side') : !pick(view, state) || (px < FAR_PX && state !== 'shut' && state !== 'open')) continue;
     const d = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / px;
     camera.position.set(mid.x + d * Math.cos(a), 4, mid.z + d * Math.sin(a));
     camera.lookAt(mid);
@@ -135,19 +140,24 @@ SYNTHETIC = r"""async () => {
   const gear = n.model.userData.cars[0].userData.rig, before = gear.doors;
   trams.far(n, false);
   out.back = { visible: n.model.visible, level: n.model.userData.level, doors: [before, gear.doors], moved: n.model.userData.moved };
-  // many sets: three draws, none lost past the most drawn
+  out.bodies = { whole: far.whole, levels: far.levels.map((l) => l.triangles) };
+  // many sets: five draws at most, none lost past the most drawn
   const many = [n, ...Array.from({ length: 95 }, (_, i) => make((s) => [s, 4 * (i + 1), 0, 0]))];
   camera.position.set(0, 60, 260); camera.lookAt(0, 0, -100);
   let asked = 0;
   for (const m of many) { const w = far.wants(m, 5); trams.far(m, w); if (w) asked += 2; }
-  far.sync(many, camera);
+  // (a mirror's camera that sees the first few alone)
+  const k = H / (2 * Math.tan(camera.fov * Math.PI / 360)), back = new THREE.PerspectiveCamera(30, 0.8, 0.5, 300);
+  back.position.set(60, 4, 3); back.lookAt(0, 1.6, 0);
+  far.sync(many, camera, k, back, k);
   scene.updateMatrixWorld(); R.render(scene, camera);
   out.many = { asked, cars: far.cars, own: many.filter((m) => m.model.visible).length, sets: many.length, drawn: far.drawn };
   for (const m of many.filter((m) => m.model.visible)) world.remove(m.model);
   R.render(scene, camera);
-  out.many.calls = R.info.render.calls;
+  Object.assign(out.many, { calls: R.info.render.calls, rear: far.drawnRear, triangles: R.info.render.triangles });
+  far.mirrored(true); R.render(scene, camera); out.many.rearTriangles = R.info.render.triangles; far.mirrored(false);
   // out of the view: nothing drawn
-  camera.position.set(0, 5, 500); camera.lookAt(0, 5, 900); far.sync(many, camera);
+  camera.position.set(0, 5, 500); camera.lookAt(0, 5, 900); far.sync(many, camera, k);
   out.many.behind = far.drawn;
   far.dispose();
   out.gone = !world.children.includes(far.group);
@@ -169,13 +179,20 @@ CITY = r"""async () => {
   A.step(1 / 60, 600);
   for (let i = 0; i < 400 && !(window.tileObjects?.settled && i > 60); i++) await new Promise((ok) => setTimeout(ok, 50));
   const R = window.renderer, scene = A.mirror.source, render = R.render;
-  const calls = {};
-  R.render = function (sc, cam) { render.call(this, sc, cam); if (sc === scene) calls[cam === A.mirror.camera ? 'mirror' : 'main'] = R.info.render.calls; };
+  const calls = {}, triangles = {}, group = window.world.getObjectByName('far trams');
+  R.render = function (sc, cam) {
+    render.call(this, sc, cam);
+    if (sc !== scene) return;
+    const view = cam === A.mirror.camera ? 'mirror' : 'main';
+    calls[view] = R.info.render.calls;
+    triangles[view] = 0;
+    if (group) for (const g of group.children) if (g.visible) for (const m of g.children) triangles[view] += m.count * m.geometry.index.count / 3;
+  };
   for (let i = 0; i < 12; i++) await new Promise((ok) => requestAnimationFrame(ok));
   R.render = render;
-  const near = [...A.trams.near.values()], group = window.world.getObjectByName('far trams');
-  return { calls, near: near.length, far: near.filter((n) => n.far).length, hidden: near.filter((n) => !n.model.visible).length,
-    drawn: group ? group.children[0].count : null, group: !!group,
+  const near = [...A.trams.near.values()];
+  return { calls, triangles, near: near.length, far: near.filter((n) => n.far).length, hidden: near.filter((n) => !n.model.visible).length,
+    group: !!group,
     state: near.map((n) => `${n.model.userData.vehicle.line}/${n.model.userData.vehicle.run} ${n.place.s.toFixed(3)} ${n.v.toFixed(3)} ${n.doorU ?? 0}`).sort() };
 }"""
 READY = "() => window.perfTest && window.cityPage?.ride && !document.getElementById('menu').classList.contains('hidden')"
@@ -223,10 +240,13 @@ def synthetic(browser, base, pictures):
     side = {k: max(c["amber"][1] for c in r["cases"] if c["name"].startswith("30 px") and c["name"].endswith(k)) for k in ("braking", "left", "right")}
     want[f"an indicator lit is seen, none where none is ({side})"] = side["braking"] == 0 and side["left"] > 4 and side["right"] > 4
     want[f"the levels change with a gap between ({r['levels']})"] = r["levels"] == [False, True, True, False, False]
-    b, m = r["back"], r["many"]
+    b, m, q = r["back"], r["many"], r["bodies"]
+    print(f"  a car's body: {q['whole']:.0f} triangles whole, {' / '.join(str(round(t)) for t in q['levels'])} by level")
+    want[f"the bodies' triangles stay under {BODIES} ({q})"] = len(q["levels"]) == len(BODIES) and all(0 < t <= most for t, most in zip(q["levels"], BODIES))
     want[f"back near, posed as it stands ({b})"] = b["visible"] and b["level"] == "full" and b["doors"] == [0, 1] and b["moved"]
-    want[f"many sets: three calls, the ones past {r['MAX']} cars their own models ({m})"] = (
-        m["asked"] == m["cars"] == r["MAX"] and m["own"] == m["sets"] - r["MAX"] // 2 and m["calls"] == 3 and 0 < m["drawn"] <= m["cars"] and m["behind"] == 0)
+    want[f"many sets: at most five calls, the ones past {r['MAX']} cars their own models ({m})"] = (
+        m["asked"] == m["cars"] == r["MAX"] and m["own"] == m["sets"] - r["MAX"] // 2 and m["calls"] <= 5 and 0 < m["drawn"] <= m["cars"] and m["behind"] == 0)
+    want[f"the mirror draws the cars in its own view ({m['rear']} of {m['drawn']})"] = 0 < m["rear"] < m["drawn"] / 2 and 0 < m["rearTriangles"] < m["triangles"]
     want["taken out of the world at the ride's end"] = r["gone"]
     return want
 
@@ -245,10 +265,11 @@ def city(browser, base, pictures):
         page.close()
     a, b = got["instances"], got["own models"]
     print(f"  the reference place, {a['near']} trams near, {a['far']} far: main {b['calls'].get('main')} -> {a['calls'].get('main')} calls, "
-          f"mirror {b['calls'].get('mirror')} -> {a['calls'].get('mirror')}")
+          f"mirror {b['calls'].get('mirror')} -> {a['calls'].get('mirror')}; the far trams' triangles {a['triangles']}")
     return {
         f"no page error {(a['errors'] + b['errors'])[:2]}": not a["errors"] and not b["errors"],
         f"most of the {a['near']} near trams are far ({a['far']}), each hidden while the instances draw it ({a['hidden']})": a["far"] >= 10 and a["hidden"] == a["far"],
+        f"the far trams' triangles stay under {TRIANGLES} ({a['triangles']})": 0 < a["triangles"]["main"] < TRIANGLES and a["triangles"]["mirror"] < TRIANGLES,
         "without them none is": b["far"] == b["hidden"] == 0 and not b["group"],
         "the trams' state is the same": a["state"] == b["state"],
         f"the main draw's calls stay under {CALLS} ({a['calls'].get('main')}; own models {b['calls'].get('main')})": a["calls"]["main"] < CALLS < b["calls"]["main"],

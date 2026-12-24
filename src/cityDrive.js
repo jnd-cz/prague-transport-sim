@@ -698,7 +698,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
   if (run && $('optAuto').checked) { page.pilot = new Autopilot(); game.autopilot = true; }
   game.trams = trams;
-  // (the timetable's hybrid T3s far off in three draws, #908; without them each draws itself at any distance)
+  // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
   let farTrams = null;
   if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }
   // the cars and the walkers round our tram (#1193, src/cityTraffic.js): the city's lanes, read once a page, at the
@@ -1264,7 +1264,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         if (trial && n.model.userData.rigged) timetableDetail(n, px);
         else setConsistDetail(n.model, k / Math.max(1, distance));
       }
-      farTrams?.sync(trams.near.values(), camera, rear);
+      farTrams?.sync(trams.near.values(), camera, k, rear, rearK);
       P.end();
     }
     if (view.chase || insp) hud.panel.setLook(0);
@@ -1326,7 +1326,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
-      P.begin('mirror'); S.gpu.pass('mirror'); mirror.draw(now, !game.paused, poseOurMirror, model); S.gpu.end(mirror.drew); P.end();
+      P.begin('mirror'); S.gpu.pass('mirror'); farTrams?.mirrored(true); mirror.draw(now, !game.paused, poseOurMirror, model); farTrams?.mirrored(false); S.gpu.end(mirror.drew); P.end();
       const ms = performance.now() - m0;
       drawMs += ms;
       logged?.mirror(mirror.drew, ms);
