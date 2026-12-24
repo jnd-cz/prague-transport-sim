@@ -1,10 +1,10 @@
 # The overhead line: insulators, feeding, collectors, ice, supports
 
 What drivers, workshop people and riders wrote on two forums, 2005 to 2025. Already in the repo and not repeated:
-[tram-forum.md](../../../../docs/research/forums/tram-forum.md) (section insulators, the list of places, 22 kV substations, bunched starts),
-[tram-forum-2.md](../../../../docs/research/forums/tram-forum-2.md) (650 and 850 V, weak supply towards Řepy, Barrandov without supply),
-[tram-forum-4-network.md](../../../../docs/research/forums/tram-forum-4-network.md) (weak feeding in 2025, insulators where a start is hard),
-[k-report.md](../../../../docs/research/forums/k-report.md) and its followers (breakers, regeneration, the buzzer), `overhead-supports.md`, `overhead-line-standards.md` and
+[tram-forum.md](../tram-forum.md) (section insulators, the list of places, 22 kV substations, bunched starts),
+[tram-forum-2.md](../tram-forum-2.md) (650 and 850 V, weak supply towards Řepy, Barrandov without supply),
+[tram-forum-4-network.md](../tram-forum-4-network.md) (weak feeding in 2025, insulators where a start is hard),
+[k-report.md](../k-report.md) and its followers (breakers, regeneration, the buzzer), `overhead-supports.md`, `overhead-line-standards.md` and
 `overhead-line-brno-siemens.md` in `docs/research` of main. "Main" is commit 237a885f. In the links T is the tram forum, K is K-report. Most posts on K-report under this subject are about trolleybus lines and are left out.
 
 ## Section insulators

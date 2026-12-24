@@ -9,7 +9,7 @@ The documents themselves stay in `raw/reference/` (private in the data store, ne
 | section | folders | issue |
 |---|---|---|
 | [Streets, furniture and operating practice](sources-read/streets-practice.md) | `ipr-katalog`, `web`, `rides`, `other`, `textures-cc0`, `photos`, the forum threads | #1532 |
-| Infrastructure and operation: `sources-read/infrastructure-operation.md` | that session's | #1531 |
+| [Infrastructure and operation](sources-read/infrastructure-operation.md) | see there | #1531 |
 | Vehicles: `sources-read/vehicles.md` | that session's | #1533 |
 
 One file per section, so that sessions reading at the same time do not meet in one table.

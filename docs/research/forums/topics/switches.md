@@ -1,11 +1,11 @@
 # Switches: the wire contacts, the radio, the lock and its signals
 
 What drivers and staff wrote on two forums, 2005 to 2025, about the points of the Prague network. Already in the repo and not repeated:
-[operating-practice.md](../../../../docs/research/operating-practice.md) (the wait before the receiver, the radio's place),
-[tram-forum-4-network.md](../../../../docs/research/forums/tram-forum-4-network.md) (number series, contact distances, false blocks at Strossmayerovo náměstí),
-[tram-forum.md](../../../../docs/research/forums/tram-forum.md) (75 A, the switch button) and
-[switches.md](../../../../docs/research/prazsketramvaje/switches.md) (the rule, the signals, the register). "Main" is commit 237a885f. The rule in force since 1 September 2025 is
-[rules-d1-2.md](../../../../docs/research/prazsketramvaje/rules-d1-2.md). In the links T is the tram forum, K is K-report.
+[operating-practice.md](../../operating-practice.md) (the wait before the receiver, the radio's place),
+[tram-forum-4-network.md](../tram-forum-4-network.md) (number series, contact distances, false blocks at Strossmayerovo náměstí),
+[tram-forum.md](../tram-forum.md) (75 A, the switch button) and
+[switches.md](../../prazsketramvaje/switches.md) (the rule, the signals, the register). "Main" is commit 237a885f. The rule in force since 1 September 2025 is
+[rules-d1-2.md](../../prazsketramvaje/rules-d1-2.md). In the links T is the tram forum, K is K-report.
 
 ## Release: when the next tram may go
 
