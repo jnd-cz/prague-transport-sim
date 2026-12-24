@@ -94,6 +94,10 @@ SAME = 1.5         # m: a support read this near another reading's is the same o
 ALONG = 2.5        # m: ... and this near along the way shadows fall, where a foot is hard to tell from the leaning mast (--judge)
 ON_DECK = 3.5      # m: ... and this near on a deck
 NEARBY = 4.0       # m: a built support this near a read one with none nearer is that one, off its place
+AT_EDGE = 1.5      # m: "none" said of a mark this near a picture's edge says nothing: the mast may stand outside
+FROM_EDGE = 6.0    # m: a real support's place told of a mark ("off") counts by itself from this far inside, else with a second word for it
+FIRST = "A"        # the first reader; another's places count where the first or the second flight has them too
+AGAIN = "E"        # ... who read again, with the second flight, the pictures the first had without it: there this one is the first
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -739,8 +743,8 @@ def everyone(out=OUT):
 
 
 def settled(records):
-    """One picture's supports and verdicts from its readers' records, [(letter, record)] in the letters' order: ([(support,
-    how many have it, of how many)], {built number: [word of each]}). A support is the first reader's that has it."""
+    """One picture's supports from its readers' records, [(letter, record)] in the order of trust: [(support, [letters that have
+    it], of how many, whether one of them saw it on the second flight)]. A support is the first reader's that has it."""
     got = []
     for name, r in records:
         if r["q"] == "unreadable":
@@ -751,24 +755,44 @@ def settled(records):
         for i, j, _ in hit:
             got[i][1].append((name, mine[j]))
         got += [[s, [(name, s)]] for j, s in enumerate(mine) if j not in taken]
-    words = defaultdict(list)
-    for _, r in records:
-        for k, v in r.get("build", {}).items():
-            words[k].append(v)
-    return [(s, [name for name, _ in who], len([1 for _, r in records if r["q"] != "unreadable"])) for s, who in got], words
+    of = len([1 for _, r in records if r["q"] != "unreadable"])
+    return [(s, [name for name, _ in who], of, any("august" in t["by"] for _, t in who)) for s, who in got]
 
 
 def word(v):
     return v if isinstance(v, str) else v[0]
 
 
-def verdict(words):
-    """One word of several for a built support: what most say who can tell; None where they are at odds."""
-    n = Counter(word(v) for v in words if word(v) != "?")
-    if not n:
-        return "?"
-    best = n.most_common(2)
-    return None if len(best) > 1 and best[0][1] == best[1][1] else best[0][0]
+def firm(name, n, again):
+    """Whether a reader's places on a picture count by themselves: the first reader's, but where the picture was read again."""
+    return name == AGAIN or name == FIRST and n not in again
+
+
+def verdict(said, at, azimuth, deck):
+    """What the readers' words say of a built support that stands at `at`: (word, the real support's place or None). `said`:
+    [{"word", "edge": the mark's m from the picture's edge, "at": an "off" word's place, "backed": whether that place counts}].
+    The tolerance comes first: a real support within a reading's error of the mark is "there". "none" and "off" both say that no
+    mast stands at the mark and are counted together against "there"; "off" is said if any says it, and with a place only where
+    one word was given well inside its picture or two have the same. None: as many for as against."""
+    there, bare, off = 0, 0, []
+    for v in said:
+        if v["word"] == "there":
+            there += 1
+        elif v["word"] == "none":
+            bare += v["edge"] >= AT_EDGE
+        elif v["word"] == "off" and v["backed"]:
+            if displaced(v["at"][0] - at[0], v["at"][1] - at[1], azimuth, deck):
+                off.append(v)
+            else:
+                there += 1
+    if not there + bare + len(off):
+        return "?", None
+    if there == bare + len(off):
+        return None, None
+    if there > bare + len(off):
+        return "there", None
+    good = [v["at"] for i, v in enumerate(off) if v["edge"] > FROM_EDGE or any(math.dist(v["at"], w["at"]) <= SAME for j, w in enumerate(off) if j != i)]
+    return ("off" if off else "none"), (good[0] if good else None)
 
 
 def together(rows, reach=SAME):
@@ -800,29 +824,41 @@ def displaced(dx, dy, azimuth, deck):
 
 
 def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
-    """Every reading in the city's frame: {"supports", "built", "loose", "nodes", "pictures"}. A node hangs in the air:
-    the photo shows it aside of its place on the ground, the way the masts lean."""
+    """Every reading in the city's frame: {"supports", "built", "verdicts", "loose", "nodes", "pictures"}. A node hangs in the
+    air: the photo shows it aside of its place on the ground, the way the masts lean."""
     import lane_marks
     ray, shadows = Ray(photo or lane_marks.Photo(fetch=False)), Shadows(load(os.path.join(out, "sun.json"))["poles"])
     decks = covered(ROOT, built.graph, "bridges", 12.0)
-    known, readers, rows, words, loose, n = known or Known(), everyone(out), [], defaultdict(list), [], Counter()
-    nodes = []
+    known, readers, rows, said, loose, n = known or Known(), everyone(out), [], defaultdict(list), [], Counter()
+    nodes, again = [], set(readers.get(AGAIN, ()))
+    feet_of = [view.place(*q) for p in plan["pictures"] for view in [view_of(p)] for name, r in readers.items() if p["n"] in r and firm(name, p["n"], again)
+               for s in stands(r[p["n"]]) for q in feet(s)]
+    trusted = shapely.STRtree([shapely.Point(q) for q in feet_of])
+    has = lambda x, y: len(trusted.query(shapely.Point(x, y), "dwithin", SAME)) > 0   # noqa: E731
     for p in plan["pictures"]:
-        records = [(name, r[p["n"]]) for name, r in readers.items() if p["n"] in r]
+        records = sorted(((name, r[p["n"]]) for name, r in readers.items() if p["n"] in r), key=lambda q: (not firm(q[0], p["n"], again), q[0]))
         if not records:
             n["not read"] += 1
             continue
         n[records[0][1]["q"]] += 1
         view, leg = view_of(p), load(os.path.join(out, f"{p['n']:04d}.json"))
-        sups, told = settled(records)
-        for k, vs in told.items():
-            for v in vs:
-                words[leg["build"][k]["id"]].append(v if isinstance(v, str) else [v[0], *view.place(*v[1:])])
-        for s, who, of in sups:
+        inward = lambda u, v, view=view: min(u, view.wide - u, view.high / 2 - abs(v))   # noqa: E731
+        for name, r in records:
+            sun2 = [q for s in stands(r) if "august" in s["by"] for q in feet(s)]
+            for k, v in r.get("build", {}).items():
+                row = {"word": word(v), "reader": name, "picture": p["n"], "edge": round(inward(*leg["build"][k]["at"]), 1)}
+                if row["word"] == "off":
+                    q = view.place(*v[1:])
+                    row["at"] = [round(z, 2) for z in q]
+                    row["backed"] = firm(name, p["n"], again) or has(*q) or any(math.dist(v[1:], z) <= SAME for z in sun2)
+                said[leg["build"][k]["id"]].append(row)
+        for s, who, of, second in settled(records):
             x, y = view.place(*s["at"])
             m = ray.at(x, y, shadows.way(x, y))
             row = {"at": [round(x, 2), round(y, 2)], "k": s["k"], "hold": s["hold"], "by": s["by"], "sure": s["sure"], "with": s.get("with", []),
-                   "ray": None if m is None else round(m, 2), "read": [len(who), of], "pictures": [p["n"]], "edge": min(s["at"][0], view.wide - s["at"][0], view.high / 2 - abs(s["at"][1]))}
+                   "ray": None if m is None else round(m, 2), "read": [len(who), of], "pictures": [p["n"]], "edge": inward(*s["at"])}
+            if not (second or any(firm(name, p["n"], again) for name in who) or has(x, y)):
+                row["loose place"] = True
             if s["k"] == "gate":
                 row["to"] = [round(q, 2) for q in view.place(*s["to"])]
             if shapely.contains_xy(decks, x, y):
@@ -834,7 +870,7 @@ def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
             loose.append([round(q, 2) for q in (*view.place(*w[:2]), *view.place(*w[2:]))])
         for u, v, sure in records[0][1].get("nodes", ()):
             nodes.append([*(round(q, 2) for q in view.place(u, v)), sure])
-    rows.sort(key=lambda r: (SURE.index(r["sure"]), -r["edge"]))
+    rows.sort(key=lambda r: ("loose place" in r, SURE.index(r["sure"]), -r["edge"]))
     kept = together(rows)
     for r in kept:
         del r["edge"]
@@ -844,8 +880,18 @@ def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
             if near:
                 r[name] = near[0][1][2]
     kept.sort(key=lambda r: (r["pictures"][0], r["at"]))
-    log(f"{sum(v for k, v in n.items() if k != 'not read')} pictures read ({dict(n)}), {len(rows)} supports, {len(kept)} by place, {len(words)} built ones judged")
-    return {"supports": kept, "built": dict(words), "loose": loose, "nodes": nodes, "pictures": dict(n)}
+    place, verdicts = {b["id"]: b for b in built.all}, {}
+    looked = load(os.path.join(out, "looked.json")) if os.path.exists(os.path.join(out, "looked.json")) else {}
+    for i, ws in said.items():
+        b = place.get(i)
+        if b is None or b["kind"] == "wall_rosette":      # (what holds a wire on a front is not seen from above)
+            continue
+        what, at = verdict(ws, (b["x"], b["y"]), shadows.way(b["x"], b["y"]), shapely.contains_xy(decks, b["x"], b["y"]))
+        verdicts[i] = {"mark": what or "at odds", **({"at": at} if at else {})}
+        if not b["src"].startswith("rule") and what in ("none", "off"):      # (a source's pole goes on nobody's "none": each is looked at)
+            verdicts[i] = {"mark": looked[i]["is"], "said": what, **({"note": looked[i]["note"]} if looked[i].get("note") else {})} if i in looked else {"mark": "to look at", "said": what}
+    log(f"{sum(v for k, v in n.items() if k != 'not read')} pictures read ({dict(n)}), {len(rows)} supports, {len(kept)} by place, {len(said)} built ones judged")
+    return {"supports": kept, "built": dict(said), "verdicts": verdicts, "loose": loose, "nodes": nodes, "pictures": dict(n)}
 
 
 def squeezed(path, doc):
@@ -856,7 +902,7 @@ def squeezed(path, doc):
     return os.path.getsize(path)
 
 
-PACKED = ("plan.json", "sun.json", "sun-august.json", "batches.json", "calibration.json")
+PACKED = ("plan.json", "sun.json", "sun-august.json", "batches.json", "calibration.json", "looked.json")
 
 
 def gather(plan, built, build_path, out=OUT, raw=RAW, log=print):
@@ -865,9 +911,9 @@ def gather(plan, built, build_path, out=OUT, raw=RAW, log=print):
     got = by_place(plan, built, out, log=log)
     with open(build_path, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()[:12]
-    doc = {"format": 1, "graph": plan["graph"], "flight": "IPR Praha's leaf-off orthophoto of 7 and 8 April 2026", "build": digest,
-           "supports": got["supports"], "built": {k: v for k, v in sorted(got["built"].items())}, "loose": got["loose"],
-           "nodes": got["nodes"]}
+    doc = {"format": 2, "graph": plan["graph"], "flight": "IPR Praha's leaf-off orthophoto of 7 and 8 April 2026", "build": digest,
+           "supports": got["supports"], "built": {k: v for k, v in sorted(got["built"].items())},
+           "verdicts": dict(sorted(got["verdicts"].items())), "loose": got["loose"], "nodes": got["nodes"]}
     a = squeezed(os.path.join(raw, "readings.json.gz"), doc)
     files = {os.path.basename(p): load(p) for p in sorted(glob.glob(os.path.join(out, "read", "*.json")))}
     legends = {str(p["n"]): load(q) for p in plan["pictures"] if os.path.exists(q := os.path.join(out, f"{p['n']:04d}.json"))}
@@ -954,32 +1000,28 @@ def lines_of(root=ROOT):
     return on
 
 
-def compare(got, built, shadows, log=print, reach=9.0):
+def compare(got, built, log=print, reach=9.0):
     """The build against the reading: {"built": {id: what}, "missing": [...], "lines": {line: Counter}, "sources": {...}}."""
-    on, place, count, lines = lines_of(), {b["id"]: b for b in built.all}, defaultdict(Counter), defaultdict(Counter)
-    kept = [r for r in got["supports"] if r["sure"] != "low" and r["k"] != "pole"]
-    out, decks = {}, covered(ROOT, built.graph, "bridges", 12.0)
-    for i, b in place.items():
-        what = verdict(got["built"].get(i, ()))
-        if b["kind"] == "wall_rosette":      # (what holds a wire on a front is not seen from above)
-            what = "wall"
-        elif i not in got["built"]:
-            what = "not on a picture"
-        elif what is None:
-            what = "at odds"
-        elif what == "off":
-            q = next(v for v in got["built"][i] if word(v) == "off")
-            what = "off" if displaced(q[1] - b["x"], q[2] - b["y"], shadows.way(b["x"], b["y"]), shapely.contains_xy(decks, b["x"], b["y"])) else "there"
-        out[i] = what
+    on, count, lines = lines_of(), defaultdict(Counter), defaultdict(Counter)
+    kept = [r for r in got["supports"] if r["sure"] != "low" and r["k"] != "pole" and ("loose place" not in r or "archive" in r or "survey" in r)]
+    out = {}
+    for b in built.all:
+        told = got["verdicts"].get(b["id"], {})
+        what = "wall" if b["kind"] == "wall_rosette" else told.get("mark", "not on a picture")
+        out[b["id"]] = what
+        whose = "rule's" if b["src"].startswith("rule") else "source's"
+        whats = [what, f"{what}, {whose}"] + ([f"none or off, {whose}"] if what in ("none", "bare", "off") else []) + (["placed, rule's"] if "at" in told else [])
         group = f"{'wall' if b['kind'] == 'wall_rosette' else 'pole'}, {b['src']}"
-        count[group][what] += 1
-        for ln in {x for e in b["edges"] for x in on.get(e, ())} or {"no line"}:
-            lines[ln][what] += 1
-            lines[ln][what + (", rule's" if b["src"].startswith("rule") else ", source's")] += 1
+        used = {x for e in b["edges"] for x in on.get(e, ())}
+        for k in (what, *whats[2:]):
+            count[group][k] += 1
+            count[group + (", on lines" if used else ", no line")][k] += 1
+        for ln in used or {"no line"}:
+            lines[ln].update(whats)
     missing = []
     for r in kept:
         d, j = min((math.dist(r["at"], (built.all[k]["x"], built.all[k]["y"])), k) for k in [int(built.tree.nearest(shapely.Point(r["at"])))])
-        if d <= NEARBY and out[built.all[j]["id"]] in ("there", "off", "at odds") or d <= SAME:
+        if d <= NEARBY and out[built.all[j]["id"]] in ("there", "off", "at odds", *LOOKED) or d <= SAME:
             continue
         near = built.net.tree.query(shapely.Point(r["at"]).buffer(reach + 13)).tolist()
         edges = sorted((built.net.lines[e].distance(shapely.Point(r["at"])), e) for e in near)
@@ -993,17 +1035,21 @@ def compare(got, built, shadows, log=print, reach=9.0):
     return {"built": out, "missing": missing, "lines": {k: dict(v) for k, v in lines.items()}, "sources": {k: dict(v) for k, v in count.items()}}
 
 
+LOOKED = ("bare", "another post", "to look at")     # what looking at a source's pole the readers deny gives (looked.json); "there", "off" and "?" too
+
+
 def table(got):
-    """compare()'s counts by line as Markdown: of the poles built along each line how many were read, and of those the ones the
-    photo shows, shows elsewhere, denies (the rule's and the sources' apart), and cannot tell or has readers at odds over; then the
-    masts and gates the build lacks, and how many of them stand on a pole of the city's archive."""
-    out = ["| Line | Poles | Read | There | Rule's, off | Rule's, absent | A source's, off | A source's, absent | Cannot tell | Lacking | ... on an archive pole |",
+    """compare()'s counts by line as Markdown: of the poles built along each line how many were read; of those the ones the photo
+    shows; the rule's with no mast at the mark, and with the real one's place known; the sources' that, looked at, have
+    no mast there or are another kind of post; those nobody can tell or readers are at odds over. Then the masts and gates the build lacks, and how many
+    of them stand on a pole of the city's archive."""
+    out = ["| Line | Poles | Read | There | Rule's, no mast at the mark | ... a real one's place known | A source's, no mast there | A source's, another post | Cannot tell | Lacking | ... on an archive pole |",
            "|---|---|---|---|---|---|---|---|---|---|---|"]
     for ln, n in sorted(got["lines"].items(), key=lambda q: (not q[0].isdigit(), int(q[0]) if q[0].isdigit() else 0, q[0])):
-        unsure = n.get("?", 0) + n.get("at odds", 0)
-        read = unsure + sum(n.get(k, 0) for k in ("there", "off", "none"))
-        out.append(f"| {ln} | {read + n.get('not on a picture', 0)} | {read} | {n.get('there', 0)} | " + " | ".join(
-            str(n.get(k, 0)) for k in ("off, rule's", "none, rule's", "off, source's", "none, source's")) + f" | {unsure} | {n.get('missing', 0)} | {n.get('missing, archive', 0)} |")
+        unsure = n.get("?", 0) + n.get("at odds", 0) + n.get("to look at", 0)
+        read = unsure + sum(n.get(k, 0) for k in ("there", "off", "none", "bare", "another post"))
+        out.append(f"| {ln} | {read + n.get('not on a picture', 0)} | {read} | " + " | ".join(
+            str(n.get(k, 0)) for k in ("there", "none or off, rule's", "placed, rule's", "none or off, source's", "another post")) + f" | {unsure} | {n.get('missing', 0)} | {n.get('missing, archive', 0)} |")
     return "\n".join(out) + "\n"
 
 
@@ -1061,7 +1107,7 @@ def main(argv=None):
         plan, built = load(os.path.join(a.out, "plan.json")), Built(a.supports)
         got = gather(plan, built, a.supports, a.out) if a.gather else load(os.path.join(RAW, "readings.json.gz"))
         if a.compare:
-            told = compare(got, built, Shadows(load(os.path.join(a.out, "sun.json"))["poles"]))
+            told = compare(got, built)
             save(os.path.join(a.out, "compare.json"), told)
             print(table(told))
     return 0
