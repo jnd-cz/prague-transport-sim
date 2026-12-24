@@ -174,6 +174,9 @@ RUN = """async (speed) => {
   Object.assign(ref, { switched: C.tramDecisions, full: 0, kept: 0, decisions: 0, changed: 0 });
   let pairs = 0;
   C._ahead = (...args) => { pairs++; ahead(...args); };
+  // (`left`: the switch as the ride has it between the decisions. Off for the first half of the minute, on for the
+  // second: turned on in a running ride, the search ahead must find the places kept, not stale or missing)
+  let left = false;
   C._leaders = (reader, n, look, W, key) => {
     const H = C._held;
     C._held = { ...H };
@@ -190,11 +193,15 @@ RUN = """async (speed) => {
     leaders(reader, n, look, W, key);
     ref.kept += pairs;
     C._fouled = checked;
+    C.tramDecisions = left;
     ref.decisions++;
     if (Object.keys(H).some((k) => H[k] !== expected[k])) ref.changed++;
   };
   A.time = TIME0;
-  A.step(0.05, 1200);
+  C.tramDecisions = left;
+  A.step(0.05, 600);
+  C.tramDecisions = left = true;
+  A.step(0.05, 600);
   C._leaders = leaders;
   C._ahead = ahead;
   C._hits = hits;

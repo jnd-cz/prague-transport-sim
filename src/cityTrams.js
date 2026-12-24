@@ -650,11 +650,11 @@ export class CityTrams {
   }
 
   // At entry, change of route and each advance, before the next tram takes its turn in this same step.
-  // Bound the actual samples, including bends between the two ends.
+  // Bound the actual samples, including bends between the two ends. Kept with the switch off too: turned on in a
+  // running ride, the search ahead finds every tram's place as it is.
   _setBody(n, pts = null) {
     const { s, length } = n.place;
     n.pts = pts || this._pts(n.R, s, length, n.pts || []);
-    if (!this.tramDecisions) return;
     n.tail = n.R.placeAt(Math.max(0, Math.min(n.R.length, s - length)), n.tail || {});
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const p of n.pts) {
