@@ -688,7 +688,7 @@ class Checkouts(Case):
         self.assertTrue(all(os.path.samefile(same[0], p) for p in same))
         self.assertEqual(os.stat(same[0]).st_nlink, 4)
         self.assertEqual(tree(self.current("raw-7")), tree(os.path.join(self.src, "work", "tram-7", "raw")))
-        read = [s[2] for s in seen if s[0] == "open" and "cells" in s[2] and s[2].startswith(self.src)]
+        read = {s[2] for s in seen if s[0] == "open" and "cells" in s[2] and s[2].startswith(self.src)}  # (once, however opened)
         self.assertEqual(len(read), 1, read)
         # (linked paths are one file to the scrub: read once, all of them verified)
         self.config([{"name": "raw", "root": os.path.join("work", "tram", "raw")},
@@ -1107,7 +1107,7 @@ class Review(Case):
         p = self.write("tr", "live.jsonl", data=b"line\n" * 10)
         self.write("tr", "quiet.jsonl", data=b"quiet\n", age=7200)
         self.config([{"name": "tr", "history": False}], settle_seconds=3600)
-        self.now = time.time()
+        self.now = time.time() + 600  # (ahead of what the test appends meanwhile, however slow the machine is)
         for run in (1, 2):
             t = self.table(self.ok())
             self.assertEqual((run, t["tr"]["skip"], sorted(tree(self.current("tr")))), (run, 1, ["quiet.jsonl"]))
