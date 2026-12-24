@@ -43,7 +43,8 @@ function radius(P, at, s) {
   return r;
 }
 // Where a vehicle of `type` stands at a stop, runs through its tightest curve ('curve') or over points in a curve
-// ('points') between 9:00 and 15:00: { run, t, r, from: a place behind it on its way, for the ride to stand at }
+// ('points') between 9:00 and 15:00: { run, t, r, from: a place for the ride to stand at, behind it on its way
+// at a stop, else past the curve: standing before it our tram would hold it up }
 export function pick(type, kind) {
   const C = window.ride.trams, F = C.fleet, g = F.g, T = C.types;
   const nodes = [...g.switches.keys()].map((k) => g.nodeAt(k)).map((n) => [g.nodeX[n], g.nodeY[n]]);
@@ -58,7 +59,7 @@ export function pick(type, kind) {
       const r = radius(w, at, w.s);
       if (kind === 'stop' && r < 400) continue;
       if (kind === 'points') { const m = at(w.s - 15); if (r > 60 || !nodes.some((n) => Math.hypot(n[0] - m[0], n[1] - m[1]) < 5)) continue; }
-      if (!best || (kind !== 'stop' && r < best.r - 0.5)) best = { run: `${v.line}/${v.run}`, t, r, from: at(Math.max(5, w.s - 140)), xy: at(w.s - 15), s: w.s };
+      if (!best || (kind !== 'stop' && r < best.r - 0.5)) best = { run: `${v.line}/${v.run}`, t, r, from: at(kind === 'stop' ? Math.max(5, w.s - 140) : Math.min(w.R.length - 5, w.s + 95)), xy: at(w.s - 15), s: w.s };
       if (kind === 'stop') return best;
     }
   }

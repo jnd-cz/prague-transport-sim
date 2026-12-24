@@ -29,7 +29,9 @@ AT, TIME = (4673.84, -1830.48), "08:00"  # (the junction by Vozovna Strašnice, 
 NEEDS = ("tiles.json", "tram.gtfs.zip", "city.routes.json", "city.speeds.json", "city.depots.json", "city.stops.json", "city.rests.json")
 TYPES = ("15T", "KT8", "14T", "52T")
 # (m ahead of the front, m to its right, m over the rail, m behind the front looked at)
-CAMS = {"stop": [(9, 7, 2.4, 6), (7, -8, 3.0, 8)], "curve": [(6, 14, 8, 13), (6, -14, 8, 13)], "points": [(6, 14, 9, 14), (6, -14, 9, 14)]}
+CAMS = {"stop": [(9, 7, 2.4, 6), (7, -8, 3.0, 8)],
+        "curve": [(7, 0, 17, 15), (11, 3.5, 5, 10), (11, -3.5, 5, 10)],
+        "points": [(7, 0, 17, 15), (11, 3.5, 5, 10), (11, -3.5, 5, 10)]}
 fails = []
 
 
@@ -48,12 +50,20 @@ def call(page, name, *args):
     return page.evaluate("async ([n, a]) => (await import('/tools/bench/city_tram_types.js'))[n](...a)", [name, list(args)])
 
 
-def open_page(browser, base, query, errors):
+# (the ride paused as the page publishes it: window.headless stops no frame from stepping it, and how many had run before
+# the bench paused it was the load's own, so that no two pages began at the same moment)
+PAUSED = """{ let r = null; Object.defineProperty(window, 'ride', { configurable: true, get: () => r,
+  set(v) { if (v) v.paused = true; r = v; } }); }"""
+
+
+def open_page(browser, base, query, errors, paused=True):
     page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
     page.set_default_timeout(300_000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
-    page.add_init_script("window.headless = true;")  # (the frames step nothing: a ride's steps are the bench's alone)
+    page.add_init_script("window.headless = true;")
+    if paused:
+        page.add_init_script(PAUSED)
     page.goto(f"{base}/?line=city&traffic=off&radio=0{query}", timeout=300_000)
     if not call(page, "ready"):
         raise SystemExit(f"no trams on the page: {errors[:3]}")
@@ -95,7 +105,7 @@ def pictures(browser, base, out, only):
         if not p:
             check(False, f"{t} {kind}: no place found")
             continue
-        clock = int(p["t"]) - 75
+        clock = int(p["t"]) - (75 if kind == "stop" else 20)
         page = open_page(browser, base, f"&at={p['from'][0]:.2f},{p['from'][1]:.2f}&time={clock // 3600:02d}:{clock // 60 % 60:02d}&gfx=tramtypes", errors)
         for night in (False, True) if kind == "stop" else (False,):
             r = call(page, "picture", p["run"], kind, CAMS[kind], {"night": night, "most": 40 if night else 6000})
