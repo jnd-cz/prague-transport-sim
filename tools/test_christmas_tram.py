@@ -42,24 +42,29 @@ class Page(http.server.SimpleHTTPRequestHandler):
 
 
 RUN = '''async () => {
-  const S = await import('/src/season.js'), C = await import('/src/christmasTram.js'), THREE = await import('three');
+  const S = await import('/src/season.js'), C = await import('/src/christmasTram.js');
+  const { makeT3 } = await import('/src/models.js');
   const day = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const vehicles = Array.from({ length: 700 }, (_, i) => ({ line: 1 + (i % 26), run: i % 40, digit: '' }));
-  const names = (d, v = vehicles) => [...C.pick(v, d)].map((x) => v.indexOf(x)).sort((a, b) => a - b);
-  const model = new THREE.Group();
-  model.userData.cars = [new THREE.Group(), new THREE.Group()];
-  model.userData.cars.forEach((c) => model.add(c));
-  C.dress(model);
-  const first = model.userData.cars.map((c) => c.children.map((m) => [m.name, m.isInstancedMesh, m.count]));
-  C.dress(model);
+  const vehicles = [];
+  for (let line = 1; line <= 26; line++) for (let run = 1; run <= 20; run++) vehicles.push({ line: String(line), run, cars: line === 23 ? 1 : 2 });
+  const names = (d, v = vehicles) => [...C.pick(v, d)].map(([x, style]) => `${style} ${x.line}/${x.run}`);
+  const car = async (model, k) => {
+    const m = model.userData.cars[k].children.filter((o) => o.name === 'christmas-lights');
+    const at = [], col = [], M = new (await import('three')).Matrix4();
+    if (m.length === 1) for (let i = 0; i < m[0].count; i++) { m[0].getMatrixAt(i, M); at.push([M.elements[12], M.elements[13], M.elements[14]]); col.push([...m[0].instanceColor.array.slice(3 * i, 3 * i + 3)]); }
+    return { meshes: m.length, at, col };
+  };
+  const single = makeT3({ line: '23', cars: 1, run: '602', dest: null }), pair = makeT3({ line: '9', cars: 2, run: '804', dest: null });
+  const t0 = performance.now();
+  C.dress(single, 'single'); C.dress(pair, 'pair'); C.dress(pair, 'pair');
   const f = C.festive(vehicles, '2026-12-24');
   return {
     advent: [2025, 2026, 2027].map((y) => day(S.firstAdvent(y))),
     on: ['2026-11-29', '2026-12-24', '20261224', '2026-12-31', '2027-01-01', '2027-01-06', '2025-11-30'].map(S.christmasSeason),
     off: ['2026-11-28', '2027-01-07', '2026-07-01', '2025-11-29', '', null, 'tomorrow'].map(S.christmasSeason),
-    fleet: C.FLEET, eve: names('2026-12-24'), again: names('2026-12-24'), next: names('2026-12-25'),
-    two: names('2026-12-24', vehicles.slice(0, 2)), none: names('2026-12-24', []),
-    bulbs: C.bulbs(), first, after: model.userData.cars.map((c) => c.children.length),
+    thursday: names('2026-12-24'), again: names('2026-12-24'), saturday: names('2026-12-26'), friday: names('2026-12-25'),
+    no23: names('2026-12-24', vehicles.filter((v) => v.line !== '23')), none: names('2026-12-24', []),
+    single: await car(single, 0), lead: await car(pair, 0), trailer: await car(pair, 1), ms: Math.round(performance.now() - t0),
     runs: f.runs, has: vehicles.filter((v) => f.has(v)).length,
   };
 }'''
@@ -86,33 +91,48 @@ class ChristmasTram(unittest.TestCase):
         self.assertEqual(self.got["on"], [True] * 7)
         self.assertEqual(self.got["off"], [False] * 7)
 
-    def test_the_day_picks_the_same_trams_for_everybody(self):
+    def test_the_day_picks_the_operators_runs(self):
+        """8083's run of line 23 by the operator's rule of December 2026 (2 on working days, 13 at weekends), a two-car
+        run of line 9 by the day; the same for everybody; without line 23 another single car, with no trams none."""
         g = self.got
-        self.assertEqual(len(g["eve"]), g["fleet"])
-        self.assertEqual(g["eve"], g["again"])
-        self.assertNotEqual(g["eve"], g["next"])
-        self.assertEqual(g["two"], [0, 1])
+        self.assertEqual(g["thursday"][0], "single 23/2")
+        self.assertEqual(g["saturday"][0], "single 23/13")
+        self.assertRegex(g["thursday"][1], r"^pair 9/\d+$")
+        self.assertEqual(g["thursday"], g["again"])
+        self.assertNotEqual(g["thursday"][1], g["friday"][1])
+        self.assertEqual(len(g["no23"]), 1)  # (every other car of this made-up day is a pair: no single to stand in)
         self.assertEqual(g["none"], [])
-        self.assertEqual((len(g["runs"]), g["has"]), (g["fleet"], g["fleet"]))
+        self.assertEqual((len(g["runs"]), g["has"]), (2, 2))
 
-    def test_the_strings_lie_on_the_body_and_not_across_a_door(self):
-        b = self.got["bulbs"]
-        pts = [b[i:i + 3] for i in range(0, len(b), 3)]
-        self.assertGreater(len(pts), 300)
-        self.assertLess(len(pts), 700)
-        for x, y, z in pts:
-            self.assertLessEqual(abs(x), 1.29)
-            self.assertIn(round(y, 2), (2.6, 1.64))
-            self.assertLessEqual(abs(z), 7.1)
+    def test_one_draw_a_car_laid_on_the_body(self):
+        g = self.got
+        for name in ("single", "lead", "trailer"):
+            c = g[name]
+            self.assertEqual(c["meshes"], 1, name)  # (and the second dress of the pair added none)
+            self.assertGreater(len(c["at"]), 900, name)
+            self.assertLess(len(c["at"]), 3500, name)
+            for x, y, z in c["at"]:
+                self.assertLessEqual(abs(x), 1.36, (name, x, y, z))
+                self.assertLessEqual(abs(z), 7.15, (name, x, y, z))
+                self.assertTrue(0.3 <= y <= 3.1, (name, x, y, z))
+                # proud of the body, not inside it: on a side or on an end
+                self.assertTrue(abs(x) > 0.8 or abs(z) > 5.6, (name, x, y, z))
+        self.assertLess(g["ms"], 3000)
+
+    def test_the_strings_are_where_the_film_shows_them(self):
+        g = self.got
+        at, col = g["single"]["at"], g["single"]["col"]
+        band = [p for p in at if p[1] >= 2.6]
+        self.assertGreater(len(band), 500)  # the roof band is most of it
+        self.assertFalse([p for p in band if p[2] > 6.5 and abs(p[0]) < 0.45], "the band is parted at the destination box")
         doors = [(-6.04, -4.71), (-1.41, -0.10), (4.71, 6.03)]  # (src/t3simple.js DOORS, the right side: x < 0)
-        across = [p for p in pts if p[0] < -1.2 and round(p[1], 2) == 1.64 and any(a < p[2] < c for a, c in doors)]
-        self.assertEqual(across, [])
-        self.assertTrue(any(x > 1.2 and round(y, 2) == 1.64 and -1.0 < z < -0.5 for x, y, z in pts), "the left side has no doors")
-
-    def test_a_model_gets_one_draw_a_car_once(self):
-        n = len(self.got["bulbs"]) // 3
-        self.assertEqual(self.got["first"], [[["christmas-lights", True, n]]] * 2)
-        self.assertEqual(self.got["after"], [1, 1])
+        on_leaf = [p for p in at if p[0] < -1.1 and 0.5 < p[1] < 2.55 and any(a + 0.1 < p[2] < b - 0.1 for a, b in doors)]
+        self.assertEqual(on_leaf, [], "nothing hangs on a door's leaves")
+        self.assertTrue([p for p in at if p[0] > 1.1 and abs(p[1] - 1.66) < 0.03 and 0.2 < p[2] < 1.4], "a window's sill on the left")
+        self.assertFalse([p for p in at if p[1] < 0.6], "8083 has no strip along the skirt")
+        self.assertTrue([p for p in g["lead"]["at"] if p[1] < 0.6 and abs(p[0]) > 1.1], "the pair has")
+        self.assertTrue(all(c[2] > c[0] for c in col), "8083 is cold white throughout")
+        self.assertTrue(any(c[0] > c[2] + 0.3 for c in g["lead"]["col"]), "the pair's band is golden")
 
     def test_the_drawing_loads_on_a_day_of_the_season_alone(self):
         """No script of the game imports the drawing at its start: only the city's page asks for it, behind the season."""
