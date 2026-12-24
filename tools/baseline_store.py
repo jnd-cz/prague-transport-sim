@@ -95,8 +95,10 @@ def _put(files):
 
 
 def publish(k, base, places):
-    """Upload one baseline (counts and places) under its key."""
-    _put({f"{k}.json": base, f"{k}.places.json": places})
+    """Upload one baseline (counts and places) under its key, beside the runs it already holds there: the nightly
+    publishes the city's half and the line games' one after the other (#1512)."""
+    held, held_places = fetch(k)
+    _put({f"{k}.json": {**(held or {}), **base}, f"{k}.places.json": {**(held_places or {}), **places}})
 
 
 def fetch(k):
@@ -117,8 +119,10 @@ def fetch(k):
         os.rmdir(d)
 
 
-def published(k):
-    return fetch(k)[0] is not None
+def halves(k):
+    """Which halves of a night's baseline are published under this key: "city" (the routes on the city's page, `linecity…`)
+    and "lines" (the line games', `line17-…`)."""
+    return {"city" if name.startswith("linecity") else "lines" for name in fetch(k)[0] or {}}
 
 
 WORLD = re.compile(r"W(\d+)$")  # (a world checkpoint; any other name is a test's and is never the latest)
@@ -161,12 +165,25 @@ def _kept_dir():
     return os.path.join(cache, "baselines") if cache else os.path.join(tempfile.gettempdir(), "tram-baselines")
 
 
+def errored(v):
+    """Whether a stored run ended in an error instead of its counts (tools/headless.py counts())."""
+    return isinstance(v, dict) and bool((v.get("counts") or {}).get("error"))
+
+
+def sound(counts, places):
+    """(counts, places) without the runs that ended in an error: they measured nothing, and a comparison read the
+    branch's counts against theirs ("crossingSlab None -> 2 worse", #735)."""
+    counts = {j: v for j, v in (counts or {}).items() if not errored(v)}
+    return counts, {j: v for j, v in (places or {}).items() if j in counts}
+
+
 def kept(k):
-    """(counts, places) this machine measured on demand under this key ({}, {} when none)."""
+    """(counts, places) this machine measured on demand under this key ({}, {} when none); a run that ended in an error
+    is no measurement (kept as one before #735, it was every later comparison's)."""
     try:
         with open(os.path.join(_kept_dir(), f"{k}.json"), encoding="utf-8") as f:
             o = json.load(f)
-        return o["counts"], o["places"]
+        return sound(o["counts"], o["places"])
     except (OSError, ValueError, KeyError):
         return {}, {}
 
@@ -183,10 +200,11 @@ def keep(k, counts, places):
     os.replace(tmp, os.path.join(d, f"{k}.json"))
 
 
-def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=None):
+def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=None, pages=None):
     """Main's runs at a commit: a pinned worktree with that commit's code and data, its own headless.py (which takes
     its turn in the heavy-job queue), removed afterwards. Seedless checks without `seeds`; seeded checks with the
-    seeds to run (#709). Returns (counts, places) of the runs measured on exactly `want`, the commit's trees."""
+    seeds to run (#709). pages: its --jobs where the comparison was given one (it opened 8 beside a run asked for 2, and
+    held 25 GB, #735). Returns (counts, places) of the runs measured on exactly `want`, the commit's trees."""
     out = out or sys.stderr
     wt = tempfile.mkdtemp(prefix=f"{os.path.basename(ROOT)}-base-{rev[:7]}-", dir=os.path.dirname(ROOT))
     os.rmdir(wt)  # (git worktree add wants to create it)
@@ -199,7 +217,7 @@ def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=Non
         run([py, "-I", "tools/snapshot.py", "data-fetch"], cwd=wt, check=True)
         # (exit 1 only says a check is over its threshold: the counts are stored all the same)
         run([py, "-P", "-E", "tools/headless.py", "--lines", ",".join(lines), "--checks", ",".join(checks),
-             *seeded, "--baseline", "--port", "0"], cwd=wt)
+             *seeded, *(["--jobs", str(pages)] if pages else []), "--baseline", "--port", "0"], cwd=wt)
         counts, places = {}, {}
         for name, to in (("headless.json", counts), ("headless-places.json", places)):
             p = os.path.join(wt, "reports", "baseline", name)
@@ -208,6 +226,10 @@ def measure_at(rev, lines, checks, want, run=subprocess.run, out=None, seeds=Non
                     to.update(json.load(f))
         wanted = {f"line{line}-{c}" + (f"-seed{s}" if seeds else "") for line in lines for c in checks for s in (seeds or [0])}
         counts = {j: v for j, v in counts.items() if j in wanted and v.get("measured_on") == want}
+        failed = sorted(j for j, v in counts.items() if errored(v))
+        if failed:
+            print(f"note: main's {', '.join(failed)} at {rev[:7]} ended in an error: not taken as its baseline", file=out)
+            counts = {j: v for j, v in counts.items() if j not in failed}
         return counts, {j: v for j, v in places.items() if j in counts}
     finally:
         if run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True).returncode:
@@ -378,8 +400,7 @@ DAY = "TRAM_HEAVY_DAY"  # (=1: a long job runs by day, on the maintainer's word;
 NIGHT = (23, 7)  # (the night's hours, from 23:00 to 07:00: AGENTS.md, maintainer, 2026-11-23)
 DAY_MAX = 1800.0  # (s: by day a job expected to run longer, or whose time is not known, waits for the night; the
 # full suite with the page tests, ~41 min, runs by day as a kind of DAY_KINDS, #1019)
-SHORT, PASS_MAX = 600.0, 7200.0  # (s: a waiting job this short goes before longer ones queued earlier, but not before
-# one that has waited PASS_MAX)
+SHORT, PASS_MAX = 600.0, 7200.0  # (s: a waiting job this short goes before a longer one queued up to PASS_MAX earlier)
 
 
 def night(t=None):
@@ -388,6 +409,16 @@ def night(t=None):
     t = time.time() if t is None else t
     h = time.localtime(t).tm_hour
     return h >= NIGHT[0] or h < NIGHT[1] or early_night(t) is not None
+
+
+def night_since(t=None):
+    """When the night `t` falls in began (epoch s): the maintainer's early start, else the last NIGHT[0] o'clock."""
+    t = time.time() if t is None else t
+    if e := early_night(t):
+        return e["from"]
+    lt = time.localtime(t)
+    s = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, NIGHT[0], 0, 0, 0, 0, -1))
+    return s if s <= t else time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday - 1, NIGHT[0], 0, 0, 0, 0, -1))
 
 
 def _early_path():
@@ -453,17 +484,32 @@ def job_expect(j, records=None):
     return j.get("expect") or (expected(j.get("kind"), records, least=1) if j.get("kind") else None)
 
 
-QUEUE = 2  # (the version of the queue's rules a ticket was written by, #856: 0 first come first served, before #851;
-# 1 the short ones first and the night's hold, #851; 2 with #854's fallback and the versions read. Raise it with a rule
-# that orders the waiting jobs otherwise)
+QUEUE = 3  # (the version of the queue's rules a ticket was written by, #856: 0 first come first served, before #851;
+# 1 the short ones first and the night's hold, #851; 2 with #854's fallback and the versions read; 3 a long job passed by
+# the short ones queued within PASS_MAX of it, however long they wait, #735. Raise it with a rule that orders the waiting
+# jobs otherwise)
 
 
 def turn_key(jobs, now=None, records=None):
-    """The key the waiting jobs take their turns by (#856): their queue time while a waiting job of a queue older than
-    #851 (version 0) is among `jobs`, which orders by it alone; else rank()."""
-    if any(j["state"] == "waiting" and queue_version(j) == 0 for j in jobs):
+    """The key the waiting jobs take their turns by, over all of them (`jobs`, the asking one's own ticket too): the rule
+    of the oldest queue version waiting, which every later one knows, so that two checkouts never each take themselves
+    for the first (#856, #735). Version 0: the queue time alone; 1 and 2: rank_by_wait(); this one: rank(), a long job's
+    place never before that of a long one queued earlier (held for the night, that one may count from a later time)."""
+    records = history() if records is None else records
+    waiting = [j for j in jobs if j["state"] == "waiting"]
+    oldest = min((queue_version(j) for j in waiting), default=QUEUE)
+    if oldest == 0:
         return lambda j: (j.get("t") or 0, j["pid"])
-    return lambda j: rank(j, now, records)
+    if oldest < 3:
+        return lambda j: rank_by_wait(j, now, records)
+    longs = [(j.get("t") or 0, j["pid"], rank(j, records)[0]) for j in waiting if not is_short(j, records)]
+
+    def key(j):
+        place, t, pid = rank(j, records)
+        if not is_short(j, records):
+            place = max([place] + [p for t1, pid1, p in longs if (t1, pid1) < (t, pid)])
+        return place, t, pid
+    return key
 
 
 def queue_version(j):
@@ -471,13 +517,30 @@ def queue_version(j):
     return j.get("queue", 1 if "held" in j else 0)
 
 
-def rank(j, now=None, records=None):
-    """A waiting job's place among the waiting ones (#851), as a sortable tuple: first the long ones that have waited
-    PASS_MAX, then the short ones (SHORT or less), then the rest; in each, first come first."""
-    now = time.time() if now is None else now
+def is_short(j, records=None):
     e = job_expect(j, records)
-    cls = 0 if now - (j.get("t") or now) >= PASS_MAX and not (e and e <= SHORT) else 1 if e and e <= SHORT else 2
-    return (cls, j.get("t") or 0, j["pid"])
+    return bool(e and e <= SHORT)
+
+
+def rank_by_wait(j, now=None, records=None):
+    """The place by the queue's versions 1 and 2 (#851): first the long jobs that have waited PASS_MAX, then the short
+    ones, then the rest; in each, first come first."""
+    now = time.time() if now is None else now
+    short = is_short(j, records)
+    cls = 0 if now - (j.get("t") or now) >= PASS_MAX and not short else 1 if short else 2
+    return cls, j.get("t") or 0, j["pid"]
+
+
+def rank(j, records=None):
+    """A waiting job's own place among the waiting ones (#735; turn_key() orders by it), as a sortable tuple: its queue
+    time, a long one's (over SHORT, or its time not known) taken PASS_MAX later. So a short job goes before every long
+    one queued up to PASS_MAX before it, and keeps that place however long both wait; one queued later than that waits
+    for the long one. Towards the short ones a job held for the night counts from the start of the night that first let
+    it go (freed): till then it was in nobody's way, and by its own time it would pass them all at that moment. The
+    place does not move with the clock: before, a long job took the first one the moment it had waited PASS_MAX, and
+    four 1 min jobs queued before that would have waited out a 143 min rebuild."""
+    t = j.get("t") or 0
+    return (t if is_short(j, records) else max(t, j.get("freed") or 0) + PASS_MAX), t, j["pid"]
 
 
 def history_path():
@@ -793,14 +856,17 @@ class HeavyJob:
         self.limits = os.environ.get(NOLIMIT) != "1" if limits is None else limits
         self.day = os.environ.get(DAY) == "1" if day is None else day  # (may run long by day: the maintainer's word, #851)
         self.parked = ""  # (why it waits for the night, "" when it does not)
+        self.freed = None  # (the start of the night that first let it go: rank())
         self.still, self.told_still = None, False  # (since when nothing ran while it waited; said once, #854)
         self._said = None  # (the wait last said: (the jobs ahead, its estimated start or None), wait_line())
         self.own = False  # (holds a turn of its own: watched, recorded)
         self.warn, self.gb, self.peak, self.cpu = "", None, 0.0, 0.0
         self.mark, self.over = None, 0  # (idle: (when, CPU) when the CPU last moved; memory: looks in a row over)
         self.parent, self.parent_made = None, None
+        me = _process(os.getpid())
+        self.made = me[0] if me else None  # (when this process started: its pid may be another's after it, queue())
         self.ended, self.rc = None, None
-        self.lock = threading.Lock()  # (the ticket is written by the job and by its watch)
+        self.lock = threading.RLock()  # (the ticket is written by the job and by its watch)
         self.done = threading.Event()
         self.thread = None
 
@@ -817,7 +883,7 @@ class HeavyJob:
                            "since": self.since, "share": self.share, "kind": self.kind, "expect": self.expect_s,
                            "warn": self.warn, "gb": self.gb, "watch": bool(self.thread) and self.limits,
                            "stops": bool(self.thread) or state == "waiting", "in": self.within, "held": bool(self.parked), "queue": QUEUE,
-                           "day": self.day}, f)
+                           "freed": self.freed, "made": self.made, "day": self.day}, f)
                 # (watch: it ends itself; stops: heavy.py --stop reaches it; in: the job whose turn it runs in, #844)
             for wait in (0.05, 0.2, 0.5, 1, 2, 0):  # (Windows refuses while a queue() in another process reads the
                 try:                                # ticket; measured 2026-11-06: a check run died at its turn, #282)
@@ -916,10 +982,18 @@ class HeavyJob:
     def stop_path(self, pid=None):
         return os.path.join(LOCKS, f"{pid or os.getpid()}.stop")
 
+    def _kept(self, always=False):
+        """Writes the running job's ticket again where it is gone (another's look took it for a dead job's of the same
+        pid, #735), or `always`; never once the job has ended, whose ticket goes."""
+        with self.lock:
+            if not self.done.is_set() and not self.ended and (always or not os.path.exists(self.path)):
+                self._write("running")
+
     def _watch(self):
         last, told = time.time(), set()
         while not self.done.wait(self.TICK):
             now = time.time()
+            self._kept()
             if os.path.exists(self.stop_path()):
                 self._end("stopped on request (heavy.py --stop)", hint=False)
             if now - last < self.EVERY:
@@ -943,7 +1017,7 @@ class HeavyJob:
                     + (". It will be stopped automatically as said, with everything it started, unless it ends first"
                        if self.limits and any("stopped" in w for w in warns) else ""))
             self.warn = "; ".join(warns)
-            self._write("running")  # (the board reads its warning and memory from the ticket)
+            self._kept(always=True)  # (the board reads its warning and memory from the ticket)
 
     def _end(self, why, hint=True):
         """Ends the job and all it started: one line on `out`, its record, its ticket gone, exit ENDED."""
@@ -1022,10 +1096,11 @@ class HeavyJob:
         now, records = time.time(), history()
         jobs = queued_turns()  # (a step in another job's turn is that job's, #844)
         others = [j for j in jobs if not own_turn(j) and not j.get("held")]  # (held for the night: ahead of none, #851)
-        # (with a job of a queue older than #851 waiting, first come first served: its own order, so neither waits for
-        # the other, #856; else by rank(), the short ones first, #851)
-        key = turn_key(others, now, records)
-        me = key({"t": self.t, "pid": os.getpid(), "expect": self.expect_s, "kind": self.kind})
+        # (this job's own ticket among them: each job orders the same set by the same rule, #856, #735)
+        mine = {"t": self.t, "pid": os.getpid(), "expect": self.expect_s, "kind": self.kind, "freed": self.freed,
+                "state": "waiting", "queue": QUEUE}
+        key = turn_key([*others, mine], now, records)
+        me = key(mine)
         self.why = ""
         # (nothing runs and this job still waits: from STALL s on it waits only for the jobs queued before it by their
         # time, the order every version of the queue keeps. A checkout's queue of another version orders otherwise, and
@@ -1060,6 +1135,21 @@ class HeavyJob:
         elif room["gb"] < self.share["gb"]:
             self.why = f"memory ({max(0.0, room['gb']):.0f} GB free to share, {self.share['gb']:.0f} needed)"
         return beside if self.why else []
+
+    def _takes(self):
+        """Says on its ticket that this waiting job runs, then looks once more: True when it may. Where a job it may not
+        run beside says the same, both read the queue as nobody's and wrote (one before, one after a ticket that changes
+        the order went: an older version's last one, turn_key()). Each writes before it looks, so at least one sees the
+        other; whoever does waits again, and on the same tickets one of them is first (#735). A checkout from before
+        this does not look twice: this one then gives way to it when it wrote first."""
+        since = self.since
+        self._write("running")
+        if not any(j["state"] == "running" and not (self.share and j.get("share")) for j in queued_turns() if not own_turn(j)):
+            return True
+        with self.lock:
+            self.state, self.since = "waiting", since
+            self._write("waiting")
+        return False
 
     def _key(self, ahead):
         """What a wait is said again for: the first job it waits for, and what a shared job waits for beside them. The
@@ -1135,11 +1225,16 @@ class HeavyJob:
                 time.sleep(self.POLL)
                 continue
             if self.parked:
-                self.parked = ""
+                self.parked, self.freed = "", self.freed or night_since(now)  # (the first night: a second does not start again)
                 self._write("waiting")
                 self._said = None
+            if not os.path.exists(self.path):  # (removed for a dead job's of the same pid between a look and its end, #735)
+                self._write("waiting")
             if not (ahead := self.ahead()):
-                break
+                if self._takes():
+                    break
+                time.sleep(self.POLL)
+                continue
             if guessed is None or now - guessed >= self.LOOK or self._key(ahead) != (self._said or (None,))[0]:
                 start, guessed = self.start_estimate(now), now  # (the board's estimate, #826)
             if line := self.wait_line(ahead, start, now):
@@ -1196,9 +1291,30 @@ class HeavyJob:
                 pass
 
 
+def drop(p, text):
+    """Removes ticket `p`, read as `text` and found a dead job's, unless it reads otherwise by now: a new job on the same
+    pid may have written its own there since (#735)."""
+    try:
+        if ticket_text(p) == text:
+            os.remove(p)
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def ticket_text(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return None  # (gone, or not this user's to read)
+
+
 def queue():
     """The machine's heavy jobs, first come first: dicts with what, root, pid, t (queued at), state
-    (waiting / running), since and share (None or absent: a job alone). Tickets of dead processes are removed; a
+    (waiting / running), since and share (None or absent: a job alone). Tickets of dead processes are removed, and those
+    whose pid is another process's now (its start is not the ticket's `made`: #735); a
     lock in the older format ("what root" text) counts as running since its file's time."""
     out = []
     if not os.path.isdir(LOCKS):
@@ -1218,20 +1334,25 @@ def queue():
                 except OSError:
                     pass
             continue
+        text = ticket_text(p)  # (read before its process is looked at: drop() compares)
         if not alive(pid):
-            try:
-                os.remove(p)
-            except OSError:
-                pass
+            drop(p, text)
             continue
-        try:
-            with open(p, encoding="utf-8") as f:
-                text = f.read().strip()
-            mtime = os.path.getmtime(p)
-        except OSError:
+        if text is None:
             continue  # (removed while being read: that job just ended)
         try:
+            mtime = os.path.getmtime(p)
+        except OSError:
+            continue
+        try:
             j = json.loads(text)
+            if j.get("made") and (now := _process(pid)) and now[0] != j["made"]:
+                if drop(p, text):
+                    try:
+                        os.remove(p[:-len(".lock")] + ".stop")
+                    except OSError:
+                        pass
+                continue
         except ValueError:
             what, _, root = text.partition(" ")
             j = {"what": what, "root": root, "pid": pid, "t": mtime, "state": "running", "since": mtime}

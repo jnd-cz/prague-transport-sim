@@ -21,7 +21,9 @@ Start with the [command guide](../DEVELOPING.md#page-checks-and-tests). The sele
 
 - For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
   `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
-  selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
+  selection. It includes the smoke drives for game changes: a line game's drive, the city's free ride and the city's
+  ride among cars and walkers (#1512). Without `data/line37.json` the line game's is reported as skipped and the
+  city's still run. The quick people and ground mesh checks use synthetic
   fixtures. Quick page checks cover a boarding transfer, signal controllers and reference heads, and a phone
   drive. The full rides, device matrix and all-line ground audit have separate result keys. The printed
   follow-up commands include every affected full page test.
@@ -102,6 +104,11 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks canted
 python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
 ```
 
+**Which page a change belongs to** (#1512) is read by `tools/tiers.py` from the pages' imports: what the city's ride
+steps asks for the city's routes (`--lines city`, seeds 1-5), what a line's page loads for the five lines, what both
+load for both, each with the checks its page has. A script the city's ride imports counts as stepped until a row of
+`tools/tiers.py` or its `CITY_SHOWN` says it is only drawn. By day run one route (`--lines city17`), the five at night.
+
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
@@ -131,6 +138,14 @@ the same meaning (`reports/headless/beside.md`):
 
 ```bash
 python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops --seeds 1-3
+```
+
+**A player's trip on its day** (#1471): the trip and date of a note's `run` with `--timetables alpha`, this machine's copy of
+the public host's nightly archive ([where it comes from](deployment.md#timetable-archive)). It is for such runs alone, with
+no baseline. Every run without the option reads the pinned feed.
+
+```bash
+python -P -E tools/headless.py --lines city@9_26298_261219@2026-12-20 --timetables alpha --checks u3,redruns,stops
 ```
 
 **Whole shifts** (#1017): `tools/city_shifts.py --runs 31/10,26/18 --date …` drives vehicles' whole days of the
@@ -193,7 +208,8 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,redruns,traffic
   (`tools/baseline_store.py` `MEASURED`: `src/`, `index.html`, the in-page checks, `data/MANIFEST.json`,
   `data/truth.json`), in the data store.
 - **Who measures main:** the deploy PC, at night, after a merge that changes one of those (`tools/autodeploy.py`,
-  2 pages at once, not while a heavy job runs). A PR does not refresh the baseline. `--baseline` stores a run as
+  2 pages at once, not while a heavy job runs): the city's routes, then the line games, each half published as it
+  ends (#1512). A half that fails leaves the other published, and is measured again the next night. A PR does not refresh the baseline. `--baseline` stores a run as
   one (it needs the game, the checks and `data/MANIFEST.json` committed and `data/` matching the manifest) and
   keeps a local copy in `reports/baseline/`.
 - **`--compare`** takes the baseline of the branch's merge base and prints baseline → now per run (also in

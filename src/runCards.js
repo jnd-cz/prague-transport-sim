@@ -46,12 +46,13 @@ export function readRuns(buffer, facts, date = null, { calls = false, ids = fals
 }
 
 // How much of a day's runs rule 2 guessed (#1299): the joins the feed does not give in its order (a GTFS day's
-// `stitched` pairs, a pack's `stitches` counts). Provisional where they are 1 % of the day's trips or more (5 at least):
-// a day the feed files in pieces, as the Christmas days of 2026 in the feed of 12-14 (296-875 joins); the feed's own
-// release day has none, a day borrowing an order of its kind about one. Each trip stays right; a run's next trip may not.
+// `stitched` pairs, a pack's `stitches` counts). Provisional where they are 3 % of the day's trips or more (5 at least).
+// The host's pack of 2026-12-20 (32 days): the ordinary days 0-60 joins (0-1.0 %: a feed's own release day and a day
+// borrowing an order of its kind), the holiday days filed in pieces 221-941 (6.4-20.6 %). Each trip stays right; a
+// run's next trip may not.
 export function provisional(day) {
   const guessed = day.runs.reduce((n, r) => n + (r.stitched?.length ?? r.stitches ?? 0), 0);
-  return { guessed, provisional: guessed >= Math.max(5, 0.01 * day.trips.length) };
+  return { guessed, provisional: guessed >= Math.max(5, 0.03 * day.trips.length) };
 }
 
 // today in Prague's time zone, as YYYY-MM-DD (the service day the cards are for)

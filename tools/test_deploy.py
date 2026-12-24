@@ -617,6 +617,44 @@ class DeployTest(unittest.TestCase):
         self.assertEqual({s: sorted(os.listdir(os.path.join(store, s))) for s in sorted(os.listdir(store))},
                          {"alpha": ["fb-20261111-120000-00000002.json"], "test": ["fb-20261111-120000-00000001.json"]})
 
+    def test_pull_copies_the_hosts_timetable_archive_and_leaves_it_there(self):
+        # #1471: the public host's nights go to this machine and the store; the test site has no archive yet
+        import test_timetable_archive
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        os.makedirs(os.path.join(self.tmp, "u"))
+        os.makedirs(os.path.join(self.tmp, "a"))
+        host = test_timetable_archive.Host(os.path.join(self.tmp, "a", "timetables"))
+        host.night("2026-01-05")
+        open(os.path.join(host.folder, ".key"), "w").close()
+        before, logs = test_timetable_archive.files(host.folder), []
+        archive = deploy.timetable_archive
+        dest, store = (os.path.join(self.tmp, n) for n in ("tt", "store"))
+
+        def connect(cfg, pw):
+            logs.append(FakeFtp(os.path.join(self.tmp, cfg["user"])))
+            return logs[-1]
+
+        def fails():
+            raise SystemExit("sftp failed (255)")
+
+        def pull(notes):
+            with mock.patch.object(archive, "DEST", dest), mock.patch.object(deploy.feedback, "DEST", os.path.join(self.tmp, "fb")), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                deploy.main(["--pull"], connect=connect, sync=lambda: deploy.sync_store((("feedback", notes), ("the timetable archives", lambda: archive.sync(
+                    store=deploy.feedback.FolderRemote(store, archive.SYNCED))))))
+            return out.getvalue()
+        said = pull(fails)  # (the notes' exchange failing does not keep the timetables here)
+        self.assertIn("feedback to the data store failed: sftp failed", said)
+        self.assertEqual(test_timetable_archive.files(host.folder), before)
+        self.assertEqual({op for ftp in logs for op, _ in ftp.log}, {"RETR"}, "the host is only read")
+        self.assertEqual(os.listdir(dest), ["alpha"])
+        self.assertEqual(len(os.listdir(os.path.join(dest, "alpha"))), 5)
+        self.assertEqual(sorted(os.listdir(os.path.join(store, "alpha"))), sorted(os.listdir(os.path.join(dest, "alpha"))))
+        logs.clear()
+        pull(lambda: None)
+        self.assertEqual([r for ftp in logs for op, r in ftp.log], ["timetables/index.json"], "nothing new: the index alone")
+
     def on_server(self):
         """{name: sha256} of the files on the fake host, the manifest and .part files left out."""
         out = {}
@@ -662,8 +700,9 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(ftp.connects, 3, "opened, then again after each drop")
         man = json.load(open(os.path.join(self.server, deploy.MANIFEST)))
         self.assertEqual(self.on_server(), man, "every file up, as the manifest says")
-        stors = [r for op, r in ftp.log if op == "STOR" and r != deploy.MANIFEST + ".part"]
+        stors = [r for op, r in ftp.log if op == "STOR" and r not in (deploy.MANIFEST + ".part", "version.json.part")]
         self.assertEqual(len(stors), len(set(stors)) + 1, "only the file whose rename dropped went up twice")
+        self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark replaced (#1459)")
 
     def test_a_deploy_that_stops_is_resumed(self):
         many = SOME + ["src/" + f for f in sorted(os.listdir(os.path.join(deploy.ROOT, "src"))) if f.endswith(".js")][:8]
@@ -673,7 +712,7 @@ class DeployTest(unittest.TestCase):
 
             def storbinary(s, cmd, fh):
                 Dead.stors += 1
-                if Dead.stors > 8:  # (the host gone for good)
+                if Dead.stors > 9:  # (the host gone for good; the first is the update mark, #1459)
                     raise EOFError()
                 return super().storbinary(cmd, fh)
 
@@ -688,11 +727,61 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(len(man), 6, "the record of the first 6 files, written after them")
         have = self.on_server()
         self.assertTrue(all(have.get(r) == h for r, h in man.items()), "the record says what is on the host")
+        # (#1459: the host stays marked as updating, and the next run clears the mark)
+        mark = json.load(open(os.path.join(self.server, "version.json")))
+        self.assertEqual(set(mark), {"updating"}, "a first deploy that stopped: an empty version, marked")
         # the next run sends only the rest
         with mock.patch.object(deploy, "files", lambda: iter(many)):
             up, _ = self.run_deploy()
         self.assertFalse({r + ".part" for r in man} & set(up), "nothing recorded as up goes up again")
         self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
+        self.assertEqual(up[0], "version.json.part", "marked again first, as something was left to send")
+        self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark cleared")
+
+    def test_the_update_mark_names_what_the_host_serves(self):
+        # #1459: before the first file, the host's own version.json with "updating"; the new one last, without it
+        served = {"commit": "a" * 40, "subject": "the old one", "deployed": "2026-12-01T10:00:00+01:00", "by": "Ö"}
+        with open(os.path.join(self.server, "version.json"), "w", encoding="utf-8") as fh:
+            json.dump(served, fh, ensure_ascii=False)
+        stored = []
+
+        class Keeps(FakeFtp):
+            def storbinary(s, cmd, fh):
+                body = fh.read()
+                if cmd.endswith(" version.json.part"):
+                    stored.append(json.loads(body))
+                return super().storbinary(cmd, io.BytesIO(body))
+
+        self.ftp = Keeps(self.server)
+        deploy.main(["--dirty"], connect=lambda cfg, pw: self.ftp)
+        up = [r for op, r in self.ftp.log if op == "STOR"]
+        self.assertEqual(up[0], "version.json.part", "the mark before any file")
+        self.assertEqual(up[-2], "version.json.part", "the new version last, before the manifest")
+        self.assertEqual(len(stored), 2)
+        mark, final = stored
+        commit = final["commit"]
+        self.assertEqual({k: mark[k] for k in served}, served, "the mark still names what the host serves")
+        self.assertEqual(mark["updating"]["to"], commit)
+        self.assertRegex(mark["updating"]["since"], r"^\d{4}-\d\d-\d\dT")
+        self.assertNotIn("updating", final)
+        self.assertEqual(json.load(open(os.path.join(self.server, "version.json"), encoding="utf-8")), final)
+        # nothing to change: no mark, the version alone
+        stored.clear()
+        self.ftp = Keeps(self.server)
+        deploy.main(["--dirty"], connect=lambda cfg, pw: self.ftp)
+        self.assertEqual(len(stored), 1)
+        self.assertNotIn("updating", stored[0])
+
+    def test_a_mark_left_by_a_stopped_deploy_keeps_its_time(self):
+        since = "2026-12-20T21:00:00+01:00"
+        left = json.dumps({"commit": "b" * 40, "updating": {"to": "c" * 40, "since": since}}).encode()
+        mark = json.loads(deploy.updating(left, "d" * 40, now="2026-12-20T22:00:00+01:00"))
+        self.assertEqual(mark, {"commit": "b" * 40, "updating": {"to": "d" * 40, "since": since}})
+        for served in (None, b"", b"not json", b"[1]"):
+            self.assertEqual(json.loads(deploy.updating(served, "d" * 40, now="t")), {"updating": {"to": "d" * 40, "since": "t"}})
+        with mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.run_deploy("--dry-run")
+        self.assertFalse(os.path.exists(os.path.join(self.server, "version.json")), "a dry run marks nothing")
 
     def host_index(self):
         with open(os.path.join(self.server, "reports", "review", "index.json"), encoding="utf-8") as fh:

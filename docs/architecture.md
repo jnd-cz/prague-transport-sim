@@ -109,7 +109,8 @@ game and the traffic still make their own meshes.
 - **State in flat typed arrays** (structure of arrays) for the numerous things: cars, walkers,
   passengers. The WASM benchmark (PERF §9) showed data layout matters more than the language. WASM
   is worth it only for hot kernels later.
-- **The core runs in a Web Worker;** the renderer reads a state snapshot each frame. Then:
+- **The core runs in a Web Worker;** the renderer reads a state snapshot each frame
+  ([the design and its stages](decisions/2026-12-20-simulation-worker.md), #37). Then:
   - rendering and tile loading stop competing with the simulation;
   - the same core runs **in Node** for tests and CI;
   - replays and recorded bug scenes come almost for free (seed + inputs).
