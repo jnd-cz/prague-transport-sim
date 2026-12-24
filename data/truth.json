@@ -55,6 +55,7 @@
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
+  "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
  },
  "t3PhotoModel": [
@@ -24869,6 +24870,53 @@
      403.58
     ],
     "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
+   }
+  ]
+ },
+ "streetLamps": {
+  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only.",
+  "streets": [
+   {
+    "id": "lamps-na-porici",
+    "street": "Na Poříčí",
+    "lamp": "level",
+    "source": "the maintainer's photos of 2026-12-05 and 2026-12-12: dark green columns with a level arm, on both sides"
+   },
+   {
+    "id": "lamps-marianske-hradby",
+    "street": "Mariánské hradby",
+    "lamp": "level",
+    "source": "the maintainer's photo of 2026-11-14: dark green columns with a level arm"
+   },
+   {
+    "id": "lamps-stefanikuv-most",
+    "street": "Štefánikův most",
+    "lamp": "twin",
+    "source": "the maintainer's photo of 2026-11-07: two luminaires on every overhead mast"
+   },
+   {
+    "id": "lamps-hlavkuv-most",
+    "street": "Hlávkův most",
+    "lamp": "quad",
+    "source": "the maintainer's photos of 2026-11-07: four luminaires on every overhead mast"
+   },
+   {
+    "id": "lamps-most-legii",
+    "street": "most Legií",
+    "lamp": "lantern",
+    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative"
+   },
+   {
+    "id": "lamps-vitezna",
+    "street": "Vítězná",
+    "lamp": "lantern",
+    "within": [
+     -1300,
+     -575,
+     -1000,
+     -500
+    ],
+    "source": "the maintainer's photo of 2026-11-14 at Újezd: hanging glass lanterns on green stepped masts along the street"
    }
   ]
  }

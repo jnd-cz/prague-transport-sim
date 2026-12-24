@@ -62,6 +62,7 @@ const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriagewa
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
 const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
 const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks', 'platforms']; // (the sections of a tile's objects file that _load reads)
+const LAMPS = ['light_on_pole', 'decorative_light_on_pole']; // (the feature kinds src/lampModels.js draws, #1089)
 const PLATFORM_TOP = 0xa7a197, PLATFORM_KERB = 0x8e8a82; // (a strip's top and its kerb faces: src/platforms.js)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
@@ -191,6 +192,7 @@ export class TileObjects {
     this.onWay = null; // (#1225 step 4) { key, fetch (asked to its file read), models (the furniture's first), make, total }
     this.rails = rails;
     this.near = near;
+    this.lamps = null; // (?gfx=lamps: the street lamps of the tiles held, src/lampModels.js, eye(), #1089)
     this.levels = null; // (?gfx=supports on a page without `near`, the city's: the supports' own two levels, eye())
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
@@ -322,11 +324,11 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); } })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.lamps?.set(key, null); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.lamps?.set(key, null); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); }
     // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
@@ -335,7 +337,7 @@ export class TileObjects {
 
   // before a draw, from the pages that have no near batches: the supports near `camera` at the near level (`px` the
   // picture's height, `fog` its end, m), the others at the far one (#1234)
-  eye(camera, px, fog) { this.levels?.update(camera, px, fog); }
+  eye(camera, px, fog) { this.levels?.update(camera, px, fog); this.lamps?.update(camera, fog); }
 
   // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
   // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
@@ -391,6 +393,8 @@ export class TileObjects {
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
+    if ((GFX.lamps || GFX.night) && feats && !this.lamps) { const L = await import('./lampModels.js'); this.lamps ??= new L.LampField(this.group, { night: GFX.night }); }
+    let masts = null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -404,9 +408,11 @@ export class TileObjects {
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
       const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())));
       out.push(...oh.meshes);
+      masts = oh.masts;
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
     }
+    if (feats && GFX.lamps) this.lamps.set(key, LAMPS.flatMap((k) => feats.of(k)), masts);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));
