@@ -11,6 +11,7 @@ line game's own trip of line 17 (its trip 40) opened by its trip, 90 s of it twi
 """
 import faulthandler
 import io
+import json
 import os
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -129,6 +130,29 @@ class Jobs(unittest.TestCase):
         ran, _, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "1,2", "--baseline", result=good)
         self.assertEqual((len(ran), code), (2, 0))
         trees.assert_called_once()
+        # (#735: a run that ended in an error is neither stored nor published; what was stored for it stays)
+        before = json.loads((folder / "base.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(before), ["linecity17-u3-seed1", "linecity17-u3-seed2"])
+        with patch.object(headless.baseline_store, "publish") as publish:
+            _, text, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "2,3", "--baseline", "--publish")
+        self.assertEqual(code, 1)
+        self.assertIn("linecity17-u3-seed2, linecity17-u3-seed3 ended in an error: not stored", text)
+        self.assertEqual(json.loads((folder / "base.json").read_text(encoding="utf-8")), before)
+        self.assertEqual(sorted(publish.call_args.args[1]), sorted(before))
+
+    def test_a_comparison_with_nothing_of_mains_is_no_pass(self):
+        """#735's second review: every run of main's ended in an error; the rows said 'no baseline' and the exit was 0."""
+        good = dict(U3, hits=0, overlaps=0, collisionPenalty=0)
+        self.enterContext(patch.object(headless, "data_matches", return_value=[]))
+        self.enterContext(patch.object(headless, "trees", return_value={"src": "123"}))
+        one = {"linecity17-u3-seed1": {"counts": {"hits": 0}, "measured_on": {"src": "123"}}}
+        for base, code, said in (({}, 1, "NOTHING WAS COMPARED: no usable run of main's for linecity17-u3-seed1, linecity17-u3-seed2 (exit 1)"),
+                                 (one, 0, "WARNING: not compared: no usable run of main's for linecity17-u3-seed2"),
+                                 ({**one, "linecity17-u3-seed2": one["linecity17-u3-seed1"]}, 0, None)):
+            with patch.object(headless, "choose_baseline", return_value=(base, {}, [])):
+                _, text, got = self.main("--lines", "city17", "--checks", "u3", "--seeds", "1,2", "--compare", result=good)
+            self.assertEqual(got, code)
+            self.assertIn(said, text) if said else self.assertNotIn("not compared", text)
 
     def test_city_is_the_five_routes(self):
         ran, _, _ = self.main("--lines", "city", "--checks", "u3,stops", "--seeds", "1")

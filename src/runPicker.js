@@ -11,8 +11,9 @@
 // listed with its reason). Pure: src/main.js draws it.
 
 // the trips of a worker result ({ trips, runs, names, calls }) with their run: [{ i, id, line, from, dep, to, arr,
-// head, shape, group, run, digit, nth, of, night, out (its vehicle's first trip: a run may begin in the depot, #1247) }]
-export function tripRows(got) {
+// head, shape, group, run, digit, nth, of, night, out (its vehicle's first trip: a run may begin in the depot, #1247),
+// guessed (on a provisional day, src/runCards.js provisional: its run has joins rule 2 guessed, #1299) }]
+export function tripRows(got, { provisional = false } = {}) {
   const runOf = new Map();
   for (const r of got.runs) {
     r.trips.forEach((id, k) => runOf.set(id, { r, k }));
@@ -21,7 +22,8 @@ export function tripRows(got) {
   return got.trips.map(([id, line, from, dep, to, arr, head, shape], i) => {
     const x = runOf.get(id);
     return { i, id, line, from, dep, to, arr, head, shape: shape || null, group: x?.r.group ?? line, run: x?.r.number ?? null,
-      digit: x?.digit ?? null, nth: x ? x.k + 1 : null, of: x?.r.trips.length ?? null, night: !!x?.r.night, out: !!x?.out };
+      digit: x?.digit ?? null, nth: x ? x.k + 1 : null, of: x?.r.trips.length ?? null, night: !!x?.r.night, out: !!x?.out,
+      guessed: provisional && (x?.r.stitched?.length ?? x?.r.stitches ?? 0) > 0 };
   });
 }
 

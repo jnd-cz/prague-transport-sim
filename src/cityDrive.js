@@ -104,6 +104,7 @@ import { createCityOverlay } from './cityOverlay.js';
 import { t } from './i18n.js';
 import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
 import { RunEnd } from './runEnd.js';
+import { playerMessage } from './deployState.js';
 import { Autopilot } from './autopilot.js';
 import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
 import { Inspect } from './inspect.js';
@@ -346,7 +347,9 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
       if (S.first) throw e;
       console.error('the ride not started', e);
       load.wait(null);
-      menu.open(t('menu.startFailed', { err: String(e?.message || e) }));
+      // (a host updating or serving another commit since: the player's message in place of the developer's, #1459)
+      const msg = await playerMessage(e, 'ride').catch(() => null);
+      menu.open(msg || t('menu.startFailed', { err: String(e?.message || e) }));
       return null;
     }
     S.first = false;
@@ -1053,7 +1056,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const digit = run?.vehicle?.digit ?? run?.run?.digit;
     if (line) setConsistLine(model, line, dir, run?.run && digit != null ? `${digit}${String(run.run.number).padStart(2, '0')}` : undefined);
   };
-  $('help').textContent = `${t('help')} · ${t('ride.keys')}`;
   // (warn at startup only if the selected trip itself reaches the track's end, as in the picker, #1382)
   if (run?.endAt && run.trips.length === 1) game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12);
   hud.show(true);
