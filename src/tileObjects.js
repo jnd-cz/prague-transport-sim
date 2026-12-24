@@ -50,6 +50,8 @@ import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
 import { buildShelters, buildStopFurniture } from './platforms.js';
 import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
+import { GFX } from './gfx.js';
+import { NearBatches } from './nearbatch.js';
 import { landmarkHaze } from './landmarks.js';
 import { cellKey } from './cityLandmarks.js';
 import { readNetwork } from './tileNetwork.js';
@@ -189,6 +191,7 @@ export class TileObjects {
     this.onWay = null; // (#1225 step 4) { key, fetch (asked to its file read), models (the furniture's first), make, total }
     this.rails = rails;
     this.near = near;
+    this.levels = null; // (?gfx=supports on a page without `near`, the city's: the supports' own two levels, eye())
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
@@ -330,6 +333,10 @@ export class TileObjects {
     }
   }
 
+  // before a draw, from the pages that have no near batches: the supports near `camera` at the near level (`px` the
+  // picture's height, `fog` its end, m), the others at the far one (#1234)
+  eye(camera, px, fog) { this.levels?.update(camera, px, fog); }
+
   // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
   // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
   // the decks of the tiles round the start only: the crossing check 0 rail samples on line 23, #1145)
@@ -361,7 +368,7 @@ export class TileObjects {
   // nothing asked for is still on its way (the page's tests wait for it)
   get settled() { return !this.busy.size && [...this.tiles.drawn.keys(), ...(this.want || [])].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
 
-  _drop(ms) { for (const m of ms) { this.group.remove(m); this.near?.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
+  _drop(ms) { for (const m of ms) { this.group.remove(m); this.near?.remove(m); this.levels?.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
@@ -383,6 +390,7 @@ export class TileObjects {
     const placed = ft ? await this._features(ft.header) : [];
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
+    const models = GFX.supports && rails ? await import('./supportModels.js') : null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -393,7 +401,8 @@ export class TileObjects {
       const P = pieces(rails.header, A, this.trackFields, this.trackRoofs), byEdge = new Map();
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
-      const oh = buildOverhead(P, supports);
+      // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())));
       out.push(...oh.meshes);
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
