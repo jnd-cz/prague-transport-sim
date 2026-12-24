@@ -45,10 +45,10 @@ import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './build
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
 import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW } from './worldMesh.js';
 import { addRail, railStripMaterial } from './railStrip.js';
-import { Features, VERSION as FEATURES_VERSION, yaw } from './features.js';
+import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
-import { buildFurniture, placesOf } from './furniture.js';
-import { buildShelters, buildStopFurniture, shelterOf } from './platforms.js';
+import { buildFurniture } from './furniture.js';
+import { buildShelters, buildStopFurniture } from './platforms.js';
 import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
 import { GFX } from './gfx.js';
 import { NearBatches } from './nearbatch.js';
@@ -413,7 +413,7 @@ export class TileObjects {
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));
     if (pf) out.push(...this._platforms(pf, !stops));
-    if (stops) out.push(...this._stops(stops, feats, pf?.header.signs ?? [], pf?.header.shelters ?? []));
+    if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -438,41 +438,6 @@ export class TileObjects {
       for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
-    return out;
-  }
-
-  // ?gfx=stops: the furniture and the shelters of a tile's feature records, its stops' signs and rule's shelters as the
-  // models of src/stopModels.js (`models`), each where src/furniture.js and src/platforms.js stand theirs; and the clocks.
-  // A sign keeps an empty object at its foot, the one this.signs gives for its stop.
-  _stops(models, feats, signs, shelters) {
-    const kit = new models.StopKit(), at = (x, y, z) => new THREE.Vector3(x, z, -y), of = (kind) => feats?.of(kind) || [], out = [];
-    const put = (kind, key) => { for (const [o, turn, x, y, z] of placesOf(kind, of(kind))) { const k = key(o); if (k) kit.put(k, at(x, y, z), turn); } };
-    put('bench', (o) => (o.variant === 'backless' ? 'bench:backless' : 'bench:backrest'));
-    put('waste_basket', () => 'bin');
-    put('bicycle_parking', (o) => (!o.variant || o.variant === 'stands' ? 'cycle-stand' : null));
-    put('bollard', () => 'bollard');
-    put('railing', (o) => models.railKey(o.variant));
-    // (a clock on a mast of the overhead line hangs round it, else it has its own pole)
-    for (const o of of('clock')) {
-      const mast = of('catenary_pole').find((p) => Math.hypot(p.x - o.x, p.y - o.y) < 1);
-      kit.put(mast ? 'clock' : 'clock:pole', at((mast ?? o).x, (mast ?? o).y, (mast ?? o).gz ?? o.gz), yaw(o.heading ?? 0));
-    }
-    for (const o of of('shelter')) {
-      const k = shelterOf(o);
-      if (!k.reject) kit.put(`shelter:${k.variant}`, at(o.x, o.y, o.gz ?? o.z), yaw(o.heading ?? 0), { stop: o.stop ?? o.id, name: o.name ?? '' });
-    }
-    for (const g of shelters) kit.put(`shelter:${g.model}`, at(g.x, g.y, g.z), Math.atan2(Math.cos(g.h), -Math.sin(g.h)) + Math.PI / 2, { stop: g.id, name: g.name });
-    const railings = of('railing');
-    for (const g of signs) {
-      const foot = new THREE.Object3D(), turn = Math.atan2(-Math.cos(g.h), Math.sin(g.h));
-      foot.position.copy(at(g.x, g.y, g.z)); foot.rotation.y = turn;
-      Object.assign(foot.userData, { stop: g.id, sign: true });
-      foot.dispose = () => { if (this.signs.get(g.id) === foot) this.signs.delete(g.id); };
-      this.signs.set(g.id, foot); out.push(foot);
-      kit.put(`post:${models.postKind(g, railings)}`, foot.position, turn, { stop: g.id, name: g.name, code: g.code, lines: g.lines || [], request: !!g.request });
-    }
-    out.push(...kit.meshes({ near: this.near ?? (this.levels ??= new NearBatches()) }));
-    for (const m of out) m.userData.part = 'platforms';
     return out;
   }
 

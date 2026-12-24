@@ -8,7 +8,6 @@ import { makePerson, makeStopSign, disposeModel } from '/src/models.js';
 import { buildFurniture } from '/src/furniture.js';
 import { makeIprShelter } from '/src/shelters.js';
 import { buildShelters, buildStopFurniture } from '/src/platforms.js';
-import { TileObjects } from '/src/tileObjects.js';
 import { NearBatches } from '/src/nearbatch.js';
 import { backsSeen, camera, compose, canvas, count, draw, init, lights, look, measurePart, street, theTram } from '/tools/bench/street_models.js';
 
@@ -97,7 +96,7 @@ export function glyphs(texts) {
 // how a name is set on a post: its rows, and how much the longer is narrowed
 export const nameRows = (names) => names.map(([name, code]) => { const max = code ? 0.385 : 0.47, r = stops.rowsOf(name, 0.072, max); return [name, r, Math.min(1, max / Math.max(...r.map((t) => stops.textWidth(t, 0.072))))]; });
 
-// ---- a made-up tile: what src/tileObjects.js draws of the same records without the switch and with it
+// ---- a made-up tile: what src/tileObjects.js draws of the same records without the switch, and stopThings with it
 const RECORDS = {
   bench: [{ id: 'b1', x: 3, y: 4, gz: 200, heading: 30 }, { id: 'b2', x: 5, y: 4, gz: 201, heading: 120, variant: 'backless' }],
   waste_basket: [{ id: 'w1', x: 7, y: 1, gz: 200, heading: 10 }],
@@ -111,8 +110,8 @@ const RECORDS = {
 const SIGNS = [{ id: 'S1', x: 12, y: -2, z: 200, h: 0, name: 'Kobylisy', code: 'B', lines: ['3', '10', '17'] }, { id: 'S2', x: -30, y: 5, z: 201, h: 2.2, name: 'Těšnov', code: null, lines: ['8'], request: true }];
 const RULED = [{ id: 'S2', x: -36, y: 5, z: 201, h: 2.2, model: 'P.3', name: 'Těšnov' }];
 export async function madeUp() {
-  const feats = { of: (k) => RECORDS[k] || [] }, self = { signs: new Map(), near: null, levels: null }, near = [];
-  const meshes = TileObjects.prototype._stops.call(self, stops, feats, SIGNS, RULED);
+  const feats = { of: (k) => RECORDS[k] || [] }, known = new Map(), sets = new NearBatches(), near = [];
+  const meshes = stops.stopThings(feats, { signs: SIGNS, shelters: RULED }, known, sets);
   // (the kept instances' places: src/nearbatch.js draws them as the camera comes)
   const M = new THREE.Matrix4(), place = (m) => [m.elements[12], m.elements[13], m.elements[14], Math.atan2(m.elements[8], m.elements[0])].map((v) => +v.toFixed(3) || 0);
   const all = (m) => Array.from({ length: m.userData.total ?? m.count }, (_, i) => { m.getMatrixAt(i, M); return place(M); });
@@ -128,7 +127,7 @@ export async function madeUp() {
   for (const s of buildShelters({ features: feats }, { at: () => NaN }).children) put(`shelter:${s.name.split(' ')[1]}`, s);
   for (const o of buildStopFurniture({ signs: SIGNS, shelters: RULED })) put(o.userData.sign ? 'post' : `shelter:${o.userData.rule}`, o);
   const said = Object.fromEntries(meshes.filter((m) => m.isLOD).map((m) => [m.name, m.userData.said]));
-  return { today, models, glass, said, materials: [...new Set(meshes.flatMap((m) => (m.isLOD ? m.levels[0].object : m).material?.name ?? []))], signs: [...self.signs.keys()], sets: self.levels.sets.length };
+  return { today, models, glass, said, materials: [...new Set(meshes.flatMap((m) => (m.isLOD ? m.levels[0].object : m).material?.name ?? []))], signs: [...known.keys()], sets: sets.sets.length };
 }
 // a camera walked past a row of shelters: each drawn once, near or far, the glass with the near one alone
 export function levels() {

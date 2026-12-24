@@ -5,7 +5,7 @@ src/stopModels.js, loaded in the bare page of tools/street_models.py through too
 the table of docs/research/stop-furniture.md, key by key; every part's size by those figures; its triangles within a
 budget, the far level fewer than the near; no face without area, none turned inside out, none whose back is seen from
 outside, by pictures of every part; the glass within its part; the glyphs for every stop's name, letter and line of
-data/city.stops.json, no name narrowed past reading; the records of a made-up tile through src/tileObjects.js, drawn at
+data/city.stops.json, no name narrowed past reading; the records of a made-up tile drawn at
 the same places as without the switch, with what is written on them; three materials and no more; a pair of near and far
 levels drawing each thing once, the glass with the near one alone.
 """

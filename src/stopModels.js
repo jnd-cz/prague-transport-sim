@@ -14,6 +14,9 @@ import * as THREE from 'three';
 import { Solid } from './solids.js';
 import { makeIprBench } from './benches.js';
 import { HEIGHT, LAYOUTS, STANDARD_DEPTH } from './shelters.js';
+import { yaw } from './features.js';
+import { placesOf } from './furniture.js';
+import { shelterOf } from './platforms.js';
 
 // m; each with its source in docs/research/stop-furniture.md, which tools/test_stop_models.py reads against the geometry.
 // A pair of heights is from and to over the paving
@@ -677,4 +680,40 @@ export function postKind(sign, railings) {
     if (Math.abs(Math.cos((90 - (r.heading ?? 0)) * Math.PI / 180 - sign.h)) < Math.sin(ALONG)) return 'island';
   }
   return 'straight';
+}
+
+// What a tile shows of all this (src/tileObjects.js): the furniture and the shelters of its feature records (`feats`, a
+// Features or null), its stops' signs and rule's shelters (`platforms`, the header of that layer), each where src/furniture.js
+// and src/platforms.js stand theirs; and the clocks. A sign keeps an empty object at its foot, the one `known` (a Map) gives
+// for its stop while the tile is held. near: the page's NearBatches.
+export function stopThings(feats, platforms, known, near) {
+  const kit = new StopKit(), at = (x, y, z) => new THREE.Vector3(x, z, -y), of = (kind) => feats?.of(kind) || [], out = [];
+  const put = (kind, key) => { for (const [o, turn, x, y, z] of placesOf(kind, of(kind))) { const k = key(o); if (k) kit.put(k, at(x, y, z), turn); } };
+  put('bench', (o) => (o.variant === 'backless' ? 'bench:backless' : 'bench:backrest'));
+  put('waste_basket', () => 'bin');
+  put('bicycle_parking', (o) => (!o.variant || o.variant === 'stands' ? 'cycle-stand' : null));
+  put('bollard', () => 'bollard');
+  put('railing', (o) => railKey(o.variant));
+  // (a clock on a mast of the overhead line hangs round it, else it has its own pole)
+  for (const o of of('clock')) {
+    const mast = of('catenary_pole').find((p) => Math.hypot(p.x - o.x, p.y - o.y) < 1);
+    kit.put(mast ? 'clock' : 'clock:pole', at((mast ?? o).x, (mast ?? o).y, (mast ?? o).gz ?? o.gz), yaw(o.heading ?? 0));
+  }
+  for (const o of of('shelter')) {
+    const k = shelterOf(o);
+    if (!k.reject) kit.put(`shelter:${k.variant}`, at(o.x, o.y, o.gz ?? o.z), yaw(o.heading ?? 0), { stop: o.stop ?? o.id, name: o.name ?? '' });
+  }
+  for (const g of platforms?.shelters ?? []) kit.put(`shelter:${g.model}`, at(g.x, g.y, g.z), Math.atan2(Math.cos(g.h), -Math.sin(g.h)) + Math.PI / 2, { stop: g.id, name: g.name });
+  const railings = of('railing');
+  for (const g of platforms?.signs ?? []) {
+    const foot = new THREE.Object3D(), turn = Math.atan2(-Math.cos(g.h), Math.sin(g.h));
+    foot.position.copy(at(g.x, g.y, g.z)); foot.rotation.y = turn;
+    Object.assign(foot.userData, { stop: g.id, sign: true });
+    foot.dispose = () => { if (known.get(g.id) === foot) known.delete(g.id); };
+    known.set(g.id, foot); out.push(foot);
+    kit.put(`post:${postKind(g, railings)}`, foot.position, turn, { stop: g.id, name: g.name, code: g.code, lines: g.lines || [], request: !!g.request });
+  }
+  out.push(...kit.meshes({ near }));
+  for (const m of out) m.userData.part = 'platforms';
+  return out;
 }
