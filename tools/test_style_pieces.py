@@ -362,7 +362,7 @@ class Sets(unittest.TestCase):
                         if e["id"] not in c.get("yours", ()) or e["answer"] not in ("border", "none", "note") and q["style"] not in fits:
                             bad.append((c["id"], q["style"], e["id"], e["answer"]))
         self.assertEqual(bad, [])
-        self.assertGreater(n, 3)      # (6 since two readings settled most of them, #1545)
+        self.assertGreater(n, 0)      # (3 since two readings settled the others, #1545)
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
     def test_no_card_of_the_sets_writes_on_a_track_that_is_not_its_pieces(self):

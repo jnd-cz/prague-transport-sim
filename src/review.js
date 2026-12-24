@@ -48,7 +48,9 @@ const LEVEL_COLORS = { '-1': '#3ee0ff', 0: '#ffffff', 1: '#ff9a3e' }; // the sou
 // IPR (the service answers CORS for any origin): nothing goes through or stays on our server. One image
 // of ORTHO_M around the target at 0.1 m (~280 kB), taken again when the target leaves its middle ORTHO_STEP;
 // close up (the camera within ORTHO_NEAR) half of it at the native 0.05 m: a rail head (~6 cm) is lost at 0.1 m.
-const ORTHO = 'https://gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer';
+const ORTHO = 'https://gs-pub.praha.eu/imgs/rest/services/ort/';
+// (the card's Photo button changes them, #1545: what a crown, a tram or shade hides on one the other may show)
+const FLIGHTS = [['April 2026', 'mimovegetacni_letecke_snimkovani'], ['August 2026', 'letecke_snimkovani']];
 const ORTHO_M = 150, ORTHO_PX = 1500, ORTHO_STEP = 50, ORTHO_GRID = 2, ORTHO_NEAR = 40; // m, px, m, m between draped vertices, m
 // (#1174) m from a track's axis: a card's point, line or photo there lies at the rail's height; m of height a draped
 // photo's vertex is smoothed with its neighbours within (a deck's edge is a step, a kerb is not)
@@ -161,6 +163,7 @@ export class Review {
     this.yaw = 0; this.pitch = 0.75; this.dist = 90;
     this.layers = { classes: true, wire: false, source: false, kerbs: true, seams: true, findings: true, track: true, buildings: true, trees: true, ortho: false, sources: false, flat: false, lines: true };
     this.look = { contrast: false, lines: false }; // the orthophoto's (orthoLook)
+    this.flight = 0; // of FLIGHTS
     this.held = new Set();
     this.group = new THREE.Group();
     scene.add(this.group);
@@ -457,6 +460,13 @@ body.review #gl { touch-action: none }
       if (!b) return;
       if (b.dataset.go) this.select(Math.max(0, Math.min(this.list.length - 1, this.cur + +b.dataset.go)));
       if (b.dataset.pano) this._pano(this.list[this.cur], true);
+      if (b.dataset.flight) {
+        this.flight = (this.flight + 1) % FLIGHTS.length;
+        b.textContent = this._flightText();
+        this.orthoAt = null;
+        if (this.layers.ortho) this._ortho(); else $('rvLayers').querySelector('[data-layer="ortho"]').click();
+        return;
+      }
       if (this.placing?.n === 'many') {   // (its own button saves the points placed; another answer drops them)
         if (this.placing.b === b) { this._placedMany(); return; }
         this.placing = null;
@@ -589,7 +599,7 @@ ${(f.lines || []).some((l) => l.w && l.label) ? `<div class="dim">${f.lines.filt
 ${f.pick ? `<div class="rvRow" style="padding:6px 0 0">${f.placeOption || f.placeOptions ? '' : '<button data-place="1">Place it on the map</button>'}<span class="dim" id="rvPlaced">${this._placedText(f)}</span></div>` : ''}
 <div id="rvHeight"></div>
 <div class="dim" id="rvPlace">${esc(place) || '—'}<br>${along ? `${along} · ` : ''}x ${f.x.toFixed(1)}, y ${f.y.toFixed(1)} · ${L.lat.toFixed(6)}, ${L.lon.toFixed(6)}</div>
-<div class="rvRow" style="padding:6px 0 0"><button data-pano="1" title="Mapy.com's street panorama beside the map">Panorama</button>${['Mapy.com', 'Street View', 'Mapillary', 'Panoramax'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k === 'Mapy.com' ? 'Mapy.com aerial' : k}</a>`).join('')}</div>
+<div class="rvRow" style="padding:6px 0 0"><button data-pano="1" title="Mapy.com's street panorama beside the map">Panorama</button><button data-flight="1" title="the orthophoto of the other flight">${this._flightText()}</button>${['Mapy.com', 'Street View', 'Mapillary', 'Panoramax'].map((k) => `<a class="btn" target="_blank" rel="noopener" href="${L[k]}">${k === 'Mapy.com' ? 'Mapy.com aerial' : k}</a>`).join('')}</div>
 <div class="rvRow" style="padding:6px 0 0"><button data-go="-1">◀ prev</button><button data-go="1">next ▶</button><button data-copy="1">Copy link</button></div>
 <div id="rvSrc">${this._srcHtml(f)}</div>
 ${this._verdictHtml(f)}`;
@@ -1293,7 +1303,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     if (this.orthoAt && this.orthoAt[0] === cx && this.orthoAt[1] === cy && this.orthoAt[2] === k && this.orthoAt[3] === flat) return;
     const at = (this.orthoAt = [cx, cy, k, flat]), [ox, oy] = this.data.frame.origin, h = M / 2;
     const bbox = [ox + cx - h, oy + cy - h, ox + cx + h, oy + cy + h].map((v) => v.toFixed(1)).join(',');
-    this.orthoUrl = `${ORTHO}/exportImage?bbox=${bbox}&bboxSR=5514&imageSR=5514&size=${ORTHO_PX},${ORTHO_PX}&format=jpg&f=image`;
+    this.orthoUrl = `${ORTHO}${FLIGHTS[this.flight][1]}/ImageServer/exportImage?bbox=${bbox}&bboxSR=5514&imageSR=5514&size=${ORTHO_PX},${ORTHO_PX}&format=jpg&f=image`;
     this._credit('loading…');
     new THREE.TextureLoader().setCrossOrigin('anonymous').load(this.orthoUrl, (tex) => {
       if (this.orthoAt !== at) { tex.dispose(); return; } // (the target moved on meanwhile)
@@ -1331,6 +1341,8 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     });
   }
 
+  _flightText() { return `Photo: ${FLIGHTS[this.flight][0]}`; }
+
   _dropOrtho() {
     if (!this.orthoMesh) return;
     this.group.remove(this.orthoMesh);
@@ -1355,7 +1367,8 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   }
 
   _credit(state) {
-    this.credit.textContent = state ? `${ORTHO_CREDIT}: ${state}` : ORTHO_CREDIT;
+    const credit = `${ORTHO_CREDIT}, ${FLIGHTS[this.flight][0]}`;
+    this.credit.textContent = state ? `${credit}: ${state}` : credit;
     this.credit.classList.toggle('err', !!state && state.startsWith('not'));
   }
 

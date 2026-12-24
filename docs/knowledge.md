@@ -2444,8 +2444,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **Two readings that agree are nearly the maintainer's own answer, but not in asphalt** (#1545, `tools/style_second.py`,
   2026-12-24: 101 km read again, apart, on the flights of April and August 2026; `--figures`). Where both say the same, the
   maintainer's answer is that in 12 of 12 for ballast, 12 of 12 for grass, 23 of 24 for panels, 40 of 41 for setts, and 16 of 21
-  for asphalt (four of the other five are setts). Places both read against an answer: Klapkova's junction (50.12235 N, 14.45579 E),
-  setts where the answer is panels.
+  for asphalt (four of the other five are setts). A blind third reading of a fifth (31 km) said the same of 197 of 199 pieces.
+- **Readers who agree can share a mistake** (#1545, seven places read "sure" against an answer of the maintainer, looked at once more
+  with the flight of March 2025, 2026-12-24): at two the answer was right, at a third most likely. Worn setts read as asphalt on both flights of 2026 and show
+  their rows in March 2025 (50.08631 N, 14.41449 E, up to 46 m along; 50.07262 N, 14.40389 E, a joint across the track at the metre
+  the answer names); at Klapkova's junction (50.12268 N, 14.45601 E) panels between the rails read as the setts beside them. At three more
+  only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).

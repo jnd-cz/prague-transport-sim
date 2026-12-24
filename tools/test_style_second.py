@@ -43,9 +43,23 @@ class Settled(unittest.TestCase):
     def test_what_two_read_otherwise_in_a_trusted_style_is_a_fact(self):
         self.assertEqual(settled("embedded", ALL("setts"), ALL("setts")), ("read", ""))
 
-    def test_asphalt_over_setts_is_ruled_and_over_anything_else_stays_a_card(self):
+    def test_asphalt_over_setts_is_ruled_and_over_anything_else_a_fact(self):
         self.assertEqual(settled("setts", ALL("embedded"), ALL("embedded")), ("ruled", ""))
-        self.assertEqual(settled("panels", ALL("embedded"), ALL("embedded")), (None, "asphalt"))
+        self.assertEqual(settled("panels", ALL("embedded"), ALL("embedded")), ("read", ""))
+
+    def test_setts_read_partly_as_asphalt_keep_that_part(self):
+        both = reading((0, 40, "embedded", "sure"), (40, 100, "panels", "sure"))
+        p = piece("setts")
+        c = R.compared([p], Z.Agreed(both, both))[0]
+        self.assertEqual(Z.settle(p, c), ("read", ""))
+        self.assertEqual([(round(a), round(b), st) for a, b, st, _ in Z.written(p, c)], [(40, 100, "panels")])
+
+    def test_asphalt_is_laid_on_the_read_track_alone_where_the_other_was_not_seen_the_same(self):
+        for other, tracks in (("same", 2), ("differs", 1), ("unseen", 1)):
+            p, r = piece("panels", two=True), reading((0, 100, "embedded", "sure"), other=other)
+            c = R.compared([p], Z.Agreed(r, r))[0]
+            self.assertEqual(Z.settle(p, c), ("read", ""), other)
+            self.assertEqual([len(f["ends"]) for f in Z.facts(p, c, "piece-x", "2026-12-24")], [tracks], other)
 
     def test_two_who_differ_or_did_not_see_it_settle_nothing(self):
         self.assertEqual(settled("panels", ALL("grass"), ALL("ballast"))[0], None)
@@ -73,7 +87,7 @@ class Settled(unittest.TestCase):
         self.assertEqual(settled("panels", ALL("grass"), ALL("ballast"), ALL("grass")), ("read", ""))
 
     def test_every_reason_a_card_stays_has_its_words(self):
-        self.assertEqual(sorted(Z.WHY), ["answer", "asphalt", "differ", "third", "twin", "unseen"])
+        self.assertEqual(sorted(Z.WHY), ["answer", "differ", "third", "twin", "unseen"])
 
 
 class Sheets(unittest.TestCase):
@@ -117,7 +131,8 @@ class Committed(unittest.TestCase):
     def test_a_fact_of_the_photos_says_so_and_is_of_a_trusted_style(self):
         self.assertGreater(len(self.read), 100)
         for a in self.read:
-            self.assertIn(a["style"], Z.TRUSTED, a["id"])
+            self.assertIn(a["style"], (*Z.TRUSTED, "embedded"), a["id"])
+            self.assertNotEqual((a["style"], a["drawn"]), ("embedded", "setts"), a["id"])
             self.assertNotEqual(a["style"], a["drawn"], a["id"])
             self.assertNotIn("maintainer", a["source"], a["id"])
 
@@ -125,6 +140,17 @@ class Committed(unittest.TestCase):
         theirs = {a.get("card", a["id"]) for a in self.facts} - {a["card"] for a in self.read}
         self.assertEqual({a["card"] for a in self.read} & theirs, set())
         self.assertEqual(len({a["id"] for a in self.facts}), len(self.facts))
+
+    def test_what_no_flight_shows_is_one_set_along_the_lines_whose_first_answer_writes_nothing(self):
+        with open(os.path.join(Z.ROOT, "reports", "review", SP.UNSEEN), encoding="utf-8") as f:
+            cs = json.load(f)["findings"]
+        self.assertEqual([c["mag"] for c in cs], list(range(len(cs), 0, -1)))
+        along = [(c["title"].split(",")[0], c["s0"]) for c in cs if "s0" in c]
+        self.assertGreater(len(along), 50)
+        for a, b in zip(along, along[1:]):
+            self.assertTrue(a[0] != b[0] or a[1] <= b[1], (a, b))
+        self.assertEqual({c["options"][0] for c in cs}, {SP.UNSURE})
+        self.assertEqual({SP.exact(c, {"v": c["options"][0]}, None) == [] for c in cs}, {True})
 
     def test_a_settled_piece_is_asked_in_no_set(self):
         folder, asked, gone = os.path.join(Z.ROOT, "reports", "review"), set(), {}

@@ -24,9 +24,11 @@ tools/style_pieces.py --cards): a piece of whose length two readers who did not 
 - all of it as it is built: its card goes, nothing is written;
 - something else in one of TRUSTED (where two readings agree on these they are nearly always the maintainer's answer, `--figures`),
   the other track of a double track seen laid the same: a fact (`--facts`), its source the photo's, never the maintainer's;
+- asphalt over panels, grass or ballast: a fact too (the maintainer, 2026-12-24, #1545: "yes to asphalt"), on the track that was
+  read alone where the other track is laid in something else or was not seen;
 - built as setts and read as asphalt: its card goes and the setts stay (the maintainer, 2026-12-24, #1114).
-Never against an answer of the maintainer, never asphalt (closely laid setts read alike from above: a third of them), never what one
-reader could not see. A blind third reading of a piece puts its card back where it goes against what was
+Never against an answer of the maintainer, never what one reader could not see. **Asphalt is the weakest reading**: where both
+read it the maintainer's answer is that in 16 of 21, and worn setts are most of the rest (their rows show on the flight of March 2025). A blind third reading of a piece puts its card back where it goes against what was
 settled, and settles with either of the first two what one of them could not tell.
 
     python -P -E tools/style_second.py --facts                 # what is read otherwise than built -> data/truth.json trackPieces
@@ -304,6 +306,7 @@ def settle(p, c, mine=(), third=None):
     ln = p["tracks"][c["track"]].length
     seen = sum(b - a for a, b, st, _ in c["runs"] if st)
     other = [r for r in c["runs"] if R.against(p["style"], r)]
+    lay = written(p, c)
     if any(q[2] for q in mine):
         return None, "answer"
     if c["outcome"] == "unread":
@@ -312,15 +315,20 @@ def settle(p, c, mine=(), third=None):
         return None, "differ"
     if not other:
         got = "built"
-    elif any(r[2] not in TRUSTED for r in other):
-        got = "ruled" if p["style"] == "setts" and all(r[2] == "embedded" for r in other) else None
-        if got is None:
-            return None, "asphalt" if all(r[2] in (*TRUSTED, "embedded") for r in other) else "differ"
-    elif len(p["tracks"]) > 1 and c["twin"] != "same":
+    elif any(r[2] not in (*TRUSTED, "embedded") for r in other):
+        return None, "differ"
+    elif not lay:
+        got = "ruled"
+    elif len(p["tracks"]) > 1 and c["twin"] != "same" and any(r[2] != "embedded" for r in lay):
         return None, "twin"
     else:
         got = "read"
     return (None, "third") if third is not None and against_third(p, c, third) else (got, "")
+
+
+def written(p, c):
+    """The runs of a comparison that are laid otherwise than built: all read so, but asphalt over setts, which stay."""
+    return [r for r in c["runs"] if R.against(p["style"], r) and not (p["style"] == "setts" and r[2] == "embedded")]
 
 
 def against_third(p, c, third, least=R.NEAR):
@@ -337,7 +345,6 @@ def against_third(p, c, third, least=R.NEAR):
 WHY = {"answer": "two readings on the flights of April and August 2026 go against an answer of yours",
        "unseen": "looked for twice, on the flights of April and August 2026: neither shows it",
        "differ": "read twice, on the flights of April and August 2026: the two readers do not say the same of enough of it",
-       "asphalt": "read twice, on the flights of April and August 2026: both saw asphalt, which closely laid setts look like from above",
        "twin": "read twice, on the flights of April and August 2026: the other track of the two is laid in something else, or was not seen",
        "third": "read three times, on the flights of April and August 2026: a third reader saw something else than the first two"}
 
@@ -402,9 +409,12 @@ def facts(p, c, card, day):
     from geo import Frame
     F = Frame()
     ll = lambda x, y: [round(float(v), 7) for v in F.ll(x, y)]  # noqa: E731
+    alone = len(p["tracks"]) > 1 and c["twin"] != "same"   # (asphalt on a track whose other one is laid otherwise, or was not seen)
     out = []
-    for a, b, st, sure in (r for r in c["runs"] if R.against(p["style"], r)):
+    for a, b, st, sure in written(p, c):
         ends = SP.ends_on(p, c["track"], a, b, ll)
+        if alone:
+            ends = SP.ends_on({**p, "tracks": [p["tracks"][c["track"]]]}, 0, a, b, ll)
         out.append({"id": f"{card}-p{len(out)}", "card": card, "style": st, "between": [ends[0][0], ends[0][-1]], "ends": ends, "asRead": True,
                     "drawn": p["style"], "by": SP.laid_by(p), "read": sure,
                     "source": f"{SP.PHOTO} IPR's orthophoto of {FLOWN} by two readers apart (tools/style_second.py), {day} (#1545)"})
@@ -440,10 +450,10 @@ def write_facts(root=ROOT, day=None, log=print):
     theirs = {a.get("card", a["id"]) for a in sec["answers"] if not photo(a)}
     new = [f for i, n in ids.items() if vs[n][0] == "read" and i not in theirs
            for f in facts(ps[n], vs[n][2], i, day or time.strftime("%Y-%m-%d"))]
-    cards_ = {f["card"] for f in new}
-    old = [a for a in sec["answers"] if not (photo(a) and a.get("card") in cards_)]
+    gone = {f["card"] for f in new} | {i for i, n in ids.items() if not vs[n][0]}    # (written again, or a card again: a third reader differs)
+    old = [a for a in sec["answers"] if not (photo(a) and a.get("card") in gone)]
     write_truth(path, {**sec, "note": SP.TRUTH_NOTE, "answers": sorted(old + new, key=lambda a: a["id"])}, "trackPieces")
-    log(f"data/truth.json trackPieces: {len(new)} facts read on the photos of {len(cards_)} pieces, {len(old)} others kept")
+    log(f"data/truth.json trackPieces: {len(new)} facts read on the photos of {len({f['card'] for f in new})} pieces, {len(old)} others kept")
 
 
 def third(root=ROOT, out=OUT, log=print):

@@ -96,6 +96,7 @@ TRUTH_NOTE = ("The maintainer's exact track style pieces (reports/review/track-p
               "into it and no junction rule changes it. `ends` are the points on each track it is laid on, end to end. `placed` says the two points were set on the map; else they are "
               "the card's, where the rules' division ended. A `source` that says it was read on the orthophoto (#1545) is not the "
               "maintainer's own answer: two readers saw the same there, apart, on two flights (tools/style_second.py).")
+UNSEEN = "track-pieces-unseen.json"   # the set of the pieces neither flight shows (#1545)
 PHOTO = "read on"      # a fact's `source` begins so where a reading of the photos gave it
 READER = "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
 
@@ -584,6 +585,34 @@ def withdrawn(i, p, c, how, evidence):
     return {"id": i, "title": c["title"], "x": c["x"], "y": c["y"], "class": c["class"], "v": v, "by": "photo", "look": evidence}
 
 
+def in_a_row(cs, at=None):
+    """Cards in an order to walk them: each the nearest to the one before it, from `at` (their westernmost without it)."""
+    left, out = list(cs), []
+    while left:
+        c = min(left, key=lambda c: (c["x"], c["y"]) if at is None else (math.hypot(c["x"] - at[0], c["y"] - at[1]), c["id"]))
+        left.remove(c)
+        out.append(c)
+        at = c["x"], c["y"]
+    return out
+
+
+def write_unseen(path, dark, graph, log=print):
+    """The pieces neither flight shows, [(line or None, m along it, card)], as one set: along each line, then the city's others
+    each beside the last (the maintainer, 2026-12-24, #1545: "I can still check the places where no flight shows the track")."""
+    got = [{**c, "title": f"line {ln}, {s} m: {c['title']}", "s0": s} for ln, s, c in dark if ln]
+    got += in_a_row([c for ln, _, c in dark if not ln], (got[-1]["x"], got[-1]["y"]) if got else None)
+    if not got:
+        if os.path.exists(path):
+            os.remove(path)
+        return
+    out = [{**{k: v for k, v in c.items() if k not in ("class", "mag")}, "mag": len(got) - n} for n, c in enumerate(got)]
+    write_set(path, {"schema": 1, "issue": 1114, "line": "city", "graph": graph,
+                     "title": "Track no flight shows (crowns, shade, roofs), along the lines and then across the city: what is it laid in? "
+                              "The first answer writes nothing",
+                     "findings": out})
+    log(f"{len(out)} cards of track neither flight shows, {sum(1 for ln, *_ in dark if ln)} of them along the lines")
+
+
 def cards(lines, root=ROOT, log=print):
     import style_reading as R
     from geo import Frame
@@ -617,6 +646,7 @@ def cards(lines, root=ROOT, log=print):
         elif why:
             c["info"] += " " + style_second.WHY[why][0].upper() + style_second.WHY[why][1:] + "."
     asked, review = set(), os.path.join(root, "reports", "review")
+    unseen, dark = {i for i, q in zip(made, seen_twice) if not q[0] and q[1] == "unseen"}, []    # (asked in a set of their own, UNSEEN)
     for ln in sorted({*lines, *LINES.split(",")}, key=int):    # (every line, whichever are written: a piece is asked in one set)
         along = {}
         route = read(f"line{ln}.json")["route"]
@@ -643,6 +673,8 @@ def cards(lines, root=ROOT, log=print):
             continue
         rows = [(RANK[h], s, made[i][1]) for h, v in mine.items() for s, i in v]
         rows.sort(key=lambda r: (-r[0], r[1]))
+        dark += [(ln, round(s), c) for _, s, c in sorted(rows, key=lambda r: r[1]) if c["id"] in unseen]
+        rows = [r for r in rows if r[2]["id"] not in unseen]
         out = [{**c, "line": ln, "s0": round(s), "mag": len(rows) - n} for n, (_, s, c) in enumerate(rows)]   # (the list's order)
         body = {"schema": 1, "issue": 1114, "line": ln, "graph": g["build"],
                 "title": "Track style pieces along the line: what each is laid in, and where it begins and ends; read otherwise than "
@@ -686,6 +718,13 @@ def cards(lines, root=ROOT, log=print):
     classes, ask, _ = review_rule.plan(members, rules, verdicts, {c: [("laid by", source), ("length", size)] for c in rules}, n=SAMPLE)
     out = [{**made[i][1], "class": k, "mag": RANK[how[i]] * 1e4 + made[i][0]["length"]} for i, k in ask.items() if how[i]]
     path = os.path.join(review, "city-track-pieces.json")
+    if sorted(lines, key=int) == sorted(LINES.split(","), key=int):
+        dark += [(None, None, c) for c in out if c["id"] in unseen]
+        write_unseen(os.path.join(review, UNSEEN), dark, g["build"], log)
+    for k in classes:
+        if n := sum(c["class"] == k["class"] and c["id"] in unseen for c in out):
+            k["cards"], k["elsewhere"] = k["cards"] - n, n
+    out = [c for c in out if c["id"] not in unseen]
     if out:
         body = {"schema": 1, "issue": 1114, "line": "city", "graph": g["build"],
                 "title": "Track style pieces of the city off the lines with sets of their own, by what is built and what the photo reads: a sample "
@@ -773,7 +812,7 @@ def do_import(lines, reviews):
     from cross_level import write_truth
     F = Frame()
     found = {}
-    for name in [f"track-pieces-{ln}" for ln in lines] + ["city-track-pieces"]:
+    for name in [f"track-pieces-{ln}" for ln in lines] + [UNSEEN[:-5], "city-track-pieces"]:
         cp = os.path.join(ROOT, "reports", "review", f"{name}.json")
         if os.path.exists(cp):
             with open(cp, encoding="utf-8") as f:

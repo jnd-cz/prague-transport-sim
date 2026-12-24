@@ -22,7 +22,7 @@ tools/review_sets.py checks it):
                 {"class": "far/2", "parent": "far", ...}, ...]
 
 and each card its class: `"class": "osm"`. A class that was split (`into`) has no cards of its own; its parts do. In
-every other class members = answered + cards + byRule (`check`). city_stops_review.py wrote the first such set
+every other class members = answered + cards + byRule (`check`), and `elsewhere` where another set holds some of its cards (#1545). city_stops_review.py wrote the first such set
 (`stops` for `members`, no `byRule`; the page reads both).
 """
 import hashlib
@@ -129,8 +129,8 @@ def check(doc):
                 out.append(f"{c['class']}: its parts {missing} are not classes")
             elif m is not None and sum(names[p].get("members", 0) for p in c["into"]) != m:
                 out.append(f"{c['class']}: its parts' members do not add up to its {m}")
-        elif "byRule" in c and m != c.get("answered", 0) + c.get("cards", 0) + c["byRule"] + c.get("later", 0):
-            out.append(f"{c['class']}: {m} members, not answered + cards + byRule + later")
+        elif "byRule" in c and m != c.get("answered", 0) + c.get("cards", 0) + c["byRule"] + c.get("later", 0) + c.get("elsewhere", 0):
+            out.append(f"{c['class']}: {m} members, not answered + cards + byRule + later + elsewhere")
     leaves = {c["class"] for c in cs if not c.get("into")}
     for f in doc.get("findings") or []:
         k = f.get("class") if isinstance(f, dict) else None

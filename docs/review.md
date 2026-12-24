@@ -111,7 +111,7 @@ the build's explicit assignment. No automatic changes or verdicts are written.
 ### Layers
 
 **Layers** toggles the survey classes as colours, the wireframe of the survey triangles, the survey's own lines (**Source**), kerb edges, seam posts, pins, our track, the buildings and the trees.
-**Orthophoto** drapes IPR's leaf-off orthophoto (2026, CC BY 4.0) over the surface around the target (on the city's tiles the rails' height within 2 m of a track, else a deck's, else the ground's, `surfaceAt`: a bridge's photo lay on the river under it, #1174): 150 m at 0.1 m, or 75 m at the native 0.05 m with the camera within 40 m (rails show only then). The browser loads it straight from IPR's ImageServer; nothing is stored on our server. It is drawn over the world and the classes (switched off with it), under the other overlays; the credit and a failed load show at the top left. Beside it, **contrast** sets each spot's brightness against its 1 m surround (rails in pavement and kerbs show over sun and shade alike) and **lines** draws thin dark lines (rails, joints, also shadow and people outlines) in cyan: `orthoLook` in `src/review.js`, which says what else was tried.
+**Orthophoto** drapes IPR's leaf-off orthophoto (2026, CC BY 4.0) over the surface around the target (on the city's tiles the rails' height within 2 m of a track, else a deck's, else the ground's, `surfaceAt`: a bridge's photo lay on the river under it, #1174): 150 m at 0.1 m, or 75 m at the native 0.05 m with the camera within 40 m (rails show only then). The card's **Photo** button changes between the flights of April and August 2026 (#1545). The browser loads it straight from IPR's ImageServer; nothing is stored on our server. It is drawn over the world and the classes (switched off with it), under the other overlays; the credit and a failed load show at the top left. Beside it, **contrast** sets each spot's brightness against its 1 m surround (rails in pavement and kerbs show over sun and shade alike) and **lines** draws thin dark lines (rails, joints, also shadow and people outlines) in cyan: `orthoLook` in `src/review.js`, which says what else was tried.
 **Track sources** draws the line's track centrelines as the build took them (`tracks[].src`): orange DI, violet OSM, yellow DTM points, green orthophoto. Over the orthophoto they show where a source lies against the rails, e.g. for `reports/review/track-sources-N.json`.
 The classes and the wireframe are the game's build of the survey (`tools/dtm.py`: merged areas,
 fitted heights). **Source** draws the survey's 3D lines as they come (`data/lineN.zps.json`,
@@ -201,10 +201,13 @@ styles; the readings (`reports/review/track-style-readings.json`) are kept by pl
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 **Read twice** (#1545, `tools/style_second.py`): the pieces with a card were read again, apart from the first reading, on both
 flights of 2026. Where both say alike over two thirds of a piece, its card goes: read as built, it stays; read as something else
-in setts, panels, grass or ballast, a fact is written (`--facts`); setts that read as asphalt stay setts (the maintainer,
-2026-12-24, #1114). Asphalt read over anything else, what goes against an answer of the maintainer, what the two read
-differently and what neither saw stay cards, which say so. A third blind reading (`--third`) checks a fifth of what was settled.
+in setts, panels, grass, ballast or asphalt (the maintainer, 2026-12-24, #1545), a fact is written (`--facts`); setts that read
+as asphalt stay setts (the maintainer, 2026-12-24, #1114). What goes against an answer of the maintainer and what the two read
+differently stay cards, which say so. A third blind reading (`--third`) checks a fifth of what was settled.
 Read and write in this order: `--third`, `--facts`, then `tools/style_pieces.py --cards`.
+
+`?line=city&review=reports/review/track-pieces-unseen.json&todo` (#1545) holds what neither flight shows (crowns, shade, roofs),
+line by line in the order a tram passes it, then the city's others each beside the last. The first answer writes nothing.
 
 ### Loops and lanes
 
