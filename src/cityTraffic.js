@@ -227,8 +227,9 @@ function cityGround(tiles, ride, heights, foot, roads, lanes) {
 
 // The ride's traffic: `files` readCarFiles's; `index` data/tiles.json as read (its network layer); `game` the ride's
 // (src/rideGame.js); `junctions` src/cityJunctions.js's or null; `rand` the run's stream; `level` the menu's Traffic.
+// `laneChange`: the cars change lane to reach their turn (#1508, src/laneChange.js; `&lanechange=1`).
 // Returns { traffic, view, feed, step(h), draw(camera), dispose() }.
-export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null }) {
+export function cityTraffic({ scene, graph, ride, game, tiles, index, files, junctions, rand, level, dealer = null, trams = null, laneChange = false }) {
   const net = index?.layers?.network || null;
   const heights = net ? new RoadHeights(net) : null, foot = net ? new Footways(net) : null;
   const feed = net ? new NetworkFeed(index, [heights, ...(foot ? [foot] : [])], tiles.hold ? tiles : null) : null;
@@ -259,7 +260,7 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
     walkerTrackDist: (x, y, reach) => tracks.nearest(x, y, NEAR, reach)?.d ?? Infinity,
     data: { line: 'city', stops: [] },
     line: '',
-    opts: { traffic: level, dealer, speedFacts: { general: 50 / 3.6 } },
+    opts: { traffic: level, dealer, laneChange, speedFacts: { general: 50 / 3.6 } },
     junctions,
     backRoute: null, stops: [], signals: [], switches: [], segments: [], platforms: [], gauntlets: [], nextStop: 0,
     limits: null, aiSwitchLog: { waits: 0 },

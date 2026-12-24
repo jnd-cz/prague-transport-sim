@@ -70,6 +70,7 @@ import { StopAccess } from './stopAccess.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
+import { turnsText } from './laneChange.js';
 import { checkLimits } from './edgeLimits.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
@@ -708,7 +709,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     try {
       const files = await (S.carFiles ??= readCarFiles(load));
       if (files) {
-        traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
+        traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams, laneChange: q.get('lanechange') === '1' });
+        game.laneTurns = traffic.game.laneTurns; // (what the cars' lane changes for a turn came to, #1508)
         traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
         if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
@@ -1146,7 +1148,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // (F8: the next signal's controller, its stage and calls)
     const sg = overlay.on && junctions ? game.signals.find((x) => x.s > ride.s) : null;
     const sigText = sg ? `signal in ${(sg.s - ride.s).toFixed(0)} m: ${junctions.describe(sg.jn)}\n` : '';
-    return `${head}${clockText}${sigText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
+    const lt = overlay.on ? game.laneTurns : null, lanes = lt ? `${turnsText(lt)}\n` : ''; // (F8: `&lanechange=1`, #1508)
+    return `${head}${clockText}${sigText}${lanes}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
   // the guide's lines: the end stop and how far, the next switch on the way and whether it lies so
   const guideText = () => {
