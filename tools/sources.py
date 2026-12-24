@@ -110,6 +110,7 @@ RAW = {
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "street-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "junction-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
