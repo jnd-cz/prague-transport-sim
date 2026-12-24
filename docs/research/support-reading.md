@@ -7,11 +7,14 @@ You look at orthophoto pictures of Prague's tram tracks and write down what hold
 tracks. Then you say of each support a tram simulator's build has put there whether the photo shows it. An honest gap is
 worth more than a guess. Read the pictures yourself with the Read tool and read the metres off the rulers and dots by eye, to
 0.3 m or so. No scripts, no crops, no enlargements, no arithmetic on pixels; do not look into the repository. A picture's plain photo, the build's and the
-record: about four tool calls a picture.
+record: about four or five tool calls a picture.
 
 **The pictures.** 54 m of track, which runs from left to right through the middle; 22 m to either side. `u` is metres from the left edge (0 to
 54), `v` metres up from the middle (22 at the top, -22 at the bottom), a yellow dot each 5 m. Taken on a sunny day in April: trees mostly bare.
 - `NNNN.jpg`: the plain photo. `NNNN.lift.jpg`, where there is one: the same with the shade taken out (bluish, grainy). Look at both.
+- `NNNN.2024.jpg`: the same place on 8 June 2024, in harder light, with the shadows and the leaning masts pointing other ways (its own cyan line) and trees in leaf. **Open it where
+  April leaves something unclear**: which of two lines is the mast and which its shadow (the foot is what both photos share), what stands in April's shade, whether a hairline is a wire. Leave it closed where April is plain.
+  The record tells what stood in April 2026: what only 2024 shows is `medium` at most, and what April shows gone is not written.
 - `NNNN.build.jpg`: the same with the build's supports, orange and numbered: a ring is a pole, a triangle a wall's anchor, the thin lines run to the tracks
   it holds. **The build is often wrong.** It is what you are here to test, not a hint.
 
@@ -26,7 +29,7 @@ first part to fit the build. The order is checked in your tool calls: a first pa
 - **The mast itself** is a thin streak, light or dark, that begins at the same foot and leans some way off, 0 to 4 m long, all masts, lamps and house fronts of a picture about the same way. Do not take its top for its foot.
   Where streak and shadow lie aside of each other the foot is their common point. Where they lie in one line, look which way the others lean. Leaning away from the shadow, the mast adds a thin, tapering tip
   before the thick, even shadow: the foot is where the thick part begins, not the tip. Leaning along the shadow, it covers the shadow's first metres: the foot is the streak's end farther from the shadow's tip.
-  Where you cannot tell which, take the junction, `medium`, and say so in the note.
+  Where you cannot tell which, look at 2024; if that does not settle it either, take the junction, `medium`, and say so in the note.
 - **Wires and arms**: a cross wire (span) is a hairline, straight across the street, light over dark ground; its shadow is a dark hairline aside. An arm is a thicker straight bar from the
   mast over one track or both. The contact wires run along the tracks: they are no evidence.
 - **Not supports**: traffic lights and signs (shadow under 5 m, or a box on
@@ -50,7 +53,7 @@ first part to fit the build. The order is checked in your tool calls: a first pa
 - `at`: its FOOT on the ground, not its top.
 - `hold`: `arm` a bracket arm to one side; `both` a mast between the tracks with an arm to each side; `span` a wire across; `arm+span`; `beam` a gate's; `?` a pole's.
   A mast between the tracks whose arms are not seen is still `both`.
-- `by`: what you saw: `foot`, `shadow`, `lean` (the mast's own streak), `wire` (an arm or wire that ends there). A mast known by its wire alone is `low`.
+- `by`: what you saw: `foot`, `shadow`, `lean` (the mast's own streak), `wire` (an arm or wire that ends there); add `2024` where that photo settled it. A mast known by its wire alone is `low`.
 - `sure`: `high` you would bet on it and on its place within half a metre; `medium` something holds the wire here, the place within a metre and a half; `low` likely.
 - `with`: `lamp`, `signal` (traffic or tram signal boxes on it), `sign`; [] if none seen.
 
@@ -66,7 +69,7 @@ first part to fit the build. The order is checked in your tool calls: a first pa
 `withdrawn`: ids of your own supports that the build's picture showed you to be wrong. The first part itself stays.
 
 **Your file**: `read/<your letter>-<batch>.json` in the pictures' folder: {"reader": "A", "batch": "001", "pictures": [records]}, written with the Write tool and mended with Edit
-(not by a program). Work in turns of three pictures: their plain pictures and nothing else; then SAVE the first part of their records (`build` {} for now) and hold it to the rules with
+(not by a program). Work in turns of three pictures: their plain pictures, 2024 where needed, and nothing else; then SAVE the first part of their records (`build` {} for now) and hold it to the rules with
 `python -X utf8 -P -E tools/support_reading.py --out FOLDER --check FOLDER/read/A-001.json --first`; only then the three build's pictures, and add `build`. At the end run the check without `--first`
 and mend what it names by looking again, not by bending the numbers. Open only pictures named to you; open no `.json` but your own.
 Answer at the end in one line of at most 15 words: the batch, how many pictures, how many unreadable. What you trust least belongs in the records' notes.
