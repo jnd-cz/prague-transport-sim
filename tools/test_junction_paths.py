@@ -242,6 +242,26 @@ class Mouths(unittest.TestCase):
         got, n = jp.read_closed({"junctions": [doc]}, self.P, {(1, 1): [0]}, {(1, -1): [0]})
         self.assertEqual((got, n["ways closed to the reader under road works or temporary marking, not taken"]), ({}, 1))
 
+    def test_a_lane_of_a_road_no_car_may_drive_is_that_road_s(self):
+        # (the street's line runs in its lane out, the lane in lies on a car park's aisle beside it)
+        P, ways = {1: line((-1.5, -60), (-1.5, -1)), 2: line((1.7, -60), (1.7, -1))}, {(1, 1), (1, -1)}
+        doc = read_junction(["left"])
+        got = jp.read_mouths({"junctions": [doc]}, P, ways)[(1, 1)]
+        self.assertEqual(([x[1] for x in got["lanes"]], got["beside"]), (["both"], 1))
+        # (all that was seen is the aisle's: nothing of the street's is known)
+        doc["arms"]["A"]["strips"][0][4] = "guess"
+        self.assertEqual(jp.read_mouths({"junctions": [doc]}, P, ways), {})
+        # (one roadway the map draws twice)
+        got = jp.read_mouths({"junctions": [read_junction(["left"])]}, {1: line((0, -60), (0, -1)), 2: P[2]}, ways)[(1, 1)]
+        self.assertEqual((len(got["lanes"]), got["beside"]), (2, 0))
+
+    def test_the_division_s_way_in_has_the_map_s_ways(self):
+        mm = lambda *p: np.round(np.diff(np.array(p, float) * 1000, axis=0, prepend=[[0, 0]])).astype(int).ravel().tolist()  # noqa: E731
+        doc = {"junctions": [read_junction([])]}
+        for oneway, car, want in ((0, 1, {(1, 1): ["both"]}), (-1, 1, {(1, 1): ["out"]}), (1, 1, {}), (0, 0, {})):
+            E = {"xy": [mm((90, 90), (99, 99)), mm((1, -60), (1, -1))], "car": [0, car], "psv": [0, 1], "oneway": [0, oneway]}
+            self.assertEqual({k: [x[1] for x in v["lanes"]] for k, v in jp.street_ends(doc, E).items()}, want)
+
     def test_the_network_s_tracks_not_the_reader_s(self):
         doc = {"junctions": [read_junction(["left", "right"])]}
         n = jp.tracks_at(doc, {5: line((1.5, -60), (1.5, 10)), 6: line((3.1, -60), (3.1, 10)), 8: line((30, -60), (30, 10))})

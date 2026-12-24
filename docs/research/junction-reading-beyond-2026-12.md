@@ -25,7 +25,7 @@ Junctions of the published lanes, over 15 m from a timetabled route's track, on 
 | lanes, of them a guess | 7,646, 2,262 |
 | arms with every lane seen / some / every one a guess | 2,321 / 231 / 1,179 |
 | arms unreadable or taken back / under road works / without a car lane | 111 / 85 / 3 |
-| street ends handed over by `read_mouths` with OSM's ways | 2,565, of them 2,363 with no lane left out as a guess |
+| street ends handed over by `read_mouths` with OSM's ways | 2,562, of them 2,363 with no lane left out as a guess |
 | arms cars come in by, with a left turn, with a lane of its own for it | 3,403, 2,221, 267 |
 | the published build's paths: right / not judged / something wrong | 4,713 / 410 / 2,877 (36 %) |
 
@@ -49,8 +49,8 @@ those arms were read again on two flights, 300 after. The same second reading is
 | stop line there | 121 of 122 | 361 of 364 |
 | path of the build right | 304 of 329 | 676 of 722 |
 
-One model twice on one picture: agreement, not proof. In all 131 runs every first part was saved before the build was opened, by the readers' tool calls. An independent check like the
-tram set's was not done.
+One model twice on one picture: agreement, not proof. In all 131 runs every first part was saved before the build was opened, by the readers' tool calls. An independent check has been done since
+([on the PR](https://github.com/jnd-cz/prague-transport-sim/pull/1524)): fit for a build on a set of places, on the conditions met below.
 
 ## What to know when using it
 
@@ -58,9 +58,36 @@ tram set's was not done.
   OSM's `oneway` stands, as on the tram junctions.
 - **Readings taken back to agree with the build.** In 2201 to 2390 readers withdrew guesses because the build has the street one-way, not for anything in the picture (35 of the first 402
   junctions have something withdrawn). From 2391 on their task said that this is no reason: 22 of 720. Withdrawn arms and ways are built from nowhere; the first reading is in the pack.
-- **Road works.** 99 arms at 50 junctions are marked `works` and hand nothing over, 2 of them by hand (works.json) as neither the field nor the words named them.
+- **Road works.** 100 arms at 51 junctions are marked `works` and hand nothing over, 3 of them by hand (works.json) as neither the field nor the words named them.
 - **The street beside.** A lane of the neighbouring street that runs the same way as this one is still handed over (2007 D).
 - **An overlooked mark.** Of three records I held to their pictures (2769, 2806, 2975), eight of nine arms stand; at 2975 C the reader missed a painted triangle 21 m out.
+
+## Handing the lanes to the streets
+
+`junction_paths.street_ends(reading, edges)` is the one way to the street division (#556), for both sets: OSM's ways, no lane that was a guess, nothing from an arm under works. Now 3,186 street ends of the
+tram set and 2,562 of this one.
+
+**A lane of a road beside is left out.** At 2030 C the only lane seen is the aisle of a car park, 12 m from the street whose end it was handed to. The roads' file has that aisle closed to cars, so its line
+was not asked for. A lane that lies on the line of such a road (a busway, a car park's aisle), 2 m or more from the street's own line, is now that road's. Counted on both sets: lanes left out at 132 and 12 street
+ends, 75 of the lanes bus lanes, mostly of a busway that is an edge of its own; with nothing else seen the end is not handed over (2030 C, 2079 A; tram set 1007 B, a car park's aisle again, and 28 F, 73 A, 92 A, tracks).
+
+### Lanes shut by works
+
+2490 B's strip of worn concrete, read as a bus stop's bay, is a lane shut by beacons. **A rule can list such strips, not decide.** The list (`junction_reading.py --shut`): a strip 2.5 m wide or more
+that the reader took for no lane by guess, beside a lane in that was seen. It named 30 arms of both sets; the 24 that hand lanes over were looked at on both flights:
+
+| | arms |
+|---|---|
+| a lane shut by works in April, open in August | 3: 2490 B, 23 A, 420 A |
+| repainted since, two lanes in where April has one wide surface | 1: 508 A, left as it was read |
+| a bus stop's bay, hatching, parking, a roundabout's middle, the flare of a corner | 20 |
+
+Painted strips as wide are not listed: this set's 52 on the kerb side of a lane in were looked at on April's picture and none is a shut lane. The tram set's 29, and those on a lane's left, were not looked at. One more arm, 311 B, came out of the notes (a fence over half the street). The four under works are marked in works.json
+beside their set's plan ([2490 B, 23 A, 420 A and 508 A, April left, August right](../reviews/1505-shut-lanes.jpg)). The list still names the other 27: it is to look at, and nothing is built from it.
+
+**The summer flight is the newer one.** It was flown on 12-13 August 2026, not in June 2024 as its service says and as the readers of both sets were told
+([data](prague-geodata-2026-12.md)). The lanes stay April's, but where a note says that the summer has other paint, August's is what lies there now: the notes of 157 junctions speak of a second flight or of older paint, many only for what a shadow or a roof hid.
+The arms under works in April (127 and 100) are worth reading again on August's picture.
 
 ## The files
 

@@ -188,6 +188,31 @@ class Files(unittest.TestCase):
             j = jr.gather(["A"], d, os.path.join(d, "raw", "readings.json.gz"), quiet)["junctions"][0]
         self.assertEqual((j["why"], sorted(k for k, a in j["arms"].items() if a.get("works"))), (why, ["A"]))
 
+    def test_an_arm_marked_by_hand_is_under_works(self):
+        quiet = lambda *_: None  # noqa: E731
+        with tempfile.TemporaryDirectory() as d:
+            jr.save(os.path.join(d, "plan.json"), {"lanes": "x", "junctions": [{"n": 3, "id": "0,0", "node": 5}]})
+            jr.save(os.path.join(d, "0003.json"), LEG)
+            jr.save(os.path.join(d, "read", "A-001.json"), {"reader": "A", "junctions": [RECORD]})
+            jr.save(os.path.join(d, "works.json"), {"3": {"A": "part", "B": "lasting"}})
+            raw = os.path.join(d, "raw", "r.json.gz")
+            j = jr.gather(["A"], d, raw, quiet)["junctions"][0]
+            jr.pack(d, raw, quiet)
+            jr.unpack(os.path.join(d, "back"), raw, quiet)
+            self.assertTrue(os.path.exists(os.path.join(d, "back", "works.json")))
+        self.assertEqual([k for k, a in j["arms"].items() if a.get("works")], ["A"])
+
+    def test_a_strip_a_lane_wide_beside_a_lane_in_is_listed(self):
+        def listed(*strips, **more):
+            return jr.shut_perhaps({"junctions": [{"id": "0,0", "arms": {"A": {"strips": [list(s) for s in strips], **more}}}]})
+        lane, bay = ("drive", "in", 0.0, 3.2, "paint", ""), ("shoulder", "-", 3.2, 6.8, "guess", "")
+        self.assertEqual(listed(lane, bay), [("0,0", "A", 3.6)])
+        self.assertEqual(listed(("shoulder", "-", -3.0, 0.0, "guess", ""), lane), [("0,0", "A", 3.0)])
+        self.assertEqual(listed(lane, bay, works=1), [])
+        self.assertEqual(listed(lane, (*bay[:4], "paint", "")), [])                                # (hatching, a stop's box)
+        self.assertEqual(listed(lane, ("shoulder", "-", 3.2, 5.0, "guess", "")), [])
+        self.assertEqual(listed(("drive", "out", 0.0, 3.2, "paint", ""), bay), [])
+
     def test_the_arms_a_record_has_under_works(self):
         arms = set(RECORD["arms"])
         note = lambda text: changed(arms={**RECORD["arms"], "A": {**RECORD["arms"]["A"], "note": text}})  # noqa: E731
@@ -198,7 +223,7 @@ class Files(unittest.TestCase):
                         (changed(note="temporary orange markings at the time of the photo"), arms),
                         (note("the left lane's arrow is crossed out in yellow"), {"A"}),
                         (note("yellow zigzag of a stop; an orange car waits; a yellow keep-clear box"), set()),
-                        (note("yellow lines of works in the summer flight"), set()),           # (over by the newer one)
+                        (note("yellow lines of works in the summer flight"), set()),           # (the lanes are the April flight's)
                         (note("yellow works arrows of the summer flight are gone in the newer one"), set()),
                         (note("the lanes are the summer flight's, works stand there in the leaf-off one"), {"A"}),
                         (changed(why="road works at A", works=["B"]), {"B"}),                  # (the field goes before the words)

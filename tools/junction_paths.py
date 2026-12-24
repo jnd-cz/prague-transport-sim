@@ -48,6 +48,7 @@ NEAR = 15.0        # m from a junction's hull to a route's track
 ROADISH, WALK = 1, 2
 OBSTACLES = ("middle over a sidewalk", "middle over an island or green", "side over a sidewalk", "side over an island or green",
              "over a stop's platform")
+BESIDE = 2.0       # m from a street's line to the line of a road beside it that is not the same roadway drawn twice
 GRID = 0.5         # m: the street surface's cells, on which a way round is looked for
 WANT = 1.6         # m from a kerb a way round keeps where there is room (half a car and 0.7 m)
 KEEP = 1.15        # m from a kerb below which its smoothing pushes it off
@@ -235,8 +236,24 @@ def with_one_way(mine, w, side, tracks):
     return kept, len(against)
 
 
+def street_ends(reading, E):
+    """What the street division takes of the junctions' readings (#556, #1505), and the one way to it: `read_mouths` of `reading`
+    (`city_lanes.junctions_read`) with the ways OSM has, not a built division's. E: the edges of city.roads.json."""
+    import city_lanes as cl
+    P = {e: cl.points(E["xy"][e]) for e in range(len(E["xy"])) if E["car"][e] or E["psv"][e]}
+    return read_mouths(reading, P, {(e, d) for e in P for d in (1, -1) if E["car"][e] and (not E["oneway"][e] or E["oneway"][e] == d)})
+
+
+def of_a_road_beside(lane, street, others):
+    """Whether a lane read at an arm is another road's than the street's: it lies on the line of a road no car may drive, a busway or the
+    aisle of a car park (`others`: where their lines cross the ruler), and that line lies BESIDE m from the street's own (`street`), so
+    the map does not merely draw one roadway twice. lane: its two edges on the ruler."""
+    mid, half = (lane[0] + lane[1]) / 2, (lane[1] - lane[0]) / 2
+    return any(abs(x - mid) < min(half, *(abs(s - mid) for s in street)) and min(abs(x - s) for s in street) >= BESIDE for x in others)
+
+
 def read_mouths(doc, P, ways=None):
-    """{(edge, direction in): {"id", "set", "arm", "q", "at", "lanes", "guessed", "against"}} for the street division (#556, #1505): the lanes read across a
+    """{(edge, direction in): {"id", "set", "arm", "q", "at", "lanes", "guessed", "against", "beside"}} for the street division (#556, #1505): the lanes read across a
     street's last metres before its junction, only where one edge alone lies under the arm's ruler and under no other
     arm's, or a street's two carriageways, one driven in and one out (each has its own way's lanes). direction: 1 where the edge's line runs into the junction. at: the ruler's 0, SET_BACK m outside the junction's
     mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
@@ -245,13 +262,15 @@ def read_mouths(doc, P, ways=None):
     network's tracks run in is `rails` whatever was read. A car lane that is the street's only one goes `both` ways where `ways` has
     both: a picture shows which way the cars in it stood, not whether others come against them (as in the division, #1497). On a street
     one-way by `ways` the lanes read against it are left out (`with_one_way`), `against` of them. An arm read under road works or temporary
-    marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay. set: which of the sets of
+    marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay. With `ways` a lane of a road beside
+    the street that no car may drive is left out too (`of_a_road_beside`), `beside` of them. set: which of the sets of
     `city_lanes.junctions_read` the junction is of. Of two junctions that read one end (a short street between them), the one it ends nearest.
     P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
     asked = ways is not None
     ways = {(e, d) for e in P for d in (1, -1)} if ways is None else set(ways)
     streets, out, held = edge_lines(P, {e for e, _ in ways}), {}, {}
+    closed = edge_lines(P, set(P) - {e for e, _ in ways})
     for j in doc["junctions"]:
         at = {}
         for a, f in j["frames"].items():
@@ -269,6 +288,9 @@ def read_mouths(doc, P, ways=None):
             r, o = np.array([way[1], -way[0]]), np.asarray(f["o"], float) - way * SET_BACK
             lanes = [(s[2], s[3], ["rails" if on_rails(s, j["arms"][a]) else s[0], s[1], tuple(np.round(o + r * (s[2] + s[3]) / 2, 2).tolist()),
                                    round(s[3] - s[2], 2), s[4], s[5]]) for s in strips if s[0] in DRIVEN or s[0] == "cycle"]
+            others = [s for s, _, _ in under(f, closed)] if asked and closed[0] else []
+            own = [x for x in lanes if not (others and x[2][0] != "cycle" and of_a_road_beside(x[:2], [s for s, _, _ in got], others))]
+            beside, lanes = len(lanes) - len(own), own
             for v, w in zip(got, ways_of):
                 mine, against = [x for x in lanes if x[2][1] in w] if two else lanes, 0
                 if asked and not two and len(w) == 1:
@@ -285,7 +307,7 @@ def read_mouths(doc, P, ways=None):
                 if any(x[0] in DRIVEN for x in seen) and far < held.get(v[1:], math.inf):
                     held[v[1:]] = far
                     out[v[1:]] = {"id": j["id"], "set": j.get("set"), "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
-                                  "lanes": seen, "guessed": len(mine) - len(seen), "against": against}
+                                  "lanes": seen, "guessed": len(mine) - len(seen), "against": against, "beside": beside}
     return out
 
 

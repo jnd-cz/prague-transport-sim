@@ -178,7 +178,7 @@ SOURCES = {
     "junctions-read": Source("the lanes, arrows, stop lines and ways of the junctions at the tram's tracks and on the main and bus streets by them, "
                              "read from IPR Praha's leaf-off orthophoto (tools/junction_reading.py, tools/junction_corridors.py)",
                              "junction-reading", f"Junctions read (orthophoto): {IPR}",
-                             "flown 7 and 8 April 2026, 7 cm a pixel, and summer 2024 where shade hid it; read 2026-12-24", "capture"),
+                             "flown 7 and 8 April 2026, 7 cm a pixel, and 12-13 August 2026 where shade hid it; read 2026-12-24", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),

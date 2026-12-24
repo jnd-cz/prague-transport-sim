@@ -14,8 +14,8 @@ the north. The photo was taken in April, cars drive on the right. A junction `N`
 - `plain`: the photo with the arms' names (cyan `A`, `B`, ..., clockwise from the north). Across each arm lies a cyan RULER, a metre a
   tick, numbers each 5 m. **Its numbers grow to the right of a driver who comes IN by that arm**, so the incoming lanes
   are on its higher side and the outgoing ones on its lower side. At its high end a scale of 10 m runs into the junction: how far on something lies.
-  Where shade is wide it is drawn brightened (bluish, grainy). `.summer` is another flight (2024, trees in leaf, older paint: use it only for what
-  shade or a car hides), `.part-K` a closer view of a part of a large junction.
+  Where shade is wide it is drawn brightened (bluish, grainy). `.summer` is another flight (August 2026, trees in leaf, newer paint: use it for what
+  shade or a car hides, and say so where it shows other lanes than April's), `.part-K` a closer view of a part of a large junction.
 - `.arms-K`: each arm closer, TURNED so that its cars come in upwards, the same ruler across it, the junction above it. Up its right side: how
   many metres further in than the ruler (minus: further out). **Read the strips, the arrows, the stop line and the zebra here**; the whole picture says what leads where.
 - `build`: what the build has, over the same photo: the car paths, each with its number and an arrow head at its end; thin green the survey's kerbs, islands
@@ -121,8 +121,8 @@ the surface is seen over its last 25 m), and for every other arm whether the way
 Asked of the arms whose lanes the first reading only guessed or did not see. The reader has the vocabulary of "arms, by name" above and
 these lines, no first answer, no picture of the build and no word that there was a first reading.
 
-`arms/NNNNX.jpg` shows arm X of junction NNNN TURNED so that its cars come IN upwards, twice: LEFT the leaf-off flight (April 2026, the newer paint), RIGHT the
-summer flight (June 2024: trees in leaf, other cars, another shade, roofs that lean another way), the same ruler across both. A wide arm has two files, `.leafoff` and `.summer`. The ruler's metres grow to the
+`arms/NNNNX.jpg` shows arm X of junction NNNN TURNED so that its cars come IN upwards, twice: LEFT the leaf-off flight (April 2026), RIGHT the
+summer flight (August 2026, the newer paint: trees in leaf, other cars, another shade, roofs that lean another way), the same ruler across both. A wide arm has two files, `.leafoff` and `.summer`. The ruler's metres grow to the
 driver's right, so on a two-way street the way in lies on its higher side; up the right edge the metres further in (+) or out (-). Shade is brightened (bluish, grainy). Where it is not clear what lies around the arm,
 `NNNN.jpg` is the whole junction, north up, its arms named.
 

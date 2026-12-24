@@ -15,6 +15,7 @@ import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import junction_corridors as jc  # noqa: E402
+import junction_reading as jr  # noqa: E402
 
 
 def service(name, start, end, wednesday="1"):
@@ -65,7 +66,7 @@ class Works(unittest.TestCase):
             if doc is not None:
                 with open(path, "w", encoding="utf-8") as f:
                     json.dump(doc, f)
-            return jc.works_of(path, {"junctions": [{"n": 2001}]})
+            return jr.works_of(path, {"junctions": [{"n": 2001}]})
 
     def test_the_list_is_held_to_the_plan_and_the_words(self):
         self.assertEqual(self.read(None), {})
