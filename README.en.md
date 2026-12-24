@@ -251,6 +251,8 @@ tram, dark glass is the game.
 - Other trams run ahead on the same track (they stop at stops and red signals: keep your distance) and
   oncoming on the opposite track; each carries a line that really serves that stop and turns off (fades
   out) after the last stop it shares with your line.
+- From the first Sunday of Advent to 6 January a few of the city's timetable trams wear strings of lights,
+  like the real Christmas trams; the day decides which (the same for every player).
 - Cars drive in the lanes beside the tracks, following the real road geometry and one-way streets, and on
   the surrounding road network, continuing across junctions. They give way at junctions, keep their
   distance, queue behind trams on shared track and stop for walkers; trams stop behind cars on their track.

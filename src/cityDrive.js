@@ -76,6 +76,7 @@ import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
+import { christmasSeason } from './season.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
@@ -1470,5 +1471,14 @@ function dayFleet(ctx, ours = null) {
 function timetableTrams(ctx, graph, ride, world, length, mine = null, opts = {}) {
   const fleet = dayFleet(ctx), ids = new Set(mine ? mine.vehicles.map((v) => v.trips[0]) : []);
   const skip = new Set(fleet.vehicles.filter((v) => ids.has(v.trips[0].id)));
-  return new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length, { ...opts, skip });
+  const trams = new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length, { ...opts, skip });
+  // (from the first Sunday of Advent to 6 January a few of the day's trams wear strings of lights, #1547: their module
+  // is fetched on such a day alone, and only draws)
+  if (christmasSeason(ctx.day.date)) {
+    import('./christmasTram.js').then((m) => {
+      trams.wear(m.festive(fleet.vehicles.filter((v) => !skip.has(v)), ctx.day.date));
+      console.log(`free ride: Christmas trams of ${ctx.day.date}: ${trams.festive.runs.join(', ')} (#1547)`);
+    }).catch((e) => console.warn('free ride: no Christmas trams:', e));
+  }
+  return trams;
 }

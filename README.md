@@ -242,6 +242,8 @@ tmavé sklo je hra.
 - Na stejné koleji jedou před vámi další tramvaje (staví na zastávkách a před červenou: držte odstup) a po
   protější koleji tramvaje v protisměru; každá nese linku, která na té zastávce opravdu staví, a za poslední
   zastávkou společnou s vaší linkou odbočí (zmizí).
+- Od první adventní neděle do Tří králů nosí ve městě několik tramvají jízdního řádu světelné řetězy, jako
+  skutečné vánoční tramvaje; které to jsou, určuje den (stejné pro všechny hráče).
 - Auta jezdí v pruzích podél kolejí po skutečném tvaru silnic a v jednosměrkách i po okolní silniční síti, přes
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.

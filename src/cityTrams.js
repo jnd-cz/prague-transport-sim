@@ -143,6 +143,7 @@ export class CityTrams {
     Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire });
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
+    this.festive = null;     // the season's decorated trams (wear, #1547), or none
     this.looked = -Infinity;
     this.count = 0;          // vehicles on the way at the last look
     this.t = null;           // the clock at the last step
@@ -832,12 +833,20 @@ export class CityTrams {
     model = makeT3({ line: v.line, cars, vehicle: this.vehicle, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null, dealt });
     model.userData.vehicle = v;
     model.userData.dealt = dealt;
+    if (this.festive?.has(v)) this.festive.dress(model); // (a Christmas tram of the season's days, #1547: drawn only)
     // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
     // world it stands in does not move)
     const update = model.updateMatrixWorld;
     model.updateMatrixWorld = function () { if (this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
     this.models.set(v, model);
     return model;
+  }
+
+  // The season's decorated trams (#1547): `festive` is src/christmasTram.js festive(), given once its module has
+  // loaded; the models made before then are dressed here, and moved so that the new parts get their places.
+  wear(festive) {
+    this.festive = festive;
+    for (const [v, model] of this.models) if (festive.has(v)) { festive.dress(model); model.userData.moved = true; }
   }
 
   // The way a tram drives move `w.move` on (#1272): the move's own, or, where its front is less than its length, GAP and
