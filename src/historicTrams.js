@@ -161,7 +161,7 @@ function roofSign(k, c) {
     return;
   }
   s.paint(C.black).box([0, y - 0.18, z - 0.19], [0.26, 0.08, 0.16]).turned([0, y, z - 0.3], [0, 0, 1], [[0.13, 0], [0.19, 0.12], [0.19, 0.22]], 14, 2);
-  s.paint(c.sign === 'disc' ? C.black : C.chrome).ring([0, y, z - 0.08], [0, 0, 1], 0.19, c.sign === 'disc' ? 0.125 : 0.155, 14);
+  s.paint(c.sign === 'number' ? C.chrome : C.black).ring([0, y, z - 0.08], [0, 0, 1], 0.19, c.sign === 'disc' ? 0.125 : 0.155, 14);
   if (c.sign === 'number') {
     s.paint(C.black).disc([0, y, z - 0.082], [0, 0, 1], 0.157, 14);
     k.mark('box', wall([0.11, z - 0.08], [-0.11, z - 0.08]), 0, 0.22, y - 0.11, y + 0.11, 0.004);
