@@ -8,8 +8,32 @@ The photos stay with the maintainer. No pixel of one is in the repository, `raw/
 colour, their lettering in a general serif face and the plain shield where the city's arms are were drawn anew. Christmas
 garlands, banners, flags and event plates on the photos are not the cars' and are left out.
 
-**No source read gives a figure measured on one of these five cars.** The data sheets are of cars of the same series, or
-of the next one. Each value below says whose it is.
+**No source read gives a figure measured on one of these five cars.** The works' type drawings of their series do (below).
+Each value says whose it is.
+
+## The type drawings
+
+The Technical Museum in Brno has 1,027 drawings of Prague's trams online as large scans, from the works and from the Electric
+Company ([Výkresy MHD](https://sbirkytmb.museion.cz/?kolekce=150533260), read on 2026-12-24). They carry the museum's
+watermark, and reproducing them needs its consent. So none is kept here: only figures written on them are used.
+
+| Drawing | Shows | Figures read on it, mm |
+|---|---|---|
+| [24360a], Ringhoffer, 1:10 | the series of 349 as built in 1915: side, section, plan, end | 10,800 over the couplers, body 9,600, width 2,130, height 3,262, **wheelbase 3,600**, clerestory 1,160 wide under a roof of 1,490 |
+| [866], Electric Company, June 1915 | outline sketches "348–358" | wheelbase 3,600, height 3,270 |
+| [39695], Ringhoffer, 10 June 1928, 1:10 | the series of 2272 | 10,820, body 9,620, wheelbase 3,100, width 2,130, height 3,305.5, the same clerestory; the box with the line's number stands at the side of the roof |
+| [74116], Ringhoffer-Tatra, 1:50 | trailers 1420–1480, the batch after 1419's | 11,610, body 10,410, wheelbase 3,650, width 2,130, height 2,935, end wall 1,540 wide, windows 1,150, mass 6,950 kg |
+| [1124], Electric Company, March 1922, 1:10 | "359–418", the series of 412 as built | 10,800, body 9,600 |
+| [977], Electric Company, January 1918, 1:10 | trailers 623–692 and, added in red, 708–767: the series of 723 | 7,990, body 6,990, wheelbase 2,500, axle 300 high (a wheel of 600) |
+| [1395], Electric Company, 20 November 1929 | every motor car of the time with its main dimensions | 348–358, 359–498 and 2001–2050 with 3,600; from 359 on with the note "the wheelbase is being reduced to 3100" |
+
+[24360a]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=147844016
+[866]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=147844049
+[39695]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=148049954
+[74116]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=150193158
+[1124]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=147842985
+[977]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=150178558
+[1395]: https://sbirkytmb.museion.cz/?kolekce=150533260&id=150216764
 
 ## Dimensions the models use
 
@@ -17,32 +41,29 @@ Metres, heights over the rail. `tools/test_historic_trams.py` holds the module's
 
 | Key | Value | Whose figure | Source |
 |---|---|---|---|
-| `349.length` | `10.82` | over the couplers, Olomouc 205 (ex-Prague 430, 1923); a playing card of its sister 351 says 10.8 | [205], [351] |
-| `349.body` | `9.62` | Prague 2051 (1927); 205 has 9.60, a page on 351 says 10.00 without telling how measured | [2051], [205], [351] |
-| `349.width` | `2.13` | 205 | [205] |
-| `349.height` | `3.262` | the cars of 1905–09; 205 has 3.260 | [KE], [205] |
-| `349.wheelbase` | `3.1` | **read from the photo**, against 3.6 for the cars of 1905–09 and for 205 (below) | photo of 2026-12-19 |
+| `349.length` | `10.8` | its own series as built; the list of 1929 has 10.65 | [24360a], [1395] |
+| `349.body` | `9.6` | its own series as built | [24360a] |
+| `349.width` | `2.13` | its own series | [24360a] |
+| `349.height` | `3.262` | its own series | [24360a] |
+| `349.wheelbase` | `3.1` | **read from the photo**: built with 3.6, shortened since (below) | photo of 2026-12-19, [24360a] |
 | `349.wheel` | `0.865` | 205, a diameter | [205] |
-| `2272.length` | `10.82` | 2238 and 2051 of its own series 2051–2317 | [2238], [2051] |
-| `2272.body` | `9.62` | 2051 | [2051] |
-| `2272.width` | `2.13` | 2238 and 2051 | [2238], [2051] |
-| `2272.height` | `3.305` | 2238; 2051 has 3.300 | [2238], [2051] |
-| `2272.wheelbase` | `3.1` | 2238 and 2051 | [2238], [2051] |
+| `2272.length` | `10.82` | its own series | [39695], [2238] |
+| `2272.body` | `9.62` | its own series | [39695], [2051] |
+| `2272.width` | `2.13` | its own series | [39695], [2238] |
+| `2272.height` | `3.305` | its own series, 3.3055 | [39695], [2238] |
+| `2272.wheelbase` | `3.1` | its own series | [39695], [2238] |
 | `2272.wheel` | `0.865` | 2238 and 2051 | [2238], [2051] |
-| `1419.length` | `11.61` | over the couplers, 1404 of the same batch of 1933 | [1404] |
-| `1419.body` | `10.41` | 1404 | [1404] |
-| `1419.width` | `2.13` | 1404 and the series 1301–1580 | [1404], [Krasin] |
-| `1419.height` | `2.935` | 1404 and the series | [1404], [Krasin] |
-| `1419.wheelbase` | `3.65` | 1404 | [1404] |
+| `1419.length` | `11.61` | over the couplers, the next batch and 1404 of its own | [74116], [1404] |
+| `1419.body` | `10.41` | the same | [74116], [1404] |
+| `1419.width` | `2.13` | the same | [74116], [1404] |
+| `1419.height` | `2.935` | the same | [74116], [1404] |
+| `1419.wheelbase` | `3.65` | the same | [74116], [1404] |
 | `1419.wheel` | `0.58` | 1404 | [1404] |
 
 [205]: https://expozicemhd.cz/exponaty/tramvaje/olomouc-elektricky-motorovy-vuz-c-205/
 [2051]: https://expozicemhd.cz/exponaty/tramvaje/praha-elektricky-motorovy-vuz-c-2051/
 [2238]: https://dpmo.cz/dpmo/historie/historicka-vozidla/o-tramvaji-c-223/
 [1404]: https://expozicemhd.cz/exponaty/tramvaje/praha-vlecny-vuz-c-1404/
-[Krasin]: https://cs.wikipedia.org/wiki/Krasin_(tramvaj)
-[KE]: https://imhd.sk/ke/vehicle-type-description/654/Ringhoffer-1-39
-[351]: https://tramtravels.com/tram/prague-railcar-351
 
 ### What was measured on the photos
 
@@ -57,13 +78,13 @@ published figures check it:
 | 349 | body 9.62 | **wheelbase 3.1–3.2 m**, roof 3.23 m at the clerestory's edge | 3.6 (1905–09 and 1923 cars), height 3.26 |
 
 - **349's wheelbase.** On the photo it is a third of the length over the dashes, as 2272's is. With 3.6 m between the axles
-  the body would be 11 m long. The published 3.6 m is of other cars, and some of those were shortened to 3.1 m later
-  ([KE]). 349 was a snow plough from 1963 until its return to its passenger form, and transphoto.org gives a new body
-  around 1924–27, marked uncertain. The model follows the photo.
+  the body would be 11 m long. The series was built with 3.6 m ([24360a]), and Prague shortened its cars of 3.6 m to 3.1 m: the
+  list of 1929 says so of 359 to 498 and 2001 to 2050 ([1395]), though not yet of 348 to 358. No source read says when 349 was.
+  The model follows the photo.
 - **The coupled pair.** On the photo of 2026-12-06 the bodies of 2272 and 1419 stand 0.9 m apart. The published lengths
   over the couplers would leave 1.2 m. Coupled Prague heads lie side by side, so the model lets them overlap by 0.3 m.
   Where the drawbars turn (0.75 m behind the coupler's face) is an estimate.
-- Read off the photos alone: windows, doors, posts, the platforms' outline, the livery's bands, the running gear's
+- 1419's windows, corners and end wall are the drawing's ([74116]). Read off the photos alone: the motor cars' windows, doors, posts, the platforms' outline, the livery's bands, the running gear's
   parts, the collector (arms of about 1.4 and 1.95 m).
 
 ## The cars
@@ -84,10 +105,8 @@ its number, which also gives the works numbers and motors).
 | History | plough 4022, 4212 from 1963, line 91 since 1993 | plough 4037, 4225 after 1965, back since 2000 | withdrawn 1973, back since 2009 | museum since 1997 | museum since 2002 |
 
 **412 and 723 are studied, not modelled.** After hitting a locomotive in 1944, 412 got a body like the 2000 series
-([DPP's museum](https://muzeum.dpp.cz/cz/historicky-provoz/historicka-linka-41)). Its wheelbase is not published: 3.6 and
-3.1 m are both possible. For 723 the length over the couplers, the wheelbase and the wheels were not found (body 6.99 ×
-2.10 × 3.00 m for the series, [cs.wiki](https://cs.wikipedia.org/wiki/Vlečné_vozy_Ringhoffer_série_596–615,_623–692,_708–767_(Praha))).
-The trailer 1207 of another series is not a stand-in.
+([DPP's museum](https://muzeum.dpp.cz/cz/historicky-provoz/historicka-linka-41)). Its wheelbase was 3.6 m as built and was to be
+shortened to 3.1 m ([1124], [1395]). For 723 every main dimension is on its series' drawing ([977]), so both can be built. The trailer 1207 of another series is not a stand-in.
 
 **Livery.** Red dashes and panels on black, lined in gold, off-white posts, doors and window band, a cream-yellow lower
 band with "ELEKTRICKÉ DRÁHY (KRÁL.) HLAV. MĚSTA PRAHY." on the motor cars, a white roof, black running gear. 349 has brown
@@ -139,7 +158,7 @@ cars and are bogie cars: types for the other trams' models, not for this module.
   What the flanges take up shows as the pose's angle of attack.
 - **Coupled.** `hangUnits` hangs each car on the drawbars of the one ahead, as `src/consist.js` does for two T3s, for cars
   that are not alike. Through the five tightest curves of the city's graph (19.3 to 19.8 m of
-  radius) the bodies of 2272 and 1419 stay 0.54 m apart at least, and a drawbar turns up to 46° against its car as the
+  radius) the bodies of 2272 and 1419 stay 0.55 m apart at least, and a drawbar turns up to 46° against its car as the
   pair enters or leaves a curve.
 - **By night** the saloon's windows and the signs light up. The game has no night: only the tool's sheets and
   `?historic=night` show it.

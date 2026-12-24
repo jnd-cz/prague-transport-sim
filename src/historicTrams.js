@@ -20,9 +20,9 @@ const C = { red: 0xb51d20, white: 0xe9e6da, yellow: 0xe9d773, gold: 0xe0a93a, wo
 // ---- the cars. `length`: over the couplers; `body`: over the dashes (the trailer's end walls); heights over the rail.
 // The outlines are half an end's, [x, z] from the saloon's corner round to the middle of the dash.
 const MOTOR = { kind: 'motor', length: 10.82, body: 9.62, width: 2.13, wheelbase: 3.1, wheel: 0.865, floor: 0.77, eave: 2.67,
-  corner: 2.90, bumper: [0.65, 0.76], dash: 0.77, clerestory: { x: 0.62, z: 2.90, foot: 2.9 } };
+  corner: 2.90, bumper: [0.65, 0.76], dash: 0.77, clerestory: { x: 0.58, z: 2.90, foot: 2.9 } };
 export const CARS = {
-  349: { ...MOTOR, number: '349', year: 1915, height: 3.262, sill: 1.80, sillFoot: 1.73, top: 2.62, red: 1.22, skirt: 0.91,
+  349: { ...MOTOR, number: '349', year: 1915, length: 10.8, body: 9.6, height: 3.262, sill: 1.80, sillFoot: 1.73, top: 2.62, red: 1.22, skirt: 0.91,
     // (the windows of a side, z from its middle; the narrow ones by the doors)
     windows: [[-2.74, -2.18], [-2.05, -0.77], [-0.64, 0.64], [0.77, 2.05], [2.18, 2.74]], panels: [-1.12, 1.12], frame: C.wood, rise: 0.07,
     door: { to: 3.66, leaves: 1 }, facets: [[1.065, 2.90], [1.05, 3.66], [1.0, 4.42], [0.62, 4.76]], lamp: 'brass', sign: 'disc',
@@ -32,8 +32,8 @@ export const CARS = {
     door: { to: 4.05, leaves: 2 }, facets: [[1.065, 2.90], [1.05, 4.05], [1.0, 4.47], [0.62, 4.77]], lamp: 'chrome', sign: 'box',
     text: 'ELEKTRICKÉ DRÁHY HLAV. MĚSTA PRAHY.' },
   1419: { kind: 'trailer', number: '1419', year: 1933, length: 11.61, body: 10.41, width: 2.13, height: 2.935, wheelbase: 3.65, wheel: 0.58, floor: 0.39,
-    eave: 2.50, corner: 3.87, sill: 1.485, sillFoot: 1.40, top: 2.39, red: 0.83, yellow: 0.74, skirt: 0.33, low: 0.16, arch: 0.49, doors: 1.057,
-    windows: [[1.281, 2.44], [2.62, 3.786]], facets: [[1.065, 3.87], [0.83, 5.205]] },
+    eave: 2.50, corner: 3.879, sill: 1.485, sillFoot: 1.40, top: 2.39, red: 0.83, yellow: 0.74, skirt: 0.33, low: 0.16, arch: 0.49, doors: 1.04,
+    windows: [[1.302, 2.452], [2.636, 3.786]], facets: [[1.065, 3.879], [0.77, 5.205]] },
 };
 export const IDS = Object.keys(CARS);
 // coupled, the two Prague heads lie side by side: 0.9 m between the bodies of 2272 and 1419 on the photo of 2026-12-06
@@ -178,8 +178,8 @@ function motorEnd(k, c) {
   for (const x of [-0.62, 0.62]) s.box([x, 0.16, z], [0.04, 0.035, 0.3]);
   // the sign on the roof: a round lamp (349) or a box with the line's number on two sides (2272)
   if (c.sign === 'disc') {
-    const y = 3.05, x = -0.15;
-    s.paint(C.white).box([x, y - 0.21, z - 0.18], [0.36, 0.07, 0.22]); s.paint(C.black).turned([x, y, z - 0.3], [0, 0, 1], [[0.13, 0], [0.19, 0.12], [0.19, 0.22]], 14, 2).ring([x, y, z - 0.08], [0, 0, 1], 0.19, 0.125, 14);
+    const y = 2.99, x = 0; // (in the middle, straight on the roof, which is 2.80 m high there)
+    s.paint(C.black).box([x, 2.81, z - 0.19], [0.26, 0.08, 0.16]).turned([x, y, z - 0.3], [0, 0, 1], [[0.13, 0], [0.19, 0.12], [0.19, 0.22]], 14, 2).ring([x, y, z - 0.08], [0, 0, 1], 0.19, 0.125, 14);
     k.lamp('sign', [x, y, z - 0.081], 0.127, 0xe8e6dc);
   } else {
     s.paint(C.black).box([-0.7, 3.03, z - 0.5], [0.33, 0.33, 0.33], 'y-');
@@ -222,7 +222,7 @@ function roof(s, half, eave, rise, ridge, steps = [0, 0.18, 0.4, 0.68, 1]) {
   sheet(s, steps.map((t) => top.map(([x, z]) => [x * (1 - t), eave + 0.06 + rise * (1 - (1 - t) ** 2), dz(z) + (z - dz(z)) * (1 - t)])));
 }
 function clerestory(k, c) {
-  const { x, z, foot } = c.clerestory, s = k.body, edge = c.height - 0.05, over = 0.13;
+  const { x, z, foot } = c.clerestory, s = k.body, edge = c.height - 0.05, over = 0.165;
   // (half: z from 0) its long and short panes in turn, as 349's; the end wall
   for (const w of [wall([x, 0], [x, z]), wall([-x, z], [-x, 0])]) {
     const cut = [0.02, 0.5, 0.56, 0.83, 0.89, 1.5, 1.56, 1.83, 1.89, 2.5, 2.56, 2.86], out = w.at(0, 0)[0] > 0;
@@ -400,7 +400,7 @@ function buildNear(id) {
   } else {
     trailerSide(side, c); trailerEnd(end, c); trailerGear(end.body, c);
     const o = c.width / 2 + 0.05;
-    roof(end.body, [[o, c.corner], [0.98, 4.6], [0.88, 5.2], [0.74, 5.29], [0, 5.32]], c.eave, c.height - c.eave - 0.06, c.corner + 0.1, [0, 0.12, 0.3, 0.55, 0.8, 1]);
+    roof(end.body, [[o, c.corner], [0.975, 4.6], [0.84, 5.2], [0.7, 5.29], [0, 5.32]], c.eave, c.height - c.eave - 0.06, c.corner + 0.1, [0, 0.12, 0.3, 0.55, 0.8, 1]);
     once.body.paint(C.black).box([0, 0.27, 0], [1.9, 0.18, 2.3]);
   }
   add(car, side); add(car, end); add(car, once, false);
