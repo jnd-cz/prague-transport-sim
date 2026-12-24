@@ -317,7 +317,7 @@ FOCUS = [
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
-    (("src/traffic.js", "src/laneChange.js", "tools/bench/lane_scenes.js"), ("lane_change",)),
+    (("src/traffic.js", "src/laneChange.js", "tools/bench/lane_scenes.js", "tools/bench/lane_place.json"), ("lane_change",)),
     (("src/input.js", "src/keys.js"), ("touch", "gamepad")),
     (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
