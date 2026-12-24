@@ -4133,6 +4133,11 @@ Review these when realism matters; most move into the build in M2.
   wide on the parapet's outer face in both flights, 0.5 m a side past the surveyed deck's edge, where the build has
   them 11.2-11.8 m wide on the deck. And eight poles confirmed as the rule had them (Mánesův most 4, Palackého
   most 2, Hlávkův most 2, two of these in the roadway) show no pole and no shadow in either flight.
+  **Where no pole stands** (the maintainer's word, the same day): eight marks of the rule's, confirmed on the cards, show no
+  pole and no shadow in either flight. Taking them out is not enough, the rule stands its own there again: `tractionPoles`
+  `none` lists them, and the rule stands no span with a pole within 6 m of one (`tools/catenary.py` NONE_NEAR). North of
+  Hlávkův most DPP's 039 25 to 039 28 stand in pairs 15 and 17 m askew along the track; there the span goes from pole to
+  pole. On Palackého most's west part three pairs of poles stand on the bays, read on both flights.
 - **Air nodes between a bridge's poles** (#1174, `tools/catenary.py` `air_nodes`, `src/tileOverhead.js`): a bridge's
   poles may stand farther apart than a span, the spans between them hanging from nodes in the air, each held by a wire
   from the pole or node before it to the one after it (the maintainer's drawing, 2026-12-10). The maintainer's poles

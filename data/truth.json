@@ -14058,7 +14058,7 @@
   ]
  },
  "tractionPoles": {
-  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py prints which and how far; #1234); farther only on an answer (`supportGates` `placed`). A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto. `poleWas`: where the maintainer placed a pole set right since, the photo having shifted its deck (#1234); `how` then says by what: on the surveyed lamp post, or read on the orthophoto.",
+  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py prints which and how far; #1234); farther only on an answer (`supportGates` `placed`). A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto. `poleWas`: where the maintainer placed a pole set right since, the photo having shifted its deck (#1234); `how` then says by what: on the surveyed lamp post, or read on the orthophoto. `none`: places where no pole stands, a mark confirmed before and taken out since: an import leaves them out (tools/pole_review.py corrected), and the rule stands no pole there (tools/catenary.py NONE_NEAR).",
   "poles": [
    {
     "id": "bridge@-735176,-1041554",
@@ -14574,20 +14574,6 @@
     "on": "archive"
    },
    {
-    "id": "bridge@-741476,-1041974",
-    "x": 1271.32,
-    "y": 991.4,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
-   },
-   {
-    "id": "bridge@-741476,-1041974",
-    "x": 1293.07,
-    "y": 1009.43,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
-   },
-   {
     "id": "bridge@-741476,-1042114",
     "x": 1242.15,
     "y": 872.52,
@@ -15000,20 +14986,6 @@
    },
    {
     "id": "bridge@-743296,-1042674",
-    "x": -552.42,
-    "y": 303.34,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
-    "x": -546.04,
-    "y": 317.57,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
     "x": -532.19,
     "y": 293.89,
     "how": "confirmed as marked (dtmpoints:lamp)",
@@ -15027,20 +14999,6 @@
     "how": "confirmed as marked (dtmpoints:lamp)",
     "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)",
     "on": "lamp"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
-    "x": -510.37,
-    "y": 284.73,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
-    "x": -504.09,
-    "y": 298.8,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
    },
    {
     "id": "bridge@-743296,-1042674",
@@ -15271,20 +15229,6 @@
      -829.22,
      -557.17
     ]
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -979.65,
-    "y": -1504.79,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -979.49,
-    "y": -1518.99,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
    },
    {
     "id": "bridge@-743856,-1043514",
@@ -17189,6 +17133,48 @@
     "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
    },
    {
+    "id": "read@-887.2,-1518.1",
+    "x": -887.21,
+    "y": -1518.06,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-887.4,-1503.7",
+    "x": -887.39,
+    "y": -1503.72,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-921.9,-1518.5",
+    "x": -921.9,
+    "y": -1518.48,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-922.1,-1504.1",
+    "x": -922.09,
+    "y": -1504.14,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-954.8,-1518.9",
+    "x": -954.81,
+    "y": -1518.88,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-955.0,-1504.5",
+    "x": -954.98,
+    "y": -1504.54,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
     "id": "support_off:catenary_pole:rule:-743549.9,-1042219.4",
     "x": -742.55,
     "y": 807.56,
@@ -17210,7 +17196,57 @@
     "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:981013), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
    }
   ],
-  "walls": []
+  "walls": [],
+  "none": [
+   {
+    "id": "bridge@-741476,-1041974",
+    "x": 1271.32,
+    "y": 991.4,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
+   },
+   {
+    "id": "bridge@-741476,-1041974",
+    "x": 1293.07,
+    "y": 1009.43,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -552.42,
+    "y": 303.34,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -546.04,
+    "y": 317.57,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -510.37,
+    "y": 284.73,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -504.09,
+    "y": 298.8,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -979.65,
+    "y": -1504.79,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -979.49,
+    "y": -1518.99,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
+   }
+  ]
  },
  "landmarks": {
   "note": "The city's landmarks as the maintainer answered the review of where IPR's 3D buildings (2020) and its surface model (2026) disagree (tools/city_landmarks.py, #715). `buildings`: a building of the 3D buildings the landmark rule picks (src/landmarks.js) that the surface sees under LANDMARK_HIGH; `landmark` whether it is one, keyed by its feature ID in the layer (`b3d:N`; `members` every feature of a building in parts). `structures`: a structure the surface sees LANDMARK_TALL m tall with no building of the 3D buildings there, keyed by its highest 8 m block's centre in S-JTSK (`dsm@E,N`); `what` tower, building, crane or none, `landmark` whether it is drawn as one, `top` its height over the terrain (m), `area` its blocks of LANDMARK_TALL m (m²), `name` the maintainer's. x, y in the city frame (tools/geo.py). A chimney found gone stays a landmark (the maintainer, 2026-12-06; tools/city_landmarks.py CHIMNEY).",

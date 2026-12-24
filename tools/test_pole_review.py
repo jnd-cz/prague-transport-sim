@@ -157,6 +157,8 @@ class Import(unittest.TestCase):
         old = [{"id": "poles@a", "x": 60.0, "y": 66.9, "poleWas": [60.0, 65.0], "source": "corrected"}, {"id": "poles@a", "x": 9.0, "y": 9.0}]
         new = [{"id": "poles@a", "x": 60.0, "y": 65.0}, {"id": "poles@a", "x": 80.0, "y": 65.0}, {"id": "poles@b", "x": 60.0, "y": 65.0}]
         self.assertEqual(P.corrected(new, old), [old[0], new[1], new[2]])
+        # (and a confirmed mark taken out since stays out, of its own card alone)
+        self.assertEqual(P.corrected(new, old, none=[{"id": "poles@a", "x": 80.0, "y": 65.0}, {"id": "poles@c", "x": 60.0, "y": 65.0}]), [old[0], new[2]])
 
     def test_a_pole_placed_twice_or_on_a_known_support(self):
         # (#277: neighbours' squares overlap on the page's photo, so one pole was placed in two cards; a click on a

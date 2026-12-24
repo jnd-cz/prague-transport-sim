@@ -897,7 +897,7 @@ def survey_of(root):
     import catenary
     if not os.path.exists(os.path.join(root, 'raw', 'dtm-ti-wms', 'supports.json')):
         return None
-    return catenary.Survey(catenary.survey_points(root))
+    return catenary.Survey(catenary.survey_points(root), none=catenary.none_places(root))
 
 
 def city_supports(root, roads):
@@ -930,7 +930,7 @@ def city_supports(root, roads):
         print(f"  supports: {len(fitted['moved'])} on bridges moved onto their row, {len(fitted['gates'])} gates squared, {len(fitted['held'])} placed ones wait for the maintainer or have an answer (tools/gate_feet_review.py)")
         lamps = catenary.bridge_lamps(catenary.archive_lamps(root), edges, files['structures']['bridges'], pts)
         print(f"  supports: {len(pts)} surveyed, {len(lamps)} lamp posts on bridges carrying the wire")
-        survey = catenary.Survey(pts + lamps)
+        survey = catenary.Survey(pts + lamps, none=catenary.none_places(root))
     return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
                                  files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']),
                                  decks=decks, spare=catenary.Survey(catenary.archive_poles(root)) if survey else None)

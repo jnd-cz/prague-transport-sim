@@ -59,6 +59,8 @@ BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet (where the dec
 EDGE_IN = 0.3  # m: on a bridge the rule's pole stands this far inside the deck's edge, on its parapet (#1174)
 LAMP_KODS = (606560, 606570)  # the archive's lamp posts, plain and decorative (tools/features.py KINDS)
 ON_LAMP = ("on the surveyed lamp post", "confirmed as marked (dtmpoints:lamp)")  # tractionPoles `how`: the place is the archive's lamp's
+NONE_NEAR = 6.0  # m: the rule stands no span whose pole comes this near a place known to have none (tractionPoles `none`, #1234)
+ASKEW = 20.0     # m along the track: a surveyed pole this near across holds the span where the rule's would stand at such a place
 LAMP_REACH = 12.0  # m from a bridge's track: a lamp post there carries the wire (the maintainer, 2026-12-02, #277)
 LAMP_CLEAR = 20.0  # m: a lamp post with a support a source has this near is not one: the bridge's own poles carry it
 TURN = 30.0  # degrees: a run of the city's edges goes on through a node into the edge that turns least, no more than this
@@ -457,6 +459,29 @@ class Rule:
                 out.append((s, side, (False, lat, x, y, {"source": "rule:node", "ties": ties})))
         return out
 
+    def askew(self, sv, none):
+        """The surveyed stations `sv` [(s, {side: anchor})] where a far pole alone would have the rule's across from it at
+        a place of `none`: its span goes askew to the surveyed pole across within ASKEW m along, at the station where it
+        crosses the track (north of Hlávkův most DPP's pairs stand 15 and 17 m askew, and the rule's square across stood in
+        the roadway, #1234); with no such pole it holds nothing, and the station goes."""
+        out, used = [], set()
+        for k, (s, sides) in enumerate(sv):
+            if k in used or len(sides) != 1:
+                continue
+            (side, q), = sides.items()
+            a = None if q[0] or q[1] <= ARM else self.anchor(s, -side)
+            if not a or all(math.dist(a[2:4], p) > NONE_NEAR for p in none):
+                continue
+            used.add(k)
+            near = [(abs(t - s), j) for j, (t, o) in enumerate(sv) if j != k and abs(t - s) <= ASKEW and -side in o and not o[-side][0]]
+            if near:
+                j = min(near)[1]
+                t, o = sv[j]
+                if len(o) == 1:
+                    used.add(j)
+                out.append((s + (t - s) * q[1] / (q[1] + o[-side][1]), {side: q, -side: o[-side]}))
+        return sorted([v for k, v in enumerate(sv) if k not in used] + out, key=lambda v: v[0])
+
     def arm_on(self, s, marks, lone):
         """(side, anchor) where the rule's station at s goes on a row of surveyed one-sided arms: the marks before and
         after it are both of one pole with its arm (`lone`: {s: (side, lat)}), on one side, each within ARM_ON m. The
@@ -502,6 +527,9 @@ class Rule:
         surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do."""
         out, got = [], {}
         sv = self.surveyed(survey) if survey is not None else []
+        none = survey.none if survey is not None else ()
+        if none:
+            sv = self.askew(sv, none)
         gates, lone = set(), {}   # (the stations of gates; those of one surveyed pole with its arm: its side and lat)
         marks = []   # (the surveyed stations that hold the wire, here or from a span beside: the rule fills round them)
         for s, sides in sv:
@@ -570,6 +598,8 @@ class Rule:
             L, R = self.anchor(s, 1), self.anchor(s, -1)
             cl, cr = self.centre_at(s, 1), self.centre_at(s, -1)   # (a loop's centre pole: a radial span from it)
             L, R = cl or L, cr or R
+            if none and any(a and math.dist(a[2:4], q) <= NONE_NEAR for a in (L, R) for q in none):
+                continue   # (looked for on the photo and not there: the wire hangs from the supports before and after, #1234)
             if s in walls and not (L and R and L[0] and R[0]):
                 continue
             on = None if s in walls else self.arm_on(s, marks, lone)   # (no pole stands in such a gap, so no arm's either, #1487)
@@ -600,10 +630,11 @@ class Rule:
 
 
 class Survey:
-    """The surveyed supports (x, y in the city frame, wall, meta {sid, source, label}) by cell, for a route's run."""
+    """The surveyed supports (x, y in the city frame, wall, meta {sid, source, label}) by cell, for a route's run; `none`:
+    the places known to have no support (none_places)."""
 
-    def __init__(self, pts, cell=25.0):
-        self.cell, self.grid = cell, {}
+    def __init__(self, pts, cell=25.0, none=()):
+        self.cell, self.grid, self.none = cell, {}, none
         for q in pts:
             self.grid.setdefault((math.floor(q[0] / cell), math.floor(q[1] / cell)), []).append(q)
 
@@ -748,6 +779,12 @@ def survey_points(root=ROOT, frame=None):
         if len(out) > n and (x, y) in on_lamp:
             out[-1][3]["surveyed"] = True   # (tools/support_fit.py moves it onto no row)
     return out
+
+
+def none_places(root=ROOT):
+    """[(x, y)] where no support stands, on the maintainer's word (data/truth.json tractionPoles `none`)."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as fh:
+        return [(q["x"], q["y"]) for q in json.load(fh).get("tractionPoles", {}).get("none", ())]
 
 
 def placed_once(poles, far=FOLD_FAR):

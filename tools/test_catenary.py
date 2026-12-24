@@ -546,6 +546,24 @@ class Surveyed(unittest.TestCase):
             self.assertFalse([s for s in at if 50 < s < 95])
             self.assertTrue([s for s in at if 95 < s < 180])   # (85 m: the rule's stand there)
 
+    def test_nothing_stands_where_none_is_known_to(self):
+        # (#1234: two marks north of Hlávkův most stood in the roadway; taken out of the truth, the rule put them back)
+        pts = [(float(x), y, False, {"sid": f"{x},{y}", "source": "dtm-ti-wms"}) for x in (20, 60, 140, 180) for y in (5.0, -5.0)]
+        at = lambda none: sorted({round(s) for s, _, a in C.Rule(line()).supports(survey=C.Survey(pts, none=none)) if len(a) == 4 and 60 < s < 140})
+        free = at(())
+        self.assertGreater(len(free), 1)
+        x, y = next(a[2:4] for s, side, a in C.Rule(line()).supports(survey=C.Survey(pts)) if len(a) == 4 and round(s) == free[0])
+        self.assertEqual(at([(x + 3, y)]), free[1:])
+        self.assertEqual(at([(x + 3, y + 40)]), free)
+
+    def test_a_pair_askew_holds_the_span_where_the_rules_pole_would_stand_at_none(self):
+        # (#1234: DPP's 039 28 and 039 27 stand 15 m askew; the rule's pole square across from each stood in the roadway)
+        sv = lambda none: C.Survey([(100.0, 16.0, False, {"sid": "a", "source": "dtm-ti-wms"}), (115.0, -14.0, False, {"sid": "b", "source": "dtm-ti-wms"})], none=none)
+        got = lambda none: [(round(s), side, a[4]["sid"] if len(a) > 4 else None) for s, side, a in C.Rule(line()).supports(survey=sv(none)) if 90 < s < 125]
+        self.assertEqual([q[2] for q in got(())].count(None), 2)
+        x, y = next(a[2:4] for s, side, a in C.Rule(line()).supports(survey=sv(())) if round(s) == 115 and side == 1)
+        self.assertEqual(got([(x, y)]), [(108, 1, "a"), (108, -1, "b")])
+
     def test_a_gates_feet_pair_with_each_other_only(self):
         # (#1234: Barrandov, straight masts 3 and 9 m from an arch: a station took one foot of each)
         def two(x, sid, **m):
