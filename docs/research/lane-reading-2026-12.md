@@ -229,20 +229,23 @@ maintainer's fact, the junction's reading, the street's, the rules'.
 - **Where both agree** to 0.7 m the street's stays: another reader's one station among its neighbours is a step and settles nothing.
 - A reading with a guessed lane is not taken.
 
-Of 2,962 street ends handed over 977 are taken, 1,387 agree already and 102 have a lane more. Of the 2,473 that can be compared, 1,653 had the
-junction's lanes before and 1,873 have them now (9 lost). The random test of the streets stays as it was (154 and 153 of 339 rows on the edges
-read), and the lanes get a little less even: steps over 2 m 132 to 141, two lanes overlapping by over 0.5 m at 31 station pairs for 18.
+Of 2,962 street ends handed over 977 are taken, 1,387 agree already and 102 have a lane more. Of the 2,491 that can be compared in the city's
+build, 1,665 had the junction's lanes before and 1,882 have them now (15 lost). The random test of the streets does not move (151 and 150 of 343
+rows), and the lanes get a little less even: steps over 2 m 696 to 709, lanes wider than 5 m 2,144 to 2,433 of 542,000, kinks 3,316 to 3,384.
+Paths kept over an obstacle 4,689 to 4,652.
 
 **The 157 arms where both readings stand against the build** (#1505's list): 53 were right in the division, 6 are mended, 98 remain.
 
 | Why an arm remains | Arms |
 |---|---:|
-| a lane more at the stop line than along the street, for #1508 (at 6 a lane's place too) | 27 |
+| a lane more at the stop line than along the street, for #1508 (at 5 a lane's place too) | 27 |
 | OSM has the street one-way and both readings two-way: OSM stands | 27 |
 | a lane's place | 18 |
-| the arm lies on two of our street ends or more, or on none: nothing is handed over | 18 |
+| the arm lies on two of our street ends or more, or on none: nothing is handed over | 17 |
 | a lane fewer than OSM tags or the street's other readings | 5 |
-| a lane of it is a guess | 3 |
+| a lane of it is a guess | 4 |
+
+`--turn-lanes` mends one of the 27 more: at the rest no street reading shows where the lane begins.
 
 Most of the 53 were on the list because it measures the lanes' file. There a car lane on the rails lies on the track's line (the maintainer,
 2026-12-13), up to 1.8 m beside the middle of the strip a reader sees. At five of the arms where the place is off (179 A and C, 689 A, 731 B, 946 C)
