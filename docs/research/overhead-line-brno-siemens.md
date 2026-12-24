@@ -213,9 +213,38 @@ Measured on the city's build of 2026-12-19 (graph dc3f5662) along each edge; **C
 - 23.3 km of wire is lower than normal round 22 low places, at our slope of 1 : 250. By a plain distance rule from the
   same low points it is 21.8 km at 1 : 250 and 8.2 km at 1 : 88.
 
+## The slope we take, and Výtoň measured
+
+**Decided by the maintainer, 2026-12-24: 1 : 88 everywhere**, the norm's limit at 50 km/h, in place of Melbourne's 1 : 250. One value
+for the whole city, to keep it simple. The numbers below are kept in case it is adjusted later.
+
+The wire from Výtoň's railway bridge to the stop, read off a T3's collector (car 7269) in 11 frames of the maintainer's video of
+2026-04-17. The car is the scale: wheelbase 1.9 m, bogie centres 6.4 m, roof 3.06 m. All frames were solved together for one lens and
+one phone height. **C**, heights in metres over the rail; the distance is from the bridge's edge towards the stop.
+
+| Distance | Measured | Spread of six solutions | 1 : 250 | 1 : 150 | 1 : 88 |
+|---|---|---|---|---|---|
+| 0 m | 3.81 | 3.75–3.86 | 4.18 | 4.18 | 4.18 |
+| 5 m | 3.89 | 3.84–3.94 | 4.20 | 4.21 | 4.24 |
+| 10 m | 4.04 | 3.91–4.10 | 4.22 | 4.25 | 4.29 |
+| 17 m | 4.33 | 4.06–4.43 | 4.25 | 4.29 | 4.37 |
+| 24 m | 4.54 | 4.27–4.58 | 4.28 | 4.34 | 4.45 |
+| 31 m | 4.71 | 4.49–4.77 | 4.30 | 4.39 | 4.53 |
+| 38 m | 4.82 | 4.52–4.88 | 4.33 | 4.43 | 4.61 |
+| 45 m | 4.78 | 4.54–4.90 | 4.36 | 4.48 | 4.69 |
+| 53 m | 4.90 | 4.58–5.03 | 4.39 | 4.53 | 4.78 |
+| 61 m | 4.89 | 4.70–5.03 | 4.43 | 4.59 | 4.88 |
+| 67 m | 4.98 | 4.86–5.11 | 4.45 | 4.63 | 4.95 |
+
+- The three slopes start from the build's own low point, 4.18 m at that edge. The real wire is 0.3–0.4 m lower there.
+- It climbs at about 1 : 35 to 1 : 40 over the first 30 m, steeper than the norm's 1 : 50 at 30 km/h, then at about 1 : 130.
+- The spread covers two other lens values, a free phone height, a solution without the wheels, and the plain ratio to the roof (not
+  read at 5 and 67 m), which gives the low ends. The steep start and the flat end hold in all of them.
+- One bridge, one side, one car. The maintainer takes Výtoň for the extreme case: the wire is lowest there and the speed is limited.
+
 ## What it does not say
 
-- Anything about Prague: its stagger, tensioning places, where fixed or delta hangers are used, or how old spans differ.
+- Anything about Prague (Výtoň's heights above are ours): its stagger, tensioning places, where fixed or delta hangers are used, or how old spans differ.
 - The spacing of supports in curves, or how air nodes are laid out over a junction.
 - The angle between a pull-off and the wire, or its pull, beyond the table above.
 - How a driver passes a section insulator, beyond with or without current: the driver's rule is DPP's own

@@ -23,7 +23,7 @@ built, change its row here.
 | Doors: a warning of at least 3 s before they move; ours sounds half as long and during the closing | #295, open since November, has the rule |
 | Section insulators and wire crossings are passed without current; nothing in the game asks for it | #1521, #733 |
 | Hangers differ by place: fixed at junctions, a side holder in curves, the V only on straight track; ours is a V everywhere | #1234 |
-| The lowered wire slopes at 1:250, a figure from Melbourne; the Czech norm allows 1:88 at 50 km/h | #732 |
+| The lowered wire slopes at 1:250, a figure from Melbourne; the Czech norm allows 1:88 at 50 km/h. The maintainer chose 1:88 (2026-12-24) | #71 |
 | 384 of the 1,042 wall hangers placed by rule lie within a track's clearance | #1234, #1511 |
 
 ## DPP's rule book D 1/2
@@ -258,7 +258,7 @@ Analogues, but where *national* is written. Digest [overhead-line-brno-siemens.m
 
 | rule | code or data that models it | the document | ours | verdict and consequence |
 |---|---|---|---|---|
-| Steepest slope of the wire at a change of height | `src/wire.js` `WIRE_GRADE`; the same in `tools/wire.py`, used by `tools/edge_wire.py` | 1:88 at up to 50 km/h, 1:50 at 30, 1:135 at 80; ČSN 33 3516, national (Brno p. 18) | 1:250, the "desired" figure of Melbourne's standard, whose absolute limit is 1:75 | differs: too gentle for a Czech line. 23.3 km of wire is lowered in `data/city.wire.json`; by a distance rule from the same low points 21.8 km, and 8.2 km at 1:88 |
+| Steepest slope of the wire at a change of height | `src/wire.js` `WIRE_GRADE`; the same in `tools/wire.py`, used by `tools/edge_wire.py` | 1:88 at up to 50 km/h, 1:50 at 30, 1:135 at 80; ČSN 33 3516, national (Brno p. 18) | 1:250, the "desired" figure of Melbourne's standard, whose absolute limit is 1:75 | differs: too gentle for a Czech line. 23.3 km of wire is lowered in `data/city.wire.json`; by a distance rule from the same low points 21.8 km, and 8.2 km at 1:88. The maintainer chose 1:88 (2026-12-24); Výtoň measured is steeper near the bridge ([heights](overhead-line-brno-siemens.md#the-slope-we-take-and-výtoň-measured)) |
 | Interval between supports on the straight | `tools/catenary.py` `STRAIGHT`, `stations`, `interval` | at most 25 m without weights, 35 m with, 65–70 m with a messenger wire (Brno p. 15, Siemens p. 10–11) | 25 m; of the built gaps 35 % are over 25 m, 7 % over 35 m | agrees; the 7 % are worth a look on the orthophoto (#1511) |
 | Interval in curves | `tools/catenary.py` `interval` (12 m under R 50, 18 under R 100) | no spacing given; one fixed hanger turns the wire 14° at most, a steady arm 12° (Brno p. 23), so 6 m at R 25, 12 m at R 50 (computed) | the wire turns over 14° in 88 % of the gaps under R 25 and in 72 % at R 25–50 | differs: one hanger per span cannot hold it. Double and triple hangers or pull-offs are missing, not necessarily poles |
 | Filling a gap between surveyed supports | `tools/catenary.py` `SURVEY_GAP` 1.9, `SURVEY_GAP_CURVE` 1.5 | up to 35 m is normal with weights (p. 15) | the rule's pole in gaps over 47.5 m on the straight | unclear: a gap of 35–47 m stays empty; the orthophoto agreed in 32 of 34 (#1487) |
