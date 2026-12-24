@@ -414,6 +414,25 @@ class Page(unittest.TestCase):
             print(f"  {pk['date']} from the pack: {len(pk['trips'])} tram trips, {len(pk['runs'])} runs, in the worker {pk['ms']} ms "
                   f"(from the zip: {gt['ms']} ms)")
 
+    def test_the_run_picker_marks_a_provisional_days_guessed_runs(self):
+        # (#1299: on Saturday the weekday-released feed leaves t1, t7, t8, t4 in pieces that rule 2 joins; on a day
+        # marked provisional their rows say so, on Monday (the file's own runs) and on a day not marked none do)
+        path = os.path.join(self.tmp.name, "guess.zip")
+        T.make_feed(path)
+        got = self.page.evaluate("""async (facts) => {
+          const { readRuns } = await import('/src/runCards.js');
+          const P = await import('/src/runPicker.js');
+          const out = {};
+          for (const date of ['2026-01-05', '2026-01-10']) {
+            const day = await readRuns(await (await fetch('/_feed/guess.zip')).arrayBuffer(), facts, date, { calls: true });
+            const marked = (o) => P.tripRows(day, o).filter((r) => r.guessed).map((r) => r.id).sort();
+            out[date] = { yes: marked({ provisional: true }), no: marked({ provisional: false }), plain: marked() };
+          }
+          return out;
+        }""", T.FACTS)
+        self.assertEqual(got["2026-01-05"], {"yes": [], "no": [], "plain": []})
+        self.assertEqual(got["2026-01-10"], {"yes": ["t1", "t4", "t7", "t8"], "no": [], "plain": []})
+
     def test_the_run_picker_orders_and_places_the_days_trips(self):
         path = os.path.join(self.tmp.name, "pick.zip")
         T.make_feed(path)

@@ -42,14 +42,15 @@ KINDS = [
      "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py", "headless"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js", "src/timetablePack.js",
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
+                   "tools/runs_answer_key.py", "tools/test_runs_answer_key.py",  # (a day's own feed as the key, #1299)
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "src/runMenu.js", "tools/test_run_picker.py",
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py", "src/dayRoutes.js", "tools/test_day_routes.py", "src/routeMatch.js", "src/routeMatchWorker.js", "tools/test_route_match.py",
                    "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py",
-                   "tools/city_shifts.py", "tools/test_city_shifts.py", "tools/bench/city_shift.js",  # (whole shifts, #1017)
+                   "tools/city_shifts.py", "tools/test_city_shifts.py", "tools/bench/city_shift.js", "tools/bench/city_day.js",  # (whole shifts, #1017)
                    "src/cityTrackSigns.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314)
      # (the page module against the tool, #985)
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
-     "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
+     "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_runs_answer_key.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
      "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
      "driven on the city's page); the day's routes by shape: tools/test_day_routes.py and the page's matcher against tools/graph_routes.py: tools/test_route_match.py; the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "headless"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
@@ -74,9 +75,10 @@ KINDS = [
                  "src/announcementPacks.js",
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
+                 "src/chips.js", "src/controlsHelp.js", "src/overlays.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
                  "src/pedals.js", "src/pedalMenu.js",
-                 "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/debugOverlay.js", "src/inspect.js",
+                 "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/deployState.js", "src/debugOverlay.js", "src/inspect.js",
                  "src/provenance.js", "src/buildId.js", "src/main.js", "src/compileAhead.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/cabCommands.js", "src/perfTest.js", "src/perfReport.js", "src/perfStrip.js",
                  "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
                  "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/shot.py"),
@@ -96,6 +98,7 @@ KINDS = [
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
                     "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
                     "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
+                    "src/hypot.js", "tools/test_hypot.py",  # (the steps' lengths with no garbage, #1481)
                     "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)
                     "src/networkFeed.js", "tools/test_repeat.py"),  # (the tiles' network layers at fixed steps; a seed repeats, #1304)
      f"--checks {SEEDED} on every line, seeds 1-5, --compare; the tram or the autopilot: also test_traction, "
@@ -192,11 +195,13 @@ def kinds(paths, build=None, benches=None):
         if p.startswith("tools/bench/") and not got:
             benches = bench_checks() if benches is None else benches
             loads, seedless, used = benches
-            if checks := loads.get(p, set()):
-                got = ["simulation"] if checks - seedless else ["static check"]
-            else:  # (loaded by no check: the row of a script that imports it, as tools/autopilot.js imports shift.js)
-                got = [k for k, pats, *_ in KINDS[:-1]
-                       if any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
+            checks = loads.get(p, set())
+            if checks - seedless:
+                got = ["simulation"]
+            else:  # (loaded by static checks or by none: the row of a page script that imports it as well, shift.js, #735)
+                got = ["static check"] if checks else []
+                got += [k for k, pats, *_ in KINDS[:-1] if k not in got
+                        and any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
         if not got and p.startswith("tools/"):
             got = ["tool"]
         for k in got or ["unplaced"]:
@@ -315,13 +320,14 @@ FOCUS = [
     (("src/input.js", "src/keys.js", "src/cabCommands.js"), ("touch", "gamepad")),
     # (the city's step and what it is driven through: its boundary, a tape replayed, the ends it says, #37)
     (("src/cityStep.js", "src/cabCommands.js", "src/skipRules.js", "src/cityDrive.js"), ("city_step", "city_replay", "skip_wait", "run_end", "off_route")),
+    (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
     (TRAM, ("traction", "electric", "drives")),
 ]
 
 # The loading tier also selects a player-vs-bench drive. Shared entry points and formats
 # need the full matrix even if their other checks are entirely synthetic.
-SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js",
+SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js", "src/deployState.js",
           "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
           "src/timetablePack.js", "src/packageRules.json", "tools/tile_file.py", "tools/tile_files.py",
           "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py"}

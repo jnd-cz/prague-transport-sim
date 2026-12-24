@@ -215,8 +215,6 @@
   #helpBody table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
   #helpBody th, #helpBody td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #2c3631; vertical-align: top; }
   #helpBody th { color: var(--dim); font-weight: 400; }
-  #help { position: fixed; left: 7vw; bottom: calc(var(--dashH) + 12px); font-size: 11px; color: #cfd6c9; background: rgba(15,20,17,.7); padding: 6px 10px; border-radius: 6px; pointer-events: none; line-height: 1.6; }
-  body.chase #help { left: 10px; }
 
   /* Free ride diagnostics (F8). */
   #rideBox { position: fixed; left: 12px; bottom: calc(var(--dashH) + 46px); z-index: 5; padding: 4px 10px; border-radius: 8px;
@@ -224,7 +222,6 @@
     white-space: pre-wrap; max-width: calc(100vw - 24px); }
   @media (max-width: 640px) {
     #minimap { width: 140px; height: 140px; }
-    #help { display: none; }
   }
 </style>
 </head>
@@ -249,13 +246,13 @@
 <div id="pausePanel">
   <button class="primary" id="btnResume" data-i18n="pause.resume"></button>
   <button id="btnSettings" data-i18n="pause.settings"></button>
+  <button id="btnControls" data-i18n="pause.controls"></button>
   <button id="btnPerfReport" data-i18n="pause.perf" hidden></button>
   <button id="btnPerfTrace" data-i18n="pause.trace" hidden></button>
   <button id="btnToMenu" data-i18n="pause.menu"></button>
 </div>
 <div id="mirror" class="hidden"></div>
 <canvas id="minimap" width="440" height="440" class="hidden"></canvas>
-<div id="help" class="hidden"></div>
 
 <div id="dash" class="hidden"></div>
 

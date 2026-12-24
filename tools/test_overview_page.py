@@ -72,8 +72,10 @@ def main():
             w = size["width"]
             page, errors = open_page(b, size, snap)
             heads = page.eval_on_selector_all("h2", "hs => hs.map(h => h.textContent)")
-            order = ["Heavy jobs", "Sites and data", "Waiting for you", "Sessions", "The board"]
-            check(f"{w}: the sections in order: {heads}", [next((i for i, o in enumerate(order) if h.startswith(o)), -1) for h in heads] == [0, 1, 2, 3, 4])
+            order = ["Chats", "Heavy jobs", "Sites and data", "Waiting for you", "Sessions", "The board"]
+            check(f"{w}: the sections in order: {heads}", [next((i for i, o in enumerate(order) if h.startswith(o)), -1) for h in heads] == [0, 1, 2, 3, 4, 5])
+            signed = page.locator("#ov-chats .card").count()
+            check(f"{w}: a card per signed session ({signed})", signed == len(snap.get("chats") or []))
             status = page.inner_text("#status")
             check(f"{w}: the snapshot's age and main's commit: {status!r}", status.startswith("updated") and snap["main"]["commit"][:7] in status)
             check(f"{w}: fresh, not red", page.get_attribute("#status", "class") == "dim")
@@ -103,7 +105,32 @@ def main():
         asked = next((s["waitsFor"] for s in index["sets"] if s["waitsFor"] and s["findings"] and not s.get("readBy")), None)
         old["waiting"]["needsUser"] = [{"number": 1, "title": EVIL}] + ([{"number": asked, "title": "Cards"}] if asked else [])
         old["board"]["rows"] = old["board"]["rows"][:1] + [{**old["board"]["rows"][0], "issueTitle": EVIL, "branch": EVIL}]
+        # (#1473: the chats that signed their issue: one that waits for the maintainer with the app's link, one on a host
+        # with its command, one whose link is no app's or https and whose title has markup; a question's chat)
+        chat = {"agent": "claude", "machine": "pc", "title": "First screen (#1450)", "link": "claude://claude.ai/epitaxy/local_1", "branch": "1450-x",
+                "issue": 1450, "issueTitle": "Welcome", "pr": {"number": 1468, "state": "OPEN", "draft": True}, "last": time.time() - 60,
+                "stage": "you", "detail": "1 question in PR #1468", "questions": 1, "waits": "the night's matrix"}
+        old["chats"] = [chat, {**chat, "agent": "codex", "machine": "host-b", "title": "Tram decisions", "link": None, "resume": "codex resume abc",
+                               "stage": "job", "detail": "five lines (waiting)", "pr": None},
+                        {**chat, "title": EVIL, "link": "javascript:window.pwned=1", "stage": "lapsed"}]
+        old["waiting"]["questions"] = [{"pr": 1468, "title": "Greet new players (#1450)", "issue": 1450,
+                                        "sections": [{"title": "Questions for the user", "items": ["Which day?"]}],
+                                        "chat": {k: chat[k] for k in ("agent", "machine", "title", "link")}},
+                                       {"pr": 1470, "title": "One request (#1254)", "issue": 1254,
+                                        "sections": [{"title": "Questions for the user", "items": ["Where?"]}]}]
         page, errors = open_page(b, {"width": 390, "height": 844}, old)
+        said = page.inner_text("#ov-chats")
+        links = page.eval_on_selector_all("#ov-chats a.open", "as => as.map((a) => a.getAttribute('href'))")
+        stages = page.eval_on_selector_all("#ov-chats .card", "cs => cs.map((c) => c.dataset.stage)")
+        check(f"a chat by its title, machine, issue, PR and stage, the app's link alone a link: {links}, {stages}",
+              links == ["claude://claude.ai/epitaxy/local_1"] and stages == ["you", "job", "lapsed"] and "Chats (2)" in said
+              and all(x in said for x in ("First screen (#1450)", "waits for you", "claude on pc", "PR #1468 draft", "it says: the night's matrix",
+                                          "Tram decisions", "codex on host-b", "codex resume abc", "waits for a job", "no PR yet")))
+        check("the lapsed one folded, its markup text", page.locator("#ov-chats details .card").count() == 1 and page.locator("#ov-chats img").count() == 0)
+        answer = page.inner_text("#ov-waiting")
+        check("a question names the chat to answer in, and says so where none signed",
+              "answer in First screen (#1450) on pc" in " ".join(answer.split()) and "no chat has signed this PR: answer on the PR" in answer
+              and page.locator("#ov-waiting [data-answer='1468'] a.open").count() == 1)
         check("an old snapshot shows red, saying why", page.get_attribute("#status", "class") == "old"
               and "the build PC is off or its loop stopped" in page.inner_text("#status"))
         check("markup in the data stays text", page.locator("img").count() == 0 and EVIL in page.inner_text("#ov-waiting")

@@ -59,7 +59,7 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   tracks take its grass, setts and asphalt (`schemed`: the lidar's ballast, laid after the heights, still wins there).
 
 - **The exact pieces** (#1114; truth.json `trackPieces`, the answers to tools/style_pieces.py's cards): the style
-  between two points, laid as marked over everything above (`exact`): a piece's ends are the style's real borders.
+  between two points, on each of the tracks it names (`ends`: that track's points, two or more), laid as marked over everything above (`exact`): a piece's ends are the style's real borders.
 
 `styles` is a list of {s0, s1, style, source, mark | stretch | card | hole}, by s0: `source` 'user', 'review', 'list',
 'survey', 'lidar', 'scheme', 'junction', 'hole' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
@@ -758,7 +758,9 @@ def exact(secs, data, truth):
     """The maintainer's exact pieces over the sections (truth.json `trackPieces`, tools/style_pieces.py, #1114;
     docs/decisions/2026-12-01-world-and-service.md, decision 1): the style between an answer's two points on the
     tracks they name, laid as marked: no hole is cut into it, no junction rule changes it, and every other section
-    gives way to it. A later answer's piece wins where two overlap."""
+    gives way to it. A later answer's piece wins where two overlap. An answer names its tracks by `ends`: the
+    points on each in order, two or, round a curve, more; one without (those of 2026-12-07, each of both tracks of a street) holds on every track within
+    track_marks.REACH m of its two points."""
     answers = truth.get("trackPieces", {}).get("answers", [])
     if not answers:
         return secs
@@ -767,7 +769,14 @@ def exact(secs, data, truth):
     for a in answers:
         if a.get("style") not in SURFACE_STYLE and a.get("style") != "ballast":
             continue
-        for s0, s1 in answer_places(data, a, path):
+        named = [[{**a, "between": q, "track": "one"} for q in zip(t, t[1:])] for t in a.get("ends", ())] or [[a]]
+        spans = []
+        for s0, s1 in sorted(x for t in named for leg in t for x in answer_places(data, leg, path)):
+            if spans and s0 - spans[-1][1] < 0.5:    # (the legs of one track, end to end)
+                spans[-1][1] = max(spans[-1][1], s1)
+            else:
+                spans.append([s0, s1])
+        for s0, s1 in spans:
             if s1 - s0 < 0.5:
                 continue
             mine = [{**x, "s0": p, "s1": q} for x in mine for p, q in minus(x["s0"], x["s1"], [{"s0": s0, "s1": s1}]) if q - p >= 0.5]

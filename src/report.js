@@ -8,6 +8,7 @@
 // note says what went wrong before it; a page that cannot start offers to send them alone (failNote).
 import { toLatLon } from './geo.js';
 import { t, getLang, onLangChange } from './i18n.js';
+import { deployState, check as checkHost } from './deployState.js';
 
 const KINDS = ['driving', 'stops', 'signals', 'track', 'city', 'traffic', 'controls', 'speed', 'other'];
 const SHOT_W = 1280; // px: the screenshot's largest width
@@ -25,21 +26,28 @@ addEventListener('error', (e) => {
 });
 addEventListener('unhandledrejection', (e) => noteError('rejection', e.reason?.message || e.reason));
 
-// the deployed version (tools/deploy.py's version.json; none locally). Fetched here as well as in main.js: on a
-// phone main's answer came back empty in the first reports
-let version = null;
-fetch('version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => { version = v; }, () => {});
+// the deployed version (tools/deploy.py's version.json; none locally): src/deployState.js's read at the page's start,
+// as early as this module's own was (on a phone main.js's later answer came back empty in the first reports, #1459)
 
 // what the game adds to every note once it runs (src/main.js: the machine, the load times, the frame-time log)
 let extra = () => ({});
 export function addFacts(f) { extra = f; }
+
+// what the host served at its last read against what the page loaded with (src/deployState.js, #1459): a note from a
+// page older than the host, or sent while the host was updating, says so; none on localhost
+function hostFacts() {
+  const d = deployState;
+  if (d.state === 'local') return null;
+  return { state: d.state, commit: d.last?.commit ?? null, updating: d.last?.updating?.to ?? null,
+    read: d.at ? new Date(d.at).toISOString() : null, why: d.why };
+}
 
 // what any note carries about the page, whatever its state
 function pageFacts() {
   let more = {};
   try { more = extra() || {}; } catch { /* (a fact that fails leaves the others) */ }
   return { lang: getLang(), url: location.href, viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent,
-    version: version || window.deployVersion || null, errors: errors.slice(), ...more };
+    version: deployState.loaded || window.deployVersion || null, host: hostFacts(), errors: errors.slice(), ...more };
 }
 
 // a note of any kind with the page's facts: its id, or null. What `rec` gives stands over the page's facts: a performance
@@ -135,6 +143,7 @@ body.shift #rpBtn { display: block }
     this.img = (() => { try { return this.shot(); } catch { return null; } })();
     this.facts = this.state();
     this.wasPaused = this.pause();
+    void checkHost('note'); // (read again before the note goes: its host facts say whether this page is the host's)
     const $ = this.$, f = this.facts;
     this.texts();
     $('rpImg').src = this.img || '';
