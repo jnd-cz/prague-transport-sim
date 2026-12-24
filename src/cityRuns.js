@@ -789,6 +789,9 @@ export class Fleet {
       const z = R0.pieces[R0.pieces.length - 1], c = w.C.pieces[0];   // (C goes on from the trip's end: no reversal between)
       if (cut < R0.length - 0.5 && !w.pre.length && z.edge === c.edge && z.dir === c.dir && Math.abs(z.to - c.from) < 0.5) {
         K.splice(j + 1, K.length, [cut, K[K.length - 1][1]]); C = joined(this.g, R0, cut, w.C); pre = R0.length - cut;
+        // (a works car's trip ends there too, so that it drives on over the join, src/cityTrams.js _onward. The timetable's
+        // trams are taken off there and come back once their place is free: #733)
+        if (v.works) v._last.segs = [upTo(this.g, R0, cut, { pieces: [] })];
       }
       if (used - Sq - w.sFront - pre > 1) S.short++;
     }
