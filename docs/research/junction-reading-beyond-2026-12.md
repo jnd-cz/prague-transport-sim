@@ -115,6 +115,36 @@ Of the 127 arms two readers held to August, they differ at 15: at 3 on whether i
 
 The gathered file is not in use: it waits for an independent check, made blind. `corridors.json.gz` is still April's.
 
+## Built on both divisions
+
+The night of 24 to 25 December, with April's files: main's published division, where only the arrows and closed ways of a junction act, and #1497's (`87c2a8ab`), where its street ends act too. Each without readings, with the tram's set and
+with both. The paths are held to the survey's street surface; nothing was driven.
+
+| | main: none | tram | both | #1497: none | tram | both |
+|---|---:|---:|---:|---:|---:|---:|
+| all junctions: paths | 34,777 | 34,688 | 34,668 | 34,921 | 34,819 | 34,797 |
+| over an obstacle | 4,761 | 4,743 | 4,742 | 4,638 | 4,608 | 4,540 |
+| of an unnatural shape | 3,857 | 3,842 | 3,840 | 3,865 | 3,835 | 3,829 |
+| junctions of this set: paths | 4,481 | 4,481 | 4,462 | 4,484 | 4,484 | 4,461 |
+| over an obstacle | 447 | 447 | 446 | 440 | 440 | 374 |
+| of an unnatural shape | 209 | 209 | 207 | 208 | 208 | 200 |
+| approaches with a junction's arrows taken | 0 | 491 | 877 | 0 | 519 | 909 |
+| ways closed by the picture | 0 | 70 | 102 | 0 | 70 | 102 |
+
+- **The street ends mend paths, the arrows hardly do**: 66 fewer over an obstacle on #1497's division, 1 fewer on main's. Of the paths there in both builds 74 lose an obstacle's fault and 9 get one.
+- **1,102 more street ends stand as the junction's picture was read** on #1497's division (538 with the tram's set, 1,640 with both).
+
+### Parking lost beside the street ends: not to be built so
+
+#1497's `run_on` carries a station's reading up to 30 m to stations nobody read. Beyond the tram streets no street was read, so a junction's reading runs on along the street, with no parking or with that of its own place:
+
+- **Parking goes where cars stand**: 6.9 km of strips along the street at 559 stations of 218 edges, 6.0 km of it from TSK's survey; 1.6 km more go at the street ends themselves. In 20 of 20 streets drawn at random from those with TSK's strips April's picture shows cars parked on the
+  strips lost ([four of them](../reviews/1505-parking-run-on.jpg), the tram's set left, both right).
+- **Parking comes into the crossing**, 2.7 km, where the station the junction was read at had some.
+- Lanes over 4.5 m wide grow from 105.6 to 110.5 km, shoulders shrink from 322.0 to 309.6 km.
+
+A junction's reader wrote down lanes, not parking. The rule belongs to #556; two forms of it are being tried in a scratch copy: a station keeps its own division where the junction's would take parking away, and also where it would add some.
+
 ## The files
 
 `raw/junction-reading/corridors.json.gz` (for the build, the form of `readings.json.gz`) and `corridors-readers.json.gz` (every reader's file, the legends, the plan, the draws, works.json). The second is in the
