@@ -131,8 +131,6 @@ junction	arm	way	differs in	lanes by guess	build's lanes, m on the ruler	both re
 641	A	in	place	0	0.8	1.6	50.06242	14.40398
 641	C	out	place	0	-1.1	-2.0	50.06229	14.40363
 656	A	out	count	0	-3.9 4.5	-4.2	50.06759	14.45797
-667	B	in	count	0	3.2	-	50.05048	14.44056
-667	B	out	count	0	-0.7	-0.7 3.5	50.05048	14.44056
 686	C	in	place	0	1.6	6.7	50.00765	14.40339
 686	C	out	count	0	-2.0	-2.0 1.7	50.00765	14.40339
 689	A	out	place	0	-4.8	-1.4	50.08680	14.38443
@@ -179,8 +177,6 @@ junction	arm	way	differs in	lanes by guess	build's lanes, m on the ruler	both re
 859	C	out	count	0	-0.0	-1.6 2.0	50.08797	14.34374
 861	C	in	place	0	-0.4	-1.4	50.08742	14.34211
 869	C	in	count	0	-1.8 1.6	-5.7 -2.2 1.6	50.09252	14.32507
-872	A	in	place	0	1.0	1.8	50.06479	14.44133
-872	A	out	count	0	-	-2.8	50.06479	14.44133
 872	B	out	place	0	0.7	0.0	50.06456	14.44132
 876	A	in	count	0	4.3	0.6 4.0	50.07721	14.44094
 882	C	out	count	0	-	-3.1	50.07537	14.44838

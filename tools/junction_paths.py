@@ -140,6 +140,9 @@ def read_closed(doc, P, into, out_of):
     out, n = {}, Counter()
     for j in doc["junctions"]:
         said = [v for v in j.get("never", ()) if v[2] in CLOSED_BY]
+        lasting = [v for v in said if not j["arms"][v[0]].get("works")]
+        n["ways closed to the reader under road works or temporary marking, not taken"] += len(said) - len(lasting)
+        said = lasting
         n["ways one-way to the reader, left to OSM"] += sum(v[2] == "one-way" for v in j.get("never", ()))
         if any(v[2] == "line" for v in j.get("never", ())):
             n["ways a solid line closes to the reader, not acted on"] += sum(v[2] == "line" for v in j["never"])
@@ -183,15 +186,43 @@ def on_rails(s, arm, inside=0.3):
     return s[0] == "drive" and any(s[2] + inside < v < s[3] - inside for v in arm.get("tracks", ()))
 
 
+def with_one_way(mine, w, side, tracks):
+    """The lanes `mine` ([low end, high end on the ruler, lane as `read_mouths` hands it on]) of a street a car may drive one way only, `w`,
+    without those read against it, and how many went; None where they are not to be told apart from the street's own. Read
+    against it are the lanes of the street or carriageway beside this one that the ruler crosses too, and the tram's other track
+    (`tracks`). But where a lane against it touches the street's own and the street's line (at `side`) lies nearer the middle of the two than of
+    its own alone, the reader saw this very road as two-way: half of it is not its lane, and the picture does not settle the way.
+    Its only lane has the way it may be driven unless it was seen the other way; a cycle strip may run against it."""
+    from junction_reading import DRIVEN
+    other = {"in": "out", "out": "in"}[w]
+    cars = [x for x in mine if x[2][0] in DRIVEN]
+    against = [x for x in cars if x[2][1] == other]
+    own = [x for x in cars if x[2][1] != other]
+    if against and own:
+        lo, hi = min(x[0] for x in own), max(x[1] for x in own)
+        near, off = [lo, hi], abs(side - (lo + hi) / 2)
+        for a, b, _ in against:
+            if not any(a < t < b for t in tracks) and (abs(a - hi) < 0.3 or abs(b - lo) < 0.3):
+                near += [a, b]
+        if abs(side - (min(near) + max(near)) / 2) < off - 0.01:
+            return None
+    kept = [x for x in mine if x not in against]
+    if len(own) == 1:
+        kept = [(a, b, [x[0], w, *x[2:]] if x[0] in DRIVEN else x) for a, b, x in kept]
+    return kept, len(against)
+
+
 def read_mouths(doc, P, ways=None):
-    """{(edge, direction in): {"id", "arm", "q", "at", "lanes", "guessed"}} for the street division (#556, #1505): the lanes read across a
+    """{(edge, direction in): {"id", "arm", "q", "at", "lanes", "guessed", "against"}} for the street division (#556, #1505): the lanes read across a
     street's last metres before its junction, only where one edge alone lies under the arm's ruler and under no other
     arm's, or a street's two carriageways, one driven in and one out (each has its own way's lanes). direction: 1 where the edge's line runs into the junction. at: the ruler's 0, SET_BACK m outside the junction's
     mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
     car, a bus or a cycle drives. Only lanes that were seen, by their paint, a kerb, rails or cars: guessed is how many more the
     reader made out by guess, so with guessed > 0 the lanes are not all there are; a street with none seen is left out. A lane the
     network's tracks run in is `rails` whatever was read. A car lane that is the street's only one goes `both` ways where `ways` has
-    both: a picture shows which way the cars in it stood, not whether others come against them (as in the division, #1497).
+    both: a picture shows which way the cars in it stood, not whether others come against them (as in the division, #1497). On a street
+    one-way by `ways` the lanes read against it are left out (`with_one_way`), `against` of them. An arm read under road works or temporary
+    marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay.
     P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
     asked = ways is not None
@@ -207,21 +238,27 @@ def read_mouths(doc, P, ways=None):
             strips = j["arms"].get(a, {}).get("strips") or ()
             ways_of = [{w for w, d in (("in", v[2]), ("out", -v[2])) if (v[1], d) in ways} for v in got]
             two = len(got) == 2 and sorted(map(sorted, ways_of)) == [["in"], ["out"]]
-            if not (len(got) == 1 or two) or any(of[v[1]] > 1 for v in got) or not strips:
+            if not (len(got) == 1 or two) or any(of[v[1]] > 1 for v in got) or not strips or j["arms"][a].get("works"):
                 continue
             f = j["frames"][a]
             way = np.asarray(f["in"], float)
             r, o = np.array([way[1], -way[0]]), np.asarray(f["o"], float) - way * SET_BACK
-            lanes = [["rails" if on_rails(s, j["arms"][a]) else s[0], s[1], tuple(np.round(o + r * (s[2] + s[3]) / 2, 2).tolist()),
-                      round(s[3] - s[2], 2), s[4], s[5]] for s in strips if s[0] in DRIVEN or s[0] == "cycle"]
+            lanes = [(s[2], s[3], ["rails" if on_rails(s, j["arms"][a]) else s[0], s[1], tuple(np.round(o + r * (s[2] + s[3]) / 2, 2).tolist()),
+                                   round(s[3] - s[2], 2), s[4], s[5]]) for s in strips if s[0] in DRIVEN or s[0] == "cycle"]
             for v, w in zip(got, ways_of):
-                mine = [x for x in lanes if x[1] in w] if two else lanes
+                mine, against = [x for x in lanes if x[2][1] in w] if two else lanes, 0
+                if asked and not two and len(w) == 1:
+                    kept = with_one_way(mine, *w, v[0], j["arms"][a].get("tracks", ()))
+                    if kept is None:
+                        continue
+                    mine, against = kept
+                mine = [x for _, _, x in mine]
                 if asked and w == {"in", "out"} and sum(x[0] in DRIVEN for x in mine) == 1:
                     mine = [[x[0], "both", *x[2:]] if x[0] in DRIVEN else x for x in mine]
                 seen = [x for x in mine if x[4] != "guess"]
                 if any(x[0] in DRIVEN for x in seen):
                     out[v[1:]] = {"id": j["id"], "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
-                                  "lanes": seen, "guessed": len(mine) - len(seen)}
+                                  "lanes": seen, "guessed": len(mine) - len(seen), "against": against}
     return out
 
 
@@ -241,6 +278,9 @@ def read_marks(doc, P, into, reach=8.0):
             if not lanes or not any(marks_of(s[5]) for s in lanes):
                 continue
             n["arms with an arrow read"] += 1
+            if a.get("works"):
+                n["of them under road works or temporary marking, not taken"] += 1
+                continue
             got = at_the_line([v for v in under(f, streets, reach) if v[1:] in into], f, streets)
             # (streets side by side: their lanes in their order, or each lane read to the street whose line it lies nearest)
             share, at = {}, 0

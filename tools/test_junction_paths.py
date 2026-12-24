@@ -176,6 +176,47 @@ class Mouths(unittest.TestCase):
         got = jp.read_mouths({"junctions": [doc]}, self.P, {(1, 1), (1, -1)})[(1, 1)]
         self.assertEqual([x[1] for x in got["lanes"]], ["out", "in"])
 
+    def test_a_street_s_only_lane_read_both_ways_has_the_map_s_one_way(self):
+        doc = read_junction([])
+        for way in ("both", "?"):
+            doc["arms"]["A"]["strips"][0][1] = way
+            self.assertEqual([x[1] for x in jp.read_mouths({"junctions": [doc]}, self.P, {(1, 1)})[(1, 1)]["lanes"]], ["in"])
+
+    def test_a_lane_against_the_one_way_is_the_street_s_beside(self):
+        # (the arm's lanes in at 0 to 6 are the street's, drawn at 3; the lane out at -3 to 0 is of the carriageway beside)
+        P = {1: line((3, -60), (3, -1))}
+        doc = read_junction(["left", "right"])
+        got = jp.read_mouths({"junctions": [doc]}, P, {(1, 1)})[(1, 1)]
+        self.assertEqual(([x[1] for x in got["lanes"]], got["guessed"], got["against"]), (["in", "in"], 0, 1))
+        # (a guessed lane against it is not one the street lacks)
+        doc["arms"]["A"]["strips"][0][4] = "guess"
+        got = jp.read_mouths({"junctions": [doc]}, P, {(1, 1)})[(1, 1)]
+        self.assertEqual((len(got["lanes"]), got["guessed"], got["against"]), (2, 0, 1))
+        # (only lanes against it: the street's own was not read)
+        self.assertEqual(jp.read_mouths({"junctions": [read_junction([])]}, P, {(1, 1)}), {})
+        # (two-way by the map: both ways' lanes are its own; and a cycle strip may run against a one-way)
+        self.assertEqual(len(jp.read_mouths({"junctions": [doc]}, P, {(1, 1), (1, -1)})[(1, 1)]["lanes"]), 2)
+        doc["arms"]["A"]["strips"][0] = ["cycle", "out", -1.5, 0.0, "paint", ""]
+        self.assertEqual([x[0] for x in jp.read_mouths({"junctions": [doc]}, P, {(1, 1)})[(1, 1)]["lanes"]], ["cycle", "drive", "drive"])
+
+    def test_a_road_read_two_way_that_the_map_has_one_way_is_left_out(self):
+        P = {1: line((0, -60), (0, -1))}       # (drawn between the lane out and the lane in)
+        doc = {"junctions": [read_junction(["through"])]}
+        self.assertEqual(jp.read_mouths(doc, P, {(1, 1)}), {})
+        # (over the tram's other track the lane is not the road's half: cars drive on the track of their own way alone)
+        jp.tracks_at(doc, {5: line((-1.5, -60), (-1.5, 10)), 6: line((1.5, -60), (1.5, 10))})
+        self.assertEqual([x[:2] for x in jp.read_mouths(doc, P, {(1, 1)})[(1, 1)]["lanes"]], [["rails", "in"]])
+
+    def test_an_arm_under_road_works_hands_nothing_over(self):
+        doc = read_junction(["left", "right"])
+        doc["never"] = [["A", "A", "island"]]
+        doc["arms"]["A"]["works"] = 1
+        self.assertEqual(jp.read_mouths({"junctions": [doc]}, self.P), {})
+        got, n = jp.read_marks({"junctions": [doc]}, self.P, {(1, 1): [0, 1]})
+        self.assertEqual((got, n["of them under road works or temporary marking, not taken"]), ({}, 1))
+        got, n = jp.read_closed({"junctions": [doc]}, self.P, {(1, 1): [0]}, {(1, -1): [0]})
+        self.assertEqual((got, n["ways closed to the reader under road works or temporary marking, not taken"]), ({}, 1))
+
     def test_the_network_s_tracks_not_the_reader_s(self):
         doc = {"junctions": [read_junction(["left", "right"])]}
         n = jp.tracks_at(doc, {5: line((1.5, -60), (1.5, 10)), 6: line((3.1, -60), (3.1, 10)), 8: line((30, -60), (30, 10))})
