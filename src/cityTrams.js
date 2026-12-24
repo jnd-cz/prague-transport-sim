@@ -136,7 +136,7 @@ export class CityTrams {
   // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model);
   // `skip`: the fleet's vehicles that are the player's tram (its run's), planned with the others but not driven here;
   // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null
-  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null, tramDecisions = false } = {}) {
+  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null, tramDecisions = true } = {}) {
     Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire, tramDecisions });
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
@@ -352,9 +352,9 @@ export class CityTrams {
     if (d < H.room) { H.room = Math.max(0, d); H.why = what; H.by = who; }
   }
 
-  // With &tramDecisions=1 (#1438) locate each tail once per move. Still project it onto this route first: a tram
-  // on it is followed up to SIGHT, even beyond the shorter look for crossings. Only off it can we reject a body
-  // by _fouled's first distance test on its bounds. Keep the order even for ties.
+  // Locate each tail once per move (#1438; with `&tramDecisions=0` at every look, the same decisions). Still project
+  // it onto this route first: a tram on it is followed up to SIGHT, even beyond the shorter look for crossings. Only
+  // off it can we reject a body by _fouled's first distance test on its bounds. Keep the order even for ties.
   _leaders(A, n, look, W, key) {
     const s0 = n.place.s, r = look + FOUL;
     for (const [u, m] of this.near) {

@@ -258,7 +258,7 @@ def main():
             page = browser.new_context(viewport={"width": 1100, "height": 800}).new_page()
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time={TIME}&tramDecisions=1", timeout=120000)
+            page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time={TIME}", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             r = page.evaluate(RUN.replace("TIME0", str(h * 3600 + m * 60)), SPEED)
             browser.close()
