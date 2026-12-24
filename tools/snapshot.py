@@ -1064,11 +1064,13 @@ def earlier_builds(root, versions=40):
 
 def data_diff(root=ROOT):
     """data/ against the checkout's MANIFEST (#835): (kind, file), kind new, missing, changed (the branch's own
-    build) or stale (a build an earlier manifest names: git moved the manifest, the file stayed, as after a merge)."""
+    build) or stale (a build an earlier manifest names: git moved the manifest, the file stayed, as after a merge). A file
+    written after the manifest is the branch's own build, whatever an earlier manifest names: a rebuild may return a
+    file to an earlier build's bytes (#735)."""
     with open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8") as fh:
         man = json.load(fh)
     d = os.path.join(root, "data")
-    here = data_names(d)
+    here, moved = data_names(d), os.path.getmtime(os.path.join(d, "MANIFEST.json"))
     diff, earlier = [], None
     for f in sorted(set(man["files"]) | set(here)):
         p = os.path.join(d, f)
@@ -1080,7 +1082,8 @@ def data_diff(root=ROOT):
         elif os.path.getsize(p) != m["size"] or sha256(p) != m["sha256"]:
             if earlier is None:
                 earlier = earlier_builds(root)
-            diff.append(("stale" if sha256(p) in earlier.get(f, ()) else "changed", f))
+            stale = sha256(p) in earlier.get(f, ()) and os.path.getmtime(p) <= moved
+            diff.append(("stale" if stale else "changed", f))
     return diff
 
 
