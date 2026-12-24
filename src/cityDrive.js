@@ -78,6 +78,7 @@ import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
 import { FarTrams } from './farTrams.js';
+import { NearTrams } from './nearTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
@@ -701,6 +702,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the timetable's hybrid T3s far off in three draws, #908; without them each draws itself at any distance)
   let farTrams = null;
   if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }
+  // (the nearer ones as instances too, their doors and gear moving: src/nearTrams.js; not with the levels of gfx=tramdetail)
+  let nearTrams = null;
+  if (trams && GFX.nearTrams && !GFX.tramDetail && trams.vehicle === 't3h') try { nearTrams = new NearTrams(world, trams.vehicle, renderer); } catch (e) { console.warn('the near trams drawn as their own models', e); }
   // the cars and the walkers round our tram (#1193, src/cityTraffic.js): the city's lanes, read once a page, at the
   // menu's level (`&traffic=` over it; `off` or `&cars=0`: none)
   let traffic = null;
@@ -1261,10 +1265,12 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         const distance = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const px = Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2);
         if (farTrams) { trams.far(n, farTrams.wants(n, px)); if (n.far) continue; }
+        if (nearTrams?.take(n)) continue;
         if (trial && n.model.userData.rigged) timetableDetail(n, px);
         else setConsistDetail(n.model, k / Math.max(1, distance));
       }
       farTrams?.sync(trams.near.values(), camera, rear);
+      nearTrams?.sync(camera, rear);
       P.end();
     }
     if (view.chase || insp) hud.panel.setLook(0);
@@ -1358,6 +1364,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (overlay.on) overlay.toggle();
     trams?.clear();
     farTrams?.dispose();
+    nearTrams?.dispose();
     tiles.cancelLater(ride);
     traffic?.dispose();
     page.traffic = null;

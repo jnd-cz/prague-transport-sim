@@ -819,7 +819,7 @@ export class CityTrams {
     // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
     // world it stands in does not move)
     const update = model.updateMatrixWorld;
-    // (nor while it is drawn far, hidden: src/farTrams.js)
+    // (nor while it is hidden, drawn by src/farTrams.js or src/nearTrams.js)
     model.updateMatrixWorld = function () { if (this.visible && this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
     this.models.set(v, model);
     return model;
