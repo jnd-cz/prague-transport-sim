@@ -146,7 +146,9 @@ maintainer pointed at it (2026-12-23). How a wire hangs from it is read off S24 
 top. So `src/tileOverhead.js` puts the rope 0.30 m over each wire (`DELTA_RISE`, `DELTA_HALF`), which with the build's height at
 the supports makes a slope of about 1 in 7 at 7.5 m from the track; `20261107_153003` shows the rope 6.7 m up a mast there.
 Beside a mast nearer than 3.7 m the slope is held to 0.3 and a hanger is left between the rope and the V (E). Ropes clamped
-to the wires with no V stand too, at Malovanka (S24 `20261206_130621`); no rule tells which, so all get the V.
+to the wires with no V stand too, at Malovanka (S24 `20261206_130621`); no rule tells which, so all get the V for now. The
+maintainer (2026-12-24, #1234): 0.30 m everywhere until a photo shows another height; next, a junction's ropes clamped
+straight to the wires, the V kept on plain track.
 
 A rope is tight, so it bends upwards only: a wire higher than its neighbours has the rope closer, never under 0.12 m
 (`ropeHeights`). It crosses each wire where the drawn wire passes under it, not at the place the record names for the span.
