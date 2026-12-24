@@ -58,6 +58,7 @@ from route import Route  # noqa: E402
 BRIDGE_LAT = 8.4  # m: on a bridge the pole stands on the parapet (where the deck's edge is not known: `deck_edge`)
 EDGE_IN = 0.3  # m: on a bridge the rule's pole stands this far inside the deck's edge, on its parapet (#1174)
 LAMP_KODS = (606560, 606570)  # the archive's lamp posts, plain and decorative (tools/features.py KINDS)
+ON_LAMP = ("on the surveyed lamp post", "confirmed as marked (dtmpoints:lamp)")  # tractionPoles `how`: the place is the archive's lamp's
 LAMP_REACH = 12.0  # m from a bridge's track: a lamp post there carries the wire (the maintainer, 2026-12-02, #277)
 LAMP_CLEAR = 20.0  # m: a lamp post with a support a source has this near is not one: the bridge's own poles carry it
 TURN = 30.0  # degrees: a run of the city's edges goes on through a node into the edge that turns least, no more than this
@@ -740,8 +741,12 @@ def survey_points(root=ROOT, frame=None):
             add(None, None, True, f"dtmp:{f['attributes']['objectid']}", "dtmpoints", xy=(float(x), float(y)))
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as fh:
         placed = json.load(fh).get("tractionPoles", {})
+    on_lamp = {(q["x"], q["y"]) for q in placed.get("poles", []) if q.get("how") in ON_LAMP}
     for x, y in placed_once(placed.get("poles", [])):
+        n = len(out)
         add(None, None, False, f"placed:{x:.1f},{y:.1f}", "truth", xy=(x, y))
+        if len(out) > n and (x, y) in on_lamp:
+            out[-1][3]["surveyed"] = True   # (tools/support_fit.py moves it onto no row)
     return out
 
 

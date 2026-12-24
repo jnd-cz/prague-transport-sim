@@ -12,7 +12,8 @@ errs where the deck is high: the photo is set on the ground, and Krejcárek's de
 **The row** (`rows`, `on_row`): a bridge's supports stand in a row a fixed way in from the deck's edge, each side its own:
 0.1-0.4 m on Dvorecký most, 2.0-2.5 m on Čechův. The row is the median of DPP's there (ROW_MIN or more, else all sources'),
 taken only where they agree (ROW_SPREAD). A support within ROW_MOVE m of its row goes onto it, square to the track; one
-farther off stays and is listed. Lamp posts and the rule's poles are not moved (`tools/catenary.py` deck_edge sets those).
+farther off stays and is listed. Lamp posts and the rule's poles are not moved (`tools/catenary.py` deck_edge sets those), nor
+is a pole placed on a surveyed lamp post (`surveyed`): the survey's own point is better than a row.
 
 **The gates** (data/truth.json `supportGates`: the stretches with arches or portals, which are twins, which have one foot
 in the sources): two supports across the track from each other there are one gate. It stands square to the track at DPP's
@@ -188,7 +189,7 @@ def fit(points, pts, spans, decks, gates=None, arms=None):
             feet.add(i)
     rep["twice"] = sorted(twice)
     for i, (e, m, lat, key, d) in place.items():
-        if i in twice or i in feet or key is None or points[i][3]["source"] == LAMP:
+        if i in twice or i in feet or key is None or points[i][3]["source"] == LAMP or points[i][3].get("surveyed"):
             continue
         if key not in row:
             if abs(d) > 0.5:

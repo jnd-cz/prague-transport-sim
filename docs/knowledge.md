@@ -4120,7 +4120,19 @@ Review these when realism matters; most move into the build in M2.
   foot without one, the other foot and square across the track (within 0.4 m of the next here); the other foot and the vector between
   the two feet on the photo, both at one height and so shifted alike; a single flight's place never, unless moved back by
   what the nearest surveyed point is shifted. Eight poles placed on the April photo alone at its north end stood 1.3-2.8 m off by this and
-  are settled so (`supportGates` `placed`). The other bridges' placed poles are not checked for it.
+  are settled so (`supportGates` `placed`). **The other bridges** (the maintainer's word, 2026-12-24): the 133 placed poles on
+  decks over 4 m high with no surveyed overhead-line pole within 3 m were read on both flights. The shift is no one figure: the April flight
+  draws most Legií's two halves 1.4 m and 1.7 m towards each other (two exposures meet along the tracks), Hlávkův most 3.2 m
+  south, Libeňský most 1.5 m north, and June 2024 moves Libeňský's rails 0.15 m only. So it is measured at each pole, from the
+  surveyed rails, gutter inlets (106300) and lamp posts (606560) beside it. 26 poles were a surveyed lamp post placed 0.3-2.0 m off it and
+  stand on it now; most Legií's 12 stand where the two flights agree less their shift, 0.3-3.0 m from where they were placed (8.3 m
+  either side of the tracks' middle, on the deck's surveyed edge). `poleWas` keeps the maintainer's place, and an answer
+  imported again keeps the correction (`tools/pole_review.py` `corrected`). A pole on a surveyed lamp is moved onto no row
+  (`tools/support_fit.py`). **Not settled**: along the track Barrandov's western viaduct has nothing surveyed to
+  measure by, and its two flights differ by up to 1.6 m there (the eastern one's by 0.2 m); its arches stand 13.0 m
+  wide on the parapet's outer face in both flights, 0.5 m a side past the surveyed deck's edge, where the build has
+  them 11.2-11.8 m wide on the deck. And eight poles confirmed as the rule had them (Mánesův most 4, Palackého
+  most 2, Hlávkův most 2, two of these in the roadway) show no pole and no shadow in either flight.
 - **Air nodes between a bridge's poles** (#1174, `tools/catenary.py` `air_nodes`, `src/tileOverhead.js`): a bridge's
   poles may stand farther apart than a span, the spans between them hanging from nodes in the air, each held by a wire
   from the pole or node before it to the one after it (the maintainer's drawing, 2026-12-10). The maintainer's poles

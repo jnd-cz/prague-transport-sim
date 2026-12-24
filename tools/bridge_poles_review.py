@@ -278,7 +278,7 @@ def do_import(root=ROOT, reviews=None, known_src=None):
         if isinstance(got, str):
             print(f"  held: {i}: {got}")
             continue
-        sec["poles"] = [q for q in sec.get("poles", []) if q["id"] != i] + got["poles"]
+        sec["poles"] = [q for q in sec.get("poles", []) if q["id"] != i] + PR.corrected(got["poles"], sec.get("poles", []))
         gone = [q for q in sec["poles"] if any(np.hypot(q["x"] - x, q["y"] - y) <= PR.TAKEN for x, y in got.get("rm", []))]
         sec["poles"] = [q for q in sec["poles"] if q not in gone]
         n += 1

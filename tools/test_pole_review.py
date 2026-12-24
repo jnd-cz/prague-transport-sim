@@ -152,6 +152,12 @@ class Import(unittest.TestCase):
         self.assertEqual([(q["id"], q["x"], q["y"]) for q in sec["poles"]], [("poles@a", 60.0, 65.0), ("poles@b", 200.0, 70.0)])
         self.assertEqual(P.facts_of(cards[2], {"v": P.POLES, "pts": []}, "s"), {"poles": [], "rm": []})
 
+    def test_a_corrected_pole_stays_corrected(self):
+        # (#1234: a pole placed on a raised deck, set back by what the photo shifts it: its answer imported again keeps it)
+        old = [{"id": "poles@a", "x": 60.0, "y": 66.9, "poleWas": [60.0, 65.0], "source": "corrected"}, {"id": "poles@a", "x": 9.0, "y": 9.0}]
+        new = [{"id": "poles@a", "x": 60.0, "y": 65.0}, {"id": "poles@a", "x": 80.0, "y": 65.0}, {"id": "poles@b", "x": 60.0, "y": 65.0}]
+        self.assertEqual(P.corrected(new, old), [old[0], new[1], new[2]])
+
     def test_a_pole_placed_twice_or_on_a_known_support(self):
         # (#277: neighbours' squares overlap on the page's photo, so one pole was placed in two cards; a click on a
         # white mark placed a pole on the archive's own. Two poles of one card 2.26 m apart stay: a pair in a depot)

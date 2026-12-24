@@ -377,6 +377,13 @@ def facts_of(card, r, source):
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
 
 
+def corrected(new, old):
+    """The poles `new` of an answer, each as `old` (the truth's) has it where that was corrected since: a pole whose
+    `poleWas` is the place the answer has (a photo's shift on a raised deck, #1234), or the answer would undo it."""
+    was = {(q["id"], *(round(v, 1) for v in q["poleWas"])): q for q in old if q.get("poleWas")}
+    return [was.get((q["id"], round(q["x"], 1), round(q["y"], 1)), q) for q in new]
+
+
 def dedupe(poles, known_src=None, twice=TWICE, on_known=ON_KNOWN):
     """(kept, dropped) of `poles` ([{id, x, y}], in order): one within `twice` m of a pole another card placed and kept
     before it goes (the neighbours' squares overlap on the page's photo); two poles of one card stay, the answer placed
@@ -414,6 +421,8 @@ def do_import(root=ROOT, reviews=None, known_src=None):
         if isinstance(got, str):
             print(f"  held: {i}: {got}")
             continue
+        if "poles" in got:
+            got["poles"] = corrected(got["poles"], sec.get("poles", []))
         for k in ("poles", "walls"):
             sec[k] = [q for q in sec.get(k, []) if q["id"] != i] + got.get(k, [])
         gone = [q for q in sec["poles"] if any(np.hypot(q["x"] - x, q["y"] - y) <= TAKEN for x, y in got.get("rm", []))]

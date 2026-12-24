@@ -20,6 +20,10 @@ def pts(*at, source="dtm-ti-wms"):
 
 
 class Fit(unittest.TestCase):
+    def test_a_pole_on_a_surveyed_lamp_stays_there(self):
+        p = pts((20, 5.0), (50, 5.1), (80, 4.9), (110, 5.0)) + [(140.0, 5.6, False, {"sid": "l", "source": "truth", "surveyed": True})]
+        self.assertEqual(S.fit(p, TRACK, BRIDGE, DECK)[0][-1][:2], (140.0, 5.6))
+
     def test_a_bridges_supports_go_onto_their_row(self):
         p = pts((20, 5.0), (50, 5.1), (80, 4.9), (110, 5.0)) + pts((140, 5.6), (170, 3.0), source="truth")
         out, rep = S.fit(p, TRACK, BRIDGE, DECK)
