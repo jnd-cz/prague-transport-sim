@@ -228,9 +228,10 @@ falls; the head's own light is the same.
 
 ## Before it is the default
 
-1. **The junctions' styles are settled:** the maintainer's answers on #1498's cards, and at Národní divadlo and Újezd. Their
-   earlier answer, asphalt from Újezd to Národní třída, goes through both junctions, while their own photograph shows setts at Národní divadlo and the
-   orthophoto reads 59 m of the answered 152 m there as setts and none as asphalt.
+1. **The junctions' styles are settled:** the maintainer's answers on #1498's cards. Národní divadlo and Újezd are answered (2026-12-24): setts all
+   through both, panels on most Legií between them, asphalt on most of Národní. It is in `data/truth.json` (`trackStyles`) in place of the older answer,
+   asphalt from Újezd to Národní třída, and shows after a rebuild. With it laid by the build's rule on the edges there, both junctions come out without
+   any asphalt (738 and 679 m² of setts), the other 246 as they were, and 30 m of the 182 m in the table above are left.
 2. **The build writes the junctions and the beds' place on their track** (next section). Until then a tile with a large junction stops the picture for up to
    most of a second when it comes into view: too long for a drive.
 3. The frame time on an N100.
