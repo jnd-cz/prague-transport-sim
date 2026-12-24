@@ -98,7 +98,7 @@ class Rules(unittest.TestCase):
         self.assertTrue(self.bad(strip(masts=[[10, 30, "high"]]), "strip"))
 
     def test_stop(self):
-        for more in ({"stand": "pocket"}, {"stand": "lane"}, {"bay": [6, 18, 12, 55, "high"]}, {"bay": [6, 18, 44, 80, "high"]}, {"kerb": [-20, "high"]},
+        for more in ({"stand": "pocket"}, {"stand": "lane"}, {"bay": [6, 18, 12, 55, "high"]}, {"bay": [6, 18, 44, 90, "high"]}, {"kerb": [-20, "high"]},
                      {"shelters": [[34, -9, 30, -8, "high"]]}, {"sign": [46, -6]}, {"buslane": ["no"]}, {"wire": "maybe"}):
             self.assertTrue(self.bad(stop(**more), "stop"), more)
 

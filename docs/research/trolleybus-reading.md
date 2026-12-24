@@ -66,19 +66,19 @@ One record a picture:
 
 ## Stops (set H)
 
-`NNNN.jpg` shows one stop twice: the flight to go by above, the other below. 64 m of the street, 15 m to either side; the bus that calls here drives **to the right**, so its kerb, its bay and its shelter are normally **below** the middle. `u` is metres from the left edge, `v` metres up from the middle. The stop is somewhere between u 20 and u 60;
-its place is not marked, and the stop of the other way across the street (above the middle) is not asked for. `NNNN.lift.jpg`: the first flight with the shade taken out.
+`NNNN.jpg` shows one stop twice: the flight to go by above, the other below. 84 m of the street, 15 m to either side; the bus that calls here drives **to the right**, so its kerb, its bay and its shelter are normally **below** the middle. `u` is metres from the left edge, `v` metres up from the middle. The front end of the stop is somewhere between u 35 and u 70;
+its place is not marked, and the stop of the other way across the street (above the middle) is not asked for. Where there are two stops for buses that drive to the right (at a terminal, or an island beside the pavement), read the one nearer the middle and say in the note that there is another and where. `NNNN.lift.jpg`: the first flight with the shade taken out.
 
 {"n": 2012, "q": "clear", "why": "", "stand": "bay", "bay": [6, 18, 44, 55, "high"], "kerb": [-5.2, "high"], "paint": [16, 48, "high"], "shelters": [[30.5, -9.6, 34.6, -8.0, "high"]], "sign": [46.2, -6.0, "low"], "buslane": ["no", "no"], "wire": "yes", "note": ""}
 
 - `stand`, where the bus stands: `lane` in the running lane at the kerb; `bay` in a pocket set back from the running lane; `buslane` at the kerb in a bus lane; `island` at a platform between lanes or beside tram tracks; `road` on a road or loop of its own for buses; `?`.
-- `bay`: with `bay` only, else null: [where the pocket begins to open, where it is full deep, where it stops being full deep, where it has closed, sure], growing u. A pocket that runs on into a junction or past the picture's edge ends at 0 or 64: say so in the note.
+- `bay`: with `bay` only, else null: [where the pocket begins to open, where it is full deep, where it stops being full deep, where it has closed, sure], growing u. A pocket that runs on into a junction or past the picture's edge ends at 0 or 84: say so in the note.
 - `kerb`: [v, sure] of the edge passengers board from, at the stop; null if not seen.
 - `paint`: [from u, to u, sure] of the stop's own marking on the road (yellow zigzag, a yellow or white box, BUS written in it); null if none is seen.
 - `shelters`: each roof you see on the stop's own platform: [u from, v from, u to, v to, sure], the box of its ROOF, smaller number first. From above: a pale, grey, green or glassy rectangle 1.2 to 3 m deep and 3 to 15 m long with a shadow of its own, close to the kerb. Kiosks, cars and house canopies are none. [] if none is seen.
 - `sign`: [u, v, sure] the FOOT of the stop's post: a thin pole with a shadow of 2.5 to 4 m, by the kerb near the front end of the stop. Often it cannot be told from other posts: then null, or `low`.
 - `buslane`: [before the stop, after it]: `yes` a lane with BUS painted or a bus lane's broad line on the way the bus comes from / goes to within the picture; `no` you see the lane and it is an ordinary one; `?`.
-- `wire`: a trolley wire over the place where the bus stands: `yes`, `part`, `no`, `?`.
+- `wire`: a trolley wire along the whole stop, over the bus's place or over the lane right beside it, so that a bus standing there can keep its poles up: `yes`; `part` it begins or ends within the stop; `no`; `?`.
 
 ## Loops and terminals (set L)
 

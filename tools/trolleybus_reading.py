@@ -22,13 +22,14 @@ earlier pictures show has none of its own.
 **Four sets**, each with numbers of its own (`SETS`):
 - `wire`: 54 x 44 m of a route, as tools/support_reading.py's pictures of the tram's (its View, its rulers, its shadow), where local OSM has a trolley
   wire over the road (`trolley_wire`) or a piece beside has;
-- `strip`: the rest, three rows of ROW m to a picture: is there a wire or a mast after all;
-- `stop`: a stop point of the timetable, 64 x 30 m, the travel to the right, April over August. The stop point is not at the middle and not marked;
-- `loop`: where trips end, north up, a picture of each flight.
+- `strip`: the rest, three rows of ROW m to a picture: is there a wire or a mast after all. Among them CONTROLS pictures of streets that have one
+  (`control` in the plan, not said to the reader): what an empty row is worth;
+- `stop`: a stop point of the timetable, 84 x 30 m, the travel to the right, April over August. The stop point is not at the middle and not marked;
+- `loop`: where trips end, and where OSM has a wire off every trip's way (a loop or a lay-by); north up, a picture of each flight.
 Neither a pole of DPP's nor a stop's point nor OSM's word is on a picture: they are what the readings are held to (`judge`).
 
-**What the tram's reading covers** (#1511): a piece whose way lies within TRAM m of a tram route's track and on that reading's pictures is not read again.
-It is listed in the plan (`tram`).
+**What the tram's reading covers** (#1511): a piece whose way lies within TRAM m of a tram route's track and on the pictures that reading's readers had
+(tram-read.json) is not read again. Those pictures are listed in the plan (`tram`). It says what holds the tram's wire, not whether the trolleybus's hangs there too.
 
 **Two flights**: 7 and 8 April 2026, 12 and 13 August 2026. The wire of LATE lines was finished in June 2026: there August is the photo to read,
 April's shows the building site (`late`).
@@ -64,11 +65,13 @@ STEP, WIDE, HIGH = SR.STEP, SR.STEP + 2 * SR.MARGIN, 2 * SR.SIDE
 WIRE = 8.0              # m from a shape to a road OSM has a wire over
 TRAM = 12.0             # m from a tram route's track within which the tram's reading holds the street
 ROW, ROW_HIGH, ROW_SCALE, ROWS = 125.0, 32.0, 11.5, 3
-STOP_WIDE, STOP_HIGH, STOP_SCALE, STOP_AHEAD = 64.0, 30.0, 22, 14.0   # ... and m of the way shown past a stop's point, about
+STOP_WIDE, STOP_HIGH, STOP_SCALE, STOP_BACK, STOP_ASIDE = 84.0, 30.0, 17, 8.0, 7.0   # ... and m a stop's point lies past the middle, give or take
 LOOP_WIDE, LOOP_HIGH, LOOP_SCALE, LOOP_JOIN = 130.0, 110.0, 11, 90.0
+OFF, OFF_LEAST = 25.0, 50.0   # m from every shape a wire of OSM's is a loop's of its own, and m of it that make a picture
 BESIDE = 10.0           # m from a shape to a junction's hull
 SEED = 1543
 CALIBRATION = 20
+CONTROLS = 5            # ... times ROWS rows of wired streets among the strips
 AT_POLE = SR.SAME       # m: a support read this near a pole of DPP's is that one
 
 FORMS = ("loop", "stands", "street", "roundabout", "block", "yard", "?")
@@ -159,6 +162,10 @@ def views(p):
     return v if isinstance(v, list) else [v]
 
 
+def outline(v):
+    return shapely.Polygon([v.place(u, w) for u, w in ((0, -v.high / 2), (v.wide, -v.high / 2), (v.wide, v.high / 2), (0, v.high / 2))])
+
+
 def aimed(line, m, half, shift=0.0):
     """(place, heading) of a frame round `m` of a line, along the chord of `half` m either way."""
     m = min(max(m + shift, 0.0), line.length)
@@ -199,7 +206,8 @@ def pieces(shapes, wired, tram, log=print):
 
 
 def tram_holds(root, out):
-    """A question: does the tram's reading (#1511) hold a place, that is, within TRAM m of a tram route's track and on one of its planned pictures."""
+    """A question: does the tram's reading (#1511) hold a place, that is, within TRAM m of a tram route's track and on one of its pictures a reader
+    read ({"read": {picture: how clear}} in tram-read.json; all it planned without that file: it left half of them unread)."""
     path = os.path.join(out, "tram.json")
     if os.path.exists(path):
         doc = SR.load(path)
@@ -211,8 +219,11 @@ def tram_holds(root, out):
     routes = SR.load(os.path.join(root, "data", "city.routes.json"))["routes"]
     band = shapely.union_all([net.lines[e] for e in sorted({int(q[0]) for r in routes for q in r["edges"]})]).buffer(TRAM)
     shapely.prepare(band)
-    cells = defaultdict(list)
+    cells, path = defaultdict(list), os.path.join(out, "tram-read.json")
+    read = {int(n) for n in SR.load(path)["read"]} if os.path.exists(path) else {p["n"] for p in doc["pictures"]}
     for p in doc["pictures"]:
+        if p["n"] not in read:
+            continue
         v = SR.view_of(p)
         for i in range(-1, 2):
             for j in range(-1, 2):
@@ -232,7 +243,8 @@ def tram_holds(root, out):
 
 def planned(root=ROOT, out=OUT, log=print):
     shapes, stops = timetable()
-    wired = osm_wire().buffer(WIRE)
+    wire = osm_wire()
+    wired = wire.buffer(WIRE)
     shapely.prepare(wired)
     tram, used = tram_holds(root, out)
     got, pictures = pieces(shapes, wired, tram, log), []
@@ -265,6 +277,16 @@ def planned(root=ROOT, out=OUT, log=print):
         for i in range(0, len(some), ROWS):
             part = some[i:i + ROWS]
             add("strip", rows=[{k: r[k] for k in ("at", "heading", "m")} for r in part], lines=sorted({r["line"] for r in part}), late=late([r["line"] for r in part]))
+    held = {(q["shape"], q["i"]) for q in got if q["is"] == "wire"}
+    whole = [q for q in got if q["is"] == "wire" and all((q["shape"], q["i"] + d) in held for d in (-2, -1, 1, 2)) and wired.contains(q["geom"])]
+    some = random.Random(SEED + 9).sample(whole, CONTROLS * ROWS)
+    for i in range(CONTROLS):
+        part = sorted(some[i * ROWS:(i + 1) * ROWS], key=lambda q: q["line"] in LATE)
+        for late_ones in (False, True):
+            of = [q for q in part if (q["line"] in LATE) == late_ones]
+            if of:
+                at = [aimed(shapely.LineString(shapes[q["shape"]]["xy"]), (q["a"] + q["b"]) / 2, ROW / 2) for q in of]
+                add("strip", rows=[{"at": a, "heading": h, "m": round(ROW)} for a, h in at], lines=sorted({q["line"] for q in of}), late=late_ones, control=True, added=True)
     # the stops, the way as the shape with the most trips drives there; the point is moved off the middle
     rnd = random.Random(SEED)
     for k, s in stops.items():
@@ -274,7 +296,7 @@ def planned(root=ROOT, out=OUT, log=print):
         p = shapely.get_coordinates(line.interpolate(ms))
         m = float(ms[int(np.argmin(np.hypot(*(p - s["xy"]).T)))])
         # (at a terminus the shape ends at the stop: the frame's heading is that of its last metres)
-        at, h = aimed(line, min(max(m, 12.0), line.length - 12.0), 12.0, shift=STOP_AHEAD - STOP_WIDE / 2 + rnd.uniform(-7, 7) + 10.0)
+        at, h = aimed(line, min(max(m, 12.0), line.length - 12.0), 12.0, shift=rnd.uniform(-STOP_ASIDE, STOP_ASIDE) - STOP_BACK)
         add("stop", at=at, heading=h, size=[STOP_WIDE, STOP_HIGH, STOP_SCALE], lines=s["lines"], late=late(s["lines"]), stop=k, name=s["name"], code=s["code"])
     # where trips end: their last points, those near each other one place
     places = []
@@ -295,6 +317,21 @@ def planned(root=ROOT, out=OUT, log=print):
         near = min(stops.values(), key=lambda s: math.dist(s["xy"], c))
         add("loop", at=[round(float(v), 2) for v in mid], heading=[1.0, 0.0], size=[LOOP_WIDE, LOOP_HIGH, LOOP_SCALE], lines=sorted(q["lines"], key=int),
             late=late(q["lines"]), name=near["name"])
+    # a loop trips only pass on their way in: the wire local OSM has off every shape and off every picture so far
+    roads = shapely.union_all([shapely.LineString(s["xy"]) for s in shapes.values()]).buffer(OFF)
+    left = wire.difference(shapely.union_all([roads, *(outline(view_of(p)) for p in pictures if p["set"] in ("wire", "loop"))]))
+    while True:
+        part = max(shapely.get_parts(left.buffer(LOOP_JOIN / 3)), key=lambda q: left.intersection(q).length, default=None)
+        if part is None or left.intersection(part).length < OFF_LEAST:
+            break
+        c = shapely.get_coordinates(left.intersection(part).centroid)[0]
+        near = min(stops.values(), key=lambda s: math.dist(s["xy"], c))
+        if math.dist(near["xy"], c) < 500:     # (else it is a wire of no line of ours)
+            add("loop", at=[round(float(v), 2) for v in c], heading=[1.0, 0.0], size=[LOOP_WIDE, LOOP_HIGH, LOOP_SCALE], lines=near["lines"], late=late(near["lines"]),
+                name=near["name"], added=True)
+            left = left.difference(outline(view_of(pictures[-1])))
+        else:
+            left = left.difference(part)
     log(json.dumps(Counter(p["set"] for p in pictures)))
     km = Counter()
     for q in got:
@@ -463,7 +500,7 @@ def draws(plan):
     """The calibration of each set (up to CALIBRATION pictures, all of a small set) and the second reader's random tenth of the others."""
     out = {}
     for i, which in enumerate(SETS):
-        ns = [p["n"] for p in plan["pictures"] if p["set"] == which]
+        ns = [p["n"] for p in plan["pictures"] if p["set"] == which and not p.get("added")]   # (added after the draw)
         rnd = random.Random(SEED + i)
         first = sorted(rnd.sample(ns, min(CALIBRATION, len(ns))))
         left = [n for n in ns if n not in first]
@@ -721,7 +758,13 @@ def judge(plan, out=OUT, only=None, names=None, log=print):
             continue
         for p in plan["pictures"]:
             r = read.get(p["n"])
-            if r is None or only is not None and p["n"] not in only or r.get("q") == "unreadable" or p["set"] not in ("wire", "stop"):
+            if r is None or only is not None and p["n"] not in only or r.get("q") == "unreadable" or p["set"] == "loop":
+                continue
+            if p["set"] == "strip":
+                for x in r["rows"].values():
+                    if x["q"] != "unreadable":
+                        what = "a wire read" if x["wire"] else "a mast alone read" if x["masts"] else "nothing read"
+                        n["rows of streets with a wire" if p.get("control") else "rows of streets thought to have none", what] += 1
                 continue
             v = view_of(p)
             if p["set"] == "wire":
@@ -795,6 +838,8 @@ def by_place(plan, out=OUT, log=print):
             doc["ends"] += [{**lines, "at": located(v, q), "what": q[2], "sure": q[3]} for q in r.get("ends", ())]
             doc["loose"] += [{**lines, "ends": [*located(v, q[:2]), *located(v, q[2:])]} for q in r.get("loose", ())]
             doc["nodes"] += [{**lines, "at": located(v, q), "sure": q[2]} for q in r.get("nodes", ())]
+        elif p["set"] == "strip" and p.get("control"):
+            continue
         elif p["set"] == "strip":
             for k, w in zip("abc", v):
                 x = r["rows"][k]
@@ -824,14 +869,14 @@ def by_place(plan, out=OUT, log=print):
     return doc
 
 
-PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "tram.json")
+PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "tram-read.json")
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
     """Every reading by place, and every reader's file with the plan, the draws and the junctions' own, into raw/trolleybus-reading/."""
     doc = {"format": 1, "flights": SR.FLOWN_BY["leafoff"].isoformat() + ", " + SR.FLOWN_BY["summer"].isoformat(), **by_place(plan, out, log)}
     a = SR.squeezed(os.path.join(raw, "readings.json.gz"), doc)
-    pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if k != "tram.json" and os.path.exists(os.path.join(out, k))}, "readings": doc}
+    pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}, "readings": doc}
     for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
                        + glob.glob(os.path.join(out, "junctions", "[0-9]*.json")) + glob.glob(os.path.join(out, "junctions", "plan.json"))):
         pack["read"][os.path.relpath(path, out).replace(os.sep, "/")] = SR.load(path)
