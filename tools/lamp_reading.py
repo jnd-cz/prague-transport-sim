@@ -4,7 +4,7 @@
     python -P -E tools/lamp_reading.py --plan                    # the lamps, numbered, the most visible first: plan.json
     python -P -E tools/lamp_reading.py --sample                  # the calibration's: the photographed streets and 100 random lamps
     python -P -E tools/lamp_reading.py --order                   # the sheets and batches of the set, and the second reader's tenth
-    python -P -E tools/lamp_reading.py --tiles [--flight summer] [--batches 1-20] [--ask]   # the photo's tiles they lack (--ask fetches them)
+    python -P -E tools/lamp_reading.py --tiles --flight apr [--batches 1-20] [--ask]   # the photo's tiles they lack (--ask fetches them)
     python -P -E tools/lamp_reading.py --sheets [--batches 1-20] # draw them (goes on where it stopped)
     python -P -E tools/lamp_reading.py --check FILE              # a reader's file held to the rules
     python -P -E tools/lamp_reading.py --agree A B               # two readers' records of the same lamps
@@ -19,8 +19,8 @@ The method, the sun and the words are tools/support_reading.py's (#1511), whose 
 the second layer's twin of a first layer's point within TWIN m, and a point within tools/lamp_types.py's SAME m of a kept one, are left
 out and named with the kept one (`also`). `tier` 1 stands within STREET m of a track, 2 is seen from a track past the houses, 3 is not.
 
-**A sheet** shows LAMPS places, each on the flight of April 2026, with the shade taken out where there is much of it, and on that of
-August. A panel is turned so that shadows fall straight up it, and has the archive's point at its [0, 0]: a column's shadow then runs
+**A sheet** shows LAMPS places, each on four flights (`FLIGHTS`): April and August 2026, which say what stands, and April and June 2024, which show form
+and height where 2026 is dark (the maintainer's advice, 2026-12-24). A panel with much shade is drawn with it taken out. A panel is turned so that shadows fall straight up it, and has the archive's point at its [0, 0]: a column's shadow then runs
 up from its foot, the arm's and the luminaire's shadows lie aside of it as far as they do in the air, and the shadow's length gives the
 height (`height`: length x tan of the sun's height, which azimuth and date give). So a reader writes down points, not guesses of metres.
 
@@ -61,8 +61,8 @@ ASIDE, UP, DOWN = 5.5, 15.0, 3.0   # m of a panel: either side of the place, up 
 SCALE = 20         # px a metre (April's photo has 14, August's 10)
 LEFT, FOOT, HEAD = 22, 18, 20      # px of a panel's rulers and of a place's title
 LAMPS, ACROSS = 8, 2               # places a sheet, beside each other
-SHEETS = 6         # sheets a batch
-SHADED = 0.12      # share of a panel in shade from which its lifted twin is drawn
+SHEETS = 12        # sheets a batch
+FEW = 6            # ... of the calibration
 CONTROL = 16       # one control for this many lamps
 SECOND = 5001      # the second reader's batches begin here
 SEED = 1542
@@ -74,12 +74,17 @@ ALONG = 16.0       # m from a photographed street's line
 
 FORMS = {"arm": "one luminaire out on an arm", "two": "two luminaires", "more": "three or more", "top": "a luminaire on the column's top, no arm",
          "span": "hung on a wire across", "wall": "on a wall", "?": "cannot be told"}
+SEEN_BY = ("foot", "shadow", "lean", "2024")
 FAMILIES = ("street", "park", "historic", "?")
-FLIGHTS = {"apr": "leafoff", "aug": "summer"}
+FLIGHTS = {"apr": "leafoff", "aug": "summer", "apr24": "leafoff2024", "jun24": "summer2024"}
+TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024", "jun24": "JUNE 2024"}
+NOW = ("apr", "aug")      # the flights that say what stands today
+WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0, "jun24": -74.0}   # degrees: where a flight's shadows fall till its sun file says it better
+LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3, "jun24": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
 LOW, HIGH = 2.5, 15.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
-ASKEW = {"apr": 12.0, "aug": 25.0}   # degrees a read shadow may lie off the panel's up (few poles say August's way)
+ASKEW = 15.0       # degrees a read shadow may lie off the panel's up
 KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
 
 
@@ -251,20 +256,27 @@ def sheets_of(ns, first=1, size=LAMPS):
 
 
 def ordered(plan, sample, log=print):
-    """{batch: {sheet: [n]}}: the calibration (batches 1 on, shuffled), the set by tier, the second reader's random tenth from SECOND on."""
+    """{batch: {sheet: [n]}}: the calibration (batches 1 on, shuffled), the set tier by tier, the second reader's random tenth from SECOND on, in the
+    order of the set. No batch has lamps of two tiers but the calibration's."""
     rng = random.Random(SEED + 2)
     cal = [n for v in sample["streets"].values() for n in v] + sample["random"] + sample["controls"]
     rng.shuffle(cal)
     rest = [p["n"] for p in plan["lamps"] if p["n"] not in set(cal)]
     tenth = sorted(rng.sample(rest, round(len(rest) / 10)))
     out, sheet, notes = {}, 1, {}
-    for what, ns, batch in (("calibration", cal, 1), ("the set", rest, None), ("second reader", tenth, SECOND)):
+    tier = {p["n"]: p.get("tier", 1) for p in plan["lamps"]}
+    parts = [("calibration", cal, 1, FEW)] + [(f"tier {t}", [n for n in rest if tier[n] == t], None, SHEETS) for t in (1, 2, 3)]
+    second = [n for t in (1, 2, 3) for n in tenth if tier[n] == t]
+    parts += [(f"second reader, tier {t}", [n for n in second if tier[n] == t], SECOND if t == 1 else None, SHEETS) for t in (1, 2, 3)]
+    for what, ns, batch, size in parts:
+        if not ns:
+            continue
         batch = batch or max(int(k) for k in out) + 1
         got = list(sheets_of(ns, sheet).items())
         sheet += len(got)
-        for i in range(0, len(got), SHEETS):
-            out[f"{batch + i // SHEETS:04d}"] = {f"{s:05d}": v for s, v in got[i:i + SHEETS]}
-        notes[what] = [batch, batch + (len(got) - 1) // SHEETS]
+        for i in range(0, len(got), size):
+            out[f"{batch + i // size:04d}"] = {f"{s:05d}": v for s, v in got[i:i + size]}
+        notes[what] = [batch, batch + (len(got) - 1) // size]
         log(f"{what}: {len(ns)} places, {len(got)} sheets, batches {notes[what][0]} to {notes[what][1]}")
     return {"batches": out, "parts": notes}
 
@@ -319,21 +331,18 @@ def cell(p, photos, shadows):
     from PIL import Image, ImageDraw
     import route_review as RR
     panels, legend = [], {}
-    for name, title in (("apr", "APRIL"), ("aug", "AUGUST")):
-        if shadows.get(name) is None:
-            continue
-        az = shadows[name].way(*p["at"])
-        a = panel(p["at"], az).photo(photos[name])
+    for name, title in TITLES.items():
+        az = shadows[name].way(*p["at"]) if shadows.get(name) else None
+        a = None if az is None else panel(p["at"], az).photo(photos[name])
         if a is None:
             if name == "apr":
                 return None
             continue
         shaded = float((a.mean(axis=2) < SR.SHADE).mean())
         legend[name] = {"way": round(az, 1), "shaded": round(shaded, 2)}
-        panels.append(drawn_panel(SR.stretched(a), title))
-        if shaded >= SHADED and name == "apr":
-            panels.append(drawn_panel(RR.lifted(a), title + ", shade out"))
-    w, h = 3 * (panels[0].width + 4), panels[0].height + HEAD
+        dark = shaded >= LIT[name]
+        panels.append(drawn_panel(RR.lifted(a) if dark else SR.stretched(a), title + (", shade out" if dark else "")))
+    w, h = len(TITLES) * (panels[0].width + 4), panels[0].height + HEAD
     img = Image.new("RGB", (w, h), (20, 20, 20))
     ImageDraw.Draw(img).text((LEFT, 1), f"n {p['n']}      nearest tram track {p['track']:.0f} m", fill=WHITE, font=SR.font(15))
     for i, q in enumerate(panels):
@@ -378,17 +387,17 @@ def draw(plan, order, only=None, out=OUT, photos=None, shadows=None, log=print):
     return missing
 
 
-def tiles(plan, order, only=None, flight="leafoff", ask=False, log=print, photo=None):
-    """The tiles the sheets need and the cache lacks; with `ask` fetched one by one, stopping at the first the service does not give."""
+def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None, out=OUT):
+    """The tiles of a flight (of FLIGHTS) the sheets need and the cache lacks; with `ask` fetched one by one, stopping at the first not given."""
     import lane_marks
-    photo, ps, need = photo or lane_marks.Photo(flight, log=log), {p["n"]: p for p in plan["lamps"]}, {}
-    path = os.path.join(OUT, SR.SUN_FILE[flight])
+    photo, ps, need = photo or lane_marks.Photo(FLIGHTS[flight], log=log), {p["n"]: p for p in plan["lamps"]}, {}
+    path = os.path.join(out, SR.SUN_FILE[FLIGHTS[flight]])
     shadows = SR.Shadows(SR.load(path)["poles"]) if os.path.exists(path) else None
     for batch, sheets in order["batches"].items():
         if only is None or int(batch) in only:
             for n in (n for ns in sheets.values() for n in ns):
                 at = ps[n]["at"]
-                v = panel(at, shadows.way(*at) if shadows else 15.0)
+                v = panel(at, shadows.way(*at) if shadows else WAY[flight])
                 c = [v.place(a, b) for a in (0, v.wide) for b in (-v.high / 2, v.high / 2)]
                 x0, x1, y0, y1 = (math.floor(f(q[k] for q in c) / lane_marks.TILE) for k in (0, 1) for f in (min, max))
                 need.update({(i, j): 1 for i in range(x0, x1 + 1) for j in range(y0, y1 + 1)})
@@ -419,19 +428,20 @@ def on_panel(q):
 
 def measured(shadow, azimuth, day):
     """What the points of a panel say: {"high" m, "turned" degrees the read shadow lies off the panel's up, "arms": [[aside, along] m of each
-    luminaire from the column's top]}, or None. The shadow's own direction gives the sun's height, not the direction of the poles round it."""
+    luminaire from the column's top]}, or None. The sun's height is that of the way the shadows of the poles round it fall (`azimuth`): a read direction errs by 2 degrees or more, which in
+    June 2024's morning sun is 5 % of the height."""
     if not shadow or not shadow.get("bend"):
         return None
     f, b = shadow["foot"], shadow["bend"]
     turned = math.degrees(math.atan2(b[0] - f[0], b[1] - f[1]))
-    return {"high": height(math.dist(f, b), azimuth + turned, day) if abs(turned) < 60 else 0.0, "turned": turned,
+    return {"high": height(math.dist(f, b), azimuth, day), "turned": turned,
             "arms": [[q[0] - b[0], q[1] - b[1]] for q in shadow.get("lamps", ())]}
 
 
 def problems(r, legend=None):
     """What is wrong with a lamp's record."""
     out, st = [], r.get("stands")
-    legend = legend or {"apr": {"way": 10.0}, "aug": {"way": 30.0}}
+    legend = legend or {k: {"way": w} for k, w in WAY.items()}
     if st not in ("there", "none", "?") and not (isinstance(st, list) and len(st) == 3 and st[0] == "off" and on_panel(st[1:])):
         out.append('stands: "there", ["off", x, y], "none" or "?"')
     elif isinstance(st, list) and not MOVED * 0.7 < math.hypot(*st[1:]) <= 6.5:
@@ -449,8 +459,10 @@ def problems(r, legend=None):
         if r.get("sure") not in SR.SURE:
             out.append(f"sure is one of {SR.SURE}")
         by = r.get("by")
-        if not isinstance(by, list) or not by or set(by) - set(SR.SEEN_BY):
-            out.append(f"by is a list of {SR.SEEN_BY}")
+        if not isinstance(by, list) or not by or set(by) - set(SEEN_BY):
+            out.append(f"by is a list of {SEEN_BY}")
+        elif "2024" in by and r.get("sure") == "high":
+            out.append("a lamp only 2024 shows is `medium` at most: it may be gone")
     for k, s in (r.get("shadow") or {}).items():
         if k not in legend or not isinstance(s, dict) or not on_panel(s.get("foot")) or s.get("bend") is not None and not on_panel(s["bend"]) \
                 or not isinstance(s.get("lamps", []), list) or not all(on_panel(q) for q in s.get("lamps", ())):
@@ -459,7 +471,7 @@ def problems(r, legend=None):
         got = measured(s, legend[k]["way"], SR.FLOWN_BY[FLIGHTS[k]])
         if got is None:
             continue
-        if abs(got["turned"]) > ASKEW[k]:
+        if abs(got["turned"]) > ASKEW:
             out.append(f"shadow {k}: a shadow falls about straight up the panel; foot and bend lie {got['turned']:.0f} degrees off it: one column's?")
         if not LOW <= got["high"] <= HIGH:
             out.append(f"shadow {k}: {got['high']:.1f} m high: look again")
@@ -471,7 +483,7 @@ def problems(r, legend=None):
         if r.get("form") == "arm" and got["arms"] and math.hypot(*got["arms"][0]) < 0.4:
             out.append(f"shadow {k}: the luminaire is over the column's top: `top`?")
     for q in r.get("others", ()):
-        if not (isinstance(q, list) and len(q) == 3 and q[0] in legend and on_panel(q[1:]) and math.hypot(*q[1:]) > 2.0):
+        if not (isinstance(q, list) and len(q) == 3 and q[0] in legend and q[0] in NOW and on_panel(q[1:]) and math.hypot(*q[1:]) > 2.0):
             out.append('others: ["apr" or "aug", x, y] of another lamp\'s foot, over 2 m from [0, 0]')
     return out
 
@@ -523,9 +535,9 @@ def figure(r, legend):
 
 
 def high(r, legend):
-    """A record's height: April's shadow before August's."""
+    """A record's height: of the first flight, in the order of FLIGHTS, that shows its shadow whole."""
     got = figure(r, legend)
-    return got["apr"]["high"] if "apr" in got else got["aug"]["high"] if "aug" in got else None
+    return next((got[k]["high"] for k in FLIGHTS if k in got), None)
 
 
 def agree(one, two, legends, log=print):
@@ -551,9 +563,10 @@ def agree(one, two, legends, log=print):
             off["height, two readers"].append(abs(ha - hb))
     for r, leg in [(r, legends[k]) for m in (one, two) for k, r in m.items()]:
         got = figure(r, leg)
-        if len(got) == 2:
-            off["height, one reader's April against August"].append(abs(got["apr"]["high"] - got["aug"]["high"]))
-            off["... with its sign"].append(got["apr"]["high"] - got["aug"]["high"])
+        for k in ("aug", "apr24", "jun24"):
+            if k in got and "apr" in got:
+                off[f"height, one reader's {k} less apr"].append(got[k]["high"] - got["apr"]["high"])
+                off[f"... {k}, without sign"].append(abs(got[k]["high"] - got["apr"]["high"]))
     log(json.dumps({"n": dict(n), "words": dict(words.most_common()), "m (median, 90 %, of)": {k: [*SR.shares(v), len(v)] for k, v in off.items()}}, ensure_ascii=False, indent=1))
     return n, words, off
 
@@ -609,14 +622,13 @@ def by_lamp(plan, legends, out=OUT, log=print):
             if len(rs) > 1 and word(rs[1][1]) not in ("none", "?"):
                 row["second"] = {k: rs[1][1][k] for k in ("form", "family")}
             leg, got = legends[p["n"]], figure(first, legends[p["n"]])
-            f = "apr" if "apr" in got else "aug" if "aug" in got else None
+            f = next((k for k in FLIGHTS if k in got), None)
             if f:
                 a = math.radians(leg[f]["way"])
                 row["high"], row["from"] = round(got[f]["high"], 1), f
                 row["arms"] = [[round(math.hypot(u, v), 1), round((math.degrees(a + math.atan2(u, v))) % 360)] for u, v in got[f]["arms"]]
             if isinstance(first["stands"], list):
-                f = f or next(iter(leg))
-                row["foot"] = [round(v, 2) for v in place(panel(p["at"], leg[f]["way"]), *first["stands"][1:])]
+                row["foot"] = [round(v, 2) for v in place(panel(p["at"], legends[p["n"]]["apr"]["way"]), *first["stands"][1:])]
                 d, i = known.query(row["foot"])
                 if d <= KNOWN and points[i][3] not in (p["id"], *p["also"]):
                     row["is"] = points[i][3]      # (the archive has that lamp too: this one is gone, or was moved there)
@@ -632,14 +644,15 @@ def by_lamp(plan, legends, out=OUT, log=print):
     return {"lamps": rows, "extra": extra}
 
 
-PACKED = ("plan.json", "sample.json", "order.json", "sun.json", "sun-august.json")
+PACKED = ("plan.json", "sample.json", "order.json", *SR.SUN_FILE.values())
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
     """Every reading by lamp, and the readers' own files, into raw/lamp-reading/."""
     legends = legends_of(out)
     got = by_lamp(plan, legends, out, log)
-    doc = {"format": 1, "graph": plan["graph"], "flights": {"apr": "IPR Praha, 7 and 8 April 2026", "aug": "IPR Praha, 12 and 13 August 2026"}, **got}
+    doc = {"format": 1, "graph": plan["graph"], "flights": {"apr": "IPR Praha, 7 and 8 April 2026", "aug": "IPR Praha, 12 and 13 August 2026",
+                                                                      "apr24": "IPR Praha, 7 and 8 April 2024", "jun24": "IPR Praha, 8 June 2024"}, **got}
     a = SR.squeezed(os.path.join(raw, "lamps.json.gz"), doc)
     files = {os.path.basename(p): SR.load(p) for p in sorted(glob.glob(os.path.join(out, "read", "*.json")))}
     b = SR.squeezed(os.path.join(raw, "readers.json.gz"), {"read": files, "legend": legends, "files": {
@@ -671,7 +684,7 @@ def main(argv=None):
                         ("gather", "the readings by lamp"), ("unpack", "the readers' files back")):
         ap.add_argument(f"--{name}", action="store_true", help=words)
     ap.add_argument("--ask", action="store_true", help="--tiles: fetch them (the maintainer approves a run)")
-    ap.add_argument("--flight", choices=tuple(SR.FLOWN_BY), default="leafoff")
+    ap.add_argument("--flight", choices=tuple(FLIGHTS), default="apr")
     ap.add_argument("--batches", help="these batches: 1-20")
     ap.add_argument("--check", metavar="FILE")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))

@@ -69,10 +69,9 @@ class Panels(unittest.TestCase):
         got = L.measured({"foot": [0, 0], "bend": [0, long], "lamps": [[2.0, long]]}, 12.0, SR.FLOWN)
         self.assertAlmostEqual(got["high"], 9.0, places=6)
         self.assertEqual(got["arms"], [[2.0, 0.0]])
-        # a shadow read aside of the panel's up has the sun of its own direction
-        t = math.radians(15)
-        turned = L.measured({"foot": [0, 0], "bend": [long * math.sin(t), long * math.cos(t)], "lamps": []}, -3.0, SR.FLOWN)
-        self.assertAlmostEqual(turned["high"], 9.0, places=6)
+        # a shadow read a little aside of the panel's up is as high: the poles say the sun's way
+        t = math.radians(5)
+        self.assertAlmostEqual(L.measured({"foot": [0, 0], "bend": [long * math.sin(t), long * math.cos(t)], "lamps": []}, 12.0, SR.FLOWN)["high"], 9.0, places=6)
         self.assertIsNone(L.measured({"foot": [0, 0], "bend": None, "lamps": []}, 12.0, SR.FLOWN))
 
 
@@ -84,7 +83,7 @@ class Records(unittest.TestCase):
 
     def test_bad_ones(self):
         for r in (record(stands="yes"), record(stands=["off", 0.2, 0.1]), record(form="crook"), record(family="tall"), record(sure="yes"), record(by=[]),
-                  {"n": 1, "stands": "?", "note": ""}, {"n": 1, "stands": "none", "form": "arm"}, record(form="two"),
+                  {"n": 1, "stands": "?", "note": ""}, {"n": 1, "stands": "none", "form": "arm"}, record(form="two"), record(by=["2024"]), record(others=[["apr24", 4.0, 4.0]]),
                   record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 1.0], "lamps": []}}),
                   record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
             self.assertTrue(L.problems(r), r)
