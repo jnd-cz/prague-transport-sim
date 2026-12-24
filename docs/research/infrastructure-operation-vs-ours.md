@@ -20,7 +20,7 @@ built, change its row here.
 | Check-out of a tram lies at the stop line, ours a median 28 m past it, and the junction is cleared twice | #33, #1254 |
 | A third of Prague's signals is off or flashing for part of the time; ours run all night | #33 |
 | Zones with 30 or 40 km/h from 22 to 6 h have no limit in the game | #1521, #733 |
-| Doors: a warning of at least 3 s before they move; ours sounds half as long and during the closing | #733 |
+| Doors: a warning of at least 3 s before they move; ours sounds half as long and during the closing | #295, open since November, has the rule |
 | Section insulators and wire crossings are passed without current; nothing in the game asks for it | #1521, #733 |
 | Hangers differ by place: fixed at junctions, a side holder in curves, the V only on straight track; ours is a V everywhere | #1234 |
 | The lowered wire slopes at 1:250, a figure from Melbourne; the Czech norm allows 1:88 at 50 km/h | #732 |
@@ -138,7 +138,7 @@ Our player drives a T3SUCS, so "differs" for a 14T or 15T is no fault in it. Sho
 | Rescue brake's condition | `src/tr37.js:tripRescue` | T3: only with the control on (E26 p. 4 Q23) | refused without the control or with the main switch at 2 | agrees |
 | Passengers' brake button | none | full service brake, rail brakes, bell, until parked (B-15T p. 5) | the cab's button only | missing: an event the driver could meet |
 | Doors open only when parked | `src/rideGame.js:_openDoors` | lever parked and the button pressed after the stop (B-14T p. 7, B-15T p. 7); the T6A5's and KT8D5's first door opens while moving (B-T6 p. 8, E26-KT8 p. 4 Q23) | refused above 0.3 m/s, no brake asked | differs: stricter than those two types' first door; for the T3 see truth `t3sucs-door-interlock` |
-| Warning before closing | `src/rideGame.js:_closeDoors`, `DOOR_CLOSE_TIME`; truth `doors-warning` | as long as the button is held; leaves move on release (B-T6 p. 9, B-14T p. 7, B-15T p. 7) | the buzzer and the closing start together, 3 s in all | differs: the warning's length should be the driver's, at least the 3 s of D 1/2 |
+| Warning before closing | `src/rideGame.js:_closeDoors`, `DOOR_CLOSE_TIME`; truth `doors-warning` | as long as the button is held; leaves move on release (B-T6 p. 9, B-14T p. 7, B-15T p. 7) | the buzzer and the closing start together, 3 s in all | differs. The maintainer (2026-12-24): it depends on the car and its switch; a T3 has no set time, the driver decides. Simple controls wait by themselves, advanced controls get the separate button. #295 has the work |
 | Release for passengers | truth `user-request-stops`; none in `src/` | release, request lamp, cancelled by driving off (B-15T p. 6–7) | the T3 has none | agrees for the T3; missing for other types |
 | Automatic closing | none (`src/cityTrams.js` closes by its own times) | about 5 s without passengers, released doors only (E26 p. 16 Q94) | none | missing: could time the city's 14T and 15T |
 | Obstacle in a door | `src/rideGame.js:_closeDoors` (the penalty for closing on people) | three tries, then it stays open (B-T6 p. 9, B-15T p. 7) | the doors close, points are lost | differs from these types |

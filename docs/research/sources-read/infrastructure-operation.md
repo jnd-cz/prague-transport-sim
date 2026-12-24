@@ -12,11 +12,11 @@ A row is a document; a norm and its text copy are one, a folder of pictures is o
 |---|---|---|---|---|---|
 | Operator's rules and exams: `dpp/` | 20 | 2 | 11 | 7 | 0 |
 | Operators elsewhere: `operators/` | 5 | 3 | 1 | 1 | 0 |
-| Law, technical conditions and signals: `signals/` | 25 | 3 | 14 | 6 | 2 |
+| Law, technical conditions and signals: `signals/` | 27 | 3 | 14 | 8 | 2 |
 | Overhead line: `overhead/` | 14 | 3 | 7 | 3 | 1 |
 | Norms: `norms/` | 3 | 0 | 3 | 0 | 0 |
 | The city's yearbook and the passenger surveys: `tsk/`, `operators/pid-pruzkumy/` | 3 | 0 | 1 | 0 | 2 |
-| **all** | 70 | 11 | 37 | 17 | 5 |
+| **all** | 72 | 11 | 37 | 19 | 5 |
 
 ## What is still unread, and why
 
@@ -28,8 +28,7 @@ A row is a document; a norm and its text copy are one, a folder of pictures is o
 - Some drawings and photos were not seen as pictures where the text said enough; "read now" says which pages were.
 
 **Documents that others lean on and the store does not hold:** ČSN 28 0318 (the tram's clearances and their widening in curves),
-ČSN 73 6405 and 73 6412 (track geometry), ČSN 73 6021 (where signal heads stand), ČSN 33 3516 (overhead line), TP 133 (road marking),
-the drawing sheet of decree 173/1995, and the enthusiasts' list of Prague's installations with their preference that #33 uses.
+ČSN 73 6405 and 73 6412 (track geometry), ČSN 73 6021 (where signal heads stand), ČSN 33 3516 (overhead line), TP 133 (road marking).
 
 ## Operator's rules and exams: `dpp/`
 
@@ -70,7 +69,9 @@ the drawing sheet of decree 173/1995, and the enthusiasts' list of Prague's inst
 
 | document | what it is | size | trust | read before | used by | read now | digest |
 |---|---|---|---|---|---|---|---|
-| `signals/docs/ds173.pdf` | decree 173/1995, operating order of railways, trams included; text of 9 January 2024 | 92 p. | A, law | part: the distant signal | #1234, #1521 | full, text (it has no drawings; the railway tables of p. 44–50 not value by value) | [decree 173](../decree-173-tram-operation.md) |
+| `signals/docs/ds173.pdf` | decree 173/1995, operating order of railways, trams included; text of 9 January 2024 | 92 p. | A, law | part: the distant signal | #1234, #1521 | full, text (the drawings are apart; the railway tables of p. 44–50 not value by value) | [decree 173](../decree-173-tram-operation.md) |
+| `signals/docs/ds173-drawings/` (26 pictures) | the decree's drawings, one sheet of them the tram signs; fetched 2026-12-24 | 521 KB | A, law | no | – | full, as pictures | [decree 173](../decree-173-tram-operation.md) |
+| `signals/docs/ssz-tram-preference-2026-11-10.pdf` | a private site's list of the tram network's installations with their preference, 10 November 2026; fetched 2026-12-24 | 262 rows | B, careful private list | no (its older table was, from the web) | #33 (from the web) | full, text | [TSK](../signals-tsk-practice.md) |
 | `signals/docs/tp81-2015.pdf` | TP 81, design of traffic signals, 3rd edition | 177 p. | A, national guidance | part: printed p. 13, 21–29, 61–62, 71, 74, 93, 157–164 | #33, #1234 | full, text; 34 pages as pictures | [TP 81](../signal-design-tp81.md) |
 | `signals/docs/tp81-2018-dodatek1.pdf` | its amendment 1, cyclists' signals | 15 p. | A, national guidance | part: 8.2.2 | #1234 | full, with pictures | [TP 81](../signal-design-tp81.md) |
 | `signals/docs/tp81-2024-dodatek2.pdf` | its amendment 2, alternating traffic at works | 21 p. | A, national guidance | no | – | full, text | [TP 81](../signal-design-tp81.md) |

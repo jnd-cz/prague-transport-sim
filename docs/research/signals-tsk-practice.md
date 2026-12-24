@@ -22,12 +22,29 @@ Pages are those of the PDF.
 | Chrastava | `signals/docs/chrastava-ssz` | one walkers' crossing, 2017, with drawings |
 | Brno | `signals/docs/brno-vykaz` | list of works for a tram junction, Koliště × Milady Horákové, 2017 |
 | Hradec | `signals/docs/katalog-stozaru-ssz` | Hradec Králové's catalogue for its inventory of posts and heads, 2018 |
+| preference list | `signals/docs/ssz-tram-preference-2026-11-10` | the enthusiasts' list of every installation on the tram network with its preference, 10 November 2026, one long page |
 | survey 2016, survey 2018 | `operators/pid-pruzkumy/` | counts in all day trams, and in all night trams and buses |
 
 Related, not repeated here: [designing signals, TP 81](signal-design-tp81.md),
 [tram signals as the driver reads them](prazsketramvaje/signals.md),
 [the forum on preference and timings](forums/tram-forum-5-priority.md),
 [Prague traffic 2025](prague-traffic-2025.md), [tram operation data](tram-operation-data.md).
+
+## The tram network's installations one by one: the preference list
+
+A private site's list (prazsketramvaje.cz), not TSK's; careful and recent, so trust it as a good lead. All 262 rows were read; the
+counts agree with the list's own totals. It uses TSK's numbers, so it joins the contract's list and ROPID's map
+([tram-operation-data.md](tram-operation-data.md), section 4).
+
+- 262 rows: 180 with conditional preference, 65 with absolute, 15 with none, 2 switched off (8.206a Sokolovská × Zenklova, 9.292
+  Kolbenova × Pod Pekárnami).
+- **None, by name:** all three at Karlovo náměstí (2.034, 2.041, 2.065), both at I. P. Pavlova (2.029, 2.047), Ječná × Melounova
+  (2.992), four on Plzeňská and Radlická (5.511, 5.514, 5.516, 5.595), both crossings at the stop Hellichova (1.107a, b), the loop
+  Depo Hostivař (0.637), Chodovská × U Plynárny (4.409) and a crossing on Sokolovská (8.206b).
+- **How a tram is noticed:** a contact on the wire (PTK) at 255 places, alone at 192; with the points' control at 55, 22 of
+  them also with the points' radio; video at 8, five of them walkers' crossings. At 11 places the detection is called insufficient.
+- **The call light:** at 194 places it works as the city's method asks, at 33 it does not, at 32 there is none.
+- How hard the traffic makes preference: simple or very simple at 230, difficult or very difficult at 31.
 
 ## How many there are, and what one installation is
 

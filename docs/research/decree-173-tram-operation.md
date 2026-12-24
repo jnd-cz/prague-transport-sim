@@ -12,9 +12,11 @@ what it says; it gives minimums and maximums, not Prague's practice. Paraphrased
 and 56–57, the common § 34, 60, 64–65 and 67–76, annex 1 parts II and III, annex 3 part IV, and pieces of annexes 5
 and 7.
 
-**The drawings are not in the file.** Each figure is a link to the publisher's server; the PDF embeds no image. The one
-sheet with all the tram and trolleybus signs belongs at the end of p. 42. The words below give shape, colour and size,
-but not where a drawing would settle a detail (the V's letterform, the arrows on the types' plate).
+**The drawings are not in the file** but beside it, in `signals/docs/ds173-drawings/` (fetched 2026-12-24 from the publisher's
+server the PDF links to). `17395-35` is the one sheet with all the tram and trolleybus signs, from the end of p. 42. It is small and
+agrees with the words below. It adds: the "V" is two bare strokes that reach neither edge; a black line parts the red and
+the green half of the priority signs, and a black line runs round them; the narrowed clearance's plate has a notch in its right side.
+The plate with the types' arrows is not drawn.
 
 ## Running
 
