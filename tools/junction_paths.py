@@ -114,7 +114,10 @@ def at_the_line(got, frame, streets):
     return [v for v in got if v[1:] not in drop]
 
 
-CLOSED_BY = ("arrow", "line", "island")   # what a reader sees close a way; "one-way" is OSM's to say
+# What a reader sees close a way. "one-way" is OSM's to say. A solid line is left out: rails that shine and lines broken in the shade are
+# read as one (#1505: where two readers read, three of them closed a way the build drives: none was borne out, one was contradicted.
+# Four more of the city's 34 were taken back by their own reader).
+CLOSED_BY = ("arrow", "island")
 
 
 def read_closed(doc, P, into, out_of):
@@ -125,6 +128,8 @@ def read_closed(doc, P, into, out_of):
     for j in doc["junctions"]:
         said = [v for v in j.get("never", ()) if v[2] in CLOSED_BY]
         n["ways one-way to the reader, left to OSM"] += sum(v[2] == "one-way" for v in j.get("never", ()))
+        if any(v[2] == "line" for v in j.get("never", ())):
+            n["ways a solid line closes to the reader, not acted on"] += sum(v[2] == "line" for v in j["never"])
         if not said:
             continue
         at = {a: under(f, streets) for a, f in j["frames"].items()}

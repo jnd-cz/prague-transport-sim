@@ -92,8 +92,79 @@ What the reader finds wrong in the build's 992 paths there: 421 right, 41 not to
 does not allow 106, the oncoming lane 93, a corner 75, a kerb 70, the tracks' bed 70, the shape 31. **So on the largest junctions more than half the paths have something wrong, and more of it is
 which lane a path joins than its shape.**
 
-## The random tenth of the full reading
+## All 1,010 junctions
 
-97 of the junctions outside the two calibrations are drawn by seed (1507, `draws.json`) and read by a second reader as well. Of the ways a reader calls closed by an arrow, a line or a
-kerb and the build drives (the ones the rule acts on), none was contradicted in the 50 junctions read twice by 03:20 on 24 December: 4 statements confirmed, 1 the other says nothing of. Few, so the
-closed ways stay listed in the file.
+Read in the night of 24 December 2026, in batches of nine to twelve, largest street junctions first: 1,001 can be used, nine cannot (road works, a bridge over them, a
+car park: 89, 117, 318, 406, 690, 703, 926, 994, 1006). 179 are clear, 822 partly (some of it in shade or under crowns). Of 3,551 arms 1,505 are clear, 1,970 partly, 76 cannot be read. Every
+record is held to the rules, and in every reader's tool calls the first part was saved before the build's picture was opened.
+
+**What a reader takes back.** The first part stays as it was read, so a reader who sees by the survey's kerbs in the build's picture that it was wrong can only say so. 38 junctions have such a statement (48 arms, 13 ways):
+nothing is built from those (`withdrawn`). For 23 of them the field was filled afterwards from what the reader's note says.
+
+**The random tenth.** 97 junctions outside the two calibrations, drawn by seed (1507, `draws.json`), read by a second reader too:
+
+| field | agree | |
+|---|---|---|
+| lanes in, an arm | 299 of 321 | 93 % |
+| lanes out | 302 of 321 | 94 % |
+| every lane's middle within 0.5 m, an arm and way | 526 of 642 | 82 % |
+| arrows | 293 of 321 | 91 % |
+| which way is allowed | 779 of 862 | 90 % |
+| from which lanes | 520 of 537 | 97 % |
+| a left turn has its own lane | 153 of 157 | 97 % |
+| stop line there | 319 of 321 | 99 % |
+| signal seen | 312 of 321 | 97 % |
+| zebra | 318 of 321 | 99 % |
+| path of the build right | 635 of 667 | 95 % |
+| path over an obstacle | 650 of 667 | 97 % |
+| path of an unnatural shape | 659 of 667 | 99 % |
+
+The same caveat as above: two readings by one model.
+
+**A solid line closes nothing.** A way a reader calls closed by an arrow or a kerb is not driven; one closed by a solid line was at first treated the same. Of the statements the second reader could bear out, those that close a way the
+build drives: arrow 10 confirmed, 2 contradicted, 1 not spoken of; island 14, 0, 5; line 0, 1, 2 (each reader's statements held to the other's, so a pair counts twice). Shining rails and lines broken in the shade are read as solid ones: four of the 34 such
+lines were taken back by their own reader. So the line is out of the rule (`CLOSED_BY`), and 55 such statements stay in the records.
+
+**The build's 7,648 paths as the readers judge them**: 4,339 right, 446 not to be judged, 2,863 (37 %) with something wrong: a lane it should not start or end on 1,341, an island 543, a way not allowed 509, a kerb 362, the tracks' bed 324, a corner 269,
+the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
+
+**The survey's check against them**: an obstacle both 753, the reader alone 306, the check alone 330, neither 5,724; a shape both 92, the reader alone 39, the check alone 326.
+
+## The arms against their streets
+
+Of 3,551 arms the build's lanes and the junction's reading can be compared at 3,411: the same lanes at 1,467. Another count of lanes in at 643, out at 594; the rest lie more than the tolerance aside. Where the street's own reading (#1497) reaches the junction too (1,078 arms), it and
+the junction's reading give the same lanes at 660, and at 178 of those the build has something else: both readings against it. 157 of them, where the build also
+differs from the junction's reading, are listed with their places in [junction-arms-2026-12.tsv](junction-arms-2026-12.tsv).
+
+## One-way streets the readers see otherwise
+
+OSM's `oneway` stands and the readings do not change it. At 26 junctions the build drives a way a reader calls against a one-way street. Letters are the arms in the pictures, the place is the junction's:
+
+| junction | place | ways driven | reading |
+|---|---|---|---|
+| 65 | 50.11127, 14.50254 | A→B, D→B, E→B | clear |
+| 281 | 50.10733, 14.49022 | A→D, C→D | clear |
+| 496 | 50.00346, 14.41581 | C→A | clear |
+| 715 | 50.08704, 14.33935 | A→B | clear |
+| 1 | 50.08661, 14.43740 | B→C | partly |
+| 4 | 50.09074, 14.42748 | G→F, B→F, C→F | partly |
+| 84 | 50.07963, 14.40474 | E→A, E→D | partly |
+| 237 | 50.07709, 14.43170 | B→A | partly |
+| 257 | 50.09233, 14.32110 | B→D | partly |
+| 296 | 50.10821, 14.47218 | A→C, B→C | partly |
+| 297 | 50.13256, 14.47908 | C→A | partly |
+| 314 | 50.07578, 14.43024 | C→B | partly |
+| 374 | 50.10208, 14.50158 | B→A, C→A | partly |
+| 473 | 50.10455, 14.47890 | B→A, D→A | partly |
+| 522 | 50.03445, 14.37836 | A→B, B→A | partly |
+| 609 | 50.07767, 14.50403 | B→A, C→A | partly |
+| 624 | 50.05712, 14.44032 | A→B, C→B | partly |
+| 667 | 50.05059, 14.44046 | B→C | partly |
+| 814 | 50.10517, 14.53293 | B→A | partly |
+| 877 | 50.07697, 14.44265 | C→B | partly |
+| 885 | 50.09406, 14.45141 | C→A | partly |
+| 886 | 50.06815, 14.46376 | A→C | partly |
+| 892 | 50.08315, 14.47144 | A→C | partly |
+| 894 | 50.11399, 14.47075 | A→B | partly |
+| 902 | 50.09257, 14.48839 | B→A | partly |
+| 932 | 50.10427, 14.39515 | B→A | partly |

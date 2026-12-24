@@ -185,9 +185,13 @@ class ReadClosed(unittest.TestCase):
     def test_one_way_is_osm_s_to_say(self):
         self.assertEqual(self.closed("one-way"), ({}, {"ways one-way to the reader, left to OSM": 1}))
 
+    def test_a_solid_line_closes_nothing(self):
+        got, n = self.closed("line")
+        self.assertEqual((got, n["ways a solid line closes to the reader, not acted on"]), ({}, 1))
+
     def test_a_street_under_two_arms_is_neither_s(self):
         doc = read_junction(["through"])
-        got, n = self.closed("line", {"C": doc["frames"]["A"]})
+        got, n = self.closed("island", {"C": doc["frames"]["A"]})
         self.assertEqual((got, n["of them between streets not found, or under two arms"]), ({}, 1))
 
 
