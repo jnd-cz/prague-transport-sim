@@ -200,6 +200,31 @@ RUN = """async (speed) => {
   C._hits = hits;
   C._fouled = fouled;
   out.ref = ref;
+  // _onward's body is sampled from the s it works out, not from its place's, which has gone through the edge's metres
+  // and back (#1438): every pair of moves of the day joined into one way, at fronts where the two differ
+  const on = out.onward = { asked: 0, apart: 0, wrong: 0, ex: null }, sign = C._sign, J0 = C.junctions, L0 = len({ cars: 2 });
+  const same = (a, b) => a.length === b.length && a.every((p, k) => Object.is(p[0], b[k][0]) && Object.is(p[1], b[k][1]));
+  C._sign = () => {};
+  C.junctions = null;
+  for (const v of F.vehicles) {
+    const p = v.plan || [];
+    if (on.asked >= 4000) break;
+    for (let i = 1; i < p.length; i++) {
+      const prev = p[i - 1].segs[0], R = p[i].segs[0], w = { move: p[i], R, s: 0 };
+      for (let d = 0.37; d < 20; d += 4.13) {
+        const from = prev.length + d, way = C._way(v, w, L0, from);
+        if (way.R === R && !way.off) break;
+        const n = { place: { s: from, length: L0, _release() {}, unlock() {} }, R: prev, base: prev, off: 0, move: p[i - 1], pts: [] };
+        if (!C._onward(v, n, w)) continue;
+        const s = from - (prev.length - way.off), raw = C._pts(way.R, s, L0);
+        on.asked++;
+        if (!same(raw, C._pts(way.R, n.place.s, L0))) on.apart++;
+        if (!same(raw, n.pts)) { on.wrong++; on.ex ??= [`${v.line}/${v.run}`, i, d]; }
+      }
+    }
+  }
+  C._sign = sign;
+  C.junctions = J0;
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   const near = [...C.near.entries()].map(([v, n]) => { const w = F.where(v, A.time); const p = n.model.children.length ? n.model.userData.cars[0].position : null;
     const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, why: n.why, late: n.late, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
@@ -276,6 +301,9 @@ def main():
         check(f["fouled"] >= 100 and f["fouledDiffer"] == 0, f"a way's kept points against made anew (#1284): {f}")
         print(f"tramDecisions: {f['kept']}/{f['full']} pairs kept, {f['changed']}/{f['decisions']} decisions changed")
         check(f["switched"] and 0 < f["kept"] < f["full"] and f["changed"] == 0, f"leader search (#1438): {f}")
+        o = r["onward"]
+        print(f"a tram going on to its next move: {o['asked']} asked, {o['apart']} with other points from its place's s, {o['wrong']} off")
+        check(o["asked"] >= 1000 and o["apart"] >= 1 and o["wrong"] == 0, f"the body from the s worked out (#1438): {o}")
         check(n["controllers"] is None or n["controllers"] >= 1, "no junction's controller runs round the player")
         check("trams on the way" in r["panel"], f"the panel: {r['panel']!r}")
         check(not errors, f"page errors: {errors[:3]}")

@@ -901,7 +901,7 @@ export class CityTrams {
     n.place.unlock();
     this.junctions?.forget(v);
     Object.assign(n, { place: new TrackPlace(way.R, s, len, true), R: way.R, base: w.R, off: way.off, move: w.move, serve: null, go: null, stopFor: null });
-    this._setBody(n);
+    this._setBody(n, this._pts(n.R, s, len)); // (from s itself: the place's own is rounded through its edge)
     this._sign(v, n.model, w.move);
     return true;
   }
