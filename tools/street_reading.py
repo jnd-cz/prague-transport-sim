@@ -62,6 +62,7 @@ CUT_MIN = 2.2               # m: a strip cut by the picture's side is compared f
 SAME_ROW = 3.0              # m: two readers' rows this near are one
 SHORT = 8.0                 # m: a chain shorter than this has no picture
 RULER = 40
+MOST_LANES = 8             # driven in one row, all ways: more is a slip (the widest read has 8)
 YELLOW, CYAN = (255, 225, 0), (0, 230, 240)
 DARK, DARK_SHARE = 60, 0.2
 
@@ -317,6 +318,14 @@ def problems(r, length=None):
         if len(row) != 2 or not number(row[0]):
             out.append(f"a row is [y, strips]: {str(row)[:60]}")
             continue
+        if length and not -MARGIN <= row[0] <= length + MARGIN:
+            out.append(f"row {row[0]} is outside the picture")
+        if any(o is not row and len(o) == 2 and number(o[0]) and abs(o[0] - row[0]) < 1 for o in r["rows"]):
+            out.append(f"row {row[0]} is there twice")
+        if sum(len(s) == 6 and s[0] in DRIVEN for s in row[1]) > MOST_LANES:
+            out.append(f"row {row[0]}: over {MOST_LANES} lanes")
+        if any(len(s) == 6 and number(s[2], s[3]) and not -HALF - 0.5 <= s[2] < s[3] <= HALF + 0.5 for s in row[1]):
+            out.append(f"row {row[0]}: a strip past the picture's side")
         last = None
         for s in row[1]:
             if len(s) != 6 or s[0] not in STRIPS or s[1] not in (-1, 0, 1) or not number(s[2], s[3]) or s[2] >= s[3] \
@@ -343,11 +352,14 @@ def problems(r, length=None):
 
 
 def reader(name, out=OUT):
-    """{picture: reading} of a reader's files."""
+    """{picture: reading} of a reader's files. Two different readings of one picture by one reader: refused, the later would
+    stand for no reason."""
     got = {}
     for p in sorted(glob.glob(os.path.join(out, "read", f"{name}-*.json"))):
         with open(p, encoding="utf-8") as f:
-            got.update({r["n"]: r for r in json.load(f)["read"]})
+            for r in json.load(f)["read"]:
+                if got.setdefault(r["n"], r) != r:
+                    raise SystemExit(f"street_reading: reader {name} has two readings of picture {r['n']}, one in {os.path.basename(p)}")
     return got
 
 
@@ -582,6 +594,9 @@ def gather(doc, names, out=OUT, path=RAW, log=print, photo=None):
     well formed (`problems`) is refused and counted; the rows of the pictures of road works (`temporary`) are kept apart."""
     of = {n: reader(n, out) for n in names}
     works = temporary(out)
+    lost = {n: sorted(set(r) - {p["n"] for p in doc["pictures"]}) for n, r in of.items()}
+    if any(lost.values()):
+        raise SystemExit("street_reading: read, but not in the plan: " + "; ".join(f"{n}: {v}" for n, v in lost.items() if v))
     if photo is None:
         import lane_marks
         photo = lane_marks.Photo(flight=doc["flight"], fetch=False, log=log)

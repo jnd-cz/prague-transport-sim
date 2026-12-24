@@ -510,7 +510,7 @@ class AlongRead(unittest.TestCase):
             strips = [(kind if i and kind == "bus" else "drive", 1, a, b, basis) for i, (a, b) in enumerate(zip(edges, edges[1:]))]
             read[q] = C.as_read(strips, 0.0, width, oneway)
             self.assertIsInstance(read[q], dict)
-        out, count, buses, note = C.along_read(list(range(n)), read, res, args, count, told)
+        out, count, buses, note, _ = C.along_read(list(range(n)), read, res, args, count, told)
         self.assertEqual(set(out), set(range(n)))
         self.assertEqual({tuple(sorted(r["fit"].items())) for r in out.values()}, {tuple(sorted(count.items()))})   # (whatever comes: one count)
         self.assertEqual({sum(s[0] == "drive" for s in r["strips"]) for r in out.values()}, {sum(count.values())})
@@ -539,7 +539,7 @@ class AlongRead(unittest.TestCase):
         args = [dict(lo=0.0, hi=w, tracks=[], oneway=1, lanes=(1, 0), widest=4.5) for w in (6.4, 6.4, 3.4)]
         res = [C.divide(**a) for a in args]
         two = C.as_read([("drive", 1, 0.0, 3.2, "paint"), ("drive", 1, 3.2, 6.4, "paint")], 0.0, 6.4, 1)
-        out, count, _, note = C.along_read([0, 1, 2], {0: two, 1: two}, res, args, {1: 1})
+        out, count, _, note, _ = C.along_read([0, 1, 2], {0: two, 1: two}, res, args, {1: 1})
         self.assertEqual((count, [r["fit"] for r in out.values()]), ({1: 1}, [{1: 1}] * 3))
         self.assertEqual(note["edges whose read count has no room at a station not read: the rules' kept"], 1)
 
@@ -563,6 +563,190 @@ class AlongRead(unittest.TestCase):
     def test_osm_s_bus_lane_at_the_kerb_is_not_a_second_one_beside_a_read_one(self):
         strips = [("drive", 1, 0, 0.0, 3.0, None), ("drive", 1, 1, 3.0, 6.0, None), ("bus", 1, 2, 6.0, 9.0, None)]
         self.assertEqual([C.bus_lane(s, {1: "kerb"}, {1: 3}, strips)[0] for s in strips], ["drive", "drive", "bus"])
+
+
+class Pocket(unittest.TestCase):
+    """Lanes that begin along an edge before its junction, as the readings show them (`pocket`, `along_read`)."""
+
+    def seen(self, counts, trust=1.0):
+        return {q: (k, trust) for q, k in enumerate(counts) if k}
+
+    def test_the_count_grows_once_before_the_junction(self):
+        self.assertEqual(C.pocket(self.seen([1, 1, 1, 1, 1, 2, 2, 2, 2]), 1, 9), (5, 1, 2))
+        self.assertEqual(C.pocket(self.seen([2, 2, 2, 2, 1, 1, 1, 1, 1]), -1, 9), (5, 1, 2))     # (the other way: from its own start)
+        self.assertIsNone(C.pocket(self.seen([2, 2, 2, 2, 1, 1, 1, 1, 1]), 1, 9))                # (fewer lanes at the junction)
+        self.assertIsNone(C.pocket(self.seen([1] * 9), 1, 9))
+
+    def test_no_lane_of_one_or_two_stations(self):
+        self.assertIsNone(C.pocket(self.seen([1] * 7 + [2] * 2), 1, 9))
+        self.assertIsNone(C.pocket(self.seen([1, 1, 1, 2, 2, 1, 1, 1, 1]), 1, 9))
+        self.assertEqual(C.pocket(self.seen([1] * 6 + [2] * 3), 1, 9), (6, 1, 2))
+        self.assertIsNone(C.pocket(self.seen([1] * 6 + [2, 0, 0]), 1, 9))                        # (nor of one reading)
+
+    def test_the_readings_of_a_side_agree(self):
+        self.assertIsNone(C.pocket(self.seen([1, 2, 1, 2, 1, 2, 2, 1, 2, 2]), 1, 10))
+        self.assertEqual(C.pocket(self.seen([1, 1, 1, 2, 1, 1, 2, 2, 2, 2]), 1, 10), (6, 1, 2))  # (one of six otherwise)
+
+    def test_a_street_narrower_just_past_the_junction_behind_has_no_lanes_that_begin(self):
+        self.assertIsNone(C.pocket(self.seen([1, 1, 2, 2, 2, 2, 2, 2]), 1, 8))
+        self.assertIsNone(C.pocket(self.seen([2, 2, 2, 2, 2, 2, 1, 1]), -1, 8))
+
+    def test_the_junction_s_mouth_is_not_asked(self):
+        self.assertEqual(C.pocket(self.seen([2] * 8 + [3, 3, 3, 3, 2, 2]), 1, 14), (8, 2, 3))    # (-2423,-7564, arm A)
+
+    def test_the_junction_s_reading_goes_before(self):
+        self.assertIsNone(C.pocket(self.seen([1, 1, 1, 1, 1, 2, 2, 2, 2]), 1, 9, asked=1))
+        self.assertEqual(C.pocket(self.seen([1, 1, 1, 1, 1, 2, 2, 2, 2]), 1, 9, asked=2), (5, 1, 2))
+
+    def edge(self, lanes, d=1, told=None, leads=(1,), widths=None, bus=()):
+        """A one-way street: lanes: per station its lanes' edges as read (None: not read), the road from the first to the last."""
+        n = len(lanes)
+        side = lambda q: next(lanes[x] for x in sorted(range(n), key=lambda x: abs(x - q)) if lanes[x])   # noqa: E731
+        args = [dict(lo=(widths or {}).get(q, side(q))[0], hi=(widths or {}).get(q, side(q))[-1], tracks=[], oneway=d, lanes=(1, 0), widest=4.5) for q in range(n)]
+        res = [C.divide(**a) for a in args]
+        read = {q: C.as_read([("bus" if (q, i) in bus else "drive", d, a, b, "paint") for i, (a, b) in enumerate(zip(v, v[1:]))], v[0], v[-1], d) for q, v in enumerate(lanes) if v}
+        self.assertTrue(all(isinstance(r, dict) for r in read.values()), read)
+        return C.along_read(list(range(n)), read, res, args, res[0]["fit"], told, n, leads)
+
+    ONE, LEFT, RIGHT = [0.0, 3.4], [-3.2, 0.0, 3.4], [0.0, 3.4, 6.6]
+
+    def test_a_left_turn_s_lane_begins_and_the_lane_beside_it_runs_on(self):
+        out, count, _, note, pockets = self.edge([self.ONE] * 5 + [None] + [self.LEFT] * 4)
+        self.assertEqual((count, note["edges where lanes begin before the junction, as read"]), ({1: 1}, 1))
+        self.assertEqual([r["fit"][1] for r in map(out.get, range(10))], [1] * 6 + [2] * 4)
+        self.assertEqual(pockets, {1: ({6, 7, 8, 9}, 1, 1, 2)})
+        # (by the edge's own numbers the lane that runs on is one lane, nowhere a step across, and the turn lane is number 0)
+        to = {q: {s[2]: s[3:5] for s in C.numbered(C.numbered(r["strips"], q, pockets), q, pockets, back=True) if s[0] == "drive"} for q, r in out.items()}
+        self.assertEqual([to[q][1] for q in range(10)], [(0.0, 3.4)] * 10)
+        self.assertEqual([0 in to[q] for q in range(10)], [False] * 6 + [True] * 4)
+
+    def test_a_right_turn_s_lane_and_the_way_against_the_edge(self):
+        self.assertEqual(self.edge([self.ONE] * 5 + [self.RIGHT] * 4)[4], {1: ({5, 6, 7, 8}, 0, 1, 2)})
+        _, _, _, _, pockets = self.edge([self.LEFT] * 4 + [self.ONE] * 5, d=-1, leads=(-1,))       # (its driver's right is the smaller offset)
+        self.assertEqual(pockets, {-1: ({0, 1, 2, 3}, 0, 1, 2)})
+        self.assertEqual(self.edge([self.RIGHT] * 4 + [self.ONE] * 5, d=-1, leads=(-1,))[4], {-1: ({0, 1, 2, 3}, 1, 1, 2)})
+
+    def test_only_before_a_junction_and_never_against_the_maintainer(self):
+        for more in ({"leads": ()}, {"told": {1: 1}}):
+            out, count, _, _, pockets = self.edge([self.ONE] * 5 + [self.RIGHT] * 4, **more)
+            self.assertEqual((pockets, {r["fit"][1] for r in out.values()}), ({}, {count[1]}))
+
+    def test_no_room_no_lane(self):
+        lanes = [self.ONE] * 5 + [self.RIGHT] * 3 + [None]
+        self.assertEqual(self.edge(lanes)[4], {1: ({5, 6, 7, 8}, 0, 1, 2)})
+        out, count, _, note, pockets = self.edge(lanes, widths={8: [0.0, 3.4]})
+        self.assertEqual((pockets, len({r["fit"][1] for r in out.values()})), ({}, 1))
+        self.assertEqual(note["edges with lanes read as beginning before the junction, but no room for them: one count kept"], 1)
+
+    def test_a_bus_lane_is_the_same_lane_past_the_turn_lane_s_beginning(self):
+        out, _, buses, _, pockets = self.edge([self.RIGHT] * 5 + [[-3.2, 0.0, 3.4, 6.6]] * 4, bus={(q, 1) for q in range(5)} | {(q, 2) for q in range(5, 9)})
+        self.assertEqual((buses, pockets[1][1:]), ({(1, 1)}, (1, 2, 3)))
+
+
+class Fewer(unittest.TestCase):
+    """What it takes before readings take away a lane that OSM tags (`along_read`)."""
+
+    def count(self, seen, rule, tagged, n=6):
+        """The count of a one-way street of n stations: seen {station: (lanes read, trust)}, the rules' lanes, OSM's."""
+        lanes = lambda k: [("drive", 1, 10.0 * i / k, 10.0 * (i + 1) / k, "paint") for i in range(k)]   # noqa: E731
+        args = [dict(lo=0.0, hi=10.0, tracks=[], oneway=1, lanes=(rule, 0), widest=5.0) for _ in range(n)]
+        res = [C.divide(**a) for a in args]
+        read = {q: {**C.as_read(lanes(k), 0.0, 10.0, 1), "read": t} for q, (k, t) in seen.items()}
+        return C.along_read(list(range(n)), read, res, args, {1: rule}, None, n, (), None, tagged)[1][1]
+
+    def test_one_station_may_add_a_lane_and_not_take_one_away(self):
+        self.assertEqual(self.count({0: (3, 1.0)}, 2, 2, n=2), 3)
+        self.assertEqual(self.count({0: (2, 1.0)}, 3, 3, n=2), 3)          # (Milady Horákové: one of three stations, two lanes and one built)
+        self.assertEqual(self.count({0: (2, 1.0), 1: (2, 1.0)}, 3, 3, n=2), 2)
+        self.assertEqual(self.count({0: (2, 1.0)}, 3, 0, n=2), 2)          # (OSM tags none: the rules' count is no evidence)
+
+    def test_a_toss_up_is_the_tag_s(self):
+        self.assertEqual(self.count({0: (2, 1.0), 1: (2, 1.0), 2: (2, .5), 3: (3, 1.0), 4: (3, .5)}, 3, 3), 3)        # (2.5 of 4)
+        self.assertEqual(self.count({0: (2, 1.0), 1: (2, 1.0), 2: (2, 1.0), 3: (3, 1.0)}, 3, 3), 2)
+        self.assertEqual(self.count({0: (2, 1.0), 1: (2, .5), 2: (2, .5), 3: (3, .5), 4: (3, .5), 5: (3, .5), 6: (2, 1.0)}, 3, 3, n=7), 3)   # (Vinohradská
+        #                                                    e29109, there one lane against two: just two thirds, and the photo has the two over most of it)
+        self.assertEqual(self.count({0: (3, 1.0), 1: (3, 1.0), 2: (3, .5), 3: (2, 1.0), 4: (2, .5)}, 2, 2), 3)        # (one more needs no such majority)
+
+
+class RunOn(unittest.TestCase):
+    """A station not read beside one that was (`run_on`, READ_ON)."""
+
+    A = {"lo": -5.0, "hi": 5.0, "tracks": [0.0]}
+    STRIPS = [("parking", 0, -1, -5.0, -3.0, 6), ("drive", 1, 0, -3.0, 0.5, "1"), ("bus", 1, 1, 0.5, 5.0, None)]
+
+    def test_the_strips_move_with_the_road_and_end_at_its_sides(self):
+        got = C.run_on(self.STRIPS, self.A, {"lo": -4.6, "hi": 5.6, "tracks": [0.3]})
+        self.assertEqual([(s[0], round(s[3], 2), round(s[4], 2)) for s in got], [("parking", -4.6, -2.5), ("drive", -2.5, 1.0), ("drive", 1.0, 5.6)])
+
+    def test_another_road_takes_none(self):
+        for b in ({"lo": -4.0, "hi": 5.0, "tracks": [0.0]}, {"lo": -5.0, "hi": 5.0, "tracks": []}, {"lo": -5.0, "hi": 5.0, "tracks": [1.0]}):
+            self.assertIsNone(C.run_on(self.STRIPS, self.A, b))
+
+    def test_only_near_a_reading(self):
+        n = 9
+        args = [dict(lo=0.0, hi=9.0, tracks=[], oneway=1, lanes=(2, 0), widest=5.0) for _ in range(n)]
+        res = [C.divide(**a) for a in args]
+        read = {0: C.as_read([("parking", 0, 0.0, 2.2, "cars"), ("drive", 1, 2.2, 5.4, "paint"), ("drive", 1, 5.4, 9.0, "paint")], 0.0, 9.0, 1)}
+        out, _, _, note, _ = C.along_read(list(range(n)), read, res, args, {1: 2}, None, n)
+        self.assertEqual([any(s[0] == "parking" for s in out[q]["strips"]) for q in range(n)], [q <= C.READ_ON for q in range(n)])
+        self.assertEqual(note["edges' stations between two read or beside one: its division run on"], C.READ_ON)
+        self.assertFalse(any(out[q].get("read") for q in range(1, n)))      # (they are not counted as read)
+
+
+class City:
+    """A street of 100 m in the build itself: 10 m of road round OSM's line, no tracks, no survey, no parking."""
+    cell, sq = 0.5, set()
+
+    def at(self, x, y):
+        import numpy as np
+        return (np.abs(y) < 5.0).astype("uint8")
+
+
+class Wired(unittest.TestCase):
+    """What `build` hands on, on a synthetic street read with three lanes where the maintainer's fact names two."""
+
+    def inputs(self, counts=(3, 3, 3, 3), **more):
+        E = {"a": [0], "b": [1], "way": [77], "length": [100000], "xy": [[0, 0, 100000, 0]], "cls": [0], "oneway": [1], "lanes": [[2, 0]], "level": [0],
+             "car": [1], "psv": [0], "bike": [0], "cyc": [[0, 0]], "contra": [0]}
+        read = C.Read({"pictures": [{"n": 1, "line": [[0, 0], [100, 0]], "length": 100.0, "readers": 1, "rows":
+                                     [[y, [["drive", 1, 10 * i / k - 5, 10 * (i + 1) / k - 5, "paint", "asphalt"] for i in range(k)], 0.0] for y, k in zip((12.0, 36.0, 60.0, 84.0), counts)]}]})
+        return {"R": {"edges": E, "classes": ["secondary"], "junctions": []}, "G": {"edges": {"xy": []}}, "surface": City(), "survey": ([], []), "tags": {},
+               "osm_areas": [], "tsk": None, "mk": None, "bus_stops": None, "paint": None, "read": read, "told": {}, **more}
+
+    def built(self, **more):
+        edges, _, _, extra = C.build(self.inputs(**more), log=lambda *_: None)
+        return {s[2] for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive")}, extra["heuristics"]
+
+    def test_the_maintainer_s_count_reaches_the_readings(self):
+        lanes, _ = self.built()
+        self.assertEqual(lanes, {0, 1, 2})
+        lanes, heur = self.built(told={77: {1: 2}})
+        self.assertEqual(lanes, {0, 1})
+        self.assertGreater(heur["not divided as read: another count than the maintainer's"], 0)
+
+    def test_the_lanes_that_begin_before_a_junction_are_built_only_when_asked_for(self):
+        inp = self.inputs(counts=(2, 2, 3, 3))
+        E = inp["R"]["edges"]
+        for k in E:        # (a second edge on from the first: its end is no dead end)
+            E[k] = E[k] + ([1] if k == "a" else [2] if k == "b" else [[100000, 0, 100000, 0]] if k == "xy" else [78] if k == "way" else E[k])
+        for on in (False, True):
+            edges, _, _, extra = C.build(inp, log=lambda *_: None, turn_lanes=on)
+            part = [s for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive") and None in s[3]]
+            said = extra["heuristics"].get("edges read with lanes that begin before the junction, not built (--turn-lanes, #1508)", 0)
+            self.assertEqual((len(part), said), (1, 0) if on else (0, 1))
+
+    def test_a_build_without_the_maintainer_s_facts_stops(self):
+        with self.assertRaises(KeyError):
+            C.build({k: v for k, v in self.inputs().items() if k != "told"}, log=lambda *_: None)
+
+    def test_a_city_s_division_without_its_sources_is_refused_wherever_it_is_written(self):
+        real, C.sources_missing = C.sources_missing, lambda root=None: ["raw/street-reading/readings.json.gz"]
+        try:
+            for args in ([], ["--out", "x.json"], ["--no-write"]):
+                with self.assertRaisesRegex(SystemExit, "readings.json.gz"):
+                    C.main(args)
+        finally:
+            C.sources_missing = real
 
 
 class Record(unittest.TestCase):

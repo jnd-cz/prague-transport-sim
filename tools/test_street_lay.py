@@ -120,8 +120,27 @@ class Lay(unittest.TestCase):
             lo = [-v for v in edges[0]["strips"][0][4]] + [-v for v in edges[1]["strips"][0][4]]
             mid = len(lo) // 2
             off[trust] = max(abs(lo[mid - 1]), abs(lo[mid] - 60))     # (cm: 19, 16 and 12 at W_READ 10)
+        self.assertLess(off[1.0], 15)                  # (within 0.15 m of where it was read, half a station from a step of 0.6 m)
         self.assertLess(off[1.0] + 2, off[0.5])
         self.assertLess(off[0.5] + 1, off[0])
+
+    def test_a_lane_that_begins_on_the_left_renumbers_the_ones_beside_it_from_there_on(self):
+        # a street of three edges, the last drawn against it; a lane begins on the left along the second (own number 0, the one that
+        # runs on is 1) and both go on over the third
+        chain, part = [(7, 1), (8, 1), (9, -1)], {(e, d): 0 for e in (7, 8, 9) for d in (1, -1)}
+        self.assertEqual(S.numbering(chain, {8: {1: 1}}, part), {(7, 1): 0, (8, 1): 1, (9, 1): 1, (7, -1): 0, (8, -1): 0, (9, -1): 0})
+        self.assertEqual(S.numbering(chain, {9: {1: 1}}, part), {(7, 1): 0, (8, 1): 0, (9, 1): 0, (9, -1): 1, (8, -1): 1, (7, -1): 1})
+        self.assertEqual(S.numbering(chain, {8: {1: 1}}, {**part, (9, 1): 1})[(9, 1)], 0)      # (another count from there: a new stretch)
+
+        E, P = roads([(0, 1, [[0, 0], [100, 0]]), (1, 2, [[100, 0], [200, 0]])], ways=[5, 5])
+        one, two = record(0, P, 0.0, lane=(0.0, 3.0)), record(1, P, 0.0, lane=(0.0, 3.0))
+        n = one["n"]      # (the lane that runs on: right of the line, 0 to 3 m; the one that begins: 0 to 3 m left of it)
+        one["strips"] = [[0, 1, 0, [None] * (n - 4) + [-300] * 4, [None] * (n - 4) + [0] * 4], [0, 1, 1, [0] * n, [300] * n]]
+        two["strips"] = [[0, 1, 0, [-300] * n, [0] * n], [0, 1, 1, [0] * n, [300] * n]]
+        S.apply([one, two], E, P, lanes=(0,), log=lambda *_: None, first={0: {1: 1}})
+        for r in (one, two):
+            self.assertLess(max(abs(v) for v in r["strips"][1][3]), 3)
+            self.assertLess(max(abs(v + 300) for v in r["strips"][0][3] if v is not None), 3)
 
     def test_a_lane_is_not_smoothed_where_the_lanes_change(self):
         # the same street through a junction (a side street at x 100) where a second lane begins: lane 0 0.6 m further

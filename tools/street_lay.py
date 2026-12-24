@@ -268,7 +268,7 @@ def shift(v, d):
     return [None if x is None else int(round(x - d[k] * 100)) for k, x in enumerate(v)]
 
 
-def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM, read=None):
+def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM, read=None, first=None):
     """The lanes (strips of `kinds`) of a laid street smoothed along it, in place: a lane is the same along a stretch
     of the street (`part`, (edge, direction along the street) -> the stretch: a node where that direction's count of
     lanes changes ends one, or where the lanes against it begin or end, since a lane added or dropped renumbers those
@@ -282,8 +282,8 @@ def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM, read=N
     them (the user, 2026-12-13: Blatiny's parking way in, a one-way edge before a two-way aisle, took the aisle's lane
     run on along its slope, 3.2 m right of its line and over the kerb; Ohrada's western arm, the lane against on the
     lane along). A station divided as its picture was read (`read`, edge -> its trust a station, 0 a ruled one's to 1)
-    weighs W_READ times as much, one of half trust the root of that (#556): its lane is measured. Returns the
-    number of lanes smoothed."""
+    weighs W_READ times as much, one of half trust the root of that (#556): its lane is measured. first: {(edge, direction
+    along the street): the number there of the lane that is 0 at its stretch's start} (`numbering`). Returns the number of lanes smoothed."""
     from scipy.interpolate import make_smoothing_spline
     rows = defaultdict(list)
     part, read = part or {}, read or {}
@@ -300,7 +300,7 @@ def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM, read=N
                     lo, hi = sorted((a[k] * sg, b[k] * sg))
                     w = (W_JUNCTION if src[k] == "j" else W_SURVEY) * min(1.0, length[e] / n / SPACING)
                     w *= W_READ ** float(own[k] if own else 0)
-                    rows[(part.get((e, s_[1] * sg), 0), s_[0], s_[1] * sg, s_[2])].append((float(ts[k]), lo, hi, w, e, j, k, src[k] != "j"))
+                    rows[(part.get((e, s_[1] * sg), 0), s_[0], s_[1] * sg, s_[2] - (first or {}).get((e, s_[1] * sg), 0))].append((float(ts[k]), lo, hi, w, e, j, k, src[k] != "j"))
     done = 0
     put = defaultdict(dict)
     for key, rr in rows.items():
@@ -341,6 +341,21 @@ def smooth_lanes(chain, rec, per, length, kinds, part=None, lam=LANE_LAM, read=N
     return done
 
 
+def numbering(chain, first, part):
+    """{(edge, direction along the street): the number there of the lane that is 0 where its stretch begins}: lanes that
+    begin on the left along an edge (`first`, {edge: {direction: how many}}, tools/carriageway.py `pocket`) renumber the lanes
+    beside them on it and on every edge after it, as its cars go, until the stretch (`part`) ends."""
+    out = {}
+    for d in (1, -1):
+        by, at = 0, None
+        for e, sg in chain if d > 0 else chain[::-1]:
+            if part.get((e, d)) != at:
+                by, at = 0, part.get((e, d))
+            by += first.get(e, {}).get(d * sg, 0)
+            out[(e, d)] = by
+    return out
+
+
 def count_at(r, sg, d, kinds, last):
     """A division record's lanes of `kinds` running d along the street (its sign sg) at its last station along the
     street (last) or its first."""
@@ -349,11 +364,10 @@ def count_at(r, sg, d, kinds, last):
     return sum(1 for s_ in r["strips"] if s_[0] in kinds and s_[1] * sg == d and s_[3][k] is not None)
 
 
-def apply(edges, E, P, ring=(), lanes=(), log=print, read=None):
+def apply(edges, E, P, ring=(), lanes=(), log=print, read=None, first=None):
     """Each division record of `edges` laid on its street (see the module): `laid`, `street`, its strips' and kerbs'
     offsets moved onto the laid line, the strips of kinds `lanes` smoothed along the street (`smooth_lanes`, `read` its
-    stations divided as read). Returns
-    the counts."""
+    stations divided as read, `first`: `numbering`). Returns the counts."""
     rec = {r["e"]: r for r in edges}
     length = {e: E["length"][e] / 1000.0 for e in rec}
     chains = streets(E, P, list(rec), ring)
@@ -398,7 +412,7 @@ def apply(edges, E, P, ring=(), lanes=(), log=print, read=None):
                     if c0[0] != c1[0] or (d and bool(c0[1]) != bool(c1[1])):
                         k[d] += 1
                         st["stretches parted where a direction's lanes change"] += 1
-            st["lanes smoothed along their street"] += smooth_lanes(chain, rec, per, length, kset, part, read=read)
+            st["lanes smoothed along their street"] += smooth_lanes(chain, rec, per, length, kset, part, read=read, first=numbering(chain, first or {}, part))
     if moved:
         st["the laid line across OSM's at a station, m: median, 90th percentile, most"] = [
             round(float(np.percentile(moved, q)), 2) for q in (50, 90, 100)]
