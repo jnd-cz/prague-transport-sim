@@ -20,6 +20,7 @@
 //            a measurement draws what it asked for
 //   noaa     no antialiasing, whatever the menu's setting
 //   tramdetail  city only: try the merged hybrid T3 at a distance, keeping its saloon and glazing
+//   nofartrams  city only: the timetable's hybrid T3s far off drawn as their own models, not as instances (src/farTrams.js, #908)
 //   notrafficscan  city only: every car searches all obstacles and every walker its clear pavement in each step,
 //            as before 2026-12-20. Without it cars keep a list of the obstacles near them for 1/15 s and walkers
 //            their clear pavement for 1/10 s, which decides the same (#1429: 1,170 paired samples equal) and
@@ -30,7 +31,7 @@
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'trafficscan', 'notrafficscan'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'trafficscan', 'notrafficscan'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -58,6 +59,7 @@ export const GFX = {
   snowAlways: list.includes('snowall'),
   trafficScan: !list.includes('notrafficscan'),
   tramDetail: list.includes('tramdetail'),
+  farTrams: !list.includes('nofartrams'),
   side: list.includes('front') ? THREE.FrontSide : THREE.DoubleSide,
   maxPixelRatio: pr ? Math.max(0.25, +pr[1]) : 1.75,
   fixed: !!pr,                                 // (pr<n>: the pixel ratio as asked, no render scale)
