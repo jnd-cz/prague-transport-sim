@@ -74,10 +74,14 @@ export class JunctionCore {
     for (const [a, b, at, bt, on] of plan.left ?? []) {
       const A = this.byId.get(a), B = this.byId.get(b);
       if (B.kind === 'tram') B.watch.push({ g: A, at: bt });
-      A.yields.push({ g: B, at, on: on ?? turns.get(A.id), but: [] });
+      A.yields.push({ g: B, at, on: on ?? turns.get(A.id), turns: turns.get(A.id), but: [] });
     }
-    // (each before the other, on other ways: where both turn, the first by its name gives way, so it is always one)
-    for (const A of this.groups) for (const y of A.yields) if (y.g.id < A.id) y.but = y.g.yields.find((x) => x.g === A)?.on ?? [];
+    // (each before the other, on other ways: where both turn, the first by its name gives way, so it is always one. Whose lanes
+    // no data has, its cars that turn left do: true)
+    for (const A of this.groups) for (const y of A.yields) if (y.g.id < A.id) {
+      const x = y.g.yields.find((z) => z.g === A);
+      if (x) y.but = x.on.length ? x.on : true;
+    }
     this.stages = plan.stages.map((s) => {
       const gs = s.groups.map((id) => this.byId.get(id));
       return { gs, has: this.groups.map((g) => gs.includes(g)), green: s.green, cars: gs.some((g) => g.kind === 'car') };
@@ -102,6 +106,7 @@ export class JunctionCore {
     this.owed = this.stages.map(() => 0);   // s of green a tram cut from each stage, given back in its next turn
     this.said = false;         // a hold was said since the last update
     this.refused = 0;          // times it was asked with no time (NaN) and did nothing (F8)
+    this.strange = 0;          // times a car's way was asked for that the plan has not, and it was told to give way (F8)
     this.log = [];             // the last decisions (F8): { t, why, stage, for }
     this._bounds(target);
     for (const g of this.stages[0].gs) if (g.free) { g.on = true; g.at = 0; }
@@ -168,9 +173,13 @@ export class JunctionCore {
     if (!g) return null;
     if (g.on) return t ? 'go' : 'green';
     if (g.kind !== 'walk' && this.now - g.at < AMBER) return t ? 'warn' : 'amber';
-    if (g.kind === 'car' && g.starting && this.eta(g) - this.now <= REDAMBER) return 'redamber';
+    if (g.kind === 'car' && this._soon(g)) return 'redamber';
     return t ? 'stop' : 'red';
   }
+
+  // (cars about to start: they show red and amber, and nobody they turn over may still join. A tram in the junction can keep
+  // them exactly REDAMBER s off for a while, so both ask it here)
+  _soon(c) { return c.starting && this.eta(c) - this.now <= REDAMBER + 1e-9; }
 
   open(id) { const a = this.aspect(id); return a !== null && a !== 'stop' && a !== 'red' && a !== 'redamber'; }
   called(id) { return (this.byId.get(id)?.calls.length ?? 0) > 0; }
@@ -190,17 +199,26 @@ export class JunctionCore {
     return (this.byId.get(id)?.watch ?? []).filter(({ g }) => this.aspect(g.id) !== 'red').map(({ g, at }) => ({ id: g.id, at }));
   }
 
-  // whom a car of the group must give way to on its way over the connector from lane `from` to lane `to` (`left`: it turns
-  // left, for the streets whose lanes no data has), of those that go now or are about to: [{ id, at: the m from its own
-  // stop line to there, but: the other's connectors [[from, to]] whose cars give way to this one instead }]
-  givesWay(id, from, to, left = false) {
-    return (this.byId.get(id)?.yields ?? []).filter(({ g, on }) => (on.length ? on.some(([a, b]) => a === from && b === to) : left)
-      && !['stop', 'red'].includes(this.aspect(g.id))).map(({ g, at, but }) => ({ id: g.id, at, but }));
+  // whom a car of the group must give way to on its way over the connector from lane `from` to lane `to`, of those that go
+  // now or are about to: [{ id, at: the m from its own stop line to there, but: the other's connectors [[from, to]] whose
+  // cars give way to this one instead, or true: those of its cars that turn left }]. `left`: whether it turns left, by the
+  // traffic's own word. It decides where no data has the lanes. A car that says it turns left (or says nothing) where the plan
+  // has lanes and no such turn gives way too, and is counted: the lanes are of another build
+  givesWay(id, from, to, left = null) {
+    const has = (on) => on.some(([a, b]) => a === from && b === to), out = [];
+    let strange = false;
+    for (const { g, at, on, turns, but } of this.byId.get(id)?.yields ?? []) {
+      const known = has(on), lost = !known && !has(turns) && left !== false;
+      if (lost && (on.length || turns.length || left === null)) strange = true;
+      if ((known || lost) && !['stop', 'red'].includes(this.aspect(g.id))) out.push({ id: g.id, at, but });
+    }
+    if (strange) this.strange++;
+    return out;
   }
 
   // for F8 and window.game: every group's aspect, wait and limit, the stage and the last decisions
   report() {
-    return { id: this.id, of: this.of, now: this.now, stage: this.stage, put: this.put, ran: this.now - this.since, log: this.log, refused: this.refused,
+    return { id: this.id, of: this.of, now: this.now, stage: this.stage, put: this.put, ran: this.now - this.since, log: this.log, refused: this.refused, strange: this.strange,
       groups: this.groups.map((g) => ({ id: g.id, kind: g.kind, aspect: this.aspect(g.id), assumed: g.assumed, blocked: g.blocked, calls: g.calls.length,
         waits: g.since === null ? null : Math.max(0, this.now - g.since), left: g.since === null ? null : g.due - this.now, bound: g.bound,
         lefts: g.lefts, why: g.why, watch: g.watch.length ? this.watch(g.id) : null })) };
@@ -383,7 +401,7 @@ export class JunctionCore {
   // cars that turn over the walkers g show red and amber already: they go, and the walkers wait for the next time
   _readied(g) {
     const { under } = g;
-    for (let j = 0; j < under.length; j++) { const c = under[j].g; if (c.starting && this.eta(c) - this.now < REDAMBER - 1e-9) return true; }
+    for (let j = 0; j < under.length; j++) if (this._soon(under[j].g)) return true;
     return false;
   }
 

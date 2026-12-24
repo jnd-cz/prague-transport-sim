@@ -327,6 +327,18 @@ class Plan(unittest.TestCase):
         mirror = lambda q: jp.sampled(q[:, :2] * [-1, 1])  # noqa: E731
         self.assertEqual(jp.pairs({"c": {**c, "paths": [mirror(round_[:36])]}, "t": {**t, "paths": [mirror(t["paths"][0])]}}, log=lambda *a: None), {})
 
+    def test_a_sharp_right_turn_is_no_turn_round(self):
+        # (#1492's fourth review: both end near enough the other way, by the left or by the right)
+        def ends(a):
+            t = np.linspace(0, math.radians(a), 40)
+            return math.degrees(jp.bend(jp.sampled([(0, -9), (0, 0), *zip(6 * np.cos(t) - 6, 6 * np.sin(t))] if a > 0 else [(0, -9), (0, 0), *zip(6 - 6 * np.cos(t), -6 * np.sin(t))])))
+        for a in (90, 160, 178, 190, -90, -160, -178, -190):
+            self.assertAlmostEqual(ends(a), a, delta=8)
+
+    def test_a_tram_gives_way_to_nobody(self):
+        with self.assertRaises(ValueError):
+            jp.plan("jtest", [{"id": "c", "kind": "car"}, {"id": "t", "kind": "tram"}], {("c", "t"): {"ig": None, "give": (4, 4), "left": {1: None}, "m": (1.0, 1.0)}})
+
     def test_the_stages_are_the_fewest_and_their_order_the_shortest(self):
         rand = random.Random(33)
         for _ in range(40):
@@ -551,23 +563,41 @@ class Core(unittest.TestCase):
     def test_one_of_two_cars_gives_way(self):
         # (two streets opposite and a tram beside a: each may turn left before the other, on its own connector. The one that turns
         # gives way; where both do, a. b's lanes are not known in the second plan: whoever asks says that it turns left)
-        def ask(**b):
-            p = jp.plan("jtest", [{"id": "a", "kind": "car", "left": "full", "why": "assumed", "turns": [[1, 2]]}, {"id": "b", "kind": "car", "left": "full", "why": "assumed", **b},
+        def ask(a=((1, 2),), **b):
+            p = jp.plan("jtest", [{"id": "a", "kind": "car", "left": "full", "why": "assumed", "turns": [list(x) for x in a]}, {"id": "b", "kind": "car", "left": "full", "why": "assumed", **b},
                                   {"id": "t", "kind": "tram"}, {"id": "x", "kind": "car"}],
                         {("a", "b"): {"ig": None, "give": (4, 4), "left": {0: None, 1: None}, "m": (12.0, 14.0)}, ("a", "t"): {"ig": None, "give": (4, 4), "left": {0: None}, "m": (9.0, 20.0)},
                          **{(i, "x"): {"ig": (5, 5)} for i in "abt"}})
             return self.page.evaluate("""async (plan) => {
               const { JunctionCore } = await import('/src/junctionCore.js');
-              const J = new JunctionCore(plan), all = () => ({ aTurns: J.givesWay('a', 1, 2), aOn: J.givesWay('a', 1, 3), bTurns: J.givesWay('b', 5, 6, true), bOn: J.givesWay('b', 5, 7) });
+              const J = new JunctionCore(plan), all = () => ({ aTurns: J.givesWay('a', 1, 2, true), aOn: J.givesWay('a', 1, 3, false), bTurns: J.givesWay('b', 5, 6, true), bOn: J.givesWay('b', 5, 7, false) });
               J.request('t', 0, 'one');
               const out = {};
               for (let k = 0; k < 400; k++) { J.update(0.5); if (J.aspect('a') === 'green' && J.aspect('b') === 'green' && J.aspect('t') === 'go') out.go = all(); if (J.aspect('x') === 'green') out.no = all(); }
+              out.strange = J.strange;
               return out;
             }""", p)
         r = ask(turns=[[5, 6]])
         self.assertEqual(r["go"], {"aTurns": [{"id": "b", "at": 12.0, "but": []}, {"id": "t", "at": 9.0, "but": []}], "aOn": [], "bTurns": [{"id": "a", "at": 14.0, "but": [[1, 2]]}], "bOn": []})
         self.assertEqual(r["no"], {k: [] for k in r["go"]})      # (they are at red)
-        self.assertEqual(ask(turns=[])["go"], r["go"])
+        self.assertEqual((ask(turns=[])["go"], r["strange"]), (r["go"], 0))
+        # (#1492's fourth review: a's lanes are not known, so b, second by name, is told which of a's cars go first in words)
+        for turns in ([[5, 6]], []):
+            r = ask(a=(), turns=turns)
+            self.assertEqual([x["but"] for x in r["go"]["aTurns"]], [[], []])
+            self.assertEqual((r["go"]["bTurns"], r["go"]["aOn"], r["strange"]), ([{"id": "a", "at": 14.0, "but": True}], [], 0))
+
+    def test_a_car_on_lanes_the_plan_has_not_gives_way(self):
+        # (#1492's fourth review: the lanes of another build. One that says it turns left, or says nothing, waits and is counted)
+        p = jp.plan("jtest", [{"id": "a", "kind": "car", "left": "full", "why": "assumed", "turns": [[1, 2]]}, {"id": "b", "kind": "car"}],
+                    {("a", "b"): {"ig": None, "give": (4, 4), "left": {0: None}, "m": (12.0, 14.0)}})
+        r = self.page.evaluate("""async (plan) => {
+          const { JunctionCore } = await import('/src/junctionCore.js');
+          const J = new JunctionCore(plan);
+          for (let k = 0; k < 60; k++) J.update(0.5);
+          return [[1, 2, true], [1, 2], [8, 9, false], [8, 9, true], [8, 9]].map((x) => [J.givesWay('a', ...x).length, J.strange]);
+        }""", p)
+        self.assertEqual(r, [[1, 0], [1, 0], [0, 0], [1, 1], [1, 2]])
 
     def test_a_time_that_is_none(self):
         # (NaN reached the program and hung it at preference 1 and 2, or stopped its clock for good)
@@ -613,6 +643,26 @@ class Core(unittest.TestCase):
             for (s, a), (t, _b) in zip(seen, seen[1:]):
                 if a == "redamber":
                     self.assertEqual(t - s, 2)
+
+    def test_red_and_amber_is_not_taken_back_for_a_tram_in_the_junction(self):
+        # (#1492's fourth review: the tram's hold keeps the cars' start 2 s off, step after step, their red and amber lit. A
+        # button pressed then took it back to red for 10 s)
+        p = made({"t": "tram", "c": "car", "w": "walk!"}, {("t", "c"): (3, 4), ("t", "w"): (6, 5)}, [(("c", "w"), (7, 3))])
+        kept = 0
+        for hold in (29.5, 30, 30.5, 31, 32):
+            for press in np.arange(28, 42, 0.5):
+                seen = self.page.evaluate("""async ([p, from, press]) => { const { JunctionCore } = await import('/src/junctionCore.js'); const J = new JunctionCore(p), out = [];
+                  const at = (t, f) => { if (J.now === t) f(); };
+                  for (let a = null; J.now < 80;) {
+                    at(20, () => J.request('t', 20, 'a')); at(27, () => J.leave('t', 'a')); at(press, () => J.request('w'));
+                    if (J.now >= from && J.now < from + 8) J.hold('t');
+                    J.update(0.5); const b = J.aspect('c'); if (b !== a) out.push([J.now, a = b]);
+                  }
+                  return out; }""", [p, hold, float(press)])
+                for (s, a), (t, b) in zip(seen, seen[1:]):
+                    self.assertEqual(b, {"green": "amber", "amber": "red", "red": "redamber", "redamber": "green"}[a], (hold, press, seen))
+                    kept += a == "redamber" and t - s > 2
+        self.assertGreater(kept, 10)     # (the hold does reach it)
 
     def test_a_large_junction_made_after_a_small_one(self):
         # (the forecast's scratch is one set for every core: it grows. A module of its own, so no other test grew it)

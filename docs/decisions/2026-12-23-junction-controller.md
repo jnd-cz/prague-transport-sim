@@ -121,16 +121,19 @@ comparison, the road traffic allocates 12 MB a second (#1481). The step is writt
   way. SSZ 5.068 has two such pairs (VB, VD), each on one signal. Lanes further apart whose ways cross are a conflict: we
   have no plan that lets them go together.
 
-The plan names who gives way: `soft` for cars over walkers, `left` for a turning car before another car or a tram. 430 of
-the 443 pairs of streets name one, in the other 13 no two ways cross.
+The plan names who gives way: `soft` for cars over walkers, `left` for a turning car before another car or a tram. 426 of
+the 438 pairs of streets name one, in the other 12 no two ways cross.
 
 **It is always one car, not a whole street.** Of two streets opposite, each may turn left before the other, so both are in
 `left`. Each street therefore has its `turns`: the connectors of `data/city.lanes.json` its cars turn left on. The
 traffic asks the core `givesWay(street, from lane, to lane)` for each car and gets those that go now, and which of their
-cars give way to this one instead. Where both turn and their ways cross all the same, one is taken by its name. Where the
-data has streets and no lanes, the traffic says itself whether the car turns left.
+cars give way to this one instead. Where both turn and their ways cross all the same, one is taken by its name. The
+traffic also says by its own word whether the car turns left. That decides where the data has streets and no lanes: 75
+of the 426 pairs. Where the plan has lanes but not this turn, the two are of different builds: the car gives way, and F8
+counts it (`strange`). The reading of junctions from the orthophoto (#1505) is to give the missing lanes and arrows.
 
-**A lane on the rails and the tram behind or before it are one queue**, so no pair: neither can pass the other. One thing
+**A lane on the rails and the tram behind or before it are one queue**, so no pair: neither can pass the other. Four
+pairs cross in the first metres, as they leave that line, and the plan names nobody there. One thing
 ends the queue: a left turn, or a turn right round, that takes the car over the tram's way again further on. There the
 car gives way like any other. The city has two such places (`j4073149377`, `j25339626`).
 
@@ -148,12 +151,13 @@ It depends on the place (the maintainer, 2026-12-23): not every such turn has a 
 
 1. `fact`: `data/truth.json`, `junctionPrograms`, by the street's car group. There are three, for the two places above.
 2. `two lanes`: two lanes or more only turn left. TP 81 calls an own green necessary there (p. 24). 26 streets.
-3. `assumed`: everything else is `full`. 1,198 streets, most of them without tracks. A turn right round counts as a left turn.
+3. `assumed`: everything else is `full`. 1,170 streets, most of them without tracks. A turn right round counts as a left
+   turn. A sharp right one ends the same way and does not: the way it went tells them apart.
 
 With an own green, the lanes that only turn left get a group of their own (`{group}:left`). Where the turn shares its lane
 with another way, the whole street waits for the arrow.
 
-**The unprotected turn stays a conflict, for the drivers.** 304 pairs of a street and a tram, in 146 areas, have it. It is
+**The unprotected turn stays a conflict, for the drivers.** 303 pairs of a street and a tram, in 146 areas, have it. It is
 one of the most common situations for accidents (the maintainer, 2026-12-23). In Brno it is the most common: over a third
 of the 715 accidents of 2021 came from not giving way, most often in a left turn before a tram coming from behind
 ([DPMB](https://www.dpmb.cz/sites/default/files/inline-files/tz_20220120-1.pdf)). No such count was found for Prague. The
@@ -233,8 +237,8 @@ A time that is not a number is refused and counted (`refused` in F8). It cannot 
 - **A tram committed to the junction** keeps its go up to 10 s past the stage's green, while the others can wait. If the go
   ends all the same, its warning lasts 10 s more at most, and everybody it meets stays at red. The warning is given up
   sooner if anybody would wait more than 10 s past their limit for it.
-- **A car's red and amber** never goes back to red. Walkers who press while it shows wait for their next green. It lasts
-  longer than its 2 s only while a tram in the junction is held.
+- **A car's red and amber** never goes back to red, also while a tram in the junction keeps the cars waiting. Walkers who
+  press while it shows wait for their next green. It lasts longer than its 2 s only while a tram in the junction is held.
 - **Two trams that meet** go in the order they called, one of the criteria TP 81 lists (p. 62).
 - **An empty track** shows go beside cars it does not meet, as today (the maintainer on #33, 2026-12-07). Where there are
   only trams and walkers, the walkers rest at green and a tram's call stops them (TP 81, p. 74).

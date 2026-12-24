@@ -76,7 +76,7 @@ BEND = 20.0                         # m a turn is made in: a street that bends s
 OPPOSED = -0.7                      # cos of two approaches' headings: streets opposite each other
 LEVEL, SIDE = 12.0, 12.0            # m along and across between two stop lines of one approach
 BESIDE = 4.5                        # m between the stop lines of two lanes with none between them
-ROUND = math.radians(150)           # to the right by more: the car turned round, to its left
+ROUND = math.radians(150)           # a turn by more: right round, or a sharp one to the other side (bend)
 ANGLE, PAST = math.cos(math.radians(20)), 8.0    # two ways cross: at over 20 degrees, and still apart PAST m on
 WALK = 1.4                          # m/s (J3)
 CAR = (9.7, 7.0)                    # m/s straight on, turning (J3)
@@ -403,10 +403,14 @@ def movements(far=None, log=print, lefts=None, facts=None):
 # ---------------------------------------------------------------- where they meet, and how long one clears for the other
 
 def bend(A, i=-1):
-    """The turn made from the stop line to sample i, radians, left positive (right round is to the left, whatever is left of it)."""
+    """The turn made from the stop line to sample i, radians, left positive. One right round is told from a sharp one to the
+    other side by the way it went."""
     a, b = A[0], A[i]
     r = math.atan2(a[3] * b[4] - a[4] * b[3], a[3] * b[3] + a[4] * b[4])
-    return r + 2 * math.pi if r < -ROUND else r
+    if abs(r) > ROUND:
+        h = np.unwrap(np.arctan2(A[:i % len(A) + 1, 4], A[:i % len(A) + 1, 3]))
+        r = math.copysign(abs(r) if (h[-1] - h[0]) * r > 0 else 2 * math.pi - abs(r), h[-1] - h[0])
+    return r
 
 
 def meet(A, B, near, walk=False, joins=False):
@@ -757,6 +761,10 @@ def plan(name, groups, prs, **more):
                     soft[(x, y)] = s
         else:
             ig[(a, b)], ig[(b, a)] = v["ig"]
+    for (a, b), v in prs.items():    # (a tram gives way to nobody: the core would hold its driver to it)
+        for x in v.get("left", ()) if v["ig"] is None else ():
+            if by[(a, b)[x]]["kind"] != "car":
+                raise ValueError(f"junction_plan: {name}: {(a, b)[x]} is no car and gives way to {(a, b)[1 - x]}")
     ids = sorted(by)
     need = lambda s: max(by[i]["min"] for i in s)  # noqa: E731
     best = None
