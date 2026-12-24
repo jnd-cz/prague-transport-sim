@@ -89,7 +89,8 @@ its place is not marked, and the stop of the other way across the street (above 
 - `form`: `loop` a turning road of its own; `stands` a bus station with several stands side by side or behind one another; `street` buses turn or end in the ordinary street; `roundabout`; `block` they go round a block of houses; `yard` a depot or closed yard; `?`.
 - `in`, `out`: where the buses' way comes into the loop or the stands from the street and where it leaves them; null where there is none or it lies outside the picture.
 - `way`: the middle of the way a bus drives through from `in` to `out`, a point each 10 to 20 m and at every bend. [] where the picture does not show which way.
-- `stands`: each place where a bus can stand at a kerb or in a marked bay, one entry a bus length or a marked bay: [u, v, u, v the two ends of its middle line, m wide, sure].
+- `stands`: each place where buses stand: one entry for each MARKED bay, and one for each stretch of kerb where they stand without marks between them, the whole stretch as one however long: do not divide it into bus lengths.
+  [u, v, u, v the two ends of its middle line, m wide, sure]. `high` only where a mark, a bay or a standing bus shows it. A stop in the ordinary street counts, a tram's platform with no bus at it does not.
 - `platforms`: each raised or paved platform for passengers: the same form. `shelters`: each roof on them: the same form, the ends of the roof's middle line and its depth.
-- `masts`: [u, v, sure] the foot of each mast that holds a trolley wire here, as far as you see them.
+- `masts`: [u, v, sure] the foot of each mast that holds a trolley wire here, as far as you see them; one that you cannot tell from a tram's or a lamp's is `low`.
 - `wire`: over the stands and the way through: `yes`, `part` (say in the note which), `no`, `?`.
