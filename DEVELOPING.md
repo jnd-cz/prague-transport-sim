@@ -270,8 +270,10 @@ mirror of the repository. Git and the data store hold none of these.
 - The config is a JSON file outside git: `$TRAM_BACKUP`, else `backup/backup.json` beside the machine cache
   (`$TRAMDATA_CACHE/../backup/`). The tool's docstring has an example and each set's mode. Its index, lock and
   logs lie beside the config. The destination folder must exist: the tool never creates it.
-- Keep logins out. An assistant's folder holds its tokens beside its transcripts: give the config's `exclude`
-  the globs `auth*`, `*.key`, `*token*` and `.credentials*`.
+- Logins are kept out of every set by name and counted in the table: `auth`, `auth.*`, `*.key`, `*token*`,
+  `.credentials*`, `.env*`, `*.pem`, `id_*`, `.netrc`, `*.pfx` (an assistant's folder holds its tokens beside its
+  transcripts, a checkout an untracked `.env`). `"keep_out"` in the config replaces the list. A folder another
+  user owns goes under a set's `"unreadable"`: it is named as expected instead of failing every night.
 - The destination holds plain files: `current/<set>/`, and `history/<day>/<set>/` for what a file held before
   it changed or went. Nothing there is deleted. Only new and changed files are copied, each read back once, and
   a slice of the oldest-verified files is hashed again every run.
@@ -285,11 +287,22 @@ python -I tools/backup.py --status    # the last run's time, age and final line;
 ```
 
 Run it daily at 07:15, after the night window. On Windows register it once, from a terminal outside the app
-(put your own paths in; `pythonw.exe` shows no window):
+(put your own paths in; `pythonw.exe` shows no window). From `cmd`:
 
 ```
 schtasks /Create /SC DAILY /ST 07:15 /TN "tram backup" /TR "\"C:\path\to\pythonw.exe\" -I \"D:\work\tram\tools\backup.py\""
 ```
+
+From PowerShell, which reads the quotes otherwise:
+
+```
+schtasks /Create /SC DAILY /ST 07:15 /TN "tram backup" /TR '\"C:\path\to\pythonw.exe\" -I \"D:\work\tram\tools\backup.py\"'
+```
+
+Create it as the user who is logged on, without `/RU`: the task then runs as that user and only while they are
+logged on. A network share is mapped per user and logon, so a task run as SYSTEM, or "whether the user is logged
+on or not", does not see the drive and ends with exit 3. `python -I tools/board.py` says one line while the last
+run failed, did not end or is over 36 h old, and nothing otherwise.
 
 To restore, copy folders back by hand: `RESTORE.md` in the destination says how for each set, and how `raw/` and
 `data/` go into a checkout so that `python -I tools/snapshot.py status` reports a match. After a lost disk
