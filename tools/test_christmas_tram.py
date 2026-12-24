@@ -62,10 +62,14 @@ RUN = '''async () => {
     advent: [2025, 2026, 2027].map((y) => day(S.firstAdvent(y))),
     on: ['2026-11-29', '2026-12-24', '20261224', '2026-12-31', '2027-01-01', '2027-01-06', '2025-11-30'].map(S.christmasSeason),
     off: ['2026-11-28', '2027-01-07', '2026-07-01', '2025-11-29', '', null, 'tomorrow'].map(S.christmasSeason),
-    thursday: names('2026-12-24'), again: names('2026-12-24'), saturday: names('2026-12-26'), friday: names('2026-12-25'),
+    thursday: names('2026-12-24'), again: names('20261224'), saturday: names('2026-12-26'), friday: names('2026-12-25'),
+    listed21: names('2026-12-29'), listed9: names('2026-12-30'), lacks: names('2026-12-28'), no21: names('2026-12-29', vehicles.filter((v) => v.line !== '21')),
+    monday: names('2026-12-07'), tuesday: names('2026-12-08'), weekend: names('2027-01-02'),
+    stretches: names('2026-12-24', [...vehicles, { line: '9', run: 4, cars: 2 }, { line: 23, run: '7', cars: 1 }]),
     no23: names('2026-12-24', vehicles.filter((v) => v.line !== '23')), none: names('2026-12-24', []),
     single: await car(single, 0), lead: await car(pair, 0), trailer: await car(pair, 1), ms: Math.round(performance.now() - t0),
-    runs: f.runs, has: vehicles.filter((v) => f.has(v)).length,
+    runs: f.runs, has: vehicles.filter((v) => f.has(v)).length, ruled: C.festive(vehicles, '2026-12-07').runs,
+    days: Object.entries(C.LISTED).map(([d, runs]) => [d, S.christmasSeason(d), runs.every((r) => r === null || /^\\d+\\/\\d+$/.test(r))]),
   };
 }'''
 
@@ -91,18 +95,41 @@ class ChristmasTram(unittest.TestCase):
         self.assertEqual(self.got["on"], [True] * 7)
         self.assertEqual(self.got["off"], [False] * 7)
 
-    def test_the_day_picks_the_operators_runs(self):
-        """8083's run of line 23 by the operator's rule of December 2026 (2 on working days, 13 at weekends), a two-car
-        run of line 9 by the day; the same for everybody; without line 23 another single car, with no trams none."""
+    def test_a_listed_day_has_the_operators_runs(self):
+        """The runs the operator's page names for a day (dpp.cz/vanoce, read 2026-12-24): Thursday 24 December 2026 ran a
+        Saturday's timetable with 8083 on 23/7 (not the working days' 23/2) and the pair on 9/4; the holidays 23/10; the
+        pair on line 21 on 29 December, 8083 that day on its standing run; every vehicle of a listed run."""
         g = self.got
-        self.assertEqual(g["thursday"][0], "single 23/2")
-        self.assertEqual(g["saturday"][0], "single 23/13")
-        self.assertRegex(g["thursday"][1], r"^pair 9/\d+$")
+        self.assertEqual(g["thursday"], ["single 23/7", "pair 9/4"])
         self.assertEqual(g["thursday"], g["again"])
-        self.assertNotEqual(g["thursday"][1], g["friday"][1])
-        self.assertEqual(len(g["no23"]), 1)  # (every other car of this made-up day is a pair: no single to stand in)
+        self.assertEqual(g["friday"], ["single 23/10", "pair 9/4"])
+        self.assertEqual(g["saturday"], ["single 23/10", "pair 9/4"])
+        self.assertEqual(g["listed21"], ["single 23/2", "pair 21/5"])
+        self.assertEqual(g["listed9"], ["single 23/2", "pair 9/14"])
+        # (a run cut at a depot break is two vehicles; the line a string or a number, the run too)
+        self.assertEqual(g["stretches"], ["single 23/7", "single 23/7", "pair 9/4", "pair 9/4"])
+        self.assertEqual(g["runs"], ["single on 23/7 (the operator's list of the day)", "pair on 9/4 (the operator's list of the day)"])
+        self.assertEqual(g["has"], 2)
+        self.assertEqual(len(g["days"]), 9)
+        for day, in_season, well_formed in g["days"]:
+            self.assertTrue(in_season and well_formed, day)
+
+    def test_another_day_goes_by_the_rule(self):
+        """Off the list 8083's run of line 23 is the operator's standing one (2 on working days, 13 on Saturdays and
+        Sundays) and the pair's a two-car run of line 9 by the day, the same for everybody; so is a listed day whose run
+        the timetable lacks; without line 23 no single car of this made-up day stands in, with no trams none."""
+        g = self.got
+        self.assertEqual(g["monday"][0], "single 23/2")
+        self.assertEqual(g["weekend"][0], "single 23/13")
+        for name in ("monday", "tuesday", "weekend", "no21", "lacks"):  # (28 December's 9/26: this made-up day ends at run 20)
+            self.assertEqual(len(g[name]), 2, name)
+            self.assertRegex(g[name][1], r"^pair 9/\d+$", name)
+        self.assertNotEqual(g["monday"][1], g["tuesday"][1])
+        self.assertEqual(g["no21"][0], "single 23/2")
+        self.assertRegex(g["ruled"][0], r"^single on 23/2 \(the operator's standing run\)$")
+        self.assertRegex(g["ruled"][1], r"^pair on 9/\d+ \(picked by the date\)$")
+        self.assertEqual(g["no23"], ["pair 9/4"])  # (every other car of this made-up day is a pair: no single to stand in)
         self.assertEqual(g["none"], [])
-        self.assertEqual((len(g["runs"]), g["has"]), (2, 2))
 
     def test_one_draw_a_car_laid_on_the_body(self):
         g = self.got

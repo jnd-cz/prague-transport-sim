@@ -11,9 +11,12 @@
 // steady. The real cars carry some 4 000 bulbs each; here about a third, on the same lines.
 //
 // Decisions made for missing data, said in the console at the start and held in `game.trams.festive`:
-// - the run: 8083's is the operator's rule of December 2026 (line 23: run 2 on working days, 13 at weekends) where the
-//   day's timetable has it, else a run of line 23 picked by the date; the pair's changes daily on a list the operator
-//   publishes a week ahead (dpp.cz/vanoce, read 2026-12-24), so a two-car run of line 9 is picked by the date;
+// - the run: where the operator's list names the day's (LISTED below, 23 to 31 December 2026), that run of the day's
+//   timetable, with every vehicle of it (a run cut at a depot break is two, one after the other). On the other days
+//   8083's is the operator's standing run (line 23: run 2 on working days, 13 on Saturdays and Sundays) and the pair's,
+//   which changes daily on that list, a two-car run of line 9 picked by the date. Where the day's timetable has no
+//   such run, a run of the line picked by the date. A timetable's run numbers are the feed's order (docs/knowledge.md,
+//   PID timetable): the operator's only where the feed was released on the day's own type;
 // - the paint under the lights (a white and a cream wrap) is not drawn: the cars keep the fleet's red and cream.
 import * as THREE from 'three';
 
@@ -39,18 +42,45 @@ function mix(a) {
   return (a ^ (a >>> 15)) >>> 0;
 }
 
-// The day's decorated trams: Map(vehicle -> 'single' | 'pair'). `vehicles`: the day's ({ line, run, cars }).
-export function pick(vehicles, date) {
-  const d = String(date).replace(/\D/g, ''), day = Number(d) || 0, out = new Map();
+// The operator's list of the decorated vehicles' runs (https://www.dpp.cz/vanoce, "Jízdní řády", read 2026-12-24: a
+// rolling list of about a week, each entry with its run sheet; the trams' 41 sheets are kept in
+// raw/reference/dpp/vanoce-2026/ and were read in full). The timetable's day -> [8083's, the pair's], each
+// 'line/run'; null where the page has 8083's standing entry alone. 24 December 2026 ran a Saturday's timetable, 25 to
+// 27 December a Sunday's. The season's other days (29 November to 22 December, 1 to 6 January) are not on the page.
+export const LISTED = {
+  20261223: ['23/2', '9/11'], 20261224: ['23/7', '9/4'], 20261225: ['23/10', '9/4'], 20261226: ['23/10', '9/4'],
+  20261227: ['23/10', '9/4'], 20261228: [null, '9/26'], 20261229: [null, '21/5'], 20261230: [null, '9/14'],
+  20261231: [null, '21/3'],
+};
+const LIST = "the operator's list of the day", STANDING = "the operator's standing run", DATE = 'picked by the date';
+
+// The day's decorated trams: [{ vehicle, style: 'single' | 'pair', why }]. `vehicles`: the day's ({ line, run, cars }).
+function choose(vehicles, date) {
+  const d = String(date).replace(/\D/g, ''), day = Number(d) || 0, out = [], taken = new Set();
   const weekend = [0, 6].includes(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay());
   const of = (line) => vehicles.filter((v) => String(v.line) === line);
-  const by = (list, salt) => (list.length ? list[mix(day * 31 + salt) % list.length] : null);
-  const l23 = of('23'), single = l23.find((v) => Number(v.run) === (weekend ? 13 : 2)) ?? by(l23, 1) ?? by(vehicles.filter((v) => (v.cars ?? 1) === 1), 1);
-  if (single) out.set(single, 'single');
-  const two = (list) => list.filter((v) => (v.cars ?? 1) === 2 && !out.has(v));
-  const pair = by(two(of('9')), 2) ?? by(two(vehicles), 2);
-  if (pair) out.set(pair, 'pair');
+  const by = (list, salt) => (list.length ? [list[mix(day * 31 + salt) % list.length]] : []);
+  // a run's vehicles ('line/run'): one, or one after the other where the run is cut at a depot break (src/cityRuns.js)
+  const run = (key) => {
+    if (!key) return [];
+    const [line, n] = key.split('/');
+    return of(line).filter((v) => Number(v.run) === Number(n));
+  };
+  const put = (list, style, why) => {
+    for (const v of list) { taken.add(v); out.push({ vehicle: v, style, why }); }
+    return list.length;
+  };
+  const [one, two] = LISTED[d] ?? [];
+  put(run(one), 'single', LIST) || put(run(`23/${weekend ? 13 : 2}`), 'single', STANDING) || put(by(of('23'), 1), 'single', DATE)
+    || put(by(vehicles.filter((v) => (v.cars ?? 1) === 1), 1), 'single', DATE);
+  const pairs = (list) => list.filter((v) => (v.cars ?? 1) === 2 && !taken.has(v));
+  put(pairs(run(two)), 'pair', LIST) || put(by(pairs(of('9')), 2), 'pair', DATE) || put(by(pairs(vehicles), 2), 'pair', DATE);
   return out;
+}
+
+// The day's decorated trams: Map(vehicle -> 'single' | 'pair').
+export function pick(vehicles, date) {
+  return new Map(choose(vehicles, date).map((c) => [c.vehicle, c.style]));
 }
 
 // where the strings run, before they are laid on the body: [from, y, a, b, colour] with `from` the side a look comes
@@ -130,7 +160,7 @@ export function dress(model, style = 'single') {
 
 // { has(vehicle), dress(model), runs: what the console and game.trams.festive say } for src/cityTrams.js CityTrams.wear
 export function festive(vehicles, date) {
-  const map = pick(vehicles, date);
-  const runs = [...map].map(([v, style]) => `${style} on ${v.line}/${v.run}`);
+  const chosen = choose(vehicles, date), map = new Map(chosen.map((c) => [c.vehicle, c.style]));
+  const runs = [...new Set(chosen.map((c) => `${c.style} on ${c.vehicle.line}/${c.vehicle.run} (${c.why})`))];
   return { has: (v) => map.has(v), dress: (model) => dress(model, map.get(model.userData.vehicle) ?? 'single'), runs, date };
 }
