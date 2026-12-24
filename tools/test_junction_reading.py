@@ -204,6 +204,12 @@ class Files(unittest.TestCase):
         self.assertEqual(look("left", "through", ["open", "arrow"]), ("?", [], None))
         self.assertEqual(look("left", "?", ["?", ""]), ("left", [["A", "C", "arrow"]], None))
         self.assertEqual(look("none", "none", ["closed", "line"]), ("none", [], None))
+        # (two of three have it closed, by an island where the first had an arrow; the third alone closes nothing)
+        for says, third, left in ((["closed", "island"], ["closed", "island"], [["A", "C", "island"]]), (["closed", "island"], ["closed", "line"], []),
+                                  (["open", "shape"], ["closed", "arrow"], []), (["?", ""], ["open", "shape"], [["A", "C", "arrow"]])):
+            r = changed(arms={**RECORD["arms"], "A": arm("none")}, moves=RECORD["moves"][:1], never=[["A", "C", "arrow"]], missing=[],
+                        again={"A": {"arrows": ["none"], "ways": {"C": says}, "third": {"C": third}, "note": ""}})
+            self.assertEqual((jr.problems(r, LEG), jr.looked_again(r)["never"]), ([], left))
         r = changed(again={"C": {"arrows": ["?"], "ways": {}, "note": "", "unseen": [RECORD["arms"]["C"]["strips"][0][2:4]]}})
         self.assertEqual((jr.problems(r, LEG), [s[4] for s in jr.looked_again(r)["arms"]["C"]["strips"]]), ([], ["guess", "paint"]))
         r["again"]["C"]["unseen"] = [[7, 9]]
@@ -211,6 +217,63 @@ class Files(unittest.TestCase):
         self.assertTrue(jr.problems(changed(again={"A": {"arrows": [], "ways": {}, "note": ""}}), LEG))
         self.assertTrue(jr.problems(changed(again={"A": {"arrows": ["left"], "ways": {"A": ["open", ""]}, "note": ""}}), LEG))
         self.assertEqual(jr.looked_again(RECORD), RECORD)
+
+    def look(self, *bases, hid="", **kw):
+        """An arm read alone: its two lanes by these bases."""
+        x = arm("left")
+        for t, b in zip(x["strips"], bases):
+            t[4] = b
+        return {**x, "n": 3, "arm": "A", "hid": hid, "by": "summer", **kw}
+
+    def test_an_arm_read_alone_says_what_hides_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            jr.save(os.path.join(d, "0003.json"), LEG)
+            ok = lambda x: jr.alone_problems(x, d) == []  # noqa: E731
+            self.assertTrue(ok(self.look("paint", "kerb")))
+            self.assertTrue(ok(self.look("guess", "guess", hid="unpainted")))
+            self.assertTrue(ok({**self.look(hid="bridge"), "q": "unreadable", "strips": []}))
+            self.assertFalse(ok(self.look("paint", "guess")))            # (a guess, and nothing that hides it)
+            self.assertFalse(ok(self.look("paint", "paint", hid="shade")))
+            self.assertFalse(ok(self.look("paint", "paint", by="")))
+            self.assertFalse(ok({**self.look("paint", "paint"), "arm": "Z"}))
+            jr.save(os.path.join(d, "arms", "read", "L-1.json"), {"arms": [self.look("paint", "kerb"), {**self.look("guess"), "arm": "B"}]})
+            got, refused = jr.alone("L", d)
+            self.assertEqual((list(got), list(refused)), ([(3, "A")], [(3, "B")]))
+
+    def test_an_arm_read_anew(self):
+        def first(*bases):
+            r = changed()
+            for t, b in zip(r["arms"]["A"]["strips"], bases):
+                t[4] = b
+            return r
+        for had, look, word, taken in (
+                (("guess", "guess"), self.look("kerb", "cars"), "seen now", True),
+                (("guess", "guess"), self.look("kerb", "guess", hid="shade"), "seen in part", True),
+                (("guess", "guess"), self.look("guess", "guess", hid="unpainted"), "none seen again", False),
+                (("paint", "guess"), self.look("paint", "paint"), "seen now", True),
+                (("paint", "guess"), self.look("paint", "guess", hid="cars"), "no more seen, the first kept", False),
+                (("guess", "guess"), {**self.look(hid="crowns"), "q": "unreadable", "strips": []}, "none seen again", False)):
+            r = first(*had)
+            got, told = jr.anew(r, {"A": look})
+            self.assertEqual((told, got["arms"]["A"]["strips"] == look["strips"]), ({"A": word}, taken), word)
+            self.assertEqual(got["moves"], r["moves"])
+        self.assertEqual(jr.anew(first("guess", "guess"), {"A": self.look("guess", "guess", hid="unpainted")})[0]["arms"]["A"]["hid"], "unpainted")
+        # a lane the first saw that the second has elsewhere: neither is known the better, the first stays
+        off = self.look("paint", "paint")
+        off["strips"] = [["drive", "out", -6, -2, "paint", ""], ["drive", "in", -2, 3.5, "paint", "left"]]
+        got, told = jr.anew(first("paint", "guess"), {"A": off})
+        self.assertEqual((told["A"], got["arms"]["A"]["strips"][0][2]), ("seen otherwise, the first kept", -3.5))
+        self.assertEqual(jr.anew(RECORD, {}), (RECORD, {}))
+
+    def test_moves_of_an_arm_whose_lanes_change(self):
+        r = changed()
+        for t in r["arms"]["A"]["strips"]:
+            t[4] = "guess"
+        two = self.look("paint", "paint")
+        two["strips"] = [["drive", "out", -7, -3.5, "paint", ""], ["drive", "out", -3.5, 0, "paint", ""], ["drive", "in", 0, 3, "paint", "left"], ["drive", "in", 3, 6, "paint", "through"]]
+        got = jr.anew(r, {"A": two})[0]
+        self.assertEqual(got["moves"], [["C", 1, "A", 0, "shape"], ["C", 1, "B", 1, "shape"]])
+        self.assertEqual(jr.problems(got, LEG), [])
 
     def test_a_draw_is_its_seeds(self):
         plan = {"junctions": [{"n": n} for n in range(1, 101)]}

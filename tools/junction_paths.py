@@ -123,12 +123,14 @@ CLOSED_BY = ("arrow", "island")
 def arrows_close(j, a, b):
     """Whether the arrows a junction's reader wrote down bear out that they close the way from arm a to arm b: one is read on
     every car lane in, and none leads that way by the arms' directions. A lane whose arrow a queue hides, or that has none,
-    may lead there (#1505's review: a solid line had been given as an arrow). `borne`: the ways a second reader found closed so
+    may lead there (#1505's review: a solid line had been given as an arrow), but not to the left from beside a leftmost lane
+    whose arrow is read and has no left: it would cut across it. (To the right it may: a slip road can leave before the ruler.) `borne`: the ways a second reader found closed so
     too, whatever the arms' directions say (a side road that turns back beside the street reads as straight on)."""
     from junction_reading import turn_kind
     way = turn_kind({"arms": j["frames"]}, a, b)
     cars = [marks_of(s[5]) for s in j["arms"][a].get("strips") or () if s[0] in ("drive", "rails") and s[1] in ("in", "both")]
-    return f"{a}-{b}" in j.get("borne", ()) or bool(cars) and all(m and way not in m for m in cars)
+    return f"{a}-{b}" in j.get("borne", ()) or bool(cars) and (
+        all(m and way not in m for m in cars) or way == "left" and bool(cars[0]) and way not in cars[0])
 
 
 def read_closed(doc, P, into, out_of):

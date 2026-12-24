@@ -214,6 +214,15 @@ class ReadClosed(unittest.TestCase):
         self.assertFalse(jp.arrows_close(doc, "A", "B"))
         self.assertTrue(jp.arrows_close({**doc, "borne": ["A-B"]}, "A", "B"))
 
+    def test_no_left_from_beside_a_lane_straight_on(self):
+        for arrows, closed in ((["through", "?"], True), (["through", "none", "none"], True), (["?", "through"], False),
+                               (["left+through", "?"], False), (["none", "through"], False)):
+            doc = read_junction(arrows)
+            doc["frames"]["B"] = {**doc["frames"]["A"], "in": [1.0, 0.0]}
+            self.assertEqual(jp.arrows_close(doc, "A", "B"), closed, arrows)
+            doc["frames"]["B"]["in"] = [-1.0, 0.0]    # (to the right a slip road may lead)
+            self.assertEqual(jp.arrows_close(doc, "A", "B"), False, arrows)
+
     def test_a_solid_line_closes_nothing(self):
         got, n = self.closed("line")
         self.assertEqual((got, n["ways a solid line closes to the reader, not acted on"]), ({}, 1))

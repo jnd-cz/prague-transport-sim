@@ -112,3 +112,27 @@ Answer at the end in one line of at most 15 words: the batch, how many junctions
 Where a record's own words do not bear out what it closes, another reader is asked about that arm alone, on an enlarged picture of each flight, with the lanes' places and without the first answer: each lane's arrow (`none` only where
 the surface is seen over its last 25 m), and for every other arm whether the way there is open, closed or not to be told, and why. It goes into the first reader's record as `again`: {"C": {"arrows": ["through", "right"], "ways": {"D": ["closed", "arrow"]}, "note": "", "unseen": [[-3.2, 0.6]]}}
 (`unseen`: strips whose lane is not seen). What the build takes of the two: `junction_reading.looked_again`.
+
+## An arm read again, alone, on two flights
+
+Asked of the arms whose lanes the first reading only guessed or did not see. The reader has the vocabulary of "arms, by name" above and
+these lines, no first answer, no picture of the build and no word that there was a first reading.
+
+`arms/NNNNX.jpg` shows arm X of junction NNNN TURNED so that its cars come IN upwards, twice: LEFT the leaf-off flight (April 2026, the newer paint), RIGHT the
+summer flight (June 2024: trees in leaf, other cars, another shade, roofs that lean another way), the same ruler across both. A wide arm has two files, `.leafoff` and `.summer`. The ruler's metres grow to the
+driver's right, so on a two-way street the way in lies on its higher side; up the right edge the metres further in (+) or out (-). Shade is brightened (bluish, grainy). Where it is not clear what lies around the arm,
+`NNNN.jpg` is the whole junction, north up, its arms named.
+
+One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", "strips": [...], "stop": [...], "zebra": [...], "signal": 0, "note": ""}
+- Look at BOTH flights before you write. What a roof, a crown, a parked car or shade hides in one is often plain in the other. Follow a line or a kerb along the whole 48 m, and carry it to the ruler where
+  it is hidden only there. Where the two show different paint or kerbs the leaf-off one is newer and holds.
+- `by`: the flight that told you the lanes: `leafoff`, `summer` or `both`.
+- a strip's basis is what you SEE its edges by: `paint` a line, `kerb` a kerb, `rails` the tracks, `cars` moving or waiting cars in that lane, or the rows of parked cars it runs between. A lane with one edge seen and
+  the other only reckoned is `guess`: so are the two halves of a two-way street without a middle line, unless a car driving or waiting in its half shows them. A one-way lane between two kerbs or rows of parked cars is seen.
+  An edge you know to half a metre is seen, also where a roof leans over it at the ruler and it is carried there from farther along. A middle line painted anywhere on the 48 m, if only its last metres before the stop
+  line, parts the lanes at the ruler too: `paint`. A row of parked cars beside a lane is a strip of its own, `parking`, also where only some of its places are taken; the lane begins beside it.
+  One lane without a sign of its way, on a road too narrow for two, is `both`.
+- `hid`: "" where every car lane is seen; else what leaves a lane a guess or the arm unreadable: `unpainted` (the road is seen from edge to edge, only no paint or car parts its lanes), `shade`, `crowns`,
+  `bridge`, `cars`, `works`, `blur`. With `unpainted` the outer edges of the strips are the road's edges as seen: read them with care.
+- Which way a lane runs: painted arrows, the cars' fronts (a windscreen is behind the bonnet, brake lights at the tail), the side of the road, how the parked cars stand. No sign of it: way `?`.
+- `unreadable` with `strips` [] where neither flight shows the road. An honest guess or gap is worth more than a lane made up: how much is still hidden is what is asked here.

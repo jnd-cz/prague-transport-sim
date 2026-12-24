@@ -9,7 +9,8 @@ stop line, which lane may drive where, and what is wrong with the paths the buil
     python -P -E tools/junction_reading.py --agree A B                # two readers' records against each other, by field
     python -P -E tools/junction_reading.py --faults F --data DIR      # the build's paths held to the survey, by the path
     python -P -E tools/junction_reading.py --against A F              # a reader's verdicts against that check
-    python -P -E tools/junction_reading.py --gather A                 # raw/junction-reading/readings.json.gz, in the city's frame
+    python -P -E tools/junction_reading.py --arms 1B,12C              # arms alone, large, on both flights: arms/NNNNX.jpg (--fetch)
+    python -P -E tools/junction_reading.py --gather A --anew L        # raw/junction-reading/readings.json.gz, in the city's frame
     python -P -E tools/junction_reading.py --pack                     # every reader's file, the plan and the draws: readers.json.gz
     python -P -E tools/junction_reading.py --unpack                   # and back into --out
 
@@ -401,29 +402,30 @@ def rows_of(widths, most):
     return out
 
 
-def arm_close(photo, arm):
+def arm_close(photo, arm, size=None):
     """An arm from ARM_OUT m before its ruler to ARM_IN m past it, turned so that its cars come in upwards and the ruler
     grows to the right: the photo's lanes, arrows and stop lines at one scale whatever the junction's size. None without
-    a tile."""
+    a tile. size: (m in, m out, px a metre, px wide) other than the sheets'."""
     from PIL import Image, ImageDraw
 
     import lane_reading
-    o, s = arm["o"] - arm["in"] * SET_BACK, ARM_SCALE
-    H = min(arm["half"] + 2.5, SHEET / 2 / s - 1)
-    w, h = int(2 * H * s), int((ARM_IN + ARM_OUT) * s)
-    x, y = np.meshgrid((np.arange(w) + 0.5) / s - H, ARM_IN - (np.arange(h) + 0.5) / s)
+    far_in, far_out, s, sheet = size or (ARM_IN, ARM_OUT, ARM_SCALE, SHEET)
+    o = arm["o"] - arm["in"] * SET_BACK
+    H = min(arm["half"] + 2.5, sheet / 2 / s - 1)
+    w, h = int(2 * H * s), int((far_in + far_out) * s)
+    x, y = np.meshgrid((np.arange(w) + 0.5) / s - H, far_in - (np.arange(h) + 0.5) / s)
     got = photo.at(o[0] + arm["r"][0] * x + arm["in"][0] * y, o[1] + arm["r"][1] * x + arm["in"][1] * y)
     if got is None:
         return None
     im = Image.fromarray(lifted(np.clip(got, 0, 255).astype(np.uint8), s))
     d, f = ImageDraw.Draw(im), lane_reading.font(17)
-    X, Y = lambda m: (m + H) * s, (ARM_IN * s)   # noqa: E731
+    X, Y = lambda m: (m + H) * s, (far_in * s)   # noqa: E731
     d.line((0, Y, w, Y), fill=CYAN)
     for m in range(-int(H), int(H) + 1):
         d.line((X(m), Y, X(m), Y + (12 if m % 5 == 0 else 6)), fill=CYAN, width=2 if m % 5 == 0 else 1)
         if m % 5 == 0:
             outlined(d, (X(m), Y + 22), str(m), CYAN, f)
-    for m in range(-int(ARM_OUT) + 1, int(ARM_IN)):     # (how far in, up its right side)
+    for m in range(-int(far_out) + 1, int(far_in)):     # (how far in, up its right side)
         d.line((w, Y - m * s, w - (12 if m % 5 == 0 else 6), Y - m * s), fill=CYAN)
         if m % 5 == 0 and m:
             outlined(d, (w - 26, Y - m * s), str(m), CYAN, f)
@@ -656,6 +658,45 @@ def pictures(city, doc, only, fetch=False, out=OUT, log=print):
     return missing
 
 
+ALONE = (10.0, 38.0, 31.0, 1560)   # m into the junction, m out of it, px a metre at the most and px wide at the most, of an arm shown alone
+
+
+def arms_alone(which, fetch=False, out=OUT, log=print, photos=None):
+    """Pictures of single arms ([(junction, arm)]) for a second reading: from its last ALONE m, turned as in the sheets, the leaf-off
+    flight and the summer's side by side in arms/NNNNX.jpg; one too wide for that has a file a flight. One drawn already is
+    left, so a stopped run goes on where it was. A flight without its tile is left out and named."""
+    import lane_marks
+    from PIL import Image
+    photos = photos or {f: lane_marks.Photo(flight=f, fetch=fetch, log=log) for f in ("leafoff", "summer")}
+    folder, done, lacking = os.path.join(out, "arms"), 0, []
+    os.makedirs(folder, exist_ok=True)
+    for at, (n, name) in enumerate(which):
+        path = os.path.join(folder, f"{n:04d}{name}")
+        if glob.glob(path + ".*jpg"):
+            continue
+        a = legend_of(n, out)["arms"][name]
+        way = np.asarray(a["in"], float)
+        arm = {"o": np.asarray(a["o"], float), "in": way, "r": np.array([way[1], -way[0]]), "half": a["half"], "name": name}
+        wide = 2 * min(a["half"] + 2.5, 22.0)
+        beside = wide * 2 * ALONE[2] <= ALONE[3]
+        scale = min(ALONE[2], ALONE[3] / wide)
+        got = {f: im for f, im in ((f, arm_close(p, arm, (*ALONE[:2], scale, ALONE[3]))) for f, p in photos.items()) if im}
+        lacking += [f"{n}{name} {f}" for f in photos if f not in got]
+        if beside and len(got) == 2:
+            one, two = got.values()
+            im = Image.new("RGB", (one.width + two.width + 6, one.height), (255, 225, 0))
+            im.paste(one, (0, 0))
+            im.paste(two, (one.width + 6, 0))
+            got = {"both": im}
+        for f, im in got.items():
+            with replacing(f"{path}.{f}.jpg" if f != "both" else path + ".jpg", "wb") as g:
+                im.save(g, "JPEG", quality=92)
+        done += 1
+        if done % 50 == 0:
+            log(f"{at + 1} of {len(which)} arms; tiles fetched {photos['summer'].asked}", flush=True)
+    log(f"{done} arms drawn of {len(which)} asked for; a flight without its tile: {lacking or 'none'}")
+
+
 def told(j, leg, plain, build):
     """What a reader is told of a junction besides its pictures, and what `problems` and `gather` need of it."""
     return {"n": j["n"], "id": j["id"], "centre": leg["centre"],
@@ -781,7 +822,7 @@ def problems(r, leg):
     for k, x in r.get("again", {}).items():
         if k not in known or len(x["arrows"]) != n_in[k] or not set(x["arrows"]) <= set(ARROWS):
             out.append(f"again {k}: arrows {x['arrows']}")
-        if not all(b in arms and b != k and v[0] in ("open", "closed", "?") and (v[0] != "closed" or v[1] in NEVER) for b, v in x["ways"].items()):
+        if not all(b in arms and b != k and v[0] in ("open", "closed", "?") and (v[0] != "closed" or v[1] in NEVER) for b, v in [*x["ways"].items(), *x.get("third", {}).items()]):
             out.append(f"again {k}: ways {x['ways']}")
         if not all(any([s[2], s[3]] == u for s in arms[k]["strips"]) for u in x.get("unseen", ())):
             out.append(f"again {k}: no strip {x['unseen']}")
@@ -789,6 +830,38 @@ def problems(r, leg):
         if not (isinstance(x, list) and len(x) == 5 and number(*x[:4]) and x[0] <= x[2] and x[1] <= x[3] and x[4] in ISLANDS):
             out.append(f"island {x}")
     return out
+
+
+HID = ("", "unpainted", "shade", "crowns", "bridge", "cars", "works", "blur")   # what leaves a lane of an arm read alone a guess
+BY = ("leafoff", "summer", "both")
+
+
+def alone_problems(x, out=OUT):
+    """What is wrong with one arm's record of a second reading (`arms_alone`'s pictures), as sentences."""
+    try:
+        half = legend_of(x["n"], out)["arms"][x["arm"]]["half"]
+    except (KeyError, TypeError, ValueError, OSError):
+        return [f"no arm {x.get('n')}{x.get('arm')}"]
+    bad = arm_problems(x["arm"], x, half)
+    unsure = x.get("q") == "unreadable" or any(s[4] == "guess" for s in x.get("strips", ()) if len(s) == 6 and s[0] in DRIVEN)
+    if x.get("hid") not in HID or unsure != bool(x["hid"]):
+        bad.append(f"{x['arm']}: hid {x.get('hid')!r}" + (" with a lane by guess or none read" if unsure else " and every lane seen"))
+    if x.get("q") == "unreadable" and x.get("strips"):
+        bad.append(f"{x['arm']}: unreadable, with strips")
+    if x.get("by") not in BY:
+        bad.append(f"{x['arm']}: by {x.get('by')!r}")
+    return bad
+
+
+def alone(name, out=OUT):
+    """{(junction, arm): record} of a reader's second readings, arms/read/<name>-<batch>.json, and what was refused."""
+    got, refused = {}, {}
+    for path in sorted(glob.glob(os.path.join(out, "arms", "read", f"{name}-*.json"))):
+        with open(path, encoding="utf-8") as f:
+            for x in json.load(f)["arms"]:
+                bad = alone_problems(x, out)
+                (refused if bad else got)[(x["n"], x["arm"])] = bad or x
+    return got, refused
 
 
 def legend_of(n, out=OUT):
@@ -1004,6 +1077,14 @@ def checked(path, out=OUT, log=print, first=False):
     with open(path, encoding="utf-8") as f:
         doc = json.load(f)
     bad = 0
+    if "arms" in doc:      # (arms read alone, `arms_alone`)
+        for x in doc["arms"]:
+            got = alone_problems(x, out)
+            bad += bool(got)
+            for y in got:
+                log(f"{x.get('n')}: {y}")
+        log(f"{len(doc['arms'])} arms, {bad} with something wrong")
+        return bad
     for r in doc["junctions"]:
         leg = legend_of(r["n"], out)
         got = problems({**r, "paths": {}, "missing": []}, {**leg, "paths": []}) if first else problems(r, leg)
@@ -1054,7 +1135,10 @@ PACKED = ("plan.json", "draws.json")
 
 def pack(out=OUT, path=READERS, log=print):
     """The readers' files, the legends they were read by, the plan and the draws, in one file."""
-    doc = {"read": {}, "legend": {}, "files": {}}
+    doc = {"read": {}, "legend": {}, "files": {}, "arms": {}}
+    for p in sorted(glob.glob(os.path.join(out, "arms", "read", "*.json"))):
+        with open(p, encoding="utf-8") as f:
+            doc["arms"][os.path.basename(p)] = json.load(f)
     for p in sorted(glob.glob(os.path.join(out, "read", "*.json"))):
         with open(p, encoding="utf-8") as f:
             doc["read"][os.path.basename(p)] = got = json.load(f)
@@ -1080,6 +1164,8 @@ def unpack(out=OUT, path=READERS, log=print):
         doc = json.load(f)
     for name, got in doc["read"].items():
         save(os.path.join(out, "read", name), got)
+    for name, got in doc.get("arms", {}).items():
+        save(os.path.join(out, "arms", "read", name), got)
     for n, leg in doc["legend"].items():
         save(os.path.join(out, f"{int(n):04d}.json"), leg)
     for name, got in doc["files"].items():
@@ -1104,7 +1190,8 @@ def looked_again(r):
     without the first answer (`again`: {arm: {"arrows": a word a lane in, "ways": {other arm: [open, closed or ?, why]}, "note"}}).
     An arrow the first did not see is filled in, one they read otherwise is not known (`?`). A way the first gives as closed is
     borne out (`borne`) where the second reads an arrow on every car lane and has it closed by them; it is taken out where the
-    second has it open or closed by something else. Ways the first does not name stay out. `unseen`: strips ([from, to]) whose lane the second does not see: a guess
+    second has it open or closed by something else, unless a third reader (`third`: {other arm: [open, closed or ?, why]}) has it
+    closed by the same as the second. Ways the first does not name stay out. `unseen`: strips ([from, to]) whose lane the second does not see: a guess
     from then on. The first part stays in the readers' file."""
     if not r.get("again"):
         return r
@@ -1122,6 +1209,8 @@ def looked_again(r):
     for a, b, why in r.get("never", ()):
         x = r["again"].get(a) or {"ways": {}}
         says, by = x["ways"].get(b, ("?", ""))
+        if says == "closed" and by != why and list(x.get("third", {}).get(b, ())) == [says, by]:
+            why = by
         if says == "open" or says == "closed" and by != why:
             continue
         if says == "closed" and by == "arrow":
@@ -1132,28 +1221,76 @@ def looked_again(r):
     return {**r, "arms": arms, "never": never, **({"borne": borne} if borne else {})}
 
 
+def seen_lanes(a):
+    """(an arm's car lanes, how many of them were seen and not guessed)."""
+    got = [s for s in a.get("strips") or () if s[0] in DRIVEN]
+    return got, sum(s[4] != "guess" for s in got)
+
+
+def anew(r, looks):
+    """A record with the arms read again, alone and on both flights, by a reader who did not know the first answer (`alone`:
+    {arm: record}), and what became of each: {arm: word}. The second reading takes the first's place where that saw no lane, and
+    where it saw some if the second sees more of them and has each of the seen ones where it was (within 0.8 m, the same
+    way). An arm where the lanes' count changes loses its moves, and a way into it no longer names its lane."""
+    if not looks:
+        return r, {}
+    arms, told = dict(r["arms"]), {}
+    for k, x in looks.items():
+        first, second = arms[k], {f: x[f] for f in ("q", "strips", "stop", "zebra", "signal", "note", "hid", "by") if f in x}
+        (one, had), (two, sees) = seen_lanes(first), seen_lanes(second)
+        borne = all(any(t[1] == s[1] and abs(t[2] + t[3] - s[2] - s[3]) <= 1.6 for t in two if t[4] != "guess") for s in one if s[4] != "guess")
+        if not sees:
+            # (still a guess to the second: what hides it is worth keeping)
+            told[k] = "none seen again"
+            if one and not had:
+                arms[k] = {**first, "hid": x["hid"]}
+        elif had and not borne:
+            told[k] = "seen otherwise, the first kept"
+        elif sees <= had:
+            told[k] = "no more seen, the first kept"
+        else:
+            told[k] = "seen now" if sees == len(two) else "seen in part"
+            arms[k] = second
+    n = {k: [[len(lanes_read(a.get(k, {}), w)) for w in ("in", "out")] for a in (r["arms"], arms)] for k in arms}
+    kept = lambda m: (n[m[0]][0][0] == n[m[0]][1][0] and n[m[2]][1][1]) if len(m) > 2 else True  # noqa: E731
+    moves = [[*m[:3], m[3] if n[m[2]][0][1] == n[m[2]][1][1] else 0, m[4]] for m in r.get("moves", ()) if kept(m)]
+    pairs = {(m[0], m[2]) for m in moves}
+    return {**r, "arms": arms, "moves": moves, "missing": [m for m in r.get("missing", ()) if (m[0], m[2]) in pairs]}, told
+
+
 def network():
     """{track edge: its line} of the city's tracks, for `gather`."""
     with open(os.path.join(ROOT, "data", "city.graph.json"), encoding="utf-8") as f:
         return {k: cl.points(xy) for k, xy in enumerate(json.load(f)["edges"]["xy"])}
 
 
-def gather(names, out=OUT, path=RAW, log=print, tracks=None):
+def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None):
     """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame, and where
     the network's `tracks` cross each arm's ruler (`junction_paths.tracks_at`).
-    A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`)."""
+    A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`). second: the reader of the
+    arms read again alone (`anew`); a junction unreadable as a whole is there with the arms seen since."""
     with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
         plan = json.load(f)
     of = {j["n"]: j for j in plan["junctions"]}
-    done, bad, gone = {}, Counter(), Counter()
+    done, bad, gone, became = {}, Counter(), Counter(), Counter()
+    looks = defaultdict(dict)
+    if second:
+        got, refused = alone(second, out)
+        bad[second] += len(refused)
+        for (n, k), x in got.items():
+            looks[n][k] = x
     for name in names:
         got, refused = reader(name, out)
         bad[name] += len(refused)
         for n, r in got.items():
+            if n not in done and r["quality"] == "unreadable" and looks.get(n):
+                r = {**r, "quality": "partly", "moves": [], "never": [], "missing": [], "again": {}, "withdrawn": [], "paths": {k: "?" for k in r["paths"]},
+                     "arms": {k: {"q": "unreadable", "strips": []} for k in legend_of(n, out)["arms"]}}
             if n not in done and r["quality"] != "unreadable":
                 gone.update("ways" if "-" in x else "arms" for x in r.get("withdrawn", ()))
                 gone["arms looked at again"] += len(r.get("again", ()))
-                r = stood_by(looked_again(r))
+                r, told_ = anew(stood_by(looked_again(r)), looks.get(n))
+                became.update(told_.values())
                 leg = legend_of(n, out)
                 done[n] = {"id": of[n]["id"], "node": of[n]["node"], "centre": leg["centre"], "reader": name, "frames": leg["arms"],
                            **{k: r[k] for k in ("quality", "arms", "islands", "moves", "never", "borne", "note") if k in r},
@@ -1163,7 +1300,8 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None):
     if tracks:
         log(json.dumps(jp.tracks_at(doc, tracks)))
     squeezed(path, doc)
-    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}, withdrawn by their readers or looked at again {dict(gone)}")
+    log(f"{len(done)} junctions of {len(of)} in {os.path.relpath(path, ROOT)}; refused {dict(bad)}, withdrawn by their readers or looked at again {dict(gone)}"
+        + (f"; arms read anew {dict(became)}" if became else ""))
     return doc
 
 
@@ -1187,6 +1325,7 @@ def main(argv=None):
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--faults", metavar="JSON", help="the lanes' paths held to the survey (tools/junction_paths.py), the counts and each path's written there")
     ap.add_argument("--pictures", help="1-40,77: the junctions drawn")
+    ap.add_argument("--arms", help="1B,12C or a file of them: single arms drawn large on both flights, for a second reading")
     ap.add_argument("--fetch", action="store_true", help="ask IPR for a tile the cache does not have")
     ap.add_argument("--draw", type=int, help="that many junctions of the plan by --seed, but for --leave")
     ap.add_argument("--seed", type=int, default=1505)
@@ -1198,6 +1337,7 @@ def main(argv=None):
     ap.add_argument("--against", nargs=2, metavar=("READER", "FAULTS"), help="a reader's verdicts of the paths against --faults' file")
     ap.add_argument("--seams", nargs="+", metavar=("JSON", "READER"), help="each arm's lanes held to its street's readings, and to the reader's")
     ap.add_argument("--gather", nargs="+", metavar="READER")
+    ap.add_argument("--anew", metavar="READER", help="with --gather: the reader of the arms read again alone")
     ap.add_argument("--lefts", metavar="TSV", help="of the gathered readings: each arm's left turns, stop line and signal (#33)")
     ap.add_argument("--pack", action="store_true")
     ap.add_argument("--unpack", action="store_true")
@@ -1214,6 +1354,11 @@ def main(argv=None):
         with open(plan_path, encoding="utf-8") as f:
             doc = json.load(f)
         pictures(City(a.data, box), doc, ranged(a.pictures), a.fetch, a.out)
+    if a.arms:
+        if os.path.exists(a.arms):
+            with open(a.arms, encoding="utf-8") as f:
+                a.arms = f.read()
+        arms_alone([(int(x[:-1]), x[-1]) for x in a.arms.replace("\n", ",").split(",") if x], a.fetch, a.out)
     if a.unpack:
         unpack(a.out)
     if a.draw:
@@ -1246,7 +1391,7 @@ def main(argv=None):
             read = {**reader(name, a.out)[0], **read}
         save(a.seams[0], seams(City(a.data), doc, carriageway.read_streets(), read))
     if a.gather:
-        gather(a.gather, a.out, tracks=network())
+        gather(a.gather, a.out, tracks=network(), second=a.anew)
     if a.lefts:
         with gzip.open(RAW, "rt", encoding="utf-8") as f:
             doc = json.load(f)
