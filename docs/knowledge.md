@@ -4110,6 +4110,17 @@ Review these when realism matters; most move into the build in M2.
   a bridge (it counted the lamps as supports known); the maintainer's review of where they stand is
   `tools/bridge_poles_review.py` (`reports/review/bridge-poles.json`, 53 cards over 8.4 km of bridges' track), its
   answers poles in `data/truth.json` `tractionPoles`.
+- **The orthophoto shifts a raised deck** (#1234, 2026-12-24): IPR's photo is laid on the ground's height, so a street lamp
+  beside the bridge below Krejcárek stands on its surveyed point in both flights, and the deck 9-17 m over the ground does
+  not. At 12 surveyed portal feet the April 2026 flight shows them 1.0-2.4 m north of the survey, that of June 2024 1.1-2.4 m
+  south, both 0.5-1.3 m east; about 0.11 m a metre of height, more or less with where the camera flew over. The survey is right: the archive's
+  poles of 2022 (606010) and its lamps on them (606560) agree within 0.6 m, and keep one place by the manhole at each
+  portal (606081). DPP's records of the poles say "odvozením" (derived), accuracy class 9: they are the archive's points,
+  so the record's date says nothing of a rebuilt bridge. **What to anchor to on a bridge**, best first: a surveyed point; for a gate's
+  foot without one, the other foot and square across the track (within 0.4 m of the next here); the other foot and the vector between
+  the two feet on the photo, both at one height and so shifted alike; a single flight's place never, unless moved back by
+  what the nearest surveyed point is shifted. Eight poles placed on the April photo alone at its north end stood 1.3-2.8 m off by this and
+  are settled so (`supportGates` `placed`). The other bridges' placed poles are not checked for it.
 - **Air nodes between a bridge's poles** (#1174, `tools/catenary.py` `air_nodes`, `src/tileOverhead.js`): a bridge's
   poles may stand farther apart than a span, the spans between them hanging from nodes in the air, each held by a wire
   from the pole or node before it to the one after it (the maintainer's drawing, 2026-12-10). The maintainer's poles

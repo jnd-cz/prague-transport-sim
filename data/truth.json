@@ -24875,7 +24875,7 @@
   ]
  },
  "supportGates": {
-  "note": "The overhead line's gates over both tracks (#1234): `stretches`, each with its `kind` (`arch`: Barrandov's round ones; `portal`: a bent tube with leaning legs) and a `line` along the track, x, y in the city frame (tools/geo.py); two supports across the track there are one gate, and nothing else stands between two of them. `twins`: the middles of arches that are two side by side with rungs between. `lone`: the one foot a source has of a gate whose other none has. `poles`: straight masts in such a stretch, no gate's feet, by their source's id. `placed`: the maintainer's own poles (`tractionPoles`) that a gate would move over 1 m or leave out for DPP's foot beside them, each with the answer (tools/gate_feet_review.py): `fit` true, it goes there; false, it stays; with none it stays.",
+  "note": "The overhead line's gates over both tracks (#1234): `stretches`, each with its `kind` (`arch`: Barrandov's round ones; `portal`: a bent tube with leaning legs) and a `line` along the track, x, y in the city frame (tools/geo.py); two supports across the track there are one gate, and nothing else stands between two of them. `twins`: the middles of arches that are two side by side with rungs between. `lone`: the one foot a source has of a gate whose other none has. `poles`: straight masts in such a stretch, no gate's feet, by their source's id. `placed`: the maintainer's own poles (`tractionPoles`) that a gate would move over 1 m or leave out for DPP's foot beside them, each with the answer (tools/gate_feet_review.py; `source` says whose): `fit` true, it goes there; false, it stays; with none it stays.",
   "stretches": [
    {
     "kind": "arch",
@@ -25217,6 +25217,56 @@
     "x": -2923.3,
     "y": -5363.1,
     "source": "orthophoto, looked at 2026-12-23, #1234: straight shadows beside an arch's bent one"
+   }
+  ],
+  "placed": [
+   {
+    "x": 3855.86,
+    "y": 774.5,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3860.11,
+    "y": 753.17,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3866.34,
+    "y": 732.01,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3866.71,
+    "y": 776.72,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3870.8,
+    "y": 756.08,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3874.38,
+    "y": 711.74,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3876.45,
+    "y": 736.03,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3883.93,
+    "y": 716.23,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
    }
   ]
  },

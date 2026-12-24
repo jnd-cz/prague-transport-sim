@@ -10,7 +10,8 @@ maintainer placed on the orthophoto (`tractionPoles`) farther than its HOLD, or 
 beside it, the pole stays as placed and the build waits for the answer here. A card shows the placed pole (purple), where
 the build would have it (green) and the supports round them (blue DPP's). **The answers:** the green place is right (the
 pole goes there, or was DPP's foot a second time); mine stands where I put it (it stays); unsure (nothing is written). A
-card with an answer is not made again.
+card with an answer is not made again. The eight of 2026-12-24 at Krejcárek were settled on two flights of the photo
+(docs/knowledge.md, "The orthophoto shifts a raised deck").
 """
 import argparse
 import json
@@ -51,7 +52,7 @@ def cards(points, held, placed=()):
                     "info": ((f"DPP's own survey has a foot of a portal {d:.1f} m from the pole you placed (purple). The build would keep DPP's (green) and leave yours out."
                               if twice else
                               f"This pole you placed (purple) is one foot of a portal. A portal stands square across the tracks, which puts the foot {d:.1f} m away (green).")
-                             + " The photo is laid on the ground, so on this bridge it can lie about 1 m aside. Until you answer, your pole stays where it is. \"Unsure\" writes nothing.")})
+                             + " The photo is right on the ground but shifts a raised deck, by 1 to 2.5 m on this bridge and the other way in another flight. Until you answer, your pole stays where it is. \"Unsure\" writes nothing.")})
     return out
 
 
