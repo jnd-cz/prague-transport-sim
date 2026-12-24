@@ -971,10 +971,16 @@ def as_read(strips, lo, hi, oneway, tracks=(), lanes=0, dark=0.0):
     has its space under the lanes, as `divide` gives it. The survey's kerb goes before a read one (READ_KERB) and OSM's
     oneway before a read direction: on a one-way street a lane read the other way is the tram's where a track of it lies in
     the lane (cars drive on the track of their own way alone), else a second lane along where OSM counts as many (`lanes`),
-    else the reading does not hold. `trust`: what the station's reading weighs (HALF_TRUST)."""
+    else the reading does not hold. But the two halves of a road no line parts, which a reader is told to see as one lane each way
+    (an edge by `guess`), are one lane where OSM has it one-way with no more than one. `trust`: what the station's reading weighs (HALF_TRUST)."""
     own = [s for s in strips if min(s[3], hi) - max(s[2], lo) > 0.5 * (s[3] - s[2])]
     if not any(s[0] in DRIVEN for s in own):
         return "no lane read on the share"
+    two = [k for k, s in enumerate(own) if s[0] in DRIVEN]
+    if oneway and lanes <= 1 and len(two) == 2 and two[1] == two[0] + 1:
+        a, b = (own[k] for k in two)
+        if a[0] == b[0] == "drive" and a[1] * b[1] < 0 and "guess" in (a[4], b[4]) and "cut" not in (a[4], b[4]) and abs(b[2] - a[3]) < 0.3:
+            own[two[0]:two[1] + 1] = [("drive", oneway, a[2], b[3], "guess")]
     if any(s[4] == "cut" for s in own if s[0] in DRIVEN):
         return "the picture ends in a lane"
     rows, placed = [], []

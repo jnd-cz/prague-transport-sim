@@ -643,6 +643,23 @@ class Pocket(unittest.TestCase):
         self.assertEqual((buses, pockets[1][1:]), ({(1, 1)}, (1, 2, 3)))
 
 
+class NoLine(unittest.TestCase):
+    """A road no line parts, read as a lane each way, on a street OSM has one-way (#556)."""
+    HALVES = [("drive", -1, -2.9, 0.1, "guess"), ("drive", 1, 0.1, 3.0, "kerb"), ("parking", 0, 3.0, 5.0, "cars")]
+
+    def test_it_is_one_lane_the_way_osm_says(self):
+        for way in (1, -1):
+            got = C.as_read(self.HALVES, -3.0, 5.0, way, lanes=1)
+            self.assertEqual(got["fit"], {way: 1})
+            self.assertEqual([(s[0], s[3], s[4]) for s in got["strips"]], [("parking", 3.0, 5.0), ("drive", -3.0, 3.0)])
+
+    def test_a_line_between_them_or_two_lanes_in_osm_leave_it_refused_or_two(self):
+        painted = [(*s[:4], "paint") for s in self.HALVES[:2]]
+        self.assertEqual(C.as_read(painted, -3.0, 3.0, 1, lanes=1), "a lane read against OSM's one way")
+        self.assertEqual(C.as_read(self.HALVES[:2], -3.0, 3.0, 1, lanes=2)["fit"], {1: 2})
+        self.assertEqual(C.as_read(self.HALVES[:2], -3.0, 3.0, 0, lanes=1)["fit"], {-1: 1, 1: 1})
+
+
 class Mouths(unittest.TestCase):
     """A street's readings with its junctions' readings (#1505) at its ends."""
     def lanes(self, n, by=0.0):
