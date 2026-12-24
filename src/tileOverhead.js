@@ -13,6 +13,9 @@
 // the build gives its anchors (tools/tile_features.py hangs, #1059: SPAN_OVER over the rail, a pair's highest over
 // several tracks, a pole on a slope's RISE over its foot); a span with none is not drawn: under a structure the wire
 // hangs from it, and a lone anchor too far off has no arm. Not here: the zig-zag.
+// A junction's web (#1234, tools/overhead_webs.py) is ropes read on orthophotos, each a `catenary_rope` record with its
+// points at the build's heights (`p`), the wires it holds (`hung`: [the point's number, edge, m, the wire's height, the
+// way it runs x, y]) and what its ends are (`tied`); its supports have the height they are tied at (`rope`).
 // A span whose track point lies in another tile is drawn there; one with an anchor in another tile shows its one
 // anchor's pole here and no arm.
 import * as THREE from 'three';
@@ -129,8 +132,8 @@ export function ropeHeights(L, za, zb, hangs) {
 // records. The result's `ropes`: each rope and arm drawn, { P (its points, the world's), bent (whether it runs to a wire
 // it does not cross) }, for what hangs from them (src/tileObjects.js ropeOver) and F8. `models` (src/supportModels.js,
 // ?gfx=supports, #1234): the masts, arms, rosettes and rope ends as Prague has them, else the plain cones and tubes;
-// `near` (src/nearbatch.js) has them drawn near the camera only
-export function buildOverhead(tracks, supports, models = null, near = null) {
+// `near` (src/nearbatch.js) has them drawn near the camera only; `webs`: the junctions' ropes, the catenary_rope records
+export function buildOverhead(tracks, supports, models = null, near = null, webs = []) {
   const M = materials(), wire = [], poles = new Map(), roses = [], kit = models && new models.SupportKit();
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
   const byEdge = new Map();   // (the wire as drawn, so that what holds it ends on it)
@@ -260,6 +263,46 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       deltas.push([h.wire, P[i + 1]]);
       drawn++;
     });
+  }
+  // the junctions' webs: each rope through its points, from its wires a V as from a span's
+  const place = (x, y) => `${Math.round(x * 5)},${Math.round(y * 5)}`, stands = new Map(supports.map((o) => [place(o.x, o.y), o]));
+  const facing = new Map(), feeds = new Map();
+  for (const o of supports) {
+    if ((o.rope ?? null) === null) continue;
+    if (o.kind === 'wall_rosette') { roses.push([o.x, o.rope, o.y]); continue; }
+    const k = `${o.x},${o.y}`;
+    poles.set(k, { x: o.x, y: o.y, zg: o.gz ?? o.rope - SPAN_OVER, top: Math.max(poles.get(k)?.top ?? -Infinity, o.rope + 0.4), light: false });
+  }
+  for (const o of webs) {
+    const P = [];
+    for (let i = 0; i < (o.p?.length ?? 0); i += 3) P.push(V(o.p[i], o.p[i + 2], o.p[i + 1]));
+    if (P.length < 2) continue;
+    for (let i = 1; i < P.length; i++) wire.push(P[i - 1], P[i]);
+    lines.push({ P });
+    const held = o.hung.map(([i, edge, m, z, hx, hy]) => {
+      const t = trackAt(byEdge, edge, m), at = V(o.p[3 * i], z, o.p[3 * i + 1]);
+      return [t ? wireAt(edge, m, t) : { at, hx, hz: -hy, on: (d) => at.clone().add(new THREE.Vector3(hx * d, 0, -hy * d)) }, P[i]];
+    });
+    for (const h of held) { deltas.push(h); drawn++; }
+    if (!kit) continue;
+    // (tied by an insulated end to a pole or a wall; a knot and a wire's own holder have none)
+    const fast = o.tied.map((t) => t === 'pole' || t === 'wall');
+    kit.span(P, !fast[0], !fast[1]);
+    for (const [q, tied] of [[P, o.tied[0]], [[...P].reverse(), o.tied[1]]]) {
+      const k = place(q[0].x, -q[0].z);
+      if (tied === 'wall') {
+        if (!facing.has(k)) facing.set(k, { at: q[0], out: new THREE.Vector3() });
+        facing.get(k).out.add(q[1].clone().sub(q[0]).setY(0).normalize());
+      }
+      // (a feeding point's or an insulator's pole has them on one of its ropes, the one over the most wires; one that
+      // carries a span too has them there)
+      if (tied === 'pole' && stands.has(k) && stands.get(k).edge === undefined && held.length > (feeds.get(k)?.held.length ?? 0)) feeds.set(k, { a: stands.get(k), id: o.id, q, held });
+    }
+  }
+  for (const { at, out } of facing.values()) kit.rosette(at, out);   // (its ropes' middle: they fan out from its wall)
+  for (const { a, id, q, held } of feeds.values()) {
+    const line = q.map((v) => [Math.hypot(v.x - q[0].x, v.z - q[0].z), v.y]);
+    for (const [w] of held) kit.feed({ x: a.x, y: a.y, gz: a.gz ?? null, rec: a, own: true, hz: a.rope }, id, w, q[0], line, q[q.length - 1]);
   }
   // a pole's bracket arms on one line are one arm (tools/catenary.py one_arm puts a nearer track's arm on the farther
   // one's line): from the pole to 0.8 m past its farthest track at the highest of their heights, each track's delta hung

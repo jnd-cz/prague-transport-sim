@@ -4158,6 +4158,14 @@ Review these when realism matters; most move into the build in M2.
   between them: 83 places. Where both sides are the rule's (a long gap between real supports) no node was seen at 28
   places; at 4 with 38-39 m between real poles, a cross wire shows at each end and nothing between, so what is wrong
   there is the span itself (SURVEY_GAP_CURVE between two walls, #1487).
+- **Webs over junctions** (#1234, `tools/overhead_webs.py`, the maintainer, 2026-12-24): a junction's wires hang from ropes tied to
+  each other in knots in the air, and IPR's orthophotos of 2022 to 2026 show them ([how they were read, the
+  strategies](research/junction-webs-2026-12.md)). The webs read are `data/truth.json` `overheadWebs`: the build puts their ropes
+  (`catenary_rope`) in the place of the rule's spans within 10 m along the track of a wire they hold, with every height, and the page
+  draws them. The rule goes on at the junctions not read. Traps: a dark line along the track is the contact wire's shadow, no
+  rope; a line at one place in years whose photos lean opposite ways is paint; the setts between tall houses hide the ropes
+  in every year. DPP's list lacks posts that carry ropes: two in five of the archive's posts (606010) at the
+  junctions read do.
 - **A track beside another hangs from its span only where the span crosses it** (#1174, `tools/catenary.py`
   `city_records`): a run's station beside one a run before it carries hung from that one's supports, a span or an arm
   over its own track alone; under the arm the other track's wire hung from nothing. And a run passing a place twice (up

@@ -75,7 +75,8 @@ is null.
 
 **The overhead line's supports** (`supports`, #1145): the feature layer's (data/city.features.json, tools/catenary.py
 city_records) as the game reads them along a route, each [x, y, 1 on a wall, [[edge, span, side, lat], ...]] (`span` m
-along the edge, `side` +1 left the edge's way, `lat` m off the track): the signs and signals hang from the spans
+along the edge, `side` +1 left the edge's way, `lat` m off the track; the two ends of a rope in a junction's web, 2 where
+one is in the air, tools/overhead_webs.py): the signs and signals hang from the spans
 (src/gameView.js), the catenary check reads them. The tiles draw them (tools/tile_features.py). **Shelters**
 (`shelters`): the surveyed ones' [x, y] (the feature layer's `shelter` records that src/platforms.js shelterOf takes:
 1 m long or more, over a metre wide): a rule's shelter gives way to one near it (src/platforms.js), and the tiles draw
@@ -2741,11 +2742,22 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags, apps, passes, net)}
 
 
+IN_AIR = 2   # a support's third value: the end of a rope in a junction's web that is a knot or lies at a wire (#1234)
+
+
 def overhead(feats):
     """(supports, shelters, the supports' count per source) from the feature layer's file: the module's text."""
     import features
     supports, shelters, by = [], [], Counter()
-    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter")]):
+    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter", "catenary_rope")]):
+        if o["kind"] == "catenary_rope":
+            # (a rope of a junction's web, tools/overhead_webs.py: a span over each wire it holds, its ends the two anchors)
+            x0, y0, x1, y1 = o["line"]
+            length = math.dist((x0, y0), (x1, y1))
+            for x, y, way, at, tied in ((x0, y0, 1, 0.0, o["tied"][0]), (x1, y1, -1, length, o["tied"][1])) if o["holds"] else ():
+                supports.append([r2(x), r2(y), {"pole": 0, "wall": 1}.get(tied, IN_AIR), [[e, r2(m), sd * way, r2(abs(d - at))] for e, m, d, sd in o["holds"]]])
+            by[o["source"]] += bool(o["holds"])
+            continue
         if o["kind"] == "shelter":
             if o.get("length", 0) >= 1 and o.get("width", 0) > 1:
                 shelters.append([r2(o["x"]), r2(o["y"])])

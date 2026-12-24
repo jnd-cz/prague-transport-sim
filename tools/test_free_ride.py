@@ -123,6 +123,15 @@ DRIVE = """async () => {
       { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, hz: 206.79, also: [[8, 10, -1, 5, 206.79]] }]);
     const sb = ys(both);
     out.overheadWire.both = { spans: both.spans, rope: sb.flatMap((v, i) => (i % 2 === 0 && Math.abs(v[2] - sb[i + 1][2]) > 1 ? [[v, sb[i + 1]].map((p) => [Math.round(-p[2]), +p[1].toFixed(2)])] : [])) };
+    // (a junction's web, #1234, tools/overhead_webs.py: a rope from a pole over the wire at 10 m to a knot, one from the
+    // knot to a wall in another tile's stretch, whose wire's height the build gives)
+    const web = buildOverhead(P5, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, rope: 206.74 }], null, null, [
+      { id: 'a', p: [10, 5, 206.74, 10, 0, 205.64, 10, -3, 206], hung: [[1, 7, 10, 205.34, 1, 0]], tied: ['pole', 'knot'] },
+      { id: 'b', p: [10, -3, 206, 60, -3, 205.64, 90, -3, 206.74], hung: [[1, 9, 5, 205.34, 0, 1]], tied: ['knot', 'wall'] }]);
+    const wb = ys(web), has = (a, b) => wb.some((v, i) => i % 2 === 0 && [...a, ...b].every((q, k) => Math.abs(q - [...v, ...wb[i + 1]][k]) < 0.01));
+    out.overheadWire.web = { spans: web.spans, poles: web.poles, ropes: web.ropes.length, light: web.light,
+      over: has([10, 206.74, -5], [10, 205.64, 0]), on: has([10, 205.64, 0], [10, 206, 3]),
+      vee: has([10, 205.64, 0], [11.5, 205.34, 0]), far: has([60, 205.64, 3], [60, 205.34, 1.5]) };
     // (a bracket's pole by its style, #1234: the lighter pole, its arm a tube with a stay, the pole up to the stay; the
     // span's poles of data without styles the heavier)
     const br = buildOverhead(P5, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.74, style: 'arm' }]);
@@ -405,6 +414,8 @@ def main():
         check(w["air"] == {"spans": 3, "poles": 4, "ties": [True] * 4}, f"a span between air nodes, no pole, each node held by its wire (#1174): {w['air']}")
         check(w["both"] == {"spans": 2, "rope": [[[5, 206.79], [0, 205.64]], [[0, 205.64], [-3, 205.69]], [[-3, 205.69], [-8, 206.79]]]},
               f"one rope for a span over two tracks, down to each wire's V (#1174, #1234): {w['both']}")
+        check(w["web"] == {"spans": 2, "poles": 1, "ropes": 2, "light": 0, "over": True, "on": True, "vee": True, "far": True},
+              f"a junction's web: its ropes through their points, a V to each wire, the pole at their height (#1234): {w['web']}")
         b = w["bracket"]
         check((b["arms"], b["tubes"], b["light"], b["poles"], b["heavy5"]) == (1, 2, 1, 1, 0) and abs(b["top"] - (205.34 + 0.55 + 1.1 + 0.2)) < 1e-3,
               f"a bracket's pole by its style: the lighter pole, an arm and its stay, up to the stay's top (#1234): {b}")
