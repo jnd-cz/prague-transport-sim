@@ -10,7 +10,8 @@ its depot at the first stop, which does not queue yet), with what the resting ru
 the trams near the player drive on the graph's edges for a minute, as the timetable has them. Over that minute every
 look's right of way through its grid (src/cityTrams.js _hits, #1284) is checked against each pair's every point against
 every other's, as before, and every check of a way against a body (_fouled with its kept way) against one making each
-point anew. Compare the switched leader search with the full one at every decision, including who holds a tram up."""
+point anew. Every decision over the trams ahead made from their kept places is made by the full search too, who holds the
+tram up included (#1438), and with the kept places frozen for ten seconds more the two must part: the comparison sees it."""
 import faulthandler
 import json
 import os
@@ -236,6 +237,29 @@ RUN = """async (speed) => {
   const near = [...C.near.entries()].map(([v, n]) => { const w = F.where(v, A.time); const p = n.model.children.length ? n.model.userData.cars[0].position : null;
     const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, why: n.why, late: n.late, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
   out.near = { count: C.count, near, time: A.time, redRuns: C.redRuns.length, controllers: A.junctions ? A.junctions.ctl.size : null };
+  // The comparison's own test (#1438), the last thing driven: the places kept as they are now, never written again. The
+  // trams drive on by the full search, the kept places' answers beside it must part from it.
+  const setBody = C._setBody.bind(C), KEPT = ['x0', 'x1', 'y0', 'y1'], frozen = out.frozen = { decisions: 0, changed: 0 };
+  C._setBody = (n, pts) => {
+    const was = n.tail && { tail: { ...n.tail }, ...Object.fromEntries(KEPT.map((k) => [k, n[k]])) };
+    setBody(n, pts);
+    if (was) Object.assign(n, was);
+  };
+  C._leaders = (reader, n, look, W, key) => {
+    const H = C._held, kept = C._held = { ...H };
+    C.tramDecisions = true;
+    leaders(reader, n, look, W, key);
+    C._held = H;
+    C.tramDecisions = false;
+    W.n = 0;
+    leaders(reader, n, look, W, key);
+    frozen.decisions++;
+    if (Object.keys(H).some((k) => H[k] !== kept[k])) frozen.changed++;
+  };
+  A.step(0.05, 200);
+  C._setBody = setBody;
+  C._leaders = leaders;
+  C.tramDecisions = true;
   out.panel = document.getElementById('rideBox').textContent;
   return out;
 }"""
@@ -306,8 +330,12 @@ def main():
               f"a way against a body with its kept points: {f['fouled']} checks, {f['foul']} fouled, {f['fouledDiffer']} apart")
         check(f["looks"] >= 100 and f["hits"] >= 1 and f["differ"] == 0, f"the right of way's grid against every point (#1284): {f}")
         check(f["fouled"] >= 100 and f["fouledDiffer"] == 0, f"a way's kept points against made anew (#1284): {f}")
-        print(f"tramDecisions: {f['kept']}/{f['full']} pairs kept, {f['changed']}/{f['decisions']} decisions changed")
-        check(f["switched"] and 0 < f["kept"] < f["full"] and f["changed"] == 0, f"leader search (#1438): {f}")
+        z = r["frozen"]
+        print(f"the trams ahead from their kept places: {f['decisions']} decisions compared with the full search, {f['changed']} differ, "
+              f"{f['kept']} of {f['full']} pairs looked at; with the places frozen {z['changed']} of {z['decisions']} differ")
+        check(f["switched"] is True, "the trams' kept places are not the default")
+        check(f["decisions"] >= 4000 and 0 < f["kept"] < f["full"] and f["changed"] == 0, f"the trams ahead from their kept places (#1438): {f}")
+        check(z["changed"] >= 1, f"the comparison does not see frozen places: {z}")
         o = r["onward"]
         print(f"a tram going on to its next move: {o['asked']} asked, {o['apart']} with other points from its place's s, {o['wrong']} off")
         check(o["asked"] >= 1000 and o["apart"] >= 1 and o["wrong"] == 0, f"the body from the s worked out (#1438): {o}")
