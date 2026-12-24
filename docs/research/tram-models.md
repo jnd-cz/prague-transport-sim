@@ -64,7 +64,7 @@ front one of the same car (the two ends are alike by the drawing).
 - **Liveries.** The 15T has its first one, black over white and red. The KT8D5R.N2P has the red and white one: both are
   in service, and the side view that places its bands is of that one. The 14T and the 52T have the grey, black and red
   one.
-- **Line number.** Seven-segment digits on the front, the rear and the sides, up to three figures. The destination is not
+- **Line number.** Seven-segment digits on the front, the rear and the sides, at most two of them. The destination is not
   drawn.
 - **Night.** The game has no night yet, so its page never lights the windows (`TramTypes.night`). The lamps, their
   braking and indicators work by day.
