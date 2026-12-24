@@ -247,9 +247,14 @@ Paths kept over an obstacle 4,689 to 4,652.
 
 `--turn-lanes` mends one of the 27 more: at the rest no street reading shows where the lane begins.
 
-Most of the 53 were on the list because it measures the lanes' file. There a car lane on the rails lies on the track's line (the maintainer,
-2026-12-13), up to 1.8 m beside the middle of the strip a reader sees. At five of the arms where the place is off (179 A and C, 689 A, 731 B, 946 C)
-the car lane lies on the rails between two carriageways and the street's share ends before the track, so the build refuses the reading.
+**By #1505's own check** (`junction_reading.seams`, which looks at the lanes' file) the build has the junction's lanes at 1,661 of 3,361 arms for 1,465
+(208 arms gained, 12 lost), and its street's at 628 of 1,098 for 652. Of the 157 it still names 151: four are mended there and two were no longer
+off. So 54 arms that are right in the division stay on that list. At 37 a car lane on the rails lies on the track's line by the maintainer's rule
+(2026-12-13), 0.7 to 1.5 m beside the strip a reader sees (once 2.2 m). At the other 17 the lanes' file has another lane at the ruler than the
+division has on the street that ends there; why is not looked into.
+
+At five of the arms where the place is off (179 A and C, 689 A, 731 B, 946 C) the car lane lies on the rails between two carriageways and the
+street's share ends before the track, so the build refuses the reading.
 
 ### Lanes that begin before a junction
 
