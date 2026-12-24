@@ -4,7 +4,7 @@
  "line": "city",
  "graph": "dc3f5662",
  "title": "Track style pieces of the city off the lines with sets of their own, by what is built and what the photo reads: a sample of each",
- "rule": "A piece is the track of one style between two style borders; its class is the built style with the one read on the orthophoto. The sample says how far the readings can be trusted; they do not enter the build by themselves.",
+ "rule": "A piece is the track of one style between two style borders; its class is the built style with the one read on the orthophoto. The sample says how far the readings can be trusted; by themselves they enter the build only where the default panels alone lay.",
  "classes": [
   {
    "class": "panels, not told",
