@@ -326,6 +326,12 @@ def main():
         mv = [math.hypot(points[i][0] - p[0], points[i][1] - p[1]) for g in gs for i, p in zip((g["a"], g["b"]), g["feet"]) if i is not None]
         w = [math.dist(*g["feet"]) for g in gs]
         print(f"| {name} | {kind} | {len(gs)} | {statistics.median(sk):.2f} | {max(sk):.2f} | {statistics.median(mv):.2f} | {max(mv):.2f} | {min(w):.2f}-{max(w):.2f} |")
+    went = [(abs(by_), i, "onto its row") for i, _, _, by_ in rep["moved"]]
+    went += [(math.dist(points[i][:2], p), i, f"a gate's foot, {g['name']}") for g in rep["gates"] for i, p in zip((g["a"], g["b"]), g["feet"]) if i is not None]
+    went = sorted((q for q in went if points[q[1]][3]["source"] == "truth" and q[0] > 0.005), reverse=True)
+    print(f"\nplaced by the maintainer and moved, {len(went)}:")
+    for d, i, what in went:
+        print(f"  {points[i][3]['sid']}: {d:.2f} m, {what}")
     print("\nplaced by the maintainer, and over HOLD m from where the fit has them (the review's):")
     for i, to, what in rep["held"]:
         print(f"  {points[i][3]['sid']}: {math.dist(points[i][:2], to):.2f} m off, {what}")
