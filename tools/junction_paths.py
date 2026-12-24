@@ -64,43 +64,82 @@ def marks_of(arrow):
     return {"left", "through", "right"} if arrow == "all" else set() if arrow in ("none", "?", "") else set(arrow.split("+"))
 
 
+def edge_lines(P, ids):
+    """(the ids with a line, their lines, their tree)."""
+    ids = sorted(e for e in ids if e in P)
+    lines = [np.asarray(P[e], float) for e in ids]
+    return ids, lines, shapely.STRtree([shapely.LineString(p) for p in lines])
+
+
+def under(frame, streets, reach=8.0):
+    """[(where along the ruler, edge, 1 where its line runs into the junction or -1)] of the edges (`edge_lines`) that cross
+    the ruler of a read arm within its span, `reach` m nearer or farther where they end short of it."""
+    from junction_reading import SET_BACK
+    ids, lines, tree = streets
+    way = np.asarray(frame["in"], float)
+    r, o = np.array([way[1], -way[0]]), np.asarray(frame["o"], float) - way * SET_BACK
+    half, out = frame["half"] + 1, []
+    for i in tree.query(shapely.LineString([o - r * half, o + r * half]), predicate="dwithin", distance=reach).tolist():
+        q = lines[i]
+        u, v = (q - o) @ way, (q - o) @ r
+        k = int(np.argmin(np.abs(u)))
+        at = np.flatnonzero(np.diff(np.sign(u)) != 0)
+        if len(at):
+            k = int(at[np.argmin(np.abs(v[at]))])
+            side = float(v[k] + u[k] / (u[k] - u[k + 1]) * (v[k + 1] - v[k]))
+        elif abs(u[k]) <= reach:
+            side = float(v[k])
+        else:
+            continue
+        w = q[min(k + 1, len(q) - 1)] - q[max(k - (k == len(q) - 1), 0)]
+        cos = float(w @ way) / (float(np.hypot(*w)) or 1)
+        if abs(side) <= half and abs(cos) > 0.85:
+            out.append((side, ids[i], 1 if cos > 0 else -1))
+    return out
+
+
+CLOSED_BY = ("arrow", "line", "island")   # what a reader sees close a way; "one-way" is OSM's to say
+
+
+def read_closed(doc, P, into, out_of):
+    """{((edge, direction) in, (edge, direction) out): the junction's id} of the ways a reader saw closed (`never`), and the
+    counts. Arms are found by their place (`under`); a street under two arms' rulers belongs to neither here."""
+    streets = edge_lines(P, {e for e, _ in into} | {e for e, _ in out_of})
+    out, n = {}, Counter()
+    for j in doc["junctions"]:
+        said = [v for v in j.get("never", ()) if v[2] in CLOSED_BY]
+        n["ways one-way to the reader, left to OSM"] += sum(v[2] == "one-way" for v in j.get("never", ()))
+        if not said:
+            continue
+        at = {a: under(f, streets) for a, f in j["frames"].items()}
+        of = Counter(e for got in at.values() for e in {e for _, e, _ in got})
+        for a, b, _ in said:
+            n["ways read as closed"] += 1
+            ins = [(e, d) for _, e, d in at.get(a, ()) if of[e] == 1 and (e, d) in into]
+            outs = [(e, -d) for _, e, d in at.get(b, ()) if of[e] == 1 and (e, -d) in out_of]
+            if not ins or not outs:
+                n["of them between streets not found, or under two arms"] += 1
+            out.update({(x, y): j["id"] for x in ins for y in outs})
+    return out, {k: v for k, v in n.items() if v}
+
+
 def read_marks(doc, P, into, reach=8.0):
     """{(edge, direction): (per lane, from the driver's left, its marks, the junction's id)} of the approaches whose arrows
     were read (`doc`: raw/junction-reading/readings.json.gz), and the counts. An arm is found again by its place and not by
     its number: the edges whose line crosses its ruler within its span and its way in, `reach` m nearer or farther where
     they end short of it. Taken only where the arm's lanes were read as many as the division has there, and an arrow was
     seen on one at least."""
-    from junction_reading import DRIVEN, SET_BACK
-    ids = sorted({e for e, _ in into if e in P})
-    lines = [np.asarray(P[e], float) for e in ids]
-    tree = shapely.STRtree([shapely.LineString(p) for p in lines])
+    from junction_reading import DRIVEN
+    streets = edge_lines(P, {e for e, _ in into})
     out, n = {}, Counter()
     for j in doc["junctions"]:
         for name, a in j["arms"].items():
             f = j["frames"][name]
-            way = np.asarray(f["in"], float)
-            r, o = np.array([way[1], -way[0]]), np.asarray(f["o"], float) - way * SET_BACK
             lanes = [s for s in a.get("strips", ()) if s[0] in DRIVEN and s[1] in ("in", "both")]
             if not lanes or not any(marks_of(s[5]) for s in lanes):
                 continue
             n["arms with an arrow read"] += 1
-            span, got = shapely.LineString([o - r * (f["half"] + 1), o + r * (f["half"] + 1)]), []
-            for i in tree.query(span, predicate="dwithin", distance=reach).tolist():
-                q = lines[i]
-                u, v = (q - o) @ way, (q - o) @ r
-                k = int(np.argmin(np.abs(u)))
-                at = np.flatnonzero(np.diff(np.sign(u)) != 0)
-                if len(at):
-                    k = int(at[np.argmin(np.abs(v[at]))])
-                    side = float(v[k] + u[k] / (u[k] - u[k + 1]) * (v[k + 1] - v[k]))
-                elif abs(u[k]) <= reach:
-                    side = float(v[k])
-                else:
-                    continue
-                w = q[min(k + 1, len(q) - 1)] - q[max(k - (k == len(q) - 1), 0)]
-                cos = float(w @ way) / (float(np.hypot(*w)) or 1)
-                if abs(side) <= f["half"] + 1 and abs(cos) > 0.85 and (ids[i], 1 if cos > 0 else -1) in into:
-                    got.append((side, ids[i], 1 if cos > 0 else -1))
+            got = [(side, e, d) for side, e, d in under(f, streets, reach) if (e, d) in into]
             have = sum(len(into[(e, d)]) for _, e, d in got)
             if have != len(lanes):
                 n["of them another count of lanes than the division's" if got else "of them on no approach of the division"] += 1

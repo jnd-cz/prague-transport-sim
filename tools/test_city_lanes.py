@@ -188,6 +188,17 @@ class Tool(unittest.TestCase):
         pairs, _, st, _, _ = T.junction_paths(R, {"heads": []}, into, out_of, P, closed={(0, 2)})
         self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["turns left to the junction's slip road"]), ([1, 3], 1))
 
+    def test_a_way_the_picture_closes_is_not_driven_unless_it_is_the_only_one(self):
+        R, P, C = self.cross()
+        L, into, out_of = T.lanes_from(C)
+        from_west = lambda never: T.junction_paths(R, {"heads": []}, into, out_of, P, never=never)   # noqa: E731
+        ways = {((0, 1), k) for k in out_of if k[0] != 0}
+        south = {w for w in ways if w[1][0] == 2}
+        pairs, _, st, _, _ = from_west(south)
+        self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["ways closed by the junction's picture"]), ([1, 3], 1))
+        pairs, _, st, _, _ = from_west(ways)
+        self.assertEqual((sorted(L["edge"][b] for a, b in pairs if L["edge"][a] == 0), st["approaches with no way out"]), ([1, 2, 3], 0))
+
     def test_lanes_part_and_merge_by_their_side(self):
         self.assertEqual(T.fork_lanes(3, [2, 1]), [[(0, 0), (1, 1)], [(2, 0)]])
         self.assertEqual(T.fork_lanes(2, [2, 1]), [[(0, 0), (1, 1)], [(1, 0)]])       # (the right lane leads both ways)

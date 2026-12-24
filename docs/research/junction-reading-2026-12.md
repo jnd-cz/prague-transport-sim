@@ -74,3 +74,20 @@ On round 2's junctions, which had no part in this, 89 paths: 14 both, the check 
   grassed track bed crossed where no crossing is. The same on round 2's 227 paths 3 and 8. The surface's road cells hold the tram's areas too, and the
   survey's areas of class `tram` hold the paved crossings with the grass (433 of the set's 7,541 paths run over one; of the 34 such read, both readers fault 11 and find
   the crossings at 108 and 230 right): only the reading tells them apart.
+
+On the 48 largest street junctions (one reader, 951 paths): obstacle both 216, the check alone 51, the reader alone 47, neither 637; shape both 19, the
+check alone 97, the reader alone 11. I looked at nine of each kind of difference on close-ups:
+
+- **The reader alone, an obstacle** (nine): the reader is right in all nine. Two run over the grassed head of a track's bed (34 path 5, 36 path 15), three end on a lane that
+  lies by the kerb (19 path 11, 30 path 14, 32 path 6: the check counts these as the lane's end, not the path's), two pass a refuge's nose with the car's side (1 path 15,
+  29 path 10), one goes straight over a green of which the survey says nothing (62 path 6, more than 0.6 of it over neither road nor sidewalk: taken as
+  not surveyed), and at 38 path 21 the survey's own area holds a paved corner as road.
+- **The check alone, a shape** (nine): the kinks at 42 path 20 and 29 path 5 are drawn too tight at an end; three of the six s-bends (2 path 17, 9 path 2, 22 path 2) follow a road that itself bends one way and
+  then the other, so the s-bend count holds bends that are right. It is a list to look at, not faults to bring to nothing.
+
+**Tried and left out**: the survey's kerb lines (`city.zps.json`) beside its areas, for the corners the areas miss. Of the paths the check clears, those crossing two or more kerb
+lines were right 96 times and wrong 21: the lines also run across side streets' mouths and along lowered crossings.
+
+What the reader finds wrong in the build's 992 paths there: 421 right, 41 not to be judged; a lane it should not start or end on 147, an island 145, a way paint or a kerb
+does not allow 106, the oncoming lane 93, a corner 75, a kerb 70, the tracks' bed 70, the shape 31. **So on the largest junctions more than half the paths have something wrong, and more of it is
+which lane a path joins than its shape.**

@@ -618,7 +618,7 @@ def cycle_paths(pairs, ends, L, P):
     return [p for p, _ in out], [q for _, q in out]
 
 
-def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, closed=(), forks=()):
+def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, closed=(), forks=(), never=None):
     """The movements of every junction and the joins between them: (pairs [(lane, lane)], joins [(lane, lane)], the
     counts, the car heads by their stop's (edge, direction), ends: per pair then per join (the first lane's end, the
     next lane's: 0 at its edge's a, 1 at its b)). turns: `turn_tags`' marks. plan: (short, node_g) of `groups`, use(edge, direction):
@@ -628,7 +628,8 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
     reaches, along their directions and OSM's turn restrictions (bans: `turn_bans`); a signalled approach's only
     to its head's exits. Never back into its own street,
     and not the way back (over BACK between the headings at the two mouths) unless the approach has no other.
-    closed: {(edge in, edge out)} left to a junction's slip road (`junction_areas.slip_roads`). Where an approach
+    closed: {(edge in, edge out)} left to a junction's slip road (`junction_areas.slip_roads`). never: {(way in, way
+    out)} a reader of the junction's picture saw closed (`junction_paths.read_closed`): not driven, unless the approach has no other way on. Where an approach
     leads straight on (within TURN) into two edges or more at its node, or anywhere in a fork (forks: their
     groups), its lanes part by their side (`fork_lanes`); so do the lanes of two approaches merging into one edge."""
     E = R["edges"]
@@ -746,6 +747,13 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
                 moves = [m for m in moves if not m[0]]
             elif moves:
                 st["approaches whose only way out is back"] += 1
+            if never:
+                shut = [m for m in moves if ((e, d), (m[1], m[2])) in never]
+                if shut and len(shut) < len(moves):
+                    moves = [m for m in moves if m not in shut]
+                    st["ways closed by the junction's picture"] += len(shut)
+                elif shut:
+                    st["ways the picture closes, kept: the approach has no other"] += len(shut)
             marked = (turns or {}).get((e, d))
             if marked:
                 st["approaches with turn:lanes"] += 1
@@ -2051,12 +2059,15 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     for (e, d), v in into.items():
         per[len(v)] += 1
     lap("lanes")
-    read_by, read_counts = {}, None
+    read_by, read_counts, never = {}, None, None
     if reading:
+        import junction_paths as jp
         turns, read_by, read_counts = read_turns(turns, reading, E, P, into, facts)
+        never, n_closed = jp.read_closed(reading, P, into, out_of)
+        read_counts.update(n_closed)
     use = lambda e, d: bool(into0.get((e, d)) or out0.get((e, d)))   # noqa: E731
     pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M), bans and bans[:3],
-                                                         closed, forks)
+                                                         closed, forks, never)
     if bans:
         numbers_j["turn restrictions read"] = bans[3]
     cyc_pairs, cyc_ends = cycle_paths(pairs, ends[:len(pairs)], L, P)
@@ -2226,7 +2237,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
            "lanes": {"edge": L["edge"], "dir": L["dir"], "i": L["i"], "kind": L["kind"], "off": L["off"], "w": L["w"],
                      "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v],
-                     "read": sorted(ln for (e, d) in read_by for ln in into[(e, d)])},
+                     "read": sorted(ln for (e, d) in {*read_by, *(a for a, _ in never or ())} for ln in into[(e, d)])},
            "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h],
                           "k": [[c] + [int(round(v * f)) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
                                 for c, kn in sorted(knots.items())]},

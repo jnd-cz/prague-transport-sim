@@ -127,6 +127,32 @@ class Arrows(unittest.TestCase):
         self.assertEqual({k: v[0] for k, v in got.items()}, {(1, 1): [{"left"}, {"through"}], (2, 1): [{"right"}]})
 
 
+class ReadClosed(unittest.TestCase):
+    P = {7: line((1, -60), (1, -1)), 9: line((3, 0), (60, 0))}      # (a street from the south, one to the east)
+
+    def closed(self, why, frames=None):
+        """The way from A (south) to B (east) read as closed."""
+        doc = read_junction(["through"])
+        a = doc["frames"]["A"]
+        east = {**a, "in": [-1.0, 0.0], "o": [8.0, 0.0], "half": 6.0}
+        doc["frames"] = {"A": a, "B": east, **(frames or {})}
+        doc["never"] = [["A", "B", why]]
+        return jp.read_closed({"junctions": [doc]}, self.P, {(7, 1): [0], (9, -1): [2]}, {(7, -1): [1], (9, 1): [3]})
+
+    def test_a_way_paint_closes_is_found_by_its_streets(self):
+        got, n = self.closed("arrow")
+        self.assertEqual(got, {((7, 1), (9, 1)): "0,0"})
+        self.assertEqual(n, {"ways read as closed": 1})
+
+    def test_one_way_is_osm_s_to_say(self):
+        self.assertEqual(self.closed("one-way"), ({}, {"ways one-way to the reader, left to OSM": 1}))
+
+    def test_a_street_under_two_arms_is_neither_s(self):
+        doc = read_junction(["through"])
+        got, n = self.closed("line", {"C": doc["frames"]["A"]})
+        self.assertEqual((got, n["of them between streets not found, or under two arms"]), ({}, 1))
+
+
 class WayRound(unittest.TestCase):
     def way(self, p0, p1, h0=(1, 0), h1=(1, 0)):
         import city_lanes as cl
