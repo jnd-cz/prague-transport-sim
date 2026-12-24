@@ -23,23 +23,23 @@ differently; what is at [0, 0] is the same spot in both.
   way in April than in August. Do not take its top for its foot. The foot is where streak and shadow meet.
 - **On a bridge** or by a wall's edge the shadow can fall onto water, a lower street or a roof, far off or broken: then only the streak tells the form.
 - In a street's shade there is no shadow, only the streak. A lamp on a wall is a short streak out from the house's edge. A lamp on a wire hangs in mid-street, with a hairline across.
+- **Signals and signs on a lamp's column** show as boxes low on its shadow; they are not its luminaires.
 - **Not a lamp**: a tree (its shadow grows a crown and branches, it wavers), a traffic sign or signal (shadow under 4 m, a box on it), a fence post, a person, a chimney.
 - Bare ground, a road, grass or a roof in plain light at [0, 0], with no foot and no shadow near it, is `none`.
 
 ## One record a place
 
-{"n": 123, "stands": "there", "form": "arm", "family": "street", "wire": "no", "sure": "high", "by": ["foot", "shadow"],
+{"n": 123, "stands": "there", "form": "arm", "family": "street", "sure": "high", "by": ["foot", "shadow"],
  "shadow": {"apr": {"foot": [0.1, -0.1], "bend": [0.2, 9.4], "lamps": [[-1.7, 9.9]]}, "aug": {...}}, "others": [], "note": ""}
 
 - `stands`: `"there"`, its foot within 1 m of [0, 0]; `["off", x, y]`, the lamp stands more than 1 m and up to 6 m away, its foot in the APRIL panel's metres (August's if only that shows it);
   `"none"`, the ground there can be seen well enough that a lamp or its shadow would show, and there is none; `"?"`, a roof, a crown, a car or deep shade hides it (say which in `note`).
   With `none` and `"?"` the record is only `n`, `stands`, `others` and `note`.
-- `form`: `arm` one luminaire out on an arm; `two` two luminaires; `more` three or more; `top` a luminaire on the column's top without an arm; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
-- `family`: `street` a tall plain lamp of a street; `park` a low one, shadow under about 6 m, luminaire on top; `historic` ornate, a thick stepped mast, a lantern or several; `?`.
-- `wire`: does a tram's overhead wire or its arm hang from this same column? `yes` only if you see a hairline or an arm run from it to the tracks; `no` where the ground round it is plain and
-  nothing does, or the track is over 25 m away; else `?`.
+- `form`: `arm` one luminaire out on an arm; `two` two luminaires; `more` three or more; `top` a luminaire on the column's top, or a lantern hung close under it (within 1 m), without an arm; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
+- `family`: `street` a tall plain lamp of a street; `park` a low one, shadow under about 6 m, luminaire on top; `historic` a lantern on an ornate mast, the shadow thick up to half its
+  height and thinner above, with one or two blobs close under its tip: its form is `top`, unless lanterns hang out on arms; `?`.
 - `sure`: of the whole record: `high` you would bet on it; `medium`; `low`.
-- `by`: what you saw: `foot`, `shadow`, `lean` (the streak), `wire`, `august` (that photo settled it).
+- `by`: what you saw: `foot`, `shadow`, `lean` (the streak), `august` (that photo settled it).
 - `shadow`: for **each** flight whose panel shows the shadow whole: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
   lamp without an arm; `lamps` the middle of each luminaire's shadow. Points of the shadow, never of the leaning lamp itself. Where the foot shows and the top does not (a car, shade, another roof), `bend` is null and `lamps` []. {} if no shadow shows.
 - `others`: ["apr" or "aug", x, y], the foot of another street lamp on the panel, more than 2 m from [0, 0]. [] if none. Not masts without a luminaire, not signs.

@@ -18,7 +18,7 @@ SECOND = "DTMP_CUR_TMISZNAK_ADS_B"
 
 
 def record(n=1, **more):
-    return {"n": n, "stands": "there", "form": "arm", "family": "street", "wire": "no", "sure": "high", "by": ["shadow"],
+    return {"n": n, "stands": "there", "form": "arm", "family": "street", "sure": "high", "by": ["shadow"],
             "shadow": {"apr": {"foot": [0.0, 0.0], "bend": [0.1, 9.0], "lamps": [[-1.8, 9.4]]}}, "others": [], "note": "", **more}
 
 
@@ -83,15 +83,11 @@ class Records(unittest.TestCase):
         self.assertEqual(L.problems(record(stands=["off", 2.0, -1.0], shadow={"apr": {"foot": [2.0, -1.0], "bend": None, "lamps": []}})), [])
 
     def test_bad_ones(self):
-        for r in (record(stands="yes"), record(stands=["off", 0.2, 0.1]), record(form="crook"), record(family="tall"), record(wire=None), record(sure="yes"), record(by=[]),
+        for r in (record(stands="yes"), record(stands=["off", 0.2, 0.1]), record(form="crook"), record(family="tall"), record(sure="yes"), record(by=[]),
                   {"n": 1, "stands": "?", "note": ""}, {"n": 1, "stands": "none", "form": "arm"}, record(form="two"),
                   record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 1.0], "lamps": []}}),
                   record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
             self.assertTrue(L.problems(r), r)
-
-    def test_a_wire_needs_a_track(self):
-        self.assertEqual(L.problems(record(wire="yes"), track=6.0), [])
-        self.assertTrue(L.problems(record(wire="yes"), track=60.0))
 
     def test_two_readers(self):
         legends = {n: {"apr": {"way": 10.0}} for n in (1, 2, 3)}

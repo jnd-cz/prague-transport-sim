@@ -75,13 +75,12 @@ ALONG = 16.0       # m from a photographed street's line
 FORMS = {"arm": "one luminaire out on an arm", "two": "two luminaires", "more": "three or more", "top": "a luminaire on the column's top, no arm",
          "span": "hung on a wire across", "wall": "on a wall", "?": "cannot be told"}
 FAMILIES = ("street", "park", "historic", "?")
-WIRES = ("yes", "no", "?")
 FLIGHTS = {"apr": "leafoff", "aug": "summer"}
 LOW, HIGH = 2.5, 15.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
 ASKEW = {"apr": 12.0, "aug": 25.0}   # degrees a read shadow may lie off the panel's up (few poles say August's way)
-WIRED = 25.0       # m from a track within which a lamp can hold the tram's wire
+KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -236,7 +235,7 @@ def sampled(plan, photos, each=12, some=100, log=print):
     xy = np.array([p["at"] for p in real])
     out, taken = {}, set()
     for name in STREETS:
-        have = [real[i] for i in along(name, xy) if real[i]["tier"] == 1 and held(real[i]["at"], photos["apr"])]
+        have = [real[i] for i in along(name, xy) if real[i]["tier"] == 1 and real[i]["n"] not in taken and held(real[i]["at"], photos["apr"])]
         out[name] = sorted(p["n"] for p in rng.sample(have, min(each, len(have))))
         taken |= set(out[name])
     both = [p["n"] for p in real if p["n"] not in taken and all(held(p["at"], f) for f in photos.values())]
@@ -429,7 +428,7 @@ def measured(shadow, azimuth, day):
             "arms": [[q[0] - b[0], q[1] - b[1]] for q in shadow.get("lamps", ())]}
 
 
-def problems(r, track=0.0, legend=None):
+def problems(r, legend=None):
     """What is wrong with a lamp's record."""
     out, st = [], r.get("stands")
     legend = legend or {"apr": {"way": 10.0}, "aug": {"way": 30.0}}
@@ -438,8 +437,8 @@ def problems(r, track=0.0, legend=None):
     elif isinstance(st, list) and not MOVED * 0.7 < math.hypot(*st[1:]) <= 6.5:
         out.append("stands: a foot within 1 m of [0, 0] is `there`; one over 6 m away is another lamp")
     if st in ("none", "?"):
-        if any(r.get(k) for k in ("form", "family", "wire", "shadow")):
-            out.append("a place with no lamp, or none that can be told, has no form, family, wire or shadow")
+        if any(r.get(k) for k in ("form", "family", "shadow")):
+            out.append("a place with no lamp, or none that can be told, has no form, family or shadow")
         if st == "?" and not r.get("note"):
             out.append("say in the note what hides it")
     else:
@@ -447,10 +446,6 @@ def problems(r, track=0.0, legend=None):
             out.append(f"form is one of {tuple(FORMS)}")
         if r.get("family") not in FAMILIES:
             out.append(f"family is one of {FAMILIES}")
-        if r.get("wire") not in WIRES:
-            out.append(f"wire is one of {WIRES}")
-        elif r["wire"] == "yes" and track > WIRED:
-            out.append(f"wire: the nearest track is {track:.0f} m away")
         if r.get("sure") not in SR.SURE:
             out.append(f"sure is one of {SR.SURE}")
         by = r.get("by")
@@ -492,7 +487,7 @@ def checked(path, plan, order, out=OUT, log=print):
     for n in {n for n in got if got.count(n) > 1 or n not in legends}:
         log(f"{n}: twice, or not of this batch")
     for r in doc["lamps"]:
-        found = problems(r, ps[r["n"]]["track"], legends.get(r["n"])) if r.get("n") in ps else []
+        found = problems(r, legends.get(r["n"])) if r.get("n") in ps else []
         bad += bool(found)
         for x in found:
             log(f"{r['n']}: {x}")
@@ -545,7 +540,7 @@ def agree(one, two, legends, log=print):
         if word(a) in ("none", "?") or word(b) in ("none", "?"):
             continue
         n["both see a lamp"] += 1
-        for f in ("form", "family", "wire"):
+        for f in ("form", "family"):
             told = "?" not in (a[f], b[f])
             n[f"{f}: both tell"] += told
             n[f"{f}: the same"] += told and a[f] == b[f]
@@ -591,7 +586,8 @@ def by_lamp(plan, legends, out=OUT, log=print):
     for k, f in FLIGHTS.items():
         path = os.path.join(out, SR.SUN_FILE[f])
         shadows[k] = SR.Shadows(SR.load(path)["poles"]) if os.path.exists(path) else None
-    known = cKDTree(np.array([p[:2] for p in archive()]))
+    points = archive()
+    known = cKDTree(np.array([p[:2] for p in points]))
     rows, more, n = [], [], Counter()
     for p in plan["lamps"]:
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
@@ -609,9 +605,9 @@ def by_lamp(plan, legends, out=OUT, log=print):
         row["readers"] = [word(r) for _, r in rs]
         n[word(first)] += 1
         if word(first) not in ("none", "?"):
-            row.update({k: first[k] for k in ("form", "family", "wire", "sure", "by")})
+            row.update({k: first[k] for k in ("form", "family", "sure", "by")})
             if len(rs) > 1 and word(rs[1][1]) not in ("none", "?"):
-                row["second"] = {k: rs[1][1][k] for k in ("form", "family", "wire")}
+                row["second"] = {k: rs[1][1][k] for k in ("form", "family")}
             leg, got = legends[p["n"]], figure(first, legends[p["n"]])
             f = "apr" if "apr" in got else "aug" if "aug" in got else None
             if f:
@@ -621,6 +617,10 @@ def by_lamp(plan, legends, out=OUT, log=print):
             if isinstance(first["stands"], list):
                 f = f or next(iter(leg))
                 row["foot"] = [round(v, 2) for v in place(panel(p["at"], leg[f]["way"]), *first["stands"][1:])]
+                d, i = known.query(row["foot"])
+                if d <= KNOWN and points[i][3] not in (p["id"], *p["also"]):
+                    row["is"] = points[i][3]      # (the archive has that lamp too: this one is gone, or was moved there)
+                    n["off, another lamp's foot"] += 1
         if first.get("note"):
             row["note"] = first["note"]
         rows.append(row)
