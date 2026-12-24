@@ -103,7 +103,7 @@ All from the signals specialist, 2012-2025; each is that year's state. New, high
 | Libeňský most out / in | 10-30-20-40-30-10-20 / 20-10-20-40-20-30-10-30 | 1.7.2009 | [112323](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=112323#p112323) (1.7.2009) |
 | S-bend after Malostranské nám. to Újezd | 10 | 1.2010 | [122747](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=122747#p122747) (29.1.2010) |
 | Ohrada, first crossing towards Krejcárek | 10 | 6.2007 | [77321](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=77321#p77321) (9.6.2007) |
-| Smíchovské nádraží loop, all of it | 10 | 8.2005 | [43732](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=43732#p43732) (22.8.2005) |
+| Barrandov loop, all of it (by its nickname in the post) | 10 | 8.2005 | [43732](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=43732#p43732) (22.8.2005) |
 | temporary Troja bridge and Letná / S-bend on the bridge | 30 / 15 | 5.2010 | [127606](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=127606#p127606) (23.5.2010) |
 | Černý kůň - Belárie, broken rail | 20 | 2.2012 | [162573](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=162573#p162573) (7.2.2012) |
 | Černý kůň | 20, gone 18.1. | 1.2015 | [194805](https://tram-forum.prazsketramvaje.cz/viewtopic.php?p=194805#p194805) (18.1.2015) |
