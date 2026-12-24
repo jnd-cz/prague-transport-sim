@@ -366,17 +366,20 @@ def in_doubt(plan, built):
 
 
 def ordered(plan, built, done=(), size=BATCH, log=print):
-    """The batches: pictures one after another, `size` to a batch, the batch with most to settle first; then a random tenth of
-    them for a second reader, from batch SECOND on."""
+    """The batches: the pictures with something to settle one after another, `size` to a batch, the batch with most of it first; the others after
+    them; then a random tenth of all for a second reader, from batch SECOND on."""
     import random
     score = in_doubt(plan, built)
     rest = [p["n"] for p in plan["pictures"] if p["n"] not in set(done)]
-    groups = [rest[i:i + size] for i in range(0, len(rest), size)]
-    groups.sort(key=lambda g: -sum(score[n] for n in g) / len(g))
-    out = {f"{i:03d}": g for i, g in enumerate(groups, 1)}
+    out = {}
+    for some in ([n for n in rest if score[n]], [n for n in rest if not score[n]]):
+        groups = [some[i:i + size] for i in range(0, len(some), size)]
+        groups.sort(key=lambda g: -sum(score[n] for n in g) / len(g))
+        out.update({f"{i:03d}": g for i, g in enumerate(groups, len(out) + 1)})
+        log(f"{len(some)} pictures up to batch {len(out)}")
     tenth = sorted(random.Random(SEED).sample(rest, round(len(rest) / 10)))
     out.update({f"{SECOND + i:03d}": tenth[i * size:(i + 1) * size] for i in range(math.ceil(len(tenth) / size))})
-    log(f"{len(rest)} pictures in {len(groups)} batches, {sum(score.values())} to settle; {len(tenth)} for a second reader from batch {SECOND}")
+    log(f"{sum(score.values())} to settle; {len(tenth)} for a second reader from batch {SECOND}")
     return out
 
 
