@@ -91,3 +91,9 @@ lines were right 96 times and wrong 21: the lines also run across side streets' 
 What the reader finds wrong in the build's 992 paths there: 421 right, 41 not to be judged; a lane it should not start or end on 147, an island 145, a way paint or a kerb
 does not allow 106, the oncoming lane 93, a corner 75, a kerb 70, the tracks' bed 70, the shape 31. **So on the largest junctions more than half the paths have something wrong, and more of it is
 which lane a path joins than its shape.**
+
+## The random tenth of the full reading
+
+97 of the junctions outside the two calibrations are drawn by seed (1507, `draws.json`) and read by a second reader as well. Of the ways a reader calls closed by an arrow, a line or a
+kerb and the build drives (the ones the rule acts on), none was contradicted in the 50 junctions read twice by 03:20 on 24 December: 4 statements confirmed, 1 the other says nothing of. Few, so the
+closed ways stay listed in the file.

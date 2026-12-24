@@ -127,6 +127,44 @@ class Arrows(unittest.TestCase):
         self.assertEqual({k: v[0] for k, v in got.items()}, {(1, 1): [{"left"}, {"through"}], (2, 1): [{"right"}]})
 
 
+class SeveralStreets(unittest.TestCase):
+    def test_edges_in_a_row_are_one_street_the_last_counts(self):
+        P = {1: line((1, -60), (1, -9)), 2: line((1, -9), (1, -1))}
+        got, _ = jp.read_marks({"junctions": [read_junction(["left", "right"])]}, P, {(1, 1): [0, 1], (2, 1): [2, 3]})
+        self.assertEqual(list(got), [(2, 1)])
+
+    def test_a_lane_belongs_to_the_street_it_lies_on(self):
+        doc = read_junction(["right"])
+        s = doc["arms"]["A"]["strips"][0]
+        P = {1: line((1, -60), (1, -1)), 2: line((7, -60), (7, -1))}
+        got, _ = jp.read_marks({"junctions": [doc]}, P, {(1, 1): [0], (2, 1): [2]})
+        near = 1 if abs((s[2] + s[3]) / 2 - 1) < abs((s[2] + s[3]) / 2 - 7) else 2
+        self.assertEqual(got, {(near, 1): ([{"right"}], "0,0")})
+
+
+class Mouths(unittest.TestCase):
+    P = {1: line((1, -60), (1, -1))}
+
+    def test_the_lanes_of_a_street_in_the_city_s_metres(self):
+        got = jp.read_mouths({"junctions": [read_junction(["left", "right"])]}, self.P)
+        self.assertEqual(list(got), [(1, 1)])
+        m = got[(1, 1)]
+        self.assertEqual((m["at"], [(k, w, x, wide, a) for k, w, (x, _), wide, _, a in m["lanes"]]),
+                         ((0.0, -4.0), [("drive", "out", -1.5, 3.0, ""), ("drive", "in", 1.5, 3.0, "left"), ("drive", "in", 4.5, 3.0, "right")]))
+
+    def test_two_carriageways_have_each_its_own_way_s_lanes(self):
+        P = {1: line((3, -60), (3, -1)), 2: line((-2, -1), (-2, -60))}
+        got = jp.read_mouths({"junctions": [read_junction(["left", "right"])]}, P, {(1, 1), (2, 1)})
+        self.assertEqual({k: [x[1] for x in v["lanes"]] for k, v in got.items()}, {(1, 1): ["in", "in"], (2, -1): ["out"]})
+
+    def test_two_streets_or_two_arms_are_left_out(self):
+        doc = read_junction(["left"])
+        self.assertEqual(jp.read_mouths({"junctions": [doc]}, {**self.P, 2: line((6, -60), (6, -1))}), {})
+        two = read_junction(["left"])
+        two["frames"]["B"], two["arms"]["B"] = two["frames"]["A"], two["arms"]["A"]
+        self.assertEqual(jp.read_mouths({"junctions": [two]}, self.P), {})
+
+
 class ReadClosed(unittest.TestCase):
     P = {7: line((1, -60), (1, -1)), 9: line((3, 0), (60, 0))}      # (a street from the south, one to the east)
 

@@ -98,6 +98,22 @@ def under(frame, streets, reach=8.0):
     return out
 
 
+def at_the_line(got, frame, streets):
+    """Of the edges `under` a ruler that follow each other in one street, driven in, the one that ends nearest the junction."""
+    ids, lines, _ = streets
+    of, o = {e: q for e, q in zip(ids, lines)}, np.asarray(frame["o"], float)
+
+    def run(e, d):
+        return (of[e][0], of[e][-1]) if d > 0 else (of[e][-1], of[e][0])
+    drop = set()
+    for _, e, d in got:
+        for _, f, g in got:
+            if e != f and np.hypot(*(run(e, d)[1] - run(f, g)[0])) < 0.05:
+                near = [float(np.hypot(*(run(*x)[1] - o))) for x in ((e, d), (f, g))]
+                drop.add((e, d) if near[0] > near[1] else (f, g))
+    return [v for v in got if v[1:] not in drop]
+
+
 CLOSED_BY = ("arrow", "line", "island")   # what a reader sees close a way; "one-way" is OSM's to say
 
 
@@ -123,6 +139,38 @@ def read_closed(doc, P, into, out_of):
     return out, {k: v for k, v in n.items() if v}
 
 
+def read_mouths(doc, P, ways=None):
+    """{(edge, direction in): {"id", "arm", "q", "at", "lanes"}} for the street division (#556, #1505): the lanes read across a
+    street's last metres before its junction, only where one edge alone lies under the arm's ruler and under no other
+    arm's, or a street's two carriageways, one driven in and one out (each has its own way's lanes). direction: 1 where the edge's line runs into the junction. at: the ruler's 0, SET_BACK m outside the junction's
+    mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
+    car, a bus or a cycle drives. P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
+    from junction_reading import DRIVEN, SET_BACK
+    ways = {(e, d) for e in P for d in (1, -1)} if ways is None else set(ways)
+    streets, out = edge_lines(P, {e for e, _ in ways}), {}
+    for j in doc["junctions"]:
+        at = {}
+        for a, f in j["frames"].items():
+            got = [v for v in under(f, streets) if v[1:] in ways or (v[1], -v[2]) in ways]
+            at[a] = at_the_line(got, f, streets)
+        of = Counter(e for got in at.values() for e in {e for _, e, _ in got})
+        for a, got in at.items():
+            strips = j["arms"].get(a, {}).get("strips") or ()
+            ways_of = [{w for w, d in (("in", v[2]), ("out", -v[2])) if (v[1], d) in ways} for v in got]
+            two = len(got) == 2 and sorted(map(sorted, ways_of)) == [["in"], ["out"]]
+            if not (len(got) == 1 or two) or any(of[v[1]] > 1 for v in got) or not strips:
+                continue
+            f = j["frames"][a]
+            way = np.asarray(f["in"], float)
+            r, o = np.array([way[1], -way[0]]), np.asarray(f["o"], float) - way * SET_BACK
+            lanes = [[k, w, tuple(np.round(o + r * (u + v) / 2, 2).tolist()), round(v - u, 2), b, m]
+                     for k, w, u, v, b, m in strips if k in DRIVEN or k == "cycle"]
+            for v, w in zip(got, ways_of):
+                out[v[1:]] = {"id": j["id"], "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
+                              "lanes": [x for x in lanes if x[1] in w] if two else lanes}
+    return out
+
+
 def read_marks(doc, P, into, reach=8.0):
     """{(edge, direction): (per lane, from the driver's left, its marks, the junction's id)} of the approaches whose arrows
     were read (`doc`: raw/junction-reading/readings.json.gz), and the counts. An arm is found again by its place and not by
@@ -131,7 +179,7 @@ def read_marks(doc, P, into, reach=8.0):
     seen on one at least."""
     from junction_reading import DRIVEN
     streets = edge_lines(P, {e for e, _ in into})
-    out, n = {}, Counter()
+    out, held, n = {}, {}, Counter()
     for j in doc["junctions"]:
         for name, a in j["arms"].items():
             f = j["frames"][name]
@@ -139,17 +187,26 @@ def read_marks(doc, P, into, reach=8.0):
             if not lanes or not any(marks_of(s[5]) for s in lanes):
                 continue
             n["arms with an arrow read"] += 1
-            got = [(side, e, d) for side, e, d in under(f, streets, reach) if (e, d) in into]
-            have = sum(len(into[(e, d)]) for _, e, d in got)
-            if have != len(lanes):
+            got = at_the_line([v for v in under(f, streets, reach) if v[1:] in into], f, streets)
+            # (streets side by side: their lanes in their order, or each lane read to the street whose line it lies nearest)
+            share, at = {}, 0
+            if sum(len(into[(e, d)]) for _, e, d in got) == len(lanes):
+                for _, e, d in sorted(got):
+                    share[(e, d)] = lanes[at:at + len(into[(e, d)])]
+                    at += len(into[(e, d)])
+            elif len(got) > 1:
+                for s in lanes:
+                    share.setdefault(min((abs(side - (s[2] + s[3]) / 2), e, d) for side, e, d in got)[1:], []).append(s)
+                share = {k: v for k, v in share.items() if len(v) == len(into[k])}
+            if not share:
                 n["of them another count of lanes than the division's" if got else "of them on no approach of the division"] += 1
                 continue
             n["of them taken"] += 1
-            at = 0
-            for _, e, d in sorted(got):
-                m = len(into[(e, d)])
-                out[(e, d)] = ([marks_of(s[5]) for s in lanes[at:at + m]], j["id"])
-                at += m
+            for side, e, d in got:
+                # (a street under two arms' rulers: the arm it lies nearer the middle of)
+                if (e, d) in share and abs(side) < held.get((e, d), math.inf):
+                    held[(e, d)] = abs(side)
+                    out[(e, d)] = ([marks_of(s[5]) for s in share[(e, d)]], j["id"])
     return out, dict(n)
 
 
