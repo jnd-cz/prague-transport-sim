@@ -126,7 +126,7 @@ export function insideOut(id, level = 'near') {
   const W = 360; init(W, W);
   const back = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.BackSide }), front = new THREE.MeshBasicMaterial({ color: 0x00ff00 }), dark = new THREE.MeshBasicMaterial({ color: 0x0000ff, side: THREE.DoubleSide });
   const s = new THREE.Scene(); s.background = new THREE.Color(0); const P = H.shape(id, level);
-  s.add(new THREE.Mesh(P.body, front), new THREE.Mesh(P.body, back)); if (P.glass) s.add(new THREE.Mesh(P.glass, dark));
+  s.add(new THREE.Mesh(P.body, front), new THREE.Mesh(P.body, back)); for (const g of [P.glass, P.lamps]) if (g) s.add(new THREE.Mesh(g, dark));
   const c = new THREE.OrthographicCamera(-6, 6, 6, -6, 0.1, 100), gl = renderer.getContext(), px = new Uint8Array(W * W * 4), out = [];
   for (const [az, el] of [[0, 0.1], [0.7, 0.1], [1.57, 0.1], [2.4, 0.1], [3.14, 0.1], [4.7, 0.1], [0.7, 0.6], [3.9, 0.6], [0.1, 1.45]]) {
     c.position.set(30 * Math.sin(az) * Math.cos(el), 1.7 + 30 * Math.sin(el), 30 * Math.cos(az) * Math.cos(el)); c.lookAt(0, 1.7, 0); renderer.render(s, c);

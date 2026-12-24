@@ -23,7 +23,7 @@ Prague's 349, 412, 2272, 723 and 1419 are not among them: they are the game's ow
 - To see them: `python -P -E tools/historic_trams.py --serve`, then the list at the top left.
 - `tools/test_historic_trams.py` holds them: no face without area or against its normal, the width and length of `cars.js`,
   this file's tables against it.
-- A car is 900 to 5,200 triangles in one or two draws. It has no far level, no lettering, no lamps that light and no doors that move.
+- A car is 900 to 5,300 triangles in one or two draws. It has no far level, no lettering, no lamps that light and no doors that move.
 
 ![Prague's motor cars](../../reviews/1519/museum-praha-motor.jpg)
 ![Prague's trailers](../../reviews/1519/museum-praha-trailer.jpg)

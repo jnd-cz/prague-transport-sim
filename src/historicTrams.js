@@ -78,6 +78,8 @@ function wall(R, L) {
   return { l, at: (u, h, d = 0) => [L[0] + r[0] * u + n[0] * d, h, L[1] + r[1] * u + n[1] * d] };
 }
 const rect = (s, w, u0, u1, h0, h1, d = 0) => s.quad(w.at(u0, h0, d), w.at(u1, h0, d), w.at(u1, h1, d), w.at(u0, h1, d));
+// the side of a post at u, down to what stands d in from the wall beside it: seen from the right (way 1) or the left (-1)
+const cheek = (s, w, u, h0, h1, way, d = 0.02) => { const [a, b] = way > 0 ? [0, -d] : [-d, 0]; s.quad(w.at(u, h0, a), w.at(u, h0, b), w.at(u, h1, b), w.at(u, h1, a)); };
 // an outline, anticlockwise: its foot, then the top from right to left in n steps, `rise` lower at its ends
 function outline(w, u0, u1, h0, h1, rise, n, d = 0) {
   const out = [w.at(u0, h0, d), w.at(u1, h0, d)];
@@ -178,6 +180,7 @@ function motorEnd(k, car) {
   for (const w of [door, other]) {
     const post = 0.07, n = c.door.leaves, lw = (w.l - 2 * post) / n, foot = c.floor;
     rect(s.paint(C.white), w, 0, post, foot, c.eave); rect(s, w, w.l - post, w.l, foot, c.eave);
+    cheek(s, w, post, foot, c.eave, 1); cheek(s, w, w.l - post, foot, c.eave, -1);
     for (let i = 0; i < n; i++) {
       const u = post + i * lw, m = n > 1 ? 0.1 : 0.09;
       rect(s.paint(C.white), w, u, u + lw, foot, c.sill, -0.02);
@@ -215,6 +218,10 @@ function motorEnd(k, car) {
   // the bumper beam
   const [b0, b1] = c.bumper, rim = grown(dash, 0.12);
   strip(s.paint(C.black), rim, b0, b1); ledge(s, rim, grown(dash, -0.02), b1); ledge(s, rim, grown(dash, -0.3), b0, false);
+  for (const x of [1, -1]) { // (its ends by the doors)
+    const [o, i] = [rim, grown(dash, -0.02)].map((p) => p[x > 0 ? 0 : p.length - 1]), [a, b] = x > 0 ? [o, i] : [i, o];
+    s.quad([a[0], b0, a[1]], [b[0], b0, b[1]], [b[0], b1, b[1]], [a[0], b1, a[1]]);
+  }
   // the headlight in the dash: its round housing, the lens a lamp
   const L = 1.14, metal = c.lamp === 'brass' ? C.brass : C.chrome;
   s.paint(C.red).turned([0, L, z - 0.03], [0, 0, 1], [[0.215, 0], [0.205, 0.06]], 16, 1);
@@ -285,7 +292,7 @@ function clerestory(k, c) {
 function axle(s, c, z, box) {
   const r = c.wheel / 2;
   for (const x of [-1, 1]) {
-    s.paint(C.tyre).tube([x * 0.69, r, z], [x * 0.8, r, z], r, r, 18, 0).ring([x * 0.8, r, z], [x, 0, 0], r, r - 0.07, 18).ring([x * 0.69, r, z], [-x, 0, 0], r + 0.025, r - 0.07, 18);
+    s.paint(C.tyre).tube([x * 0.69, r, z], [x * 0.8, r, z], r, r, 18, 0).ring([x * 0.8, r, z], [x, 0, 0], r, r - 0.07, 18).disc([x * 0.69, r, z], [-x, 0, 0], r + 0.025, 18);
     s.paint(C.iron).turned([x * 0.775, r, z], [x, 0, 0], [[r - 0.07, 0], [r * 0.3, 0.012], [r * 0.3, 0.06]], 12, 1);
     s.paint(C.black).box([x * 0.92, r + 0.02, z], [0.16, box, box * 0.8]);
   }
@@ -311,6 +318,7 @@ function trailerSide(k, c) {
   // the four leaves in the middle, the post between the pairs
   const leaf = [[-1.02, -0.53], [-0.53, -0.04], [0.04, 0.53], [0.53, 1.02]];
   rect(s.paint(C.white), w, U(D), U(-D), c.eave - 0.05, c.eave); for (const [a, b] of [[-D, -1.02], [-0.04, 0.04], [1.02, D]]) rect(s, w, U(b), U(a), c.floor + 0.02, c.eave - 0.05);
+  for (const [z, way] of [[-1.02, -1], [0.04, -1], [-0.04, 1], [1.02, 1]]) cheek(s, w, U(z), c.floor + 0.02, c.eave - 0.05, way);
   const inside = { ...w, at: (a, h, d = 0) => w.at(a, h, d - 0.02) };
   for (const [a, b] of leaf) {
     rect(s.paint(C.white), inside, U(b), U(a), c.floor + 0.02, c.sill - 0.02);
@@ -323,7 +331,7 @@ function trailerSide(k, c) {
     const u = (a, b) => { const p = [U(a * e), U(b * e)]; return [Math.min(...p), Math.max(...p)]; };
     pane(k, w, [...u(D, 2.53), c.sill, c.eave], [...u(...c.windows[0]), c.sill, c.top]);
     pane(k, w, [...u(2.53, c.corner), c.sill, c.eave], [...u(...c.windows[1]), c.sill, c.top]);
-    rect(s.paint(C.white), w, ...u(D, c.corner), c.sillFoot, c.sill, 0.012);
+    rect(s.paint(C.white), w, ...u(D, c.corner), c.sillFoot, c.sill + 0.003, 0.012);
     rect(s.paint(C.black), w, ...u(D, c.corner), c.yellow, c.sillFoot);
     panel(s, w, ...u(D + 0.02, c.corner - 0.03), c.red + 0.01, c.sillFoot - 0.02);
     // the yellow skirt, cut out over the wheel and lower beside the door
@@ -342,12 +350,12 @@ function trailerEnd(k, c) {
   for (const i of [0, 2]) { // the sides, drawn in towards the end
     const w = wall(F[i], F[i + 1]);
     pane(k, w, [0, w.l, c.sill, c.eave], [i ? 0.1 : 0.09, w.l - (i ? 0.09 : 0.1), c.sill, c.top]);
-    rect(s.paint(C.white), w, 0, w.l, c.sillFoot, c.sill, 0.012); rect(s.paint(C.black), w, 0, w.l, c.yellow, c.sillFoot);
+    rect(s.paint(C.white), w, 0, w.l, c.sillFoot, c.sill + 0.003, 0.012); rect(s.paint(C.black), w, 0, w.l, c.yellow, c.sillFoot);
     panel(s, w, 0.03, w.l - 0.03, c.red + 0.01, c.sillFoot - 0.02); rect(s.paint(C.yellow), w, 0.03, w.l - 0.03, c.skirt, c.yellow); rect(s.paint(C.black), w, 0, w.l, c.skirt - 0.01, c.yellow, -0.006);
   }
   const w = wall(F[1], F[2]);
   pane(k, w, [0, w.l, c.sill, c.eave], [0.1, w.l - 0.1, c.sill + 0.01, c.top]);
-  rect(s.paint(C.white), w, 0, w.l, c.sillFoot, c.sill, 0.012); rect(s.paint(C.red), w, 0, w.l, 0.62, c.sillFoot);
+  rect(s.paint(C.white), w, 0, w.l, c.sillFoot, c.sill + 0.003, 0.012); rect(s.paint(C.red), w, 0, w.l, 0.62, c.sillFoot);
   rect(s, w, 0, 0.4, c.skirt, 0.62); rect(s, w, w.l - 0.4, w.l, c.skirt, 0.62); lining(s, w, 0, w.l, 0.62, c.sillFoot);
   // the lamp box with its red spot on the roof's corner, the socket, the plate and the number
   s.paint(C.black).box([0.5, 2.92, z - 0.3], [0.36, 0.36, 0.34]);
@@ -355,7 +363,7 @@ function trailerEnd(k, c) {
   k.lamp('tail', [0.5, 2.92, z - 0.124], 0.055, 0xe03020);
   s.paint(C.red).box([0.66, 1.5, z + 0.03], [0.12, 0.1, 0.1]);
   k.mark('number', w, w.l / 2 - 0.33, w.l / 2 + 0.33, 0.92, 1.265, 0.01); k.mark('plate', w, w.l / 2 - 0.28, w.l / 2 + 0.28, 1.27, 1.5, 0.05);
-  s.paint(C.black).box([0, 0.32, 4.2], [1.3, 0.14, 1.9], 'y+');
+  s.paint(C.black).box([0, 0.32, 4.2], [1.3, 0.14, 1.9]); rect(s, w, 0.12, w.l - 0.12, 0.39, 0.66, -0.3); // (behind the coupler's opening)
   // the roof's ventilators
   s.paint(C.white);
   for (const v of [3.78, 2.2]) s.turned([0, 2.86, v], [0, 1, 0], v > 3 ? [[0.16, 0], [0.16, 0.18]] : [[0.05, 0], [0.12, 0.1], [0.1, 0.17]], 8, 1);
@@ -479,15 +487,17 @@ function buildFar(id) {
   rect(side.body.paint(C.yellow), w, 0, w.l, c.skirt, yellow); rect(side.body.paint(C.red), w, 0, w.l, yellow, c.sillFoot); rect(side.body.paint(C.white), w, 0, w.l, c.sillFoot, c.eave + 0.06);
   for (const [a, b] of motor ? c.windows : [...c.windows, ...c.windows.map(([p, q]) => [-q, -p]), [-0.95, -0.1], [0.1, 0.95]]) rect(side.body.paint(glass), w, U(b), U(a), c.sill, c.top, 0.012);
   if (!motor) rect(side.body.paint(C.white), w, U(c.doors), U(-c.doors), c.floor, c.sillFoot, 0.01);
-  const o = x + 0.06, tip = c.body / 2 + 0.1; // (the roof's end)
-  sheet(k.body.paint(C.roof), [0, 0.35, 1].map((t) => round([[o, 0], [o, c.corner], [half[half.length - 1][0] + 0.12, tip - 0.1], [0, tip]]).map(([a, z]) => {
+  const o = x + 0.06, tip = c.body / 2 + 0.1; // (the roof's end: over every facet)
+  const eaves = round([[o, 0], [o, c.corner], ...(motor ? grown(round(half.slice(1)), 0.08).slice(0, half.length - 1) : [[half[1][0] + 0.12, tip - 0.1], [0, tip]])]);
+  sheet(k.body.paint(C.roof), [0, 0.35, 1].map((t) => eaves.map(([a, z]) => {
     const r = Math.min(z, c.corner); return [a * (1 - t), c.eave + 0.06 + (motor ? c.crown : c.height - c.eave - 0.06) * (1 - (1 - t) ** 2), r + (z - r) * (1 - t)]; })));
   if (motor) {
     const b = k.body, { x: X, z, foot } = c.clerestory;
     b.paint(C.roof).box([0, (foot + c.height) / 2, z / 2 + 0.05], [2 * X + 0.28, c.height - foot, z + 0.1], 'z-y-');
-    if (c.kind === 'motor') b.paint(C.black).box([0, 0.5, 4.2], [1.3, 0.5, 1.0], 'z-y+');
+    if (c.kind === 'motor') b.paint(C.black).box([0, 0.52, 3.85], [1.3, 0.54, 1.7], 'z-y+');
   }
-  k.body.paint(C.black).box([0, 0.45, c.corner > 2.5 ? 1.5 : 0.95], [1.7, motor ? 0.65 : 0.4, c.corner > 2.5 ? 3.0 : 1.9], 'z-y+');
+  const [low, high] = motor ? [0.125, c.skirt + 0.02] : [0.25, 0.65], long = c.corner > 2.5 ? 3 : 1.9; // (up behind the skirt)
+  k.body.paint(C.black).box([0, (low + high) / 2, long / 2], [1.7, high - low, long], 'z-y+');
   const car = new Kit(); add(car, k); add(car, side);
   s.pos = car.body.pos; s.nor = car.body.nor; s.col = car.body.col; s.idx = car.body.idx;
   return s.geometry(`historic:${id}/far`);

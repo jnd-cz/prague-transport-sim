@@ -168,11 +168,11 @@ cars and are bogie cars: types for the other trams' models, not for this module.
 
 | | Near: triangles, draw calls | Far (under 12 px a metre) | Shapes made in |
 |---|---|---|---|
-| 349 | 5,210 in 5 | 240 in 1 | 1.5 ms |
-| 412 | 5,294 in 5 | 256 in 1 | not timed yet |
-| 723 | 4,004 in 5 | 220 in 1 | not timed yet |
-| 2272 | 4,242 in 5 | 240 in 1 | 1.1 ms |
-| 1419 | 2,180 in 5 | 144 in 1 | 0.8 ms |
+| 349 | 5,154 in 5 | 258 in 1 | 1.5 ms |
+| 412 | 5,238 in 5 | 274 in 1 | not timed yet |
+| 723 | 3,940 in 5 | 238 in 1 | not timed yet |
+| 2272 | 4,186 in 5 | 258 in 1 | 1.1 ms |
+| 1419 | 2,124 in 5 | 144 in 1 | 0.8 ms |
 
 - A car is a body with a colour at each vertex, its glass, its lamps, a small sheet of lettering and the bars that move: the
   collector, which stands at the wire's height, and the coupled drawbars. Both ends are alike, built once and turned round.
@@ -184,8 +184,8 @@ cars and are bogie cars: types for the other trams' models, not for this module.
   radius) the bodies of 2272 and 1419 stay 0.55 m apart at least, those of 412 and 723 0.60 m, and a drawbar turns up to
   46° against its car as a pair enters or leaves a curve.
 - **In the city**, behind `?historic=1` (`src/historicShow.js`): 349 stands by the track, 2272 with 1419 runs past it, or 412
-  with 723 on `&historicRun=412`. 349, 2272 and 1419 near add 15 draw calls and 11,632 triangles
-  (211 to 226 calls, 543,791 to 555,423 triangles at Královský letohrádek), from afar 3 calls and 636 triangles. They are made
+  with 723 on `&historicRun=412`. 349, 2272 and 1419 near add 15 draw calls and 11,464 triangles
+  (to 211 calls and 543,791 triangles at Královský letohrádek), from afar 3 calls and 660 triangles. They are made
   one a turn of the page's loop. Posing them takes 0.2 ms a frame (41 ms over 226 frames).
 - **By night** the saloon's windows and the signs light up. The game has no night: only the tool's sheets and
   `?historic=night` show it.
