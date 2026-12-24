@@ -837,6 +837,30 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   ramp stays where the raster has the street round it high as well: under the railway bridge at Nádraží Libeň, line 37
   (5959, 688), its rim at 204.0 m and the survey's street at 202.9-203.5 m. `tools/bench/deck_ramps.py` counts what
   is left: on the published ground of 2026-12-02 48 places the rule cuts stood 1 m or more over the survey, up to 9 m.
+- **IPR's raster falls away before a deck's end** (#733), the other way round: it has no bridges, and it joins what a
+  deck spans to the street beyond its end with a slope that begins up to 9 m out on the street. At Pod Jezerkou,
+  (1608, -3558), the street stands at 205.9 m up to the deck over Botič, an upright abutment and wing walls under its
+  end, and the raster falls from there to 202.5 m in the last 3-4 m. The survey has both heights at every corner of
+  the deck's end: the street's edge (`Hranice dopravní stavby`, `Hranice stavby`, 205.7-206.1 m) and the bank's
+  (`Hranice přírodního a polopřírodního`, 202.5 m). Three steps took the lower one, each from the raster: the corner's
+  height nearest the raster (`tools/dtm.py` `ring`), the street surface where the raster stood 0.3 m or more off the
+  survey (`tools/survey_street.py`), and any street corner within 1.5 m of a deck and 2 m over the raster
+  (`tools/ground_mesh.py` `off_the_deck`, right under a deck, #761, #824). IPR's surface model, which has the bridges,
+  has the street at the deck's height along 7,994 m of the decks' edges, at 405 ends; the ground drawn on the data of
+  2026-12-14 stood more than 1 m under it along 2,260 m, at 244 ends, and more than 2 m along 1,679 m. Now a corner
+  whose own ground comes up to the deck stands at it, by the survey's heights (`dtm.landing`) and once more by the
+  decks as built (`dtm.meet_decks`: at the ramps onto the viaduct by Florenc the survey's line along the joint has the
+  heights of the street under it alone), `tools/ipr_pits.py` fills the fall in the raster (`falls`), and a street that
+  comes to the deck at its height keeps it (`ground_mesh.lands`, `ground_mesh.yard_at_deck`): the ground is solid up
+  to the deck, its face upright under the deck's end, rather than a deck of ours laid over the slope, and cars,
+  walkers and the drawing read the one ground. The bridge models' tops go under it with it: they stay out where the
+  ground lies more than 1.5 m under them (`tools/tile_bridges.py`), the jagged pieces at the decks' corners. A fall
+  the surface model has too stays, the sunken car ramps by Hlavní nádraží among them.
+- **A stream's piece under a deck has the deck's height in the survey** (#733): the survey cuts the water at the deck's
+  edges, and the piece between them shares its corners with the deck alone. It was drawn across the street and the
+  tracks, by Na Groši over the Hostivař brook 2.4 m up. `dtm.streams_under` gives such a piece the level of the open
+  stream it joins. The planters in the deck by Divadlo pod Palmovkou are drawn twice, green at the deck's level and
+  water under it: that water is Rokytka's.
 - **The survey has a bridge's abutment as a footing** (layer 010000018303 `Patka, deska, monolit, pilíř`, no area of
   the world: a gantry's base in a road too, #548): at Slánská its outline runs along the sidewalk's back edge at the
   street's 339.4-340.8 m and along the deck's end at 346.7-346.9 m, 2.3 m apart, railings on its top at 348.1 m; no
