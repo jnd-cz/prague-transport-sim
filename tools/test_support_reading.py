@@ -160,9 +160,10 @@ class Places(unittest.TestCase):
                          [False, True, True, False, True])
 
     def test_table_by_line(self):
-        rows = S.table({"lines": {"22": {"there": 3, "none": 2, "none, rule's": 2, "?": 1}, "no line": {"missing": 1}, "3": {"off": 1}}}).splitlines()
+        rows = S.table({"lines": {"22": {"there": 3, "none": 2, "none, rule's": 2, "?": 1, "wall": 5, "not on a picture": 4}, "no line": {"missing": 2, "missing, archive": 1}, "3": {"off": 1}}}).splitlines()
         self.assertEqual([x.split(" | ")[0] for x in rows[2:]], ["| 3", "| 22", "| no line"])
-        self.assertEqual(rows[3], "| 22 | 6 | 3 | 0 | 2 | 0 | 1 | 0 | 0 |")
+        self.assertEqual(rows[3], "| 22 | 10 | 6 | 3 | 0 | 2 | 0 | 0 | 1 | 0 | 0 |")
+        self.assertEqual(rows[4], "| no line | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 1 |")
 
     def test_walls_are_not_read(self):
         wall = {"id": 3, "k": "wall", "at": [20, 9], "hold": "span", "by": ["wire"], "sure": "high"}

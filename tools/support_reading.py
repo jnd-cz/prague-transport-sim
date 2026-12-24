@@ -988,19 +988,22 @@ def compare(got, built, shadows, log=print, reach=9.0):
         missing.append(row)
         for ln in {x for e in edges for x in on.get(e, ())} or {"no line"}:
             lines[ln]["missing"] += 1
+            lines[ln]["missing, archive"] += "archive" in r
     log(json.dumps({"by source": {k: dict(v) for k, v in sorted(count.items())}, "missing": Counter(r["k"] for r in missing)}, ensure_ascii=False, indent=1))
     return {"built": out, "missing": missing, "lines": {k: dict(v) for k, v in lines.items()}, "sources": {k: dict(v) for k, v in count.items()}}
 
 
 def table(got):
-    """compare()'s counts by line as Markdown: of the build's supports along each line the ones the photo shows, shows elsewhere,
-    denies (the rule's and the sources'), cannot tell or has readers at odds over; then the masts and gates the build lacks."""
-    out = ["| Line | Built | There | Off its place | Denied, rule's | Denied, a source's | Cannot tell | On walls, not judged | Lacking |",
-           "|---|---|---|---|---|---|---|---|---|"]
+    """compare()'s counts by line as Markdown: of the poles built along each line how many were read, and of those the ones the
+    photo shows, shows elsewhere, denies (the rule's and the sources' apart), and cannot tell or has readers at odds over; then the
+    masts and gates the build lacks, and how many of them stand on a pole of the city's archive."""
+    out = ["| Line | Poles | Read | There | Rule's, off | Rule's, absent | A source's, off | A source's, absent | Cannot tell | Lacking | ... on an archive pole |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for ln, n in sorted(got["lines"].items(), key=lambda q: (not q[0].isdigit(), int(q[0]) if q[0].isdigit() else 0, q[0])):
-        known = {k: n.get(k, 0) for k in ("there", "off", "none", "?", "at odds", "not on a picture", "wall")}
-        out.append(f"| {ln} | {sum(known.values())} | {known['there']} | {known['off']} | {n.get("none, rule's", 0)} | {n.get("none, source's", 0)} | "
-                   f"{known['?'] + known['at odds'] + known['not on a picture']} | {known['wall']} | {n.get('missing', 0)} |")
+        unsure = n.get("?", 0) + n.get("at odds", 0)
+        read = unsure + sum(n.get(k, 0) for k in ("there", "off", "none"))
+        out.append(f"| {ln} | {read + n.get('not on a picture', 0)} | {read} | {n.get('there', 0)} | " + " | ".join(
+            str(n.get(k, 0)) for k in ("off, rule's", "none, rule's", "off, source's", "none, source's")) + f" | {unsure} | {n.get('missing', 0)} | {n.get('missing, archive', 0)} |")
     return "\n".join(out) + "\n"
 
 
