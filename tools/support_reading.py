@@ -444,15 +444,15 @@ def over(view, d, supports):
     return numbers
 
 
-def tiles(plan, only=None, flight="leafoff", log=print):
+def tiles(plan, only=None, flight="leafoff", log=print, photo=None):
     """The photo's tiles the pictures need and the cache lacks, asked for."""
     import lane_marks
-    photo, need = lane_marks.Photo(flight, log=log), {}
+    photo, need = photo or lane_marks.Photo(flight, log=log), {}
     for p in plan["pictures"]:
         if only is None or p["n"] in only:
             view = view_of(p)
             c = [view.place(u, v) for u in (0, view.wide) for v in (-view.high / 2, view.high / 2)]
-            (x0, y0), (x1, y1) = ((math.floor(f(q[k] for q in c) / lane_marks.TILE) for k in (0, 1)) for f in (min, max))
+            x0, x1, y0, y1 = (math.floor(f(q[k] for q in c) / lane_marks.TILE) for k in (0, 1) for f in (min, max))
             need.update({(i, j): 1 for i in range(x0, x1 + 1) for j in range(y0, y1 + 1)})
     lack = [q for q in need if not photo.has(*q)]
     failed = sum(not photo.download(*q) for q in lack)

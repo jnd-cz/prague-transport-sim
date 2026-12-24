@@ -77,6 +77,20 @@ class Frame(unittest.TestCase):
         self.assertAlmostEqual(r, 0.0, places=6)
         self.assertAlmostEqual(up, 1.0, places=6)
 
+    def test_every_tile_under_a_picture_is_asked_for(self):
+        asked = []
+
+        class Photo:
+            def has(self, i, j):
+                return (i, j) == (0, 0)
+
+            def download(self, i, j):
+                asked.append((i, j))
+                return True
+        plan = {"pictures": [{"n": 1, "at": [100.0, 100.0], "heading": [1.0, 0.0]}]}     # (it lies on a corner of four tiles)
+        self.assertEqual(S.tiles(plan, photo=Photo(), log=lambda *_: None), 0)
+        self.assertEqual(sorted(asked), [(0, 1), (1, 0), (1, 1)])
+
 
 class Rules(unittest.TestCase):
     def test_a_good_record(self):
