@@ -23,7 +23,7 @@ Where a number comes from, on the data of main `c16514fc`:
   1,287 are 741 junction areas (§1). 314 of those are in two pieces or more today, and in 196 the pieces conflict within
   25 m of both stop lines. The maintainer met it at Kubánské náměstí, and at Otakarova, where one crossing is in two
   records and showed two phases ([#33](https://github.com/jnd-cz/prague-transport-sim/issues/33#issuecomment-8005984394)).
-- **So conflicting greens show together.** In an hour of the timetable's trams, 341 of the 741 areas have two groups open
+- **So conflicting greens show together.** In an hour of the timetable's trams, 342 of the 741 areas have two groups open
   at once whose movements meet. In 222 they meet within 25 m of both stop lines.
 - **Today's program can starve a group.** Trams that call in turn for two stages always come before the turn. In that hour
   7 areas leave a group at red for over 5 minutes, two of them for the whole hour (`car@27248715+>8810430` at `j8810430`,
@@ -102,7 +102,7 @@ The maintainer's rule of 2026-12-06 applies: what can be worked out ahead withou
 **Size.** The plans are 129 kB compressed. The contacts and shared sections of today's file stay beside them, 20 kB more.
 That is 149 kB together, 11 kB more than today's file.
 
-**Cost.** Running all 741 areas at 60 updates a second allocates 200 kB and takes 1.4 ms for each second of the game. For
+**Cost.** Running all 741 areas at 60 updates a second allocates 194 kB and takes 1.4 ms for each second of the game. For
 comparison, the road traffic allocates 12 MB a second (#1481). The step is written in place, and
 `test_junction_core.py` fails above 1 MB.
 
@@ -265,7 +265,7 @@ turn, stage by stage.
 
 | limit, s | half of the groups | nine in ten | most |
 |---|---|---|---|
-| tram | 40 | 86 | 112 |
+| tram | 40 | 84 | 112 |
 | walkers | 90 | 90 | 108 |
 | cars | 120 | 120 | 120 |
 
@@ -317,19 +317,19 @@ An hour of the timetable's trams (7 % of the day's), each calling 20 s ahead, on
 
 | | tram waits, mean | 90 % under | longest | walkers' longest | cars' longest | conflicting greens together |
 |---|---|---|---|---|---|---|
-| today | 3.9 | 14 | 160 | 3,538 | 3,564 | 341 areas |
+| today | 3.9 | 14 | 160 | 3,538 | 3,564 | 342 areas |
 | the core on today's records | 2.4 | 10 | 67 | 90 | 120 | not counted |
 | **the core, one per area** | **6.5** | **22** | **92** | **106** | **120** | **none** |
-| the same, in turn only | 9.3 | 31 | 73 | 96 | 120 | none |
-| the same, no preference | 18.5 | 49 | 88 | 90 | 120 | none |
-| every left turn on its own green (`--lefts own`) | 7.5 | 24 | 92 | 109 | 122 | none |
+| the same, in turn only | 9.2 | 30 | 73 | 96 | 120 | none |
+| the same, no preference | 18.4 | 49 | 88 | 90 | 120 | none |
+| every left turn on its own green (`--lefts own`) | 7.4 | 24 | 92 | 109 | 122 | none |
 
 - **Trams wait 2.6 s longer on average than today, and that is the cost of the conflicts now kept.** Today's shorter wait
   comes from greens that meet somebody else's.
 - **On the same records the core is better than today's program** for trams and for everybody's longest wait. The price is
   in the walkers' ordinary waits: nine in ten are under 79 s, 60 s today.
 - **Cars' green** in the areas with trams is 39 % of the time, 35 % today.
-- **An own green for every left turn** would cost trams 1.0 s on average and leave cars 32 % of green. In exchange no tram
+- **An own green for every left turn** would cost trams 0.9 s on average and leave cars 32 % of green. In exchange no tram
   would meet a turning car. As planned, 33 % of the trams go while cars may turn left over their way, in 137 areas.
 - **Preference is worth 12 s a tram.** For comparison, line 17 at Štefánikův most waited 7 s with and 66 s without in
   2004, on a 100 s program ([source](https://preference.prazsketramvaje.cz/showpage.php?name=antipreference)).
