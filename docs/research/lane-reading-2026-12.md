@@ -155,7 +155,9 @@ records are in no build (343 rows; a row is right when every lane, width, strip 
 |---|---:|---:|---:|---:|---:|---:|---:|
 | as built on 23 December | 23.0 % (79) | 142 | 92 | 44 | 42 | 42 | 17 |
 | the dashed cycle strip alone | 25.1 % (86) | 138 | 92 | 44 | 28 | 42 | 17 |
-| **by the readings** | **44.3 % (152)** | **88** | **83** | **45** | **15** | **14** | **9** |
+| by the readings, at `fe402b1a` | 44.3 % (152) | 88 | 83 | 45 | 15 | 14 | 9 |
+| **by the readings, now** | **44.0 % (151)** | **88** | **84** | **45** | **13** | **15** | **9** |
+| the same with `--turn-lanes` | 45.5 % (156) | 90 | 77 | 45 | 13 | 15 | 9 |
 | the first reader's own record (286 rows) | 71.3 % (204) | 21 | 43 | 15 | 10 | 7 | 8 |
 
 86 rows became right, 13 wrong.
@@ -176,18 +178,20 @@ records are in no build (343 rows; a row is right when every lane, width, strip 
 
 The first build took each station by itself. That scored more, and gave lanes that are none:
 
-| City-wide | As built | Station by station (`a1fa1afe`) | Now |
-|---|---:|---:|---:|
-| count of lanes changes between two stations of an edge | 14 | 733 | 12 |
-| lanes not at every station of their edge | 11 | 851 | 9 |
-| of them at one or two stations | 6 | 444 | 4 |
-| lane stations wider than 7 m | 4 | 94 | 5 |
-| a lane's middle over 2 m aside from one station to the next | 653 | 951 | 713 |
-| `city_lanes.py --areas`: lane stations against a track, moved onto the one beside | 85 | 381 | 97 |
-| kinks | 3,198 | 3,789 | 3,350 |
-| paths with no line | 1,151 | 1,358 | 1,196 |
-| paths over a cycle strip | 28 | 75 | 76 |
-| approaches with no way out | 149 | 149 | 149 |
+| City-wide | As built | Station by station (`a1fa1afe`) | One count (`fe402b1a`) | Now |
+|---|---:|---:|---:|---:|
+| count of lanes changes between two stations of an edge | 14 | 733 | 12 | 12 |
+| lanes not at every station of their edge | 11 | 851 | 9 | 9 |
+| of them at one or two stations | 6 | 444 | 4 | 4 |
+| lane stations wider than 7 m | 4 | 94 | 5 | 5 |
+| a lane's middle over 2 m aside from one station to the next | 653 | 951 | 713 | 696 |
+| `city_lanes.py --areas`: lane stations against a track, moved onto the one beside | 85 | 381 | 97 | 98 |
+| kinks | 3,198 | 3,789 | 3,350 | 3,316 |
+| paths with no line | 1,151 | 1,358 | 1,196 | 1,186 |
+| paths over a cycle strip | 28 | 75 | 76 | 60 |
+| approaches with no way out | 149 | 149 | 149 | 149 |
+
+With `--turn-lanes` the count changes 34 times and 31 lanes are not at every station, by 22 lanes that begin before a junction; the other rows are the same within five.
 
 (Of the 45 more paths with no line 44 are between cycle strips; between car lanes there are 1,327 for 1,328, joins included. There are 1,592 cycle strips for 865, so more paths
 cross one, and a dashed one may be crossed.)
@@ -232,8 +236,9 @@ All ten turn lanes the second review named as missing are among them.
 #1508). A turn goes from the lane that is marked or placed for it, so a turn may belong only to a lane that begins along its edge. The game's
 cars change lane to pass a slow or standing car, never to reach a turn (`src/traffic.js` `_wantChange`): such a lane stays empty and its turn
 loses its cars (at 22038 the turn onto 39115). Without the switch these edges have one count all along, by the vote of their readings: the
-longer at 8 of the 22, the shorter at 14. The build counts them ("not built"), and all else is the same. On the edges read, 154 of the test's
-339 rows are right without them and 159 with them.
+longer at 8 of the 22, the shorter at 14. The build counts them ("not built"), and all else is the same. City-wide 151 of the test's
+343 rows are right without them and 156 with them. With them 14 turns on 12 edges belong only to a lane that nothing leads into (the lane
+graph has 69 such turns without them, main's 72).
 
 The junctions' own reading (#1505) could not use 43 of its 111 arms with an arrow, because the division has another count of lanes there. This
 rule was the cause at one of them. At 26 the junction's tool adds up the lanes of two edges or more that lie under one arm, at 12 nobody had
