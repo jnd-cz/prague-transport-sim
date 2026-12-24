@@ -45,10 +45,10 @@ import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './build
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
 import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW } from './worldMesh.js';
 import { addRail, railStripMaterial } from './railStrip.js';
-import { Features, VERSION as FEATURES_VERSION } from './features.js';
+import { Features, VERSION as FEATURES_VERSION, yaw } from './features.js';
 import { buildStreetDetail } from './streets.js';
-import { buildFurniture } from './furniture.js';
-import { buildShelters, buildStopFurniture } from './platforms.js';
+import { buildFurniture, placesOf } from './furniture.js';
+import { buildShelters, buildStopFurniture, shelterOf } from './platforms.js';
 import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
 import { GFX } from './gfx.js';
 import { NearBatches } from './nearbatch.js';
@@ -191,7 +191,7 @@ export class TileObjects {
     this.onWay = null; // (#1225 step 4) { key, fetch (asked to its file read), models (the furniture's first), make, total }
     this.rails = rails;
     this.near = near;
-    this.levels = null; // (?gfx=supports on a page without `near`, the city's: the supports' own two levels, eye())
+    this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
@@ -387,7 +387,9 @@ export class TileObjects {
     if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
-    const placed = ft ? await this._features(ft.header) : [];
+    // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
+    const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
+    const placed = ft ? await this._features(ft.header, !stops) : [];
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
@@ -410,7 +412,8 @@ export class TileObjects {
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));
-    if (pf) out.push(...this._platforms(pf));
+    if (pf) out.push(...this._platforms(pf, !stops));
+    if (stops) out.push(...this._stops(stops, feats, pf?.header.signs ?? [], pf?.header.shelters ?? []));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -426,15 +429,50 @@ export class TileObjects {
   // a tile's street detail (covers, inlets, hydrants: src/streets.js) and furniture (benches, bins, stands, bollards,
   // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
   // in the file and not drawn
-  async _features(header) {
+  async _features(header, furniture = true) {
     const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
     const out = [];
     // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
     // (by the near rule where the world has one: its sets keep each mesh's sphere to the instances drawn)
-    for (const g of [buildStreetDetail(data, ground, this.near), await buildFurniture(data, ground, this.near), buildShelters(data, ground)]) {
+    for (const g of [buildStreetDetail(data, ground, this.near), ...(furniture ? [await buildFurniture(data, ground, this.near), buildShelters(data, ground)] : [])]) {
       for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
+    return out;
+  }
+
+  // ?gfx=stops: the furniture and the shelters of a tile's feature records, its stops' signs and rule's shelters as the
+  // models of src/stopModels.js (`models`), each where src/furniture.js and src/platforms.js stand theirs; and the clocks.
+  // A sign keeps an empty object at its foot, the one this.signs gives for its stop.
+  _stops(models, feats, signs, shelters) {
+    const kit = new models.StopKit(), at = (x, y, z) => new THREE.Vector3(x, z, -y), of = (kind) => feats?.of(kind) || [], out = [];
+    const put = (kind, key) => { for (const [o, turn, x, y, z] of placesOf(kind, of(kind))) { const k = key(o); if (k) kit.put(k, at(x, y, z), turn); } };
+    put('bench', (o) => (o.variant === 'backless' ? 'bench:backless' : 'bench:backrest'));
+    put('waste_basket', () => 'bin');
+    put('bicycle_parking', (o) => (!o.variant || o.variant === 'stands' ? 'cycle-stand' : null));
+    put('bollard', () => 'bollard');
+    put('railing', (o) => models.railKey(o.variant));
+    // (a clock on a mast of the overhead line hangs round it, else it has its own pole)
+    for (const o of of('clock')) {
+      const mast = of('catenary_pole').find((p) => Math.hypot(p.x - o.x, p.y - o.y) < 1);
+      kit.put(mast ? 'clock' : 'clock:pole', at((mast ?? o).x, (mast ?? o).y, (mast ?? o).gz ?? o.gz), yaw(o.heading ?? 0));
+    }
+    for (const o of of('shelter')) {
+      const k = shelterOf(o);
+      if (!k.reject) kit.put(`shelter:${k.variant}`, at(o.x, o.y, o.gz ?? o.z), yaw(o.heading ?? 0), { stop: o.stop ?? o.id, name: o.name ?? '' });
+    }
+    for (const g of shelters) kit.put(`shelter:${g.model}`, at(g.x, g.y, g.z), Math.atan2(Math.cos(g.h), -Math.sin(g.h)) + Math.PI / 2, { stop: g.id, name: g.name });
+    const railings = of('railing');
+    for (const g of signs) {
+      const foot = new THREE.Object3D(), turn = Math.atan2(-Math.cos(g.h), Math.sin(g.h));
+      foot.position.copy(at(g.x, g.y, g.z)); foot.rotation.y = turn;
+      Object.assign(foot.userData, { stop: g.id, sign: true });
+      foot.dispose = () => { if (this.signs.get(g.id) === foot) this.signs.delete(g.id); };
+      this.signs.set(g.id, foot); out.push(foot);
+      kit.put(`post:${models.postKind(g, railings)}`, foot.position, turn, { stop: g.id, name: g.name, code: g.code, lines: g.lines || [], request: !!g.request });
+    }
+    out.push(...kit.meshes({ near: this.near ?? (this.levels ??= new NearBatches()) }));
+    for (const m of out) m.userData.part = 'platforms';
     return out;
   }
 
@@ -504,8 +542,8 @@ export class TileObjects {
   // tops' first (`runs`), then the kerbs' faces; a platform to the checks (tools/lint.js), as a line's own strip was.
   // And its stops' signs and rule's shelters (src/platforms.js buildStopFurniture; this.signs: a stop's id -> its sign
   // while its tile is held).
-  _platforms({ header, at, end, buf }) {
-    const things = buildStopFurniture(header);
+  _platforms({ header, at, end, buf }, furniture = true) {
+    const things = furniture ? buildStopFurniture(header) : [];
     for (const m of things) {
       m.userData.part = 'platforms';
       if (m.userData.sign) { this.signs.set(m.userData.stop, m); const free = m.dispose; m.dispose = () => { if (this.signs.get(m.userData.stop) === m) this.signs.delete(m.userData.stop); free(); }; }
