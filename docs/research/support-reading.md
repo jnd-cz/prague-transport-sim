@@ -41,7 +41,7 @@ first part to fit the build. The order is checked in your tool calls: a first pa
 
 ## One record a picture
 
-{"n": 12, "q": "clear", "why": "", "supports": [...], "loose": [...], "build": {...}, "withdrawn": [], "note": ""}
+{"n": 12, "q": "clear", "why": "", "supports": [...], "loose": [...], "nodes": [], "build": {...}, "withdrawn": [], "note": ""}
 
 `q`: `clear`; `partly` (say in `why` what is hidden and where: "shade above v 5", "crowns u 20-35 below v -4"); `unreadable` (the tracks and both sides are hidden).
 
@@ -58,6 +58,9 @@ first part to fit the build. The order is checked in your tool calls: a first pa
 - `with`: `lamp`, `signal` (traffic or tram signal boxes on it), `sign`; [] if none seen.
 
 **loose**: [u, v, u, v] the two ends, as far as you see them, of each cross wire over the tracks that runs to no support you listed at one end or both: a house's front holds it, or something you do not see. [] if none.
+
+**nodes**: [u, v, sure] of each place where a cross wire ends in the air, at a V: two other wires, that run along the street to a support before and one after,
+  hold it there, and no mast stands under it. Only where you see the wires meet; such a wire is not `loose`. [] if none, which is usual.
 
 **build**, after the first part is saved: a word for every number on the build's picture:
 - `"there"`: the photo shows it within 1 m of the mark;

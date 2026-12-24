@@ -581,6 +581,9 @@ def problems(r, build=None):
     for w in r.get("loose", ()):
         if not (isinstance(w, list) and len(w) == 4 and on_picture(w[:2]) and on_picture(w[2:])):
             out.append("loose: [u, v, u, v] of each cross wire with an end you do not see held")
+    for w in r.get("nodes", ()):
+        if not (isinstance(w, list) and len(w) == 3 and on_picture(w[:2]) and w[2] in SURE):
+            out.append(f"nodes: [u, v, sure] of each place where a cross wire ends in the air on two others; sure is one of {SURE}")
     at = [(s["id"], s["at"]) for s in r.get("supports", ()) if on_picture(s.get("at"))]
     out += [f"supports {a} and {b} stand {math.dist(p, q):.1f} m apart: one support?" for i, (a, p) in enumerate(at) for b, q in at[i + 1:] if math.dist(p, q) < 0.6]
     if build is not None:
@@ -781,11 +784,13 @@ def displaced(dx, dy, azimuth, deck):
 
 
 def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
-    """Every reading in the city's frame: {"supports", "built", "loose", "pictures"}."""
+    """Every reading in the city's frame: {"supports", "built", "loose", "nodes", "pictures"}. A node hangs in the air:
+    the photo shows it aside of its place on the ground, the way the masts lean."""
     import lane_marks
     ray, shadows = Ray(photo or lane_marks.Photo(fetch=False)), Shadows(load(os.path.join(out, "sun.json"))["poles"])
     decks = covered(ROOT, built.graph, "bridges", 12.0)
     known, readers, rows, words, loose, n = known or Known(), everyone(out), [], defaultdict(list), [], Counter()
+    nodes = []
     for p in plan["pictures"]:
         records = [(name, r[p["n"]]) for name, r in readers.items() if p["n"] in r]
         if not records:
@@ -811,6 +816,8 @@ def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
             rows.append(row)
         for w in records[0][1].get("loose", ()):
             loose.append([round(q, 2) for q in (*view.place(*w[:2]), *view.place(*w[2:]))])
+        for u, v, sure in records[0][1].get("nodes", ()):
+            nodes.append([*(round(q, 2) for q in view.place(u, v)), sure])
     rows.sort(key=lambda r: (SURE.index(r["sure"]), -r["edge"]))
     kept = together(rows)
     for r in kept:
@@ -822,7 +829,7 @@ def by_place(plan, built, out=OUT, photo=None, log=print, known=None):
                 r[name] = near[0][1][2]
     kept.sort(key=lambda r: (r["pictures"][0], r["at"]))
     log(f"{sum(v for k, v in n.items() if k != 'not read')} pictures read ({dict(n)}), {len(rows)} supports, {len(kept)} by place, {len(words)} built ones judged")
-    return {"supports": kept, "built": dict(words), "loose": loose, "pictures": dict(n)}
+    return {"supports": kept, "built": dict(words), "loose": loose, "nodes": nodes, "pictures": dict(n)}
 
 
 def squeezed(path, doc):
@@ -843,7 +850,8 @@ def gather(plan, built, build_path, out=OUT, raw=RAW, log=print):
     with open(build_path, "rb") as f:
         digest = hashlib.sha256(f.read()).hexdigest()[:12]
     doc = {"format": 1, "graph": plan["graph"], "flight": "IPR Praha's leaf-off orthophoto of 7 and 8 April 2026", "build": digest,
-           "supports": got["supports"], "built": {k: v for k, v in sorted(got["built"].items())}, "loose": got["loose"]}
+           "supports": got["supports"], "built": {k: v for k, v in sorted(got["built"].items())}, "loose": got["loose"],
+           "nodes": got["nodes"]}
     a = squeezed(os.path.join(raw, "readings.json.gz"), doc)
     files = {os.path.basename(p): load(p) for p in sorted(glob.glob(os.path.join(out, "read", "*.json")))}
     legends = {str(p["n"]): load(q) for p in plan["pictures"] if os.path.exists(q := os.path.join(out, f"{p['n']:04d}.json"))}

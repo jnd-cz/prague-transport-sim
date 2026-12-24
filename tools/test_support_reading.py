@@ -89,7 +89,8 @@ class Rules(unittest.TestCase):
         bad = {"why": record(q="partly"), "unreadable": record(q="unreadable", why="crowns", supports=[mast(1, 5, 4)]),
                "`to`": record(supports=[mast(1, 5, 4, to=[5, 0])]), "`low`": record(supports=[mast(1, 5, 4, by=["wire"])]),
                "id of its own": record(supports=[mast(1, 5, 4), mast(1, 25, 4)]), "one support?": record(supports=[mast(1, 5, 4), mast(2, 5.2, 4)]),
-               "[u, v] on the picture": record(supports=[mast(1, 60, 4)]), "loose": record(loose=[[1, 2, 3]])}
+               "[u, v] on the picture": record(supports=[mast(1, 60, 4)]), "loose": record(loose=[[1, 2, 3]]),
+               "nodes": record(nodes=[[20, 4, "sure"]])}
         for says, r in bad.items():
             self.assertTrue(any(says in x for x in S.problems(r)), says)
 
