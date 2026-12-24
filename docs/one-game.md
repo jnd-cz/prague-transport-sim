@@ -294,7 +294,7 @@ What replaces it on the city:
 | `world.js`, `structures.js`, `catenary.js`, `wire.js`, `pedestrianCrossings.js`, most of `terrain.js`, `streets.js`, `groundDraw.js` | the tiles: `groundFile.js`, `tileObjects.js`, `tileOverhead.js` |
 | `lineFiles.js`, `cityLists.js`, `route.js`, `routeFile.js`'s line half | `trackGraph.js`, `graphRoute.js`, `cityRuns.js` |
 | `debugOverlay.js` | `cityOverlay.js` (less E1) |
-| `between.js`, `nearbatch.js`, `compileAhead.js`, `streetbot.js` | **nothing yet**: D5, D2, D3, #1308. Use them there before deleting them |
+| `between.js`, `nearbatch.js`, `streetbot.js` | **nothing yet**: D5, D2, D3, #1308. Use them there before deleting them |
 
 Whole functions that only the line game needs, which the tool keeps because shared code names them (460 lines, in none of the
 numbers above):

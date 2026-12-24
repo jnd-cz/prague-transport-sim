@@ -73,6 +73,7 @@ import { speedFacts, FROG } from './speedRules.js';
 import { checkLimits } from './edgeLimits.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
+import { compileAhead } from './compileAhead.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
@@ -383,7 +384,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   menu = initCityMenu({ load, audio, graph, lines, attribution, renderer, start: (url) => begin(url), kept: keptRec, resume, perfTest: () => S.perfTest.start() });
   S.menu = menu; // (its automatic render scale, stepped by the rides' driving frames, #1313)
   // (for the page's tests and the console: the ride now, a ride begun as the menu begins one, the draws so far)
-  window.cityPage = { get ride() { return cur; }, begin, resume, kept: keptRec, keep, menu, get draws() { return S.draws; } };
+  window.cityPage = { get ride() { return cur; }, begin, resume, kept: keptRec, keep, menu, get draws() { return S.draws; }, get compiled() { return S.compiledAhead; } };
   // the ride the address asks for, else the menu over the place the last ride left (its tiles likely still in the
   // browser's cache from then, the user, 2026-12-11; no timetable's trams: the menu opens sooner), else over the free
   // ride's kept start stop, else over a quiet one (QUIET)
@@ -1084,6 +1085,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // tiles' window loaded what lies round the origin first)
   view.orbit.drag = 0.5;
   poseCamera(camera, view, { model, s: ride.s, tram, route: ride, profile: ride, dt: 0, t: 0 });
+  // (every program of the world compiled behind the loading screen, the hidden and the unseen objects' and the mirror's
+  // too: each compiled in the frame its material first showed in, 11 to 41 ms of it at half this processor's rate, #908)
+  const compiled = performance.now();
+  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target]);
+  S.compiledAhead = { ms: Math.round(performance.now() - compiled), programs: renderer.info.programs.length };
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
     run: run ? { trip: tripId, date: dayCtx.day.date, dep: run.trips[0].dep, stop: { id: line.stops[first][0], call: line.stops[first][5], dep: line.stops[first][3] }, endAt: run.endAt, group: run.run?.group ?? null, number: run.run?.number ?? null, trips: run.trips.map((x) => x.id), byStops: run.trips.filter((x) => x.byStops).map((x) => [x.id, x.byStops]), length: run.rec.length, why: run.why } : null,
     from: platform ? { id: platform.id, name: platform.name, code: platform.code } : null, to: toName, way: guide ? (guide.way ? { length: guide.way.length, switches: guide.way.switches } : { why: guide.why }) : null };
