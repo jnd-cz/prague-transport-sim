@@ -169,6 +169,7 @@ export class CityTrams {
     this._w0 = place(); this._w1 = place(); this._w2 = place();
     // (_drive's check of each other near tram: one callback kept, no pairs made)
     this._look = { n: null, A: null, s0: 0, look: 0, key: '' };
+    this._first = [{ s: 0, car: null }]; // (_drive's car before a signal, as CityJunctions.queue reads it)
     this._others = (m, u) => {
       const L = this._look, n = L.n;
       if (m !== n) this._ahead(L.A, n.R, L.s0, L.look, this._wayD, m.R, m.place.s, m.place.length, this._key(u) < L.key, u, m.pts, m.v, n.v);
@@ -292,7 +293,12 @@ export class CityTrams {
     const car = this.cars?.(n.R, s0, look);
     if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
     // (a car before its signal at a light of the same junction: that light is served first, as for ours, #733)
-    if (car?.kind === 'car' && head) J.queue(head, s0, [{ s: car.s, car: car.who }]);
+    if (car?.kind === 'car' && head) {
+      const q = this._first[0];
+      q.s = car.s; q.car = car.who;
+      J.queue(head, s0, this._first);
+      q.car = null;
+    }
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
