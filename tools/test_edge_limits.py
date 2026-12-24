@@ -16,6 +16,7 @@ in tools/edge_limits_ref.js), a metre each:
 - the boards (src/speedSigns.js planSigns until #1056) against the build's read along the route: paired by kind and
   speed within 5 m (the page put a posted speed's board on its own 5 m samples, the build where OSM's speed changes),
   none of the build's alone, at most BOARDS of the page's;
+- the plates only a photo shows (data/truth.json `trackSigns`, #1521) are left out: the page's rules knew none;
 - each metre that differs is put down to its cause: the line's radius or cant not the city's within the metre's
   reach (`input`), a posted speed changing within 5 m (the page read them every 5 m: `posted`), a stretch's end
   within 1.5 m (the route's metres against the edge's: `end`), else `other`: none in `fine`, at most OTHER metres a
@@ -130,6 +131,44 @@ class Rules(unittest.TestCase):
         self.assertEqual([x["leg"] for x in EL.speed_switches(G, place, faced, FACTS)], [2])
 
 
+class Photographed(unittest.TestCase):
+    """The plates only a photo shows (data/truth.json `trackSigns`, tools/sign_facts.py, #1521)."""
+    def setUp(self):
+        # a trunk 0, a leg straight on (1) and one turning off (2); track 3 beside them
+        self.G = graph([[(-60, 0), (0, 0)], [(0, 0), (40, 0)], [(0, 0)] + [(t, 0.012 * t * t) for t in range(2, 41, 2)], [(-60, -20), (40, -20)]],
+                       passes=[[0, 1, 1, 0], [0, 1, 2, 0]])
+        self.faced = {}
+        EL.trackwork(self.G, FACTS, self.faced)
+
+    def seen(self, *facts):
+        return EL.photographed(self.G, facts, FACTS, self.faced)
+
+    def test_a_plate_limits_its_length_from_its_place_the_way_it_is_read(self):
+        posted, fine, boards = self.seen(({"id": "a", "kind": "restriction", "v": 10, "length": 30}, 3, 50.0, 1),
+                                         ({"id": "b", "kind": "point", "v": 30}, 3, 50.0, -1))
+        self.assertEqual(posted, [(3, 0, 50.0, 80.0, 10), (3, 1, 50.0 - EL.POINT_LONG, 50.0, 30)])
+        self.assertEqual(fine, [])
+        self.assertEqual([(b["kind"], b["v"], b["at"], b["dir"], b["fact"]) for b in boards], [("restriction", 10, [3, 50.0], 1, "a"), ("point", 30, [3, 50.0], -1, "b")])
+
+    def test_a_board_is_read_by_every_route_that_comes_onto_its_edge(self):
+        _, _, (b,) = self.seen(({"id": "a", "kind": "smallRadius", "v": 15, "length": 9, "arrow": "right"}, 1, 5.0, 1))
+        self.assertEqual((b["from"], b["curve"]), ([-1, 1], "right"))
+        self.assertNotIn("arrow", b)
+
+    def test_a_v_plate_slows_the_diverging_leg_of_the_next_switch_alone(self):
+        posted, fine, _ = self.seen(({"id": "v", "kind": "switchV", "v": 10}, 0, 40.0, 1))
+        e, d, a, b = self.faced[(1, 4)]
+        self.assertEqual((posted, fine), ([], [(e, d, a, b, 10)]))
+        self.assertEqual(e, 2)
+        with self.assertRaises(SystemExit):
+            self.seen(({"id": "v", "kind": "switchV", "v": 10}, 0, 40.0, -1))   # (no switch that way)
+
+    def test_a_photographed_plate_takes_the_place_of_the_rules_own(self):
+        rule = [{"kind": "smallRadius", "at": [3, 40.0], "dir": 1}, {"kind": "smallRadius", "at": [3, 40.0], "dir": -1}, {"kind": "end", "at": [3, 41.0], "dir": 1}]
+        out = EL.with_photographed(rule, [{"kind": "smallRadius", "at": [3, 60.0], "dir": 1, "fact": "x"}])
+        self.assertEqual([(b["kind"], b["dir"], b.get("fact")) for b in out], [("smallRadius", -1, None), ("end", 1, None), ("smallRadius", 1, "x")])
+
+
 class Signs(unittest.TestCase):
     """The boards' rule (src/speedSigns.js planSigns until #1056: its cases from tools/test_speed_signs.py)."""
 
@@ -216,7 +255,13 @@ RUN = """async ([line, cityCurv, cityCant]) => {
   city.speedInfo = info;
   const cbase = OLD.LIMITS.limits(city, [], facts.past);
   const { limitsAlong, signsAlong } = await import('/src/edgeLimits.js');
-  const LIM = window.__limits ||= await (await fetch('/data/city.limits.json')).json();
+  const LIM = window.__limits ||= await (await fetch('/data/city.limits.json')).json().then((f) => {
+    // (without the plates only a photo shows, #1521: the page's old rules knew none)
+    const seen = f.photographed || { base: [], fine: [] }, out = (lst, some) => { for (const [e, d, a, b, v] of some) { const L = lst[e][d], i = L.findIndex((x) => x[0] === a && x[1] === b && x[2] === v); if (i >= 0) L.splice(i, 1); } };
+    out(f.base, seen.base); out(f.gentle, seen.base); out(f.fine, seen.fine);
+    f.signs = f.signs.filter((r) => !r.fact);
+    return f;
+  });
   const js = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6 }), jsGentle = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6, gentle: true });
   // the boards: the page's plan as src/game.js _initSigns made it until #1056, and the build's read along the route
   const SF = (await import('/src/speedSigns.js')).signFacts(truth), S = OLD.SIGNS, H = data.heights;

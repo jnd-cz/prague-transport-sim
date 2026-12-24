@@ -24,7 +24,8 @@ each vehicle's `assets/<id>/vehicle.json` repeats its licence, authors and credi
 Generated in code, part of the AGPL-3.0 code: the built-in tram (`src/t3simple.js`: its shapes measured
 on a general-arrangement drawing and a colour elevation of the T3, which are not copied into the repository,
 #427), cars, people, signals, signs and street furniture (`src/models.js`), textures drawn on canvas
-(the tram's livery, plates, facades, signs), and all sound
+(the tram's livery, plates, facades, signs), the driver's signs' atlas `assets/signs/` (drawn by `tools/sign_atlas.py` from
+shapes in the code: no font, picture or photo is read, #1521), and all sound
 (built-in Web Audio synthesis, `src/audio.js`; the optional sample pack above uses the same licence). Models made for the project by agents are AGPL-3.0 as well
 ([decision](docs/decisions/2026-10-29-tests-and-licences.md)), each with an entry here.
 

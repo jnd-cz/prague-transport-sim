@@ -13,7 +13,14 @@ Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the sw
 - the signs hang from the overhead line's spans (the user, 2026-12-14): of the boards at least HUNG_MIN of the records
   find a span (236 of 289 on 2026-12-14: the rest have only an arm from the left, or a span on the side of the board
   that would mislead, or none near), and so do R07's plate and call.
-`--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed).
+With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same place with the radio and F8:
+- the plates take over every board, contact or radio sign and number plate (none drawn one by one), every face is in the
+  atlas, and all of them take two draw calls at most;
+- the records are the files': the boards, and of data/city.plates.json (skipped where the build has none) the section
+  insulators', the photographed and, with the radio, the receivers' signs; F8 marks those a rule or a photo put there;
+- R07's plate hangs ahead on the right as without the switch, and fewer draw calls are made in a frame.
+`--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed), and
+at PLATES without and with the switch, with the draw calls of a frame.
 """
 import argparse
 import faulthandler
@@ -35,6 +42,30 @@ NEAR, AWAY = 300, 360          # (src/cityTrackSigns.js)
 HUNG_MIN = 0.8                  # of the boards that hang from a span
 R07 = (296, 122.0, -1)          # edge, m, the way: 15 m before R07's plate
 SHOTS = {"r07-plate": R07, "board-restriction": (12, 1613.0, -1), "board-warning": (320, 1071.0, 1), "board-higher": (8, 2134.0, 1)}
+# before the point restriction at Štvanice; the insulator over Krejcárek; the way out of the Královka loop
+PLATES = {"stvanice": (1413, 474.0, 1), "krejcarek": (1716, 592.0, 1), "kralovka": (308, 30.0, 1)}
+# the draw calls of a frame, whoever makes them
+COUNT_CALLS = """(() => {
+  const P = WebGL2RenderingContext.prototype;
+  window.__calls = 0;
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+    const f = P[k];
+    P[k] = function (...a) { window.__calls++; return f.apply(this, a); };
+  }
+})()"""
+# the middle of 30 frames' draw calls (some also draw a mirror)
+FRAME_CALLS = """() => new Promise((done) => {
+  const n = [];
+  let had = window.__calls;
+  const step = () => { n.push(window.__calls - had); had = window.__calls; if (n.length < 40) requestAnimationFrame(step); else done(n.slice(10).sort((a, b) => a - b)[15]); };
+  requestAnimationFrame(step);
+})"""
+SIGNS = r"""() => {
+  const A = window.ride, T = A.trackSigns, P = T.plates, q = A.ride.at(A.ride.s), h = A.ride.heading(A.ride.s, 3);
+  const alone = [...T.drawn.values()].map((o) => o.userData.trackSign).filter((k) => ['board', 'contact', 'radio', 'plate'].includes(k));
+  const r07 = P.recs.find((r) => r.key === 'speedSwitch:R07' && P.on.has(r)), dx = r07 ? r07.slot.x - q[0] : 0, dy = r07 ? r07.slot.y - q[1] : 0;
+  return { ...P.counts(), alone, r07: r07 && { ahead: +(dx * h[0] + dy * h[1]).toFixed(1), right: +(dx * h[1] - dy * h[0]).toFixed(1), hung: r07.slot.hung } };
+}"""
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -76,12 +107,22 @@ def records():
     return boards, sum(1 for r in sw if r.get("contact")), sum(1 for r in sw if r.get("speed"))
 
 
-def open_at(page, base, at, radio=0):
+def placed():
+    """{rule: n} of data/city.plates.json, or None where the build has none."""
+    path = os.path.join(ROOT, "data", "city.plates.json")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return {k: sum(v.values()) for k, v in json.load(f)["counts"].items()}
+
+
+def open_at(page, base, at, radio=0, gfx=""):
     e, m, d = at
-    page.goto(f"{base}/?line=city&radio={radio}&trams=0&place={e},{m}&dir={d}", timeout=300000)
+    page.goto(f"{base}/?line=city&radio={radio}&trams=0&place={e},{m}&dir={d}" + (f"&gfx={gfx}" if gfx else ""), timeout=300000)
     page.wait_for_function("() => window.ride && window.ride.trackSigns", timeout=300000)
     # (the signs are looked for twice a second of the page's own steps; the frames run)
-    page.wait_for_function("() => Object.keys(window.ride.trackSigns.counts().drawn).length > 0", timeout=120000)
+    page.wait_for_function("() => { const T = window.ride.trackSigns; return T.plates ? T.plates.counts().calls > 0 : %s && Object.keys(T.counts().drawn).length > 0; }"
+                           % ("false" if "signs" in gfx else "true"), timeout=120000)
     page.wait_for_timeout(1500)
 
 
@@ -108,6 +149,7 @@ def main():
             page = browser.new_page(viewport={"width": 1280, "height": 720})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.add_init_script(COUNT_CALLS)
             open_at(page, base, R07)
             r = out["contacts"] = page.evaluate(STATE)
             page.keyboard.press("F8")
@@ -115,11 +157,25 @@ def main():
             out["f8"] = page.evaluate("() => window.ride.trackSigns.counts()")
             open_at(page, base, R07, radio=1)
             out["radio"] = page.evaluate(STATE)
+            out["callsWithout"] = page.evaluate(FRAME_CALLS)
+            open_at(page, base, R07, radio=1, gfx="signs")
+            out["callsWith"] = page.evaluate(FRAME_CALLS)
+            page.keyboard.press("F8")
+            page.wait_for_timeout(1500)
+            out["signs"] = page.evaluate(SIGNS)
+            open_at(page, base, R07, gfx="signs")
+            out["signsContacts"] = page.evaluate(SIGNS)
             if args.shots:
                 os.makedirs(args.shots, exist_ok=True)
                 for name, at in SHOTS.items():
                     open_at(page, base, at)
                     page.screenshot(path=os.path.join(args.shots, f"{name}.png"))
+                for name, at in PLATES.items():
+                    for gfx in ("", "signs"):
+                        open_at(page, base, at, radio=1, gfx=gfx)
+                        page.wait_for_timeout(8000)    # (the tiles round the place)
+                        page.screenshot(path=os.path.join(args.shots, f"plates-{name}-{gfx or 'before'}.png"))
+                        out[f"{name} {gfx or 'before'}"] = page.evaluate(FRAME_CALLS)
             browser.close()
             check(not errors, f"page errors: {errors[:3]}")
     finally:
@@ -139,6 +195,23 @@ def main():
     check(r["diagnostic"] > 0 and not r["diagShown"] and f8["diagShown"], f"the diagnostic boards: {r['diagnostic']}, shown {r['diagShown']}, after F8 {f8['diagShown']}")
     radios = rr["records"].get("radio", 0)
     check(rr["records"].get("marker", 0) == 0 and radios >= contacts, f"with the radio: {radios} radio signs, {rr['records'].get('marker', 0)} markers (switches with a contact: {contacts})")
+    sg, sc, files = out["signs"], out["signsContacts"], placed()
+    check(not sg["alone"] and not sc["alone"], f"with the plates no sign is drawn one by one: {sg['alone'][:5]} {sc['alone'][:5]}")
+    check(not sg["missing"] and not sc["missing"], f"every face is in the atlas: {sg['missing']} {sc['missing']}")
+    check(0 < sg["calls"] <= 2 and 0 < sc["calls"] <= 2, f"the plates' draw calls: {sg['calls']}, {sc['calls']}")
+    check(out["callsWith"] < out["callsWithout"], f"a frame's draw calls: {out['callsWithout']} without the switch, {out['callsWith']} with it")
+    for name, x in (("radio", sg), ("contacts", sc)):
+        n, e = x["records"], x["r07"]
+        check(e is not None and e["hung"] and e["ahead"] > 0 and 0.5 < e["right"] < 4, f"R07's plate with the switch ({name}): {e}")
+        check(n.get("plate") == speed, f"the number plates ({name}): {n}")
+        if files:
+            check(n.get("board", 0) + n.get("photo", 0) == boards + files["photo"] and n.get("insulator") == files["insulator"], f"the boards and the placed signs ({name}): {n}, the files {boards} and {files}")
+    check(sc["records"].get("contact") == contacts and "receiver" not in sc["records"], f"the contact signs without the radio: {sc['records']}")
+    if files:
+        check(sg["records"].get("receiver") == files["receiver"] and "radio" not in sg["records"], f"the receivers with the radio: {sg['records']}, the file {files}")
+        check(sg["marks"] > 0, f"F8's marks: {sg['marks']}")
+    else:
+        print("(data/city.plates.json not built: the insulators and receivers not checked; python -P -E tools/track_plates.py)")
     for f in fails:
         print("FAIL", f)
     print("the city's track signs:", "OK" if not fails else f"{len(fails)} failed")
