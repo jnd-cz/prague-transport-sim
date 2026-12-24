@@ -64,6 +64,30 @@ def marks_of(arrow):
     return {"left", "through", "right"} if arrow == "all" else set() if arrow in ("none", "?", "") else set(arrow.split("+"))
 
 
+def by_set(n):
+    """{what: how many} of a count of (what, the set the junction was read in), and under `by set` each set's own."""
+    out, each = Counter(), defaultdict(dict)
+    for (what, s), k in n.items():
+        if k:
+            out[what] += k
+            if s:
+                each[s][what] = k
+    return {**out, **({"by set": dict(each)} if each else {})}
+
+
+def with_counts(n, more):
+    """Two counts of `by_set` with nothing in common, as one."""
+    sets = {s: {**n.get("by set", {}).get(s, {}), **more.get("by set", {}).get(s, {})} for s in {**n.get("by set", {}), **more.get("by set", {})}}
+    return {k: v for k, v in {**n, **more, "by set": sets}.items() if k != "by set" or v}
+
+
+def read_beyond(reading, recs, ids):
+    """The junctions (their ids of `recs`, `junction_areas.areas`' records) that `reading` has beyond the tram's set, found by the OSM
+    node (`ids`: the road nodes') they were read by; None where it has none."""
+    nodes = {j["node"] for j in (reading or {}).get("junctions", ()) if j.get("set", "tram") != "tram"}
+    return {r["id"] for r in recs if any(ids[k] in nodes for k in r["nodes"])} if nodes and ids else None
+
+
 def edge_lines(P, ids):
     """(the ids with a line, their lines, their tree)."""
     ids = sorted(e for e in ids if e in P)
@@ -141,26 +165,25 @@ def read_closed(doc, P, into, out_of):
     for j in doc["junctions"]:
         said = [v for v in j.get("never", ()) if v[2] in CLOSED_BY]
         lasting = [v for v in said if not j["arms"][v[0]].get("works")]
-        n["ways closed to the reader under road works or temporary marking, not taken"] += len(said) - len(lasting)
+        n["ways closed to the reader under road works or temporary marking, not taken", j.get("set")] += len(said) - len(lasting)
         said = lasting
-        n["ways one-way to the reader, left to OSM"] += sum(v[2] == "one-way" for v in j.get("never", ()))
-        if any(v[2] == "line" for v in j.get("never", ())):
-            n["ways a solid line closes to the reader, not acted on"] += sum(v[2] == "line" for v in j["never"])
+        n["ways one-way to the reader, left to OSM", j.get("set")] += sum(v[2] == "one-way" for v in j.get("never", ()))
+        n["ways a solid line closes to the reader, not acted on", j.get("set")] += sum(v[2] == "line" for v in j.get("never", ()))
         borne = [v for v in said if v[2] != "arrow" or arrows_close(j, *v[:2])]
-        n["ways an arrow closes to the reader, not borne out by the arrows read"] += len(said) - len(borne)
+        n["ways an arrow closes to the reader, not borne out by the arrows read", j.get("set")] += len(said) - len(borne)
         said = borne
         if not said:
             continue
         at = {a: under(f, streets) for a, f in j["frames"].items()}
         of = Counter(e for got in at.values() for e in {e for _, e, _ in got})
         for a, b, _ in said:
-            n["ways read as closed"] += 1
+            n["ways read as closed", j.get("set")] += 1
             ins = [(e, d) for _, e, d in at.get(a, ()) if of[e] == 1 and (e, d) in into]
             outs = [(e, -d) for _, e, d in at.get(b, ()) if of[e] == 1 and (e, -d) in out_of]
             if not ins or not outs:
-                n["of them between streets not found, or under two arms"] += 1
+                n["of them between streets not found, or under two arms", j.get("set")] += 1
             out.update({(x, y): j["id"] for x in ins for y in outs})
-    return out, {k: v for k, v in n.items() if v}
+    return out, by_set(n)
 
 
 def tracks_at(doc, T):
@@ -213,7 +236,7 @@ def with_one_way(mine, w, side, tracks):
 
 
 def read_mouths(doc, P, ways=None):
-    """{(edge, direction in): {"id", "arm", "q", "at", "lanes", "guessed", "against"}} for the street division (#556, #1505): the lanes read across a
+    """{(edge, direction in): {"id", "set", "arm", "q", "at", "lanes", "guessed", "against"}} for the street division (#556, #1505): the lanes read across a
     street's last metres before its junction, only where one edge alone lies under the arm's ruler and under no other
     arm's, or a street's two carriageways, one driven in and one out (each has its own way's lanes). direction: 1 where the edge's line runs into the junction. at: the ruler's 0, SET_BACK m outside the junction's
     mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
@@ -222,12 +245,13 @@ def read_mouths(doc, P, ways=None):
     network's tracks run in is `rails` whatever was read. A car lane that is the street's only one goes `both` ways where `ways` has
     both: a picture shows which way the cars in it stood, not whether others come against them (as in the division, #1497). On a street
     one-way by `ways` the lanes read against it are left out (`with_one_way`), `against` of them. An arm read under road works or temporary
-    marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay.
+    marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay. set: which of the sets of
+    `city_lanes.junctions_read` the junction is of. Of two junctions that read one end (a short street between them), the one it ends nearest.
     P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
     asked = ways is not None
     ways = {(e, d) for e in P for d in (1, -1)} if ways is None else set(ways)
-    streets, out = edge_lines(P, {e for e, _ in ways}), {}
+    streets, out, held = edge_lines(P, {e for e, _ in ways}), {}, {}
     for j in doc["junctions"]:
         at = {}
         for a, f in j["frames"].items():
@@ -256,15 +280,18 @@ def read_mouths(doc, P, ways=None):
                 if asked and w == {"in", "out"} and sum(x[0] in DRIVEN for x in mine) == 1:
                     mine = [[x[0], "both", *x[2:]] if x[0] in DRIVEN else x for x in mine]
                 seen = [x for x in mine if x[4] != "guess"]
-                if any(x[0] in DRIVEN for x in seen):
-                    out[v[1:]] = {"id": j["id"], "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
+                end = np.asarray(P[v[1]][-1 if v[2] > 0 else 0], float)
+                far = float(np.hypot(*(end - o)))
+                if any(x[0] in DRIVEN for x in seen) and far < held.get(v[1:], math.inf):
+                    held[v[1:]] = far
+                    out[v[1:]] = {"id": j["id"], "set": j.get("set"), "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
                                   "lanes": seen, "guessed": len(mine) - len(seen), "against": against}
     return out
 
 
 def read_marks(doc, P, into, reach=8.0):
     """{(edge, direction): (per lane, from the driver's left, its marks, the junction's id)} of the approaches whose arrows
-    were read (`doc`: raw/junction-reading/readings.json.gz), and the counts. An arm is found again by its place and not by
+    were read (`doc`: `city_lanes.junctions_read`), and the counts (`by_set`). An arm is found again by its place and not by
     its number: the edges whose line crosses its ruler within its span and its way in, `reach` m nearer or farther where
     they end short of it. Taken only where the arm's lanes were read as many as the division has there, and an arrow was
     seen on one at least."""
@@ -277,9 +304,9 @@ def read_marks(doc, P, into, reach=8.0):
             lanes = [s for s in a.get("strips", ()) if s[0] in DRIVEN and s[1] in ("in", "both")]
             if not lanes or not any(marks_of(s[5]) for s in lanes):
                 continue
-            n["arms with an arrow read"] += 1
+            n["arms with an arrow read", j.get("set")] += 1
             if a.get("works"):
-                n["of them under road works or temporary marking, not taken"] += 1
+                n["of them under road works or temporary marking, not taken", j.get("set")] += 1
                 continue
             got = at_the_line([v for v in under(f, streets, reach) if v[1:] in into], f, streets)
             # (streets side by side: their lanes in their order, or each lane read to the street whose line it lies nearest)
@@ -293,15 +320,15 @@ def read_marks(doc, P, into, reach=8.0):
                     share.setdefault(min((abs(side - (s[2] + s[3]) / 2), e, d) for side, e, d in got)[1:], []).append(s)
                 share = {k: v for k, v in share.items() if len(v) == len(into[k])}
             if not share:
-                n["of them another count of lanes than the division's" if got else "of them on no approach of the division"] += 1
+                n["of them another count of lanes than the division's" if got else "of them on no approach of the division", j.get("set")] += 1
                 continue
-            n["of them taken"] += 1
+            n["of them taken", j.get("set")] += 1
             for side, e, d in got:
                 # (a street under two arms' rulers: the arm it lies nearer the middle of)
                 if (e, d) in share and abs(side) < held.get((e, d), math.inf):
                     held[(e, d)] = abs(side)
                     out[(e, d)] = ([marks_of(s[5]) for s in share[(e, d)]], j["id"])
-    return out, dict(n)
+    return out, by_set(n)
 
 
 def hull(rec, xy):
@@ -483,9 +510,9 @@ def covers(surface, q):
     return have[at] == key if len(have) else np.zeros(len(q), bool)
 
 
-def tally(faults, seen, junction_of, lines_of, places=40):
+def tally(faults, seen, junction_of, lines_of, places=40, beyond=None):
     """The counts of `check`: all, those on the tram network, per line, and the tram network's places. junction_of: {path:
-    junction}; lines_of: {junction: its lines}."""
+    junction}; lines_of: {junction: its lines}; beyond: the junctions read beyond the network (`read_beyond`), a row of their own."""
     def row(paths):
         n = Counter(k for c in paths for k in faults.get(c, ()))
         return {"paths": len(paths), "with an obstacle's fault": sum(bool(set(faults.get(c, ())) & set(OBSTACLES)) for c in paths),
@@ -500,6 +527,7 @@ def tally(faults, seen, junction_of, lines_of, places=40):
         for k, (x, y) in faults.get(c, {}).items():
             spots[k].append([c, x, y])
     return {"all junctions": row(seen), "junctions on the tram network": row(tram),
+            **({"junctions read beyond it": row([c for c in seen if junction_of.get(c) in beyond])} if beyond is not None else {}),
             "per line": {x: row(v) for x, v in sorted(per.items(), key=lambda t: (len(t[0]), t[0]))},
             "places on the tram network, the first of each": {k: v[:places] for k, v in sorted(spots.items())}}
 

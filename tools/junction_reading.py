@@ -321,7 +321,7 @@ def faults(city, log=print):
             junction[k] = j
     tree = shapely.STRtree(np.asarray([shapely.LineString(p) for p in city.tracks.values()], dtype=object))
     got, seen = jp.check(lines, carriageway.Surface(), tree, jp.outlines(city.load("city.platforms.json")), skip)
-    n = jp.tally(got, seen, junction, {r["id"]: ln for r, (_, _, ln) in zip(recs, near)})
+    n = jp.tally(got, seen, junction, {r["id"]: ln for r, (_, _, ln) in zip(recs, near)}, beyond=jp.read_beyond(cl.junctions_read(), recs, city.R["nodes"].get("id")))
     log(json.dumps({k: v for k, v in n.items() if not k.startswith("places")}, ensure_ascii=False))
     return n, got
 
