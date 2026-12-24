@@ -465,6 +465,11 @@ class AsRead(unittest.TestCase):
         self.assertIsInstance(C.as_read([("drive", 1, 0.0, 3.2, "kerb")], 0.0, 1.9, 1), str)     # (no room for it in the share)
         self.assertIsInstance(C.as_read([("tram", 0, 0.0, 7.0, "kerb")], 0.0, 7.0, 1), str)
         self.assertEqual(C.as_read([("drive", 1, 0.0, 3.0, "kerb")], 0.0, 3.0, 0)["fit"], {0: 1})   # (one lane both ways)
+        narrow = [("drive", 0, -2.0, 2.4, "guess")]     # (Harantova off Karmelitska: read between the walls, its mouth 8.5 m wide)
+        self.assertIsInstance(C.as_read(narrow, -3.1, 5.4, 0, past=True), str)
+        self.assertEqual(C.as_read(narrow, -3.1, 5.4, 0)["fit"], {0: 1})               # (beside a row the reader saw that street)
+        self.assertEqual(C.as_read(narrow, -2.5, 3.0, 0, past=True)["fit"], {0: 1})    # (no wider there: the same street)
+        self.assertEqual(C.as_read(narrow, -3.1, 5.4, 1, past=True)["fit"], {1: 1})
 
     def test_a_lane_no_street_has_is_refused(self):
         one = lambda *lanes: C.as_read([("drive", 1, a, b, "paint") for a, b in lanes], lanes[0][0], lanes[-1][1], 1)   # noqa: E731

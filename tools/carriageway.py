@@ -921,7 +921,7 @@ class Read:
     def at(self, x, y, nx, ny, lo, hi):
         """The strips read across the share [lo, hi] at the station (x, y), nx, ny its right: [(kind, direction along
         the edge, from, to, basis)] of the picture whose line lies nearest and shows the share, and the part of that road in
-        deep shade; None where none does."""
+        deep shade, and whether the station lies past the picture's rows; None where none does."""
         tx, ty, here, best = -ny, nx, shapely.Point(x, y), None
         for i in self.tree.query(here, predicate="dwithin", distance=READ_HALF).tolist():
             line = self.lines[i]
@@ -946,7 +946,8 @@ class Read:
         if got is None:
             return None
         out = [(s[0], s[1] * sign, *sorted((sign * (s[2] - off), sign * (s[3] - off))), s[4]) for s in got[0]]
-        return sorted(out, key=lambda s: s[2]), got[1]
+        at = [r[0] for r in self.pics[i]["rows"]]
+        return sorted(out, key=lambda s: s[2]), got[1], not min(at) <= m <= max(at)
 
 
 def between(rows, m):
@@ -965,14 +966,15 @@ def between(rows, m):
     return [[p[0], p[1], p[2] + f * (q[2] - p[2]), p[3] + f * (q[3] - p[3]), p[4]] for p, q in zip(a[1], b[1])], dark
 
 
-def as_read(strips, lo, hi, oneway, tracks=(), lanes=0, dark=0.0):
+def as_read(strips, lo, hi, oneway, tracks=(), lanes=0, dark=0.0, past=False):
     """One station's division as read: what `divide` returns, of the strips read across its share [lo, hi]; or the
     words for why the reading does not hold there. A track no `tram` strip was read at (`tracks`: cars or buses drive on it)
     has its space under the lanes, as `divide` gives it. The survey's kerb goes before a read one (READ_KERB) and OSM's
     oneway before a read direction: on a one-way street a lane read the other way is the tram's where a track of it lies in
     the lane (cars drive on the track of their own way alone), else a second lane along where OSM counts as many (`lanes`),
     else the reading does not hold. But the two halves of a road no line parts, which a reader is told to see as one lane each way
-    (an edge by `guess`), are one lane where OSM has it one-way with no more than one. `trust`: what the station's reading weighs (HALF_TRUST)."""
+    (an edge by `guess`), are one lane where OSM has it one-way with no more than one. One lane for both ways does not hold `past`
+    the picture's rows where the surveyed street is a lane wider: its mouth has widened there. `trust`: what the station's reading weighs (HALF_TRUST)."""
     own = [s for s in strips if min(s[3], hi) - max(s[2], lo) > 0.5 * (s[3] - s[2])]
     if not any(s[0] in DRIVEN for s in own):
         return "no lane read on the share"
@@ -1008,6 +1010,8 @@ def as_read(strips, lo, hi, oneway, tracks=(), lanes=0, dark=0.0):
     if oneway:
         turn = lambda d: oneway   # noqa: E731
     elif n == 1:
+        if past and hi - lo - sum(s[3] - s[2] for s in rows) > MIN_LANE:
+            return "one lane for both ways, read where the street is a lane narrower"
         turn = lambda d: 0        # noqa: E731
     elif not {1, -1} <= ways:
         return "one way read on a two-way road"
@@ -2032,7 +2036,7 @@ def build(inp, box=None, log=print, turn_lanes=False):
             k, a = ks[q], args[q]
             seen = inp["read"].at(*(float(st[c][k]) for c in ("x", "y", "nx", "ny")), a["lo"], a["hi"])
             beside[q] = seen
-            new = as_read(seen[0], a["lo"], a["hi"], ow, a["tracks"], max(lanes), seen[1]) if seen else "no picture"
+            new = as_read(seen[0], a["lo"], a["hi"], ow, a["tracks"], max(lanes), *seen[1:]) if seen else "no picture"
             if isinstance(new, str):
                 heur["not divided as read: " + new] += 1
                 continue
