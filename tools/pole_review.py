@@ -74,7 +74,9 @@ NOTE = ("The overhead line's supports the maintainer placed on the orthophoto wh
         "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole "
         "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a "
         "bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py "
-        "prints which and how far; #1234); farther only on an answer (`supportGates` `placed`).")
+        "prints which and how far; #1234); farther only on an answer (`supportGates` `placed`)."
+        " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer."
+        " `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto.")
 
 
 def archive_points(raw, frame, kods):

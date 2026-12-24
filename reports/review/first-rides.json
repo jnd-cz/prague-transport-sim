@@ -1,0 +1,6617 @@
+{
+ "schema": 1,
+ "issue": 1487,
+ "line": "city",
+ "graph": "dc3f5662",
+ "title": "The two first rides' routes read on the orthophoto",
+ "rule": "Is what was read on the photo so?",
+ "answer_key": "id",
+ "photo": "IPR's orthophoto of 7-8 April 2026, 5 cm a pixel",
+ "read": {
+  "drive": {
+   "0": "crown at P2, its base not seen",
+   "1": "",
+   "2": "crowns over the right sidewalk",
+   "3": "",
+   "4": "",
+   "5": "",
+   "6": "",
+   "7": "",
+   "8": "P1 on the right stands in dense greenery, neither the pole nor its shadow can be told",
+   "9": "P1 on the right rock face, see the report",
+   "10": "P3 on the right is under greenery; P1/P2 read",
+   "11": "tunnel from about 27 m on: wall rosettes and track not visible",
+   "12": "tunnel up to about 25 m and deep shadow behind its portal: wall rosettes not visible",
+   "13": "P2 on the right among greenery, only a light top seen",
+   "14": "crowns over the left half of the zebra",
+   "15": "crown over P2",
+   "16": "crowns over the left sidewalk (P2, P3, P5)",
+   "17": "crowns over P1 and P4 on the left",
+   "18": "crown over P2",
+   "19": "tree crowns over the left kerb",
+   "20": "crowns over the left end of the northern crossing (signal mast base there)",
+   "21": "crowns over the left kerb",
+   "22": "under and on the railway bridge, the picture's far end (T3, P6 and their stop line)",
+   "23": "under the railway bridge, the picture's near end (T1, P1)",
+   "24": "",
+   "25": "",
+   "26": "road works and shadow at P1",
+   "27": "crowns over the left kerb (P4)",
+   "28": "crowns at P2",
+   "29": "",
+   "30": "crowns at P4",
+   "31": "crowns at P2 and P4",
+   "32": "crowns at P2; P1 rosette in the building's shadow",
+   "33": "",
+   "34": "crowns over the left kerb",
+   "35": "crowns over P3",
+   "36": "crowns over P1 and P3",
+   "37": "crowns and shrubs at P1",
+   "38": ""
+  },
+  "ride": {
+   "0": "the street between the theatre and the houses is in deep shadow: P2, T1 and any poles there",
+   "1": "theatre side (W1, U1) in deep shadow; the signal arms at the lower right",
+   "2": "bridge deck displaced on the photo against the survey",
+   "3": "bridge deck displaced on the photo by about 1.5 m",
+   "4": "bridge deck displaced on the photo by about 1.5 m",
+   "5": "bridge deck displaced on the photo by about 1.5 m",
+   "6": "bridge deck displaced on the photo by about 1 m; crowns at the left",
+   "7": "bridge deck displaced on the photo by about 1 m; crowns at the left",
+   "8": "bridge deck displaced on the photo by about 1 m",
+   "9": "bridge deck displaced on the photo by about 1 m",
+   "10": "bridge end displaced on the photo; works fence on the left track",
+   "11": "tree crowns over both kerbs around P1 and P2",
+   "12": "top of the picture in shadow, crowns over the left kerb",
+   "13": "roofs cover the sidewalks: the wires' anchors on the houses not visible",
+   "14": "roofs cover the sidewalks: the wires' anchors on the houses not visible",
+   "15": "roofs cover the sidewalks: the wires' anchors on the houses not visible",
+   "16": "roofs cover the sidewalks: the wires' anchors on the houses not visible",
+   "17": "crown over the left sidewalk (U1, C2, W3, P5)",
+   "18": "tram standing at the platform covers the left track",
+   "19": "tree crown and its shadow over P3 at the left kerb",
+   "20": "building shadow over the left sidewalk and left track",
+   "21": "building shadow at the left; the wall side of P7 lies behind the roof edge",
+   "22": "deep shadow at the left; the rule pole P2 lies behind the roof edge, cannot be checked",
+   "23": "deep shadow over the left half of the street",
+   "24": "deep shadow over the left half of the street",
+   "25": "deep shadow lower left: C2, W2, W3, P1 and the zebra Z3 only faintly readable",
+   "26": "",
+   "27": "left half of the street in deep shadow",
+   "28": "left half of the street in deep shadow: C3, W2, T1 poles not visible",
+   "29": "platform front and sign S1 in deep shadow behind the roof edge",
+   "30": "upper half of the street in shadow",
+   "31": "",
+   "32": "left half in shadow; zebra Z1 worn to a few white spots and partly under a car",
+   "33": "lower left in shadow: P3 and zebra Z1 only faintly readable",
+   "34": "zebra Z2 in shadow and cut by the picture's edge",
+   "35": "middle and right in deep shadow: P6 and the right part of zebra Z3 (behind the roof edge)",
+   "36": "",
+   "37": "",
+   "38": "deep shade over the tracks and the crossing; the signal poles there and P6 cannot be seen",
+   "39": "deep shade in the narrow street: whether P3 (rule) is a pole or a wall fixing cannot be seen",
+   "40": "deep shade at the right and in the narrow street (P1, C1); the wall signals under the left roof edge cannot be seen",
+   "41": "shade over the right track; P6 at the roof edge",
+   "42": "shade over the right half of the street",
+   "43": "shade around P2, its pole cannot be seen",
+   "44": "shade along the right sidewalk (P1, P2)",
+   "45": "tree crowns and shade over P4 and the right kerb",
+   "46": "tree crowns and shade over P1 and P3",
+   "47": "",
+   "48": "",
+   "49": "shade over the street below the junction: C1, T1, U1, P1, P4 and the painted stop line hardly readable",
+   "50": "crown over U1",
+   "51": "",
+   "52": "",
+   "53": "",
+   "54": "",
+   "55": "bushes over the left kerb hide the ground at P4 and P6",
+   "56": "bushes over the left kerb at P2",
+   "57": "",
+   "58": "building shadow over the left kerb at P7",
+   "59": "building shadow over the left lane; crowns and shadow at P4",
+   "60": "deep shadow and crowns over the left side (P4, P5)",
+   "61": "deep shadow over the left lane (P1, P4)",
+   "62": "crowns and deep shadow on the left (P1, P3, P4)",
+   "63": "tree shadows at P2",
+   "64": "crown over P3, bushes at P4 and P5, tree shadows at P6",
+   "65": "",
+   "66": "crowns over the right kerb",
+   "67": "bushes behind the right wall (P2, P3) and on the left slope (P1, P4)",
+   "68": "bushes on the left slope (P2, P4, P5)",
+   "69": "crowns over the right kerb at P2, bushes on the left slope (P3, P5)",
+   "70": "crowns on both sides (all P)",
+   "71": "woods on both sides (P1, P3, P4); footbridge at the top",
+   "72": "P1, P2, P4 under crowns; bridge and its shadow over the track; no pole can be checked on the left side",
+   "73": "P1, P3, P4 under crowns; tracks of the curve being rebuilt, vehicles on the left track",
+   "74": "P1, P6, P7 under crowns; track being rebuilt, no rails above the 30 m tick",
+   "75": "P1, P2, P4 under crowns; track dug out, no rails to compare",
+   "76": "P1, P2 at or under crowns; track dug out, no rails to compare",
+   "77": "track dug out, no rails to compare; crowns over the right side",
+   "78": "track dug out, no rails to compare; tree shadows",
+   "79": "right track without rails, only its bed",
+   "80": "right track without rails, only its bed",
+   "81": "",
+   "82": "",
+   "83": "crown over the right track at 30-38 m",
+   "84": "crowns over the right track and its right edge",
+   "85": "crowns over the right edge",
+   "86": "crowns over the right track and P4",
+   "87": "crowns over the right track; P7 in a hedge",
+   "88": "crowns over the right track",
+   "89": "crowns over the right edge",
+   "90": "tree crowns over both sides of the track; right track dug out",
+   "91": "right track dug out, its line can only be judged by the trackbed",
+   "92": "right track dug out",
+   "93": "building works: barriers and temporary lights on the refuges",
+   "94": "right track without rails; crowns right of the track",
+   "95": "right track without rails",
+   "96": "right track without rails; crowns on the right",
+   "97": "both tracks without rails for most of the picture",
+   "98": "both tracks without rails",
+   "99": "right track without rails; digger over the left one",
+   "100": "right track without rails; timber stacked over the left green strip",
+   "101": "right track without rails",
+   "102": "right track without rails",
+   "103": "",
+   "104": "crown and barriers over the corner at P2 and W1/W2; the side street's signals are cut by the right edge",
+   "105": "lower right corner cut; bare crowns right of the tracks",
+   "106": "bare crowns right of the platform",
+   "107": "",
+   "108": "",
+   "109": "",
+   "110": "crowns over the top of the picture: P6 not readable",
+   "111": "crowns over the tracks and right side: P1 and P2 bases not readable; a tram covers the left track",
+   "112": "bush at P1's base",
+   "113": "",
+   "114": "",
+   "115": "",
+   "116": "",
+   "117": "",
+   "118": "",
+   "119": "",
+   "120": "crowns over the right track from 20 m up: P3's base not visible, only an arm and its shadow about 2 m from it",
+   "121": "deep building shadow at P4: no telling whether a pole stands there; crowns around P1 and P2; rosettes P5, P7 not visible by nature",
+   "122": "",
+   "123": "trees over the rear of the platform; T1's pole lies above the picture's top edge (5 m beyond its stop line), not readable, and there is no picture 124",
+   "124": ""
+  }
+ },
+ "classes": [
+  {
+   "class": "car-head",
+   "rule": "the readings hold and the rule is to be mended: which approaches of which junctions have car heads",
+   "members": 5,
+   "answered": 5,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "car-head place",
+   "rule": null,
+   "members": 2,
+   "answered": 0,
+   "against": 0,
+   "cards": 2,
+   "byRule": 0
+  },
+  {
+   "class": "car-line",
+   "rule": "the readings hold and the rule is to be mended: a cars' stop line at OSM's signal node or the zebra before the junction, else a set distance before its node; the painted line not asked",
+   "members": 8,
+   "answered": 8,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "car-pole",
+   "rule": "the readings hold and the rule is to be mended: a car head without a survey point near stands past OSM's lanes by 2.1 m, whatever the surface there",
+   "members": 10,
+   "answered": 10,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "fact",
+   "rule": "the readings hold and the rule is to be mended: the maintainer's mark of a tram head (data/truth.json tramSignals `pole`) is its pole's place, also where the head hangs on an arm over the lane (a car head's mark has `arm` for that, a tram's nothing)",
+   "members": 1,
+   "answered": 1,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "fact place",
+   "rule": null,
+   "members": 4,
+   "answered": 0,
+   "against": 0,
+   "cards": 4,
+   "byRule": 0
+  },
+  {
+   "class": "platform",
+   "rule": "the readings hold and the rule is to be mended: a stop's platform strip: one width and the platform's length",
+   "members": 6,
+   "answered": 6,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "shelter",
+   "rule": "the readings hold and the rule is to be mended: a stop's shelter where the survey has none: whether and where",
+   "members": 5,
+   "answered": 5,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "support-arm",
+   "rule": "the readings hold and the rule is to be mended: which tracks a surveyed pole's arm or span holds, and where along them",
+   "members": 4,
+   "answered": 4,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "support-gap",
+   "rule": "the readings hold and the rule is to be mended: a gap of over 1.5 spans (37.5 m on the straight; since #1487 1.9 spans there) between two surveyed supports gets the rule's own between them",
+   "members": 30,
+   "answered": 19,
+   "against": 0,
+   "cards": 0,
+   "byRule": 11
+  },
+  {
+   "class": "support-place",
+   "rule": "the readings hold and the rule is to be mended: across from a surveyed support alone on its side the rule stands one of its own, past the tracks and the roadway of OSM's centre lines and widths",
+   "members": 25,
+   "answered": 22,
+   "against": 0,
+   "cards": 0,
+   "byRule": 3
+  },
+  {
+   "class": "support-second",
+   "rule": "the readings hold and the rule is to be mended: which surveyed supports carry the wire: on a side the one nearest the tracks alone, another less than half a span along is not drawn, nor a pole over 9 m out with no place across",
+   "members": 7,
+   "answered": 7,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "support-source",
+   "rule": "the readings hold and the rule is to be mended: which surveyed poles are supports of the overhead line",
+   "members": 3,
+   "answered": 1,
+   "against": 0,
+   "cards": 2,
+   "byRule": 0
+  },
+  {
+   "class": "tram-line",
+   "rule": "the readings hold and the rule is to be mended: a tram's stop line from OSM's signal node and the junction's edge, the painted line not asked",
+   "members": 7,
+   "answered": 7,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "tram-pole",
+   "rule": "the readings hold and the rule is to be mended: a tram head without a survey point within 4 m of the spot 5.5 m past its stop line stands on that spot, 3.4 m right, or at the crossing it guards, whatever the surface there",
+   "members": 9,
+   "answered": 9,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "tram-pole place",
+   "rule": null,
+   "members": 2,
+   "answered": 0,
+   "against": 0,
+   "cards": 2,
+   "byRule": 0
+  },
+  {
+   "class": "walk-pole",
+   "rule": "the readings hold and the rule is to be mended: the walkers' heads: which segments of a crossing have them, and 1-2 m past its end",
+   "members": 4,
+   "answered": 4,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "zebra-bars",
+   "rule": "the readings hold and the rule is to be mended: the bars stand square to OSM's way, along the whole of it",
+   "members": 12,
+   "answered": 12,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "zebra-osm",
+   "rule": "the readings hold and the rule is to be mended: which of OSM's crossing ways are zebras",
+   "members": 7,
+   "answered": 7,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "zebra-tracks",
+   "rule": "the readings hold and the rule is to be mended: no bar on a tram track",
+   "members": 26,
+   "answered": 26,
+   "against": 0,
+   "cards": 0,
+   "byRule": 0
+  },
+  {
+   "class": "zebra-tracks place",
+   "rule": null,
+   "members": 3,
+   "answered": 0,
+   "against": 0,
+   "cards": 3,
+   "byRule": 0
+  }
+ ],
+ "findings": [
+  {
+   "kind": "route place",
+   "id": "head_false:car@28811205->264494820",
+   "class": "car-head place",
+   "title": "drive, 191 m: a head where there are no signals",
+   "x": -584.55,
+   "y": -2808.57,
+   "mag": 1,
+   "status": "review",
+   "marks": [
+    {
+     "x": -584.55,
+     "y": -2808.57,
+     "label": "ours",
+     "color": "#ffd60a"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: there is none here",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "Our car signal pole stands on the end of a low garden wall at the side street, its bar across the side road. The photo shows no mast at the ring and no painted stop line on the side road; a shadow of a post with a long head by the shed (about 1685,315) could be a signal or a sign. (read low; the rule: which approaches of which junctions have car heads) The reading is a guess; \"as read: there is none here\" becomes a fact of this place.",
+   "rule": "car-head",
+   "fault": "head_false",
+   "things": [
+    {
+     "id": "car@28811205->264494820",
+     "kind": "car",
+     "x": -584.55,
+     "y": -2808.57,
+     "src": "rule",
+     "stop": [
+      -579.41,
+      -2813.4
+     ],
+     "heading": [
+      -0.9943,
+      -0.1068
+     ]
+    }
+   ],
+   "place": null,
+   "ride": "drive",
+   "s": 190.9,
+   "sure": "low",
+   "reading": "as read: there is none here",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "zebra_tracks:zebra@-743,-2500+zebra@-753,-2500",
+   "class": "zebra-tracks place",
+   "title": "drive, 552 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -743.16,
+   "y": -2500.47,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -743.16,
+     "y": -2500.47,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -753.32,
+     "y": -2499.57,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -746.9,
+     "y": -2499.35,
+     "label": "read on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "place_options": {},
+   "info": "Does the zebra go on across the tracks? Worn bars seem to lie between and beside the rails, in a gap of the hatching, on both flights; a second reader could not tell. Ours has no bars between Z2 and Z1, about 6 m. (read medium; the rule: no bar on a tram track) Suggested: \"as read: this is a fault\". It becomes a fact of this place.",
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-743,-2500",
+     "kind": "zebra",
+     "x": -743.16,
+     "y": -2500.47
+    },
+    {
+     "id": "zebra@-753,-2500",
+     "kind": "zebra",
+     "x": -753.32,
+     "y": -2499.57
+    }
+   ],
+   "place": [
+    -746.9,
+    -2499.35
+   ],
+   "ride": "drive",
+   "s": 551.9,
+   "sure": "medium",
+   "reading": "as read: this is a fault",
+   "ways": [
+    285194609
+   ],
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "head_in_road:13296048581@759-",
+   "class": "fact place",
+   "title": "drive, 782 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -745.98,
+   "y": -2271.72,
+   "mag": 3,
+   "status": "review",
+   "marks": [
+    {
+     "x": -745.98,
+     "y": -2271.72,
+     "label": "the maintainer's own mark",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -742.54,
+     "y": -2272.13,
+     "label": "the survey's own pole, read there on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "T1's pole stands in the car lane at the edge of the crossing. The photo shows only the tip of a mast arm above that spot; the mast itself stands on the island by C1, about 3.4 m to the right. (read high; the rule: the maintainer's mark of a tram head (data/truth.json tramSignals `pole`) is its pole's place, also where the head hangs on an arm over the lane (a car head's mark has `arm` for that, a tram's nothing)) Suggested: \"as read: it stands at the blue mark\". It becomes a fact of this place in place of the maintainer's own mark; \"no fault\" keeps the mark.",
+   "rule": "fact",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "13296048581@759-",
+     "kind": "tram",
+     "x": -745.98,
+     "y": -2271.72,
+     "src": "fact",
+     "stop": [
+      -748.81,
+      -2276.8
+     ],
+     "heading": [
+      0.0144,
+      0.9999
+     ]
+    }
+   ],
+   "place": [
+    -742.54,
+    -2272.13
+   ],
+   "ride": "drive",
+   "s": 781.5,
+   "sure": "high",
+   "reading": "as read: it stands at the blue mark",
+   "onSurvey": "dtmp:1334673",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "head_in_road:9595872924@751+",
+   "class": "tram-pole place",
+   "title": "drive, 865 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -752.58,
+   "y": -2188.18,
+   "mag": 1,
+   "status": "review",
+   "marks": [
+    {
+     "x": -752.58,
+     "y": -2188.18,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -755.46,
+     "y": -2191.07,
+     "label": "the survey's own pole",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "T1's pole (placed by rule) stands on the zebra in the southbound lane, where neither flight shows one. The signals hang on an arm from a mast on the left pavement, whose foot is under a crown on both flights: the blue mark is the archive's signal there, not a reading. (read low; the rule: a tram head without a survey point within 4 m of the spot 5.5 m past its stop line stands on that spot, 3.4 m right, or at the crossing it guards, whatever the surface there) The reading is a guess; \"as read: it stands at the blue mark\" becomes a fact of this place.",
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "9595872924@751+",
+     "kind": "tram",
+     "x": -752.58,
+     "y": -2188.18,
+     "src": "crossing",
+     "stop": [
+      -748.81,
+      -2181.99
+     ],
+     "heading": [
+      -0.0587,
+      -0.9983
+     ]
+    }
+   ],
+   "place": [
+    -755.46,
+    -2191.07
+   ],
+   "ride": "drive",
+   "s": 864.7,
+   "sure": "low",
+   "reading": "as read: it stands at the blue mark",
+   "onSurvey": "dtmp:1383689",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "head_false:car@483508428+>3676872951",
+   "class": "car-head place",
+   "title": "drive, 910 m: a head where there are no signals",
+   "x": -725.98,
+   "y": -2144.46,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -725.98,
+     "y": -2144.46,
+     "label": "ours",
+     "color": "#ffd60a"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: there is none here",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "A car signal's stop bar lies inside the junction, past the crossing on its exit side and partly over a curved track. In April no stop line is painted there; in June a van stands on the spot. The small mast at its pole looks like the pedestrians' signal only. (read medium; the rule: which approaches of which junctions have car heads) Suggested: \"as read: there is none here\". It becomes a fact of this place.",
+   "rule": "car-head",
+   "fault": "head_false",
+   "things": [
+    {
+     "id": "car@483508428+>3676872951",
+     "kind": "car",
+     "x": -725.98,
+     "y": -2144.46,
+     "src": "survey",
+     "stop": [
+      -730.75,
+      -2138.89
+     ],
+     "heading": [
+      0.9548,
+      -0.2974
+     ]
+    }
+   ],
+   "place": null,
+   "ride": "drive",
+   "s": 909.7,
+   "sure": "medium",
+   "reading": "as read: there is none here",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "support_missing:-743510,-1043588",
+   "class": "support-source",
+   "title": "ride, 100 m: an overhead-line pole the build lacks",
+   "x": -704.28,
+   "y": -563.75,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -704.28,
+     "y": -563.75,
+     "label": "read on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "The right-hand pole of the same span at the right parapet; no support of ours there. (read medium; the rule: which surveyed poles are supports of the overhead line) No fact of this place is written: the bridge's deck lies 1-1.5 m off on the photo, and so would the place.",
+   "rule": "support-source",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -704.28,
+    -563.75
+   ],
+   "ride": "ride",
+   "s": 99.5,
+   "sure": "medium",
+   "reading": "as read: it stands at the blue mark",
+   "held": "the bridge's deck lies 1-1.5 m off on the photo, and so would the place",
+   "fact": false
+  },
+  {
+   "kind": "route place",
+   "id": "support_missing:-743512,-1043609",
+   "class": "support-source",
+   "title": "ride, 100 m: an overhead-line pole the build lacks",
+   "x": -706.0,
+   "y": -585.39,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -706.0,
+     "y": -585.39,
+     "label": "read on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "A pole at the left parapet with a long shadow and a span wire across the road; we have no support within 3 m, only two span nodes 3 m further back and a lamp ring 4 m away. (read medium; the rule: which surveyed poles are supports of the overhead line) No fact of this place is written: the bridge's deck lies 1-1.5 m off on the photo, and so would the place.",
+   "rule": "support-source",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -706.0,
+    -585.39
+   ],
+   "ride": "ride",
+   "s": 99.5,
+   "sure": "medium",
+   "reading": "as read: it stands at the blue mark",
+   "held": "the bridge's deck lies 1-1.5 m off on the photo, and so would the place",
+   "fact": false
+  },
+  {
+   "kind": "route place",
+   "id": "head_in_road:5395804511@656-",
+   "class": "fact place",
+   "title": "ride, 659 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1263.99,
+   "y": -516.67,
+   "mag": 1,
+   "status": "review",
+   "marks": [
+    {
+     "x": -1263.99,
+     "y": -516.67,
+     "label": "the maintainer's own mark",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1263.76,
+     "y": -514.64,
+     "label": "the survey's own pole",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "The tram signal stands where the maintainer placed it, in the roadway on the zebra. No pole shows there, but the place is in shade in April and at the eaves in June. The blue mark is the archive's signal at the right sidewalk, 2 m away; no arm from it over the lane is seen on either flight. (read low; the rule: the maintainer's mark of a tram head (data/truth.json tramSignals `pole`) is its pole's place, also where the head hangs on an arm over the lane (a car head's mark has `arm` for that, a tram's nothing)) The reading is a guess; \"as read: it stands at the blue mark\" becomes a fact of this place in place of the maintainer's own mark; \"no fault\" keeps the mark.",
+   "rule": "fact",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "5395804511@656-",
+     "kind": "tram",
+     "x": -1263.99,
+     "y": -516.67,
+     "src": "fact",
+     "stop": [
+      -1257.69,
+      -520.27
+     ],
+     "heading": [
+      -0.9951,
+      0.0984
+     ]
+    }
+   ],
+   "place": [
+    -1263.76,
+    -514.64
+   ],
+   "ride": "ride",
+   "s": 659.0,
+   "sure": "low",
+   "reading": "as read: it stands at the blue mark",
+   "onSurvey": "dtmp:576713",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "head_in_road:5395804514@639-",
+   "class": "fact place",
+   "title": "ride, 687 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1289.2,
+   "y": -500.45,
+   "mag": 3,
+   "status": "review",
+   "marks": [
+    {
+     "x": -1289.2,
+     "y": -500.45,
+     "label": "the maintainer's own mark",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1292.32,
+     "y": -499.76,
+     "label": "the survey's own pole, read there on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "The tram signal's pole stands in the left lane on the zebra, where the photo shows a car and no pole. The mast with an arm and signals over the lane is on the left sidewalk (our C2, W3), 3.2 m away. (read high; the rule: the maintainer's mark of a tram head (data/truth.json tramSignals `pole`) is its pole's place, also where the head hangs on an arm over the lane (a car head's mark has `arm` for that, a tram's nothing)) Suggested: \"as read: it stands at the blue mark\". It becomes a fact of this place in place of the maintainer's own mark; \"no fault\" keeps the mark.",
+   "rule": "fact",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "5395804514@639-",
+     "kind": "tram",
+     "x": -1289.2,
+     "y": -500.45,
+     "src": "fact",
+     "stop": [
+      -1285.42,
+      -493.12
+     ],
+     "heading": [
+      -0.1222,
+      -0.9925
+     ]
+    }
+   ],
+   "place": [
+    -1292.32,
+    -499.76
+   ],
+   "ride": "ride",
+   "s": 687.2,
+   "sure": "high",
+   "reading": "as read: it stands at the blue mark",
+   "onSurvey": "dtmp:578243",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "zebra_tracks:zebra@-1246,-176+zebra@-1254,-176",
+   "class": "zebra-tracks place",
+   "title": "ride, 1013 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1253.9,
+   "y": -175.91,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -1253.9,
+     "y": -175.91,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1245.93,
+     "y": -176.29,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1250.25,
+     "y": -176.13,
+     "label": "read on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "place_options": {},
+   "info": "The painted zebra goes on over the right track (bars plain in the sun of June); the left one lies in shade on both flights and a second reader could not tell there. Ours has one bar at each kerb only. (read medium; the rule: no bar on a tram track) Suggested: \"as read: this is a fault\". It becomes a fact of this place.",
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1254,-176",
+     "kind": "zebra",
+     "x": -1253.9,
+     "y": -175.91
+    },
+    {
+     "id": "zebra@-1246,-176",
+     "kind": "zebra",
+     "x": -1245.93,
+     "y": -176.29
+    }
+   ],
+   "place": [
+    -1250.25,
+    -176.13
+   ],
+   "ride": "ride",
+   "s": 1012.9,
+   "sure": "medium",
+   "reading": "as read: this is a fault",
+   "ways": [
+    200063785
+   ],
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "head_in_road:2889335083@639-",
+   "class": "fact place",
+   "title": "ride, 1126 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1243.42,
+   "y": -63.35,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -1243.42,
+     "y": -63.35,
+     "label": "the maintainer's own mark",
+     "color": "#ffd60a"
+    }
+   ],
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "The other direction's tram signal pole, the maintainer's own mark, stands 1.3 m from the left track's middle, on the zebra: a tram would run through it. The surveyed signal pole (the cars' and the pedestrians' head) is 1.7 m to the left at the wall. The place is in shadow. (read medium; the rule: the maintainer's mark of a tram head (data/truth.json tramSignals `pole`) is its pole's place, also where the head hangs on an arm over the lane (a car head's mark has `arm` for that, a tram's nothing)) Only a place clicked becomes a fact, in place of the maintainer's own mark.",
+   "rule": "fact",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "2889335083@639-",
+     "kind": "tram",
+     "x": -1243.42,
+     "y": -63.35,
+     "src": "fact",
+     "stop": [
+      -1241.61,
+      -58.25
+     ],
+     "heading": [
+      -0.0974,
+      -0.9952
+     ]
+    }
+   ],
+   "place": null,
+   "ride": "ride",
+   "s": 1125.8,
+   "sure": "medium",
+   "reading": "as read: ours is wrong, the right place is not seen",
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "zebra_tracks:zebra@-1147,292+zebra@-1149,284",
+   "class": "zebra-tracks place",
+   "title": "ride, 1527 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1148.84,
+   "y": 283.52,
+   "mag": 2,
+   "status": "review",
+   "marks": [
+    {
+     "x": -1148.84,
+     "y": 283.52,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1146.75,
+     "y": 291.97,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1147.43,
+     "y": 288.16,
+     "label": "read on the photo",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "place_options": {},
+   "info": "The crossing over the tracks has only one bar of ours at each kerb. In the shade the photo shows painted bars going on across the left track and between the tracks. (read medium; the rule: no bar on a tram track) Suggested: \"as read: this is a fault\". It becomes a fact of this place.",
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1149,284",
+     "kind": "zebra",
+     "x": -1148.84,
+     "y": 283.52
+    },
+    {
+     "id": "zebra@-1147,292",
+     "kind": "zebra",
+     "x": -1146.75,
+     "y": 291.97
+    }
+   ],
+   "place": [
+    -1147.43,
+    288.16
+   ],
+   "ride": "ride",
+   "s": 1526.6,
+   "sure": "medium",
+   "reading": "as read: this is a fault",
+   "ways": [
+    136122209
+   ],
+   "fact": true
+  },
+  {
+   "kind": "route place",
+   "id": "head_off:5320970452@639-",
+   "class": "tram-pole place",
+   "title": "ride, 1621 m: a head off its real pole",
+   "x": -1054.05,
+   "y": 290.99,
+   "mag": 1,
+   "status": "review",
+   "marks": [
+    {
+     "x": -1054.05,
+     "y": 290.99,
+     "label": "ours",
+     "color": "#ffd60a"
+    },
+    {
+     "x": -1049.39,
+     "y": 291.52,
+     "label": "the survey's own pole",
+     "color": "#3e9dff"
+    }
+   ],
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "place_options": {
+    "elsewhere: click where it is": 1
+   },
+   "pick": true,
+   "info": "The rule-placed tram signal stands about 4.7 m from the surveyed signal pole U1 on the same house front, which no head uses. The roof edge hides both spots, so the photo itself does not settle it. (read low; the rule: a tram head without a survey point within 4 m of the spot 5.5 m past its stop line stands on that spot, 3.4 m right, or at the crossing it guards, whatever the surface there) The reading is a guess; \"as read: it stands at the blue mark\" becomes a fact of this place.",
+   "rule": "tram-pole",
+   "fault": "head_off",
+   "things": [
+    {
+     "id": "5320970452@639-",
+     "kind": "tram",
+     "x": -1054.05,
+     "y": 290.99,
+     "src": "rule",
+     "stop": [
+      -1047.8,
+      289.35
+     ],
+     "heading": [
+      -0.9557,
+      -0.2943
+     ]
+    }
+   ],
+   "place": [
+    -1049.39,
+    291.52
+   ],
+   "ride": "ride",
+   "s": 1621.4,
+   "sure": "low",
+   "reading": "as read: it stands at the blue mark",
+   "onSurvey": "dtmp:1386574",
+   "fact": true
+  }
+ ],
+ "byRule": [
+  "support_false:catenary_pole:rule:-743687.7,-1042278.3+catenary_pole:rule:-743688.3,-1042299.2",
+  "support_false:catenary_pole:rule:-743703.8,-1042605.0",
+  "support_false:catenary_pole:rule:-743758.4,-1042234.4+catenary_pole:rule:-743759.9,-1042256.0",
+  "support_false:catenary_pole:rule:-743801.8,-1042104.8+catenary_pole:rule:-743802.4,-1042099.1+catenary_pole:rule:-743803.0,-1042092.6",
+  "support_false:catenary_pole:rule:-743840.2,-1042108.0+catenary_pole:rule:-743840.7,-1042102.4+catenary_pole:rule:-743841.2,-1042095.6",
+  "support_false:catenary_pole:rule:-743852.3,-1042743.8",
+  "support_false:catenary_pole:rule:-743882.0,-1042111.4+catenary_pole:rule:-743882.4,-1042105.7+catenary_pole:rule:-743883.0,-1042099.0",
+  "support_false:catenary_pole:rule:-743925.8,-1042114.9+catenary_pole:rule:-743926.3,-1042109.2+catenary_pole:rule:-743926.8,-1042102.5",
+  "support_false:catenary_pole:rule:-743967.9,-1042118.3+catenary_pole:rule:-743968.4,-1042112.6+catenary_pole:rule:-743968.9,-1042105.9",
+  "support_false:catenary_pole:rule:-744008.8,-1042121.6+catenary_pole:rule:-744009.2,-1042115.9+catenary_pole:rule:-744009.8,-1042109.2",
+  "support_false:catenary_pole:rule:-744085.3,-1042127.7+catenary_pole:rule:-744085.7,-1042122.0+catenary_pole:rule:-744086.3,-1042115.3",
+  "support_false:catenary_pole:rule:-744126.9,-1042131.1+catenary_pole:rule:-744127.3,-1042125.4+catenary_pole:rule:-744127.9,-1042118.6",
+  "support_false:catenary_pole:rule:-744207.1,-1042137.5+catenary_pole:rule:-744207.6,-1042131.8+catenary_pole:rule:-744208.2,-1042125.1",
+  "support_off:catenary_pole:rule:-743566.8,-1045420.0"
+ ],
+ "settled": [
+  {
+   "id": "head_off:car@285194604+>264494820",
+   "title": "drive, 178 m: a head off its real pole",
+   "x": -584.56,
+   "y": -2822.52,
+   "rule": "car-pole",
+   "fault": "head_off",
+   "things": [
+    {
+     "id": "car@285194604+>264494820",
+     "kind": "car",
+     "x": -584.56,
+     "y": -2822.52,
+     "src": "rule",
+     "stop": [
+      -586.01,
+      -2828.26
+     ],
+     "heading": [
+      -0.4191,
+      0.908
+     ]
+    }
+   ],
+   "place": [
+    -572.14,
+    -2844.62
+   ],
+   "ride": "drive",
+   "s": 178.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:479503",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the mast with its arm over the lane; in June people stand round its foot",
+   "seen": "april"
+  },
+  {
+   "id": "stop_line_off:car@285194604+>264494820",
+   "title": "drive, 178 m: a stop line off the painted one",
+   "x": -584.56,
+   "y": -2822.52,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@285194604+>264494820",
+     "kind": "car",
+     "x": -584.56,
+     "y": -2822.52,
+     "src": "rule",
+     "stop": [
+      -586.01,
+      -2828.26
+     ],
+     "heading": [
+      -0.4191,
+      0.908
+     ]
+    }
+   ],
+   "place": [
+    -577.09,
+    -2850.1
+   ],
+   "ride": "drive",
+   "s": 178.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:car@285194608->264494820",
+   "title": "drive, 184 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -594.03,
+   "y": -2820.81,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@285194608->264494820",
+     "kind": "car",
+     "x": -594.03,
+     "y": -2820.81,
+     "src": "rule",
+     "stop": [
+      -600.17,
+      -2817.33
+     ],
+     "heading": [
+      0.9414,
+      0.3373
+     ]
+    }
+   ],
+   "ride": "drive",
+   "s": 184.0,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "stop_line_off:car@285194608->264494820",
+   "title": "drive, 184 m: a stop line off the painted one",
+   "x": -594.03,
+   "y": -2820.81,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@285194608->264494820",
+     "kind": "car",
+     "x": -594.03,
+     "y": -2820.81,
+     "src": "rule",
+     "stop": [
+      -600.17,
+      -2817.33
+     ],
+     "heading": [
+      0.9414,
+      0.3373
+     ]
+    }
+   ],
+   "ride": "drive",
+   "s": 184.0,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the painted line"
+  },
+  {
+   "id": "zebra_off:zebra@-743,-2500+zebra@-753,-2500",
+   "title": "drive, 552 m: a zebra turned or off the painted one",
+   "x": -743.16,
+   "y": -2500.47,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-743,-2500",
+     "kind": "zebra",
+     "x": -743.16,
+     "y": -2500.47
+    },
+    {
+     "id": "zebra@-753,-2500",
+     "kind": "zebra",
+     "x": -753.32,
+     "y": -2499.57
+    }
+   ],
+   "place": [
+    -742.95,
+    -2500.44
+   ],
+   "ride": "drive",
+   "s": 551.9,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743565.3,-1045343.4",
+   "title": "drive, 734 m: an overhead-line pole where none stands",
+   "x": -759.27,
+   "y": -2319.45,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743565.3,-1045343.4",
+     "kind": "support",
+     "x": -759.27,
+     "y": -2319.45,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "drive",
+   "s": 733.6,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "head_missing:-743547,-1045301",
+   "title": "drive, 761 m: a signal the photo shows and the build lacks",
+   "x": -740.61,
+   "y": -2277.12,
+   "rule": "car-head",
+   "fault": "head_missing",
+   "things": [],
+   "place": [
+    -740.61,
+    -2277.12
+   ],
+   "ride": "drive",
+   "s": 760.8,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_missing:-743556,-1045294",
+   "title": "drive, 800 m: a painted zebra with no bars",
+   "x": -749.88,
+   "y": -2270.39,
+   "rule": "zebra-osm",
+   "fault": "zebra_missing",
+   "things": [],
+   "place": [
+    -749.88,
+    -2270.39
+   ],
+   "ride": "drive",
+   "s": 799.8,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_off:catenary_pole:rule:-743565.1,-1045273.1",
+   "title": "drive, 804 m: an overhead-line pole off its real place",
+   "x": -759.08,
+   "y": -2249.13,
+   "rule": "support-second",
+   "fault": "support_off",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743565.1,-1045273.1",
+     "kind": "support",
+     "x": -759.08,
+     "y": -2249.13,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "place": [
+    -757.49,
+    -2241.1
+   ],
+   "ride": "drive",
+   "s": 803.9,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the survey has this pole, ti:1000424938795 (NB 223a), and the rule leaves it out",
+   "onSurvey": "dtmp:542754",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there, none where the build had it"
+  },
+  {
+   "id": "zebra_tracks:zebra@-745,-2247+zebra@-755,-2246",
+   "title": "drive, 806 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -745.06,
+   "y": -2246.76,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-745,-2247",
+     "kind": "zebra",
+     "x": -745.06,
+     "y": -2246.76
+    },
+    {
+     "id": "zebra@-755,-2246",
+     "kind": "zebra",
+     "x": -754.97,
+     "y": -2246.38
+    }
+   ],
+   "place": [
+    -749.28,
+    -2246.5
+   ],
+   "ride": "drive",
+   "s": 806.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    927497683
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "stop_line_off:car@483508431+>3676872938",
+   "title": "drive, 865 m: a stop line off the painted one",
+   "x": -738.27,
+   "y": -2189.18,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@483508431+>3676872938",
+     "kind": "car",
+     "x": -738.27,
+     "y": -2189.18,
+     "src": "survey",
+     "stop": [
+      -742.15,
+      -2193.25
+     ],
+     "heading": [
+      0.0462,
+      0.9989
+     ]
+    }
+   ],
+   "place": [
+    -742.07,
+    -2195.99
+   ],
+   "ride": "drive",
+   "s": 864.6,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-742,-2189+zebra@-753,-2188",
+   "title": "drive, 865 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -752.81,
+   "y": -2188.28,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-753,-2188",
+     "kind": "zebra",
+     "x": -752.81,
+     "y": -2188.28
+    },
+    {
+     "id": "zebra@-742,-2189",
+     "kind": "zebra",
+     "x": -741.64,
+     "y": -2188.74
+    }
+   ],
+   "place": [
+    -747.3,
+    -2188.63
+   ],
+   "ride": "drive",
+   "s": 864.6,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    927494534
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:9595872924@759-",
+   "title": "drive, 865 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -742.31,
+   "y": -2188.71,
+   "rule": "fact",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "9595872924@759-",
+     "kind": "tram",
+     "x": -742.31,
+     "y": -2188.71,
+     "src": "fact",
+     "stop": [
+      -745.98,
+      -2194.0
+     ],
+     "heading": [
+      0.0615,
+      0.9981
+     ]
+    }
+   ],
+   "place": [
+    -738.27,
+    -2189.18
+   ],
+   "ride": "drive",
+   "s": 864.8,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the maintainer placed this head itself (tramHeadPlaces, #1234), on its arm over the lane: it needs an arm from this mast, not another place",
+   "onSurvey": "dtmp:1383679",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the head hangs on an arm from the mast read here"
+  },
+  {
+   "id": "head_missing:-743558,-1045205",
+   "title": "drive, 878 m: a signal the photo shows and the build lacks",
+   "x": -752.13,
+   "y": -2181.34,
+   "rule": "car-head",
+   "fault": "head_missing",
+   "things": [],
+   "place": [
+    -752.13,
+    -2181.34
+   ],
+   "ride": "drive",
+   "s": 877.8,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-725,-2127+zebra@-726,-2142",
+   "title": "drive, 912 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -725.79,
+   "y": -2141.87,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-726,-2142",
+     "kind": "zebra",
+     "x": -725.79,
+     "y": -2141.87
+    },
+    {
+     "id": "zebra@-725,-2127",
+     "kind": "zebra",
+     "x": -724.91,
+     "y": -2127.35
+    }
+   ],
+   "place": [
+    -725.32,
+    -2135.19
+   ],
+   "ride": "drive",
+   "s": 912.1,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    927663624
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "support_missing:-743562,-1045149",
+   "title": "drive, 917 m: an overhead-line pole the build lacks",
+   "x": -756.46,
+   "y": -2125.01,
+   "rule": "support-second",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -756.54,
+    -2125.54
+   ],
+   "ride": "drive",
+   "s": 916.8,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "held": "the survey has this pole, ti:100045436890 (222 28), and the rule leaves it out",
+   "onSurvey": "dtmp:582829",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole has no lamp and its cross wire's shadow lies over the road"
+  },
+  {
+   "id": "head_in_road:walk@r3676872951>0+walk@r3676872968+r3676872973>1",
+   "title": "drive, 918 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -725.4,
+   "y": -2135.51,
+   "rule": "walk-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "walk@r3676872951>0",
+     "kind": "walk",
+     "x": -725.4,
+     "y": -2135.51,
+     "src": "rule"
+    },
+    {
+     "id": "walk@r3676872968+r3676872973>1",
+     "kind": "walk",
+     "x": -725.4,
+     "y": -2135.51,
+     "src": "rule"
+    }
+   ],
+   "ride": "drive",
+   "s": 918.2,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "head_in_road:9595872926@816-",
+   "title": "drive, 924 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -725.26,
+   "y": -2129.76,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "9595872926@816-",
+     "kind": "tram",
+     "x": -725.26,
+     "y": -2129.76,
+     "src": "crossing",
+     "stop": [
+      -711.52,
+      -2133.0
+     ],
+     "heading": [
+      -0.9999,
+      -0.012
+     ]
+    }
+   ],
+   "place": [
+    -725.21,
+    -2124.33
+   ],
+   "ride": "drive",
+   "s": 923.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:420101",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-738,-2106+zebra@-753,-2106",
+   "title": "drive, 947 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -737.98,
+   "y": -2105.97,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-738,-2106",
+     "kind": "zebra",
+     "x": -737.98,
+     "y": -2105.97
+    },
+    {
+     "id": "zebra@-753,-2106",
+     "kind": "zebra",
+     "x": -752.98,
+     "y": -2106.22
+    }
+   ],
+   "place": [
+    -743.6,
+    -2106.19
+   ],
+   "ride": "drive",
+   "s": 947.2,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    927498163
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "june"
+  },
+  {
+   "id": "platform_off:U878Z2P",
+   "title": "drive, 951 m: a platform strip off the platform",
+   "x": -749.65,
+   "y": -2102.19,
+   "rule": "platform",
+   "fault": "platform_off",
+   "things": [
+    {
+     "id": "U878Z2P",
+     "kind": "stop",
+     "x": -749.65,
+     "y": -2102.19,
+     "src": "truth",
+     "heading": [
+      0.0311,
+      -0.9995
+     ]
+    }
+   ],
+   "place": [
+    -750.96,
+    -2033.66
+   ],
+   "ride": "drive",
+   "s": 951.4,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743540.4,-1045116.6",
+   "title": "drive, 960 m: an overhead-line pole where none stands",
+   "x": -734.43,
+   "y": -2092.56,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743540.4,-1045116.6",
+     "kind": "support",
+     "x": -734.43,
+     "y": -2092.56,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "drive",
+   "s": 960.5,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743557.2,-1045083.5",
+   "title": "drive, 994 m: an overhead-line pole where none stands",
+   "x": -751.16,
+   "y": -2059.49,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743557.2,-1045083.5",
+     "kind": "support",
+     "x": -751.16,
+     "y": -2059.49,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "drive",
+   "s": 994.2,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_false:zebra@-758,-2050",
+   "title": "drive, 1004 m: bars where nothing is painted",
+   "x": -757.85,
+   "y": -2049.86,
+   "rule": "zebra-osm",
+   "fault": "zebra_false",
+   "things": [
+    {
+     "id": "zebra@-758,-2050",
+     "kind": "zebra",
+     "x": -757.85,
+     "y": -2049.86
+    }
+   ],
+   "ride": "drive",
+   "s": 1003.9,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-742,-2031+zebra@-753,-2031",
+   "title": "drive, 1022 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -742.48,
+   "y": -2031.12,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-742,-2031",
+     "kind": "zebra",
+     "x": -742.48,
+     "y": -2031.12
+    },
+    {
+     "id": "zebra@-753,-2031",
+     "kind": "zebra",
+     "x": -753.01,
+     "y": -2030.84
+    }
+   ],
+   "place": [
+    -747.24,
+    -2031.5
+   ],
+   "ride": "drive",
+   "s": 1022.3,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    927500576
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-740,-1767+zebra@-749,-1767",
+   "title": "drive, 1286 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -739.64,
+   "y": -1767.15,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-740,-1767",
+     "kind": "zebra",
+     "x": -739.64,
+     "y": -1767.15
+    },
+    {
+     "id": "zebra@-749,-1767",
+     "kind": "zebra",
+     "x": -749.27,
+     "y": -1766.72
+    }
+   ],
+   "place": [
+    -744.1,
+    -1766.82
+   ],
+   "ride": "drive",
+   "s": 1286.3,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    927503140
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "support_missing:-743564,-1044688",
+   "title": "drive, 1385 m: an overhead-line pole the build lacks",
+   "x": -757.95,
+   "y": -1664.45,
+   "rule": "support-second",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -758.01,
+    -1664.83
+   ],
+   "ride": "drive",
+   "s": 1384.7,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "held": "the survey has this pole, ti:1000424938034 (221 28), and the rule leaves it out",
+   "onSurvey": "dtmp:585811",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the cross wire is seen on both flights"
+  },
+  {
+   "id": "zebra_false:zebra@-739,-1640",
+   "title": "drive, 1414 m: bars where nothing is painted",
+   "x": -739.11,
+   "y": -1639.59,
+   "rule": "zebra-bars",
+   "fault": "zebra_false",
+   "things": [
+    {
+     "id": "zebra@-739,-1640",
+     "kind": "zebra",
+     "x": -739.11,
+     "y": -1639.59
+    }
+   ],
+   "ride": "drive",
+   "s": 1413.9,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "platform_off:U237Z8P",
+   "title": "drive, 1416 m: a platform strip off the platform",
+   "x": -747.07,
+   "y": -1637.69,
+   "rule": "platform",
+   "fault": "platform_off",
+   "things": [
+    {
+     "id": "U237Z8P",
+     "kind": "stop",
+     "x": -747.07,
+     "y": -1637.69,
+     "src": "dtmpoints",
+     "heading": [
+      -0.0125,
+      -0.9999
+     ]
+    }
+   ],
+   "place": [
+    -746.14,
+    -1580.64
+   ],
+   "ride": "drive",
+   "s": 1415.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_missing:-743540,-1044663",
+   "title": "drive, 1424 m: a painted zebra with no bars",
+   "x": -733.5,
+   "y": -1639.49,
+   "rule": "zebra-osm",
+   "fault": "zebra_missing",
+   "things": [],
+   "place": [
+    -733.5,
+    -1639.49
+   ],
+   "ride": "drive",
+   "s": 1423.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_missing:-743559,-1044663",
+   "title": "drive, 1424 m: a painted zebra with no bars",
+   "x": -753.2,
+   "y": -1639.25,
+   "rule": "zebra-osm",
+   "fault": "zebra_missing",
+   "things": [],
+   "place": [
+    -753.2,
+    -1639.25
+   ],
+   "ride": "drive",
+   "s": 1423.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_off:zebra@-733,-1576",
+   "title": "drive, 1478 m: a zebra turned or off the painted one",
+   "x": -732.89,
+   "y": -1576.08,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-733,-1576",
+     "kind": "zebra",
+     "x": -732.89,
+     "y": -1576.08
+    }
+   ],
+   "place": [
+    -732.85,
+    -1576.24
+   ],
+   "ride": "drive",
+   "s": 1477.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "platform_off:U237Z7P",
+   "title": "drive, 1483 m: a platform strip off the platform",
+   "x": -736.45,
+   "y": -1570.98,
+   "rule": "platform",
+   "fault": "platform_off",
+   "things": [
+    {
+     "id": "U237Z7P",
+     "kind": "stop",
+     "x": -736.45,
+     "y": -1570.98,
+     "src": "dtmpoints",
+     "heading": [
+      0.0595,
+      0.9982
+     ]
+    }
+   ],
+   "place": [
+    -737.38,
+    -1585.81
+   ],
+   "ride": "drive",
+   "s": 1482.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743427.5,-1043616.8",
+   "title": "ride, 12 m: an overhead-line pole in the roadway",
+   "x": -621.52,
+   "y": -592.77,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743427.5,-1043616.8",
+     "x": -621.52,
+     "y": -592.77,
+     "src": "rule:placement",
+     "by": "across",
+     "kind": "support"
+    }
+   ],
+   "ride": "ride",
+   "s": 11.7,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "head_in_road:9891913690@857-",
+   "title": "ride, 33 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -641.23,
+   "y": -575.85,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "9891913690@857-",
+     "kind": "tram",
+     "x": -641.23,
+     "y": -575.85,
+     "src": "rule",
+     "stop": [
+      -636.15,
+      -579.85
+     ],
+     "heading": [
+      -0.9935,
+      0.1134
+     ]
+    }
+   ],
+   "ride": "ride",
+   "s": 33.2,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no mast stands on the track; the approach's only signal mast is the surveyed one at the crossing's near side"
+  },
+  {
+   "id": "stop_line_off:9891913690@857-",
+   "title": "ride, 33 m: a stop line off the painted one",
+   "x": -641.23,
+   "y": -575.85,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "9891913690@857-",
+     "kind": "tram",
+     "x": -641.23,
+     "y": -575.85,
+     "src": "rule",
+     "stop": [
+      -636.15,
+      -579.85
+     ],
+     "heading": [
+      -0.9935,
+      0.1134
+     ]
+    }
+   ],
+   "place": [
+    -651.06,
+    -578.36
+   ],
+   "ride": "ride",
+   "s": 33.2,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "moved to the painted line the tram's head no longer guards the road junction behind it (tools/city_heads.py guarded, tools/street_heads.py tram_ctl): trams and cars would run by two controllers",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line over the track"
+  },
+  {
+   "id": "head_in_road:car@299273172+>1014525982",
+   "title": "ride, 48 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -655.59,
+   "y": -575.79,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@299273172+>1014525982",
+     "kind": "car",
+     "x": -655.59,
+     "y": -575.79,
+     "src": "rule",
+     "stop": [
+      -650.86,
+      -579.35
+     ],
+     "heading": [
+      -0.9993,
+      -0.0364
+     ]
+    }
+   ],
+   "place": [
+    -656.28,
+    -571.48
+   ],
+   "ride": "ride",
+   "s": 47.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:711170",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the surveyed mast W2 carries it",
+   "seen": "june"
+  },
+  {
+   "id": "zebra_missing:zebra@-656,-575",
+   "title": "ride, 48 m: a painted zebra with no bars",
+   "x": -656.32,
+   "y": -575.33,
+   "rule": "zebra-bars",
+   "fault": "zebra_missing",
+   "things": [
+    {
+     "id": "zebra@-656,-575",
+     "kind": "zebra",
+     "x": -656.32,
+     "y": -575.33
+    }
+   ],
+   "place": [
+    -656.4,
+    -574.02
+   ],
+   "ride": "ride",
+   "s": 48.2,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-656,-575+zebra@-657,-583",
+   "title": "ride, 48 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -656.32,
+   "y": -575.33,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-656,-575",
+     "kind": "zebra",
+     "x": -656.32,
+     "y": -575.33
+    },
+    {
+     "id": "zebra@-657,-583",
+     "kind": "zebra",
+     "x": -657.08,
+     "y": -583.27
+    }
+   ],
+   "place": [
+    -656.58,
+    -578.42
+   ],
+   "ride": "ride",
+   "s": 48.2,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    460312944
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "june"
+  },
+  {
+   "id": "head_in_road:car@27248715+>8810430",
+   "title": "ride, 75 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -683.78,
+   "y": -582.25,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@27248715+>8810430",
+     "kind": "car",
+     "x": -683.78,
+     "y": -582.25,
+     "src": "rule",
+     "stop": [
+      -687.85,
+      -576.49
+     ],
+     "heading": [
+      0.9955,
+      -0.095
+     ]
+    }
+   ],
+   "place": [
+    -691.01,
+    -583.59
+   ],
+   "ride": "ride",
+   "s": 74.9,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:350683",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "stop_line_off:car@27248715+>8810430",
+   "title": "ride, 75 m: a stop line off the painted one",
+   "x": -683.78,
+   "y": -582.25,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@27248715+>8810430",
+     "kind": "car",
+     "x": -683.78,
+     "y": -582.25,
+     "src": "rule",
+     "stop": [
+      -687.85,
+      -576.49
+     ],
+     "heading": [
+      0.9955,
+      -0.095
+     ]
+    }
+   ],
+   "place": [
+    -696.28,
+    -579.34
+   ],
+   "ride": "ride",
+   "s": 74.9,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-685,-589",
+   "title": "ride, 75 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -684.67,
+   "y": -588.63,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-685,-589",
+     "kind": "zebra",
+     "x": -684.67,
+     "y": -588.63
+    }
+   ],
+   "place": [
+    -676.12,
+    -588.34
+   ],
+   "ride": "ride",
+   "s": 75.2,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    460312942
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-673,-561+zebra@-683,-560",
+   "title": "ride, 76 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -682.79,
+   "y": -559.97,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-683,-560",
+     "kind": "zebra",
+     "x": -682.79,
+     "y": -559.97
+    },
+    {
+     "id": "zebra@-673,-561",
+     "kind": "zebra",
+     "x": -673.01,
+     "y": -561.36
+    }
+   ],
+   "place": [
+    -677.21,
+    -560.6
+   ],
+   "ride": "ride",
+   "s": 76.1,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    150818772
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "head_off:car@425860933+>8810430",
+   "title": "ride, 80 m: a head off its real pole",
+   "x": -686.3,
+   "y": -554.35,
+   "rule": "car-pole",
+   "fault": "head_off",
+   "things": [
+    {
+     "id": "car@425860933+>8810430",
+     "kind": "car",
+     "x": -686.3,
+     "y": -554.35,
+     "src": "rule",
+     "stop": [
+      -677.04,
+      -551.3
+     ],
+     "heading": [
+      -0.1726,
+      -0.985
+     ]
+    }
+   ],
+   "place": [
+    -684.69,
+    -560.35
+   ],
+   "ride": "ride",
+   "s": 80.1,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:1344212",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the arm over the lanes and its mast seen on both flights",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-690,-571+zebra@-691,-581",
+   "title": "ride, 82 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -691.02,
+   "y": -580.83,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-691,-581",
+     "kind": "zebra",
+     "x": -691.02,
+     "y": -580.83
+    },
+    {
+     "id": "zebra@-690,-571",
+     "kind": "zebra",
+     "x": -690.36,
+     "y": -571.33
+    }
+   ],
+   "place": [
+    -690.55,
+    -575.11
+   ],
+   "ride": "ride",
+   "s": 82.3,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    141509442
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:walk@r1014526093>1",
+   "title": "ride, 82 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -690.34,
+   "y": -570.98,
+   "rule": "walk-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "walk@r1014526093>1",
+     "kind": "walk",
+     "x": -690.34,
+     "y": -570.98,
+     "src": "rule"
+    }
+   ],
+   "place": [
+    -689.68,
+    -569.41
+   ],
+   "ride": "ride",
+   "s": 82.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:362480",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:9891950235@657++walk@r1014526093>0",
+   "title": "ride, 83 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -691.61,
+   "y": -580.84,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "9891950235@657+",
+     "kind": "tram",
+     "x": -691.61,
+     "y": -580.84,
+     "src": "rule",
+     "stop": [
+      -696.74,
+      -576.9
+     ],
+     "heading": [
+      0.9949,
+      -0.1013
+     ]
+    },
+    {
+     "id": "walk@r1014526093>0",
+     "kind": "walk",
+     "x": -691.61,
+     "y": -580.84,
+     "src": "rule"
+    }
+   ],
+   "place": [
+    -691.01,
+    -583.59
+   ],
+   "ride": "ride",
+   "s": 82.9,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:350683",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "support_off:catenary_pole:rule:-743869.8,-1043557.3+catenary_pole:rule:-743871.1,-1043571.0",
+   "title": "ride, 458 m: an overhead-line pole off its real place",
+   "x": -1063.78,
+   "y": -533.35,
+   "rule": "support-gap",
+   "fault": "support_off",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743869.8,-1043557.3",
+     "kind": "support",
+     "x": -1063.78,
+     "y": -533.35,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-743871.1,-1043571.0",
+     "kind": "support",
+     "x": -1065.09,
+     "y": -546.98,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 457.9,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the June flight shows the wire about 3 m from ours"
+  },
+  {
+   "id": "support_missing:-743890,-1043570",
+   "title": "ride, 497 m: an overhead-line pole the build lacks",
+   "x": -1083.52,
+   "y": -546.06,
+   "rule": "support-second",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -1084.04,
+    -546.27
+   ],
+   "ride": "ride",
+   "s": 496.9,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "held": "the survey has this pole, ti:1000424938219 (ÚD 115), and the rule leaves it out",
+   "onSurvey": "dtmp:543037",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743916.2,-1043566.7",
+   "title": "ride, 503 m: an overhead-line pole where none stands",
+   "x": -1110.17,
+   "y": -542.67,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743916.2,-1043566.7",
+     "kind": "support",
+     "x": -1110.17,
+     "y": -542.67,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 503.2,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_missing:zebra@-1109,-528",
+   "title": "ride, 504 m: a painted zebra with no bars",
+   "x": -1109.03,
+   "y": -527.61,
+   "rule": "zebra-bars",
+   "fault": "zebra_missing",
+   "things": [
+    {
+     "id": "zebra@-1109,-528",
+     "kind": "zebra",
+     "x": -1109.03,
+     "y": -527.61
+    }
+   ],
+   "place": [
+    -1102.63,
+    -527.96
+   ],
+   "ride": "ride",
+   "s": 503.5,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1126,-531+zebra@-1126,-539",
+   "title": "ride, 520 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1126.27,
+   "y": -539.48,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1126,-539",
+     "kind": "zebra",
+     "x": -1126.27,
+     "y": -539.48
+    },
+    {
+     "id": "zebra@-1126,-531",
+     "kind": "zebra",
+     "x": -1125.56,
+     "y": -530.69
+    }
+   ],
+   "place": [
+    -1125.49,
+    -533.8
+   ],
+   "ride": "ride",
+   "s": 519.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    482067461
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "april"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743936.4,-1043553.4",
+   "title": "ride, 524 m: an overhead-line pole in the roadway",
+   "x": -1130.36,
+   "y": -529.39,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743936.4,-1043553.4",
+     "kind": "support",
+     "x": -1130.36,
+     "y": -529.39,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "place": [
+    -1130.22,
+    -527.52
+   ],
+   "ride": "ride",
+   "s": 524.5,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the wire goes on to the house there, a wall's bracket and no pole",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the wire runs to the house's wall in June"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1264,-517+zebra@-1264,-526",
+   "title": "ride, 658 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1264.26,
+   "y": -526.41,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1264,-526",
+     "kind": "zebra",
+     "x": -1264.26,
+     "y": -526.41
+    },
+    {
+     "id": "zebra@-1264,-517",
+     "kind": "zebra",
+     "x": -1263.71,
+     "y": -517.32
+    }
+   ],
+   "place": [
+    -1264.56,
+    -521.02
+   ],
+   "ride": "ride",
+   "s": 657.6,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    150818779
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "june"
+  },
+  {
+   "id": "stop_line_off:car@4323230+>2100509959",
+   "title": "ride, 659 m: a stop line off the painted one",
+   "x": -1263.76,
+   "y": -514.64,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@4323230+>2100509959",
+     "kind": "car",
+     "x": -1263.76,
+     "y": -514.64,
+     "src": "survey",
+     "stop": [
+      -1261.66,
+      -522.01
+     ],
+     "heading": [
+      -0.9961,
+      0.0881
+     ]
+    }
+   ],
+   "place": [
+    -1255.83,
+    -519.43
+   ],
+   "ride": "ride",
+   "s": 659.2,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1279,-502+zebra@-1290,-501",
+   "title": "ride, 687 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1289.91,
+   "y": -501.08,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1290,-501",
+     "kind": "zebra",
+     "x": -1289.91,
+     "y": -501.08
+    },
+    {
+     "id": "zebra@-1279,-502",
+     "kind": "zebra",
+     "x": -1279.14,
+     "y": -502.07
+    }
+   ],
+   "place": [
+    -1284.12,
+    -500.43
+   ],
+   "ride": "ride",
+   "s": 686.8,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    141620993
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "worn over the right track; the painted bars lie about 1 m further on than OSM's way",
+   "seen": "both"
+  },
+  {
+   "id": "shelter_off:U809Z1P",
+   "title": "ride, 724 m: a shelter off the real one",
+   "x": -1283.77,
+   "y": -462.7,
+   "rule": "shelter",
+   "fault": "shelter_off",
+   "things": [
+    {
+     "id": "U809Z1P",
+     "kind": "stop",
+     "x": -1283.77,
+     "y": -462.7,
+     "src": "dtmpoints",
+     "heading": [
+      -0.1218,
+      -0.9926
+     ]
+    }
+   ],
+   "place": [
+    -1280.61,
+    -430.0
+   ],
+   "ride": "ride",
+   "s": 724.2,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_missing:-744088,-1043439",
+   "title": "ride, 784 m: a painted zebra with no bars",
+   "x": -1282.35,
+   "y": -415.33,
+   "rule": "zebra-osm",
+   "fault": "zebra_missing",
+   "things": [],
+   "place": [
+    -1282.35,
+    -415.33
+   ],
+   "ride": "ride",
+   "s": 784,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1258,-314+zebra@-1265,-313",
+   "title": "ride, 874 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1257.62,
+   "y": -314.45,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1258,-314",
+     "kind": "zebra",
+     "x": -1257.62,
+     "y": -314.45
+    },
+    {
+     "id": "zebra@-1265,-313",
+     "kind": "zebra",
+     "x": -1265.08,
+     "y": -313.04
+    }
+   ],
+   "place": [
+    -1261.3,
+    -312.85
+   ],
+   "ride": "ride",
+   "s": 874.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    200063782
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_off:zebra@-1266,-298",
+   "title": "ride, 889 m: a zebra turned or off the painted one",
+   "x": -1265.92,
+   "y": -298.45,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-1266,-298",
+     "kind": "zebra",
+     "x": -1265.92,
+     "y": -298.45
+    }
+   ],
+   "place": [
+    -1265.59,
+    -298.02
+   ],
+   "ride": "ride",
+   "s": 889.2,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744058.6,-1043320.7",
+   "title": "ride, 893 m: an overhead-line pole where none stands",
+   "x": -1252.65,
+   "y": -296.71,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744058.6,-1043320.7",
+     "kind": "support",
+     "x": -1252.65,
+     "y": -296.71,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 892.8,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "shelter_off:U138Z2P",
+   "title": "ride, 1007 m: a shelter off the real one",
+   "x": -1246.6,
+   "y": -182.4,
+   "rule": "shelter",
+   "fault": "shelter_off",
+   "things": [
+    {
+     "id": "U138Z2P",
+     "kind": "stop",
+     "x": -1246.6,
+     "y": -182.4,
+     "src": "truth",
+     "heading": [
+      0.064,
+      0.998
+     ]
+    }
+   ],
+   "place": [
+    -1244.37,
+    -189.26
+   ],
+   "ride": "ride",
+   "s": 1006.9,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_off:zebra@-1243,-168",
+   "title": "ride, 1022 m: a zebra turned or off the painted one",
+   "x": -1242.51,
+   "y": -167.76,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-1243,-168",
+     "kind": "zebra",
+     "x": -1242.51,
+     "y": -167.76
+    }
+   ],
+   "place": [
+    -1242.21,
+    -168.4
+   ],
+   "ride": "ride",
+   "s": 1021.8,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744041.8,-1043109.8",
+   "title": "ride, 1104 m: an overhead-line pole where none stands",
+   "x": -1235.82,
+   "y": -85.78,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744041.8,-1043109.8",
+     "kind": "support",
+     "x": -1235.82,
+     "y": -85.78,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 1104.2,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "head_off:car@30096686+>21713476",
+   "title": "ride, 1110 m: a head off its real pole",
+   "x": -1236.73,
+   "y": -79.94,
+   "rule": "car-pole",
+   "fault": "head_off",
+   "things": [
+    {
+     "id": "car@30096686+>21713476",
+     "kind": "car",
+     "x": -1236.73,
+     "y": -79.94,
+     "src": "rule",
+     "stop": [
+      -1242.55,
+      -83.93
+     ],
+     "heading": [
+      0.1089,
+      0.9941
+     ]
+    }
+   ],
+   "place": [
+    -1233.79,
+    -63.71
+   ],
+   "ride": "ride",
+   "s": 1110.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:1291176",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "stop_line_off:car@30096686+>21713476",
+   "title": "ride, 1110 m: a stop line off the painted one",
+   "x": -1236.73,
+   "y": -79.94,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@30096686+>21713476",
+     "kind": "car",
+     "x": -1236.73,
+     "y": -79.94,
+     "src": "rule",
+     "stop": [
+      -1242.55,
+      -83.93
+     ],
+     "heading": [
+      0.1089,
+      0.9941
+     ]
+    }
+   ],
+   "place": [
+    -1239.06,
+    -67.66
+   ],
+   "ride": "ride",
+   "s": 1110.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1236,-64",
+   "title": "ride, 1126 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1235.88,
+   "y": -64.19,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1236,-64",
+     "kind": "zebra",
+     "x": -1235.88,
+     "y": -64.19
+    }
+   ],
+   "place": [
+    -1239.59,
+    -63.84
+   ],
+   "ride": "ride",
+   "s": 1125.7,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    285671875
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "over the left track in the shade the bars show once its light is divided out",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:2889335083@645+",
+   "title": "ride, 1126 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1235.31,
+   "y": -64.2,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "2889335083@645+",
+     "kind": "tram",
+     "x": -1235.31,
+     "y": -64.2,
+     "src": "crossing",
+     "stop": [
+      -1240.11,
+      -78.3
+     ],
+     "heading": [
+      0.0979,
+      0.9952
+     ]
+    }
+   ],
+   "place": [
+    -1233.79,
+    -63.71
+   ],
+   "ride": "ride",
+   "s": 1125.8,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:1291176",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "stop_line_off:2889335083@645+",
+   "title": "ride, 1126 m: a stop line off the painted one",
+   "x": -1235.31,
+   "y": -64.2,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "2889335083@645+",
+     "kind": "tram",
+     "x": -1235.31,
+     "y": -64.2,
+     "src": "crossing",
+     "stop": [
+      -1240.11,
+      -78.3
+     ],
+     "heading": [
+      0.0979,
+      0.9952
+     ]
+    }
+   ],
+   "place": [
+    -1239.06,
+    -67.66
+   ],
+   "ride": "ride",
+   "s": 1125.8,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "moved to the painted line the tram's head no longer guards the road junction behind it (tools/city_heads.py guarded, tools/street_heads.py tram_ctl): the junction's car signals would go",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-744038.2,-1043072.6",
+   "title": "ride, 1142 m: an overhead-line pole in the roadway",
+   "x": -1232.18,
+   "y": -48.63,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744038.2,-1043072.6",
+     "kind": "support",
+     "x": -1232.18,
+     "y": -48.63,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 1141.6,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744048.9,-1043032.7",
+   "title": "ride, 1181 m: an overhead-line pole where none stands",
+   "x": -1242.92,
+   "y": -8.66,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744048.9,-1043032.7",
+     "kind": "support",
+     "x": -1242.92,
+     "y": -8.66,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 1181.1,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "head_missing:13520419985@639-+13520419988@645+",
+   "title": "ride, 1197 m: a signal the photo shows and the build lacks",
+   "x": -1231.63,
+   "y": 7.23,
+   "rule": "car-head",
+   "fault": "head_missing",
+   "things": [
+    {
+     "id": "13520419988@645+",
+     "kind": "tram",
+     "x": -1231.63,
+     "y": 7.23,
+     "src": "survey",
+     "stop": [
+      -1234.73,
+      0.55
+     ],
+     "heading": [
+      -0.0294,
+      0.9996
+     ]
+    },
+    {
+     "id": "13520419985@639-",
+     "kind": "tram",
+     "x": -1241.47,
+     "y": 8.03,
+     "src": "survey",
+     "stop": [
+      -1238.88,
+      14.52
+     ],
+     "heading": [
+      0.0684,
+      -0.9977
+     ]
+    }
+   ],
+   "ride": "ride",
+   "s": 1196.9,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:-744043,-1043017",
+   "title": "ride, 1212 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1236.77,
+   "y": 7.5,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [],
+   "place": [
+    -1236.77,
+    7.5
+   ],
+   "ride": "ride",
+   "s": 1212.2,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    466672495
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1248,147+zebra@-1255,147",
+   "title": "ride, 1338 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1247.84,
+   "y": 146.81,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1248,147",
+     "kind": "zebra",
+     "x": -1247.84,
+     "y": 146.81
+    },
+    {
+     "id": "zebra@-1255,147",
+     "kind": "zebra",
+     "x": -1255.36,
+     "y": 147.19
+    }
+   ],
+   "place": [
+    -1251.77,
+    147.32
+   ],
+   "ride": "ride",
+   "s": 1337.7,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    285671878
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1242,199",
+   "title": "ride, 1389 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1241.6,
+   "y": 199.37,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1242,199",
+     "kind": "zebra",
+     "x": -1241.6,
+     "y": 199.37
+    }
+   ],
+   "place": [
+    -1235.39,
+    197.14
+   ],
+   "ride": "ride",
+   "s": 1388.6,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    285659780
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "worn towards the right kerb",
+   "seen": "both"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-744017.3,-1042818.1",
+   "title": "ride, 1416 m: an overhead-line pole in the roadway",
+   "x": -1211.34,
+   "y": 205.94,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744017.3,-1042818.1",
+     "kind": "support",
+     "x": -1211.34,
+     "y": 205.94,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 1415.9,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744006.0,-1042799.6",
+   "title": "ride, 1438 m: an overhead-line pole where none stands",
+   "x": -1200.04,
+   "y": 224.44,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744006.0,-1042799.6",
+     "kind": "support",
+     "x": -1200.04,
+     "y": 224.44,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 1437.6,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "head_missing:-743990,-1042812",
+   "title": "ride, 1451 m: a signal the photo shows and the build lacks",
+   "x": -1183.62,
+   "y": 211.91,
+   "rule": "car-head",
+   "fault": "head_missing",
+   "things": [],
+   "place": [
+    -1183.62,
+    211.91
+   ],
+   "ride": "ride",
+   "s": 1450.6,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "head_missing:-743970,-1042748",
+   "title": "ride, 1490 m: a signal the photo shows and the build lacks",
+   "x": -1164.21,
+   "y": 275.82,
+   "rule": "car-head",
+   "fault": "head_missing",
+   "things": [],
+   "place": [
+    -1164.21,
+    275.82
+   ],
+   "ride": "ride",
+   "s": 1490.4,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743973.7,-1042754.9",
+   "title": "ride, 1498 m: an overhead-line pole in the roadway",
+   "x": -1167.71,
+   "y": 269.05,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743973.7,-1042754.9",
+     "kind": "support",
+     "x": -1167.71,
+     "y": 269.05,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 1498.2,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "head_in_road:4763711119@639-",
+   "title": "ride, 1546 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1129.62,
+   "y": 292.05,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "4763711119@639-",
+     "kind": "tram",
+     "x": -1129.62,
+     "y": 292.05,
+     "src": "rule",
+     "stop": [
+      -1124.27,
+      288.42
+     ],
+     "heading": [
+      -0.9991,
+      0.0426
+     ]
+    }
+   ],
+   "ride": "ride",
+   "s": 1545.9,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "stop_line_off:4763711119@639-",
+   "title": "ride, 1546 m: a stop line off the painted one",
+   "x": -1129.62,
+   "y": 292.05,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "4763711119@639-",
+     "kind": "tram",
+     "x": -1129.62,
+     "y": 292.05,
+     "src": "rule",
+     "stop": [
+      -1124.27,
+      288.42
+     ],
+     "heading": [
+      -0.9991,
+      0.0426
+     ]
+    }
+   ],
+   "place": [
+    -1143.09,
+    290.19
+   ],
+   "ride": "ride",
+   "s": 1545.9,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "moved to the painted line the tram's head no longer guards the road junction behind it (tools/city_heads.py guarded, tools/street_heads.py tram_ctl): a road crosses the tracks between the two lines",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line"
+  },
+  {
+   "id": "head_in_road:car@904503229+>8399943154",
+   "title": "ride, 1632 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1043.43,
+   "y": 283.98,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@904503229+>8399943154",
+     "kind": "car",
+     "x": -1043.43,
+     "y": 283.98,
+     "src": "rule",
+     "stop": [
+      -1049.21,
+      285.25
+     ],
+     "heading": [
+      0.8937,
+      0.4486
+     ]
+    }
+   ],
+   "ride": "ride",
+   "s": 1631.7,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "zebra_tracks:zebra@-902,420",
+   "title": "ride, 1831 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -902.22,
+   "y": 420.08,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-902,420",
+     "kind": "zebra",
+     "x": -902.22,
+     "y": 420.08
+    }
+   ],
+   "place": [
+    -904.38,
+    423.53
+   ],
+   "ride": "ride",
+   "s": 1831.2,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    27628704
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "april"
+  },
+  {
+   "id": "head_off:walk@r371082763+t4691199459+t4691199460+t4691199461+t4691199462+r371082765>0",
+   "title": "ride, 1969 m: a head off its real pole",
+   "x": -767.85,
+   "y": 392.04,
+   "rule": "walk-pole",
+   "fault": "head_off",
+   "things": [
+    {
+     "id": "walk@r371082763+t4691199459+t4691199460+t4691199461+t4691199462+r371082765>0",
+     "kind": "walk",
+     "x": -767.85,
+     "y": 392.04,
+     "src": "rule"
+    }
+   ],
+   "place": [
+    -766.16,
+    396.94
+   ],
+   "ride": "ride",
+   "s": 1969.1,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "held": "this crossing's segments get other ids with the next build: read it again then",
+   "onSurvey": "dtmp:575615",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "stop_line_off:382300100@645+",
+   "title": "ride, 1970 m: a stop line off the painted one",
+   "x": -767.04,
+   "y": 397.8,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "382300100@645+",
+     "kind": "tram",
+     "x": -767.04,
+     "y": 397.8,
+     "src": "crossing",
+     "stop": [
+      -779.05,
+      403.61
+     ],
+     "heading": [
+      0.9815,
+      -0.1915
+     ]
+    }
+   ],
+   "place": [
+    -773.06,
+    402.26
+   ],
+   "ride": "ride",
+   "s": 1969.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "worn traces of the line in the shade; in June its two ends show beside a standing car",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_off:zebra@-763,396",
+   "title": "ride, 1973 m: a zebra turned or off the painted one",
+   "x": -762.75,
+   "y": 396.07,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-763,396",
+     "kind": "zebra",
+     "x": -762.75,
+     "y": 396.07
+    }
+   ],
+   "place": [
+    -761.81,
+    395.49
+   ],
+   "ride": "ride",
+   "s": 1973.0,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-763,396",
+   "title": "ride, 1973 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -762.75,
+   "y": 396.07,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-763,396",
+     "kind": "zebra",
+     "x": -762.75,
+     "y": 396.07
+    }
+   ],
+   "place": [
+    -767.68,
+    403.58
+   ],
+   "ride": "ride",
+   "s": 1973.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "medium",
+   "ways": [
+    932947677
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "bars over the tracks in the street's shade, plain in June and faint in April",
+   "seen": "june",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     47
+    ]
+   }
+  },
+  {
+   "id": "head_in_road:car@9569869->21711391",
+   "title": "ride, 1986 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -750.79,
+   "y": 405.27,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@9569869->21711391",
+     "kind": "car",
+     "x": -750.79,
+     "y": 405.27,
+     "src": "rule",
+     "stop": [
+      -747.92,
+      398.82
+     ],
+     "heading": [
+      -0.9579,
+      0.2872
+     ]
+    }
+   ],
+   "ride": "ride",
+   "s": 1985.8,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743553.3,-1042618.0",
+   "title": "ride, 1989 m: an overhead-line pole in the roadway",
+   "x": -747.28,
+   "y": 406.02,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743553.3,-1042618.0",
+     "kind": "support",
+     "x": -747.28,
+     "y": 406.02,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 1988.7,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "stop_line_off:5654374420@738+",
+   "title": "ride, 2003 m: a stop line off the painted one",
+   "x": -750.22,
+   "y": 421.95,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "5654374420@738+",
+     "kind": "tram",
+     "x": -750.22,
+     "y": 421.95,
+     "src": "survey",
+     "stop": [
+      -747.37,
+      434.12
+     ],
+     "heading": [
+      0.1258,
+      -0.9921
+     ]
+    }
+   ],
+   "place": [
+    -746.91,
+    429.26
+   ],
+   "ride": "ride",
+   "s": 2003.2,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "with the painted place the build's line stands where it did, the fact would change nothing",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line"
+  },
+  {
+   "id": "zebra_tracks:zebra@-738,421",
+   "title": "ride, 2004 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -737.87,
+   "y": 421.25,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-738,421",
+     "kind": "zebra",
+     "x": -737.87,
+     "y": 421.25
+    }
+   ],
+   "place": [
+    -744.81,
+    421.65
+   ],
+   "ride": "ride",
+   "s": 2004.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    27629331
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "support_off:catenary_pole:rule:-743540.9,-1042595.6",
+   "title": "ride, 2010 m: an overhead-line pole off its real place",
+   "x": -734.9,
+   "y": 428.44,
+   "rule": "support-second",
+   "fault": "support_off",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743540.9,-1042595.6",
+     "kind": "support",
+     "x": -734.9,
+     "y": 428.44,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "place": [
+    -735.48,
+    424.35
+   ],
+   "ride": "ride",
+   "s": 2009.9,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the survey has this pole, ti:1000424939878 (002 12), and the rule leaves it out",
+   "onSurvey": "dtmp:550723",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there, none where the build had it"
+  },
+  {
+   "id": "platform_off:U360Z1P",
+   "title": "ride, 2022 m: a platform strip off the platform",
+   "x": -750.27,
+   "y": 439.23,
+   "rule": "platform",
+   "fault": "platform_off",
+   "things": [
+    {
+     "id": "U360Z1P",
+     "kind": "stop",
+     "x": -750.27,
+     "y": 439.23,
+     "src": "dtmpoints",
+     "heading": [
+      0.1258,
+      -0.9921
+     ]
+    }
+   ],
+   "place": [
+    -751.74,
+    424.48
+   ],
+   "ride": "ride",
+   "s": 2022.3,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "platform_missing:-743551,-1042554",
+   "title": "ride, 2047 m: a platform the build lacks",
+   "x": -744.74,
+   "y": 469.55,
+   "rule": "platform",
+   "fault": "platform_missing",
+   "things": [],
+   "place": [
+    -744.74,
+    469.55
+   ],
+   "ride": "ride",
+   "s": 2046.7,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "shelter_off:U360Z2P",
+   "title": "ride, 2087 m: a shelter off the real one",
+   "x": -749.54,
+   "y": 504.47,
+   "rule": "shelter",
+   "fault": "shelter_off",
+   "things": [
+    {
+     "id": "U360Z2P",
+     "kind": "stop",
+     "x": -749.54,
+     "y": 504.47,
+     "src": "dtmpoints",
+     "heading": [
+      -0.1211,
+      0.9926
+     ]
+    }
+   ],
+   "place": [
+    -745.32,
+    484.31
+   ],
+   "ride": "ride",
+   "s": 2087.0,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_missing:zebra@-751,508",
+   "title": "ride, 2090 m: a painted zebra with no bars",
+   "x": -750.9,
+   "y": 507.88,
+   "rule": "zebra-osm",
+   "fault": "zebra_missing",
+   "things": [
+    {
+     "id": "zebra@-751,508",
+     "kind": "zebra",
+     "x": -750.9,
+     "y": 507.88
+    }
+   ],
+   "place": [
+    -748.43,
+    508.36
+   ],
+   "ride": "ride",
+   "s": 2090.5,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_false:zebra@-755,507",
+   "title": "ride, 2091 m: bars where nothing is painted",
+   "x": -754.89,
+   "y": 507.47,
+   "rule": "zebra-tracks",
+   "fault": "zebra_false",
+   "things": [
+    {
+     "id": "zebra@-755,507",
+     "kind": "zebra",
+     "x": -754.89,
+     "y": 507.47
+    }
+   ],
+   "ride": "ride",
+   "s": 2090.6,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743556.3,-1042503.8",
+   "title": "ride, 2102 m: an overhead-line pole in the roadway",
+   "x": -750.26,
+   "y": 520.23,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743556.3,-1042503.8",
+     "kind": "support",
+     "x": -750.26,
+     "y": 520.23,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2102.2,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743551.4,-1042497.0",
+   "title": "ride, 2108 m: an overhead-line pole in the roadway",
+   "x": -745.38,
+   "y": 526.99,
+   "rule": "support-gap",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743551.4,-1042497.0",
+     "kind": "support",
+     "x": -745.38,
+     "y": 526.99,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 2107.8,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "zebra_tracks:zebra@-738,551",
+   "title": "ride, 2132 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -738.39,
+   "y": 550.57,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-738,551",
+     "kind": "zebra",
+     "x": -738.39,
+     "y": 550.57
+    }
+   ],
+   "place": [
+    -738.42,
+    541.65
+   ],
+   "ride": "ride",
+   "s": 2132.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "medium",
+   "ways": [
+    484793158
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the third review of PR #1490",
+    "blind": false
+   }
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743583.6,-1042427.7",
+   "title": "ride, 2182 m: an overhead-line pole where none stands",
+   "x": -777.64,
+   "y": 596.26,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743583.6,-1042427.7",
+     "kind": "support",
+     "x": -777.64,
+     "y": 596.26,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2181.8,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_off:zebra@-768,662",
+   "title": "ride, 2246 m: a zebra turned or off the painted one",
+   "x": -768.23,
+   "y": 662.08,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-768,662",
+     "kind": "zebra",
+     "x": -768.23,
+     "y": 662.08
+    }
+   ],
+   "place": [
+    -768.27,
+    662.05
+   ],
+   "ride": "ride",
+   "s": 2245.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743593.9,-1042358.1",
+   "title": "ride, 2252 m: an overhead-line pole in the roadway",
+   "x": -787.89,
+   "y": 665.86,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743593.9,-1042358.1",
+     "kind": "support",
+     "x": -787.89,
+     "y": 665.86,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2252.3,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "zebra_off:zebra@-766,694",
+   "title": "ride, 2276 m: a zebra turned or off the painted one",
+   "x": -765.68,
+   "y": 693.55,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-766,694",
+     "kind": "zebra",
+     "x": -765.68,
+     "y": 693.55
+    }
+   ],
+   "place": [
+    -764.29,
+    692.88
+   ],
+   "ride": "ride",
+   "s": 2275.9,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743597.5,-1042329.6",
+   "title": "ride, 2283 m: an overhead-line pole in the roadway",
+   "x": -791.48,
+   "y": 694.37,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743597.5,-1042329.6",
+     "kind": "support",
+     "x": -791.48,
+     "y": 694.37,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2282.6,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_off:catenary_pole:rule:-743581.0,-1042311.9",
+   "title": "ride, 2294 m: an overhead-line pole off its real place",
+   "x": -775.04,
+   "y": 712.07,
+   "rule": "support-gap",
+   "fault": "support_off",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743581.0,-1042311.9",
+     "kind": "support",
+     "x": -775.04,
+     "y": 712.07,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "place": [
+    -775.26,
+    714.09
+   ],
+   "ride": "ride",
+   "s": 2293.6,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "onSurvey": "dtmp:810183",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there, none where the build had it",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     50
+    ]
+   }
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743600.4,-1042321.6",
+   "title": "ride, 2294 m: an overhead-line pole in the roadway",
+   "x": -794.44,
+   "y": 702.36,
+   "rule": "support-gap",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743600.4,-1042321.6",
+     "kind": "support",
+     "x": -794.44,
+     "y": 702.36,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 2293.7,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743604.9,-1042314.8",
+   "title": "ride, 2305 m: an overhead-line pole in the roadway",
+   "x": -798.94,
+   "y": 709.2,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743604.9,-1042314.8",
+     "kind": "support",
+     "x": -798.94,
+     "y": 709.2,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2304.7,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743609.0,-1042310.7",
+   "title": "ride, 2312 m: an overhead-line pole in the roadway",
+   "x": -802.98,
+   "y": 713.29,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743609.0,-1042310.7",
+     "kind": "support",
+     "x": -802.98,
+     "y": 713.29,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2312.5,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-743615.4,-1042306.3",
+   "title": "ride, 2323 m: an overhead-line pole in the roadway",
+   "x": -809.41,
+   "y": 717.72,
+   "rule": "support-place",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743615.4,-1042306.3",
+     "kind": "support",
+     "x": -809.41,
+     "y": 717.72,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2323.1,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_in_road:catenary_pole:ti:1000424940827",
+   "title": "ride, 2357 m: an overhead-line pole in the roadway",
+   "x": -836.65,
+   "y": 725.13,
+   "rule": "support-source",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:ti:1000424940827",
+     "kind": "support",
+     "x": -836.65,
+     "y": 725.13,
+     "src": "dtm-ti-wms"
+    }
+   ],
+   "place": [
+    -839.83,
+    720.76
+   ],
+   "ride": "ride",
+   "s": 2357.1,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:997085",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "both flights show the mast here and none where the survey's point is; the archive has a second pole here"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743713.0,-1042254.9",
+   "title": "ride, 2610 m: an overhead-line pole where none stands",
+   "x": -907.03,
+   "y": 769.1,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743713.0,-1042254.9",
+     "kind": "support",
+     "x": -907.03,
+     "y": 769.1,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2610.4,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_off:catenary_pole:rule:-743549.9,-1042219.4",
+   "title": "ride, 2775 m: an overhead-line pole off its real place",
+   "x": -743.92,
+   "y": 804.58,
+   "rule": "support-place",
+   "fault": "support_off",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743549.9,-1042219.4",
+     "kind": "support",
+     "x": -743.92,
+     "y": 804.58,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "place": [
+    -742.55,
+    807.56
+   ],
+   "ride": "ride",
+   "s": 2774.8,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there, none where the build had it",
+   "seen": "april",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     25
+    ]
+   }
+  },
+  {
+   "id": "shelter_false:U187Z1P",
+   "title": "ride, 2920 m: a shelter where none stands",
+   "x": -747.93,
+   "y": 949.5,
+   "rule": "shelter",
+   "fault": "shelter_false",
+   "things": [
+    {
+     "id": "U187Z1P",
+     "kind": "stop",
+     "x": -747.93,
+     "y": 949.5,
+     "src": "dtmpoints",
+     "heading": [
+      0.239,
+      -0.971
+     ]
+    }
+   ],
+   "ride": "ride",
+   "s": 2920.4,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-743585.1,-1042055.9",
+   "title": "ride, 2953 m: an overhead-line pole where none stands",
+   "x": -779.12,
+   "y": 968.09,
+   "rule": "support-place",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-743585.1,-1042055.9",
+     "kind": "support",
+     "x": -779.12,
+     "y": 968.09,
+     "src": "rule:placement",
+     "by": "across"
+    }
+   ],
+   "ride": "ride",
+   "s": 2952.6,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_false:zebra@-987,911",
+   "title": "ride, 3163 m: bars where nothing is painted",
+   "x": -987.27,
+   "y": 910.84,
+   "rule": "zebra-bars",
+   "fault": "zebra_false",
+   "things": [
+    {
+     "id": "zebra@-987,911",
+     "kind": "zebra",
+     "x": -987.27,
+     "y": 910.84
+    }
+   ],
+   "place": [
+    -987.29,
+    911.73
+   ],
+   "ride": "ride",
+   "s": 3162.9,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744247.2,-1042141.8+catenary_pole:rule:-744247.9,-1042136.2",
+   "title": "ride, 3618 m: an overhead-line pole where none stands",
+   "x": -1441.9,
+   "y": 887.83,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744247.9,-1042136.2",
+     "kind": "support",
+     "x": -1441.9,
+     "y": 887.83,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744247.2,-1042141.8",
+     "kind": "support",
+     "x": -1441.2,
+     "y": 882.17,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3618.5,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "platform_off:U598Z2P",
+   "title": "ride, 3702 m: a platform strip off the platform",
+   "x": -1525.79,
+   "y": 882.68,
+   "rule": "platform",
+   "fault": "platform_off",
+   "things": [
+    {
+     "id": "U598Z2P",
+     "kind": "stop",
+     "x": -1525.79,
+     "y": 882.68,
+     "src": "dtmpoints",
+     "heading": [
+      -0.9968,
+      -0.0795
+     ]
+    }
+   ],
+   "place": [
+    -1494.03,
+    885.55
+   ],
+   "ride": "ride",
+   "s": 3702.3,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "head_in_road:car@26239252->8390030238",
+   "title": "ride, 3704 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1526.55,
+   "y": 868.51,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@26239252->8390030238",
+     "kind": "car",
+     "x": -1526.55,
+     "y": 868.51,
+     "src": "rule",
+     "stop": [
+      -1521.42,
+      863.67
+     ],
+     "heading": [
+      -0.9945,
+      -0.1049
+     ]
+    }
+   ],
+   "place": [
+    -1528.25,
+    869.32
+   ],
+   "ride": "ride",
+   "s": 3704.1,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "onSurvey": "dtmp:457851",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "zebra_off:zebra@-1540,885",
+   "title": "ride, 3718 m: a zebra turned or off the painted one",
+   "x": -1540.2,
+   "y": 884.98,
+   "rule": "zebra-bars",
+   "fault": "zebra_off",
+   "things": [
+    {
+     "id": "zebra@-1540,885",
+     "kind": "zebra",
+     "x": -1540.2,
+     "y": 884.98
+    }
+   ],
+   "place": [
+    -1539.91,
+    885.55
+   ],
+   "ride": "ride",
+   "s": 3717.5,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744351.1,-1042148.6",
+   "title": "ride, 3720 m: an overhead-line pole where none stands",
+   "x": -1545.13,
+   "y": 875.41,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744351.1,-1042148.6",
+     "kind": "support",
+     "x": -1545.13,
+     "y": 875.41,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3720.5,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-744349.1,-1042139.5",
+   "title": "ride, 3721 m: an overhead-line pole in the roadway",
+   "x": -1543.1,
+   "y": 884.49,
+   "rule": "support-gap",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744349.1,-1042139.5",
+     "kind": "support",
+     "x": -1543.1,
+     "y": 884.49,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3720.6,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "stop_line_off:car@544563896->8390030238",
+   "title": "ride, 3722 m: a stop line off the painted one",
+   "x": -1544.96,
+   "y": 883.78,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@544563896->8390030238",
+     "kind": "car",
+     "x": -1544.96,
+     "y": 883.78,
+     "src": "rule",
+     "stop": [
+      -1541.32,
+      889.83
+     ],
+     "heading": [
+      0.314,
+      -0.9494
+     ]
+    }
+   ],
+   "place": [
+    -1544.13,
+    891.22
+   ],
+   "ride": "ride",
+   "s": 3722.3,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     1
+    ]
+   }
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744488.6,-1042105.3+catenary_pole:rule:-744488.9,-1042096.4",
+   "title": "ride, 3868 m: an overhead-line pole where none stands",
+   "x": -1682.58,
+   "y": 918.72,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744488.6,-1042105.3",
+     "kind": "support",
+     "x": -1682.58,
+     "y": 918.72,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744488.9,-1042096.4",
+     "kind": "support",
+     "x": -1682.91,
+     "y": 927.61,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3868.4,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744528.6,-1042106.7+catenary_pole:rule:-744528.9,-1042097.8",
+   "title": "ride, 3908 m: an overhead-line pole where none stands",
+   "x": -1722.6,
+   "y": 917.27,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744528.6,-1042106.7",
+     "kind": "support",
+     "x": -1722.6,
+     "y": 917.27,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744528.9,-1042097.8",
+     "kind": "support",
+     "x": -1722.91,
+     "y": 926.16,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3908.4,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744568.4,-1042108.1+catenary_pole:rule:-744568.7,-1042099.2",
+   "title": "ride, 3948 m: an overhead-line pole where none stands",
+   "x": -1762.42,
+   "y": 915.87,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744568.4,-1042108.1",
+     "kind": "support",
+     "x": -1762.42,
+     "y": 915.87,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744568.7,-1042099.2",
+     "kind": "support",
+     "x": -1762.73,
+     "y": 924.76,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3948.3,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744608.1,-1042109.5+catenary_pole:rule:-744608.4,-1042100.6",
+   "title": "ride, 3988 m: an overhead-line pole where none stands",
+   "x": -1802.11,
+   "y": 914.47,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744608.1,-1042109.5",
+     "kind": "support",
+     "x": -1802.11,
+     "y": 914.47,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744608.4,-1042100.6",
+     "kind": "support",
+     "x": -1802.42,
+     "y": 923.37,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 3988.0,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744648.1,-1042110.9+catenary_pole:rule:-744648.4,-1042102.0",
+   "title": "ride, 4028 m: an overhead-line pole where none stands",
+   "x": -1842.08,
+   "y": 913.06,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744648.1,-1042110.9",
+     "kind": "support",
+     "x": -1842.08,
+     "y": 913.06,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744648.4,-1042102.0",
+     "kind": "support",
+     "x": -1842.38,
+     "y": 921.96,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 4028.0,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744686.9,-1042112.5+catenary_pole:rule:-744687.4,-1042103.6",
+   "title": "ride, 4067 m: an overhead-line pole where none stands",
+   "x": -1880.91,
+   "y": 911.51,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744686.9,-1042112.5",
+     "kind": "support",
+     "x": -1880.91,
+     "y": 911.51,
+     "src": "rule:placement",
+     "by": "gap"
+    },
+    {
+     "id": "catenary_pole:rule:-744687.4,-1042103.6",
+     "kind": "support",
+     "x": -1881.37,
+     "y": 920.39,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 4066.8,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1959,909",
+   "title": "ride, 4145 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1958.72,
+   "y": 909.33,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1959,909",
+     "kind": "zebra",
+     "x": -1958.72,
+     "y": 909.33
+    }
+   ],
+   "place": [
+    -1958.86,
+    914.0
+   ],
+   "ride": "ride",
+   "s": 4144.7,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    902730912
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:6324749485@475-",
+   "title": "ride, 4145 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1959.17,
+   "y": 918.24,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "6324749485@475-",
+     "kind": "tram",
+     "x": -1959.17,
+     "y": 918.24,
+     "src": "crossing",
+     "stop": [
+      -1946.86,
+      915.27
+     ],
+     "heading": [
+      -0.9994,
+      -0.0348
+     ]
+    }
+   ],
+   "place": [
+    -1959.41,
+    919.28
+   ],
+   "ride": "ride",
+   "s": 4144.8,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "onSurvey": "dtmp:191410",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "head_missing:-744765,-1042118",
+   "title": "ride, 4153 m: a signal the photo shows and the build lacks",
+   "x": -1958.6,
+   "y": 906.46,
+   "rule": "walk-pole",
+   "fault": "head_missing",
+   "things": [],
+   "place": [
+    -1958.6,
+    906.46
+   ],
+   "ride": "ride",
+   "s": 4152.9,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "zebra_tracks:zebra@-1972,934+zebra@-1984,934",
+   "title": "ride, 4157 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -1971.7,
+   "y": 934.0,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-1972,934",
+     "kind": "zebra",
+     "x": -1971.7,
+     "y": 934.0
+    },
+    {
+     "id": "zebra@-1984,934",
+     "kind": "zebra",
+     "x": -1984.04,
+     "y": 934.27
+    }
+   ],
+   "place": [
+    -1978.24,
+    934.18
+   ],
+   "ride": "ride",
+   "s": 4156.8,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    581332548
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:6324749485@461-",
+   "title": "ride, 4168 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -1983.47,
+   "y": 934.49,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "6324749485@461-",
+     "kind": "tram",
+     "x": -1983.47,
+     "y": 934.49,
+     "src": "crossing",
+     "stop": [
+      -1979.35,
+      943.6
+     ],
+     "heading": [
+      -0.0773,
+      -0.997
+     ]
+    }
+   ],
+   "place": [
+    -1986.24,
+    934.17
+   ],
+   "ride": "ride",
+   "s": 4168.5,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:196710",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "head_off:2133569214@363+",
+   "title": "ride, 4191 m: a head off its real pole",
+   "x": -2004.96,
+   "y": 906.31,
+   "rule": "tram-pole",
+   "fault": "head_off",
+   "things": [
+    {
+     "id": "2133569214@363+",
+     "kind": "tram",
+     "x": -2004.96,
+     "y": 906.31,
+     "src": "rule",
+     "stop": [
+      -2010.58,
+      909.52
+     ],
+     "heading": [
+      0.9994,
+      0.0346
+     ]
+    }
+   ],
+   "place": [
+    -1995.07,
+    905.19
+   ],
+   "ride": "ride",
+   "s": 4191.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "onSurvey": "dtmp:930126",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the mast with its arm seen on both flights",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     30
+    ]
+   }
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-744848.6,-1042119.6",
+   "title": "ride, 4229 m: an overhead-line pole where none stands",
+   "x": -2042.57,
+   "y": 904.37,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744848.6,-1042119.6",
+     "kind": "support",
+     "x": -2042.57,
+     "y": 904.37,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 4228.6,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "support_off:catenary_pole:rule:-744849.1,-1042104.7",
+   "title": "ride, 4229 m: an overhead-line pole off its real place",
+   "x": -2043.07,
+   "y": 919.26,
+   "rule": "support-gap",
+   "fault": "support_off",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-744849.1,-1042104.7",
+     "kind": "support",
+     "x": -2043.07,
+     "y": 919.26,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "place": [
+    -2041.49,
+    914.32
+   ],
+   "ride": "ride",
+   "s": 4228.6,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "onSurvey": "dtmp:981013",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there, none where the build had it",
+   "seen": "both"
+  },
+  {
+   "id": "shelter_missing:U46Z2P",
+   "title": "ride, 4231 m: a shelter the build lacks",
+   "x": -2045.69,
+   "y": 914.1,
+   "rule": "shelter",
+   "fault": "shelter_missing",
+   "things": [
+    {
+     "id": "U46Z2P",
+     "kind": "stop",
+     "x": -2045.69,
+     "y": 914.1,
+     "src": "truth",
+     "heading": [
+      -0.9993,
+      -0.0366
+     ]
+    }
+   ],
+   "place": [
+    -2034.66,
+    916.53
+   ],
+   "ride": "ride",
+   "s": 4231.4,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_arm:catenary_pole:ti:1000424940312",
+   "title": "ride, 4351 m: a pole's arm or span other than the photo's",
+   "x": -2165.24,
+   "y": 910.19,
+   "rule": "support-arm",
+   "fault": "support_arm",
+   "things": [
+    {
+     "id": "catenary_pole:ti:1000424940312",
+     "kind": "support",
+     "x": -2165.24,
+     "y": 910.19,
+     "src": "dtm-ti-wms"
+    }
+   ],
+   "place": [
+    -2164.91,
+    906.86
+   ],
+   "ride": "ride",
+   "s": 4351.0,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_missing:-744980,-1042115",
+   "title": "ride, 4352 m: an overhead-line pole the build lacks",
+   "x": -2173.88,
+   "y": 909.33,
+   "rule": "support-second",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -2173.76,
+    909.49
+   ],
+   "ride": "ride",
+   "s": 4351.6,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the survey has this pole, ti:1000424937511 (220 27), and the rule leaves it out",
+   "onSurvey": "dtmp:580513",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there"
+  },
+  {
+   "id": "support_missing:-745018,-1042145",
+   "title": "ride, 4391 m: an overhead-line pole the build lacks",
+   "x": -2212.39,
+   "y": 878.81,
+   "rule": "support-second",
+   "fault": "support_missing",
+   "things": [],
+   "place": [
+    -2212.32,
+    878.9
+   ],
+   "ride": "ride",
+   "s": 4391.4,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the survey has this pole, ti:1000424939563 (220 33), and the rule leaves it out",
+   "onSurvey": "dtmp:580519",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the pole stands there"
+  },
+  {
+   "id": "zebra_false:zebra@-2211,837",
+   "title": "ride, 4448 m: bars where nothing is painted",
+   "x": -2210.62,
+   "y": 836.62,
+   "rule": "zebra-osm",
+   "fault": "zebra_false",
+   "things": [
+    {
+     "id": "zebra@-2211,837",
+     "kind": "zebra",
+     "x": -2210.62,
+     "y": 836.62
+    }
+   ],
+   "place": [
+    -2210.54,
+    836.52
+   ],
+   "ride": "ride",
+   "s": 4447.7,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_arm:catenary_pole:ti:1000424938304",
+   "title": "ride, 4647 m: a pole's arm or span other than the photo's",
+   "x": -2285.5,
+   "y": 652.18,
+   "rule": "support-arm",
+   "fault": "support_arm",
+   "things": [
+    {
+     "id": "catenary_pole:ti:1000424938304",
+     "kind": "support",
+     "x": -2285.5,
+     "y": 652.18,
+     "src": "dtm-ti-wms"
+    }
+   ],
+   "place": [
+    -2282.37,
+    650.87
+   ],
+   "ride": "ride",
+   "s": 4646.9,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_arm:catenary_pole:ti:1000424940789+catenary_pole:ti:1000424942041",
+   "title": "ride, 4749 m: a pole's arm or span other than the photo's",
+   "x": -2330.85,
+   "y": 561.22,
+   "rule": "support-arm",
+   "fault": "support_arm",
+   "things": [
+    {
+     "id": "catenary_pole:ti:1000424942041",
+     "kind": "support",
+     "x": -2330.85,
+     "y": 561.22,
+     "src": "dtm-ti-wms"
+    },
+    {
+     "id": "catenary_pole:ti:1000424940789",
+     "kind": "support",
+     "x": -2336.41,
+     "y": 550.26,
+     "src": "dtm-ti-wms"
+    }
+   ],
+   "place": [
+    -2333.54,
+    549.22
+   ],
+   "ride": "ride",
+   "s": 4748.6,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_arm:catenary_pole:ti:1000424938421+catenary_pole:ti:1000424939436",
+   "title": "ride, 4774 m: a pole's arm or span other than the photo's",
+   "x": -2339.73,
+   "y": 537.12,
+   "rule": "support-arm",
+   "fault": "support_arm",
+   "things": [
+    {
+     "id": "catenary_pole:ti:1000424938421",
+     "kind": "support",
+     "x": -2339.73,
+     "y": 537.12,
+     "src": "dtm-ti-wms"
+    },
+    {
+     "id": "catenary_pole:ti:1000424939436",
+     "kind": "support",
+     "x": -2323.43,
+     "y": 527.78,
+     "src": "dtm-ti-wms"
+    }
+   ],
+   "place": [
+    -2336.69,
+    536.79
+   ],
+   "ride": "ride",
+   "s": 4773.6,
+   "options": [
+    "as read: this is a fault",
+    "no fault: the build has it right",
+    "unsure"
+   ],
+   "sure": "medium",
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "looked at again enlarged on both flights: it holds"
+  },
+  {
+   "id": "support_in_road:catenary_pole:rule:-745160.2,-1042548.9",
+   "title": "ride, 4836 m: an overhead-line pole in the roadway",
+   "x": -2354.23,
+   "y": 475.09,
+   "rule": "support-gap",
+   "fault": "support_in_road",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-745160.2,-1042548.9",
+     "kind": "support",
+     "x": -2354.23,
+     "y": 475.09,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 4835.8,
+   "options": [
+    "as read: ours is wrong, the right place is not seen",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: ours is wrong, the right place is not seen",
+   "by": "photo",
+   "look": "no pole and no shadow on either flight, and the archive has none within 2 m"
+  },
+  {
+   "id": "support_false:catenary_pole:rule:-745151.4,-1042572.5",
+   "title": "ride, 4859 m: an overhead-line pole where none stands",
+   "x": -2345.44,
+   "y": 451.47,
+   "rule": "support-gap",
+   "fault": "support_false",
+   "things": [
+    {
+     "id": "catenary_pole:rule:-745151.4,-1042572.5",
+     "kind": "support",
+     "x": -2345.44,
+     "y": 451.47,
+     "src": "rule:placement",
+     "by": "gap"
+    }
+   ],
+   "ride": "ride",
+   "s": 4859.1,
+   "options": [
+    "as read: there is none here",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: there is none here",
+   "by": "photo",
+   "look": "no pole, no shadow and no wire of one on either flight, and the archive has none within 2 m",
+   "seen": "both"
+  },
+  {
+   "id": "head_in_road:car@133654160->1478879538",
+   "title": "ride, 4901 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -2338.36,
+   "y": 409.97,
+   "rule": "car-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "car@133654160->1478879538",
+     "kind": "car",
+     "x": -2338.36,
+     "y": 409.97,
+     "src": "rule",
+     "stop": [
+      -2332.99,
+      414.55
+     ],
+     "heading": [
+      -0.0035,
+      -1.0
+     ]
+    }
+   ],
+   "place": [
+    -2337.13,
+    379.01
+   ],
+   "ride": "ride",
+   "s": 4900.6,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "its stop line is held where it is, and a head on this pole would stand 36 m past that line",
+   "onSurvey": "dtmp:447145",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the signal's mast stands there, none where the build had it"
+  },
+  {
+   "id": "stop_line_off:car@133654160->1478879538",
+   "title": "ride, 4901 m: a stop line off the painted one",
+   "x": -2338.36,
+   "y": 409.97,
+   "rule": "car-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "car@133654160->1478879538",
+     "kind": "car",
+     "x": -2338.36,
+     "y": 409.97,
+     "src": "rule",
+     "stop": [
+      -2332.99,
+      414.55
+     ],
+     "heading": [
+      -0.0035,
+      -1.0
+     ]
+    }
+   ],
+   "place": [
+    -2334.6,
+    386.9
+   ],
+   "ride": "ride",
+   "s": 4900.6,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "the painted line lies past the junction's node as the street graph has it, and a stop line is looked for only before one (tools/street_heads.py stop_on)",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line"
+  },
+  {
+   "id": "head_in_road:8380209866@348+",
+   "title": "ride, 4928 m: a head's pole in the roadway, on a zebra or on a track",
+   "x": -2337.14,
+   "y": 366.35,
+   "rule": "tram-pole",
+   "fault": "head_in_road",
+   "things": [
+    {
+     "id": "8380209866@348+",
+     "kind": "tram",
+     "x": -2337.14,
+     "y": 366.35,
+     "src": "rule",
+     "stop": [
+      -2340.91,
+      361.1
+     ],
+     "heading": [
+      0.0702,
+      0.9975
+     ]
+    }
+   ],
+   "place": [
+    -2338.68,
+    360.12
+   ],
+   "ride": "ride",
+   "s": 4928.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "medium",
+   "onSurvey": "dtmp:960367",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "a signal's mast with a warning triangle",
+   "seen": "both",
+   "again": {
+    "on": "2026-12-23",
+    "by": "the second review of PR #1490",
+    "blind": true,
+    "crops": [
+     0
+    ]
+   }
+  },
+  {
+   "id": "stop_line_off:1138553082@346-",
+   "title": "ride, 4928 m: a stop line off the painted one",
+   "x": -2346.64,
+   "y": 374.23,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "1138553082@346-",
+     "kind": "tram",
+     "x": -2346.64,
+     "y": 374.23,
+     "src": "rule",
+     "stop": [
+      -2343.04,
+      379.6
+     ],
+     "heading": [
+      -0.0366,
+      -0.9993
+     ]
+    }
+   ],
+   "place": [
+    -2342.68,
+    382.4
+   ],
+   "ride": "ride",
+   "s": 4928.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: it stands at the blue mark",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line",
+   "seen": "both"
+  },
+  {
+   "id": "stop_line_off:8380209866@348+",
+   "title": "ride, 4928 m: a stop line off the painted one",
+   "x": -2337.14,
+   "y": 366.35,
+   "rule": "tram-line",
+   "fault": "stop_line_off",
+   "things": [
+    {
+     "id": "8380209866@348+",
+     "kind": "tram",
+     "x": -2337.14,
+     "y": 366.35,
+     "src": "rule",
+     "stop": [
+      -2340.91,
+      361.1
+     ],
+     "heading": [
+      0.0702,
+      0.9975
+     ]
+    }
+   ],
+   "place": [
+    -2341.03,
+    359.05
+   ],
+   "ride": "ride",
+   "s": 4928.0,
+   "options": [
+    "as read: it stands at the blue mark",
+    "no fault: the build has it right",
+    "elsewhere: click where it is",
+    "unsure"
+   ],
+   "sure": "high",
+   "held": "with the painted place the build's line stands where it did, the fact would change nothing",
+   "v": "as read: it stands at the blue mark",
+   "by": "photo",
+   "look": "the painted line on both flights"
+  },
+  {
+   "id": "zebra_tracks:zebra@-2333,379",
+   "title": "ride, 4928 m: a zebra painted across the tracks that ours leaves out there",
+   "x": -2332.68,
+   "y": 379.1,
+   "rule": "zebra-tracks",
+   "fault": "zebra_tracks",
+   "things": [
+    {
+     "id": "zebra@-2333,379",
+     "kind": "zebra",
+     "x": -2332.68,
+     "y": 379.1
+    }
+   ],
+   "place": [
+    -2341.54,
+    379.54
+   ],
+   "ride": "ride",
+   "s": 4928.0,
+   "options": [
+    "no fault: the build has it right",
+    "as read: this is a fault",
+    "unsure"
+   ],
+   "sure": "high",
+   "ways": [
+    902975040
+   ],
+   "v": "as read: this is a fault",
+   "by": "photo",
+   "look": "the bars are painted over the tracks",
+   "seen": "both"
+  }
+ ]
+}

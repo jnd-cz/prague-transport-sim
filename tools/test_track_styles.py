@@ -336,6 +336,10 @@ class Exact(unittest.TestCase):
                          [(0, 150, "grass", "user"), (150, 240, "setts", "piece"), (240, 300, "ballast", "piece"),
                           (300, 600, "grass", "user")])   # (the crossing's hole is the piece's; the later piece wins its overlap)
         self.assertEqual([x.get("card") for x in secs if x["source"] == "piece"], ["piece-a", "piece-b"])
+        # (an answer that names its tracks is laid between each one's two points, not between the card's)
+        truth["trackPieces"]["answers"] = [{"id": "piece-d", "style": "setts", "between": [ll(150, 0), ll(260, 0)],
+                                            "ends": [[ll(400, 0), ll(420, 0)], [ll(400, 40), ll(420, 40)]]}]
+        self.assertEqual([spans_of([x])[0] for x in T.sections(data, truth, None) if x["source"] == "piece"], [(400, 420, "setts")])
 
 
 def styled(style, **extra):

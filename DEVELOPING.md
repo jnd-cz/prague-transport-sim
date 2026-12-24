@@ -12,7 +12,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 | Inspect a location or collect decisions | [Review](docs/review.md) |
 | Measure a slow page or frame | [Performance](docs/performance.md) · [Frame profiling](docs/performance.md#where-a-frames-time-goes) |
 | Ship a version or maintain the test site | [Deployment](docs/deployment.md) · [The closed alpha](docs/deployment.md#the-closed-alpha) · [Timetable archive](docs/deployment.md#timetable-archive) |
-| Understand the design and plan | [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Data quirks](docs/knowledge.md) · [Where the rules came from](docs/working-rules.md) |
+| Understand the design and plan | [Roadmap](ROADMAP.md) · [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Data quirks](docs/knowledge.md) · [One game: the line game's end](docs/one-game.md) · [Where the rules came from](docs/working-rules.md) |
 | Check player documentation | [Czech](README.md) · [English](README.en.md) |
 
 ## Contents
