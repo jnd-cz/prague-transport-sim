@@ -39,14 +39,25 @@ The car the KT8D5's equipment grew from: seven steps, a chopper for each bogie.
 
 - **The hand-over to the shoes** is the KT8D5's: first stage on brake steps 3–5, full only on 6 and 7, so the driver presses to the latch **at every stop** (p. 24).
 - LO lets go at 60 ± 2 A in its test (p. 162), against 120 on the resistor cars.
-- Brake currents are 0.855 of the drive's (p. 24), so 235 A at the top; the regulator's test table gives 225 (p. 408).
+- **What sets the hand-over is no speed.** The first stage comes when both choppers are fully on (they switch slower than 8 Hz), the step is 3 to 7 and no
+  wheel slides, seen after 125–200 ms (pp. 259–262, 411). On steps 1 and 2 the regulator never calls the shoes.
+- **Brake currents** a bogie on steps 1–7: 53, 82, 110, 139, 168, 196, 225 A; drive: 65, 100, 135, 170, 205, 240, 275 (pp. 273, 408, at 50 A a volt [D]). The description's factor
+  of 0.855 (p. 24) would make 235 at the top; the regulator's own sheet has 0.818, the brake column written by hand. The KT8D5's is the same.
+- **The current rises** at 250 A/s by the description (p. 22), at 3 V/s, 150 A/s [D], by the regulator's sheet (p. 278, the digit typed over); it falls to nothing in
+  0.03 s. An emergency brake has no ramp. The KT8D5's papers disagree with themselves the same way.
 - **Shoes let go in about 1 s**; the lamp for a stuck brake waits 3 s (p. 36).
 - **Slip**: the bogie's current falls to about 70 A at once and climbs back; repeated slips lower both bogies (pp. 26–27). The set value falls in 0.12 s and comes back in 1.2
   (pp. 308–311). Sliding again and again puts the rear track brakes and the sand on (p. 27).
+- Once the shoes are in, the slide protection is off: no lamp, no relief (pp. 351, 415). While it works, the shoes stay out (pp. 415–416). The lamp stays lit at least
+  0.33 s (p. 338). The rear track brakes answer a slide in braking, never a slip in drive (p. 307).
 - **All axles locked by the shoes**: the protection cannot see it. A short press of the drive pedal frees them (p. 28).
 - **Emergency** by the pedal: first the rear bogie's track brakes, then the front's with the bell (pp. 25–26). After it the doors stay as they are.
-- **With a bogie cut out** two motors drive and brake, no passengers. With a car cut out the shoes hit in full from step 6: slow on 1–5 (pp. 43–45).
-- **Converter lost**: after 30 s the chopper's fan stops and the car will not start (p. 45).
+- **With a bogie cut out** two motors drive and brake, no passengers. With a car cut out the shoes hit in full from step 6: slow on 1–5 (pp. 44–45).
+- **The ammeter** shows both bogies' currents together, to 600 A (pp. 336–339).
+- **A dip in the 24 V supply**, however short, blocks drive and electric brake for 1 s, then they come back alone (pp. 292–298).
+- **From the rear desk** only drive steps 2–4 and brake steps 2, 4 and 6; a green button must be held, and letting it go is an emergency brake (p. 43).
+- **Line voltage**: the relay holds down to 300 V and comes back at 480; the converter stops under 380–400 and over 870–900 (pp. 108–109, 118).
+- **Converter lost**: after 30 s the chopper's fan stops and the car will not start (p. 46).
 - Pantograph KE 28: 70 ± 10 N, 495 to 2,845 mm over its base (pp. 428–431).
 
 ## Dimensions off ČKD's drawings

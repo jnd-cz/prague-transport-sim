@@ -17,7 +17,7 @@ A row is a document; parts of one kind and folders of pictures share a row.
 |---|---|---|---|---|---|---|
 | `ckd-t3su/` | 32 | 33 | 31 | 0 | 1 | 0 |
 | `ckd-kt8d5/` | 32 | 72 | 0 | 8 | 24 | 0 |
-| `ckd/` | 5 | 13 | 0 | 4 | 0 | 1 |
+| `ckd/` | 5 | 13 | 0 | 5 | 0 | 0 |
 | `bkv/` | 3 | 3 | 0 | 3 | 0 | 0 |
 | `skoda/` | 6 | 6 | 0 | 5 | 1 | 0 |
 | `cegelec/` | 7 | 7 | 0 | 4 | 3 | 0 |
@@ -33,7 +33,7 @@ A row is a document; parts of one kind and folders of pictures share a row.
 | `equipment/pantographs/` | 4 | 7 | 0 | 3 | 1 | 0 |
 | `equipment/seats/` | 6 | 20 | 0 | 3 | 2 | 1 |
 | `audio/` | 4 | 4 | 0 | 0 | 1 | 3 |
-| **all** | 162 | 322 | 35 | 71 | 45 | 11 |
+| **all** | 162 | 322 | 35 | 72 | 45 | 10 |
 
 ## What is still unread, and why
 
@@ -126,7 +126,7 @@ catalogue page, anything on the 14T beyond two theses and photos of its desk.
 
 | document | what it is | size | kind, trust | read before 2026-12-24 | used by | read now | digest |
 |---|---|---|---|---|---|---|---|
-| `t3msu-ub26p-1986-ru.djvu` | the thyristor T3M SU’s equipment UB 26P, in Russian | 439 | maker’s manual, A | part (steps, set-points) | [tram-types](../tram-types.md), [tv1-tv3](../tv1-tv3.md) | being read | [ckd-other-types](../vehicles/ckd-other-types.md) |
+| `t3msu-ub26p-1986-ru.djvu` | the thyristor T3M SU’s equipment UB 26P, in Russian | 439 | maker’s manual, A | part (steps, set-points) | [tram-types](../tram-types.md), [tv1-tv3](../tv1-tv3.md) | full; drawings, circuits and parts lists leafed through | [ckd-other-types](../vehicles/ckd-other-types.md) |
 | `ua12-k2-elektrooborudovanie-ru.djvu` | the K2’s equipment UA 12, in Russian | 178 | maker’s manual, A | part (function, tables) | [tram-types](../tram-types.md) | full; care and dismantling texts leafed through | [ckd-other-types](../vehicles/ckd-other-types.md) |
 | `t6b5-elektrooborudovanie-1982-ru.pdf` | the T6B5’s equipment, in Russian | 34 | maker’s manual, A | part | [tram-types](../tram-types.md) | full | [ckd-other-types](../vehicles/ckd-other-types.md) |
 | `t2-leaflet.pdf` | sales leaflet of the T2 | 4 | advertising, B | part | [tram-types](../tram-types.md), [tram-equipment](../tram-equipment.md) | full | [ckd-other-types](../vehicles/ckd-other-types.md) |
