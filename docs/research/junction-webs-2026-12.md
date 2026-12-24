@@ -71,9 +71,10 @@ A rope passes over two wires as a rule (409), over one (229), three (104) or fou
 from knot to knot. 320 of 502 supports carry two ropes or more, 71 carry four to ten. Two ropes meet at 211 knots, three at 139, four
 at 49, five or six at 16.
 
-**What carries the ropes.** DPP's surveyed poles: 369 of the 422 round these junctions. Posts of the city's archive that DPP's list
-has not: 65 of 175, at Balabenka east six. Lamp posts: 30 of 313. Of the 75 poles our rule had added there none is a tram pole: at 71
-nothing stands, 3 are a lamp post or a signal's, 1 cannot be seen.
+**What carries the ropes.** DPP's surveyed poles for the most part: 434 of the 501 its list has in the 33 squares read. Our rule had
+82 of the 501 in no use, and 66 of those carry a rope. Of the archive's posts that DPP's list has not, 9 of 108 carry one, of its
+lamp posts 21 of 306. (The archive has most of DPP's poles too: a post within 0.6 m of one is that pole.) Of the 75 poles our rule
+had added there none is a tram pole: at 71 nothing stands, 3 are a lamp post or a signal's, 1 cannot be seen.
 
 **Poles of DPP's list that stand elsewhere**, by the photos of four years: 216 38 at Malovanka 2.3 m to the north, 216 01 there 2.9 m to the
 south, 143 43 at Ke Stírce 6.3 m to the north-west. The webs carry their places (`moved`).
@@ -91,7 +92,7 @@ The way along the track to the nearest place where the wire is held, within 35 m
 | Brusnice south | 14 | 2 | 6.0 / 12.9 / 19.7 | 3.2 / 7.7 / 12.6 |
 | Chotkovy sady | 42 | 13 | 3.8 / 8.2 / 11.8 | 1.8 / 3.7 / 7.2 |
 | Červený Vrch | 35 | 14 | 4.0 / 7.4 / 11.8 | 2.4 / 5.6 / 8.6 |
-| Dvorce | 39 | 13 | 3.8 / 8.3 / 11.6 | 1.7 / 5.2 / 11.2 |
+| Dvorce | 39 | 13 | 3.8 / 8.3 / 11.6 | 1.8 / 5.2 / 11.2 |
 | Hlubočepy | 35 | 2 | 3.7 / 8.5 / 12.4 | 1.8 / 4.6 / 7.7 |
 | Hradčanská | 32 | 12 | 4.7 / 9.7 / 12.8 | 2.0 / 5.0 / 9.1 |
 | Karlovo náměstí | 32 | 9 | 4.2 / 9.8 / 13.5 | 2.2 / 5.8 / 10.5 |

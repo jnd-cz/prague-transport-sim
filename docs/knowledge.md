@@ -4165,8 +4165,9 @@ Review these when realism matters; most move into the build in M2.
   (`catenary_rope`) in the place of the rule's spans within 10 m along the track of a wire they hold, with every height, and the page
   draws them. The rule goes on at the junctions not read. Traps: a dark line along the track is the contact wire's shadow, no
   rope; a line at one place in years whose photos lean opposite ways is paint; the setts between tall houses hide the ropes
-  in every year. DPP's list lacks posts that carry ropes: two in five of the archive's posts (606010) at the
-  junctions read do, and one lamp post in ten. Three of its poles stand 2 to 6 m from where the list has them (`moved`).
+  in every year. DPP's list is all but whole there: 434 of its 501 poles in the squares read carry a rope, 66 of them
+  poles our rule had in no use; of the archive's other posts (606010) one in twelve does, of its other lamp posts one in
+  fifteen. The archive has most of DPP's poles as posts of its own, so a post within 0.6 m of one is that pole. Three of its poles stand 2 to 6 m from where the list has them (`moved`).
 - **A track beside another hangs from its span only where the span crosses it** (#1174, `tools/catenary.py`
   `city_records`): a run's station beside one a run before it carries hung from that one's supports, a span or an arm
   over its own track alone; under the arm the other track's wire hung from nothing. And a run passing a place twice (up

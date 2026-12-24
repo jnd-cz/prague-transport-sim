@@ -9,8 +9,8 @@ the wires it crosses (docs/research/junction-webs-2026-12.md). The rule of tools
 track every so often, a pole of its own where it knows none, so a read web takes the place of the rule's spans there.
 
 **A web in truth.json**: `knots` [[x, y], ...], the points in the air where ropes meet; `ropes` [[end, end], ...], an
-end the number of a knot, the id of a support's source (`ti:...`, `dtmp:...`: a pole, a post of the archive's that DPP's
-list has not), or [x, y, "wall"] on a house and [x, y, "wire"] at the last wire it holds; `posts` {id: [x, y, what]}: the
+end the number of a knot, the id of a support's source (`ti:...` DPP's pole, `dtmp:...` a post of the archive's that DPP's
+list has not; one within ONE m of a surveyed pole is that pole), or [x, y, "wall"] on a house and [x, y, "wire"] at the last wire it holds; `posts` {id: [x, y, what]}: the
 `post`s and `lamp`s of the archive its ropes hang from and those `seen` on the photo alone; `none`: places where the rule
 stood a pole and none stands; `moved` {id: [x, y]}: a surveyed pole that stands there and not where its source has it.
 
@@ -38,6 +38,7 @@ CROSS = 25.0       # degrees: a rope at a smaller angle to a track runs along it
 END = 0.3          # m from a rope's end: a wire nearer is held by the ropes past the knot, not twice
 SAME = 0.25        # m along a rope: two tracks this near and alike (a switch's tongues) are one wire
 BESIDE = 2.5       # m: a pole of the rule this near a post read is that post, this near a place seen empty it goes
+ONE = 0.6          # m: a post read this near a surveyed pole is that pole (the archive has most of DPP's poles as posts of its own, #1234)
 EMPTY = 8.0         # m: a post read this near such a place takes the spans of the rule's pole there
 ON_WIRE = 1.6      # m: an end at a wire is moved onto the track this near
 SPAN_OVER = 6.74   # m over the rail a rope is tied to its support (tools/tile_features.py)
@@ -178,6 +179,10 @@ def _find(webs, recs, known, tracks, log):
             source, label = m["source"], m.get("label")
         elif sid in web.get("posts", {}):
             x, y, what = web["posts"][sid]
+            d, same = min(((math.hypot(q[0] - x, q[1] - y), k) for k, q in survey.items() if not q[2]), default=(math.inf, None))
+            if d < ONE:
+                log["posts read that are a surveyed pole"] += 1
+                return support(same, web)
             source = WHAT[what]
         else:
             return None

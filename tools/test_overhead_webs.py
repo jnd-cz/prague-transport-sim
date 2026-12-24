@@ -39,6 +39,14 @@ class Apply(unittest.TestCase):
         self.assertEqual((out["catenary_pole:ti:1"]["label"], out["catenary_pole:dtmp:9"]["source"]), ("01 01", "dtmpoints"))
         self.assertEqual({o.get("web") for o in out.values()}, {"web@50,0"})
 
+    def test_a_post_read_on_a_surveyed_pole_is_that_pole(self):
+        # (the archive has most of DPP's poles as posts of its own: 66 of the first readings' 98 lay on one, #1234)
+        for y, sid in ((8.3, "ti:1"), (8.0 + W.ONE + 0.1, "dtmp:5")):
+            with self.subTest(sid):
+                out = W.apply([], [web([["dtmp:5", [40.0, -1.0, "wire"]]], posts={"dtmp:5": [40.0, y, "lamp"]})], TRACK, KNOWN)
+                self.assertEqual([o["id"] for o in out if o["kind"] == "catenary_pole"], ["catenary_pole:" + sid])
+                self.assertEqual([o["ends"][0] for o in out if o["kind"] == W.KIND], ["catenary_pole:" + sid])
+
     def test_a_track_along_the_rope_and_a_switchs_two_tongues(self):
         pts = [[(0, 0), (50, 0)], [(0, 0.1), (50, 0.1)], [(20, -5), (22, 15)]]
         holds = W.Tracks(pts).holds((20.5, -6), (20.5, 6))
