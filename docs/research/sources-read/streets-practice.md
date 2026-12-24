@@ -211,18 +211,33 @@ acceleration records, which need a measurement and not a reader.
 
 ## Forum threads
 
-Saved under `reports/1488/forums/` on the development machine, not in `raw/reference/`: 235,062 posts in 805 threads.
-**Nobody has read them whole.** They were filtered by keyword twice: for the T3 (#1488, the ten notes in
-[forums/](../forums/)) and now for operating practice. A post that uses none of the words was missed both times.
+235,062 posts in 98 threads, saved under `reports/1488/forums/` on the development machine, not in `raw/reference/`.
 Trust is C throughout, except where a post quotes a rule or an official answer.
 
-| threads | posts | filtered for #1488 | filtered now | posts cited now |
-|---|---|---|---|---|
-| k-report 48/513, *Tramvaje v Praze*, 2006–2026 | 49,494 | yes | yes, hits read with their neighbours | 31 |
-| k-report 48/333265 and 48/340561 | 120 | yes | yes | 4 |
-| k-report 48/59, Liberec | 10,095 | yes | yes | 0 |
-| k-report, 48/170, 48/385 (Ostrava), 48/74 and the other 722 | 125,248 | yes | in the first search only; other cities or other subjects | 0 |
-| Tram-fórum, the 12 threads cited | 33,443 | yes | yes | 39 |
-| Tram-fórum, the other 64 | 16,662 | yes | yes | 0 |
+They were first filtered by keyword, for the T3 (#1488, the ten notes in [forums/](../forums/)) and for operating
+practice. On 24 December 2026 the threads on Prague, on its older cars and on tram technology were then **read whole,
+post by post**:
 
-Links and dates of the posts used are in [operating-practice.md](../operating-practice.md).
+| threads | posts | read now | digest |
+|---|---|---|---|
+| The T3 and its rebuilds, KT8D5, T6A5, technology, drivers' training and rules: 34 threads, the largest Tram-fórum *T3R.P, T3R.PV, T3R.PLF*, *T3, T3M, T3SU, T3SUCS*, *KT8D5* and k-report 48/24410 and 48/575 | 22,887 | full | [driving](../forums/topics/driving.md), [cars](../forums/topics/cars.md), [stops](../forums/topics/stops.md) |
+| Signal priority, points, signs, accidents: 13 threads, the largest Tram-fórum *Preference / antipreference MHD* | 12,644 | full | [how signals work](../forums/topics/signals-how.md), by place [1](../forums/topics/signals-places-1.md) and [2](../forums/topics/signals-places-2.md), [switches](../forums/topics/switches.md) |
+| Track, overhead line, depots, lines, control centre: 18 threads | 5,963 | full | [track](../forums/topics/track.md), [overhead](../forums/topics/overhead.md), [service](../forums/topics/service.md) |
+| k-report 48/513, *Tramvaje v Praze*, December 2005 to December 2026 | 71,358 | full | [drive](../forums/topics/prague-drive.md), [cars](../forums/topics/prague-cars.md), [signals](../forums/topics/prague-signals.md), [speeds](../forums/topics/prague-speeds.md), [track](../forums/topics/prague-track.md), [stops](../forums/topics/prague-stops.md), [time](../forums/topics/prague-time.md), [dispatch](../forums/topics/prague-dispatch.md), [fleet](../forums/topics/fleet.md) |
+| k-report 48/49827, general tram discussion | 2,323 | full | with the Prague thread |
+| Škoda 14T (8,395), 15T (7,853) and 52T (75) on Tram-fórum | 16,323 | filtered | – |
+| New trams (48/4424), RT6, VarioLF bodies, Inekon and Škoda | 17,024 | filtered | – |
+| Other cities: Ostrava, Brno, Plzeň, Liberec, Olomouc, Most, Slovakia, and the rest | 86,540 | filtered | – |
+
+**How it was read.** Each post was read by a first reader, who wrote findings with the posts they rest on: 14,276 of them,
+13,148 on Prague. A second reader read a random tenth of the files again and judged 1,400 findings:
+
+| | findings | right as stated | a detail to correct | wrong | undecided | facts missed |
+|---|---|---|---|---|---|---|
+| the shorter threads | 559 | 326 (58 %) | 200 | 26 | 7 | 55 |
+| the Prague thread | 841 | 616 (73 %) | 190 | 30 | 5 | 59 |
+
+So a finding is only a pointer. The rows of the digests were written with their posts open again, and what was wrong
+there was corrected or left out. A fact in a digest is what the posts say; whether it holds today, the row's year tells.
+
+Links and dates of the posts are in the digests and in [operating-practice.md](../operating-practice.md).
