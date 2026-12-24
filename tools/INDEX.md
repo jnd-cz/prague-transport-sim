@@ -29,6 +29,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
 - `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
+- `city_coverage.py` (-P -E, browser): Which functions of src/ the city's page runs on a short tour, held against tools/one_game.py's list of what only the
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C… · docs/heavy-jobs.md › Choose a queue turn
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing
@@ -140,6 +141,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `mirror_bench.py` (-P -E, browser): Measure the real mirror on a focused browser page (#79). · docs/testing.md › Traffic scenes
 - `mosty3d.py` (-P -E): IPR Mosty 3D (3D bridges) for the whole city: the layer's every mesh node, for the track-height import (#192).
 - `network.py` (-P -E): The network as a layer the build makes (#658): what each shift's Start built from the s… · docs/world-build.md › Line files and network
+- `one_game.py` (-I): What only the line game reaches: the code, the strings and the line files' readers that go with it (#1413).
 - `open_track.py` (-P -E): Open ballast track from the lidar (#591): where the rails stand over IPR's bare earth, the lidar sees ballast.
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bu… · docs/world-build.md › docs/world-build
 - `osm_signals.py` (-P -E)
@@ -171,6 +173,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `road_tunnels.py` (-P -E): The height of the roads in tunnels (#1244), for the tiles' `network` layer (tools/tile_network.py roads).
 - `roadway_stops.py` (-P -E): The stops where one gets off onto the carriageway (#894), held against OSM: which of them, and which of the others, to look at.
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
+- `route_review.py` (-P -E): A shown route read on the orthophoto (#1487, the beta's gate 4): what the… · docs/review.md › A shown route read on the orthophoto
 - `runs_answer_key.py` (-P -E): What earlier feeds guessed of a day's tram runs, against that day's own feed (#1299).
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `serve.py` (-P -E): Static dev server with caching disabled (so edited ES modules reload). · DEVELOPING.md › Run locally
@@ -200,6 +203,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `street_models.py` (-P -E, browser): The overhead line's supports and the signal heads drawn alone (#1234): contact sheets, a viewer, their cost.
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the tra… · docs/heavy-jobs.md › Choose a queue turn
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confir… · docs/review.md › Sidewalks and track surfaces
+- `style_reading.py` (-P -E): What the track is laid in, read by eye on IPR's orthophoto, for the cards of too… · docs/review.md › Sidewalks and track surfaces
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on… · docs/deployment.md › Package submissions

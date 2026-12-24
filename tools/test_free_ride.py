@@ -283,6 +283,24 @@ DRIVE = """async () => {
 }"""
 
 
+# The overlay switched on while one tile's ground alone is held, then the others' back (in one turn of the page, no frame
+# between): the markers on the ground with everything held, with that one tile, and after the overlay's next update.
+SEAM = """() => {
+  const o = window.ride.overlay, t = window.groundTiles, held = new Map(t.lookups);
+  const sum = () => { const c = o.counts; return c.lane + c.connector + c.join + c.strip + c.carStop + c.carHead; };
+  const whole = sum(), one = [...t.drawn.keys()].find((k) => held.has(k));
+  let cut;
+  try {
+    o.toggle();
+    for (const k of held.keys()) if (k !== one) t.lookups.delete(k);
+    o.toggle();
+    cut = sum();
+  } finally { for (const [k, l] of held) t.lookups.set(k, l); }
+  o.update();
+  return { whole, cut, back: sum() };
+}"""
+
+
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     if not os.path.exists(os.path.join(serve.ROOT, "data", "tiles.json")):
@@ -309,13 +327,15 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&radio=0&at={AT[0]},{AT[1]}&trams=0&debug", timeout=120000)
             page.wait_for_function("() => window.ride", timeout=120000)
             page.evaluate("async () => { await window.ride.overlay.ready; }")
-            page.wait_for_function("() => window.tileObjects?.settled !== false && window.ride.overlay.counts.tiles >= window.groundTiles.drawn.size", timeout=60000)
-            page.wait_for_timeout(500)  # (a frame or two: the tiles' markers made again with their objects)
+            # (nothing on its way and every tile's markers whole: a fixed 500 ms here read 14345 lanes under load, 14339 without, #735)
+            page.wait_for_function("""() => { const t = window.groundTiles;
+              return !t.busy.size && !t.ready.length && window.tileObjects?.settled !== false && window.ride.overlay.settled; }""", timeout=60000)
             r["overlay"] = page.evaluate("() => window.ride.overlay.counts")
             page.keyboard.press("F8")
             r["overlayOff"] = page.evaluate("() => window.ride.overlay.on")
             page.keyboard.press("F8")
             r["overlayAgain"] = page.evaluate("() => window.ride.overlay.counts")
+            r["overlaySeam"] = page.evaluate(SEAM)
             browser.close()
         line_files = [u for u in asked if "/data/line" in u and "lines.json" not in u]
 
@@ -337,6 +357,10 @@ def main():
         if os.path.exists(os.path.join(serve.ROOT, "data", "city.lanes.json")):
             check(o.get("lane", 0) > 0 and o.get("connector", 0) > 0, f"the dev overlay draws no lane or no connector of the city's: {o}")
         check(not r["overlayOff"] and r["overlayAgain"] == o, f"F8 off and on: {r['overlayOff']}, then {r['overlayAgain']} (first {o})")
+        # (ground come after a tile's markers were made: they are made again, so the counts keep no trace of the order)
+        seam = r["overlaySeam"]
+        check(seam["cut"] < seam["whole"], f"the overlay's markers do not stand on the ground's lookups, the check below proves nothing: {seam}")
+        check(seam["back"] == seam["whole"], f"the overlay's markers once the neighbours' ground is held: {seam}")
         check(1 <= r["opened"]["tiles"] <= 4, f"the page opened on {r['opened']['tiles']} tiles (the tram's, four at most)")
         check(abs(r["start"]["x"] - AT[0]) < 80 and abs(r["start"]["y"] - AT[1]) < 80, f"the tram starts at {r['start']}")
         on_rail(r["start"], "the start")

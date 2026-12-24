@@ -69,9 +69,14 @@ The most useful first. Each is a proposal; nothing is built.
    size, facing and height, where the point layer gives only a place. But only the larger ones have an outline: in
    three 500 m squares, 11 of 272 power cabinets had one within 1 m. Power cabinets there measure from 0.42 x 0.45 m
    to 0.51 x 1.93 m, telecom boxes about 0.95 x 1.25 m. Good for typical sizes, not for every cabinet.
-8. **Lines of planned tram tracks** (`MPP_CUR_MPP_600_DI_TRASY_L`): 63 named lines, among them Vypich–Motol, Václavské
-   náměstí–Vinohradská, Podbaba–Suchdol, Kobylisy–Bohnice, Budějovická–Dvorce, Olšanská–Jarov and Dědinská–Terminál 3.
-   Schematic centre lines, some only a reserve. Material for "what if" lines (backlog).
+8. **Lines of planned tram tracks** (`MPP_CUR_MPP_600_DI_TRASY_L`): 64 lines of 50 named projects, 72.6 km planned or
+   being built and 25.7 km of land reserve, among them Vypich–Motol, Václavské náměstí–Vinohradská, Podbaba–Suchdol,
+   Kobylisy–Bohnice, Budějovická–Dvorce, Olšanská–Jarov and Dědinská–Terminál 3. They are not schematic, as this note
+   first said: on lines in service the axis lies 0.11 m (median) from the middle of our surveyed track pairs, and on
+   four of the five lines being built 0.2–0.8 m from the middle of OSM's tracks. One axis stands for a double track.
+   There are no stops, switches or heights. Ask for them in WGS 84: the server's S-JTSK output is about 10 m off.
+   **Stops** come from OSM's planned stops and platforms and from ROPID's published maps. Each stop being built, the
+   sources and what could be drawn of the later plans: [planned-tracks-2026-12.md](planned-tracks-2026-12.md) (#1499).
 9. **Schools with their number of pupils** (`FSV_CUR_OV_SKOLSTVI_B`, 1,493): the morning peak by stop, for the
    passengers (#40).
 
@@ -302,10 +307,10 @@ in force before it.
 
 | Entry | Records | Changed | What it holds | | For us |
 |---|---:|---|---|---|---|
-| MPP - Dopravní infrastruktura — liniové značky<br>`MPP_CUR_MPP_600_DI_TRASY_L` | 570 lines | 2026-10-08 | planned roads, rail, metro, cycle routes, and **63 lines of planned or reserved tram track** with names | **new** | centre lines for future tram lines; see [above](#what-is-new-and-useful) |
+| MPP - Dopravní infrastruktura — liniové značky<br>`MPP_CUR_MPP_600_DI_TRASY_L` | 570 lines | 2026-10-08 | planned roads, rail, metro, cycle routes, and **64 lines of planned or reserved tram track** with names | **new** | axes of future tram lines; see [above](#what-is-new-and-useful) and [the note on them](planned-tracks-2026-12.md) |
 | MPP - Dopravní infrastruktura — bodové značky | 198 points | 2026-10-09 | planned stations, junctions, P+R | – |  |
 | MPP - Dopravní infrastruktura — plochy a koridory | 248 areas | 2026-10-07 | their corridors | – |  |
-| MPP - Stávající dopravní infrastruktura — liniové značky | 3,084 lines | 2026-10-09 | existing roads, rail, metro, tram as schematic lines | – | the surveyed tracks are better |
+| MPP - Stávající dopravní infrastruktura — liniové značky | 3,084 lines | 2026-10-09 | existing roads, rail, metro, tram as one axis each | – | the tram axes lie 0.11 m (median) from the middle of our tracks; the survey has each track |
 | MPP - Stávající dopravní infrastruktura — bodové značky | 276 points | 2026-10-12 | existing stations and junctions | – |  |
 | MPP – Dopravní a technická infrastruktura — územní rezervy dodatek | 28 areas | 2026-10-06 | land reserves, some for trams | – |  |
 | MPP - Technická infrastruktura — plochy a koridory | 146 areas | 2026-10-13 | utilities: areas | – |  |
