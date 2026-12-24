@@ -266,13 +266,21 @@ commands and draws. The order inside a step is the old one.
 - **Commands** are plain values with a name. The driver's are the methods of `src/cabCommands.js` (shared with the line
   game, which applies them at once); the page's others are in `src/cityStep.js` `COMMANDS`: pause, autopilot, switch
   thrown, wait skipped, a choice on a card, back on the rails, the traffic's level, and what the page alone knows (a
-  screen is up). Each is kept with the step it came before (`tape`, at most 50,000 entries).
+  screen is up). A test's ride keeps each with the step it came before (`tape`, at most 50,000 entries); a player's
+  keeps none.
 - **The inline host applies a command as it is sent**, between two steps. A step never sees the difference, and the
   tools that press a key and read the game in one call keep working. The Worker host cannot offer that: such a tool
   stays inline.
 - **Events** keep their order: sounds, announcements, the line contactor's edges, messages, the record to keep, the
   cards and the end screen, the route made again, a look for what stands round the tram. The page hears them after the
-  frame's steps.
+  frame's steps. The distance to the next stop, said to the announcements at every step, is no event but one record used
+  again (`stopAhead`): a field of the snapshot later.
+- **For the Worker, what the page compares with the core's own state:** `tell` in `src/cityDrive.js` sends `busy` and
+  `offered` only where they differ from what the core holds, and the core sets both itself. A page-side copy of what was
+  last sent has to follow the `end`, `offer` and `offerOver` events, or "Ride on" after the run's end is never sent and
+  the ride's later end never shown. The cab's held keys outlive a ride and are on no tape, a card's choice (`way`) names
+  its place in the list but not the offer, and `trip` and `end` carry the game's own log and penalties: each needs its
+  own value before the two sides are apart (the review of PR #1479, 2026-12-24).
 - **Messages carry their text**, made in the core by `t()`: the smaller change. Keys and values wait for stage 4, when
   the Worker needs the language anyway (the maintainer, 2026-12-22). `src/i18n.js` and `src/random.js`
   still read the page where they load or are asked for a seed: the two exceptions `tools/test_city_step.py` names.

@@ -9,12 +9,15 @@
 //   advance(dt)          a frame's elapsed time: the steps it owes, 1/60 s each, or a skipped wait's. Returns the s stepped
 //   steps(list)          steps of these lengths (inspect mode); tick(h) one
 //   drain()              the events since the last call, in order, none dropped: { type, ... }
-//   tape                 every command and change of the step's length with the step it came before, for `replay`
+//   stopAhead()          the stop ahead for the announcements, as the last step left it, once: one record used again
+//                        (`ahead` below), or null
+//   tape                 with `taping`: every command and change of the step's length with the step it came before, for
+//                        `replay`; no ride the player drives keeps one
 //
 // The events: 'sound' { e, o }, 'voice' { call, args } (the announcements) and 'contactor' { edge } for src/audio.js;
 // 'message' { text, kind, ttl, at }; 'look' { x, y } (what stands round the tram looked for again); 'route' { posts, track,
 // turns } (the route made again: what of it is new); 'keep' { rec } (the ride's record, for the page's storage); 'trip' (a
-// trip done), 'offer' { choices } and 'offerOver' (the ways back to a run's route), 'end' (the run's end or a
+// trip done), 'offer' { stop, choices, none } and 'offerOver' (the ways back to a run's route), 'end' (the run's end or a
 // derailment); 'level' { name } (the traffic lowered).
 // No three.js, no document, no storage and no wall clock (tools/test_city_step.py): the page gives `parts` (the frame's
 // timed parts, src/perf.js), `now` (a skipped wait's share of a frame) and `trafficClock` (a performance test's).
@@ -33,14 +36,20 @@ const OFF_LOOK = 12;   // a run's stops ahead looked at for the ways back to its
 const OFF_NEAR = 300;  // m: the shortest way on is the earliest stop within this of the least detour (#1261, measured there)
 const TAPE_MAX = 50000; // entries: a long ride's tape ends there (`tapeCut`), some 10 MB; a pad's pedals fill one a frame
 const NO_PARTS = { begin() {}, end() {} };
+const NONE = Object.freeze([]); // (no events: one array, asked for at every step)
 // (a stop's name into a message, which the desk writes as markup)
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // The sound as the game calls it (src/audio.js TramAudio's emit and announcements), kept as events
 export function soundEvents(events) {
   const voice = (call) => (...args) => { events.push({ type: 'voice', call, args }); };
-  return { emit: (e, o) => { events.push({ type: 'sound', e, o }); },
-    announcements: { prepareRide: voice('prepareRide'), preload: voice('preload'), approach: voice('approach') } };
+  // (the game says how far the next stop is at every step, and standing there which to load next: one record used again,
+  // the latest is all the announcements need, src/audio.js approach and preload; `next`: the stop to load, or -1)
+  const ahead = { fresh: false, i: 0, m: 0, at: false, next: -1 }, prepare = voice('prepareRide'), preload = voice('preload');
+  return { ahead, emit: (e, o) => { events.push({ type: 'sound', e, o }); },
+    announcements: { prepareRide: (...args) => { ahead.fresh = false; prepare(...args); },
+      approach: (i, m, at) => { ahead.fresh = true; ahead.i = i; ahead.m = m; ahead.at = at; ahead.next = -1; },
+      preload: (i) => { if (ahead.fresh && ahead.at && i === ahead.i + 1) ahead.next = i; else preload(i); } } };
 }
 
 // The page's commands beside the cab's (src/cabCommands.js CAB), each on the step's object
@@ -67,10 +76,11 @@ export class CityStep {
   // The ride's parts as src/cityDrive.js makes them: `events` the list the game's sound goes into already; `clock` the
   // timetable's at the start; radio: the switches by radio (a contact in the wire then sets none); url, id: the ride's
   // address part and its id, for its record; date: the run's day; ways(): src/ridePlan.js PlayerWays;
-  // alternative(rec, choice): a terminus's other platform
+  // alternative(rec, choice): a terminus's other platform; keeps: the page keeps this ride's record (not the one behind
+  // the menu, nor a performance test's); taping: its commands kept for `replay` (tools/test_city_replay.py)
   constructor({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, clock, url, id, date, ways, alternative,
-    parts = NO_PARTS, now = () => 0, trafficClock = () => null }) {
-    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, parts, now, trafficClock });
+    keeps = true, taping = false, parts = NO_PARTS, now = () => 0, trafficClock = () => null }) {
+    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, keeps, taping, parts, now, trafficClock });
     this.pilot = null;     // the autopilot driving, or null
     this.time = clock;     // the timetable's clock, s
     this.ticks = 0;        // steps made
@@ -106,8 +116,14 @@ export class CityStep {
   event(type, data) { this.events.push({ type, ...data }); }
   emit(e, o) { this.event('sound', { e, o }); } // (the cab's sounds, src/cabCommands.js host)
   drain() {
-    if (!this.events.length) return [];
+    if (!this.events.length) return NONE;
     return this.events.splice(0);
+  }
+  stopAhead() {
+    const { ahead } = this.game.audio;
+    if (!ahead?.fresh) return null;
+    ahead.fresh = false;
+    return ahead;
   }
   send(name, ...args) { this.queue.push([name, args]); }
   take() {
@@ -116,7 +132,7 @@ export class CityStep {
   }
   // a command now, kept with the step it comes before
   apply(name, args = []) {
-    this._tape({ k: this.ticks, c: name, a: args });
+    if (this.taping) this._tape({ k: this.ticks, c: name, a: args });
     if (CAB.has(name)) this.cab[name](...args);
     else COMMANDS[name].call(this, ...args);
   }
@@ -160,12 +176,13 @@ export class CityStep {
     this._keepDue();
   }
   // (the ride kept every SAVE_EVERY s of it, #1261)
-  _keepDue() { if (this.clock - this.keptAt >= SAVE_EVERY) { this.keptAt = this.clock; this.event('keep', { rec: this.record() }); } }
+  _keepDue() { if (this.clock - this.keptAt >= SAVE_EVERY) { this.keptAt = this.clock; this._keep(); } }
+  _keep() { if (this.keeps) this.event('keep', { rec: this.record() }); }
 
   // After a frame's steps, or without any: the lever's clicks, and the route as something after the last step made it anew
   settle() {
     this.cab.leverClicks();
-    if (this.remade()) this._tape({ k: this.ticks, c: 'remade', a: [] });
+    if (this.remade() && this.taping) this._tape({ k: this.ticks, c: 'remade', a: [] });
   }
   // How far between the tram's place before the last step and after it the time owed stands, 0 to 1. None across a jump
   // over 5 m, a remade route or a skipped wait
@@ -177,7 +194,7 @@ export class CityStep {
   // one step of the simulation: the held pedal key, the tram on its place (held at the track's end), the doors
   tick(h) {
     this.take();
-    if (h !== this.tapeH) { this.tapeH = h; this._tape({ k: this.ticks, h }); }
+    if (h !== this.tapeH) { this.tapeH = h; if (this.taping) this._tape({ k: this.ticks, h }); }
     const { ride, tram, game, lists, trams, traffic, cab, parts: P } = this;
     cab.hold(h);
     cab.input.deadman = cab.shiftHeld || cab.padOn; // (the dead-man pedal: Shift held, or a gamepad, src/main.js)
@@ -209,7 +226,7 @@ export class CityStep {
     if (trams) { const q = ride.at(ride.s); P.begin('trams'); trams.step(this.time, q[0], q[1]); P.end(); }
     if (traffic) { P.begin('traffic'); traffic.step(h, this.trafficClock()); P.end(); }
     if (this.run?.endAt && !this.stubSaid && ride.following && ride.line.s1 - ride.s < 800) { this.stubSaid = true; game.msg(t('run.stubEnd', { at: esc(this.run.endAt) }), 'warn', 12); }
-    if (game.log.length !== this.logged) { this.logged = game.log.length; this.event('keep', { rec: this.record() }); } // (the ride kept as the tram leaves each stop)
+    if (game.log.length !== this.logged) { this.logged = game.log.length; this._keep(); } // (the ride kept as the tram leaves each stop)
     this._ending();
     this.ticks++;
   }

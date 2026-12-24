@@ -16,7 +16,7 @@ CORE = ["src/cityStep.js", "src/rideGame.js", "src/rideLists.js", "src/freeRide.
 EXCEPT = {"src/i18n.js": {"document", "window", "localStorage", "navigator", "location"}, "src/random.js": {"window", "location", "Math.random"}}
 MIXED = {"src/cityTrams.js": {"src/models.js", "src/rigged.js", "src/lamps.js"},
          "src/cityTraffic.js": {"src/trafficView.js", "src/cars.js", "src/people.js", "src/networkFeed.js", "src/lineFiles.js"}}
-PAGE = re.compile(r"(?<![\w$.'\"-])(document|window|localStorage|sessionStorage|navigator|location|performance(?=\.\w)|requestAnimationFrame|Date\.now|Math\.random)\b(?!\s*[:'])")
+PAGE = re.compile(r"(?<![\w$.'\"-])(document|window|localStorage|sessionStorage|navigator|location|performance(?=\.\w)|requestAnimationFrame|Date\.now|new Date(?=\s*(?:\(\s*\)|[;,)\n]))|Math\.random)\b(?!\s*[:'])")
 COMMENT = re.compile(r"/\*.*?\*/|(?<![:\\'\"`])//[^\n]*", re.S)
 IMPORT = re.compile(r"^(?:import|export)\s[^'\";]*?\bfrom\s*['\"]([^'\"]+)['\"]|\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)", re.M)
 
@@ -66,6 +66,7 @@ class Boundary(unittest.TestCase):
     def test_the_reader_sees_a_page_name(self):
         self.assertEqual(named("const a = window.runSeed; x.document; localStorage.setItem('a', 1);"), {"window", "localStorage"})
         self.assertEqual(named("t0 = performance.now(); Math.random()"), {"performance", "Math.random"})
+        self.assertEqual(named("a = new Date(); b = new Date(2026, 1, 2); c = new Date(ms); d = Date.now()"), {"new Date", "Date.now"})
         self.assertEqual(named("f({ location: 1 }); const { location } = q; use(location);"), set())
         self.assertEqual(imports("src/a.js", "import * as T from 'three';\nimport {\n b } from './b.js';\nq = 'from' + 'x'; await import('../tools/c.js');"),
                          ["three", "src/b.js", "tools/c.js"])
@@ -78,9 +79,16 @@ class Boundary(unittest.TestCase):
         self.assertEqual(sent, heard)
         table = step[step.index("const COMMANDS = {"):]
         known = set(re.findall(r"^  (\w+)\(", table[:table.index("\n};")], re.M)) | set(re.findall(r"'(\w+)'", cab[cab.index("const CAB"):cab.index(");")]))
-        for rel in ("src/cityDrive.js", "src/input.js", "src/perfTest.js", "src/hud.js"):
-            names = set(re.findall(r"\b(?:send|to)\(\s*'(\w+)'", source(rel)))
+        for rel in ("src/cityStep.js", "src/cityDrive.js", "src/input.js", "src/perfTest.js", "src/hud.js"):
+            names = set(re.findall(r"\b(?:send|to|apply)\(\s*'(\w+)'", source(rel)))
             self.assertLessEqual(names, known, rel)
+
+    def test_the_page_writes_nothing_of_the_simulation(self):
+        # (once the step is made; the page's `api` for tests and the console has the setters named here)
+        drive = source("src/cityDrive.js")
+        drive = drive[drive.index("const core = new CityStep("):]
+        found = set(re.findall(r"\b((?:core|game|tram|ride|trams|junctions|cur)\.[\w.]+) *(?:[-+*/]|\?\?|\|\||&&)?=(?![=>])", drive))
+        self.assertEqual(found, {"core.contacts", "core.time", "game.clock", "core.pilot", "game.autopilot", "core.sWas", "core.fast"})
 
 
 if __name__ == "__main__":

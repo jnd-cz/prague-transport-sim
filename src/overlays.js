@@ -5,12 +5,13 @@
 const $ = (id) => document.getElementById(id);
 
 // Hold the game under an overlay: { held (whether it stands), release() (as it was before) }. set(on) pauses it: the
-// city's page sends that to its simulation (`hud.setPause`, src/cityDrive.js), the line game sets it here.
+// city's page sends that to its simulation (`hud.setPause`, src/cityDrive.js; not where another ride has begun under the
+// overlay since: `game`), the line game sets it here.
 export function holdGame(game, set = (on) => { game.paused = on; }) {
   if (game.opts.overlaysPause === false) return { held: false, release() {} };
   const was = game.paused;
-  set(true);
-  return { held: true, release() { set(was); } };
+  set(true, game);
+  return { held: true, release() { set(was, game); } };
 }
 
 // whether one may open: a ride is on, and no menu, result card, feedback form, inspect mode or other overlay is over it

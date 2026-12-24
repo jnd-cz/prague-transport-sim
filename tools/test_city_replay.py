@@ -30,6 +30,7 @@ LOOK = 400  # steps between two looks: the network's tiles are settled there, as
 SETUP = """async ([url]) => {
   window.headless = true;
   window.runSeed = 1;
+  window.tape = true;
   if (!await window.cityPage.begin(url)) throw Error('the run did not start');
   const A = window.ride, F = A.traffic?.feed;
   A.paused = true;

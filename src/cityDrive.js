@@ -43,7 +43,7 @@
 // A trip done shows its card, and the run's end and a derailment the end screen (src/runEnd.js, #1261): Ride on free or
 // Back on the rails, Drive again (the address's ride from its start), Back to menu. ✉ and F9 send a note with the ride's
 // state (src/report.js), on a ride and over the end screen. A wrong switch on a run (src/rideGame.js `off`) offers the
-// ways back on the same card (`offerWays`): to the next stop or the shortest way on (src/ridePlan.js PlayerWays, followed
+// ways back on the same card (src/cityStep.js `_offerWays`): to the next stop or the shortest way on (src/ridePlan.js PlayerWays, followed
 // by a src/rideGame.js guide), back to the stop served before it (its kept state, `snaps`), the run from its start, or
 // its end there. The dead-man pedal is the menu's option, as in the line game. A wait before a run's departure may be
 // skipped (src/skipWait.js): the clock FAST times its pace under the autopilot, to SKIP_TO s before it. Inspect mode (the
@@ -89,7 +89,7 @@ import { runRoute, runOf, tripAt, forward, startStop } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
-import { CityStep, STEP, esc, soundEvents } from './cityStep.js';
+import { CityStep, esc, soundEvents } from './cityStep.js';
 import { Cab } from './cabCommands.js';
 import { RideGame, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -214,12 +214,12 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   addEventListener('keydown', (e) => cur?.key(e), true);
   // (a skipped wait: its button; the desk's and the touch buttons' controls end it, as any key does, #1261)
   const skipBtn = new SkipButton(() => cur?.send('skip'));
-  addEventListener('pointerdown', (e) => { if (e.target.closest?.('#dash, #touch')) cur?.send('unskip', 'taken'); }, true);
+  addEventListener('pointerdown', (e) => { if (cur?.core.fast && e.target.closest?.('#dash, #touch')) cur.send('unskip', 'taken'); }, true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() },
     cab, send: (name, ...args) => { if (cur) cur.send(name, ...args); else cab[name](...args); } });
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
   hud.touch = touch;
-  hud.setPause = (on) => cur?.send('pause', on);
+  hud.setPause = (on, game) => { if (cur && cur.game === game) cur.send('pause', on); };
   const pad = new Gamepad({
     onPedals: (sample) => controls.physicalPedals(sample),
     onConnect: (id) => cur?.send('say', t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),
@@ -728,6 +728,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the simulation's step and all it changes (#37): the page sends it commands (`send`) and hears its events (`hear`)
   const core = new CityStep({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab: S.cab, events, clock: clock0, url: rideUrl, id, date: dayCtx?.day.date ?? null,
     ways: () => (S.ways ??= new PlayerWays(graph, dayCtx.speeds.dir)), alternative: (rec, choice) => placement && alternative(rec, choice),
+    keeps: !backdrop && !benchmark, taping: !!window.tape, // (window.tape: a test's, set before the ride begins)
     parts: P, now: () => performance.now(), trafficClock: () => { const test = S.perfTest.test; return test?.game === game ? test.trafficClock : null; } });
   const send = (name, ...args) => { core.send(name, ...args); core.take(); hear(); };
   audio.watchEquipment(tram.eq, true);
@@ -804,6 +805,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   const hear = () => {
     for (const e of core.drain()) HEARD[e.type](e);
+    const a = core.stopAhead(), voice = a && audio.announcements;
+    if (voice) { voice.approach(a.i, a.m, a.at); if (a.next >= 0) voice.preload(a.next); }
     if (S.ends.tripShown && tram.v > 0.5) S.ends.trip(null); // (a trip's card, until the tram moves off, #1261)
   };
   hud.said = () => (said = lasting(core.aged));
