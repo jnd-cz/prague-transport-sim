@@ -19,8 +19,8 @@ The method, the sun and the words are tools/support_reading.py's (#1511), whose 
 the second layer's twin of a first layer's point within TWIN m, and a point within tools/lamp_types.py's SAME m of a kept one, are left
 out and named with the kept one (`also`). `tier` 1 stands within STREET m of a track, 2 is seen from a track past the houses, 3 is not.
 
-**A sheet** shows LAMPS places, each on four flights (`FLIGHTS`): April and August 2026, which say what stands, and April and June 2024, which show form
-and height where 2026 is dark (the maintainer's advice, 2026-12-24). A panel with much shade is drawn with it taken out. A panel is turned so that shadows fall straight up it, and has the archive's point at its [0, 0]: a column's shadow then runs
+**A sheet** shows LAMPS places, each on three flights (`FLIGHTS`): April and August 2026, which say what stands, and April 2024, the sharpest, which shows
+form and height where 2026 is dark (the maintainer's advice, 2026-12-24). A panel with much shade is drawn with it taken out. A panel is turned so that shadows fall straight up it, and has the archive's point at its [0, 0]: a column's shadow then runs
 up from its foot, the arm's and the luminaire's shadows lie aside of it as far as they do in the air, and the shadow's length gives the
 height (`height`: length x tan of the sun's height, which azimuth and date give). So a reader writes down points, not guesses of metres.
 
@@ -76,12 +76,12 @@ FORMS = {"arm": "one luminaire out on an arm", "two": "two luminaires", "more": 
          "span": "hung on a wire across", "wall": "on a wall", "?": "cannot be told"}
 SEEN_BY = ("foot", "shadow", "lean", "2024")
 FAMILIES = ("street", "park", "historic", "?")
-FLIGHTS = {"apr": "leafoff", "aug": "summer", "apr24": "leafoff2024", "jun24": "summer2024"}
-TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024", "jun24": "JUNE 2024"}
+FLIGHTS = {"apr": "leafoff", "aug": "summer", "apr24": "leafoff2024"}
+TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024"}
 NOW = ("apr", "aug")      # the flights that say what stands today
-WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0, "jun24": -74.0}   # degrees: where a flight's shadows fall till its sun file says it better
-LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3, "jun24": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
-LOW, HIGH = 2.5, 15.0   # m: a height out of these is a misread shadow
+WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0}   # degrees: where a flight's shadows fall till its sun file says it better
+LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
+LOW, HIGH = 2.5, 16.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
 ASKEW = 15.0       # degrees a read shadow may lie off the panel's up
@@ -428,8 +428,7 @@ def on_panel(q):
 
 def measured(shadow, azimuth, day):
     """What the points of a panel say: {"high" m, "turned" degrees the read shadow lies off the panel's up, "arms": [[aside, along] m of each
-    luminaire from the column's top]}, or None. The sun's height is that of the way the shadows of the poles round it fall (`azimuth`): a read direction errs by 2 degrees or more, which in
-    June 2024's morning sun is 5 % of the height."""
+    luminaire from the column's top]}, or None. The sun's height is that of the way the shadows of the poles round it fall (`azimuth`): a read direction errs by 2 degrees or more."""
     if not shadow or not shadow.get("bend"):
         return None
     f, b = shadow["foot"], shadow["bend"]
@@ -563,7 +562,7 @@ def agree(one, two, legends, log=print):
             off["height, two readers"].append(abs(ha - hb))
     for r, leg in [(r, legends[k]) for m in (one, two) for k, r in m.items()]:
         got = figure(r, leg)
-        for k in ("aug", "apr24", "jun24"):
+        for k in ("aug", "apr24"):
             if k in got and "apr" in got:
                 off[f"height, one reader's {k} less apr"].append(got[k]["high"] - got["apr"]["high"])
                 off[f"... {k}, without sign"].append(abs(got[k]["high"] - got["apr"]["high"]))
@@ -652,7 +651,7 @@ def gather(plan, out=OUT, raw=RAW, log=print):
     legends = legends_of(out)
     got = by_lamp(plan, legends, out, log)
     doc = {"format": 1, "graph": plan["graph"], "flights": {"apr": "IPR Praha, 7 and 8 April 2026", "aug": "IPR Praha, 12 and 13 August 2026",
-                                                                      "apr24": "IPR Praha, 7 and 8 April 2024", "jun24": "IPR Praha, 8 June 2024"}, **got}
+                                                                      "apr24": "IPR Praha, 7 and 8 April 2024"}, **got}
     a = SR.squeezed(os.path.join(raw, "lamps.json.gz"), doc)
     files = {os.path.basename(p): SR.load(p) for p in sorted(glob.glob(os.path.join(out, "read", "*.json")))}
     b = SR.squeezed(os.path.join(raw, "readers.json.gz"), {"read": files, "legend": legends, "files": {

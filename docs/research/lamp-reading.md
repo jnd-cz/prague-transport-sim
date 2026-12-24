@@ -7,12 +7,12 @@ You look at orthophoto pictures of Prague's streets, taken from above, and say o
 like and where its shadow lies. An honest "cannot be told" is worth more than a guess. Read the pictures yourself with the Read tool and read the
 metres off the rulers and dots by eye, to 0.2 or 0.3 m. No scripts, no crops, no enlargements; do not look into the repository.
 
-**A sheet** has up to eight places, each with its number `n` and its distance from the nearest tram track. A place has up to four panels, the same spot on four flights:
-`APRIL 2026` (7 and 8 April, trees bare), `AUGUST 2026` (12 and 13 August, trees in leaf), `APRIL 2024` (trees bare, the sharpest) and `JUNE 2024` (in the morning: shadows fall
-another way over the ground, so streets dark on the others may be lit). `shade out`: the shade is lightened, the picture bluish and grainy. A panel is 11 m wide and 18 m high. `x` is metres
+**A sheet** has up to eight places, each with its number `n` and its distance from the nearest tram track. A place has up to three panels, the same spot on three flights:
+`APRIL 2026` (7 and 8 April, trees bare), `AUGUST 2026` (12 and 13 August, trees in leaf) and `APRIL 2024` (trees bare,
+the sharpest). `shade out`: the shade is lightened, the picture bluish and grainy. A panel is 11 m wide and 18 m high. `x` is metres
 aside (-5 to 5), `y` metres up (-3 to 15), a small yellow dot each 5 m. **An old survey has a lamp at [0, 0]. Some of these lamps are gone, some stand a little aside, and some places never had one.**
 
-**Each panel is turned so that shadows fall straight up it.** So the panels of a place are turned differently, June's about square to the others; what is at [0, 0] is the same spot in all.
+**Each panel is turned so that shadows fall straight up it.** So the panels of a place are turned a little differently; what is at [0, 0] is the same spot in all.
 
 **2026 says whether the lamp stands, 2024 helps where 2026 is dark or hidden.** Seen in 2024 and the ground plainly bare in 2026: `none`. Seen in 2024 and hidden or too dark in 2026: it is there, with `"2024"`
 in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may still show its form or its shadow better.
@@ -32,7 +32,7 @@ in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may sti
 ## One record a place
 
 {"n": 123, "stands": "there", "form": "arm", "family": "street", "sure": "high", "by": ["foot", "shadow"],
- "shadow": {"apr": {"foot": [0.1, -0.1], "bend": [0.2, 9.4], "lamps": [[-1.7, 9.9]]}, "jun24": {...}}, "others": [], "note": ""}
+ "shadow": {"apr": {"foot": [0.1, -0.1], "bend": [0.2, 9.4], "lamps": [[-1.7, 9.9]]}, "apr24": {...}}, "others": [], "note": ""}
 
 - `stands`: `"there"`, its foot within 1 m of [0, 0]; `["off", x, y]`, the lamp stands more than 1 m and up to 6 m away, its foot in the APRIL 2026 panel's metres (turn what another flight shows; the direction differs);
   `"none"`, the ground there can be seen well enough that a lamp or its shadow would show, and there is none; `"?"`, a roof, a crown, a car or deep shade hides it (say which in `note`).
@@ -42,7 +42,7 @@ in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may sti
   height and thinner above, with one or two blobs close under its tip: its form is `top`, unless lanterns hang out on arms; `?`.
 - `sure`: of the whole record: `high` you would bet on it; `medium`; `low`.
 - `by`: what you saw: `foot`, `shadow`, `lean` (the streak), `2024` (only a flight of 2024 shows it).
-- `shadow`: of the **two** flights whose panels show the shadow best and whole (`apr`, `aug`, `apr24`, `jun24`), or the one that does: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
+- `shadow`: of the **two** flights whose panels show the shadow best and whole (`apr`, `aug`, `apr24`), or the one that does: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
   lamp without an arm; `lamps` the middle of each luminaire's shadow. Points of the shadow, never of the leaning lamp itself. Where the foot shows and the top does not (a car, shade, another roof), `bend` is null and `lamps` []. {} if no shadow shows.
 - `others`: ["apr" or "aug", x, y], on a panel of 2026, the foot of another street lamp on the panel, more than 2 m from [0, 0]. [] if none. Not masts without a luminaire, not signs.
 
