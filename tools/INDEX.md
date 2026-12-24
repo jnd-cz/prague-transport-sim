@@ -208,6 +208,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on… · docs/deployment.md › Package submissions
 - `substations.py` (-P -E): The tram network's traction substations from the local OSM extract, for the wire i… · docs/testing.md › Traction and driving checks
+- `support_reading.py` (-P -E): The overhead line's supports read from the orthophoto along the whole tram network, and the build held against them (#1511).
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.pla… · docs/review.md › Survey ground
 - `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.

@@ -6,6 +6,7 @@
     python -P -E tools/support_reading.py --order                    # ... their batches, those with most to settle first
     python -P -E tools/support_reading.py --pictures [--batches 1-20] [--only 12,13]   # (in the heavy queue; goes on where it stopped)
     python -P -E tools/support_reading.py --sun --pictures --flight summer     # the same of the flight of June 2024
+    python -P -E tools/support_reading.py --tiles --flight summer    # its tiles alone (--batches as above)
     python -P -E tools/support_reading.py --check FILE [--first]     # a reader's file held to the rules
     python -P -E tools/support_reading.py --agree A B                # two readers' records of the same pictures
     python -P -E tools/support_reading.py --judge                    # the readings against what is known without them
@@ -440,6 +441,22 @@ def over(view, d, supports):
         d.text(box[:2], str(i), fill=BUILD, font=f, stroke_width=3, stroke_fill=(0, 0, 0))
         numbers[str(i)] = s
     return numbers
+
+
+def tiles(plan, only=None, flight="leafoff", log=print):
+    """The photo's tiles the pictures need and the cache lacks, asked for."""
+    import lane_marks
+    photo, need = lane_marks.Photo(flight, log=log), {}
+    for p in plan["pictures"]:
+        if only is None or p["n"] in only:
+            view = view_of(p)
+            c = [view.place(u, v) for u in (0, view.wide) for v in (-view.high / 2, view.high / 2)]
+            (x0, y0), (x1, y1) = ((math.floor(f(q[k] for q in c) / lane_marks.TILE) for k in (0, 1)) for f in (min, max))
+            need.update({(i, j): 1 for i in range(x0, x1 + 1) for j in range(y0, y1 + 1)})
+    lack = [q for q in need if not photo.has(*q)]
+    failed = sum(not photo.download(*q) for q in lack)
+    log(f"{len(need)} tiles of {flight}, {len(lack)} asked for, {failed} not given")
+    return failed
 
 
 def pictures_2024(plan, only=None, out=OUT, fetch=False, log=print, photo=None):
@@ -965,7 +982,7 @@ def table(got):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name, words in (("sun", "which way shadows fall"), ("plan", "the pictures of the network"),
-                        ("order", "their batches, those with most to settle first"), ("pictures", "draw them")):
+                        ("order", "their batches, those with most to settle first"), ("tiles", "ask for the photo's tiles they need"), ("pictures", "draw them")):
         ap.add_argument(f"--{name}", action="store_true", help=words)
     ap.add_argument("--only", help="these pictures: 12,20-31")
     ap.add_argument("--batches", help="these batches' pictures: 1-20")
@@ -981,6 +998,12 @@ def main(argv=None):
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
+    only = ranged(a.only) if a.only else None
+    if a.batches:
+        batches = load(os.path.join(a.out, "batches.json"))
+        only = {n for b in ranged(a.batches) for n in batches[f"{b:03d}"]}
+    if a.tiles:
+        return 1 if tiles(load(os.path.join(a.out, "plan.json")), only, a.flight) else 0
     if a.sun:
         import lane_marks
         poles = known_poles()
@@ -995,10 +1018,6 @@ def main(argv=None):
         old = {k: v for k, v in load(path).items() if int(k) > 900} if os.path.exists(path) else {}
         save(path, {**ordered(load(os.path.join(a.out, "plan.json")), Built(a.supports), [int(n) for n in kept]), **old})
     if a.pictures:
-        only = ranged(a.only) if a.only else None
-        if a.batches:
-            batches = load(os.path.join(a.out, "batches.json"))
-            only = {n for b in ranged(a.batches) for n in batches[f"{b:03d}"]}
         if a.flight == "summer":
             return 1 if pictures_2024(load(os.path.join(a.out, "plan.json")), only, a.out, a.fetch) else 0
         return 1 if pictures(load(os.path.join(a.out, "plan.json")), Built(a.supports), only, a.out, a.fetch) else 0
@@ -1009,10 +1028,6 @@ def main(argv=None):
     if a.unpack:
         unpack(a.out)
     if a.judge:
-        only = ranged(a.only) if a.only else None
-        if a.batches:
-            batches = load(os.path.join(a.out, "batches.json"))
-            only = {n for b in ranged(a.batches) for n in batches[f"{b:03d}"]}
         judge(load(os.path.join(a.out, "plan.json")), Built(a.supports), a.out, only, a.readers)
     if a.gather or a.compare:
         plan, built = load(os.path.join(a.out, "plan.json")), Built(a.supports)

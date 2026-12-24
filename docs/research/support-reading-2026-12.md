@@ -15,7 +15,7 @@ opening the build's; the order was checked in every reader's tool calls.
 **The sun.** A mast's shadow is the best evidence of it: 6 to 10 m long, thin, straight, all of a picture parallel. The direction
 is measured, not computed from an hour nobody states: at each of DPP's surveyed poles the darkest ray is looked for, and the
 median of the 15 nearest clear ones is the place's. It lies between 6 degrees west and 26 degrees east of north (the middle 80 %) in April,
-between 16 and 44 in June 2024, and neighbours agree within 2 degrees. Azimuth and date give the sun's height, so the length: 8.1 to
+between 16 and 44 in June 2024; neighbours differ by 2 degrees in the middle. Azimuth and date give the sun's height, so the length: 8.1 to
 9.3 m for a mast of 8.5 m in April. Every picture has it drawn at its side.
 
 **The ray** is the same evidence without a reader: how much darker the ground is along the shadow's ray than on both sides. Over a threshold that
@@ -35,11 +35,11 @@ drawn at random among those with two or more of DPP's poles, tested them.
 | DPP's poles in the build called "none" | 5 of 154 | 1 of 84 | **0 of 82** |
 | The rule's poles in the build called "there" | 0 of 66 | 0 of 8 | **0 of 8** |
 
-- **Two readers have the same support** at 105 of the 114 gates and masts either has in the first round, and the place of one lies 0.14 m from
+- **Two readers have the same support**: of the 104 masts and gates either had in the first round one alone had 10, none of them `high`; in the second 8 of 79. The place of one lies 0.14 m from
   the other's in the middle, 0.36 to 0.44 m at 90 %. What a mast holds (an arm, a span, both) is the same at 122 of 135. Whether it is a `mast` or a
-  `pole`, that is, whether a wire from it was seen, differs at 21 of 222.
-- **Hardly a mast read stands on nothing.** Of 308 masts and gates read with `high` or `medium`, 11 have no pole of any source within 2 m, and eight of
-  those are real ones read 2.4 to 2.9 m off (two pictures where mast and shadow lie in one line). 19 stand on a **lamp
+  `pole`, that is, whether a wire from it was seen, differs at 21 of 221.
+- **Hardly a mast read stands on nothing.** Of 313 masts and gates read with `high` or `medium` (each reader's counted), 11 have no pole of any source within 2 m, and nine of
+  those are real ones read 2.4 to 2.9 m off (two pictures where mast and shadow lie in one line, one bridge). 19 stand on a **lamp
   post of the city's archive** that holds the tram's wire and is in none of the build's sources of supports, 0.1 to 0.6 m from the archive's point.
 - **What stays unread is hidden.** All eight poles missed with both photos stand in a house's deep shade or in crowns, and the reader said so.
 
