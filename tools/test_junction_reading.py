@@ -263,6 +263,15 @@ class Files(unittest.TestCase):
         off["strips"] = [["drive", "out", -6, -2, "paint", ""], ["drive", "in", -2, 3.5, "paint", "left"]]
         got, told = jr.anew(first("paint", "guess"), {"A": off})
         self.assertEqual((told["A"], got["arms"]["A"]["strips"][0][2]), ("seen otherwise, the first kept", -3.5))
+        # (a third reader decides; one who sees neither's lanes leaves a guess)
+        mine = first("paint", "guess")
+        for third, word, strips in ((off, "seen otherwise, the third as the second", off["strips"]),
+                                    (self.look("paint", "guess", hid="cars"), "seen otherwise, the third as the first", mine["arms"]["A"]["strips"])):
+            got, told = jr.anew(mine, {"A": off}, {"A": third})
+            self.assertEqual((told["A"], got["arms"]["A"]["strips"]), (word, strips))
+        far = {**off, "strips": [["drive", "in", -6, -2, "paint", "left"], ["drive", "out", -2, 3.5, "paint", ""]]}
+        got, told = jr.anew(mine, {"A": off}, {"A": far})
+        self.assertEqual((told["A"], jr.seen_lanes(got["arms"]["A"])[1]), ("seen three ways, a guess", 0))
         self.assertEqual(jr.anew(RECORD, {}), (RECORD, {}))
 
     def test_moves_of_an_arm_whose_lanes_change(self):
@@ -272,8 +281,13 @@ class Files(unittest.TestCase):
         two = self.look("paint", "paint")
         two["strips"] = [["drive", "out", -7, -3.5, "paint", ""], ["drive", "out", -3.5, 0, "paint", ""], ["drive", "in", 0, 3, "paint", "left"], ["drive", "in", 3, 6, "paint", "through"]]
         got = jr.anew(r, {"A": two})[0]
-        self.assertEqual(got["moves"], [["C", 1, "A", 0, "shape"], ["C", 1, "B", 1, "shape"]])
-        self.assertEqual(jr.problems(got, LEG), [])
+        # (the ways stay allowed, their lanes are not known; the arrow for left alone says whose the left turn is)
+        self.assertEqual(got["moves"], [["A", 0, "B", 1, "arrow"], ["A", 0, "C", 1, "arrow"], ["C", 1, "A", 0, "shape"], ["C", 1, "B", 1, "shape"]])
+        for arrow, own in (("left", "1"), ("left+through", "")):
+            two["strips"][2][5] = arrow
+            j = {"id": "0,0", "frames": LEG["arms"], **{k: jr.anew(r, {"A": two})[0][k] for k in ("arms", "moves")}}
+            rows = [t.split("\t") for t in jr.lefts({"junctions": [j]}, {"junctions": []}, log=lambda *_: None)[0].splitlines()]
+            self.assertEqual(dict(zip(rows[0], rows[1]))["left's own lane"], own)
 
     def test_a_draw_is_its_seeds(self):
         plan = {"junctions": [{"n": n} for n in range(1, 101)]}

@@ -167,6 +167,15 @@ class Mouths(unittest.TestCase):
             s[4] = "guess"
         self.assertEqual(jp.read_mouths({"junctions": [doc]}, self.P), {})
 
+    def test_the_way_of_a_street_s_only_lane_is_the_map_s(self):
+        doc = read_junction([])
+        for ways, want in (({(1, 1), (1, -1)}, "both"), ({(1, -1)}, "out"), (None, "out")):
+            got = jp.read_mouths({"junctions": [doc]}, self.P, ways)
+            self.assertEqual([x[1] for m in got.values() for x in m["lanes"]], [want])
+        doc = read_junction(["left"])
+        got = jp.read_mouths({"junctions": [doc]}, self.P, {(1, 1), (1, -1)})[(1, 1)]
+        self.assertEqual([x[1] for x in got["lanes"]], ["out", "in"])
+
     def test_the_network_s_tracks_not_the_reader_s(self):
         doc = {"junctions": [read_junction(["left", "right"])]}
         n = jp.tracks_at(doc, {5: line((1.5, -60), (1.5, 10)), 6: line((3.1, -60), (3.1, 10)), 8: line((30, -60), (30, 10))})

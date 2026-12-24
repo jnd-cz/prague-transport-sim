@@ -136,3 +136,5 @@ One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", 
   `bridge`, `cars`, `works`, `blur`. With `unpainted` the outer edges of the strips are the road's edges as seen: read them with care.
 - Which way a lane runs: painted arrows, the cars' fronts (a windscreen is behind the bonnet, brake lights at the tail), the side of the road, how the parked cars stand. No sign of it: way `?`.
 - `unreadable` with `strips` [] where neither flight shows the road. An honest guess or gap is worth more than a lane made up: how much is still hidden is what is asked here.
+
+Where this reading and the first see a lane otherwise, a third reader has the same task and picture, and is told of neither (`--gather A --anew L N`).

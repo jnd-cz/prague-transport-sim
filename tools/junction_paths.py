@@ -190,8 +190,11 @@ def read_mouths(doc, P, ways=None):
     mouth. lanes: from the incoming driver's left, [kind, way, (x, y) of its middle, its width, basis, arrow] of the strips a
     car, a bus or a cycle drives. Only lanes that were seen, by their paint, a kerb, rails or cars: guessed is how many more the
     reader made out by guess, so with guessed > 0 the lanes are not all there are; a street with none seen is left out. A lane the
-    network's tracks run in is `rails` whatever was read. P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
+    network's tracks run in is `rails` whatever was read. A car lane that is the street's only one goes `both` ways where `ways` has
+    both: a picture shows which way the cars in it stood, not whether others come against them (as in the division, #1497).
+    P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
+    asked = ways is not None
     ways = {(e, d) for e in P for d in (1, -1)} if ways is None else set(ways)
     streets, out = edge_lines(P, {e for e, _ in ways}), {}
     for j in doc["junctions"]:
@@ -213,6 +216,8 @@ def read_mouths(doc, P, ways=None):
                       round(s[3] - s[2], 2), s[4], s[5]] for s in strips if s[0] in DRIVEN or s[0] == "cycle"]
             for v, w in zip(got, ways_of):
                 mine = [x for x in lanes if x[1] in w] if two else lanes
+                if asked and w == {"in", "out"} and sum(x[0] in DRIVEN for x in mine) == 1:
+                    mine = [[x[0], "both", *x[2:]] if x[0] in DRIVEN else x for x in mine]
                 seen = [x for x in mine if x[4] != "guess"]
                 if any(x[0] in DRIVEN for x in seen):
                     out[v[1:]] = {"id": j["id"], "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
