@@ -622,9 +622,10 @@ def temporary(out=OUT, first=None):
     return works
 
 
-def drawn(doc, n, seed, leave=()):
-    """A judge's pictures: n of the plan's, any but those in `leave`, by the seed."""
-    return sorted(random.Random(seed).sample([p["n"] for p in doc["pictures"] if p["n"] not in leave], n))
+def drawn(doc, n, seed, leave=(), last=math.inf):
+    """A judge's pictures: n of the plan's, any but those in `leave`, by the seed. last: the plan's last picture when they
+    were drawn, as `added` puts more behind it."""
+    return sorted(random.Random(seed).sample([p["n"] for p in doc["pictures"] if p["n"] not in leave and p["n"] <= last], n))
 
 
 PACKED = ("plan.json", "temporary.json", "second.json", "judge.json", "draw.json")
@@ -765,7 +766,7 @@ def main(argv=None):
         if os.path.exists(os.path.join(a.out, "temporary.json")):
             with open(os.path.join(a.out, "temporary.json"), encoding="utf-8") as f:
                 entries = len(json.load(f)["pictures"])
-        for name, got in (("judge.json", drawn(doc, a.draw, a.seed, works)), ("draw.json", {"n": a.draw, "seed": a.seed, "temporary": entries})):
+        for name, got in (("judge.json", drawn(doc, a.draw, a.seed, works)), ("draw.json", {"n": a.draw, "seed": a.seed, "temporary": entries, "last": max(p["n"] for p in doc["pictures"])})):
             with replacing(os.path.join(a.out, name), "w", encoding="utf-8", newline="\n") as f:
                 json.dump(got, f)
     if a.score:

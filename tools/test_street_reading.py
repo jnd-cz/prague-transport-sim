@@ -193,6 +193,11 @@ class Judge(unittest.TestCase):
         self.assertEqual((got, len(set(got)), set(got) & {5, 6, 7}), (S.drawn(doc, 30, 1223, {5, 6, 7}), 30, set()))
         self.assertNotEqual(got, S.drawn(doc, 30, 1224, {5, 6, 7}))
 
+    def test_pictures_added_later_do_not_change_an_earlier_draw(self):
+        doc = {"pictures": [{"n": n} for n in range(1, 401)]}
+        more = {"pictures": doc["pictures"] + [{"n": n} for n in range(500, 700)]}
+        self.assertEqual(S.drawn(more, 30, 1223, {5}, last=400), S.drawn(doc, 30, 1223, {5}))
+
     @unittest.skipUnless(os.path.exists(S.READERS), "no raw/street-reading/readers.json.gz")
     def test_the_judge_s_pictures_are_the_ones_the_kept_draw_gives(self):
         with tempfile.TemporaryDirectory() as d:
@@ -202,7 +207,7 @@ class Judge(unittest.TestCase):
                 with open(os.path.join(d, name), encoding="utf-8") as f:
                     got.append(json.load(f))
             doc, judge, draw = got
-            self.assertEqual(S.drawn(doc, draw["n"], draw["seed"], S.temporary(d, draw["temporary"])), judge)
+            self.assertEqual(S.drawn(doc, draw["n"], draw["seed"], S.temporary(d, draw["temporary"]), draw["last"]), judge)
             self.assertEqual(sorted(S.reader("J", d)), judge)       # (all of them read, and no other)
 
     def test_a_reader_is_scored_by_the_build_s_own_rule(self):
