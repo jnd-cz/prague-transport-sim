@@ -115,6 +115,10 @@ export async function startCity(load, params, lines = []) {
       if (objects) objects.landmarkCorners = landmarkCorners(lm.file);
     }
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
+  // (the historic trams standing and running by the Castle, a prototype: loaded only when asked for, #1519)
+  const trackGraph = new TrackGraph(graph);
+  if (params.has('historic')) import('./historicShow.js').then((m) => m.startHistoric({ load, params, scene, camera, renderer, graph: trackGraph, tracks, step: heights.step, objects }))
+    .then((show) => { window.historic = show; }, (e) => console.warn('the historic trams not shown', e));
   if (!params.has('review')) {
     window.world = world;
     // the weather (#1312): the sky, the light, the fog, the far plane (the line game's: the fog's end, src/weather.js
@@ -129,7 +133,7 @@ export async function startCity(load, params, lines = []) {
     };
     const weather = window.weather = new Sky({ scene, camera, sky, sun, hemi });
     // (the ride the address asks for, or the menu: src/cityDrive.js reads the address)
-    await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights }, weather,
+    await driveCity({ load, scene, camera, renderer, world, tiles, graph: trackGraph, tracks, step: heights.step, objects, files: { graph, heights }, weather,
       lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, index: file.index,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
       draw: () => { P.begin('objects'); objects?.tick(); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
@@ -143,7 +147,7 @@ export async function startCity(load, params, lines = []) {
     if (r.ok) called = await r.json();
   } catch (e) { console.warn('the city\'s names not read', e); }
   const data = { line: CITY, frame: { origin: file.layout.origin }, roads: called.streets, allRoads: [], places: called.places, tracks, stops: [],
-    trackGraph: new TrackGraph(graph), city: true };
+    trackGraph, city: true };
   window.world = world;
   const review = new Review({ scene, camera, canvas, data, route: null, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });
   window.review = review;
