@@ -193,8 +193,49 @@ The first build took each station by itself. That scored more, and gave lanes th
 cross one, and a dashed one may be crossed.)
 
 So (`along_read`): an edge has the count most of its readings have, by their trust, and a lane is a bus lane where most have it one. The rules' count
-stays where under a third of the stations were read, or where a station not read has no room for the read count. A turning lane that begins
-within an edge is therefore not drawn, as before: OSM's edge has to be cut there. The maintainer's `roadLanes` go before every reading.
+stays where under a third of the stations were read, or where a station not read has no room for the read count. The maintainer's `roadLanes` go before every reading.
+
+### What it takes to take a lane away
+
+A single station had carried the count of 94 edges. Where one reader's count overrules the rules', a second reader sides with it at 55 edges and with
+the rules at 18 when one station carried it, at 131 and 22 when more did. Both are the same model, so twenty such edges were looked at
+on the photo, drawn at random. With a lane **more** than the rules the reading was right at all seven clear ones: the tag lags behind the paint. With
+a lane **fewer** it was right at three of seven: it had missed a lane in the shade or at the picture's side (Milady Horákové, picture 2286: two
+lanes and a cycle lane, one built).
+
+So one station may add a lane. To take away one that OSM tags takes two stations and two thirds of the readings (`READ_FEWER`): 58 edges
+keep the rules' count. The two thirds are a choice, not a measurement: only eight edges the second reader read lie below them.
+
+### A station not read beside one that was
+
+A station nobody read takes the division of the nearest one read within 30 m, where the road's sides and tracks lie within 0.75 m of where they are
+there (`run_on`, 812 stations). Before, its lanes were even shares and stood aside of the read ones. Among the edges read, steps over 2 m
+fall from 128 to 108 and over 1 m from 728 to 665; the second reader's rows stay as they are (1,800 and 1,804 of 5,066 right).
+
+### Lanes that begin before a junction
+
+One count for an edge loses the turn lanes of a junction's last tens of metres. Of the 3,495 directions of an edge that were read, 3,088
+have one count all along, 320 change it once and 87 more often. Of the 320 changes 235 have a single station on the shorter side, which is
+as good as noise, 58 have two and 27 three or more.
+
+So a count may change once, and only like this (`pocket`): it grows, towards a junction the direction leads to; the lanes that begin are there
+for 30 m or more; before them lie 50 m or more of the edge; and on both sides four fifths of the readings, by their trust, have the side's
+count. A direction that ends where two edges of one street merely meet (OSM cuts a street where a tag changes) counts too: the lanes run on
+into the next edge. The last 20 m are not asked, because a picture shows the junction's mouth there. A change nearer than 50 m to the edge's beginning is
+the mouth of the junction behind: there the edge keeps one count, mostly the greater. The maintainer's `roadLanes` still go before.
+A lane that runs on keeps its number and its place, and the one that begins is on the side where it was read.
+
+22 edges have such lanes, 13 on the left and 9 on the right, 30 to 210 m long, half of them under 52 m. One more had no room for them.
+All ten turn lanes the second review named as missing are among them.
+
+**Cars do not use them yet.** A turn goes from the lane that is marked or placed for it, so a turn may now belong only to a lane that begins
+along its edge. The game's cars change lane to pass a slow or standing car, never to reach a turn (`src/traffic.js` `_wantChange`). Such a lane
+stays empty and its turn loses its cars (at 22038 the turn onto 39115). The game has to learn that change before a rebuild takes these
+lanes in.
+
+The junctions' own reading (#1505) could not use 43 of its 111 arms with an arrow, because the division has another count of lanes there. This
+rule was the cause at one of them. At 26 the junction's tool adds up the lanes of two edges or more that lie under one arm, at 12 nobody had
+read the street, and at 4 the street's readers have another count at that end too.
 
 ### What a reading is not believed in
 

@@ -82,6 +82,28 @@ class Reading(unittest.TestCase):
         self.assertEqual(len(self.wrong(lines=[["dashed", "white", 40.0, 0.0, 10.0, 0.0, 1], ["dashed", "white", 0, 0, 70, 0, 1]])), 2)
         self.assertEqual(len(self.wrong(marks=[["arrow", "up", 5, 9, -2, -1, 1, 1], ["zebra", "", 60, 64, 0, 3, 0, 1], ["sign", "", 1, 2, 0, 1, 0, 1]])), 3)
 
+    def test_a_row_no_street_has_is_named(self):
+        lane = lambda a, b: ["drive", 1, a, b, "paint", "asphalt"]   # noqa: E731
+        row = self.good["rows"][0]
+        for rows in ([[12.0, [lane(-18 + 4 * i, -14 + 4 * i) for i in range(9)]]], [[12.0, [lane(-30.0, 30.0)]]], [[500.0, row[1]]], [row, [12.0, [lane(0, 3.5)]]]):
+            self.assertTrue(self.wrong(rows=rows), rows)
+        self.assertEqual(self.wrong(rows=[row, [14.0, row[1]]]), [])
+
+    def test_a_picture_not_in_the_plan_and_a_second_answer_stop_the_gathering(self):
+        doc = {"flight": "leafoff", "pictures": [{"n": 1, "length": 48.0, "line": [[0, 0], [0, 48]], "id": "0,24"}]}
+        for files, said in (([[self.good], [{**self.good, "n": 99}]], "not in the plan: A: .99."), ([[self.good], [{**self.good, "quality": "shade"}]], "two readings of picture 1"),
+                            ([[self.good], [self.good]], None)):
+            with tempfile.TemporaryDirectory() as d:
+                os.makedirs(os.path.join(d, "read"))
+                for i, recs in enumerate(files):
+                    with open(os.path.join(d, "read", f"A-{i:03d}.json"), "w", encoding="utf-8") as f:
+                        json.dump({"reader": "A", "read": recs}, f)
+                go = lambda: S.gather(doc, ["A"], d, os.path.join(d, "raw", "r.json.gz"), log=quiet, photo=Photo())   # noqa: B023, E731
+                if said:
+                    self.assertRaisesRegex(SystemExit, said, go)
+                else:
+                    go()
+
     def test_two_readers_marks_pair_by_place(self):
         a = [["zebra", "", 20, 24, -3, 3, 0, 1], ["bike", "lane", 10, 12, 1, 2, 1, 1]]
         b = [["zebra", "worn", 20.8, 25, -3, 4, 0, 1], ["bike", "lane", 14, 16, 1, 2, 1, 1]]
