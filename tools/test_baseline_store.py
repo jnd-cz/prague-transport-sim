@@ -109,6 +109,20 @@ class Checkpoints(unittest.TestCase):
             self.assertEqual(baseline_store.checkpoints()["W2"]["key"], "b")
             self.assertEqual(baseline_store.fetch_checkpoint("W2"), ({"r": 1}, {"r": 2}))
 
+    def test_a_half_published_alone_keeps_the_other(self):
+        # (#1512: the nightly publishes the city's routes and the line games' one after the other under one key)
+        files = {}
+        with mock.patch.object(baseline_store, "_put", files.update), \
+                mock.patch.object(baseline_store, "fetch", lambda n: (files.get(f"{n}.json"), files.get(f"{n}.places.json"))):
+            self.assertEqual(baseline_store.halves("k"), set())
+            baseline_store.publish("k", {"linecity17-u3-seed1": 1}, {"linecity17-u3-seed1": 2})
+            self.assertEqual(baseline_store.halves("k"), {"city"})
+            baseline_store.publish("k", {"line17-u3-seed1": 3}, {})
+            self.assertEqual(baseline_store.halves("k"), {"city", "lines"})
+            self.assertEqual(baseline_store.fetch("k"), ({"linecity17-u3-seed1": 1, "line17-u3-seed1": 3}, {"linecity17-u3-seed1": 2}))
+            baseline_store.publish("k", {"line17-u3-seed1": 4}, {})
+            self.assertEqual(baseline_store.fetch("k")[0]["line17-u3-seed1"], 4, "the later run of the same name")
+
     def test_a_bad_name_is_refused(self):
         with self.assertRaises(ValueError):
             baseline_store.publish_checkpoint("../W1", "k", {}, {}, "c")
@@ -1376,7 +1390,7 @@ class Nightly(unittest.TestCase):
         self.key = baseline_store.key({"src": "a"})
 
     def night(self, st, hour=2, published=False, busy=(), free=4):
-        with mock.patch.object(baseline_store, "published", lambda k: published), \
+        with mock.patch.object(baseline_store, "halves", lambda k: {"city", "lines"} if published else set()), \
              mock.patch.object(baseline_store, "busy", lambda: list(busy)), \
              mock.patch("sysinfo.workers", lambda gb: free):
             return autodeploy.nightly(self.log, st, datetime.datetime(2026, 11, 2, hour, 10))
@@ -1399,9 +1413,9 @@ class Nightly(unittest.TestCase):
     def test_measures_with_two_pages_and_tries_once_a_night(self):
         st = {}
         self.assertEqual(self.night(st), 1)  # (the stub publishes nothing)
-        # (the city's routes kept on this machine, then the line games' run publishing both: #1308)
+        # (the city's routes, then the line games, each published by itself: #1308, #1512)
         city, lines = self.ran
-        self.assertNotIn("--publish", city)
+        self.assertIn("--publish", city)
         self.assertIn("--publish", lines)
         self.assertTrue(all(c[c.index("--jobs") + 1] == "2" for c in (city, lines)))
         self.night(st)
