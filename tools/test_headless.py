@@ -107,6 +107,17 @@ class Jobs(unittest.TestCase):
         with patch.object(headless, "read_pass", side_effect=[(1, {}), (2, {})]):
             self.assertEqual(headless.recover(jobs[:2], ".", "key", False, False), (jobs[:2], {}))
 
+    def test_resume_without_a_timetable_archive(self):
+        import check_runs
+        with patch.object(check_runs, "inputs", return_value=("key", {"stamp": "same"})), \
+                patch.object(check_runs, "inventory", return_value=([], "same")), \
+                patch.object(headless, "sync_playwright"), \
+                patch.object(headless.gpu, "renderer", return_value="a renderer"), \
+                patch.object(headless, "receipt", return_value="stamp"):  # (the mocked browser's version is no text)
+            ran, _, code = self.main("--lines", "city17", "--checks", "u3", "--seeds", "1", "--resume",
+                                     result=dict(U3, hits=0, overlaps=0, collisionPenalty=0))
+        self.assertEqual((ran, code), ([("city17", "u3", 1)], 0))
+
     def test_changed_inputs_block_comparison(self):
         import check_runs
         directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
