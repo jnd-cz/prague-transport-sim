@@ -55,11 +55,25 @@ def cards(points, held, placed=()):
     return out
 
 
+def on_deck(found, edges, heights):
+    """Each card's and each mark's `z`: the rail's height (data/city.heights.json) beside it. Without one review mode
+    stands them on the ground under the bridge, and seen aslant the poles were in the track."""
+    from loop_tracks_review import rail
+    tracks = S.Tracks(edges)
+    for q in [q for c in found for q in (c, *c["marks"])]:
+        z = rail(heights, *tracks.nearest(q["x"], q["y"])[:2])
+        if z is not None:
+            q["z"] = round(z, 2)
+    return found
+
+
 def write_set(root=ROOT):
     from atomic import replacing
     points, *rest = S.load(root)
     _, rep = S.fit(points, *rest)
     found = cards(points, rep["held"], (rest[-2] or {}).get("placed", ()))
+    with open(os.path.join(root, "data", "city.heights.json"), encoding="utf-8") as fh:
+        on_deck(found, rest[0], json.load(fh))
     path = os.path.join(root, SET)
     if not found:   # (a set with no card left is deleted, #729)
         if os.path.exists(path):

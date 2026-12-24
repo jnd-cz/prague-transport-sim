@@ -31,6 +31,10 @@ class Feet(unittest.TestCase):
         placed = [{"x": 82.5, "y": 5.2, "fit": False}]
         self.assertEqual(len(G.cards(POINTS, self.fit({**GATES, "placed": placed})[1]["held"], placed)), 1)
 
+    def test_the_marks_stand_at_the_rails_height(self):
+        c = G.on_deck(G.cards(POINTS, self.fit(GATES)[1]["held"]), TRACK, {"step": 2, "z": [[200000 + 10 * k for k in range(101)]]})
+        self.assertEqual([(q["z"], q["marks"][0]["z"]) for q in c], [(200.41, 200.41), (200.26, 200.26)])
+
     def test_the_answers_let_a_pole_go_or_hold_it_and_unsure_writes_nothing(self):
         cards = G.cards(POINTS, self.fit(GATES)[1]["held"])
         with tempfile.TemporaryDirectory() as d:
