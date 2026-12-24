@@ -216,6 +216,38 @@ A station nobody read takes the division of the nearest one read within 30 m, wh
 there (`run_on`, 812 stations). Before, its lanes were even shares and stood aside of the read ones. Among the edges read, steps over 2 m
 fall from 123 to 108 and over 1 m from 713 to 665 by this alone; the second reader's rows stay as they are (1,800 and 1,804 of 5,066 right).
 
+### At the stop line the junction's reading goes first
+
+The junctions were read from pictures of their own (#1505), and their reading of a street's last metres comes over as `inp["mouths"]`
+(`junction_paths.read_mouths`, on that issue's branch: without it the division is built from the streets' readings alone). The order is the
+maintainer's fact, the junction's reading, the street's, the rules'.
+
+- **A lane fewer or as many** as the rules have: the station at the stop line takes the junction's reading.
+- **A lane more**: the street keeps its count, unless it is no longer than 30 m. Where the junction's reader had a lane more than the rules, the
+  street's own readers had it 20 to 50 m back at 34 of 87 edges, 50 to 100 m back at 12 of 61 and further at 2 of 25. With a lane fewer they had
+  the same at 15 of 24 and 9 of 15. Such a lane begins before the junction and waits for #1508.
+- **Where both agree** to 0.7 m the street's stays: another reader's one station among its neighbours is a step and settles nothing.
+- A reading with a guessed lane is not taken.
+
+Of 2,962 street ends handed over 977 are taken, 1,387 agree already and 102 have a lane more. Of the 2,473 that can be compared, 1,653 had the
+junction's lanes before and 1,873 have them now (9 lost). The random test of the streets stays as it was (154 and 153 of 339 rows on the edges
+read), and the lanes get a little less even: steps over 2 m 132 to 141, two lanes overlapping by over 0.5 m at 31 station pairs for 18.
+
+**The 157 arms where both readings stand against the build** (#1505's list): 53 were right in the division, 6 are mended, 98 remain.
+
+| Why an arm remains | Arms |
+|---|---:|
+| a lane more at the stop line than along the street, for #1508 (at 6 a lane's place too) | 27 |
+| OSM has the street one-way and both readings two-way: OSM stands | 27 |
+| a lane's place | 18 |
+| the arm lies on two of our street ends or more, or on none: nothing is handed over | 18 |
+| a lane fewer than OSM tags or the street's other readings | 5 |
+| a lane of it is a guess | 3 |
+
+Most of the 53 were on the list because it measures the lanes' file. There a car lane on the rails lies on the track's line (the maintainer,
+2026-12-13), up to 1.8 m beside the middle of the strip a reader sees. At five of the arms where the place is off (179 A and C, 689 A, 731 B, 946 C)
+the car lane lies on the rails between two carriageways and the street's share ends before the track, so the build refuses the reading.
+
 ### Lanes that begin before a junction
 
 One count for an edge loses the turn lanes of a junction's last tens of metres. Of the 3,495 directions of an edge that were read, 3,088
