@@ -70,6 +70,30 @@ class Marks(unittest.TestCase):
         round_ = M.stretch(self.T, self.P, (150.0, 0.0), (399.0, 0.5), via=[(300.0, 300.0)], reach=M.ONE)
         self.assertEqual(sorted(round_), [0, 4, 5])
 
+    def test_a_maintainers_mark_does_not_turn_round_past_its_end(self):
+        # a loop from the eastward track's east end back onto the westward one (6): the eastward track's way from the
+        # mark's east end at x 300 back to its west end at x 50 runs 100 m on, round the loop and back, within the bound
+        T = track_paths.Tracks(graph(EDGES + [[(400, 0), (420, 1.5), (400, 3)]], PASSES + [(1, 1, 6, 0), (6, 1, 3, 1)]),
+                               RUN + [1])
+        P = M.passes_of(T)
+        both = {0: [[50.0, 200.0]], 1: [[0.0, 100.0]], 3: [[0.0, 100.0]], 2: [[50.0, 200.0]]}
+        got = M.stretch(T, P, (50.0, 1.5), (300.0, 1.5))
+        self.assertEqual(got[1], [[0.0, 200.0]])        # (the grassed-track list's reading: a stop's loop past it)
+        self.assertIn(6, got)
+        self.assertEqual(M.stretch(T, P, (50.0, 1.5), (300.0, 1.5), turn=False), both)
+        self.assertEqual(M.stretch(self.T, self.P, (50.0, 1.5), (300.0, 1.5), turn=False), both)   # (no loop: the same)
+
+    def test_a_mark_of_one_track_that_may_not_turn_is_one_way_at_a_switch_and_by_a_loop(self):
+        # (#1114's one way and #733's no turn together: the switch at x 200, the loop past x 400)
+        T = track_paths.Tracks(graph(EDGES + [[(400, 0), (420, 1.5), (400, 3)]], PASSES + [(1, 1, 6, 0), (6, 1, 3, 1)]),
+                               RUN + [1])
+        P = M.passes_of(T)
+        for a, b, want in (((150.0, 0.0), (201.0, 0.0), {0: [[150.0, 200.0]], 1: [[0.0, 1.0]]}),
+                           ((50.0, 0.0), (300.0, 0.0), {0: [[50.0, 200.0]], 1: [[0.0, 100.0]]}),
+                           ((50.0, 3.0), (300.0, 3.0), {2: [[50.0, 200.0]], 3: [[0.0, 100.0]]})):
+            self.assertEqual(M.stretch(T, P, a, b, reach=M.ONE, turn=False), want)
+            self.assertEqual(M.stretch(T, P, b, a, reach=M.ONE, turn=False), want)
+
     def test_a_lines_route_positions_of_a_mark(self):
         mark = M.stretch(self.T, self.P, (50.0, 1.0), (300.0, 2.0))
         # a line along the eastward track from x 100: its route's pieces [edge, dir, from, to, s0, s1]
@@ -131,6 +155,10 @@ class Facts(unittest.TestCase):
             a, b = (tuple(float(v) for v in F.xy(*e)) for e in o["between"])
             reach = M.ONE if o.get("track") == "one" else M.REACH
             self.assertEqual(M.stretch(T, P, a, b, reach=reach), before(T, P, a, b, reach=reach), o.get("id") or o["between"])
+            # (as a maintainer's fact is laid, no turn past its end: on no other track, and never nowhere)
+            laid = M.stretch(T, P, a, b, reach=reach, turn=False)
+            self.assertTrue(laid, o.get("id") or o["between"])
+            self.assertLessEqual(set(laid), set(before(T, P, a, b, reach=reach)))
             n += 1
         self.assertGreater(n, 100)
 

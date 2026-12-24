@@ -337,7 +337,7 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
             continue
         m = line.interpolate(0.5, normalized=True)
         if notes:
-            on = track_marks.stretch(T, passes, *pts, reach=track_marks.ONE if one else track_marks.REACH)
+            on = track_marks.stretch(T, passes, *pts, reach=track_marks.ONE if one else track_marks.REACH, turn=False)   # (as tools/track_styles.py lays it)
             e["held"] = shapely.MultiLineString([substring(T.lines[k], *x) for k, v in on.items() for x in v if x[1] - x[0] > 0.01])
         out.append({**e, "line": line, "teach": teaches(m.x, m.y), "square": square(m.x, m.y)})
     return out

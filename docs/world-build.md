@@ -125,9 +125,10 @@ Check source coverage, scenery, seams and route data before publishing an expand
 With `TRAMDATA_CACHE`, the city survey keeps the rail network's district checks and all district
 boundaries. Each expansion intersects its own tiles with those boundaries, including districts
 outside the rail network. The survey also stores each district's outline heights before ground
-correction. The key covers the ordered rings, holes, terrain raster and nearby 3D boundary points
-at all levels, including points in neighboring districts. Areas that need DMR 5G force their
-district to be calculated again. The city still resolves shared ground, decks and kerbs together.
+correction. The key covers the ordered rings, holes, terrain and surface rasters and nearby 3D boundary points
+at all levels, and the decks' outlines, including those in neighboring districts. Areas that need
+DMR 5G force their district to be calculated again. The city still resolves shared ground, decks and
+kerbs together.
 
 For changes in coverage, the shared heights step records the 25 m cells containing its sample points.
 It reads whole surface and tunnel polygons whose bounding boxes meet those cells, including holes.
