@@ -83,11 +83,27 @@ class Settled(unittest.TestCase):
         a_little = reading((0, 90, "setts", "sure"), (90, 100, "panels", "sure"))
         self.assertEqual(settled("embedded", *two, third=a_little), ("read", ""))
 
+    def test_two_against_two_say_nothing(self):
+        A, S, G = ALL("embedded"), ALL("setts"), ALL("grass")
+        style = lambda *r: R.compared([piece("panels")], Z.Agreed(*r))[0]["runs"][0][2]  # noqa: E731
+        self.assertEqual([style(A, S, A), style(A, S, G, S), style(A, A, S)], ["embedded", "setts", "embedded"])
+        self.assertNotIn(style(A, S, A, S), ("embedded", "setts"))
+
+    def test_asphalt_is_held_to_the_older_flights_and_nothing_else_is(self):
+        p = piece("panels")
+        c = R.compared([p], Z.Agreed(ALL("embedded"), ALL("embedded")))[0]
+        old = lambda r: R.compared([p], r)[0]  # noqa: E731
+        self.assertTrue(Z.confirmed(p, c, old(ALL("embedded", "likely"))))
+        self.assertFalse(Z.confirmed(p, c, None))
+        self.assertFalse(Z.confirmed(p, c, old(ALL("paved"))))
+        self.assertFalse(Z.confirmed(p, c, old(reading((0, 80, "embedded", "sure"), (80, 100, "setts", "sure")))))
+        self.assertTrue(Z.confirmed(p, R.compared([p], Z.Agreed(ALL("grass"), ALL("grass")))[0], None))
+
     def test_two_of_three_settle_what_the_first_two_did_not_agree_on(self):
         self.assertEqual(settled("panels", ALL("grass"), ALL("ballast"), ALL("grass")), ("read", ""))
 
     def test_every_reason_a_card_stays_has_its_words(self):
-        self.assertEqual(sorted(Z.WHY), ["answer", "differ", "third", "twin", "unseen"])
+        self.assertEqual(sorted(Z.WHY), ["answer", "differ", "older", "third", "twin", "unseen"])
 
 
 class Sheets(unittest.TestCase):

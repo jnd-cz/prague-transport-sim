@@ -25,7 +25,8 @@ tools/style_pieces.py --cards): a piece of whose length two readers who did not 
 - something else in one of TRUSTED (where two readings agree on these they are nearly always the maintainer's answer, `--figures`),
   the other track of a double track seen laid the same: a fact (`--facts`), its source the photo's, never the maintainer's;
 - asphalt over panels, grass or ballast: a fact too (the maintainer, 2026-12-24, #1545: "yes to asphalt"), on the track that was
-  read alone where the other track is laid in something else or was not seen;
+  read alone where the other track is laid in something else or was not seen, and only where a reader of the leaf-off flights of
+  2024 and 2025 (`OLDER`, which show the rows of worn setts that 2026 loses) says asphalt as well;
 - built as setts and read as asphalt: its card goes and the setts stay (the maintainer, 2026-12-24, #1114).
 Never against an answer of the maintainer, never what one reader could not see. **Asphalt is the weakest reading**: where both
 read it the maintainer's answer is that in 16 of 21, and worn setts are most of the rest (their rows show on the flight of March 2025). A blind third reading of a piece puts its card back where it goes against what was
@@ -34,6 +35,7 @@ settled, and settles with either of the first two what one of them could not tel
     python -P -E tools/style_second.py --facts                 # what is read otherwise than built -> data/truth.json trackPieces
     python -P -E tools/style_second.py --third                 # which stretches a third reads (before --facts: they change what is built)
     python -P -E tools/style_second.py --third --pictures      # ... and their sheets
+    python -P -E tools/style_second.py --older --pictures [--fetch]   # the asphalt and the unsure on the flights of 2024 and 2025
 """
 import argparse
 import json
@@ -57,6 +59,9 @@ FLIGHTS = (("leafoff", "April 2026"), ("summer", "August 2026"))
 ROW = 80.0       # m a row of a sheet shows
 WIDE = 6.0       # m either side of the axis: the other track of a double track whole
 SCALE = 20       # px a metre
+OLDER = (("older2025", "March 2025"), ("older2024", "2024, leaf-off"))
+CLOSE = 40.0, 3.0, 40    # m a row, m either side, px a metre: the sheets of the older flights, near enough to see a sett's rows
+KNOWN = 20       # of the maintainer's answers of setts and of asphalt each, 18 m of them, among the older flights' stretches unmarked
 ROWS = 3         # rows a sheet, each on both flights
 JOIN = 12.0      # m: stretches of one strip this near are read as one
 OVER = 3.0       # m read past a piece's ends, to see what it borders on
@@ -67,7 +72,7 @@ FLOWN = "7-8 April and 12-13 August 2026"
 FIFTH = 5        # one settled piece in FIFTH is read by a third
 
 
-def stretches(reading, ps, cs, ev):
+def stretches(reading, ps, cs, ev, row=ROW):
     """[(strip, from, to)] to read: along the kept strips (`reading`: tools/style_reading.py `Reading`) the pieces `ps`
     with their first reading `cs`, and the maintainer's answers `ev`, joined where they meet and cut into rows."""
     spans = {}
@@ -96,7 +101,7 @@ def stretches(reading, ps, cs, ev):
             else:
                 got.append([a, b])
         for a, b in got:
-            n = max(1, math.ceil((b - a) / ROW - 0.05))
+            n = max(1, math.ceil((b - a) / row - 0.05))
             out += [(k, a + (b - a) * i / n, a + (b - a) * (i + 1) / n) for i in range(n)]
     return out
 
@@ -117,7 +122,7 @@ def packed(rows, room=ROW * 1.05, gap=GAP):
     return out
 
 
-def band(photos, line, a, b, n):
+def band(photos, line, a, b, n, WIDE=WIDE, SCALE=SCALE):
     """One stretch on both flights under its ruler and number, as a picture; "no photo" where a tile is missing."""
     from PIL import Image, ImageDraw
     w, h = max(1, round((b - a) * SCALE)), round(2 * WIDE * SCALE)
@@ -172,10 +177,10 @@ def asked(root=ROOT):
     return reading, [p for p, _ in out], [c for _, c in out], R.evidence(T, read("truth.json"), F, root)
 
 
-def listed(out, reading, ps, cs, ev, log=print):
+def listed(out, reading, ps, cs, ev, log=print, row=ROW):
     """The stretches to read, and which sheet shows which, into `out`/rows.json."""
-    rows = [[k, round(a, 2), round(b, 2)] for k, a, b in stretches(reading, ps, cs, ev)]   # (rounded first: the drawing packs what is read back)
-    sheets = packed(rows)
+    rows = [[k, round(a, 2), round(b, 2)] for k, a, b in stretches(reading, ps, cs, ev, row)]   # (rounded first: the drawing packs what is read back)
+    sheets = packed(rows, row * 1.05)
     order = sorted(range(len(sheets)), key=lambda i: min(sheets[i]))
     os.makedirs(os.path.join(out, "sheets"), exist_ok=True)
     with replacing(os.path.join(out, "rows.json"), "w", encoding="utf-8", newline="\n") as f:
@@ -185,11 +190,16 @@ def listed(out, reading, ps, cs, ev, log=print):
         f"{math.ceil(len(order) / ROWS)} sheets")
 
 
-def pictures(fetch=False, only=None, out=OUT, log=print, again=False):
+def pictures(fetch=False, only=None, out=OUT, log=print, again=False, old=False):
     from PIL import Image
     from lane_marks import Photo
     reading = R.kept()[0]
-    if again:     # (listed before: what is settled since changes no sheet)
+    row, wide, scale = CLOSE if old else (ROW, WIDE, SCALE)
+    if old:
+        out = os.path.join(out, "older")
+        if not os.path.exists(os.path.join(out, "rows.json")):
+            listed(out, reading, [], [], older(log=log), log, row)
+    elif again:     # (listed before: what is settled since changes no sheet)
         out = os.path.join(out, "third")
         if not os.path.exists(os.path.join(out, "rows.json")):
             listed(out, reading, *third(log=log), [], log)
@@ -197,9 +207,9 @@ def pictures(fetch=False, only=None, out=OUT, log=print, again=False):
         listed(out, *asked(), log)
     with open(os.path.join(out, "rows.json"), encoding="utf-8") as f:
         rows = json.load(f)["rows"]
-    sheets = packed(rows)
+    sheets = packed(rows, row * 1.05)
     order = sorted(range(len(sheets)), key=lambda i: min(sheets[i]))
-    photos = [Photo(f, fetch=fetch, log=log) for f, _ in FLIGHTS]
+    photos = [Photo(f, fetch=fetch, log=log) for f, _ in (OLDER if old else FLIGHTS)]
     missing = 0
     drawn = 0
     for q in range(0, len(order), ROWS):
@@ -210,18 +220,18 @@ def pictures(fetch=False, only=None, out=OUT, log=print, again=False):
             got = []
             for n in sheets[i]:
                 k, a, b = rows[n]
-                img, miss = band(photos, reading.lines[k], a, b, n)
+                img, miss = band(photos, reading.lines[k], a, b, n, wide, scale)
                 got.append(img)
                 missing += miss
             lines.append(got)
-        w = max(sum(g.width for g in got) + round(GAP * SCALE) * (len(got) - 1) for got in lines)
+        w = max(sum(g.width for g in got) + round(GAP * scale) * (len(got) - 1) for got in lines)
         page = Image.new("RGB", (w, sum(got[0].height + 8 for got in lines)), (0, 0, 0))
         y = 0
         for got in lines:
             x = 0
             for g in got:
                 page.paste(g, (x, y))
-                x += g.width + round(GAP * SCALE)
+                x += g.width + round(GAP * scale)
             y += got[0].height + 8
         page.save(os.path.join(out, "sheets", f"{q // ROWS:03d}.jpg"), quality=88)
     log(f"{drawn} sheets drawn; {sum(p.asked for p in photos)} tiles asked for, {missing} pictures without a photo")
@@ -272,7 +282,7 @@ def check(path, sheets, out=OUT, log=print):
 
 class Agreed:
     """What two readings say alike at a place, for tools/style_reading.py `compared`: a style both read; "paved" where both
-    saw flat paving of two kinds; None else. With a third reading: what two of the three say."""
+    saw flat paving of two kinds; None else. With more readings: what two say, and no other two something else."""
 
     along, seen = R.Reading.along, None
 
@@ -287,7 +297,7 @@ class Agreed:
         said = [g for g in got if g and g[0] in R.READ]
         for st in dict.fromkeys(g[0] for g in said):
             two = [g[1] for g in said if g[0] == st]
-            if len(two) > 1:
+            if len(two) > 1 and 2 * len(two) > sum(1 for g in said if g[0] == st or [h[0] for h in said].count(g[0]) > 1):    # (two against two is no word)
                 return st, "sure" if two.count("sure") > 1 else "likely", "", off
         flat = sum(1 for g in got if g and g[0] in (*R.PAVED, "paved"))
         return ("paved", "likely", "", off) if flat > 1 else (None, "", "", off)
@@ -331,6 +341,23 @@ def written(p, c):
     return [r for r in c["runs"] if R.against(p["style"], r) and not (p["style"] == "setts" and r[2] == "embedded")]
 
 
+def confirmed(p, c, old):
+    """Whether the asphalt a piece would be laid in is asphalt on the older flights too (`old`: the comparison with their reading
+    alone): over SEEN of it, and nothing else read there over R.NEAR m and a tenth of it."""
+    runs = [r for r in written(p, c) if r[2] == "embedded"]
+    if not runs:
+        return True
+    if old is None or old["track"] != c["track"]:
+        return False
+    n = {True: 0.0, False: 0.0}
+    for a, b, *_ in runs:
+        for x, y, st, _ in old["runs"]:
+            if st:
+                n[st == "embedded"] += max(0.0, min(b, y) - max(a, x))
+    ln = sum(r[1] - r[0] for r in runs)
+    return n[True] >= SEEN * ln and n[False] < R.NEAR + 0.1 * ln
+
+
 def against_third(p, c, third, least=R.NEAR):
     """Whether a third reading says something else than two agreed on, over `least` m and more in all (its asphalt for
     their setts counts too: the third is no less blind than they)."""
@@ -346,24 +373,26 @@ WHY = {"answer": "two readings on the flights of April and August 2026 go agains
        "unseen": "looked for twice, on the flights of April and August 2026: neither shows it",
        "differ": "read twice, on the flights of April and August 2026: the two readers do not say the same of enough of it",
        "twin": "read twice, on the flights of April and August 2026: the other track of the two is laid in something else, or was not seen",
+       "older": "read as asphalt on both flights of 2026, but not so, or not to be seen, on the flights of 2024 and 2025, where worn setts show their rows",
        "third": "read three times, on the flights of April and August 2026: a third reader saw something else than the first two"}
 
 
 def kept(root=ROOT):
-    """(the second reading, the third or None, {"second"|"third": the kept rows}) of KEPT, or None where nothing is kept."""
+    """(the second reading, the third, that of the older flights, each None where nobody read, {"second"|"third"|"older": the kept
+    rows}) of KEPT, or None where nothing is kept."""
     path = os.path.join(root, KEPT)
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
         body = json.load(f)
     out = []
-    for key in ("second", "third"):
+    for key in ("second", "third", "older"):
         rows = body.get(key) or []
         lines = [shapely.LineString(r["line"]) for r in rows]
         z = [ln.length / r["length"] for ln, r in zip(lines, rows)]
         out.append(R.Reading(lines, {i: [[a * z[i], b * z[i], st, sure, ""] for a, b, st, sure in r["runs"]] for i, r in enumerate(rows)},
                              {i: [[0.0, lines[i].length, {"none": "unseen"}.get(r["other"], r["other"])]] for i, r in enumerate(rows)}) if rows else None)
-    return out[0], out[1], body
+    return *out, body
 
 
 def verdicts(ps, mine, root=ROOT):
@@ -373,11 +402,13 @@ def verdicts(ps, mine, root=ROOT):
     if not first or not got:
         return None
     alone = lambda p, c: (p["style"] == "setts" and settle(p, c, mine(p, c))[0] == "ruled")  # noqa: E731
-    second, third, body = got
-    two, three = Agreed(first[0], second), Agreed(first[0], second, third)
+    second, third, old, body = got
+    two, three, all_ = Agreed(first[0], second), Agreed(first[0], second, third), Agreed(first[0], second, third, old)
+    none = [None] * len(ps)
     out = []
-    for p, one, c, c3, only in zip(ps, R.compared(ps, first[0]), R.compared(ps, two), R.compared(ps, three),
-                                   R.compared(ps, third) if third else [None] * len(ps)):
+    for p, one, c, c3, only, c4, was in zip(ps, R.compared(ps, first[0]), R.compared(ps, two), R.compared(ps, three),
+                                            R.compared(ps, third) if third else none, R.compared(ps, all_) if old else none,
+                                            R.compared(ps, old) if old else none):
         if not any(second.at(*q[1:]) for q in R.samples(p["tracks"][c["track"]], 5.0)):
             out.append(("ruled", "", one, []) if alone(p, one) else (None, "", c, []))      # (no card when the second reading was made: nobody looked)
             continue
@@ -386,10 +417,15 @@ def verdicts(ps, mine, root=ROOT):
         if how is None and why in ("differ", "unseen") and read:
             how, why2 = settle(p, c3, mine(p, c3))
             c, why = c3 if how else c, why2
+        if how is None and why in ("differ", "unseen", "third") and was is not None and was["outcome"] != "unread":
+            how, why2 = settle(p, c4, mine(p, c4), was)       # (two of the four alike, and the older flights not against them)
+            c, why = c4 if how else c, why if why == "third" else why2
+        if how == "read" and not confirmed(p, c, was):
+            how, why = None, "older"
         if how is None and alone(p, one):     # (the ruling asks for no second reading)
             how, why, c = "ruled", "", one
         rows = {}
-        for key, r in (("second", second), ("third", third)):
+        for key, r in (("second", second), ("third", third), ("older", old)):
             for _, *q in R.samples(p["tracks"][c["track"]], 5.0) if r else ():
                 g = r.seen.near(*q)
                 if g:
@@ -469,6 +505,29 @@ def third(root=ROOT, out=OUT, log=print):
     return [ps[ids[i]] for i in (*pick, *differ)], [vs[ids[i]][2] for i in (*pick, *differ)]
 
 
+def older(root=ROOT, log=print):
+    """What a reader of the older flights reads blind, as lines: the asphalt that would be laid, the pieces that are cards because
+    the readers differ or a third or the maintainer's answer stands against them, and 18 m of KNOWN answers of setts and of asphalt."""
+    import review_rule
+    from geo import Frame
+    T, ps, ids, mine = pieces_of(root)
+    vs, out = verdicts(ps, mine, root), []
+    for n in ids.values():
+        how, why, c, _ = vs[n]
+        ln = ps[n]["tracks"][c["track"]]
+        if how == "read" or why == "older":
+            out += [substring(ln, a, b) for a, b, st, _ in written(ps[n], c) if st == "embedded"]
+        elif why in ("differ", "third", "answer"):
+            out.append(ln)
+    asked_ = len(out)
+    ev = R.evidence(T, SP.load(root)[3]("truth.json"), Frame(), root)
+    for st in ("setts", "embedded"):
+        of = {e["id"]: e["line"] for e in ev if e["answer"] == st and e["line"].length >= 15}
+        out += [substring(of[i], of[i].length / 2 - 9, of[i].length / 2 + 9) for i in review_rule.order(of)[:KNOWN]]
+    log(f"{asked_} places to look at again and {len(out) - asked_} answers of the maintainer among them")
+    return [{"line": ln} for ln in out]
+
+
 def figures(root=ROOT, log=print):
     """How the readings stand to each other and to the maintainer's answers, and what they settle."""
     from collections import Counter
@@ -481,6 +540,9 @@ def figures(root=ROOT, log=print):
         of = Counter(m["answer"] for m in two if m["read"] == st and m["answer"] in R.READ)
         if of:
             log(f"{st} read by both: the maintainer's answer in {of[st]} of {sum(of.values())}" + "".join(f"; {n} {k}" for k, n in of.items() if k != st))
+    if got[2]:
+        for m, k in Counter((m["answer"], m["read"]) for m in R.judged(ev, got[2]) if m["answer"] in ("setts", "embedded")).most_common():
+            log(f"on the older flights {m[1]} where the maintainer's answer is {m[0]}: {k}")
     vs = verdicts(ps, mine, root)
     log("settled: " + ", ".join(f"{k} {n}" for k, n in Counter(v[0] for v in vs if v[0]).most_common())
         + "; cards left: " + ", ".join(f"{k} {n}" for k, n in Counter(v[1] for v in vs if v[1]).most_common()))
@@ -500,7 +562,7 @@ def keep(root=ROOT, out=OUT, log=print):
     import glob
     reading, body = R.kept(root)
     both = {}
-    for key, folder in (("second", out), ("third", os.path.join(out, "third"))):
+    for key, folder in (("second", out), ("third", os.path.join(out, "third")), ("older", os.path.join(out, "older"))):
         path = os.path.join(folder, "rows.json")
         if not os.path.exists(path):
             continue
@@ -519,7 +581,7 @@ def keep(root=ROOT, out=OUT, log=print):
         log(f"{key}: {len(got)} of {len(rows)} stretches, {sum(r['length'] for r in both[key]) / 1000:.0f} km")
     about = ("What the track of the style cards is laid in, read by eye (Claude) a second time on two flights of IPR's orthophoto by readers who "
              "knew neither the first reading nor what is built (tools/style_second.py, #1545); `third` a blind third reading of a fifth of "
-             "what the two settled and of what they did not agree on. Each stretch by its line in city metres, `runs` in metres along it.")
+             "what the two settled and of what they did not agree on; `older` a blind reading of the leaf-off flights of 2024 and 2025. Each stretch by its line in city metres, `runs` in metres along it.")
     with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n" + f' "about": {json.dumps(about)},\n "flown": {json.dumps(FLOWN)}')
         for key, rows in both.items():
@@ -533,6 +595,7 @@ def main():
     ap.add_argument("--fetch", action="store_true", help="ask IPR for the tiles the cache has not")
     ap.add_argument("--only", type=R.numbers, help="sheets, as 0-40,55")
     ap.add_argument("--third", action="store_true", help="which stretches a third reads, into third/; with --pictures their sheets")
+    ap.add_argument("--older", action="store_true", help="the asphalt and the unsure on the flights of 2024 and 2025, in older/; with --pictures")
     ap.add_argument("--keep", action="store_true", help="the readers' lines into " + KEPT.replace(os.sep, "/"))
     ap.add_argument("--facts", action="store_true", help="what is settled otherwise than built into data/truth.json")
     ap.add_argument("--figures", action="store_true", help="the readings against each other and the answers")
@@ -541,7 +604,7 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.pictures:
-        pictures(a.fetch, a.only, again=a.third)
+        pictures(a.fetch, a.only, again=a.third, old=a.older)
     elif a.keep:
         keep()
     elif a.facts:
@@ -551,7 +614,7 @@ def main():
     elif a.third and not a.check:
         listed(os.path.join(OUT, "third"), R.kept()[0], *third(), [])
     elif a.check:
-        return check(a.check, a.sheets, os.path.join(OUT, "third") if a.third else OUT)
+        return check(a.check, a.sheets, os.path.join(OUT, "third" if a.third else "older") if a.third or a.older else OUT)
     return 0
 
 
