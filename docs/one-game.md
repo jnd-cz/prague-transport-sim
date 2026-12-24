@@ -127,7 +127,7 @@ The others are small, or can be dropped by a decision.
 
 | | What hangs on the lines | Evidence |
 |---|---|---|
-| **T1** | `tiers.py` gives every change the five lines and never the city; the smoke test needs `line37.json`; only the nightly's line half publishes the baselines | `tiers.py:116-122`, `:257-277`; `test_all.py:46-47`; `autodeploy.py:131-140` |
+| **T1** | **Done (#1512, 24 December 2026):** `tiers.py` reads from the pages' imports whether a change asks for the lines, the city's routes or both; the smoke run drives the city without a line's file; the nightly publishes each half by itself. At step 8 the line half of each goes | `tiers.py` `page_modules`, `city_steps`; `test_all.py` `SMOKE_LINE`; `autodeploy.py` `HALVES` |
 | T2 | About 13 lints of what is drawn have no city count: signs and signals inside the swept tram, track spacing, track in buildings, what carries the rails, steps of an oncoming tram, wire spans, decks cutting a tram, ground through a deck, underpass heights, street waves, the drawn ground against the read one, lanes off the carriageway, stop facts | `lint.js`; `bench/city_lint.js:15-46` |
 | **T3** | `canted`, `crossing`, `surfaces`, `spacing`, `heights`, `limits` and `lanes` are refused on the city. #1308 passes them to #1145 and #715, whose texts name the five lines only | `headless.py:169`, `:1318` |
 | T4 | A run is the same at 20 and at 60 frames a second and in both views | `test_frame_rate.py:165` |
@@ -179,7 +179,7 @@ five routes before a compare, because the baseline's key covers both. "City comp
 | 3 | **The line game loaded on demand:** `main.js` from its line 91 on becomes a module that is imported when the address names a line | 2 for the full gain | about 1,020 moved | full browser matrix | **395 kB, 139 kB gzip, 18 fewer requests at every start** |
 | 4 | **The rules' gaps:** R1, R3, R4, R6, R9, P1, P2, then #1311, #1060, #380; the small R and P with them | 2; R2 comes with #1447 | R and P about 300, the issues beside | city compare with a reason for each moved number | parity |
 | 5 | **The drawn gaps:** D1-D3, then #1313, #1315, #71 and the small D and M | – | about 300 | `cityframe.py`, pictures, page tests | parity, frame time |
-| 6 | **The checks and tools** (#1308): T1, T3, T8-T10; the 29 tests of section 3.6. `tools/lint.js` parted from the line game: it imports `streetbot.js` and `roofIndex`, and the city's lint imports it | #1480 | about 6,600 lines of tests to rework | the new checks against the lines' on the same five routes | the city stands on its own checks |
+| 6 | **The checks and tools** (#1308): T3, T8-T10 (T1 is done, #1512); the 29 tests of section 3.6. `tools/lint.js` parted from the line game: it imports `streetbot.js` and `roofIndex`, and the city's lint imports it | #1480 | about 6,600 lines of tests to rework | the new checks against the lines' on the same five routes | the city stands on its own checks |
 | 7 | **The build turned round** (#1147 step 4): B1, B2, B4, then B3 | #1447 (`ipr_pits.py`) | about 400 | the places of the ground rules, heights by edge before and after, a full rebuild at night by the `rebuild` holder | the city's data need no line; pits and lift right everywhere |
 | 8 | **The menu, the words, the old links** (sections 3.3, 3.4, 4), both performance buttons made one; the answers of the lines' reviews exported | 4, 5, **6**: from here on no address opens a line's page, and until 6 is done 43 page tests, nine half and the five lines' compare open one | about 350, both guides | menu and address tests, both languages | one game for the player |
 | 9 | **The line game removed:** `main.js`'s part, 11 whole modules, parts of the rest. With it 14 page tests and the five tests of its modules (`built_route`, `city_lists`, `pedestrian_crossings`, `wire`, `wire_build`); the other scripts of section 3.6's table edited in the same change. No page reads `data/lineN.*` any more | 6, 8 | about 7,400 | full browser matrix; city compare unchanged | 54 kB more off the start (15 kB gzip), 16 min of the matrix |
@@ -251,7 +251,6 @@ run are in the list after the tables.
 | `src/groundDraw.js` | 154 | 439 | 10.3 | flushDtm (19-139), CAP_REACH, CAP_OVER, CAP_NEAR (141-148), CAP_CLASSES (149), capDecks (150-173) |
 | `src/lineFiles.js` | 143 | 162 | 11.2 | CITY_TRACK_FILES (16-18), routeLean (22-35), lengthOf (36), loadLine (38-162) |
 | `src/cityLists.js` | 113 | 145 | 7.4 | MATCH (31-32), JUNCTION (33-35), ANSWERED (36-38), STOP_NEAR (39-40), FIELDS (41), applyCityLists (43-138) and 1 more |
-| `src/nearbatch.js` | 103 | 103 | 5.5 | all of it |
 | `src/between.js` | 88 | 88 | 4.1 | all of it |
 | `src/run.js` | 77 | 77 | 4.1 | all of it |
 | `src/streets.js` | 74 | 187 | 4.3 | widenTramStreets (9-31), wayHeight (33-37), uncoveredRuns (39-50), buildRoads (52-85) |
@@ -276,7 +275,7 @@ run are in the list after the tables.
 | `src/runPicker.js` | 5 | 89 | 0.2 | hereIndex (75-79) |
 | `src/trafficAuto.js` | 2 | 99 | 0.2 | levelFor (88-89) |
 | `src/i18n.js` | 1 | 746 | 0.0 | setLine (729) |
-| **together** | **7428** | | **441** | 11 modules whole, parts of 31 |
+| **together** | **7325** | | **435** | 10 modules whole, parts of 31 |
 
 <!-- /one_game.py -->
 
@@ -542,7 +541,7 @@ Who names each kind today:
 | `lineN.geo.json` | - | `bench/ipr_dsm.py`, `bench/object_container.py`, `bench/survey_planes.py` | 2 |
 | `lineN.ground.bin` | - | `bench/street_at_walls.py`, `bench/style_borders.py`, `bench/tile_sizes.py`, `ground_mesh.py`, `ground_place.py`, `network.py`, `stairs_review.py` | 4 |
 | `lineN.ground.json` | `groundFile.js`:46, `main.js`:139 | `bench/deck_ramps.py`, `bench/street_at_walls.py`, `bench/street_pits.py`, `bench/style_borders.py`, `bench/tile_sizes.py`, `city_tiles.py`, `ground_mesh.py`, `ground_place.py`, `network.py`, `stairs_review.py` | 10 |
-| `lineN.json` | `buildId.js`:29, `lineFiles.js`:40 | `announcements.py`, `audit_run_timetable.py`, `bed_troughs.py`, `bench/city_run.js`, `bench/city_signals.py`, `bench/deck_planes.py`, `bench/decks.py`, `bench/edge_lists.py`, `bench/graph_curvature.py`, `bench/graph_heights.py`, `bench/graph_routes.py`, `bench/graph_speeds.py`, `bench/graph_structures.py`, `bench/ipr_dsm.py`, `bench/kerb_causes.py`, `bench/paved_ipr.py`, `bench/street_scatter.py`, `bench/styles_facts.py`, `bench/survey_ground.py`, `bench/survey_planes.py`, `bench/terrain_mesh.py`, `bench/tile_sizes.py`, `bench/track_deviation.py`, `bench/track_fit.py`, `bench/track_holes.py`, `bench/track_topology.py`, `bridge_poles_review.py`, `build_id.py`, `build_line.py`, `cant.py`, `catenary.py`, `city_ground.py`, `city_heads.py`, `city_landmarks.py`, `city_placement_check.py`, `city_platforms.py`, `city_stops_review.py`, `city_tile.py`, `clearances.py`, `cross_level.py`, `datadiff.py`, `deck_fit.py`, `di_network.py`, `dtm.py`, `dtm_points.py`, `edge_beds.py`, `edge_cant.py`, `edge_cross_level.py`, `edge_strings.py`, `edge_structures.py`, `edge_styles.py`, `fact_review.py`, `features.py`, `fork_review.py`, `frametime.py`, `geo.py`, `geoportal.py`, `grass_review.py`, `ground_mesh.py`, `ground_partition.py`, `line_heights.py`, `line_structures.py`, `lint.js`, `network.py`, `open_track.py`, `osm_signals.py`, `osm_speeds.py`, `osm_validate.py`, `place_files.py`, `placement.py`, `platforms.py`, `pole_review.py`, `registration.py`, `route.py`, `route_review.py`, `sidewalk_walls_review.py`, `speed_survey.py`, `stairs_levels_review.py`, `stairs_review.py`, `street_profile.py`, `style_pieces.py`, `style_reading.py`, `submission_check.py`, `surface_review.py`, `ti_review.py`, `track_beds.py`, `track_curve.py`, `track_decks.py`, `track_sources.py`, `track_span_evidence.py`, `track_styles.py`, `walk_graph.py`, `zps_source.py` | 87 |
+| `lineN.json` | `buildId.js`:29, `lineFiles.js`:40 | `announcements.py`, `audit_run_timetable.py`, `bed_troughs.py`, `bench/city_run.js`, `bench/city_signals.py`, `bench/deck_planes.py`, `bench/decks.py`, `bench/edge_lists.py`, `bench/graph_curvature.py`, `bench/graph_heights.py`, `bench/graph_routes.py`, `bench/graph_speeds.py`, `bench/graph_structures.py`, `bench/ipr_dsm.py`, `bench/kerb_causes.py`, `bench/paved_ipr.py`, `bench/street_scatter.py`, `bench/styles_facts.py`, `bench/survey_ground.py`, `bench/survey_planes.py`, `bench/terrain_mesh.py`, `bench/tile_sizes.py`, `bench/track_deviation.py`, `bench/track_fit.py`, `bench/track_holes.py`, `bench/track_topology.py`, `bridge_poles_review.py`, `build_id.py`, `build_line.py`, `cant.py`, `catenary.py`, `city_ground.py`, `city_heads.py`, `city_landmarks.py`, `city_placement_check.py`, `city_platforms.py`, `city_stops_review.py`, `city_tile.py`, `clearances.py`, `cross_level.py`, `datadiff.py`, `deck_fit.py`, `di_network.py`, `dtm.py`, `dtm_points.py`, `edge_beds.py`, `edge_cant.py`, `edge_cross_level.py`, `edge_strings.py`, `edge_structures.py`, `edge_styles.py`, `fact_review.py`, `features.py`, `fork_review.py`, `frametime.py`, `geo.py`, `geoportal.py`, `grass_review.py`, `ground_mesh.py`, `ground_partition.py`, `line_heights.py`, `line_structures.py`, `lint.js`, `network.py`, `open_track.py`, `osm_signals.py`, `osm_speeds.py`, `osm_validate.py`, `place_files.py`, `placement.py`, `platforms.py`, `pole_review.py`, `registration.py`, `route.py`, `route_review.py`, `sidewalk_walls_review.py`, `speed_survey.py`, `stairs_levels_review.py`, `stairs_review.py`, `street_profile.py`, `style_pieces.py`, `style_reading.py`, `submission_check.py`, `surface_review.py`, `ti_review.py`, `track_beds.py`, `track_curve.py`, `track_decks.py`, `track_sources.py`, `track_span_evidence.py`, `track_styles.py`, `walk_graph.py`, `zps_source.py` | 89 |
 | `lineN.lint.json` | - | - | 2 |
 | `lineN.network.json` | `lineFiles.js`:155, `traffic.js`:564 | `bench/network_layer.py`, `network.py`, `walk_graph.py` | 5 |
 | `lineN.partition.json` | - | `ground_partition.py` | 0 |
@@ -754,6 +753,7 @@ goes in the same change, or its import fails:
 | `bench/frametime.js` | - | `perf.js` gpuTimer |
 | `bench/scenes.js` | `route.js` Route | `trackView.js` lineGraph; `traffic.js` MAX_WALKERS |
 | `bench/speedLimits.js` | - | `speedRules.js` trackworkStretches |
+| `bench/street_models.js` | - | `signalModels.js` CAR, DIM, LAMP_KINDS, PARTS, SignalKit, arrow and 7 more; `solids.js` Solid, V; `supportModels.js` DIM, PAINTS, PARTS, SWITCH, SupportKit, arch and 5 more |
 | `lint.js` | `streetbot.js` runStreetBot | `buildings.js` roofIndex |
 | `release_probe.py` | - | `timetablePack.js` packDays |
 | `t3-model/studio.js` | - | `t3photo.js` makePhotoT3, photoT3Stats, posePhotoT3 |
@@ -771,7 +771,6 @@ goes in the same change, or its import fails:
 | `test_landmarks.py` | - | `landmarks.js` LANDMARK_HIGH, LANDMARK_RISE, LANDMARK_TALL |
 | `test_line_tile_objects.py` | `route.js` Route; `structures.js` buildRockTunnels | - |
 | `test_loading.py` | `buildId.js` checkBuild | - |
-| `test_nearbatch.py` | `nearbatch.js` NearBatches, UPRIGHT_PX | - |
 | `test_pedestrian_crossings.py` | `pedestrianCrossings.js` preparePedestrianCrossings | - |
 | `test_route_direction.py` | `route.js` Route | - |
 | `test_shift_rain.py` | `compileAhead.js` compileAhead | - |

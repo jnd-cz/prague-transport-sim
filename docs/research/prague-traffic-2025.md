@@ -46,7 +46,7 @@ Its p. 87 allows sharing texts, charts and data with the source named: "Technick
 
   So about 1 car in 30 is plug-in or hybrid: quiet when driving slowly.
 - **M** Median footprint (length × width) by year of first registration (p. 18, chart): about 7.5 m² for cars from 2000, 8.0 m² from 2006, and 8.4–8.6 m² from 2019–2024. The fleet's median is 8.2 m² (4.541 × 1.810).
-- **M** Car occupancy: 1.33 people (§2.2, p. 11).
+- **M** Car occupancy: 1.33 people (§2.2, p. 12).
 
 ### New-car sales, 2025 (Cebia / SDA; national)
 
