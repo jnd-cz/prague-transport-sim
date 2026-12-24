@@ -203,14 +203,14 @@ on the photo, drawn at random. With a lane **more** than the rules the reading w
 a lane **fewer** it was right at three of seven: it had missed a lane in the shade or at the picture's side (Milady Horákové, picture 2286: two
 lanes and a cycle lane, one built).
 
-So one station may add a lane. To take away one that OSM tags takes two stations and more than two thirds of the readings (`READ_FEWER`): 58 edges
+So one station may add a lane. To take away one that OSM tags takes two stations and more than two thirds of the readings (`READ_FEWER`): 66 edges
 keep the rules' count. The two thirds are a choice, not a measurement: only eight edges the second reader read lie below them.
 
 ### A station not read beside one that was
 
 A station nobody read takes the division of the nearest one read within 30 m, where the road's sides and tracks lie within 0.75 m of where they are
 there (`run_on`, 812 stations). Before, its lanes were even shares and stood aside of the read ones. Among the edges read, steps over 2 m
-fall from 128 to 108 and over 1 m from 728 to 665; the second reader's rows stay as they are (1,800 and 1,804 of 5,066 right).
+fall from 123 to 108 and over 1 m from 713 to 665 by this alone; the second reader's rows stay as they are (1,800 and 1,804 of 5,066 right).
 
 ### Lanes that begin before a junction
 
