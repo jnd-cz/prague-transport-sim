@@ -59,15 +59,22 @@ DEFAULTS = """() => { const $ = (id) => document.getElementById(id), R = window.
     credit: !!credit && $('attrib').textContent.includes('SimonStrikesBack') && $('soundCredit').textContent.includes('Jan Tichavský') }; }"""
 # the run picker's defaults (#1202): its order and day (today where a timetable covers it); the row picked and the one
 # leaving next by the device's clock among the city's (the shortest wait, past 24:00 round to the morning); the start
-# stop field
-NEXT = """() => { const $ = (id) => document.getElementById(id), P = window.cityPicker, d = new Date();
-  const now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), today = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+# stop field. The picker read the clock before this does: the run picked may have left since, so it is the next one where
+# it was at some second of the last minute (a run leaving that very second read as 86,399 s away, #735). at: seconds of
+# the day in place of the clock's
+NEXT = """(at) => { const $ = (id) => document.getElementById(id), P = window.cityPicker, d = new Date();
+  let now = at ?? d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), today = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
   const waitOf = (dep) => (((dep - now) % 86400) + 86400) % 86400;
-  let next = null, wait = Infinity;
-  P.shown.forEach(({ r, w }, k) => { const m = waitOf(r.dep); if (w.city && m < wait) { wait = m; next = k; } });
+  const picked = $('pickList').value === '' ? null : +$('pickList').value, clock = now;
+  const soonest = () => { let next = null, wait = Infinity;
+    P.shown.forEach(({ r, w }, k) => { const m = waitOf(r.dep); if (w.city && m < wait) { wait = m; next = k; } });
+    return next; };
+  let next = soonest();
+  while (next !== picked && clock - now < 60) { now--; next = soonest(); }
+  if (next !== picked) { now = clock; next = soonest(); }
   const first = Math.min(...P.day.trips.map((x) => waitOf(x[3]))), k = $('pickList').value === '' ? -1 : +$('pickList').value;
   return { mode: $('pickMode').value, day: $('pickDay').value, today, covered: [...$('pickDay').options].some((o) => o.value === today),
-    picked: $('pickList').value === '' ? null : +$('pickList').value, next, what: $('startWhat').textContent, from: $('pickFrom').value,
+    picked, next, dep: k < 0 ? null : P.shown[k].r.dep, what: $('startWhat').textContent, from: $('pickFrom').value,
     calls: $('pickFrom').options.length, shown: !$('pickFromBox').hidden, wait: k < 0 ? null : waitOf(P.shown[k].r.dep), first,
     note: $('pickNote').textContent }; }"""
 # a pad the test sets through window.pad({ buttons: {i: value} }) (tools/test_gamepad.py's)
@@ -158,6 +165,9 @@ def main():
         check(n["picked"] == n["next"] and n["picked"] is not None and n["wait"] is not None and n["wait"] - n["first"] < 600
               and n["what"].startswith("Starts: run ") and n["from"] == "0" and n["calls"] >= 2 and n["shown"],
               f"the run leaving next by the device's clock picked, Start says it, begun at its first stop: {n}")
+        late = [page.evaluate(NEXT, n["dep"] + s) for s in (1, 120)]  # (read a second after it left, and two minutes after)
+        check(late[0]["picked"] == late[0]["next"] and late[1]["picked"] != late[1]["next"],
+              f"this check takes a run that has just left for the one picked, not one long gone: {late}")
         page.wait_for_function(PLAN, timeout=60000)
         find(page, "freeFrom", FROM[0])
         page.select_option("#freeDir", FROM[2])

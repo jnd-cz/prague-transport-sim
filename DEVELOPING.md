@@ -25,6 +25,7 @@ The simulator uses plain ES modules and Three.js. Serve the checkout directly.
 - [Build or refresh data](#build-or-refresh-data)
 - [Prepare a PR](#prepare-a-pr): [Stacked work](#stacked-work) · [Merging](#merging)
 - [Prepare a release](#prepare-a-release): [Package submissions](#package-submissions) · [Sound packs' files](#sound-packs-files)
+- [Back up the machine](#back-up-the-machine)
 - [Maintain the guides](#maintain-the-guides)
 - [Troubleshooting](#troubleshooting)
 
@@ -257,6 +258,67 @@ See [package review](docs/deployment.md#package-submissions) for submission chec
 ### Sound packs' files
 
 See [encoding and announcement packs](docs/deployment.md#sound-packs-files) for masters and distribution formats.
+
+## Back up the machine
+
+`tools/backup.py` copies what only a development machine holds to a folder on another disk, once a day (#1504):
+every checkout's `reports/`, the current `raw/` and `data/`, what a worktree's `data/` and `raw/` hold beside
+their links into the machine cache (unpublished builds, readings not yet in a snapshot), uncommitted work (a patch
+and the untracked files), recordings, the assistants' notes and transcripts, the newest release's files and a
+mirror of the repository. Git and the data store hold none of these.
+
+- The config is a JSON file outside git: `$TRAM_BACKUP`, else `backup/backup.json` beside the machine cache
+  (`$TRAMDATA_CACHE/../backup/`). The tool's docstring has an example and each set's mode. Its index, lock and
+  logs lie beside the config. The destination folder must exist: the tool never creates it.
+- Logins are kept out of every set by name and counted in the table: `auth`, `auth.*`, `*.key`, `*token*`,
+  `.credentials*`, `.env*`, `*.pem`, `id_*`, `.netrc`, `*.pfx` (an assistant's folder holds its tokens beside its
+  transcripts, a checkout an untracked `.env`). `"keep_out"` in the config replaces the list. A folder another
+  user owns goes under a set's `"unreadable"`: it is named as expected instead of failing every night.
+- The destination holds plain files: `current/<set>/`, and `history/<day>/<set>/` for what a file held before
+  it changed or went. Nothing there is deleted. Only new and changed files are copied, each read back once, and
+  a slice of the oldest-verified files is hashed again every run.
+- A junction or symbolic link is never followed (a worktree's `raw/` that points at another checkout's would be
+  copied again): `LINKS.txt` in the backup names each with its target.
+
+```bash
+python -I tools/backup.py --plan      # what a run would do: reads the sources and the index, writes nothing
+python -I tools/backup.py             # one run; exit 1 when a file failed, 3 when the destination is not there
+python -I tools/backup.py --status    # the last run's time, age and final line; exit 1: failed or over 36 h old
+```
+
+Run it daily at 07:15, after the night window. On Windows register it once, from a terminal outside the app
+(put your own paths in; `pythonw.exe` shows no window). From `cmd`:
+
+```
+schtasks /Create /SC DAILY /ST 07:15 /TN "tram backup" /TR "\"C:\path\to\pythonw.exe\" -I \"D:\work\tram\tools\backup.py\""
+```
+
+From PowerShell, which reads the quotes otherwise:
+
+```
+schtasks /Create /SC DAILY /ST 07:15 /TN "tram backup" /TR '\"C:\path\to\pythonw.exe\" -I \"D:\work\tram\tools\backup.py\"'
+```
+
+Create it as the user who is logged on, without `/RU`: the task then runs as that user and only while they are
+logged on. A network share is mapped per user and logon, so a task run as SYSTEM, or "whether the user is logged
+on or not", does not see the drive and ends with exit 3. `python -I tools/board.py` says one line while the last
+run failed, did not end or is over 36 h old, and nothing otherwise.
+
+- Create the task from a terminal that is not elevated, and without `/RL HIGHEST`: an elevated token is another
+  logon session and does not see the mapped drive either (exit 3). A destination written as `\\server\share\…`
+  in the config does not depend on the mapping at all.
+- `schtasks` does not catch up a missed start: a machine off, asleep or logged out at 07:15 has no run that day,
+  and the board says so 36 h after the last one.
+- The run does not take a turn in the heavy queue. A job that writes a file the backup is reading waits a moment
+  for it (an oplock) instead of failing; a timing job that runs past 07:15 is disturbed by the copying.
+
+`history/` only grows: the run's last line and `--status` say how many files and bytes it holds, and the scrub
+reads it again in turn with `current/`. Nothing prunes it; remove old days by hand, then `--reindex`.
+
+To restore, copy folders back by hand: `RESTORE.md` in the destination says how for each set, and how `raw/` and
+`data/` go into a checkout so that `python -I tools/snapshot.py status` reports a match. After a lost disk, or
+when a run says its local index cannot be used, `python -I tools/backup.py --reindex` takes the tool's index back
+from the destination (a damaged local one is set aside, not removed).
 
 ## Maintain the guides
 
