@@ -156,7 +156,7 @@ the oncoming lane 238, a shape 135, a platform 27. 107 ways have no path at all.
 
 ## What the readings change in the build
 
-The city's lanes built with all the readings on #1497's division (24 December, 13:14, with the arms read again), the tram junctions' paths held to the survey:
+The city's lanes built with all the readings on #1497's division (24 December, 14:12, with the arms read again and without those under road works), the tram junctions' paths held to the survey:
 
 | | main | #1497 | paths led round | and all the readings |
 |---|---|---|---|---|
@@ -164,9 +164,9 @@ The city's lanes built with all the readings on #1497's division (24 December, 1
 | of an unnatural shape | 441 | 442 | 439 | 427 |
 | s-bends | 115 | 112 | 135 | 131 |
 
-569 approaches take their arrows from the picture: at 205 OSM has none, at 305 it says the same, at 50 something else, at 9 it counts other lanes. 74 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,191, approaches with no way
+550 approaches take their arrows from the picture: at 198 OSM has none, at 297 it says the same, at 46 something else, at 9 it counts other lanes. 70 ways are no longer driven; 27 more that a reader has closed are kept, as the approach has no other way on. Whole city: paths with no line 1,196 → 1,192, approaches with no way
 out 149 both times, the lanes themselves unchanged. The gain is small beside the way round, because what readers fault most is the lane a path begins or ends on, and that is the division's.
-For the same reason the 1,123 arms read again hardly move the build: 548 → 569 approaches with their arrows read, paths over an obstacle 785 both times. They count once the division takes the lanes `read_mouths` hands over.
+For the same reason the 1,123 arms read again hardly move the build: 548 → 569 approaches with their arrows read, 550 without the arms under road works, paths over an obstacle 785 each time. They count once the division takes the lanes `read_mouths` hands over.
 
 ## The arms read again, alone and on two flights
 
