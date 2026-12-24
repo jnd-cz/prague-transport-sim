@@ -87,8 +87,8 @@ published figures check it:
 - **The coupled pair.** On the photo of 2026-12-06 the bodies of 2272 and 1419 stand 0.9 m apart. The published lengths
   over the couplers would leave 1.2 m. Coupled Prague heads lie side by side, so the model lets them overlap by 0.3 m.
   Where the drawbars turn (0.75 m behind the coupler's face) is an estimate.
-- 1419's windows, corners and end wall are the drawing's ([74116]). Read off the photos alone: the motor cars' windows, doors, posts, the platforms' outline, the livery's bands, the running gear's
-  parts, the collector (arms of about 1.4 and 1.95 m).
+- 1419's windows, corners and end wall are the drawing's ([74116]). Read off the photos alone: the motor cars' windows, doors
+  and posts, the platforms' outline, the livery's bands, the running gear's parts, the collector (arms of about 1.4 and 1.95 m).
 
 ## The cars
 
