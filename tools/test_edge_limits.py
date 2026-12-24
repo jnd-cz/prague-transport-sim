@@ -361,12 +361,22 @@ def pair_signs(old, new):
 
 
 @unittest.skipUnless(os.path.exists(LIMITS), "needs data/city.limits.json (python -P -E tools/edge_limits.py)")
+def without_photographed(lim):
+    """`lim` without the plates only a photo shows (#1521), as RUN leaves them out on the page."""
+    seen = lim.get("photographed") or {"base": [], "fine": []}
+    for key, some in (("base", seen["base"]), ("gentle", seen["base"]), ("fine", seen["fine"])):
+        for e, d, *stretch in some:
+            lim[key][e][d].remove(stretch)
+    lim["signs"] = [r for r in lim["signs"] if not r.get("fact")]
+    return lim
+
+
 class Lines(unittest.TestCase):
     def test_the_citys_limits_along_each_lines_route_are_the_pages(self):
         from playwright.sync_api import sync_playwright
         import gpu  # (Chromium on the GPU where it has one, #463)
         lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
-        lim = read("city.limits.json")
+        lim = without_photographed(read("city.limits.json"))
         faulthandler.dump_traceback_later(900, exit=True)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
