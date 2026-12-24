@@ -9,6 +9,7 @@
 // on are the records' (tools/lamp_types.py), never decided here.
 import * as THREE from 'three';
 import { Solid } from './solids.js';
+import { NightLight, dark } from './nightLight.js';
 
 // m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
 export const DIM = {
@@ -24,23 +25,28 @@ export const DIM = {
   quadCrest: [2.6, 1.7], quadReach: [2.8, 1.6], quadSpread: 40,
   lantern: [[0.33, 4.6], [0.24, 8.5], [0.14, 11.0]], lanternTop: 11.5, // the stepped mast, and its finial's tip
   lanternOut: 0.92, lanternCrest: 11.0, globe: 0.46, globeAt: 9.3,     // the scroll bracket; the glass and its middle
-  park: [[0.114, 3.2], [0.076, 5.1]], parkTop: 5.3, parkFoot: [0.36, 0.26, 0.80], parkBox: [0.42, 0.24, 0.16],
+  park: [[0.114, 3.2], [0.076, 5.2]], parkTop: 5.3, parkFoot: [0.36, 0.26, 0.80], parkBox: [0.42, 0.24, 0.16],
+  // the Christmas figures (src/xmasModels.js): their lowest and highest point over the pavement, how far out from the mast
+  star: [5.5, 8.2, 1.25], comet: [3.55, 6.05, 1.9], angel: [4.5, 6.7, 2.3], girl: [4.6, 7.0, 1.5], bell: [3.05, 5.35, 1.75],
 };
 
 // the instances' colours
 export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light: 0xc3c8c9 };
 export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
+// the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
+const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffd873, size: 0.55 }, figure: { colour: 0xffdf90, size: 4.5, power: 0.22, glow: 0.12 } };
+export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;
 
 // a solid that also keeps which of its faces shine: the colour's fourth byte (src/solids.js leaves it free)
-class LampSolid extends Solid {
+export class LampSolid extends Solid {
   constructor() { super(); this.lit = []; this.shines = 0; this.lights = []; }
 
   vertex(p, n) { this.lit.push(this.shines); return super.vertex(p, n); }
 
-  // faces added by `draw` shine at night, with a glow round `at`
-  shining(at, draw) { this.shines = 255; draw(); this.shines = 0; this.lights.push(at); return this; }
+  // faces added by `draw` shine at night, with a glow round `at`: [x, y, z, its kind], or a list of them
+  shining(at, draw, shines = 255) { this.shines = shines; draw(); this.shines = 0; this.lights.push(...(at.length && !Array.isArray(at[0]) ? [at] : at)); return this; }
 
   // another solid's faces, turned `deg` about y and moved
   add(o, deg = 0, at = [0, 0, 0]) {
@@ -49,7 +55,7 @@ class LampSolid extends Solid {
     put(this.pos, o.pos, at); put(this.nor, o.nor, [0, 0, 0]);
     this.col.push(...o.col); this.lit.push(...o.lit);
     for (const i of o.idx) this.idx.push(i0 + i);
-    for (const [x, y, z] of o.lights) this.lights.push([c * x + s * z + at[0], y + at[1], c * z - s * x + at[2]]);
+    for (const [x, y, z, ...kind] of o.lights) this.lights.push([c * x + s * z + at[0], y + at[1], c * z - s * x + at[2], ...kind]);
     return this;
   }
 
@@ -57,10 +63,10 @@ class LampSolid extends Solid {
   hull(sections) {
     const P = ([x, w, a, b]) => [[x, a, -w], [x, a, w], [x, b, w * 0.72], [x, b, -w * 0.72]];
     const Q = sections.map(P);
-    for (let i = 0; i + 1 < Q.length; i++) for (let j = 0; j < 4; j++) { const k = (j + 1) % 4; this.quad(Q[i][j], Q[i][k], Q[i + 1][k], Q[i + 1][j]); }
+    for (let i = 0; i + 1 < Q.length; i++) for (let j = 0; j < 4; j++) { const k = (j + 1) % 4; this.quad(Q[i][j], Q[i + 1][j], Q[i + 1][k], Q[i][k]); }
     const e = Q.at(-1);
-    this.quad(Q[0][3], Q[0][2], Q[0][1], Q[0][0]);
-    return this.quad(e[0], e[1], e[2], e[3]);
+    this.quad(Q[0][0], Q[0][1], Q[0][2], Q[0][3]);
+    return this.quad(e[3], e[2], e[1], e[0]);
   }
 
   geometry(name) {
@@ -169,7 +175,7 @@ function scroll(far) {
   }
   s.paint(0x9a9a9a);
   const cap = y + g * 0.75;
-  if (far) s.tube([out, cap, 0], [out, y + 0.95, 0], 0.12, 0.05, 4, 0);
+  if (far) s.tube([out, cap, 0], [out, y + 0.95, 0], 0.12, 0, 4, 0);
   else s.turned([out, 0, 0], UP, [[0.15, cap], [0.17, cap + 0.12], [0.09, cap + 0.18], [0.10, cap + 0.55], [0.03, cap + 0.62], [0.025, crest - 0.45]], n, 2);
   return s.shining([out, y, 0], () => {
     s.paint(GLOBE);
@@ -194,17 +200,24 @@ function lanternHead(far) {
 }
 
 function park(far) {
-  const s = new LampSolid(), [l, w, h] = DIM.parkBox, y = DIM.parkTop - h / 2, x = l / 2 - 0.08;
+  const s = new LampSolid(), [l, w, h] = DIM.parkBox, T = DIM.parkTop, x0 = -0.1, x1 = x0 + l * 0.5, x2 = x0 + l;
   tubes(s, DIM.park, far ? 0 : DIM.parkFoot[2] - 0.05, far);
   foot(s, DIM.parkFoot, CONCRETE, far);
+  // (a box over the post, its lid going on over the bowl)
   s.paint(CAST);
-  s.box([x, y + 0.02, 0], [l, h - 0.04, w], 'y-');
-  return s.shining([x, y - h / 2, 0], () => { s.paint(BOWL).quad([x - l / 2, y - h / 2 + 0.04, w / 2], [x - l / 2, y - h / 2 + 0.04, -w / 2], [x + l / 2, y - h / 2 + 0.04, -w / 2], [x + l / 2, y - h / 2 + 0.04, w / 2]); });
+  if (far) s.hull([[x0, w / 2, T - h * 0.8, T], [x2, w / 2, T - h * 0.4, T - 0.02]]);
+  else s.hull([[x0, w / 2, T - h, T], [x1, w / 2, T - h, T], [x2, w * 0.4, T - h * 0.4, T - 0.03]]);
+  return s.shining([(x1 + x2) / 2, T - h * 0.8, 0], () => {
+    s.paint(BOWL);
+    if (far) s.quad([x0 + 0.1, T - h * 0.8, w / 2], [x0 + 0.1, T - h * 0.8, -w / 2], [x2, T - h * 0.5, -w / 2], [x2, T - h * 0.5, w / 2]);
+    else s.hull([[x1 + 0.005, w * 0.46, T - h * 0.98, T - h * 0.6], [x2 - 0.03, w * 0.34, T - h * 0.62, T - h * 0.35]]);
+  });
 }
 
 const MAKE = { crook, level, lantern, park, head, twin, quad, 'lantern-head': lanternHead };
 export const PARTS = Object.keys(MAKE);
 export const HEADS = ['head', 'twin', 'quad', 'lantern-head']; // (they stand on a mast)
+export const register = (parts) => Object.assign(MAKE, parts); // (more parts drawn the same way: src/xmasModels.js)
 const made = new Map();
 export function lampPart(key, lv = 'near') {
   const k = `${key}/${lv}`;
@@ -222,9 +235,9 @@ export function lampMaterial() {
     s.uniforms.uLit = uLit;
     s.uniforms.uGlow = { value: new THREE.Color(GLOW) };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvLit = lit;\nif (lit > 0.5) vColor.rgb = color.rgb;');
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvLit = lit;\nif (lit > 0.1) vColor.rgb = color.rgb;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uGlow;\nvarying float vLit;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGlow * (vLit * uLit * 1.6);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLit * (vLit > 0.9 ? uGlow * 1.6 : vLit > 0.5 ? vec3(1.5, 1.05, 0.36) : vLit > 0.1 ? vec3(0.9, 1.0, 1.25) : vec3(0.0));');
   };
   material.customProgramCacheKey = () => 'street-lamps';
   return material;
@@ -236,7 +249,10 @@ function glowMaterial() {
   const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   for (const [at, a] of [[0, 1], [0.12, 0.55], [0.35, 0.16], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${a})`);
   g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-  return new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), color: GLOW, size: 3.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), vertexColors: true, size: 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'uniform float size;\nattribute float wide;').replace('gl_PointSize = size;', 'gl_PointSize = size * wide;'); };
+  m.customProgramCacheKey = () => 'lamp-glow';
+  return m;
 }
 
 const MAST = 8.5;          // m: an overhead mast's top over its foot (src/supportModels.js DIM.mastHeight)
@@ -245,8 +261,10 @@ export const REACH = 500;  // m: no lamp's body beyond (its column of 0.16 m is 
 const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green' };
 const _c = new THREE.Color(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
 
-// the part a record is drawn with, or null: `lamp` its type, `mast` where it stands on an overhead mast
-export const partOf = (r) => { const k = r.mast ? { crook: 'head', level: 'head', lantern: 'lantern-head' }[r.lamp] ?? r.lamp : r.lamp; return MAKE[k] ? k : null; };
+// the part a record is drawn with, or null: `lamp` its type, with a paint of its own after a colon (`crook:green`), `mast`
+// where it stands on an overhead mast
+export const partOf = (r) => { const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t; return MAKE[k] ? k : null; };
+const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
 
 // The lamps of the tiles held, drawn as one mesh a part and level for the whole page (a mesh a tile, part and level was
 // 5 to 9 draw calls a tile): refilled when a tile comes or goes and when the camera has moved a tenth of SWITCH.
@@ -255,6 +273,7 @@ export class LampField {
     Object.assign(this, { group, night, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
     this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = night ? 1 : 0;
+    this.light = night ? new NightLight() : dark();
   }
 
   // a tile's lamp records (src/features.js `of`), or null when the tile goes; `masts` the overhead masts drawn
@@ -270,10 +289,14 @@ export class LampField {
       const [x, y] = r.mast ?? [r.x, r.y], p = r.mast && masts?.get(`${x},${y}`), z = p ? p.zg + Math.max(MAST, p.top - p.zg) : r.gz + (r.mast ? MAST : 0);
       _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
       _m.compose(_v.set(x, z, -y), _q, ONE);
-      if (!by.has(part)) by.set(part, { m: [], c: [] });
-      const b = by.get(part);
-      b.m.push(..._m.elements);
-      b.c.push(..._c.set(PAINTS[PAINT[part]]).toArray());
+      const add = (key, hex) => {
+        if (!by.has(key)) by.set(key, { m: [], c: [], g: [] });
+        const b = by.get(key);
+        b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
+      };
+      add(part, paintOf(r, part));
+      // (a Christmas figure hangs from the same mast or column, its heights over the ground; ?gfx=xmas)
+      if (r.xmas && MAKE[r.xmas]) { _m.setPosition(x, p ? p.zg : r.gz, -y); add(r.xmas, WHITE); }
     }
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const b of by.values()) {
@@ -291,19 +314,35 @@ export class LampField {
     return out;
   }
 
-  // before a draw: `fog` its end (m)
-  update(camera, fog) {
-    if (this.night) this._dusk();
+  // before a draw: `fog` its end (m); by night `renderer` draws the light on the street first
+  update(camera, fog, renderer = null) {
+    this._fill(camera, fog);
+    if (this.light && renderer) { let s = this.group; while (s.parent) s = s.parent; this.light.update(renderer, s, camera); }
+  }
+
+  // the driven tram's headlights on the street: its leading car and its front, m ahead of the car's middle
+  beam(car, front) {
+    const e = car.matrixWorld.elements;
+    this.light.headlights(e[12] + e[8] * front, e[14] + e[10] * front, e[13], e[8], e[10]);
+  }
+
+  _fill(camera, fog) {
     const { x, z } = camera.position;
     if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
     this.at = [x, z, fog]; this.dirty = false;
-    const t0 = performance.now(), reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [];
+    const t0 = performance.now(), reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
     for (const t of this.tiles.values()) {
       const [x0, x1, z0, z1] = t.box, all = this.night ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
       for (const [part, b] of t.by) for (let i = 0; i < b.m.length / 16; i++) {
         const d2 = (b.m[i * 16 + 12] - x) ** 2 + (b.m[i * 16 + 14] - z) ** 2;
-        if (d2 < all * all && this.night) for (const l of lampPart(part).userData.lights) { _v.set(...l).applyMatrix4(_m.fromArray(b.m, i * 16)); glow.push(_v.x, _v.y, _v.z); }
+        if (d2 < all * all && this.night) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
+          const kind = KINDS[l[3] ?? 'lamp'];
+          if (kind.size < 1 && d2 > reach * reach / 4) continue; // (a figure's rope: its own light past 250 m)
+          _v.set(l[0], l[1], l[2]).applyMatrix4(_m.fromArray(b.m, i * 16));
+          glow.push([_v.x, _v.y, _v.z, kind]);
+          if (kind.power && d2 < 250 * 250) street.push([_v.x, _v.z, b.g[i], Math.max(2, _v.y - b.g[i]), kind.colour, kind.power * (part === 'park' ? 0.6 : part === 'quad' || part === 'twin' ? 0.7 : 1), d2]);
+        }
         if (d2 > reach * reach) continue;
         const k = `${part}/${d2 < SWITCH * SWITCH ? 'near' : 'far'}`;
         let f = fill.get(k);
@@ -311,7 +350,7 @@ export class LampField {
         f.push(b, i);
       }
     }
-    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length / 3, triangles: 0, calls: 0 });
+    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, triangles: 0, calls: 0 });
     for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
     for (const [k, f] of fill) {
       const n = f.length / 2, mesh = this._mesh(k, n), M = mesh.instanceMatrix, C = mesh.instanceColor;
@@ -325,6 +364,7 @@ export class LampField {
       d[k.endsWith('/near') ? 'near' : 'far'] += n; d.calls++; d.triangles += n * mesh.geometry.index.count / 3;
     }
     this._glow(glow);
+    this.light?.set(street.sort((a, b) => a[6] - b[6]));
     d.refills++; d.ms = +(performance.now() - t0).toFixed(2);
   }
 
@@ -345,30 +385,20 @@ export class LampField {
 
   _glow(at) {
     if (!at.length) { if (this.points) this.points.visible = false; return; }
-    if (!this.points || this.points.geometry.attributes.position.count < at.length / 3) {
+    if (!this.points || this.points.geometry.attributes.position.count < at.length) {
       if (this.points) { this.group.remove(this.points); this.points.geometry.dispose(); }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.ceil(at.length / 3 * 1.5) * 3), 3));
+      const g = new THREE.BufferGeometry(), n = Math.ceil(at.length * 1.5);
+      for (const [k, w] of [['position', 3], ['color', 3], ['wide', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
       this.points = new THREE.Points(g, this.points?.material ?? glowMaterial());
       this.points.name = 'lamp:glow';
       this.points.frustumCulled = false;
       this.group.add(this.points);
     }
-    const p = this.points.geometry.attributes.position;
-    p.array.set(at); p.needsUpdate = true;
-    this.points.geometry.setDrawRange(0, at.length / 3);
+    const { position, color, wide } = this.points.geometry.attributes;
+    at.forEach(([x, y, z, k], i) => { position.setXYZ(i, x, y, z); _c.set(k.colour).multiplyScalar(k.glow ?? 1); color.setXYZ(i, _c.r, _c.g, _c.b); wide.setX(i, k.size); });
+    position.needsUpdate = color.needsUpdate = wide.needsUpdate = true;
+    this.points.geometry.setDrawRange(0, at.length);
     this.points.visible = true;
     this.drawn.calls++;
   }
-
-  // ?gfx=night: a provisional dark sky and dim lights to see the lamps lit by; the game has no night of its own (#1089)
-  _dusk() {
-    let scene = this.group;
-    while (scene.parent) scene = scene.parent;
-    if (!scene.isScene) return;
-    scene.background?.isColor && scene.background.set(NIGHT.sky);
-    scene.fog?.color.set(NIGHT.sky);
-    for (const o of scene.children) { if (o.isHemisphereLight) o.intensity = NIGHT.hemi; else if (o.isDirectionalLight) o.intensity = NIGHT.sun; }
-  }
 }
-export const NIGHT = { sky: 0x10131c, hemi: 0.22, sun: 0.12 };

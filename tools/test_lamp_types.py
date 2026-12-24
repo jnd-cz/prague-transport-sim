@@ -18,8 +18,10 @@ NAMES = [{"n": "Lucerny", "p": [[FAR + 300, 0], [FAR + 400, 0]]}, {"n": "Most", 
 
 
 def layer(lamps, poles=(), kind="light_on_pole"):
-    g = lambda k, xy: {"kind": k, "source": "dtmpoints", "mount": "ground", "id": [str(i) for i in range(len(xy))], "xy": [v for p in xy for v in p]}  # noqa: E731
-    return {"groups": [g(kind, list(lamps)), g("catenary_pole", list(poles)), g("light_on_building", [(FAR, 5)])]}
+    """`lamps` (x, y) or (x, y, the index of the pole it stands on)."""
+    g = lambda k, xy: {"kind": k, "source": "dtmpoints", "mount": "ground", "id": [("p" if k == "catenary_pole" else "") + str(i) for i in range(len(xy))], "xy": [v for p in xy for v in p]}  # noqa: E731
+    on = [f"p{p[2]}" if len(p) > 2 else None for p in lamps]
+    return {"groups": [g(kind, [p[:2] for p in lamps]) | {"on": on}, g("catenary_pole", list(poles)), g("light_on_building", [(FAR, 5)])]}
 
 
 def run(lamps, poles=(), facts=(), kind="light_on_pole"):
@@ -39,13 +41,13 @@ class Types(unittest.TestCase):
         self.assertEqual(log["crook", "street"], 1)
 
     def test_a_lamp_on_an_overhead_mast_is_its_head_at_the_mast(self):
-        g, log, _ = run([(FAR + 10, 30.4), (FAR + 40, 31.2)], [(FAR + 10, 30), (FAR + 40, 30)])
-        self.assertEqual(g["mast"], [[FAR + 10, 30.0], None])       # (1.2 m off is beside it)
+        g, log, _ = run([(FAR + 10, 30.4, 0), (FAR + 40, 31.2)], [(FAR + 10, 30), (FAR + 40, 30)])
+        self.assertEqual(g["mast"], [[FAR + 10, 30], None])       # (beside a pole it does not stand on)
         self.assertEqual(g["lamp"], ["crook", "park"])
         self.assertEqual(log["mast"], 1)
 
     def test_a_second_record_of_a_lamp_is_not_drawn_and_the_one_on_the_mast_stays(self):
-        g, _, _ = run([(FAR + 10, 7), (FAR + 11, 7), (FAR + 50, 7), (FAR + 50, 8.5), (FAR + 50, 10)], [(FAR + 11.1, 7)])
+        g, _, _ = run([(FAR + 10, 7), (FAR + 11, 7, 0), (FAR + 50, 7), (FAR + 50, 8.5), (FAR + 50, 10)], [(FAR + 11.1, 7)])
         self.assertEqual(g["lamp"], ["none", "crook", "crook", "none", "crook"])
 
     def test_the_decorative_code_counts_by_a_street_only(self):
@@ -54,13 +56,24 @@ class Types(unittest.TestCase):
 
     def test_a_photographed_street_goes_before_the_rule(self):
         facts = [{"id": "a", "street": "Lucerny", "lamp": "lantern", "within": [FAR + 300, -20, FAR + 350, 20]}, {"id": "b", "street": "Most", "lamp": "quad"}]
-        g, _, _ = run([(FAR + 310, 6), (FAR + 380, 6), (FAR + 450, 6), (FAR + 470, 6)], [(FAR + 450, 6)], facts)
+        g, _, _ = run([(FAR + 310, 6), (FAR + 380, 6), (FAR + 450, 6, 0), (FAR + 470, 6)], [(FAR + 450, 6)], facts)
         self.assertEqual(g["lamp"], ["lantern", "crook", "quad", "crook"])     # (outside the photo's part; no mast for four arms)
         self.assertEqual(g["lampBy"], ["fact", "street", "fact", "street"])
         with self.assertRaises(ValueError):
             run([(FAR + 310, 6)], facts=[{"id": "c", "street": "Nikde", "lamp": "level"}])
         with self.assertRaises(ValueError):
             run([(FAR + 310, 6)], facts=[{"id": "d", "street": "Most", "lamp": "svítilna"}])
+
+    def test_the_christmas_figures_hang_where_a_photo_shows_them(self):
+        street = [{"id": "a", "street": "Lucerny", "lamp": "level"}]
+        xmas = [{"id": "x", "street": "Lucerny", "lamp": "level", "figure": "star"}, {"id": "y", "at": [FAR + 10, 7], "figure": "comet"}]
+        f = layer([(FAR + 310, 6), (FAR + 310, 7), (FAR + 380, 6), (FAR + 10, 6), (FAR + 10, 40)])
+        log = lt.assign(f, ROADS, NAMES, street, xmas)
+        self.assertEqual(f["groups"][0]["xmas"], ["star", None, "star", "comet", None])   # (none on a second record)
+        self.assertEqual((log["xmas"], log["xmas star"]), (3, 2))
+        for wrong in ({"at": [FAR + 60, 7], "figure": "bell"}, {"at": [FAR + 10, 7], "figure": "sob"}):
+            with self.assertRaises(ValueError):
+                lt.assign(layer([(FAR + 10, 6)]), ROADS, NAMES, [], [{"id": "z", **wrong}])
 
     def test_the_same_input_gives_the_same_columns(self):
         at = [(FAR + 3 * i % 97, 5 + i % 7) for i in range(60)]

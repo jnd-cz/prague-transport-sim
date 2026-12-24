@@ -41,7 +41,8 @@ luminaires give (none is on a night photo); the types of streets with no photo.
   Pod Dráhou, and four of the six lit masts photographed on most Legií are coded plain.
 - **Against the overhead line's poles** (10,485): 2,042 lamps lie within half a metre of one, 2,215 within a metre, 2,735
   within two; 2,171 poles have a lamp within a metre. The photographed shared masts (Hartigova, both bridges) match at 0 to
-  0.3 m, so within a metre a lamp hangs on the mast.
+  0.3 m, so within a metre a
+  lamp hangs on the mast, as the feature layer already has it (`on`, `tools/features.py`).
 - **Among themselves**: 1,319 lamps have another within half a metre, 2,561 within 1.5 m: one lamp in both layers, or a
   column and its luminaire.
 - **IPR's booklet of street furniture** gives ranges (S): street lamps with an arm 8.5 to 9.5 m, post-top lamps about 8 m,
@@ -52,6 +53,27 @@ luminaires give (none is on a night photo); the types of streets with no photo.
 The rule is in `tools/lamp_types.py`, its order and figures there. The build writes each lamp's type, the rule's name
 (`lampBy`), its mast and its way to the carriageway into the tiles; F8 paints every lamp in its rule's colour and
 `tileObjects.lamps.counts()` counts them. Only the streets of `streetLamps` in `data/truth.json` are known from a photo. All others are the rule's guess.
+
+## Christmas lights on the masts
+
+Figures of light rope on a frame of flat grey tube, clamped to the lamp's mast or column at two places about a metre apart,
+in the plane of the lamp's arm and on its side, over the roadway. Hung by 10 November, dark; lit on 29 November, the first
+Sunday of Advent, and on every evening photo after it. The rope gives a warm yellow-white; the star has small cold white
+lamps between its two outlines and along its tails.
+
+| Figure | Where a photo shows it | Photos |
+|---|---|---|
+| star with two tails | Na Poříčí, every column in view on both sides | 5 December (dark), 12 December |
+| comet with a face | Hartigova by Chmelnice | 10 and 12 November (dark) |
+| flying angel over four rays | Hartigova by Vozovna Žižkov | 29 November, 6 December |
+| girl angel | Hartigova by Vozovna Žižkov | 6 December |
+| bell | Hartigova, east of Chmelnice | 3 December (dark) |
+
+- The comet, the two angels and the bell look like children's drawings bent in rope: someone's own work. `src/xmasModels.js`
+  draws figures of the same kind and size anew and follows none of their lines.
+- Not known: how many more hang along Hartigova (the photos show four masts), what other streets have, the day they go dark.
+  The masts of the girl and the bell come from the photo's own position, which strays some 15 m.
+- Which lamp has which is `christmasLights` in `data/truth.json`.
 
 ## Dimensions the models use
 
@@ -84,7 +106,12 @@ Metres and degrees. `tools/test_street_lamps.py` compares each value with `DIM` 
 | `lanternCrest` | `11.0` | M | the same |
 | `globe` | `0.46` | M | the same |
 | `globeAt` | `9.3` | M | the same |
-| `park` | `[[0.114, 3.2], [0.076, 5.1]]` | M | the loop at Spojovací, 27 November; diameters E |
+| `park` | `[[0.114, 3.2], [0.076, 5.2]]` | M | the loop at Spojovací, 27 November; diameters E |
 | `parkTop` | `5.3` | M | the same: 5.1 to 5.7 |
 | `parkFoot` | `[0.36, 0.26, 0.8]` | M | the same |
 | `parkBox` | `[0.42, 0.24, 0.16]` | E | the same |
+| `star` | `[5.5, 8.2, 1.25]` | M | Na Poříčí, 5 and 12 December: 2.55 and 2.85 high, from 5.5 over the pavement |
+| `comet` | `[3.55, 6.05, 1.9]` | M | Hartigova, 10 November: from the camera's height and the mast of 8.5 |
+| `angel` | `[4.5, 6.7, 2.3]` | M | Hartigova, 29 November and 6 December |
+| `girl` | `[4.6, 7.0, 1.5]` | M | Hartigova, 6 December |
+| `bell` | `[3.05, 5.35, 1.75]` | E | Hartigova, 3 December: a close-up only, its height by the mast's step |

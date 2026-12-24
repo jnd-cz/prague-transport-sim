@@ -337,7 +337,7 @@ export class TileObjects {
 
   // before a draw, from the pages that have no near batches: the supports near `camera` at the near level (`px` the
   // picture's height, `fog` its end, m), the others at the far one (#1234)
-  eye(camera, px, fog) { this.levels?.update(camera, px, fog); this.lamps?.update(camera, fog); }
+  eye(camera, px, fog, renderer) { this.levels?.update(camera, px, fog); this.lamps?.update(camera, fog, renderer); }
 
   // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
   // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
@@ -393,7 +393,7 @@ export class TileObjects {
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
-    if ((GFX.lamps || GFX.night) && feats && !this.lamps) { const L = await import('./lampModels.js'); this.lamps ??= new L.LampField(this.group, { night: GFX.night }); }
+    if ((GFX.lamps || GFX.night) && feats && !this.lamps) { const L = await import('./lampModels.js'); if (GFX.xmas) await import('./xmasModels.js'); this.lamps ??= new L.LampField(this.group, { night: GFX.night }); }
     let masts = null;
     const t0 = performance.now();
     out.push(...placed);

@@ -55,6 +55,7 @@
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
+  "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
   "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
  },
@@ -24870,6 +24871,42 @@
      403.58
     ],
     "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
+   }
+  ]
+ },
+ "christmasLights": {
+  "note": "The Christmas figures of light rope on the lamp masts in Advent (tools/lamp_types.py figures, src/xmasModels.js), where a photo shows one (#1089): `street` with `lamp`, every lamp of that type along it, or `at` [x, y] (city frame, m), the one lamp there. More of them hang along Hartigova than the photos show.",
+  "figures": [
+   {
+    "id": "xmas-na-porici",
+    "street": "Na Poříčí",
+    "lamp": "level",
+    "figure": "star",
+    "source": "the maintainer's photos of 2026-12-05 (unlit) and 2026-12-12 (lit): a star with two tails on every column in view, both sides; the columns out of view are taken to carry one too"
+   },
+   {
+    "id": "xmas-hartigova-comet",
+    "at": [4536.84, -58.85],
+    "figure": "comet",
+    "source": "the maintainer's photos of 2026-11-10 and 2026-11-12, unlit"
+   },
+   {
+    "id": "xmas-hartigova-angel",
+    "at": [3833.05, -71.49],
+    "figure": "angel",
+    "source": "the maintainer's photos of 2026-11-29 (unlit by day, lit at 16:32) and 2026-12-06"
+   },
+   {
+    "id": "xmas-hartigova-girl",
+    "at": [3694.83, -90.94],
+    "figure": "girl",
+    "source": "the maintainer's photos of 2026-12-06; the mast by the photo's own position, which strays some 15 m"
+   },
+   {
+    "id": "xmas-hartigova-bell",
+    "at": [4960.2, -127.91],
+    "figure": "bell",
+    "source": "the maintainer's photo of 2026-12-03, unlit; the mast by the photo's own position, which strays some 15 m"
    }
   ]
  },

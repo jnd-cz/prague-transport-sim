@@ -107,6 +107,7 @@ const look = (from, to, fov) => { camera.position.set(...from); camera.fov = fov
 // a scene drawn from `from` looking at `to` (tools/bench/street_lamps.js)
 export function shoot(scene, from, to, fov) { look(from, to, fov); renderer.render(scene, camera); return camera; }
 
+export const gl = () => renderer;
 export function init(w = 480, h = 360) {
   if (!renderer) { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(renderer.domElement); }
   renderer.setPixelRatio(1); renderer.setSize(w, h); camera.aspect = w / h;

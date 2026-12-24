@@ -26,14 +26,16 @@
 //            costs a tenth less of the traffic's time. `trafficscan`, the switch that asked for it, still reads
 //   supports  city only: the overhead line's masts, arms and rosettes as Prague has them (src/supportModels.js, #1234)
 //   lamps     city only: the street lamps as models (src/lampModels.js, #1089), of tiles whose records name their types
-//   night     city only: a provisional dark sky, with `lamps` the street lamps lit; the game has no night yet (#1089)
+//   xmas      with lamps: the Christmas lights on their masts (src/xmasModels.js), of tiles whose records name them (#1089)
+//   night     city only: a trial of the night, with `lamps` the street lamps lit and their light on the street
+//            (src/nightLight.js); the game has no night yet (#1089)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
 // A performance test's result and a note carry the list, the scale and what the canvas got (src/perf.js machine),
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'trafficscan', 'notrafficscan', 'supports', 'lamps', 'night'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'trafficscan', 'notrafficscan', 'supports', 'lamps', 'xmas', 'night'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -62,6 +64,7 @@ export const GFX = {
   trafficScan: !list.includes('notrafficscan'),
   supports: list.includes('supports'),
   lamps: list.includes('lamps'),
+  xmas: list.includes('xmas'),
   night: list.includes('night'),
   tramDetail: list.includes('tramdetail'),
   side: list.includes('front') ? THREE.FrontSide : THREE.DoubleSide,

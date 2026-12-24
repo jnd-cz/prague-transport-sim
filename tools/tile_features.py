@@ -51,7 +51,8 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 **Where a record goes:** to the tile its point lies in. Every kind goes, drawn yet or not, so that a kind the page
 learns to draw needs no build.
 
-**A street lamp's type** (#1089): `lamp`, `lampBy`, `mast` and `heading`, by tools/lamp_types.py.
+**A street lamp's type** (#1089): `lamp`, `lampBy`, `mast` and `heading`, by tools/lamp_types.py; `xmas`, its Christmas
+figure, only in a tile that has one.
 
 **A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
 y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
@@ -389,6 +390,8 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
             part["xy"] = [v for i in idx for v in g["xy"][2 * i:2 * i + 2]]
             for c in cols:
                 part[c] = [g[c][i] for i in idx]
+            if not any(part.get("xmas") or ()):
+                part.pop("xmas", None)
             part["gz"] = [round(float(z[i]), 2) if math.isfinite(z[i]) else None for i in idx]
             if on is not None and any(on[i] != "ground" for i in idx):   # (`on` where something stands off the ground)
                 part["on"] = [on[i] for i in idx]

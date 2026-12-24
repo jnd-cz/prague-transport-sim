@@ -6,7 +6,7 @@ docs/research/street-lamps.md, key by key; every type's height and reach by thos
 within a budget; no face without area, turned inside out or not finite, none whose back is seen from outside; a shining
 face and a light's place at each luminaire; the same bytes from a second load; the field of a page's tiles
 (LampField): each lamp once, near or far, none past its reach or after its tile, heads on their masts' tops, arms the way
-their record says.
+their record says. The Christmas figures the same way, and the light on the street (src/nightLight.js) read back.
 """
 import faulthandler
 import sys
@@ -15,12 +15,15 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lamp_types  # noqa: E402
 import street_models  # noqa: E402
 from test_street_models import table  # noqa: E402
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"crook": (240, 45), "level": (180, 35), "lantern": (540, 40), "park": (120, 25), "head": (140, 35), "twin": (270, 65),
-          "quad": (540, 130), "lantern-head": (385, 40)}
+BUDGET = {"crook": (240, 45), "level": (180, 35), "lantern": (540, 40), "park": (140, 30), "head": (140, 35), "twin": (270, 65),
+          "quad": (540, 130), "lantern-head": (385, 40),
+          "star": (1250, 110), "comet": (440, 110), "angel": (980, 200), "girl": (1050, 220), "bell": (600, 140)}
+FIGURES = lamp_types.FIGURES
 LIGHTS = {"twin": 2, "quad": 4}
 SEEN = 6  # pixels of a part's pictures that may show a face's back: the seams' own (tools/test_street_models.py)
 
@@ -31,13 +34,13 @@ def sizes(d):
     return {"crook": (d["crookCrest"] + up, d["crookReach"]), "level": (d["levelTop"] - 0.05 + up, d["levelReach"]),
             "lantern": (d["lanternTop"], None), "park": (d["parkTop"], None), "head": (d["headCrest"] + up, d["headReach"]),
             "twin": (d["twinCrest"][0] + up, None), "quad": (d["quadCrest"][0] + up, None),
-            "lantern-head": (d["lanternTop"] - d["lantern"][1][1], None)}
+            "lantern-head": (d["lanternTop"] - d["lantern"][1][1], None), **{k: (d[k][1], d[k][2]) for k in FIGURES}}
 
 
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with sync_playwright() as p, street_models.bench(p, "street_lamps") as call:
-        dims, parts, inside, one, two, field = call("dims"), call("measure"), call("insideOut"), call("digests", 1), call("digests", 2), call("fieldCheck")
+        dims, parts, inside, one, two, field, night = call("dims"), call("measure"), call("insideOut"), call("digests", 1), call("digests", 2), call("fieldCheck", list(lamp_types.TYPES)), call("nightCheck")
     fails = []
     want = table("street-lamps.md")
     for k in sorted(want.keys() | dims.keys()):
@@ -54,17 +57,17 @@ def main():
                 fails.append(f"{key}/{lv}: {q['triangles']} triangles, at most {most}")
             if q["bad"] or q["flipped"] or not q["finite"]:
                 fails.append(f"{key}/{lv}: {q['bad']} faces without area, {q['flipped']} turned inside out, finite {q['finite']}")
-            slack = 0.02 if lv == "near" else 0.55 if "lantern" in key else 0.06   # (the far lantern has no finial)
+            slack = 0.02 if lv == "near" else 0.55 if "lantern" in key else 0.45 if key in FIGURES else 0.06   # (the far lantern has no finial)
             if abs(q["max"][1] - top) > slack:
                 fails.append(f"{key}/{lv}: {q['max'][1]:.2f} m high, {top:.2f} documented")
-            if reach and abs(q["max"][0] - reach) > 0.02:
+            if reach and abs(q["max"][0] - reach) > (0.02 if lv == "near" or key not in FIGURES else 0.35):
                 fails.append(f"{key}/{lv}: reaches {q['max'][0]:.2f} m, {reach:.2f} documented")
-            foot = -want["socket"] if q["head"] else 0
-            if abs(q["min"][1] - foot) > 0.01:
+            foot = -want["socket"] if q["head"] else want[key][0] if key in FIGURES else 0
+            if abs(q["min"][1] - foot) > (0.01 if lv == "near" or key not in FIGURES else 0.35):
                 fails.append(f"{key}/{lv}: its lowest point at {q['min'][1]:.2f} m, not {foot}")
-            if len(q["lights"]) != LIGHTS.get(key, 1) or not q["lit"]:
+            if (len(q["lights"]) != LIGHTS.get(key, 1) if key not in FIGURES else len(q["lights"]) < 10) or not q["lit"]:
                 fails.append(f"{key}/{lv}: {len(q['lights'])} lights, {q['lit']} shining corners")
-            for x, y, z in q["lights"]:
+            for x, y, z, *_ in q["lights"]:
                 if not (q["min"][0] <= x <= q["max"][0] and q["min"][1] < y < q["max"][1] and q["min"][2] - 0.01 <= z <= q["max"][2] + 0.01):
                     fails.append(f"{key}/{lv}: a light at {x:.2f}, {y:.2f}, {z:.2f}, outside the lamp")
         if levels["far"]["triangles"] * 3 > levels["near"]["triangles"]:
@@ -86,6 +89,17 @@ def main():
         fails.append(f"refills: {f['still']} after 3 m, {f['moved']} after 1000 m; {f['gone']} lamps drawn of a tile that is gone")
     if f["ways"] != [[0, 0, -1], [1, 0, 0]]:
         fails.append(f"arms to north and east point {f['ways']}")
+    if any(not a or b not in ("head", "twin", "quad", "lantern-head") for _, a, b in f["types"]):
+        fails.append(f"types without a part: {f['types']}")
+    if f["paints"] != [0xa3a8aa, 0x3f5a4c]:
+        fails.append(f"paints {[hex(c) for c in f['paints']]}")
+    if f["figure"] != [[1002, 200, -3]]:
+        fails.append(f"a figure at {f['figure']}, not at its mast's foot")
+    n = night
+    if abs(n["foot"][0] - 1) > 0.03 or abs(n["foot"][3] / n["foot"][0] + 6) > 0.05 or abs(n["away"] - 0.354) > 0.03 or n["past"] != 0:
+        fails.append(f"the light on the street: {n['foot']} at a lamp's foot, {n['away']} its height away, {n['past']} past its edge")
+    if n["draws"] != [1, 1, 2, 4] or n["beam"] < 0.4 or n["behind"] != 0 or n["lamp"] < 0.95:
+        fails.append(f"the light's picture drawn {n['draws']} times, the beam {n['beam']}, behind it {n['behind']}, the lamp {n['lamp']}")
     print(f"{len(parts)} parts at two levels, {len(want)} documented dimensions, {f['first']['calls']} draw calls for {f['near'] + f['far'] + 2} lamps")
     for x in fails:
         print("FAIL", x)
