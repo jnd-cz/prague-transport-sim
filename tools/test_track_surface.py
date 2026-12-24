@@ -228,6 +228,11 @@ class TrackSurface(unittest.TestCase):
         self.assertAlmostEqual(sum(got["area"]), 100, places=3)     # (nothing lost, nothing twice)
         self.assertAlmostEqual(got["area"][1], 36, delta=0.4)       # (a corner of the hole is cut straight)
 
+    def test_the_areas_of_another_graph_are_not_used(self):
+        got = self.page.evaluate("""() => { const areas = [[[0, 0, 4, 0, 4, 4, 0, 4]]], n = (file) => M.areasOf(file, 'abc').areas.length;
+          return [n({ format: 1, graph: 'abc', areas }), n({ format: 1, graph: 'abd', areas }), n({ format: 1, areas }), n({ format: 2, graph: 'abc', areas })]; }""")
+        self.assertEqual(got, [1, 0, 0, 0])
+
     def test_the_texels_slopes(self):
         # a layer that rises along v by 1 of 255 a texel in its middle, over 4 m of 8 texels; relief 1 m
         got = self.page.evaluate("""() => { const n = 8, g = new Uint8Array(256); for (let i = 0; i < 64; i++) { const v = 100 + 10 * Math.floor(i / n); g.set([v * 1.1, v, v / 1.1, 255], 4 * i); }

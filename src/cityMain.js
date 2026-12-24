@@ -105,7 +105,7 @@ export async function startCity(load, params, lines = []) {
   // (?bed=: the beds' surface and the rails' shine, a prototype, #1407; before the first tile is made)
   if (params.has('bed')) {
     const { dressTracks, BED_LOOK } = await import('./trackSurface.js');
-    if (BED_LOOK) console.log('track surface (ms)', JSON.stringify(await dressTracks(tiles, tracks, graph.edges, objects, sky)));
+    if (BED_LOOK) console.log('track surface (ms)', JSON.stringify(await dressTracks(tiles, tracks, graph, objects, sky)));
   }
   // (the rails: the tiles' own where the build has them, tools/tile_tracks.py; else every edge's made here)
   if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));

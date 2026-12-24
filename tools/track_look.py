@@ -98,7 +98,8 @@ CAMERA = """async ([view, yaw, x, y]) => {
 # `switches`: the same along every track's own line, where its bed goes over from another track's rows to its own. And how much each
 # metre of s is stretched against the track's own length.
 FRAMES = """() => {
-  const f = window.groundTiles.trackSurface.frame, apart = {}, switches = {}, stretch = [], ROW = { panels: 6, ballast: 4 / 6, grass: 4, 'setts, junction': 4 / 21, 'setts, street': 4 / 22 };
+  // (inside a junction's area the rows are cut at the rails on purpose, and near() draws nothing: such places are counted, not measured)
+  const { frame: f, junctions } = window.groundTiles.trackSurface, inArea = { rows: 0, switches: 0 }, apart = {}, switches = {}, stretch = [], ROW = { panels: 6, ballast: 4 / 6, grass: 4, 'setts, junction': 4 / 21, 'setts, street': 4 / 22 };
   let cross = 0, long = 0, other = 0;
   const share = (a, q) => { a.sort((u, v) => u - v); return +(a[Math.min(a.length - 1, Math.floor(q * a.length))] ?? 0).toFixed(3); };
   const kind = (q, i) => kindAt(q, q.acc[i]), kindAt = (q, m) => { const r = q.styles.find((w) => m >= w[0] && m <= w[1]); return !r || r[2] === 'embedded' ? null : r[2] !== 'setts' ? r[2] : r[3] === 'junction' || r[3] === 'surface' ? 'setts, junction' : 'setts, street'; };
@@ -117,7 +118,7 @@ FRAMES = """() => {
         if (what && was && g && (was.run === q.run) !== (g.own >> 1 === q.run)) {
           const o = was.run === q.run ? g : was, c = f._along(e, i, o.edge, o.seg), P = ROW[what], s = f.place(e, i, x, y)[1], w = f.place(o.edge, o.seg, x, y)[1];
           const by = c * q.dir * f.edges[o.edge].dir < 0 ? s + w : s - w;
-          if (Math.abs(c) > 0.95 && kindAt(f.edges[o.edge], f._at(o.edge, o.seg, x, y)[1]) === what) (switches[what] ??= []).push(Math.abs(by - P * Math.round(by / P)));
+          if (Math.abs(c) > 0.95 && kindAt(f.edges[o.edge], f._at(o.edge, o.seg, x, y)[1]) === what) { if (junctions.has(x, y)) inArea.switches++; else (switches[what] ??= []).push(Math.abs(by - P * Math.round(by / P))); }
         }
         was = g && { edge: g.edge, seg: g.seg, run: g.own >> 1 };
       }
@@ -133,6 +134,7 @@ FRAMES = """() => {
         const c = f._along(e, i, h.edge, h.seg), P = ROW[what], s = f.place(g.edge, g.seg, ...u)[1], w = f.place(h.edge, h.seg, ...v)[1];
         if (Math.abs(c) <= 0.95) { cross++; break; }
         if (kindAt(f.edges[h.edge], f._at(h.edge, h.seg, ...v)[1]) !== what) { other++; break; }
+        if (junctions.has(...u)) { inArea.rows++; break; }
         const o = c * q.dir * f.edges[h.edge].dir < 0 ? s + w : s - w;
         (apart[what] ??= []).push(Math.abs(o - P * Math.round(o / P)));
         break;
@@ -140,7 +142,7 @@ FRAMES = """() => {
     }
   });
   const told = (by) => Object.fromEntries(Object.entries(by).map(([k, a]) => [k, { places: a.length, under2cm: +(a.filter((v) => v < 0.02).length / a.length).toFixed(3), chance: +(0.04 / ROW[k]).toFixed(3), half: share(a, 0.5), at90: share(a, 0.9) }]));
-  return { rows: told(apart), switches: told(switches), cross, other, stretch90: share(stretch, 0.9), stretch99: share(stretch, 0.99), over20percent: Math.round(long), runs: new Set(f.edges.map((q) => q.run)).size };
+  return { rows: told(apart), switches: told(switches), inArea, cross, other, stretch90: share(stretch, 0.9), stretch99: share(stretch, 0.99), over20percent: Math.round(long), runs: new Set(f.edges.map((q) => q.run)).size };
 }"""
 RAILS_AT = (5, 10, 20, 40)
 

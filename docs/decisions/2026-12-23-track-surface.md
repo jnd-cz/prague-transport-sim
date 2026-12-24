@@ -106,11 +106,11 @@ drawing decides at each pixel:
 - elsewhere the rows. Between a track's rails they are its own, between two tracks the longer run's, past the outer track that track's. The border from
   one to the other is a clean line.
 
-So at a switch, in a curve and at a crossing the rows are cut at a course of stones along a rail, as the pavers do it, or along that one line. Over 27 tiles
-with junctions 98.6 % of the courses' area is drawn so; the rest lies in triangles that reach three rails.
+So at a switch, in a curve and at a crossing the rows are cut at a course of stones along a rail, as the pavers do it, or along that one line. Over 26 tiles
+with junctions 98.3 % of the courses' area is drawn so; the rest lies in triangles that reach three rails.
 
 **It is a prototype's way.** The areas are in a file the page reads (`assets/track/junctions.json`, 161 KB, 58 compressed) and the page cuts the
-street's triangles along them. In the end the build is to do both: the styles in `tools/track_styles.py`, the areas in
+street's triangles along them. A file of another build of the net is not used, and the console says so. In the end the build is to do both: the styles in `tools/track_styles.py`, the areas in
 `tools/ground_partition.py`. **Not yet:** the styles also decide the track's lift, the bed's width and the heights, so it takes a full rebuild, and players
 without the switch would see more of today's brown setts. It waits for the answers on #1498's cards and for this look as the default.
 
@@ -138,18 +138,16 @@ measure used here before, "within 5 cm", would have passed 55 % of them so, and 
 
 | Rows within 2 cm | By chance | Halfway between two tracks | Where a branch goes over to its own rows |
 |---|---:|---:|---:|
-| Setts, street | 22 % | 81 % of 1,714 places | 87 % of 114 |
-| Setts, junction | 21 % | 65 % of 824 | 90 % of 201 |
+| Setts, street | 22 % | 84 % of 1,555 places | none left |
+| Setts, junction | 21 % | 82 % of 326 | one place |
 | Panels | 1 % | 93 % of 965 | 4 of 7 |
 | Grass | 1 % | 96 % of 1,122 | 5 of 6 |
 | Ballast | 6 % | 94 % of 1,959 | 87 % of 38 |
 
-Two tracks with another bed each (1,827 places) or at more than 18° (891) are left out: their rows cannot meet. Of the setts that miss, most are 2 to 5 cm off
-where the two are not quite parallel, or belong to a track between two others, which can follow only one. Before the rows moved by one row at
-a time, switches met at 54 % and 47 %; between two tracks it was 83 % and 70 %, slightly better than now.
-
-**The last column says little of a junction's setts.** Nearly all of their places at switches (314 of 315 setts places, by the review) lie inside a junction's area. There
-the page draws by the rails and not by this frame, so the figure is of rows nobody sees. What is seen there is a course along each rail with the rows ending at it.
+**Places inside a junction's area are left out:** 657 between two tracks and 314 at switches, nearly all of the setts' switches. There the page draws by the
+rails and not by this frame: a course along each rail, the rows ending at it. An earlier version of this table counted them and gave the setts
+almost 90 % at switches, of rows that nobody sees. Two tracks with another bed each (1,827 places) or at more than 18° (891) are left out too: their rows
+cannot meet. Of the setts that miss, most are 2 to 5 cm off where the two are not quite parallel, or belong to a track between two others, which can follow only one.
 
 **The sheet.** One picture of five layers (a street's setts, a junction's setts, panels, grass, ballast), each 3.6 m
 across and up to 6 m along. A layer is a factor on the bed's colour with a mean of 1, so its mipmaps give the plain colour far
@@ -181,10 +179,10 @@ head only: 0.28 of it seen from above, 0.5 at a grazing look. The gloss in the w
 |---|---:|---:|
 | First load, compressed | | +152 KB: the sheet 79 KB, the junctions' areas 58 KB, the code 14 KB. The sheet is not waited for. Without the switch +0.3 KB. The areas go when the build lays them |
 | Files of a tile | | none |
-| Triangles, draw calls | | one draw call more for a tile with a filled junction; bed vertices +67 % over 45 tiles, junctions among them (+33 % without the junctions' areas). **On four tiles with a large junction 2.0 to 2.9 times** (Palmovka 30,943 to 90,908), triangles +32 to 58 % |
+| Triangles, draw calls | | one draw call more for a tile with a filled junction; bed vertices +61 % over the tiles round four large junctions (+31 % without the junctions' areas). **The tile with the junction itself 2.0 to 2.9 times** (Palmovka 30,943 to 90,908; by the review, with the first areas), triangles +32 to 58 % |
 | A bed vertex | 36 bytes | 61: its place on the track, its layer, its place by the two nearest rails |
 | Graphics memory | | +7 MB for the sheet |
-| Page's time a tile, once, on the thread that draws (a fast PC) | | **median 10 ms, one in ten over 480, the longest 870** (29 tiles at four large junctions), all of it in one frame, when the tile comes into view and again when it comes back after it was dropped. Without the junctions' areas a mean of 22. The net's frame 0.3-0.6 s at the start |
+| Page's time a tile, once, on the thread that draws (a fast PC) | | **median 11 ms, one in ten over 290, the longest 800** (26 tiles at four large junctions), all of it in one frame, when the tile comes into view and again when it comes back after it was dropped. Without the junctions' areas a mean of 22. The net's frame 0.3-0.6 s at the start |
 | A frame's graphics time, 3840 × 2160, Dlabačov | 1.29 ms | 1.39 ms |
 | the same, Plzeňská | 1.26 ms | 1.43 ms |
 | the same, 1920 × 1080 | 1.19 and 0.73 ms | 1.17 and 0.74 ms |

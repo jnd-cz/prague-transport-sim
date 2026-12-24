@@ -344,6 +344,13 @@ export class JunctionAreas {
   }
 }
 
+// The areas of assets/track/junctions.json, none where the file is of another graph build (its tracks lie elsewhere) or format
+export function areasOf({ format, graph, areas }, build) {
+  if (format === 1 && graph === build) return new JunctionAreas(areas);
+  console.warn(`track surface: assets/track/junctions.json is of ${format === 1 ? 'another graph build' : `format ${format}`}, not read: the junctions keep each track's own bed (python -P -E tools/junction_setts.py --write)`);
+  return new JunctionAreas([]);
+}
+
 // A mesh cut along the areas' border: { pos, nor, col, idx, inside: 1 for each triangle in an area }. A triangle is cut once, by which of its
 // corners are inside: one that reaches an area is first halved until no side is longer than `most` m
 export function cutAtAreas(m, [bx, by], areas, most = 2) {
@@ -409,7 +416,13 @@ export function dressBed(m, [bx, by], frame, layerOf) {
     W.push(0, 0, 0, 0);
     return i;
   };
-  const inJunction = new Map(), fields = [], parted = new Map();
+  const inJunction = new Map(), fields = [], parted = new Map(), placed = new Map();
+  const placeOn = (run, w, x, y) => { // (a vertex is asked for by each kind of triangle round it)
+    const key = w * many + run;
+    let at = placed.get(key);
+    if (at === undefined) { const q = frame.near(x, y, run, 2); placed.set(key, at = q ? frame.place(q.edge, q.seg, x, y) : null); }
+    return at;
+  };
   const fieldOf = (v) => (fields[v] === undefined ? fields[v] = frame.field(bx + pos[3 * v], by - pos[3 * v + 2])?.run ?? -1 : fields[v]);
   const joint = (v, layer) => {
     const mx = bx + (pos[3 * v[0]] + pos[3 * v[1]] + pos[3 * v[2]]) / 3, my = by - (pos[3 * v[0] + 2] + pos[3 * v[1] + 2] + pos[3 * v[2] + 2]) / 3;
@@ -420,12 +433,11 @@ export function dressBed(m, [bx, by], frame, layerOf) {
         inJunction.set(key + w, i = L.length);
         const x = bx + pos[3 * w], y = by - pos[3 * w + 2];
         for (let k = 3 * w; k < 3 * w + 3; k++) { P.push(pos[k]); Q.push(nor[k]); C.push(col[k]); }
-        const at = (run) => { const q = frame.near(x, y, run, 2); return q ? frame.place(q.edge, q.seg, x, y) : null; };
-        const ds = f ? at(f.run) || frame.place(f.edge, f.seg, x, y) : [0, 0];
+        const ds = f ? placeOn(f.run, w, x, y) || frame.place(f.edge, f.seg, x, y) : [0, 0];
         T.push(ds[0], ds[1]);
         L.push(f ? layer : NONE);
         // (each rail as the left one of its track: the layers are alike on both sides of the rails)
-        for (const r of [two[0], two[1]]) { const q = r && at(r.run); W.push(q ? q[0] * r.side : NO_RAIL, q ? q[1] : 0); }
+        for (const r of [two[0], two[1]]) { const q = r && placeOn(r.run, w, x, y); W.push(q ? q[0] * r.side : NO_RAIL, q ? q[1] : 0); }
       }
       idx.push(i);
     }
@@ -607,12 +619,12 @@ export function shineRails(material, sky) {
 }
 
 // The beds of the ground's tiles from now on (tiles: src/groundFile.js GroundTiles; src/groundDraw.js attachGround reads
-// its `trackSurface`) and the rails' material. Asked before any tile is made. nodes: the graph's edges' end nodes { a, b }. The sheet
+// its `trackSurface`) and the rails' material. Asked before any tile is made. graph: data/city.graph.json. The sheet
 // itself is not waited for: until it is there the beds are their plain colours.
-export async function dressTracks(tiles, tracks, nodes, objects, sky) {
+export async function dressTracks(tiles, tracks, graph, objects, sky) {
   const t0 = performance.now(), about = await fetch('assets/track/bed.json').then((r) => r.json()), names = Object.keys(about.layers), layers = Object.values(about.layers);
   if (about.format !== 3) throw new Error(`assets/track/bed.json: format ${about.format}, not 3`);
-  const t1 = performance.now(), frame = new TrackFrame(tracks.map((t) => ({ p: t.p, styles: t.styles, a: nodes.a[t.e], b: nodes.b[t.e] }))), t2 = performance.now();
+  const t1 = performance.now(), frame = new TrackFrame(tracks.map((t) => ({ p: t.p, styles: t.styles, a: graph.edges.a[t.e], b: graph.edges.b[t.e] }))), t2 = performance.now();
   const colours = names.map((n) => (STYLE_BED_HEX[n] ? new THREE.Color(STYLE_BED_HEX[n]).toArray() : [9, 9, 9])), asphalt = new THREE.Color(STYLE_BED_HEX.embedded).toArray();
   const near = (c, r, g, b) => Math.abs(c[0] - r) + Math.abs(c[1] - g) + Math.abs(c[2] - b) < 1e-4;
   const setts = names.indexOf('setts'), grey = names.indexOf('setts_grey');
@@ -627,7 +639,7 @@ export async function dressTracks(tiles, tracks, nodes, objects, sky) {
   const uniforms = { uBed: { value: layersTexture(new Uint8Array(4 * layers.length).fill(128), 1, layers.length) },
     uBedTile: { value: layers.map((l) => new THREE.Vector3(1 / about.across, 1 / l.along, 0)) } };
   // (the junctions' areas: a prototype's file, the build is to lay them itself)
-  const { format, areas } = await fetch('assets/track/junctions.json').then((r) => r.json()), junctions = new JunctionAreas(format === 1 && !BED_LOOK.strips ? areas : []);
+  const junctions = BED_LOOK.strips ? new JunctionAreas([]) : areasOf(await fetch('assets/track/junctions.json').then((r) => r.json()), graph.build);
   const street = GROUND_GROUPS.indexOf('street'), bed = GROUND_GROUPS.indexOf('bed'), settsHex = new THREE.Color(STYLE_BED_HEX.setts).toArray();
   const reach = (m, [bx, by]) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -673,6 +685,7 @@ export async function dressTracks(tiles, tracks, nodes, objects, sky) {
     },
     times,
     frame,
+    junctions,
     sheet, // (done once the detail is on the beds)
   };
   if (BED_LOOK.shine && objects?.railMat) shineRails(objects.railMat, sky);
