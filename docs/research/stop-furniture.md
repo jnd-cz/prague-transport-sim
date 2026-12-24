@@ -32,7 +32,7 @@ sure scale.
 | litter bin: oval, expanded metal, a sloped hood | 30 Oct Kobylisy, 22 Nov Palmovka, 19 Dec Vozovna Žižkov | all | `bin` | the bins (966) |
 | departures board: a black panel hung from a black post at its right end, two aerials; letter, name, line, terminus, minutes | 30 Oct Kobylisy, 8 Nov Okrouhlická, 8 Nov Náměstí Republiky | large stops | `board` | none |
 | clock: three white faces round a mast | 31 Oct Moráň | a large stop | `clock`, `clock:pole` | the survey's clocks (193), most of them not at stops |
-| ticket machine: a yellow case with a dark column | 31 Oct Moráň, from afar | a large stop | `machine` | none |
+| ticket machine: a slim yellow case, a dark unit in its upper half | 31 Oct Moráň, from afar | a large stop | `machine` | none |
 
 Not found on any photo at a stop: a ticket validator (they are inside the trams) and a post with a button that announces the
 trams. The catalogue's "announcement button" is one in a driver's cab. Neither has a model.
@@ -105,4 +105,4 @@ Metres; a pair of heights is from and to over the paving. `tools/test_stop_model
 | `clockFace` | `0.6` | E | 31 Oct Moráň |
 | `clockAt` | `4.0` | E | the same |
 | `clockPole` | `4.4` | E | no clock on its own pole on a photo |
-| `machine` | `[0.75, 0.55, 1.7]` | E | 31 Oct Moráň, from afar |
+| `machine` | `[0.5, 0.4, 1.65]` | E | 31 Oct Moráň, from afar |

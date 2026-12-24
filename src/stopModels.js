@@ -38,11 +38,11 @@ export const DIM = {
   bollard: [0.10, 1.10],
   board: [1.40, 0.70, 2.55],      // the departures board: width, height, its lower edge
   clockFace: 0.60, clockAt: 4.0, clockPole: 4.4,
-  machine: [0.75, 0.55, 1.70],
+  machine: [0.50, 0.40, 1.65],
 };
 
-const RED = 0xc8141c, DARK_RED = 0x8f1016, WHITE = 0xf4f4f0, PAPER = 0xe9e7df, INK = 0x1c1c1c, BLUE = 0x1d57a5, YELLOW = 0xf2c81d;
-const BLACK = 0x2f3234, NOTICE = 0x6a4c93, ORANGE = 0xe0862c, WOOD = 0x8f5636, CONCRETE = 0xa7a49b, STEEL = 0x8d949b;
+const RED = 0xc8141c, WHITE = 0xf4f4f0, PAPER = 0xe9e7df, INK = 0x1c1c1c, BLUE = 0x1d57a5, YELLOW = 0xf2c81d;
+const BLACK = 0x2f3234, NOTICE = 0x6a4c93, ORANGE = 0xe0862c, PALE = 0xdfe3cc, WOOD = 0x8f5636, CONCRETE = 0xa7a49b, STEEL = 0x8d949b;
 const ROOF_FAR = 0x343b3d, DOTS_FAR = 0x6d7578, GREY_BLUE = 0x4a5258, RAIL_RED = 0xc22a26, RAIL_WHITE = 0xe9e9e4, MACHINE = 0xf0b81f;
 
 export const SWITCH = 60; // m from the camera: the near level, the glass and the text inside, the far level outside
@@ -309,7 +309,8 @@ function bin(far) {
   s.paint(0x17191b).fan(Array.from({ length: n }, (_, i) => at(n - i, far ? 1 : 0.88, top)));
   // the hood, higher at the back
   plate(s.paint(BLACK), [[-d / 2, h - 0.015], [d / 2, 0.915], [d / 2, 0.93], [-d / 2, h]], -w / 2 * 0.94, w / 2 * 0.94);
-  if (!far) for (const k of [-1, 1]) upright(s, k * w * 0.42, [top, 0.965], -0.05, 0.02, 0.10, 'y+y-');
+  // (a collar closes the back half between them)
+  if (!far) for (let i = n / 2; i < n; i++) { const a = at(i, 0.88, top), b = at(i + 1, 0.88, top), c = at(i + 1, 0.88, 0.96), e2 = at(i, 0.88, 0.96); s.quad(b, a, e2, c).quad(a, b, c, e2); }
   return s;
 }
 
@@ -358,14 +359,15 @@ function bollard(far) {
 
 // the departures board, its own post at its right end; what it says is Lettering's
 function board(far) {
-  const s = new Solid().paint(BLACK), [w, h, y0] = DIM.board, x = w / 2 - 0.08, a = x - 0.07, b = x - 0.42;
+  const s = new Solid().paint(BLACK), [w, h, y0] = DIM.board, x = w / 2 - 0.08, a = x - 0.07, b = 0.1 - w / 2;
   upright(s, 0, [y0, y0 + h], 0, w, 0.14);
   upright(s, x, [0, y0], 0, 0.14, 0.14, 'y+y-');
   face(s.paint(0x0b0d10), -w / 2 + 0.05, w / 2 - 0.05, y0 + 0.05, y0 + h - 0.05, 0.07 + LAYER);
-  if (far) return face(s.paint(ORANGE), -w / 2 + 0.12, w / 2 - 0.3, y0 + 0.25, y0 + 0.29, 0.07 + 2 * LAYER);
-  s.paint(BLACK).fan([[a, y0 - 0.30, 0.03], [a, y0, 0.03], [b, y0, 0.03]]).fan([[a, y0, -0.03], [a, y0 - 0.30, -0.03], [b, y0, -0.03]]);
-  s.quad([b, y0, -0.03], [a, y0 - 0.30, -0.03], [a, y0 - 0.30, 0.03], [b, y0, 0.03]);
-  for (const k of [-0.2, 0.2]) s.tube([k, y0 + h, 0], [k, y0 + h + 0.22, 0], 0.008, 0.005, 4, 1);
+  if (far) return face(s.paint(PALE), -w / 2 + 0.12, w / 2 - 0.3, y0 + 0.25, y0 + 0.29, 0.07 + 2 * LAYER);
+  // (a wedge under it, from its free end to the post)
+  s.paint(BLACK).fan([[a, y0 - 0.12, 0.05], [a, y0, 0.05], [b, y0, 0.05]]).fan([[a, y0, -0.05], [a, y0 - 0.12, -0.05], [b, y0, -0.05]]);
+  s.quad([b, y0, -0.05], [a, y0 - 0.12, -0.05], [a, y0 - 0.12, 0.05], [b, y0, 0.05]);
+  for (const k of [x - 0.09, x - 0.02]) s.tube([k, y0 + h, 0], [k, y0 + h + 0.22, 0], 0.008, 0.005, 4, 1);
   return s.box([x, 0.01, 0], [0.30, 0.02, 0.30], 'y-');
 }
 
@@ -396,12 +398,12 @@ function clock(pole, far) {
 function machine(far) {
   const s = new Solid(), [w, d, h] = DIM.machine, z = d / 2 + LAYER;
   s.paint(MACHINE).box([0, h / 2, 0], [w, h, d], 'y-');
-  face(s.paint(BLACK), w / 2 - 0.24, w / 2 - 0.03, 0.25, h - 0.08, z);
+  // (the dark unit in the upper half, on the right)
+  face(s.paint(BLACK), 0, w / 2 - 0.02, 0.80, h - 0.10, z);
   if (far) return s;
-  face(s.paint(0x6c8f9c), -w / 2 + 0.07, w / 2 - 0.29, 1.10, 1.50, z);
-  face(s.paint(0x14171a), -w / 2 + 0.10, w / 2 - 0.32, 0.45, 0.62, z);
-  face(s.paint(STEEL), w / 2 - 0.20, w / 2 - 0.07, 0.95, 1.12, z + LAYER);
-  return s.paint(DARK_RED).box([0, h - 0.02, 0], [w + 0.03, 0.04, d + 0.03]);
+  face(s.paint(0x6c8f9c), 0.03, w / 2 - 0.05, 1.28, 1.45, z + LAYER);
+  face(s.paint(STEEL), 0.05, w / 2 - 0.07, 1.00, 1.12, z + LAYER);
+  return face(s.paint(0x14171a), -w / 2 + 0.05, -0.04, 0.86, 0.96, z);
 }
 
 // ---- the glass: panes in one material, one small picture: a pane from DIM.glass's foot to its top, over it a strip of the
@@ -609,7 +611,7 @@ function boardText(t, m, { name, code, lines = [] }) {
   const [w, h, y0] = DIM.board, z = 0.082, left = -w / 2 + 0.09, y = y0 + h - 0.145;
   if (code) t.write(DISC, [left + 0.05, y - 0.0137, z], 0.10, m, { color: WHITE, centre: true }).write(code, [left + 0.05, y, z + 0.002], 0.062, m, { centre: true });
   t.write(name, [left + (code ? 0.14 : 0), y, z], 0.085, m, { color: WHITE, max: w - 0.35 });
-  lines.slice(0, 4).forEach((l, i) => t.write(l, [left, y - 0.13 - i * 0.10, z], 0.09, m, { color: ORANGE }));
+  lines.slice(0, 4).forEach((l, i) => t.write(l, [left, y - 0.13 - i * 0.10, z], 0.09, m, { color: PALE }));
   return t;
 }
 

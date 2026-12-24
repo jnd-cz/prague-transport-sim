@@ -24,6 +24,7 @@ import sys
 import threading
 from pathlib import Path
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -94,10 +95,14 @@ def at_stops(names, shots):
                     page = browser.new_context(viewport={"width": 1920, "height": 1080}).new_page()
                     errors, sizes = [], []
                     page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                    page.on("requestfailed", lambda r, errors=errors: errors.append(f"{r.url}: {r.failure}"))
                     page.on("response", lambda r, sizes=sizes: sizes.append(r.url.rsplit("/", 1)[-1].split("?")[0]))
                     page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&review&at={b}&from={a}{switch}", timeout=60000)
-                    page.wait_for_function("() => window.review?.opened", timeout=90000)
-                    page.wait_for_function("() => window.tileObjects?.held.size && window.tileObjects.settled", timeout=60000)
+                    try:
+                        page.wait_for_function("() => window.review?.opened", timeout=90000)
+                        page.wait_for_function("() => window.tileObjects?.held.size && window.tileObjects.settled", timeout=60000)
+                    except PlaywrightTimeout:
+                        raise SystemExit(f"{n}{switch}: the page did not open in time; its errors: {errors or 'none'}") from None
                     page.wait_for_timeout(1500)
                     got = page.evaluate(SEEN)
                     got["fetched"] = [f for f in ("ipr-street.glb", "stopModels.js") if f in sizes]

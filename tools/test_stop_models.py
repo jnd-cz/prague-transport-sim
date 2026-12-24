@@ -25,7 +25,7 @@ ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 
 # near, far and glass triangles at most: a part that grows past its budget is a decision, not a slip
 BUDGET = {"post": (270, 80, 0), "shelter": (430, 170, 20), "shelter:long": (700, 170, 34), "rail": (190, 60, 4), "bench": (570, 90, 0),
-          "bin": (240, 30, 0), "cycle-stand": (90, 20, 0), "bollard": (20, 12, 0), "board": (60, 26, 0), "clock": (520, 175, 0), "machine": (32, 14, 0)}
+          "bin": (260, 30, 0), "cycle-stand": (90, 20, 0), "bollard": (20, 12, 0), "board": (60, 26, 0), "clock": (520, 175, 0), "machine": (32, 14, 0)}
 LONG = {"P.5", "P.6", "P.7"}
 SEEN = 45       # pixels of a part's pictures (16 or more of 240 x 240) that may show a face's back: the seams' own
 NARROWEST = 0.55  # of its width: a stop's name narrowed further is not read
