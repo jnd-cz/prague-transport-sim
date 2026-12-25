@@ -98,8 +98,8 @@ rather too few than too many.** 278 undecided places were read again with the tr
 The rule draws 10,164 of these lamps.
 
 - 1,408 of them are gone, and 265 more stand on another point, which the layer has too: **1,673 lamps too many (16 %)**.
-- 1,617 street lamps drawn as swan-necks (`crook`, grey or green) have no arm. The rule has no type for them: a column of 9 to 12 m with the luminaire on its top.
-- 474 more swan-necks have two luminaires, 95 hang on a wire, 206 are low park lamps.
+- 1,616 street lamps drawn as swan-necks (`crook`, grey or green) have no arm. The rule has no type for them: a column of 9 to 12 m with the luminaire on its top.
+- 474 more swan-necks have two luminaires, 95 in the centre hang on a wire, 206 are low park lamps.
 - Of its 1,167 park lamps 191 are street lamps with an arm.
 - The bridges are right: three or more luminaires at 14 of 14 `quad`, two or more at 8 of 8 `twin`.
 - Of its 82 lanterns 14 are read as historic, and 42 as plain lamps with an arm. In all 231 lamps are read as historic.
