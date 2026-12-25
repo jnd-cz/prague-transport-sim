@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { riggedProto } from './rigged.js';
 import { lampGeometry, lampLevels, lampMaterial } from './farTrams.js';
+import { lightsForCar } from './lamps.js';
 
 export const SETS = 16, CARS = 2;       // sets drawn from here at most, and cars in one
 const ROWS = SETS * CARS;
@@ -295,7 +296,7 @@ export class NearTrams {
       const rec = this.recs[Math.floor(order[i] / CARS)], k = order[i] % CARS, u = rec.model.userData, car = u.cars[k];
       this._put(this.near, i, car, order[i], eye);
       this._put(this.last, n - 1 - i, car, order[i], eye);
-      lampLevels(this.lampA, this.lampB, i, k, u.lampState);
+      lampLevels(this.lampA, this.lampB, i, lightsForCar(k, u.lampState));
       box.expandByPoint(S.center.subVectors(car.position, eye));
     }
     if (n) box.getBoundingSphere(S);
