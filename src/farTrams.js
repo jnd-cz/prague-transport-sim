@@ -20,9 +20,10 @@ import { lightsForCar } from './lamps.js';
 export const FAR_PX = 10, NEAR_PX = 12; // px a metre: far under the first, near again over the second (no flicker between)
 export const MAX = 160;                 // cars drawn far at most; a set past it stays at its own model
 // The body's levels, the finest first: from `px` px a metre on, its corners within `cell` m of one another drawn as one, half a
-// pixel at most. Whole, a car is 50,000 triangles, most of them its saloon's handles and seats, and 29 cars stood in one view
-// at Karlovo náměstí, 16 of them under 50 px long: 1.5 million, more than all the rest of the scene
-export const LEVELS = [{ px: 5, cell: 0.05 }, { px: 2.5, cell: 0.08 }, { px: 0, cell: 0.15 }];
+// pixel at most: a smaller change than the car's own model makes as it moves by half a pixel (tools/test_far_trams.py).
+// Whole, a car is 50,000 triangles, most of them its saloon's handles and seats, and 29 cars stood in one view at Karlovo
+// náměstí, 16 of them under 50 px long: 1.5 million, more than all the rest of the scene
+export const LEVELS = [{ px: 5, cell: 0.05 }, { px: 2.5, cell: 0.08 }, { px: 0, cell: 0.1 }];
 const PAN_CELL = 0.05;                  // the collector's thin arms at every level: a wider cell would drop them
 const MIDDLE = 1.6;                     // m: the middle of a car's height, which its outer faces look away from
 const REACH = 9;                        // m round a car's middle that hold all of it (its collector and couplers too)
