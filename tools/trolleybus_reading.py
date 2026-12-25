@@ -28,6 +28,9 @@ earlier pictures show has none of its own.
 - `loop`: where trips end, and where OSM has a wire off every trip's way (a loop or a lay-by); north up, a picture of each flight.
 Neither a pole of DPP's nor a stop's point nor OSM's word is on a picture: they are what the readings are held to (`judge`).
 
+**Read again**: a stop whose reader had none in the frame or took the one beside (again.json) has a second picture, AGAIN further on, round the
+timetable's point; its reader is told where that point is, and its record stands for the first one.
+
 **What the tram's reading covers** (#1511): a piece whose way lies within TRAM m of a tram route's track and on the pictures that reading's readers had
 (tram-read.json) is not read again. Those pictures are listed in the plan (`tram`). It says what holds the tram's wire, not whether the trolleybus's hangs there too.
 
@@ -59,6 +62,7 @@ RAW = os.path.join(ROOT, "raw", "trolleybus-reading")
 GTFS = os.path.join(ROOT, "raw", "PID_GTFS.zip")
 SETS = {"wire": 1, "strip": 1001, "stop": 2001, "loop": 3001}   # (a set's first number)
 FIRST_JUNCTION = 5001
+AGAIN = 500             # added to a stop's number for its second picture, round the timetable's point
 LATE = ("51", "53")     # lines whose wire was finished between the two flights (DPP: with passengers since 26 June 2026)
 LETTER = {"wire": "W", "strip": "N", "stop": "H", "loop": "L"}
 STEP, WIDE, HIGH = SR.STEP, SR.STEP + 2 * SR.MARGIN, 2 * SR.SIDE
@@ -247,7 +251,7 @@ def planned(root=ROOT, out=OUT, log=print):
     wired = wire.buffer(WIRE)
     shapely.prepare(wired)
     tram, used = tram_holds(root, out)
-    got, pictures = pieces(shapes, wired, tram, log), []
+    got, pictures, poles = pieces(shapes, wired, tram, log), [], dpp_poles(root)
     n = dict(SETS)
 
     def add(which, **kw):
@@ -277,6 +281,17 @@ def planned(root=ROOT, out=OUT, log=print):
         for i in range(0, len(some), ROWS):
             part = some[i:i + ROWS]
             add("strip", rows=[{k: r[k] for k in ("at", "heading", "m")} for r in part], lines=sorted({r["line"] for r in part}), late=late([r["line"] for r in part]))
+    # a pole of DPP's trolleybus on a strip: that place is looked at closely as well
+    close = []
+    for p in [p for p in pictures if p["set"] == "strip"]:
+        for v in view_of(p):
+            on = sorted(v.uv(x, y)[0] for x, y, _ in poles if v.holds(x, y))
+            while on:
+                some = [u for u in on if u <= on[0] + STEP]
+                at, on = v.place((some[0] + some[-1]) / 2, 0.0), on[len(some):]
+                if all(math.dist(at, q) > STEP / 2 for q in close):
+                    close.append(at)
+                    add("wire", at=[round(c, 2) for c in at], heading=[round(v.hx, 5), round(v.hy, 5)], size=[WIDE, HIGH, SR.SCALE], lines=p["lines"], late=p["late"], added=True)
     held = {(q["shape"], q["i"]) for q in got if q["is"] == "wire"}
     whole = [q for q in got if q["is"] == "wire" and all((q["shape"], q["i"] + d) in held for d in (-2, -1, 1, 2)) and wired.contains(q["geom"])]
     some = random.Random(SEED + 9).sample(whole, CONTROLS * ROWS)
@@ -298,6 +313,13 @@ def planned(root=ROOT, out=OUT, log=print):
         # (at a terminus the shape ends at the stop: the frame's heading is that of its last metres)
         at, h = aimed(line, min(max(m, 12.0), line.length - 12.0), 12.0, shift=rnd.uniform(-STOP_ASIDE, STOP_ASIDE) - STOP_BACK)
         add("stop", at=at, heading=h, size=[STOP_WIDE, STOP_HIGH, STOP_SCALE], lines=s["lines"], late=late(s["lines"]), stop=k, name=s["name"], code=s["code"])
+    # those named in again.json ({picture: why}, by hand: no stop in the frame, or its reader took the stop beside): once more round the point itself,
+    # which is told to the reader then
+    path = os.path.join(out, "again.json")
+    for k in sorted(SR.load(path), key=int) if os.path.exists(path) else ():
+        p = next(q for q in pictures if q["n"] == int(k))
+        x, y = stops[p["stop"]]["xy"]
+        pictures.append({**p, "n": p["n"] + AGAIN, "at": [round(x, 2), round(y, 2)], "again": p["n"], "added": True})
     # where trips end: their last points, those near each other one place
     places = []
     for k in sorted(shapes):
@@ -818,6 +840,7 @@ def by_place(plan, out=OUT, log=print):
     """Every reading in the city's frame. A picture's first reader is the first letter's; a support has who else has it."""
     readers, doc = SR.everyone(out), {"supports": [], "wire": [], "ends": [], "loose": [], "nodes": [], "strips": [], "stops": [], "loops": []}
     poles, rows, n = dpp_poles(), [], Counter()
+    instead = {p["again"] for p in plan["pictures"] if "again" in p and any(p["n"] in r for r in readers.values())}
     for p in plan["pictures"]:
         records = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         if not records:
@@ -845,6 +868,8 @@ def by_place(plan, out=OUT, log=print):
                 x = r["rows"][k]
                 doc["strips"].append({**lines, "from": located(w, (0, 0)), "to": located(w, (ROW, 0)), "q": x["q"], "wire": [[*located(w, (q[0], 0)), *located(w, (q[1], 0)), q[2]] for q in x["wire"]],
                                       "masts": [[*located(w, q), q[2]] for q in x["masts"]], "note": x.get("note", "")})
+        elif p["set"] == "stop" and p["n"] in instead:
+            continue
         elif p["set"] == "stop":
             doc["stops"].append({**lines, "stop": p["stop"], "name": p["name"], "code": p["code"], "q": r["q"], "why": r.get("why", ""), "stand": r["stand"], "heading": p["heading"],
                                  "bay": r["bay"] and [*(located(v, (u, r["kerb"][0] if r["kerb"] else -4.0)) for u in r["bay"][:4]), r["bay"][4]],
@@ -869,7 +894,7 @@ def by_place(plan, out=OUT, log=print):
     return doc
 
 
-PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "tram-read.json")
+PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "tram-read.json", "again.json")
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
