@@ -660,7 +660,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // line game's checks (tools/bench/u3.js: the heater draws current at contacts, so today's forecast could change a
   // drive), and the timetable's day for the look, which else follows the day picked or today (src/season.js lookDay)
   const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
-  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: bench || benchmark });
+  // (so does a page a program drives, navigator.webdriver: a page test's ride must be the same in July, at Christmas
+  // and after dark, and four of the tests there were had 5572 among their trams in the season, #1554. A test that
+  // wants a player's browser hides the flag: tools/test_christmas_tram.py PLAYER)
+  const dayFixed = bench || benchmark || navigator.webdriver === true;
+  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: dayFixed });
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
     { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
       wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
@@ -735,9 +739,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky)
   weather?.apply(look, world);
   // the light by the game's clock (#1557, src/daylight.js): the address's `light` (auto, day, night) over the menu's; a
-  // seeded check, a performance test, the menu's backdrop and an address without trams and day (a tool's) keep the day's,
-  // whose picture is the page's without it
-  const lightAsked = q.get('light') || (bench || benchmark || (!tripId && !wantTrams && !q.get('day')) ? 'day' : $('optLight').value);
+  // seeded check, a performance test, a page a program drives and the menu's backdrop keep the day's, whose picture is
+  // the page's without it
+  const lightAsked = q.get('light') || (dayFixed ? 'day' : $('optLight').value);
   const daylight = weather && !backdrop && ['auto', 'night'].includes(lightAsked) ? new (await import('./daylight.js')).Daylight({
     mode: lightAsked, date: lookDate, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
   await daylight?.start(time);

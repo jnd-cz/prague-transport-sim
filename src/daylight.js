@@ -6,7 +6,7 @@
 // when a ride comes near the dark.
 //
 // What a ride shows is in `window.ride.daylight.facts()`: its date, the sun's height, how far the lamps are up.
-import { addCode, addsCode } from './litMaterials.js';
+import { addCode, addsCode, litMaterials } from './litMaterials.js';
 import { CIVIL, DEEP, lampsAt, lightAt, sunAt } from './sun.js';
 import { christmasSeason } from './season.js';
 import { glassIn } from './shelters.js';
@@ -15,7 +15,6 @@ const STEP = 5;     // s of the game's clock between two looks at the sun
 const SOON = -2;    // degrees: the lamps fetched and the programs made from here (16:13 on 24 December, 29 min ahead); they
                     // stand unlit then, and our headlights begin to show
 const FLYING = 1;   // programs still with the driver when the next is sent: sent all at once, 108 held two frames for 0.3 s
-const TAKE = 2;     // materials a frame that take the night's code, their programs there
 const LINKED = 20;  // s to wait for the driver to link one
 const LOW = 20;     // degrees: no lower does the light come from; a lower sun would leave the streets dark, whose shadows are not drawn
 const RAD = Math.PI / 180;
@@ -58,6 +57,7 @@ export class Daylight {
   // the ride's end: the next one's weather sets the day's light again (src/weather.js Sky.apply)
   stop() {
     this.over = true;
+    if (!this.scene.userData.nightCode) addCode(null); // (ended while they were taking it)
     this.dusk = 0;
     this.objects?.lamps?.stand(false);
     this._lit(0);
@@ -103,7 +103,7 @@ export class Daylight {
   }
 
   // The lamps' models and the program code that lights the street, before they go on. `beside`: in an open page, one
-  // program after another, and once all are there a few materials a frame take them; at once they held a frame for 0.4
+  // program after another, and once all are there one material a frame takes its own; at once they held a frame for 0.4
   // to 0.7 s (#1089). Until the lamps go on, a program with the code draws what the one
   // without it did, so that nothing shows which materials have it.
   async _lamps(beside) {
@@ -119,14 +119,16 @@ export class Daylight {
         programs = await this._programs(lit, code);
       }
       if (this.over) return;
-      addCode(code);
-      const all = new Set();
-      this._eachLit((m) => all.add(m));
-      let n = 0;
-      for (const m of all) {
-        m.needsUpdate = true;
-        if (beside && ++n % TAKE === 0) { await nextFrame(); if (this.over) return; }
+      if (beside) {
+        const have = new Set();
+        addCode(code, have);
+        // (again for those made meanwhile, a tile's come in with the ride)
+        for (let next; (next = litMaterials().filter((m) => !have.has(m))).length;) {
+          for (const m of next) { have.add(m); m.needsUpdate = true; await nextFrame(); if (this.over) return; }
+        }
       }
+      addCode(code);
+      if (!beside) for (const m of litMaterials()) m.needsUpdate = true;
       this.scene.userData.nightCode = true;
       if (beside) {
         if (field) programs += await this._programs(field.parts().flatMap((o) => this.targets.map((t) => [o, t])), code);

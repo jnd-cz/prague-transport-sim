@@ -7,17 +7,27 @@
 // Loaded first of all by src/main.js: a material made before it with code of its own would miss it.
 import * as THREE from 'three';
 
-let more = null; // { key(material), patch(shader, material) }
+// `only`: the materials that take the code so far, null for all. Asked of each, for three.js looks a material's program up
+// anew whenever what it draws on changes from the page to the mirror and back: with the code on for all at once, all in
+// sight took their new programs in one frame of each, 0.28 s twice (#1557).
+let more = null, only = null; // { key(material), patch(shader, material) }; a Set
 export const addsCode = () => more;
-export function addCode(code) { more = code; }
+export function addCode(code, some = null) { more = code; only = some; }
+const its = (m) => (more && (!only || only.has(m)) ? more : null);
 
-const suffix = (m) => (more ? `|${more.key(m)}` : '');
-function plain(shader) { more?.patch(shader, this); }
+// every lit material with a program so far, those out of the scene just now among them (a stop's passengers, a tile's
+// objects), so that they can take the code too
+const met = new WeakSet(), refs = [];
+export const litMaterials = () => refs.map((r) => r.deref()).filter(Boolean);
+function meet(m) { if (!met.has(m)) { met.add(m); refs.push(new WeakRef(m)); } }
+
+const suffix = (m) => { const code = its(m); return code ? `|${code.key(m)}` : ''; };
+function plain(shader) { meet(this); its(this)?.patch(shader, this); }
 function plainKey() { return String(this._code?.own ?? '') + suffix(this); }
 for (const C of [THREE.MeshLambertMaterial, THREE.MeshPhongMaterial, THREE.MeshStandardMaterial]) {
   Object.defineProperties(C.prototype, {
     onBeforeCompile: { configurable: true, get() { return this._code ?? plain; }, set(own) {
-      this._code = function (shader, renderer) { own.call(this, shader, renderer); more?.patch(shader, this); };
+      this._code = function (shader, renderer) { meet(this); own.call(this, shader, renderer); its(this)?.patch(shader, this); };
       this._code.own = own; // (its text is the program's key where the material names none, as three.js does)
     } },
     customProgramCacheKey: { configurable: true, get() { return this._codeKey ?? plainKey; }, set(own) { this._codeKey = function () { return own.call(this) + suffix(this); }; } },

@@ -10,7 +10,9 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   sun low they lie between day and night, the lamps dark (16:10 among them); late in the evening (22:00) the lamps, their light on the street and
   the headlights burn and the sky's light is the lowest;
 - the day a ride's look follows (src/season.js lookDay): the day asked for; today with none asked for and where the game's own
-  first day stands in for today; a seeded ride's the timetable's; an address without trams and day keeps the day's light;
+  first day stands in for today; a seeded ride's the timetable's;
+- a page a program drives (`navigator.webdriver`) keeps the day's light in the evening too: the other pages here hide that flag,
+  as a player's browser has none;
 - a ride that crosses civil dusk: the lamps come up in it; a fresh page's first dusk: the lamps fetched and the night's
   programs made beside its frames;
 - the menu's Light: shown for the city, hidden for a line; night picked at noon, then day: the first picture's lights again,
@@ -61,6 +63,11 @@ STATE = """() => { const W = window.weather, L = window.tileObjects.lamps, s = W
 LOOK_DAY = """async () => { const { lookDay } = await import('/src/season.js'), today = '2026-12-25', first = '2026-10-21', of = (o) => lookDay({ today, ...o });
   return [of({ day: first }), of({}), of({ asked: first, day: first, standIn: first }), of({ asked: first, day: first }), of({ asked: '2026-10-23', day: '2026-10-23', standIn: first }),
     of({ asked: '2026-12-28', day: first, standIn: first }), of({ asked: 'x', day: first, standIn: first }), of({ asked: first, day: first, standIn: first, fixed: true }), of({ day: first, fixed: true })]; }"""
+TAKES = """async () => { const { MeshLambertMaterial } = await import('three'), { addCode, addsCode } = await import('/src/litMaterials.js');
+  const a = new MeshLambertMaterial(), b = new MeshLambertMaterial(), was = addsCode(), keys = () => [a, b].map((m) => m.customProgramCacheKey().includes('|x'));
+  const code = { key: () => 'x', patch: () => {} }, out = [];
+  addCode(null); out.push(keys()); addCode(code, new Set([a])); out.push(keys()); addCode(code); out.push(keys()); addCode(was); return out.flat(); }"""
+PLAYER = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })"
 LOOKS = ("sky", "fog", "sun", "hemi", "sunColour", "hemiColour", "from")
 
 
@@ -94,6 +101,7 @@ def main():
             browser, name = gpu.launch(p)
             print(f"WebGL: {name}", flush=True)
             page = browser.new_page(viewport={"width": 1280, "height": 720})
+            page.add_init_script(PLAYER)
             page.route("https://api.open-meteo.com/**", lambda route: route.fulfill(json={"hourly": {"temperature_2m": [19] * 48}}))
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
@@ -127,7 +135,8 @@ def main():
             shown = page.evaluate(LOOK_DAY)
             print(f"the look's day: {shown}", flush=True)
             check(shown == ["2026-12-25"] * 3 + ["2026-10-21", "2026-10-23", "2026-12-28", "2026-12-25", "2026-10-21", "2026-10-21"], f"the day a ride's look follows: {shown}")
-            check(page.evaluate("() => window.ride.daylight === null"), "no trams and no day asked for: not the day's light")
+            takes = page.evaluate(TAKES)
+            check(takes == [False, False, True, False, True, True], f"the materials that take the night's code: {takes}")
             day = begin(f"{ride}&time=12:00&light=day", "day-fixed")
             noon = begin(f"{ride}&time=12:00", "noon")
             facts = noon["facts"] or {}
@@ -191,6 +200,14 @@ def main():
             print(f"the first dusk: {first}", flush=True)
             check(first["code"] and first["facts"]["ahead"]["beside"] and first["facts"]["ahead"]["programs"] > 20 and not first["lamps"], f"a page's first dusk: {first}")
             check(not errors, f"page errors: {errors[:3]}")
+            # a page driven by a program, the flag left as it is
+            test = browser.new_page(viewport={"width": 1280, "height": 720})
+            test.goto(f"{base}&from={FROM}&day=2026-12-24&trams=0&cars=0&time=22:00", timeout=300000)
+            test.wait_for_function(READY, timeout=300000)
+            st = test.evaluate(STATE)
+            print(f"a page test's evening: {st}", flush=True)
+            check(st["facts"] is None and not st["code"] and all(st[k] == day[k] for k in LOOKS), f"a page test's evening is not the day's light: {st}")
+            test.close()
             # (last: a line picked in the menu opens its own page)
             rows = page.evaluate("""() => { const L = document.getElementById('selLine'), row = document.getElementById('optLight').closest('label'), out = [[L.value, !row.hidden]];
               L.value = '17'; L.dispatchEvent(new Event('change')); out.push([L.value, !row.hidden]); return out; }""")

@@ -39,8 +39,8 @@ holds 30 to 90 lamps.
 | Bílá labuť, Na Poříčí with its stars | 4.06 | 7.32 | 139, by night 564 |
 
 That is 0.4 to 4.8 ms more, too much to put into the game as it is: it has not been tried on the N100 of the roadmap's goal.
-Step 2 below does it otherwise: the headlights need no picture drawn every frame, and the shaders are made ahead of dusk, a
-few a frame, where the trial changed every material at once.
+Step 2 below does it otherwise: the headlights need no picture drawn every frame, and the shaders are made ahead of dusk, one
+after another, and one material a frame takes its own, where the trial changed every material at once.
 
 ## Real light by the clock and the weather
 
@@ -100,8 +100,8 @@ that keeps its weather when a source is away. The first two points above need no
    changes, and seeded runs must come out the same to the last figure. First, because every later step would touch it.
 2. **The clock's light**: the sun's formula and a table of colours by its height (`src/sun.js`), the menu's "Light: by the
    clock, day, night", the lamps, windows and Christmas figures from civil dusk to civil dawn (`src/daylight.js`); our
-   headlights show on the road from the sun 2 degrees under the horizon, half an hour before the lamps. Checks, seeded runs
-   and the performance test keep the day's light. Built with it, from step 3: every lit material takes the street's light
+   headlights show on the road from the sun 2 degrees under the horizon, half an hour before the lamps. Seeded runs, page
+   tests and the performance test keep the day's light. Built with it, from step 3: every lit material takes the street's light
    where its program is made (`src/litMaterials.js`), in place of the trial's search of the scene; and the headlights are a
    formula in that code, not a picture drawn with every frame.
 3. **The lamps by day too**: their models on by default, once the published tiles name their types. Until then a lamp
