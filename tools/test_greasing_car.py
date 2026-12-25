@@ -177,7 +177,7 @@ def main():
                     check(on["stands"] == 0, f"it stands {on['stands']} times on its way where the sheet has it pass")
                     kinds = [m[0] for m in on["moves"]]
                     check(kinds[0] == "out" and kinds[-1] == "in" and kinds.count("trip") == 9, f"its day: {kinds}")
-                    check(set(on["bytes"]) == {"src/greasingCar.js", "src/greasingCarModel.js", "src/greasingRun.json", "src/christmasTram.js"}, f"fetched in the season: {on['bytes']}")
+                    check(set(on["bytes"]) == {"src/greasingCar.js", "src/greasingCarModel.js", "src/greasingWrap.js", "src/greasingRun.json", "src/christmasTram.js"}, f"fetched in the season: {on['bytes']}")
                     n = on["near"]
                     check(n, f"5572 is not within reach of ({AT[0]}, {AT[1]}) at {TIME} + {FOR} s: {on['text']}")
                     if n:

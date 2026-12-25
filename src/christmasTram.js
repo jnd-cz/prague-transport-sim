@@ -25,7 +25,7 @@ import { rng } from './random.js';
 
 const BULB = 0.024;                    // m, a bulb's radius
 const PROUD = 0.025;                   // m a bulb sits off the body
-const LOOSE = { band: [0.075, 0.036], string: [0.034, 0.016] }; // m at most a bulb hangs off its place: in the roof's band, on a string
+const LOOSE = { band: [0.075, 0.036], front: [0.06, 0.03], string: [0.034, 0.016] }; // m at most a bulb hangs off its place: in the roof's band, across the front panel, on a string
 // the glow (`halo`): round each bulb and, one in WIDE.every, a wide weak one for what they light together; how strong by day
 // and in the dark, and the sky light (src/weather.js SKY's hemi) between which it comes up
 const HALO = { size: 0.26, power: 0.42 }, WIDE = { every: 3, size: 0.9, power: 0.03 }, DAY = 0.16, DARK = [0.4, 1.0];
@@ -122,7 +122,7 @@ export function strings(style) {
 // The strings as hands hang them: each place moved a little along and across its string, the same on every load
 export function loose(looks, seed) {
   const r = rng(seed), off = (m) => (r() * 2 - 1) * m;
-  return looks.map(([from, y, a, c]) => { const [u, v] = y > 2.6 ? LOOSE.band : LOOSE.string; return [from, y + off(v), a + off(u), c]; });
+  return looks.map(([from, y, a, c]) => { const [u, v] = y > 2.6 ? LOOSE.band : from === 'F' && y > 0.9 && y < 1.6 && Math.abs(a) < 0.96 ? LOOSE.front : LOOSE.string; return [from, y + off(v), a + off(u), c]; });
 }
 
 const laid = new Map(); // style -> { at: Float32Array (x, y, z in a car's frame), col: Float32Array }: every T3 body is alike
