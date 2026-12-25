@@ -4,6 +4,7 @@ import contextlib
 import io
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -86,6 +87,20 @@ class Plan(unittest.TestCase):
             self.assertIsNone(test_all.turn("timings", whole=False, batch=batches["timings"], pattern="perf").share)
             self.assertIsNone(test_all.turn("functional", whole=True).share)
         self.assertEqual({r[0] for _, b in test_all.groups(rows, "smoke") for r in b}, set(test_all.SMOKE))
+
+    def test_smoke_drives_the_city_among_cars_and_without_any_line_file(self):
+        # (#1512: the city's page among cars and walkers; a checkout without data/lineN.json drives the city all the same)
+        self.assertIn("test_city_ride_traffic.py", test_all.SMOKE)
+        self.assertEqual([f for f in test_all.SMOKE_NEEDS if re.search(r"line\d", f)], [])
+        rows = [(t, "browser", []) for t in sorted(test_all.SMOKE)]
+        with tempfile.TemporaryDirectory() as root, mock.patch.object(test_all, "ROOT", root):
+            (_, smoke), (_, whole) = test_all.without_lines([("smoke", rows), ("functional", rows)])[0]
+            self.assertEqual([r[0] for r in smoke], ["test_city_ride_traffic.py", "test_free_ride.py"])
+            self.assertEqual(whole, rows, "only the smoke run leaves it out")
+            self.assertEqual(test_all.without_lines([("smoke", rows)])[1], [("test_frame_rate.py", "needs data/line37.json")])
+            os.makedirs(os.path.join(root, "data"))
+            Path(root, "data", "line37.json").touch()
+            self.assertEqual(test_all.without_lines([("smoke", rows)]), ([("smoke", rows)], []))
 
 
 class Turns(unittest.TestCase):

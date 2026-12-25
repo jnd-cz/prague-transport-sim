@@ -153,6 +153,9 @@ night), most on 17 Dec: 1,465,587; 368,154,000 a year. Against 2016's 1,074,383 
   Vysočany and feeder 96d, about 20 passes a direction and day, 16–18 h. Signal off: mean delay 11 s (44.1 km/h)
   towards the centre, 14 s (35.5 km/h) outwards. Signal on, without priority: 21 s (28.7 km/h) and 25 s; trams had
   to stop at red in 30 % and 23 % of passes; outwards 38 % of passes were hindered by cars.
+- **Dwell times at one stop were in our own store** (found 2026-12-24, #1531): the survey of 2016 has a sample table to the second, p. 162.
+  I. P. Pavlova towards Štěpánská, 16–17 h, 43 trams: 46 to 155 s standing, the middle 79 s, any wait for the signal included
+  ([signals-tsk-practice.md](signals-tsk-practice.md)). For the rest of the network:
 - **Dwell times: nothing measured for Prague's trams was found** (searches in Czech and English, ČVUT's DSpace
   search). ČVUT theses found are on buses (L. Hrdina 2015, K. Pecinová 2020, E. Vaganov 2023, http://hdl.handle.net/10467/107443)
   or are designs without numbers in their abstracts (M. Kujal 2023, 10467/111402; A. Studený 2026, *Preference
@@ -301,7 +304,7 @@ Already stored and used above: D 1/2, the quality standards (SOURCES.md rows), t
 
 ## What could not be found or verified
 
-1. **Dwell times**: no measurement of Prague tram stop times, door-open times or a planning norm for them; the
+1. **Dwell times**: but for the one stop above, no measurement of Prague tram stop times, door-open times or a planning norm for them; the
    timetable has none (whole minutes, arrival = departure).
 2. **Real run times and delays as data**: no open archive. Golemio gives the present only, with a key. Its terms on
    storing and republishing were not found in the public documentation; the key page is an application that shows

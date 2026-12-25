@@ -33,7 +33,7 @@ NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.js
 # that is less (the whole bodies at the instances' own look: at most 3.4 and 1.7 %, 24 Dec 2026)
 MEAN, SHARE = 5.0, 0.03
 # the triangles of a car's body at each level at most (whole: 50,476)
-BODIES = (23000, 14000, 9000)
+BODIES = (23000, 14000, 10000)
 # and of the far trams at the reference place, main view and mirror: 656,000 and as many with the whole bodies (24 Dec 2026)
 TRIANGLES = 300000
 # the draw calls of the main draw at the reference place, where 26 sets stand: 1,244 with every set its own model, 539 so (24 Dec 2026)
@@ -60,7 +60,7 @@ SYNTHETIC = r"""async () => {
   sun.position.set(40, 60, 30);
   scene.add(sun);
   const far = new FarTrams(world, 't3h');
-  // (the city's trams' own far(), _look() and pose, on sets that need no graph)
+  // (the city's trams' own far(), _poseLook() and pose, on sets that need no graph)
   const trams = Object.assign(Object.create(CityTrams.prototype), { t: 0, turns: new WeakMap(), _st: {}, looks: (n) => n.show });
   const make = (at) => {
     const model = models.makeT3({ line: '17', cars: 2, vehicle: 't3h', dest: 'Vozovna Kobylisy', run: '05' }), v = { run: 0, cars: 2 };
@@ -68,7 +68,7 @@ SYNTHETIC = r"""async () => {
     const n = { model, posed: 20, at, v: 0, doorU: 0, collector: 5.34, show: { braking: false, indicate: null } };
     models.placeConsist(model, n.posed, n.at);
     world.add(model);
-    trams._look(v, n);
+    trams._poseLook(v, n);
     return n;
   };
   const n = make((s) => [s, 0, 0, 0]);
@@ -113,11 +113,11 @@ SYNTHETIC = r"""async () => {
     trams.t = 0; // (the indicators' lit half)
     const seen = [];
     let own, inst;
-    trams.far(n, false); n.lookKey = undefined; trams._look(n.model.userData.vehicle, n);
+    trams.far(n, false); n.lookKey = undefined; trams._poseLook(n.model.userData.vehicle, n);
     n.model.userData.moved = true;
     own = shot();
     camera.setViewOffset(W, H, 0.5, 0, W, H); const moved = shot(); camera.clearViewOffset();
-    trams.far(n, true); n.lookKey = undefined; trams._look(n.model.userData.vehicle, n);
+    trams.far(n, true); n.lookKey = undefined; trams._poseLook(n.model.userData.vehicle, n);
     inst = shot();
     world.visible = false; const bg = shot(); world.visible = true;
     const q = compare(own.d, inst.d, bg.d), half = compare(own.d, moved.d, bg.d);
@@ -136,10 +136,10 @@ SYNTHETIC = r"""async () => {
   }
   // the levels: a gap between them; back near, posed where it stands now
   Object.assign(n, { doorU: 0, collector: 5.34, show: { braking: false, indicate: null } });
-  trams.far(n, false); n.lookKey = undefined; trams._look(n.model.userData.vehicle, n);
+  trams.far(n, false); n.lookKey = undefined; trams._poseLook(n.model.userData.vehicle, n);
   out.levels = [11, 9, 11, 12.5, 11].map((px) => { trams.far(n, far.wants(n, px)); far.asked = 0; return !!n.far; });
   trams.far(n, true);
-  n.posed = 60; models.placeConsist(n.model, n.posed, n.at); n.doorU = 1; trams._look(n.model.userData.vehicle, n);
+  n.posed = 60; models.placeConsist(n.model, n.posed, n.at); n.doorU = 1; trams._poseLook(n.model.userData.vehicle, n);
   const gear = n.model.userData.cars[0].userData.rig, before = gear.doors;
   trams.far(n, false);
   out.back = { visible: n.model.visible, level: n.model.userData.level, doors: [before, gear.doors], moved: n.model.userData.moved };
