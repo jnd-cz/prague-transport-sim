@@ -2483,10 +2483,11 @@ Grades and vertical curves of streets with a tram in the carriageway follow ČSN
   - a belt raised at most 7 cm counts as unraised;
   - the separating kerb (tvarovka) stands at most 9 cm over the carriageway, its inner edge 1.50 m from the
     track's axis (1.30 m in reconstructions);
-  - a raised kerb stands 1.75 m from the axis (ČSN 28 0318);
+  - the clearance edge, and so a raised kerb, is 1.75 m from the axis (ČSN 28 0318); a platform's, an island's or a stop
+    cape's kerb 1.30 m (table 4, p. 24), in Prague 1.35 m (IPR);
   - the belt is 7.00 m wide (6.00 m in reconstructions, 5.70 m where tight; 8.00 m with a mast between the
     tracks); the track centres move to 3.50 m apart with buses on the belt, 4.00 m with a mast between them
-    (the base distance is drawn in the figures only).
+    (the base distance is drawn in the figures only: 3.00 m, p. 33–34).
 - **Kerbs** (Z1): a lowered kerb is under 80 mm; at driveways 2–5 cm (7 cm where justified).
 - **Prague's sidewalks in IPR** (`street_profile.py --sidewalks`, 2026-11-15, the five lines' level-0 sidewalks,
   every 2 m along their kerbs):

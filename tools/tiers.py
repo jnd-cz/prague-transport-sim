@@ -13,6 +13,7 @@ to a row): its row is chosen by hand, then added here.
 """
 import ast
 import fnmatch
+import functools
 import json
 import os
 import re
@@ -30,6 +31,18 @@ SEEDED = "u3,redruns,stops,traffic,lint,giveway"  # (stops rides on the u3 drive
 STATIC = "lint,surfaces,canted,crossing,spacing,heights"
 DRAWN = "lint,surfaces,crossing,canted"
 
+# The city's routes are a matrix of their own beside the lines' (headless.py `--lines city`, #1308). Which of the two a
+# script of the game belongs to is read from the pages' imports (page_modules(), #1512), not listed here: the city's page
+# starts in src/cityMain.js, a line's in src/main.js.
+CITY_PAGE, LINE_PAGE = "src/cityMain.js", "src/main.js"
+# What the city's drive steps: src/cityDrive.js, the bench that drives it, and what they import, but the scripts a row
+# below has as drawn only (DRAWN_ROWS) and these, which show the ride or pick it. A new import of theirs is a step's until
+# it is put here or in such a row.
+CITY_RIDE = ("src/cityDrive.js", "tools/bench/city_run.js")
+CITY_SHOWN = ("src/cityLamps.js", "src/cityTrackSigns.js", "src/cityOverlay.js", "src/cityMenu.js", "src/freeMenu.js",
+              "src/runMenu.js", "src/runCrowd.js", "src/runEnd.js", "src/skipWait.js", "src/railStrip.js", "src/tileOverhead.js")
+DRAWN_ROWS = {"drawing", "drawn geometry", "loading"}
+
 # (kind, the paths that make a change that kind (fnmatch), what it runs, what it leaves out). Order: as AGENTS.md's
 # table. A path may be of several kinds; "tool" takes the tools of no other kind.
 KINDS = [
@@ -39,7 +52,7 @@ KINDS = [
                 "src/trackHeightProfile.js", "src/cardChart.js", "src/cityMain.js", "src/cityDrive.js", "src/cityTraffic.js", "tools/test_city_ride_traffic.py", "tools/test_city_watch.py", "tools/bench/city_run.js", "src/cityLamps.js", "tools/test_city_lamps.py", "src/cityOverlay.js", "src/rideGame.js", "src/runEnd.js", "tools/test_run_end.py", "tools/test_city_continue.py", "tools/test_off_route.py", "src/skipWait.js", "tools/test_skip_wait.py", "tools/test_city_rules.py", "tools/test_run_passengers.py", "src/stopCrowd.js", "src/crowdWalk.js", "tools/test_run_crowd.py", "src/runCrowd.js", "tools/test_run_walkers.py", "tools/test_street_stop.py", "src/stopAccess.js", "tools/test_city_inspect.py", "tools/test_city_frame_rate.py", "tools/test_city_termini.py", "tools/test_city_give_way.py", "tools/test_city_rest_clear.py", "tools/test_city_queue.py", "tools/test_city_fleet.py", "tools/test_run_turns.py", "tools/test_run_depot.py", "tools/test_run_passes.py", "tools/test_run_termini.py", "src/placementAlong.js", "src/rideLists.js", "src/tileObjects.js", "src/tileNetwork.js", "src/tileOverhead.js", "tools/tile_zebras.py", "tools/tile_platforms.py", "tools/test_tile_zebras.py", "tools/tile_tunnels.py", "tools/test_tile_tunnels.py", "tools/tile_decks.py", "tools/test_tile_decks.py", "src/cityRails.js", "src/railStrip.js", "src/rideLists.js", "tools/tile_tracks.py", "tools/test_tile_tracks.py", "tools/edge_drive.py", "tools/test_edge_drive.py", "tools/tile_trees.py", "tools/test_tile_trees.py", "tools/tile_features.py", "tools/test_tile_features.py", "src/freeRide.js", "tools/test_free_ride.py", "tools/test_ride_speed.py", "src/freeMenu.js", "src/ridePlan.js", "src/rideGuide.js", "tools/test_free_menu.py", "src/cityMenu.js", "tools/test_city_menu.py", "src/cityRuns.js", "src/cityTrams.js", "tools/loop_rests.py", "tools/test_loop_rests.py", "src/pano.js", "pano.html", "reviews.html", "reports/review/*", "tools/test_review.py", "tools/test_review_view.py", "tools/test_review_city.py",
                 "src/overview.js", "overview.html", "tools/test_overview_page.py"),  # (the overview counts like reviews.html, #826)
      "tools/test_review.py, tools/test_review_view.py, tools/test_review_city.py and tools/test_overview_page.py (phone and desktop sizes); "
-     "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py", "headless"),
+     "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py", "the lines' headless runs"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js", "src/timetablePack.js",
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/runs_answer_key.py", "tools/test_runs_answer_key.py",  # (a day's own feed as the key, #1299)
@@ -52,7 +65,7 @@ KINDS = [
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_runs_answer_key.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
      "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
-     "driven on the city's page); the day's routes by shape: tools/test_day_routes.py and the page's matcher against tools/graph_routes.py: tools/test_route_match.py; the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "headless"),
+     "driven on the city's page); the day's routes by shape: tools/test_day_routes.py and the page's matcher against tools/graph_routes.py: tools/test_route_match.py; the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "the lines' headless runs"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -70,7 +83,7 @@ KINDS = [
     ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/settle.js", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
-                 "src/benches.js", "src/shelters.js",
+                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
                  "src/perf.js", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
@@ -108,6 +121,10 @@ KINDS = [
     # a "tool"; #891)
     ("static check", (), "the checks that load it on every line, --compare; every move needs a reason",
      "seeded checks, the rebuild"),
+    # (the city's page, by its imports: city_steps(), city_benches(); #1512)
+    ("city drive", (), "the checks the city's page has of the seeded ones, on its five routes, seeds 1-5, --compare",
+     "the lines' matrix, unless the change is simulation too"),
+    ("city static check", (), "the checks that load it on the city's routes, --compare; every move needs a reason", "seeded checks"),
     ("tool", ("tools/*",), "the changed tools' tests (tools/test_<tool>.py); the whole suite before the PR is ready", ""),
 ]
 TRAM = ("src/tram.js", "src/tr37.js", "src/electric.js", "src/autopilot.js", "src/consist.js", "tools/autopilot.js")
@@ -128,20 +145,53 @@ def world_tools(root=ROOT):
     return board.build_tools(os.path.join(root, "tools"))
 
 
-def js_imports(path, root=ROOT):
-    """The tools/ files a page script imports (`from '…'`, `import('…')`), its comment lines left out."""
+def js_imports(path, root=ROOT, under=("tools/",)):
+    """The files under tools/ (or `under`) a page script imports (`from '…'`, `import '…'`, `import('…')`), or starts as a
+    worker (`new URL('…'`), its comment lines left out."""
     try:
-        text = open(os.path.join(root, path), encoding="utf-8").read()
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            text = f.read()
     except OSError:
         return set()
     text = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith(("//", "*")))
     out = set()
-    for a, b in re.findall(r"""from\s*['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]""", text):
-        rel = a or b
+    for rel in re.findall(r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\bnew URL\(\s*)['"](\.{0,2}/[\w./-]+)['"]""", text):
         p = rel[1:] if rel.startswith("/") else os.path.normpath(os.path.join(os.path.dirname(path), rel)).replace(os.sep, "/")
-        if p.startswith("tools/"):
+        if p.startswith(under):
             out.add(p)
     return out
+
+
+def modules(starts, root=ROOT, stop=lambda p: False, under=("src/", "tools/")):
+    """The scripts that load with `starts`, themselves too, through every import; `stop`: one not followed nor counted."""
+    todo, seen = list(starts), set()
+    while todo:
+        p = todo.pop()
+        if p not in seen and not stop(p):
+            seen.add(p)
+            todo += js_imports(p, root, under)
+    return seen
+
+
+@functools.lru_cache(maxsize=8)
+def page_modules(root=ROOT):
+    """(what a line's page loads, what the city's page loads). src/main.js opens both: a line's without src/cityMain.js."""
+    return modules([LINE_PAGE], root, lambda p: p == CITY_PAGE), modules([CITY_PAGE], root)
+
+
+def rows_of(path):
+    """The rows of KINDS whose paths name the file."""
+    return {k for k, pats, *_ in KINDS[:-1] if any(fnmatch.fnmatch(path, pat) for pat in pats)}
+
+
+def drawn_only(path):
+    return bool(rows := rows_of(path)) and rows <= DRAWN_ROWS
+
+
+@functools.lru_cache(maxsize=8)
+def city_steps(root=ROOT):
+    """The scripts of the game the city's drive steps (CITY_RIDE)."""
+    return {p for p in modules(CITY_RIDE, root, lambda p: p in CITY_SHOWN or drawn_only(p)) if p.startswith("src/")}
 
 
 def check_calls(root=ROOT):
@@ -154,6 +204,43 @@ def check_calls(root=ROOT):
 
 
 DRIVE = ("u3", "redruns", "stops", "traffic")  # (headless.py DRIVE: the checks its "drive" call serves)
+
+
+@functools.lru_cache(maxsize=8)
+def city_checks(root=ROOT):
+    """(the checks the city's page has, the page scripts its calls load): headless.py's CITY_CHECKS and the imports of its
+    city_call(), read as CALLS is."""
+    with open(os.path.join(root, "tools", "headless.py"), encoding="utf-8") as f:
+        text = f.read()
+    has, loads = (), ()
+    for n in ast.parse(text).body:
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "CITY_CHECKS" for t in n.targets):
+            has = ast.literal_eval(n.value)
+        elif isinstance(n, ast.FunctionDef) and n.name == "city_call":
+            loads = tuple(re.findall(r"""import\('/(tools/[^']+)'\)""", ast.get_source_segment(text, n)))
+    return has, loads
+
+
+def city_has(checks, root=ROOT):
+    """Those of the checks ("a,b") the city's page has."""
+    return ",".join(c for c in checks.split(",") if c in city_checks(root)[0])
+
+
+@functools.lru_cache(maxsize=8)
+def city_benches(root=ROOT):
+    """{a script of tools/ the city's checks load: those checks}: the line's checks that load it as well, where the city's
+    page has them; for the city's own scripts, those of what they import, else of the script that loads them."""
+    has, entries = city_checks(root)
+    lines_ = {}
+    for check, call in check_calls(root)[0].items():
+        for p in modules(re.findall(r"""import\(\s*['"]/(tools/[^'"]+)['"]""", call), root, under=("tools/",)):
+            lines_.setdefault(p, set()).update(c for c in (DRIVE if check == "drive" else (check,)) if c in has)
+    out = {}
+    for e in entries:
+        direct = {p: set().union(*(lines_.get(q, ()) for q in js_imports(p, root))) for p in modules([e], root, under=("tools/",))}
+        for p, checks in direct.items():
+            out.setdefault(p, set()).update(lines_.get(p) or checks or direct[e])
+    return out
 
 
 def bench_checks(root=ROOT):
@@ -202,6 +289,11 @@ def kinds(paths, build=None, benches=None):
                 got = ["static check"] if checks else []
                 got += [k for k, pats, *_ in KINDS[:-1] if k not in got
                         and any(fnmatch.fnmatch(u, pat) for u in sorted(used.get(p, ())) for pat in pats)]
+        # (the city's page beside or instead of a line's, #1512. A tool of the simulation row writes what both pages read.)
+        if p in city_steps() or ("simulation" in got and re.fullmatch(r"tools/(?!test_)\w+\.py", p)):
+            got.append("city drive")
+        elif p.startswith("tools/") and p.endswith(".js") and (checks := city_benches().get(p)):
+            got.append("city static check" if checks <= check_calls()[1] else "city drive")
         if not got and p.startswith("tools/"):
             got = ["tool"]
         for k in got or ["unplaced"]:
@@ -211,8 +303,8 @@ def kinds(paths, build=None, benches=None):
     return {k: out[k] for k in [k for k, *_ in KINDS] + ["unplaced"] if k in out}
 
 
-def rebuilt_lines(base, root=ROOT):
-    """The lines whose files the branch's manifest changed against base's ([]: none rebuilt)."""
+def rebuilt_files(base, root=ROOT):
+    """The built files the branch's manifest changed against base's."""
     def files(text):
         try:
             return json.loads(text)["files"]
@@ -223,8 +315,22 @@ def rebuilt_lines(base, root=ROOT):
         now = files(open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8").read())
     except OSError:
         now = {}
-    moved = {f for f in set(was) | set(now) if was.get(f) != now.get(f)}
+    return {f for f in set(was) | set(now) if was.get(f) != now.get(f)}
+
+
+def rebuilt_lines(base, root=ROOT, moved=None):
+    """The lines among the files a rebuild changed ([]: none rebuilt)."""
+    moved = rebuilt_files(base, root) if moved is None else moved
     return sorted({m[1] for f in moved if (m := re.match(r"line(\d+)\.", f))}, key=int)
+
+
+def rebuilt_city(moved):
+    """Whether a rebuild changed what the city's page loads: a file of the whole city, or a tile's."""
+    return any(re.match(r"city\.|tiles", f) for f in moved)
+
+
+def headless(where, checks, more):
+    return f"python -P -E tools/headless.py --lines {where} --checks {checks} {more}"
 
 
 def tests_of(paths, root=ROOT):
@@ -257,12 +363,18 @@ def commands(found, base="origin/main", root=ROOT, ground=None, selected=None):
     if "ground rule" in found:
         out += ground_commands(found["ground rule"], base, root, ground)
     if "world" in found:
-        ls = ",".join(rebuilt_lines(base, root)) or every
-        if not rebuilt_lines(base, root):
+        moved = rebuilt_files(base, root)
+        built, city = rebuilt_lines(base, root, moved), rebuilt_city(moved)
+        ls = ",".join(built) or every
+        if not built and not city:
             out.append(f"python -P -E tools/rebuild.py {ls.replace(',', ' ')} --parallel  # (no line rebuilt yet)")
-        out.append(f"python -P -E tools/headless.py --lines {ls} --checks {STATIC} --compare")
-        out.append(f"python -P -E tools/headless.py --lines {ls} --checks u3 --seeds 1")
-        out.append("python -I tools/datadiff.py <line>  # per line, or tools/track_moves.py")
+        if built or not city:
+            out.append(headless(ls, STATIC, "--compare"))
+            out.append(headless(ls, "u3", "--seeds 1"))
+            out.append("python -I tools/datadiff.py <line>  # per line, or tools/track_moves.py")
+        if city or not built:
+            out.append(headless("city", city_has(STATIC + ",giveway"), "--compare"))
+            out.append(headless("city", "u3", "--seeds 1"))
     elif "track heights" in found:
         out.append(f"python -P -E tools/headless.py --lines {every} --checks heights --compare")
     if "drawn geometry" in found:
@@ -272,12 +384,24 @@ def commands(found, base="origin/main", root=ROOT, ground=None, selected=None):
         checks = sorted({c for p in found["static check"] for c in loads.get(p, ())})
         out.append(f"python -P -E tools/headless.py --lines {every} --checks {','.join(checks)} --compare")
     if "loading" in found:
-        out.append(f"python -P -E tools/headless.py --lines {every} --checks u3 --seeds 1 --player --gpu")
+        loads_line, loads_city = page_modules()
+        if any(p in loads_line or not p.startswith("src/") for p in found["loading"]):
+            out.append(headless(every, "u3", "--seeds 1 --player --gpu"))
+        if any(p in loads_city for p in found["loading"]):  # (the city's page loads one way: no --player)
+            out.append(headless("city", "u3", "--seeds 1 --gpu"))
     if "simulation" in found:
-        out.append(f"python -P -E tools/headless.py --lines {every} --checks {SEEDED} --seeds 1-5 --compare")
+        out.append(headless(every, SEEDED, "--seeds 1-5 --compare"))
         if any(p in TRAM for p in found["simulation"]):
             out += [f"python -I tools/test_all.py -k {t} --browser" for t in ("test_traction", "test_electric", "test_drives")
                     if selected is None or t + ".py" not in selected]
+    if "city drive" in found:
+        out.append(headless("city", city_has(SEEDED), "--seeds 1-5 --compare") + "  # by day one route: --lines city17")
+    if "city static check" in found:
+        checks = set().union(*(city_benches().get(p, ()) for p in found["city static check"]))
+        if "city drive" in found:
+            checks -= set(SEEDED.split(","))
+        if checks:
+            out.append(headless("city", ",".join(sorted(checks)), "--compare"))
     if "drawing" in found:
         out.append("python -P -E tools/shot.py ... --ref origin/main  # main vs branch; python -P -E tools/frametime.py")
     if selected is None and ("tool" in found or "world" in found or "ground rule" in found):
