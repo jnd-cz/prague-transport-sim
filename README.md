@@ -252,11 +252,14 @@ tmavé sklo je hra.
   nestíhá (pod 30 snímků za sekundu a simulace bere přes čtvrtinu času), hra po 20 sekundách přejde na slabý, oznámí
   to a na tomto zařízení už slabým začíná. Nabídka ukazuje, co automaticky právě znamená; vlastní volba platí vždy.
   Zpět na střední vrátí Obnovit výchozí nastavení (Data) nebo test výkonu, který počítač zvládne.
-- Překážky (Hra v nabídce: vypnuto, normálně nebo hodně): zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte
-  a řidič se vrátí dřív) a přecházející chodci (po zazvonění přidají do kroku). Na lince i ve městě stejně často a za
-  stejné body: sražené auto 300, chodec 500; při volné jízdě městem jen hlášení. Ve městě stojí auto tam, kde se po
-  kolejích nebo těsně vedle nich jezdí, a chodec vychází z chodníku; kde takový pruh není, vkročí do kolejí místo auta
-  chodec. Ostatní auta a tramvaje před nimi také zastaví.
+- Překážky (Hra v nabídce: vypnuto, normálně nebo hodně): zaparkovaná auta zasahující do průjezdného průřezu a chodci
+  vstupující do kolejí. Sražené auto stojí 300 bodů, chodec 500; při volné jízdě městem jen hlášení. Zazvoňte: chodec
+  přidá do kroku a řidič, který zvonek slyší, se vrátí dřív.
+  - Ve městě jich je zhruba polovina proti lince. Auto stojí jen tam, kde se po kolejích nebo těsně vedle nich jezdí, a
+    vždy tak, abyste ho z povolené rychlosti stihli vidět a zastavit; za zatáčkou ne. Řidič slyší zvonek na 80 m a do
+    10 sekund odjede, bez zvonění se vrátí za 15 až 35 sekund. Pak jede dál jako ostatní auta.
+  - Chodec ve městě vychází z chodníku dál než 50 m od vyznačeného přechodu, nebo jde na přechodu na červenou. Ostatní
+    auta a tramvaje před překážkami také zastaví.
 
 ### Město
 

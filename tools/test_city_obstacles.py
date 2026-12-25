@@ -5,14 +5,16 @@ data/city.routes.json and data/tram.gtfs.zip).
 
 One morning run of line 17 with Obstacles on. Each kind is put on the run ahead where it can stand, and met:
 - a parked car stands on a car lane, on the rails or right beside them, drawn. The autopilot stops behind it; without the bell
-  its driver comes back 10 to 24 s after the tram stands, with the bell 4 s after hearing it, and drives off as one of the
-  traffic's cars; the tram goes on without a collision;
+  its driver comes back 15 to 35 s after the tram stands, with the bell 5 to 10 s after hearing it (within 80 m, the tram
+  still coming or not), and drives off as one of the traffic's cars; the tram goes on without a collision;
 - a walker comes off a footway beside the track as the tram comes, crosses ahead of it, hurrying at the bell, and goes on as
-  one of the traffic's walkers; one at a pedestrian crossing (a jaywalker) starts from the footway at the crossing;
+  one of the traffic's walkers; one crossing on red starts from the footway at a crossing with a walkers' light, and not while it is green for them;
 - one held back by the traffic, at the track's edge with the tram there before they would be across, waits until it has passed;
 - one driven into costs the line game's points (300 a car, 500 a person) and holds the tram 10 s.
-How many: over SEEDS seeds of the run's gaps between stops and its crossings, as many as the line game's rule has there on
-one stream of its own, a gap without a car lane having a person instead of a car. The same seed has the same ones.
+How many: over SEEDS seeds of the run's gaps between stops and its crossings with a walkers' light, as many as the line game's
+rule has there at the city's rates on one stream of its own, a gap without a car lane in sight having a person instead of a
+car. Every car is in sight from as far as a tram at the speed allowed there needs to stop, every person between two stops 50 m
+or more from a marked crossing. The same seed has the same ones. An address's `&obst=` changes the rules.
 The ride puts its own on the way ahead (NEAR to PLACE m), those drawn for its gaps. A car standing long behind a parked one has
 its driver back too, and is listed as waiting for it. What goes on into the traffic draws nothing from the traffic's stream.
 The traffic check's watcher (tools/bench/city_run.js) sees them.
@@ -58,7 +60,11 @@ OPEN = """async ([route, seed]) => {
       A.step(dt);
       if (i % every === 0) await frame();
     }
-    return done() ? secs : null;
+    if (done()) return secs;
+    const g = A.game, s = A.ride.s; // (what the tram stands for, where it does not get on)
+    console.warn('not got there', JSON.stringify({ secs, s, v: A.tram.v, notch: A.tram.notch, pilot: !!A.pilot, hold: g.hold ?? null, derailed: g.derailed, ended: g.ended ?? null, next: g.stops[g.nextStop]?.target - s, signals: g.signals.filter((x) => (x.s ?? x) > s - 5 && (x.s ?? x) < s + 80).length,
+      cars: g.carsOnTrack.filter((c) => c.s > s - 5 && c.s < s + 80).map((c) => c.s - s), obstacles: g.obstacles.map((o) => [o.type, o.state, o.s - s]) }));
+    return null;
   };
   return { ...o, on: !!A.obstacles, traffic: !!A.traffic, stops: A.game.stops.length, things: A.traffic?.traffic.things ?? null, list: A.game.obstacles.length };
 }"""
@@ -67,10 +73,11 @@ OPEN = """async ([route, seed]) => {
 OWN = """async ([dt]) => {
   const A = window.ride, G = A.game, H = A.obstacles, enter = H._enter, put = [];
   const first = { ...H.counts };
-  H._enter = function (ob) { put.push({ type: ob.type, d: ob.s - A.ride.s, drawn: ob.gap.drawn && this.gaps.includes(ob.gap), fresh: A.ride.s - this.start < 5, moved: ob.moved }); return enter.call(this, ob); };
+  H._enter = function (ob) { put.push({ type: ob.type, d: ob.s - A.ride.s, drawn: ob.gap.drawn && this.gaps.includes(ob.gap), fresh: A.ride.s - this.start < 5, moved: ob.moved, kind: ob.kind,
+    marked: ob.type === 'pedestrian' && ob.kind !== 'on red' && this._marked(ob.near.x, ob.near.y), red: ob.kind === 'on red' && !!ob.group }); return enter.call(this, ob); };
   A.pilot = window._pilot();
   try {
-    const t = await window._go(dt, 1500, () => put.length >= 3 && put.some((x) => x.type === 'parked'));
+    const t = await window._go(dt, 2400, () => put.length >= 3 && put.some((x) => x.type === 'parked'));
     return { t, first, put, inWorld: G.obstacles.length, counts: H.counts, log: H.log.length };
   } finally { H._enter = enter; }
 }"""
@@ -80,11 +87,13 @@ RATES = """async (seeds) => {
   const A = window.ride, G = A.game, H = A.obstacles, T = A.traffic.traffic, things = T.things;
   const R = await import('/src/obstacles.js'), { CityObstacles } = await import('/src/cityObstacles.js'), { rng } = await import('/src/random.js');
   const near = (s) => R.clearOf(s, G.switches, G.signals), rate = R.obstacleRate('many');
-  const N = { gaps: 0, between: 0, crossings: 0, jaywalkers: 0, noLane: 0, cars: 0, people: 0 }, line = { between: 0, cars: 0, jaywalkers: 0 };
+  const U = H.rules, N = { gaps: 0, between: 0, lights: 0, onRed: 0, noLane: 0, hidden: 0, cars: 0, people: 0 }, line = { between: 0, cars: 0, onRed: 0 };
+  let short = 0, least = Infinity; // (cars in sight from less than a tram at the speed allowed needs)
   let same = true, early = null; // (early: the seed with a parked car first, for the ride's own)
   const all = (seed) => {
-    const fake = { obstacles: [], stops: G.stops, switches: G.switches, signals: G.signals, data: G.data, made: G.made };
-    const O = new CityObstacles({ game: fake, ride: A.ride, graph: A.ride.graph, rate, seed, traffic: T });
+    const fake = { obstacles: [], stops: G.stops, switches: G.switches, signals: G.signals, data: G.data, made: G.made, lists: G.lists, junctions: G.junctions };
+    const O = new CityObstacles({ game: fake, ride: A.ride, graph: A.ride.graph, rate, seed, traffic: T, rules: U });
+    O.lit = H.lit;
     O._route(A.ride.s);
     for (const g of O.gaps) O._draw(g);
     return O;
@@ -92,20 +101,26 @@ RATES = """async (seeds) => {
   try {
     for (let k = 1; k <= seeds; k++) {
       const O = all(k), rand = rng(k);
-      for (const f of ['gaps', 'between', 'crossings', 'jaywalkers', 'noLane']) N[f] += O.counts[f];
+      for (const f of ['gaps', 'between', 'lights', 'onRed', 'noLane', 'hidden']) N[f] += O.counts[f];
       const car = O.waiting.find((x) => x.type === 'parked');
       if (car && (!early || car.s < early.s)) early = { seed: k, s: car.s };
-      for (const ob of O.waiting) N[ob.type === 'parked' ? 'cars' : 'people']++;
+      for (const ob of O.waiting) {
+        N[ob.type === 'parked' ? 'cars' : 'people']++;
+        if (ob.type !== 'parked') continue;
+        const v = Math.max(...Array.from({ length: 16 }, (_, i) => G.lists.limitAt(Math.max(0, ob.s - 10 * i)))) / 3.6, seen = O.seenFrom(ob.s, ob.lat);
+        least = Math.min(least, seen);
+        if (seen < 2 * v + v * v / 2 + 7.9) short++;
+      }
       const key = (o) => JSON.stringify(o.waiting.map((x) => [x.type, x.model, x.s, x.lat]));
       if (k <= 3) same &&= key(all(k)) === key(O);
       for (const g of O.gaps) {
-        const ob = R.betweenStops(rand, rate, g.a + 40, g.b - 60, near, 0);
+        const ob = R.betweenStops(rand, rate * U.rate, g.a + 40, g.b - 60, near, 0);
         if (ob) { line.between++; if (ob.type === 'parked') line.cars++; }
       }
-      for (const g of O.gaps) for (const s of G.data.crossings) if (s >= g.a && s < g.b && R.atCrossing(rand, rate, s, T._trackLevel(A.ride.route, s) > 0)) line.jaywalkers++;
+      for (const g of O.gaps) for (const w of O._litOver(g.a, g.b)) if (R.atCrossing(rand, rate * U.rate, w.s, T._trackLevel(A.ride.route, w.s) !== 0, U.light)) line.onRed++;
     }
   } finally { T.things = things; }
-  return { N, line, same, rate, early };
+  return { N, line, same, rate, early, short, least, share: U.rate };
 }"""
 
 
@@ -127,8 +142,8 @@ const putNow = (type, min, opts) => {
   G.obstacles.length = 0;
   H.waiting.length = 0; H._draw = (g) => { g.drawn = true; }; // (none but those put, on the route made again too: the ride's own were met before)
   const C = (window._clearOf), free = (s) => !C(s, G.switches, G.signals) && !G.stops.some((q) => s > q.target - 70 && s < q.target + 50);
-  const places = opts.crossing ? G.data.crossings.filter((s) => s > A.ride.s + min && s < A.ride.s + 900)
-    : Array.from({ length: 170 }, (_, i) => A.ride.s + min + 5 * i).filter(free);
+  const lit = opts.red ? H._litOver(A.ride.s + min, A.ride.s + 900) : [];
+  const places = opts.red ? lit.map((w) => w.s) : Array.from({ length: 170 }, (_, i) => A.ride.s + min + 5 * i).filter(free);
   for (const s of places) {
     if (type === 'parked' ? !(H._laneAt(s)?.s > (opts.room || 0)) : !H._footway(s, -1) || (opts.far && !H._footway(s, 1))) continue;
     if (opts.straight) { const p = { ...H.way.at(s - 40, {}) }, q = H.way.at(s + 30, {}); if (p.hx * q.hx + p.hy * q.hy < 0.995) continue; }
@@ -137,7 +152,7 @@ const putNow = (type, min, opts) => {
       const T = A.traffic.traffic, p = H.way.at(s - 15, {}), far = (b) => Math.hypot(b.x - p.x, b.y - p.y) > 45;
       if (!T.cars.every((c) => !c.active || !c.pose || far(c.pose)) || !(T._othersNow || []).every((o) => o.boxes.every(far))) continue;
     }
-    const ob = H.put(type, s, { kind: opts.crossing ? 'crossing' : 'put', seed: opts.seed ?? 5 });
+    const ob = H.put(type, s, { kind: opts.red ? 'on red' : 'put', group: lit.find((w) => w.s === s)?.group ?? null, seed: opts.seed ?? 5 });
     if (ob && (type === 'parked' ? ob.from === 'lane' && !(opts.room && Math.abs(ob.laneD) > 1) : ob.from === 'footway')) return ob; // (room: in its lane's middle too, a car behind it held)
     if (ob) { ob.state = 'gone'; ob.there = false; }
   }
@@ -175,26 +190,30 @@ PARKED = """async ([dt, bell]) => {
 }""" % PUT
 
 # a person crossing ahead of the tram that the autopilot drives (another place where the traffic held them back, up to `tries`)
-WALKER = """async ([dt, bell, crossing]) => {
+WALKER = """async ([dt, bell, red]) => {
   %s
   const met = async () => {
   const A = window.ride, G = A.game, H = A.obstacles, T = A.traffic.traffic;
   ({ clearOf: window._clearOf } = await import('/src/obstacles.js'));
   A.pilot = window._pilot();
-  const ob = await put('pedestrian', 160, { crossing, far: !bell && !crossing });
+  const ob = await put('pedestrian', 160, { red, far: !bell && !red });
   if (!ob) return null;
   const n0 = { ...H.counts }, hits0 = G.collisions || 0, out = { lat0: ob.lat, ahead: ob.s - A.ride.s, s: ob.s, from: ob.from, there: ob.there, far: !!ob.far,
-    atCrossing: G.data.crossings.some((s) => Math.abs(s - ob.s) < 0.01), walk: Math.hypot(ob.x - ob.near.x, ob.y - ob.near.y) };
+    group: ob.group, marked: H._marked(ob.near.x, ob.near.y), walk: Math.hypot(ob.x - ob.near.x, ob.y - ob.near.y) };
   A.traffic.gameView.obstacles.sync(G.clock);
   out.drawn = !!A.traffic.gameView.obstacles.get(ob);
   const ring = G.ringBell;
   G.ringBell = () => {};
   try {
+    // (at a light: green for them until the tram is near, they stay; then its own)
+    const green = H._green;
+    if (red) { H._green = () => true; await window._go(dt, 240, () => ob.s - A.ride.s < 60 || ob.state !== 'idle'); out.stayedOnGreen = ob.state === 'idle'; H._green = green; }
     out.waited = await window._go(dt, 240, () => ob.state !== 'idle');
+    out.aspect = red ? G.junctions.walkGroup(ob.group).aspect(ob.group) : null;
     out.d = ob.s - A.ride.s; out.dir = ob.dir; out.reach = 55 + A.tram.v * (2 + Math.max(0, ob.lead)) + 1;
     let last = ob.lat, step = 0, onTrack = false; const v0 = A.tram.v;
     out.crossed = await window._go(dt, 90, () => {
-      if (bell && !out.rung && ob.s - A.ride.s < 110) { ring.call(G); out.rung = true; } // (heard within 120 m)
+      if (bell && !out.rung && ob.s - A.ride.s < H.rules.bell - 5) { ring.call(G); out.rung = true; }
       if (A.tram.v > v0 + 0.5) out.faster = true;
       if (ob.state === 'walking') { if (!(ob.pause > 0)) step = Math.max(step, Math.abs(ob.lat - last) / dt); if (Math.abs(ob.lat) < 0.7) onTrack = true; }
       last = ob.lat;
@@ -207,8 +226,31 @@ WALKER = """async ([dt, bell, crossing]) => {
   return out;
   };
   let r = null, tries = 0;
-  do r = await met(); while (r?.late && ++tries < 5);
+  do r = await met(); while (!red && r?.late && ++tries < 5);
   return r && { ...r, tries };
+}""" % PUT
+
+# the bell: not heard past the rule's reach; within it the driver of a parked car sets out though the tram has not stood
+RING = """async ([dt]) => {
+  %s
+  const A = window.ride, G = A.game, H = A.obstacles;
+  ({ clearOf: window._clearOf } = await import('/src/obstacles.js'));
+  const ob = await put('parked', 160);
+  if (!ob) return null;
+  // (driven there by the autopilot, its own bell silent)
+  const ring = G.ringBell, out = { bell: H.rules.bell, seen: ob.noted.seen };
+  A.pilot = window._pilot();
+  G.ringBell = () => {};
+  const at = async (d) => {
+    const t = await window._go(dt, 240, () => ob.s - A.ride.s < d);
+    ring.call(G); A.step(dt);
+    return { t, d: ob.s - A.ride.s, v: A.tram.v, rung: ob.rung, state: ob.state };
+  };
+  try {
+    out.far = await at(out.bell + 10); out.near = await at(out.bell - 5); out.timer = ob.timer;
+    out.gone = await window._go(dt, 30, () => ob.state === 'gone'); out.end = ob.noted.end;
+  } finally { G.ringBell = ring; }
+  return out;
 }""" % PUT
 
 # a person held back until the tram, at 8 m/s, would be there before they are across: they stay there until it has passed, then cross
@@ -221,10 +263,11 @@ EDGE = """async ([dt, bell]) => {
   A.pilot = null;
   const n = G.collisions || 0, n0 = H.counts.edge;
   ob.late = true; ob.state = 'walking'; ob.dir = Math.sign(-ob.lat); ob.pause = 0; ob.rung = bell; ob.lat = (bell ? -2.604 : -2.8) * ob.dir; // (hurrying, a step takes them 0.1 m)
-  A.tram.s = ob.s - (bell ? 11 : 20); A.tram.v = 8; A.tram.notch = 0;
+  A.tram.s = ob.s - (bell ? 11 : 20); A.tram.v = 8;
   let least = Infinity, passed = null;
   const over = await window._go(dt, 60, () => {
     const d = ob.s - A.ride.s;
+    if (passed === null) A.tram.v = 8; // (whatever brake the case before left on)
     if (d > -A.tram.length && d < 10) least = Math.min(least, Math.abs(ob.lat));
     if (passed === null && d < -A.tram.length - 1) { passed = ob.state; A.tram.v = 0; } // (no one drives it: it would roll on into a curve)
     return ob.state === 'gone';
@@ -240,7 +283,7 @@ QUEUED = """async ([dt]) => {
   const { chainHead } = await import('/src/waits.js'), { rng } = await import('/src/random.js');
   const ob = await put('parked', 160, { room: 40 });
   if (!ob) return null;
-  A.pilot = null; A.tram.v = 0; A.tram.notch = 0;
+  A.pilot = null; A.tram.v = 0;
   A.tram.s = ob.s - 260; // (past where cars between bring the driver back for our tram)
   let draws = 0; const rand = T.rand, ids = T.nextCarId;
   T.rand = () => { draws++; return rand(); };
@@ -284,7 +327,7 @@ WATCHED = """async ([dt]) => {
   const { cityTrafficWatch } = await import('/tools/bench/city_run.js'), w = cityTrafficWatch(A);
   const ob = await put('parked', 60);
   if (!ob) return null;
-  A.pilot = null; A.tram.v = 0; A.tram.notch = 0; A.tram.s = ob.s;
+  A.pilot = null; A.tram.v = 0; A.tram.s = ob.s;
   const p = H.put('pedestrian', ob.s, { lat: -6 });
   p.state = 'walking'; p.dir = 1; p.pause = 0; p.s = ob.s; p.lat = ob.lat; p.speed = 0; H._pose(p);
   for (let i = 0; i < 9; i++) w.after({});
@@ -329,7 +372,7 @@ HIT = """async ([dt, type]) => {
   if (!ob) return null;
   A.pilot = null;
   if (type === 'pedestrian') { ob.state = 'walking'; ob.dir = 1; ob.pause = 0; ob.lat = -0.5; }
-  A.tram.s = ob.s - (ob.half ?? 0) - 3; A.tram.v = 8; A.tram.notch = 0;
+  A.tram.s = ob.s - (ob.half ?? 0) - 3; A.tram.v = 8;
   const was = { ...G.penalties }, n = G.collisions || 0;
   const t = await window._go(dt, 5, () => (G.collisions || 0) > n);
   const lost = Object.fromEntries(Object.entries(G.penalties).map(([k, v]) => [k, v - (was[k] || 0)]).filter((x) => x[1]));
@@ -355,6 +398,7 @@ def main_test(base):
         page = ctx.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: print(m.text) if m.text.startswith("not got there") else None)
 
         def opened(query, seed=1):
             page.goto(f"{base}/index.html?line=city&radio=0{query}")
@@ -372,14 +416,16 @@ def main_test(base):
         r = page.evaluate(RATES, SEEDS)
         N, L = r["N"], r["line"]
         print(json.dumps(r))
-        gaps, crossings = N["gaps"], N["crossings"]
-        check(gaps >= 20 * SEEDS and crossings >= 10 * SEEDS, f"{gaps // SEEDS} gaps between stops and {crossings // SEEDS} crossings a run")
+        gaps, lights = N["gaps"], N["lights"]
+        check(gaps >= 20 * SEEDS and lights >= 10 * SEEDS, f"{gaps // SEEDS} gaps between stops and {lights // SEEDS} crossings with a walkers' light a run")
+        check(r["share"] == 0.5, f"the city's rate is half the line game's: {r['share']}")
         # (two samples of the same rate p over n: within 4 standard deviations of each other)
-        for what, a, b, n in (("between two stops", N["between"], L["between"], gaps), ("jaywalkers at crossings", N["jaywalkers"], L["jaywalkers"], crossings),
-                              ("cars drawn", N["cars"] + N["noLane"], L["cars"], gaps)):
+        for what, a, b, n in (("between two stops", N["between"], L["between"], gaps), ("crossing on red", N["onRed"], L["onRed"], lights),
+                              ("cars drawn", N["cars"] + N["noLane"] + N["hidden"], L["cars"], gaps)):
             q = (a + b) / (2 * n)
-            check(a > 0 and abs(a - b) <= 4 * (2 * n * q * (1 - q)) ** 0.5, f"{what}: {a} over {SEEDS} seeds, the line game's rule {b} (of {n})")
-        check(N["cars"] + N["people"] == N["between"] + N["jaywalkers"], f"none lost: {N['cars']} cars, {N['people']} people, {N['noLane']} of them for a car with no lane")
+            check(a > 0 and abs(a - b) <= 4 * (2 * n * q * (1 - q)) ** 0.5, f"{what}: {a} over {SEEDS} seeds, the rule {b} (of {n})")
+        check(N["cars"] + N["people"] == N["between"] + N["onRed"], f"none lost: {N['cars']} cars, {N['people']} people, {N['noLane']} of them for a car with no lane, {N['hidden']} with none in sight")
+        check(r["short"] == 0 and N["cars"] > 0, f"every car in sight in time for the speed allowed: {r['short']} are not, the least {r['least']} m")
         check(r["same"], "the same seed has the same ones")
 
         o = opened("&obstacles=many", r["early"]["seed"])
@@ -391,6 +437,10 @@ def main_test(base):
         check(all((40 if x["fresh"] else 150) - 5 <= x["d"] - min(0, x["moved"]) and x["d"] - max(0, x["moved"]) <= (220 if x["type"] == "parked" else 350) for x in r["put"]),
               f"each {[round(x['d']) for x in r['put']]} m ahead of the tram")
 
+        check(not any(x["marked"] for x in r["put"]) and all(x["red"] for x in r["put"] if x["kind"] == "on red"), "no one but at a light steps out near a marked crossing")
+        r = page.evaluate("async () => { const { CITY, rulesOf } = await import('/src/cityObstacles.js'), r = rulesOf('bell:60,back:3-5,heard:2,rate:x,no:1'); return { r, city: CITY }; }")
+        check(r["r"] == {**r["city"], "bell": 60, "back": [3, 5], "heard": [2, 2]}, f"an address changes the rules it names, and only those: {r['r']}")
+
         for bell in (False, True):
             r = page.evaluate(PARKED, [STEP, bell])
             print(json.dumps(r))
@@ -400,26 +450,32 @@ def main_test(base):
                 continue
             check(r["from"] == "lane" and r["off"] < 2.5 and r["along"] > 0.9 and r["drawn"], f"{name}: stands {r['off']:.1f} m off the track's middle, along its lane, drawn")
             check(r["stood"] is not None and 0 < r["gap"] < 70 and r["v"] < 0.1, f"{name}: the autopilot stands {r['gap']:.1f} m behind it")
-            lo, hi = (3.8, 4.3) if bell else (9.9, 24.2)
+            lo, hi = (4.9, 10.2) if bell else (14.9, 35.2)
             check(r["back"] is not None and lo <= r["back"] <= hi, f"{name}: its driver drives off after {r['back']} s ({lo} to {hi})")
             check(r["heard"] == int(bell) and (r["said"] or not bell), f"{name}: heard {r['heard']} times, said: {r['said']}")
             check(r["asCar"] == 1 and r["car"] is not None and r["car"]["model"], f"{name}: it goes on as a car of the traffic: {r['car']}")
             check(r["on"] is not None and r["hits"] == 0, f"{name}: the tram went on after {r['on']} s, {r['hits']} collisions")
 
-        for bell, crossing in ((False, False), (True, False), (False, True)):
-            r = page.evaluate(WALKER, [STEP, bell, crossing])
+        r = page.evaluate(RING, [STEP])
+        print(json.dumps(r))
+        check(bool(r) and not r["far"]["rung"] and r["far"]["state"] == "idle", f"the bell {r and r['bell'] + 10} m off is not heard")
+        check(bool(r) and r["near"]["rung"] and r["near"]["state"] == "waiting" and r["near"]["v"] > 0.5 and r["timer"] <= 10 and r["gone"] is not None and r["end"] == "drove on",
+              f"heard {r and r['bell'] - 5} m off, the driver sets out though the tram still comes, and drives on: {r and r['gone']} s")
+
+        for bell, red in ((False, False), (True, False), (False, True)):
+            r = page.evaluate(WALKER, [STEP, bell, red])
             print(json.dumps(r))
-            name = f"a {'jaywalker' if crossing else 'walker'}, {'the bell rung' if bell else 'no bell'}"
+            name = f"a {'walker on red' if red else 'walker'}, {'the bell rung' if bell else 'no bell'}"
             if not r:
                 check(False, f"{name}: no place for one ahead")
                 continue
-            check(r["from"] == "footway" and r["walk"] < (4 if crossing else 0.6) and abs(r["lat0"]) > 2.5 and r["drawn"] and not r["there"], f"{name}: waits on a footway {abs(r['lat0']):.1f} m from the track, drawn, in no one's way")
-            if crossing:
-                check(r["atCrossing"], f"{name}: at the crossing")
+            check(r["from"] == "footway" and r["walk"] < (4 if red else 0.6) and abs(r["lat0"]) > 2.5 and r["drawn"] and not r["there"], f"{name}: waits on a footway {abs(r['lat0']):.1f} m from the track, drawn, in no one's way")
+            if red:
+                check(r["group"] and r["stayedOnGreen"] and r["aspect"] != "green", f"{name}: at a crossing with a light, stays while it is green for them, goes on {r['aspect']}")
             check(r["waited"] is not None and 0 < r["d"] <= r["reach"] and r["dir"] == (1 if r["lat0"] < 0 else -1), f"{name}: sets off across with the tram {r['d']:.0f} m away")
             pace = 3.2 if bell else 1.3
             check(r["crossed"] is not None and r["onTrack"] and abs(r["pace"] - pace) < 0.05, f"{name}: crosses at {r['pace']:.2f} m/s ({pace}) in {r['crossed']} s")
-            check(r["edge"] == 0 or r.get("faster"), f"{name}: does not wait at the track's edge for the tram ({r['edge']}; the tram faster since they set off: {r.get('faster', False)})")
+            check(r["edge"] == 0 or r.get("faster") or (red and r["late"]), f"{name}: does not wait at the track's edge for the tram ({r['edge']}; the tram faster since they set off: {r.get('faster', False)}; held back before: {r['late']})")
             check(r["asWalker"] == int(r["far"]), f"{name}: goes on as a walker of the traffic ({r['asWalker']}, a footway there: {r['far']})")
             check(r["on"] is not None and r["hits"] == 0, f"{name}: the tram went on, {r['hits']} collisions")
 
@@ -437,7 +493,7 @@ def main_test(base):
         r = page.evaluate(QUEUED, [STEP])
         print(json.dumps(r))
         check(bool(r) and r["behind"] is not None and r.get("head") and r["kind"] == "parked car", f"a car behind a parked one waits for it, the head of its chain: {r and r.get('kind')}")
-        check(bool(r) and r.get("back") is not None and 39 <= r["back"] + r["stood"] <= 56 and r["long"] < 60, f"its driver comes back for a car standing there, after {r and r.get('long')} s of its stand")
+        check(bool(r) and r.get("back") is not None and 34 <= r["back"] + r["stood"] <= 57 and r["long"] < 60, f"its driver comes back for a car standing there, after {r and r.get('long')} s of its stand")
 
         r = page.evaluate(GUEST)
         print(json.dumps(r))

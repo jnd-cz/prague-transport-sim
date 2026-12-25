@@ -416,7 +416,10 @@ pace (300 points on a run). The second tram at a stop serves it from behind the 
 (D 1/2 § 27.6). A tram asks for the switches ahead only as far as the tram before it. Cars and
 walkers use `src/cityTraffic.js` at the selected traffic level (#1193). Use `&traffic=off` to disable them.
 The menu's obstacles (`src/cityObstacles.js`, #1311) are on the rides the menu begins; a ride an address begins and a
-seeded one have none unless the address says `&obstacles=normal` or `many` (`off` over the menu's).
+seeded one have none unless the address says `&obstacles=normal` or `many` (`off` over the menu's). `&obst=` tries other
+rules on one ride, for instance `&obst=rate:0.3,bell:60,heard:5-10,back:20-40` (`CITY` there lists them with their units);
+`window.ride.obstacles.rules` changes them as it drives, `window.ride.obstacles.log` says where each stood and how it ended.
+With `&traffic=off` or `&cars=0` there are none: the traffic's lanes and footways are where they stand.
 Run `python -I tools/test_all.py --browser -k test_city_signals.py` for the controller and timetable tests.
 `tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
 held, the heads passed at stop and the trams one inside another.

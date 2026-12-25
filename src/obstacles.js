@@ -17,7 +17,10 @@ export const AT_CROSSING = 0.15;  // of that rate: a jaywalker at a pedestrian c
 export const POINTS = { parked: 300, pedestrian: 500 }; // for one driven into
 export const AFTER_STOP = 40, BEFORE_STOP = 60; // m past a stop and before the next where one between them may be
 const CLEAR_SWITCH = 30, CLEAR_SIGNAL = 40; // m from a switch, from a signal's crossing
-const BELL_REACH = 120;           // m ahead of the front the bell is heard
+// How far the bell is heard (m ahead of the front) and how long a parked car's driver takes: `back` s after the tram stands
+// behind it, `heard` s after the bell, each [at least, at most]; `early`: a driver who hears the bell sets out though the
+// tram still comes. The line game's; the city's are its own (src/cityObstacles.js CITY)
+export const LINE = { bell: 120, back: [10, 24], heard: [4, 4], early: false };
 export const SIDE = 6;            // m from the track's centre a walker sets off
 const PAST = 7, OFF = 4.5;        // m: where a walker is past it on the other side, how far right a car driving off steers
 export const PARKED_LAT = -1.5;          // m: a parked car's middle, right of the track's
@@ -48,23 +51,25 @@ export const clearOf = (s, switches, signals) => switches.some((w) => Math.abs(w
 
 // A jaywalker at the pedestrian crossing at s, from either side, or null. `barred`: none here (the crossing is on the
 // road under a bridge), asked once it is drawn
-export function atCrossing(rand, rate, s, barred) {
-  if (rand() > rate * AT_CROSSING || barred) return null;
+export function atCrossing(rand, rate, s, barred, share = AT_CROSSING) {
+  if (rand() > rate * share || barred) return null;
   const model = Math.floor(rand() * 8);
   return newObstacle('pedestrian', model, s, rand() < 0.5 ? -SIDE : SIDE);
 }
 
-// One step of `ob`, the tram's front at s going v m/s. A parked car's driver comes back 10 to 24 s after the tram stands
-// within SEEN m behind it (`held`: or where the game says one waits for it), 4 s after hearing the bell, and drives off
+const between = ([a, b], rand) => (b > a ? a + rand() * (b - a) : a); // (no draw where there is nothing to draw)
+
+// One step of `ob`, the tram's front at s going v m/s. A parked car's driver comes back, by `rules`, after the tram stands
+// within SEEN m behind it (`held`: or where the game says one waits for it), sooner after hearing the bell, and drives off
 // forwards, steering out of the track to the right. A walker sets off across the track as the tram comes near, hurrying
 // at the bell. Returns 'heard' as the driver hears the bell, else null.
-export function stepObstacle(ob, s, v, dt, rand, held = false) {
+export function stepObstacle(ob, s, v, dt, rand, held = false, rules = LINE) {
   const d = ob.s - s;
   if (ob.type === 'parked') {
     let said = null;
-    if (ob.state === 'idle' && (held || (d > 0 && d < SEEN && v < 0.1))) { ob.state = 'waiting'; ob.timer = 10 + rand() * 14; }
+    if (ob.state === 'idle' && (held || (d > 0 && d < SEEN && v < 0.1) || (rules.early && ob.rung))) { ob.state = 'waiting'; ob.timer = rules.back[0] + rand() * (rules.back[1] - rules.back[0]); }
     if (ob.state === 'waiting') {
-      if (ob.rung && !ob.rungHandled) { ob.rungHandled = true; ob.timer = Math.min(ob.timer, 4); said = 'heard'; }
+      if (ob.rung && !ob.rungHandled) { ob.rungHandled = true; ob.timer = Math.min(ob.timer, between(rules.heard, rand)); said = 'heard'; }
       ob.timer -= dt;
       if (ob.timer <= 0) ob.state = 'leaving';
     }
@@ -104,10 +109,10 @@ export function meets(ob, s, length, v) {
   return Math.abs(ob.lat) < hw && ob.s - hl <= s + 0.2 && ob.s + hl >= s - length && (v > 0.15 || ob.type === 'pedestrian');
 }
 
-// the bell rung with the front at s: heard by those ahead
-export function ring(list, s) {
+// the bell rung with the front at s: heard by those within `reach` m ahead
+export function ring(list, s, reach = LINE.bell) {
   for (const ob of list) {
     const d = ob.s - s;
-    if (d > 0 && d < BELL_REACH) ob.rung = true;
+    if (d > 0 && d < reach) ob.rung = true;
   }
 }

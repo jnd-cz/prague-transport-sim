@@ -244,6 +244,8 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   if (W.traffic) {
     const r = W.traffic.result(seed, stuck, null);
     r.stats.finished = stuck === null && done; // (a run cut short by `secs` did not get through either)
+    // (the menu's obstacles where the run has them, #1311: how many, and each one's place, sight and end)
+    if (A.obstacles) r.stats.obstacles = { counts: { ...A.obstacles.counts }, log: A.obstacles.log.map((o) => ({ ...o })) };
     out.traffic = { ...r, ...at };
   }
   // (the weather's stress test: the stops' result with what the drive found, as tools/bench/stops.js run `full`)
