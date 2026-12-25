@@ -65,6 +65,7 @@ LAMPS, ACROSS = 8, 2               # places a sheet, beside each other
 SHEETS = 12        # sheets a batch
 FEW = 6            # ... of the calibration
 CONTROL = 16       # one control for this many lamps
+ONCE_MORE = "V"    # the reader of the places read once more (again()): its word goes before the first's
 SECOND = 5001      # the second reader's batches begin here
 SEED = 1542
 YELLOW, WHITE = (255, 225, 0), (235, 235, 235)
@@ -390,6 +391,35 @@ def draw(plan, order, only=None, out=OUT, photos=None, shadows=None, log=print):
     return missing
 
 
+def again(ns, batch, order, out=OUT, size=SHEETS):
+    """Batches from `batch` on for places to be read once more: their cells cut out of the sheets that have them, so no photo is needed. Adds them to `order`."""
+    from PIL import Image
+    where = {n: (s, i) for sheets in order["batches"].values() for s, v in sheets.items() for i, n in enumerate(v) if os.path.exists(os.path.join(out, "sheets", s + ".json"))}
+    last = max(int(s) for sheets in order["batches"].values() for s in sheets)
+    ns = [n for n in ns if n in where]
+    for i in range(0, len(ns), LAMPS):
+        name, some, img = f"{last + 1 + i // LAMPS:05d}", ns[i:i + LAMPS], None
+        legend = {}
+        for k, n in enumerate(some):
+            s, j = where[n]
+            with Image.open(os.path.join(out, "sheets", s + ".jpg")) as old:
+                w, h = old.width // ACROSS, panel_height()
+                c = old.crop((j % ACROSS * w, j // ACROSS * h, (j % ACROSS + 1) * w, (j // ACROSS + 1) * h))
+            img = img or Image.new("RGB", (w * ACROSS, h * math.ceil(len(some) / ACROSS)), (90, 90, 120))
+            img.paste(c, (k % ACROSS * w, k // ACROSS * h))
+            legend[str(n)] = SR.load(os.path.join(out, "sheets", s + ".json"))[str(n)]
+        with replacing(os.path.join(out, "sheets", name + ".jpg"), "wb") as f:
+            img.save(f, format="JPEG", quality=92)
+        SR.save(os.path.join(out, "sheets", name + ".json"), legend)
+        order["batches"].setdefault(f"{batch + i // LAMPS // size:04d}", {})[name] = some
+    return order
+
+
+def panel_height():
+    """px of a place on a sheet, its margin with it (cell(), draw())."""
+    return int(round((UP + DOWN) * SCALE)) + FOOT + 14 + HEAD + 6
+
+
 def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None, out=OUT):
     """The tiles of a flight (of FLIGHTS) the sheets need and the cache lacks; with `ask` fetched one by one, stopping at the first not given."""
     import lane_marks
@@ -614,7 +644,7 @@ def rough(r):
 
 def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
-    names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))})
+    names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))}, key=lambda k: (k != ONCE_MORE, k))
     readers, shadows = {k: reader(k, out) for k in names}, {}
     for k, f in FLIGHTS.items():
         path = os.path.join(out, SR.SUN_FILE[f])
