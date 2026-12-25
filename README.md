@@ -2,8 +2,8 @@
 
 **Česky** · [English](README.en.md) · [Pro vývojáře](DEVELOPING.md) · [Vlastní vozidla](docs/vehicles.cs.md)
 
-Řízení tramvaje Tatra T3 v 3D Praze postavené ze skutečných dat, na linkách 9, 17, 22, 23 a 37 (linky 17
-a 22 se zaměřenými ulicemi): OpenStreetMap (kolejová síť, silnice, zeleň), Digitální technická mapa Prahy
+Řízení tramvaje Tatra T3 v 3D Praze postavené ze skutečných dat: pořadí z jízdního řádu dne a volné jízdy po
+celé tramvajové síti. Data: OpenStreetMap (kolejová síť, silnice, zeleň), Digitální technická mapa Prahy
 (zaměřené ulice, dopravní vrstva DI pro koleje), 3D budovy a mosty IPR Praha, lidarový terén a jízdní řád
 PID GTFS.
 
@@ -102,7 +102,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 | `Q` / `E` nebo `←` / `→` | pohled z levého / pravého okna (držet) |
 | `G` | přiblížit pohled ze stanoviště třikrát, jako když se řidič zahledí do dálky: přečtete návěst na 75 m (držet, i v pauze) |
 | `Z` | pravé zrcátko zapnout a vypnout |
-| `Tab` | panel řidiče složit do úzkého pruhu a rozložit |
+| `Tab` | postavit křižovatku před vozem do dalšího směru, jako rádio (ve hře na lince: panel řidiče složit do úzkého pruhu a rozložit) |
 | `,` / `.` | směrovky vlevo / vpravo (znovu: vypnout); dávají se před odbočením na křižovatce a v zastávce, kde cestující přecházejí jízdní pruh (vpravo, od brzdění do rozjezdu) |
 | `/` (na české klávesnici `-`) | výstražná světla |
 | `L` | dálková světla: držením problik, se `Shift` zapnout a vypnout |
@@ -157,8 +157,8 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   rychlostí: vlak smí zrychlit, jakmile ho čelo mine). Oblouky na vlastním tělese jsou
   převýšené (do 100 mm, u zastávek a konečných bez převýšení); tramvaj i pohled se do nich naklánějí.
 - Soupravy: většina linek jezdí dvouvozovými soupravami T3 (2 × 15,2 m přes spřáhla, oba vozy poháněné, šest
-  dveří); na lince 23 jezdí sólo historický vůz. „Souprava“ v menu to změní. Každý vůz sleduje kolej na
-  vlastních podvozcích.
+  dveří); na lince 23 jezdí sólo historický vůz. Pořadí z jízdního řádu jede se soupravou své linky, volná jízda
+  s jedním vozem nebo s tolika, kolik určí „Souprava“ v menu. Každý vůz sleduje kolej na vlastních podvozcích.
 
 ### Výhybky
 
@@ -188,12 +188,12 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
 - Výzvové návěstidlo pod ním má tři LED pruhy (\ | /): pruh směru, kterým pojedete, se rozsvítí žlutě, jakmile
   je tramvaj zjištěna, a těsně před volnem bliká. Předvěsti se žlutým štítkem „P“ stojí před návěstidly
   skrytými za obloukem.
-- Křižovatky: každé návěstidlo patří k řadiči křižovatky s pevným cyklem (tramvaje rovně v obou směrech, fáze
-  pro odbočení, příčná ulice) a preferencí tramvají; řídí se jím i protijedoucí tramvaje. Příčná doprava jede
-  skutečnou příčnou ulicí a stojí u své čáry, dokud má tramvaj volno.
+- Křižovatky: každé návěstidlo patří k řadiči křižovatky, který pouští postupně tramvaje, auta a chodce. Tramvaj se
+  mu přihlásí sběračem pod kontaktem v troleji před křižovatkou a má přednost; řídí se jím i ostatní tramvaje.
+  Příčná doprava jede skutečnou příčnou ulicí a stojí u své čáry, dokud má tramvaj volno.
 - Splítka v Letenské (pod budovou u Malostranského náměstí): oba směry sdílejí ~65 m koleje. Návěstidla na obou
   koncích pouštějí do úseku vždy jeden směr, za vjíždějící tramvají se vrátí na stůj a druhou stranu drží, dokud
-  se úsek neuvolní, a ještě 6 s poté. Řídí se jimi i protijedoucí tramvaje.
+  se úsek neuvolní, a ještě pár sekund poté. Řídí se jimi i protijedoucí tramvaje.
 
 ### Topení
 
@@ -222,7 +222,7 @@ tmavé sklo je hra.
 - **Pomůcky hry** ve skle vpravo: sloupec šlapek se zrychlovačem; s asistencí pomocné kontrolky (rychlost,
   otevřené dveře, proud kontaktem, odjezd, skluz, kolejnicová brzda, písek, bdělost); při pohledu z okna rychlost.
   Informační obrazovka je vlevo, kde má 6921 palubní počítač.
-- Pult roste s oknem prohlížeče; **Tab** ho složí do úzkého pruhu a zase rozloží.
+- Pult roste s oknem prohlížeče. Ve hře na lince ho **Tab** složí do úzkého pruhu a zase rozloží.
 
 ### Rozhlížení
 
@@ -239,9 +239,8 @@ tmavé sklo je hra.
 
 ### Provoz
 
-- Na stejné koleji jedou před vámi další tramvaje (staví na zastávkách a před červenou: držte odstup) a po
-  protější koleji tramvaje v protisměru; každá nese linku, která na té zastávce opravdu staví, a za poslední
-  zastávkou společnou s vaší linkou odbočí (zmizí).
+- Ostatní tramvaje jezdí podle jízdního řádu dne: každá jede své pořadí, ráno z vozovny a nakonec zase do ní, staví
+  na svých zastávkách a před červenou, a když ji něco zdrží, má zpoždění. Od tramvaje před sebou držte odstup.
 - Auta jezdí v pruzích podél kolejí po skutečném tvaru silnic a v jednosměrkách i po okolní silniční síti, přes
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.
@@ -252,7 +251,7 @@ tmavé sklo je hra.
   v hustém městě, i se zácpami, které se ještě ladí. Automaticky znamená střední; když ho počítač při jízdě městem
   nestíhá (pod 30 snímků za sekundu a simulace bere přes čtvrtinu času), hra po 20 sekundách přejde na slabý, oznámí
   to a na tomto zařízení už slabým začíná. Nabídka ukazuje, co automaticky právě znamená; vlastní volba platí vždy.
-  Zpět na střední vrátí Obnovit výchozí nastavení (Data) nebo referenční test, který počítač zvládne.
+  Zpět na střední vrátí Obnovit výchozí nastavení (Data) nebo test výkonu, který počítač zvládne.
 - Překážky (Hra v nabídce: vypnuto, normálně nebo hodně): zaparkovaná auta zasahující do průjezdného průřezu (zazvoňte
   a řidič se vrátí dřív) a přecházející chodci (po zazvonění přidají do kroku). Na lince i ve městě stejně často a za
   stejné body: sražené auto 300, chodec 500; při volné jízdě městem jen hlášení. Ve městě stojí auto tam, kde se po
@@ -312,8 +311,8 @@ v tomto zařízení:
 
 - **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
   teplota.
-- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (na lince té linky, ve městě jízda
-  linky 17 od Palackého náměstí), Referenční test a během jízdy hlášení o tom, jak běží.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (jízda linky 17 od Palackého náměstí;
+  ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
 - **Vozidla a doplňky** zahrnují model tramvaje, evidenční číslo, nátěr, zvuky, soupravu a balíčky.
   Volba **Zapojení TR 37 při reverzu v nule** platí pro celou vaši soupravu. U výchozího T3SU / SUCS
@@ -338,7 +337,7 @@ Podrobně:
 
 - Automatické výhybky, výchozí zapnuté (palubní počítač staví každou výhybku rádiem místo trolejových kontaktů; ve
   městě výhybky trasy spoje a cesty k cílové zastávce); přehled výkonu
-  (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu a Referenční test (minuta autopilotu na pevném
+  (FPS, doba snímku, volání kreslení, trojúhelníky, paměť JS); Test výkonu (minuta autopilotu na pevném
   úseku, [Testování](#testování)). Při středním nebo silném provozu test zopakuje prvních 15 sekund jízdy
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
@@ -438,7 +437,8 @@ Po pauze nebo opětovném připojení nejprve oba pedály uvolněte.
 
 ## Autopilot
 
-Zaškrtněte v menu „Autopilot — jen se dívat na jízdu“ nebo během směny stiskněte **O**. Plánuje rychlost podle
+Zaškrtněte v menu „Autopilot — jen se dívat na jízdu“ nebo na pořadí z jízdního řádu stiskněte **O** (volnou jízdu
+zatím neřídí). Plánuje rychlost podle
 omezení, zastávek, návěstidel, překážek a tramvaje před sebou, volí sílu potřebnou na sklonu a nechává výzbroj
 ovládat šlapky jako pečlivý řidič (pokročilý model: na rovině rozjíždí na stupních 1–3, brzdí po stupních, do zastávky
 jednou křivkou a bez návratu na jízdní šlapku, pokud před ním nestojí tramvaj, ve stání zabrzdí zajišťovací brzdou, stupně
@@ -460,19 +460,18 @@ působí řízení a provoz.
 
 - **Na co se ptáme:** jak se ovládá kontrolér, rozjezd, výběh a brzdění; zastávky a jízdní řád; návěsti,
   výhybky a pravidla; které pojmy nezní jako u řidičů tramvají; co vás při jízdě vytrhne.
-- **Jak psát:** ✉ Zpětná vazba (**F9**, na telefonu v Pultu, záložka Hra) zastaví hru a otevře poznámku. Přiloží místo na
-  lince, stav tramvaje, verzi hry a případně obrázek obrazovky, takže stačí napsat, co vidíte a jak by to mělo
+- **Jak psát:** ✉ Zpětná vazba (**F9**, na telefonu v Pultu, záložka Hra) zastaví hru a otevře poznámku. Přiloží místo, kde
+  jste, stav tramvaje, verzi hry a případně obrázek obrazovky, takže stačí napsat, co vidíte a jak by to mělo
   být. Když se hra nespustí nebo grafika přestane pracovat, tlačítko „Poslat chybu autorům“ pošle, co se stalo.
-- **Plynulost:** test výkonu v menu minutu jede autopilotem pevný úsek linky a ukáže, jak hra stíhá; výsledek
-  můžete poslat. Prosíme aspoň jednou o Referenční test: vždy linka 17 s podrobným modelem, takže jde porovnat
-  mezi počítači; Test výkonu změří linku, kterou právě máte, ve městě vždy stejnou jízdu linky 17 centrem. Po směně
+- **Plynulost:** Test výkonu v menu nechá minutu jet autopilota a ukáže, jak hra stíhá; výsledek můžete poslat.
+  Prosíme o něj aspoň jednou: je to vždy stejná jízda linky 17 centrem s podrobným modelem, takže jde porovnat mezi
+  počítači (ve hře na lince změří tu linku). Po směně
   se hra zeptá, jestli poslat její souhrn výkonu. Když hra během jízdy škube nebo se zasekává, pozastavte ji (`Esc`)
   a stiskněte Hlášení o výkonu (nebo v menu Grafika): uvidíte, co se pošle, a můžete připsat, kde a při čem se to
   stalo; bez vašeho Odeslat neodejde nic. Nahrát 30 s tamtéž vás vrátí do jízdy a 30 s nahrává každý snímek; pak
   ukáže totéž hlášení se záznamem.
 - **Zatím nehodnoťte:** terén a obrubníky, budovy a mobiliář (přijdou v dalších vrstvách světa), zjednodušená
-  auta a chodce, syntetizovaný zvuk, výkon po stupních místo proudu přes zrychlovač, jízdu jen jedním směrem a
-  chybějící vozovny.
+  auta a chodce, syntetizovaný zvuk a výkon po stupních místo proudu přes zrychlovač.
 - **Co se odesílá:** jen to, co odešlete vy: poznámka a k ní místo, nastavení a verze hry, prohlížeč, grafická
   karta, velikost obrazovky a chyby. Žádné jméno, účet ani adresa.
 

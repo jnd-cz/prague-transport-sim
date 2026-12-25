@@ -10,6 +10,8 @@ python -P -E tools/test_city_menu.py
   page loaded (a mark left on the page stays), the tram at the platform, the desk shown; still no line's file.
 - "Back to menu": the menu over the ride with no page loaded, the ride paused and its tram where it stood, the world
   drawn behind at the idle rate (#149: a few draws a second).
+- The words (#1413): the tab's title is the menu's, no line's; one performance test, the line games' second button
+  hidden; the language changed in the menu changes the title and the touch buttons at once.
 - The run picker (#1202, the user, 2026-12-11): by time, on today where a timetable covers it, the run leaving next by
   the device's clock picked by itself and begun at its first stop.
 - A run from the run picker: picked, Start says which; begun at its fourth stop, picked under the list, with no page
@@ -59,17 +61,29 @@ DEFAULTS = """() => { const $ = (id) => document.getElementById(id), R = window.
     credit: !!credit && $('attrib').textContent.includes('SimonStrikesBack') && $('soundCredit').textContent.includes('Jan Tichavský') }; }"""
 # the run picker's defaults (#1202): its order and day (today where a timetable covers it); the row picked and the one
 # leaving next by the device's clock among the city's (the shortest wait, past 24:00 round to the morning); the start
-# stop field
-NEXT = """() => { const $ = (id) => document.getElementById(id), P = window.cityPicker, d = new Date();
-  const now = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), today = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
+# stop field. The picker read the clock before this does: the run picked may have left since, so it is the next one where
+# it was at some second of the last minute (a run leaving that very second read as 86,399 s away, #735). at: seconds of
+# the day in place of the clock's
+NEXT = """(at) => { const $ = (id) => document.getElementById(id), P = window.cityPicker, d = new Date();
+  let now = at ?? d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), today = d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
   const waitOf = (dep) => (((dep - now) % 86400) + 86400) % 86400;
-  let next = null, wait = Infinity;
-  P.shown.forEach(({ r, w }, k) => { const m = waitOf(r.dep); if (w.city && m < wait) { wait = m; next = k; } });
+  const picked = $('pickList').value === '' ? null : +$('pickList').value, clock = now;
+  const soonest = () => { let next = null, wait = Infinity;
+    P.shown.forEach(({ r, w }, k) => { const m = waitOf(r.dep); if (w.city && m < wait) { wait = m; next = k; } });
+    return next; };
+  let next = soonest();
+  while (next !== picked && clock - now < 60) { now--; next = soonest(); }
+  if (next !== picked) { now = clock; next = soonest(); }
   const first = Math.min(...P.day.trips.map((x) => waitOf(x[3]))), k = $('pickList').value === '' ? -1 : +$('pickList').value;
   return { mode: $('pickMode').value, day: $('pickDay').value, today, covered: [...$('pickDay').options].some((o) => o.value === today),
-    picked: $('pickList').value === '' ? null : +$('pickList').value, next, what: $('startWhat').textContent, from: $('pickFrom').value,
+    picked, next, dep: k < 0 ? null : P.shown[k].r.dep, what: $('startWhat').textContent, from: $('pickFrom').value,
     calls: $('pickFrom').options.length, shown: !$('pickFromBox').hidden, wait: k < 0 ? null : waitOf(P.shown[k].r.dep), first,
     note: $('pickNote').textContent }; }"""
+# the page's words (#1413): the tab's title and the menu's head, the performance tests offered, the touch buttons' labels
+WORDS = """() => { const $ = (id) => document.getElementById(id);
+  return { title: document.title, head: document.querySelector('[data-i18n="menu.title"]').textContent,
+    tests: ['btnPerfTest', 'btnPerfRef'].filter((id) => !$(id).hidden),
+    touch: ['tb.switch', 'tb.cutout'].map((l) => document.querySelector(`#touch button[data-l="${l}"]`)?.textContent) }; }"""
 # a pad the test sets through window.pad({ buttons: {i: value} }) (tools/test_gamepad.py's)
 PAD = """(() => {
   const state = { buttons: {}, axes: [0, 0, 0, 0] };
@@ -150,6 +164,16 @@ def main():
         d = page.evaluate(DEFAULTS)
         check(d == {"radio": True, "irc": True, "model": "t3h", "vehicle": "t3h", "kind": "rigged", "sounds": "jnd.t2r6004", "pack": "jnd.t2r6004", "credit": True},
               f"the defaults (the user, 2026-12-11): the radio, the detailed animated model, the T2R 6004 sounds, each in the menu and in the ride: {d}")
+        words = {"en": page.evaluate(WORDS)}
+        for lang in ("cs", "en"):
+            page.select_option("#optLang", lang)
+            words["again" if lang == "en" else lang] = page.evaluate(WORDS)
+        en, cs = words["en"], words["cs"]
+        check(all(w["title"] == w["head"] and "22" not in w["title"] for w in words.values()) and cs["title"] != en["title"],
+              f"the tab's title is the menu's in both languages, no line's: {en['title']!r}, {cs['title']!r}")
+        check(en["tests"] == ["btnPerfTest"], f"one performance test in the menu: {en['tests']}")
+        check(all(cs["touch"]) and all(a != b for a, b in zip(cs["touch"], en["touch"])) and words["again"] == en,
+              f"the touch buttons change with the language, with no page loaded: {en['touch']}, {cs['touch']}")
         page.wait_for_function(PICKER)
         page.wait_for_function("() => document.getElementById('pickList').value !== ''")
         n = page.evaluate(NEXT)
@@ -158,6 +182,9 @@ def main():
         check(n["picked"] == n["next"] and n["picked"] is not None and n["wait"] is not None and n["wait"] - n["first"] < 600
               and n["what"].startswith("Starts: run ") and n["from"] == "0" and n["calls"] >= 2 and n["shown"],
               f"the run leaving next by the device's clock picked, Start says it, begun at its first stop: {n}")
+        late = [page.evaluate(NEXT, n["dep"] + s) for s in (1, 120)]  # (read a second after it left, and two minutes after)
+        check(late[0]["picked"] == late[0]["next"] and late[1]["picked"] != late[1]["next"],
+              f"this check takes a run that has just left for the one picked, not one long gone: {late}")
         page.wait_for_function(PLAN, timeout=60000)
         find(page, "freeFrom", FROM[0])
         page.select_option("#freeDir", FROM[2])

@@ -167,8 +167,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   $('btnPerfTest').dataset.i18n = 'menu.perfCity'; // (a language changed sets it again)
   $('btnPerfTest').textContent = t('menu.perfCity');
   if (perfTest) $('btnPerfTest').addEventListener('click', () => { void perfTest(); });
-  if (perfTest) $('btnPerfRef').addEventListener('click', () => { void perfTest(); }); // (the reference run is the city's, #1308)
-  $('btnPerfRef').hidden = !perfTest;
+  $('btnPerfRef').hidden = true; // (the line games' way to this same test: here one button, #1413)
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
   void loadedVersion.then((v) => { $('attrib').textContent += versionLine(v); });

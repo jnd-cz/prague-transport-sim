@@ -76,13 +76,12 @@ const DICT = {
     'menu.traffic': 'Traffic', 'traffic.low': 'low', 'traffic.medium': 'medium', 'traffic.high': 'high (experimental)',
     'traffic.auto': 'automatic: {level}',
     'traffic.lowered': 'Traffic lowered to low: this computer cannot keep up with medium (menu, Gameplay)',
-    'menu.settings': 'Settings',
     'menu.language': 'Language',
     'menu.start': 'Start shift',
     'menu.reviews': 'Review sets: findings waiting for an answer',
     'menu.help': 'Help', 'help.close': 'Close', 'help.failed': 'The help could not be loaded.',
     'menu.news': "What's new", 'news.failed': 'The list of changes could not be loaded.',
-    'menu.vehicles': 'Vehicles…', 'pkg.title': 'Vehicle packages',
+    'pkg.title': 'Vehicle packages',
     'pkg.about': "Trams, liveries, sound packs and fleets made by others. They are checked before they are offered and kept in this browser only; nothing is sent anywhere.",
     'pkg.fromZip': 'Install a .zip:', 'pkg.fromFolder': 'or a folder:', 'pkg.installUrl': 'Install from the address',
     'pkg.noStore': 'This browser keeps no files for a page, so packages cannot be installed here.',
@@ -97,7 +96,7 @@ const DICT = {
     'sub.note': 'A note for the reviewers (optional)',
     'sub.host': 'The project may host these files on its server and offer them to everyone from this menu (unticked: they stay on your host, linked)',
     'sub.licence': 'I made these files or may share them, under the licences they name',
-    'sub.send': 'Check and submit', 'sub.checking': 'Checking…', 'sub.sending': 'Sending…',
+    'sub.send': 'Check and submit', 'sub.checking': 'Checking…',
     'sub.needSource': 'Pick a .zip or give its address.', 'sub.needLicence': 'Confirm the licences first.',
     'sub.refused': 'Not sent: the check refused it.', 'sub.sent': 'Sent, thank you: submission {id}.', 'sub.failed': 'Not sent: {why}.',
     'sub.unreadable': 'this page cannot read the address ({why}); its host must let other sites read it (CORS)',
@@ -152,7 +151,6 @@ const DICT = {
     'k.park': 'park / unpark the brake pedal (advanced)',
     'kbd.space': 'Space',
     'k.sand': 'sand (hold) — on slippery rail',
-    'k.irc': 'IRC: set radio switch left / straight / right',
     'k.doors': 'open / close doors',
     'k.bell': 'bell',
     'k.crowbar': 'set switch with the switch iron (stopped)',
@@ -161,8 +159,8 @@ const DICT = {
     'k.mute': 'mute',
     'k.pause': 'pause',
     'tb.stop': 'STOP', 'tb.doors': 'Doors', 'tb.bell': 'Bell', 'tb.sand': 'Sand', 'tb.view': 'View', 'tb.mirror': 'Mirror',
-    'tb.switch': 'Switch', 'tb.park': 'Park', 'tb.iron': 'Iron', 'tb.cutout': 'Heat cut', 'tb.saloon': 'Saloon heat', 'tb.cab': 'Cab heat', 'tb.flap': 'Flap',
-    'tb.flash': 'Flash', 'tb.beam': 'High beam', 'tb.panel': 'Panel',
+    'tb.switch': 'Switch', 'tb.park': 'Park', 'tb.iron': 'Iron', 'tb.cutout': 'Heat cut', 'tb.flap': 'Flap',
+    'tb.panel': 'Panel',
     'panel.tab.left': '◀ Side wall', 'panel.tab.panel': 'Panel', 'panel.tab.right': 'Switches', 'panel.tab.wing': 'Wing ▶', 'panel.tab.game': 'Game',
     'panel.sim': 'in the game', 'panel.inert': 'drawn only (#640)', 'panel.aid': 'game aid', 'panel.terminus': 'Switch at every terminus',
     'panel.open': 'Panel', 'panel.unfold': 'Tab: the whole panel', 'panel.line': 'Line {l}',
@@ -258,7 +256,7 @@ const DICT = {
     'data.gtfsDay': '{date} ({from}): {runs} tram runs (in {s} s).{marks}',
     'menu.legacyNote': 'Legacy: a line game of one of the five built lines, with its own world, timetable trips and passengers. The whole network above takes them over.', 'pick.day': 'Day', 'pick.mode': 'Order', 'pick.byLine': 'by line and run',
     'pick.byHour': 'by time', 'pick.byStop': 'by stop', 'pick.line': 'Line', 'pick.allLines': 'all', 'pick.stop': 'Stop', 'pick.from': 'Start stop',
-    'pick.otherLine': 'on line {line}: opens its world', 'pick.notBuilt': 'its route is not built yet',
+    'pick.otherLine': 'on line {line}: opens its world',
     'pick.offTrack': 'its route leaves the line\'s built track',
     'pick.offGraph': 'not over the city\'s track yet',
     'pick.city': 'on the city\'s page', 'pick.archive': '(archive)', 'pick.note': '{n} trips: {here} driven here, {other} on another built line, {city} on the city\'s page, {not} not built yet.{more}',
@@ -281,7 +279,6 @@ const DICT = {
     'sub.rules': 'The package rules the check applies (packageRules.json)',
     'lamp.doors': 'DOORS\nOPEN', 'lamp.request': 'STOP\nREQUEST', 'lamp.speed': 'OVER-\nSPEED', 'lamp.track': 'TRACK\nBRAKE',
     'lamp.sand': 'SAND', 'lamp.deadman': 'DEAD-\nMAN', 'lamp.current': 'CURRENT\n(CONTACT)', 'lamp.ready': 'READY TO\nDEPART', 'lamp.slip': 'WHEEL\nSLIP', 'lamp.acc': 'ACCELE-\nRATOR', 'lamp.shoe': 'SHOE\nBRAKE',
-    'notch.drive': 'P{n}', 'notch.brake': 'B{n}', 'notch.emerg': 'EB',
     'info.line': 'LINE', 'info.pax': 'PASSENGERS', 'info.doors': 'DOORS', 'info.speed': 'SPEED', 'info.limitAhead': '{v} in {d} m',
     'info.power': 'POWER', 'info.rpm': 'rpm', 'info.accel': 'ACCEL', 'info.lateral': 'lateral', 'info.grade': 'GRADE', 'info.altitude': 'm a.s.l.', 'info.adhesion': 'ADHESION',
     'info.sand': 'SAND', 'info.switch': 'SWITCH',
@@ -435,13 +432,12 @@ const DICT = {
     'menu.traffic': 'Provoz', 'traffic.low': 'slabý', 'traffic.medium': 'střední', 'traffic.high': 'silný (zkušební)',
     'traffic.auto': 'automaticky: {level}',
     'traffic.lowered': 'Provoz snížen na slabý: tento počítač střední nestíhá (nabídka, Hra)',
-    'menu.settings': 'Nastavení',
     'menu.language': 'Jazyk',
     'menu.start': 'Zahájit směnu',
     'menu.reviews': 'Sady k revizi: nálezy čekající na odpověď',
     'menu.help': 'Nápověda', 'help.close': 'Zavřít', 'help.failed': 'Nápovědu se nepodařilo načíst.',
     'menu.news': 'Co je nového', 'news.failed': 'Seznam změn se nepodařilo načíst.',
-    'menu.vehicles': 'Vozidla…', 'pkg.title': 'Balíčky vozidel',
+    'pkg.title': 'Balíčky vozidel',
     'pkg.about': 'Tramvaje, nátěry, zvuky a vozové parky od jiných autorů. Hra je před nabídnutím zkontroluje a uchová jen v tomto prohlížeči; nikam se nic neposílá.',
     'pkg.fromZip': 'Instalovat .zip:', 'pkg.fromFolder': 'nebo složku:', 'pkg.installUrl': 'Instalovat z adresy',
     'pkg.noStore': 'Tento prohlížeč stránce soubory neuchová, balíčky tu nejdou instalovat.',
@@ -456,7 +452,7 @@ const DICT = {
     'sub.note': 'Poznámka pro posuzovatele (nepovinná)',
     'sub.host': 'Projekt smí tyto soubory umístit na svůj server a nabídnout je všem z této nabídky (nezaškrtnuté: zůstanou na vašem serveru, s odkazem)',
     'sub.licence': 'Soubory jsem vytvořil(a) nebo je smím sdílet, pod licencemi, které uvádějí',
-    'sub.send': 'Zkontrolovat a poslat', 'sub.checking': 'Kontroluji…', 'sub.sending': 'Posílám…',
+    'sub.send': 'Zkontrolovat a poslat', 'sub.checking': 'Kontroluji…',
     'sub.needSource': 'Vyberte .zip nebo zadejte jeho adresu.', 'sub.needLicence': 'Nejdřív potvrďte licence.',
     'sub.refused': 'Neodesláno: kontrola balíček odmítla.', 'sub.sent': 'Odesláno, děkujeme: přihláška {id}.', 'sub.failed': 'Neodesláno: {why}.',
     'sub.unreadable': 'tato stránka adresu nepřečte ({why}); její server musí dovolit čtení z jiných webů (CORS)',
@@ -511,7 +507,6 @@ const DICT = {
     'k.park': 'zabrzdit / odbrzdit zajišťovací brzdu (pokročilé)',
     'kbd.space': 'Mezerník',
     'k.sand': 'pískování (držet) — na kluzké koleji',
-    'k.irc': 'IRC: postavit rádiovou výhybku vlevo / rovně / vpravo',
     'k.doors': 'otevřít / zavřít dveře',
     'k.bell': 'zvonec',
     'k.crowbar': 'přestavit výhybku stavěcím klíčem (stojící vůz)',
@@ -520,8 +515,8 @@ const DICT = {
     'k.mute': 'ztlumit zvuk',
     'k.pause': 'pauza',
     'tb.stop': 'STOP', 'tb.doors': 'Dveře', 'tb.bell': 'Zvonec', 'tb.sand': 'Písek', 'tb.view': 'Pohled', 'tb.mirror': 'Zrcátko',
-    'tb.switch': 'Výhybka', 'tb.park': 'Zajišť. br.', 'tb.iron': 'Stav. klíč', 'tb.cutout': 'Odp. topení', 'tb.saloon': 'Topení', 'tb.cab': 'Kalorifer', 'tb.flap': 'Klapka',
-    'tb.flash': 'Problik', 'tb.beam': 'Dálková', 'tb.panel': 'Pult',
+    'tb.switch': 'Výhybka', 'tb.park': 'Zajišť. br.', 'tb.iron': 'Stav. klíč', 'tb.cutout': 'Odp. topení', 'tb.flap': 'Klapka',
+    'tb.panel': 'Pult',
     'panel.tab.left': '◀ Bočnice', 'panel.tab.panel': 'Pult', 'panel.tab.right': 'Spínače', 'panel.tab.wing': 'Křídlo ▶', 'panel.tab.game': 'Hra',
     'panel.sim': 've hře', 'panel.inert': 'jen nakresleno (#640)', 'panel.aid': 'pomůcka hry', 'panel.terminus': 'Na každé konečné přepnout',
     'panel.open': 'Pult', 'panel.unfold': 'Tab: celý pult', 'panel.line': 'Linka {l}',
@@ -615,7 +610,7 @@ const DICT = {
     'data.gtfsDay': '{date} ({from}): {runs} pořadí tramvají (za {s} s).{marks}',
     'menu.legacyNote': 'Starší režim: hra na jedné z pěti postavených linek, s vlastním světem, spoji a cestujícími. Celá síť výše je postupně nahradí.', 'pick.day': 'Den', 'pick.mode': 'Řazení', 'pick.byLine': 'podle linky a pořadí',
     'pick.byHour': 'podle času', 'pick.byStop': 'podle zastávky', 'pick.line': 'Linka', 'pick.allLines': 'všechny', 'pick.stop': 'Zastávka', 'pick.from': 'Výchozí zastávka',
-    'pick.otherLine': 'na lince {line}: otevře její svět', 'pick.notBuilt': 'její trasa zatím není postavená',
+    'pick.otherLine': 'na lince {line}: otevře její svět',
     'pick.offTrack': 'její trasa opouští postavenou trať linky',
     'pick.offGraph': 'zatím ne po tratích města',
     'pick.city': 'na stránce města', 'pick.archive': '(archiv)', 'pick.note': '{n} spojů: {here} se jezdí zde, {other} na jiné postavené lince, {city} na stránce města, {not} zatím ne.{more}',
@@ -638,7 +633,6 @@ const DICT = {
     'sub.rules': 'Pravidla balíčků, která kontrola používá (packageRules.json)',
     'lamp.doors': 'DVEŘE\nOTEVŘENY', 'lamp.request': 'ZNAMENÍ\nSTOP', 'lamp.speed': 'RYCHLOST', 'lamp.track': 'KOLEJN.\nBRZDA',
     'lamp.sand': 'PÍSEK', 'lamp.deadman': 'BDĚLOST', 'lamp.current': 'PROUD\n(KONTAKT)', 'lamp.ready': 'ODJEZD', 'lamp.slip': 'SKLUZ', 'lamp.acc': 'ZRYCHLO-\nVAČ', 'lamp.shoe': 'ČELISŤ.\nBRZDA',
-    'notch.drive': 'J{n}', 'notch.brake': 'B{n}', 'notch.emerg': 'KB',
     'info.line': 'LINKA', 'info.pax': 'CESTUJÍCÍ', 'info.doors': 'DVEŘE', 'info.speed': 'RYCHLOST', 'info.limitAhead': '{v} za {d} m',
     'info.power': 'NAPÁJENÍ', 'info.rpm': 'ot/min', 'info.accel': 'ZRYCHL.', 'info.lateral': 'boční', 'info.grade': 'SKLON', 'info.altitude': 'm n. m.', 'info.adhesion': 'ADHEZE',
     'info.sand': 'PÍSEK', 'info.switch': 'VÝHYBKA',
@@ -731,7 +725,7 @@ export function t(key, vars = {}) {
 
 export function getLang() { return lang; }
 
-let currentLine = '22';
+let currentLine = null; // (the city's page has none: its tab says what the menu's head does, #1413)
 export function setLine(l) { currentLine = l; }
 
 export function setLang(l) {
@@ -747,6 +741,6 @@ export function onLangChange(f) { listeners.push(f); }
 // elements with data-i18n="key" get their innerHTML translated
 export function applyStatic() {
   document.documentElement.lang = lang;
-  document.title = t('doc.title', { line: currentLine });
+  document.title = currentLine ? t('doc.title', { line: currentLine }) : t('menu.title');
   for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
 }

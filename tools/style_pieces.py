@@ -15,16 +15,32 @@ legs are pieces of their own), and the two tracks of a double track are one piec
 PAIR of each other's length within TWIN m (`pairs`; the maintainer, 2026-12-01: a mark holds on both tracks unless it
 names one). A run under SLIVER m between two others joins the longer.
 
-**A card** asks what the piece is laid in and where it ends. Its answers: the style as drawn between the two marks
-(one click), or a style with its two ends placed on the map (the answer's button, then the start, then the end:
-`placeOptions`), each track differently (kept as a note, not imported), unsure. `--cards` writes
-- a set a line, in route order (a piece on two lines is asked on the first), and
-- the city's set by rule and sample (#729, tools/review_rule.py): a class is a style with what laid most of it, its
-  rule "the styles lay it so"; SAMPLE cards a class say how far each source can be trusted, an answer against splits
-  the class by the piece's length.
+**A card** asks what the piece is laid in and where it ends, beside what tools/style_reading.py read on the orthophoto:
+the built style and the read ones are strips along the track, the photo between the rails bare. A reading is a
+suggestion: the first answer writes nothing; "as read" is offered only where every style read against the built one is
+trusted (`trusted`: right in the maintainer's held-back answers read so, whatever was built), read for sure, the other
+track of a double track was seen to be laid the same (an answer is laid on both), and nothing it would write goes
+against another answer of theirs, laid in the build or not, in data/truth.json or only given (`answers_at`); it writes the
+runs it names and no more. Every answer of theirs along a piece is named on its card. Else the card says what was read and how
+such readings did. Then each style between the two marks, a style with its two ends placed on the map (the answer's
+button, then the start, then the end: `placeOptions`), each track differently (a note, not imported). A key means one
+thing on every card: it is the answer's place in the list, and every list has the same answers in the same places (where
+no reading is offered, `NOT_READ` in the place of "as read"). A piece the maintainer pinned gets no card; one that another of their answers laid
+gets one only where the reading differs, and one read as built against an answer that is not laid is among those against an answer.
+`--cards` writes
+- a set a line (a piece on two lines is asked on the first): the readings that differ and are offered, those that
+  differ and are not, those against an answer of the maintainer, the pieces the photo does not show, then those read
+  as they are built, a trusted reading last; each in route order, and
+- the city's set by rule and sample (#729, tools/review_rule.py) of the pieces no line's set asks: a class is the built
+  style with the read one (one of under SAMPLE pieces goes with its like), SAMPLE cards a class; an answer against splits
+  the class by what laid the piece, then by its length.
 
 **An answer** becomes an exact piece in data/truth.json `trackPieces`: its style between its two points (the card's
-ends, or the two placed), the card's id and the day. tools/track_styles.py lays it as marked (`exact`): no hole is
+ends, or the two placed) on each of the piece's own tracks (`ends`, with points between them round a curve; the track beside a piece of one track is another
+piece, or none: without them an answer would reach it), the card's id and the day; "as read" gives one for each style read (what the photo hides stays
+as it is). "unsure" never takes the place of an answer in another store nor of a piece
+imported before; what an import leaves out (a card that is gone, a reading that changed, a piece
+of another length or number of tracks than the answer was given for: `given_for`) it counts and names. tools/track_styles.py lays it as marked (`exact`): no hole is
 cut into it, no junction rule changes it, and it wins over every other section on the tracks its points name.
 """
 import argparse
@@ -32,8 +48,10 @@ import json
 import math
 import os
 import pathlib
+import re
 import sys
 import time
+from collections import Counter
 
 import shapely
 from shapely.geometry import LineString
@@ -42,6 +60,7 @@ from shapely.ops import substring
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
 import review_rule  # noqa: E402
+import track_marks  # noqa: E402
 import track_paths  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,7 +74,17 @@ NAME = {v: k for k, v in STYLES.items()}
 AS_DRAWN = "as drawn, between the marks"
 PLACED = ", its two ends placed"
 TRACKS_DIFFER = "each track differently (say which in the note)"
-UNSURE = "unsure"
+UNSURE = "unsure (writes nothing)"
+AS_READ = "as read: "
+OTHER = "something else (say what in the note)"           # (the ninth and last key: an answer placed on the map is clicked, never keyed)
+NOT_READ = "unsure: no reading offered here (writes nothing)"    # (in the place of "as read", so that every card's list is as long)
+SHAPE = re.compile(r": (\d+) m of (both tracks|one track)(?: \(the shorter (\d+) m\))?")       # a card's words for its piece, kept with every answer to it
+SAID = {"border": "the surface changes here", "none": "no change here", "note": "unsure"}
+KIND, SWEEP = "track piece", "track pieces read as built"    # (the second asked several at once in the sets of 2026-12-23: read to be named, not taken)
+PINNED = ("piece",)                             # laid by an exact piece: asked and answered
+PAST = 80.0      # m: an end is placed this far from its piece at most (of 26 the maintainer placed, 2026-12-07, the farthest 74 m, the next 32 m)
+MARKED = ("user", "review", "surface")          # by another of the maintainer's answers: asked where the reading differs
+BESIDE = (2.5, 3.5)     # m from the track's axis: the strips of the built style and of the read one
 BY = {"scheme": "IPR's network scheme", "lidar": "the lidar", "list": "the grassed-track list", "survey": "the survey's green",
       "junction": "the junction rule", "hole": "a road crossing's hole", "user": "the maintainer's mark",
       "review": "an answered grass or open-track card", "surface": "an answered surface card", "piece": "an exact piece"}
@@ -64,7 +93,7 @@ SAMPLE = 12      # cards a class in the city's set
 SPLIT = (40.0, 150.0)   # m: a class an answer goes against parts into short, middle and long pieces
 TRUTH_NOTE = ("The maintainer's exact track style pieces (reports/review/track-pieces-N.json and city-track-pieces.json, "
               "tools/style_pieces.py, #1114): the style of the track between two points, laid as marked: no hole is cut "
-              "into it and no junction rule changes it. `placed` says the two points were set on the map; else they are "
+              "into it and no junction rule changes it. `ends` are the points on each track it is laid on, end to end. `placed` says the two points were set on the map; else they are "
               "the card's, where the rules' division ended.")
 READER = "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)"
 
@@ -226,30 +255,281 @@ def klass(p):
     return f"{p['style']}, {laid_by(p)}"
 
 
-def card(p, frame, where, **extra):
-    """A piece's card: its marks at the two ends of its first track, its style and what laid it, the answers."""
-    ln = p["tracks"][0]
-    a, b, m = ln.coords[0], ln.coords[-1], ln.interpolate(0.5, normalized=True)
+def beside(line, off):
+    """The line `off` m to its left (right where negative), its points in its own order."""
+    got = line.simplify(0.2).offset_curve(off, join_style="mitre", mitre_limit=2.0)
+    if got.geom_type != "LineString":
+        got = max(got.geoms, key=lambda g: g.length, default=None) if hasattr(got, "geoms") else None
+    return line if got is None or got.is_empty else got
+
+
+def outer(p, k):
+    """+1 or -1: the side of track k of a piece that is away from its other track (left where it has none)."""
+    if len(p["tracks"]) < 2:
+        return 1
+    t, m = p["tracks"][k], p["tracks"][k].interpolate(0.5, normalized=True)
+    s = t.project(m)
+    a, b = t.interpolate(max(0.0, s - 1)), t.interpolate(min(t.length, s + 1))
+    q = p["tracks"][1 - k]
+    n = q.interpolate(q.project(m))
+    return -1 if (b.x - a.x) * (n.y - m.y) - (b.y - a.y) * (n.x - m.x) > 0 else 1
+
+
+def strips(p, runs=(), k=0):
+    """A piece's strips for the page: the built style along the outer side of each track, the read runs outside it."""
+    out, named = [], set()
+
+    def add(line, off, style, what):
+        label = f"{what}: {NAME[style]}"
+        out.append({"pts": [[round(x, 1), round(y, 1)] for x, y in beside(line, off).coords], "color": COLOUR[style], "w": 0.7,
+                    **({} if label in named else {"label": label})})
+        named.add(label)
+    for i, t in enumerate(p["tracks"]):
+        add(t, BESIDE[0] * outer(p, i), p["style"], "built")
+    for a, b, style, _ in runs:
+        if style and b - a > 0.5:
+            add(substring(p["tracks"][k], a, b), BESIDE[1] * outer(p, k), style, "read")
+    return out
+
+
+def said(runs):
+    """Read runs in words, in metres from the card's `from` mark."""
+    name = lambda st, sure: f"{NAME[st]} ({sure})" if st else {"paved": "paved, its kind not seen", "other": "none of the styles"}.get(sure, "not seen")  # noqa: E731
+    if len(runs) == 1:
+        return name(*runs[0][2:4]) + (" all along" if runs[0][2] else "")
+    return ", ".join(f"{name(st, sure)} {a:.1f}-{b:.1f} m" for a, b, st, sure in runs)
+
+
+def marked(p):
+    """Whether an answer of the maintainer laid a metre or more of a piece (SLIVER joins shorter ones away)."""
+    return any(p["by"].get(k, 0.0) >= 1.0 for k in MARKED + PINNED)
+
+
+def group(p, c, table, mine=()):
+    """Where a piece's card stands: "offered" (read otherwise, for sure, and such readings are trusted), "doubtful"
+    (read otherwise, not trusted), "marked" (read otherwise than the maintainer answered there: `mine`, `answers_at`),
+    "unread", "same" (as built, by a trusted reading), "likely" (as built, by one that is not), or None: no card."""
+    import style_reading as R
+    by = laid_by(p)
+    if by in PINNED or (by in MARKED and (c is None or c["outcome"] in ("same", "unread"))):
+        return None
+    if c is None or c["outcome"] == "unread":
+        return "unread"
+    if any(q[2] for q in mine):
+        return "marked"
+    if c["outcome"] == "same":
+        return "same" if c["sure"] and R.trusted(table, p["style"], "sure") else "likely"
+    if marked(p):
+        return "marked"
+    if len(p["tracks"]) > 1 and c.get("twin") != "same":
+        return "doubtful"
+    return "offered" if all(r[2] and R.trusted(table, *r[2:4]) for r in c["runs"] if R.against(p["style"], r)) else "doubtful"
+
+
+RANK = {"offered": 5, "doubtful": 4, "marked": 3, "unread": 2, "likely": 1, "same": 0}
+
+
+def read_as(p, c):
+    """The style most of what differs was read as, or the built one where nothing does; None unread, or where all that
+    differs was seen only as paved or as none of the styles."""
+    if c is None or c["outcome"] == "unread":
+        return None
+    m = {}
+    for a, b, st, _ in c["runs"]:
+        if st and (st != p["style"] or c["outcome"] == "same"):
+            m[st] = m.get(st, 0.0) + b - a
+    return max(m, key=m.get, default=None)
+
+
+def card(p, frame, where, c=None, table=(), flight="", mine=(), **extra):
+    """A piece's card: its marks at the two ends of the track that was read (its first where none was), its style and
+    what laid it, what was read (`c`: tools/style_reading.py `compared`) and how such readings stood to the
+    maintainer's answers (`table`), what they answered there before (`mine`: `answers_at`), the answers."""
+    import style_reading as R
+    how, k = group(p, c, table, mine) or "unread", c["track"] if c else 0
+    ln, m = p["tracks"][k], p["tracks"][0].interpolate(0.5, normalized=True)
+    a, b = ln.coords[0], ln.coords[-1]
     ll = lambda x, y: [round(float(v), 7) for v in frame.ll(x, y)]  # noqa: E731
     lat, lon = ll(m.x, m.y)
     drawn = NAME[p["style"]]
-    by = ", ".join(f"{s} {v:.0f} m" for s, v in sorted(p["by"].items(), key=lambda kv: -kv[1]))
-    others = [n for n in STYLES if n != drawn]
-    options = [f"{drawn}, {AS_DRAWN}"] + others + [n + PLACED for n in [drawn] + others] + [TRACKS_DIFFER, UNSURE]
-    return {"kind": "track piece", "id": f"piece-{lat:.5f}-{lon:.5f}", "x": round(m.x, 1), "y": round(m.y, 1),
+    by = ", ".join(f"{BY.get(s, s)} {v:.0f} m" for s, v in sorted(p["by"].items(), key=lambda kv: -kv[1]))
+    runs = [r for r in c["runs"]] if c else []
+    against = [r for r in runs if R.against(p["style"], r)]
+    differs = sorted({(st, sure) for _, _, st, sure in against if st})
+    points = [[*r, r in against and how == "offered", ends_on(p, k, r[0], r[1], ll)] for r in runs if r[2]]
+    if how == "unread":
+        text = "The photo does not tell" + (", only that it is flat paving, in shade" if c and c["paved"] >= 0.5 else "")
+        if c and c["paved"] >= 0.5 and p["style"] in ("grass", "ballast"):
+            text += f", so not {drawn}"
+        text += f"; read of it: {said(runs)}." if points else "."
+    else:
+        text = f"Read on the photo{f' of {flight}' if flight else ''}{', one of the two tracks' if len(p['tracks']) > 1 else ''}: {said(runs)}."
+        if len(runs) > 1:
+            text += f" Metres from the mark \"from\", within {R.ERROR} m."
+        for kind, what in (("paved", "seen only as flat paving"), ("", "hidden")):
+            got = [f"{a:.1f}-{b:.1f} m" for a, b, q in c.get("taken", ()) if q == kind and (q or b - a >= 3.0)]    # (a mast's shadow is not worth a word)
+            text += f" Of it {', '.join(got)} {what}, taken as the style on both sides." if got else ""
+        told = []
+        for st, sure in differs or sorted({(r[2], r[3]) for r in runs if r[2]}):
+            right, n, was = R.record(table, st, sure)
+            told.append(f"{NAME[st]} ({sure}) " + (f"right in {right} of {n}" + (
+                f" (else {', '.join(NAME.get(k, k) for k in was)})" if was else "") if n else "untested"))
+        text += f" Your earlier answers where it was read so: {', '.join(told)}." if told else ""
+        if against and c.get("twin"):
+            text += {"same": " The other track looked the same to one look that knew this reading: an answer is laid on BOTH tracks, so look at both.", "differs": " THE OTHER TRACK IS LAID IN SOMETHING ELSE along it."}.get(
+                c["twin"], " The other track was not judged.")
+        if how == "doubtful":
+            text += " Not offered: judge by the picture."
+    if mine:
+        text += " Your own answers along it: " + ", ".join(f"{i} says {SAID.get(v) or NAME.get(v, v)}" + (f" (\"{note}\")" if note else "") for i, v, _, note in mine) + "."
+        if how == "marked":
+            no = [q[0] for q in mine if q[2]]
+            text += (f" The reading goes against {', '.join(no)}" if no else " The reading differs from the build beside it") + f" and is not offered: {drawn} stays built unless you answer."
+    writes = [r for r in against if r[2]] if how == "offered" else []
+    rest = how == "offered" and sum(r[1] - r[0] for r in writes) < ln.length - 1.0
+    as_read = AS_READ + ", ".join(f"{NAME[st]} {a:.0f}-{b:.0f} m" for a, b, st, _ in writes) + "; the rest stays" if rest else (
+        AS_READ + NAME[writes[0][2]] if len(writes) == 1 else AS_READ + ", ".join(f"{NAME[st]} {a:.0f}-{b:.0f} m" for a, b, st, _ in writes))
+    if len(p["tracks"]) > 1:
+        t = p["tracks"][1 - k]
+        beside_it = sum(abs(t.project(ln.interpolate(r[1])) - t.project(ln.interpolate(r[0]))) for r in writes)
+        less = sum(r[1] - r[0] for r in writes) - beside_it >= 3.0 or not rest and t.length - beside_it >= 3.0
+        as_read += ", on both tracks" + (f" (on the other {beside_it:.0f} m of its {t.length:.0f}, what lies beside it)" if less else "")
+    # (a key is an answer's place in the list: every card has the same thing in the same place)
+    options = ([UNSURE] + [f"{n}, {AS_DRAWN}" if n == drawn else n for n in STYLES] + [TRACKS_DIFFER]
+               + [as_read if how == "offered" else NOT_READ, OTHER] + [n + PLACED for n in STYLES])
+    return {"kind": KIND, "id": f"piece-{lat:.5f}-{lon:.5f}", "x": round(m.x, 1), "y": round(m.y, 1),
             "status": "review", "place": [round(lat, 6), round(lon, 6)], "between": [ll(*a[:2]), ll(*b[:2])],
+            "ends": [[ll(*q) for q in legs(t)] for t in p["tracks"]],
             "style": p["style"], "by": laid_by(p), "class": klass(p), "length": round(p["length"]), "tracks": len(p["tracks"]),
+            "flat": True,
             "marks": [{"x": round(a[0], 1), "y": round(a[1], 1), "label": "from", "color": "#3e9dff"},
                       {"x": round(b[0], 1), "y": round(b[1], 1), "label": "to", "color": "#ffffff"}],
-            "title": f"{drawn} by {laid_by(p)}, {p['length']:.0f} m",
-            "lines": [{"pts": [[round(x, 1), round(y, 1)] for x, y in t.simplify(0.4).coords], "color": COLOUR[p["style"]],
-                       "label": drawn} for t in p["tracks"]],
+            **({"yours": [i for i, *_ in mine]} if mine else {}), **({"counter": [q[0] for q in mine if q[2]]} if any(q[2] for q in mine) else {}),
+            "title": ("against your own answer: " if how == "marked" else "") + f"{drawn} by {laid_by(p)}, {p['length']:.0f} m: " + ("not seen" if how == "unread" else "read " + (
+                "as built" if not against else ", ".join(dict.fromkeys(NAME.get(r[2], "paved" if r[3] == "paved" else "something else")
+                                                                       for r in runs if r[2] or r in against)))),
+            **({"read": [{"from": r[0], "to": r[1], "style": r[2], "sure": r[3], **({"write": True} if r[4] else {}), "between": [r[5][0][0], r[5][0][-1]], "ends": r[5]}
+                         for r in points], "how": how} if c else {}),
+            "lines": strips(p, runs, k),
             "options": options, "place_options": {n + PLACED: 2 for n in STYLES},
-            "info": f"{where}: {p['length']:.0f} m of {'both tracks' if len(p['tracks']) > 1 else 'one track'} drawn as "
-                    f"{drawn} ({by}). What is it laid in between the two marks? Where an end lies elsewhere: a style "
-                    f"with \"its two ends placed\", then the start and the end on the map. Two tracks that differ: say "
-                    f"which in the note (kept, not imported).",
+            "info": f"{where}: {p['length']:.0f} m of {f"both tracks (the shorter {min(t.length for t in p['tracks']):.0f} m)" if len(p['tracks']) > 1 else 'one track'} built as "
+                    f"{drawn} ({by}). {text} What {'are both tracks' if len(p['tracks']) > 1 else 'is it'} laid in between the two marks?",
             **extra}
+
+
+def legs(ln, step=40.0):
+    """The points that name a track from end to end: its two ends, and where it curves one every `step` m or less, so that
+    no other way between the ends is as short."""
+    n = 1 if ln.length < 1.005 * math.dist(ln.coords[0][:2], ln.coords[-1][:2]) + 0.05 else math.ceil(ln.length / step)
+    return [ln.interpolate(i / n, normalized=True).coords[0][:2] for i in range(n + 1)]
+
+
+def ends_on(p, k, a, b, ll):
+    """[[from, ..., to], ...] of a stretch a..b m along a piece's track k: its points on that track, then those beside it
+    on the other (`legs`; `ll`: city metres to lat, lon)."""
+    ln, out = p["tracks"][k], []
+    q = [ln.interpolate(a), ln.interpolate(min(b, ln.length))]
+    for t in [ln, *(t for t in p["tracks"] if t is not ln)]:
+        s = [a, min(b, ln.length)] if t is ln else [t.project(x) for x in q]
+        part = substring(t, *s)
+        out.append([ll(*x) for x in (legs(part) if part.length > 0 else [part.coords[0][:2]] * 2)])
+    return out
+
+
+def placed_on(T, passes, ends, pts):
+    """The two points placed on the map (`pts`, city metres) as points on each of a piece's tracks (`ends`: the piece's
+    own points on each): beside them on that track, and past its end on the way trams run on from it (`beyond`). None
+    where they hold less than a metre of every one, or one lies over PAST m from them all: not placed for this piece."""
+    out, own = [], [LineString(q) for q in (track_marks.one_track(T, passes, q) for q in ends) if len(q) > 1]
+    if not own or any(shapely.distance(own, shapely.Point(p)).min() > PAST for p in pts):
+        return None
+    for ln in own:
+        s, more = zip(*[(ln.project(p), beyond(T, passes, ln, p)) for p in map(shapely.Point, pts)])
+        if None in more or abs(s[0] - s[1]) < 1.0:
+            continue
+        lo, hi = (0, 1) if s[0] < s[1] else (1, 0)
+        line = more[lo][::-1] + [x[:2] for x in substring(ln, s[lo], s[hi]).coords] + more[hi]
+        out.append(legs(LineString([p for p, r in zip(line, [None, *line]) if r is None or math.dist(p, r) > 0.01])))
+    return out or None
+
+
+def beyond(T, passes, ln, p, aside=0.5):
+    """The way on from the end of a track `ln` to beside a point placed past it ([(x, y), ...]); [] for one beside it, None for one
+    off it that no way leads to.
+    The nearest way on counts, and each metre the point lies beside it as two."""
+    s, beside = ln.project(p), [] if ln.distance(p) <= track_marks.REACH else None
+    if 0.05 < s < ln.length - 0.05:
+        return beside
+    end, back = (ln.interpolate(s), ln.interpolate(min(1.0, ln.length) if s <= 0.05 else max(0.0, ln.length - 1.0)))
+    if (p.x - end.x) * (end.x - back.x) + (p.y - end.y) * (end.y - back.y) < aside:    # (beside the end, not past it)
+        return beside
+    best, bound = None, track_marks.SLACK * p.distance(end) + track_marks.MARGIN
+    for a in track_marks.near(T, (end.x, end.y), 0.1):
+        for b in track_marks.near(T, (p.x, p.y)):
+            for w, turned in ((track_marks.way(T, passes, a, b, bound), False), (track_marks.way(T, passes, b, a, bound), True)):
+                pts = track_marks.along(T, w or ())
+                if len(pts) < 2 or LineString(pts).intersection(ln.buffer(0.1)).length > 1.0:   # (back along the piece)
+                    continue
+                score = LineString(pts).length + 2 * T.lines[b[0]].distance(p)
+                if best is None or score < best[0]:
+                    best = (score, pts[::-1] if turned else pts)
+    return best[1] if best else None
+
+
+def answers_at(p, ev, c=None, near=4.5, least=1.0):
+    """[(id, answer, does the reading `c` go against it?, their note)] of the maintainer's answers (tools/style_reading.py
+    `evidence`) along a piece's tracks, `least` m or more within `near` m or where the build holds it (`held`: on every
+    track within track_marks.REACH m of its two points), laid in the build or not. Against it goes a
+    metre of another style that an easy answer to the card would write there ("as read", or as built where it reads so);
+    against a change of surface, one style all along; against no change, two (both beside the answer's own place: the build
+    lays neither)."""
+    import style_reading as R
+    k = c["track"] if c else 0
+    ln, out = p["tracks"][k], []
+    runs = [] if c is None or c["outcome"] == "unread" else [(0.0, ln.length, p["style"])] if c["outcome"] == "same" else [
+        r[:3] for r in c["runs"] if r[2] and R.against(p["style"], r)]
+    for e in ev:
+        band, along, no = e["line"].buffer(near, cap_style="flat"), 0.0, False
+        if e.get("held") is not None:
+            band = band.union(e["held"].buffer(0.3, cap_style="flat"))
+        for t in p["tracks"]:
+            on = t.intersection(band).length if t.intersects(band) else 0.0
+            by_it = t.intersection(e["line"].buffer(near, cap_style="flat")).length if on >= least and e["answer"] in ("border", "none") else 0.0
+            if on < least:
+                continue
+            along, m = max(along, on), {}
+            for a, b, st in runs:
+                q = [ln.interpolate(a), ln.interpolate(min(b, ln.length))]
+                part = substring(t, *((a, min(b, t.length)) if t is ln else (t.project(x) for x in q)))
+                m[st] = m.get(st, 0.0) + part.intersection(band).length
+            if runs:
+                m[p["style"]] = m.get(p["style"], 0.0) + max(0.0, on - sum(m.values()))
+            seen = [st for st, v in m.items() if v >= least]
+            if e["answer"] == "border":
+                no |= len(seen) == 1 and by_it >= 0.9 * e["line"].length
+            elif e["answer"] == "none":
+                no |= len(seen) > 1 and by_it >= least
+            elif e["answer"] != "note":
+                fits = {"paved": R.PAVED, "not grass": [s for s in R.READ if s != "grass"]}.get(e["answer"], (e["answer"],))
+                no |= any(st not in fits for st in seen if any(st == r[2] for r in runs))
+        if along:
+            out.append((e["id"], e["answer"], no, e.get("note", "")))
+    return out
+
+
+def own_ids(cs):
+    """Gives cards that share an id (their pieces' middles within a metre) a longer one each, and says which ids they
+    shared; stops where they share that too: a card must not take another's place, nor its answer."""
+    def shared():
+        n = Counter(c["id"] for c in cs)
+        return sorted(i for i, k in n.items() if k > 1)
+    both = shared()
+    for c in cs:
+        if c["id"] in both:
+            c["id"] = "piece-{:.6f}-{:.6f}".format(*c["place"])
+    if shared():
+        raise SystemExit(f"two pieces of one place, their answers cannot be told apart: {', '.join(shared())}")
+    return both
 
 
 def route_s(piece, along):
@@ -293,77 +573,115 @@ def write_set(path, body):
 
 
 def cards(lines, root=ROOT, log=print):
+    import style_reading as R
     from geo import Frame
     F = Frame()
     g, st, T, read = load(root)
     ps = [p for p in pieces(T, st["styles"]) if p["length"] >= MIN_CARD]
+    reading, kept = R.kept(root) or (None, {})
+    cs = R.compared(ps, reading) if reading else [None] * len(ps)
+    table, flight = kept.get("agreement") or (), kept.get("flown", "")
     truth = read("truth.json")
-    done = {a["id"]: a for a in (truth.get("trackPieces") or {}).get("answers", [])}
+    done = {a.get("card", a["id"]): a for a in (truth.get("trackPieces") or {}).get("answers", [])}
     names = read("city.stops.json")["stops"]
-    near = lambda x, y: min(names, key=lambda q: math.hypot(q["q"][0] - x, q["q"][1] - y))["name"]  # noqa: E731
-    made = {}
-    for p in ps:
+    near = lambda x, y: "near " + min(names, key=lambda q: math.hypot(q["q"][0] - x, q["q"][1] - y))["name"]  # noqa: E731
+    made, how, saw, all_ = {}, {}, {}, []
+    ev = R.evidence(T, truth, F, root, notes=True)
+    for p, r in zip(ps, cs):
         m = p["tracks"][0].interpolate(0.5, normalized=True)
-        c = card(p, F, f"near {near(m.x, m.y)}")
-        made[c["id"]] = (p, c)
+        mine = answers_at(p, ev, r)
+        all_.append((p, card(p, F, near(m.x, m.y), r, table, flight, mine), group(p, r, table, mine), read_as(p, r)))
+    both = own_ids([c for _, c, _, _ in all_])
+    log(f"{len(all_)} pieces, {len(both)} ids shared by two and lengthened{': ' if both else ''}{', '.join(both)}")
+    for p, c, h, was in all_:
+        made[c["id"]], how[c["id"]], saw[c["id"]] = (p, c), h, was
     asked, review = set(), os.path.join(root, "reports", "review")
-    for ln in sorted(lines, key=int):
+    for ln in sorted({*lines, *LINES.split(",")}, key=int):    # (every line, whichever are written: a piece is asked in one set)
         along = {}
         route = read(f"line{ln}.json")["route"]
         for key in ("path", "pathBack"):
             for x in route.get(key) or []:
                 along.setdefault(x[0], []).append(x)
-        mine = []
+        mine = {}
         for i, (p, c) in made.items():
             s = route_s(p, along)
-            if s is not None and i not in asked and i not in done:
-                mine.append((s, i))
-        mine.sort()
-        asked |= {i for _, i in mine}
+            if s is not None and i not in asked and i not in done and how[i]:
+                mine.setdefault(how[i], []).append((s, i))
+        for v in mine.values():
+            v.sort()
+        asked |= {i for v in mine.values() for _, i in v}
+        if ln not in lines:
+            continue
         path = os.path.join(review, f"track-pieces-{ln}.json")
         if not mine:
             if os.path.exists(path):
                 os.remove(path)
             log(f"line {ln}: no cards")
             continue
-        top = mine[-1][0] + 1.0
-        cs = [{**made[i][1], "line": ln, "s0": round(s), "mag": round(top - s)} for s, i in mine]   # (the list in route order)
+        rows = [(RANK[h], s, made[i][1]) for h, v in mine.items() for s, i in v]
+        rows.sort(key=lambda r: (-r[0], r[1]))
+        out = [{**c, "line": ln, "s0": round(s), "mag": len(rows) - n} for n, (_, s, c) in enumerate(rows)]   # (the list's order)
         body = {"schema": 1, "issue": 1114, "line": ln, "graph": g["build"],
-                "title": "Track style pieces along the line: what each is laid in, and where it begins and ends", "findings": cs}
+                "title": "Track style pieces along the line: what each is laid in, and where it begins and ends; read otherwise than "
+                         "built first", "findings": out}
         write_set(path, body)
-        by = {}
-        for c in cs:
-            by[c["class"]] = by.get(c["class"], 0) + 1
-        log(f"line {ln}: {len(cs)} cards (" + ", ".join(f"{k} {v}" for k, v in sorted(by.items(), key=lambda kv: -kv[1])) + ")")
-    # the city's set by rule and sample: a class is a style with what laid most of it
+        log(f"line {ln}: {len(out)} cards (" + ", ".join(
+            f"{h} {len(mine[h])}" for h in RANK if h in mine) + ")")
+    # the city's set by rule and sample: a class is a built style with the one read there
     members, rules, verdicts = {}, {}, {}
+
+    def put(i, k, rule):
+        members.setdefault(k, []).append(i)
+        rules[k] = rule
+    ours = lambda i: NAME[made[i][0]["style"]]  # noqa: E731
+    otherwise = {}
     for i, (p, c) in made.items():
-        members.setdefault(c["class"], []).append(i)
-        rules[c["class"]] = (f"the styles lay {NAME[p['style']]} where {BY.get(c['by'], c['by'])} says so"
-                             if c["by"] != "default" else "no source names the track: panels by default")
+        if i in asked:
+            continue
         if i in done:
-            verdicts[i] = verdict(p["style"], done[i].get("style"))
+            verdicts[i] = how[i] == "offered" if done[i].get("asRead") else verdict(
+                saw[i] if how[i] == "offered" else p["style"], done[i].get("style"))
+        if how[i] in ("offered", "doubtful"):
+            otherwise.setdefault((how[i], p["style"], saw[i]), []).append(i)
+        elif how[i] == "marked":
+            put(i, "read otherwise than you answered", "not offered: what is built stays until you answer")
+        elif how[i] in ("same", "likely") or i in done:
+            put(i, f"{ours(i)}, read so", f"the photo reads {ours(i)} as it is built")
+        elif how[i]:
+            put(i, f"{ours(i)}, not told", f"the photo does not tell: {ours(i)} stays as built")
+    for (h, _, read_style), ids in otherwise.items():
+        for i in ids:
+            k = f"{ours(i)}, read {NAME[read_style] if read_style and len(ids) >= SAMPLE else 'otherwise'}" + (", in doubt" if h == "doubtful" else "")
+            put(i, k, f"the photo reads something else, for sure, than {ours(i)}; the build keeps {ours(i)} until readings may lay it"
+                if h == "offered" else f"the photo reads something else, but not for sure or in a way that is too often wrong: {ours(i)} stays")
     size = lambda i: "short" if made[i][0]["length"] < SPLIT[0] else "middle" if made[i][0]["length"] < SPLIT[1] else "long"  # noqa: E731
-    classes, ask, _ = review_rule.plan(members, rules, verdicts, {c: [("length", size)] for c in rules}, n=SAMPLE)
-    cs = [{**made[i][1], "class": k, "mag": made[i][0]["length"]} for i, k in ask.items()]
+    source = lambda i: laid_by(made[i][0])  # noqa: E731
+    classes, ask, _ = review_rule.plan(members, rules, verdicts, {c: [("laid by", source), ("length", size)] for c in rules}, n=SAMPLE)
+    out = [{**made[i][1], "class": k, "mag": RANK[how[i]] * 1e4 + made[i][0]["length"]} for i, k in ask.items() if how[i]]
     path = os.path.join(review, "city-track-pieces.json")
-    if cs:
+    if out:
         body = {"schema": 1, "issue": 1114, "line": "city", "graph": g["build"],
-                "title": "Track style pieces of the city by what laid them: a sample of each source's",
-                "rule": "A piece is the track of one style between two style borders; its class is the style with what "
-                        "laid most of it. The sample says how far each source can be trusted.",
-                "classes": classes, "findings": sorted(cs, key=lambda c: (c["class"], -c["mag"]))}
+                "title": "Track style pieces of the city off the lines with sets of their own, by what is built and what the photo reads: a sample "
+                         "of each",
+                "rule": "A piece is the track of one style between two style borders; its class is the built style with the "
+                        "one read on the orthophoto. The sample says how far the readings can be trusted; they do not enter the "
+                        "build by themselves.",
+                "classes": classes, "findings": sorted(out, key=lambda c: (c["class"], -c["mag"]))}
         write_set(path, body)
     elif os.path.exists(path):
         os.remove(path)
-    log(f"the city: {len(made)} pieces of {MIN_CARD:.0f} m and more in {len(members)} classes; {len(cs)} cards by rule and sample, "
-        f"{len(asked)} along the lines {', '.join(sorted(lines, key=int))}")
+    log(f"the city: {len(made)} pieces of {MIN_CARD:.0f} m and more in {len(members)} classes; {len(out)} cards by rule and sample, "
+        f"{len(asked)} pieces along the lines {', '.join(sorted(lines, key=int))}")
+    for k, v in sorted(members.items(), key=lambda kv: -len(kv[1])):
+        log(f"  {k}: {len(v)}")
     return made
 
 
 def answers_of(reviews, stores, found):
-    """{card id: the newest answer record} of the track piece cards in the review stores."""
-    newest = {}
+    """({card id: the newest answer record} of the track piece cards in the review stores, [the ids answered that no set
+    holds any more]). An answer that writes nothing gives way to one of another store that does, whichever is newer:
+    not knowing is no answer against knowing."""
+    newest, gone = {}, set()
     for name in stores:
         ap = os.path.join(ROOT, reviews, f"{name}.json")
         if not os.path.exists(ap):
@@ -372,29 +690,54 @@ def answers_of(reviews, stores, found):
             a = json.load(f)
         items = a.get("items", a) if isinstance(a, dict) else a
         for r in (items.values() if isinstance(items, dict) else items):
-            if r.get("kind") == "track piece" and r.get("id") in found and (
-                    r["id"] not in newest or r.get("t", 0) > newest[r["id"]].get("t", 0)):
+            if r.get("kind") not in (KIND, SWEEP) or not r.get("id") or not r.get("v"):
+                continue
+            if r["id"] not in found:
+                gone.add(r["id"])
+                continue
+            rank = lambda q: (not q["v"].startswith("unsure"), q.get("t", 0))  # noqa: E731
+            if r["id"] not in newest or rank(r) > rank(newest[r["id"]]):
                 newest[r["id"]] = r
-    return newest
+    return newest, sorted(gone)
 
 
-def exact(c, r, frame):
-    """A card's answer as an exact piece for data/truth.json, or None where it gives none (unsure, each track
-    differently, a placed answer without its two points)."""
+def given_for(c, r):
+    """Whether an answer was given for the piece its card holds now: as many tracks and, unless its ends were placed on
+    the map, the length (of two tracks each one's, where the card said both) within 2 m, by the card's words the page kept with it. A piece whose ends moved keeps its id
+    where its middle stays."""
+    was, now = (SHAPE.search(x.get("info") or "") for x in (r, c))
+    return bool(was and now) and was[2] == now[2] and (r["v"].endswith(PLACED) or all(
+        abs(int(was[i]) - int(now[i])) <= 2 for i in (1, 3) if was[i] and now[i]))
+
+
+def exact(c, r, frame, graph=None):
+    """A card's answer as exact pieces for data/truth.json: one, one for each style read ("as read": what the photo
+    hides gives none); none where it gives none (unsure, each track differently, a placed answer without its two points or with them off the piece's track, "as read" of a card written
+    again without its reading). `graph`: (Tracks, its passes), for the tracks two placed points name."""
     v = r.get("v") or ""
+    day = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "?"
+    end = {**({"note": r["note"]} if r.get("note") else {}), "source": f"user, track piece review (tools/style_pieces.py), {day} (#1114)"}
+    if v.startswith(AS_READ):
+        if v not in c.get("options", ()):
+            return []
+        return [{"id": f"{c['id']}-r{k}", "card": c["id"], "style": q["style"], "between": q["between"], "ends": q["ends"], "asRead": True, "drawn": c["style"],
+                 "by": c["by"], **end} for k, q in enumerate(c["read"]) if q.get("write")]
     placed = v.endswith(PLACED)
     name = v[:-len(PLACED)] if placed else v.split(", " + AS_DRAWN)[0]
     if name not in STYLES:
-        return None
-    between = c["between"]
+        return []
+    between, ends = c["between"], c["ends"]
     if placed:
         if any(r.get(k) is None for k in ("px", "py", "px2", "py2")):
-            return None
-        between = [[round(float(q), 7) for q in frame.ll(r["px"], r["py"])], [round(float(q), 7) for q in frame.ll(r["px2"], r["py2"])]]
-    day = time.strftime("%Y-%m-%d", time.gmtime(r["t"] / 1000)) if r.get("t") else "?"
-    return {"id": c["id"], "style": STYLES[name], "between": between, **({"placed": True} if placed else {}),
-            "drawn": c["style"], "by": c["by"], **({"note": r["note"]} if r.get("note") else {}),
-            "source": f"user, track piece review (tools/style_pieces.py), {day} (#1114)"}
+            return []
+        ll = lambda q: [round(float(v), 7) for v in frame.ll(*q)]  # noqa: E731
+        pts = [(r["px"], r["py"]), (r["px2"], r["py2"])]
+        ends = placed_on(*graph, [[tuple(map(float, frame.xy(*q))) for q in t] for t in ends], pts)
+        if ends is None:
+            return []
+        between, ends = [ll(q) for q in pts], [[ll(q) for q in t] for t in ends]
+    return [{"id": c["id"], "style": STYLES[name], "between": between, "ends": ends, **({"placed": True} if placed else {}),
+             "drawn": c["style"], "by": c["by"], **end}]
 
 
 def do_import(lines, reviews):
@@ -408,23 +751,50 @@ def do_import(lines, reviews):
             with open(cp, encoding="utf-8") as f:
                 for c in json.load(f)["findings"]:
                     found.setdefault(c["id"], c)
-    newest = answers_of(reviews, [f"line{ln}" for ln in lines] + ["city"], found)
+    newest, gone = answers_of(reviews, [f"line{ln}" for ln in lines] + ["city"], found)
     truth_p = pathlib.Path(ROOT, "data", "truth.json")  # (write_truth reads it as a path)
     with open(truth_p, encoding="utf-8") as f:
         truth = json.load(f)
     got = {a["id"]: a for a in (truth.get("trackPieces") or {}).get("answers", [])}
-    n = 0
+    n, changed, kept, off, half, other, wrote, graph = 0, [], [], [], [], [], [], None
     for i, r in newest.items():
-        e = exact(found[i], r, F)
-        if e:
-            got[i] = e
+        if r["v"].endswith(PLACED) and graph is None:
+            T = load()[2]
+            graph = T, track_marks.passes_of(T)
+        es = exact(found[i], r, F, graph)
+        if es and not given_for(found[i], r):
+            other.append(i)
+        elif es:   # (the card's own earlier answer gives way whole: "as read" is several pieces)
+            got = {k: a for k, a in got.items() if a.get("card", k) != i}
+            got.update((e["id"], e) for e in es)
             n += 1
+            m = [[LineString([F.xy(*q) for q in t]).length for t in e["ends"]] for e in es]
+            wrote.append((i, sum(map(sum, m)), "; ".join(f"{e['style']} {' + '.join(f'{x:.0f}' for x in v)} m" for e, v in zip(es, m)), SHAPE.search(found[i]["info"])[0][2:]))
+            if len(es) == 1 and len(es[0]["ends"]) < len(found[i].get("ends", ())):
+                half.append(i)
+        elif r["v"].startswith(AS_READ):
+            changed.append(i)
+        elif r["v"].endswith(PLACED):
+            off.append(i)
+        elif any(i in (k, a.get("card")) for k, a in got.items()):
+            kept.append(i)
     write_truth(truth_p, {"note": TRUTH_NOTE, "answers": sorted(got.values(), key=lambda a: a["id"])}, "trackPieces")
     with open(truth_p, encoding="utf-8") as f:
         readers = json.load(f)["readers"]
     if "trackPieces" not in readers:
         write_truth(truth_p, {**readers, "trackPieces": READER}, "readers")
-    print(f"data/truth.json trackPieces: {len(got)} exact pieces ({n} from this import; {len(newest) - n} answers give none)")
+    print(f"data/truth.json trackPieces: {len(got)} exact pieces ({n} answers in this import; {len(newest) - n} answers give none)")
+    for i, _, what, card in sorted(wrote, key=lambda w: -w[1]):     # (the longest first; each track's metres, between the points that name it)
+        print(f"  {i} writes {what} (its card: {card})")
+    gone = [i for i in gone if not any(i in (k, a.get("card")) for k, a in got.items())]
+    for ids, what in ((gone, "answers whose card no set holds any more, NOT imported: ask them again"),
+                      (changed, "\"as read\" answers whose reading has changed since, NOT imported: ask them again"),
+                      (other, "answers given for a piece of another length or number of tracks than the card has now, NOT imported: ask them again"),
+                      (off, f"answers whose two placed points are missing, off the piece's track or over {PAST:.0f} m from it, NOT imported: place them again"),
+                      (half, "answers for a double track whose placed points hold on one of its tracks only, imported for that one"),
+                      (kept, "cards answered with nothing to write now, the piece imported before kept: take it out of data/truth.json by hand if meant")):
+        if ids:
+            print(f"{len(ids)} {what}: {', '.join(ids)}")
 
 
 def main():
