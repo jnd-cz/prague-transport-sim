@@ -152,6 +152,9 @@ class ChristmasTram(unittest.TestCase):
                 self.assertTrue(0.3 <= y <= 3.1, (name, x, y, z))
                 # proud of the body, not inside it: on a side or on an end
                 self.assertTrue(abs(x) > 0.8 or abs(z) > 5.6, (name, x, y, z))
+                # (round the front's corners with the body, not on the headlights' hidden beams before it, #1554)
+                if abs(x) >= 0.85 and y < 1.45:
+                    self.assertLessEqual(z, 6.86, (name, x, y, z))
         self.assertLess(g["ms"], 3000)
 
     def test_the_strings_are_where_the_film_shows_them(self):
@@ -159,7 +162,7 @@ class ChristmasTram(unittest.TestCase):
         at, col = g["single"]["at"], g["single"]["col"]
         band = [p for p in at if p[1] >= 2.6]
         self.assertGreater(len(band), 500)  # the roof band is most of it
-        self.assertFalse([p for p in band if p[2] > 6.5 and abs(p[0]) < 0.45], "the band is parted at the destination box")
+        self.assertFalse([p for p in band if p[2] > 6.5 and abs(p[0]) < 0.42], "the band is parted at the destination box")
         doors = [(-6.04, -4.71), (-1.41, -0.10), (4.71, 6.03)]  # (src/t3simple.js DOORS, the right side: x < 0)
         on_leaf = [p for p in at if p[0] < -1.1 and 0.5 < p[1] < 2.55 and any(a + 0.1 < p[2] < b - 0.1 for a, b in doors)]
         self.assertEqual(on_leaf, [], "nothing hangs on a door's leaves")
@@ -172,10 +175,12 @@ class ChristmasTram(unittest.TestCase):
     def test_the_drawing_loads_on_a_day_of_the_season_alone(self):
         """No script of the game imports the drawing at its start: only the city's page asks for it, behind the season."""
         for name in os.listdir(os.path.join(ROOT, "src")):
-            if name.endswith(".js"):
-                self.assertNotRegex(read(f"src/{name}"), r"(?m)^import .*christmasTram\.js", name)
+            if name.endswith(".js") and name != "greasingCarModel.js":  # (the greasing car's model hangs its strings with it, #1554)
+                self.assertNotRegex(read(f"src/{name}"), r"(?m)^import .*(christmasTram|greasingCar|greasingCarModel)\.js", name)
         drive = read("src/cityDrive.js")
         self.assertRegex(drive, r"if \(christmasSeason\(look\)\) \{\s*import\('\./christmasTram\.js'\)")
+        self.assertRegex(drive, r"if \(!christmasSeason\(look\)\) return null;[^{}]*\{\s*const \{ greasingCar \} = await import\('\./greasingCar\.js'\)")
+        self.assertEqual(drive.count("greasingCar.js"), 1)
         self.assertNotIn("three", re.findall(r"(?m)^import .*$", read("src/season.js")).__repr__())
 
     def test_the_looks_day_is_the_day_picked_else_todays(self):

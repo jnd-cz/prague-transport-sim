@@ -51,6 +51,7 @@
   "streetHeads": "tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; city_heads.py --street-import writes it (#1035)",
   "trackPieces": "tools/track_styles.py (`exact`: laid as marked over every other section); tools/style_pieces.py (no card again)",
   "singleCars": "tools/loop_rests.py: the room a line's waiting trams take at a terminus (data/city.rests.json); src/cityDrive.js passes it to src/cityRuns.js: a waiting tram's length in the queue (#1161)",
+  "greasingCar": "tools/greasing_run.py: the depot of the Christmas greasing car and the places it stands at off its stops' platforms, written into src/greasingRun.json (#1554); no line and no ground is built from it",
   "stopPlatforms": "tools/city_placement.py (tools/stop_platform.py): what stands at a stop whose platform OSM draws and the survey does not: its strip laid, left out, or the stop Vienna-type; tools/city_stops_review.py: an answered stop gets no card; --import writes it (#1058); tools/announcements.py: the stops whose call says \"Výstup do vozovky.\" (#894)",
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
@@ -21267,6 +21268,24 @@
   ],
   "nightRuns": true,
   "source": "maintainer, #1161 (2026-12-09): lines 31 and 23 are single cars, line 2 can be sometimes; the cars going into and from the night are single (the run numbers 50 through 70, not regular day runs); at Náměstí Bratří Synků at night only single cars, so the five waiting there fit"
+ },
+ "greasingCar": {
+  "note": "The greasing car 5572 in its Christmas dress (#1554): the operator's run sheets name the stops it passes; `places`: where it stands at a stop of theirs that is off the stop's platforms (`stop` the sheets' name, `at` its front on the track, x, y in the city frame).",
+  "car": 5572,
+  "depot": "Pankrác",
+  "places": [
+   {
+    "id": "tesnov",
+    "stop": "Florenc",
+    "name": "Těšnov, smyčka",
+    "at": [
+     1156.0,
+     261.9
+    ],
+    "source": "the maintainer's photo of 20 December 2025, 16:33: 5572 stands in the Těšnov loop, on its northern straight by the photo's position; the front's metre there is read off the graph, not off the photo. The sheets' Florenc between Bílá labuť and Bílá labuť is 3 min of driving after the stand, and the graph's shortest way between the two platforms of Bílá labuť runs round this loop (read 2026-12-24)"
+   }
+  ],
+  "source": "the run sheets linked from https://www.dpp.cz/vanoce (read 2026-12-24) begin and end at Vozovna Pankrác; run board 401 on the maintainer's photo of 12 December 2026 (digit 4: Pankrác)"
  },
  "tunnels": {
   "note": "What the maintainer or a cited source says of a tunnel, over the rule (tools/tile_tunnels.py, #1152): by a point on the tunnel (`at`, x, y in the city frame, within 20 m of its axis), `name`, `shape` (`round`: a vault springing low; `square`: a box), `source`. A tunnel with no fact takes the rule's shape: round under 12 m of ground or more, else square. `opening`: a box's mouth opens along a wall round its cutting's end, the wall's line in plan [[x, y], ...] from one side's far end round to the other's (within 6 m of the mouth's ring), where the survey's wall lines do not close round it (tools/tile_tunnels.py opened).",
