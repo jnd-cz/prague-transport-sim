@@ -9,7 +9,8 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   noon every light, colour and the sun's way are those of `&light=day`, and no program has the night's code; with the
   sun low they lie between day and night, the lamps dark (16:10 among them); late in the evening (22:00) the lamps, their light on the street and
   the headlights burn and the sky's light is the lowest;
-- a ride that crosses civil dusk: the lamps come up in it, their programs made ahead beside the frames;
+- a ride that crosses civil dusk: the lamps come up in it; a fresh page's first dusk: the lamps fetched and the night's
+  programs made beside its frames;
 - the menu's Light: shown for the city, hidden for a line; night picked at noon, then day: the first picture's lights again,
   the lamps gone; the address goes before the menu; a seeded ride keeps the day's light at any hour.
 --shots DIR: a picture of each hour there.
@@ -161,6 +162,16 @@ def main():
             page.evaluate("() => { window.runSeed = 1; }")
             st = begin(f"{ride}&time={at['-20']}")
             check(st["facts"] is None and all(st[k] == day[k] for k in LOOKS), f"a seeded ride late in the evening: {st}")
+            check(not errors, f"page errors: {errors[:3]}")
+            # a page's first dusk: the lamps fetched and the night's programs made beside the frames, the picture's lights as before
+            page.goto(f"{base}&from={FROM}&trams=0&cars=0&time=12:00", timeout=300000)
+            page.wait_for_function(READY, timeout=300000)
+            begin(f"{ride}&time=16:12", None, 500)
+            page.evaluate("() => { const A = window.ride; A.paused = true; A.step(1 / 30, 30 * 60); A.paused = false; }")
+            page.wait_for_function("() => window.ride.daylight.facts().ahead", timeout=60000)
+            first = page.evaluate(STATE)
+            print(f"the first dusk: {first}", flush=True)
+            check(first["code"] and first["facts"]["ahead"]["beside"] and first["facts"]["ahead"]["programs"] > 20 and not first["lamps"], f"a page's first dusk: {first}")
             check(not errors, f"page errors: {errors[:3]}")
             # (last: a line picked in the menu opens its own page)
             rows = page.evaluate("""() => { const L = document.getElementById('selLine'), row = document.getElementById('optLight').closest('label'), out = [[L.value, !row.hidden]];

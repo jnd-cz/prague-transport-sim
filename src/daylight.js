@@ -14,9 +14,9 @@ import { glassIn } from './shelters.js';
 const STEP = 5;     // s of the game's clock between two looks at the sun
 const SOON = -2;    // degrees: the lamps fetched and the programs made from here (16:13 on 24 December, 29 min ahead); they
                     // stand unlit then, and our headlights begin to show
-const SLICE = 3;    // ms of a frame for making programs ahead
+const FLYING = 1;   // programs still with the driver when the next is sent: sent all at once, 108 held two frames for 0.3 s
 const TAKE = 2;     // materials a frame that take the night's code, their programs there
-const LINKED = 20;  // s to wait for the driver to link them
+const LINKED = 20;  // s to wait for the driver to link one
 const LOW = 20;     // degrees: no lower does the light come from; a lower sun would leave the streets dark, whose shadows are not drawn
 const RAD = Math.PI / 180;
 
@@ -103,9 +103,9 @@ export class Daylight {
     this.objects?.lamps?.shine(level, lamps.light);
   }
 
-  // The lamps' models and the program code that lights the street, before they go on. `beside`: in an open page, a few
-  // programs a frame, linked by the driver meanwhile, and once all are there a few materials a frame take them; at once
-  // they held a frame for 0.4 to 0.7 s (#1089). Until the lamps go on, a program with the code draws what the one
+  // The lamps' models and the program code that lights the street, before they go on. `beside`: in an open page, one
+  // program after another, and once all are there a few materials a frame take them; at once they held a frame for 0.4
+  // to 0.7 s (#1089). Until the lamps go on, a program with the code draws what the one
   // without it did, so that nothing shows which materials have it.
   async _lamps(beside) {
     const t0 = performance.now();
@@ -116,7 +116,7 @@ export class Daylight {
     if (!this.scene.userData.nightCode) {
       const lit = [];
       if (beside) {
-        this._eachLit((m, o) => lit.push([o, this.targets]));
+        this._eachLit((m, o) => { for (const t of this.targets) lit.push([o, t]); });
         programs = await this._programs(lit, code);
       }
       if (this.over) return;
@@ -130,8 +130,8 @@ export class Daylight {
       }
       this.scene.userData.nightCode = true;
       if (beside) {
-        if (field) programs += await this._programs(field.parts().map((o) => [o, this.targets]), code);
-        programs += await this._programs([[light.scene.children[0], [light.target], light.scene, light.camera]], code);
+        if (field) programs += await this._programs(field.parts().flatMap((o) => this.targets.map((t) => [o, t])), code);
+        programs += await this._programs([[light.scene.children[0], light.target, light.scene, light.camera]], code);
         if (this.over) return;
         light.rehearse(this.renderer, this.camera);
       }
@@ -156,38 +156,33 @@ export class Daylight {
     });
   }
 
-  // the programs of `todo` with `code`: an object, what it is drawn on, and its scene and camera where not the world's.
-  // First made, SLICE ms a frame; then, once the driver has linked them, each looked up as three.js does at its first
-  // draw, which is as slow as making it
+  // the programs of `todo` with `code`, an object and what it is drawn on each, with its scene and camera where not the
+  // world's: one after another, no more than FLYING with the driver at a time, and each looked up when it is linked, as
+  // three.js does at its first draw
   async _programs(todo, code) {
-    const R = this.renderer, there = new Set(R.info.programs), had = addsCode();
+    const R = this.renderer, had = addsCode(), flying = [];
     // (three's compile looks for lights and materials in all it is given: a scene of the lights alone, one object at a time)
     const lights = Object.assign(new this.scene.constructor(), { fog: this.scene.fog, environment: this.scene.environment, children: this.scene.children.filter((o) => o.isLight) });
-    const sliced = async (list, each) => {
-      for (let i = 0; i < list.length && !this.over;) {
-        const t0 = performance.now();
-        do each(list[i++]); while (i < list.length && performance.now() - t0 < SLICE);
+    const land = async (most) => {
+      for (const until = performance.now() + LINKED * 1000; flying.length > most && !this.over;) {
         await nextFrame();
+        const i = flying.findIndex((p) => p.isReady());
+        if (i >= 0) flying.splice(i, 1)[0].getUniforms();
+        else if (performance.now() > until) { console.warn(`the night's programs: ${flying.length} not linked after ${LINKED} s`); flying.length = 0; }
       }
     };
-    await sliced(todo, ([o, targets, scene = lights, camera = this.camera]) => {
-      const was = R.getRenderTarget(), one = { traverse: (f) => f(o), traverseVisible: () => {} };
+    let n = 0;
+    for (const [o, target, scene = lights, camera = this.camera] of todo) {
+      if (this.over) break;
+      const was = R.getRenderTarget(), there = new Set(R.info.programs), one = { traverse: (f) => f(o), traverseVisible: () => {} };
       addCode(code);
-      try {
-        for (const target of targets) {
-          R.setRenderTarget(target);
-          R.compile(one, camera, scene);
-        }
-      } finally { addCode(had); R.setRenderTarget(was); }
+      R.setRenderTarget(target);
+      try { R.compile(one, camera, scene); } finally { addCode(had); R.setRenderTarget(was); }
       if (had !== code) for (const m of [o.material].flat()) m.needsUpdate = true; // (its own program again, until all are there)
-    });
-    const made = R.info.programs.filter((p) => !there.has(p)), wait = new Set(made), until = performance.now() + LINKED * 1000;
-    while (wait.size && performance.now() < until && !this.over) {
-      for (const p of wait) { try { if (p.isReady()) wait.delete(p); } catch { wait.delete(p); } }
-      await nextFrame();
+      for (const p of R.info.programs) if (!there.has(p)) { flying.push(p); n++; }
+      await land(FLYING);
     }
-    if (wait.size) console.warn(`the night's programs: ${wait.size} of ${made.length} not linked after ${LINKED} s`);
-    await sliced(made, (p) => p.getUniforms());
-    return made.length;
+    await land(0);
+    return n;
   }
 }
