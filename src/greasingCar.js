@@ -3,7 +3,7 @@
 // season, on a way of its own through 238 stops, from Vozovna Pankrác and back there. The operator publishes its run
 // sheets (src/greasingRun.json, written from them by tools/greasing_run.py: each stop's platform and the minutes of a
 // working day's sheet and a weekend's). Here that is made a vehicle of the day like the timetable's (src/cityRuns.js
-// Fleet), and nothing of it is fetched outside the season (src/cityDrive.js readDay). Pure: no DOM and no drawing
+// Fleet), and nothing of it is fetched outside the season (src/cityDrive.js greasingOf). Pure: no DOM and no drawing
 // (src/greasingCarModel.js).
 //
 // - **Its way:** the shortest forward over the city's graph from platform to platform (src/cityRuns.js Ways), cut into
@@ -196,7 +196,7 @@ function lay(ways, calls, nameOf) {
   return chain.reverse();
 }
 
-// The day's car, its run fetched: `ctx`'s parts as src/cityDrive.js readDay has them
+// The day's car, its run fetched: `ctx`'s parts as src/cityDrive.js greasingOf gives them
 export async function greasingCar(ctx) {
   const r = await fetch(new URL('./greasingRun.json', import.meta.url));
   if (!r.ok) throw new Error(`src/greasingRun.json: ${r.status}`);

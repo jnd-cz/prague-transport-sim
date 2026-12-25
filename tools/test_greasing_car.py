@@ -3,11 +3,13 @@
 Two pages on a free port (tools/serve.py's handler). An empty one with the game's importmap: the sheet of each day
 (src/greasingCar.js sheetOf), its pace through the sheet's minutes (evenTimes, paced) on made-up ways, and its model (src/greasingCarModel.js): one
 car of a T3's size, the deck cut down, its strings and figures on it, its draws and triangles. The city's page (needs data/ with
-the city's tiles and data/tram.gtfs.zip, else said and skipped) twice at one place and time: on a day of the season, 5572
-is one of the day's vehicles, passes every stop of its sheet in the sheet's minute by its plan, stands at none it passes,
-is found there driving its route, on its time to LATE s, with its model in the world, and F8 says so; on the day as it is
-(21 October, outside the season) nothing of it is fetched, no vehicle is added and `ride.greasing` is null. The pinned feed
-has no day of the season: the first load serves src/season.js with the 21st of October counted in it."""
+the city's tiles and data/tram.gtfs.zip, else said and skipped) at one place and time, the browser's day set, five rides one
+after another on the one page (RIDES): an ordinary one in July has nothing of it, fetched or driven. One on 23 December, on
+the game's own timetable of October, goes by today's date (src/season.js lookDay): 5572 is one of the day's vehicles, passes
+every stop of its sheet in the sheet's minute by its plan, stands at none it passes, is found there driving its route, on its
+time to LATE s, with its model in the world, and F8 says so. A seeded one after it has the timetable's own vehicles again
+and no greasing car; an ordinary one after that has the greasing car's fleet back, not planned anew; one on 25 December the
+weekend's sheet."""
 import faulthandler
 import json
 import os
@@ -61,6 +63,11 @@ UNIT = '''async () => {
   disposeModel(m);
   return { days, even, pace, area, parts, deck, same, gone, ms, cars: m.userData.cars.length, kind: m.userData.kind, name: m.userData.fleet };
 }'''
+
+URL = f"?line=city&at={AT[0]},{AT[1]}&time={TIME}"
+RIDES = [("july", "2026-07-01", ""), ("working", "2026-12-23", ""), ("seeded", "2026-12-23", "&seed=1"), ("again", "2026-12-23", ""), ("weekend", "2026-12-25", "")]
+BRIEF = '''() => { const A = window.ride, F = A.trams.fleet, kept = F === window.fleet0; window.fleet0 ??= F.vehicles.some((x) => x.works) ? F : undefined;
+  return { vehicles: F.vehicles.length, works: F.vehicles.filter((x) => x.works).length, status: A.greasing && { ...A.greasing }, look: cityPage.ride.facts().lookDay, kept }; }'''
 
 CITY = '''async ([TIME0, FOR]) => {
   const wait = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
@@ -129,24 +136,27 @@ def unit(page, base, check):
     check(r["same"] and r["gone"] == 0, "the second car's geometries are the first's, and disposing one leaves them")
 
 
-def city(browser, base, season, check):
-    page, asked, errors = browser.new_context(viewport={"width": 1100, "height": 800}).new_page(), {}, []
+def city(browser, base, check):
+    """The rides' brief facts by their names, the working day's with CITY's and what the page had fetched by then."""
+    page, asked, errors, out = browser.new_context(viewport={"width": 1100, "height": 800}).new_page(), {}, [], {}
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: asked.__setitem__(r.url.split("?")[0].split("/", 3)[3], r))
-    if season:
-        text = open(os.path.join(serve.ROOT, "src", "season.js"), encoding="utf-8").read()
-        there = "  if (m === 1) return d <= 6;\n"
-        assert text.count(there) == 1, "src/season.js reads its day another way: this test counts 21 October in it"
-        page.route("**/src/season.js*", lambda r: r.fulfill(content_type="text/javascript", body=text.replace(there, there + "  if (m === 10) return true;\n")))
-    page.goto(f"{base}/?line=city&at={AT[0]},{AT[1]}&time={TIME}", timeout=120000)
-    page.wait_for_function("() => window.ride", timeout=120000)
-    h, m = map(int, TIME.split(":"))
-    r = page.evaluate(CITY, [h * 3600 + m * 60, FOR])
-    names = [u for u in asked if "greasing" in u or "christmas" in u.lower()]
-    r["bytes"] = {u: os.path.getsize(os.path.join(serve.ROOT, *u.split("/"))) for u in names}
+    page.set_default_timeout(120000)
+    for name, day, more in RIDES:
+        page.clock.set_fixed_time(f"{day}T12:00:00Z")
+        if not out:
+            page.goto(f"{base}/{URL}{more}")
+        else:
+            page.evaluate("(u) => cityPage.begin(u).then(() => null)", URL + more)
+        page.wait_for_function("() => window.ride?.trams")
+        out[name] = page.evaluate(BRIEF)
+        if name == "working":
+            h, m = map(int, TIME.split(":"))
+            out[name].update(page.evaluate(CITY, [h * 3600 + m * 60, FOR]))
+        out[name]["bytes"] = {u: os.path.getsize(os.path.join(serve.ROOT, *u.split("/"))) for u in asked if "greasing" in u or "christmas" in u.lower()}
     check(not errors, f"page errors: {errors[:3]}")
     page.context.close()
-    return r
+    return out
 
 
 def main():
@@ -168,10 +178,16 @@ def main():
             if gone:
                 print(f"no data/{gone[0]}: python -I tools/snapshot.py data-fetch (the city's page skipped)")
             else:
-                on, off = city(browser, base, True, check), city(browser, base, False, check)
+                rides = city(browser, base, check)
+                off, on, seeded, again, weekend = (rides[name] for name, _, _ in RIDES)
                 print(json.dumps(on))
+                print(json.dumps({k: {x: v[x] for x in ("vehicles", "works", "look", "kept")} for k, v in rides.items()}))
                 check(off["works"] == 0 and off["status"] is None and off["bytes"] == {}, f"outside the season: {off}")
                 check(on["works"] == 1 and on["vehicles"] == off["vehicles"] + 1, f"{on['vehicles']} vehicles in the season, {off['vehicles']} outside it, {on['works']} of them 5572")
+                check(on["look"] == "2026-12-23" and on["status"] and on["status"]["sheet"] == "workday" and not on["status"]["assumed"], f"23 December's sheet: {on['look']}, {on['status']}")
+                check(seeded["works"] == 0 and seeded["status"] is None and seeded["vehicles"] == off["vehicles"] and seeded["look"] < "2026-11", f"a seeded ride after it: {seeded}")
+                check(again["works"] == 1 and again["kept"], f"an ordinary ride after the seeded one: {again}")
+                check(weekend["works"] == 1 and not weekend["kept"] and weekend["status"] and weekend["status"]["sheet"] == "weekend", f"25 December: {weekend}")
                 if on["works"]:
                     check(on["why"] is None and on["passes"] == 228 and not on["off"], f"its plan against the sheet: {on['why']}, {len(on['off'])} of {on['passes']} stops out of their minute: {on['off'][:5]}")
                     check(on["stands"] == 0, f"it stands {on['stands']} times on its way where the sheet has it pass")

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Christmas greasing car 5572 as drawn (#1554): Prague's track greasing car, a T3 with its rear half cut down to a
-// deck, in its Christmas lights. Only drawn, and loaded on a day it is out alone (src/cityDrive.js readDay).
+// deck, in its Christmas lights. Only drawn, and loaded on a day it is out alone (src/cityDrive.js greasingOf).
 //
 // Known (the maintainer's film of the lighting-up at Vozovna Střešovice on 28 November 2026 and their photographs of
 // 2025 and 2026, seen, not copied): the T3's front, the cabin with its front door and three windows on the right and four
