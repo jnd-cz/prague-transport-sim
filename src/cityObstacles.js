@@ -46,6 +46,10 @@ const QUEUE = 200;                  // m behind it our tram may stand, cars betw
 const KEPT = 40;                    // m before our moving tram a person held back by the traffic no longer steps out
 const LEFT = 60;                    // m behind our tail one is let go
 const LOG = 60;                     // the decisions kept
+const EYE = 2.3, OVER = 1;          // m over the rails: the driver's eye, and what of an obstacle is to be seen from there
+const VIEW = 6;                     // m: one is taken as seen while the track between lies within this of the line of sight. Over 2,838 places of
+                                    // the routes 9, 17, 22, 23 and 37 those so seen from 130 m were behind a building (IPR's, in plan) in 0.9 %, 9 % of all were
+const VIEW_FAR = 250, VIEW_STEP = 10; // m: how far back it is looked, and in what steps
 
 const AT = { x: 0, y: 0, hx: 0, hy: 0 }, Q = { x: 0, y: 0, hx: 0, hy: 0 }, W = walkPoint(), PLACES = [];
 const hash = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); return h | 0; };
@@ -82,7 +86,7 @@ export class CityObstacles {
     for (let i = 0; i < L.length; i++) {
       const ob = L[i];
       this._step(ob, s, tram, dt);
-      if (ob.state === 'gone') { ob.there = false; continue; }
+      if (ob.state === 'gone') { ob.there = false; ob.noted.end ??= 'gone'; continue; }
       L[n++] = ob;
     }
     L.length = n;
@@ -94,7 +98,7 @@ export class CityObstacles {
       if (d < -tram.length - LEFT) { this._letGo(ob); return; }
       if (!parked && setsOff(ob, d, tram.v) && !this._clear(ob)) {
         ob.late = true;
-        if (d < KEPT && tram.v > 1) { this.counts.stayed++; this._letGo(ob); }
+        if (d < KEPT && tram.v > 1) { this.counts.stayed++; ob.noted.end = 'stayed'; this._letGo(ob); }
         return;
       }
     } else if (was === 'walking' && this._atEdge(ob, d, tram)) return;
@@ -103,8 +107,9 @@ export class CityObstacles {
     if (meets(ob, s, tram.length, tram.v)) {
       ob.state = 'gone';
       this.counts.hit++;
+      ob.noted.end = 'hit';
       G.collision(t(parked ? 'obj.parkedCar' : 'obj.pedestrian'), POINTS[ob.type]);
-    } else if (ob.state === 'gone') { if (!parked) this._walkOn(ob, ob.far); }
+    } else if (ob.state === 'gone') { ob.noted.end = parked ? 'vanished' : 'across'; if (!parked) this._walkOn(ob, ob.far); }
     else if (ob.state === 'walking' || ob.state === 'leaving') this._pose(ob);
   }
 
@@ -229,7 +234,7 @@ export class CityObstacles {
   // (what the city's have besides the rules' own fields, in one order; `walk`: a person is told from a car by it, src/waits.js)
   _made(ob, kind, gap, rand) {
     Object.assign(ob, { gap, rel: ob.s - gap.a, rand, kind, plate: 50000 + this.made++, tryAt: ob.type === 'parked' ? PLACE_CAR : PLACE, there: false, x: 0, y: 0, z: NaN, hx: 1, hy: 0, tx: 0, ty: 0, zx: Infinity, zy: 0,
-      pose: { z: 0, pitch: 0, roll: 0 }, level: 0, lane: null, laneS: 0, laneD: 0, near: null, far: null, edge: null, late: false, person: null, from: null, moved: 0, age: 0 });
+      pose: { z: 0, pitch: 0, roll: 0 }, level: 0, noted: null, lane: null, laneS: 0, laneD: 0, near: null, far: null, edge: null, late: false, person: null, from: null, moved: 0, age: 0 });
     if (ob.type === 'pedestrian') { ob.walk = null; ob.person = { key: `obstacle ${++this.people}`, n: (hash(`${gap.key} ${kind}`) ^ ob.model) >>> 0 }; }
     return ob;
   }
@@ -240,6 +245,20 @@ export class CityObstacles {
     if (!this._place(ob, true)) return null;
     this._enter(ob);
     return ob;
+  }
+
+  // how far back along our way (m, at most VIEW_FAR) one at s, `lat` m left of the track, is in sight without a break: the track's
+  // own bend and crest say it, as the buildings stand along it
+  seenFrom(s, lat = 0) {
+    const R = this.ride, p = this.way.at(s, AT), x = p.x - p.hy * lat, y = p.y + p.hx * lat, z = R.height(s) + OVER;
+    for (let d = VIEW_STEP; d <= VIEW_FAR && s - d >= 0; d += VIEW_STEP) {
+      const e = this.way.at(s - d, AT), ex = e.x, ey = e.y, ez = R.height(s - d) + EYE, len = Math.hypot(x - ex, y - ey) || 1, ux = (x - ex) / len, uy = (y - ey) / len;
+      for (let k = VIEW_STEP; k < d; k += VIEW_STEP) {
+        const q = this.way.at(s - k, AT), qx = q.x - ex, qy = q.y - ey;
+        if (Math.abs(qx * uy - qy * ux) > VIEW || R.height(s - k) > ez + ((z - ez) * (d - k)) / d) return d - VIEW_STEP;
+      }
+    }
+    return Math.min(VIEW_FAR, Math.floor(s / VIEW_STEP) * VIEW_STEP);
   }
 
   // ------------------------------------------------------------------ in the world
@@ -374,6 +393,7 @@ export class CityObstacles {
     if (!ob.lane) return false;
     this.traffic.carAt(ob.lane, ob.laneS, ob.laneD, ob.model, ob.carType, ob.rand);
     ob.state = 'gone';
+    ob.noted.end ??= 'drove on';
     this.counts.drivenOn++;
     return true;
   }
@@ -389,15 +409,19 @@ export class CityObstacles {
     this.counts.walkedOn++;
   }
   _letGo(ob) {
+    ob.noted.end ??= 'not met';
     if (ob.type === 'parked') this._driveOn(ob); else this._walkOn(ob, ob.near);
     ob.state = 'gone';
   }
 
   // what was decided for one: of which gap, its kind, where it stands and by what (a car lane, a footway, the line's rule), or
-  // `no`: why it is not there
+  // `no`: why it is not there; how far `ahead` it was put, from how far back it is in sight (`seen`), and how it ended (`end`:
+  // drove on, across, hit, stayed (held back by the traffic), not met (let go behind us or off our way), vanished)
   _note(ob, no) {
     const L = this.ride.line, r = (v) => Math.round(v * 10) / 10;
-    this.log.push({ from: ob.gap.from, to: ob.gap.to, type: ob.type, why: ob.kind, at: r(ob.s - (this.game.onRun && L ? L.s0 : 0)), moved: r(ob.moved), lat: r(ob.lat), by: ob.from, x: r(ob.x), y: r(ob.y), no });
+    this.log.push({ from: ob.gap.from, to: ob.gap.to, type: ob.type, why: ob.kind, at: r(ob.s - (this.game.onRun && L ? L.s0 : 0)), moved: r(ob.moved), lat: r(ob.lat), by: ob.from, x: r(ob.x), y: r(ob.y), no,
+      ahead: r(ob.s - this.ride.s), seen: no ? null : this.seenFrom(ob.s, ob.type === 'parked' ? ob.lat : 0), end: null });
+    ob.noted = this.log[this.log.length - 1];
     if (this.log.length > LOG) this.log.shift();
   }
   // F8's line: the next one ahead
