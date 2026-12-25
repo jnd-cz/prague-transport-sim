@@ -1272,7 +1272,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         else setConsistDetail(n.model, k / Math.max(1, distance));
       }
       farTrams?.sync(trams.near.values(), camera, k, rear, rearK);
-      nearTrams?.sync(camera, rear);
+      nearTrams?.sync(camera, rear, model); // (ours in the mirror's picture as one of them)
       P.end();
     }
     if (view.chase || insp) hud.panel.setLook(0);
@@ -1334,7 +1334,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
-      P.begin('mirror'); S.gpu.pass('mirror'); farTrams?.mirrored(true); mirror.draw(now, !game.paused, poseOurMirror, model); farTrams?.mirrored(false); S.gpu.end(mirror.drew); P.end();
+      P.begin('mirror'); S.gpu.pass('mirror'); farTrams?.mirrored(true); nearTrams?.mirrored(true);
+      mirror.draw(now, !game.paused, poseOurMirror, model); farTrams?.mirrored(false); nearTrams?.mirrored(false); S.gpu.end(mirror.drew); P.end();
       const ms = performance.now() - m0;
       drawMs += ms;
       logged?.mirror(mirror.drew, ms);

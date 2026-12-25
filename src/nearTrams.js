@@ -11,19 +11,21 @@
 //   again when its sign changes.
 // The materials are copies of the template's, so the lighting, the two faces and the blending are the model's. A set in a
 // livery, one of more than CARS cars, or one past SETS sets keeps its own model. gfx=nonearinst: they all do.
+// Our own set is drawn so too in the mirror's picture, the only one of the cab view it is in (`ours`): it was 125 draws there,
+// a third of the mirror's, most of them of parts behind its own side. Its passengers stay the children of its cars.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { riggedProto } from './rigged.js';
 import { lampGeometry, lampLevels, lampMaterial } from './farTrams.js';
 import { lightsForCar } from './lamps.js';
 
-export const SETS = 16, CARS = 2;       // sets drawn from here at most, and cars in one
-const ROWS = SETS * CARS;
+export const SETS = 15, CARS = 2;       // sets drawn from here at most, and cars in one
+const BLOCKS = SETS + 1, ROWS = BLOCKS * CARS; // (the last block and its rows: our own set's)
 const REACH = 9;                        // m round a car's middle that hold all of it (src/farTrams.js)
 // A set's block of the atlas, px, and where each card lies in it: x, y, width, height. Half the size of the cards' own
 // canvases (src/rigged.js); each a multiple of 64 px at a multiple of 64, so the first six smaller levels of the
 // texture mix no two cards (at 12 px a metre, the farthest a set is drawn from here, a card is read at the sixth)
-const BLOCK = [512, 1088], GRID = [8, SETS / 8], ATLAS = [BLOCK[0] * GRID[0], BLOCK[1] * GRID[1]];
+const BLOCK = [512, 1088], GRID = [8, BLOCKS / 8], ATLAS = [BLOCK[0] * GRID[0], BLOCK[1] * GRID[1]];
 const CELL = { dest: [0, 0, 512, 192], side: [0, 192, 512, 320], normal: [0, 512, 256, 192], inverted: [256, 512, 256, 192],
   mirror: [0, 704, 192, 256], run: [192, 704, 192, 256], fleet: [0, 960, 256, 128] }; // (fleet: car k's lies k further right)
 
@@ -143,32 +145,43 @@ export class NearTrams {
     this.group = new THREE.Group();
     this.group.name = 'near trams';
     // the opaque draws' instances from the nearest car on, the blended ones' from the farthest, as three orders separate ones
-    const list = () => ({ matrix: new THREE.InstancedBufferAttribute(new Float32Array(16 * ROWS), 16).setUsage(THREE.DynamicDrawUsage),
-      row: new THREE.InstancedBufferAttribute(new Float32Array(ROWS), 1).setUsage(THREE.DynamicDrawUsage) });
-    this.near = list(); this.last = list();
+    const list = (n) => ({ matrix: new THREE.InstancedBufferAttribute(new Float32Array(16 * n), 16).setUsage(THREE.DynamicDrawUsage),
+      row: new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage) });
+    this.near = list(ROWS); this.last = list(ROWS);
     this.lampA = new THREE.InstancedBufferAttribute(new Float32Array(4 * ROWS), 4).setUsage(THREE.DynamicDrawUsage);
     this.lampB = new THREE.InstancedBufferAttribute(new Float32Array(3 * ROWS), 3).setUsage(THREE.DynamicDrawUsage);
     this.meshes = [];
-    const make = (geometry, material) => {
-      const m = new THREE.InstancedMesh(geometry, material, ROWS);
-      m.instanceMatrix = (material.transparent ? this.last : this.near).matrix;
+    // our own set's: the same corners and materials, instances of its own
+    this.ours = { group: new THREE.Group(), near: list(CARS), last: list(CARS), meshes: [], drawn: 0, bodies: [], hidden: [],
+      lampA: new THREE.InstancedBufferAttribute(new Float32Array(4 * CARS), 4).setUsage(THREE.DynamicDrawUsage),
+      lampB: new THREE.InstancedBufferAttribute(new Float32Array(3 * CARS), 3).setUsage(THREE.DynamicDrawUsage) };
+    this.ours.group.name = 'our tram in the mirror'; this.ours.group.visible = false;
+    const one = (S, geometry, material, most) => {
+      const m = new THREE.InstancedMesh(geometry, material, most);
+      m.instanceMatrix = (material.transparent ? S.last : S.near).matrix;
       m.count = 0; m.boundingSphere = new THREE.Sphere();
-      this.meshes.push(m); this.group.add(m);
+      S.meshes.push(m); S.group.add(m);
+    };
+    const make = (geometry, material, lamps) => {
+      const O = this.ours, g = new THREE.BufferGeometry().setIndex(geometry.index), L = material.transparent ? 'last' : 'near';
+      for (const [k, a] of Object.entries(geometry.attributes)) g.setAttribute(k, a);
+      if (lamps) for (const [q, S] of [[geometry, this], [g, O]]) { q.setAttribute('instanceLampA', S.lampA); q.setAttribute('instanceLampB', S.lampB); }
+      else for (const [q, S] of [[geometry, this], [g, O]]) q.setAttribute('instanceRow', S[L].row);
+      one(this, geometry, material, ROWS); one(O, g, material, CARS);
     };
     const places = { value: this.places };
     for (const d of A.draws) {
       const material = patched(d.material.clone(), places, W - 1, d.card);
       if (d.card) material.map = atlas;
-      d.geometry.setAttribute('instanceRow', (material.transparent ? this.last : this.near).row);
-      make(d.geometry, material);
+      make(d.geometry, material, false);
     }
-    A.lamps.setAttribute('instanceLampA', this.lampA); A.lamps.setAttribute('instanceLampB', this.lampB);
-    make(A.lamps, lampMaterial());
-    world.add(this.group);
+    make(A.lamps, lampMaterial(), true);
+    world.add(this.group, this.ours.group);
 
     // the sets drawn from here: { row: of its first car, model, seen: the frame it was last asked for in, fresh: its rows are
     // to be written whatever it says, stale: by car, cards: what is on its cards: src/rigged.js's materials, drawn: their maps }
-    this.recs = Array.from({ length: SETS }, (_, i) => ({ row: i * CARS, model: null, seen: 0, fresh: false, stale: new Array(CARS).fill(true), cards: null, drawn: [] }));
+    this.recs = Array.from({ length: BLOCKS }, (_, i) => ({ row: i * CARS, model: null, seen: 0, fresh: false, stale: new Array(CARS).fill(true), cards: null, drawn: [] }));
+    this.ours.rec = this.recs.pop();
     this.frame = 1;
     this.sets = 0; this.cars = 0; this.drawn = 0; // (drawn from here now, and the cars of them in a view)
     this._order = new Int32Array(ROWS); this._far = new Float64Array(ROWS);
@@ -176,13 +189,15 @@ export class NearTrams {
     this._pv = new THREE.Matrix4(); this._s = new THREE.Sphere(); this._box = new THREE.Box3(); this._v = new THREE.Vector2();
   }
 
+  _fits(u) { return u.proto === this.proto && u.level === 'full' && !u.livery && !u.dealt?.livery && u.cars.length <= CARS; }
+
   // Whether near tram n (src/cityTrams.js) is drawn from here in this frame, its own model hidden: asked each frame of every
   // one not drawn far; one no longer asked for is given back in sync
   take(n) {
     const M = n.model, u = M.userData;
     let rec = u.nearRec;
     if (!rec) {
-      if (u.proto !== this.proto || u.level !== 'full' || u.livery || u.dealt?.livery || u.cars.length > CARS) return false;
+      if (!this._fits(u)) return false;
       for (const r of this.recs) if (!r.model) { rec = r; break; }
       if (!rec) return false;
       u.nearRec = rec;
@@ -260,14 +275,15 @@ export class NearTrams {
   }
 
   // The sets taken in this frame as they stand (each frame, after the cameras and take): the cars in the camera's or the
-  // mirror's view
-  sync(camera, rear = null) {
+  // mirror's view. `ours`: our own set's model, to be drawn from here in the mirror's picture (mirrored)
+  sync(camera, rear = null, ours = null) {
     this._view(0, camera);
     if (rear) this._view(1, rear);
+    let dirty = this._ourSet(rear && ours, rear);
     // (the places from the camera's, not the world's origin km away: a float there is a millimetre, a nearby plate's edge
     // would tremble by it)
     const eye = this.group.position.setFromMatrixPosition(camera.matrixWorld), S = this._s, order = this._order, far = this._far;
-    let n = 0, sets = 0, cars = 0, dirty = false;
+    let n = 0, sets = 0, cars = 0;
     for (const rec of this.recs) {
       if (!rec.model) continue;
       if (rec.seen !== this.frame) { this._give(rec); continue; }
@@ -306,6 +322,44 @@ export class NearTrams {
     this.near.matrix.needsUpdate = this.near.row.needsUpdate = this.last.matrix.needsUpdate = this.last.row.needsUpdate = true;
     this.lampA.needsUpdate = this.lampB.needsUpdate = true;
   }
+
+  // Our own set as it stands now, its cars ordered as above from the mirror's camera
+  _ourSet(model, rear) {
+    const O = this.ours, rec = O.rec, u = model?.userData;
+    O.drawn = 0;
+    if (!u || !this._fits(u)) { rec.model = null; return false; }
+    if (rec.model !== model) {
+      rec.model = model; rec.cards = u.nearCards ||= this._cardsOf(u); rec.drawn.length = 0;
+      // (what is drawn of a car from here: the parts its template gave its full level, its passengers added after them, and its lamps)
+      const most = this.proto.template.children.length;
+      O.bodies = u.cars.flatMap((car) => [...car.userData.rig.full.children.slice(0, most), ...car.children.filter((o) => o.name === 'R_lamps')]);
+    }
+    this._sign(rec);
+    const eye = O.group.position.setFromMatrixPosition(rear.matrixWorld), n = u.cars.length, S = this._s, box = this._box.makeEmpty();
+    const first = n > 1 && u.cars[1].position.distanceToSquared(eye) < u.cars[0].position.distanceToSquared(eye) ? 1 : 0;
+    for (let i = 0; i < n; i++) {
+      const k = i ? 1 - first : first, car = u.cars[k];
+      car.updateMatrix(); this._pose(car, rec.row + k);
+      this._put(O.near, i, car, rec.row + k, eye);
+      this._put(O.last, n - 1 - i, car, rec.row + k, eye);
+      lampLevels(O.lampA, O.lampB, i, lightsForCar(k, u.lampState));
+      box.expandByPoint(S.center.subVectors(car.position, eye));
+    }
+    box.getBoundingSphere(S);
+    for (const m of O.meshes) { m.count = n; m.boundingSphere.copy(S); m.boundingSphere.radius += REACH; }
+    O.near.matrix.needsUpdate = O.near.row.needsUpdate = O.last.matrix.needsUpdate = O.last.row.needsUpdate = O.lampA.needsUpdate = O.lampB.needsUpdate = true;
+    O.drawn = n;
+    return true;
+  }
+  // Round the mirror's draw: on, our own set drawn from here and its model's parts not, its passengers as ever; off, as before
+  mirrored(on) {
+    const O = this.ours;
+    if (on && !O.drawn || on === O.group.visible) return;
+    O.group.visible = on;
+    if (on) O.hidden = O.bodies.map((o) => o.visible);
+    O.bodies.forEach((o, i) => { o.visible = on ? false : O.hidden[i]; });
+  }
+
   _put(L, i, car, row, eye) {
     const E = L.matrix.array, e = car.matrix.elements, o = 16 * i;
     E.set(e, o);
@@ -315,8 +369,9 @@ export class NearTrams {
 
   dispose() {
     for (const rec of this.recs) if (rec.model) this._give(rec);
-    this.group.removeFromParent();
-    for (const m of this.meshes) { m.geometry.dispose(); m.material.dispose(); m.dispose(); }
+    this.mirrored(false);
+    this.group.removeFromParent(); this.ours.group.removeFromParent();
+    for (const m of [...this.meshes, ...this.ours.meshes]) { m.geometry.dispose(); m.material.dispose(); m.dispose(); }
     this.places.dispose(); this.atlas.dispose();
   }
 }
