@@ -60,7 +60,11 @@ OPEN = """async ([route, seed]) => {
       A.step(dt);
       if (i % every === 0) await frame();
     }
-    return done() ? secs : null;
+    if (done()) return secs;
+    const g = A.game, s = A.ride.s; // (what the tram stands for, where it does not get on)
+    console.warn('not got there', JSON.stringify({ secs, s, v: A.tram.v, notch: A.tram.notch, pilot: !!A.pilot, hold: g.hold ?? null, derailed: g.derailed, ended: g.ended ?? null, next: g.stops[g.nextStop]?.target - s, signals: g.signals.filter((x) => (x.s ?? x) > s - 5 && (x.s ?? x) < s + 80).length,
+      cars: g.carsOnTrack.filter((c) => c.s > s - 5 && c.s < s + 80).map((c) => c.s - s), obstacles: g.obstacles.map((o) => [o.type, o.state, o.s - s]) }));
+    return null;
   };
   return { ...o, on: !!A.obstacles, traffic: !!A.traffic, stops: A.game.stops.length, things: A.traffic?.traffic.things ?? null, list: A.game.obstacles.length };
 }"""
@@ -209,7 +213,7 @@ WALKER = """async ([dt, bell, red]) => {
     out.d = ob.s - A.ride.s; out.dir = ob.dir; out.reach = 55 + A.tram.v * (2 + Math.max(0, ob.lead)) + 1;
     let last = ob.lat, step = 0, onTrack = false; const v0 = A.tram.v;
     out.crossed = await window._go(dt, 90, () => {
-      if (bell && !out.rung && ob.s - A.ride.s < 110) { ring.call(G); out.rung = true; } // (heard within 120 m)
+      if (bell && !out.rung && ob.s - A.ride.s < H.rules.bell - 5) { ring.call(G); out.rung = true; }
       if (A.tram.v > v0 + 0.5) out.faster = true;
       if (ob.state === 'walking') { if (!(ob.pause > 0)) step = Math.max(step, Math.abs(ob.lat - last) / dt); if (Math.abs(ob.lat) < 0.7) onTrack = true; }
       last = ob.lat;
@@ -233,12 +237,19 @@ RING = """async ([dt]) => {
   ({ clearOf: window._clearOf } = await import('/src/obstacles.js'));
   const ob = await put('parked', 160);
   if (!ob) return null;
-  A.pilot = null; A.tram.notch = 0;
-  const at = (d) => { A.tram.v = 3; A.tram.s = ob.s - d; A.step(dt); G.ringBell(); A.step(dt); return { rung: ob.rung, state: ob.state }; };
-  const far = at(H.rules.bell + 10), near = at(H.rules.bell - 10), timer = ob.timer;
-  A.tram.v = 0;
-  const out = { bell: H.rules.bell, far, near, timer, seen: ob.noted.seen };
-  out.gone = await window._go(dt, 30, () => ob.state === 'gone'); out.end = ob.noted.end;
+  // (driven there by the autopilot, its own bell silent)
+  const ring = G.ringBell, out = { bell: H.rules.bell, seen: ob.noted.seen };
+  A.pilot = window._pilot();
+  G.ringBell = () => {};
+  const at = async (d) => {
+    const t = await window._go(dt, 240, () => ob.s - A.ride.s < d);
+    ring.call(G); A.step(dt);
+    return { t, d: ob.s - A.ride.s, v: A.tram.v, rung: ob.rung, state: ob.state };
+  };
+  try {
+    out.far = await at(out.bell + 10); out.near = await at(out.bell - 5); out.timer = ob.timer;
+    out.gone = await window._go(dt, 30, () => ob.state === 'gone'); out.end = ob.noted.end;
+  } finally { G.ringBell = ring; }
   return out;
 }""" % PUT
 
@@ -386,6 +397,7 @@ def main_test(base):
         page = ctx.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on("console", lambda m: print(m.text) if m.text.startswith("not got there") else None)
 
         def opened(query, seed=1):
             page.goto(f"{base}/index.html?line=city&radio=0{query}")
@@ -446,8 +458,8 @@ def main_test(base):
         r = page.evaluate(RING, [STEP])
         print(json.dumps(r))
         check(bool(r) and not r["far"]["rung"] and r["far"]["state"] == "idle", f"the bell {r and r['bell'] + 10} m off is not heard")
-        check(bool(r) and r["near"] == {"rung": True, "state": "waiting"} and r["timer"] <= 10 and r["gone"] is not None and r["end"] == "drove on",
-              f"heard {r and r['bell'] - 10} m off, the driver sets out though the tram still comes, and drives on: {r and r['gone']} s")
+        check(bool(r) and r["near"]["rung"] and r["near"]["state"] == "waiting" and r["near"]["v"] > 0.5 and r["timer"] <= 10 and r["gone"] is not None and r["end"] == "drove on",
+              f"heard {r and r['bell'] - 5} m off, the driver sets out though the tram still comes, and drives on: {r and r['gone']} s")
 
         for bell, red in ((False, False), (True, False), (False, True)):
             r = page.evaluate(WALKER, [STEP, bell, red])
