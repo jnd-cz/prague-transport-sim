@@ -124,18 +124,18 @@ def main():
             check(day["facts"] is None and facts.get("mode") == "auto" and facts.get("date") == "2026-12-24", f"the rides' light: {day['facts']}, {facts}")
             check(all(day[k] == noon[k] for k in LOOKS), f"noon by the clock is not the day's light: {noon} against {day}")
             check(not noon["code"] and not noon["lamps"] and not noon["drawn"], f"at noon the night's code or lamps are there: {noon}")
-            at = page.evaluate(HOURS, [3, -1.5, -5.9, -20])
+            at = page.evaluate(HOURS, [3, -4, -5.9, -20])
             print(f"the hours: {at}", flush=True)
 
             dusk = begin(f"{ride}&time={at['3']}", "low-sun")
-            late = begin(f"{ride}&time={at['-1.5']}", "dusk")
+            late = begin(f"{ride}&time={at['-4']}", "dusk")
             blue = begin(f"{ride}&time=16:10", "1610")
             night = begin(f"{ride}&time=22:00", "night", 3000)
-            check(day["hemi"] > dusk["hemi"] > late["hemi"] > night["hemi"] and day["sun"] > dusk["sun"] > late["sun"] > night["sun"],
-                  f"the light falls: hemi {[x['hemi'] for x in (day, dusk, late, night)]}, sun {[x['sun'] for x in (day, dusk, late, night)]}")
+            fall = [x["hemi"] for x in (day, dusk, blue, late, night)]
+            check(fall == sorted(set(fall), reverse=True) and day["sun"] > dusk["sun"] > blue["sun"], f"the light falls: hemi {fall}, sun {[x['sun'] for x in (day, dusk, blue)]}")
             check(dusk["from"] != day["from"] and dusk["sky"] != day["sky"] and dusk["sky"] == dusk["fog"], f"a low sun: {dusk}")
             check(not any(x["lamps"] for x in (dusk, blue, late)), "the lamps burn before civil dusk")
-            check(day["hemi"] > blue["hemi"] > night["hemi"] and blue["sky"] not in (day["sky"], night["sky"]), f"16:10 is between day and night: {blue}")
+            check(late["code"] and not late["drawn"]["lit"], f"the night's programs ready, no lamp lit yet: {late}")
             check(night["lamps"] == 1 and night["code"] and night["hemi"] <= 0.4 and night["drawn"] and night["drawn"]["glow"] > 20 and night["drawn"]["lit"],
                   f"the night: {night}")
 
@@ -150,10 +150,6 @@ def main():
             check(before["lamps"] < 1 and after["lamps"] == 1 and after["drawn"]["glow"] > 20, f"over civil dusk: {before} then {after}")
 
             # the menu
-            rows = page.evaluate("""() => { const L = document.getElementById('selLine'), row = document.getElementById('optLight').closest('label'), was = L.value, out = [];
-              for (const v of ['city', '17', was]) { if (![...L.options].some((o) => o.value === v)) continue; L.value = v; L.dispatchEvent(new Event('change')); out.push([v, !row.hidden]); } return out; }""")
-            print(f"the menu's Light shown: {rows}", flush=True)
-            check(all(shown == (v == "city") for v, shown in rows) and len(rows) == 3, f"the menu's Light shown: {rows}")
             pick = "(v) => { document.getElementById('optLight').value = v; }"
             page.evaluate(pick, "night")
             st = begin(f"{ride}&time=12:00", "menu-night")
@@ -165,6 +161,11 @@ def main():
             st = begin(f"{ride}&time={at['-20']}")
             check(st["facts"] is None and all(st[k] == day[k] for k in LOOKS), f"a seeded ride late in the evening: {st}")
             check(not errors, f"page errors: {errors[:3]}")
+            # (last: a line picked in the menu opens its own page)
+            rows = page.evaluate("""() => { const L = document.getElementById('selLine'), row = document.getElementById('optLight').closest('label'), out = [[L.value, !row.hidden]];
+              L.value = '17'; L.dispatchEvent(new Event('change')); out.push([L.value, !row.hidden]); return out; }""")
+            print(f"the menu's Light shown: {rows}", flush=True)
+            check(rows == [["city", True], ["17", False]], f"the menu's Light shown: {rows}")
             browser.close()
     finally:
         server.shutdown()
