@@ -149,6 +149,10 @@ SYNTHETIC = r"""async (pictures) => {
   trams.far(n, false); out.levels.push(seen()); near.take(n); near.sync(camera); out.levels.push(seen());
   near.sync(camera); out.levels.push(seen());
   n.model.userData.dealt = { livery: 'one' }; out.livery = near.take(n); n.model.userData.dealt = null;
+  // (drawn from here as its lights are hung on it: src/christmasTram.js is loaded after the first trams, #1547)
+  near.take(n); near.sync(camera); out.festive = [seen()];
+  n.model.userData.festive = 'single'; out.festive.push(near.take(n)); near.sync(camera); out.festive.push(seen());
+  delete n.model.userData.festive;
   const many = Array.from({ length: SETS + 3 }, (_, i) => make(straight(4 * i)));
   const ask = () => many.filter((m) => near.take(m)).length;
   camera.position.set(X - 40, 60, -Y + 260); camera.lookAt(X, 0, -Y - 40);
@@ -187,7 +191,7 @@ CITY = r"""async () => {
   for (let i = 0; i < 12; i++) await new Promise((ok) => requestAnimationFrame(ok));
   R.render = render;
   const all = [...A.trams.near.values()], near = all.filter((n) => !n.far), group = window.world.getObjectByName('near trams');
-  const worn = (n) => !!(n.model.userData.livery || n.model.userData.dealt?.livery), own = near.filter((n) => n.model.visible);
+  const worn = (n) => !!(n.model.userData.livery || n.model.userData.festive || n.model.userData.dealt?.livery), own = near.filter((n) => n.model.visible);
   // (one view drawn again with the near trams and without)
   const drawn = (cam) => { R.render(scene, cam); return R.info.render.calls; }, trams = {};
   for (const [k, cam] of Object.entries(cams)) {
@@ -239,6 +243,7 @@ def synthetic(browser, base, pictures):
         r["levels"] == [[False, 1], [False, 0], [True, 0], [False, 1], [True, 0]])
     m = r["many"]
     want["a set in a livery keeps its own model"] = not r["livery"]
+    want[f"a set with lights of its own hung on it goes back to its own model in the same frame ({r['festive']})"] = r["festive"] == [[False, 1], False, [True, 0]]
     want[f"past {r['SETS']} sets their own models, the rest in {CALLS} calls ({m})"] = (
         m["taken"] == m["sets"] == r["SETS"] and m["own"] == m["of"] - r["SETS"] and 0 < m["drawn"] <= m["cars"] and 0 < m["calls"] <= CALLS)
     want[f"none drawn out of the view, the ones only the mirror sees drawn ({m})"] = m["behind"] == 0 and m["mirror"] == m["drawn"]
@@ -263,7 +268,7 @@ def city(browser, base, pictures):
         print(f"  the reference place, {view}: {b['calls'].get(view)} -> {a['calls'].get(view)} calls, the {a['near']} near trams' of them {b['trams'].get(view)} -> {a['trams'].get(view)}")
     return {
         f"no page or shader error {(a['errors'] + b['errors'])[:2]}": not a["errors"] and not b["errors"],
-        f"every near tram drawn from here, but one in a livery ({a['near']} near of {a['all']}, {a['own']} their own models, {a['worn']} in a livery)":
+        f"every near tram drawn from here, but one in a livery or in lights ({a['near']} near of {a['all']}, {a['own']} their own models, {a['worn']} in one)":
             a["group"] and a["near"] > 0 and a["own"] == a["worn"],
         f"without them each its own model ({b['own']} of {b['near']})": not b["group"] and b["own"] == b["near"] == a["near"],
         "the trams' state is the same": a["state"] == b["state"],
