@@ -9,13 +9,14 @@ metres off the rulers and dots by eye, to 0.2 or 0.3 m. No scripts, no crops, no
 
 **A sheet** has up to eight places, each with its number `n` and its distance from the nearest tram track. A place has up to three panels, the same spot on three flights:
 `APRIL 2026` (7 and 8 April, trees bare), `AUGUST 2026` (12 and 13 August, trees in leaf) and `APRIL 2024` (trees bare,
-the sharpest). `shade out`: the shade is lightened, the picture bluish and grainy. A panel is 11 m wide and 18 m high. `x` is metres
+the sharpest). A few places have a fourth, `JUNE 2025, TRUE`: there houses and lamps do not lean, so the pavement under a roof's edge shows (house and tree edges look
+torn), and it was the morning, so it lies turned otherwise and other streets are lit. `shade out`: the shade is lightened, the picture bluish and grainy. A panel is 11 m wide and 18 m high. `x` is metres
 aside (-5 to 5), `y` metres up (-3 to 15), a small yellow dot each 5 m. **An old survey has a lamp at [0, 0]. Some of these lamps are gone, some stand a little aside, and some places never had one.**
 
 **Each panel is turned so that shadows fall straight up it.** So the panels of a place are turned a little differently; what is at [0, 0] is the same spot in all.
 
 **2026 says whether the lamp stands, 2024 helps where 2026 is dark or hidden.** Seen in 2024 and the ground plainly bare in 2026: `none`. Seen in 2024 and hidden or too dark in 2026: it is there, with `"2024"`
-in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may still show its form or its shadow better.
+in `by` and `sure` `medium` at most; the same for 2025 with `"2025"`. Seen in 2026: it is there, and 2024 may still show its form or its shadow better.
 
 ## What a lamp looks like from above
 
@@ -45,7 +46,7 @@ in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may sti
   `stop` a tram stop's lamp of long flat panels, white bars from above, one out over the platform and one across the mast: its form is `two`; `?`.
 - `sure`: of the whole record: `high` you would bet on it; `medium`; `low`.
 - `by`: what you saw: `foot`, `shadow`, `lean` (the streak), `2024` (only a flight of 2024 shows it).
-- `shadow`: of the **two** flights whose panels show the shadow best and whole (`apr`, `aug`, `apr24`), or the one that does: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
+- `shadow`: of the **two** flights whose panels show the shadow best and whole (`apr`, `aug`, `apr24`, `jun25`), or the one that does: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
   lamp without an arm; `lamps` the middle of each luminaire's shadow. Points of the shadow, never of the leaning lamp itself. Where the foot shows and the top does not (a car, shade, another roof), `bend` is null and `lamps` []. {} if no shadow shows.
 - `others`: ["apr" or "aug", x, y], on a panel of 2026, the foot of another street lamp on the panel, more than 2 m from [0, 0]. [] if none. Not masts without a luminaire, not signs.
 

@@ -86,6 +86,8 @@ FLIGHTS = {
                "IPR Praha, orthophoto, 0.1 m a pixel (the service's description: flown 8 June 2024)"),
     "leafoff2024": ("https://gp-dc.iprpraha.cz/arcgis/rest/services/ort/ort_hist_2024_mimoveget/ImageServer",
                     "IPR Praha, leaf-off orthophoto of 7 and 8 April 2024 at 5 cm a pixel (IPR's archive layer)"),
+    "true2025": ("https://gp-dc.iprpraha.cz/arcgis/rest/services/ort/ort_hist_2025_true/ImageServer",
+                 "IPR Praha, true orthophoto of 30 June 2025 at 10 cm a pixel: what stands does not lean (IPR's archive layer)"),
 }
 # (what IPR states of when the photos were taken, read 2026-12-11; no date per sheet)
 FLIGHT_WORDS = {"leafoff": "ort/ortofotomapa_archiv, Ortofotomapa 2026 mimovegetační: Barevná mimovegetační ortofotomapa Prahy. "

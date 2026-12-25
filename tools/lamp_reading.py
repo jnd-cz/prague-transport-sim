@@ -76,13 +76,14 @@ ALONG = 16.0       # m from a photographed street's line
 
 FORMS = {"arm": "one luminaire out on an arm", "two": "two luminaires", "more": "three or more", "top": "a luminaire on the column's top, no arm",
          "span": "hung on a wire across", "wall": "on a wall", "?": "cannot be told"}
-SEEN_BY = ("foot", "shadow", "lean", "2024")
+SEEN_BY = ("foot", "shadow", "lean", "2024", "2025")
 FAMILIES = ("street", "park", "historic", "stop", "?")
-FLIGHTS = {"apr": "leafoff", "aug": "summer", "apr24": "leafoff2024"}
-TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024"}
+FLIGHTS = {"apr": "leafoff", "aug": "summer", "apr24": "leafoff2024", "jun25": "true2025"}
+TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024", "jun25": "JUNE 2025, TRUE"}
+PANELS = ("apr", "aug", "apr24")   # those every place has; June 2025, where houses do not lean, only the places again() is given it for
 NOW = ("apr", "aug")      # the flights that say what stands today
-WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0}   # degrees: where a flight's shadows fall till its sun file says it better
-LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
+WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0, "jun25": -60.0}   # degrees: where a flight's shadows fall till its sun file says it better
+LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3, "jun25": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
 NORTH = -7.8       # degrees: the true bearing of the city frame's north, which the sun goes by (S-JTSK's grid in Prague; 0.3 either way over the city)
 LOW, HIGH = 1.7, 16.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
@@ -335,7 +336,8 @@ def cell(p, photos, shadows):
     from PIL import Image, ImageDraw
     import route_review as RR
     panels, legend = [], {}
-    for name, title in TITLES.items():
+    for name in PANELS:
+        title = TITLES[name]
         az = shadows[name].way(*p["at"]) if shadows.get(name) else None
         a = None if az is None else panel(p["at"], az).photo(photos[name])
         if a is None:
@@ -346,7 +348,7 @@ def cell(p, photos, shadows):
         legend[name] = {"way": round(az, 1), "shaded": round(shaded, 2)}
         dark = shaded >= LIT[name]
         panels.append(drawn_panel(RR.lifted(a) if dark else SR.stretched(a), title + (", shade out" if dark else "")))
-    w, h = len(TITLES) * (panels[0].width + 4), panels[0].height + HEAD
+    w, h = len(PANELS) * (panels[0].width + 4), panels[0].height + HEAD
     img = Image.new("RGB", (w, h), (20, 20, 20))
     ImageDraw.Draw(img).text((LEFT, 1), f"n {p['n']}      nearest tram track {p['track']:.0f} m", fill=WHITE, font=SR.font(15))
     for i, q in enumerate(panels):
@@ -391,9 +393,12 @@ def draw(plan, order, only=None, out=OUT, photos=None, shadows=None, log=print):
     return missing
 
 
-def again(ns, batch, order, out=OUT, size=SHEETS):
-    """Batches from `batch` on for places to be read once more: their cells cut out of the sheets that have them, so no photo is needed. Adds them to `order`."""
+def again(ns, batch, order, out=OUT, size=SHEETS, extra=None, plan=None, photo=None, shadows=None):
+    """Batches from `batch` on for places to be read once more: their cells cut out of the sheets that have them, so no photo is needed; with `extra`, a flight of
+    FLIGHTS, its panel is drawn beside them. Adds them to `order`."""
     from PIL import Image
+    import route_review as RR
+    ps = {p["n"]: p for p in plan["lamps"]} if extra else {}
     where = {n: (s, i) for sheets in order["batches"].values() for s, v in sheets.items() for i, n in enumerate(v) if os.path.exists(os.path.join(out, "sheets", s + ".json"))}
     last = max(int(s) for sheets in order["batches"].values() for s in sheets)
     ns = [n for n in ns if n in where]
@@ -405,9 +410,20 @@ def again(ns, batch, order, out=OUT, size=SHEETS):
             with Image.open(os.path.join(out, "sheets", s + ".jpg")) as old:
                 w, h = old.width // ACROSS, panel_height()
                 c = old.crop((j % ACROSS * w, j // ACROSS * h, (j % ACROSS + 1) * w, (j // ACROSS + 1) * h))
+            legend[str(n)] = {f: v for f, v in SR.load(os.path.join(out, "sheets", s + ".json"))[str(n)].items()}
+            if extra:
+                az = shadows.way(*ps[n]["at"])
+                a = panel(ps[n]["at"], az).photo(photo)
+                wide = Image.new("RGB", (w + int(2 * ASIDE * SCALE) + LEFT + 10, h), (20, 20, 20))
+                wide.paste(c.crop((0, 0, w - 10, h)), (0, 0))
+                if a is not None:
+                    shaded = float((a.mean(axis=2) < SR.SHADE).mean())
+                    dark = shaded >= LIT[extra]
+                    wide.paste(drawn_panel(RR.lifted(a) if dark else SR.stretched(a), TITLES[extra] + (", shade out" if dark else "")), (w - 10, HEAD))
+                    legend[str(n)][extra] = {"way": round(az, 1), "shaded": round(shaded, 2)}
+                c, w = wide, wide.width
             img = img or Image.new("RGB", (w * ACROSS, h * math.ceil(len(some) / ACROSS)), (90, 90, 120))
             img.paste(c, (k % ACROSS * w, k // ACROSS * h))
-            legend[str(n)] = SR.load(os.path.join(out, "sheets", s + ".json"))[str(n)]
         with replacing(os.path.join(out, "sheets", name + ".jpg"), "wb") as f:
             img.save(f, format="JPEG", quality=92)
         SR.save(os.path.join(out, "sheets", name + ".json"), legend)
@@ -493,8 +509,8 @@ def problems(r, legend=None):
         by = r.get("by")
         if not isinstance(by, list) or not by or set(by) - set(SEEN_BY):
             out.append(f"by is a list of {SEEN_BY}")
-        elif "2024" in by and r.get("sure") == "high":
-            out.append("a lamp only 2024 shows is `medium` at most: it may be gone")
+        elif {"2024", "2025"} & set(by) and r.get("sure") == "high":
+            out.append("a lamp only 2024 or 2025 shows is `medium` at most: it may be gone")
     for k, s in (r.get("shadow") or {}).items():
         if k not in legend or not isinstance(s, dict) or not on_panel(s.get("foot")) or s.get("bend") is not None and not on_panel(s["bend"]) \
                 or not isinstance(s.get("lamps", []), list) or not all(on_panel(q) for q in s.get("lamps", ())):
@@ -595,7 +611,7 @@ def agree(one, two, legends, log=print):
             off["height, two readers"].append(abs(ha - hb))
     for r, leg in [(r, legends[k]) for m in (one, two) for k, r in m.items()]:
         got = figure(r, leg)
-        for k in ("aug", "apr24"):
+        for k in ("aug", "apr24", "jun25"):
             if k in got and "apr" in got:
                 off[f"height, one reader's {k} less apr"].append(got[k]["high"] - got["apr"]["high"])
                 off[f"... {k}, without sign"].append(abs(got[k]["high"] - got["apr"]["high"]))
@@ -708,7 +724,7 @@ def gather(plan, out=OUT, raw=RAW, log=print):
     legends = legends_of(out)
     got = by_lamp(plan, legends, out, log)
     doc = {"format": 1, "graph": plan["graph"], "flights": {"apr": "IPR Praha, 7 and 8 April 2026", "aug": "IPR Praha, 12 and 13 August 2026",
-                                                                      "apr24": "IPR Praha, 7 and 8 April 2024"}, **got}
+                                                                      "apr24": "IPR Praha, 7 and 8 April 2024", "jun25": "IPR Praha, true orthophoto, 30 June 2025"}, **got}
     a = SR.squeezed(os.path.join(raw, "lamps.json.gz"), doc)
     files = {os.path.basename(p): SR.load(p) for p in sorted(glob.glob(os.path.join(out, "read", "*.json")))}
     b = SR.squeezed(os.path.join(raw, "readers.json.gz"), {"read": files, "legend": legends, "files": {

@@ -74,9 +74,10 @@ BATCH = 12         # pictures a batch
 YELLOW, CYAN, BUILD = (255, 225, 0), (0, 235, 235), (255, 120, 0)
 
 FLOWN = datetime.date(2026, 4, 7)    # (tools/lane_marks.py FLIGHTS: 7 and 8 April 2026)
-FLOWN_BY = {"leafoff": FLOWN, "summer": datetime.date(2026, 8, 12), "leafoff2024": datetime.date(2024, 4, 7)}   # (the summer service still describes itself as 8.6.2024; its
+FLOWN_BY = {"leafoff": FLOWN, "summer": datetime.date(2026, 8, 12), "leafoff2024": datetime.date(2024, 4, 7), "true2025": datetime.date(2025, 6, 30)}   # (the summer service still describes itself as 8.6.2024; its
 # picture is IPR's archive layer ort_hist_2026, 12 and 13 August, pixel for pixel at six places, 2026-12-24)
-SUN_FILE = {"leafoff": "sun.json", "summer": "sun-august.json", "leafoff2024": "sun-2024.json"}
+SUN_FILE = {"leafoff": "sun.json", "summer": "sun-august.json", "leafoff2024": "sun-2024.json", "true2025": "sun-2025.json"}
+ROUND = {"true2025": -60.0}   # degrees from north round which a flight's shadows are looked for (0 for the others): June 2025 was flown in the morning
 LATITUDE = 50.08
 SUN_NEAR = 15      # poles whose rays give a place's shadow
 SUN_CLEAR = 0.25   # the ray's measure from which a pole's own shadow counts
@@ -160,9 +161,9 @@ def known_poles(root=ROOT, features=None):
     return [(r["x"], r["y"], r["id"]) for r in RR.groups(feat, ("catenary_pole",)) if r["source"] == "dtm-ti-wms"]
 
 
-def sun(photo, poles, log=print, far=6.0):
+def sun(photo, poles, log=print, far=6.0, middle=0.0):
     """[[x, y, azimuth]] of the poles with a clear shadow, those agreeing with the ones round them."""
-    ray, fan, got = Ray(photo, far=far), np.arange(-90.0, 90.1, 2.0), []
+    ray, fan, got = Ray(photo, far=far), middle + np.arange(-90.0, 90.1, 2.0), []
     for x, y, _ in sorted(poles, key=lambda p: (p[0] // 100, p[1] // 100)):
         best = (SUN_CLEAR, None)
         for dx, dy in ((0, 0), (0.3, 0), (-0.3, 0), (0, 0.3), (0, -0.3)):
@@ -1037,7 +1038,7 @@ def main(argv=None):
         poles = known_poles()
         # (a mast's shadow is 5 m long at the least in April and 4 m in June)
         save(os.path.join(a.out, SUN_FILE[a.flight]), {"flight": a.flight, "poles": sun(lane_marks.Photo(a.flight, fetch=a.fetch), poles,
-                                                                                        far=4.0 if a.flight == "summer" else 6.0)})
+                                                                                        far=4.0 if a.flight == "summer" else 6.0, middle=ROUND.get(a.flight, 0.0))})
     if a.plan:
         save(os.path.join(a.out, "plan.json"), planned())
     if a.order:
