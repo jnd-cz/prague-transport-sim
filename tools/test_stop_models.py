@@ -73,6 +73,8 @@ def main():
     for key, levels_of in m.items():
         kind, _, form = key.partition(":")
         near, far, glass = BUDGET["shelter:long" if form in LONG else kind]
+        if kind == "rail" and not form.startswith("glass"):
+            glass = 0  # (tubes and bars alone)
         for lv, most in (("near", near), ("far", far)):
             part = levels_of[lv]
             if part["triangles"] > most:
