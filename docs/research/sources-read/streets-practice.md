@@ -215,7 +215,7 @@ acceleration records, which need a measurement and not a reader.
 Trust is C throughout, except where a post quotes a rule or an official answer.
 
 They were first filtered by keyword, for the T3 (#1488, the ten notes in [forums/](../forums/)) and for operating
-practice. On 24 December 2026 the threads on Prague, on its older cars and on tram technology were then **read whole,
+practice. On 24 and 25 December 2026 the threads on Prague, on its cars and on tram technology were then **read whole,
 post by post**:
 
 | threads | posts | read now | digest |
@@ -225,17 +225,21 @@ post by post**:
 | Track, overhead line, depots, lines, control centre: 18 threads | 5,963 | full | [track](../forums/topics/track.md), [overhead](../forums/topics/overhead.md), [service](../forums/topics/service.md) |
 | k-report 48/513, *Tramvaje v Praze*, December 2005 to December 2026 | 71,358 | full | [drive](../forums/topics/prague-drive.md), [cars](../forums/topics/prague-cars.md), [signals](../forums/topics/prague-signals.md), [speeds](../forums/topics/prague-speeds.md), [track](../forums/topics/prague-track.md), [stops](../forums/topics/prague-stops.md), [time](../forums/topics/prague-time.md), [dispatch](../forums/topics/prague-dispatch.md), [fleet](../forums/topics/fleet.md) |
 | k-report 48/49827, general tram discussion | 2,323 | full | with the Prague thread |
-| Škoda 14T (8,395), 15T (7,853) and 52T (75) on Tram-fórum | 16,323 | filtered | – |
+| Škoda 14T (8,395), 15T (7,853) and 52T (75) on Tram-fórum | 16,323 | full | 14T [driving](../forums/topics/14t-driving.md) and [car](../forums/topics/14t-car.md), 15T [driving](../forums/topics/15t-driving.md) and [car](../forums/topics/15t-car.md), [52T](../forums/topics/52t.md) |
 | New trams (48/4424), RT6, VarioLF bodies, Inekon and Škoda | 17,024 | filtered | – |
 | Other cities: Ostrava, Brno, Plzeň, Liberec, Olomouc, Most, Slovakia, and the rest | 86,540 | filtered | – |
 
-**How it was read.** Each post was read by a first reader, who wrote findings with the posts they rest on: 14,276 of them,
-13,148 on Prague. A second reader read a random tenth of the files again and judged 1,400 findings:
+Of the last two rows 957 posts were read all the same: every one that names the **KT4** (208) with its neighbours, for
+[the KT4's digest](../forums/topics/kt4.md). So 132,455 of the 235,062 posts are read, 56 %, and 102,607 are only filtered.
+
+**How it was read.** Each post was read by a first reader, who wrote findings with the posts they rest on: 17,466 of them,
+16,049 on Prague. A second reader read a random tenth of the files again and judged 1,734 findings:
 
 | | findings | right as stated | a detail to correct | wrong | undecided | facts missed |
 |---|---|---|---|---|---|---|
 | the shorter threads | 559 | 326 (58 %) | 200 | 26 | 7 | 55 |
 | the Prague thread | 841 | 616 (73 %) | 190 | 30 | 5 | 59 |
+| 14T, 15T, 52T and KT4 | 334 | 295 (88 %) | 37 | 2 | 0 | 21 |
 
 So a finding is only a pointer. The rows of the digests were written with their posts open again, and what was wrong
 there was corrected or left out. A fact in a digest is what the posts say; whether it holds today, the row's year tells.

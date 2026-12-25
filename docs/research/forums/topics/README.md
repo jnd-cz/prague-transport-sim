@@ -1,7 +1,7 @@
 # The forum threads read whole, by topic
 
-1,998 findings on how Prague's trams, tracks, signals and timetable work, from 115,175 posts of 2005 to 2026 on Tram-fórum
-and k-report, read post by post on 24 December 2026 for [#1532](https://github.com/jnd-cz/prague-transport-sim/issues/1532).
+2,481 findings on how Prague's trams, tracks, signals and timetable work, from 132,455 posts of 2005 to 2026 on Tram-fórum
+and k-report, read post by post on 24 and 25 December 2026 for [#1532](https://github.com/jnd-cz/prague-transport-sim/issues/1532).
 Which threads, by whom and how well: [the ledger](../../sources-read/streets-practice.md#forum-threads).
 
 Each row has the posts with their dates, how many different people support it, a trust mark and what the simulation does
@@ -41,3 +41,17 @@ Newest state first; they repeat a row above only where newer posts change it.
 | [prague-stops](prague-stops.md) | Stops, the bell, rules, crews | PB1–PB122 |
 | [prague-time](prague-time.md) | Timetable, running times, layovers, delays | PV1–PV109 |
 | [prague-dispatch](prague-dispatch.md) | Dispatching, breakdowns, depots, accidents | PW1–PW134 |
+
+## By tram type
+
+The types the timetable's trams are drawn as ([#1520](https://github.com/jnd-cz/prague-transport-sim/issues/1520)), and the KT4.
+The T3 and its rebuilds, the KT8D5 and the T6A5 are in *cars*, *driving*, *fleet* and *prague-cars*.
+
+| digest | what it holds | rows |
+|---|---|---|
+| [15t-driving](15t-driving.md) | Škoda 15T: driving, brakes, doors, sounds, faults | XD1–XD91 |
+| [15t-car](15t-car.md) | Škoda 15T: the car, where it may run, its history | XV1–XV102 |
+| [14t-driving](14t-driving.md) | Škoda 14T: driving, brakes, doors, sounds, faults | QD1–QD101 |
+| [14t-car](14t-car.md) | Škoda 14T: the car, where it may run, its history | QV1–QV99 |
+| [52t](52t.md) | Škoda 52T | YT1–YT34 |
+| [kt4](kt4.md) | ČKD KT4, from every city | KF1–KF56 |

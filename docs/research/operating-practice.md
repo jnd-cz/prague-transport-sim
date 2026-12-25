@@ -10,7 +10,7 @@ rides.
 [rules-d1-2.md](prazsketramvaje/rules-d1-2.md), the articles' facts in [web-notes.md](prazsketramvaje/web-notes.md) § 4.
 
 **How it was searched.** These 42 findings come from a keyword filter over all 235,062 saved posts. The threads on Prague
-were afterwards read whole, 115,175 posts: their 1,998 findings are in [forums/topics/](forums/topics/README.md), which go
+and its cars were afterwards read whole, 132,455 posts: their 2,481 findings are in [forums/topics/](forums/topics/README.md), which go
 further and are newer. Posts about Brno, Liberec, Ostrava and Potsdam were left out.
 
 **How far to trust it.** Posts are one person's word, often years old. *Posts* counts the posts linked, not checked
