@@ -17,7 +17,8 @@ import runs_answer_key as K  # noqa: E402
 import test_vehicle_runs as T  # noqa: E402
 import vehicle_runs as V  # noqa: E402
 
-TRIPS = {t[0]: t for t in T.TRIPS}
+# (the weekend's t7 and t8 on line 2: on line 1 they would fill the hole key A leaves between t1 and t4, rule 2b)
+TRIPS = {t[0]: (t[0], "R2", *t[2:]) if t[0] in ("t7", "t8") else t for t in T.TRIPS}
 
 
 def released_on(path, ymd):
@@ -39,7 +40,7 @@ class AnswerKey(unittest.TestCase):
         cls.facts = T.FACTS
         # the guess: the feed released on Monday, its Saturday in pieces (t1 | t7 t8 | t4) that rule 2 joins into one
         cls.guess = cls.path("guess.zip")
-        T.make_feed(cls.guess)
+        T.make_feed(cls.guess, list(TRIPS.values()))
         # key A: released on Saturday, which ran t1 t4 as one run and t7 t8 as another (no stitch of its own)
         cls.key_a = cls.path("key_a.zip")
         T.make_feed(cls.key_a, [TRIPS[i] for i in ("t1", "t4", "t7", "t8", "t2", "t3", "t5", "t6", "b1")])

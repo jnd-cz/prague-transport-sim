@@ -45,8 +45,8 @@ export function readRuns(buffer, facts, date = null, { calls = false, ids = fals
   });
 }
 
-// How much of a day's runs rule 2 guessed (#1299): the joins the feed does not give in its order (a GTFS day's
-// `stitched` pairs, a pack's `stitches` counts). Provisional where they are 3 % of the day's trips or more (5 at least).
+// How much of a day's runs rule 2 guessed (#1299): the joins the feed does not give in its order, stitches and filled
+// holes (two each) alike (a GTFS day's `stitched` pairs, a pack's `stitches` counts). Provisional where they are 3 % of the day's trips or more (5 at least).
 // The host's pack of 2026-12-20 (32 days): the ordinary days 0-60 joins (0-1.0 %: a feed's own release day and a day
 // borrowing an order of its kind), the holiday days filed in pieces 221-941 (6.4-20.6 %). Each trip stays right; a
 // run's next trip may not.

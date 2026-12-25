@@ -151,6 +151,12 @@ class Feed(unittest.TestCase):
         pcs, _ = V.borrowed_pieces(trips, [["t2", "t1"]])
         self.assertEqual([[t.id for t in p] for p in pcs][:2], [["t2"], ["t1"]])
 
+    def test_an_order_holding_less_than_four_fifths_of_the_day_is_not_borrowed(self):
+        # (#1299: Saturday runs 4 trips, 2 of them on the feed's release day; an order with 3 of them held it before)
+        trips, *_ = V.load(self.zip, SATURDAY)
+        self.assertIsNone(V.choose_layout(trips, [("part", [["t1", "t7", "t8"]])]))
+        self.assertEqual(V.choose_layout(trips, [("part", [["t1", "t7", "t8"]]), ("all", [["t1", "t7"], ["t8", "t4"]])])[0], "all")
+
     def test_time_going_back_starts_a_piece(self):
         trips, _, _ = V.load(self.zip, MONDAY)
         self.assertEqual([len(p) for p in V.pieces(trips)], [4, 2])  # t5 leaves before t4 arrives
@@ -236,6 +242,68 @@ class ByTrack(unittest.TestCase):
         self.assertEqual(d.by_track("A2", "out", {"23"}), "Museum")
         self.assertEqual(d.by_track("A2", "out", {"1", "23"}), "Depo")
         self.assertIsNone(d.by_track("B1", "out", {"1"}))
+
+
+# (#1299: the night of 2026-12-24 in small: two runs of line 1 with a hole each at Alfa, two pieces of every-day trips
+# that fit both; a piece of line 2 that fits by place and time; one that comes back too late; a hole between depot trips)
+HOLES = [
+    ("n1", "R1", "WK", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("n2", "R1", "WK", "", [("A2", 1500, 1), ("B1", 1530, 1)]),
+    ("m1", "R1", "WE", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("p1", "R1", "WK", "", [("B1", 1215, 1), ("A1", 1245, 1)]),
+    ("p2", "R1", "WK", "", [("A2", 1515, 1), ("B1", 1545, 1)]),
+    ("m2", "R1", "WE", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("g1", "R1", "DAY", "", [("A2", 1275, 1), ("B1", 1305, 1)]),
+    ("g2", "R1", "DAY", "", [("B2", 1315, 1), ("A1", 1480, 1)]),
+    ("m3", "R1", "WE", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("f1", "R1", "DAY", "", [("A2", 1260, 1), ("B1", 1290, 1)]),
+    ("f2", "R1", "DAY", "", [("B2", 1300, 1), ("A1", 1465, 1)]),
+    ("m4", "R1", "WE", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("o1", "R2", "DAY", "", [("A2", 1240, 1), ("A1", 1470, 1)]),
+    ("m5", "R1", "WE", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("l1", "R1", "DAY", "", [("A2", 1234, 1), ("A1", 1514, 1)]),
+    ("m6", "R1", "WE", "", [("B1", 1200, 1), ("A1", 1230, 1)]),
+    ("d1", "R1", "WK", "", [("B1", 1200, 1), ("DEP", 1235, 8)]),
+    ("d2", "R1", "WK", "", [("DEP", 1495, 7), ("B1", 1530, 1)]),
+]
+
+
+class Holes(unittest.TestCase):
+    """Rule 2b (#1299): a piece filed apart fills the hole of the run it belongs to."""
+
+    def test_the_holes_are_filled_first_in_first_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "holes.zip")
+            make_feed(path, HOLES)
+            trips, stops, _ = V.load(path, MONDAY)
+        got = V.runs(trips, stops, XY, FACTS)[0]
+        by = {r["trips"][0].id: ([t.id for t in r["trips"]], r["stitched"]) for r in got}
+        # n1 arrives first and takes the piece leaving first (f, filed after g); p1 the next
+        self.assertEqual(by["n1"], (["n1", "f1", "f2", "n2"], [("n1", "f1"), ("f2", "n2")]))
+        self.assertEqual(by["p1"], (["p1", "g1", "g2", "p2"], [("p1", "g1"), ("g2", "p2")]))
+        # another line's, a piece back too late for either hole and a break between depot trips stay as they are
+        self.assertEqual(by["d1"][0], ["d1", "d2"])
+        self.assertEqual((by["o1"][0], by["l1"][0]), (["o1"], ["l1"]))
+        self.assertEqual(len(got), 5)
+        self.assertEqual([len(r["vehicles"]) for r in got if r["trips"][0].id in ("n1", "p1")], [1, 1])
+
+    def test_a_piece_in_a_hole_may_have_its_own_hole_filled(self):
+        def piece(*trips):
+            out = []
+            for tid, a, dep, b, arr in trips:
+                t = V.Trip(tid, "1", "s", "")
+                t.first, t.dep, t.last, t.arr, t.active = a, dep * 60, b, arr * 60, True
+                out.append(t)
+            return out
+        pcs, joins = V.fill_holes([piece(("a", "B1", 0, "A1", 30), ("b", "A1", 600, "B1", 630)),
+                                   piece(("y", "B1", 160, "B1", 400)),
+                                   piece(("c", "A2", 60, "B1", 90), ("d", "B1", 440, "A1", 560))], XY)
+        self.assertEqual([[t.id for t in p] for p in pcs], [["a", "c", "d", "b"], ["y"]])   # (y comes 70 min after c)
+        pcs, joins = V.fill_holes([piece(("a", "B1", 0, "A1", 30), ("b", "A1", 600, "B1", 630)),
+                                   piece(("y", "B1", 150, "B1", 400)),
+                                   piece(("c", "A2", 60, "B1", 90), ("d", "B1", 440, "A1", 560))], XY)
+        self.assertEqual([[t.id for t in p] for p in pcs], [["a", "c", "y", "d", "b"]])
+        self.assertEqual(joins, {"a": "c", "c": "y", "y": "d", "d": "b"})
 
 
 class Stitch(unittest.TestCase):

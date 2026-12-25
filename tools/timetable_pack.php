@@ -52,6 +52,7 @@ const TTP_GATE = 750;        // m: tools/vehicle_runs.py's rules and numbers (sr
 const TTP_RADIUS = 400;
 const TTP_GAP = 3600;
 const TTP_MIN_LAYOVER = 180;
+const TTP_HELD = [4, 5];     // an order is borrowed from this share of the day's trips on (#1299)
 const TTP_WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
 // ------------------------------------------------------------------ varints and columns
@@ -696,7 +697,7 @@ function ttp_encode_timetable($tm, $net, $netCrc, $created) {
 // ------------------------------------------------------------------ the trams' runs (src/gtfsRuns.js, ported)
 // Each day's tram runs by tools/vehicle_runs.py's rules 1-4, as src/gtfsRuns.js runs them (the page's tangent plane),
 // the run order borrowed from $layoutPaths (order files) where one holds more of the day's trips than the feed's own
-// release day: into $tm['runs'] as chainings, alike days together. $dataDir: the site's data (truth.json's vehicleRuns,
+// release day and at least four fifths of them (#1299): into $tm['runs'] as chainings, alike days together. $dataDir: the site's data (truth.json's vehicleRuns,
 // city.depots.json's depots by track).
 function ttp_tram_runs(&$tm, $net, $layoutPaths, $dataDir) {
   $truth = json_decode(file_get_contents("$dataDir/truth.json"), true);
@@ -811,7 +812,7 @@ function ttp_pieces($trips) {
 }
 
 // the order a day borrows: of the layouts [name, pieces], the one holding the most of the day's active trips, if more
-// than the feed's own release day; else null
+// than the feed's own release day and at least TTP_HELD of the day (#1299); else null
 function ttp_choose_layout($trips, $layouts) {
   $act = [];
   $own = 0;
@@ -823,7 +824,7 @@ function ttp_choose_layout($trips, $layouts) {
     foreach ($l[1] as $p) foreach ($p as $id) if (isset($act[(string)$id])) $n++;
     if ($n > $bn) { $best = $l; $bn = $n; }
   }
-  return $best;
+  return $bn * TTP_HELD[1] >= count($act) * TTP_HELD[0] ? $best : null;
 }
 
 // rule 1 with a borrowed order: its pieces with the day's active trips, cut where time goes back; then the rest
@@ -854,6 +855,53 @@ function ttp_borrowed_pieces($trips, $order) {
   }
   if ($cur) $out[] = $cur;
   return $out;
+}
+
+// rule 2b (#1299): the open pieces that fit a hole inside another piece, put there (src/gtfsRuns.js fillHoles):
+// [the pieces left, [id of the trip before a join => true]]
+function ttp_fill_holes($pcs, $places) {
+  $near = function ($a, $b) use ($places) {
+    $p = $places[$a] ?? null;
+    $q = $places[$b] ?? null;
+    return $p && $q && hypot($p[1] - $q[1], $p[2] - $q[2]) <= TTP_RADIUS;
+  };
+  $free = $holes = [];
+  foreach ($pcs as $i => $p) {
+    $m = count($p);
+    if ($p[0]['op0'] !== 7 && $p[$m - 1]['op1'] !== 8) $free[$p[0]['line']][] = [$p[0]['dep'], $i];
+    for ($k = 0; $k + 1 < $m; $k++) {
+      if ($p[$k + 1]['dep'] - $p[$k]['arr'] > TTP_GAP && $p[$k]['op1'] !== 8 && $p[$k + 1]['op0'] !== 7) $holes[] = [$p[$k]['arr'], $i, $k];
+    }
+  }
+  foreach ($free as $l => $_) sort($free[$l]);
+  sort($holes);
+  $put = $gone = $joins = [];
+  $fits = fn($w) => $w >= TTP_MIN_LAYOVER && $w <= TTP_GAP;
+  foreach ($holes as [$arr, $i, $k]) {
+    $a = $pcs[$i][$k];
+    $b = $pcs[$i][$k + 1];
+    foreach ($free[$a['line']] ?? [] as $n => [$dep, $j]) {
+      $e = $pcs[$j][count($pcs[$j]) - 1];
+      if (!$fits($dep - $arr) || !$fits($b['dep'] - $e['arr']) || !$near($a['last'], $pcs[$j][0]['first']) || !$near($e['last'], $b['first'])) continue;
+      unset($free[$a['line']][$n]);
+      $put[$i][$k] = $j;
+      $gone[$j] = true;
+      $joins[$a['id']] = $joins[$e['id']] = true;
+      break;
+    }
+  }
+  $whole = function ($i) use (&$whole, $pcs, $put) {
+    if (!isset($put[$i])) return $pcs[$i];
+    $out = [];
+    foreach ($pcs[$i] as $k => $t) {
+      $out[] = $t;
+      if (isset($put[$i][$k])) foreach ($whole($put[$i][$k]) as $u) $out[] = $u;
+    }
+    return $out;
+  };
+  $out = [];
+  foreach ($pcs as $i => $_) if (!isset($gone[$i])) $out[] = $whole($i);
+  return [$out, $joins];
 }
 
 // rule 2: open piece ends joined to open piece starts at the same terminus: [end piece => start piece]
@@ -906,7 +954,7 @@ function ttp_vehicles($ts) {
 
 // rules 1-4: the day's runs in file order (src/gtfsRuns.js vehicleRuns)
 function ttp_vehicle_runs($trips, $places, $facts, &$D, $layout = null) {
-  $pcs = $layout ? ttp_borrowed_pieces($trips, $layout) : ttp_pieces($trips);
+  [$pcs, $joins] = ttp_fill_holes($layout ? ttp_borrowed_pieces($trips, $layout) : ttp_pieces($trips), $places);
   $nxt = ttp_stitch($pcs, $places);
   $followed = array_flip(array_values($nxt));
   $out = [];
@@ -948,7 +996,8 @@ function ttp_vehicle_runs($trips, $places, $facts, &$D, $layout = null) {
     $all = true;
     foreach ($ts as $t) { if ($t['night']) $any = true; else $all = false; }
     $stitched = [];
-    for ($k = 1; $k < count($c); $k++) $stitched[] = [$pcs[$c[$k - 1]][count($pcs[$c[$k - 1]]) - 1]['id'], $pcs[$c[$k]][0]['id']];
+    for ($k = 1; $k < count($c); $k++) $joins[$pcs[$c[$k - 1]][count($pcs[$c[$k - 1]]) - 1]['id']] = true;
+    for ($k = 1; $k < count($ts); $k++) if (isset($joins[$ts[$k - 1]['id']])) $stitched[] = [$ts[$k - 1]['id'], $ts[$k]['id']];
     $out[] = ['group' => $group, 'place' => $place, 'trips' => array_column($ts, 'id'), 'vehicles' => $vs, 'depot' => $depot,
       'how' => $how, 'night' => $any && !$all, 'stitched' => $stitched];
   }
