@@ -818,6 +818,14 @@ class Overhead(unittest.TestCase):
         self.assertEqual(dict(by), {"dtm-ti-wms": 1, "rule:placement": 1})
         self.assertEqual(cp.overhead(None), ([], [], {}))
 
+    def test_a_junctions_rope_is_a_span_over_each_wire_it_holds(self):
+        import features
+        rope = {"id": "catenary_rope:w:0", "kind": "catenary_rope", "x": 0.0, "y": 0.0, "mount": "air", "source": "truth", "web": "w",
+                "line": [0.0, 5.0, 0.0, -7.0], "ends": ["catenary_pole:ti:1", 0], "tied": ["pole", "knot"], "holds": [[3, 10.0, 5.0, 1], [4, 20.0, 8.0, -1]]}
+        supports, _, by = cp.overhead({"groups": features.pack([rope, {**rope, "id": "catenary_rope:w:1", "holds": []}])})
+        self.assertEqual(supports, [[0.0, 5.0, 0, [[3, 10.0, 1, 5.0], [4, 20.0, -1, 8.0]]], [0.0, -7.0, cp.IN_AIR, [[3, 10.0, -1, 7.0], [4, 20.0, 1, 4.0]]]])
+        self.assertEqual(dict(by), {"truth": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

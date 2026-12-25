@@ -439,13 +439,13 @@ export class TileObjects {
     if (rails && this.rails) out.push(...this._tracks(rails));
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
-      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [];
+      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [], webs = feats ? feats.of('catenary_rope') : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2);
       const P = pieces(rails.header, A, this.trackFields, this.trackRoofs), byEdge = new Map();
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())));
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), webs);
       out.push(...oh.meshes);
       this.ropes.set(key, oh.ropes);
       this.fetched.spans += oh.spans;

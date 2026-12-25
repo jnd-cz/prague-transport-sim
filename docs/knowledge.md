@@ -4135,7 +4135,9 @@ Review these when realism matters; most move into the build in M2.
   wide on the parapet's outer face in both flights, 0.5 m a side past the surveyed deck's edge, where the build has
   them 11.2-11.8 m wide on the deck.
   **Where no pole stands** (the maintainer's word, the same day): eight marks of the rule's, confirmed on the cards (Mánesův most 4,
-  Palackého most 2, north of Hlávkův most 2 in the roadway), show no pole and no shadow in either flight. Taking them out is not enough, the rule stands its own there again: `tractionPoles`
+  Palackého most 2, north of Hlávkův most 2 in the roadway), show no pole and no shadow in either flight. A ninth, in the road at Lihovar (the maintainer,
+  2026-12-25), is on none of the photos of 2022, 2024, 2025 and 2026; it had pushed DPP's 108 35 out of the build. Taking
+  them out is not enough, the rule stands its own there again: `tractionPoles`
   `none` lists them, and the rule stands no span with a pole within 6 m of one (`tools/catenary.py` NONE_NEAR). North of
   Hlávkův most DPP's 039 25 to 039 28 stand in pairs 15 and 17 m askew along the track; there the span goes from pole to
   pole. On Palackého most's west part three pairs of poles stand on the bays, read on both flights.
@@ -4159,6 +4161,15 @@ Review these when realism matters; most move into the build in M2.
   between them: 83 places. Where both sides are the rule's (a long gap between real supports) no node was seen at 28
   places; at 4 with 38-39 m between real poles, a cross wire shows at each end and nothing between, so what is wrong
   there is the span itself (SURVEY_GAP_CURVE between two walls, #1487).
+- **Webs over junctions** (#1234, `tools/overhead_webs.py`, the maintainer, 2026-12-24): a junction's wires hang from ropes tied to
+  each other in knots in the air, and IPR's orthophotos of 2022 to 2026 show them ([how they were read, the
+  strategies](research/junction-webs-2026-12.md)). The webs read are `data/truth.json` `overheadWebs`: the build puts their ropes
+  (`catenary_rope`) in the place of the rule's spans within 10 m along the track of a wire they hold, with every height, and the page
+  draws them. The rule goes on at the junctions not read. Traps: a dark line along the track is the contact wire's shadow, no
+  rope; a line at one place in years whose photos lean opposite ways is paint; the setts between tall houses hide the ropes
+  in every year. DPP's list is all but whole there: 434 of its 501 poles in the squares read carry a rope, 66 of them
+  poles our rule had in no use; of the archive's other posts (606010) one in twelve does, of its other lamp posts one in
+  fifteen. The archive has most of DPP's poles as posts of its own, so a post within 0.6 m of one is that pole. Three of its poles stand 2 to 6 m from where the list has them (`moved`).
 - **A track beside another hangs from its span only where the span crosses it** (#1174, `tools/catenary.py`
   `city_records`): a run's station beside one a run before it carries hung from that one's supports, a span or an arm
   over its own track alone; under the arm the other track's wire hung from nothing. And a run passing a place twice (up

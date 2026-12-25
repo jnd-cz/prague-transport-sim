@@ -32,6 +32,7 @@ file says so (`points`). The catenary's supports stand by the rule along the gra
 against it: a record of a line is in the city's with its id, kind and place, or listed with what differs.
 """
 import argparse
+import collections
 import json
 import math
 import os
@@ -70,9 +71,10 @@ CELL = 20.0  # m: the street segments are looked up by their middle's cell, the 
 # (a group's columns beside id and xy, where any record has one; headingFrom is one value for the group where all its
 # headings came one way, else a column too)
 COLUMNS = ('heading', 'z', 'length', 'width', 'stop', 'variant', 'bench', 'capacity', 'fixed', 'edge', 'span', 'side', 'lat', 'also',
-           'label', 'on', 'ids', 'ties', 'style')   # (a surveyed support's number, NB n or ÚD n; a light's support; the
+           'label', 'on', 'ids', 'ties', 'style',   # (a surveyed support's number, NB n or ÚD n; a light's support; the
                                                     # records it is, #277; an air node's two points its wire runs to,
                                                     # #1174; a support's style, tools/catenary.py styles, #1234)
+           'web', 'line', 'ends', 'tied', 'holds')  # (a junction's web and its ropes: tools/overhead_webs.py, #1234)
 
 # OSM's nodes of the kinds the survey does not record (docs/research/osm2world/objects.md, idea 1): the kind of a node's
 # tags, None for the rest. Ways (a row of bollards, a guard rail) are not read yet.
@@ -904,8 +906,9 @@ def city_supports(root, roads):
     """The catenary's supports round every track of the graph (tools/catenary.py city_records)."""
     import catenary
     import city_osm
+    import overhead_webs
     import support_fit
-    files = {}
+    files, webs = {}, overhead_webs.read(root)
     for name in ('graph', 'curvature', 'structures'):  # (OSM's bridges: the survey's decks come after the lines' heights)
         with open(os.path.join(root, 'data', f'city.{name}.json'), encoding='utf-8') as fh:
             files[name] = json.load(fh)
@@ -922,7 +925,7 @@ def city_supports(root, roads):
         # near: catenary.bridge_lamps, #1174)
         import track_graph
         g = files['graph']
-        pts = catenary.survey_points(root)
+        pts = overhead_webs.moved(catenary.survey_points(root), webs)
         edges = [[(x, y) for x, y, *_ in track_graph.edge_points(g, e)] for e in range(len(g['edges']['a']))]
         with open(os.path.join(root, 'data', 'truth.json'), encoding='utf-8') as fh:
             truth = json.load(fh)
@@ -930,12 +933,17 @@ def city_supports(root, roads):
         print(f"  supports: {len(fitted['moved'])} on bridges moved onto their row, {len(fitted['gates'])} gates squared, {len(fitted['held'])} placed ones wait for the maintainer or have an answer (tools/gate_feet_review.py)")
         lamps = catenary.bridge_lamps(catenary.archive_lamps(root), edges, files['structures']['bridges'], pts)
         print(f"  supports: {len(pts)} surveyed, {len(lamps)} lamp posts on bridges carrying the wire")
-        survey = catenary.Survey(pts + lamps, none=catenary.none_places(root))
+        survey = catenary.Survey(pts + lamps, none=catenary.none_places(root) + overhead_webs.none_places(webs))
     poles = catenary.archive_poles(root) if survey else []
     posts = catenary.Survey(poles + [(x, y, False, {"sid": sid}) for x, y, sid in catenary.archive_lamps(root)]) if survey else None
-    return catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
+    recs = catenary.city_records(files['graph'], files['curvature'], roads, city_osm.city_buildings(root, SUPPORT_REACH),
                                  files['structures']['bridges'], survey=survey, tubes=catenary.tube_runs(files['structures']),
                                  decks=decks, spare=catenary.Survey(poles) if survey else None, posts=posts)
+    if survey and webs:   # (the junctions whose ropes are read, in the place of the rule's spans there, #1234)
+        log = collections.Counter()
+        recs = overhead_webs.apply(recs, webs, edges, pts + lamps, log)
+        print(f"  supports: {len(webs)} junctions' webs as read ({', '.join(f'{v} {k}' for k, v in log.items())})")
+    return recs
 
 
 def check(city, line, inside=None):
