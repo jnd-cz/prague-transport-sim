@@ -143,6 +143,13 @@ SYNTHETIC = r"""async () => {
   const gear = n.model.userData.cars[0].userData.rig, before = gear.doors;
   trams.far(n, false);
   out.back = { visible: n.model.visible, level: n.model.userData.level, doors: [before, gear.doors], moved: n.model.userData.moved };
+  // one far off that gets lights of its own hung on it, as src/christmasTram.js does (#1547): its own model from then on
+  trams.far(n, far.wants(n, 5));
+  const was = !!n.far;
+  n.model.userData.festive = 'single';
+  trams.far(n, far.wants(n, 5)); far.asked = 0;
+  out.festive = [was, !!n.far, n.model.visible];
+  delete n.model.userData.festive;
   out.bodies = { whole: far.whole, levels: far.levels.map((l) => l.triangles) };
   // many sets: five draws at most, none lost past the most drawn
   const many = [n, ...Array.from({ length: 95 }, (_, i) => make((s) => [s, 4 * (i + 1), 0, 0]))];
@@ -245,6 +252,7 @@ def synthetic(browser, base, pictures):
     want[f"the brake lamps are seen from behind, each indicator from its own side ({ {k: round(v, 1) for k, v in lit.items()} })"] = (
         lit["rear, braking"] > 1 and lit["front, right"] > 3 and lit["front left, left"] > 3 and lit["front, left"] < lit["front, right"] / 2)
     want[f"the levels change with a gap between ({r['levels']})"] = r["levels"] == [False, True, True, False, False]
+    want[f"a tram with lights of its own on it is its own model far off too ({r['festive']})"] = r["festive"] == [True, False, True]
     b, m, q = r["back"], r["many"], r["bodies"]
     print(f"  a car's body: {q['whole']:.0f} triangles whole, {' / '.join(str(round(t)) for t in q['levels'])} by level")
     want[f"the bodies' triangles stay under {BODIES} ({q})"] = len(q["levels"]) == len(BODIES) and all(0 < t <= most for t, most in zip(q["levels"], BODIES))
