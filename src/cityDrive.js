@@ -455,7 +455,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // line game's checks (tools/bench/u3.js: the heater draws current at contacts, so today's forecast could change a
   // drive), and the timetable's day for the look, which else follows the day picked or today (src/season.js lookDay)
   const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
-  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: bench || benchmark });
+  // (so does a page a program drives, navigator.webdriver: a page test's ride must be the same in July, at Christmas
+  // and after dark, and four of the tests there were had 5572 among their trams in the season, #1554. A test that
+  // wants a player's browser hides the flag: tools/test_christmas_tram.py PLAYER)
+  const dayFixed = bench || benchmark || navigator.webdriver === true;
+  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: dayFixed });
   const greasing = dayCtx && wantTrams ? await greasingOf(dayCtx, lookDate, graph) : null;
   if (tripId) {
     try {
@@ -1462,9 +1466,9 @@ async function readDay(load, graph, date) {
 
 // The season's greasing car on its own run sheet (#1554), of the day the ride's look follows (`look`, src/season.js
 // lookDay), or null outside the season: its run, its sheet and its model are fetched on such a day alone. It is a tram
-// among the day's, so the fleet planned with it is kept with it, apart from the day's own (dayFleet): a seeded, headless
-// or performance ride has the day's own fleet whatever ride went before it on the page, and an ordinary one after it the
-// greasing car's.
+// among the day's, so the fleet planned with it is kept with it, apart from the day's own (dayFleet): a ride of
+// fixed days (rideCity `dayFixed`) has the day's own fleet whatever ride went before it on the page, and an ordinary one
+// after it the greasing car's.
 async function greasingOf(ctx, look, graph) {
   if (!christmasSeason(look)) return null;
   if (ctx.greasing?.date === look) return ctx.greasing;
