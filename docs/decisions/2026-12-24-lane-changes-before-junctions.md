@@ -56,8 +56,9 @@ Standing, it does not move sideways. In a queue before a red light it goes over 
 
 It also begins only where it can get halfway over if what is ahead stops now (`roomOver`: half its way over, less that
 one's braking distance, and a margin). On its own way the margin is 2 m, to a car of another lane half in its strip too:
-once it goes over it watches the other lane alone and would clip that one's corner. On the other lane it is the 8 m the traffic halts behind a standing car: else it halts
-across both. A car stood so for 24 s before a red light on the first day drive of route 17.
+once it goes over it watches the other lane alone and would clip that one's corner. On the other lane it is the 8 m the
+traffic halts behind a standing car: else it halts across both. A car stood so for 24 s before a red light on the first
+day drive of route 17.
 
 Cars on the edges before and after count, and one coming onto the same lane from its other side: the one with the
 lower number goes first, whatever order the cars are stepped in.
