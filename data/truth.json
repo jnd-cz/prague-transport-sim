@@ -15277,13 +15277,6 @@
     "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022664173 (#1174)"
    },
    {
-    "id": "bridge@-744136,-1047014",
-    "x": -1397.03,
-    "y": -3973.29,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022319313 (#1174)"
-   },
-   {
     "id": "bridge@-744276,-1047014",
     "x": -1453.29,
     "y": -4058.1,
@@ -17246,6 +17239,12 @@
     "x": -979.49,
     "y": -1518.99,
     "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
+   },
+   {
+    "id": "bridge@-744136,-1047014",
+    "x": -1397.03,
+    "y": -3973.29,
+    "source": "maintainer, 2026-12-25 (#1234): take it out, nothing stands there; IPR's orthophotos of 2022, 2024, 2025 and 2026 show open road. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022319313 (#1174)"
    }
   ]
  },
