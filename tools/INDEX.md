@@ -42,6 +42,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · docs/world-build.md › Tiles and survey
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
 - `city_profile.py` (-P -E, browser): Where the city page's time and garbage go (#1284): Chromium's CPU pro… · docs/performance.md › Simulation and allocations
+- `city_same.py` (-P -E, browser): The city's page of two checkouts, shown to be the same or where they par… · docs/performance.md › Simulation and allocations
 - `city_shifts.py` (-P -E, browser): Whole shifts on the city's page (#1017): a vehicle's day of the timetable, from… · docs/deployment.md › Timetable archive
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service… · docs/world-build.md › Tiles and survey
 - `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review… · docs/review.md › Stops and placement
@@ -162,6 +163,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `pole_review.py` (-P -E): The track no support of the overhead line is known along, for review (#277): a card a windo… · docs/review.md › Stops and placement
 - `pr_text.py` (-I): A pull request names its issue (AGENTS.md, Branches and review; #727): its title ends with `(#N)` and i… · AGENTS.md › Branches and review
 - `profile_check.py` (-P -E, browser): Where a check's time goes (#205): one run of a headless.py check in headless Chromium under the CPU profiler.
+- `railway_report.py` (-P -E): What the pinned sources hold of Prague's railways, and how good it is (#65): a report, no build step reads it.
 - `rebuild.py` (-P -E): Rebuild lines from the snapshot: every build step, one log per step. · docs/world-build.md › The whole chain
 - `registration.py` (-P -E): Layer registration check (#8): how far each built layer sits from the survey, as an offset per layer.
 - `release_probe.py` (-P -E, browser): Read-only checks of public release metadata, clean data restore and bilingual m… · docs/deployment.md › The closed alpha
@@ -211,6 +213,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on… · docs/deployment.md › Package submissions
 - `substations.py` (-P -E): The tram network's traction substations from the local OSM extract, for the wire i… · docs/testing.md › Traction and driving checks
+- `support_reading.py` (-P -E): The overhead line's supports read from the orthophoto along the whole tram network, and the build held against them (#1511).
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.pla… · docs/review.md › Survey ground
 - `survey_street.py` (-P -E): The survey's street surface (#1018): what the street is fitted to, in place of IPR's raster.
@@ -285,6 +288,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
 - `city_lint.js` (page): Dev check (not part of the game): the line game's lints that read only the track (tools/lint.js),… · docs/testing.md › Headless checks
 - `city_run.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilo… · docs/testing.md › Headless checks
+- `city_same.js` (page): tools/city_same.py's page side: a run on the city's page stepped with no frames, the simulation's state hashed after
 - `city_shift.js` (page): Dev check (not part of the game): a vehicle's whole day driven by the autopilot on the city's page, trip after trip
 - `city_signals.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its
 - `city_signals.py` (-P -E, browser): The signals on the city's page, measured on runs over the line games'… · docs/review.md › The signals on the city's page
