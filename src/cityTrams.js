@@ -442,7 +442,7 @@ export class CityTrams {
   // for the rest of the evening, eight trams behind them, #1017)
   _sameTrack(a, b) {
     const on = (x, y) => {
-      const q = this._sOn(this._along(x.R), y.R, y.s - y.length, x.me || x.id.works ? x.s : null);
+      const q = this._sOn(this._along(x.R), y.R, y.s - y.length, x.me || x.id?.works ? x.s : null);
       return q !== null && q > x.s - x.length - GAP;
     };
     return on(a, b) || on(b, a);
