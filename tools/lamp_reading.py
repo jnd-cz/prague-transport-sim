@@ -89,6 +89,8 @@ LOW, HIGH = 1.7, 16.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
 ASKEW = 15.0       # degrees a read shadow may lie off the panel's up
+CHECKED = (1,)     # the tiers a blind check has found fit for a build; lamps of the others are marked `unchecked`
+PAIR = 2.0         # m: two standing lamps this near, one of them read off its point, may be one
 KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
 
 
@@ -659,6 +661,25 @@ def rough(r):
     return "foot" not in r.get("by", ()) or bool(GUESSED.search(r.get("note", "").lower()))
 
 
+def uncertain(r):
+    """Whether a lamp's record counts as `?`: seen on an older flight alone and `low`, it may be gone (the blind check of tier 1, PR #1546: of two such lamps
+    looked at neither shows in 2026)."""
+    return word(r) in ("there", "off") and r.get("sure") == "low" and bool({"2024", "2025"} & set(r.get("by", ())))
+
+
+def paired(rows):
+    """Marks lamps that would stand within PAIR m of each other, one of them off its point: `pair` names the other, so that one lamp is not drawn twice."""
+    ps = [(r.get("foot") or r["at"], r) for r in rows if word(r) in ("there", "off") and "is" not in r]
+    if len(ps) < 2:
+        return 0
+    n, tree = 0, cKDTree(np.array([p for p, _ in ps], float))
+    for i, j in tree.query_pairs(PAIR):
+        a, b = ps[i][1], ps[j][1]
+        if "off" in (word(a), word(b)):
+            a["pair"], b["pair"], n = b["id"], a["id"], n + 1
+    return n
+
+
 def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
     names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))}, key=lambda k: (k != ONCE_MORE, k))
@@ -671,6 +692,8 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     if ground is None:
         from ipr_dtm import IprDtm
         ground = IprDtm()
+    path = os.path.join(out, "checked.json")
+    settled = SR.load(path) if os.path.exists(path) else {}   # ({n: {"stands", "why"}}: what the blind check says of a record goes before every reader)
     rows, more, n = [], [], Counter()
     for p in plan["lamps"]:
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
@@ -683,9 +706,15 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
             n["controls" if p["kind"] == "control" else "not read"] += 1
             continue
         first = rs[0][1]
+        told = settled.get(str(p["n"]))
+        if told or uncertain(first):
+            first = {"n": p["n"], "stands": told["stands"] if told else "?", "note": f"{told['why'] if told else 'seen on an older flight only, low'}; the reader: {first.get('note', '')}"}
+            n["... settled by the check" if told else "... an older flight's, low"] += 1
         row = {k: p[k] for k in ("n", "id", "at", "tier", "track")}
         row["stands"] = first["stands"]
         row["readers"] = [word(r) for _, r in rs]
+        if p["tier"] not in CHECKED:
+            row["unchecked"] = True
         n[word(first)] += 1
         if word(first) not in ("none", "?"):
             row.update({k: first[k] for k in ("form", "family", "sure", "by")})
@@ -711,6 +740,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
             if word(first) not in ("none", "?") and WIRED.search(first["note"].lower()):
                 row["wired"] = True
         rows.append(row)
+    n["pairs within 2 m"] = paired(rows)
     extra = []
     for x, y, k, m in more:
         if not any(math.dist((x, y), q[:2]) <= 2.0 for q in extra):
@@ -719,7 +749,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     return {"lamps": rows, "extra": extra}
 
 
-PACKED = ("plan.json", "sample.json", "order.json", *SR.SUN_FILE.values())
+PACKED = ("plan.json", "sample.json", "order.json", "checked.json", *SR.SUN_FILE.values())
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):

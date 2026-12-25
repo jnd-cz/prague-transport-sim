@@ -109,6 +109,18 @@ class Records(unittest.TestCase):
         self.assertTrue(L.rough(record(by=["shadow"])))
         self.assertTrue(L.rough(record(by=["foot", "shadow"], note="the bend is a guess")))
 
+    def test_an_older_flights_low_lamp_counts_as_not_told(self):
+        self.assertTrue(L.uncertain(record(sure="low", by=["2024"])))
+        self.assertFalse(L.uncertain(record(sure="medium", by=["2024"])))
+        self.assertFalse(L.uncertain(record(sure="low", by=["lean"])))
+        self.assertFalse(L.uncertain({"n": 1, "stands": "none"}))
+
+    def test_a_lamp_near_one_off_its_point_is_marked(self):
+        rows = [{"id": "a", "at": [0, 0], "stands": "there"}, {"id": "b", "at": [4, 0], "stands": ["off", 1, 1], "foot": [1.5, 0]}, {"id": "c", "at": [1, 1], "stands": "none"},
+                {"id": "d", "at": [20, 0], "stands": "there"}, {"id": "e", "at": [21, 0], "stands": "there"}]
+        self.assertEqual(L.paired(rows), 1)
+        self.assertEqual([r.get("pair") for r in rows], ["b", "a", None, None, None])
+
     def test_two_readers(self):
         legends = {n: {"apr": {"way": 10.0}} for n in (1, 2, 3)}
         n, words, off = L.agree({1: record(1), 2: record(2), 3: {"n": 3, "stands": "none"}}, {1: record(1), 2: record(2, form="top"), 3: record(3)}, legends, log=lambda *_: None)
