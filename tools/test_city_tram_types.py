@@ -3,7 +3,7 @@
 python -P -E tools/test_city_tram_types.py (tools/serve.py's handler on a free port; needs data/ with the city's tiles and
 data/tram.gtfs.zip)
 
-One free ride, on fresh pages without the switch and with it, stepped 90 s: every tram near is at the same place at the
+One free ride of one seed, on fresh pages without the switch and with it, stepped 90 s: every tram near is at the same place at the
 same speed each second, held by the same, its simulated length the same (the types are looks only). Without the switch none
 of their files is loaded. With it: the day's vehicles have types and reasons, each near one its dealt model, its front at
 the tram's front, at most eight draw calls, a row a tram, F8's text names them; the T3s stay.
@@ -51,17 +51,18 @@ def call(page, name, *args):
 
 
 # (the ride paused as the page publishes it: window.headless stops no frame from stepping it, and how many had run before
-# the bench paused it was the load's own, so that no two pages began at the same moment)
+# the bench paused it was the load's own, so that no two pages began at the same moment. Its seed fixed: without one each
+# page deals the junctions' lights other phases, src/random.js runSeed, and the same page twice is 100 m apart in 90 s)
 PAUSED = """{ let r = null; Object.defineProperty(window, 'ride', { configurable: true, get: () => r,
   set(v) { if (v) v.paused = true; r = v; } }); }"""
 
 
-def open_page(browser, base, query, errors, paused=True):
+def open_page(browser, base, query, errors, paused=True, seed=1):
     page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
     page.set_default_timeout(300_000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and "Failed to load resource" not in m.text else None)
-    page.add_init_script("window.headless = true;")
+    page.add_init_script("window.headless = true;" + (f" window.runSeed = {seed};" if seed is not None else ""))
     if paused:
         page.add_init_script(PAUSED)
     page.goto(f"{base}/?line=city&traffic=off&radio=0{query}", timeout=300_000)
