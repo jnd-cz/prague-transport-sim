@@ -43,7 +43,9 @@ RUN = """async () => {
   // to a speed on a step, then the pedal off
   const toSpeed = (t, kmh, step = 3) => { t.eq.setStep(step); run(t, 200, {}, (x) => x.kmh < kmh); t.eq.setStep(0); };
   // a held speed (a gradient that just balances it): the state after sec
-  const held = (t, kmh, sec) => { t.v = kmh / 3.6; for (let i = 0; i < sec / dt; i++) { t.update(dt, {}); t.v = kmh / 3.6; } };
+  // (the shoes let go by the drive pedal first, as on any car that rolls: left partly on from the stand, they and the surge of a jump to
+  // 45 km/h lock the wheels, #1488)
+  const held = (t, kmh, sec) => { if (t.eq.shoe) { t.eq.setStep(1); run(t, 0.6); t.eq.setStep(0); } t.v = kmh / 3.6; for (let i = 0; i < sec / dt; i++) { t.update(dt, {}); t.v = kmh / 3.6; } };
 
   // the coast-down
   {

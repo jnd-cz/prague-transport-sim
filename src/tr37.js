@@ -75,7 +75,7 @@ export const TR37_SPEC = {
   gearEff: 0.97,
   // braking
   coastSettle: 2.5,          // s the autopilot coasts between drive and brake: the accelerator's way back (ČKD: 2–3 s, [ckd03] p. 11)
-  shoeForce: [0, 9200, 27600], // N per car: shoe brakes released / partly / fully [assumed ≈0.5 / 1.5 m/s² empty]
+  shoeForce: [0, 13000, 27600], // N per car: shoe brakes released / partly (7269's last 1 km/h at 0.69 m/s², #1488: t3-ride-2026-12-24.md) / fully [assumed ≈1.5 m/s² empty]
   // the track brakes: two ČKD FC33 magnets a bogie, 60 kN attraction each (T3SU-22 p. 1, T3SU-02 p. 1), N per car per pair. Their
   // friction on the rail by speed (km/h, μ): a tram's, TU Dresden's braking lecture 2020/21 slide 97, held below 10 km/h. With it
   // the pedal on the floor stops an empty car from 42 and 50 km/h at 2.6 m/s², 2.2 at 40 km/h rising to 3 below 15, a T3 measured by
@@ -531,15 +531,29 @@ export class TR37 {
       const a1 = (C.shoeForce[1] * this.cars) / w.inertia + Math.max(0, w.aCoast);
       // (on slippery rail, lowMu, the full shoes lock the wheels: step 5 only where the partly applied ones are far short, #265)
       if (w.aNeed > a1 * (w.lowMu ? 2.5 : 1.8)) s = -5;
-      else if (w.aSoon >= a1 * 0.9 || this.shoe > 0) s = -3;
+      // (nor while the current still flowing brakes enough by itself, #1488)
+      else if (now < 0 && this.shoe === 0 && (braking(this.Ib) * this.cars) / w.inertia + (w.aCoast ?? 0) >= w.aNeed) s = Math.max(now, -2);
+      else if (w.aSoon >= a1 * 1.1 || this.shoe > 0) s = -3;
       else s = now < 0 ? Math.max(now, -2) : 0;
     } else if (s < 0 && v < 2.5 && !w.fixed) {
       // behind something that moves: at a crawl (below ≈9 km/h) steps 1–2 fade out to nothing and steps 3–4 leave only the
-      // shoes partly applied (≈0.5 m/s², less than a downhill grade takes): a stop point within 8 m or needing more than
+      // shoes partly applied (≈0.6–0.7 m/s², less than a steep descent takes): a stop point within 8 m or needing more than
       // 0.15 m/s² gets step 5, so LO hands over to the full shoes, as a driver does (it overran stops by 1–4 m
       // and red signals at 0.8 km/h on step 3–4: #241's checks)
       const need = w.stopDist == null ? 0 : (w.v * w.v) / (2 * Math.max(0.3, w.stopDist));
       s = need > 0.15 || (w.stopDist != null && w.stopDist < 8) ? -5 : Math.min(s, -3);
+    }
+    // the shoes' first stage comes in on top of the electric brake at ≈6.5 km/h, and with step 5 that made 1.6 m/s² for the last metre
+    // (#1488): the foot eases off to the lightest step from 3 on that still stops in time, the way until the shoes come in counted on
+    // that step alone (counted with the shoes from the start, a full tram let go of step 5 too soon down 67 ‰ and ran 3 m past the stop)
+    if (w.fixed && w.aNeed > 0 && !w.stand && v < 2.5) {
+      const vs = 1.8, u = Math.min(v, vs), left = (v * v) / (2 * w.aNeed), shoes = (C.shoeForce[1] * this.cars) / w.inertia;
+      const stopsIn = (k) => {
+        const a = F(k) / w.inertia + (w.aCoast ?? 0);
+        if ((v > vs && a <= 0) || a + shoes <= 0) return Infinity;
+        return (v > vs ? (v * v - vs * vs) / (2 * a) : 0) + (u * u) / (2 * (a + shoes));
+      };
+      while (s < -3 && s > -6 && stopsIn(-s - 1) <= left) s++;
     }
     // (the slide's release and cap after the last metres' and the crawl's steps, which would put step 5 back on the locked wheels; the
     // track brakes below still come in where the rail does not hold)
