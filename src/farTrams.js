@@ -11,7 +11,8 @@
 // - the cards in the leading car, blank at their mean colour as the number plates are (a digit is under 2 px there); the
 //   fleet numbers are left out.
 // A set's own model stays as it is while it is drawn here, hidden: nothing of it is posed, walked or drawn, and it is
-// posed again as it comes near (src/cityTrams.js CityTrams.near's `far`).
+// posed again as it comes near (src/cityTrams.js CityTrams.near's `far`). One with something of its own on it that these
+// shapes do not have, as a Christmas tram's strings of lights (`festive` in its userData, #1547), stays its own model.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeT3, poseT3, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
@@ -311,10 +312,10 @@ export class FarTrams {
   // the mirror's cars drawn, not the camera's: round its draw
   mirrored(on) { this.main.group.visible = !on; this.rear.group.visible = on; }
 
-  // whether near tram n (src/cityTrams.js) is drawn from here at `px` px a metre: a hybrid set in its own look
+  // whether near tram n (src/cityTrams.js) is drawn from here at `px` px a metre: a hybrid set in its plain look
   wants(n, px) {
     const u = n.model.userData;
-    const far = !!u.rigged && !!u.proto.lamps && !u.dealt?.livery && px < (n.far ? NEAR_PX : FAR_PX) && this.asked + u.cars.length <= MAX;
+    const far = !!u.rigged && !!u.proto.lamps && !u.festive && !u.dealt?.livery && px < (n.far ? NEAR_PX : FAR_PX) && this.asked + u.cars.length <= MAX;
     if (far) this.asked += u.cars.length;
     return far;
   }
