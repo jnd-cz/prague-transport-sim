@@ -523,7 +523,7 @@ def older(root=ROOT, log=print):
     ev = R.evidence(T, SP.load(root)[3]("truth.json"), Frame(), root)
     for st in ("setts", "embedded"):
         of = {e["id"]: e["line"] for e in ev if e["answer"] == st and e["line"].length >= 15}
-        out += [substring(of[i], of[i].length / 2 - 9, of[i].length / 2 + 9) for i in review_rule.order(of)[:KNOWN]]
+        out += [substring(of[i], max(0.0, of[i].length / 2 - 9), of[i].length / 2 + 9) for i in review_rule.order(of)[:KNOWN]]
     log(f"{asked_} places to look at again and {len(out) - asked_} answers of the maintainer among them")
     return [{"line": ln} for ln in out]
 

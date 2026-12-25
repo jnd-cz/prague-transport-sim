@@ -2445,11 +2445,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   2026-12-24: 101 km read again, apart, on the flights of April and August 2026; `--figures`). Where both say the same, the
   maintainer's answer is that in 12 of 12 for ballast, 12 of 12 for grass, 23 of 24 for panels, 40 of 41 for setts, and 16 of 21
   for asphalt (four of the other five are setts). A blind third reading of a fifth (31 km) said the same of 197 of 199 pieces.
-- **Readers who agree can share a mistake** (#1545, seven places read "sure" against an answer of the maintainer, looked at once more
-  with the flight of March 2025, 2026-12-24): at two the answer was right, at a third most likely. Worn setts read as asphalt on both flights of 2026 and show
-  their rows in March 2025 (50.08631 N, 14.41449 E, up to 46 m along; 50.07262 N, 14.40389 E, a joint across the track at the metre
-  the answer names); at Klapkova's junction (50.12268 N, 14.45601 E) panels between the rails read as the setts beside them. At three more
-  only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
+- **Which flight shows the grain of setts** (#1545, 2026-12-25). 37 places the maintainer answered, 20 setts and 17 asphalt, 18 m of each
+  as one strip 6 m wide at 40 px a metre, on every flight, mixed; two readers apart, who knew neither place nor flight. Setts
+  named as setts, of 20 (first, second reader), then setts taken for asphalt:
+
+  | IPR flight | seen as setts | taken for asphalt |
+  |---|---|---|
+  | leaf-off 2021, 2022 (each) | 15, 15 | 0, 0 |
+  | leaf-off 2023 | 18, 17 | 0, 0 |
+  | leaf-off 2024 | 17, 17 | 0, 0 |
+  | March 2025 | 12, 12 | 0, 1 |
+  | April 2026 | 9, 9 | 1, 1 |
+  | August 2026 | 6, 8 | 2, 0 |
+
+  The rest is "cannot tell": shade, a tram, no grain to be seen. Nobody took asphalt for setts on any flight. The flights of 2021 to 2025
+  show single rows, those of 2026 a speckle at best. **So start a paved track on 2024 and 2023, and use 2026 only to see that nothing was
+  rebuilt since.** Without rows on 2026 it is not asphalt yet. The archive: `ort/ort_hist_<year>_mimoveget`, `older2021` to `older2025` in `tools/lane_marks.py`.
+- **Readers who agree can share a mistake** (#1545, seven places read "sure" on the flights of 2026 against an answer of the maintainer, looked
+  at once more on March 2025, 2026-12-24): worn setts were read as asphalt (50.08631 N, 14.41449 E; most likely 50.07312 N, 14.40381 E, where a joint
+  crosses the track at the metre the answer names), and at Klapkova's junction (50.12250 N, 14.45590 E) panels between the rails as the setts
+  beside them. At three more only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).
