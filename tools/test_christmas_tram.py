@@ -189,6 +189,8 @@ class ChristmasTram(unittest.TestCase):
 
 
 AT = (4673.84, -1830.48)  # (tools/test_city_trams.py's place: trams near at 8:00)
+# A page a program drives keeps the timetable's day (src/cityDrive.js dayFixed): this makes it a player's browser.
+PLAYER = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })"
 
 
 class TheRidesDay(unittest.TestCase):
@@ -203,9 +205,12 @@ class TheRidesDay(unittest.TestCase):
             with sync_playwright() as p:
                 browser = gpu.launch(p)[0]
                 for name, now, more in (("december", "2026-12-25T10:00:00Z", ""), ("july", "2026-07-01T10:00:00Z", ""),
-                                        ("seeded", "2026-12-25T10:00:00Z", "&seed=1"), ("picked", "2026-12-25T10:00:00Z", "&day=2026-10-23")):
+                                        ("seeded", "2026-12-25T10:00:00Z", "&seed=1"), ("picked", "2026-12-25T10:00:00Z", "&day=2026-10-23"),
+                                        ("driven", "2026-12-25T10:00:00Z", "")):
                     page = browser.new_page()
                     page.set_default_timeout(120000)
+                    if name != "driven":
+                        page.add_init_script(PLAYER)
                     said, asked = [], []
                     page.on("console", lambda m, said=said: said.append(m.text))
                     page.on("request", lambda r, asked=asked: asked.append(r.url))
@@ -240,6 +245,13 @@ class TheRidesDay(unittest.TestCase):
     def test_a_seeded_ride_keeps_the_timetables_day(self):
         """`&seed=` with `&at=`: the ride tools/headless.py drives. The shipped timetable's day is outside the season."""
         g = self.got["seeded"]
+        self.assertTrue(g["timetable"], "the timetable's trams were read")
+        self.assertEqual((g["said"], g["drawing"]), ([], []))
+
+    def test_a_page_a_program_drives_keeps_the_timetables_day(self):
+        """The same address as December's ordinary ride, in a browser that says a program drives it: every page test's.
+        Nothing of the season: such a ride is the same all year."""
+        g = self.got["driven"]
         self.assertTrue(g["timetable"], "the timetable's trams were read")
         self.assertEqual((g["said"], g["drawing"]), ([], []))
 

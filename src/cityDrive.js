@@ -659,7 +659,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // line game's checks (tools/bench/u3.js: the heater draws current at contacts, so today's forecast could change a
   // drive), and the timetable's day for the look, which else follows the day picked or today (src/season.js lookDay)
   const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
-  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: bench || benchmark });
+  // (so does a page a program drives, navigator.webdriver: a page test's ride must be the same in July, at Christmas
+  // and after dark, and four of the tests there were had 5572 among their trams in the season, #1554. A test that
+  // wants a player's browser hides the flag: tools/test_christmas_tram.py PLAYER)
+  const dayFixed = bench || benchmark || navigator.webdriver === true;
+  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: dayFixed });
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
     { look: lookDate, junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
       wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
