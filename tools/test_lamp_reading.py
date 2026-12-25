@@ -81,6 +81,16 @@ class Panels(unittest.TestCase):
         self.assertIsNone(L.measured({"foot": [0, 0], "bend": None, "lamps": []}, 12.0, SR.FLOWN))
 
 
+    def test_the_ground_a_shadow_climbs(self):
+        class Bank:
+            def sample(self, E, N):
+                return 200.0 + 0.1 * (np.asarray(N) - geo.ORIGIN[1])
+
+        s = {"foot": [0.0, 0.0], "bend": [0.0, 8.0], "lamps": []}
+        self.assertAlmostEqual(L.rise(Bank(), [100.0, 50.0], s, 0.0), 0.8, places=6)
+        self.assertAlmostEqual(L.rise(Bank(), [100.0, 50.0], s, 90.0), 0.0, places=6)
+
+
 class Records(unittest.TestCase):
     def test_good_ones(self):
         self.assertEqual(L.problems(record()), [])
@@ -90,7 +100,7 @@ class Records(unittest.TestCase):
     def test_bad_ones(self):
         for r in (record(stands="yes"), record(stands=["off", 0.2, 0.1]), record(form="crook"), record(family="tall"), record(sure="yes"), record(by=[]),
                   {"n": 1, "stands": "?", "note": ""}, {"n": 1, "stands": "none", "form": "arm"}, record(form="two"), record(by=["2024"]), record(others=[["apr24", 4.0, 4.0]]),
-                  record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 1.0], "lamps": []}}),
+                  record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 0.8], "lamps": []}}),
                   record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
             self.assertTrue(L.problems(r), r)
 

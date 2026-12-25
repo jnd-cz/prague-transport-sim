@@ -82,7 +82,7 @@ NOW = ("apr", "aug")      # the flights that say what stands today
 WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0}   # degrees: where a flight's shadows fall till its sun file says it better
 LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
 NORTH = -7.8       # degrees: the true bearing of the city frame's north, which the sun goes by (S-JTSK's grid in Prague; 0.3 either way over the city)
-LOW, HIGH = 2.5, 16.0   # m: a height out of these is a misread shadow
+LOW, HIGH = 1.7, 16.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
 ASKEW = 15.0       # degrees a read shadow may lie off the panel's up
@@ -593,7 +593,17 @@ def judge(plan, sample, legends, out=OUT, log=print):
 # ---------------------------------------------------------------------------------------------------------------------
 # the readings by lamp
 
-def by_lamp(plan, legends, out=OUT, log=print):
+def rise(ground, at, shadow, azimuth):
+    """m the ground (tools/ipr_dtm.py) rises from a shadow's foot to where the column's top falls: a shadow that climbs a bank is that much too short. 0 where
+    the terrain has no height."""
+    from geo import ORIGIN
+    v = panel(at, azimuth)
+    (x0, y0), (x1, y1) = place(v, *shadow["foot"]), place(v, *shadow["bend"])
+    z = ground.sample(np.array([x0, x1]) + ORIGIN[0], np.array([y0, y1]) + ORIGIN[1])
+    return float(z[1] - z[0]) if np.isfinite(z).all() else 0.0
+
+
+def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
     names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))})
     readers, shadows = {k: reader(k, out) for k in names}, {}
@@ -602,6 +612,9 @@ def by_lamp(plan, legends, out=OUT, log=print):
         shadows[k] = SR.Shadows(SR.load(path)["poles"]) if os.path.exists(path) else None
     points = archive()
     known = cKDTree(np.array([p[:2] for p in points]))
+    if ground is None:
+        from ipr_dtm import IprDtm
+        ground = IprDtm()
     rows, more, n = [], [], Counter()
     for p in plan["lamps"]:
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
@@ -626,7 +639,8 @@ def by_lamp(plan, legends, out=OUT, log=print):
             f = next((k for k in FLIGHTS if k in got), None)
             if f:
                 a = math.radians(leg[f]["way"])
-                row["high"], row["from"] = round(got[f]["high"], 1), f
+                up = rise(ground, p["at"], first["shadow"][f], leg[f]["way"])
+                row["high"], row["rise"], row["from"] = round(got[f]["high"] + up, 1), round(up, 1), f
                 row["arms"] = [[round(math.hypot(u, v), 1), round((math.degrees(a + math.atan2(u, v))) % 360)] for u, v in got[f]["arms"]]
             if isinstance(first["stands"], list):
                 row["foot"] = [round(v, 2) for v in place(panel(p["at"], legends[p["n"]]["apr"]["way"]), *first["stands"][1:])]
