@@ -177,7 +177,9 @@ export function createCityOverlay(scene, ctx) {
   const geo = { ball: new THREE.SphereGeometry(0.9, 10, 8), bar: new THREE.BoxGeometry(3, 0.2, 0.6), wide: new THREE.BoxGeometry(5, 0.25, 0.6) };
   const { ride, graph, tiles } = ctx;
   let root = null, route = null, routeMade = -1, junctions = null, asked = false;
-  const perTile = new Map(); // ground tile key -> { group, feats: whether its features were drawn }
+  // ground tile key -> { group, feats: whether its features were drawn, short: the file's tiles not held when it was drawn
+  // under a marker of its own that reaches over the seam, left out for want of a height there }
+  const perTile = new Map();
   // (what is drawn, by layer: the route's and the edges' as last made, the tiles' summed over the tiles drawn)
   let routeN = {}, edgeN = {};
 
@@ -350,7 +352,13 @@ export function createCityOverlay(scene, ctx) {
 
   // a ground tile's markers: its car heads and stop lines, and its placeholders where the tile's objects are read
   function buildTile(key) {
-    const g = new THREE.Group(), ground = (x, y) => tiles.lookup.height(x, y), n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0 };
+    const g = new THREE.Group(), short = new Set();
+    const ground = (x, y) => {
+      const z = tiles.lookup.height(x, y);
+      if (z === null || z === undefined) { const k = tiles.keyAt(x, y); if (tiles.tiles.has(k) && !tiles.lookups.has(k)) short.add(k); }
+      return z;
+    };
+    const n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0 };
     const outlines = new Map();
     for (const j of junctions?.get(key) || []) {
       if (j.strips) { // (a station's strips: each one's outline on the ground, 0.1 m in from its edges)
@@ -408,8 +416,12 @@ export function createCityOverlay(scene, ctx) {
       g.add(mesh);
       n.placeholder += list.length;
     }
-    return { group: g, feats: !!feats, n };
+    return { group: g, feats: !!feats, short: [...short], n };
   }
+
+  // whether a tile's markers stand as the tiles held now give them: its features drawn where they are read, no marker
+  // left out for ground that has come since (its count then hung on the order the tiles came in, #735)
+  const whole = (t, key) => (t.feats || !ctx.objects?.feats?.has(key)) && !t.short.some((k) => tiles.lookups.has(k));
 
   // each frame while on: the route's markers where the route was made again, a tile's where it came or went
   function update() {
@@ -424,7 +436,7 @@ export function createCityOverlay(scene, ctx) {
     if (!junctions) return; // (until the heads are read: the tiles' markers come with them)
     for (const key of tiles.drawn.keys()) {
       const t = perTile.get(key);
-      if (t && (t.feats || !ctx.objects?.feats?.has(key))) continue;
+      if (t && whole(t, key)) continue;
       if (t) { dispose(t.group); root.remove(t.group); }
       const n = buildTile(key);
       root.add(n.group);
@@ -441,6 +453,10 @@ export function createCityOverlay(scene, ctx) {
       const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, tiles: perTile.size };
       for (const t of perTile.values()) for (const [k, v] of Object.entries(t.n)) out[k] += v;
       return out;
+    },
+    // whether every drawn tile has its markers, whole: the counts then move no more until a tile comes or goes
+    get settled() {
+      return !!root && !!junctions && [...tiles.drawn.keys()].every((k) => perTile.has(k) && whole(perTile.get(k), k));
     },
     toggle() {
       if (root) {

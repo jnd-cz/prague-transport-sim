@@ -2,6 +2,7 @@
 """An issue's session started and finished (#727): python -I tools/test_session.py
 
 The commands tools/session.py gives git and gh, on a fake runner: nothing is created or removed for real."""
+import hashlib
 import json
 import os
 import sys
@@ -16,10 +17,12 @@ import session  # noqa: E402
 class Fake:
     """A runner that records the commands and answers the reads."""
 
-    def __init__(self, issue=None, branches="", prs=None, dirty="", stacked=None, worktrees=""):
+    def __init__(self, issue=None, branches="", prs=None, dirty="", stacked=None, worktrees="", merged_tree="other"):
         self.issue = issue or {"title": "Checks: the stops check rides with the drive", "state": "OPEN",
                                "labels": [{"name": "lane:tooling"}, {"name": "agent:claude"}]}
+        self.ignored = []
         self.branches, self.prs, self.dirty, self.seen, self.stacked = branches, prs or [], dirty, [], stacked or []
+        self.merged_tree = merged_tree  # (git merge-tree's answer; main's own tree is "main")
         self.worktrees = worktrees  # (git worktree list --porcelain)
 
     def __call__(self, *cmd, cwd=session.ROOT, check=True):
@@ -36,7 +39,11 @@ class Fake:
         if cmd[:3] == ("gh", "pr", "list"):
             return json.dumps(self.stacked if "--base" in cmd else self.prs), 0
         if cmd[:3] == ("git", "status", "--short"):
-            return self.dirty, 0
+            return ("\n".join(f"!! {p}" for p in self.ignored) if "--ignored" in cmd else self.dirty), 0
+        if cmd[:2] == ("git", "merge-tree"):
+            return self.merged_tree, int(self.merged_tree.startswith("conflict"))
+        if cmd[:2] == ("git", "rev-parse"):
+            return "main", 0
         return "", 0
 
     def ran(self, *head):
@@ -257,6 +264,57 @@ class Finish(unittest.TestCase):
                 session.finish(708, run=r)
             self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"), prs)
 
+    def test_a_pr_a_batch_took_counts_as_merged_where_main_holds_it(self):
+        """#735: #1231, #1235, #1240 and #1246 went in through #1248 and were closed; finish refused each."""
+        closed = [{"number": 1231, "state": "CLOSED"}]
+        r = Fake(branches="708-stops-with-drive", prs=closed, merged_tree="main")
+        session.finish(708, run=r, out=lambda s: None)
+        self.assertEqual(r.ran("git", "branch", "-D")[0][-1], "708-stops-with-drive")
+        for tree, prs in (("other", closed), ("conflict", closed), ("main", closed + [{"number": 2, "state": "OPEN"}]), ("main", [])):
+            r = Fake(branches="708-stops-with-drive", prs=prs, merged_tree=tree)
+            with self.assertRaises(SystemExit, msg=(tree, prs)):
+                session.finish(708, run=r)
+            self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"), (tree, prs))
+
+    def test_ignored_scratch_is_said_and_stops_a_closed_prs_finish(self):
+        """#735's review: git status does not list what .gitignore covers, so reports/ went without a word."""
+        again = ["data/lines.json", "data/tiles/", "raw/", "tools/__pycache__/", ".ruff_cache/", "reports/check-runs/"]
+        merged, closed = ([{"number": 744, "state": s}] for s in ("MERGED", "CLOSED"))
+        for prs, discard in ((merged, False), (closed, True)):
+            r, said = Fake(branches="708-stops-with-drive", prs=prs, merged_tree="main"), []
+            r.ignored = [*again, "reports/probe708.py", "reports/pictures/"]
+            session.finish(708, discard=discard, run=r, out=said.append)
+            self.assertIn("ignored by git: reports/probe708.py, reports/pictures/", said[0])
+            self.assertNotIn("data/", said[0])
+            self.assertTrue(r.ran("git", "worktree", "remove"))
+        r = Fake(branches="708-stops-with-drive", prs=closed, merged_tree="main")
+        r.ignored = ["reports/probe708.py"]
+        with self.assertRaises(SystemExit) as e:
+            session.finish(708, run=r)
+        self.assertIn("reports/probe708.py", str(e.exception))
+        self.assertFalse(r.ran("git", "worktree", "remove") or r.ran("git", "branch", "-D"))
+        r.ignored = again  # (nothing of its own: as before)
+        session.finish(708, run=r, out=lambda s: None)
+        self.assertTrue(r.ran("git", "worktree", "remove"))
+
+    def test_data_and_results_go_with_their_count_and_size(self):
+        """#735's second review: a branch's unpublished build and its comparison's results went unnamed."""
+        def put(p, text):
+            p = os.path.join(self.tmp.name, p)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+        man = {"files": {f: {"size": 2, "sha256": hashlib.sha256(b"ab").hexdigest()} for f in ("line9.json", "line17.json")}}
+        put("data/MANIFEST.json", json.dumps(man))
+        put("data/line9.json", "ab")
+        put("reports/headless/line9-u3-seed1.json", "x" * 200000)
+        r, said = Fake(branches="708-stops-with-drive", prs=[{"number": 744, "state": "MERGED"}]), []
+        session.finish(708, run=r, out=said.append)
+        self.assertRegex(said[0], r"makes again: data/ 2 files, 0\.0 MB; reports/headless/ 1 files, 0\.2 MB$")
+        put("data/line17.json", "cd")
+        with mock.patch("snapshot.earlier_builds", return_value={}):
+            self.assertIn("data/ 3 files, 0.0 MB (1 not the manifest's: line17.json)", session.built(self.tmp.name)[0])
+
     def test_untracked_files_stop_it_until_discard(self):
         r = Fake(branches="708-stops-with-drive", prs=[{"number": 744, "state": "MERGED"}], dirty="?? reports/708/")
         with self.assertRaises(SystemExit) as e:
@@ -335,6 +393,23 @@ class Merge(unittest.TestCase):
             self.assertFalse(r.ran("gh", "pr", "ready") or r.ran("gh", "pr", "merge") or r.ran("git", "worktree", "remove"), what)
         with self.assertRaises(SystemExit):
             session.merge(708, run=Fake(branches=""))
+
+    def test_from_inside_the_issues_own_worktree_nothing_changes(self):
+        """#735, 2026-12-21 (#1465): the PR was merged, the worktree removed, and the next command had no folder to run
+        in: the branch, the label, the remote branch and main's pull were left."""
+        sub = os.path.join(self.tmp.name, "tools")
+        os.mkdir(sub)
+        merged = [{"number": 744, "state": "MERGED"}]
+        for how in (mock.patch.object(session, "ROOT", self.tmp.name), mock.patch.object(session.os, "getcwd", lambda: sub)):
+            for do, prs in ((session.merge, [self.pr()]), (session.finish, merged)):
+                r = Fake(branches="708-stops-with-drive", prs=prs)
+                with how, self.assertRaises(SystemExit) as e:
+                    do(708, run=r)
+                self.assertIn("From the main checkout: python -I tools/session.py " + do.__name__ + " 708", str(e.exception))
+                self.assertFalse(r.ran("gh", "pr", "merge") or r.ran("gh", "pr", "ready") or r.ran("git", "worktree", "remove"))
+        beside = self.tmp.name + "-b"  # (a folder whose name begins with the worktree's is not inside it)
+        with mock.patch.object(session, "ROOT", beside), mock.patch.object(session.os, "getcwd", lambda: beside):
+            session.finish(708, run=Fake(branches="708-stops-with-drive", prs=merged), out=lambda s: None)
 
     def test_each_check_counts_by_its_newest_run(self):
         """#923: the PR text's check failed three times and then passed; the merge stopped on the old runs (#976)."""

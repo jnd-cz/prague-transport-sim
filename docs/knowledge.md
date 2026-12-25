@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -2409,6 +2409,35 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
 
+### What the orthophoto tells of the track's surface
+
+- **Read by eye on the leaf-off flight of 7 and 8 April 2026** (#1114, `tools/style_reading.py`, 2026-12-23; 7 cm a
+  pixel, all 181 km of way, the built style not shown to the reader): 71 % told for sure, 8 % likely, the rest hidden.
+  Against 121 of the maintainer's answers the readers had not been shown (`--figures`; a stretch is sure where 90 % of
+  its metres are). The answers are few and near each other: panels' come from 4 squares of 500 m, ballast's from 4.
+  - **Open ballast and grass are near certain** (all 7 and all 6 read so for sure were): sleepers or green between the
+    rails. Thin or brown grass, red sedum and a grown-over bed are the hard ones. A short pit of ballast at a grass end
+    is common.
+  - **Panels show by their joints** (12 of 13): lines square across every 1.2-6 m, both tracks alike. Two seams far
+    apart are not enough. Lines every 0.6-0.8 m between the rails alone are cracks over the sleepers or narrow slabs,
+    not told apart: they are kept as paved. Cast concrete without joints reads as asphalt.
+  - **Setts read for sure are setts** (20 of 20), by their grain. The other way fails: **what reads as asphalt may be
+    closely laid setts** (of 12 read as asphalt for sure 9 were, 2 were setts and 1 grass; Štefánikova, 50.0726 N
+    14.4040 E; read as likely asphalt 2 of 7 were). What is built there does not help where a rule or the default laid
+    it, so asphalt is never offered as an answer.
+  - **In a building's deep shade only that the track is paved is seen** (20 km): enough against grass or ballast.
+    Trams, roofs (the depots' halls), bridges, crowns and works hide 18 km.
+  - **A border that is seen is read within about half a metre**: 18 of the 21 ends the maintainer placed on the photo
+    have a read border, the farthest 0.53 m off (one street, 50.105 N 14.53 E on, most of them ballast's edge, 7 in
+    squares that may have taught the readers), and two blind readings agree within 0.3 m on nine in ten of the borders
+    both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes of surface
+    4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
+  - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
+    208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
+- **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
+  1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
+  not told apart in it either (2,460 and 290 m of the asphalt read).
+
 ### Placed objects: the feature layer (#14)
 
 - **One record per object** in `data/city.features.json` (`tools/features.py --city`, `src/features.js`; the tiles' feature layer cuts it per tile): the fields and
@@ -2454,10 +2483,11 @@ Grades and vertical curves of streets with a tram in the carriageway follow ČSN
   - a belt raised at most 7 cm counts as unraised;
   - the separating kerb (tvarovka) stands at most 9 cm over the carriageway, its inner edge 1.50 m from the
     track's axis (1.30 m in reconstructions);
-  - a raised kerb stands 1.75 m from the axis (ČSN 28 0318);
+  - the clearance edge, and so a raised kerb, is 1.75 m from the axis (ČSN 28 0318); a platform's, an island's or a stop
+    cape's kerb 1.30 m (table 4, p. 24), in Prague 1.35 m (IPR);
   - the belt is 7.00 m wide (6.00 m in reconstructions, 5.70 m where tight; 8.00 m with a mast between the
     tracks); the track centres move to 3.50 m apart with buses on the belt, 4.00 m with a mast between them
-    (the base distance is drawn in the figures only).
+    (the base distance is drawn in the figures only: 3.00 m, p. 33–34).
 - **Kerbs** (Z1): a lowered kerb is under 80 mm; at driveways 2–5 cm (7 cm where justified).
 - **Prague's sidewalks in IPR** (`street_profile.py --sidewalks`, 2026-11-15, the five lines' level-0 sidewalks,
   every 2 m along their kerbs):

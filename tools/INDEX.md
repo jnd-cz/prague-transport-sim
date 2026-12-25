@@ -12,6 +12,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `audit_run_timetable.py` (-I): Independently audit a rebuilt two-line timetable against its pinned GTFS and build log. · docs/testing.md › Baselines
 - `autodeploy.py` (-I): Deploy each new main to the test host (#131): python -I tools/autodeploy.py [--install [MIN] | --un… · docs/review.md › Report an issue
 - `autopilot.js` (page): Dev tool: drives a game headlessly (fixed time step) to exercise the gameplay rules. · docs/testing.md › Baselines
+- `backup.py` (-I): Nightly backup of what only this machine holds (#1504): scratch reports, recordings, unpublished bui… · DEVELOPING.md › Back up the machine
 - `baseline_store.py` (-I): Main's regression baseline in the data store, and the machine's heavy-job lock (#157). Stdlib on… · docs/heavy-jobs.md › Scheduling
 - `bed_surface.py` (-P -E): The track beds' surface as the page lays it (src/world.js bedRows, the beds' edges… · docs/world-build.md › Street surface and beds
 - `bed_troughs.py` (-P -E): The troughs beside the track beds, for the maintainer to review (#548). · docs/review.md › Review findings files
@@ -29,6 +30,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
 - `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
+- `city_coverage.py` (-P -E, browser): Which functions of src/ the city's page runs on a short tour, held against tools/one_game.py's list of what only the
 - `city_ground.py` (-P -E): A tile's ground built from the city's files, and the same over many tiles (#715 stage C… · docs/heavy-jobs.md › Choose a queue turn
 - `city_heads.py` (-P -E): The city's signal heads where they stand (#1035): the tram heads, each tied to the crossings it guards and to the
 - `city_landmarks.py` (-P -E): The city's landmarks (#715 stage D, step 4): #610's rule over the whole city's 3D buildings (raw/geoport… · DATA.md › Publishing
@@ -40,6 +42,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · docs/world-build.md › Tiles and survey
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
 - `city_profile.py` (-P -E, browser): Where the city page's time and garbage go (#1284): Chromium's CPU pro… · docs/performance.md › Simulation and allocations
+- `city_same.py` (-P -E, browser): The city's page of two checkouts, shown to be the same or where they par… · docs/performance.md › Simulation and allocations
 - `city_shifts.py` (-P -E, browser): Whole shifts on the city's page (#1017): a vehicle's day of the timetable, from… · docs/deployment.md › Timetable archive
 - `city_signs.py` (-P -E): The stop signs of the whole city (#715 step 4; docs/decisions/2026-12-01-world-and-service… · docs/world-build.md › Tiles and survey
 - `city_stops_review.py` (-P -E): The city's stops with no platform, and the stop points no source settles, for review… · docs/review.md › Stops and placement
@@ -141,6 +144,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `mirror_bench.py` (-P -E, browser): Measure the real mirror on a focused browser page (#79). · docs/testing.md › Traffic scenes
 - `mosty3d.py` (-P -E): IPR Mosty 3D (3D bridges) for the whole city: the layer's every mesh node, for the track-height import (#192).
 - `network.py` (-P -E): The network as a layer the build makes (#658): what each shift's Start built from the s… · docs/world-build.md › Line files and network
+- `one_game.py` (-I): What only the line game reaches: the code, the strings and the line files' readers that go with it (#1413).
 - `open_track.py` (-P -E): Open ballast track from the lidar (#591): where the rails stand over IPR's bare earth, the lidar sees ballast.
 - `osm_local.py` (-P -E): OSM from a local extract instead of the public Overpass servers (maintainer, 2026-10-23: bu… · docs/world-build.md › docs/world-build
 - `osm_signals.py` (-P -E)
@@ -172,6 +176,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `road_tunnels.py` (-P -E): The height of the roads in tunnels (#1244), for the tiles' `network` layer (tools/tile_network.py roads).
 - `roadway_stops.py` (-P -E): The stops where one gets off onto the carriageway (#894), held against OSM: which of them, and which of the others, to look at.
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
+- `route_review.py` (-P -E): A shown route read on the orthophoto (#1487, the beta's gate 4): what the… · docs/review.md › A shown route read on the orthophoto
 - `runs_answer_key.py` (-P -E): What earlier feeds guessed of a day's tram runs, against that day's own feed (#1299).
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `serve.py` (-P -E): Static dev server with caching disabled (so edited ES modules reload). · DEVELOPING.md › Run locally
@@ -198,8 +203,10 @@ what it says of itself, and the section of the developer guides that tells more.
 - `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2,… · docs/world-build.md › The city's steps
 - `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
+- `street_models.py` (-P -E, browser): The overhead line's supports and the signal heads drawn alone (#1234): contact sheets, a viewer, their cost.
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the tra… · docs/heavy-jobs.md › Choose a queue turn
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confir… · docs/review.md › Sidewalks and track surfaces
+- `style_reading.py` (-P -E): What the track is laid in, read by eye on IPR's orthophoto, for the cards of too… · docs/review.md › Sidewalks and track surfaces
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on… · docs/deployment.md › Package submissions
@@ -281,6 +288,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_lanes.py` (-P -E): The city's lane graph, measured before it is built (#1140 step 1, docs/decisions/2026-12-10-city-traffic.md): what
 - `city_lint.js` (page): Dev check (not part of the game): the line game's lints that read only the track (tools/lint.js),… · docs/testing.md › Headless checks
 - `city_run.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilo… · docs/testing.md › Headless checks
+- `city_same.js` (page): tools/city_same.py's page side: a run on the city's page stepped with no frames, the simulation's state hashed after
 - `city_shift.js` (page): Dev check (not part of the game): a vehicle's whole day driven by the autopilot on the city's page, trip after trip
 - `city_signals.js` (page): Dev check (not part of the game): a run of the timetable on the city's page driven by the autopilot through its
 - `city_signals.py` (-P -E, browser): The signals on the city's page, measured on runs over the line games'… · docs/review.md › The signals on the city's page
@@ -330,6 +338,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `speedLimits.js` (page): The game's speed limits along the route and what sets them (#211). Seedless.
 - `stops.js` (page): Dev check (not part of the game): how the autopilot brings the tram to its stops (#351). A watcher on the
 - `street_at_walls.py` (-P -E): The street's corners at the survey's walls and stairs, against their own street (#653).
+- `street_models.js` (page): The overhead line's supports and the signal heads drawn alone (#1234), for tools/street_models.py: contact sheets from a
 - `street_pits.py` (-P -E): IPR's pits under the survey's streets, in the raster as the readers see it and in the written ground (#867).
 - `street_scatter.py` (-P -E): The scatter of the street outlines' heights along straight kerbs, the survey's against IPR's lidar (#470).
 - `stuck.js` (page): Dev check helpers (not part of the game) for the benches that drive a whole line (u3, redruns): when
