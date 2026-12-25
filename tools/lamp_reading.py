@@ -75,7 +75,7 @@ ALONG = 16.0       # m from a photographed street's line
 FORMS = {"arm": "one luminaire out on an arm", "two": "two luminaires", "more": "three or more", "top": "a luminaire on the column's top, no arm",
          "span": "hung on a wire across", "wall": "on a wall", "?": "cannot be told"}
 SEEN_BY = ("foot", "shadow", "lean", "2024")
-FAMILIES = ("street", "park", "historic", "?")
+FAMILIES = ("street", "park", "historic", "stop", "?")
 FLIGHTS = {"apr": "leafoff", "aug": "summer", "apr24": "leafoff2024"}
 TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024"}
 NOW = ("apr", "aug")      # the flights that say what stands today

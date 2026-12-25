@@ -26,6 +26,7 @@ in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may sti
 - **On a bridge** or by a wall's edge the shadow can fall onto water, a lower street or a roof, far off or broken: then only the streak tells the form.
 - In a street's shade there is no shadow, only the streak. A lamp on a wall is a short streak out from the house's edge. A lamp on a wire hangs in mid-street, with a hairline across.
 - **Signals and signs on a lamp's column** show as boxes low on its shadow; they are not its luminaires.
+- **An overhead mast** of the tram, thick, with an arm or a truss over the tracks, is a lamp only if a luminaire shows on it. Without one: `none`, and the note says "mast without a lamp".
 - **Not a lamp**: a tree (its shadow grows a crown and branches, it wavers), a traffic sign or signal (shadow under 4 m, a box on it), a fence post, a person, a chimney.
 - Bare ground, a road, grass or a roof in plain light at [0, 0], with no foot and no shadow near it, is `none`.
 
@@ -37,9 +38,11 @@ in `by` and `sure` `medium` at most. Seen in 2026: it is there, and 2024 may sti
 - `stands`: `"there"`, its foot within 1 m of [0, 0]; `["off", x, y]`, the lamp stands more than 1 m and up to 6 m away, its foot in the APRIL 2026 panel's metres (turn what another flight shows; the direction differs);
   `"none"`, the ground there can be seen well enough that a lamp or its shadow would show, and there is none; `"?"`, a roof, a crown, a car or deep shade hides it (say which in `note`).
   With `none` and `"?"` the record is only `n`, `stands`, `others` and `note`.
-- `form`: `arm` one luminaire out on an arm; `two` two luminaires; `more` three or more; `top` a luminaire on the column's top, or a lantern hung close under it (within 1 m), without an arm; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
+- `form`: `arm` one luminaire out on an arm; `two` two luminaires; `more` three or more (count a second one
+  only where two flights show it, or its shadow and its streak: a sign, a signal or one blob at half height is none); `top` a luminaire on the column's top, or a lantern hung close under it (within 1 m), without an arm; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
 - `family`: `street` a tall plain lamp of a street; `park` a low one, shadow under about 6 m, luminaire on top; `historic` a lantern on an ornate mast, the shadow thick up to half its
-  height and thinner above, with one or two blobs close under its tip: its form is `top`, unless lanterns hang out on arms; `?`.
+  height and thinner above, with one or two blobs close under its tip: its form is `top`, unless lanterns hang out on arms;
+  `stop` a tram stop's lamp of long flat panels, white bars from above, one out over the platform and one across the mast: its form is `two`; `?`.
 - `sure`: of the whole record: `high` you would bet on it; `medium`; `low`.
 - `by`: what you saw: `foot`, `shadow`, `lean` (the streak), `2024` (only a flight of 2024 shows it).
 - `shadow`: of the **two** flights whose panels show the shadow best and whole (`apr`, `aug`, `apr24`), or the one that does: `foot` [x, y] where it begins; `bend` [x, y] where the column's own shadow ends: where the arm leaves it, or the luminaire of a
