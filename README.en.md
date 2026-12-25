@@ -2,9 +2,9 @@
 
 **English** · [Česky](README.md) · [For developers](DEVELOPING.md) · [Your own vehicles](docs/vehicles.md)
 
-Tram driving on a Tatra T3 in a 3D Prague built from real data, on lines 9, 17, 22, 23 and 37 (lines 17
-and 22 with their surveyed streets): OpenStreetMap (track network, roads, greenery), the Prague Digital
-Technical Map (surveyed streets, the transport layer DI for the track), IPR Praha 3D buildings and
+Tram driving on a Tatra T3 in a 3D Prague built from real data: the runs of the day's timetable and free
+rides over the whole tram network. The data: OpenStreetMap (track network, roads, greenery), the Prague
+Digital Technical Map (surveyed streets, the transport layer DI for the track), IPR Praha 3D buildings and
 bridges, lidar terrain, and the PID GTFS timetable.
 
 ## Run
@@ -105,7 +105,7 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 | `Q` / `E` or `←` / `→` | look out of the left / right window (held) |
 | `G` | zoom the cab view three times, as a driver looks into the distance: a sign reads at 75 m (held, also while paused) |
 | `Z` | right mirror on and off |
-| `Tab` | the driver's panel folded into a narrow strip and back |
+| `Tab` | the junction ahead set to its next way out, like the radio (in a line game: the driver's panel folded into a narrow strip and back) |
 | `,` / `.` | indicators left / right (again: off); given before a turn at a junction and at a stop where passengers cross a car lane (right, from braking into it until pulling away) |
 | `/` (on a Czech keyboard `-`) | hazard lights |
 | `L` | high beams: held, a flash; with `Shift`, on and off |
@@ -164,8 +164,8 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   Curves on dedicated track are banked (up to 100 mm cant, level at stops and near the termini); the tram and the
   view lean into them.
 - Sets: most lines run two-car T3 multiple-unit sets (2 × 15.2 m over couplers, both cars powered, six
-  doors); line 23 runs a single heritage car. "Set" in the menu overrides it. Each car follows the track
-  on its own bogies.
+  doors); line 23 runs a single heritage car. A run of the timetable has the set its line runs with. A free
+  ride has one car, or as many as "Set" in the menu says. Each car follows the track on its own bogies.
 
 ### Switches
 
@@ -195,12 +195,13 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
 - The call signal below shows three LED bars (\ | /): the bar of the coming direction lights yellow once
   the tram is detected and blinks just before GO. Distant signals with a yellow "P" plate stand before
   signals hidden behind curves.
-- Junctions: each signal belongs to a junction controller with a fixed cycle (trams straight in both
-  directions, a turning phase, the cross street) and tram priority; oncoming trams obey it. Cross traffic
-  drives along the real crossing street and stops at its line while the tram has GO.
+- Junctions: each signal belongs to a junction controller that serves the trams, the cars and the walkers in
+  turn. A tram calls it with its pantograph under a contact in the wire before the junction, and trams have
+  priority; the other trams obey it too. Cross traffic drives along the real crossing street and stops at its
+  line while the tram has GO.
 - Interlaced track in Letenská (under the building near Malostranské náměstí): both directions share ~65 m
   of track. Signals at both ends grant the section to one direction at a time, return to STOP behind the
-  entering tram, and hold the other side until the section is clear plus 6 s clearance. Oncoming trams
+  entering tram, and hold the other side until the section is clear and a few seconds more. Oncoming trams
   obey it.
 
 ### Heating
@@ -231,7 +232,7 @@ tram, dark glass is the game.
   helper lamps (overspeed, doors open, current through the contact, ready to depart, wheel slip, track brake, sand,
   dead-man); while looking out of a window, the speed. The info screen is on the left, where 6921 has its onboard
   computer.
-- The panel grows with the browser's window; **Tab** folds it into a narrow strip and back.
+- The panel grows with the browser's window. In a line game **Tab** folds it into a narrow strip and back.
 
 ### Looking around
 
@@ -248,9 +249,9 @@ tram, dark glass is the game.
 
 ### Traffic
 
-- Other trams run ahead on the same track (they stop at stops and red signals: keep your distance) and
-  oncoming on the opposite track; each carries a line that really serves that stop and turns off (fades
-  out) after the last stop it shares with your line.
+- The other trams are the day's timetable: each drives its own run, from the depot in the morning back to it,
+  stops at its stops and at red signals, and falls behind when it is held up. Keep your distance from the one
+  ahead.
 - From the first Sunday of Advent to 6 January a few of the city's timetable trams wear strings of lights,
   like the real Christmas trams; the runs the operator published for the day decide which, otherwise the day
   does (the same for every player).
@@ -265,7 +266,7 @@ tram, dark glass is the game.
   the computer cannot keep up with it on a city ride (under 30 frames a second with the simulation taking over a
   quarter of the time), the game goes on at low after 20 seconds, says so, and starts at low on this device from
   then on. The menu shows what automatic means now; your own choice always holds. Reset all settings (Data) or a
-  reference test the computer passes brings medium back.
+  performance test the computer passes brings medium back.
 - Obstacles: parked cars fouling the track (ring the bell) and pedestrians crossing.
 
 ### The city
@@ -321,9 +322,8 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
 
 - **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
   outdoor temperature.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (in a line game that
-  line's, in the city a run of line 17 from Palackého náměstí), the Reference test and, during a ride, a report of how
-  it runs.
+- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (a run of line 17 from
+  Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons** includes the tram model, fleet number, livery, sounds, set and packages.
   **TR 37 wiring in neutral** applies to your whole set. With the default T3SU / SUCS wiring the
@@ -348,7 +348,7 @@ In detail:
 
 - Automatic switches, on by default (the onboard computer sets every switch by radio instead of the overhead
   contacts; in the city those of a run's route and of the way to the end stop);
-  performance overlay (FPS, frame time, draw calls, triangles, JS heap); Performance test and Reference test (a minute
+  performance overlay (FPS, frame time, draw calls, triangles, JS heap); Performance test (a minute
   of the autopilot on a fixed stretch, [Testing](#testing)). With medium or high traffic, the test replays the
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
@@ -447,7 +447,8 @@ track brakes apply at 92.5% and both bogies' at 98.75%. Release both pedals afte
 
 ## Autopilot
 
-Tick "Autopilot — just watch the ride" in the menu, or press **O** during a shift. It plans speed from
+Tick "Autopilot — just watch the ride" in the menu, or press **O** on a run of the timetable (it does not drive the
+free ride yet). It plans speed from
 limits, stops, signals, obstacles and the tram ahead, picks the force needed on the gradient and lets the
 equipment work the pedals as a careful driver (the advanced model: pulls away on steps 1–3 on the level, brakes
 step by step, into a stop on one curve and without going back to the drive pedal unless a tram stands ahead,
@@ -471,20 +472,19 @@ helps most is how driving and the traffic feel to you.
 - **What we ask:** how the controller, pulling away, coasting and braking feel; stops and the timetable;
   signals, switches and the rules; which terms don't sound like tram drivers'; what breaks the spell.
 - **How to write:** ✉ Feedback (**F9**, on a phone in Panel, the Game tab) pauses the game and opens a note. It adds the place
-  on the line, the tram's state, the game's version and, if you like, a screenshot, so it's enough to write what
+  where you are, the tram's state, the game's version and, if you like, a screenshot, so it's enough to write what
   you see and how it should be. When the game doesn't start or the graphics stop, the "Send the error to the
   authors" button sends what happened.
-- **Smoothness:** a performance test in the menu drives a fixed stretch of a line by autopilot for a minute and
-  shows how the game keeps up; you can send the result. Please run the Reference test at least once: always
-  line 17 with the detailed model, so machines compare; the Performance test measures the line you have
-  loaded, in the city always the same run of line 17 through the centre. After a shift the game asks whether to send
+- **Smoothness:** the Performance test in the menu lets the autopilot drive for a minute and shows how the game
+  keeps up; you can send the result. Please run it at least once: it is always the same run of line 17 through the
+  centre with the detailed model, so machines compare (in a line game it measures that line). After a shift the game asks whether to send
   its performance summary. When the game stutters or freezes during a ride, pause it (`Esc`) and press Performance
   report (or in the menu, Graphics): you see what goes and can add where and while doing what it happened; nothing
   goes without your Send. Record 30 s, in the same places, takes you back to the ride and records every frame for
   30 s, then shows the same report with the recording.
 - **Leave for now:** the ground and kerbs, buildings and street furniture (they come with the next layers of the
-  world), the simplified cars and pedestrians, the synthesised sound, power in steps instead of current through
-  the accelerator, driving in one direction only and the missing depots.
+  world), the simplified cars and pedestrians, the synthesised sound, and power in steps instead of current through
+  the accelerator.
 - **What is sent:** only what you send: the note and with it the place, the game's settings and version, the
   browser, graphics card, screen size and errors. No name, account or address.
 
