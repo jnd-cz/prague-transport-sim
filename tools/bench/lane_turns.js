@@ -10,14 +10,17 @@ const AFTER = 10; // s after a car's change of lane that what befalls it is put 
 // { drive: run()'s result, turns: { 'lane>lane': cars }, red: cars that went onto a path from a lane whose head was red as
 // the step began [[clock, x, y], ...], stood: seconds a car stood changing lane, walked: cars that had a walker inside them
 // (each car once, whoever walks by), touch: two cars' boxes overlapping, once an episode at its deepest [{ clock, x, y, depth,
-// why }]; `why` there and in `red` ([..., why]) and `walkedBy` ({ why: cars }): the change of lane one of the cars was in or had
-// ended no more than AFTER s before ('turn' #1508's, 'faster' and 'pass' #1191's), null for none; counts: src/laneChange.js counts, changes, perStep: ms of the traffic's step (mean) }
+// why, ago }]; `why` there and in `red` ([..., why, ago]) and `walkedBy` ({ why: cars }): the change of lane one of the cars was in or had
+// ended no more than AFTER s before ('turn' #1508's, 'faster' and 'pass' #1191's), null for none; ago: s since that change ended,
+// 0 while it is on. Not a cause by itself: the two on route 17, seed 1, 5 s after a change that had long ended, were a place
+// where two ways cross unwatched and a car that kept going on amber, both main's too; counts: src/laneChange.js counts, changes, perStep: ms of the traffic's step (mean) }
 export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', 'traffic'], secs = Infinity }) {
   const opened = await open(route, seed);
   const T = window.ride.traffic.traffic, update = T.update, turns = {}, red = [], was = new WeakMap(), lit = new Map(), walked = new Set();
   const last = new Map(), touch = [], open2 = new Map(), walkedBy = {}; // last: car id -> [why, clock of its change's last step]
   let stood = 0, steps = 0, ms = 0;
-  const whyOf = (T, c) => { const l = last.get(c.id); return l && T.game.clock - l[1] <= AFTER ? l[0] : null; };
+  const agoOf = (T, c) => { const l = last.get(c.id), ago = l ? T.game.clock - l[1] : Infinity; return ago <= AFTER ? Math.round(ago * 10) / 10 : null; };
+  const whyOf = (T, c) => (agoOf(T, c) === null ? null : last.get(c.id)[0]);
   const box = (c) => ({ x: c.pose.x, y: c.pose.y, hx: c.pose.hx, hy: c.pose.hy, l: c.half, w: c.halfW });
   T.update = function (dt, ...rest) {
     lit.clear();
@@ -36,7 +39,7 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
         const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`, e = open2.get(k);
         now.add(k);
         if (!e) {
-          const o = { clock: Math.round(this.game.clock * 10) / 10, x: Math.round(a.pose.x), y: Math.round(a.pose.y), depth, cars: k, why: whyOf(this, a) || whyOf(this, b) };
+          const o = { clock: Math.round(this.game.clock * 10) / 10, x: Math.round(a.pose.x), y: Math.round(a.pose.y), depth, cars: k, why: whyOf(this, a) || whyOf(this, b), ago: agoOf(this, whyOf(this, a) ? a : b) };
           open2.set(k, o);
           touch.push(o);
         } else if (depth > e.depth) e.depth = depth;
@@ -57,7 +60,7 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
       if (c.conn && was.get(c) !== c.conn) {
         const k = `${c.conn.from.ln}>${c.conn.to.ln}`, a = lit.get(c), p = c.path.at(c.s);
         turns[k] = (turns[k] || 0) + 1;
-        if (a !== undefined && a !== 'green' && a !== 'amber' && a !== 'redamber') red.push([Math.round(this.game.clock * 10) / 10, Math.round(p.x), Math.round(p.y), whyOf(this, c)]);
+        if (a !== undefined && a !== 'green' && a !== 'amber' && a !== 'redamber') red.push([Math.round(this.game.clock * 10) / 10, Math.round(p.x), Math.round(p.y), whyOf(this, c), agoOf(this, c)]);
       }
       was.set(c, c.conn);
     }

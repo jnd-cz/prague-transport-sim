@@ -122,6 +122,21 @@ with `--turn-lanes`. Fixed here for both (`m0`).
   speed. Choosing the lane there belongs to the junction before.
 - **A lane that ends.** The cars on it still leave by its last path.
 
+## Before it can be the default
+
+The day proof drives one route, 17, on four seeds with the switch off and on
+([`tools/lane_turns.py`](../../tools/lane_turns.py), figures on PR #1549). That is enough to see faults of the rule's
+own, too little to tell a rise of a few car overlaps or walkers met from chance: the same seed is another drive from the
+first car dealt otherwise. The night batch still has to run:
+
+1. route 17 and three routes elsewhere, ten seeds and more a side, for the overlaps, the walkers and the tram's delay,
+2. the five line games' seeded comparison with the switch on (`headless.py --compare`, all six checks),
+3. the full `--browser` matrix, since `src/main.js` is touched, and `frametime.py` against main,
+4. the same drives on a build with `--turn-lanes`, where it has the most to do.
+
+Turning dealt by shares sends more cars over zebras and into side streets. A car that turns off behind a queue stops on
+the zebra, as on main; with more of them turning that shows more. It belongs to the queue's rule, not to this one.
+
 ## Open choices
 
 1. **How early a car may start.** Recommended: 150 m. Longer brings changes across two junctions, shorter misses the
