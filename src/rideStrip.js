@@ -4,7 +4,8 @@
 // with the key beside it read from the keys' table as the strip is drawn (src/keys.js keyOf: a key changed there
 // changes the strip; no letter stands in a text). The ride's line and end stop are the build's data, set as text.
 // While the ride is only watched (the page's `body.watching`, src/cityDrive.js) the desk and the touch
-// buttons are away and the strip stands at the bottom: nothing to drive with is shown until the takeover.
+// buttons are away and the strip stands at the bottom: nothing to drive with is shown until the takeover. The touch
+// buttons' pause stays: a phone has no other way to the menu.
 import { t, onLangChange } from './i18n.js';
 import { KEYS } from './keys.js';
 import { controlNames } from './controlName.js';
@@ -13,7 +14,7 @@ const CSS = `#rideStrip { position: fixed; bottom: calc(var(--dashH) + 76px); le
   flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); font: 600 14px/1.2 system-ui, sans-serif; color: #e8efe9;
   background: rgba(15,20,17,.88); border: 1px solid #000; border-radius: 8px; padding: 8px 14px }
 #rideStrip[hidden] { display: none }
-body.watching #dash, body.watching #touch { display: none !important }
+body.watching #dash, body.watching #touch > :not(.pause) { display: none !important }
 body.watching #rideStrip { bottom: 28px }
 #rideStrip button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; padding: 5px 10px }
 #rideStrip button.done { opacity: .6 }

@@ -55,8 +55,9 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   fromSel.addEventListener('change', runPicked);
   // what Start begins, said beside it (a reason the last one did not begin, in red, until the next choice)
   let replace = false; // (Start over a kept run with points: said once, and the next Start begins)
+  let asked = null;    // (the ride that was said of, where no control of the menu begins it again: a first ride's, #1450)
   const showStart = (why = null) => {
-    if (!why) replace = false;
+    if (!why) { replace = false; asked = null; }
     const w = picked ? picked.label : free?.label();
     what.textContent = why ?? (w ? t('menu.startWhat', { what: w }) : t('menu.startNone'));
     what.classList.toggle('bad', !!why);
@@ -68,9 +69,11 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     if (k?.kind === 'run' && l?.score && !replace) {
       showStart(t('menu.replaceRun', { run: l.run ?? l.line, pts: l.score }));
       replace = true;
+      asked = url;
       return null;
     }
     replace = false;
+    asked = null;
     return start(url);
   };
   // Continue: the last ride kept, as the menu opens
@@ -81,6 +84,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   const keptText = (k) => {
     const l = k.label || {}, when = ago(Date.now() - (k.saved || Date.now()));
     if (k.kind === 'run') {
+      if (l.first) return t('menu.contFirst', { line: l.line, head: l.head, stop: l.stop ?? '–', ago: when }); // (a first ride: no run's number, no points)
       return t('menu.contRun', { run: l.run ?? l.line, line: l.line, head: l.head, k: l.k, n: l.n, stop: l.stop ?? '–', time: l.dep != null ? hm(l.dep) : '', pts: l.score, ago: when });
     }
     if (l.run) return t('menu.contAfter', { run: l.run, pts: l.score, ago: when });
@@ -124,7 +128,8 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     try { localStorage.setItem('tram.line', selLine.value); } catch { /* storage unavailable */ }
     location.search = `?line=${encodeURIComponent(selLine.value)}`; // (a line game's own world)
   });
-  $('btnStart').addEventListener('click', () => { if (picked) void begin(picked.url); else free.start(); });
+  // (after "this replaces your kept run": Start begins the ride that was said of, the first screen's choice too)
+  $('btnStart').addEventListener('click', () => { if (replace && asked) void begin(asked); else if (picked) void begin(picked.url); else free.start(); });
 
   // the run picker: a run the city's graph covers picked for Start, one of a line game loads its page as there
   let picker = null;
@@ -198,16 +203,16 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   // About: the city's files' credits, and which commit and data a deployed copy is (src/main.js's)
   $('attrib').textContent = attribution;
   void loadedVersion.then((v) => { $('attrib').textContent += versionLine(v); });
-  onLangChange(() => { legacy.label = t('menu.legacyLines'); showStart(); showKept(); showFirst(); vehicleMenu?.refresh(); });
+  onLangChange(() => { $('optLang').value = getLang(); legacy.label = t('menu.legacyLines'); showStart(); showKept(); showFirst(); vehicleMenu?.refresh(); });
   // (last: a kept setting is put back through its control's own change handler, every one of them set by now)
   initMenu({ audio, city: true });
   showStart();
   return {
     vehicles, // (the registry's vehicles, once read: [] where it was not)
-    // a driving frame at `now` (ms) to the automatic scale: a function to call at the next frame's start where it steps
-    // (a change of the canvas's size after a frame's draw showed that frame black, #705), else null
     // a first ride begun ('drive' or 'ride', src/welcome.js), as its button begins it
     first: (kind) => begin(firstRideUrl(kind)),
+    // a driving frame at `now` (ms) to the automatic scale: a function to call at the next frame's start where it steps
+    // (a change of the canvas's size after a frame's draw showed that frame black, #705), else null
     autoScale(now) { return setting('scale') === 'auto' && !GFX.fixed && autoScale.frame(now) !== null ? scale : null; },
     // the menu over the page (the ride behind it paused by the page); `why`: a ride that did not begin
     open(why = null) {

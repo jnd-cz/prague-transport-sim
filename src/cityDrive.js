@@ -109,11 +109,7 @@ import { initCityMenu } from './cityMenu.js';
 import { keptRide } from './freeMenu.js';
 import { cityPlatforms, PlayerWays, terminalWay } from './ridePlan.js';
 import { RideGuide } from './rideGuide.js';
-import { platformRide } from './platformRide.js';
-import { RideStrip } from './rideStrip.js';
 import { showWelcome, wantsWelcome, readWelcome, rideNames, keepLesson } from './welcome.js';
-import { Lesson, readLesson } from './lesson.js';
-import { LessonPrompt } from './lessonPrompt.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
 import { t } from './i18n.js';
@@ -239,8 +235,15 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const skipBtn = new SkipButton(() => cur?.skip());
   // (what the player drives with now, for a prompt's controls: the touch buttons shown, a gamepad connected)
   const device = () => ({ touch: !!touch?.on, pad: !!pad?.active });
-  const strip = new RideStrip(device); // ("Take a ride": the two things to try, #1450)
-  const lessonPrompt = new LessonPrompt(() => cur?.skipLesson(), device); // ("First drive": the lesson's prompt, #1450)
+  // The first rides' own modules (#1450): the ride by its platforms, "Take a ride"'s strip of the two things to try,
+  // "First drive"'s lesson and its prompt. Read as the first such ride begins, not with the page: 8.8 kB of the
+  // first load (gzip, five requests) that a player who drives a shift never needs.
+  const firstRides = () => (S.firstMods ??= Promise.all([import('./platformRide.js'), import('./rideStrip.js'), import('./lesson.js'), import('./lessonPrompt.js')])
+    .then(([p, s, l, lp]) => {
+      S.strip = new s.RideStrip(device);
+      S.lessonPrompt = new lp.LessonPrompt(() => cur?.skipLesson(), device);
+      return { platformRide: p.platformRide, Lesson: l.Lesson, readLesson: l.readLesson };
+    }, (e) => { S.firstMods = null; throw e; }));
   addEventListener('pointerdown', (e) => { if (e.target.closest?.('#dash, #touch')) cur?.unskip('taken'); }, true);
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
@@ -322,7 +325,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const S = { load, scene, camera, renderer, world, tiles, graph, tracks, step, draw, sky, underSky, weather, objects, files, audio, lamps, view, box, hud, page, controls,
     touch, pad, cabFrame, mirror, ours, ends, first: true, days: new Map(), draws: 0, set: (R) => { cur = R; controls.reset(); },
     toMenu: () => toMenu(), keep: () => keep(), rides: 0, index, carFiles: null,
-    skipBtn, strip, lessonPrompt, device, deviceWas: '', again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
+    skipBtn, strip: null, lessonPrompt: null, firstRides, device, deviceWas: '', again: () => begin(cur.url), canAgain: () => !!cur && !cur.backdrop, // (Drive again: the ride from its own start)
     back: (rec) => begin(rec.url, { resume: { ...rec, same: true } }), // (back to a stop: a kept state of this ride)
     // (the day's timetable by its date, '' the game's first day: read once a page)
     day: (k = '') => {
@@ -529,6 +532,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   // a ride named by its platforms (`&served`, #1450): the way from `from` to `to` as a run with no timetable
   const servedLine = params0.get('served'), intro = servedLine ? params0.get('intro') : null;
+  let mods = null; // (the first rides' modules, S.firstRides)
   if (servedLine && fromId && toName && !line) {
     try {
       if (!platforms) throw new Error('the city\'s platforms not read');
@@ -541,7 +545,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       }
       const ck = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(params0.get('clock') || '');
       const rideClock = ck ? +ck[1] * 3600 + +ck[2] * 60 + +(ck[3] || 0) : RIDE_CLOCK;
-      const made = platformRide(S.ways ??= new PlayerWays(graph, sp.dir), platforms, { from: fromId, via: (params0.get('via') || '').split(',').filter(Boolean), to: toName, line: servedLine, dep: rideClock + LEAD });
+      mods = await S.firstRides();
+      const made = mods.platformRide(S.ways ??= new PlayerWays(graph, sp.dir), platforms, { from: fromId, via: (params0.get('via') || '').split(',').filter(Boolean), to: toName, line: servedLine, dep: rideClock + LEAD });
       if (made.error) throw new Error(made.error);
       run = made;
       line = run.rec;
@@ -752,7 +757,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     }
   }
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
-  if (run && $('optAuto').checked) { page.pilot = new Autopilot(); game.autopilot = true; }
+  // (not the lesson's ride: "First drive" is the player's from the start, whatever the box says, #1450)
+  if (run && $('optAuto').checked && intro !== 'drive') { page.pilot = new Autopilot(); game.autopilot = true; }
   // "Take a ride" (#1450): on the autopilot from the start in the outside view (the V key's own, behind the tram: the
   // maintainer, 2026-12-21), the strip naming what to try, the desk away (`body.watching`); the
   // player's from the takeover (`taken`), the desk back, with points from there.
@@ -760,17 +766,17 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // continued has it where the device kept none ended. `prompted`: what its prompt or the strip says, which the desk's
   // chips and messages then leave out (src/hud.js, src/input.js)
   let taken = false;
-  const touring = run && intro === 'ride' && game.onRun;
+  const touring = run && intro === 'ride' && game.onRun, chase0 = view.chase;
   if (touring) {
     page.pilot = new Autopilot(); game.autopilot = true;
     view.chase = true; document.body.classList.add('chase');
     if (!backdrop) { S.strip.show({ line: run.trips[0].line, to: run.trips[0].to }); document.body.classList.add('watching'); game.prompted = new Set(['autopilot']); }
   }
-  let lesson = run && intro === 'drive' && !backdrop && game.onRun && (!resume || !readWelcome()?.lesson) ? new Lesson() : null;
+  let lesson = run && intro === 'drive' && !backdrop && game.onRun && (!resume || !readWelcome()?.lesson) ? new mods.Lesson() : null;
   const showLesson = () => {
     const p = lesson?.prompt ?? null;
     game.prompted = p ? new Set(p.hides) : null;
-    S.lessonPrompt.show(p);
+    S.lessonPrompt?.show(p);
     if (!lesson || lesson.state === 'on') return;
     // (ended: kept on the device, said once; the run ended or left under it: nothing kept)
     if (lesson.state === 'finished') { keepLesson('finished'); game.msg(t('lesson.done', { to: esc(run.trips[0].to) }), 'good', 10); }
@@ -787,7 +793,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       Object.assign(st, { waiting: 0, boarders: 0, come: 0, comeRate: 0, nextCome: Infinity });
     }
   }
-  if (lesson) { lesson.step(readLesson(game)); showLesson(); }
+  if (lesson) { lesson.step(mods.readLesson(game)); showLesson(); }
   const chaseWas = view.chase;
   const takenOver = () => {
     if (!touring || taken) return;
@@ -795,11 +801,14 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (page.pilot) return;
     taken = true;
     S.strip.show(null);
+    // (the stops kept before the takeover are the player's too: "back to stop" does not hand the ride back to the
+    // autopilot; and the points count from here wherever the tram is: set back on the track or back at a stop)
+    for (const b of snaps) { b.url = own(b.url); if (b.fallback) b.fallback = own(b.fallback); }
+    game.scoring = true;
     document.body.classList.remove('watching');
     game.prompted = null;
     // (the run ended or the tram off its route under the autopilot: nothing to take over)
     if (!game.onRun || game.derailed) return;
-    game.scoring = true;
     $('score').style.display = '';
     game.msg(t('intro.taken'), 'good', 8);
   };
@@ -950,6 +959,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   // (a run's state as each stop is served, the last few: "back a stop" after a wrong switch, #1261)
   const snaps = [];
+  // (a ride's address as the player's own: "Take a ride" taken over, #1450)
+  const own = (u) => new URLSearchParams([...new URLSearchParams(u)].filter(([k]) => k !== 'intro')).toString();
   let triangleGoal = null;
   // The ways back to a run's route after a wrong switch (#1261 step 4; rideGame `off`): from where the tram is, forward
   // only (src/ridePlan.js PlayerWays), to each of the run's next OFF_LOOK stops: the next stop's way, and the shortest way
@@ -1076,11 +1087,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       const tr = tripAt(L.rec, R.s - L.s0), nx = L.stops.find((x) => !game.runStops.get(x.n)?.done) ?? L.stops[L.stops.length - 1];
       const x0 = L.rec.stops[nx.n], next = L.rec.trips[x0[4]] ?? tr, at = [...L.stops].reverse().find((x) => game.runStops.get(x.n)?.served);
       // ("Take a ride" taken over is kept as the player's: Continue does not hand it back to the autopilot, #1450)
-      const url = taken ? new URLSearchParams([...new URLSearchParams(rideUrl)].filter(([k]) => k !== 'intro')).toString() : rideUrl;
+      const url = taken ? own(rideUrl) : rideUrl;
       return { ...base, kind: 'run', url, rel: +(R.s - L.s0).toFixed(2), game: game.saved(), changes: L.rec.changes,
         fallback: servedLine ? url : runUrl(next.id, dayCtx.day.date, x0[5] ?? 0),
         label: { run: number, line: tr.line, head: tr.head || tr.to, k: L.rec.trips.indexOf(tr) + 1, n: L.rec.trips.length, stop: nx.name,
-          dep: nx.dep ?? null, score: Math.round(game.score), at: at?.name ?? null } };
+          dep: nx.dep ?? null, score: Math.round(game.score), at: at?.name ?? null, first: !game.scoring } };
     }
     const to = guide && !guide.arrived ? guide.name : null, toq = to ? `&to=${encodeURIComponent(to)}` : '';
     return { ...base, kind: 'free', url: `place=${base.edge},${base.off}&dir=${base.dir}${toq}`, fallback: `at=${base.x},${base.y}&dir=${base.dir}${toq}`,
@@ -1135,7 +1146,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (run?.endAt && !stubSaid && ride.following && ride.line.s1 - ride.s < 800) { stubSaid = true; game.msg(t('run.stubEnd', { at: esc(run.endAt) }), 'warn', 12); }
     if (game.log.length !== logged) { logged = game.log.length; S.keep(); } // (the ride kept as the tram leaves each stop)
     takenOver();
-    if (lesson?.step(readLesson(game))) showLesson();
+    if (lesson?.step(mods.readLesson(game))) showLesson();
     ending();
   };
   // the game's panels round the ride: the desk, the top bar (no line number; passengers and points on a run, #1203), the
@@ -1301,7 +1312,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // (the ride's line over the desk, a developer's: with the F8 overlay only, the user, 2026-12-13, #1261; what a player
     // needs of it is on the top bar, the desk's chips and the messages)
     box.classList.toggle('hidden', menuOn || !overlay.on);
-    S.lessonPrompt.cover(menuOn || S.ends.shown || page.inspect.active);
+    S.lessonPrompt?.cover(menuOn || S.ends.shown || page.inspect.active);
     // (inspecting: its steps, faster or slower or none, src/inspect.js; the menu over the page ends it)
     if (menuOn && page.inspect.active) page.inspect.toggle(false);
     const insp = page.inspect.active;
@@ -1389,7 +1400,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       hudTimer = 1 / 30; P.begin('desk'); hud.update(game, game.opts); showRoute(); box.textContent = text();
       // (the touch buttons turned on or off, a gamepad connected: the prompts name the controls of now)
       const d = S.device(), dev = `${d.touch}${d.pad}`;
-      if (dev !== S.deviceWas) { S.deviceWas = dev; S.strip.draw(); S.lessonPrompt.draw(); }
+      if (dev !== S.deviceWas) { S.deviceWas = dev; S.strip?.draw(); S.lessonPrompt?.draw(); }
       P.end();
     }
     $('pausePanel').classList.toggle('show', game.paused && !menuOn && !S.ends.shown);
@@ -1461,9 +1472,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     document.body.classList.remove('shift');
     fast = null;
     S.skipBtn.show(null);
-    S.strip.show(null);
-    S.lessonPrompt.show(null);
+    S.strip?.show(null);
+    S.lessonPrompt?.show(null);
     document.body.classList.remove('watching');
+    // ("Take a ride" only watched: the view the player had before it is back for the next ride)
+    if (touring && !taken && view.chase && !chase0) { view.chase = false; document.body.classList.remove('chase'); }
     // (the lesson's simple controls: the menu's own choice back, unless the player has picked one there since)
     if (lessonRide && controlsWas !== mode && $('optControls').value === mode) $('optControls').value = controlsWas;
     if (overlay.on) overlay.toggle();

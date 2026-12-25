@@ -28,6 +28,13 @@ needs data/ with the city's tiles, data/city.placement.json and data/city.stops.
   ends at its last stop, every stop served, no signal passed at stop, no derailment, the route not left, no fault said
   (a notice, as of a switch another tram holds, is printed); each ride's time and its stands away from a stop printed.
 
+- The review's cases of 2026-12-24: the lesson as a pure script (a missed stop taught at the next one and ended with
+  the run, a tram standing under "let it roll" asked to set off, braked to a stand counted as braked, the ending
+  aspect explained as go); "Take a ride" leaves its first stop with those who waited aboard; a first-screen choice
+  over a kept run with points is said first and begun by Start; "Autopilot from the start" leaves First drive the
+  player's; a stop kept before the takeover is the player's after it; the menu's language follows the first
+  screen's; Tab stays within the first screen; on a phone the pause button stays while the ride is watched.
+
 `--shots DIR`: pictures of the first screen and of two lesson steps in both languages, and of the ride's start."""
 import datetime
 import faulthandler
@@ -61,7 +68,42 @@ SCREEN = """() => { const w = document.getElementById('welcome'), q = (s) => [..
     choices: q('.choices button').map((b) => [b.id, b.querySelector('b').textContent, b.querySelector('span').textContent]),
     pressed: q('.langs button[aria-pressed=true]').map((b) => b.lang), markup: q('.choices button span').some((e) => e.children.length > 0),
     kept, entries: ['btnFirstDrive', 'btnTakeRide'].map((id) => { const b = document.getElementById(id); return b ? [b.textContent, b.title, b.disabled] : null; }),
-    search: location.search }; }"""
+    search: location.search, optLang: document.getElementById('optLang').value,
+    focusIn: !!w && w.contains(document.activeElement), start: document.getElementById('startWhat').textContent,
+    startBad: document.getElementById('startWhat').classList.contains('bad') }; }"""
+# a kept run with points from before the first screen was made (src/cityDrive.js KEPT), set once
+KEPT_RUN = """try { if (!localStorage.getItem('test.run')) { localStorage.setItem('test.run', '1'); localStorage.setItem('tram.cityPlace', JSON.stringify({
+  id: 'kept', kind: 'run', url: '?line=city&trip=none', saved: Date.now(), label: { run: '9/3', line: '9', head: 'Sídliště Řepy', k: 1, n: 4, stop: 'Anděl', dep: 36000, score: 120 } })); } } catch {}"""
+# the lesson's script alone (src/lesson.js), fed readings: [what is shown after each case]
+PURE = """async () => { const { Lesson } = await import('/src/lesson.js');
+  const R = (o) => ({ onRun: true, ended: false, doors: 'closed', v: 8, s: 0, command: 1, stop: null, signal: null, sw: null, ...o });
+  const st = (n, dist, o = {}) => ({ n, name: 'S' + n, dist, at: false, served: false, boarded: false, ...o });
+  const seen = (L) => { const p = L.prompt; return p ? [p.id, p.vars.stop, p.text] : [L.state]; };
+  // to the step `to` ('coast', 'brake', 'stop') on the way to stop 1, 300 m on
+  const upTo = (to) => { const L = new Lesson();
+    L.step(R({ doors: 'open', v: 0, command: 0, stop: st(0, 0, { at: true, served: true }) }));
+    L.step(R({ s: 10, v: 3, stop: st(1, 290) }));
+    if (to === 'coast') return L;
+    for (let x = 10; x <= 60; x += 5) L.step(R({ s: x, v: 5, command: 0, stop: st(1, 300 - x) }));
+    if (to === 'brake') return L;
+    for (let x = 60; x <= 75; x += 5) L.step(R({ s: x, v: 4, command: -1, stop: st(1, 300 - x) }));
+    return L; };
+  const out = {};
+  let L = upTo('stop');
+  out.before = seen(L);
+  L.step(R({ s: 320, v: 4, command: -1, stop: st(2, 400) })); // (stop 1 missed: the game's next is stop 2)
+  out.missed = seen(L);
+  L.step(R({ s: 720, v: 0, command: -1, stop: st(2, 0, { at: true }) }));
+  out.at = seen(L);
+  L.step(R({ s: 720, v: 0, command: 0, doors: 'open', stop: st(2, 0, { at: true, served: true }) }));
+  out.open = seen(L);
+  L.step(R({ onRun: false, ended: true, v: 0, command: 0, doors: 'open' }));
+  out.end = seen(L);
+  L = upTo('stop'); L.step(R({ onRun: false, v: 0 })); out.left = seen(L);
+  L = upTo('coast'); out.coast = seen(L); L.step(R({ s: 14, v: 0, command: 0, stop: st(1, 286) })); out.stood = seen(L);
+  L = upTo('brake'); out.brake = seen(L); L.step(R({ s: 63, v: 0.1, command: -1, stop: st(1, 237) })); out.braked = seen(L);
+  L = upTo('coast'); L.step(R({ s: 15, v: 5, command: 0, stop: st(1, 285), signal: { id: 'a', dist: 100, state: 'warn' } })); out.warn = seen(L);
+  return out; }"""
 RIDE = """async () => { const A = window.ride, G = A.game, $ = (id) => document.getElementById(id), strip = $('rideStrip');
   const { keyOf } = await import('/src/keys.js');
   return { run: A.opened.run, from: A.opened.from, pilot: !!A.pilot, chase: A.view.chase, taken: A.taken, scoring: G.scoring, score: G.score,
@@ -90,7 +132,7 @@ UNTIL = """([want, max]) => { const A = window.ride, p = document.getElementById
 # on the autopilot until `until` holds, or `max` steps (the page's policy allows no eval: the conditions by name)
 DRIVE = """([until, max]) => { const A = window.ride, G = A.game;
   A.paused = true;
-  const done = { served: () => G.stops[1].served, left: () => G.stops[1].done, ended: () => G.ended || G.derailed || !G.onRun }[until];
+  const done = { away: () => A.tram.v > 1, served: () => G.stops[1].served, left: () => G.stops[1].done, ended: () => G.ended || G.derailed || !G.onRun }[until];
   let i = 0;
   for (; i < max && !done(); i++) A.step(%s);
   return i; }""" % STEP
@@ -188,8 +230,17 @@ def main():
           const out = { basic: [...L.children].filter((e) => e.tagName === 'KBD').length, more: m.querySelectorAll('kbd').length, open: m.open, summary: m.querySelector('summary').textContent };
           window.menu.show('drive'); return out; }""")
         check(k["basic"] == 11 and k["more"] == 21 and not k["open"] and "topení" in k["summary"], f"the controls list shows the basic keys first and folds the others away: {k}")
-        # (First drive, and its lesson skipped: the player drives on, the device keeps it)
-        page.evaluate("() => { window.runSeed = 1; }")
+        # (the lesson's script alone: the cases no drive of the page reaches)
+        u = page.evaluate(PURE)
+        check(u["before"][:2] == ["stop", "S1"] and u["missed"][:2] == ["stop", "S2"] and u["at"][0] == "open" and u["open"][0] == "board" and u["end"] == ["finished"],
+              f"the lesson's stop missed: taught at the next one, ended with the run at its last stop: {u['before'][:2]}, {u['missed'][:2]}, {u['at'][0]}, {u['open'][0]}, {u['end']}")
+        check(u["left"] == ["off"], f"the run left before the stop's doors: nothing kept: {u['left']}")
+        check(u["coast"][0] == "coast" and u["stood"][0] == "move" and u["brake"][0] == "brake" and u["braked"][0] == "stop",
+              f"standing under \"let it roll\": asked to set off again; braked to a stand: on to the stop: {u['stood'][0]}, {u['braked'][0]}")
+        check(u["warn"][0] == "signal" and u["warn"][2] == "lesson.signal.go", f"the ending aspect is not called a lying bar: {u['warn']}")
+        # (First drive, and its lesson skipped: the player drives on, the device keeps it; "Autopilot from the start"
+        # ticked in the menu does not drive it)
+        page.evaluate("() => { window.runSeed = 1; document.getElementById('optAuto').checked = true; }")
         page.click("#btnFirstDrive")
         page.wait_for_function("() => window.ride && window.ride.opened.run && window.ride.opened.run.served === '17'")
         page.wait_for_function(READY)
@@ -197,6 +248,7 @@ def main():
         day = page.evaluate("() => window.ride.opened.run.date")
         check(sunday(day), f"the timetable's trams round First drive are a Sunday's: {day}")
         a = page.evaluate(LESSON)
+        check(not a["pilot"] and page.evaluate("() => !window.ride.game.autopilot"), f"\"Autopilot from the start\" leaves First drive the player's: pilot {a['pilot']}")
         check(a["shown"] and a["step"] == "close" and a["skip"] == "Přeskočit lekci" and a["kept"] is None, f"First drive shows the lesson's first prompt with Skip: {a['step']}, {a['text']!r}, {a['skip']!r}")
         page.click("#lessonSkip")
         a = page.evaluate(LESSON)
@@ -217,11 +269,16 @@ def main():
               f"the rides' stops named from the build's data, as text: {[c[2] for c in s['choices']]}")
         covered = page.evaluate("() => { const b = document.getElementById('btnStart').getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!e && !!e.closest('#welcome'); }")
         check(covered, "the menu under it cannot be clicked through it")
+        tabs = []
+        for _ in range(6):
+            page.keyboard.press("Tab")
+            tabs.append(page.evaluate("() => { const e = document.activeElement; return [!!e.closest('#welcome'), e.id || e.lang || e.tagName]; }"))
+        check(all(x[0] for x in tabs) and len({x[1] for x in tabs}) == 5, f"Tab stays within the first screen, round its five buttons: {[x[1] for x in tabs]}")
         shot(page, "welcome-cs.jpg")
         page.click("#welcome .langs button[lang=en]")
         e = page.evaluate(SCREEN)
         check(e["lang"] == "en" and e["keptLang"] == "en" and [c[1] for c in e["choices"]] == ["First drive", "Take a ride", "Drive a shift"] and e["pressed"] == ["en"]
-              and "Line 22: Národní divadlo → Pohořelec" in e["choices"][1][2], f"English by its language button, kept: {e['title']!r}, {[c[1] for c in e['choices']]}")
+              and "Line 22: Národní divadlo → Pohořelec" in e["choices"][1][2] and e["optLang"] == "en", f"English by its language button, kept, the menu's language with it ({e['optLang']}): {e['title']!r}, {[c[1] for c in e['choices']]}")
         shot(page, "welcome-en.jpg")
         page.click("#welcome .langs button[lang=cs]")
         s = opened(page)
@@ -367,6 +424,11 @@ def main():
           KEYS.view.shift(); KEYS.autopilot.shift(); setLang(getLang());
           return { ...out, back: [...document.querySelectorAll('#rideStrip kbd')].map((k) => k.textContent) }; }""")
         check(d["strip"] == ["F7", "F6"] and "(F6 to take over)" in d["on"] and d["back"] == [r["keys"]["view"], r["keys"]["autopilot"]], f"a key changed in src/keys.js changes the strip and the message: {d}")
+        # (away from its first stop with those who waited there aboard)
+        n = page.evaluate(DRIVE, ["away", 3000])
+        f = page.evaluate("() => { const A = window.ride, st = A.game.stops[0]; return { aboard: A.tram.passengers, waiting: st.waiting, doors: A.game.doorState, v: A.tram.v }; }")
+        check(f["v"] > 1 and f["aboard"] > 0 and f["waiting"] == 0 and f["doors"] == "closed",
+              f"the ride leaves Národní divadlo after {n * STEP:.0f} s with those who waited aboard: {f}")
         # (on the autopilot to its first stop and away)
         n = page.evaluate(DRIVE, ["served", 6000])
         a = page.evaluate(RIDE)
@@ -374,7 +436,8 @@ def main():
               f"on the autopilot to its first stop, {a['stops'][1][0]}: served after {n * STEP:.0f} s, no points counted: doors {a['doors']}, score {a['score']}, {a['penalties']}")
         m = page.evaluate(DRIVE, ["left", 3000])
         b = page.evaluate(RIDE)
-        check(b["stops"][1][3] and b["pilot"] and m * STEP < 90 and b["score"] == 0, f"and away with no timetable wait: {m * STEP:.0f} s at the stop, next {b['stops'][b['next']][0]}")
+        check(b["stops"][1][3] and b["pilot"] and m * STEP < 90, f"and away with no timetable wait: {m * STEP:.0f} s at the stop, next {b['stops'][b['next']][0]}")
+        check(b["score"] == 0 and not b["penalties"], f"still no points counted on the way out, with passengers aboard: score {b['score']}, {b['penalties']}")
         # (the strip's buttons: the view, then the takeover)
         page.evaluate("() => { window.ride.paused = false; }")
         page.click("#rideStrip button[data-action=view]")
@@ -391,6 +454,14 @@ def main():
         page.evaluate(FRAMES)
         w = page.evaluate("() => ({ watching: document.body.classList.contains('watching'), dash: getComputedStyle(document.getElementById('dash')).display !== 'none' })")
         check(not w["watching"] and w["dash"], f"and the desk is back: {w}")
+        # (off the route past a wrong switch, the record is the stop kept before it: one from before the takeover)
+        o = page.evaluate("""() => { const R = window.cityPage.ride, G = R.game, was = G.off;
+          G.off = { at: 0, rel: 1e9, stop: null, clock: G.clock };
+          const r = R.record();
+          G.off = was;
+          return { url: r.url, fallback: r.fallback, score: r.game.score }; }""")
+        check("served=22" in o["url"] and "intro" not in o["url"] and "intro" not in (o["fallback"] or ""),
+              f"a stop kept before the takeover is the player's after it: back to it does not hand the ride to the autopilot: {o['url']}")
         k = page.evaluate("() => { window.cityPage.keep(); return window.cityPage.kept(); }")
         check(k and k["kind"] == "run" and "served=22" in k["url"] and "intro" not in k["url"] and k["fallback"] == k["url"],
               f"kept as the player's own: Continue does not hand it back to the autopilot: {k and k['url']}")
@@ -403,6 +474,23 @@ def main():
         page.wait_for_function("() => window.__mark !== 1 && window.cityPage && window.ride && !document.getElementById('menu').classList.contains('hidden')")
         s = page.evaluate(SCREEN)
         check(s["shown"] and s["kept"] is None, f"Reset in the Data tab: the first screen greets again: {s['shown']}, {s['kept']}")
+        ctx.close()
+
+        # ---------------------------------------------------------------- a person's browser with a kept run with points
+        ctx, page = context("en-GB", PERSON, KEPT_RUN, "window.runSeed = 1;")
+        s = opened(page)
+        check(s["shown"], f"a browser with a kept run sees the first screen: {s['shown']}")
+        page.click("#welcomeRide")
+        page.wait_for_function("() => document.getElementById('startWhat').classList.contains('bad')")
+        s = page.evaluate(SCREEN)
+        began = page.evaluate("() => !!window.ride.opened.run")
+        check(not s["shown"] and s["menu"] and s["startBad"] and "9/3" in s["start"] and "120" in s["start"] and not began and (s["kept"] or {}).get("chosen") == "ride",
+              f"Take a ride chosen over a kept run with points: said first, nothing begun yet: {s['start']!r}")
+        page.click("#btnStart")
+        page.wait_for_function("() => window.ride && window.ride.opened.run && window.ride.opened.run.served === '22'")
+        page.wait_for_function(READY)
+        r = page.evaluate(RIDE)
+        check(r["run"]["intro"] == "ride" and r["pilot"] and r["strip"] and not r["menu"], f"and Start begins the ride that was chosen, not the run picked in the list: {r['run']['intro']}, line {r['run']['served']}")
         ctx.close()
 
         # ---------------------------------------------------------------- a phone: the prompt names the touch buttons
@@ -427,6 +515,15 @@ def main():
               f"on a phone the prompt names the desk's door switch, not the keyboard's key: {a['text']!r} {a['keys']}")
         check(g["prompt"][0] >= 0 and g["prompt"][2] <= g["width"] and not g["over"], f"and stands within the screen, over no touch button, the top bar nor the mirror: {g}")
         shot(page, "lesson-close-phone-cs.jpg")
+        # (Take a ride watched on a phone: the touch buttons away but the pause, the only way to the menu)
+        page.evaluate("async () => { await window.cityPage.menu.first('ride'); }")
+        page.wait_for_function("() => window.ride && window.ride.opened.run && window.ride.opened.run.served === '22'")
+        page.wait_for_function(READY)
+        page.evaluate(FRAMES)
+        t = page.evaluate("""() => { const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+          const all = [...document.querySelectorAll('#touch button')].filter(shown);
+          return { watching: document.body.classList.contains('watching'), shown: all.map((b) => b.className || b.dataset.k), strip: !document.getElementById('rideStrip').hidden }; }""")
+        check(t["watching"] and t["strip"] and t["shown"] == ["pause"], f"on a phone the ride watched keeps the pause button and no other: {t}")
         ctx.close()
 
         # ---------------------------------------------------------------- both rides on the autopilot, end to end

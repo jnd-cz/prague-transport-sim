@@ -105,6 +105,13 @@ export function showWelcome({ names, choose }) {
   onLangChange(() => { if (open) draw(); });
   void names.then((n) => { called = n; if (open) draw(); });
   draw();
+  // (Tab stays within the screen: the menu under it is not reached by the keyboard either)
+  box.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const all = [...box.querySelectorAll('button')], i = all.indexOf(document.activeElement);
+    e.preventDefault();
+    all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+  });
   document.body.append(box);
   buttons[0].focus();
   return { el: box, close };
