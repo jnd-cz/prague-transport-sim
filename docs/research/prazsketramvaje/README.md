@@ -32,9 +32,11 @@ each came from (#353; `python -I tools/snapshot.py fetch`). For private referenc
 
 D 1/2 is marked "for work use only"; the notes paraphrase it and cite paragraph and page, and copy no
 text. If the PDFs should be kept, they belong in the store's private `reference/` group like the T3
-textbook (a snapshot publish, not part of this issue). Other documents on the index page not read
-here: road traffic rules for drivers (PSP), line routing and tariff, the D 2/2 rules for two-axle
-trams, the textbooks of other types.
+textbook (a snapshot publish, not part of this issue). The road traffic rules for drivers (PSP), the operating rules' exam and the
+historic tram's were read in full on 2026-12-24 ([dpp-driver-exams.md](../dpp-driver-exams.md)), the technical exams and the textbooks of
+other types too ([dpp-technical-exams.md](../dpp-technical-exams.md)), and the law behind D 1/2
+([decree-173-tram-operation.md](../decree-173-tram-operation.md)). Not read: line routing and tariff, the D 2/2 rules for
+two-axle trams.
 
 The D 1/2 and exam drawings were looked at as page images (Inkscape renders, not committed); each
 note gives the page.
