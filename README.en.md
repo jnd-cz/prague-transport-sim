@@ -318,9 +318,12 @@ and the trip and one the network covers opens the city's page; one of another bu
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
 - **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather, what is
-  on the rail and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
+  on the rail, the light and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
   weather (the default), or dry, wet, wet with leaves, snow and ice in any weather. The rail and each change of it are
-  in the run's record, so Continue and a repeated run have the same one.
+  in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and the
+  timetable's day (the default): in December dusk falls around four, and at about a quarter to five the street lamps,
+  the windows and the Christmas lights come on; your headlights light the road and the rails too, the high beams
+  (`Shift+L`) farther. To drive in daylight always, or always at night, pick day or night.
 - **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (a run of line 17 from
   Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.

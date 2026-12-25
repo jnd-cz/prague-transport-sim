@@ -221,7 +221,8 @@ export class TileObjects {
     this.onWay = null; // (#1225 step 4) { key, fetch (asked to its file read), models (the furniture's first), make, total }
     this.rails = rails;
     this.near = near;
-    this.lamps = null; // (?gfx=lamps: the street lamps of the tiles held, src/lampModels.js, eye(), #1089)
+    this.lamps = null; // (the street lamps of the tiles held, src/lampModels.js: ?gfx=lamps, and once a ride is dark: standLamps, #1089, #1557)
+    this.masts = new Map(); // key -> the tile's overhead masts by their place, for the lamps on them
     this.levels = null; // (?gfx=supports on a page without `near`, the city's: the supports' own two levels, eye())
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
@@ -353,11 +354,11 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.lamps?.set(key, null); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); } })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this._forget(key); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.lamps?.set(key, null); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this._forget(key); }
     // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
@@ -401,6 +402,26 @@ export class TileObjects {
 
   _drop(ms) { for (const m of ms) { this.group.remove(m); this.near?.remove(m); this.levels?.remove(m); if (m.userData.own) m.geometry.dispose(); m.dispose?.(); } }
 
+  // what is kept by a tile's key beside its meshes, gone with it
+  _forget(key) {
+    this.lamps?.set(key, null);
+    for (const kept of [this.feats, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
+    this.network?.set(key, null);
+  }
+
+  // The street lamps of the tiles held and to come, fetched once: by ?gfx=lamps with the first tile, else when a ride
+  // comes into the dark (src/daylight.js), and then drawn after dark only. `figures`: the Christmas ones with them
+  async standLamps(figures = GFX.xmas) {
+    const L = await import('./lampModels.js');
+    if (figures) await import('./xmasModels.js');
+    if (this.lamps) return this.lamps;
+    this.lamps = new L.LampField(this.group, { days: GFX.lamps });
+    for (const key of this.feats.keys()) this._lampsOf(key);
+    return this.lamps;
+  }
+
+  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, LAMPS.flatMap((k) => f.of(k)), this.masts.get(key)); }
+
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
     const r = await fetch(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
@@ -422,9 +443,8 @@ export class TileObjects {
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
-    if ((GFX.lamps || GFX.night) && feats && !this.lamps) { const L = await import('./lampModels.js'); if (GFX.xmas) await import('./xmasModels.js'); this.lamps ??= new L.LampField(this.group, { night: GFX.night }); }
+    if (GFX.lamps && feats) await this.standLamps();
     const lamps = feats && GFX.lamps ? LAMPS.flatMap((k) => feats.of(k)) : null;
-    let masts = null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -438,11 +458,11 @@ export class TileObjects {
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
       const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), lamps && this.lamps.paints(lamps));
       out.push(...oh.meshes);
-      masts = oh.masts;
+      this.masts.set(key, oh.masts);
       this.fetched.spans += oh.spans;
       this.fetched.poles += oh.poles;
     }
-    if (lamps) this.lamps.set(key, lamps, masts);
+    if (this.lamps) this._lampsOf(key);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._tunnels(dk, 'decks'));

@@ -305,10 +305,13 @@ na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrýv
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:
 
-- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí, kolejnice a venkovní
+- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí, kolejnice, světlo a venkovní
   teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
   mokré s listím, se sněhem a ledem v jakémkoli počasí. Kolejnice i každá její změna jsou v záznamu jízdy, takže
-  Pokračovat a opakovaná jízda mají stejnou.
+  Pokračovat a opakovaná jízda mají stejnou. **Světlo** jde podle hodin hry a dne jízdního řádu (výchozí): v prosinci
+  se kolem čtvrté stmívá a asi ve tři čtvrtě na pět se rozsvítí pouliční lampy, okna a vánoční ozdoby; na silnici
+  a kolejnice svítí i vaše světlomety, dálková (`Shift+L`) dál. Kdo chce jezdit pořád za světla nebo pořád v noci,
+  zvolí den nebo noc.
 - **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (jízda linky 17 od Palackého náměstí;
   ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.

@@ -1,8 +1,9 @@
-# Night and the light of the day (#1089): a proposal with a trial
+# Night and the light of the day (#1089, #1557)
 
 Asked by the maintainer on 24 December 2026: how night should work so that the Christmas lights glow and the streets stay
-drivable, and what real light by the time of day and the weather would take. The trial is `?gfx=supports,lamps,xmas,night`
-on the city's page (`src/nightLight.js`); the game has no night of its own yet.
+drivable, and what real light by the time of day and the weather would take. The maintainer agreed to the steps below on
+25 December 2026; the first two are built (#1557): `src/rail.js`, and `src/daylight.js` with `src/sun.js` and
+`src/nightLight.js`. The menu's Light, or `&light=auto`, `day`, `night` in a city ride's address.
 
 ## What the photos ask for
 
