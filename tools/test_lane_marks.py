@@ -123,6 +123,20 @@ class Tiles(unittest.TestCase):
             self.assertTrue(got[0, 1, 2] > 80 and got[1, 1, 2] < 20)        # north blue
             self.assertIsNone(P.at(np.asarray([[450.0]]), np.asarray([[-110.0]])))
 
+    def test_a_refusal_ends_the_asking_and_a_lost_connection_does_not(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(L.time, "sleep"):
+            P = L.Photo("leafoff", d, log=lambda *_: None)
+            refused = urllib.error.HTTPError("u", 403, "Forbidden", {}, io.BytesIO())
+            with mock.patch.object(L.urllib.request, "urlopen", side_effect=refused) as asked:
+                self.assertRaises(L.Refused, P.download, 1, 2)
+                self.assertEqual(asked.call_count, 1)
+            with mock.patch.object(L.urllib.request, "urlopen", side_effect=OSError("reset")) as asked:
+                self.assertFalse(P.download(1, 2))
+                self.assertEqual(asked.call_count, 4)
+
     def test_the_cached_tiles_go_to_the_snapshot_s_folder_with_when_they_were_taken(self):
         import json
         with tempfile.TemporaryDirectory() as d:
