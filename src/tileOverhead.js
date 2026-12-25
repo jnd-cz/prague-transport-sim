@@ -6,8 +6,8 @@
 // - the track's pieces (tools/tile_tracks.py): [edge, points, sides, m] with x, y, z per point;
 // - the supports' records (tools/tile_features.py): `edge`, `span` (m along the edge), `side` (+1 left as the edge is
 //   drawn), `lat` (m off the track), `hz` (the height the span hangs from at the support, m), `also` [[edge, span, side,
-//   lat, hz], ...] for the further spans a support carries, `gz`; a catenary_node is an air node between a bridge's poles
-//   (#1174): no pole, the span from it, and its `ties`, the two points the wire that holds it runs to.
+//   lat, hz], ...] for the further spans a support carries, `gz`; a catenary_node is an air node between two poles, a
+//   bridge's (#1174) or a street's (#1234): no pole, the span from it, and its `ties`, the two points the wire that holds it runs to.
 // The wire hangs at the build's height where the tile's track points carry it (their `wire` value, tools/edge_wire.py,
 // #1059: lower under a structure and near one), at its normal height on data without it. A span hangs from the heights
 // the build gives its anchors (tools/tile_features.py hangs, #1059: SPAN_OVER over the rail, a pair's highest over
@@ -29,6 +29,8 @@ const ARM_MAX = 9;        // m: an anchor farther from its track reaches it by n
 const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of each other are one arm (tools/catenary.py one_arm)
 const SPAN_OVER = 6.74;   // m over the rail a span is tied to its supports (tools/tile_features.py)
 const POLE_H = 7.4;       // m: the pole's mesh
+const SUNK = 4.7;         // m: a pole whose rope is tied lower than this over its foot stands on ground 2 m or more over its track
+const POLE_LEAST = 0.9;   // m out of the ground, a mast sunk in ground as high as its rope: on a wall's top, by its shadow (#1234)
 // a support's style (tools/catenary.py styles, #1234): a pole that carries a span wire is the heavier one, a bracket's
 // pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
 // up the pole to STAY_AT of the arm's length (src/catenary.js draws a line's own as a wire)
@@ -217,7 +219,7 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
       if (gate(a)) continue;
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
-      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4), light: LIGHT.has(a.style) });
+      poles.set(k, { x: a.x, y: a.y, zg, tie: Math.max(poles.get(k)?.tie ?? -Infinity, a.hz - zg), top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4), light: LIGHT.has(a.style) });
     }
     let a = sp.L, b = sp.R;
     if (gate(a ?? b)) { a ??= b; b ??= a; }
@@ -304,7 +306,7 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   let supply = null;
   if (kit) {
     supply = kit.supplies(poles);
-    for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg));
+    for (const p of poles.values()) kit.stand(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), Math.max(POLE_LEAST, p.top - p.zg), p.tie);
     wire.push(...kit.ropes);
     out.push(...kit.meshes({ near }));
   }
@@ -324,7 +326,7 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
     const ps = [...poles.values()].filter((p) => p.light === light);
     if (!ps.length) continue;
     const mesh = new THREE.InstancedMesh(light ? M.lightGeo : M.poleGeo, M.pole, ps.length);
-    ps.forEach((p, i) => { const h = Math.max(3, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
+    ps.forEach((p, i) => { const h = Math.max(POLE_LEAST, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
     out.push(mesh);
   }
   if (tubes.length) {
@@ -339,5 +341,5 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, insulators: supply?.['ÚD'] ?? 0, feeds: supply?.NB ?? 0, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under, bent, ropes: lines };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, sunk: [...poles.values()].filter((p) => p.tie < SUNK).length, gates, insulators: supply?.['ÚD'] ?? 0, feeds: supply?.NB ?? 0, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under, bent, ropes: lines };
 }

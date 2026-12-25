@@ -109,6 +109,15 @@ NODE_SPAN = 1.2  # intervals: on a bridge, a gap between two stations of surveye
 NODE_MAX = 2     # air nodes in one gap at most (the drawing has one or two): a longer gap gets the rule's poles
 NODE_IN = 1 / 3  # an air node stands this far from its outer track to the line between its poles (the drawing)
 NODE_OUT = 1.0   # m past its outer track at least
+# on a street, across from a surveyed support: an air node between the poles before and after on its side, not a pole of the
+# rule's between them (the maintainer, 2026-12-24, #1234). Read on two flights at 40 such places: no pole of the wire's at
+# any mark, the node seen at 6 and likely at 7; the wires could not be read at most of the others
+NODE_ROW = 45.0  # m: the two poles that hold it stand no farther apart (60 m apart, it hung 15-30 m from our mark at 3 places)
+NODE_MID = 8.0   # m: it hangs midway between them, one no more than this farther along from it than the other
+NODE_NEAR = 7.0  # m: a surveyed support this near along on its side is the span's own, askew: no node beside it
+NODE_LEVEL = 4.0  # m: the two poles stand on one row, their distances from the track no more than this apart
+NODE_TURN = 8.0  # degrees: the track turns no more than this from 12 m before it to 12 m after
+NODE_POST = (4.0, 12.0)  # m along and past our mark: an archive's lamp post or pole this near may carry the span itself
 GATE_GAP = 60.0  # m: nothing of the rule's stands between a gate (tools/support_fit.py) and the next support this near: on
                  # Barrandov's line the arches stand 20-49 m apart, and the rule stood a pair of poles or air nodes half
                  # way between them, 57 times, where the photos and the orthophoto show none (#1234)
@@ -459,6 +468,40 @@ class Rule:
                 out.append((s, side, (False, lat, x, y, {"source": "rule:node", "ties": ties})))
         return out
 
+    def street_node(self, s, side, lat, row, posts=()):
+        """The air node that holds the span of a surveyed support across, on one side (+1 left, -1 right) of route position
+        s, where the rule would stand its support `lat` m off: (False, lat, x, y, meta) as `air_nodes` gives them, its wire
+        tied to the surveyed poles before and after it on that side (`row`: [(s, anchor)] there, sorted); None where they
+        do not stand as the examined places have them (NODE_ROW), or a post of `posts` [(s, lat (+ left))] stands at our
+        mark or past it (NODE_POST)."""
+        if self.interval(s) < STRAIGHT:
+            return None
+        x, y, _, _ = self.route.at(s)
+        hx, hy = self.route.heading(s, 3)
+        # (where the poles stand, m along from s: a station lies between its two sides' supports)
+        by = sorted(((q[2] - x) * hx + (q[3] - y) * hy, i) for i, (t, q) in enumerate(row) if abs(t - s) <= NODE_ROW + SURVEY_PAIR)
+        k = bisect.bisect_left(by, (0.0, 0))
+        if not 0 < k < len(by):
+            return None
+        (a, i), (b, j) = by[k - 1], by[k]
+        A, B = row[i][1], row[j][1]
+        track = self.outer_track(s, side)
+        if A[0] or B[0] or A[4].get('gate') or B[4].get('gate') or b - a > NODE_ROW or abs(a + b) > NODE_MID or min(-a, b) < NODE_NEAR:
+            return None
+        if abs(A[1] - B[1]) > NODE_LEVEL or min(A[1], B[1]) <= track + NODE_OUT:
+            return None
+        if any(self.track_dist(A[2] + (B[2] - A[2]) * i / 40, A[3] + (B[3] - A[3]) * i / 40) < TRACK_CLEAR / 2 for i in range(41)):
+            return None   # (another track runs between them: a fork, whose wires pull more ways than one)
+        (ux, uy), (vx, vy) = self.route.heading(s - 12, 3), self.route.heading(s + 12, 3)
+        if abs(math.degrees(math.atan2(ux * vy - uy * vx, ux * vx + uy * vy))) > NODE_TURN:
+            return None
+        along, past = NODE_POST
+        if any(abs(t - s) < along and -along < v * side - lat < past for t, v in posts):
+            return None
+        pole = A[1] - (B[1] - A[1]) * a / (b - a)
+        out = track + max(NODE_OUT, NODE_IN * (pole - track))
+        return (False, out, *self.offset(s, side * out), {"source": "rule:node", "ties": [[round(q[2], 2), round(q[3], 2)] for q in (A, B)]})
+
     def askew(self, sv, none):
         """The surveyed stations `sv` [(s, {side: anchor})] where a far pole alone would have the rule's across from it at
         a place of `none`: its span goes askew to the surveyed pole across within ASKEW m along, at the station where it
@@ -517,19 +560,22 @@ class Rule:
         s2 = sum(v[0] for v in best.values()) / len(best)
         return s2, {side: (False, abs(lat), q[0], q[1], q[3]) for side, (_, lat, q) in best.items()}
 
-    def supports(self, keep=None, survey=None, nodes=False, spare=None):
+    def supports(self, keep=None, survey=None, nodes=False, spare=None, posts=None):
         """[(s, side, (wall, lat, x, y[, meta]))]: the anchors each span hangs from, in the page's order; only the
         stations keep(s) passes, where given. With `survey` (a Survey), the spans hang from the surveyed supports where
         they stand (meta: their source), a side without one from the rule's anchor, and the rule's stations fill only
         where no surveyed one stands within SURVEY_FILL of their interval; one that finds no place stands at the archive's
         poles of `spare` (a Survey) there, `spare_at`. A surveyed station keep(s) refuses gives its
         pole's arm alone; one that holds nothing (a far pole with no place across) is as if it were not there. With `nodes`, a gap on a bridge between two
-        surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do."""
+        surveyed stations over NODE_SPAN intervals is hung from air nodes (air_nodes) where NODE_MAX of them do, and a
+        surveyed support's span on a street from one across from it (street_node; `posts`: a Survey of the archive's)."""
         out, got = [], {}
         sv = self.surveyed(survey) if survey is not None else []
         none = survey.none if survey is not None else ()
         if none:
             sv = self.askew(sv, none)
+        rows = {side: [(s, sides[side]) for s, sides in sv if side in sides] for side in (1, -1)} if nodes else {}
+        stood = [(s, lat) for s, lat, _ in posts.along(self.route, SURVEY_LAT + NODE_POST[1])] if posts is not None else []
         gates, lone = set(), {}   # (the stations of gates; those of one surveyed pole with its arm: its side and lat)
         marks = []   # (the surveyed stations that hold the wire, here or from a span beside: the rule fills round them)
         for s, sides in sv:
@@ -569,6 +615,11 @@ class Rule:
             marks.append(s)
             if not (L and R) and not (L or R)[0]:
                 lone[s] = (1 if L else -1, (L or R)[1])
+            if nodes and L and R and len(sides) == 1 and not self.on_bridge(s):
+                if 1 in sides:
+                    R = self.street_node(s, -1, R[1], rows[-1], stood) or R
+                else:
+                    L = self.street_node(s, 1, L[1], rows[1], stood) or L
             for side, a in ((1, L), (-1, R)):
                 if a:
                     out.append((s, side, a))
@@ -989,14 +1040,15 @@ def archive_poles(root=ROOT, frame=None):
     return out
 
 
-def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=(), decks=None, spare=None):
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=(), decks=None, spare=None, posts=None):
     """The supports round every track of the city's graph, as the feature layer's records (the module's text).
     graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
     [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`); tubes:
     the tunnels per edge (tube_runs): in one the rule stands no support, the wire hangs from the tube's roof (a pole of
     the rule's stood on the street over Barrandov's tunnels, 44 of them, #1152); a support a source has there stays, a
     rosette on the tunnel's wall (Trebenicka's 9). decks: Decks, where a bridge's poles stand at its parapet (deck_edge).
-    spare: the archive's poles (a Survey of archive_poles), where a station of the rule finds no place (Rule.spare_at)."""
+    spare: the archive's poles (a Survey of archive_poles), where a station of the rule finds no place (Rule.spare_at).
+    posts: the archive's lamp posts and poles (a Survey), where no air node hangs across a street (Rule.street_node)."""
     import track_graph
     a, b = graph['edges']['a'], graph['edges']['b']
     pts = [[(x, y) for x, y, *_ in track_graph.edge_points(graph, e)] for e in range(len(a))]
@@ -1035,7 +1087,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
                             return False
             return True
 
-        sup = rule.supports(free, survey, nodes=True, spare=spare)
+        sup = rule.supports(free, survey, nodes=True, spare=spare, posts=posts)
         sides = {}
         for s, side, _ in sup:
             sides.setdefault(s, set()).add(side)
@@ -1065,7 +1117,7 @@ def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), surv
             s0, ln, e, rev = next(t for t in reversed(starts) if t[0] <= s)
             pos, sd = (s0 + ln - s, -side) if rev else (s - s0, side)
             m = meta[0] if meta else None
-            node = bool(m and m.get('ties'))   # (an air node between a bridge's poles: Rule.air_nodes)
+            node = bool(m and m.get('ties'))   # (an air node between poles: Rule.air_nodes, street_node)
             kind = 'wall_rosette' if wall else 'catenary_node' if node else 'catenary_pole'
             if (not m or node) and tubes and any(u <= pos <= v for u, v in tubes[e]):
                 continue
