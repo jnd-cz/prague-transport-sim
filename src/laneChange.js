@@ -277,7 +277,8 @@ export class LaneTurns {
     if (!(g0 <= ADJOIN && this.between(A, B, c.s + half) <= ADJOIN && !(this.between(A, B, Math.min(L, c.s + long)) > ADJOIN))) return this._refuse(w, R_KERB, 'kerb');
     const k = (w.dist < PRESS ? PRESSED : 1) * (c.bold ? BOLD : 1);
     // (whatever its own way meets first, a car of another lane half in its strip too: once it goes over it looks along the
-    // other lane alone. City17, seed 3: one that braked for an oncoming car went over beside it, 0.6 m into it)
+    // other lane alone, and would go round that one's corner through it. Nothing seen where the traffic lets it through a
+    // circle of waits, Traffic._letGo: that one goes over, further from what it passes)
     const ob = c.seen;
     if (ob && ob.gap < roomOver(long, ob.v)) return this._refuse(w, ob.tram || ob.what === 'our tram' ? R_TRAM : R_CAR, ob.tram || ob.what === 'our tram' ? 'tram' : 'car');
     if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side)) return this._refuse(w, R_CAR, 'car');
