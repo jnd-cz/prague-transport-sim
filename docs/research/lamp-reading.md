@@ -29,7 +29,10 @@ in `by` and `sure` `medium` at most; the same for 2025 with `"2025"`. Seen in 20
 - **Signals and signs on a lamp's column** show as boxes low on its shadow; they are not its luminaires.
 - **An overhead mast** of the tram, thick, with an arm or a truss over the tracks, is a lamp only if a luminaire shows on it. Without one: `none`, and the note says "mast without a lamp".
 - **Not a lamp**: a tree (its shadow grows a crown and branches, it wavers), a traffic sign or signal (shadow under 4 m, a box on it), a fence post, a person, a chimney.
-- Bare ground, a road, grass or a roof in plain light at [0, 0], with no foot and no shadow near it, is `none`.
+- Bare ground, a road or grass in plain light at [0, 0], with no foot and no shadow near it, is `none`. **A roof is not the ground.**
+- **Something over the street hides it:** a house leaning over the pavement, a canopy or an arcade, a bridge's arch or truss, a viaduct above another street. What you see at [0, 0] is then its top side, however bright: `"?"`, never `none`, unless
+  another flight shows the ground itself there. On a viaduct or a bridge a thin mast by the edge can carry a small lamp you do not make out: say "mast, lamp not made out" and `"?"`.
+- A lamp seen only in 2024 where 2026 is dark: `there`, `low`. Where 2026 shows the ground bare: `none`.
 
 ## One record a place
 
