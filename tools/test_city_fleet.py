@@ -92,6 +92,9 @@ def main_test(base):
         page = browser.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
+        # (the timetable's own day: an ordinary ride goes by today's date, and in the Christmas season the greasing
+        # car would be among the timetable's trams, #1554)
+        page.clock.set_fixed_time("2026-10-21T10:00:00Z")
         page.goto(f"{base}/index.html?line=city&radio=0&at={AT[0]},{AT[1]}")
         page.wait_for_function("() => window.ride && window.ride.trams")
         pick = page.evaluate(PICK)

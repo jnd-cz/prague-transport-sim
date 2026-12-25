@@ -6,7 +6,7 @@ car of a T3's size, the deck cut down, its strings and figures on it, its draws 
 the city's tiles and data/tram.gtfs.zip, else said and skipped) at one place and time, the browser's day set, five rides one
 after another on the one page (RIDES): an ordinary one in July has nothing of it, fetched or driven. One on 23 December, on
 the game's own timetable of October, goes by today's date (src/season.js lookDay): 5572 is one of the day's vehicles, passes
-every stop of its sheet in the sheet's minute by its plan, stands at none it passes, is found there driving its route, on its
+every stop of its sheet in the sheet's minute by its plan, stands at none it passes nor on another waiting tram, is found there driving its route, on its
 time to LATE s, with its model in the world, and F8 says so. A seeded one after it has the timetable's own vehicles again
 and no greasing car; an ordinary one after that has the greasing car's fleet back, not planned anew; one on 25 December the
 weekend's sheet."""
@@ -68,6 +68,17 @@ URL = f"?line=city&at={AT[0]},{AT[1]}&time={TIME}"
 RIDES = [("july", "2026-07-01", ""), ("working", "2026-12-23", ""), ("seeded", "2026-12-23", "&seed=1"), ("again", "2026-12-23", ""), ("weekend", "2026-12-25", "")]
 BRIEF = '''() => { const A = window.ride, F = A.trams.fleet, kept = F === window.fleet0; window.fleet0 ??= F.vehicles.some((x) => x.works) ? F : undefined;
   return { vehicles: F.vehicles.length, works: F.vehicles.filter((x) => x.works).length, status: A.greasing && { ...A.greasing }, look: cityPage.ride.facts().lookDay, kept }; }'''
+
+# by the plan, 5572 standing on another tram that waits at a terminus, every 15 s: their bodies' points within 1.2 m
+OVER = '''() => { const F = window.ride.trams.fleet, g = F.g, v = F.vehicles.find((x) => x.works), p = F.plan(v), at = (R, s) => { const q = R.placeAt(Math.max(0, Math.min(R.length - 0.01, s))); return g.pointAlong(q.edge, 0, q.off); };
+  const body = (x, w) => Array.from({ length: x.cars * 14 }, (_, i) => at(w.R, w.s - i)), out = { looks: 0, on: [], loop: p.filter((m) => m.kind === 'rest' && m.place === 'B\u00edl\u00e1 labu\u0165').length };
+  for (let t = p[0].t0; t < p[p.length - 1].t1; t += 15) {
+    const w = F.where(v, t); if (!w?.standing) continue;
+    out.looks++; const A = body(v, w);
+    for (const o of F.at(t)) { const u = o !== v && F.where(o, t); if (!u || !u.standing || !['rest', 'turn'].includes(u.move.kind) || Math.hypot(at(u.R, u.s)[0] - A[0][0], at(u.R, u.s)[1] - A[0][1]) > 60) continue;
+      if (body(o, u).some((b) => A.some((a) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.2)) && out.on.length < 5) out.on.push([t, `${o.line}/${o.run}`, u.move.place ?? u.move.kind]); }
+  }
+  return out; }'''
 
 CITY = '''async ([TIME0, FOR]) => {
   const wait = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
@@ -150,6 +161,8 @@ def city(browser, base, check):
             page.evaluate("(u) => cityPage.begin(u).then(() => null)", URL + more)
         page.wait_for_function("() => window.ride?.trams")
         out[name] = page.evaluate(BRIEF)
+        if name in ("working", "weekend"):
+            out[name]["over"] = page.evaluate(OVER)
         if name == "working":
             h, m = map(int, TIME.split(":"))
             out[name].update(page.evaluate(CITY, [h * 3600 + m * 60, FOR]))
@@ -188,6 +201,8 @@ def main():
                 check(seeded["works"] == 0 and seeded["status"] is None and seeded["vehicles"] == off["vehicles"] and seeded["look"] < "2026-11", f"a seeded ride after it: {seeded}")
                 check(again["works"] == 1 and again["kept"], f"an ordinary ride after the seeded one: {again}")
                 check(weekend["works"] == 1 and not weekend["kept"] and weekend["status"] and weekend["status"]["sheet"] == "weekend", f"25 December: {weekend}")
+                for r in (on, weekend):  # (the sheets' Florenc is the loop at Těšnov, where the timetable's line 7 waits too)
+                    check(r["over"]["looks"] > 100 and not r["over"]["on"] and r["over"]["loop"] == 2, f"5572 on other waiting trams, or out of the loop's queue: {r['over']}")
                 if on["works"]:
                     check(on["why"] is None and on["passes"] == 228 and not on["off"], f"its plan against the sheet: {on['why']}, {len(on['off'])} of {on['passes']} stops out of their minute: {on['off'][:5]}")
                     check(on["stands"] == 0, f"it stands {on['stands']} times on its way where the sheet has it pass")

@@ -115,13 +115,15 @@ export function greasingRun({ file, graph, routes, dir, limits, names, date }) {
   };
 
   // the trips: from where it stands to where it stands next, of one way through all the stops. A row without a platform is
-  // passed on the way round a loop; where only such follow the stand, the next trip starts where this one ended
+  // passed on the way round a loop; where only such follow the stand, the next trip starts where this one ended. A stand off
+  // any platform (`file.places`: the loop at Těšnov, the sheets' Florenc) is a terminus's loop between two platforms: the
+  // trip ends at the one before it and the next begins at the one after, so the car has its turn among the trams that wait there
   const ways = new Ways(graph, dir, [], { deadEnds: false, bound: REACH }), kept = rows.map((_, i) => i).filter((i) => rows[i][0]);
   const way = lay(ways, kept.map((i) => [rows[i][0], places(rows[i][0])]), nameOf), stands = (r) => r[2] > r[1] || r[4] > r[3];
-  const trips = [], recs = [];
+  const trips = [], recs = [], off = (k) => k < kept.length && !!file.places[rows[kept[k]][0]];
   for (let k = 0, t0 = rows[0][col + 1]; k < kept.length - 1;) {
     let e = k + 1;
-    while (e < kept.length - 1 && !stands(rows[kept[e]])) e++;
+    while (e < kept.length - 1 && !stands(rows[kept[e]]) && !off(e + 1)) e++;
     const id = `${ID}/${trips.length + 1}`, stops = [[rows[kept[k]][0], 0]], points = [[0, t0 * 60]], edges = [];
     for (let j = k + 1, s = 0; j <= e; j++) {
       for (const p of way[j]) {
@@ -136,7 +138,8 @@ export function greasingRun({ file, graph, routes, dir, limits, names, date }) {
     trips.push({ id, points });
     k = e;
     if (e === kept.length - 1) break;
-    if (stopOf(rows[kept[e + 1]][0], file) === stopOf(rows[kept[e]][0], file)) t0 = rows[kept[k = e + 1]][col];
+    if (off(e + 1)) t0 = rows[kept[k = e + 2]][col];
+    else if (stopOf(rows[kept[e + 1]][0], file) === stopOf(rows[kept[e]][0], file)) t0 = rows[kept[k = e + 1]][col];
     else { const last = kept[e + 1] - 1; t0 = rows[last][last === kept[e] ? col + 1 : col]; }
   }
   const lims = new Map();
