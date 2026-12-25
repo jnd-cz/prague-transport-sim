@@ -100,11 +100,11 @@ CITY = r"""async () => {
   A.paused = true;
   const R = window.renderer, scene = A.mirror.source, V = A.traffic.view, T = A.traffic.traffic, groups = new Set([V.lights.group, V.pedLights.group]);
   const direct = R.renderBufferDirect, render = R.render, drawn = { main: 0, mirror: 0 };
-  let where = null;
-  R.render = function (sc, cam) { where = sc !== scene ? null : cam === A.mirror.camera ? 'mirror' : 'main'; if (where) drawn[where] = 0; render.call(this, sc, cam); where = null; };
+  let where = null, eye = null;
+  R.render = function (sc, cam) { where = sc !== scene ? null : cam === A.mirror.camera ? 'mirror' : 'main'; if (where) drawn[where] = 0; if (where === 'main') eye = cam.position; render.call(this, sc, cam); where = null; };
   R.renderBufferDirect = function (cam, sc, geo, mat, obj, grp) { if (where && groups.has(obj.parent)) drawn[where]++; return direct.call(this, cam, sc, geo, mat, obj, grp); };
   const look = () => {
-    const c = window.camera.position, out = { draws: { ...drawn }, standing: 0, shown: 0, missing: 0, past: 0, wrong: 0, aspects: {}, all: 0, mirrored: A.mirror.stats.updates };
+    const c = eye, out = { draws: { ...drawn }, standing: 0, shown: 0, missing: 0, past: 0, wrong: 0, aspects: {}, all: 0, mirrored: A.mirror.stats.updates };
     for (const [L, heads, aspect] of [[V.lights, T.heads, (i) => T.lightAspect(T.headLights[i][1])], [V.pedLights, T.pedHeads, (i) => (T.pedLights[i][2].aspect(T.pedLights[i][1]) === 'green' ? 'green' : 'red')]]) {
       out.all += heads.length; out.shown += L.shown.length;
       const M = L.solid.instanceMatrix.array, B = L.lamps.instanceMatrix.array, C = L.lamps.instanceColor.array, n = L.kind.at.length;
