@@ -45,6 +45,10 @@ KEEP = """const keep = (A, top = 40) => {
   T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
 };"""
 
+# A window that loses its focus pauses a ride no autopilot drives (src/cabCommands.js blur), and the steps asked for then
+# stand: not heard here, where another window may take it (#37; the test failed so on 2026-12-24)
+FOCUS = "window.addEventListener('blur', (e) => { if (e.target === window) e.stopImmediatePropagation(); }, true);"
+
 # on the autopilot to a facing switch 60-150 m ahead with another way out from which the next stop is within 4 km
 FIND = """async (skip) => {
   const A = window.ride, R = A.ride, G = A.game;
@@ -355,6 +359,7 @@ def main_test(base):
         browser = gpu.launch(p)[0]
         ctx = browser.new_context(viewport={"width": 1100, "height": 700}, locale="en-US")
         ctx.add_init_script("try { localStorage.setItem('tram.lang', 'en'); } catch {}")
+        ctx.add_init_script(FOCUS)
         page = ctx.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
