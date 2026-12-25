@@ -134,7 +134,8 @@ SYNTHETIC = r"""async (pictures) => {
       g.drawImage(inst.c, x0, y0, w, h, w * e + 10, 0, w * e, h * e);
       url = c.toDataURL('image/png');
     }
-    out.cases.push({ px, view, state, name: `${px} px a metre, ${view}, ${state}`, ...q, calls: [own.calls, inst.calls], hidden, shown, picture: url,
+    out.cases.push({ scale: px, view, state, // (px in q: the pixels compared)
+      name: `${px} px a metre, ${view}, ${state}`, ...q, calls: [own.calls, inst.calls], hidden, shown, picture: url,
       amber: [count(own.d, amber), count(inst.d, amber)], red: [count(own.d, red), count(inst.d, red)] });
     if (s.two) world.remove(beside.model);
   }
@@ -229,8 +230,8 @@ def synthetic(browser, base, pictures):
         want[f"{c['name']}: at most {CALLS} draw calls, its own model hidden meanwhile and shown after ({c['calls']})"] = (
             0 < c["calls"][1] <= CALLS < c["calls"][0] and c["hidden"] and c["shown"])
     # (the amber an indicator adds to the same view of the set only braking: its head lamps have some of their own)
-    rest = {(c["px"], c["view"]): c["amber"] for c in r["cases"] if c["state"] == "braking"}
-    lamps = {s: [max(c["amber"][i] - rest[c["px"], c["view"]][i] for c in r["cases"] if c["state"] == s) for i in (0, 1)]
+    rest = {(c["scale"], c["view"]): c["amber"] for c in r["cases"] if c["state"] == "braking"}
+    lamps = {s: [max(c["amber"][i] - rest[c["scale"], c["view"]][i] for c in r["cases"] if c["state"] == s) for i in (0, 1)]
              for s in ("indicating left", "indicating right", "the dark half of a blink")}
     want[f"an indicator lit is seen in both pictures, none in the dark half of its blink ({lamps})"] = (
         min(lamps["indicating left"] + lamps["indicating right"]) > 100 and max(lamps["the dark half of a blink"]) < 10)
