@@ -39,12 +39,17 @@ import check_runs  # noqa: E402
 # passed alone): only the tests without a browser share the machine.
 SHARED = {"python": {"gb": 3, "cores": 2}}
 # 101 and 103 minutes on the development PC (#1441). Separate turn for real-time measurements.
-EXPECT = {"python": 540, "functional": 6120, "smoke": 60, "timings": 300}
+EXPECT = {"python": 540, "functional": 6120, "smoke": 80, "timings": 300}
 PAGE_BUDGET = 120  # Report slow files even if they pass. Never shorten their timeout.
 PAGE_TEST = 120  # (s a page test is expected to take in a `-k` run's turn: most take 20-60 s, test_run_passes 200-300 s)
 TIMINGS = {"test_idle.py", "test_perf.py", "test_city_perf.py"}
-SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": []}
-SMOKE_NEEDS = ("data/line37.json", "data/tiles.json", "data/city.routes.json", "data/city.placement.json")
+# A drive on the line game's page, the city's free ride, and the city's ride among cars and walkers (#1512).
+SMOKE = {"test_frame_rate.py": ["FrameRate.test_cars_drawn_between_the_steps_at_60_fps"], "test_free_ride.py": [],
+         "test_city_ride_traffic.py": []}
+SMOKE_NEEDS = ("data/tiles.json", "data/city.routes.json", "data/city.placement.json", "data/city.lanes.json",
+               "data/city.roads.json", "data/city.heads.json", "data/city.junctions.json", "data/tram.gtfs.zip")
+# The line game's drive alone needs a line's file: without it the city's still run, and it is reported as skipped.
+SMOKE_LINE = {"test_frame_rate.py": "data/line37.json"}
 
 # tests that read data this checkout may not have (a fresh clone has only data/MANIFEST.json and
 # data/truth.json; snapshot.py data-fetch brings data/, fetch brings raw/)
@@ -224,6 +229,14 @@ def test_args(name, group, quick):
     if group == "functional" and name == "test_ground_at.py":
         return ["--browser"]
     return FOCUSED.get(name, []) if quick else []
+
+
+def without_lines(selected):
+    """(the groups without the smoke drives whose line file is not here, [(those tests, why)])."""
+    left = [(r[0], f"needs {SMOKE_LINE[r[0]]}") for group, batch in selected if group == "smoke" for r in batch
+            if r[0] in SMOKE_LINE and not os.path.isfile(os.path.join(ROOT, SMOKE_LINE[r[0]]))]
+    names = {name for name, _ in left}
+    return [(group, [r for r in batch if group != "smoke" or r[0] not in names]) for group, batch in selected], left
 
 
 def skip_notice(out):
@@ -540,6 +553,7 @@ def main(argv=None):
             ap.error(str(exc))
         print("PARTIAL: previously failed or interrupted files only")
         selected = [(g, [r for r in batch if r[0] in retry]) for g, batch in selected]
+    selected, no_line = without_lines(selected)
     cases = {name: [*flags(kind), *test_args(name, group, quick)] for group, batch in selected for name, kind, _ in batch}
     if a.profile_pages:
         for group, batch in selected:
@@ -577,7 +591,7 @@ def main(argv=None):
     journal.data["setup"] = {"selection": round(scan - started, 3), "inputs": round(ready - scan, 3)}
     print(f"Selection {scan - started:.1f} s, inputs {ready - scan:.1f} s", flush=True)
     print(f"Test report: {journal.path}", flush=True)
-    passed, failed, skipped, elapsed = 0, [], [], 0.0
+    passed, failed, skipped, elapsed = 0, [], list(no_line), 0.0
     for group, batch in selected:
         if not batch:
             continue
