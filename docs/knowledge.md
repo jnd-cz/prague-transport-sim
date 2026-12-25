@@ -409,9 +409,18 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   within its own first and last marked call says what the feed does at 99.73 % of 94,838 metro calls and 99.80 % of 37,973
   train calls; the rest are night trams about 5:00 at weekends. The announcements read that (`notices`,
   `tools/announcements.py`). Bílá labuť has no mark on any line.
+- **PID's trains** (#65): the middle part of the trip id is the train's number (`1119_52_251214` is rj 52), points passed are
+  calls with no boarding and no alighting (`T…` stops, the national number without its check digit), `platform_code` is
+  empty at every stop, a station is one stop point, and the shapes lie between the tracks: a corridor, not a track.
+  [Railway operation](research/railway-operation.md).
 
 ### DI track geometry
 
+- **DI's railway tracks** (#65, `tools/railway_report.py`): in the same packages, with a height at every point, some of
+  them wrong, and with lifted track and double entries. Of two copies the later entry (`DatumVkladu`) is the right one, and
+  every height step at a joint is in the entries of 2025-02. OSM alone says what is lifted, but its `disused` can be
+  track closed for a year (the Negrelli viaduct). What they hold and what the tram's reader makes of them:
+  [research note](research/railways.md).
 - **DI track records** (#20): pieces from 0.1 m to a few hundred metres, ending where the next begins
   (19,227 of 20,742 ends exactly, 1,168 more within 0.5 m). Some pieces are there twice under two IDs and
   some have zero length (45 dropped city-wide); counting record ends alone, a straight track looks like a
@@ -2483,10 +2492,11 @@ Grades and vertical curves of streets with a tram in the carriageway follow ČSN
   - a belt raised at most 7 cm counts as unraised;
   - the separating kerb (tvarovka) stands at most 9 cm over the carriageway, its inner edge 1.50 m from the
     track's axis (1.30 m in reconstructions);
-  - a raised kerb stands 1.75 m from the axis (ČSN 28 0318);
+  - the clearance edge, and so a raised kerb, is 1.75 m from the axis (ČSN 28 0318); a platform's, an island's or a stop
+    cape's kerb 1.30 m (table 4, p. 24), in Prague 1.35 m (IPR);
   - the belt is 7.00 m wide (6.00 m in reconstructions, 5.70 m where tight; 8.00 m with a mast between the
     tracks); the track centres move to 3.50 m apart with buses on the belt, 4.00 m with a mast between them
-    (the base distance is drawn in the figures only).
+    (the base distance is drawn in the figures only: 3.00 m, p. 33–34).
 - **Kerbs** (Z1): a lowered kerb is under 80 mm; at driveways 2–5 cm (7 cm where justified).
 - **Prague's sidewalks in IPR** (`street_profile.py --sidewalks`, 2026-11-15, the five lines' level-0 sidewalks,
   every 2 m along their kerbs):
