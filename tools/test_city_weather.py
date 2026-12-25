@@ -35,7 +35,7 @@ FROM = "U237Z7P"  # Palackého náměstí, platform I
 SKY = {"dry": ("#b9cfe0", 180, 950), "rain": ("#8e99a3", 90, 520), "leaves": ("#a9b2b5", 120, 700), "snow": ("#c3c9cf", 70, 480)}
 LOOK = {"dry": (0, 0, 0), "rain": (1, 0, 0), "leaves": (1, 0, 1), "snow": (0.5, 1, 0)}
 # (a ride begun as the menu begins one, at most 2 min: its time, or "timeout"; the test says where it waited)
-BEGIN = """async (u) => { const t0 = performance.now(), r = await Promise.race([cityPage.begin(u).then(() => 'ok'),
+BEGIN = """async ([u, still]) => { const t0 = performance.now(), r = await Promise.race([cityPage.begin(u).then((R) => { if (still) R.game.paused = true; return 'ok'; }),
   new Promise((ok) => setTimeout(() => ok('timeout'), 120000))]); return r === 'ok' ? Math.round(performance.now() - t0) : r; }"""
 READY = "() => window.cityPage?.ride && window.tileObjects?.settled && document.getElementById('loading').classList.contains('hidden')"
 
@@ -85,14 +85,14 @@ DRIVE = """async ([n, changes]) => {
   A.paused = true;
   if (!A.pilot) { const { Autopilot } = await import('/src/autopilot.js'); A.pilot = new Autopilot(); }
   G.paused = false;
-  const mu = [];
+  const start = G.clock, mu = [];
   for (let i = 0; i < n; i++) {
     for (const [at, rail] of changes) if (at === i) G.setRail(rail);
     A.step(1 / 30);
     if (i % 600 === 0) mu.push(G.muBase);
   }
   G.paused = true;
-  return { clock: G.clock, s: A.ride.s, v: A.tram.v, sand: A.tram.sand, score: G.score, mu, rail: String(G.rail) };
+  return { start, clock: G.clock, s: A.ride.s, v: A.tram.v, sand: A.tram.sand, score: G.score, mu, rail: String(G.rail) };
 }"""
 
 LEAVES = """() => {
@@ -129,8 +129,9 @@ PENALTY = """() => {
 }"""
 
 
-def began(page, url):
-    ms = page.evaluate(BEGIN, url)
+def began(page, url, still=False):
+    """a ride begun and ready; `still`: paused before its first frame, for a run whose every step the test takes"""
+    ms = page.evaluate(BEGIN, [url, still])
     print(f"  begun {url}: {ms} ms", flush=True)
     if ms == "timeout":
         raise SystemExit(f"the ride {url} did not begin in 2 min")
@@ -261,16 +262,16 @@ def main():
                 # the run's record of its rail: changed on the way, asked for again, kept and continued
                 page.evaluate("() => { document.getElementById('optWeather').value = 'dry'; window.runSeed = 1; }")
                 run = f"?line=city&trip={trip['trip']}&day={trip['date']}&trams=0&traffic=off&weather=dry"
-                began(page, run)
+                began(page, run, still=True)
                 way = page.evaluate(DRIVE, [5400, [[1500, "wet"], [3600, "snow"]]])
-                began(page, f"{run}&rail={way['rail']}")
+                began(page, f"{run}&rail={way['rail']}", still=True)
                 again = page.evaluate(DRIVE, [5400, []])
-                began(page, run)
+                began(page, run, still=True)
                 dry = page.evaluate(DRIVE, [5400, []])
                 print(f"a run with its rail changed: {way}; asked for that record: {again}; dry: {dry}", flush=True)
                 if again != way or way["rail"].count(":") != 2 or way["mu"][0] != 0.30 or way["mu"][-1] != 0.12 or dry["s"] == way["s"]:
                     fails.append(f"the run's rail by its record: {way} against {again} (dry {dry})")
-                began(page, f"{run}&rail={way['rail']}")
+                began(page, f"{run}&rail={way['rail']}", still=True)
                 page.evaluate(DRIVE, [5400, []])
                 kept = page.evaluate("""async (pick) => {
                   const rec = JSON.parse(JSON.stringify(window.cityPage.ride.record())), out = [rec.game.rail];
