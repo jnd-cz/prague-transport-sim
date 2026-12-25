@@ -11,6 +11,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import geo  # noqa: E402
 import lamp_reading as L  # noqa: E402
 import support_reading as SR  # noqa: E402
 
@@ -56,6 +57,11 @@ class TheSet(unittest.TestCase):
 
 
 class Panels(unittest.TestCase):
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
+    def test_the_frames_north(self):
+        lat, lon = geo.Frame().ll(np.array([0.0, 0.0]), np.array([0.0, 1000.0]))
+        self.assertAlmostEqual(math.degrees(math.atan2((lon[1] - lon[0]) * math.cos(math.radians(lat[0])), lat[1] - lat[0])), L.NORTH, delta=0.1)
+
     def test_a_shadow_falls_straight_up(self):
         for way in (-20.0, 0.0, 35.0):
             v, a = L.panel([100.0, 50.0], way), math.radians(way)
@@ -65,7 +71,7 @@ class Panels(unittest.TestCase):
             self.assertAlmostEqual(math.dist((x, y), (100 + 8 * math.sin(a), 50 + 8 * math.cos(a))), 0.0, places=6)
 
     def test_height_from_the_shadow(self):
-        long = SR.shadow_length(12.0, 9.0)
+        long = SR.shadow_length(12.0 + L.NORTH, 9.0)
         got = L.measured({"foot": [0, 0], "bend": [0, long], "lamps": [[2.0, long]]}, 12.0, SR.FLOWN)
         self.assertAlmostEqual(got["high"], 9.0, places=6)
         self.assertEqual(got["arms"], [[2.0, 0.0]])

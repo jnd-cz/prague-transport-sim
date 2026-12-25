@@ -81,6 +81,7 @@ TITLES = {"apr": "APRIL 2026", "aug": "AUGUST 2026", "apr24": "APRIL 2024"}
 NOW = ("apr", "aug")      # the flights that say what stands today
 WAY = {"apr": 10.0, "aug": 25.0, "apr24": 15.0}   # degrees: where a flight's shadows fall till its sun file says it better
 LIT = {"apr": 0.12, "apr24": 0.12, "aug": 0.3}      # share of a panel in shade from which it is drawn with the shade taken out
+NORTH = -7.8       # degrees: the true bearing of the city frame's north, which the sun goes by (S-JTSK's grid in Prague; 0.3 either way over the city)
 LOW, HIGH = 2.5, 16.0   # m: a height out of these is a misread shadow
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
@@ -297,8 +298,9 @@ def place(view, x, y):
 
 
 def height(length, azimuth, day):
-    """m of a column whose shadow is `length` m long."""
-    return length * math.tan(math.radians(SR.sun_height(azimuth, day)))
+    """m of a column whose shadow is `length` m long and falls towards `azimuth` in the city's frame. Without NORTH August's heights came out 7 to
+    16 % under April's, the more the farther east the shadows fell; with it 2 % over, everywhere the same (306 lamps read on both, 2026-12-25)."""
+    return length * math.tan(math.radians(SR.sun_height(azimuth + NORTH, day)))
 
 
 def drawn_panel(a, title):
