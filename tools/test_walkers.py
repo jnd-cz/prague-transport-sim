@@ -7,6 +7,8 @@ no game in it). src/traffic.js `_updateWalkers` stepped on made-up walks and tra
 - towards a track it turns back before it and walks away, and pacing between a dead end and the tracks is no reason to
   leave; on a crossing over a reserved track it turns back onto the sidewalk it came from;
 - one held in one place for no reason leaves after STILL_T; one waiting at the kerb for its red stays;
+- a car standing in a junction's connector (past the lanes' ends, inConnector) holds a walker whose next step is in it,
+  as one in a lane does, and the walker goes on once it has gone;
 - none appears between the tracks."""
 import faulthandler
 from pathlib import Path
@@ -172,6 +174,33 @@ class Walkers(unittest.TestCase):
           return run(tr, 30);''')
         self.assertFalse(r['gone'] or r['leave'], r)
         self.assertEqual(r['leaves'], [])
+
+    def test_a_car_standing_in_a_junctions_connector_holds_it_until_gone(self):
+        # a connector across the walk at x 10 (no lane there), a car standing in it; the walker looks 1.5 m ahead. Without
+        # the connector's points the walker walked through the car: at Karlovy lázně 24 times on city 17 seed 2 (#733)
+        r = self.run_js('''
+          const mk = (grid) => {
+            const tr = fixture({ walk: walk(0, 50, 1, 0, 100), w: { s: 2 } });
+            if (grid) {
+              tr.connGrid = new Map();
+              for (let y = 44; y <= 56; y += 2) {
+                const k = Math.floor(10 / 4) * 100003 + Math.floor(y / 4);
+                if (!tr.connGrid.has(k)) tr.connGrid.set(k, []);
+                tr.connGrid.get(k).push([10, y]);
+              }
+            }
+            tr.cars = [{ active: true, kind: 'road', pose: { x: 10, y: 50, hx: 0, hy: 1 }, half: 2.2, halfW: 0.9 }];
+            return tr;
+          };
+          const a = mk(true), b = mk(false);
+          const held = run(a, 7), why = a.slots[0]?.why, through = run(b, 7);
+          a.cars[0].active = false;
+          return { held, why, through, after: run(a, 5) };''')
+        self.assertLess(r['held']['x'], 8.8, r)
+        self.assertFalse(r['held']['gone'] or r['held']['leave'], r)
+        self.assertEqual(r['why'], 'car', r)
+        self.assertGreater(r['through']['x'], 11, r)
+        self.assertGreater(r['after']['x'], 11, r)
 
     def test_on_a_crossing_over_the_tracks_it_waits_for_the_tram_then_crosses(self):
         # (#683) a crossing (cross.trk) down over a track along x at y 0, at x 20; our tram on it at s (= x), 10 m/s: the
