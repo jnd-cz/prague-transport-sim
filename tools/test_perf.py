@@ -247,7 +247,7 @@ def check_shift_note(report, note, local, fails):
         fails.append("the feedback form did not show the stored ID")
     if not (note.get("machine") or {}).get("gpu"):
         fails.append("the note names no GPU")
-    # (whether the browser could draw with WebGPU, #1539: asked after the load, answered by now; tools/test_webgpu.py has the cases)
+    # (whether the browser could draw with WebGPU, #1539: asked as the note goes; tools/test_webgpu.py has the cases)
     if ((note.get("machine") or {}).get("webgpu") or {}).get("state") not in ("yes", "none", "no adapter"):
         fails.append(f"the note does not say whether there is WebGPU: {(note.get('machine') or {}).get('webgpu')}")
     if not (note.get("load") or {}).get("total"):

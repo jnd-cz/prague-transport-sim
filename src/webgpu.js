@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Whether this browser could draw with WebGPU here (#1539, step 1), for the reports alone: the game draws with WebGL.
-// Asked once a page, a moment after its load's end (src/perf.js pulse; not with gfx=nolog), and waited for by nothing:
-// a report sent before the answer says that it was asked for. No device is made. Kept of the answer is what a renderer
-// here would need, no identifier.
+// Asked once a page, and only as a report is made, the game paused under its window: the browser starts its WebGPU for
+// the answer and draws nothing meanwhile, 0.3 to 0.4 s on the dev PC (25 Dec 2026). No device is made. Kept of the
+// answer is what a renderer here would need, no identifier.
 const FEATURES = ['timestamp-query',   // the GPU's own time per pass, as the reports have it for WebGL
   'indirect-first-instance'];          // draws the GPU decides itself, each with its own instances
 const LIMITS = ['maxTextureDimension2D', // the card and sign atlases
@@ -14,6 +14,8 @@ let facts = { state: 'later' }, asked = null;
 export const webgpuFacts = () => ({ ...facts });
 
 export function askWebGPU() { return (asked ||= ask()); }
+// before a report goes: the answer waited for, 2 s at most (past them the report says that it was asked for)
+export const webgpuAnswer = () => Promise.race([askWebGPU(), new Promise((ok) => setTimeout(ok, 2000))]);
 
 async function ask() {
   const gpu = navigator.gpu, t0 = performance.now(), ms = () => Math.round(performance.now() - t0);

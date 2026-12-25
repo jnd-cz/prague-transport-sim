@@ -11,6 +11,7 @@
 import { t, onLangChange } from './i18n.js';
 import { machine, browserOf, Trace } from './perf.js';
 import { sendNote, errors } from './report.js';
+import { askWebGPU, webgpuAnswer, webgpuFacts } from './webgpu.js';
 
 export const MIN_S = 10; // s of logged driving before a report is offered
 const MAX_NOTE = 5000;   // (feedback.php's cap)
@@ -132,6 +133,8 @@ export class PerfReport {
     this.render();
     this.box.classList.add('show');
     this.box.querySelector('textarea')?.focus();
+    // (once the window is drawn: the browser draws nothing while it finds out, src/webgpu.js)
+    setTimeout(async () => { if (this.isOpen && this.gpuCell) { await askWebGPU(); this.gpuCell.textContent = webgpuText(webgpuFacts()); } }, 250);
   }
 
   render() {
@@ -141,7 +144,11 @@ export class PerfReport {
     else {
       const m = machine(this.renderer);
       p.append(el('div', { className: 'dim' }, t('pr.what')),
-        el('table', {}, ...reportRows(s, m).map(([k, v]) => el('tr', {}, el('td', {}, k), el('td', {}, v))),
+        el('table', {}, ...reportRows(s, m).map(([k, v]) => {
+          const cell = el('td', {}, v);
+          if (k === 'WebGPU') this.gpuCell = cell;
+          return el('tr', {}, el('td', {}, k), cell);
+        }),
           ...(tr ? [el('tr', {}, el('td', {}, t('pr.trace')),
             el('td', {}, t('pr.traceIs', { n: tr.frames, s: tr.seconds, kb: Math.ceil(JSON.stringify(tr).length / 1024) })))] : [])),
         ...(tr ? [el('div', { className: 'dim' }, t('pr.traceWhat'))] : []),
@@ -164,6 +171,7 @@ export class PerfReport {
     this.sendBtn.disabled = true;
     this.msg.textContent = t('fb.sending');
     const tr = this.traced;
+    await webgpuAnswer();
     const id = await sendNote({ kind: 'perf', line: this.line(), note: this.note.value.trim(), perf: this.sum, report: true, ...(tr ? { trace: tr } : {}) });
     if (!id) { this.msg.textContent = t('fb.errorFailed'); this.sendBtn.disabled = false; return; }
     this.msg.textContent = t('fb.sent', { id });
