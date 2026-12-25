@@ -69,6 +69,7 @@ whether the source says so it cannot check.
 | Key | Value | Tag | Source |
 |---|---|---|---|
 | `mastHeight` | `8.5` | S | IPR p. 26–41 for most types; DPP states 8.4 |
+| `sunk` | `[3.7, 4.7]` | M | 27 masts on ground over their track by their shadows, below |
 | `shoulder` | `0.18` | M | IPR's drawing of the step, schematic |
 | `collar` | `0.3` | S | IPR: the foot's sleeve to 300 mm over the ground |
 | `coat` | `0.52` | M | S24 `20261217_083142`, `20261206_113908`, `20261211_085914`: 0.51, 0.51, 0.55 |
@@ -137,6 +138,29 @@ The contact wire is 5.4 m up at a support by DPP, 5.34 m in the game (`CONTACT_W
 the record's: 6.74 m over the rail (`tools/tile_features.py` `SPAN_OVER`), so on an 8.5 m mast it hangs 1.76 m under the
 top. That is within what stands: 1.1 and 1.9 m at Olšanské náměstí (S24 `20261206_113908`), 0.5–1.15 m at Prašný most.
 `underTop` holds for the arms' stays only.
+
+## Masts on ground above their track
+
+On a slope or behind a wall by the track a mast does not stand 8.5 m out of the ground: only its upper part shows. The
+maintainer showed it on the embankment under Letná (2026-12-25, a street photo of September 2025): of DPP's mast 059 12 a
+stub stands over the wall's parapet, and the rope runs to it at its normal height. The shadows on IPR's flight of March 2025
+say the same of all of them. The sun's height that day comes from two masts by the same street (ÚD 66, 038 01), 7.9 and
+8.4 m tall by the flight of 7–8 April 2026, whose day is known: a mast's height is 0.617 of its shadow, plus the ground's
+rise under the shadow (the tiles' ground).
+
+| The ground at the foot over the rail | Masts measured | They stand out of the ground | Their top over the rope's normal height |
+|---|---|---|---|
+| 0.3–2.0 m | 9 | 4.4–8.6 m, median 7.6 | median 2.1 m |
+| 3.2–5.9 m | 13 | 1.6–4.4 m, median 2.6 | median 0.1 m |
+| 6.3–8.9 m | 5 | 0.9–2.0 m, median 1.5 | the ground is about as high as the rope, or higher |
+
+A height is good to about half a metre: the ground's own error on a slope is in it. So (`mastHeight`, `stand` in
+`src/supportModels.js`): with its rope tied 4.7 m or more over the foot a mast stands whole, with it 3.7 m or less it
+ends 0.4 m over the rope, never under 0.9 m, and between the two it goes from one to the other. The mast is drawn whole with its
+foot under the ground, so that its thin upper tube shows. The plain pole ends 0.4 m over its rope everywhere, and is no
+longer 3 m tall at the least. `window.tileObjects.fetched.sunk` counts them.
+The build (`tools/tile_features.py` `CLEAR`, `RISE`) leaves a rope at its normal height where that is 0.3 m or more over the
+pole's ground, and ties it 1.0 m over the ground where it is not; it was 1.5 m over the ground for both.
 
 ## The span's rope
 

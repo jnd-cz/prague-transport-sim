@@ -4091,8 +4091,11 @@ Review these when realism matters; most move into the build in M2.
   surveyed, 10 facts; 144 of them on the two tracks of the Barrandov line's viaducts): they now stand on their track's
   structure, their foot 0.5 m under the rail. 110 stand more than 2 m over their rail (75 surveyed): the ground rises
   from the track to them by 2–10 m, on a slope or a wall's top above the track, or the track runs under a structure
-  (no pole drawn there). They keep the ground's height; the build hangs the span 1.5 m over such a pole's foot
-  (`tools/tile_features.py` `hangs`, the record's `hz`; the page's `anchorZ` before #1059), where it started inside the hill. They stay so (maintainer, #1174, 2026-12-11).
+  (no pole drawn there). They keep the ground's height; the build hangs the span 1 m over such a pole's foot where the
+  span's own height is not 0.3 m over it (`tools/tile_features.py` `hangs`, the record's `hz`; the page's `anchorZ` before
+  #1059), where it started inside the hill. They stay so (maintainer, #1174, 2026-12-11), but only their tops show: a mast on
+  ground 3 m or more over its rail ends just over its rope (maintainer, #1234, 2026-12-25; 27 measured by their shadows,
+  `docs/research/overhead-supports.md` "Masts on ground above their track").
   In the data of 2026-12-10 they are 103 (77 DPP's, 24 by the rule, 2 facts), each named by its nearest stop: Čechův
   most 19 (2.2–5.8 m over the rail), Michelská 13, Nábřeží Kapitána Jaroše 11 (to 7.9 m), Chotkovy sady 10 (to
   8.9 m), Malostranská 6, Královský letohrádek 5, K Barrandovu 5 (the rule's, 8.2–8.8 m), by Dlouhá třída 5,

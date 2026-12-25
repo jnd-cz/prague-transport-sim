@@ -30,8 +30,8 @@ before #1055's sweep): `hz`, a support's anchor height for the span it carries (
 entry's fifth value for its own: a span hangs SPAN_OVER m over its track's top of rail as the tiles draw it
 (`drawn_rails`); a span whose two anchors carry
 spans over several tracks hangs at the highest of them (one wire between the anchors, #1174); a pole on ground over
-that height holds it RISE m over its foot (a pole on a slope or a wall's top above its track, #1174); a wall rosette and
-an air node hold it at the span's height; a gate's span hangs lower, between its legs (GATE_OVER, #1234). None where no span hangs there: the track is under a structure at the span
+that height, or less than CLEAR m under it, holds it RISE m over its foot (a pole on a slope or a wall's top above its
+track, #1174, #1234); a wall rosette and an air node hold it at the span's height; a gate's span hangs lower, between its legs (GATE_OVER, #1234). None where no span hangs there: the track is under a structure at the span
 (the wire file's `roofs`, tools/edge_wire.py: the wire hangs from the structure; where the file has none, a wire LOW m
 or more under normal), the track has no height, or a lone anchor stands more than ARM_MAX m off its track (no bracket
 arm reaches). The build sees every tile at once, so a span whose anchors lie in two tiles hangs at one height.
@@ -94,7 +94,8 @@ HANGS = ("catenary_pole", "wall_rosette", "catenary_node")   # the kinds a span 
 SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, a line's world)
 GATE_OVER = {'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9}   # m: between a gate's legs, tied to them (docs/research/overhead-supports.md, #1234)
 LINE_GAP = 60.0    # m along: two arches this near carry each track's feeder line from one to the other (`gate_lines`)
-RISE = 1.5         # m over its foot a pole on ground over its span's height holds the span (#1174)
+CLEAR = 0.3        # m: a span at its normal height this far over a pole's foot stays there: 0.4 m on the wall by the embankment (059 12, a photo, #1234)
+RISE = 1.0         # m over its foot a pole on ground over its span's height holds the span: the masts there stand 1.0 to 1.8 m out of it by their shadows (#1174, #1234)
 ARM_MAX = 9.0      # m off its track: a lone anchor farther carries no bracket arm (tools/catenary.py ARM)
 LOW = 0.3          # m under its normal height: the wire there hangs from a structure (where the wire file has no roofs)
 STAND_GAP = 1.0    # m between a bicycle parking's stands, side by side (docs/research/osm2world/objects.md, idea 8)
@@ -250,7 +251,7 @@ def hangs(groups, zs, rail, under):
         n["spans over several tracks at their highest"] += k in pair and highest[pair[k]] > top[k] + 1e-6
         for gi, i, j, _, _ in a:
             z = zs[gi][i]
-            h = t if groups[gi]["kind"] != "catenary_pole" or not math.isfinite(z) else max(t, z + RISE)
+            h = t if groups[gi]["kind"] != "catenary_pole" or not math.isfinite(z) or t >= z + CLEAR else z + RISE
             n["poles over their span, held RISE over the foot"] += groups[gi]["kind"] == "catenary_pole" and h > t
             if j < 0:
                 hz[gi][i] = round(h, 2)

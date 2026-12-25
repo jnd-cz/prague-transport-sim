@@ -255,7 +255,7 @@ export class TileObjects {
     this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, signs: 0, ruleShelters: 0, spans: 0, bent: 0, ropeRise: DELTA_RISE, poles: 0, ms: 0 };
+    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, signs: 0, ruleShelters: 0, spans: 0, bent: 0, sunk: 0, ropeRise: DELTA_RISE, poles: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
@@ -451,6 +451,7 @@ export class TileObjects {
       this.fetched.spans += oh.spans;
       this.fetched.bent += oh.bent;
       this.fetched.poles += oh.poles;
+      this.fetched.sunk += oh.sunk;
     }
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));

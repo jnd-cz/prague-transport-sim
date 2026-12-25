@@ -15,6 +15,7 @@ import { Solid } from './solids.js';
 // geometry
 export const DIM = {
   mastHeight: 8.5,           // top over the foot
+  sunk: [3.7, 4.7],          // a rope tied this low over the foot, the ground high over the track: a mast as tall as the rope asks; from the second on the whole mast
   shoulder: 0.18,            // a step's length, from one tube to the next
   collar: 0.30, collarOver: 0.012, // the foot's sleeve: its height, and how far it stands out of the tube
   coat: 0.52,                // the foot's black paint, up to here
@@ -361,8 +362,18 @@ export class SupportKit {
     if (!bAir) this.ropeEnd(P[n], P[n - 1]);
   }
 
-  // a mast's height for one that has to reach `asked` m over its foot
-  mastHeight(asked) { return Math.max(DIM.mastHeight, asked); }
+  // a mast's height for one that has to reach `asked` m over its foot, its rope tied `tie` m over it: on a slope or a wall's
+  // top well above the track only the mast's upper part stands out of the ground
+  mastHeight(asked, tie = Infinity) {
+    const [low, full] = DIM.sunk, f = Math.min(1, Math.max(0, (tie - low) / (full - low)));
+    return Math.max(asked, asked + (DIM.mastHeight - asked) * f);
+  }
+
+  // a mast standing in the ground at `foot`, whole: where mastHeight() is less than its length its foot is under the ground
+  stand(kind, foot, asked, tie) {
+    const h = this.mastHeight(asked, tie);
+    this.mast(kind, foot.clone().setY(foot.y + Math.min(0, h - DIM.mastHeight)), Math.max(DIM.mastHeight, h));
+  }
 
   // the end of a rope from `at` towards `to`
   ropeEnd(at, to) {
@@ -503,8 +514,8 @@ export class SupportKit {
     f.own ||= a.own; f.wires.push(wire);
   }
 
-  // the supply of the tile's supports (`poles`: "x,y" -> { zg }, a mast's foot): how many of each kind. One insulator a
-  // wire: a span may have a ÚD at both its ends
+  // the supply of the tile's supports (`poles`: "x,y" -> { zg, top }, a mast's foot and the height asked of it, raised here
+  // to what the supply needs): how many of each kind. One insulator a wire: a span may have a ÚD at both its ends
   supplies(poles) {
     const n = { 'ÚD': 0, NB: 0 };
     for (const f of this.fed.values()) {
@@ -512,6 +523,9 @@ export class SupportKit {
       const wires = f.wires.filter((w) => { const k = f.kind + wireKey(w); return !this.done.has(k) && this.done.add(k); });
       if (!wires.length) continue;
       this.supply(f.kind, f.at, this.isGate(f.a) ? null : world(f.a.x, f.a.gz ?? poles.get(`${f.a.x},${f.a.y}`)?.zg ?? f.at.y - 6.74, f.a.y), wires, f.line, f.end);
+      const asks = (p, y) => { if (p) p.top = Math.max(p.top, y); };
+      asks(poles.get(`${f.a.x},${f.a.y}`), f.at.y + DIM.arresterUp + 0.15);
+      if (f.end) asks(poles.get(`${f.end.x},${-f.end.z}`), f.end.y + DIM.ropeUp + 0.1);
       n[f.kind]++;
     }
     return n;

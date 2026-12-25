@@ -348,6 +348,17 @@ export function ropes() {
   return { plain: hanging(P, [...spans, ...arms]), models: hanging(P, spans, supports), astray: hanging(P, astray), random: { sag: +sag.toFixed(6), over: +over.toFixed(3) },
     heights: [[[5, 5.34], [8, 5.34]], [[5, 5.34], [8, 5.5], [11, 5.34]], [[1.5, 5.34]], [[6, 4.5]]].map((h) => ropeHeights(16, HANG, HANG, h.map(([d, w]) => ({ d, w }))).map((v) => +v.toFixed(3))) };
 }
+// masts on ground `d` m over a straight track's rail, the rope tied where the build ties it (tools/tile_features.py CLEAR,
+// RISE): how far each stands out of the ground, plain and with the models, and the models' foot over the ground
+export function sunkMasts() {
+  const track = [{ edge: 0, p: [[0, 0, 200], [40, 0, 200]], m: [0, 40], w: [WIRE, WIRE], under: [] }], M = new THREE.Matrix4();
+  return [0, 1.9, 2.5, 3, 4.3, 6.34, 9].map((d) => {
+    const t = 200 + HANG, z = 200 + d, rec = [[7, z, 1, t >= z + 0.3 ? t : z + 1], [-7, 200, -1, t]].map(([y, gz, side, hz]) => ({ kind: 'catenary_pole', x: 20, y, gz, style: 'span', edge: 0, span: 20, side, lat: 7, hz }));
+    const read = (o, ours, len) => { for (const m of o.meshes) for (let i = 0; m.isInstancedMesh && ours(m) && i < m.count; i++) { m.getMatrixAt(i, M); const e = M.elements; if (Math.abs(e[14] + 7) < 0.01) return [e[13] + e[5] * len[1] - z, e[13] + e[5] * len[0] - z].map((v) => +v.toFixed(2)); } return null; };
+    const a = buildOverhead(track, rec), b = buildOverhead(track, rec, supports);
+    return { d, plain: read(a, (m) => m.geometry.parameters?.height === 7.4, [-3.7, 3.7])[0], models: read(b, (m) => m.name.startsWith('support:mast'), [0, supports.DIM.mastHeight]), sunk: a.sunk };
+  });
+}
 async function tileParts(name) {
   const index = await (await fetch('/data/tiles.json')).json(), f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), rails = f.layer('tracks'), feats = new Features(f.layer('features').header);
   return [pieces(rails.header, new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2), index.layers.tracks.fields, !!index.layers.tracks.roofs), ['catenary_pole', 'wall_rosette', 'catenary_node'].flatMap((k) => [...feats.of(k)])];
