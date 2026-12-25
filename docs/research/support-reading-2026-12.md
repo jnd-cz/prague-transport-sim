@@ -64,7 +64,7 @@ same pictures they have 150 of DPP's 175 poles against 126, 0.22 m off in the mi
 
 ## The network
 
-Read on 24 December 2026: 1,729 of the 3,346 pictures. One reader had all 1,435 with something in doubt (a pole of the rule's, a bent rope, a gate, a long gap) and the calibration's; a second,
+Read on 24 and 25 December 2026: 1,910 of the 3,346 pictures. One reader had all 1,435 with something in doubt (a pole of the rule's, a bent rope, a gate, a long gap), the calibration's and 181 of the others ([below](#the-pictures-not-read)); a second,
 who knew nothing of the first, had a random tenth of all (328) and the pictures of 28 long gaps #1234 named. The build is #1234's of that morning (the `build` hash in the hand-over).
 
 **How far the two agree.** On the tenth's 152 pictures both read: the same word for 798 of 849 built supports (94 %); 346 masts and 18 gates both have, 14 masts one alone, 4 of them `high`; 0.14 m apart in the middle, 0.41 m at 90 %.
@@ -79,7 +79,7 @@ Its word is the readers' at 209 of 233 (90 %), and at 219 (94 %) when only "a ma
 the count here is made anew with each of them mended:
 
 1. **"Absent" and "off" are one answer for the rule's poles: no mast at the mark.** Which of the two a reader said often hung on the picture's edge. The real mast's place is given only where it was read more than 6 m inside a picture, or by two readers.
-2. **No pole of a source goes on a reader's "none".** Each one denied, moved or at odds was looked at on both flights: 95 of them, `looked.json`.
+2. **No pole of a source goes on a reader's "none".** Each one denied, moved or at odds was looked at on both flights: 99 of them, `looked.json`.
 3. **The second reader's places count only where the first reader or the August flight has them too.** Their feet were sometimes put at the wrong end of a leaning mast.
 4. **The vote.** A place within a reading's error is "there" before anything else is counted; "off" goes before "none"; a "none" within 1.5 m of a picture's edge says nothing.
 
@@ -94,25 +94,25 @@ Of the 1,111 on track lines use, 767 rest on one reader's word. A look at 24 of 
 
 ### What the build lacks
 
-953 supports read `high` or `medium` are in no source the build takes: 682 on track lines use, 271 in the yards. **They are tall posts by the track from which a reader saw a wire or an arm go to it, not posts proven to hold it**: where a post stands is much surer than
+983 supports read `high` or `medium` are in no source the build takes: 712 on track lines use, 271 in the yards. **They are tall posts by the track from which a reader saw a wire or an arm go to it, not posts proven to hold it**: where a post stands is much surer than
 what kind it is. Of 43 posts the blind re-read called lamp posts the readers have 10 as masts, and of 19 it called masts they have 6 as mere poles.
 
-| Lacking on track lines use | 682 |
+| Lacking on track lines use | 712 |
 |---|---|
-| on a **lamp post** of the city's archive | **490** |
-| on another pole of the archive | 84 |
+| on a **lamp post** of the city's archive | **510** |
+| on another pole of the archive | 89 |
 | on a signal's post | 7 |
-| on a surveyed point the build leaves out | 6 |
-| in no source | 95 |
+| on a surveyed point the build leaves out | 7 |
+| in no source | 99 |
 
-So street lamps carry the tram's wire along much of the network and the build does not know it. **Not every lamp does**: of 2,362 lamp posts read that no source of supports has, a wire or an arm is seen at 723, 3 in 10. A rule that took every lamp
-beside a track would be wrong more often than right; the reading says which. 459 of the 682 are `high`; the `medium` ones lie in shade and are mostly known by their wire alone.
+So street lamps carry the tram's wire along much of the network and the build does not know it. **Not every lamp does**: of 2,362 lamp posts read by 24 December that no source of supports has, a wire or an arm is seen at 723, 3 in 10. A rule that took every lamp
+beside a track would be wrong more often than right; the reading says which. 484 of the 712 are `high`; the `medium` ones lie in shade and are mostly known by their wire alone.
 
 ### The sources
 
-- **DPP's map holds.** Of its 3,511 poles read 3,181 are there, 278 cannot be told, 23 marks have another kind of post (a traffic signal's mostly, often with a cabinet), 16 marks lie 2 to 6 m off their mast and **13 have bare ground**. The first count called 49 absent. Looked at one by one
+- **DPP's map holds.** Of its 3,953 poles read 3,573 are there, 325 cannot be told, 23 marks have another kind of post (a traffic signal's mostly, often with a cabinet), 19 marks lie 2 to 6 m off their mast and **13 have bare ground**. The first count called 49 absent. Looked at one by one
   they are 21 other posts, 11 bare, 10 with a mast after all, 5 that cannot be told and 2 off. 15 of the 23 with another post have no number in the map.
-- **The poles placed by hand**: of 228 read 220 there, 5 bare, 1 another post, 2 that cannot be told. Four of the first count's nine absent ones are among
+- **The poles placed by hand**: of 242 read 234 there, 5 bare, 1 another post, 2 that cannot be told. Four of the first count's nine absent ones are among
   the eight marks #1234 took out on the maintainer's word the same day, which this reading did not know.
 
 ### The long gaps
@@ -120,10 +120,26 @@ beside a track would be wrong more often than right; the reading says which. 459
 28 gaps of 37 to 86 m between real poles that #1234 named, read by both. A wire hangs between the rows at 11 (lamp masts, a mast with an arm, wires from house to house, a node); lamp posts or poles stand there with no wire seen at 10 more; one, on clear ground, is bare (edge 1652); the other six lie in deep
 shade or under a bridge, where no wire shows over what is lit and more cannot be said.
 
+### Where the rule's poles go
+
+With the rule's poles of the photo's "no mast at the mark" gone and the masts read put in, 227 stretches of track lines use (one of two tracks side by side) have lost a support between the two that remain:
+
+| Between the supports that remain | Stretches |
+|---|---|
+| under 36 m: nothing is needed | 136 |
+| longer, lamp posts read in it from which no wire was seen | 68 |
+| longer, no post in it (one has a node in the air on the photo) | 23 |
+
+At 12 of the 23 masts stand between the tracks at both ends, 44 to 52 m apart (Modřanská), and the photo shows nothing between them. On Palackého most the photo shows air nodes half way between the masts, 36 m apart: short cross wires that hang from wires along the bridge. Over the whole network readers saw 243 such nodes.
+
+**The maintainer's answers (2026-12-25):** the wire may be hung from the archive's lamp posts where a reader saw a wire or an arm on them, tried on places first; the rule's poles with no mast on the photo go, with air nodes where they leave a gap. Asked and still open: whether the 68 stretches hang from the lamp posts in them,
+and whether masts between the tracks stand 47 to 52 m apart with no node.
+
 ### The pictures not read
 
-1,617 pictures hold surveyed or placed poles only. The tenth had 176 of their kind: 402 of 459 of DPP's poles there, 31 not to be told, 21 off, 12 of them on bridges, 5 absent (three of them in one street's deep shade). No reason to read the rest for the poles they hold. They would show more masts the build
-lacks: 14 on those 176, 11 of them on a pole of the archive, so some 130 on the rest.
+1,617 pictures hold surveyed or placed poles only. The tenth had 176 of their kind: 402 of 459 of DPP's poles there, 31 not to be told, 21 off, 12 of them on bridges, 5 absent (three of them in one street's deep shade). They show few masts the build lacks: 14 on those 176.
+On the maintainer's word 181 more were read on 25 December, those already drawn where the build's supports stand over 30 m apart or a lamp post of the archive within 6 m of a track, from April's photo alone: 30 more masts the build lacks, 25 of them on a pole of the archive, and four of DPP's marks off (looked at: three by 1.8 m, one is right).
+1,436 stay unread. 334 of them have both a gap over 30 m and such a lamp post.
 
 ### By line
 
@@ -131,44 +147,44 @@ A pole counts for each line on its track; walls are not judged. "A source's, no 
 
 | Line | Poles | Read | There | Rule's, no mast at the mark | ... a real one's place known | A source's, no mast there | A source's, another post | Cannot tell | Lacking | ... on an archive pole |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 1014 | 463 | 348 | 79 | 7 | 1 | 4 | 31 | 43 | 37 |
-| 2 | 1135 | 579 | 384 | 107 | 19 | 7 | 3 | 78 | 35 | 27 |
-| 3 | 1329 | 614 | 395 | 158 | 19 | 4 | 2 | 55 | 71 | 62 |
-| 4 | 2316 | 1093 | 702 | 211 | 30 | 12 | 6 | 162 | 113 | 99 |
-| 5 | 875 | 555 | 395 | 113 | 18 | 5 | 1 | 41 | 59 | 27 |
-| 6 | 782 | 476 | 285 | 114 | 14 | 3 | 5 | 69 | 37 | 27 |
-| 7 | 921 | 533 | 320 | 124 | 16 | 5 | 1 | 83 | 122 | 91 |
-| 8 | 920 | 437 | 272 | 105 | 14 | 3 | 6 | 51 | 40 | 35 |
-| 9 | 814 | 556 | 278 | 212 | 27 | 4 | 3 | 59 | 213 | 183 |
-| 10 | 855 | 564 | 285 | 208 | 30 | 1 | 4 | 66 | 202 | 170 |
-| 11 | 1653 | 982 | 579 | 251 | 53 | 9 | 3 | 140 | 143 | 135 |
-| 12 | 2028 | 1155 | 727 | 323 | 49 | 10 | 3 | 92 | 262 | 208 |
-| 13 | 1492 | 817 | 476 | 218 | 51 | 9 | 4 | 110 | 138 | 131 |
-| 15 | 1044 | 609 | 395 | 156 | 26 | 5 | 1 | 52 | 71 | 45 |
-| 17 | 2345 | 1230 | 837 | 291 | 48 | 10 | 6 | 86 | 136 | 93 |
-| 18 | 1478 | 750 | 469 | 151 | 23 | 11 | 3 | 116 | 73 | 59 |
-| 19 | 544 | 333 | 208 | 92 | 30 | 1 | 1 | 31 | 56 | 54 |
-| 20 | 1647 | 762 | 511 | 189 | 25 | 10 | 5 | 47 | 79 | 71 |
-| 21 | 2093 | 1196 | 791 | 300 | 67 | 10 | 3 | 92 | 209 | 177 |
-| 22 | 1355 | 800 | 513 | 196 | 28 | 5 | 4 | 82 | 120 | 115 |
-| 23 | 566 | 376 | 220 | 83 | 14 | 6 | 0 | 67 | 25 | 21 |
-| 24 | 1176 | 535 | 361 | 90 | 11 | 2 | 1 | 81 | 42 | 38 |
-| 25 | 1451 | 848 | 568 | 201 | 21 | 2 | 10 | 67 | 113 | 102 |
-| 26 | 1302 | 717 | 485 | 166 | 19 | 8 | 6 | 52 | 110 | 102 |
-| 30 | 646 | 302 | 254 | 31 | 3 | 0 | 2 | 15 | 15 | 14 |
-| 31 | 678 | 336 | 265 | 49 | 3 | 3 | 3 | 16 | 25 | 21 |
-| 37 | 564 | 306 | 224 | 60 | 7 | 0 | 4 | 18 | 26 | 22 |
-| 90 | 594 | 271 | 229 | 25 | 3 | 0 | 1 | 16 | 13 | 12 |
-| 91 | 1638 | 879 | 562 | 212 | 43 | 9 | 7 | 89 | 119 | 108 |
-| 92 | 1488 | 696 | 467 | 164 | 17 | 7 | 3 | 55 | 70 | 62 |
-| 93 | 1070 | 617 | 395 | 137 | 26 | 4 | 4 | 77 | 75 | 58 |
-| 94 | 1331 | 718 | 506 | 139 | 25 | 5 | 4 | 64 | 74 | 42 |
-| 95 | 1154 | 682 | 413 | 180 | 43 | 7 | 2 | 80 | 105 | 97 |
-| 96 | 1242 | 643 | 410 | 135 | 14 | 3 | 6 | 89 | 53 | 47 |
-| 97 | 1787 | 1017 | 652 | 246 | 33 | 5 | 7 | 107 | 144 | 140 |
-| 98 | 1866 | 1220 | 712 | 392 | 79 | 10 | 3 | 103 | 325 | 268 |
-| 99 | 1561 | 1025 | 562 | 350 | 66 | 4 | 4 | 105 | 285 | 256 |
-| no line | 1360 | 1139 | 614 | 439 | 127 | 6 | 1 | 79 | 271 | 89 |
+| 1 | 1014 | 495 | 380 | 79 | 7 | 1 | 4 | 31 | 55 | 49 |
+| 2 | 1135 | 628 | 422 | 107 | 19 | 7 | 3 | 89 | 36 | 27 |
+| 3 | 1329 | 730 | 491 | 158 | 19 | 4 | 2 | 75 | 74 | 64 |
+| 4 | 2316 | 1204 | 780 | 211 | 30 | 12 | 6 | 195 | 115 | 100 |
+| 5 | 875 | 559 | 397 | 113 | 18 | 5 | 1 | 43 | 59 | 27 |
+| 6 | 782 | 478 | 285 | 114 | 14 | 3 | 5 | 71 | 37 | 27 |
+| 7 | 921 | 576 | 354 | 124 | 16 | 5 | 1 | 92 | 124 | 92 |
+| 8 | 920 | 455 | 280 | 105 | 14 | 4 | 6 | 60 | 40 | 35 |
+| 9 | 814 | 695 | 402 | 212 | 27 | 4 | 3 | 74 | 223 | 191 |
+| 10 | 855 | 669 | 383 | 208 | 30 | 1 | 4 | 73 | 212 | 179 |
+| 11 | 1653 | 1061 | 639 | 251 | 53 | 9 | 3 | 159 | 143 | 134 |
+| 12 | 2028 | 1359 | 892 | 323 | 49 | 11 | 3 | 130 | 275 | 218 |
+| 13 | 1492 | 928 | 570 | 218 | 51 | 9 | 4 | 127 | 139 | 131 |
+| 15 | 1044 | 671 | 447 | 156 | 26 | 5 | 1 | 62 | 77 | 49 |
+| 17 | 2345 | 1431 | 1016 | 291 | 48 | 11 | 6 | 107 | 152 | 107 |
+| 18 | 1478 | 845 | 536 | 151 | 23 | 11 | 3 | 144 | 74 | 59 |
+| 19 | 544 | 343 | 217 | 92 | 30 | 1 | 1 | 32 | 56 | 54 |
+| 20 | 1647 | 857 | 588 | 189 | 25 | 10 | 5 | 65 | 87 | 77 |
+| 21 | 2093 | 1321 | 895 | 300 | 67 | 10 | 3 | 113 | 209 | 176 |
+| 22 | 1355 | 902 | 601 | 196 | 28 | 6 | 4 | 95 | 121 | 116 |
+| 23 | 566 | 461 | 289 | 83 | 14 | 7 | 0 | 82 | 26 | 22 |
+| 24 | 1176 | 561 | 376 | 90 | 11 | 2 | 1 | 92 | 42 | 38 |
+| 25 | 1451 | 897 | 615 | 201 | 21 | 2 | 10 | 69 | 124 | 113 |
+| 26 | 1302 | 772 | 540 | 166 | 19 | 8 | 6 | 52 | 110 | 102 |
+| 30 | 646 | 303 | 255 | 31 | 3 | 0 | 2 | 15 | 15 | 14 |
+| 31 | 678 | 392 | 314 | 49 | 3 | 4 | 3 | 22 | 25 | 21 |
+| 37 | 564 | 310 | 227 | 60 | 7 | 1 | 4 | 18 | 26 | 22 |
+| 90 | 594 | 274 | 232 | 25 | 3 | 0 | 1 | 16 | 13 | 12 |
+| 91 | 1638 | 898 | 577 | 212 | 43 | 9 | 7 | 93 | 120 | 108 |
+| 92 | 1488 | 838 | 588 | 164 | 17 | 8 | 3 | 75 | 73 | 64 |
+| 93 | 1070 | 677 | 452 | 137 | 26 | 4 | 4 | 80 | 88 | 70 |
+| 94 | 1331 | 743 | 519 | 139 | 25 | 6 | 4 | 75 | 74 | 42 |
+| 95 | 1154 | 743 | 471 | 180 | 43 | 7 | 2 | 83 | 107 | 98 |
+| 96 | 1242 | 652 | 417 | 135 | 14 | 3 | 6 | 91 | 53 | 47 |
+| 97 | 1787 | 1086 | 710 | 246 | 33 | 5 | 7 | 118 | 144 | 140 |
+| 98 | 1866 | 1394 | 870 | 392 | 79 | 10 | 3 | 119 | 338 | 278 |
+| 99 | 1561 | 1155 | 678 | 350 | 66 | 4 | 4 | 119 | 298 | 266 |
+| no line | 1360 | 1142 | 616 | 439 | 127 | 6 | 1 | 80 | 271 | 89 |
 
 ## The hand-over
 
