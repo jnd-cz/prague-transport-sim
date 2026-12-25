@@ -10,6 +10,8 @@ python -P -E tools/test_city_menu.py
   page loaded (a mark left on the page stays), the tram at the platform, the desk shown; still no line's file.
 - "Back to menu": the menu over the ride with no page loaded, the ride paused and its tram where it stood, the world
   drawn behind at the idle rate (#149: a few draws a second).
+- The words (#1413): the tab's title is the menu's, no line's; one performance test, the line games' second button
+  hidden; the language changed in the menu changes the title and the touch buttons at once.
 - The run picker (#1202, the user, 2026-12-11): by time, on today where a timetable covers it, the run leaving next by
   the device's clock picked by itself and begun at its first stop.
 - A run from the run picker: picked, Start says which; begun at its fourth stop, picked under the list, with no page
@@ -77,6 +79,11 @@ NEXT = """(at) => { const $ = (id) => document.getElementById(id), P = window.ci
     picked, next, dep: k < 0 ? null : P.shown[k].r.dep, what: $('startWhat').textContent, from: $('pickFrom').value,
     calls: $('pickFrom').options.length, shown: !$('pickFromBox').hidden, wait: k < 0 ? null : waitOf(P.shown[k].r.dep), first,
     note: $('pickNote').textContent }; }"""
+# the page's words (#1413): the tab's title and the menu's head, the performance tests offered, the touch buttons' labels
+WORDS = """() => { const $ = (id) => document.getElementById(id);
+  return { title: document.title, head: document.querySelector('[data-i18n="menu.title"]').textContent,
+    tests: ['btnPerfTest', 'btnPerfRef'].filter((id) => !$(id).hidden),
+    touch: ['tb.switch', 'tb.cutout'].map((l) => document.querySelector(`#touch button[data-l="${l}"]`)?.textContent) }; }"""
 # a pad the test sets through window.pad({ buttons: {i: value} }) (tools/test_gamepad.py's)
 PAD = """(() => {
   const state = { buttons: {}, axes: [0, 0, 0, 0] };
@@ -157,6 +164,16 @@ def main():
         d = page.evaluate(DEFAULTS)
         check(d == {"radio": True, "irc": True, "model": "t3h", "vehicle": "t3h", "kind": "rigged", "sounds": "jnd.t2r6004", "pack": "jnd.t2r6004", "credit": True},
               f"the defaults (the user, 2026-12-11): the radio, the detailed animated model, the T2R 6004 sounds, each in the menu and in the ride: {d}")
+        words = {"en": page.evaluate(WORDS)}
+        for lang in ("cs", "en"):
+            page.select_option("#optLang", lang)
+            words["again" if lang == "en" else lang] = page.evaluate(WORDS)
+        en, cs = words["en"], words["cs"]
+        check(all(w["title"] == w["head"] and "22" not in w["title"] for w in words.values()) and cs["title"] != en["title"],
+              f"the tab's title is the menu's in both languages, no line's: {en['title']!r}, {cs['title']!r}")
+        check(en["tests"] == ["btnPerfTest"], f"one performance test in the menu: {en['tests']}")
+        check(all(cs["touch"]) and all(a != b for a, b in zip(cs["touch"], en["touch"])) and words["again"] == en,
+              f"the touch buttons change with the language, with no page loaded: {en['touch']}, {cs['touch']}")
         page.wait_for_function(PICKER)
         page.wait_for_function("() => document.getElementById('pickList').value !== ''")
         n = page.evaluate(NEXT)
