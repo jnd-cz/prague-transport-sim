@@ -203,6 +203,16 @@ def tiles(doc, pics=None):
     return need
 
 
+def of_classes(doc, classes):
+    """The sections of some strata, in the order they follow each other along the streets (their numbers'); `new` where a street begins."""
+    pics, last = [], None
+    for p in doc["pictures"]:
+        if p["class"] in classes:
+            pics.append({**p, "new": last is None or math.dist(p["line"][0], last) > 1.0})
+            last = p["line"][-1]
+    return {**doc, "pictures": pics}
+
+
 def onward(pics, p, far=LONG):
     """The section's street from `far` m before it to `far` m after it, along the sections of `pics` that go on from its ends (straight on where
     none does): (points, how many m of it lie before the section)."""
@@ -265,15 +275,16 @@ def longs(doc, whole, fetch=False, out=OUT, log=print):
     log(f"long views in {out}; tiles fetched {photo.asked}" + (f"; a tile missing at {missing} (--fetch)" if missing else ""))
 
 
-def pictures(doc, only=None, fetch=False, out=OUT, log=print):
-    """NNNN.jpg and NNNN.aug.jpg (and their .lift) of the sections, one frame and one ruler; one drawn already is left."""
+def pictures(doc, only=None, fetch=False, out=OUT, log=print, shade=False):
+    """NNNN.jpg and NNNN.aug.jpg (and their .lift) of the sections, one frame and one ruler; one drawn already is left. shade: August's only
+    where April's has a .lift, a fifth of it dark."""
     import lane_marks
     photos = {name: lane_marks.Photo(flight=f, fetch=fetch, log=log) for name, f in FLIGHTS}
     done, missing = 0, []
     for p in doc["pictures"]:
         for name, photo in photos.items():
             at = os.path.join(out, f"{p['n']:04d}{name}.jpg")
-            if (only and p["n"] not in only) or os.path.exists(at):
+            if (only and p["n"] not in only) or os.path.exists(at) or (shade and name and not os.path.exists(os.path.join(out, f"{p['n']:04d}.lift.jpg"))):
                 continue
             got = sr.draw(photo, p)
             if got is None:
@@ -521,9 +532,12 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=1541)
     ap.add_argument("--keep", action="store_true", help="the sample and every record of it into docs/research/")
     ap.add_argument("--unpack", action="store_true", help="and back into --out")
+    ap.add_argument("--pack", default=KEPT, help="with --keep and --unpack: the file")
     ap.add_argument("--tiles", action="store_true")
     ap.add_argument("--pictures", nargs="?", const="", metavar="N,N-M")
     ap.add_argument("--fetch", action="store_true")
+    ap.add_argument("--classes", nargs="+", choices=list(STRATA), help="every section of these classes, by street, as plan.json (in an --out of its own)")
+    ap.add_argument("--shade", action="store_true", help="with --pictures: April's alone, August's where April is dark, no long views")
     ap.add_argument("--table", nargs="+", metavar="READER")
     ap.add_argument("--judge", metavar="READER")
     ap.add_argument("--root", default=ROOT, help="with --table and --build: the checkout whose data/ is judged")
@@ -536,15 +550,19 @@ def main(argv=None):
     whole, sample = os.path.join(a.out, "all.json"), os.path.join(a.out, "plan.json")
     if a.plan:
         save(whole, plan())
+    if a.classes:
+        doc = of_classes(read_json(os.path.join(OUT, "all.json")), a.classes)
+        save(sample, doc)
+        print(f"{len(doc['pictures'])} sections of {', '.join(a.classes)}, {sum(p['new'] for p in doc['pictures'])} stretches of street")
     if a.draw:
         doc = drawn(read_json(whole), a.draw, a.seed)
         save(sample, doc)
         print(f"{len(doc['pictures'])} of {doc['draw']['of']}: {dict(Counter(p['class'] for p in doc['pictures']))}, "
               f"{sum(p['length'] for p in doc['pictures']) / 1000:.2f} km, {sum(any(p['ends']) for p in doc['pictures'])} at a junction of #1524")
     if a.keep:
-        sr.pack(a.out, KEPT)
+        sr.pack(a.out, a.pack)
     if a.unpack:
-        sr.unpack(a.out, KEPT)
+        sr.unpack(a.out, a.pack)
     if not (a.tiles or a.pictures is not None or a.table or a.ends or a.kerbs or a.build):
         return 0
     doc = read_json(sample)
@@ -557,8 +575,8 @@ def main(argv=None):
             print(f"{f}: {len(need)} tiles, {here} here, {len(need) - here} to fetch")
     if a.pictures is not None:
         os.makedirs(a.out, exist_ok=True)
-        pictures(doc, sr.ranged(a.pictures) if a.pictures else None, a.fetch, a.out)
-        if not a.pictures:
+        pictures(doc, sr.ranged(a.pictures) if a.pictures else None, a.fetch, a.out, shade=a.shade)
+        if not a.pictures and not a.shade:
             longs(doc, read_json(whole), a.fetch, a.out)
     if a.table:
         got = table(doc, {n: sr.reader(n, a.out) for n in a.table}, lr.Network(a.root), sr.reader(a.judge, a.out) if a.judge else None)

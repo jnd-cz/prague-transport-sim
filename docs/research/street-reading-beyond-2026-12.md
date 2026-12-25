@@ -95,6 +95,35 @@ Of the 36 mouths that lie in a picture and that the junction readings hand over,
 Tokens as the readers' runs report them, without what is read again from the cache. #1497's readers took some 3,200 a picture: one flight, the street's pictures in order, 95 to a run. In that form the set would take about 14 million. Whether it is read as
 well then was not tried. The whole set needs 266 tiles of April and 1,708 of August more, about 1.4 GB, and some 3 hours of drawing on one core.
 
+## The cheaper form, and the primary and secondary streets (25 December)
+
+The maintainer's answers of 25 December: try the cheaper form first, and read these streets. In half an hour both were begun. **The cheaper form**: April's picture alone, August's only where a fifth of April is
+dark, no long view, the sections in order along their street.
+
+**The test**: 109 sections, the sample's 38 primary and secondary ones with a neighbour on either side. On the 37 without road works (reader D the cheaper form, A to C the full one):
+
+| | Rows | Right | Lane count | Width or place | Bus lane | Cycle lane | Parking |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| D against A, B and C | 504 | 80 % | 12 % | 4 % | 3 % | 2 % | 3 % |
+| A, B and C against each other, the same sections | 502 | 82 % | 10 % | 7 % | 1 % | 1 % | 3 % |
+
+So it reads about as well. The judge agrees with D at 77 % of 92 rows and with A to C at 89 %, but it had seen the answers of A to C and not D's.
+
+**What was read**: 1,432 of the 1,650 sections, 65.3 km: 593 primary, 839 secondary, once each. 687 clear, 738 partly, 7 not readable, 45 with road works. The other 218 (9586 to 10356) are drawn and not read.
+
+| Today's build against these readings, without the road works | Rows | Right | Width or place | Lane count | Cycle lane | Parking | Bus lane | Lanes on a kerb, an island or parked cars |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| primary | 1,380 | 17 % | 50 % | 26 % | 12 % | 11 % | 4 % | 9.0 % |
+| secondary | 1,973 | 19 % | 46 % | 21 % | 30 % | 19 % | 6 % | 7.5 % |
+| both | 3,353 | 18 % | 48 % | 23 % | 23 % | 16 % | 5 % | 8.2 % |
+
+- **The way**: where the build has one way alone, by OSM (282 sections), the reading has another at 46. OSM's stands there, and each is worth a look.
+- **Read once, and in haste.** The batches after the test had a time limit, 4 to 10 minutes. Readers of three of the later ones (m41, m45, m47) say they left out the second look at each picture, so small marks and shaded kerbs may be missing there. No second
+  reader has checked the 1,323 sections beyond the test: a random tenth should be read again before a build takes them.
+- **Cost**: 7.8 million tokens, 5,400 a section (6,300 in the test) for the full form's 9,000, and 12 seconds.
+
+The records: `street_corridors.py --unpack --pack docs/research/street-reading-main-2026-12.json.gz --out FOLDER`.
+
 ## Doing it again
 
 ```bash

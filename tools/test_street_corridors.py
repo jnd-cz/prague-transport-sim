@@ -50,6 +50,14 @@ class Sample(unittest.TestCase):
         self.assertNotEqual(sc.drawn(self.doc(), 40, 7), sc.drawn(self.doc(), 40, 8))
 
 
+class Streets(unittest.TestCase):
+    def test_a_class_s_sections_by_street(self):
+        pics = [{"n": 1, "class": "primary", "line": [[0, 0], [50, 0]]}, {"n": 2, "class": "primary", "line": [[50, 0], [90, 0]]},
+                {"n": 3, "class": "tertiary", "line": [[90, 0], [120, 0]]}, {"n": 4, "class": "secondary", "line": [[300, 0], [340, 0]]}]
+        got = sc.of_classes({"flight": "leafoff", "pictures": pics}, ("primary", "secondary"))["pictures"]
+        self.assertEqual([(p["n"], p["new"]) for p in got], [(1, True), (2, False), (4, True)])
+
+
 class Lines(unittest.TestCase):
     def test_the_long_view_goes_on_along_the_next_section(self):
         a = {"n": 1, "line": [[0, 0], [25, 0], [50, 0]]}
