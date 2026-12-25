@@ -107,6 +107,7 @@ import { RunEnd } from './runEnd.js';
 import { playerMessage } from './deployState.js';
 import { Autopilot } from './autopilot.js';
 import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
+import { railFor } from './rail.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, goesOn, mmss, FAST, BUDGET } from './skipWait.js';
 import { fmtTime } from './game.js';
@@ -678,6 +679,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   page.pilot = null;
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
   const sky0 = q.get('weather') || $('optWeather').value, look = WEATHER_LOOK[sky0] ? sky0 : 'dry';
+  // what lies on the rail (src/rail.js, #1557): the address's `rail`, else the menu's; an address that names its weather
+  // means the rail by it too, whatever the menu keeps (a link, a seeded check)
+  const rail = railFor(q.get('rail') || (q.get('weather') ? 'auto' : $('optRail').value), look);
   // A seeded check and its replay use the same fixed autumn day as the line game's checks (tools/bench/u3.js):
   // the heater draws current at contacts, so today's forecast could change a drive.
   const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
@@ -685,7 +689,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (a run's passengers, #1203: the T3's saloon they use, src/main.js SALOON; loaded once)
   const saloon = run ? (S.saloon ??= await (await load.get('assets/passengers/t3-saloon.json')).json()) : null;
   const game = new RideGame({ ride, lists, tram, audio, lamps, tracks, guide, run, clock: time, junctions, saloon, seed: runSeed(),
-    opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked, weather: look, toutAt } });
+    opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked, rail, toutAt } });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
   else if (run && game.onRun) { // (a run begun: the shift's start, as src/main.js says it; from the depot's yard, #1247, #1309)
     const st = game.stops[game.nextStop], out = ride.line?.rec.pullOut;
@@ -986,7 +990,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       run: run ? { trip: tripId, date: dayCtx?.day.date ?? null, number: run.run ? `${run.run.group}/${run.run.number}` : null, why: run.why,
         now: tr ? { id: tr.id, line: tr.line, k: L.rec.trips.indexOf(tr) + 1, of: L.rec.trips.length } : null } : null,
       from: platform?.id ?? null, to: toName || null, nextStop: game.stops[game.nextStop]?.name ?? null, clock: clockOf(game.clock),
-      score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: page.pilot ? 'autopilot' : 'driving',
+      weather: look, rail: String(game.rail), score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: page.pilot ? 'autopilot' : 'driving',
       tram: { s: r(ride.s, 10), kmh: r(tram.v * 3.6, 10), notch: tram.notch, a: r(tram.a, 100), edge: ride.place.edge, off: r(ride.place.off ?? 0, 10),
         dir: p?.dir ?? null, x: r(x, 10), y: r(y, 10), z: r(z, 100) },
     };
@@ -1067,7 +1071,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const [x0, y0] = ride.at(ride.s);
   // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
   // counted with their ways, step 4)
-  S.perfLog.reset({ line: 'city', weather: look, model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
+  S.perfLog.reset({ line: 'city', weather: look, rail: String(game.rail), model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
     trams: !!trams, traffic: traffic ? level : 'off', controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)

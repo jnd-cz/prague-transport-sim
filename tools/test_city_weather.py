@@ -8,7 +8,11 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   tiles' objects told; the frame's parts name the weather;
 - grip (#1310): brake from 45 km/h in the dry and in rain; a leaf patch stays when the route is made again;
   ice at the placement's pedestrian crossings; the winter heating, the forecast, penalties with passengers aboard;
-- the menu: Obstacles hidden, Temperature, Weather, Set and Autopilot shown;
+- the rail apart from the look (#1557, src/rail.js): a dry rail under snow, leaves on it in dry weather, by the address and by the menu; a
+  run whose rail turns wet and then icy on its way writes both changes down with the clock, the same run asked for that
+  record goes the same way to the last figure, one kept and continued has the record still, and another rail picked in
+  the menu meanwhile is one more change;
+- the menu: Obstacles hidden, Temperature, Weather, the rail, Set and Autopilot shown;
 - Set: a free ride begun with the menu's two cars has two; with "auto", one;
 - Autopilot from the start: a run begun with it checked is driven by the autopilot.
 --shots DIR: a picture of each weather there.
@@ -50,7 +54,45 @@ BRAKE = """() => {
   T.eq.setLever(-5);
   for (let i = 0; i < 600 && T.v > 0.05; i++) G.update(0.05);
   G.paused = true;
-  return { distance: T.s - s, stopped: !G.derailed && Math.abs(T.v) <= 0.05, weather: G.weather, mu: G.muBase };
+  return { distance: T.s - s, stopped: !G.derailed && Math.abs(T.v) <= 0.05, rail: G.rail.now, mu: G.muBase };
+}"""
+
+# src/rail.js by itself: what a run is asked for, the record's text read again, a run continued
+RAIL = """async () => {
+  const { RAILS, RAIL_OF, RailRecord, railFor } = await import('/src/rail.js'), { ADHESION } = await import('/src/tram.js');
+  const { WEATHER_LOOK } = await import('/src/weather.js');
+  const r = new RailRecord('dry'), out = {};
+  out.same = r.change('dry', 5); out.unknown = r.change('mud', 5);
+  r.change('wet', 100.0199); r.change('snow', 200);
+  out.text = String(r);
+  const q = new RailRecord(out.text);
+  out.first = q.now; out.before = q.tick(100); out.at = q.tick(100.02); out.then = q.now; q.tick(1e6); out.again = String(q);
+  const kept = new RailRecord('dry'); kept.resume('dry,100:wet', 'dry', 150); out.kept = String(kept);
+  const picked = new RailRecord('snow'); picked.resume('dry,100:wet', 'dry', 150); out.picked = String(picked);
+  const ahead = new RailRecord('dry,100:wet,300:dry'); ahead.resume('dry,100:wet', 'dry,100:wet,300:dry', 150); ahead.tick(300); out.ahead = String(ahead);
+  out.asked = [railFor('auto', 'rain'), railFor(null, 'snow'), railFor('dry', 'snow'), railFor('dry,9:wet', 'snow'), railFor('mud', 'leaves'), String(new RailRecord('dry,x:wet,:wet,7:mud'))];
+  out.keys = [RAILS.join(), Object.keys(ADHESION).join(), Object.values(RAIL_OF).join(), Object.keys(RAIL_OF).join(), Object.keys(WEATHER_LOOK).join()];
+  return out;
+}"""
+RAIL_WANT = {"same": False, "unknown": False, "text": "dry,100.01:wet,200:snow", "first": "dry", "before": False, "at": True,
+             "then": "wet", "again": "dry,100.01:wet,200:snow", "kept": "dry,100:wet", "picked": "dry,100:wet,150:snow",
+             "ahead": "dry,100:wet,300:dry", "asked": ["wet", "snow", "dry", "dry,9:wet", "leaves", "dry"],
+             "keys": ["dry,wet,leaves,snow"] * 3 + ["dry,rain,leaves,snow"] * 2}
+
+# a run driven by the autopilot for `n` steps, its rail changed on the way at the steps given: where it is, exactly
+DRIVE = """async ([n, changes]) => {
+  const A = window.ride, G = A.game;
+  A.paused = true;
+  if (!A.pilot) { const { Autopilot } = await import('/src/autopilot.js'); A.pilot = new Autopilot(); }
+  G.paused = false;
+  const mu = [];
+  for (let i = 0; i < n; i++) {
+    for (const [at, rail] of changes) if (at === i) G.setRail(rail);
+    A.step(1 / 30);
+    if (i % 600 === 0) mu.push(G.muBase);
+  }
+  G.paused = true;
+  return { clock: G.clock, s: A.ride.s, v: A.tram.v, sand: A.tram.sand, score: G.score, mu, rail: String(G.rail) };
 }"""
 
 LEAVES = """() => {
@@ -126,6 +168,9 @@ def main():
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"{base}&from={FROM}&time=12:00&trams=0", timeout=300000)
             page.wait_for_function(READY, timeout=300000)
+            got = page.evaluate(RAIL)
+            if got != RAIL_WANT:
+                fails.append(f"src/rail.js: {({k: v for k, v in got.items() if v != RAIL_WANT.get(k)})}")
             brake = {}
             page.evaluate("() => { document.getElementById('optTemp').value = 'winter'; }")
             for w, (sky, near, far) in SKY.items():
@@ -161,13 +206,22 @@ def main():
                                                and now["tcab"] > was["tcab"] + 1 and now["tin"] > was["tin"]):
                         fails.append(f"ice or winter heating: {cold}")
             print(f"braking: {brake}", flush=True)
-            if (not all(m["weather"] == w and m["stopped"] for w, m in brake.items())
+            if (not all(m["rail"] == {"dry": "dry", "rain": "wet"}[w] and m["stopped"] for w, m in brake.items())
                     or brake["rain"]["distance"] <= brake["dry"]["distance"] + 1):
                 fails.append(f"rain should lengthen the stop: {brake}")
+            # the rail picked apart from the weather drawn: by the address, by the menu, and the address's weather over the menu's rail
+            for address, menu, drawn, rail in (("&weather=snow&rail=dry", "auto", "snow", "dry"), ("&weather=dry&rail=leaves", "snow", "dry", "leaves"),
+                                               ("", "wet", "dry", "wet"), ("&weather=snow", "wet", "snow", "snow")):
+                page.evaluate("(v) => { document.getElementById('optRail').value = v; }", menu)
+                began(page, f"?line=city&from={FROM}&time=12:00&trams=0{address}")
+                st = page.evaluate("() => ({ drawn: window.weather.now, rail: String(window.ride.game.rail), mu: window.ride.game.muBase })")
+                if st["drawn"] != drawn or st["rail"] != rail or st["mu"] != {"dry": 0.30, "wet": 0.17, "leaves": 0.15, "snow": 0.12}[rail]:
+                    fails.append(f"{address or 'the menu'} with the rail {menu}: {st} (want {drawn} drawn, {rail} on the rail)")
+            page.evaluate("() => { document.getElementById('optRail').value = 'auto'; }")
             print("the menu", flush=True)
             # the menu: what is hidden, what is shown
-            rows = page.evaluate("() => Object.fromEntries(['optObst', 'optTemp', 'optWeather', 'optCars', 'optAuto'].map((id) => [id, !document.getElementById(id).closest('label').hidden]))")
-            if rows != {"optObst": False, "optTemp": True, "optWeather": True, "optCars": True, "optAuto": True}:
+            rows = page.evaluate("() => Object.fromEntries(['optObst', 'optTemp', 'optWeather', 'optRail', 'optCars', 'optAuto'].map((id) => [id, !document.getElementById(id).closest('label').hidden]))")
+            if rows != {"optObst": False, "optTemp": True, "optWeather": True, "optRail": True, "optCars": True, "optAuto": True}:
                 fails.append(f"the menu's rows shown: {rows}")
             # Set: two cars from the menu, then auto
             page.evaluate("() => { window.runSeed = 1; }")
@@ -204,6 +258,36 @@ def main():
                     fails.append("a run begun with Autopilot from the start is not driven by the autopilot")
                 if not page.evaluate("() => window.ride.game.muBase === 0.17 && window.ride.game.climate.tout === 19"):
                     fails.append("a run with the menu's rain and the forecast")
+                # the run's record of its rail: changed on the way, asked for again, kept and continued
+                page.evaluate("() => { document.getElementById('optWeather').value = 'dry'; window.runSeed = 1; }")
+                run = f"?line=city&trip={trip['trip']}&day={trip['date']}&trams=0&traffic=off&weather=dry"
+                began(page, run)
+                way = page.evaluate(DRIVE, [5400, [[1500, "wet"], [3600, "snow"]]])
+                began(page, f"{run}&rail={way['rail']}")
+                again = page.evaluate(DRIVE, [5400, []])
+                began(page, run)
+                dry = page.evaluate(DRIVE, [5400, []])
+                print(f"a run with its rail changed: {way}; asked for that record: {again}; dry: {dry}", flush=True)
+                if again != way or way["rail"].count(":") != 2 or way["mu"][0] != 0.30 or way["mu"][-1] != 0.12 or dry["s"] == way["s"]:
+                    fails.append(f"the run's rail by its record: {way} against {again} (dry {dry})")
+                began(page, f"{run}&rail={way['rail']}")
+                page.evaluate(DRIVE, [5400, []])
+                kept = page.evaluate("""async (pick) => {
+                  const rec = JSON.parse(JSON.stringify(window.cityPage.ride.record())), out = [rec.game.rail];
+                  rec.game.railAsked = 'dry'; // (as a run asked for a dry rail, whose changes came on its way)
+                  for (const v of pick) {
+                    document.getElementById('optRail').value = v;
+                    const R = await window.cityPage.begin(rec.url, { resume: { ...rec, same: true } });
+                    out.push(String(R.game.rail));
+                  }
+                  document.getElementById('optRail').value = 'auto';
+                  return [...out, Math.floor(rec.clock * 100) / 100];
+                }""", ["auto", "leaves"])
+                clock = kept.pop()
+                if kept != [way["rail"], way["rail"], f"{way['rail']},{clock:.10g}:leaves"]:
+                    fails.append(f"a run continued: its rail {kept} (kept {way['rail']} at {clock})")
+                page.evaluate("() => { delete window.runSeed; }")
+                began(page, run)
                 pen = page.evaluate(PENALTY)
                 print(f"climate penalties: {pen}", flush=True)
                 if pen["empty"] or pen["normal"] or not (pen["cold"] > 0 and pen["hot"] > 0):
@@ -214,7 +298,7 @@ def main():
     if fails:
         sys.exit("; ".join(fails))
     print("city weather: each weather drawn as the line game's (sky, fog, far plane, rain, snow, materials, the tiles' "
-          "objects); grip, heating, climate penalties and menu options: pass")
+          "objects); grip, the rail apart from the look and its record, heating, climate penalties and menu options: pass")
 
 
 if __name__ == "__main__":

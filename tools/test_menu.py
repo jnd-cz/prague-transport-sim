@@ -27,7 +27,7 @@ SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 720), False)}
 TABS = ["drive", "gameplay", "graphics", "audio", "vehicles", "controls", "data", "about"]
 # where the old card's controls went (the issue's table), and the buttons
 WHERE = {"drive": ["selLine", "selStop", "selTrip"],
-         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optTraffic", "optWeather", "optTemp"],
+         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optTraffic", "optWeather", "optRail", "optTemp"],
          "graphics": ["optScale", "optAA", "optPerf", "btnPerfTest", "btnPerfRef"],
          "audio": ["optVolume", "optMute", "optAnnouncementVoice", "optAnnouncementDistance", "optAnnouncementVolume"],
          "vehicles": ["optModel", "optFleet", "optLivery", "optSounds", "optCars", "optWiring", "pkgBody"],
@@ -304,7 +304,7 @@ class Menu(unittest.TestCase):
         page.wait_for_selector("#btnSettings:visible", timeout=5000)
         page.click("#btnSettings")
         r = page.evaluate("""() => ({ midshift: document.getElementById('menu').classList.contains('midshift'), tab: menu.tab,
-            weather: document.getElementById('optWeather').disabled, line: document.getElementById('selLine').disabled,
+            weather: document.getElementById('optWeather').disabled && document.getElementById('optRail').disabled, line: document.getElementById('selLine').disabled,
             scale: document.getElementById('optScale').disabled, start: getComputedStyle(document.getElementById('btnStart')).display,
             back: getComputedStyle(document.getElementById('btnBack')).display === 'none' ? 'hidden' : 'shown' })""")
         self.assertEqual(r, {"midshift": True, "tab": "graphics", "weather": True, "line": True, "scale": False, "start": "none", "back": "shown"})

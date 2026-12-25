@@ -31,7 +31,7 @@ RUN = """async ([seed, most, at]) => {
     (e) => ({ ok: false, why: String(e?.message || e) }));
   const r = await Promise.race([done, new Promise((ok) => setTimeout(() => ok({ ok: false, why: 'timeout' }), most * 1000))]);
   return { ...r, ms: Math.round(performance.now() - t0), shown: document.getElementById('menu').classList.contains('hidden'),
-    weather: window.game?.opts?.weather ?? null };
+    rail: String(window.game?.rail) };
 }"""
 
 # a material disposed while the programs are awaited (its renderer properties empty: no program), for three's
@@ -109,8 +109,8 @@ def main():
                 print(f"line {args.line} rain seed {seed}: {r}, page errors {errors[:2]}", flush=True)
                 if not r["ok"] or not r["shown"]:
                     fails.append(f"seed {seed}: the drive did not reach {AT} m ({r.get('why')}, shown {r['shown']}, {r['ms']} ms)")
-                elif r["weather"] != "rain":
-                    fails.append(f"seed {seed}: the shift's weather {r['weather']}")
+                elif r["rail"] != "wet":
+                    fails.append(f"seed {seed}: the shift's rail {r['rail']}")
                 if errors:
                     fails.append(f"seed {seed}: page errors {errors[:3]}")
                 page.close()

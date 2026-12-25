@@ -27,6 +27,7 @@ const STOP_AHEAD = 6;          // without a stop sign in the data: the front sto
 const PHASE_HOLD = 10;        // s: the most a junction holds its phase for each tram committed to it (_runController)
 
 import { rng } from './random.js';
+import { RailRecord } from './rail.js';
 import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf } from './carTypes.js';
@@ -96,7 +97,7 @@ export class Game {
     this.holdTimer = 0;
 
     this.profile = route.ground.profile;
-    this.weather = opts.weather || 'dry';
+    this.rail = new RailRecord(opts.rail); // (what lies on the rail, with its changes: the run's record, #1557)
     this.flatFlag = false;
     this.rollFlag = false;
 
@@ -888,16 +889,17 @@ export class Game {
     });
   }
 
-  // Wheel/rail adhesion along the line. Rain lowers it everywhere; in autumn, crushed wet
-  // leaves form short, very slippery patches (drawn as a dark leaf mash on and between the rails);
-  // in snow, feet (and cars) pack snow and ice into the rails where they cross the track (the
+  // Wheel/rail adhesion along the line by what lies on the rail (src/rail.js), whatever the weather drawn.
+  // Rain lowers it everywhere; in autumn, crushed wet leaves form short, very slippery patches (drawn as a
+  // dark leaf mash on and between the rails); in snow, feet (and cars) pack snow and ice into the rails where they cross the track (the
   // pedestrian crossings, ±4 m: ~5 % of line 17; road junctions would be the next to add).
   _initAdhesion(rand = this.rand) {
-    this.muBase = ADHESION[this.weather] ?? ADHESION.dry;
+    const rail = this.rail.now;
+    this.muBase = ADHESION[rail] ?? ADHESION.dry;
     this.patches = [];
-    this.icy = this.weather === 'snow' ? this.data.crossings.map((s) => [s - 4, s + 4]) : [];
+    this.icy = rail === 'snow' ? this.data.crossings.map((s) => [s - 4, s + 4]) : [];
     this.leafSmears = []; // { s, lat, turn, size }: the mash's smears, drawn by src/gameView.js
-    if (this.weather !== 'leaves') return;
+    if (rail !== 'leaves') return;
     for (let s = 150 + rand() * 200; s < this.route.length - 50; s += 180 + rand() * 420) {
       const len = 15 + rand() * 45;
       this.patches.push([s, s + len]);
@@ -910,9 +912,17 @@ export class Game {
     }
   }
 
+  // The rail another from here on (#1557), written into the run's record with the clock. The leaves' patches lie by the
+  // run's seed, in a stream of their own: the rules' draws stay as they were. (The line game's mash on the rails, drawn
+  // with the shift, src/gameView.js, does not follow.)
+  setRail(rail) {
+    if (this.rail.change(rail, this.clock)) this._layRail();
+  }
+  _layRail() { this._initAdhesion(rng((this.seed ?? this.opts.seed ?? 12345) ^ 0x1310)); }
+
   muAt(s) {
     let mu = this.muBase;
-    if (this.weather === 'rain') mu += 0.02 * Math.sin(s / 37);
+    if (this.rail.now === 'wet') mu += 0.02 * Math.sin(s / 37);
     for (const [a, b] of this.patches) if (s > a && s < b) return 0.06;
     for (const [a, b] of this.icy) if (s > a && s < b) return 0.08;
     return mu;
@@ -1222,6 +1232,7 @@ export class Game {
     if (this.paused || this.finished) return;
     const tram = this.tram;
     const prevS = tram.s;
+    if (this.rail.tick(this.clock)) this._layRail(); // (a record's change of the rail, come due)
     this.clock += dt;
 
     // dead-man pedal
@@ -1261,7 +1272,7 @@ export class Game {
       grade: this.profile.grade(mid),
       radius: this.route.radiusAt(tram.s - 4),
       mu: (s) => this.muAt(s), // (each axle its own rail, #265)
-      weather: this.weather,
+      rail: this.rail.now,
       sandKey: !!input.sand,
       doorsOpen: this.doorState !== 'closed', // (the door relay keeps the line contactor out; no brake from it)
     });
