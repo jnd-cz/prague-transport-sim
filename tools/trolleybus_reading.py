@@ -151,6 +151,36 @@ def dpp_poles(root=ROOT):
     return out
 
 
+def surveyed(root=ROOT):
+    """The tram's supports of every source and the archive's other poles (`support_reading.Known`)."""
+    return SR.Known(root)
+
+
+def against_osm(plan, out=OUT, log=print):
+    """The wire as read and as local OSM has it, a place each 5 m of the pictures' middles: {line: {(read, OSM): m}}."""
+    wire, read, n = osm_wire().buffer(WIRE), SR.everyone(out), defaultdict(Counter)
+    shapely.prepare(wire)
+    first = {}
+    for name in sorted(read, reverse=True):
+        first.update(read[name])
+    seen = []
+    for p in plan["pictures"]:
+        r = first.get(p["n"])
+        if p["set"] != "wire" or r is None:
+            continue
+        v = view_of(p)
+        for u in np.arange(4.5, WIDE - 2, 5.0):
+            x, y = v.place(u, 0.0)
+            what = next((q[2] for q in r["wire"] if q[0] <= u <= q[1]), "?") if r["q"] != "unreadable" else "?"
+            n[p["lines"][0]]["?" if what == "?" else "none" if what == "none" else "wire", "OSM wire" if shapely.contains_xy(wire, x, y) else "OSM none"] += 5
+            if (what == "none") == bool(shapely.contains_xy(wire, x, y)) and what != "?":
+                seen.append(p["n"])
+    for k in sorted(n, key=int):
+        log(f"{k}: " + ", ".join(f"{a} / {b} {m} m" for (a, b), m in sorted(n[k].items())))
+    log(f"pictures where the two differ, by how many places: {dict(Counter(seen).most_common())}")
+    return n
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the pictures' plan
 
@@ -818,6 +848,7 @@ def judge(plan, out=OUT, only=None, names=None, log=print):
                 for i, j, m in hit:
                     c = shapely.get_coordinates(near[j].minimum_rotated_rectangle)
                     off["a shelter's length against OSM's"].append(abs(max(math.dist(c[0], c[1]), math.dist(c[1], c[2])) - (r["shelters"][i][2] - r["shelters"][i][0])))
+    against_osm(plan, out, log)
     tally({k if isinstance(k, str) else ": ".join(k): v for k, v in sorted(n.items(), key=str)}, log)
     tally({f"{k}, m off (median, 90 %)": SR.shares(v) for k, v in off.items() if v}, log)
     return n, off
@@ -837,9 +868,10 @@ def box(v, s):
 
 
 def by_place(plan, out=OUT, log=print):
-    """Every reading in the city's frame. A picture's first reader is the first letter's; a support has who else has it."""
+    """Every reading in the city's frame. A picture's first reader is the first letter's; a support has who else has it, and the ids of the points it stands
+    on: `dpp` a trolleybus pole of DPP's, `tram` a support of the tram's sources, `archive` another pole or lamp post of the city's archive."""
     readers, doc = SR.everyone(out), {"supports": [], "wire": [], "ends": [], "loose": [], "nodes": [], "strips": [], "stops": [], "loops": []}
-    poles, rows, n = dpp_poles(), [], Counter()
+    poles, rows, n, known = dpp_poles(), [], Counter(), surveyed()
     instead = {p["again"] for p in plan["pictures"] if "again" in p and any(p["n"] in r for r in readers.values())}
     for p in plan["pictures"]:
         records = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
@@ -888,6 +920,10 @@ def by_place(plan, out=OUT, log=print):
         near = [(math.dist(q["at"], b[:2]), b[2]) for b in poles if math.dist(q["at"], b[:2]) <= AT_POLE]
         if near:
             q["dpp"] = min(near)[1]
+        for which, name in (("sup", "tram"), ("other", "archive")):
+            on = [m for m in known.near(which, *q["at"], AT_POLE) if m[1][3] != "wall"]
+            if on:
+                q[name] = on[0][1][2]
     doc["supports"] = sorted(kept, key=lambda q: (q["pictures"][0], q["at"]))
     log(json.dumps({" ".join(k): v for k, v in sorted(n.items())}))
     log(f"{len(rows)} supports read, {len(kept)} by place")

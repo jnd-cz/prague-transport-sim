@@ -139,14 +139,18 @@ class Readers(unittest.TestCase):
             SR.save(os.path.join(out, "read", "A-H01.json"), {"reader": "A", "batch": "H01", "pictures": [stop()]})
             SR.save(os.path.join(out, "read", "A-L01.json"), {"reader": "A", "batch": "L01", "pictures": [loop()]})
             SR.save(os.path.join(out, "read", "A-N01.json"), {"reader": "A", "batch": "N01", "pictures": [strip(masts=[[62.5, -5, "high"]])]})
-            keep, T.dpp_poles = T.dpp_poles, lambda *_: [(125.5, 192.0, "712")]
+            class Known:
+                def near(self, which, x, y, reach):
+                    return [(0.2, (x, y, "ti:1", "dpp"))] if which == "sup" else []
+            keep, T.dpp_poles, T.surveyed = (T.dpp_poles, T.surveyed), lambda *_: [(125.5, 192.0, "712")], lambda *_: Known()
             try:
                 doc = T.gather(plan(), out, raw, log=lambda *_: None)
             finally:
-                T.dpp_poles = keep
+                T.dpp_poles, T.surveyed = keep
             self.assertEqual(len(doc["supports"]), 1)
             s = doc["supports"][0]
             self.assertEqual((sorted(s["pictures"]), s["dpp"], s["read"]), ([1, 2], "712", [2, 2]))
+            self.assertEqual((s["tram"], "archive" in s), ("ti:1", False))
             self.assertLess(math.dist(s["at"], (125, 192)), 0.6)
             # (the stop's street runs north: what lies below its middle lies east)
             self.assertGreater(doc["stops"][0]["sign"][0], 0)
