@@ -12,7 +12,8 @@ stops, the loops and terminals, and the set of the routes' junctions no other re
     python -P -E tools/trolleybus_reading.py --agree A B [--only 1-20]    # two readers' records of the same pictures, by field
     python -P -E tools/trolleybus_reading.py --judge                      # the readings against what is known without them
     python -P -E tools/trolleybus_reading.py --gather                     # by place, and every reader's file: raw/trolleybus-reading/
-    python -P -E tools/trolleybus_reading.py --unpack FILE                # a pack's files back into --out
+    python -P -E tools/trolleybus_reading.py --unpack FILE [--blind]      # a pack's files back into --out (--blind: nothing a reader wrote)
+    python -P -E tools/trolleybus_reading.py --sample SEED                # what an independent check reads again
 
 What a reader is told: docs/research/trolleybus-reading.md. What was found: docs/research/trolleybus-reading-2026-12.md.
 
@@ -938,19 +939,44 @@ def gather(plan, out=OUT, raw=RAW, log=print):
     doc = {"format": 1, "flights": SR.FLOWN_BY["leafoff"].isoformat() + ", " + SR.FLOWN_BY["summer"].isoformat(), **by_place(plan, out, log)}
     a = SR.squeezed(os.path.join(raw, "readings.json.gz"), doc)
     pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}, "readings": doc}
-    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
-                       + glob.glob(os.path.join(out, "junctions", "[0-9]*.json")) + glob.glob(os.path.join(out, "junctions", "plan.json"))):
+    # (calibration/: the first round's stops and loops, read by other frames and words than the ones that count)
+    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "read", "*.json")) + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
+                       + glob.glob(os.path.join(out, "junctions", "[0-9]*.json")) + glob.glob(os.path.join(out, "junctions", "plan.json")) + glob.glob(os.path.join(out, "junctions", "draws.json"))):
         pack["read"][os.path.relpath(path, out).replace(os.sep, "/")] = SR.load(path)
-    path = os.path.join(raw, "junctions.json.gz")
-    if os.path.exists(path):
-        pack["junctions"] = SR.load(path)
+    if glob.glob(os.path.join(out, "junctions", "read", "*.json")):      # (tools/junction_reading.py's own form, first reader before second)
+        import junction_reading as jr
+        pack["junctions"] = jr.gather(["S", "T"], os.path.join(out, "junctions"), os.path.join(raw, "junctions.json.gz"), log, tracks=jr.network())
     b = SR.squeezed(os.path.join(raw, "readers.json.gz"), pack)
     log(f"raw/trolleybus-reading: readings.json.gz {a / 1000:.0f} kB, readers.json.gz {b / 1000:.0f} kB")
     return doc
 
 
-def unpack(path, out=OUT, log=print):
+BLIND = {"wire": 4, "strip": 4, "stop": 15, "loop": 4}   # pictures of a check's sample: of the wire so many a line
+BLIND_JUNCTIONS = 8
+
+
+def sample(plan, held, junctions, seed):
+    """What an independent reader reads again before any use: {set: [numbers]}, by a seed of the check's own. `held`: the draws of the calibration
+    and the second reader, left out; so are the pictures added later and the control strips. The wire's are drawn line by line."""
+    rnd, out = random.Random(seed), {}
+    for which, k in BLIND.items():
+        # (nearly every loop was in the calibration, and all were read again after it by other words: only the second reader's are left out)
+        done = {n for name, v in held[which].items() for n in v if which != "loop" or name == "second"}
+        left = [p for p in plan["pictures"] if p["set"] == which and p["n"] not in done and not p.get("added")]
+        if which == "wire":
+            out[which] = sorted(n for line in sorted({p["lines"][0] for p in left}, key=int) for n in rnd.sample([p["n"] for p in left if p["lines"][0] == line], k))
+        else:
+            out[which] = sorted(rnd.sample([p["n"] for p in left], min(k, len(left))))
+    if junctions:
+        out["junctions"] = sorted(rnd.sample(junctions, min(BLIND_JUNCTIONS, len(junctions))))
+    return out
+
+
+def unpack(path, out=OUT, log=print, blind=False):
+    """A pack's files back into `out`. blind: without anything a reader wrote, for a check that must not see it."""
     doc = SR.load(path)
+    if blind:
+        doc = {**doc, "read": {k: v for k, v in doc["read"].items() if "/read/" not in "/" + k}}
     for name, got in {**doc["read"], **doc["files"]}.items():
         to = os.path.normpath(os.path.join(out, name))
         if not to.startswith(os.path.normpath(out) + os.sep):
@@ -969,12 +995,14 @@ def main(argv=None):
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--unpack", metavar="FILE")
+    ap.add_argument("--blind", action="store_true", help="--unpack: the plan and the draws alone, nothing a reader wrote")
+    ap.add_argument("--sample", type=int, metavar="SEED", help="the pictures and junctions an independent check reads again")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
     path, only = os.path.join(a.out, "plan.json"), SR.ranged(a.only) if a.only else None
     if a.unpack:
-        unpack(a.unpack, a.out)
+        unpack(a.unpack, a.out, blind=a.blind)
     if a.plan:
         SR.save(path, planned(ROOT, a.out))
     if a.junctions:
@@ -998,6 +1026,12 @@ def main(argv=None):
         judge(plan, a.out, only, a.readers)
     if a.gather:
         gather(plan, a.out)
+    if a.sample is not None:
+        path = os.path.join(a.out, "junctions", "plan.json")
+        second = SR.load(os.path.join(a.out, "junctions", "draws.json")) if os.path.exists(os.path.join(a.out, "junctions", "draws.json")) else {}
+        done = {n for v in second.values() for n in v}
+        left = [j["n"] for j in SR.load(path)["junctions"] if j["n"] not in done] if os.path.exists(path) else []
+        print(json.dumps(sample(plan, SR.load(os.path.join(a.out, "draws.json")), left, a.sample)))
     return 0
 
 

@@ -73,6 +73,18 @@ class Plan(unittest.TestCase):
         self.assertEqual(d, T.draws(p))
 
 
+class Check(unittest.TestCase):
+    def test_sample(self):
+        """Repeatable by its seed, each line of the wire there, none of what two readers had or of what was added."""
+        p = {"pictures": [{"n": n, "set": "wire", "lines": [str(51 + n % 2)]} for n in range(1, 60)] + [{"n": 99, "set": "wire", "lines": ["51"], "added": True}]
+             + [{"n": n, "set": s, "lines": ["58"]} for s, a in (("strip", 1001), ("stop", 2001), ("loop", 3001)) for n in range(a, a + 30)]}
+        held = {k: {"calibration": [a, a + 1], "second": [a + 2]} for k, a in (("wire", 1), ("strip", 1001), ("stop", 2001), ("loop", 3001))}
+        got = T.sample(p, held, [5001, 5002], 7)
+        self.assertEqual(got, T.sample(p, held, [5001, 5002], 7))
+        self.assertEqual({k: len(v) for k, v in got.items()}, {"wire": 8, "strip": 4, "stop": 15, "loop": 4, "junctions": 2})
+        self.assertFalse({n for v in got.values() for n in v} & {1, 2, 3, 99, 1001, 1002, 1003, 2001, 2002, 2003, 3003})
+
+
 class Rules(unittest.TestCase):
     def bad(self, r, which):
         return T.problems(r, next(p for p in plan()["pictures"] if p["set"] == which))
@@ -159,6 +171,8 @@ class Readers(unittest.TestCase):
             T.unpack(os.path.join(raw, "readers.json.gz"), back, log=lambda *_: None)
             for name in ("plan.json", "read/A-W01.json", "read/A-H01.json"):
                 self.assertEqual(SR.load(os.path.join(back, name)), SR.load(os.path.join(out, name)))
+            T.unpack(os.path.join(raw, "readers.json.gz"), os.path.join(d, "blind"), log=lambda *_: None, blind=True)
+            self.assertEqual(os.listdir(os.path.join(d, "blind")), ["plan.json"])
 
     def test_a_pack_stays_in_its_folder(self):
         with tempfile.TemporaryDirectory() as d:
