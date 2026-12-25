@@ -6,7 +6,9 @@ tools/city_heads.py adds to the tram heads in data/city.heads.json.
 `j{node}`, the lowest OSM node of the road junction (data/city.roads.json `junctions`, #16); `c{crossing}`, a signalled
 crossing of its own (a tram's level crossing, a footway's crossing of a road or track away from any signalled
 junction), by the crossing's key; `p{edge}:{mm}`, the tram placement's junction middle where no road or footway meets.
-A junction is signalled where an approach's stop line is OSM's traffic signals, or a tram head guards it.
+A junction is signalled where an approach's stop line is OSM's traffic signals, or a tram head guards it. Controllers
+that a segment of two walks joined crosses (two carriageways, each its junction's) are one, the walk's own (joined_ctls,
+tools/city_heads.py).
 
 **Car heads:** one per approach into a signalled junction a car or bus may drive (#16's `approaches`; a service road's or
 living street's only where OSM maps its signal or a zebra there, MAPPED_ONLY), keyed by the
@@ -460,20 +462,16 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
     by = {r[0]: r[1] for r in recs}
     out = []
     walked, was = joined_walks(F, R, recs, areas, atree)
+    apart = {recs[i][0]: n for n, v in enumerate(walks(F, recs)) for i in v}    # (each crossing's walk before they joined)
     for wrecs, ((ox, oy), (ux, uy), segs) in walked:
         wk = wrecs[0][0]
         for n, (a, b, ks, basis) in enumerate(segs):
             key = seg_key(wk, ks, n)
-            cc = next((tram_ctl[k] for k in ks if k in tram_ctl), None)
-            for k in ks:
-                c = by[k]
-                if cc is None and c["kind"] == "road" and isinstance(c.get("road"), list):
-                    e = R.edges[c["road"][0]]
-                    m = c["road"][1] / 1000.0
-                    j = junction_near(R, of, [(e["a"], m), (e["b"], e["length"] - m)], signalled=signalled)
-                    if j >= 0 and j in signalled:
-                        cc = ctl[j]
-            cc = cc or f"c{ks[0] if ks else wk}"
+            own = segment_ctls(R, of, signalled, ctl, tram_ctl, by, ks)
+            cc = own[0] if own else f"c{ks[0] if ks else wk}"
+            # (a segment of walks joined: the others' controllers are its own, joined_ctls; one walk's segment keeps its
+            # first crossing's alone, as before)
+            joins = sorted(set(own) - {cc}) if len({apart[k] for k in ks}) > 1 else []
             roads_ = sorted({R.edges[by[k]["road"][0]]["way"] for k in ks
                              if by[k]["kind"] == "road" and isinstance(by[k].get("road"), list)})
             tracks = sorted({by[k]["track"][0] for k in ks if by[k].get("track")})
@@ -494,8 +492,45 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
                             "poleSrc": "survey" if got else "rule", **({"poleId": int(got[0])} if got else {}),
                             **({"button": True} if any(by[k].get("id") in buttons for k in ks) else {}),
                             "_was": [i for i, p, q in was if i != f"walk@{key}>{k_}"
-                                     and math.dist(p, (ex, ey)) <= SAME_SEG and math.dist(q, (fx, fy)) <= SAME_SEG]})
+                                     and math.dist(p, (ex, ey)) <= SAME_SEG and math.dist(q, (fx, fy)) <= SAME_SEG],
+                            **({"_joins": joins} if joins else {})})
     return out, none
+
+
+def segment_ctls(R, of, signalled, ctl, tram_ctl, by, ks):
+    """The controllers of a walk segment's crossings `ks`, its own first: a tram head's that guards one (`tram_ctl`), then
+    the signalled junction's nearest along the road from each road crossing, in their order; each once."""
+    own = [tram_ctl[k] for k in ks if k in tram_ctl]
+    for k in ks:
+        c = by[k]
+        if c["kind"] == "road" and isinstance(c.get("road"), list):
+            e = R.edges[c["road"][0]]
+            m = c["road"][1] / 1000.0
+            j = junction_near(R, of, [(e["a"], m), (e["b"], e["length"] - m)], signalled=signalled)
+            if j >= 0 and j in signalled:
+                own.append(ctl[j])
+    return list(dict.fromkeys(own))
+
+
+def joined_ctls(walkers):
+    """{controller: the one it is part of} for the controllers a segment of walks joined crosses besides its own
+    (`_joins`, walker_heads): one zebra across two carriageways under one signal program is one controller's, its own the
+    first seen. Before, a walk made of two (joined_walks) took its first crossing's controller and the other kept its
+    cars without the walkers they wait for: 10 car groups on green through the walkers' green, and at Plzeňská and
+    Radlická a car of one stood in line 9's oncoming tram four times in a seed (the batch of 25 December, #733). (Every
+    segment's other controllers made one would join 62 pairs: one walk's crossings at two junctions, as main has them.)"""
+    into = {}
+
+    def root(c):
+        while c in into:
+            c = into[c]
+        return c
+    for h in walkers:
+        for o in h.get("_joins", ()):
+            a, b = root(h["ctl"]), root(o)
+            if a != b:
+                into[b] = a
+    return {c: root(c) for c in into}
 
 
 def junction_near(R, of, starts, reach=CTL_REACH, signalled=None):
