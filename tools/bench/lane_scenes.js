@@ -113,6 +113,7 @@ export const SCENES = {
   queue() {
     const T = make(), lead = aim(T, put(T, { sel: 1, x: -60, v: 0, id: 2 }), AHEAD), c = aim(T, put(T, { sel: 1, x: -69.3, v: 3, id: 1 }), LEFT), f = follow(T, c);
     c.want.since = -10; // (it has signalled)
+    T.switchedOff = new Set(['change']); // (no passing the one that stands, #1191: that is not for its turn)
     let across = 0;
     return { T, t: 60, each: (_, clock) => { f.each(_, clock); if (clock > 15) { lead.v = 10; c.v = 10; } if (c.change && c.vNow < 0.1) across++; },
       report: () => ({ ...f.o, across, counts: made(T) }) };

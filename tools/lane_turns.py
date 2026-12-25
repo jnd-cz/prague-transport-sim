@@ -28,8 +28,8 @@ SIDES = (("off", ""), ("on", "lanechange=1"))
 JS = "async (o) => (await import('/tools/bench/lane_turns.js')).drive(o)"
 
 
-def drives(route, seeds, secs):
-    """{side: {seed: tools/bench/lane_turns.js drive()}}, each in a page of its own."""
+def drives(route, seeds, secs, keep):
+    """{side: {seed: tools/bench/lane_turns.js drive()}}, each in a page of its own; `keep` is given them after each."""
     server, url = headless.serve(0)
     out = {side: {} for side, _ in SIDES}
     try:
@@ -46,6 +46,7 @@ def drives(route, seeds, secs):
                     r["errors"] = list(errors)
                     out[side][str(seed)] = r
                     page.close()
+                    keep(out)
                     print(f"seed {seed} {side}: {time.monotonic() - t0:.0f} s, {sum(r['turns'].values())} paths, page errors {len(errors)}", flush=True)
             browser.close()
     finally:
@@ -88,12 +89,17 @@ def table(got, route, folder, arrows=None):
             return sum(c for r in got[side].values() for k, c in r["turns"].items() if k in arrows)
         lines.append(f"{'against their lane arrow, of read':>34}{'':>7}" + "".join(f"{f'{wrong(s)} of {known(s)}':>14}" for s, _ in SIDES))
     lines += ["", f"{'the drive':>34}{'seed':>7}{'off':>14}{'on':>14}"]
-    for seed in got["off"]:
+    for seed in (s for s in got["off"] if s in got["on"]):
         rows = {side: numbers(got[side][seed]) for side, _ in SIDES}
         for k in rows["off"]:
             lines.append(f"{k:>34}{seed:>7}{str(rows['off'][k]):>14}{str(rows['on'].get(k)):>14}")
         lines.append(f"{'lane changes for a turn':>34}{seed:>7}  {json.dumps(got['on'][seed]['counts'])}")
     return lines
+
+
+def by(whys):
+    """What was put to a change of lane, by its kind: 'turn 2 faster 1'; '0' for nothing."""
+    return " ".join(f"{k} {whys.count(k)}" for k in sorted({w for w in whys if w})) or "0"
 
 
 def numbers(r):
@@ -102,7 +108,8 @@ def numbers(r):
     out = {"done": d.get("u3", {}).get("done"), "stuck": u.get("stuck"), "minutes": d.get("u3", {}).get("minutes"), "hits": u.get("hits"), "signal penalty": u.get("signalPenalty"),
            "red runs of trams": q.get("redRuns"), "late (stops)": s.get("late"), "delay mean": s.get("devMean")}
     out |= {k: t.get(k) for k in ("overlap", "slide", "jump", "walkerHit", "laneGap", "cyclesBroken", "givenUp")}
-    out |= {"cars past a red head": len(r["red"]), "s standing changing lane": r["stood"], "cars with a walker in": r.get("walked"), "lane changes": r["changes"], "ms a traffic step": round(r["perStep"], 3), "page errors": len(r["errors"])}
+    out |= {"cars past a red head": len(r["red"]), "  after a change of lane": by([x[3] for x in r["red"] if len(x) > 3]), "cars into each other": len(r.get("touch", [])),
+            "  in or after a change of lane": by([x["why"] for x in r.get("touch", [])]), "s standing changing lane": r["stood"], "cars with a walker in": r.get("walked"), "  after a change": " ".join(f"{k} {n}" for k, n in sorted(r.get("walkedBy", {}).items()) if k != "null") or "0", "lane changes": r["changes"], "ms a traffic step": round(r["perStep"], 3), "page errors": len(r["errors"])}
     return out
 
 
@@ -119,11 +126,14 @@ def main():
         with open(a.read, encoding="utf-8") as f:
             kept = json.load(f)
     else:
-        kept = {"route": a.route, "got": drives(a.route, [int(s) for s in a.seeds.split(",")], a.secs)}
         out = a.out or os.path.join(lane_reach.ROOT, "reports", "lane_turns", f"{a.route}.json")
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        with open(out, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(kept, f)
+
+        def keep(got):
+            with open(out + ".part", "w", encoding="utf-8", newline="\n") as f:
+                json.dump({"route": a.route, "got": got}, f)
+            os.replace(out + ".part", out)
+        kept = {"route": a.route, "got": drives(a.route, [int(s) for s in a.seeds.split(",")], a.secs, keep)}
     arrows = None
     if a.arrows:
         with open(a.arrows, encoding="utf-8") as f:
