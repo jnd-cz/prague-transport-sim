@@ -109,9 +109,10 @@ export const SCENES = {
     const c = aim(T, put(T, { sel: 1, x: -170, id: 1 }), LEFT), f = follow(T, c);
     return { T, t: 60, each: f.each, report: () => ({ ...f.o, counts: made(T) }) };
   },
-  // a car standing in its own lane 5 m ahead for 15 s, the left lane free: it waits behind it, never half across
-  queue() {
-    const T = make(), lead = aim(T, put(T, { sel: 1, x: -60, v: 0, id: 2 }), AHEAD), c = aim(T, put(T, { sel: 1, x: -69.3, v: 3, id: 1 }), LEFT), f = follow(T, c);
+  // a car standing in its own lane (`other`: in the left one) close ahead for 15 s: it does not go over round its corner, nor
+  // halt across both lanes behind it
+  queue({ other = false } = {}) {
+    const T = make(), lead = aim(T, put(T, { sel: other ? 0 : 1, x: -60, v: 0, id: 2 }), other ? LEFT : AHEAD), c = aim(T, put(T, { sel: 1, x: other ? -71.5 : -68, v: 2, id: 1 }), LEFT), f = follow(T, c);
     c.want.since = -10; // (it has signalled)
     T.switchedOff = new Set(['change']); // (no passing the one that stands, #1191: that is not for its turn)
     let across = 0;

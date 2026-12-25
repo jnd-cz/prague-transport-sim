@@ -30,8 +30,9 @@ export const AHEAD = [4, 0.7], BEHIND = [5, 1.2], CLOSING = 2, PRESS = 60, PRESS
 export const TRAM_BEHIND = 12, TRAM_SECS = 6, TRAM_BOLD = 3, TRAM_AHEAD = 6;
 // Two strips adjoin where no more than ADJOIN m lies between their edges (tools/lane_reach.py the same), for OPEN m at least
 export const ADJOIN = 0.6, OPEN = 15;
-// It stands STAND m behind a car that stands; one ahead that brakes does so at EASE m/s2
-export const STAND = 2, EASE = 2;
+// It goes over with STAND m to the end of a car on its own lane, and HALT m behind one on the other, where the traffic halts
+// behind a car that stands (src/traffic.js following); one ahead that brakes does so at EASE m/s2
+export const STAND = 2, HALT = 8, EASE = 2;
 export const LATE = 30;          // m before the line: a change begun nearer is counted as late
 export const DROP = 2;           // m/s slower than a car beside it that has the place: it falls in behind that one
 export const THROUGH = 2;        // cars going straight on from a lane for each that turns from it
@@ -45,9 +46,10 @@ export const roomAhead = (v, k = 1) => k * Math.max(AHEAD[0], AHEAD[1] * v);
 export const roomBehind = (v, vo, k = 1) => k * Math.max(BEHIND[0], BEHIND[1] * vo + CLOSING * Math.max(0, vo - v));
 // m along the lane a car at v needs to go `across` m over
 export const taperOf = (v, across) => Math.abs(across) * Math.max(TIGHT, Math.min(TAPER, v));
-// the room to a car ahead going vo, on either lane, that takes a car halfway over (`long` m along for the whole of it) even
-// if that one stops now: else it would stand across both lanes behind a queue
-export const roomOver = (long, vo) => long / 2 + STAND - (vo * vo) / (2 * EASE);
+// the room to a car ahead going vo that takes a car halfway over (`long` m along for the whole of it) even if that one stops
+// now: on its own lane it would clip that car's corner (it follows the other lane's from when it begins), on the other lane it
+// would halt across both (`stand` HALT)
+export const roomOver = (long, vo, stand = STAND) => long / 2 + stand - (vo * vo) / (2 * EASE);
 // how a tram going vt, its front `behind` m behind the car's rear, leaves room for it on the rails
 export const tramLeavesRoom = (behind, vt, bold) => behind >= Math.max(TRAM_BEHIND, vt * (bold ? TRAM_BOLD : TRAM_SECS));
 
@@ -295,7 +297,7 @@ export class LaneTurns {
   // the cars on lane B, on the lanes it leads into and coming to it: their gaps to a car at sB. One beside it or just ahead
   // that drives on: the car slows to fall in behind it (slow); beside a standing queue it drives on
   _carsLeaveRoom(c, B, sB, v, k, live, side) {
-    const ahead = roomAhead(v, k), over = roomOver(taperOf(v, WIDE), 0), on = this._ahead(B), far = side < 0 ? B.left : B.right;
+    const ahead = roomAhead(v, k), over = roomOver(taperOf(v, WIDE), 0, HALT), on = this._ahead(B), far = side < 0 ? B.left : B.right;
     let ok = true;
     for (let i = 0; i < live.length; i++) {
       const o = live[i];

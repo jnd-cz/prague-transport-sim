@@ -23,6 +23,7 @@ WITHOUT = {
     "the car behind": ("roomBehind(v, vo, k)", "-1e9"),
     "a full lane": ("if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side)) return", "if (false) return"),
     "a queue ahead": ("gap < roomOver(long, lead?.vNow ?? 0)", "false"),
+    "a queue on the other lane": ("over - (vo * vo) / (2 * EASE)", "0"),
     "giving up": ("w.dist < w.n * WIDE * SLOW + CLEAR && !c.change", "false"),
     "the island": ("if (!(g0 <= ADJOIN &&", "if (false && !(g0 <= ADJOIN &&"),
     "the tram": ("const rails = this._trams(c, x, y);", "const rails = 0;"),
@@ -101,11 +102,14 @@ class LaneChange(unittest.TestCase):
         self.assertGreater(self.play("full", without="a full lane")["counts"]["made"], 0)
         self.assertEqual(self.play("full", without="giving up")["counts"]["missed"], 0)
 
-    def test_it_never_stands_half_across_behind_its_own_queue(self):
-        r = self.play("queue")
-        self.clean(r)
-        self.assertEqual((r["took"], r["counts"]["made"], r["across"]), (LEFT, 1, 0))
-        self.assertGreater(self.play("queue", without="a queue ahead")["across"], 100)
+    def test_it_goes_over_neither_into_the_car_ahead_nor_half_across_behind_a_queue(self):
+        for other in (False, True):
+            r = self.play("queue", other=other)
+            self.clean(r)
+            self.assertEqual((r["took"], r["counts"]["made"], r["across"]), (LEFT, 1, 0), f"other lane: {other}")
+        # (without: round the corner of the one on its own lane, into it; 15 s across both behind the one on the other)
+        self.assertNotEqual(self.play("queue", without="a queue ahead")["overlaps"], [])
+        self.assertGreater(self.play("queue", without="a queue on the other lane", other=True)["across"], 100)
 
     def test_no_car_goes_over_an_island(self):
         r = self.play("island")
