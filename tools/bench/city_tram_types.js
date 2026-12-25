@@ -26,7 +26,10 @@ export function drive(steps = 1800) {
 export async function state() {
   const A = window.ride, C = A.trams, T = C.types;
   if (!T) return { types: null, modules: performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /ram(Types|Shapes|TramTypes)|service\.json/.test(n)) };
+  const h = window.headless;
+  window.headless = false; // (each frame drawn: headless and paused, the page draws once a second)
   await frames(3);
+  window.headless = h;
   const near = [...C.near].map(([v, n]) => ({ run: `${v.line}/${v.run}`, type: n.model.userData.tramType ?? null, dealt: T.of(v)?.type ?? null, why: T.of(v)?.why ?? null,
     at: C._at(n.R, n.place.s).slice(0, 2), node: [n.model.position.x, -n.model.position.z], row: n.model.userData.rec?.row ?? null, collector: n.collector ?? null }));
   return { types: T.stats(), built: T.built, near, text: T.text(A.view ? window.inspect.camera.position : { x: 0, z: 0 }), rows: T.rows.size, free: T.free.length };
