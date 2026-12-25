@@ -81,10 +81,10 @@ import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
 import { runSeed, rng } from './random.js';
 import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffic.js';
-import { readRuns, provisional } from './runCards.js';
+import { readRuns, pragueToday, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
-import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
+import { listTimetables, dayTimetable, shownDate, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -730,11 +730,14 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
   // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky)
   weather?.apply(look, world);
+  // the date the ride shows, by which it has its light and its season: today where the game's old timetable stands in
+  const shown = shownDate({ asked: q.get('day'), read: dayCtx?.day.date, standIn: dayCtx?.standIn, today: pragueToday(), seeded: bench || benchmark });
   // the light by the game's clock (#1557, src/daylight.js): the address's `light` (auto, day, night) over the menu's; a
-  // seeded check, a performance test and the menu's backdrop keep the day's, whose picture is the page's without it
-  const lightAsked = q.get('light') || (bench || benchmark ? 'day' : $('optLight').value);
+  // seeded check, a performance test, the menu's backdrop and an address without trams and day (a tool's) keep the day's,
+  // whose picture is the page's without it
+  const lightAsked = q.get('light') || (bench || benchmark || (!tripId && !wantTrams && !q.get('day')) ? 'day' : $('optLight').value);
   const daylight = weather && !backdrop && ['auto', 'night'].includes(lightAsked) ? new (await import('./daylight.js')).Daylight({
-    mode: lightAsked, date: dayCtx?.day.date ?? q.get('day'), sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
+    mode: lightAsked, shown, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
   await daylight?.start(time);
   gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
@@ -1337,7 +1340,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, daylight, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
+  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, shown, daylight, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
     get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
@@ -1430,7 +1433,7 @@ async function readDay(load, graph, date) {
     return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
   }).filter(Boolean);
   // (a copy: the worker takes the one it is given, and the loader keeps the file for the page's next day, #1202)
-  let buffer = (await zip.arrayBuffer()).slice(0), on = null, layouts = [];
+  let buffer = (await zip.arrayBuffer()).slice(0), on = null, layouts = [], standIn = null;
   if (date) {
     // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
     const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []);
@@ -1439,6 +1442,9 @@ async function readDay(load, graph, date) {
     if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
+    // (the day read for a date none covers, where today is one: src/timetables.js shownDate)
+    const now = pragueToday(), its = dayTimetable(kept, game, now, archive, pack).date;
+    if (its !== now) standIn = its;
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
   const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
@@ -1460,7 +1466,7 @@ async function readDay(load, graph, date) {
     rests = await rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
-  return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, rests, limits, ways: new Ways(graph, speeds.dir, places) };
+  return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, standIn, rests, limits, ways: new Ways(graph, speeds.dir, places) };
 }
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run

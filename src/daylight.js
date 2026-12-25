@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The light over a ride of the city's page (#1557): the sun by the timetable's day and the game's clock (src/sun.js), the
+// The light over a ride of the city's page (#1557): the sun by the day the ride shows and the game's clock (src/sun.js), the
 // sky, its two lights and the haze by the sun's height (src/weather.js Sky.shine), and from civil dusk to civil dawn the
 // street lamps, the lit windows and our headlights (src/nightLight.js), with the Christmas lights in their season.
 // Only drawn: nothing the simulation reads. Fetched with the first ride that asks for it (src/cityDrive.js), the lamps' part
@@ -22,15 +22,14 @@ const RAD = Math.PI / 180;
 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(r));
 const isLit = (m) => m && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial);
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 let lamps = null; // the lamps' light, made once a page: { N (src/nightLight.js), light (its NightLight) }
 
 export class Daylight {
-  // `mode`: 'auto' by the clock, 'night' always; `date`: the timetable's day (the address's where none is read), else
-  // today's; `targets`: what the scene is drawn on (null the page, the mirror's picture: a program differs by it)
-  constructor({ mode = 'auto', date = null, sky, objects = null, renderer, scene, camera, targets = [null] }) {
-    Object.assign(this, { mode, date: date ?? today(), dated: date ? 'ride' : 'today', sky, objects, renderer, scene, camera, targets });
+  // `mode`: 'auto' by the clock, 'night' always; `shown`: the day and why it is that one (src/timetables.js
+  // shownDate); `targets`: what the scene is drawn on (null the page, the mirror's picture: a program differs by it)
+  constructor({ mode = 'auto', shown, sky, objects = null, renderer, scene, camera, targets = [null] }) {
+    Object.assign(this, { mode, date: shown.date, dated: shown.by, sky, objects, renderer, scene, camera, targets });
     Object.assign(this, { at: null, sun: null, lit: 0, dusk: 0, field: null, coming: null, over: false, ahead: null });
   }
 

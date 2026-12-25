@@ -183,6 +183,17 @@ export function dayTimetable(kept, game, date, archive = [], pack = null) {
   return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}`, archived: false };
 }
 
+// The date a ride shows, YYYY-MM-DD, and why: its light and its season, not its trams' times (#1557, the maintainer on
+// 25 December 2026). `asked`: the day asked for (the address's `day`, which the menu writes for a run picked there), kept.
+// But the game's own timetable is weeks old, and where no timetable covers today the picker offers that one's first day
+// instead (`standIn`, else null): then, and where no day was asked for, it is `today`. `seeded`: a check's ride shows the
+// day read (`read`), whatever the calendar.
+export function shownDate({ asked = null, read = null, standIn = null, today, seeded = false }) {
+  if (seeded && read) return { date: read, by: 'timetable' };
+  if (/^\d{4}-\d\d-\d\d$/.test(asked ?? '') && (seeded || asked !== standIn)) return { date: asked, by: 'asked' };
+  return { date: today, by: 'today' };
+}
+
 // the first day of the newest timetable among `list` (YYYYMMDD; '' for none)
 export function newestStart(list) {
   return list.reduce((m, t) => (t.start > m ? t.start : m), '');

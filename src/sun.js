@@ -17,7 +17,7 @@ function zone(year, month, day) {
   return d >= 200 + sunday(year, 2) && d < 900 + sunday(year, 9) ? 2 : 1;
 }
 
-// `date`: the timetable's day ('YYYY-MM-DD' or 'YYYYMMDD'); `clock`: its seconds from midnight, past 24 h too. The sun's
+// `date`: the day ('YYYY-MM-DD' or 'YYYYMMDD'); `clock`: its seconds from midnight, past 24 h too. The sun's
 // { height, azimuth } in degrees, the azimuth from north by east
 export function sunAt(date, clock) {
   const [, y, m, d] = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(String(date)).map(Number);
