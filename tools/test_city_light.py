@@ -54,7 +54,7 @@ HOURS = """async (heights) => { const { sunAt } = await import('/src/sun.js'), d
 STATE = """() => { const W = window.weather, L = window.tileObjects.lamps, s = W.scene, a = (v) => v.toArray().map((x) => +x.toFixed(4));
   return { sky: s.background.getHexString(), fog: s.fog.color.getHexString(), sun: +W.sun.intensity.toFixed(4), hemi: +W.hemi.intensity.toFixed(4), sunColour: W.sun.color.getHexString(),
     hemiColour: W.hemi.color.getHexString(), from: a(W.sun.position.clone().normalize()), lamps: s.userData.lamps ?? 0, code: !!s.userData.nightCode,
-    drawn: L ? { glow: L.level ? L.drawn.glow : 0, lit: [...L.meshes.values()].some((m) => m.visible) } : null, facts: window.ride.daylight?.facts() ?? null }; }"""
+    drawn: L ? { glow: L.level ? L.drawn.glow : 0, stand: [...L.meshes.values()].some((m) => m.visible) } : null, beam: window.ride.daylight?.facts().beam ?? 0, facts: window.ride.daylight?.facts() ?? null }; }"""
 LOOKS = ("sky", "fog", "sun", "hemi", "sunColour", "hemiColour", "from")
 
 
@@ -135,8 +135,9 @@ def main():
             check(fall == sorted(set(fall), reverse=True) and day["sun"] > dusk["sun"] > blue["sun"], f"the light falls: hemi {fall}, sun {[x['sun'] for x in (day, dusk, blue)]}")
             check(dusk["from"] != day["from"] and dusk["sky"] != day["sky"] and dusk["sky"] == dusk["fog"], f"a low sun: {dusk}")
             check(not any(x["lamps"] for x in (dusk, blue, late)), "the lamps burn before civil dusk")
-            check(late["code"] and not late["drawn"]["lit"], f"the night's programs ready, no lamp lit yet: {late}")
-            check(night["lamps"] == 1 and night["code"] and night["hemi"] <= 0.4 and night["drawn"] and night["drawn"]["glow"] > 20 and night["drawn"]["lit"],
+            check(late["code"] and late["drawn"]["stand"] and not late["drawn"]["glow"] and 0 < late["beam"] < night["beam"], f"16:28: the lamps stand unlit, our headlights begin to show: {late}")
+            check(not any(x["beam"] for x in (day, noon, dusk, blue)), "our headlights show by day")
+            check(night["lamps"] == 1 and night["code"] and night["hemi"] <= 0.4 and night["drawn"] and night["drawn"]["glow"] > 20 and night["drawn"]["stand"],
                   f"the night: {night}")
 
             # over civil dusk: from just before it, the clock moved on by the ride's own steps
@@ -155,7 +156,7 @@ def main():
             st = begin(f"{ride}&time=12:00", "menu-night")
             check(st["lamps"] == 1 and st["facts"]["mode"] == "night" and all(st[k] == night[k] for k in LOOKS), f"night from the menu at noon: {st}")
             st = begin(f"{ride}&time=12:00&light=day")
-            check(all(st[k] == day[k] for k in LOOKS) and not st["lamps"] and not (st["drawn"] or {}).get("lit"), f"the address's day over the menu's night: {st}")
+            check(all(st[k] == day[k] for k in LOOKS) and not st["lamps"] and not (st["drawn"] or {}).get("stand") and not st["beam"], f"the address's day over the menu's night: {st}")
             page.evaluate(pick, "auto")
             page.evaluate("() => { window.runSeed = 1; }")
             st = begin(f"{ride}&time={at['-20']}")

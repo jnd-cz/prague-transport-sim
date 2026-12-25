@@ -35,11 +35,12 @@ const FRAG = `varying vec2 vQ; varying vec4 vL; varying float vG;
 
 export const streetLight = (level) => { uniforms.uStreetOn.value = level; if (!level) uniforms.uBeamAt.value.z = 0; };
 
-// the driven tram's headlights: where they are, their ground's height `g`, the way they point; `on`: 0 off, 1 dipped, 2 full
-export function headlights(x, z, g, dx, dz, on = 1) {
+// the driven tram's headlights: where they are, their ground's height `g`, the way they point; `on`: 0 off, 1 dipped, 2
+// full; `share`: how much of them the dusk leaves to be seen, 0 to 1
+export function headlights(x, z, g, dx, dz, on = 1, share = 1) {
   const l = Math.hypot(dx, dz) || 1;
   uniforms.uBeam.value.set(x, z, dx / l, dz / l);
-  uniforms.uBeamAt.value.set(g, on > 1 ? BEAM.high : BEAM.length, on ? BEAM.power * uniforms.uStreetOn.value : 0);
+  uniforms.uBeamAt.value.set(g, on > 1 ? BEAM.high : BEAM.length, on ? BEAM.power * share : 0);
 }
 
 export class NightLight {
@@ -71,6 +72,9 @@ export class NightLight {
     this.geometry.instanceCount = n;
     this.stale = true;
   }
+
+  // drawn once with no lamp in it, ahead of the first that burns: its program is there then
+  rehearse(renderer, camera) { this.set([[camera.position.x, camera.position.z, 0, 1, 0, 0]]); this.update(renderer, camera); }
 
   // before a frame's draw: the picture anew when the lamps have changed or the camera has moved 8 m
   update(renderer, camera) {
@@ -124,7 +128,7 @@ export const NIGHT_CODE = {
         varying vec3 vNightP;
         float nightHigh(float h) { return smoothstep(-6.0, -2.5, h) * (1.0 - smoothstep(7.0, 14.0, h)); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (uStreetOn > 0.0) {
+        if (uStreetOn > 0.0 || uBeamAt.z > 0.0) {
           vec3 street = vec3(0.0), nn = inverseTransformDirection(normal, viewMatrix);
           vec2 nq = (vNightP.xz - uStreetAt.xy) * uStreetAt.z;
           float edge = 1.0 - smoothstep(${FADE.toFixed(2)}, 0.5, max(abs(nq.x), abs(nq.y)));

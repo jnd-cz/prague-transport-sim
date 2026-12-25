@@ -291,7 +291,7 @@ const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] 
 export class LampField {
   // `days`: drawn by day too, not after dark only
   constructor(group, { days = true } = {}) {
-    Object.assign(this, { group, days, level: 0, light: null, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
+    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
     this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = 0;
   }
@@ -302,6 +302,17 @@ export class LampField {
     Object.assign(this, { level, light });
     uLit.value = level;
     if (this.points) this.points.material.opacity = level;
+  }
+
+  // from the first dusk they stand unlit, a new part a frame (`days` false: not by day)
+  stand(on) { if (on !== this.standing) { this.standing = on; this.dirty = true; } }
+
+  // what is drawn with a program of its own once they burn, to have it made ahead (src/daylight.js): a lamp's body, its glow
+  parts() {
+    const body = new THREE.InstancedMesh(lampPart('post', 'far'), lampMaterial(), 1);
+    body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+    this.glow ??= glowMaterial();
+    return [body, new THREE.Points(new THREE.BufferGeometry(), this.glow)];
   }
 
   // a tile's lamp records (src/features.js `of`), or null when the tile goes; `masts` the overhead masts drawn
@@ -357,11 +368,11 @@ export class LampField {
     const { x, z } = camera.position;
     if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
     this.at = [x, z, fog]; this.dirty = false;
-    const t0 = performance.now(), lit = this.level > 0, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
-    if (lit || this.days) for (const t of this.tiles.values()) {
+    const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
+    if (up || this.days) for (const t of this.tiles.values()) {
       const [x0, x1, z0, z1] = t.box, all = lit ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
-      for (const [part, b] of t.by) if (lit || part !== 'post') for (let i = 0; i < b.m.length / 16; i++) {
+      for (const [part, b] of t.by) if (up || part !== 'post') for (let i = 0; i < b.m.length / 16; i++) {
         const d2 = (b.m[i * 16 + 12] - x) ** 2 + (b.m[i * 16 + 14] - z) ** 2;
         if (d2 < all * all && lit) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
           const kind = KINDS[l[3] ?? 'lamp'];
@@ -379,7 +390,9 @@ export class LampField {
     }
     const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, triangles: 0, calls: 0 });
     for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
+    let fresh = 0;
     for (const [k, f] of fill) {
+      if (!lit && this.standing && !this.meshes.has(k) && fresh++) { this.dirty = true; continue; } // (one new part a frame)
       const n = f.length / 2, mesh = this._mesh(k, n), M = mesh.instanceMatrix, C = mesh.instanceColor;
       for (let j = 0; j < n; j++) {
         const b = f[2 * j], i = f[2 * j + 1];
@@ -416,7 +429,7 @@ export class LampField {
       if (this.points) { this.group.remove(this.points); this.points.geometry.dispose(); }
       const g = new THREE.BufferGeometry(), n = Math.ceil(at.length * 1.5);
       for (const [k, w] of [['position', 3], ['color', 3], ['wide', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
-      this.points = new THREE.Points(g, this.points?.material ?? glowMaterial());
+      this.points = new THREE.Points(g, this.glow ??= glowMaterial());
       this.points.name = 'lamp:glow';
       this.points.material.opacity = this.level;
       this.points.frustumCulled = false;
