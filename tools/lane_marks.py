@@ -64,6 +64,7 @@ import math
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, OrderedDict, defaultdict
 
@@ -114,11 +115,16 @@ SHADE_RISE = 4.0   # of 255: the least ridge in shade, over the shade's black
 SHADE_RATIO = 0.3  # in shade a ridge is this share of the asphalt's brightness over the black (lifted, the noise
 SHADE_NOISE = 3.5  # is lifted with it: and this many of the shade's own deviations)
 KEEP = 24        # tiles held in memory
+REFUSALS = (401, 403, 407, 429)   # the provider says no: not asked again (AGENTS.md)
 
 
 def cache_dir():
     base = os.environ.get("TRAMDATA_CACHE")
     return os.path.join(base, "ortho-tiles") if base else os.path.join(ROOT, "reports", "ortho-tiles")
+
+
+class Refused(Exception):
+    """The provider refused a tile. Nothing more is asked of it in this run."""
 
 
 class Photo:
@@ -158,6 +164,10 @@ class Photo:
                         f.write(data)
                     self.asked += 1
                     return True
+            except urllib.error.HTTPError as err:
+                if err.code in REFUSALS:
+                    raise Refused(f"tile {i},{j}: {err}") from err
+                self.log(f"lane_marks: tile {i},{j}: {err}")
             except OSError as err:
                 self.log(f"lane_marks: tile {i},{j}: {err}")
         return False
