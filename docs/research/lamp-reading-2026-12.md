@@ -2,7 +2,7 @@
 
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
-**State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Tier 2 is begun, tier 3 is not.**
+**State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
 
 ## The set
 
@@ -86,6 +86,15 @@ These figures are of the readers' own words, before the blind check's correction
 - **What cannot be told** lies under crowns, under one long roof, and in deep shade.
 
 **Not told: whether a lamp holds the tram's wire.** The panel is 11 m wide and the wire mostly not on it. #1511's pictures show it, and its reading has it. `wired` marks 124 lamps whose reader noted it in passing.
+
+## Tier 2, its first quarter
+
+Batches 119 to 168, 4,519 lamps, read on 25 December under the rules below; not yet checked blind (`unchecked`). Of all 4,575 lamps of tier 2 read so far, with the calibration's: 3,657 stand, 408 are gone, 50 stand on another point, 460 cannot be told. Of
+those standing 1,920 have the luminaire on the top, 1,222 one arm, 342 two luminaires; 2,151 are street lamps and **1,433 park lamps**. Two readers say the same of 441 of 480 places (92 %), of the form at 302 of 319 (95 %), of the family at 309 of 328 (94 %);
+heights lie 0.21 m apart in the middle, 0.74 at 90 %. Of 281 controls one was called a lamp.
+
+- By paths in parks stand posts of 1.0 to 1.5 m, probably bollard lights. They are recorded as `park` lamps with that height.
+- At a few places by the city's edge April 2024 was flown at another hour: its panel is turned wrongly there. Readers left its shadows out, and the check refuses a shadow over 15 degrees off.
 
 ## Read more than once
 
