@@ -100,6 +100,31 @@ class Cards(unittest.TestCase):
         self.assertEqual(len(P.bridge_lamps(lamps, self.lines, [[]])), 0)
 
 
+class Photo(unittest.TestCase):
+    """What two readers saw on the photos (#1545)."""
+
+    @staticmethod
+    def seen(*rows):
+        return [dict(zip(("x", "y", "kind", "by", "sure"), r)) for r in rows]
+
+    def test_a_support_both_saw_and_what_only_one_did(self):
+        read = self.seen((10.0, 5.0, "mast", "A", "high"), (10.4, 5.0, "mast", "B", "medium"), (50.0, 5.0, "mast", "A", "high"),
+                         (80.0, 5.0, "mast", "A", "high"), (80.1, 5.0, "mast", "A", "high"),              # (one reader twice is one reader)
+                         (90.0, 5.0, "mast", "A", "high"), (90.1, 5.0, "mast", "B", "low"),               # (unsure: none)
+                         (120.0, 5.0, "wall", "A", "high"), (120.0, 5.0, "wall", "B", "high"))            # (a building carries it: no pole)
+        two, one = P.agreed(read)
+        self.assertEqual(two, [(10.2, 5.0)])
+        self.assertEqual(one, [(50.0, 5.0), (80.0, 5.0), (90.0, 5.0)])
+
+    def test_a_fact_stands_where_none_is_known_by_the_track_and_at_the_archives_point(self):
+        gap = shapely.LineString([(0, 0), (300, 0)])
+        got = P.photo_facts([(10.0, 5.0), (50.0, 5.0), (100.0, 5.0), (150.0, 90.0)], np.array([[11.0, 5.0]]), np.array([[50.5, 5.0]]),
+                            gap, Frame(), "read")
+        self.assertEqual([(q["x"], q["y"]) for q in got], [(50.5, 5.0), (100.0, 5.0)])   # (the first known, the last too far off)
+        self.assertIn("archive", got[0]["how"])
+        self.assertEqual(got[1]["id"], "poles@-740070,-1040070")
+
+
 class Import(unittest.TestCase):
     def test_the_newest_answer_of_each_card_into_the_truth(self):
         with tempfile.TemporaryDirectory() as root:

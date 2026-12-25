@@ -34,10 +34,10 @@
    "class": "car/edge/main",
    "rule": "where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street (street: main)",
    "members": 154,
-   "answered": 6,
-   "against": 6,
+   "answered": 7,
+   "against": 7,
    "parent": "car/edge",
-   "cards": 10,
+   "cards": 9,
    "byRule": 0,
    "later": 138
   },
@@ -463,154 +463,6 @@
    "pole": [
     -3186.18,
     -9880.81
-   ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
-   "head_kind": "car"
-  },
-  {
-   "kind": "street head pole",
-   "id": "car@24731712+>32438879",
-   "class": "car/edge/main",
-   "title": "car head into j32438879 (car/edge/main)",
-   "x": 3981.38,
-   "y": 405.42,
-   "mag": 1,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 3981.38,
-     "y": 405.42,
-     "color": "#ff9e31",
-     "label": "the car's stop line (edge)"
-    },
-    {
-     "x": 3981.44,
-     "y": 389.42,
-     "color": "#ffffff",
-     "label": "the junction's node (OSM)"
-    },
-    {
-     "x": 3976.06,
-     "y": 400.78,
-     "color": "#ffd60a",
-     "label": "where the rule stands it"
-    }
-   ],
-   "lines": [
-    {
-     "pts": [
-      [
-       3978.76,
-       434.28
-      ],
-      [
-       3979.03,
-       430.4
-      ],
-      [
-       3979.48,
-       421.59
-      ],
-      [
-       3979.73,
-       408.6
-      ],
-      [
-       3979.8,
-       398.93
-      ],
-      [
-       3979.81,
-       389.42
-      ]
-     ],
-     "color": "#30d158",
-     "label": "the lane this head is for, the way the cars run"
-    },
-    {
-     "pts": [
-      [
-       3977.63,
-       430.22
-      ],
-      [
-       3979.13,
-       428.29
-      ],
-      [
-       3980.43,
-       430.36
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       3978.11,
-       420.28
-      ],
-      [
-       3979.54,
-       418.3
-      ],
-      [
-       3980.9,
-       420.33
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       3978.3,
-       410.28
-      ],
-      [
-       3979.74,
-       408.31
-      ],
-      [
-       3981.1,
-       410.33
-      ]
-     ],
-     "color": "#30d158"
-    },
-    {
-     "pts": [
-      [
-       3978.39,
-       400.3
-      ],
-      [
-       3979.8,
-       398.31
-      ],
-      [
-       3981.19,
-       400.31
-      ]
-     ],
-     "color": "#30d158"
-    }
-   ],
-   "options": [
-    "right: the head stands at the yellow mark",
-    "elsewhere: click where the head stands",
-    "the stop line elsewhere: click its stop line, then the head",
-    "no head here",
-    "unsure"
-   ],
-   "place_options": {
-    "elsewhere: click where the head stands": 1,
-    "the stop line elsewhere: click its stop line, then the head": 2
-   },
-   "pole": [
-    3976.06,
-    400.78
    ],
    "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
    "head_kind": "car"
@@ -5548,7 +5400,7 @@
     -528.39,
     1284.85
    ],
-   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"both\", too little for an answer.",
    "head_kind": "car"
   },
   {
@@ -7268,7 +7120,7 @@
      -4624.44
     ]
    ],
-   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them.",
+   "info": "Where do this segment's two heads stand, one at each end facing across? The rule (with none there, a head stands 1 m past its segment's end (where the survey's areas part the walk) on the walk's line, on the sidewalk or island) decides 661 heads like them. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"both\", too little for an answer.",
    "head_kind": "walk"
   },
   {
@@ -9669,6 +9521,34 @@
    "info": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be seen on the orthophoto; a street view check (maintainer, 2026-12-07). Where does this head stand and where is its stop line? The rule (a car head stands on the survey's signal point nearest the spot 4.6 m past its stop line and 2.1 m beyond the carriageway's edge on the right, within 4 m of it) decides 946 heads like it.",
    "head_kind": "car",
    "named": true
+  }
+ ],
+ "settled": [
+  {
+   "kind": "street head pole",
+   "id": "car@24731712+>32438879",
+   "class": "car/edge/main",
+   "title": "car head into j32438879 (car/edge/main)",
+   "x": 3981.38,
+   "y": 405.42,
+   "mag": 1,
+   "pick": true,
+   "place_options": {
+    "elsewhere: click where the head stands": 1,
+    "the stop line elsewhere: click its stop line, then the head": 2
+   },
+   "pole": [
+    3976.06,
+    400.78
+   ],
+   "info": "Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 251 heads like it.",
+   "head_kind": "car",
+   "v": "no head here",
+   "by": "photo",
+   "look": "deck of a road bridge, no stop line and no mast over the lanes; only a small thing with its shadow on the western barrier at about (-4.6,-8), not told whether a sign; the line across at 16 m south is the deck's joint",
+   "look1": "one-way roadway on a bridge with railings; no stop line, no signal mast or arm; only a small dark post or sign on the west parapet at -4.5 E, -7.5 N, a yellow survey mark in August, an expansion joint 16 m south",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }

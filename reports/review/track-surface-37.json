@@ -295,51 +295,6 @@
   {
    "kind": "track surface",
    "what": "switch",
-   "id": "surface-switch-50.10135-14.47347",
-   "line": "37",
-   "x": 3908.0,
-   "y": 1032.5,
-   "s0": 3706,
-   "s1": 3726,
-   "status": "review",
-   "place": [
-    50.101346,
-    14.473475
-   ],
-   "between": [
-    [
-     50.1012584,
-     14.4734446
-    ],
-    [
-     50.1014352,
-     14.4734927
-    ]
-   ],
-   "marks": [
-    {
-     "x": 3904.5,
-     "y": 1023.1,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 3910.6,
-     "y": 1042.2,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Palmovka (s 3716): OSM's surface changes here from nothing (unnamed) to concrete (Zenklova). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
-   "what": "switch",
    "id": "surface-switch-50.10308-14.47338",
    "line": "37",
    "x": 3927.2,
@@ -381,96 +336,6 @@
     "unsure"
    ],
    "info": "near Palmovka (s 3910): OSM's surface changes here from concrete (Zenklova) to setts (Zenklova). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
-   "what": "switch",
-   "id": "surface-switch-50.10333-14.47340",
-   "line": "37",
-   "x": 3932.9,
-   "y": 1251.8,
-   "s0": 3928,
-   "s1": 3948,
-   "status": "review",
-   "place": [
-    50.10333,
-    14.473404
-   ],
-   "between": [
-    [
-     50.1032431,
-     14.4733714
-    ],
-    [
-     50.1034109,
-     14.4734657
-    ]
-   ],
-   "marks": [
-    {
-     "x": 3929.3,
-     "y": 1242.6,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 3938.5,
-     "y": 1260.1,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Palmovka (s 3938): OSM's surface changes here from setts (Zenklova) to nothing (unnamed). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
-   "what": "switch",
-   "id": "surface-switch-50.10353-14.47364",
-   "line": "37",
-   "x": 3952.5,
-   "y": 1271.2,
-   "s0": 3956,
-   "s1": 3976,
-   "status": "review",
-   "place": [
-    50.103527,
-    14.473639
-   ],
-   "between": [
-    [
-     50.1034678,
-     14.4735338
-    ],
-    [
-     50.1035795,
-     14.4737523
-    ]
-   ],
-   "marks": [
-    {
-     "x": 3944.1,
-     "y": 1265.7,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 3961.3,
-     "y": 1275.9,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Palmovka (s 3966): OSM's surface changes here from nothing (unnamed) to setts (Na Žertvách). Does the track's surface change within these 20 m?"
   },
   {
    "kind": "track surface",
@@ -654,51 +519,6 @@
   },
   {
    "kind": "track surface",
-   "what": "switch",
-   "id": "surface-switch-50.10369-14.47965",
-   "line": "37",
-   "x": 4380.9,
-   "y": 1230.8,
-   "s0": 4504,
-   "s1": 4524,
-   "status": "review",
-   "place": [
-    50.103689,
-    14.479649
-   ],
-   "between": [
-    [
-     50.1037352,
-     14.4795302
-    ],
-    [
-     50.1036745,
-     14.4797864
-    ]
-   ],
-   "marks": [
-    {
-     "x": 4373.2,
-     "y": 1237.0,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 4390.4,
-     "y": 1227.9,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Balabenka (s 4514): OSM's surface changes here from setts (U Balabenky) to nothing (Čerpadlová). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
    "what": "junction",
    "id": "surface-junction-50.10149-14.47350",
    "line": "37",
@@ -834,6 +654,132 @@
     "unsure"
    ],
    "info": "a junction (diamond, road, switch) near Balabenka (s 4485-4530), in or beside OSM's setts or where OSM's surface changes. The game draws it asphalt (#546). What is it laid in?"
+  }
+ ],
+ "settled": [
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.10135-14.47347",
+   "line": "37",
+   "x": 3908.0,
+   "y": 1032.5,
+   "s0": 3706,
+   "s1": 3726,
+   "place": [
+    50.101346,
+    14.473475
+   ],
+   "between": [
+    [
+     50.1012584,
+     14.4734446
+    ],
+    [
+     50.1014352,
+     14.4734927
+    ]
+   ],
+   "info": "near Palmovka (s 3716): OSM's surface changes here from nothing (unnamed) to concrete (Zenklova). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "setts between and beside the rails; panels on sleepers begin only about (-8,-15)",
+   "look1": "setts between and beside all the rails for 10 m either way; open track with sleepers begins only about 16 to 18 m south-west (-9 E -15 N)",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.10333-14.47340",
+   "line": "37",
+   "x": 3932.9,
+   "y": 1251.8,
+   "s0": 3928,
+   "s1": 3948,
+   "place": [
+    50.10333,
+    14.473404
+   ],
+   "between": [
+    [
+     50.1032431,
+     14.4733714
+    ],
+    [
+     50.1034109,
+     14.4734657
+    ]
+   ],
+   "info": "near Palmovka (s 3938): OSM's surface changes here from setts (Zenklova) to nothing (unnamed). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "setts everywhere; the tracks to the west have the same setts between the rails",
+   "look1": "setts between and beside the rails of the curve along the kerb, the same 10 m either way",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.10353-14.47364",
+   "line": "37",
+   "x": 3952.5,
+   "y": 1271.2,
+   "s0": 3956,
+   "s1": 3976,
+   "place": [
+    50.103527,
+    14.473639
+   ],
+   "between": [
+    [
+     50.1034678,
+     14.4735338
+    ],
+    [
+     50.1035795,
+     14.4737523
+    ]
+   ],
+   "info": "near Palmovka (s 3966): OSM's surface changes here from nothing (unnamed) to setts (Na Žertvách). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "setts everywhere; in August a bus stands over the place",
+   "look1": "setts all over the track curve along the kerb and the junction, the same 10 m either way; a bus over part of it in August",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.10369-14.47965",
+   "line": "37",
+   "x": 4380.9,
+   "y": 1230.8,
+   "s0": 4504,
+   "s1": 4524,
+   "place": [
+    50.103689,
+    14.479649
+   ],
+   "between": [
+    [
+     50.1037352,
+     14.4795302
+    ],
+    [
+     50.1036745,
+     14.4797864
+    ]
+   ],
+   "info": "near Balabenka (s 4514): OSM's surface changes here from setts (U Balabenky) to nothing (Čerpadlová). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "setts everywhere around the tracks",
+   "look1": "setts between and beside the rails of the curve everywhere within 10 m",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }

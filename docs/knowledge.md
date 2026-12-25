@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the overhead line's supports](#what-the-orthophoto-tells-of-the-overhead-lines-supports), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -2409,6 +2409,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
 
+### What the orthophoto tells of the overhead line's supports
+
+- **Two readers find the same masts** (#1545, `tools/pole_review.py --photo`, 2026-12-24): at the 87 squares where no source has a
+  support, 440 masts and gate feet seen by two readers apart within 1 m of each other, half of them within 0.1 m. 224 of the 314
+  new ones stand within 1 m of a standing point of the archive (a lamp post or a pole) that the readers were not shown: the
+  archive has the post and not that it carries the wire. The track with no support known fell from 8.8 to 1.5 km.
+
 ### What the orthophoto tells of the track's surface
 
 - **Read by eye on the leaf-off flight of 7 and 8 April 2026** (#1114, `tools/style_reading.py`, 2026-12-23; 7 cm a
@@ -2434,6 +2441,30 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
+- **Two readings that agree are nearly the maintainer's own answer, but not in asphalt** (#1545, `tools/style_second.py`,
+  2026-12-24: 101 km read again, apart, on the flights of April and August 2026; `--figures`). Where both say the same, the
+  maintainer's answer is that in 12 of 12 for ballast, 12 of 12 for grass, 23 of 24 for panels, 40 of 41 for setts, and 16 of 21
+  for asphalt (four of the other five are setts). A blind third reading of a fifth (31 km) said the same of 197 of 199 pieces.
+- **Which flight shows the grain of setts** (#1545, 2026-12-25). 37 places the maintainer answered, 20 setts and 17 asphalt, 18 m of each
+  as one strip 6 m wide at 40 px a metre, on every flight, mixed; two readers apart, who knew neither place nor flight. Setts
+  named as setts, of 20 (first, second reader), then setts taken for asphalt:
+
+  | IPR flight | seen as setts | taken for asphalt |
+  |---|---|---|
+  | leaf-off 2021, 2022 (each) | 15, 15 | 0, 0 |
+  | leaf-off 2023 | 18, 17 | 0, 0 |
+  | leaf-off 2024 | 17, 17 | 0, 0 |
+  | March 2025 | 12, 12 | 0, 1 |
+  | April 2026 | 9, 9 | 1, 1 |
+  | August 2026 | 6, 8 | 2, 0 |
+
+  The rest is "cannot tell": shade, a tram, no grain to be seen. Nobody took asphalt for setts on any flight. The flights of 2021 to 2025
+  show single rows, those of 2026 a speckle at best. **So start a paved track on 2024 and 2023, and use 2026 only to see that nothing was
+  rebuilt since.** Without rows on 2026 it is not asphalt yet. The archive: `ort/ort_hist_<year>_mimoveget`, `older2021` to `older2025` in `tools/lane_marks.py`.
+- **Readers who agree can share a mistake** (#1545, seven places read "sure" on the flights of 2026 against an answer of the maintainer, looked
+  at once more on March 2025, 2026-12-24): worn setts were read as asphalt (50.08631 N, 14.41449 E; most likely 50.07312 N, 14.40381 E, where a joint
+  crosses the track at the metre the answer names), and at Klapkova's junction (50.12250 N, 14.45590 E) panels between the rails as the setts
+  beside them. At three more only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).

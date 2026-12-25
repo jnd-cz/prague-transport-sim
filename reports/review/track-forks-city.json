@@ -12,25 +12,6 @@
  "findings": [
   {
    "kind": "switch tip",
-   "id": "track-50.07742-14.51738",
-   "x": 6660.67,
-   "y": -2029.74,
-   "mag": 3.7,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 6660.67,
-     "y": -2029.74,
-     "label": "DI's node (crossing): 3.7 degrees",
-     "color": "#ff3b30"
-    }
-   ],
-   "problem": "a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn",
-   "info": "Here a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves."
-  },
-  {
-   "kind": "switch tip",
    "id": "track-50.09207-14.33107",
    "x": -6325.63,
    "y": 1402.19,
@@ -113,25 +94,6 @@
   },
   {
    "kind": "switch tip",
-   "id": "track-50.10409-14.43161",
-   "x": 982.33,
-   "y": 1741.52,
-   "mag": 1.2,
-   "status": "review",
-   "pick": true,
-   "marks": [
-    {
-     "x": 982.33,
-     "y": 1741.52,
-     "label": "DI's node (crossing): 1.2 degrees",
-     "color": "#ff3b30"
-    }
-   ],
-   "problem": "a tram's way turns 1.2 degrees at this crossing beyond its curve's own turn",
-   "info": "Here a tram's way turns 1.2 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves."
-  },
-  {
-   "kind": "switch tip",
    "id": "track-50.05624-14.43778",
    "x": 695.13,
    "y": -3591.05,
@@ -173,6 +135,40 @@
    ],
    "problem": "a tram's way turns 1.0 degrees at this node beyond its curve's own turn",
    "info": "Here a tram's way turns 1.0 degrees at this node beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Where does the switch begin (the tip of its blades)? Place the pin there. If no switch is involved or the track is right as drawn, answer unsure with a note."
+  }
+ ],
+ "settled": [
+  {
+   "kind": "switch tip",
+   "id": "track-50.07742-14.51738",
+   "x": 6660.67,
+   "y": -2029.74,
+   "mag": 3.7,
+   "pick": true,
+   "problem": "a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn",
+   "info": "Here a tram's way turns 3.7 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves.",
+   "v": "not a switch: the tracks cross",
+   "by": "photo",
+   "look": "the track from the north goes on south, the one from the north-east goes on south-west: their rails cross within 2 m of the ticks (points at about (-0.7,0) and (+0.7,0)); none parts there; the nearest parting lies to the south at the panels, 10 m or more",
+   "look1": "a track from the south-west to the north-east crosses the one from the south to the north-west at -0.7 to +0.8 E, -1.5 to +2 N; the rails of both run through; the switches lie on the tracks to the south",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "switch tip",
+   "id": "track-50.10409-14.43161",
+   "x": 982.33,
+   "y": 1741.52,
+   "mag": 1.2,
+   "pick": true,
+   "problem": "a tram's way turns 1.2 degrees at this crossing beyond its curve's own turn",
+   "info": "Here a tram's way turns 1.2 degrees at this crossing beyond its curve's own turn: the fit found no place for the switch from which its branch leaves smoothly at 18 m or more. Does a tram pass between these two tracks here at all? If not, answer unsure with the note 'no pass'. If it does, place the pin where the connecting track leaves.",
+   "v": "not a switch: the tracks cross",
+   "by": "photo",
+   "look": "a track from the north-west runs on to the south-east and crosses the one curving from the north at the edge of the railway bridge's shade; angle about 40 degrees, no parting seen; south of it shade and the bridge",
+   "look1": "a track curving from the north-west to the south-east crosses one running from the north to the south at the ticks; both go on separately in the shade of the viaduct to the south; no parting seen within 3 m",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }

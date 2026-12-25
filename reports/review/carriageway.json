@@ -11,9 +11,9 @@
    "class": "OSM's line",
    "rule": "no surveyed carriageway under the line: OSM's lanes about its line at the class's width",
    "members": 49499,
-   "answered": 9,
-   "against": 2,
-   "cards": 2,
+   "answered": 10,
+   "against": 3,
+   "cards": 1,
    "byRule": 49488,
    "read": {
     "right": 8,
@@ -24,9 +24,9 @@
    "class": "lanes, painted",
    "rule": "the photo shows painted lines along the street: the lanes' edges are on them, the count the rules' unless the paint leaves no room for it or shows a lane more",
    "members": 16795,
-   "answered": 13,
-   "against": 1,
-   "cards": 1,
+   "answered": 14,
+   "against": 2,
+   "cards": 0,
    "byRule": 16781,
    "read": {
     "right": 9,
@@ -37,9 +37,9 @@
    "class": "lanes, shoulder",
    "rule": "the lanes are capped by the road's class and the rest is a shoulder at the kerb",
    "members": 10604,
-   "answered": 20,
-   "against": 2,
-   "cards": 6,
+   "answered": 25,
+   "against": 7,
+   "cards": 1,
    "byRule": 10578,
    "read": {
     "right": 4,
@@ -50,9 +50,9 @@
    "class": "lanes, tagged",
    "rule": "OSM's lanes share the carriageway evenly",
    "members": 7330,
-   "answered": 11,
-   "against": 1,
-   "cards": 1,
+   "answered": 12,
+   "against": 2,
+   "cards": 0,
    "byRule": 7318,
    "read": {
     "right": 9,
@@ -63,9 +63,9 @@
    "class": "lanes, do not fit",
    "rule": "fewer lanes than OSM counts fit at 2.5 m: the lanes that fit, or one narrow lane a direction",
    "members": 822,
-   "answered": 11,
-   "against": 6,
-   "cards": 6,
+   "answered": 13,
+   "against": 8,
+   "cards": 4,
    "byRule": 805,
    "read": {
     "right": 4,
@@ -89,9 +89,9 @@
    "class": "tram bed",
    "rule": "the survey's tram area beside the carriageway is a separate bed: the carriageway ends at its edge",
    "members": 2118,
-   "answered": 11,
-   "against": 3,
-   "cards": 3,
+   "answered": 14,
+   "against": 6,
+   "cards": 0,
    "byRule": 2104,
    "read": {
     "right": 7,
@@ -115,9 +115,9 @@
    "class": "parking, OSM area",
    "rule": "OSM's street-side parking area at the kerb is a parking strip as deep as its polygon",
    "members": 904,
-   "answered": 16,
-   "against": 2,
-   "cards": 3,
+   "answered": 18,
+   "against": 4,
+   "cards": 1,
    "byRule": 885,
    "read": {
     "right": 7,
@@ -128,9 +128,9 @@
    "class": "lanes, untagged",
    "rule": "no lanes tagged: one lane a direction shares the carriageway evenly",
    "members": 8803,
-   "answered": 10,
-   "against": 5,
-   "cards": 5,
+   "answered": 11,
+   "against": 6,
+   "cards": 4,
    "byRule": 8788,
    "read": {
     "right": 5,
@@ -154,9 +154,9 @@
    "class": "parking, OSM tag",
    "rule": "OSM's parking:<side> tag is a parking strip of 2 m (parallel), 4 m (diagonal) or 5 m (perpendicular)",
    "members": 476,
-   "answered": 11,
-   "against": 2,
-   "cards": 2,
+   "answered": 13,
+   "against": 4,
+   "cards": 0,
    "byRule": 463,
    "read": {
     "right": 8,
@@ -167,9 +167,9 @@
    "class": "parking, survey",
    "rule": "the survey's parking area inside the carriageway is a parking strip",
    "members": 1322,
-   "answered": 11,
-   "against": 2,
-   "cards": 2,
+   "answered": 12,
+   "against": 3,
+   "cards": 1,
    "byRule": 1309,
    "read": {
     "right": 8,
@@ -204,89 +204,6 @@
   }
  ],
  "findings": [
-  {
-   "kind": "carriageway",
-   "id": "w498952950@-1296,-3740",
-   "x": -1295.89,
-   "y": -3740.21,
-   "class": "lanes, painted",
-   "title": "lanes, painted: secondary",
-   "way": 498952950,
-   "edge": 38171,
-   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 7.3 m. From the left of the edge's direction: lane → 3.4 m, lane → 3.9 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb; the dashed line beside them is the parking strip's edge, not a lane's).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -1293.75,
-       -3721.19
-      ],
-      [
-       -1293.78,
-       -3730.76
-      ],
-      [
-       -1293.89,
-       -3740.25
-      ],
-      [
-       -1294.0,
-       -3749.74
-      ],
-      [
-       -1294.19,
-       -3759.23
-      ],
-      [
-       -1294.5,
-       -3768.72
-      ]
-     ],
-     "w": 3.22,
-     "label": "lane → 3.4 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       -1297.87,
-       -3721.27
-      ],
-      [
-       -1297.57,
-       -3730.69
-      ],
-      [
-       -1297.55,
-       -3740.18
-      ],
-      [
-       -1297.77,
-       -3749.67
-      ],
-      [
-       -1297.94,
-       -3759.16
-      ],
-      [
-       -1298.11,
-       -3768.65
-      ]
-     ],
-     "w": 3.79,
-     "label": "lane → 3.9 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
   {
    "kind": "carriageway",
    "id": "w1338953341@7225,836",
@@ -373,238 +290,6 @@
      "w": 0.95,
      "label": "shoulder 1.1 m",
      "color": "#8a8f98"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w1111613841@7714,-2399",
-   "x": 7714.29,
-   "y": -2399.17,
-   "class": "tram bed",
-   "title": "tram bed: secondary",
-   "way": 1111613841,
-   "edge": 50818,
-   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 4.4 m. From the left of the edge's direction: lane → 2.2 m, lane → 2.2 m. Tram: bed. Read on the orthophoto: width off (two lanes of 2.2 m where the road is about 6.5 m: a side street's mouth narrows the reading).",
-   "lines": [
-    {
-     "pts": [
-      [
-       7732.72,
-       -2422.96
-      ],
-      [
-       7726.42,
-       -2415.17
-      ],
-      [
-       7719.72,
-       -2407.79
-      ],
-      [
-       7712.47,
-       -2400.86
-      ]
-     ],
-     "w": 2.06,
-     "label": "lane → 2.2 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       7735.32,
-       -2420.65
-      ],
-      [
-       7729.07,
-       -2412.81
-      ],
-      [
-       7722.33,
-       -2405.36
-      ],
-      [
-       7714.09,
-       -2399.36
-      ]
-     ],
-     "w": 2.06,
-     "label": "lane → 2.2 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w1375712140@7719,812",
-   "x": 7719.42,
-   "y": 811.64,
-   "class": "tram bed",
-   "title": "tram bed: primary",
-   "way": 1375712140,
-   "edge": 56294,
-   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.4 m. From the left of the edge's direction: lane → 3.1 m, lane → 3.1 m, shoulder 4.3 m. Tram: bed. Read on the orthophoto: lane count wrong (three lanes painted, each with its arrows; the third is a shoulder of 4.3 m).",
-   "lines": [
-    {
-     "pts": [
-      [
-       7719.51,
-       815.88
-      ],
-      [
-       7708.82,
-       816.24
-      ],
-      [
-       7698.12,
-       816.61
-      ],
-      [
-       7687.59,
-       816.99
-      ]
-     ],
-     "w": 4.12,
-     "label": "shoulder 4.3 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       7719.36,
-       809.15
-      ],
-      [
-       7708.66,
-       809.31
-      ],
-      [
-       7697.97,
-       809.55
-      ],
-      [
-       7687.18,
-       809.86
-      ]
-     ],
-     "w": 2.92,
-     "label": "lane → 3.1 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       7719.43,
-       812.21
-      ],
-      [
-       7708.73,
-       812.45
-      ],
-      [
-       7698.04,
-       812.69
-      ],
-      [
-       7687.36,
-       812.95
-      ]
-     ],
-     "w": 2.92,
-     "label": "lane → 3.1 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w345306198@4729,1364",
-   "x": 4728.55,
-   "y": 1363.84,
-   "class": "tram bed",
-   "title": "tram bed: secondary",
-   "way": 345306198,
-   "edge": 33164,
-   "info": "OSM: secondary, one-way, lanes 1+0; TSK MK I; kerb to kerb 6.2 m. From the left of the edge's direction: lane → 3.3 m, shoulder 2.1 m. Tram: bed. Read on the orthophoto: lane count wrong (two arrows side by side: the shoulder of 2.1 m is a lane).",
-   "lines": [
-    {
-     "pts": [
-      [
-       4737.22,
-       1368.74
-      ],
-      [
-       4727.94,
-       1365.57
-      ],
-      [
-       4718.63,
-       1362.36
-      ],
-      [
-       4709.35,
-       1359.11
-      ]
-     ],
-     "w": 1.93,
-     "label": "shoulder 2.1 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       4756.71,
-       1372.53
-      ],
-      [
-       4747.5,
-       1369.14
-      ],
-      [
-       4738.29,
-       1365.75
-      ],
-      [
-       4728.83,
-       1363.06
-      ],
-      [
-       4719.39,
-       1360.33
-      ],
-      [
-       4710.21,
-       1356.86
-      ]
-     ],
-     "w": 3.12,
-     "label": "lane → 3.3 m",
-     "color": "#e8e8e8"
     }
    ],
    "options": [
@@ -722,135 +407,6 @@
      ],
      "w": 2.83,
      "label": "lane ← 3.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w817634862@-5153,-5910",
-   "x": -5153.17,
-   "y": -5910.36,
-   "class": "parking, survey",
-   "title": "parking, survey: residential",
-   "way": 817634862,
-   "edge": 44034,
-   "info": "OSM: residential, two-way, lanes 1+1; kerb to kerb 13.5 m. From the left of the edge's direction: perpendicular parking (survey) 1.3 m, lane ← 3.5 m, lane → 3.7 m, perpendicular parking (survey) 4.9 m. Tram: none. Read on the orthophoto: parking wrong (perpendicular stalls at the left kerb, 5 m deep; the strip is 1.3 m).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -5148.15,
-       -5907.43
-      ],
-      [
-       -5149.99,
-       -5915.22
-      ]
-     ],
-     "w": 1.17,
-     "label": "perpendicular parking (survey) 1.3 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       -5157.22,
-       -5898.52
-      ],
-      [
-       -5159.16,
-       -5908.94
-      ],
-      [
-       -5161.3,
-       -5919.32
-      ],
-      [
-       -5162.85,
-       -5929.83
-      ]
-     ],
-     "w": 4.79,
-     "label": "perpendicular parking (survey) 4.9 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       -5146.03,
-       -5878.47
-      ],
-      [
-       -5151.33,
-       -5889.03
-      ],
-      [
-       -5152.95,
-       -5899.53
-      ],
-      [
-       -5154.94,
-       -5909.94
-      ],
-      [
-       -5157.31,
-       -5920.26
-      ],
-      [
-       -5159.71,
-       -5930.57
-      ],
-      [
-       -5162.08,
-       -5940.91
-      ]
-     ],
-     "w": 3.57,
-     "label": "lane → 3.7 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       -5142.69,
-       -5881.14
-      ],
-      [
-       -5147.38,
-       -5889.97
-      ],
-      [
-       -5149.29,
-       -5900.4
-      ],
-      [
-       -5151.43,
-       -5910.77
-      ],
-      [
-       -5153.81,
-       -5921.09
-      ],
-      [
-       -5156.24,
-       -5931.39
-      ],
-      [
-       -5158.63,
-       -5941.68
-      ]
-     ],
-     "w": 3.36,
-     "label": "lane ← 3.5 m",
      "color": "#e8e8e8"
     }
    ],
@@ -1162,7 +718,7 @@
    "title": "parking, OSM area: residential",
    "way": 1075607358,
    "edge": 50028,
-   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 4.2 m. From the left of the edge's direction: lane → 3.0 m, parallel parking (osm area) 1.1 m. Tram: none.",
+   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 4.2 m. From the left of the edge's direction: lane → 3.0 m, parallel parking (osm area) 1.1 m. Tram: none. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"read\", too little for an answer.",
    "lines": [
     {
      "pts": [
@@ -1230,537 +786,6 @@
   },
   {
    "kind": "carriageway",
-   "id": "w30920349@-8305,-1123",
-   "x": -8304.68,
-   "y": -1123.12,
-   "class": "parking, OSM area",
-   "title": "parking, OSM area: residential",
-   "way": 30920349,
-   "edge": 12178,
-   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 11.8 m. From the left of the edge's direction: lane ← 3.0 m, lane → 3.1 m, perpendicular parking (osm area) 5.4 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb, in the left lane).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -8304.7,
-       -1153.88
-      ],
-      [
-       -8303.15,
-       -1143.91
-      ],
-      [
-       -8301.25,
-       -1134.01
-      ],
-      [
-       -8299.61,
-       -1124.05
-      ],
-      [
-       -8299.97,
-       -1103.29
-      ],
-      [
-       -8299.87,
-       -1092.53
-      ]
-     ],
-     "w": 5.29,
-     "label": "perpendicular parking (osm area) 5.4 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       -8309.03,
-       -1153.08
-      ],
-      [
-       -8307.27,
-       -1143.15
-      ],
-      [
-       -8305.51,
-       -1133.22
-      ],
-      [
-       -8303.8,
-       -1123.28
-      ],
-      [
-       -8302.29,
-       -1113.31
-      ],
-      [
-       -8301.98,
-       -1103.16
-      ],
-      [
-       -8301.6,
-       -1093.13
-      ]
-     ],
-     "w": 2.93,
-     "label": "lane → 3.1 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       -8312.11,
-       -1152.51
-      ],
-      [
-       -8310.34,
-       -1142.59
-      ],
-      [
-       -8308.56,
-       -1132.66
-      ],
-      [
-       -8306.78,
-       -1122.73
-      ],
-      [
-       -8304.93,
-       -1112.82
-      ],
-      [
-       -8303.95,
-       -1103.04
-      ],
-      [
-       -8303.46,
-       -1093.79
-      ]
-     ],
-     "w": 2.83,
-     "label": "lane ← 3.0 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w320426742@-8466,-1219",
-   "x": -8465.59,
-   "y": -1218.97,
-   "class": "parking, OSM area",
-   "title": "parking, OSM area: residential",
-   "way": 320426742,
-   "edge": 32401,
-   "info": "OSM: residential, one-way, no lanes tagged; TSK MK II; kerb to kerb 10.7 m. From the left of the edge's direction: perpendicular parking (osm area) 2.9 m, lane → 4.5 m, shoulder 3.3 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb, in the shoulder).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -8490.31,
-       -1237.71
-      ],
-      [
-       -8483.49,
-       -1230.17
-      ],
-      [
-       -8476.62,
-       -1222.67
-      ],
-      [
-       -8469.74,
-       -1215.18
-      ],
-      [
-       -8462.86,
-       -1207.69
-      ]
-     ],
-     "w": 2.78,
-     "label": "perpendicular parking (osm area) 2.9 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       -8484.67,
-       -1242.86
-      ],
-      [
-       -8477.86,
-       -1235.31
-      ],
-      [
-       -8471.0,
-       -1227.81
-      ],
-      [
-       -8464.13,
-       -1220.31
-      ],
-      [
-       -8457.26,
-       -1212.82
-      ],
-      [
-       -8450.39,
-       -1205.35
-      ]
-     ],
-     "w": 3.13,
-     "label": "shoulder 3.3 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       -8487.5,
-       -1240.28
-      ],
-      [
-       -8480.74,
-       -1232.68
-      ],
-      [
-       -8473.87,
-       -1225.18
-      ],
-      [
-       -8467.0,
-       -1217.69
-      ],
-      [
-       -8460.12,
-       -1210.2
-      ],
-      [
-       -8453.22,
-       -1202.7
-      ]
-     ],
-     "w": 4.35,
-     "label": "lane → 4.5 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w32843663@-3042,-397",
-   "x": -3042.05,
-   "y": -396.84,
-   "class": "parking, OSM tag",
-   "title": "parking, OSM tag: unclassified",
-   "way": 32843663,
-   "edge": 14075,
-   "info": "OSM: unclassified, two-way, lanes 1+1; TSK MK III; kerb to kerb 7.0 m. From the left of the edge's direction: parallel parking (osm tag) 1.3 m, lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb, inside the right lane; the 1.3 m strip on the left has none).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -3035.46,
-       -377.3
-      ],
-      [
-       -3036.78,
-       -387.27
-      ],
-      [
-       -3039.11,
-       -397.14
-      ],
-      [
-       -3040.43,
-       -407.1
-      ],
-      [
-       -3041.43,
-       -417.1
-      ],
-      [
-       -3042.84,
-       -427.06
-      ]
-     ],
-     "w": 1.18,
-     "label": "parallel parking (osm tag) 1.3 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       -3040.68,
-       -366.68
-      ],
-      [
-       -3041.68,
-       -376.68
-      ],
-      [
-       -3042.84,
-       -386.67
-      ],
-      [
-       -3044.0,
-       -396.65
-      ],
-      [
-       -3045.16,
-       -406.63
-      ],
-      [
-       -3046.16,
-       -416.63
-      ],
-      [
-       -3047.23,
-       -426.62
-      ]
-     ],
-     "w": 2.68,
-     "label": "lane → 2.8 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       -3037.2,
-       -367.03
-      ],
-      [
-       -3038.19,
-       -377.03
-      ],
-      [
-       -3039.69,
-       -386.98
-      ],
-      [
-       -3041.18,
-       -396.93
-      ],
-      [
-       -3042.67,
-       -406.88
-      ],
-      [
-       -3043.67,
-       -416.88
-      ],
-      [
-       -3044.91,
-       -426.86
-      ]
-     ],
-     "w": 2.68,
-     "label": "lane ← 2.8 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w547930231@-1230,-1802",
-   "x": -1229.94,
-   "y": -1802.36,
-   "class": "parking, OSM tag",
-   "title": "parking, OSM tag: secondary",
-   "way": 547930231,
-   "edge": 39613,
-   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 8.0 m. From the left of the edge's direction: lane → 4.4 m, cycle lane → 1.6 m, parallel parking (osm tag) 2.0 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the other kerb too, inside the lane).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -1240.3,
-       -1805.2
-      ],
-      [
-       -1229.99,
-       -1805.49
-      ],
-      [
-       -1219.67,
-       -1805.4
-      ],
-      [
-       -1209.35,
-       -1805.57
-      ],
-      [
-       -1199.03,
-       -1805.48
-      ]
-     ],
-     "w": 1.85,
-     "label": "parallel parking (osm tag) 2.0 m",
-     "color": "#3e9dff"
-    },
-    {
-     "pts": [
-      [
-       -1250.59,
-       -1803.58
-      ],
-      [
-       -1240.27,
-       -1803.48
-      ],
-      [
-       -1229.96,
-       -1803.67
-      ],
-      [
-       -1219.64,
-       -1803.67
-      ],
-      [
-       -1209.32,
-       -1803.78
-      ],
-      [
-       -1199.01,
-       -1803.73
-      ]
-     ],
-     "w": 1.5,
-     "label": "cycle lane → 1.6 m",
-     "color": "#3ad15b"
-    },
-    {
-     "pts": [
-      [
-       -1250.54,
-       -1800.49
-      ],
-      [
-       -1240.23,
-       -1800.67
-      ],
-      [
-       -1229.91,
-       -1800.67
-      ],
-      [
-       -1219.59,
-       -1800.72
-      ],
-      [
-       -1209.28,
-       -1800.78
-      ],
-      [
-       -1198.96,
-       -1800.73
-      ]
-     ],
-     "w": 4.2,
-     "label": "lane → 4.4 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w135029256@6996,-4860",
-   "x": 6995.67,
-   "y": -4860.17,
-   "class": "lanes, do not fit",
-   "title": "lanes, do not fit: living_street",
-   "way": 135029256,
-   "edge": 24563,
-   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.5 m. From the left of the edge's direction: lane ← 1.8 m, lane → 1.8 m. Tram: none. Read on the orthophoto: lane count wrong (a living street 3.5 m wide with a car parked in it: one lane for both ways beside the parking, given a lane each way).",
-   "lines": [
-    {
-     "pts": [
-      [
-       6995.58,
-       -4858.92
-      ],
-      [
-       6985.6,
-       -4859.5
-      ],
-      [
-       6975.67,
-       -4860.59
-      ],
-      [
-       6965.72,
-       -4861.55
-      ]
-     ],
-     "w": 1.6,
-     "label": "lane → 1.8 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       6995.7,
-       -4860.66
-      ],
-      [
-       6985.75,
-       -4861.5
-      ],
-      [
-       6975.82,
-       -4862.83
-      ],
-      [
-       6965.88,
-       -4863.79
-      ]
-     ],
-     "w": 1.6,
-     "label": "lane ← 1.8 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
    "id": "w27302455@-928,125",
    "x": -927.68,
    "y": 125.43,
@@ -1768,7 +793,7 @@
    "title": "lanes, do not fit: living_street",
    "way": 27302455,
    "edge": 10468,
-   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.2 m. From the left of the edge's direction: lane ← 1.6 m, lane → 1.6 m. Tram: none. Read on the orthophoto: lane count wrong (a lane between houses 3.2 m wide, a narrow stretch of its edge: one lane for both ways, given a lane each way).",
+   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.2 m. From the left of the edge's direction: lane ← 1.6 m, lane → 1.6 m. Tram: none. Read on the orthophoto: lane count wrong (a lane between houses 3.2 m wide, a narrow stretch of its edge: one lane for both ways, given a lane each way). Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"read\" and \"none\".",
    "lines": [
     {
      "pts": [
@@ -1843,7 +868,7 @@
    "title": "lanes, do not fit: primary",
    "way": 27375394,
    "edge": 10625,
-   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb: the leftmost lane of 2.4 m is their strip).",
+   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb: the leftmost lane of 2.4 m is their strip). Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"read\", too little for an answer.",
    "lines": [
     {
      "pts": [
@@ -1926,96 +951,6 @@
   },
   {
    "kind": "carriageway",
-   "id": "w472230365@451,-3200",
-   "x": 450.79,
-   "y": -3199.79,
-   "class": "lanes, do not fit",
-   "title": "lanes, do not fit: primary",
-   "way": 472230365,
-   "edge": 36375,
-   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: width off (the three lanes are right in count; the painted ones are about 3.3 m wide, given 2.4 m: the carriageway goes on to the right, shared with a joining road).",
-   "lines": [
-    {
-     "pts": [
-      [
-       447.07,
-       -3202.18
-      ],
-      [
-       442.25,
-       -3193.45
-      ],
-      [
-       436.99,
-       -3184.99
-      ],
-      [
-       431.5,
-       -3176.68
-      ]
-     ],
-     "w": 2.25,
-     "label": "lane → 2.4 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       449.09,
-       -3200.88
-      ],
-      [
-       445.32,
-       -3191.47
-      ],
-      [
-       439.97,
-       -3183.07
-      ],
-      [
-       434.6,
-       -3174.69
-      ]
-     ],
-     "w": 2.25,
-     "label": "lane → 2.4 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       451.11,
-       -3199.58
-      ],
-      [
-       448.59,
-       -3189.37
-      ],
-      [
-       443.22,
-       -3180.99
-      ],
-      [
-       437.85,
-       -3172.6
-      ]
-     ],
-     "w": 2.25,
-     "label": "lane → 2.4 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
    "id": "w766560360@-2433,-7342",
    "x": -2432.59,
    "y": -7342.03,
@@ -2023,7 +958,7 @@
    "title": "lanes, do not fit: service",
    "way": 766560360,
    "edge": 43148,
-   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 4.8 m. From the left of the edge's direction: lane ← 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: lane count wrong (a driveway to a garage 4.8 m wide: one lane for both ways, given a lane each way).",
+   "info": "OSM: service, two-way, no lanes tagged; kerb to kerb 4.8 m. From the left of the edge's direction: lane ← 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: lane count wrong (a driveway to a garage 4.8 m wide: one lane for both ways, given a lane each way). Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"read\", too little for an answer.",
    "lines": [
     {
      "pts": [
@@ -2480,482 +1415,6 @@
   },
   {
    "kind": "carriageway",
-   "id": "w141708323@-1341,-4092",
-   "x": -1341.01,
-   "y": -4092.46,
-   "class": "lanes, shoulder",
-   "title": "lanes, shoulder: service",
-   "way": 141708323,
-   "edge": 25171,
-   "info": "OSM: service, one-way, no lanes tagged; TSK MK I; kerb to kerb 5.8 m. From the left of the edge's direction: shoulder 2.3 m, lane → 3.5 m. Tram: none.",
-   "lines": [
-    {
-     "pts": [
-      [
-       -1350.59,
-       -4096.57
-      ],
-      [
-       -1343.69,
-       -4090.25
-      ]
-     ],
-     "w": 2.15,
-     "label": "shoulder 2.3 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       -1350.24,
-       -4086.22
-      ],
-      [
-       -1352.92,
-       -4096.04
-      ],
-      [
-       -1347.86,
-       -4099.99
-      ],
-      [
-       -1341.47,
-       -4092.08
-      ]
-     ],
-     "w": 3.31,
-     "label": "lane → 3.5 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w26427953@-704,993",
-   "x": -703.77,
-   "y": 992.69,
-   "class": "lanes, shoulder",
-   "title": "lanes, shoulder: residential",
-   "way": 26427953,
-   "edge": 9593,
-   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 6.0 m. From the left of the edge's direction: lane → 3.3 m, shoulder 2.7 m. Tram: none.",
-   "lines": [
-    {
-     "pts": [
-      [
-       -701.31,
-       996.89
-      ],
-      [
-       -708.57,
-       993.52
-      ]
-     ],
-     "w": 2.57,
-     "label": "shoulder 2.7 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       -674.11,
-       989.78
-      ],
-      [
-       -684.04,
-       991.06
-      ],
-      [
-       -693.97,
-       992.32
-      ],
-      [
-       -703.68,
-       992.48
-      ],
-      [
-       -709.7,
-       984.89
-      ],
-      [
-       -715.21,
-       976.53
-      ],
-      [
-       -720.77,
-       968.2
-      ]
-     ],
-     "w": 3.13,
-     "label": "lane → 3.3 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w4641269@-1263,-1429",
-   "x": -1263.35,
-   "y": -1429.05,
-   "class": "lanes, shoulder",
-   "title": "lanes, shoulder: residential",
-   "way": 4641269,
-   "edge": 1123,
-   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 7.0 m. From the left of the edge's direction: shoulder 1.6 m, lane → 3.9 m, shoulder 1.5 m. Tram: none.",
-   "lines": [
-    {
-     "pts": [
-      [
-       -1281.91,
-       -1421.82
-      ],
-      [
-       -1262.75,
-       -1425.79
-      ]
-     ],
-     "w": 1.47,
-     "label": "shoulder 1.6 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       -1263.73,
-       -1431.14
-      ],
-      [
-       -1254.25,
-       -1433.29
-      ]
-     ],
-     "w": 1.36,
-     "label": "shoulder 1.5 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       -1292.0,
-       -1422.64
-      ],
-      [
-       -1282.4,
-       -1424.53
-      ],
-      [
-       -1272.83,
-       -1426.54
-      ],
-      [
-       -1263.24,
-       -1428.49
-      ],
-      [
-       -1253.66,
-       -1430.5
-      ]
-     ],
-     "w": 3.72,
-     "label": "lane → 3.9 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w4641621@921,-1368",
-   "x": 920.75,
-   "y": -1367.56,
-   "class": "lanes, shoulder",
-   "title": "lanes, shoulder: residential",
-   "way": 4641621,
-   "edge": 1239,
-   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 8.8 m. From the left of the edge's direction: shoulder 2.2 m, lane → 4.5 m, shoulder 2.0 m. Tram: none. Read on the orthophoto: parking wrong (angled parking along the right kerb, where the shoulder is).",
-   "lines": [
-    {
-     "pts": [
-      [
-       937.51,
-       -1342.9
-      ],
-      [
-       933.97,
-       -1351.98
-      ],
-      [
-       930.05,
-       -1360.9
-      ],
-      [
-       926.05,
-       -1369.78
-      ],
-      [
-       922.48,
-       -1378.85
-      ],
-      [
-       917.76,
-       -1387.43
-      ],
-      [
-       910.36,
-       -1396.93
-      ]
-     ],
-     "w": 2.1,
-     "label": "shoulder 2.2 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       931.51,
-       -1340.38
-      ],
-      [
-       927.86,
-       -1349.41
-      ],
-      [
-       923.94,
-       -1358.33
-      ],
-      [
-       919.94,
-       -1367.22
-      ],
-      [
-       916.15,
-       -1376.19
-      ],
-      [
-       912.11,
-       -1385.06
-      ],
-      [
-       907.05,
-       -1392.38
-      ]
-     ],
-     "w": 1.85,
-     "label": "shoulder 2.0 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       934.55,
-       -1341.66
-      ],
-      [
-       930.78,
-       -1350.64
-      ],
-      [
-       926.94,
-       -1359.59
-      ],
-      [
-       922.94,
-       -1368.48
-      ],
-      [
-       918.23,
-       -1377.07
-      ],
-      [
-       914.82,
-       -1386.2
-      ],
-      [
-       908.74,
-       -1394.7
-      ]
-     ],
-     "w": 4.35,
-     "label": "lane → 4.5 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w705472489@4028,2330",
-   "x": 4027.82,
-   "y": 2329.81,
-   "class": "lanes, shoulder",
-   "title": "lanes, shoulder: residential",
-   "way": 705472489,
-   "edge": 42283,
-   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 6.5 m. From the left of the edge's direction: shoulder 1.4 m, lane → 4.3 m. Tram: none.",
-   "lines": [
-    {
-     "pts": [
-      [
-       4031.12,
-       2332.25
-      ],
-      [
-       4025.89,
-       2326.19
-      ]
-     ],
-     "w": 1.28,
-     "label": "shoulder 1.4 m",
-     "color": "#8a8f98"
-    },
-    {
-     "pts": [
-      [
-       4026.35,
-       2331.08
-      ],
-      [
-       4019.26,
-       2323.55
-      ],
-      [
-       4012.15,
-       2315.91
-      ],
-      [
-       4005.05,
-       2308.26
-      ]
-     ],
-     "w": 4.1,
-     "label": "lane → 4.3 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w114750729@9430,1011",
-   "x": 9430.3,
-   "y": 1011.36,
-   "class": "lanes, tagged",
-   "title": "lanes, tagged: unclassified",
-   "way": 114750729,
-   "edge": 21425,
-   "info": "OSM: unclassified, two-way, lanes 1+1; kerb to kerb 5.8 m. From the left of the edge's direction: lane ← 2.9 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the lower kerb, inside the lane).",
-   "lines": [
-    {
-     "pts": [
-      [
-       9411.77,
-       1018.9
-      ],
-      [
-       9421.01,
-       1015.07
-      ],
-      [
-       9430.31,
-       1011.39
-      ],
-      [
-       9439.54,
-       1007.53
-      ],
-      [
-       9448.72,
-       1003.56
-      ],
-      [
-       9457.9,
-       999.62
-      ]
-     ],
-     "w": 2.66,
-     "label": "lane → 2.8 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       9412.91,
-       1021.6
-      ],
-      [
-       9422.14,
-       1017.76
-      ],
-      [
-       9431.43,
-       1014.04
-      ],
-      [
-       9440.69,
-       1010.26
-      ],
-      [
-       9449.93,
-       1006.44
-      ],
-      [
-       9459.15,
-       1002.57
-      ]
-     ],
-     "w": 2.79,
-     "label": "lane ← 2.9 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
    "id": "w133150826@599,3247",
    "x": 599.4,
    "y": 3247.39,
@@ -3025,97 +1484,6 @@
      ],
      "w": 4.1,
      "label": "lane ← 4.2 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w22914370@-3307,-5450",
-   "x": -3306.83,
-   "y": -5449.9,
-   "class": "lanes, untagged",
-   "title": "lanes, untagged: residential",
-   "way": 22914370,
-   "edge": 8156,
-   "info": "OSM: residential, two-way, no lanes tagged; kerb to kerb 7.5 m. From the left of the edge's direction: lane ← 3.6 m, lane → 3.6 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the lower kerb the whole way, inside the lane).",
-   "lines": [
-    {
-     "pts": [
-      [
-       -3279.91,
-       -5463.17
-      ],
-      [
-       -3288.73,
-       -5458.46
-      ],
-      [
-       -3297.47,
-       -5453.59
-      ],
-      [
-       -3306.21,
-       -5448.73
-      ],
-      [
-       -3315.02,
-       -5443.99
-      ],
-      [
-       -3323.76,
-       -5439.13
-      ],
-      [
-       -3332.52,
-       -5434.3
-      ]
-     ],
-     "w": 3.48,
-     "label": "lane → 3.6 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       -3281.55,
-       -5466.28
-      ],
-      [
-       -3290.37,
-       -5461.56
-      ],
-      [
-       -3299.14,
-       -5456.76
-      ],
-      [
-       -3307.91,
-       -5451.94
-      ],
-      [
-       -3316.65,
-       -5447.08
-      ],
-      [
-       -3325.44,
-       -5442.3
-      ],
-      [
-       -3334.17,
-       -5437.43
-      ]
-     ],
-     "w": 3.48,
-     "label": "lane ← 3.6 m",
      "color": "#e8e8e8"
     }
    ],
@@ -3452,97 +1820,6 @@
       [
        379.97,
        3207.57
-      ]
-     ],
-     "w": 2.6,
-     "label": "lane ← 2.8 m",
-     "color": "#e8e8e8"
-    }
-   ],
-   "options": [
-    "right",
-    "lane count wrong",
-    "parking wrong",
-    "width off",
-    "tram kind wrong",
-    "unsure"
-   ]
-  },
-  {
-   "kind": "carriageway",
-   "id": "w294030788@3829,106",
-   "x": 3829.36,
-   "y": 106.25,
-   "class": "OSM's line",
-   "title": "OSM's line: service",
-   "way": 294030788,
-   "edge": 31338,
-   "info": "OSM: service, two-way, no lanes tagged. From the left of the edge's direction: lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: lane count wrong (a service path 3 m wide: one lane for both ways, given two lanes of 2.8 m).",
-   "lines": [
-    {
-     "pts": [
-      [
-       3803.89,
-       90.33
-      ],
-      [
-       3812.63,
-       95.18
-      ],
-      [
-       3821.38,
-       100.03
-      ],
-      [
-       3830.07,
-       105.07
-      ],
-      [
-       3838.63,
-       110.23
-      ],
-      [
-       3847.19,
-       115.4
-      ],
-      [
-       3855.75,
-       120.56
-      ]
-     ],
-     "w": 2.6,
-     "label": "lane → 2.8 m",
-     "color": "#e8e8e8"
-    },
-    {
-     "pts": [
-      [
-       3802.56,
-       92.73
-      ],
-      [
-       3811.3,
-       97.58
-      ],
-      [
-       3820.04,
-       102.43
-      ],
-      [
-       3828.65,
-       107.42
-      ],
-      [
-       3837.21,
-       112.59
-      ],
-      [
-       3845.77,
-       117.75
-      ],
-      [
-       3854.33,
-       122.92
       ]
      ],
      "w": 2.6,
@@ -4926,5 +3203,330 @@
    "by": "Claude on an orthophoto close-up (IPR, leaf-off 2026), 2026-12-10",
    "class": "lanes, do not fit"
   }
- }
+ },
+ "settled": [
+  {
+   "kind": "carriageway",
+   "id": "w498952950@-1296,-3740",
+   "x": -1295.89,
+   "y": -3740.21,
+   "class": "lanes, painted",
+   "title": "lanes, painted: secondary",
+   "way": 498952950,
+   "edge": 38171,
+   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 7.3 m. From the left of the edge's direction: lane → 3.4 m, lane → 3.9 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb; the dashed line beside them is the parking strip's edge, not a lane's).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "4 lanes, 2 each way, split by a double centre line with a hatched strip, dashed lines between the lanes, a cycle lane at the E kerb; a row of parked cars along the W kerb on both flights",
+   "look1": "two lanes each way with dashes, a double line opening to hatching in the middle, a cycle lane along the east kerb, a row of parked cars along the west kerb",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w1111613841@7714,-2399",
+   "x": 7714.29,
+   "y": -2399.17,
+   "class": "tram bed",
+   "title": "tram bed: secondary",
+   "way": 1111613841,
+   "edge": 50818,
+   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 4.4 m. From the left of the edge's direction: lane → 2.2 m, lane → 2.2 m. Tram: bed. Read on the orthophoto: width off (two lanes of 2.2 m where the road is about 6.5 m: a side street's mouth narrows the reading).",
+   "v": "width off",
+   "by": "photo",
+   "look": "a carriageway running NW-SE: two lanes with a dashed line and a cycle lane on its NE side, a side street joins from the E at the ticks; ballast tram tracks on their own strip to the SW, the other carriageway beyond them is not counted",
+   "look1": "carriageway NE of a ballast tram strip, two lanes with a dashed line plus a 1.5 m cycle lane with bicycle signs on the NE side; a truck heads NW in April; side road mouth opens by the ticks",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w1375712140@7719,812",
+   "x": 7719.42,
+   "y": 811.64,
+   "class": "tram bed",
+   "title": "tram bed: primary",
+   "way": 1375712140,
+   "edge": 56294,
+   "info": "OSM: primary, one-way, lanes 2+0; TSK MK I; kerb to kerb 10.4 m. From the left of the edge's direction: lane → 3.1 m, lane → 3.1 m, shoulder 4.3 m. Tram: bed. Read on the orthophoto: lane count wrong (three lanes painted, each with its arrows; the third is a shoulder of 4.3 m).",
+   "v": "lane count wrong",
+   "by": "photo",
+   "look": "the N carriageway of a divided road: three lanes with arrows to the W and dashed lines, a cycle lane at the N kerb; ballast tram tracks on their own strip to the S; the S carriageway beyond them is not counted",
+   "look1": "north carriageway, three lanes with arrows to the west (straight and right; straight; left) plus a cycle lane about 1.8 m along the north kerb; ballast tram strip on the south",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w345306198@4729,1364",
+   "x": 4728.55,
+   "y": 1363.84,
+   "class": "tram bed",
+   "title": "tram bed: secondary",
+   "way": 345306198,
+   "edge": 33164,
+   "info": "OSM: secondary, one-way, lanes 1+0; TSK MK I; kerb to kerb 6.2 m. From the left of the edge's direction: lane → 3.3 m, shoulder 2.1 m. Tram: bed. Read on the orthophoto: lane count wrong (two arrows side by side: the shoulder of 2.1 m is a lane).",
+   "v": "lane count wrong",
+   "by": "photo",
+   "look": "April: two lanes with arrows to the W, a solid line between them, a stop line with red cycle boxes 6 m W; grass at both kerbs; grassed tram tracks on their own strip to the S, the other carriageway beyond them is not counted; cars parked at the N kerb only from 14 m E. August: a leaning roof covers most of it",
+   "look1": "April: two lanes with a line between and arrows to the west (straight; straight and left), stop line 5 m west; grass tram strip along the south kerb. August the place is under a leaning roof",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w817634862@-5153,-5910",
+   "x": -5153.17,
+   "y": -5910.36,
+   "class": "parking, survey",
+   "title": "parking, survey: residential",
+   "way": 817634862,
+   "edge": 44034,
+   "info": "OSM: residential, two-way, lanes 1+1; kerb to kerb 13.5 m. From the left of the edge's direction: perpendicular parking (survey) 1.3 m, lane ← 3.5 m, lane → 3.7 m, perpendicular parking (survey) 4.9 m. Tram: none. Read on the orthophoto: parking wrong (perpendicular stalls at the left kerb, 5 m deep; the strip is 1.3 m).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "an asphalt street running N-S with marked bays square to it on both sides, planted beds between the bays, no lane line; width given between the bays",
+   "look1": "7.1 m asphalt between square (90 degree) parking bays on both sides, the bays are outside the 7.1 m; no lane line",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w30920349@-8305,-1123",
+   "x": -8304.68,
+   "y": -1123.12,
+   "class": "parking, OSM area",
+   "title": "parking, OSM area: residential",
+   "way": 30920349,
+   "edge": 12178,
+   "info": "OSM: residential, two-way, no lanes tagged; TSK MK III; kerb to kerb 11.8 m. From the left of the edge's direction: lane ← 3.0 m, lane → 3.1 m, perpendicular parking (osm area) 5.4 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the left kerb, in the left lane).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "a street between a row of cars parked along the W edge and marked bays square to the street on the E side; about 3.9 m left free between them; no lane line; width given without the 5 m deep E bays",
+   "look1": "cars along the west edge, square (90 degree) bays with lines on the east outside the 6.5 m; about 4 m free between; no lane line",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w320426742@-8466,-1219",
+   "x": -8465.59,
+   "y": -1218.97,
+   "class": "parking, OSM area",
+   "title": "parking, OSM area: residential",
+   "way": 320426742,
+   "edge": 32401,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK II; kerb to kerb 10.7 m. From the left of the edge's direction: perpendicular parking (osm area) 2.9 m, lane → 4.5 m, shoulder 3.3 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb, in the shoulder).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "a street running SW-NE, one lane 4.7 m wide between slanting bays on the NW side and cars parked in a dashed strip along the SE kerb; all cars point NE, another street for the other direction lies beyond the bays; no lane line but the strip's; width without the slanting bays",
+   "look1": "SE carriageway of a street with angled bays in the middle: driving strip about 5.1 m plus a 2 m dashed parallel bay on the SE; angled bays (about 5 m more) on the NW; bay slant and a car heading NE in August suggest one way to NE",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w32843663@-3042,-397",
+   "x": -3042.05,
+   "y": -396.84,
+   "class": "parking, OSM tag",
+   "title": "parking, OSM tag: unclassified",
+   "way": 32843663,
+   "edge": 14075,
+   "info": "OSM: unclassified, two-way, lanes 1+1; TSK MK III; kerb to kerb 7.0 m. From the left of the edge's direction: parallel parking (osm tag) 1.3 m, lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the right kerb, inside the right lane; the 1.3 m strip on the left has none).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "an asphalt street running N-S, cars parked along the E kerb in bays edged by dashes on both flights, none on the W side, about 5 m free, no lane line",
+   "look1": "kerbs about 7.5 m apart, one row of parked cars on the east in a dashed bay, about 5.3 m left for driving; no lane line, no moving car",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w547930231@-1230,-1802",
+   "x": -1229.94,
+   "y": -1802.36,
+   "class": "parking, OSM tag",
+   "title": "parking, OSM tag: secondary",
+   "way": 547930231,
+   "edge": 39613,
+   "info": "OSM: secondary, one-way, lanes 2+0; TSK MK I; kerb to kerb 8.0 m. From the left of the edge's direction: lane → 4.4 m, cycle lane → 1.6 m, parallel parking (osm tag) 2.0 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the other kerb too, inside the lane).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "in shade, brightened: parked cars along both kerbs, one car lane 3 m wide N of a dashed line, then a strip 1.8 m wide between two dashed lines (as a cycle lane) before the S parked cars; the direction is judged from the marks, not from an arrow",
+   "look1": "street in shade, brightened: parallel bays both sides, one lane about 3 m, then a dashed strip about 1.8 m (cycle lane like) before the south bay; vehicles on both sides point east; north kerb partly under the roof",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w135029256@6996,-4860",
+   "x": 6995.67,
+   "y": -4860.17,
+   "class": "lanes, do not fit",
+   "title": "lanes, do not fit: living_street",
+   "way": 135029256,
+   "edge": 24563,
+   "info": "OSM: living_street, two-way, no lanes tagged; TSK MK III; kerb to kerb 3.5 m. From the left of the edge's direction: lane ← 1.8 m, lane → 1.8 m. Tram: none. Read on the orthophoto: lane count wrong (a living street 3.5 m wide with a car parked in it: one lane for both ways beside the parking, given a lane each way).",
+   "v": "lane count wrong",
+   "by": "photo",
+   "look": "a narrow asphalt street running W-E without marks, no kerb line; April a dark car parked at the S edge at the ticks, red cars at the S edge farther W on both flights; August the place itself is free",
+   "look1": "narrow asphalt residential road without lines, about 5 m; April a car stands along the south edge at the ticks, August none there but a van further west; free width beside a car about 3.3 m",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w472230365@451,-3200",
+   "x": 450.79,
+   "y": -3199.79,
+   "class": "lanes, do not fit",
+   "title": "lanes, do not fit: primary",
+   "way": 472230365,
+   "edge": 36375,
+   "info": "OSM: primary, one-way, lanes 3+0; TSK MK I; kerb to kerb 7.2 m. From the left of the edge's direction: lane → 2.4 m, lane → 2.4 m, lane → 2.4 m. Tram: none. Read on the orthophoto: width off (the three lanes are right in count; the painted ones are about 3.3 m wide, given 2.4 m: the carriageway goes on to the right, shared with a joining road).",
+   "v": "width off",
+   "by": "photo",
+   "look": "the NE carriageway of a divided road, arrows and cars to the NW: three lanes and a fourth marked BUS on the NE side behind a bolder dashed line, a hatched area at the NE kerb; fence on the median to the SW, the other carriageway is not counted",
+   "look1": "NE carriageway of a divided road, cars heading NW: three through lanes with thin dashes and a tapering side lane beyond a thicker dash line on the NE; fenced median on the SW, painted hatching on the NE",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w141708323@-1341,-4092",
+   "x": -1341.01,
+   "y": -4092.46,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: service",
+   "way": 141708323,
+   "edge": 25171,
+   "info": "OSM: service, one-way, no lanes tagged; TSK MK I; kerb to kerb 5.8 m. From the left of the edge's direction: shoulder 2.3 m, lane → 3.5 m. Tram: none.",
+   "v": "lane count wrong",
+   "by": "photo",
+   "look": "the E carriageway of a divided road: two lanes with a dashed line and a third added on the W side behind a bolder dashed line, beginning at the gap in the grass median; the W carriageway lies beyond the median and is not counted",
+   "look1": "east carriageway: two lanes with a thin dash line, and west of a thicker dash line a third strip about 3 m wide by the grass island, narrowing or opening at the turning gap 7 m south; way read as north from its side of the road",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w26427953@-704,993",
+   "x": -703.77,
+   "y": 992.69,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 26427953,
+   "edge": 9593,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 6.0 m. From the left of the edge's direction: lane → 3.3 m, shoulder 2.7 m. Tram: none.",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "the bend of an asphalt street from SW to E round a corner house, no marks; cars parked along the outer (NW and N) edge on both flights, about 4 m free beside them; the bend itself is free of cars",
+   "look1": "street bending round a house; cars parked along the NW and north kerb just before and after the bend, none exactly at the ticks; about 3.8 m free beside them",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w4641269@-1263,-1429",
+   "x": -1263.35,
+   "y": -1429.05,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 4641269,
+   "edge": 1123,
+   "info": "OSM: residential, one-way, lanes 1+0; TSK MK III; kerb to kerb 7.0 m. From the left of the edge's direction: shoulder 1.6 m, lane → 3.9 m, shoulder 1.5 m. Tram: none.",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "in shade, brightened: one lane about 3.3 m wide between hatched areas at both kerbs just before a zebra 4 m E; cars parked along both kerbs W of the ticks; no lane line",
+   "look1": "street in building shade, brightened: parked cars on both sides end at painted hatchings by the ticks, about 3.4 m free between; zebra 4-6 m east; no lane line seen",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w4641621@921,-1368",
+   "x": 920.75,
+   "y": -1367.56,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 4641621,
+   "edge": 1239,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 8.8 m. From the left of the edge's direction: shoulder 2.2 m, lane → 4.5 m, shoulder 2.0 m. Tram: none. Read on the orthophoto: parking wrong (angled parking along the right kerb, where the shoulder is).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "one paved lane 3.9 m wide with an arrow to the SW near its lower end, a dashed line along the slanting bays on the E side with cars in them; no parking on the W side; width with the bays",
+   "look1": "paved street, driving strip about 4.3 m, dashed edge of an angled bay about 5 m deep on the east; one arrow towards SW and give-way triangles at the south end",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w705472489@4028,2330",
+   "x": 4027.82,
+   "y": 2329.81,
+   "class": "lanes, shoulder",
+   "title": "lanes, shoulder: residential",
+   "way": 705472489,
+   "edge": 42283,
+   "info": "OSM: residential, one-way, no lanes tagged; TSK MK III; kerb to kerb 6.5 m. From the left of the edge's direction: shoulder 1.4 m, lane → 4.3 m. Tram: none.",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "a street running SW-NE with a zebra at the ticks, cars parked along the SE kerb on both flights (one car at the NW kerb 13 m SW in April only), about 4.9 m free beside them, no lane line",
+   "look1": "ticks at the SW edge of a zebra; a row of cars along the SE kerb begins 1-2 m SW of it, about 4.8 m free; one car by the NW kerb further SW in April only",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w114750729@9430,1011",
+   "x": 9430.3,
+   "y": 1011.36,
+   "class": "lanes, tagged",
+   "title": "lanes, tagged: unclassified",
+   "way": 114750729,
+   "edge": 21425,
+   "info": "OSM: unclassified, two-way, lanes 1+1; kerb to kerb 5.8 m. From the left of the edge's direction: lane ← 2.9 m, lane → 2.8 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the lower kerb, inside the lane).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "an access road along car parks running NW-SE, no marks; cars parked along the S edge by the guard rail E of the ticks (slanting W of them) on both flights; about 3.6-4.4 m free beside them",
+   "look1": "asphalt road without kerbs between gravel car parks and a fence; cars parallel along the south fence east of the ticks, nose-in west of them; about 4.4 m free",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w22914370@-3307,-5450",
+   "x": -3306.83,
+   "y": -5449.9,
+   "class": "lanes, untagged",
+   "title": "lanes, untagged: residential",
+   "way": 22914370,
+   "edge": 8156,
+   "info": "OSM: residential, two-way, no lanes tagged; kerb to kerb 7.5 m. From the left of the edge's direction: lane ← 3.6 m, lane → 3.6 m. Tram: none. Read on the orthophoto: parking wrong (cars park along the lower kerb the whole way, inside the lane).",
+   "v": "parking wrong",
+   "by": "photo",
+   "look": "a street running NW-SE in shade, a row of cars parked along the S kerb on both flights, a hedge at the N kerb, about 5 m free, no lane line",
+   "look1": "street in building shade, a row of cars parallel along the SW kerb, about 5 m free; the NE kerb partly under bushes; no lane line",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "carriageway",
+   "id": "w294030788@3829,106",
+   "x": 3829.36,
+   "y": 106.25,
+   "class": "OSM's line",
+   "title": "OSM's line: service",
+   "way": 294030788,
+   "edge": 31338,
+   "info": "OSM: service, two-way, no lanes tagged. From the left of the edge's direction: lane ← 2.8 m, lane → 2.8 m. Tram: none. Read on the orthophoto: lane count wrong (a service path 3 m wide: one lane for both ways, given two lanes of 2.8 m).",
+   "v": "lane count wrong",
+   "by": "photo",
+   "look": "a narrow asphalt way between a wood and a sports ground's fence, a person on it in August, no cars, no marks; its N edge is partly under crowns",
+   "look1": "narrow asphalt service road or path between a wood and a sports ground's fence, 3.4-3.6 m wide, one person walking on it in August, no cars",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  }
+ ]
 }

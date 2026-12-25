@@ -62,7 +62,8 @@ def lines_of(root=ROOT):
 
 
 def findings(d):
-    """The objects with numeric x and y (as review mode takes them: src/reviewFindings.js fileFindings)."""
+    """The objects with numeric x and y (as review mode takes them: src/reviewFindings.js fileFindings), but for those under
+    `settled`: cards withdrawn with their evidence, asked no more (#1487, #1545)."""
     out = []
 
     def walk(o):
@@ -73,8 +74,9 @@ def findings(d):
             if isinstance(o.get("x"), (int, float)) and isinstance(o.get("y"), (int, float)):
                 out.append(o)
                 return
-            for v in o.values():
-                walk(v)
+            for k, v in o.items():
+                if k != "settled":
+                    walk(v)
     walk(d)
     return out
 

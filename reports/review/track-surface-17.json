@@ -427,51 +427,6 @@
   {
    "kind": "track surface",
    "what": "switch",
-   "id": "surface-switch-50.10758-14.43671",
-   "line": "17",
-   "x": 1396.7,
-   "y": 2077.2,
-   "s0": 17490,
-   "s1": 17510,
-   "status": "review",
-   "place": [
-    50.107584,
-    14.436709
-   ],
-   "between": [
-    [
-     50.1075004,
-     14.4366586
-    ],
-    [
-     50.1076687,
-     14.4367569
-    ]
-   ],
-   "marks": [
-    {
-     "x": 1391.8,
-     "y": 2068.5,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": 1401.3,
-     "y": 2086.1,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Nádraží Holešovice (s 17500): OSM's surface changes here from nothing (unnamed) to setts (Na Zátorách, Partyzánská). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
-   "what": "switch",
    "id": "surface-switch-50.10791-14.43689",
    "line": "17",
    "x": 1414.3,
@@ -602,7 +557,7 @@
     "no change here",
     "unsure"
    ],
-   "info": "near Ke Stírce (s 20700): OSM's surface changes here from setts (Klapkova) to concrete (Klapkova). Does the track's surface change within these 20 m?"
+   "info": "near Ke Stírce (s 20700): OSM's surface changes here from setts (Klapkova) to concrete (Klapkova). Does the track's surface change within these 20 m? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"change\" and \"same\"."
   },
   {
    "kind": "track surface",
@@ -924,6 +879,39 @@
     "unsure"
    ],
    "info": "a junction (diamond, road, switch) near Kobylisy (s 20841-20948), in or beside OSM's setts or where OSM's surface changes. The game draws it asphalt (#546). What is it laid in?"
+  }
+ ],
+ "settled": [
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.10758-14.43671",
+   "line": "17",
+   "x": 1396.7,
+   "y": 2077.2,
+   "s0": 17490,
+   "s1": 17510,
+   "place": [
+    50.107584,
+    14.436709
+   ],
+   "between": [
+    [
+     50.1075004,
+     14.4366586
+    ],
+    [
+     50.1076687,
+     14.4367569
+    ]
+   ],
+   "info": "near Nádraží Holešovice (s 17500): OSM's surface changes here from nothing (unnamed) to setts (Na Zátorách, Partyzánská). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "asphalt between and beside the rails; setts begin only about 14 m NNE at (+6,+13)",
+   "look1": "rails in asphalt for 10 m either way; setts begin only about 14 m north-east (+4 to +8 E, +12 to +14 N)",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }
