@@ -156,7 +156,7 @@ rise under the shadow (the tiles' ground).
 
 A height is good to about half a metre: the ground's own error on a slope is in it. So (`mastHeight`, `stand` in
 `src/supportModels.js`): with its rope tied 4.7 m or more over the foot a mast stands whole, with it 3.7 m or less it
-ends 0.4 m over the rope, never under 0.9 m, and between the two it goes from one to the other. The mast is drawn whole with its
+ends 0.4 m over the rope, never under 0.9 m, and between the two it goes from one to the other ([the wall before and after](../reviews/1234/mast-wall.jpg), [two slopes](../reviews/1234/mast-slope.jpg), [the shadows](../reviews/1234/mast-shadows.jpg)). The mast is drawn whole with its
 foot under the ground, so that its thin upper tube shows. The plain pole ends 0.4 m over its rope everywhere, and is no
 longer 3 m tall at the least. `window.tileObjects.fetched.sunk` counts them.
 The build (`tools/tile_features.py` `CLEAR`, `RISE`) leaves a rope at its normal height where that is 0.3 m or more over the
