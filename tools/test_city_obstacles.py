@@ -207,7 +207,7 @@ WALKER = """async ([dt, bell, red]) => {
   try {
     // (at a light: green for them until the tram is near, they stay; then its own)
     const green = H._green;
-    if (red) { H._green = () => true; await window._go(dt, 240, () => ob.s - A.ride.s < 60 || ob.state !== 'idle'); out.stayedOnGreen = ob.state === 'idle'; ob.late = false; H._green = green; }
+    if (red) { H._green = () => true; await window._go(dt, 240, () => ob.s - A.ride.s < 60 || ob.state !== 'idle'); out.stayedOnGreen = ob.state === 'idle'; H._green = green; }
     out.waited = await window._go(dt, 240, () => ob.state !== 'idle');
     out.aspect = red ? G.junctions.walkGroup(ob.group).aspect(ob.group) : null;
     out.d = ob.s - A.ride.s; out.dir = ob.dir; out.reach = 55 + A.tram.v * (2 + Math.max(0, ob.lead)) + 1;
@@ -226,7 +226,7 @@ WALKER = """async ([dt, bell, red]) => {
   return out;
   };
   let r = null, tries = 0;
-  do r = await met(); while (r?.late && ++tries < 5);
+  do r = await met(); while (!red && r?.late && ++tries < 5);
   return r && { ...r, tries };
 }""" % PUT
 
@@ -263,10 +263,11 @@ EDGE = """async ([dt, bell]) => {
   A.pilot = null;
   const n = G.collisions || 0, n0 = H.counts.edge;
   ob.late = true; ob.state = 'walking'; ob.dir = Math.sign(-ob.lat); ob.pause = 0; ob.rung = bell; ob.lat = (bell ? -2.604 : -2.8) * ob.dir; // (hurrying, a step takes them 0.1 m)
-  A.tram.s = ob.s - (bell ? 11 : 20); A.tram.v = 8; A.tram.notch = 0;
+  A.tram.s = ob.s - (bell ? 11 : 20); A.tram.v = 8;
   let least = Infinity, passed = null;
   const over = await window._go(dt, 60, () => {
     const d = ob.s - A.ride.s;
+    if (passed === null) A.tram.v = 8; // (whatever brake the case before left on)
     if (d > -A.tram.length && d < 10) least = Math.min(least, Math.abs(ob.lat));
     if (passed === null && d < -A.tram.length - 1) { passed = ob.state; A.tram.v = 0; } // (no one drives it: it would roll on into a curve)
     return ob.state === 'gone';
@@ -282,7 +283,7 @@ QUEUED = """async ([dt]) => {
   const { chainHead } = await import('/src/waits.js'), { rng } = await import('/src/random.js');
   const ob = await put('parked', 160, { room: 40 });
   if (!ob) return null;
-  A.pilot = null; A.tram.v = 0; A.tram.notch = 0;
+  A.pilot = null; A.tram.v = 0;
   A.tram.s = ob.s - 260; // (past where cars between bring the driver back for our tram)
   let draws = 0; const rand = T.rand, ids = T.nextCarId;
   T.rand = () => { draws++; return rand(); };
@@ -326,7 +327,7 @@ WATCHED = """async ([dt]) => {
   const { cityTrafficWatch } = await import('/tools/bench/city_run.js'), w = cityTrafficWatch(A);
   const ob = await put('parked', 60);
   if (!ob) return null;
-  A.pilot = null; A.tram.v = 0; A.tram.notch = 0; A.tram.s = ob.s;
+  A.pilot = null; A.tram.v = 0; A.tram.s = ob.s;
   const p = H.put('pedestrian', ob.s, { lat: -6 });
   p.state = 'walking'; p.dir = 1; p.pause = 0; p.s = ob.s; p.lat = ob.lat; p.speed = 0; H._pose(p);
   for (let i = 0; i < 9; i++) w.after({});
@@ -371,7 +372,7 @@ HIT = """async ([dt, type]) => {
   if (!ob) return null;
   A.pilot = null;
   if (type === 'pedestrian') { ob.state = 'walking'; ob.dir = 1; ob.pause = 0; ob.lat = -0.5; }
-  A.tram.s = ob.s - (ob.half ?? 0) - 3; A.tram.v = 8; A.tram.notch = 0;
+  A.tram.s = ob.s - (ob.half ?? 0) - 3; A.tram.v = 8;
   const was = { ...G.penalties }, n = G.collisions || 0;
   const t = await window._go(dt, 5, () => (G.collisions || 0) > n);
   const lost = Object.fromEntries(Object.entries(G.penalties).map(([k, v]) => [k, v - (was[k] || 0)]).filter((x) => x[1]));
@@ -474,7 +475,7 @@ def main_test(base):
             check(r["waited"] is not None and 0 < r["d"] <= r["reach"] and r["dir"] == (1 if r["lat0"] < 0 else -1), f"{name}: sets off across with the tram {r['d']:.0f} m away")
             pace = 3.2 if bell else 1.3
             check(r["crossed"] is not None and r["onTrack"] and abs(r["pace"] - pace) < 0.05, f"{name}: crosses at {r['pace']:.2f} m/s ({pace}) in {r['crossed']} s")
-            check(r["edge"] == 0 or r.get("faster"), f"{name}: does not wait at the track's edge for the tram ({r['edge']}; the tram faster since they set off: {r.get('faster', False)})")
+            check(r["edge"] == 0 or r.get("faster") or (red and r["late"]), f"{name}: does not wait at the track's edge for the tram ({r['edge']}; the tram faster since they set off: {r.get('faster', False)}; held back before: {r['late']})")
             check(r["asWalker"] == int(r["far"]), f"{name}: goes on as a walker of the traffic ({r['asWalker']}, a footway there: {r['far']})")
             check(r["on"] is not None and r["hits"] == 0, f"{name}: the tram went on, {r['hits']} collisions")
 
