@@ -10,7 +10,8 @@
 // - the cards (route plates, destination, run number, side boards, fleet numbers) from one atlas, a set a block of it, drawn
 //   again when its sign changes.
 // The materials are copies of the template's, so the lighting, the two faces and the blending are the model's. A set in a
-// livery, one of more than CARS cars, or one past SETS sets keeps its own model. gfx=nonearinst: they all do.
+// livery, one with lights of its own hung on it (a Christmas tram's: `festive` in its userData, #1547), one of more than
+// CARS cars, or one past SETS sets keeps its own model. gfx=nonearinst: they all do.
 // Our own set is drawn so too in the mirror's picture, the only one of the cab view it is in (`ours`): it was 125 draws there,
 // a third of the mirror's, most of them of parts behind its own side. Its passengers stay the children of its cars.
 import * as THREE from 'three';
@@ -195,6 +196,7 @@ export class NearTrams {
   // one not drawn far; one no longer asked for is given back in sync
   take(n) {
     const M = n.model, u = M.userData;
+    if (u.festive) return false; // (hung on it while it was drawn from here too: sync gives it back)
     let rec = u.nearRec;
     if (!rec) {
       if (!this._fits(u)) return false;
