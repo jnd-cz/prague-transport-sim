@@ -7,22 +7,26 @@
 // on the left, its rear wall behind the third window's place; behind it a deck at the height of the window sills, closed
 // at the rear by the T3's own round end; the pantograph over the cabin's front windows, a dark box behind it; three amber
 // beacons on the front's brow and one on the rear wall, which flash; two red lamps on the rear wall's corners; a blue box
-// with an orange M and MAZACÍ VŮZ (greasing car) over the windscreen; a white wrap, dark numbers. Cold white strings over
+// with an orange M and MAZACÍ VŮZ (greasing car) over the windscreen; a wrap of a snowy town, dark numbers. Cold white strings over
 // the roof's shoulder, round each window and the front door, down the front's corners and along the deck's wall; amber
 // rows on the front panel; a lit star on each side behind the last window and two on the cabin's rear wall; on the deck a
 // golden outline of Prague's towers over a bridge's arches, a cold white wave along each side of it and an angel with a
 // trumpet at the rear.
 // Reconstructed here: the metres (read off the frames against the T3's own, no drawing of the car is known), the towers'
 // and the angel's outlines (our own, simpler) and the number of bulbs (about a third, as src/christmasTram.js). Left out:
-// the wrap's pictures and lettering, the well in the deck's rear, the vents, the run board.
+// the well in the deck's rear, the run board. The
+// wrap's picture is our own snowy Prague (src/greasingWrap.js), not the real one's.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeSimpleSet, outline } from './t3simple.js';
 import { CONTACT_WIRE, RAIL_TOP } from './models.js';
-import { placesOn, bulbs } from './christmasTram.js';
+import { rng } from './random.js';
+import { loose, placesOn, bulbs } from './christmasTram.js';
+import { wrap } from './greasingWrap.js';
 
 const CUT = -1.65;               // m from the car's middle: the cabin's rear wall
 const WALL = 1.70, DECK = 1.64;  // m over the rail: the deck's wall and its floor
+const CLOSED = 0.1;             // m: the T3's openings that end behind this, this car has not (the middle and rear doors, the windows there)
 const COLD = [0.84, 0.92, 1.0], AMBER = [1.0, 0.62, 0.2], GOLD = [1.0, 0.72, 0.28], WARM = [1.0, 0.93, 0.74];
 const PAINT = '#eef0f2', ROOF = '#e2e4e7', FLOOR = '#6b6f73';
 const WIN_R = [[0.13, 1.44], [1.63, 2.95], [3.14, 4.46]], WIN_L = [[4.65, 5.95], [3.15, 4.46], [1.63, 2.95], [0.13, 1.44]]; // (src/t3simple.js)
@@ -87,18 +91,10 @@ function round(h) {
   return [[-half, CUT], ...p.slice(n, m), [half, CUT]]; // (left, x > 0, round to the right)
 }
 
-// The body: the T3's to the cabin's rear wall whole, behind it to the deck's wall. The paint behind the wall is the left
-// side's on both (the right's has the rear door, which this car has not): the texture read at the mirrored place.
-function body(geo) {
-  const P = geo.attributes.position, U = geo.attributes.uv;
-  let across = 0; // (u of the left side's middle; the right side's is 0 and 1, src/t3simple.js)
-  for (let i = 0; i < P.count; i++) if (P.getX(i) > 1.2 && Math.abs(P.getZ(i)) < 1e-6) { across = U.getX(i); break; }
-  const rear = clipped(clipped(geo, (x, y, z) => CUT - z), (x, y) => WALL - y), R = rear.attributes.position, V = rear.attributes.uv;
-  for (let i = 0; i < R.count; i++) if (V.getX(i) > (1 + across) / 2) V.setX(i, 1 + across - V.getX(i));
-  return mergeGeometries([clipped(geo, (x, y, z) => z - CUT), rear]);
-}
+// The body: the T3's to the cabin's rear wall whole, behind it to the deck's wall
+const body = (geo) => mergeGeometries([clipped(geo, (x, y, z) => z - CUT), clipped(clipped(geo, (x, y, z) => CUT - z), (x, y) => WALL - y)]);
 
-// What is fixed to it, in the T3's parts' one mesh: theirs up to the cut, the cabin's rear wall, its blind panels, the deck
+// What is fixed to it, in the T3's parts' one mesh: theirs up to the cut, the cabin's rear wall, the deck
 function fixed(parts) {
   const keep = [clipped(parts, (x, y, z) => z - CUT), clipped(clipped(parts, (x, y, z) => CUT - z), (x, y) => WALL - y)];
   // the cabin's rear wall: its half width by the height, as the body's
@@ -106,9 +102,6 @@ function fixed(parts) {
   for (let h = DECK; h < 3.02; h += h < 2.6 ? 0.24 : 0.04) rows.push([Math.abs(outline(h)[0].x), h]);
   rows.push([Math.abs(outline(3.02)[0].x), 3.02]);
   const wall = rows.slice(1).map(([w, h], i) => { const [w0, h0] = rows[i]; return [[w0, h0, CUT], [-w0, h0, CUT], [-w, h, CUT], [w, h, CUT]]; });
-  // the panels over the T3's middle door on the right and its window on the left
-  const X = 1.256, z0 = CUT, z1 = 0.06;
-  const blind = [[[-X, 0.36, z0], [-X, 0.36, z1], [-X, 2.6, z1], [-X, 2.6, z0]], [[X, 1.62, z1], [X, 1.62, z0], [X, 2.56, z0], [X, 2.56, z1]]];
   // the deck: the wall's top, 6 cm wide, down to the floor
   const o = round(WALL), i = o.map(([x, z]) => [x * 0.95, CUT + (z - CUT) * 0.988]), lip = [], floor = [];
   for (let k = 1; k < o.length; k++) {
@@ -116,7 +109,7 @@ function fixed(parts) {
     lip.push([at(a, WALL), at(d, WALL), at(c, WALL), at(b, WALL)], [at(d, WALL), at(d, DECK), at(c, DECK), at(c, WALL)]);
     floor.push([[0, DECK, CUT], at(d, DECK), at(c, DECK), [0, DECK, CUT]]);
   }
-  const G = [...keep, quads(wall, PAINT), quads(blind, PAINT), quads(lip, PAINT), quads(floor, FLOOR)];
+  const G = [...keep, quads(wall, PAINT), quads(lip, PAINT), quads(floor, FLOOR)];
   G.push(solid(new THREE.BoxGeometry(1.5, 0.26, 0.8), '#2c2e30', 0, 3.2, -0.95), solid(new THREE.BoxGeometry(1.2, 0.05, 0.6), '#2c2e30', 0, 3.05, -0.95));
   for (const [x, y, z] of BEACONS) G.push(solid(new THREE.CylinderGeometry(0.055, 0.06, 0.04, 10), '#33363a', x, y - 0.06, z));
   return mergeGeometries(G.map((g) => { for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(n)) g.deleteAttribute(n); return g; }));
@@ -141,8 +134,17 @@ export function skyline() {
   return out;
 }
 const ANGEL = -5.95;
-function figures() {
-  const G = [], at = (x, line, w, c) => { for (let k = 1; k < line.length; k++) G.push(rod([x, DECK + line[k - 1][1], line[k - 1][0]], [x, DECK + line[k][1], line[k][0]], w, c)); };
+// the lit lines' bulbs: a place every STEP m along each, a little off it
+const STEP = 0.07, FRAME = 0.8; // (the frame under them a little darker)
+function along(line, c, r, lights) {
+  for (let k = 1; k < line.length; k++) {
+    const [a, b] = [line[k - 1], line[k]], n = Math.max(1, Math.round(Math.hypot(...a.map((v, i) => b[i] - v)) / STEP));
+    for (let i = 0; i < n; i++) { const t = (i + r()) / n; lights.at.push(...a.map((v, j) => v + (b[j] - v) * t + (r() - 0.5) * 0.045)); lights.col.push(...c); }
+  }
+}
+// the figures' frames, and into `lights` the bulbs on them
+function figures(lights) {
+  const r = rng(5572), G = [], at = (x, line, w, c) => { along(line.map(([z, y]) => [x, DECK + y, z]), c, r, lights); for (let k = 1; k < line.length; k++) G.push(rod([x, DECK + line[k - 1][1], line[k - 1][0]], [x, DECK + line[k][1], line[k][0]], w, c.map((v) => v * FRAME))); };
   for (const line of skyline()) at(0, line, 0.035, GOLD);
   // the wave on each side: two swinging lines between a foot rail and posts
   for (const x of [-0.72, 0.72]) {
@@ -156,13 +158,15 @@ function figures() {
   const cone = new THREE.ConeGeometry(0.2, 0.72, 10, 1, true);
   G.push(solid(cone, WARM, 0, DECK + 0.4, ANGEL), solid(new THREE.SphereGeometry(0.075, 8, 6), WARM, 0, DECK + 0.95, ANGEL));
   G.push(rod([0, DECK + 0.7, ANGEL], [0, DECK + 0.88, ANGEL], 0.11, WARM));
+  for (let k = 0; k < 90; k++) { const t = 1 - Math.sqrt(r()), f = r() * 6.28, q = 0.205 * (1 - t); lights.at.push(q * Math.cos(f), DECK + 0.05 + 0.72 * t, ANGEL + q * Math.sin(f)); lights.col.push(...WARM); }
   for (const s of [-1, 1]) {
     const w = [[0.05, 0.82], [0.32, 1.02], [0.4, 0.8], [0.26, 0.62], [0.05, 0.7]];
+    along(w.map(([x, y]) => [s * x, DECK + y, ANGEL + 0.06]), WARM, r, lights);
     for (let k = 1; k < w.length; k++) G.push(rod([s * w[k - 1][0], DECK + w[k - 1][1], ANGEL + 0.06], [s * w[k][0], DECK + w[k][1], ANGEL + 0.06], 0.03, WARM));
   }
   G.push(rod([0.04, DECK + 0.84, ANGEL], [0.02, DECK + 1.0, ANGEL - 0.2], 0.035, WARM), rod([0, DECK + 0.97, ANGEL - 0.08], [0, DECK + 1.2, ANGEL - 0.36], 0.03, WARM));
   // the stars: one on each side's blind panel, two on the cabin's rear wall
-  const lit = (p) => { for (let k = 1; k < p.length; k++) G.push(rod(p[k - 1], p[k], 0.026, WARM)); };
+  const lit = (p) => { along(p, WARM, r, lights); for (let k = 1; k < p.length; k++) G.push(rod(p[k - 1], p[k], 0.026, WARM)); };
   for (const s of [-1, 1]) lit(star(STAR.r).map(([a, b]) => [s * 1.28, STAR.y + b, STAR.z + a]));
   for (const x of [-0.6, 0.55]) lit(star(0.17).map(([a, b]) => [x + a, 2.35 + b, CUT - 0.03]));
   // the red lamps on the rear wall's corners
@@ -212,18 +216,20 @@ const FLASH = 1100; // ms a beacon's turn
 export function makeGreasingCar() {
   const root = new THREE.Group(), mats = { rbMat: sign() };
   makeSimpleSet(root, 1, null, mats, CONTACT_WIRE - RAIL_TOP, { variant: 'T3', fleet: ['5572'], numbers: { colour: '#22252b' },
-    paint: { body: PAINT, band: PAINT, roof: ROOF, bumper: '#d9dcdf' } });
+    paint: { body: PAINT, band: PAINT, roof: ROOF, bumper: '#d9dcdf', wrap, closed: CLOSED, louvre: -2.98 } });
   Object.assign(root.userData, { kind: 'simple', line: 'M', run: '401', dest: null, works: 5572 });
   const car = root.userData.cars[0], part = (name) => car.children.find((o) => o.name === name);
   if (!SHAPES) {
-    SHAPES = { body: body(part('body').geometry), parts: fixed(part('parts').geometry), figures: figures(),
+    const lights = { at: [], col: [] };
+    SHAPES = { body: body(part('body').geometry), parts: fixed(part('parts').geometry), figures: figures(lights),
       beacons: mergeGeometries(BEACONS.map(([x, y, z]) => solid(new THREE.CylinderGeometry(0.045, 0.055, 0.12, 10), '#ffffff', x, y, z))) };
     for (const g of Object.values(SHAPES)) g.userData.shared = true;
+    SHAPES.figureLights = lights;
   }
   part('body').geometry = SHAPES.body;
   part('parts').geometry = SHAPES.parts;
   for (const o of car.children.filter((x) => x.name === 'plate' && x.material !== mats.rbMat)) car.remove(o);
-  SHAPES.lights ||= placesOn(car, strings());
+  if (!SHAPES.lights) { const s = placesOn(car, loose(strings(), 5572)), f = SHAPES.figureLights; SHAPES.lights = { at: [...s.at, ...f.at], col: [...s.col, ...f.col] }; }
   bulbs(car, SHAPES.lights);
   const add = (g, m, name) => { const o = new THREE.Mesh(g, m); o.name = name; car.add(o); return o; };
   add(SHAPES.figures, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), 'christmas-figures');

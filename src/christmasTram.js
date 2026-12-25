@@ -8,7 +8,9 @@
 // December 2026: a deep band of bulbs over the whole roof shoulder, round both ends and parted at the destination box;
 // a loop round every side window; a double column beside each door; the windscreen's and the rear window's sill and
 // uprights; rows under the windscreen (a net on the pair); on the pair a strip along the skirt too. Two whites only,
-// steady. The real cars carry some 4 000 bulbs each; here about a third, on the same lines.
+// steady. The real cars carry some 4 000 bulbs each; here about a third, on the same lines, hung loosely (`loose`): the
+// band is a mat of bulbs with no rows to be seen in it. Each bulb has a soft glow round it, faint by day and full as the
+// scene's own light goes down (the maintainer, 25 December 2026: no precise pattern, no sharp points of light).
 //
 // Decisions made for missing data, said in the console at the start and held in `game.trams.festive`:
 // - the run: where the operator's list names the day's (LISTED below, 23 to 31 December 2026), that run of the day's
@@ -19,9 +21,14 @@
 //   PID timetable): the operator's only where the feed was released on the day's own type;
 // - the paint under the lights (a white and a cream wrap) is not drawn: the cars keep the fleet's red and cream.
 import * as THREE from 'three';
+import { rng } from './random.js';
 
-const BULB = 0.028;                    // m, a bulb's radius
+const BULB = 0.024;                    // m, a bulb's radius
 const PROUD = 0.025;                   // m a bulb sits off the body
+const LOOSE = { band: [0.075, 0.036], string: [0.034, 0.016] }; // m at most a bulb hangs off its place: in the roof's band, on a string
+// the glow (`halo`): round each bulb and, one in WIDE.every, a wide weak one for what they light together; how strong by day
+// and in the dark, and the sky light (src/weather.js SKY's hemi) between which it comes up
+const HALO = { size: 0.26, power: 0.42 }, WIDE = { every: 3, size: 0.9, power: 0.03 }, DAY = 0.16, DARK = [0.4, 1.0];
 const BAND = [2.64, 2.71, 2.78, 2.85, 2.92, 2.98]; // m over the rail: the rows of the roof band (the shoulder, 2.6 to 3.0)
 const SILL = 1.66, HEAD = 2.56;        // a window loop's lower and upper run
 const WIN_R = [[-4.48, -3.16], [-2.98, -1.66], [0.13, 1.44], [1.63, 2.95], [3.14, 4.46]]; // (src/t3simple.js, x < 0)
@@ -112,6 +119,12 @@ export function strings(style) {
   return out;
 }
 
+// The strings as hands hang them: each place moved a little along and across its string, the same on every load
+export function loose(looks, seed) {
+  const r = rng(seed), off = (m) => (r() * 2 - 1) * m;
+  return looks.map(([from, y, a, c]) => { const [u, v] = y > 2.6 ? LOOSE.band : LOOSE.string; return [from, y + off(v), a + off(u), c]; });
+}
+
 const laid = new Map(); // style -> { at: Float32Array (x, y, z in a car's frame), col: Float32Array }: every T3 body is alike
 
 // Lay strings on a car's body: `looks` as `strings` gives them, a look from the side or the end at each place, the bulb
@@ -139,24 +152,58 @@ export function placesOn(car, looks) {
   return { at: new Float32Array(at), col: new Float32Array(col) };
 }
 function lay(car, style) {
-  if (!laid.has(style)) laid.set(style, placesOn(car, strings(style)));
+  if (!laid.has(style)) laid.set(style, placesOn(car, loose(strings(style), style.length)));
   return laid.get(style);
 }
 
-// the bulbs at `placesOn`'s places on a car: one draw
+// the bulbs at `placesOn`'s places on a car, no two quite alike, and their glow: two draws
 export function bulbs(car, { at, col }) {
-  const m = new THREE.Matrix4(), c = new THREE.Color(), count = at.length / 3;
+  const m = new THREE.Matrix4(), c = new THREE.Color(), count = at.length / 3, r = rng(count);
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), k = new THREE.Vector3();
   const mesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(BULB, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), count);
   for (let i = 0; i < count; i++) {
-    mesh.setMatrixAt(i, m.makeTranslation(at[3 * i], at[3 * i + 1], at[3 * i + 2]));
-    mesh.setColorAt(i, c.setRGB(col[3 * i], col[3 * i + 1], col[3 * i + 2]));
+    q.setFromEuler(e.set(r() * 6.28, r() * 6.28, 0));
+    mesh.setMatrixAt(i, m.compose(p.fromArray(at, 3 * i), q, k.setScalar(0.7 + 0.6 * r())));
+    mesh.setColorAt(i, c.fromArray(col, 3 * i).multiplyScalar(0.72 + 0.28 * r()));
   }
   mesh.name = 'christmas-lights';
   mesh.frustumCulled = false; // (the strings lie on the car's body and are seen with it)
-  car.add(mesh);
+  car.add(mesh, halo(at, col));
 }
 
-// hang the lights on a timetable tram's model (src/t3simple.js makeT3: its cars in userData.cars): one draw a car
+// The bulbs' glow: soft discs added over the picture, no light on what stands near. Each lies a little nearer to the eye
+// than its bulb, so that the body it hangs on does not cut it in half; one smaller than two pixels fades instead of
+// staying two pixels wide (a tram far away would else outshine a near one)
+function halo(at, col) {
+  const pos = [], c = [], wide = [], n = at.length / 3;
+  const put = (i, h) => { pos.push(at[3 * i], at[3 * i + 1], at[3 * i + 2]); c.push(...[0, 1, 2].map((j) => col[3 * i + j] ** 1.6 * h.power)); wide.push(h.size); }; // (deeper in colour than the bulb itself)
+  for (let i = 0; i < n; i++) put(i, HALO);
+  for (let i = 0; i < n; i += WIDE.every) put(i, WIDE);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  g.setAttribute('wide', new THREE.Float32BufferAttribute(wide, 1));
+  const m = new THREE.PointsMaterial({ size: 1, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('uniform float size;', 'uniform float size;\nattribute float wide;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nmvPosition.xyz *= 1.0 - min(0.5, 0.35 * wide / length(mvPosition.xyz));\ngl_Position = projectionMatrix * mvPosition;')
+      .replace('gl_PointSize = size;', 'gl_PointSize = size * wide;')
+      .replace('#include <logdepthbuf_vertex>', 'vColor.rgb *= min(1.0, gl_PointSize * gl_PointSize / 4.0);\ngl_PointSize = max(2.0, gl_PointSize);\n#include <logdepthbuf_vertex>');
+    s.fragmentShader = s.fragmentShader.replace('#include <map_particle_fragment>', 'float off = min(1.0, 2.0 * length(gl_PointCoord - 0.5));\ndiffuseColor.a *= (1.0 - off) * (1.0 - off);');
+  };
+  m.customProgramCacheKey = () => 'christmas-glow';
+  const points = new THREE.Points(g, m);
+  points.name = 'christmas-glow';
+  points.onBeforeRender = (renderer, scene) => { m.opacity = glowIn(scene); };
+  return points;
+}
+// how strong the glow is in a scene: by its sky light, the weather's or the night's
+export function glowIn(scene) {
+  const sky = scene.children.find((o) => o.isHemisphereLight)?.intensity ?? DARK[1];
+  return DAY + (1 - DAY) * Math.max(0, Math.min(1, (DARK[1] - sky) / (DARK[1] - DARK[0])));
+}
+
+// hang the lights on a timetable tram's model (src/t3simple.js makeT3: its cars in userData.cars): two draws a car
 export function dress(model, style = 'single') {
   if (model.userData.festive) return;
   model.userData.festive = style;

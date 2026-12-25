@@ -154,7 +154,7 @@ class ChristmasTram(unittest.TestCase):
         at, col = g["single"]["at"], g["single"]["col"]
         band = [p for p in at if p[1] >= 2.6]
         self.assertGreater(len(band), 500)  # the roof band is most of it
-        self.assertFalse([p for p in band if p[2] > 6.5 and abs(p[0]) < 0.45], "the band is parted at the destination box")
+        self.assertFalse([p for p in band if p[2] > 6.5 and abs(p[0]) < 0.42], "the band is parted at the destination box")
         doors = [(-6.04, -4.71), (-1.41, -0.10), (4.71, 6.03)]  # (src/t3simple.js DOORS, the right side: x < 0)
         on_leaf = [p for p in at if p[0] < -1.1 and 0.5 < p[1] < 2.55 and any(a + 0.1 < p[2] < b - 0.1 for a, b in doors)]
         self.assertEqual(on_leaf, [], "nothing hangs on a door's leaves")
