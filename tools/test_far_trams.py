@@ -5,8 +5,8 @@ Usage: python -P -E tools/test_far_trams.py [--synthetic] [--pictures DIR]
 
 Part 1 (no world data needed; the T3 is in git): a set of two cars drawn by its own model and then by the instances, at
 the size they take over (10 px a metre) and at 4 and 2, each a simpler body, from the front, the side and the rear, with its
-doors shut and open, the collector low; its brake lamps and indicators counted at 30: the two pictures' difference over the
-tram's pixels; the bodies' triangles; five draw calls at most for any number of sets, the mirror's own cars alone in its
+doors shut and open, the collector low; the light its brake lamps and indicators add at 30: the two pictures' difference over
+the tram's pixels; the bodies' triangles; five draw calls at most for any number of sets, the mirror's own cars alone in its
 picture; the switch from its own model with a gap between; a set back near is posed as it stands.
 Part 2 (with the city's data): the reference place's draw calls stay under a budget with the instances, the state of the
 trams is the same with and without them, and each set is drawn once.
@@ -93,18 +93,18 @@ SYNTHETIC = r"""async () => {
     }
     return { px, mean: sum / px, share: off / px, box };
   };
-  // (lit pixels of a lamp's colour: the indicators' amber, the brake lamps' red)
-  const count = (d, f) => { let k = 0; for (let i = 0; i < d.length; i += 4) if (f(d[i], d[i + 1], d[i + 2])) k++; return k; };
-  const amber = (r, g, b) => r > 200 && g > 90 && b < 90 && r - b > 150, red = (r, g, b) => r > 215 && g < 90 && b < 90;
+  // (the light a lamp adds to the picture without it, in whole pixels of red: the seats are as red as the lamps)
+  const added = (d, off) => { let k = 0; for (let i = 0; i < d.length; i += 4) k += Math.max(0, d[i] - off[i]) + Math.max(0, d[i + 1] - off[i + 1]); return k / 255; };
   const out = { cases: [], FAR_PX, NEAR_PX, MAX };
   const states = { shut: {}, open: { doorU: 1 }, braking: { show: { braking: true, indicate: null } }, left: { show: { braking: true, indicate: 'left' } },
     right: { show: { braking: true, indicate: 'right' } }, 'low wire': { collector: 4.6 } };
   // (the set's middle at the origin of the view: its cars run along map x from 20 m back)
-  const mid = new THREE.Vector3(4.5, 1.6, 0), views = { front: 0.5, side: Math.PI / 2, rear: Math.PI - 0.5, 'other side': -Math.PI / 2 };
+  const mid = new THREE.Vector3(4.5, 1.6, 0), views = { front: 0.5, side: Math.PI / 2, rear: Math.PI - 0.5, 'other side': -Math.PI / 2, 'front left': -0.5 };
   const pick = (view, state) => view === 'rear' || (state === 'shut' || state === 'open' || state === 'low wire' ? true : view === 'front');
+  let off = {}; // (the pictures at 30 px a metre before these lamps came on)
   for (const px of [30, FAR_PX, 4, 2]) for (const [view, a] of Object.entries(views)) for (const [state, s] of Object.entries(states)) {
     const lamps = ['braking', 'left', 'right'].includes(state);
-    if (px === 30 ? !lamps || view.includes('side') : !pick(view, state) || (px < FAR_PX && state !== 'shut' && state !== 'open')) continue;
+    if (px === 30 ? !(lamps || state === 'shut') || view.includes('side') : view === 'front left' || !pick(view, state) || (px < FAR_PX && state !== 'shut' && state !== 'open')) continue;
     const d = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / px;
     camera.position.set(mid.x + d * Math.cos(a), 4, mid.z + d * Math.sin(a));
     camera.lookAt(mid);
@@ -129,7 +129,8 @@ SYNTHETIC = r"""async () => {
     g.drawImage(own.c, x0, y0, w, h, 0, 0, w * e, h * e);
     g.drawImage(inst.c, x0, y0, w, h, w * e + 10, 0, w * e, h * e);
     out.cases.push({ name: `${px} px a metre, ${view}, ${state}`, ...q, calls: [own.calls, inst.calls], picture: c.toDataURL('image/png'),
-      amber: [count(own.d, amber), count(inst.d, amber)], red: [count(own.d, red), count(inst.d, red)] });
+      light: px === 30 && lamps ? [added(own.d, off.own), added(inst.d, off.inst)] : null });
+    if (px === 30 && (state === 'shut' || state === 'braking')) off = { own: own.d, inst: inst.d }; // (the indicators' states brake too)
   }
   // the levels: a gap between them; back near, posed where it stands now
   Object.assign(n, { doorU: 0, collector: 5.34, show: { braking: false, indicate: null } });
@@ -225,20 +226,21 @@ def synthetic(browser, base, pictures):
     page.close()
     want = {f"no page error {errors[:2]}": not errors}
     for c in r["cases"]:
-        print(f"  {c['name']}: {c['px']} pixels, {c['mean']:.1f} of 255 apart on average, {c['share']:.1%} over 48; calls {c['calls'][0]} -> {c['calls'][1]}; "
-              f"amber {c['amber'][0]} / {c['amber'][1]}, red {c['red'][0]} / {c['red'][1]}")
+        light = f"; light added {c['light'][0]:.1f} / {c['light'][1]:.1f}" if c["light"] else ""
+        print(f"  {c['name']}: {c['px']} pixels, {c['mean']:.1f} of 255 apart on average, {c['share']:.1%} over 48; calls {c['calls'][0]} -> {c['calls'][1]}{light}")
         if pictures:
             picture(c["picture"], os.path.join(pictures, re.sub(r"[^a-z0-9]+", "-", c["name"].lower()) + ".png"))
         near = c["name"].startswith("30 px")  # (nearer than they are ever drawn: only so that the lamps can be counted)
         if not near:
             want[f"{c['name']}: like its own model ({c['mean']:.1f}, {c['share']:.1%})"] = c["mean"] <= MEAN and c["share"] <= SHARE
         want[f"{c['name']}: three draw calls ({c['calls'][1]})"] = c["calls"][1] == 3
-        if near:
-            for lamp in ("amber", "red"):
-                own, inst = c[lamp]
-                want[f"{c['name']}: its {lamp} lamps as its own model's ({c[lamp]})"] = abs(own - inst) <= max(4, 0.35 * max(own, inst))
-    side = {k: max(c["amber"][1] for c in r["cases"] if c["name"].startswith("30 px") and c["name"].endswith(k)) for k in ("braking", "left", "right")}
-    want[f"an indicator lit is seen, none where none is ({side})"] = side["braking"] == 0 and side["left"] > 4 and side["right"] > 4
+        if c["light"]:
+            own, inst = c["light"]
+            want[f"{c['name']}: its lamps as bright as its own model's ({own:.1f}, {inst:.1f})"] = abs(own - inst) <= max(1, 0.35 * max(own, inst))
+    # each lamp from where it is seen, and an indicator not from the other side
+    lit = {c["name"].removeprefix("30 px a metre, "): c["light"][1] for c in r["cases"] if c["light"]}
+    want[f"the brake lamps are seen from behind, each indicator from its own side ({ {k: round(v, 1) for k, v in lit.items()} })"] = (
+        lit["rear, braking"] > 1 and lit["front, right"] > 3 and lit["front left, left"] > 3 and lit["front, left"] < lit["front, right"] / 2)
     want[f"the levels change with a gap between ({r['levels']})"] = r["levels"] == [False, True, True, False, False]
     b, m, q = r["back"], r["many"], r["bodies"]
     print(f"  a car's body: {q['whole']:.0f} triangles whole, {' / '.join(str(round(t)) for t in q['levels'])} by level")
