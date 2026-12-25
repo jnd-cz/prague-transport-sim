@@ -167,7 +167,7 @@ SYNTHETIC = r"""async (pictures) => {
   // our own set, in the mirror's picture alone, as the game's mirror sees it; a box on its car stands for a passenger
   for (const m of many) world.remove(m.model);
   const ours = make(straight(0)), back = new THREE.PerspectiveCamera(30, W / H, 0.3, 300);
-  const rider = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.7, 0.4), new THREE.MeshLambertMaterial({ color: 0x20a040 }));
+  const rider = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.7, 0.4), new THREE.MeshLambertMaterial({ color: 0x20a040 }));
   rider.position.set(0, 1.8, 0);
   ours.model.userData.cars[1].userData.rig.full.add(rider);
   const view = camera.clone();
@@ -177,7 +177,7 @@ SYNTHETIC = r"""async (pictures) => {
     models.setConsistLine(ours.model, ...(s.sign ?? ['17', 'Vozovna Kobylisy']));
     trams.t = 0; pose(ours);
     ours.model.updateMatrixWorld(true);
-    poseMirror(back, ours.model); // (as the game's mirror looks back along the set)
+    poseMirror(back, ours.model); back.updateMatrixWorld(); // (as the game's mirror looks back along the set)
     near.sync(view, back, ours.model);
     camera.copy(back); camera.updateProjectionMatrix();
     const own = shot(), group = near.ours.group;
