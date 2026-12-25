@@ -104,7 +104,7 @@ import { cityPlatforms, PlayerWays, terminalWay } from './ridePlan.js';
 import { RideGuide } from './rideGuide.js';
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
-import { t } from './i18n.js';
+import { t, onLangChange } from './i18n.js';
 import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
 import { RunEnd } from './runEnd.js';
 import { playerMessage } from './deployState.js';
@@ -224,6 +224,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   const controls = new Controls(page, { view, lamps, audio, camera, canvas: renderer.domElement, debugOverlay: { toggle: () => cur?.overlay.toggle() } });
   const touch = new TouchControls({ deadman: () => !!cur?.game.opts.deadman, city: true });
   hud.touch = touch;
+  onLangChange(() => touch.labels());
   const pad = new Gamepad({
     onPedals: (sample) => controls.physicalPedals(sample),
     onConnect: (id) => cur?.game.msg(t('msg.pad', { name: id.replace(/\s*\(.*$/, '') }), 'info', 4),

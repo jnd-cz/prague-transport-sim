@@ -56,11 +56,11 @@ SYNTHETIC = r"""async (pictures) => {
   sun.position.set(40, 60, 30);
   scene.add(sun);
   const near = new NearTrams(world, 't3h', R);
-  // (the city's trams' own far(), _look() and pose, on sets that need no graph; some km from the origin, as the city's stand)
+  // (the city's trams' own far(), _poseLook() and pose, on sets that need no graph; some km from the origin, as the city's stand)
   const trams = Object.assign(Object.create(CityTrams.prototype), { t: 0, turns: new WeakMap(), _st: {}, looks: (n) => n.show });
   const X = 5000, Y = 7000, straight = (y) => (s) => [X + s, Y + y, 0, 0];
   const bend = (s) => [X + 4.5 + 25 * Math.sin((s - 4.5) / 25), Y + 25 * (1 - Math.cos((s - 4.5) / 25)), 0.03 * (s - 4.5), 0];
-  const pose = (n) => { models.placeConsist(n.model, n.posed, n.at); n.model.userData.moved = true; n.lookKey = undefined; trams._look(n.model.userData.vehicle, n); };
+  const pose = (n) => { models.placeConsist(n.model, n.posed, n.at); n.model.userData.moved = true; n.lookKey = undefined; trams._poseLook(n.model.userData.vehicle, n); };
   const make = (at) => {
     const model = models.makeT3({ line: '17', cars: 2, vehicle: 't3h', dest: 'Vozovna Kobylisy', run: '05' });
     model.userData.vehicle = { run: 0, cars: 2 };
