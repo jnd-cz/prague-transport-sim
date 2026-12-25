@@ -138,7 +138,21 @@ with both. The paths are held to the survey's street surface; nothing was driven
 - **Parking comes into the crossing**, 2.7 km, where the station the junction was read at had some.
 - Lanes over 4.5 m wide grow from 105.6 to 110.5 km, shoulders shrink from 322.0 to 309.6 km.
 
-A junction's reader wrote down lanes, not parking. The rule belongs to #556; two forms of it are being tried in a scratch copy: a station keeps its own division where the junction's would take parking away, and also where it would add some.
+A junction's reader wrote down lanes, not parking. The rule belongs to #556. Two forms of it were tried in a scratch copy, for a station nobody read beside one taken from a junction (25 December):
+
+| on #1497's division | tram's set | both sets, as #1497 has it | form 1: keeps the parking it would lose | form 2: keeps its own unless both have as many strips |
+|---|---:|---:|---:|---:|
+| parking gone beside the street ends, km | | 6.9 | 0.1 | 0.4 |
+| parking come there, km | | 2.7 | 2.9 | 0.3 |
+| parking gone at the street ends themselves, km | | 1.6 | 1.6 | 1.6 |
+| lanes over 4.5 m wide, km | 105.6 | 110.5 | 109.1 | 108.8 |
+| shoulders, km | 322.0 | 309.6 | 310.1 | 313.8 |
+| paths beyond the tram streets over an obstacle | 440 | 374 | 374 | 375 |
+| of an unnatural shape | 208 | 200 | 200 | 200 |
+| street ends as the junction was read | 538 | 1,640 | 1,640 | 1,640 |
+
+- **Form 2 is the one to take.** It costs one path. The parking form 1 adds beside it is wrong in 15 of 19 streets drawn at random: it lies on the zebra or in the mouth. In the other 4 cars stand on at least part of it ([five streets, upper row](../reviews/1505-parking-two-forms.jpg): form 1 left, form 2 right).
+- **Neither mends the street ends themselves.** At the station the junction was read at, its lanes replace the station's own division, parking too. In 15 of 19 streets drawn at random cars stand on the strip that goes; in 4 none is clearly seen (same picture, lower row: the tram's set left, form 2 right). Such a station needs its own parking kept wherever the read lanes fit beside it. Not tried.
 
 ## The files
 
