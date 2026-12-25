@@ -119,6 +119,16 @@ export const SCENES = {
     return { T, t: 60, each: (_, clock) => { f.each(_, clock); if (clock > 15) { lead.v = 10; c.v = 10; } if (c.change && c.vNow < 0.1) across++; },
       report: () => ({ ...f.o, across, counts: made(T) }) };
   },
+  // a car standing half across its strip, from the lane on its left, for 15 s, and it wants to the right: it waits behind that
+  // one and goes over once it is gone, not round it
+  half() {
+    const T = make({ lanes: 3, turns: [[LEFT], [AHEAD], [RIGHT]] }), o = aim(T, put(T, { sel: 0, x: -66, v: 0, id: 2 }), LEFT);
+    o.d = 2.4;
+    const c = aim(T, put(T, { sel: 1, x: -80, v: 8, id: 1 }), RIGHT), f = follow(T, c);
+    c.want.since = -10; // (it has signalled)
+    T.switchedOff = new Set(['change']);
+    return { T, t: 60, each: (_, clock) => { f.each(_, clock); if (clock > 15) o.v = 10; }, report: () => ({ ...f.o, counts: made(T) }) };
+  },
   // an island between the two lanes from x -160 to -80, 2 m wide: it goes over past it
   island() {
     const T = make({ gap: [-160, -80, 2] }), c = aim(T, put(T, { sel: 1, x: -170, id: 1 }), LEFT), f = follow(T, c);

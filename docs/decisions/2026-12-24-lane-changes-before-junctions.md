@@ -54,10 +54,10 @@ Standing, it does not move sideways. In a queue before a red light it goes over 
 | within 60 m of the line | 0.8 of both |
 | a bold driver | 0.75 of both |
 
-It also begins only where it can get halfway over if the car ahead stops now (`roomOver`: half its way over, less that car's
-braking distance, and a margin). On its own lane the margin is 2 m: once it goes over it follows the other lane's cars and
-would clip that one's corner. On the other lane it is the 8 m the traffic halts behind a standing car: else it halts across
-both. A car stood so for 24 s before a red light on the first day drive of route 17.
+It also begins only where it can get halfway over if what is ahead stops now (`roomOver`: half its way over, less that
+one's braking distance, and a margin). On its own way the margin is 2 m, to a car of another lane half in its strip too:
+once it goes over it watches the other lane alone and would clip that one's corner. On the other lane it is the 8 m the traffic halts behind a standing car: else it halts
+across both. A car stood so for 24 s before a red light on the first day drive of route 17.
 
 Cars on the edges before and after count, and one coming onto the same lane from its other side: the one with the
 lower number goes first, whatever order the cars are stepped in.
@@ -134,8 +134,9 @@ first car dealt otherwise. The night batch still has to run:
 3. the full `--browser` matrix, since `src/main.js` is touched, and `frametime.py` against main,
 4. the same drives on a build with `--turn-lanes`, where it has the most to do.
 
-Turning dealt by shares sends more cars over zebras and into side streets. A car that turns off behind a queue stops on
-the zebra, as on main; with more of them turning that shows more. It belongs to the queue's rule, not to this one.
+The walkers a car is met by come in bunches where a car happens to stand on a way across as a tram empties: the car waits
+for the walkers, and they walk through it. That is main's own (#733), but a drive with one such bunch counts 10 to 30
+more, so few seeds say nothing about the walkers.
 
 ## Open choices
 

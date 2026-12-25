@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WITHOUT = {
     "the car behind": ("roomBehind(v, vo, k)", "-1e9"),
     "a full lane": ("if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side)) return", "if (false) return"),
-    "a queue ahead": ("gap < roomOver(long, lead?.vNow ?? 0)", "false"),
+    "what stands in its way": ("ob.gap < roomOver(long, ob.v)", "false"),
     "a queue on the other lane": ("over - (vo * vo) / (2 * EASE)", "0"),
     "giving up": ("w.dist < w.n * WIDE * SLOW + CLEAR && !c.change", "false"),
     "the island": ("if (!(g0 <= ADJOIN &&", "if (false && !(g0 <= ADJOIN &&"),
@@ -33,7 +33,7 @@ WITHOUT = {
     "falling in behind": ("Math.min(w.slow, (w.dist - CLEAR) / (w.n * WIDE))", "(w.dist - CLEAR) / (w.n * WIDE)"),
     "signalling first": ("clock - w.since < SIGNAL || ", ""),
 }
-LEFT, AHEAD = 2, 1
+LEFT, AHEAD, RIGHT = 2, 1, 3
 
 
 class LaneChange(unittest.TestCase):
@@ -108,8 +108,15 @@ class LaneChange(unittest.TestCase):
             self.clean(r)
             self.assertEqual((r["took"], r["counts"]["made"], r["across"]), (LEFT, 1, 0), f"other lane: {other}")
         # (without: round the corner of the one on its own lane, into it; 15 s across both behind the one on the other)
-        self.assertNotEqual(self.play("queue", without="a queue ahead")["overlaps"], [])
+        self.assertNotEqual(self.play("queue", without="what stands in its way")["overlaps"], [])
         self.assertGreater(self.play("queue", without="a queue on the other lane", other=True)["across"], 100)
+
+    def test_it_does_not_go_over_round_a_car_half_in_its_strip(self):
+        r = self.play("half")
+        self.clean(r)
+        self.assertEqual((r["took"], r["counts"]["made"]), (RIGHT, 1))
+        self.assertGreater(r["began"], 15)
+        self.assertNotEqual(self.play("half", without="what stands in its way")["overlaps"], [])
 
     def test_no_car_goes_over_an_island(self):
         r = self.play("island")

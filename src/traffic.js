@@ -1899,7 +1899,7 @@ export class Traffic {
         // (to reach its turn, also in the queue before a red light; and no slow car passed into a lane that has not its way)
         if (this.turns) {
           if (P.change && !this.turns.allows(c, P.change.to)) P.change = null;
-          if (!P.change && !c.change && xGap === null && sHold === null) P.change = this.turns.change(c, live, lead0, gap0);
+          if (!P.change && !c.change && xGap === null && sHold === null) P.change = this.turns.change(c, live);
         }
       }
     }

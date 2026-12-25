@@ -30,7 +30,7 @@ export const AHEAD = [4, 0.7], BEHIND = [5, 1.2], CLOSING = 2, PRESS = 60, PRESS
 export const TRAM_BEHIND = 12, TRAM_SECS = 6, TRAM_BOLD = 3, TRAM_AHEAD = 6;
 // Two strips adjoin where no more than ADJOIN m lies between their edges (tools/lane_reach.py the same), for OPEN m at least
 export const ADJOIN = 0.6, OPEN = 15;
-// It goes over with STAND m to the end of a car on its own lane, and HALT m behind one on the other, where the traffic halts
+// It goes over with STAND m to what stands on its own way, and HALT m behind one on the other, where the traffic halts
 // behind a car that stands (src/traffic.js following); one ahead that brakes does so at EASE m/s2
 export const STAND = 2, HALT = 8, EASE = 2;
 export const LATE = 30;          // m before the line: a change begun nearer is counted as late
@@ -46,7 +46,7 @@ export const roomAhead = (v, k = 1) => k * Math.max(AHEAD[0], AHEAD[1] * v);
 export const roomBehind = (v, vo, k = 1) => k * Math.max(BEHIND[0], BEHIND[1] * vo + CLOSING * Math.max(0, vo - v));
 // m along the lane a car at v needs to go `across` m over
 export const taperOf = (v, across) => Math.abs(across) * Math.max(TIGHT, Math.min(TAPER, v));
-// the room to a car ahead going vo that takes a car halfway over (`long` m along for the whole of it) even if that one stops
+// the room to what is ahead going vo that takes a car halfway over (`long` m along for the whole of it) even if that one stops
 // now: on its own lane it would clip that car's corner (it follows the other lane's from when it begins), on the other lane it
 // would halt across both (`stand` HALT)
 export const roomOver = (long, vo, stand = STAND) => long / 2 + stand - (vo * vo) / (2 * EASE);
@@ -255,9 +255,8 @@ export class LaneTurns {
     return null;
   }
 
-  // the change car c begins now ({ to, from, d, why }, as Traffic._wantChange's), or null; `lead`, `gap`: the car ahead of
-  // it on its own lane and the m to it (null: none)
-  change(c, live, lead, gap) {
+  // the change car c begins now ({ to, from, d, why }, as Traffic._wantChange's), or null
+  change(c, live) {
     const w = c.want, T = this.T;
     if (w) w.slow = Infinity;
     if (!w?.side || c.conn || c.lane !== w.lane || c.lightGo || w.dist > EARLY) return null;
@@ -277,7 +276,10 @@ export class LaneTurns {
     if (sB + half > B.path.length) return null;
     if (!(g0 <= ADJOIN && this.between(A, B, c.s + half) <= ADJOIN && !(this.between(A, B, Math.min(L, c.s + long)) > ADJOIN))) return this._refuse(w, R_KERB, 'kerb');
     const k = (w.dist < PRESS ? PRESSED : 1) * (c.bold ? BOLD : 1);
-    if (gap !== null && gap < roomOver(long, lead?.vNow ?? 0)) return this._refuse(w, R_CAR, 'car');
+    // (whatever its own way meets first, a car of another lane half in its strip too: once it goes over it looks along the
+    // other lane alone. City17, seed 3: one that braked for an oncoming car went over beside it, 0.6 m into it)
+    const ob = c.seen;
+    if (ob && ob.gap < roomOver(long, ob.v)) return this._refuse(w, ob.tram || ob.what === 'our tram' ? R_TRAM : R_CAR, ob.tram || ob.what === 'our tram' ? 'tram' : 'car');
     if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side)) return this._refuse(w, R_CAR, 'car');
     if (this._stopHeld(c, B, sB)) return this._refuse(w, R_STOP, 'stop');
     const rails = this._trams(c, x, y);
