@@ -5,9 +5,9 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
 - src/sun.js by itself: sunrise, sunset and civil dusk of 24 December 2026 to the minute against Open-Meteo's (7:59,
   16:03) and the almanac's rule for the lamps (16:42), summer time, the noon height of midsummer; its light has no jump
   between two heights 0.05 degrees apart, from the full day's on;
-- free rides at Palackého náměstí, the hours found from the sun of the timetable's day, whatever day the data holds: at
+- free rides at Palackého náměstí on 24 December (`&day=`, with no timetable read), the hours found from its sun: at
   noon every light, colour and the sun's way are those of `&light=day`, and no program has the night's code; with the
-  sun low they lie between day and night, the lamps dark; late in the evening the lamps, their light on the street and
+  sun low they lie between day and night, the lamps dark (16:10 among them); late in the evening (22:00) the lamps, their light on the street and
   the headlights burn and the sky's light is the lowest;
 - a ride that crosses civil dusk: the lamps come up in it, their programs made ahead beside the frames;
 - the menu's Light: shown for the city, hidden for a line; night picked at noon, then day: the first picture's lights again,
@@ -77,7 +77,7 @@ def main():
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}/?line=city"
-    fails, ride = [], f"?line=city&from={FROM}&trams=0&cars=0"
+    fails, ride = [], f"?line=city&from={FROM}&day=2026-12-24&trams=0&cars=0"
 
     def check(ok, what):
         if not ok:
@@ -105,7 +105,8 @@ def main():
                     page.screenshot(path=os.path.join(args.shots, f"city-light-{shot}.png"))
                 return st
 
-            page.goto(f"{base}&from={FROM}&trams=0&cars=0&time=12:00&light=day", timeout=300000)
+            # (no `light` here: a switch of the page's own address holds for every ride after it)
+            page.goto(f"{base}&from={FROM}&trams=0&cars=0&time=12:00", timeout=300000)
             page.wait_for_function(READY, timeout=300000)
             sun = page.evaluate(SUN)
             print(f"the sun: {sun}", flush=True)
@@ -119,7 +120,8 @@ def main():
 
             day = begin(f"{ride}&time=12:00&light=day", "day-fixed")
             noon = begin(f"{ride}&time=12:00", "noon")
-            check(day["facts"] is None and noon["facts"]["mode"] == "auto", f"the rides' light: {day['facts']}, {noon['facts']}")
+            facts = noon["facts"] or {}
+            check(day["facts"] is None and facts.get("mode") == "auto" and facts.get("date") == "2026-12-24", f"the rides' light: {day['facts']}, {facts}")
             check(all(day[k] == noon[k] for k in LOOKS), f"noon by the clock is not the day's light: {noon} against {day}")
             check(not noon["code"] and not noon["lamps"] and not noon["drawn"], f"at noon the night's code or lamps are there: {noon}")
             at = page.evaluate(HOURS, [3, -1.5, -5.9, -20])
@@ -127,11 +129,13 @@ def main():
 
             dusk = begin(f"{ride}&time={at['3']}", "low-sun")
             late = begin(f"{ride}&time={at['-1.5']}", "dusk")
-            night = begin(f"{ride}&time={at['-20']}", "night", 3000)
+            blue = begin(f"{ride}&time=16:10", "1610")
+            night = begin(f"{ride}&time=22:00", "night", 3000)
             check(day["hemi"] > dusk["hemi"] > late["hemi"] > night["hemi"] and day["sun"] > dusk["sun"] > late["sun"] > night["sun"],
                   f"the light falls: hemi {[x['hemi'] for x in (day, dusk, late, night)]}, sun {[x['sun'] for x in (day, dusk, late, night)]}")
             check(dusk["from"] != day["from"] and dusk["sky"] != day["sky"] and dusk["sky"] == dusk["fog"], f"a low sun: {dusk}")
-            check(not dusk["lamps"] and not late["lamps"], "the lamps burn before civil dusk")
+            check(not any(x["lamps"] for x in (dusk, blue, late)), "the lamps burn before civil dusk")
+            check(day["hemi"] > blue["hemi"] > night["hemi"] and blue["sky"] not in (day["sky"], night["sky"]), f"16:10 is between day and night: {blue}")
             check(night["lamps"] == 1 and night["code"] and night["hemi"] <= 0.4 and night["drawn"] and night["drawn"]["glow"] > 20 and night["drawn"]["lit"],
                   f"the night: {night}")
 

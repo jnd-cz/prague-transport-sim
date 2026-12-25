@@ -5,7 +5,7 @@
 // Only drawn: nothing the simulation reads. Fetched with the first ride that asks for it (src/cityDrive.js), the lamps' part
 // when a ride comes near the dark.
 //
-// What a ride shows is in `window.ride.daylight.facts()`: whose date, the sun's height, how far the lamps are up.
+// What a ride shows is in `window.ride.daylight.facts()`: its date, the sun's height, how far the lamps are up.
 import { addCode } from './litMaterials.js';
 import { CIVIL, DEEP, lampsAt, lightAt, sunAt } from './sun.js';
 import { christmasSeason } from './season.js';
@@ -25,10 +25,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 let lamps = null; // the lamps' light, made once a page: { N (src/nightLight.js), light (its NightLight) }
 
 export class Daylight {
-  // `mode`: 'auto' by the clock, 'night' always; `date`: the timetable's day, else today's; `targets`: what the scene is
-  // drawn on (null the page, the mirror's picture: a program differs by it)
+  // `mode`: 'auto' by the clock, 'night' always; `date`: the timetable's day (the address's where none is read), else
+  // today's; `targets`: what the scene is drawn on (null the page, the mirror's picture: a program differs by it)
   constructor({ mode = 'auto', date = null, sky, objects = null, renderer, scene, camera, targets = [null] }) {
-    Object.assign(this, { mode, date: date ?? today(), dated: date ? 'timetable' : 'today', sky, objects, renderer, scene, camera, targets });
+    Object.assign(this, { mode, date: date ?? today(), dated: date ? 'ride' : 'today', sky, objects, renderer, scene, camera, targets });
     Object.assign(this, { at: null, sun: null, lit: 0, field: null, coming: null, over: false, ahead: null });
   }
 

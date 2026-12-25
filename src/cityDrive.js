@@ -734,7 +734,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // seeded check, a performance test and the menu's backdrop keep the day's, whose picture is the page's without it
   const lightAsked = q.get('light') || (bench || benchmark ? 'day' : $('optLight').value);
   const daylight = weather && !backdrop && ['auto', 'night'].includes(lightAsked) ? new (await import('./daylight.js')).Daylight({
-    mode: lightAsked, date: dayCtx?.day.date, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
+    mode: lightAsked, date: dayCtx?.day.date ?? q.get('day'), sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
   await daylight?.start(time);
   gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
