@@ -361,6 +361,11 @@ def build(root=ROOT, log=print):
     areas, atree = sh.survey_areas(dtm)    # (the survey's street areas: a walk's segments, #1035)
     walkers, no_ends = sh.walker_heads(R, F, roads["crossings"], of, signalled, ctl, tram_ctl, S, S_tree,
                                        buttons(), net, areas, atree)
+    # (the controllers one walk crosses: one, the walk's own, sh.joined_ctls)
+    into = sh.joined_ctls(walkers)
+    for h in heads + cars + walkers:
+        h["ctl"] = into.get(h["ctl"], h["ctl"])
+    log(f"{len(into)} controllers made part of another by a walk across both")
     sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
     kept = []
     for h in cars + walkers:    # (the maintainer's word first: a pole placed, a stop line placed, or no head there)

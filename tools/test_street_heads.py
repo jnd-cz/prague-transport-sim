@@ -112,6 +112,23 @@ class Heads(unittest.TestCase):
         self.assertEqual(s[(-15.0, 3.25)]["pole"], [-15.0, 5.25])    # (BACK 2 m past the lanes, on the sidewalk)
         self.assertTrue(all(h["ctl"] == "j4" and h["group"] == "walk@r2" and h.get("button") for h in walk))
         self.assertEqual(walk[0]["moves"], {"crossing": "r2", "crossings": ["r2"], "roads": [10]})
+        self.assertTrue(all("_joins" not in h for h in walk))    # (one controller's crossing)
+
+    def test_a_segments_controllers_are_its_crossings_each_once_a_trams_first(self):
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        by = {sh.crossing_key(c): c for c in self.roads["crossings"]}
+        self.assertEqual(sh.segment_ctls(self.R, self.of, sig, self.ctl, {}, by, ["r2"]), ["j4"])
+        self.assertEqual(sh.segment_ctls(self.R, self.of, sig, self.ctl, {"r2": "c9"}, by, ["r2"]), ["c9", "j4"])
+        self.assertEqual(sh.segment_ctls(self.R, self.of, sig, self.ctl, {"r2": "j4"}, by, ["r2"]), ["j4"])
+        self.assertEqual(sh.segment_ctls(self.R, self.of, set(), self.ctl, {}, by, ["r2"]), [])    # (none signalled)
+
+    def test_the_controllers_one_walk_crosses_are_one_its_own(self):
+        # (Plzeňská and Radlická: a zebra across both carriageways, each its junction's; the walk took the first and the
+        # other's cars went on green through the walkers', #733)
+        walkers = [{"ctl": "j4", "_joins": ["j9"]}, {"ctl": "j4", "_joins": ["j9"]}, {"ctl": "j9", "_joins": ["j7"]},
+                   {"ctl": "j5"}, {"ctl": "j6", "_joins": ["j5"]}]
+        self.assertEqual(sh.joined_ctls(walkers), {"j9": "j4", "j7": "j4", "j5": "j6"})
+        self.assertEqual(sh.joined_ctls([{"ctl": "j4"}]), {})
 
     def test_an_island_parts_the_walk_into_segments_each_with_its_two_heads(self):
         # (the survey: the carriageway each way, an island 2 m deep between, 2 m off the crossing's node)
