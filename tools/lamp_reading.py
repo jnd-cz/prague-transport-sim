@@ -650,6 +650,7 @@ def rise(ground, at, shadow, azimuth):
     return float(z[1] - z[0]) if np.isfinite(z).all() else 0.0
 
 
+WIRED = re.compile(r"mast with wires|wire mast|holds the (tram|wire)|tram wire|carries the")   # (readers were not asked: what a note says in passing)
 GUESSED = re.compile(r"guess|estimat|usual|carried down|inferred")
 
 
@@ -707,6 +708,8 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
                     n["off, another lamp's foot"] += 1
         if first.get("note"):
             row["note"] = first["note"]
+            if word(first) not in ("none", "?") and WIRED.search(first["note"].lower()):
+                row["wired"] = True
         rows.append(row)
     extra = []
     for x, y, k, m in more:
@@ -727,7 +730,7 @@ def gather(plan, out=OUT, raw=RAW, log=print):
                                                                       "apr24": "IPR Praha, 7 and 8 April 2024", "jun25": "IPR Praha, true orthophoto, 30 June 2025"}, **got}
     a = SR.squeezed(os.path.join(raw, "lamps.json.gz"), doc)
     files = {os.path.basename(p): SR.load(p) for p in sorted(glob.glob(os.path.join(out, "read", "*.json")))}
-    b = SR.squeezed(os.path.join(raw, "readers.json.gz"), {"read": files, "legend": legends, "files": {
+    b = SR.squeezed(os.path.join(raw, "readers.json.gz"), {"lamps": doc, "read": files, "legend": legends, "files": {
         k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}})
     for name in ("lamps.json.gz", "readers.json.gz"):
         with open(os.path.join(raw, name), "rb") as f:
@@ -738,6 +741,7 @@ def gather(plan, out=OUT, raw=RAW, log=print):
 
 def unpack(out=OUT, raw=RAW, log=print):
     doc = SR.load(os.path.join(raw, "readers.json.gz"))
+    SR.squeezed(os.path.join(raw, "lamps.json.gz"), doc["lamps"])
     for name, got in doc["read"].items():
         SR.save(os.path.join(out, "read", name), got)
     for name, got in doc["files"].items():
