@@ -64,6 +64,7 @@ export function fileFindings(json, label) {
         ...(places && Object.keys(places).length ? { placeOptions: places } : {}),
         ...(typeof o.title === 'string' ? { title: o.title } : {}), // (the list's name for it: a stop, #967)
         ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
+        ...(o.flat === true ? { flat: true } : {}), // (opens on the flat photo: a surface read on it, #1114)
         ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id), ...(byId ? { byId } : {}) } : {}),
         ...(o.recorded?.v ? { recorded: o.recorded } : {}),
         // (z: the place's own height, a rail's top from the build: the pin stands on it, not on the ground read later)

@@ -45,6 +45,28 @@ class Plan(unittest.TestCase):
         self.assertEqual([(p["n"], p["length"]) for p in got], [(1, 40.0), (2, 40.0), (3, 40.0), (4, 30.0), (5, 30.0)])
         self.assertEqual({p["line"][0][0] for p in got}, {0.0, 40.0})
 
+    def test_a_stretch_is_added_behind_the_plan_s_pictures(self):
+        edges = {1: (0, 1, straight(0, 0, 0, 120)), 2: (1, 2, straight(0, 120, 80, 120)), 3: (2, 3, straight(80, 120, 170, 120)), 4: (4, 2, straight(80, 20, 80, 120))}
+        doc = {"pictures": [{"n": 7, "length": 50.0, "line": straight(0, 0, 0, 50).tolist()}]}
+        got = S.added(doc, edges, [[2, 5, 55], [2, 55, 5], [1, 10, 40], [4, 95, 45]], log=quiet)["pictures"]
+        self.assertEqual([(p["n"], p["length"]) for p in got], [(7, 50.0), (8, 50.0), (9, 50.0)])   # (the same one from its other end and a planned one: not twice)
+        self.assertEqual((got[1]["line"][0], got[1]["line"][-1]), ([5.0, 120.0], [55.0, 120.0]))
+        self.assertEqual((got[2]["line"][0], got[2]["line"][-1]), ([80.0, 115.0], [80.0, 65.0]))      # (away from the junction, against its edge)
+        self.assertEqual(len(doc["pictures"]), 1)
+
+    def test_a_picture_of_the_street_it_crosses_does_not_count(self):
+        edges = {1: (0, 1, straight(0, 0, 0, 100))}
+        doc = {"pictures": [{"n": 1, "length": 50.0, "line": straight(-25, 0, 25, 0).tolist()}, {"n": 2, "length": 40.0, "line": straight(6, 100, 6, 60).tolist()}]}
+        got = S.added(doc, edges, [[1, 2, 52], [1, 95, 65]], log=quiet)["pictures"]
+        self.assertEqual([(p["n"], p["line"][0], p["length"]) for p in got[2:]], [(3, [0.0, 2.0], 50.0)])
+
+    def test_a_short_edge_goes_on_straight_and_only_what_is_not_shown_is_taken(self):
+        edges = {1: (0, 1, straight(0, 0, 0, 20)), 2: (2, 1, straight(0, 90, 0, 20)), 3: (1, 3, straight(0, 20, 50, 20))}
+        got = S.added({"pictures": [{"n": 1, "length": 20.0, "line": straight(0, 40, 0, 60).tolist()}]}, edges, [[1, 4, 54]], log=quiet)["pictures"]
+        self.assertEqual(got[1]["line"][0], [0.0, 4.0])
+        self.assertAlmostEqual(got[1]["line"][-1][1], 39.0, delta=2.0)
+        self.assertEqual({p[0] for p in got[1]["line"]}, {0.0})
+
     def test_a_frame_goes_on_past_its_ends_and_right_is_right(self):
         x, y = S.frame([[0, 0], [0, 25], [0, 50]], [10.0, 53.0], [3.0, -2.0])
         self.assertEqual((x.round(6).tolist(), y.round(6).tolist()), ([3.0, -2.0], [10.0, 53.0]))
@@ -171,6 +193,11 @@ class Judge(unittest.TestCase):
         self.assertEqual((got, len(set(got)), set(got) & {5, 6, 7}), (S.drawn(doc, 30, 1223, {5, 6, 7}), 30, set()))
         self.assertNotEqual(got, S.drawn(doc, 30, 1224, {5, 6, 7}))
 
+    def test_pictures_added_later_do_not_change_an_earlier_draw(self):
+        doc = {"pictures": [{"n": n} for n in range(1, 401)]}
+        more = {"pictures": doc["pictures"] + [{"n": n} for n in range(500, 700)]}
+        self.assertEqual(S.drawn(more, 30, 1223, {5}, last=400), S.drawn(doc, 30, 1223, {5}))
+
     @unittest.skipUnless(os.path.exists(S.READERS), "no raw/street-reading/readers.json.gz")
     def test_the_judge_s_pictures_are_the_ones_the_kept_draw_gives(self):
         with tempfile.TemporaryDirectory() as d:
@@ -180,7 +207,7 @@ class Judge(unittest.TestCase):
                 with open(os.path.join(d, name), encoding="utf-8") as f:
                     got.append(json.load(f))
             doc, judge, draw = got
-            self.assertEqual(S.drawn(doc, draw["n"], draw["seed"], S.temporary(d, draw["temporary"])), judge)
+            self.assertEqual(S.drawn(doc, draw["n"], draw["seed"], S.temporary(d, draw["temporary"]), draw["last"]), judge)
             self.assertEqual(sorted(S.reader("J", d)), judge)       # (all of them read, and no other)
 
     def test_a_reader_is_scored_by_the_build_s_own_rule(self):
