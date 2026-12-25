@@ -59,18 +59,18 @@ export const SIGNALS = {
 };
 
 let renderer = null, tram = null;
-function lights(scene, night) {
+export function lights(scene, night) {
   // (by day the game's own two lights, src/main.js)
   scene.background = new THREE.Color(night ? 0x0b0e15 : 0xc9d3db);
   scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x6b6a5c, night ? 0.18 : 1.6));
   const sun = new THREE.DirectionalLight(night ? 0xffd9a0 : 0xfff1dc, night ? 0.25 : 1.6);
   sun.position.set(40, 80, 60); scene.add(sun);
 }
-function street(scene, rails = true) {
+export function street(scene, rails = true) {
   scene.add(box(80, 0.02, 160, 0, -0.16, 0, 0x8a8a86));
   if (rails) for (const x of [-GAUGE, GAUGE]) for (const k of [-0.75, 0.75]) scene.add(box(0.07, 0.15, 160, x + k, -0.075, 0, 0x55504a));
 }
-function theTram() {
+export function theTram() {
   if (!tram) {
     tram = makeT3({ line: '22' });
     placeConsist(tram, 4, (s) => [GAUGE, -s, 0, 0]); // (its front 4 m towards the cameras)
@@ -104,12 +104,16 @@ function supportScene(def, level) {
 const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 400);
 const look = (from, to, fov) => { camera.position.set(...from); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...to); };
 
+// a scene drawn from `from` looking at `to` (tools/bench/street_lamps.js)
+export function shoot(scene, from, to, fov) { look(from, to, fov); renderer.render(scene, camera); return camera; }
+
+export const gl = () => renderer;
 export function init(w = 480, h = 360) {
   if (!renderer) { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(renderer.domElement); }
   renderer.setPixelRatio(1); renderer.setSize(w, h); camera.aspect = w / h;
 }
 // cells: [[caption, draw()], ...] onto one picture, `across` in a row; a JPEG's data URL
-function compose(title, cells, across, w, h) {
+export function compose(title, cells, across, w, h) {
   const c = document.createElement('canvas'), n = Math.ceil(cells.length / across);
   c.width = across * w; c.height = n * (h + 20) + 26;
   const g = c.getContext('2d');
@@ -190,24 +194,26 @@ export function signalSheet(id) {
 }
 
 // ---- the parts' measures, for the test and the docs' table
+// (also tools/bench/street_lamps.js)
+export const measureOne = (g) => {
+  if (!g) return null;
+  const p = g.attributes.position, ix = g.index, A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), N = V(0, 0, 0), n = V(0, 0, 0);
+  let bad = 0, flipped = 0, finite = true;
+  for (let i = 0; i < p.count * 3; i++) finite &&= Number.isFinite(p.array[i]);
+  for (let i = 0; i < ix.count; i += 3) {
+    const q = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)];
+    A.fromBufferAttribute(p, q[0]); B.fromBufferAttribute(p, q[1]); C.fromBufferAttribute(p, q[2]);
+    N.crossVectors(B.clone().sub(A), C.clone().sub(A));
+    if (N.length() < 1e-8) { bad++; continue; }
+    n.set(0, 0, 0); for (const k of q) n.add(V(g.attributes.normal.getX(k), g.attributes.normal.getY(k), g.attributes.normal.getZ(k)));
+    if (N.dot(n) <= 0) flipped++;
+  }
+  g.computeBoundingBox();
+  const b = g.boundingBox;
+  return { triangles: ix.count / 3, vertices: p.count, bad, flipped, finite, min: b.min.toArray(), max: b.max.toArray() };
+};
 export function measure() {
-  const one = (g) => {
-    if (!g) return null;
-    const p = g.attributes.position, ix = g.index, A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), N = V(0, 0, 0), n = V(0, 0, 0);
-    let bad = 0, flipped = 0, finite = true;
-    for (let i = 0; i < p.count * 3; i++) finite &&= Number.isFinite(p.array[i]);
-    for (let i = 0; i < ix.count; i += 3) {
-      const q = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)];
-      A.fromBufferAttribute(p, q[0]); B.fromBufferAttribute(p, q[1]); C.fromBufferAttribute(p, q[2]);
-      N.crossVectors(B.clone().sub(A), C.clone().sub(A));
-      if (N.length() < 1e-8) { bad++; continue; }
-      n.set(0, 0, 0); for (const k of q) n.add(V(g.attributes.normal.getX(k), g.attributes.normal.getY(k), g.attributes.normal.getZ(k)));
-      if (N.dot(n) <= 0) flipped++;
-    }
-    g.computeBoundingBox();
-    const b = g.boundingBox;
-    return { triangles: ix.count / 3, vertices: p.count, bad, flipped, finite, min: b.min.toArray(), max: b.max.toArray() };
-  };
+  const one = measureOne;
   const of = (keys, f) => Object.fromEntries(keys.map((k) => [k, { near: one(f(k, 'near')), far: one(f(k, 'far')) }]));
   return { supports: of(supports.PARTS, supports.supportPart), signals: of(signals.PARTS, signals.signalPart),
     lamps: Object.fromEntries(signals.LAMP_KINDS.map((k) => [k, one(signals.lampPart(k))])) };
@@ -216,8 +222,9 @@ export function measure() {
 // How many pixels of each part show the back of a face from outside: the winding judged by what is seen, not by the normals,
 // which src/solids.js makes from the winding. The supports from all round and above, the signals from before and above, none
 // from the side a part is open on against what carries it (OPEN). `turned`: with the i-th triangle turned round, to see that the check would tell.
+const GROUPS = [['support', supports.PARTS, supports.supportPart, null], ['signal', signals.PARTS, signals.signalPart, /^(post|mast|arm)$/]];
 const OPEN = { 'support arm': -1, 'support rope-end': -1, 'support rosette': -1, 'signal arm': 1, 'signal mast': -1 }; // (along x)
-export function insideOut(key = null, turned = -1) {
+export function insideOut(key = null, turned = -1, groups = GROUPS) {
   const W = 240; init(W, W);
   const back = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 }), front = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.FrontSide }), out = {};
   const c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), gl = renderer.getContext(), px = new Uint8Array(W * W * 4), scene = new THREE.Scene();
@@ -238,7 +245,7 @@ export function insideOut(key = null, turned = -1) {
     return red;
   };
   const round = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [[i * Math.PI / 4 + 0.1, 0.05], [i * Math.PI / 4 + 0.1, 0.9]]), before = [-1.1, -0.5, 0.05, 0.6, 1.2].flatMap((a) => [[a, 0.05], [a, 0.7]]);
-  for (const [group, keys, f, posts] of [['support', supports.PARTS, supports.supportPart, null], ['signal', signals.PARTS, signals.signalPart, /^(post|mast|arm)$/]]) for (const k of keys) for (const lv of ['near', 'far']) {
+  for (const [group, keys, f, posts] of groups) for (const k of keys) for (const lv of ['near', 'far']) {
     const g = (!key || key === `${k}/${lv}`) && f(k, lv);
     if (g) out[`${k}/${lv}`] = look(g, !posts || posts.test(k) ? round : before, OPEN[`${group} ${k.split(':')[0]}`]);
   }

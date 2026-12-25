@@ -130,6 +130,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
+- `lamp_types.py` (-P -E): Which street lamp stands at each of the city archive's lamp points, by what it hangs and which way it turns (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
 - `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network… · docs/heavy-jobs.md › Choose a queue turn
@@ -202,6 +203,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `street_furniture_models.js` (page): Models from IPR catalogue UK.2, UK.4, UK.5, US.4 and Z.1–Z.14.
 - `street_graph.py` (-P -E): The city's road and footway graphs beside its track graph (#16; the maintainer's direction of 2026-12-04: built
 - `street_heads.py` (-P -E): The car and walkers' heads where they stand, and every head's controller (#1035 step 2,… · docs/world-build.md › The city's steps
+- `street_lamps.py` (-P -E, browser): The street lamps' models and the Christmas figures on them drawn alone (#1089): a contact sheet each by day and by night,
 - `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
 - `street_models.py` (-P -E, browser): The overhead line's supports and the signal heads drawn alone (#1234): contact sheets, a viewer, their cost.
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the tra… · docs/heavy-jobs.md › Choose a queue turn
@@ -336,6 +338,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `speedLimits.js` (page): The game's speed limits along the route and what sets them (#211). Seedless.
 - `stops.js` (page): Dev check (not part of the game): how the autopilot brings the tram to its stops (#351). A watcher on the
 - `street_at_walls.py` (-P -E): The street's corners at the survey's walls and stairs, against their own street (#653).
+- `street_lamps.js` (page): The street lamps drawn alone (#1089), for tools/street_lamps.py and tools/test_street_lamps.py: a contact sheet a type
 - `street_models.js` (page): The overhead line's supports and the signal heads drawn alone (#1234), for tools/street_models.py: contact sheets from a
 - `street_pits.py` (-P -E): IPR's pits under the survey's streets, in the raster as the readers see it and in the written ground (#867).
 - `street_scatter.py` (-P -E): The scatter of the street outlines' heights along straight kerbs, the survey's against IPR's lidar (#470).

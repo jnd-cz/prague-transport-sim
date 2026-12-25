@@ -35,6 +35,10 @@ const MM = 1000;
 const TRACK_SRC = { osm: 0xff8c00, dtmp: 0x9acd32, ortho: 0xff66cc };
 const HEIGHT_SRC = { curve: 0x22e5e5, review: 0x3a6cff, lidar: 0xe0c020, surface: 0xff3030 };
 const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff };
+// a street lamp's colour by the rule that chose its type (tools/lamp_types.py `lampBy`, #1089): known from a
+// photo magenta, the archive's decorative code orange, a street's yellow, the inner city's green, a park's cyan, a second
+// record of one lamp, not drawn, dark grey
+const LAMP_BY = { fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040 };
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;
@@ -402,12 +406,14 @@ export function createCityOverlay(scene, ctx) {
       const box = ph.r === undefined; // (a footprint or a box: its length across its front, its width along it)
       const shape = (box ? new THREE.BoxGeometry(1, 1, 1) : new THREE.CylinderGeometry(1, 1, 1, 6)).translate(0, 0.5, 0);
       const byShelter = kind === 'shelter'; // (src/platforms.js shelterOf: drawn cyan, rejected red)
-      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
+      const byLamp = list[0].lampBy !== undefined; // (a street lamp in its rule's colour: LAMP_BY above)
+      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter || byLamp ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
       list.forEach((o, i) => {
         rot.setFromAxisAngle(up, o.heading === undefined ? 0 : yaw(o.heading));
         const z = o.gz ?? ground(o.x, o.y) ?? 0;
         m.compose(new THREE.Vector3(o.x, z, -o.y), rot, box ? new THREE.Vector3(o.length ?? ph.l, ph.h, o.width ?? ph.w) : new THREE.Vector3(ph.r, ph.h, ph.r));
         mesh.setMatrixAt(i, m);
+        if (byLamp) mesh.setColorAt(i, new THREE.Color(LAMP_BY[o.lampBy] ?? ph.color));
         if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : ph.color)); }
       });
       mesh.name = `placeholder:${kind}`;

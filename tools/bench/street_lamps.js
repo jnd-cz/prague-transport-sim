@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The street lamps drawn alone (#1089), for tools/street_lamps.py and tools/test_street_lamps.py: a contact sheet a type
+// by day and by night, the parts' measures, what a tile's lamps cost and what src/lampModels.js LampField draws of
+// made-up tiles. The scene, the lights and the T3 beside a lamp are tools/bench/street_models.js's.
+import * as THREE from 'three';
+import * as M from '/tools/bench/street_models.js';
+import * as supports from '/src/supportModels.js';
+import { DIM, PARTS, HEADS, PAINTS, SWITCH, REACH, LampField, lampPart, partOf } from '/src/lampModels.js';
+import { FIGURES } from '/src/xmasModels.js';
+import { NightLight } from '/src/nightLight.js';
+import { readObjects } from '/src/tileObjects.js';
+import { Features } from '/src/features.js';
+
+export const TITLES = {
+  crook: 'swan-neck lamp on its own column (the most common)', level: 'lamp with a level arm, dark green', lantern: 'historic lantern on a stepped mast',
+  park: 'park and platform lamp', head: 'one luminaire on an overhead mast', twin: 'two luminaires on an overhead mast (Štefánikův most)',
+  quad: 'four luminaires on an overhead mast (Hlávkův most)', 'lantern-head': 'the lantern on an overhead mast (most Legií)',
+};
+export const FIGURE_TITLES = { star: 'star with two tails (Na Poříčí)', comet: 'comet (Hartigova)', angel: 'flying angel (Hartigova)', girl: 'girl angel (Hartigova)', bell: 'bell (Hartigova)' };
+const TYPE = { head: 'crook', 'lantern-head': 'lantern' }, X = -5.6; // (a lamp left of the tracks, its arm over the street)
+
+// the lamps of a sheet: one every 25 m along the street, as records a tile would carry
+const row = (part, xmas) => [-50, -25, 0, 25, 50].map((y) => ({ xmas, lamp: TYPE[part] ?? part, lampBy: 'fact', x: X, y, gz: 0, heading: 90, mast: HEADS.includes(part) ? [X, y] : undefined }));
+function scene(part, night, level, xmas) {
+  const s = new THREE.Scene(), g = new THREE.Group();
+  M.lights(s, false); M.street(s); s.add(g);
+  const f = new LampField(g, { night });
+  s.fog = new THREE.Fog(0xc9d3db, 300, 900);
+  f.set('a', row(part, xmas));
+  if (HEADS.includes(part)) {
+    const k = new supports.SupportKit();
+    for (const r of row(part)) k.mast('three-step', new THREE.Vector3(r.x, 0, -r.y), DIM.lantern[1][1], PAINTS[part === 'lantern-head' ? 'green' : part === 'twin' ? 'light' : 'grey']);
+    s.add(...k.meshes());
+  }
+  return (from, to, fov, tram = false) => {
+    if (tram) s.add(M.theTram());
+    f.update({ position: new THREE.Vector3(...from) }, 900, M.gl());
+    if (level === 'far') for (const [k, m] of f.meshes) if (k.endsWith('/near')) m.geometry = lampPart(k.split('/')[0], 'far');
+    M.shoot(s, from, to, fov);
+    if (tram) s.remove(M.theTram());
+  };
+}
+
+export function sheet(part) {
+  const w = 480, h = 420, day = scene(part, false), far = scene(part, false, 'far'), top = part === 'park' ? DIM.parkTop : part.startsWith('lantern') ? DIM.lanternTop : 10.7, x = X + 1;
+  M.init(w, h);
+  const three = [[X + 9, 1.7, 14], [X + 0.8, top * 0.5, 0], part === 'park' ? 24 : 42];
+  const cells = [
+    ['across the street', () => day([X + 1, top / 2, 26], [X + 1, top / 2, 0], part === 'park' ? 15 : 27)],
+    ['along it, from the tracks', () => day([X + 20, top / 2, 0.01], [X, top / 2, 0], part === 'park' ? 18 : 33)],
+    ['beside a T3', () => day([-13, 1.7, 17], [-2.5, top * 0.42, 0], 44, true)],
+    ['the head', () => day([x + 3, top - 2.5, 4.5], [x, top - 0.8, 0], part === 'park' ? 22 : 38)],
+    ['the foot', () => day([X + 2.2, 1.6, 2.6], [X, 0.7, 0], 42)],
+    [`the far level (past ${SWITCH} m), the camera of the last`, () => far(...three)],
+    ['three-quarter', () => day(...three)],
+  ];
+  // (last: a lit field sets the shared material's uniform)
+  let night = null;
+  cells.push(['lit, as with ?gfx=lamps,night', () => { night = scene(part, true); night(...three); }]);
+  cells.push(['lit, down the street', () => night([-1.5, 2.6, 62], [-2.5, 4.5, 0], 40)]);
+  const out = M.compose(`${part}: ${TITLES[part]}`, cells, 3, w, h);
+  new LampField(new THREE.Group()); // (the day's again)
+  return out;
+}
+
+// a Christmas figure's sheet: on the mast or column it hangs from, as on the photos
+export function figureSheet(key) {
+  const w = 480, h = 420, part = key === 'star' ? 'level' : 'head', [lo, hi, out] = DIM[key], mid = (lo + hi) / 2, x = X + out / 2, day = scene(part, false, null, key), far = scene(part, false, 'far', key);
+  M.init(w, h);
+  const close = [[x, 1.7, 9], [x, mid, 0], 26], three = [[X + 9, 1.7, 14], [X + 0.8, 5.3, 0], 42];
+  const cells = [['close, from the pavement', () => day(...close)], ['three-quarter', () => day(...three)], ['beside a T3', () => day([-13, 1.7, 17], [-2.5, 4.5, 0], 44, true)],
+    [`the far level (past ${SWITCH} m), the camera of the last but one`, () => far(...three)]];
+  let night = null;
+  cells.push(['lit, close', () => { night = scene(part, true, null, key); night(...close); }], ['lit, three-quarter', () => night(...three)], ['lit, beside a T3', () => night([-13, 1.7, 17], [-2.5, 4.5, 0], 44, true)],
+    ['lit, down the street', () => night([-1.5, 2.6, 62], [-2.5, 4.5, 0], 40)], ['lit, from behind', () => night([x - 1, 1.7, -9], [x, mid, 0], 40)]);
+  const url = M.compose(`${key}: ${FIGURE_TITLES[key]}`, cells, 3, w, h);
+  new LampField(new THREE.Group());
+  return url;
+}
+
+// the light on the street read back from its picture: [at a lamp's foot, a height away, past its edge, in the beam 12 m
+// ahead, behind the tram], the ground's height it keeps, and how often it is drawn as the camera stands, moves and drives
+export function nightCheck() {
+  M.init(64, 64);
+  const n = new NightLight(), r = M.gl(), s = new THREE.Scene(), cam = (x) => ({ position: new THREE.Vector3(x, 210, 0) }), buf = new Uint16Array(4);
+  const at = (x, z) => { r.readRenderTargetPixels(n.target, Math.floor((x + 192) / 0.75), Math.floor((z + 192) / 0.75), 1, 1, buf); return [...buf].map((v) => THREE.DataUtils.fromHalfFloat(v)); };
+  n.set([[30, 30, 204, 10, 0xffffff, 1]]);
+  n.update(r, s, cam(0));
+  const out = { foot: at(30.3, 30.3), away: at(40.3, 30.3)[0], past: at(70, 30)[0], draws: [n.draws] };
+  n.update(r, s, cam(3)); out.draws.push(n.draws);
+  n.update(r, s, cam(10)); out.draws.push(n.draws);
+  n.headlights(0, 0, 208, 0, -2);
+  n.update(r, s, cam(0)); n.update(r, s, cam(0)); out.draws.push(n.draws);
+  return Object.assign(out, { beam: at(0.3, -12)[0], behind: at(0.3, 5)[0], lamp: at(30.3, 30.3)[0] });
+}
+
+export const dims = () => DIM;
+export function measure() {
+  return Object.fromEntries([...PARTS, ...FIGURES].map((k) => [k, Object.fromEntries(['near', 'far'].map((lv) => {
+    const g = lampPart(k, lv), lit = g.attributes.lit;
+    let n = 0;
+    for (let i = 0; i < lit.count; i++) if (lit.getX(i) > 0.1) n++;
+    return [lv, { ...M.measureOne(g), lit: n, lights: g.userData.lights, head: HEADS.includes(k) }];
+  }))]));
+}
+export const insideOut = (key = null, turned = -1) => M.insideOut(key, turned, [['lamp', [...PARTS, ...FIGURES], lampPart, null]]);
+
+// a digest of every part's bytes, made anew from the module with another address: the same code gives the same geometry
+export async function digests(copy) {
+  const mod = await import(`/src/lampModels.js?copy=${copy}`), out = {};
+  for (const k of mod.PARTS) for (const lv of ['near', 'far']) {
+    const g = mod.lampPart(k, lv), parts = [g.attributes.position.array, g.attributes.color.data.array, g.attributes.normal.data.array, g.index.array];
+    const all = new Uint8Array(await new Blob(parts).arrayBuffer());
+    out[`${k}/${lv}`] = [...new Uint8Array(await crypto.subtle.digest('SHA-256', all))].slice(0, 8).join('.');
+  }
+  return out;
+}
+
+// what the field draws of made-up tiles: every lamp once, near or far, none twice, none past its reach, none after its
+// tile is gone; a head on its mast's top, a mast taller than usual with its head higher
+export function fieldCheck(types) {
+  const g = new THREE.Group(), f = new LampField(g), eye = (x) => ({ position: new THREE.Vector3(x, 3, 0) }), one = (o) => ({ lamp: 'crook', lampBy: 'street', gz: 200, heading: 90, y: 0, ...o });
+  const many = Array.from({ length: 200 }, (_, i) => one({ x: i * 10 }));
+  f.set('a', many);
+  f.set('b', [one({ x: 5, y: 20, mast: [5.2, 20] }), one({ x: 6, y: 40, lamp: 'twin', mast: [6, 40] }), one({ x: 7, y: 9, lamp: 'none', lampBy: 'same' }), one({ x: 8, y: 9, lamp: 'park', gz: undefined })],
+    new Map([['6,40', { zg: 199, top: 209 }]]));
+  f.update(eye(0), 950);
+  const at = (k) => { const m = f.meshes.get(k), M4 = new THREE.Matrix4(); return m ? Array.from({ length: m.count }, (_, i) => { m.getMatrixAt(i, M4); return [...new THREE.Vector3().setFromMatrixPosition(M4)].map((v) => +v.toFixed(2)); }) : []; };
+  const out = { first: { ...f.drawn }, near: at('crook/near').length, far: at('crook/far').length, xs: [...at('crook/near'), ...at('crook/far')].map((p) => p[0]),
+    head: at('head/near'), twin: at('twin/near'), counts: f.counts(), switch: SWITCH, reach: REACH };
+  out.mastPaints = [...f.paints([one({ x: 1, y: 2, lamp: 'lantern', mast: [1, 2] }), one({ x: 3, y: 4, mast: [3, 4] }), one({ x: 5, y: 6, lamp: 'lantern' })])];
+  const n = f.drawn.refills;
+  f.update(eye(3), 950); out.still = f.drawn.refills - n;
+  f.update(eye(1000), 950); out.moved = f.drawn.refills - n; out.after = { ...f.drawn };
+  f.set('a', null); f.update(eye(1000), 950); out.gone = f.drawn.near + f.drawn.far;
+  const dir = new THREE.Vector3(1, 0, 0);
+  f.set('c', [one({ x: 1000, heading: 0 }), one({ x: 1001, heading: 90 })]); f.update(eye(1000), 950);
+  const m = new THREE.Matrix4(), mesh = f.meshes.get('crook/near');
+  out.ways = [0, 1].map((i) => { mesh.getMatrixAt(i, m); return dir.clone().transformDirection(m).toArray().map((v) => +v.toFixed(3)); }); // (north is -z, east +x)
+  out.unknown = partOf({ lamp: 'gone' });
+  // (every type the build writes has its part, on its own column and on a mast; a paint of its own is taken)
+  out.types = types.map((lamp) => [lamp, partOf({ lamp }), partOf({ lamp, mast: [0, 0] })]);
+  f.set('c', null); f.set('d', [one({ x: 1000 }), one({ x: 1001, lamp: 'crook:green' })]); f.update(eye(1000), 950);
+  const c = new THREE.Color();
+  out.paints = [0, 1].map((i) => { f.meshes.get('crook/near').getColorAt(i, c); return c.getHex(); });
+  // (a lamp's figure hangs from the same place, its heights over the ground)
+  f.set('e', [one({ x: 1002, y: 3, mast: [1002, 3], xmas: 'comet' })]); f.update(eye(1000), 950);
+  out.figure = at('comet/near');
+  return out;
+}
+
+// what a tile's lamps are and cost, from its own file: all near, all far, and by an eye that goes round the tile's lamps
+export async function tileCost(name) {
+  const f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), feats = new Features(f.layer('features').header);
+  const rec = ['light_on_pole', 'decorative_light_on_pole'].flatMap((k) => feats.of(k)), t = { near: 0, far: 0 }, parts = {};
+  const drawn = rec.filter((r) => partOf(r) && r.gz !== undefined);
+  for (const r of drawn) { const p = partOf(r); parts[p] = (parts[p] || 0) + 1; for (const lv of ['near', 'far']) t[lv] += lampPart(p, lv).index.count / 3; }
+  const field = new LampField(new THREE.Group()), views = [], t0 = performance.now();
+  field.set('a', rec);
+  const set = performance.now() - t0;
+  for (let i = 0; i < drawn.length; i += 5) { field.at = null; field.update({ position: new THREE.Vector3(drawn[i].x, 0, -drawn[i].y) }, 950); views.push({ ...field.drawn }); }
+  const mean = (k) => +(views.reduce((s, v) => s + v[k], 0) / Math.max(1, views.length)).toFixed(k === 'ms' ? 2 : 0);
+  return { name, records: rec.length, drawn: drawn.length, parts, allNear: t.near, allFar: t.far, byEye: { triangles: mean('triangles'), calls: mean('calls'), near: mean('near'), refillMs: mean('ms') }, setMs: +set.toFixed(1) };
+}
