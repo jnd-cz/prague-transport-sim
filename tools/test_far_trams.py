@@ -5,8 +5,8 @@ Usage: python -P -E tools/test_far_trams.py [--synthetic] [--pictures DIR]
 
 Part 1 (no world data needed; the T3 is in git): a set of two cars drawn by its own model and then by the instances, at
 the size they take over (10 px a metre) and at 4 and 2, each a simpler body, from the front, the side and the rear, with its
-doors shut and open, the collector low; the light its brake lamps and indicators add at 30: the two pictures' difference over
-the tram's pixels; the bodies' triangles; five draw calls at most for any number of sets, the mirror's own cars alone in its
+doors shut and open, the collector low: the two pictures' difference over the tram's pixels, held to what its own model
+differs from itself by half a pixel further; the light its brake lamps and indicators add at 30; the bodies' triangles; five draw calls at most for any number of sets, the mirror's own cars alone in its
 picture; the switch from its own model with a gap between; a set back near is posed as it stands.
 Part 2 (with the city's data): the reference place's draw calls stay under a budget with the instances, the state of the
 trams is the same with and without them, and each set is drawn once.
@@ -28,8 +28,9 @@ import gpu  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
-# the difference allowed over a tram's pixels: its mean (of 255) and the share of them more than 48 apart (24 Dec 2026:
-# at most 3.4 and 1.7 %, with the collector low)
+# the difference allowed over a tram's pixels, its mean (of 255) and the share of them more than 48 apart: what the car's own
+# model differs from itself by when the picture moves half a pixel, as it does in a frame or two of a drive, or these where
+# that is less (the whole bodies at the instances' own look: at most 3.4 and 1.7 %, 24 Dec 2026)
 MEAN, SHARE = 5.0, 0.03
 # the triangles of a car's body at each level at most (whole: 50,476)
 BODIES = (23000, 14000, 9000)
@@ -115,10 +116,11 @@ SYNTHETIC = r"""async () => {
     trams.far(n, false); n.lookKey = undefined; trams._look(n.model.userData.vehicle, n);
     n.model.userData.moved = true;
     own = shot();
+    camera.setViewOffset(W, H, 0.5, 0, W, H); const moved = shot(); camera.clearViewOffset();
     trams.far(n, true); n.lookKey = undefined; trams._look(n.model.userData.vehicle, n);
     inst = shot();
     world.visible = false; const bg = shot(); world.visible = true;
-    const q = compare(own.d, inst.d, bg.d);
+    const q = compare(own.d, inst.d, bg.d), half = compare(own.d, moved.d, bg.d);
     // (both side by side, enlarged about the tram)
     const [x0, y0, x1, y1] = [Math.max(0, q.box[0] - 4), Math.max(0, q.box[1] - 4), Math.min(W, q.box[2] + 5), Math.min(H, q.box[3] + 5)], w = x1 - x0, h = y1 - y0, e = 5;
     const c = document.createElement('canvas');
@@ -128,7 +130,7 @@ SYNTHETIC = r"""async () => {
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(own.c, x0, y0, w, h, 0, 0, w * e, h * e);
     g.drawImage(inst.c, x0, y0, w, h, w * e + 10, 0, w * e, h * e);
-    out.cases.push({ name: `${px} px a metre, ${view}, ${state}`, ...q, calls: [own.calls, inst.calls], picture: c.toDataURL('image/png'),
+    out.cases.push({ name: `${px} px a metre, ${view}, ${state}`, ...q, half, calls: [own.calls, inst.calls], picture: c.toDataURL('image/png'),
       light: px === 30 && lamps ? [added(own.d, off.own), added(inst.d, off.inst)] : null });
     if (px === 30 && (state === 'shut' || state === 'braking')) off = { own: own.d, inst: inst.d }; // (the indicators' states brake too)
   }
@@ -227,12 +229,13 @@ def synthetic(browser, base, pictures):
     want = {f"no page error {errors[:2]}": not errors}
     for c in r["cases"]:
         light = f"; light added {c['light'][0]:.1f} / {c['light'][1]:.1f}" if c["light"] else ""
-        print(f"  {c['name']}: {c['px']} pixels, {c['mean']:.1f} of 255 apart on average, {c['share']:.1%} over 48; calls {c['calls'][0]} -> {c['calls'][1]}{light}")
+        print(f"  {c['name']}: {c['px']} pixels, {c['mean']:.1f} of 255 apart on average, {c['share']:.1%} over 48 (its own model moved half a pixel: {c['half']['mean']:.1f}, {c['half']['share']:.1%}); calls {c['calls'][0]} -> {c['calls'][1]}{light}")
         if pictures:
             picture(c["picture"], os.path.join(pictures, re.sub(r"[^a-z0-9]+", "-", c["name"].lower()) + ".png"))
         near = c["name"].startswith("30 px")  # (nearer than they are ever drawn: only so that the lamps can be counted)
         if not near:
-            want[f"{c['name']}: like its own model ({c['mean']:.1f}, {c['share']:.1%})"] = c["mean"] <= MEAN and c["share"] <= SHARE
+            most = max(MEAN, c["half"]["mean"]), max(SHARE, c["half"]["share"])
+            want[f"{c['name']}: like its own model ({c['mean']:.1f}, {c['share']:.1%}; at most {most[0]:.1f}, {most[1]:.1%})"] = c["mean"] <= most[0] and c["share"] <= most[1]
         want[f"{c['name']}: three draw calls ({c['calls'][1]})"] = c["calls"][1] == 3
         if c["light"]:
             own, inst = c["light"]
