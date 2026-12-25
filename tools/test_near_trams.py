@@ -4,7 +4,7 @@
 Usage: python -P -E tools/test_near_trams.py [--synthetic] [--pictures DIR]
 
 Part 1 (no world data needed; the T3 is in git): a set of two cars drawn by the instances and then by its own model, at
-12, 40 and 160 px a metre, from the front, the side and the rear: standing, with its doors half open, braking, its
+12, 40 and 160 px a metre, from the front, the side and the rear (its lamps from the front's other side too): standing, with its doors half open, braking, its
 indicators lit and in their dark half, the collector low and high, another sign, in a curve, and before a second set: the
 two pictures' difference over the trams' pixels, and eight draw calls at most. Each state is taken on while the model is
 hidden, as on a ride. Then what is drawn from there and what is not: a livery, more sets than there is room for, a set
@@ -99,10 +99,11 @@ SYNTHETIC = r"""async (pictures) => {
     'the dark half of a blink': { ...lit('left'), t: 0.4 }, 'low wire': { collector: 4.4 }, 'high wire': { collector: 6 }, 'another sign': { sign: ['9', null] },
     'in a curve, a little on': { at: bend, posed: 20.4, doorU: 0.3 }, 'a second set beside': { two: true, doorU: 1 } };
   // (the set's cars run along map x from 20 m back; near by, the view is on one end or on the first car's doors)
-  const mid = new THREE.Vector3(X + 4.5, 1.6, -Y), views = { front: [0.5, 12], side: [Math.PI / 2, 9], rear: [Math.PI - 0.5, -3.5] };
+  const mid = new THREE.Vector3(X + 4.5, 1.6, -Y), views = { front: [0.5, 12], side: [Math.PI / 2, 9], rear: [Math.PI - 0.5, -3.5], 'front left': [-0.5, 12] };
   const out = { cases: [], SETS };
   for (const px of [12, 40, 160]) for (const [view, [a, end]] of Object.entries(views)) for (const [state, s] of Object.entries(states)) {
     if (view === 'side' && s.show) continue; // (the lamps are at the ends)
+    if (view === 'front left' && !s.show) continue; // (for the indicator of that side)
     const d = H / (2 * Math.tan(camera.fov * Math.PI / 360)) / px, look = px > 100 ? new THREE.Vector3(X + end, state.endsWith('wire') ? 4.2 : 1.6, -Y) : mid;
     camera.position.set(look.x + d * Math.cos(a), px > 100 ? 2.6 : 4, look.z + d * Math.sin(a));
     camera.lookAt(look);
@@ -227,9 +228,12 @@ def synthetic(browser, base, pictures):
         want[f"{c['name']}: like its own model ({c['mean']:.2f}, {c['share']:.2%})"] = c["mean"] <= MEAN and c["share"] <= SHARE
         want[f"{c['name']}: at most {CALLS} draw calls, its own model hidden meanwhile and shown after ({c['calls']})"] = (
             0 < c["calls"][1] <= CALLS < c["calls"][0] and c["hidden"] and c["shown"])
-    lamps = {s: [max(c["amber"][i] for c in r["cases"] if c["state"] == s) for i in (0, 1)] for s in ("indicating left", "indicating right", "the dark half of a blink")}
+    # (the amber an indicator adds to the same view of the set only braking: its head lamps have some of their own)
+    rest = {(c["px"], c["view"]): c["amber"] for c in r["cases"] if c["state"] == "braking"}
+    lamps = {s: [max(c["amber"][i] - rest[c["px"], c["view"]][i] for c in r["cases"] if c["state"] == s) for i in (0, 1)]
+             for s in ("indicating left", "indicating right", "the dark half of a blink")}
     want[f"an indicator lit is seen in both pictures, none in the dark half of its blink ({lamps})"] = (
-        min(lamps["indicating left"] + lamps["indicating right"]) > 8 and max(lamps["the dark half of a blink"]) < min(lamps["indicating left"]) / 2)
+        min(lamps["indicating left"] + lamps["indicating right"]) > 100 and max(lamps["the dark half of a blink"]) < 10)
     want[f"near, gone far, back, taken again, given back: its model shown and the sets drawn from here ({r['levels']})"] = (
         r["levels"] == [[False, 1], [False, 0], [True, 0], [False, 1], [True, 0]])
     m = r["many"]
