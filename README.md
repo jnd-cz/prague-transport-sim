@@ -243,7 +243,8 @@ tmavé sklo je hra.
   na svých zastávkách a před červenou, a když ji něco zdrží, má zpoždění. Od tramvaje před sebou držte odstup.
 - Od první adventní neděle do Tří králů nosí ve městě několik tramvají jízdního řádu světelné řetězy, jako
   skutečné vánoční tramvaje; které to jsou, určuje seznam pořadí, který dopravce pro ten den zveřejnil, jinak
-  den (stejné pro všechny hráče).
+  den (stejné pro všechny hráče). S jízdním řádem dodaným se hrou, který dnešní den nepokrývá, se řídí dnešním
+  datem, takže v prosinci jezdí i v obyčejné volné jízdě.
 - Auta jezdí v pruzích podél kolejí po skutečném tvaru silnic a v jednosměrkách i po okolní silniční síti, přes
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.

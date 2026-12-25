@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The season's decorated trams (#1547): python -P -E tools/test_christmas_tram.py
 The season's days against the operator's two last seasons, the day's pick, the strings' places and what a model is
-given, in a page of its own on a free port; and from the sources, that the drawing loads on a day of the season alone."""
+given, in a page of its own on a free port; from the sources, that the drawing loads on a day of the season alone;
+and on the city's page with the clock set, that an ordinary ride on the game's own timetable goes by today's date
+and a seeded one by the timetable's day."""
 import functools
 import http.server
 import os
@@ -47,6 +49,7 @@ RUN = '''async () => {
   const day = (ms) => new Date(ms).toISOString().slice(0, 10);
   const vehicles = [];
   for (let line = 1; line <= 26; line++) for (let run = 1; run <= 20; run++) vehicles.push({ line: String(line), run, cars: line === 23 ? 1 : 2 });
+  const OWN = { own: true, start: '20261019', end: '20261101' };
   const names = (d, v = vehicles) => [...C.pick(v, d)].map(([x, style]) => `${style} ${x.line}/${x.run}`);
   const car = async (model, k) => {
     const m = model.userData.cars[k].children.filter((o) => o.name === 'christmas-lights');
@@ -70,6 +73,9 @@ RUN = '''async () => {
     single: await car(single, 0), lead: await car(pair, 0), trailer: await car(pair, 1), ms: Math.round(performance.now() - t0),
     runs: f.runs, has: vehicles.filter((v) => f.has(v)).length, ruled: C.festive(vehicles, '2026-12-07').runs,
     days: Object.entries(C.LISTED).map(([d, runs]) => [d, S.christmasSeason(d), runs.every((r) => r === null || /^\\d+\\/\\d+$/.test(r))]),
+    look: [[OWN, false, '2026-12-25'], [OWN, true, '2026-12-25'], [{ ...OWN, own: false }, false, '2026-12-25'], [OWN, false, '2026-10-30'],
+      [{ own: true, start: null, end: null }, false, '2026-07-01'], [null, false, '2026-12-25']].map(([feed, fixed, today]) => S.lookDay('2026-10-21', feed, fixed, today)),
+    today: [[11, 24, 22, 59], [11, 24, 23, 0], [5, 30, 21, 59], [5, 30, 22, 0]].map(([m, d, h, min]) => S.pragueToday(new Date(Date.UTC(2026, m, d, h, min)))),
   };
 }'''
 
@@ -167,8 +173,72 @@ class ChristmasTram(unittest.TestCase):
             if name.endswith(".js"):
                 self.assertNotRegex(read(f"src/{name}"), r"(?m)^import .*christmasTram\.js", name)
         drive = read("src/cityDrive.js")
-        self.assertRegex(drive, r"if \(christmasSeason\(ctx\.day\.date\)\) \{\s*import\('\./christmasTram\.js'\)")
+        self.assertRegex(drive, r"if \(christmasSeason\(look\)\) \{\s*import\('\./christmasTram\.js'\)")
         self.assertNotIn("three", re.findall(r"(?m)^import .*$", read("src/season.js")).__repr__())
+
+    def test_the_looks_day_is_todays_on_the_games_own_timetable(self):
+        """The game ships one timetable: where that is the one read and it does not cover today, the look goes by
+        today's date in Prague; a kept or archived timetable, the game's own on a day it covers, and a seeded, headless
+        or performance ride keep the timetable's day (the maintainer, 25 December 2026)."""
+        self.assertEqual(self.got["look"], ["2026-12-25", "2026-10-21", "2026-10-21", "2026-10-21", "2026-07-01", "2026-10-21"])
+        # (Prague's day turns at 23:00 UTC in winter and at 22:00 in summer)
+        self.assertEqual(self.got["today"], ["2026-12-24", "2026-12-25", "2026-06-30", "2026-07-01"])
+
+
+AT = (4673.84, -1830.48)  # (tools/test_city_trams.py's place: trams near at 8:00)
+
+
+class TheRidesDay(unittest.TestCase):
+    """The city's page with the browser's clock set: which day its Christmas trams go by."""
+
+    @classmethod
+    def setUpClass(cls):
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Page, directory=ROOT))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cls.got = {}
+        try:
+            with sync_playwright() as p:
+                browser = gpu.launch(p)[0]
+                for name, now, more in (("december", "2026-12-25T10:00:00Z", ""), ("july", "2026-07-01T10:00:00Z", ""),
+                                        ("seeded", "2026-12-25T10:00:00Z", "&seed=1")):
+                    page = browser.new_page()
+                    page.set_default_timeout(120000)
+                    said, asked = [], []
+                    page.on("console", lambda m, said=said: said.append(m.text))
+                    page.on("request", lambda r, asked=asked: asked.append(r.url))
+                    page.clock.set_fixed_time(now)
+                    page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time=08:00{more}", timeout=120000)
+                    page.wait_for_function("() => window.ride")
+                    if name == "december":
+                        for _ in range(100):
+                            if any("Christmas trams of" in s for s in said):
+                                break
+                            page.wait_for_timeout(200)
+                    else:
+                        page.wait_for_timeout(3000)
+                    cls.got[name] = {"said": [s for s in said if "Christmas" in s], "timetable": [s for s in said if "vehicles of" in s],
+                                     "drawing": [u for u in asked if u.endswith("christmasTram.js")]}
+                    page.close()
+                browser.close()
+        finally:
+            server.shutdown()
+
+    def test_an_ordinary_ride_in_december_shows_them(self):
+        g = self.got["december"]
+        self.assertEqual(len(g["said"]), 1, g)
+        self.assertRegex(g["said"][0], r"^free ride: Christmas trams of 2026-12-25 \(today; the timetable's day is \d{4}-\d\d-\d\d\): single on 23/\d+ \(")
+        self.assertEqual(len(g["drawing"]), 1)
+
+    def test_an_ordinary_ride_in_july_does_not(self):
+        g = self.got["july"]
+        self.assertTrue(g["timetable"], "the timetable's trams were read")
+        self.assertEqual((g["said"], g["drawing"]), ([], []))
+
+    def test_a_seeded_ride_keeps_the_timetables_day(self):
+        """`&seed=` with `&at=`: the ride tools/headless.py drives. The shipped timetable's day is outside the season."""
+        g = self.got["seeded"]
+        self.assertTrue(g["timetable"], "the timetable's trams were read")
+        self.assertEqual((g["said"], g["drawing"]), ([], []))
 
 
 if __name__ == "__main__":
