@@ -82,7 +82,7 @@ import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
 import { runSeed, rng } from './random.js';
 import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffic.js';
-import { readRuns, provisional } from './runCards.js';
+import { readRuns, pragueToday, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
 import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
@@ -453,10 +453,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   // A seeded check, its replay and the menu's performance test keep to fixed days: the same autumn day's cold as the
   // line game's checks (tools/bench/u3.js: the heater draws current at contacts, so today's forecast could change a
-  // drive), and the timetable's day for the look, which else follows today's date on the game's own timetable
-  // (src/season.js lookDay, #1547: worked out here once a ride, for the season's trams and whatever else reads it).
+  // drive), and the timetable's day for the look, which else follows the day picked or today (src/season.js lookDay)
   const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
-  const lookDate = dayCtx ? lookDay(dayCtx.day.date, dayCtx.feed, bench || benchmark) : null;
+  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: bench || benchmark });
   const greasing = dayCtx && wantTrams ? await greasingOf(dayCtx, lookDate, graph) : null;
   if (tripId) {
     try {
@@ -1425,18 +1424,18 @@ async function readDay(load, graph, date) {
     return q.length ? { name: d.name, x: q.reduce((a, x) => a + x.q[0], 0) / q.length, y: q.reduce((a, x) => a + x.q[1], 0) / q.length } : null;
   }).filter(Boolean);
   // (a copy: the worker takes the one it is given, and the loader keeps the file for the page's next day, #1202)
-  let buffer = (await zip.arrayBuffer()).slice(0), on = null, layouts = [];
-  // (the timetable read is the game's own unless the day's is a kept or an archived one; the days the game's covers:
-  // what the look's day asks, src/season.js lookDay, #1547)
-  const feed = { own: true, ...(await feedDays(buffer)) };
+  let buffer = (await zip.arrayBuffer()).slice(0), on = null, layouts = [], standIn = null;
   if (date) {
     // (the archive's too, and the run order the day borrows, as the menu reads it: src/timetables.js, #1201)
-    const game = { start: feed.start, end: feed.end, buffer }, kept = await listTimetables().catch(() => []);
+    const game = { ...(await feedDays(buffer)), buffer }, kept = await listTimetables().catch(() => []);
     const { versions: archive, pack } = await archiveIndex(); // (the host's archive and its pack, #1201, #1210)
     const { pick, date: d } = dayTimetable(kept, game, date, archive, pack);
-    if (pick && pick !== game) { buffer = await timetableBuffer(pick, game); feed.own = false; }
+    if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
+    // (the day read for a date none covers, where today is one: src/season.js lookDay)
+    const now = pragueToday(), its = dayTimetable(kept, game, now, archive, pack).date;
+    if (its !== now) standIn = its;
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
   const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
@@ -1458,7 +1457,7 @@ async function readDay(load, graph, date) {
     rests = await rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
-  return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, feed, rests, limits, network: routes, ways: new Ways(graph, speeds.dir, places) };
+  return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, standIn, rests, limits, network: routes, ways: new Ways(graph, speeds.dir, places) };
 }
 
 // The season's greasing car on its own run sheet (#1554), of the day the ride's look follows (`look`, src/season.js
@@ -1503,11 +1502,11 @@ function timetableTrams(ctx, graph, ride, world, length, mine = null, { look = c
   const trams = new CityTrams(fleet, graph, (e, off) => ride._z(e, off), world, length, { ...opts, skip });
   // (from the first Sunday of Advent to 6 January a few of the day's trams wear strings of lights, #1547: their module
   // is fetched on such a day alone, and only draws. `look`: the day the ride's look follows, src/season.js lookDay:
-  // the timetable's, or today's on the game's own timetable)
+  // the day picked, else today's; a seeded ride's is the timetable's)
   if (christmasSeason(look)) {
     import('./christmasTram.js').then((m) => {
       trams.wear(m.festive(fleet.vehicles.filter((v) => !skip.has(v) && !v.works), look));
-      console.log(`free ride: Christmas trams of ${look}${look === ctx.day.date ? '' : ` (today; the timetable's day is ${ctx.day.date})`}: ${trams.festive.runs.join(', ')} (#1547)`);
+      console.log(`free ride: Christmas trams of ${look}${look === ctx.day.date ? '' : ` (the timetable's day is ${ctx.day.date})`}: ${trams.festive.runs.join(', ')} (#1547)`);
     }).catch((e) => console.warn('free ride: no Christmas trams:', e));
   }
   return trams;

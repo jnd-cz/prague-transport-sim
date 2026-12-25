@@ -44,12 +44,12 @@ class Page(http.server.SimpleHTTPRequestHandler):
 
 
 RUN = '''async () => {
-  const S = await import('/src/season.js'), C = await import('/src/christmasTram.js');
+  const S = await import('/src/season.js'), C = await import('/src/christmasTram.js'), { pragueToday } = await import('/src/runCards.js');
   const { makeT3 } = await import('/src/models.js');
   const day = (ms) => new Date(ms).toISOString().slice(0, 10);
   const vehicles = [];
   for (let line = 1; line <= 26; line++) for (let run = 1; run <= 20; run++) vehicles.push({ line: String(line), run, cars: line === 23 ? 1 : 2 });
-  const OWN = { own: true, start: '20261019', end: '20261101' };
+  const first = '2026-10-21', look = (o) => S.lookDay({ today: '2026-12-25', ...o });
   const names = (d, v = vehicles) => [...C.pick(v, d)].map(([x, style]) => `${style} ${x.line}/${x.run}`);
   const car = async (model, k) => {
     const m = model.userData.cars[k].children.filter((o) => o.name === 'christmas-lights');
@@ -73,9 +73,11 @@ RUN = '''async () => {
     single: await car(single, 0), lead: await car(pair, 0), trailer: await car(pair, 1), ms: Math.round(performance.now() - t0),
     runs: f.runs, has: vehicles.filter((v) => f.has(v)).length, ruled: C.festive(vehicles, '2026-12-07').runs,
     days: Object.entries(C.LISTED).map(([d, runs]) => [d, S.christmasSeason(d), runs.every((r) => r === null || /^\\d+\\/\\d+$/.test(r))]),
-    look: [[OWN, false, '2026-12-25'], [OWN, true, '2026-12-25'], [{ ...OWN, own: false }, false, '2026-12-25'], [OWN, false, '2026-10-30'],
-      [{ own: true, start: null, end: null }, false, '2026-07-01'], [null, false, '2026-12-25']].map(([feed, fixed, today]) => S.lookDay('2026-10-21', feed, fixed, today)),
-    today: [[11, 24, 22, 59], [11, 24, 23, 0], [5, 30, 21, 59], [5, 30, 22, 0]].map(([m, d, h, min]) => S.pragueToday(new Date(Date.UTC(2026, m, d, h, min)))),
+    // (as tools/test_city_light.py LOOK_DAY, #1557: the same rule read by the light)
+    look: [look({ day: first }), look({}), look({ asked: first, day: first, standIn: first }), look({ asked: first, day: first }),
+      look({ asked: '2026-10-23', day: '2026-10-23', standIn: first }), look({ asked: '2026-12-28', day: first, standIn: first }),
+      look({ asked: 'x', day: first, standIn: first }), look({ asked: first, day: first, standIn: first, fixed: true }), look({ day: first, fixed: true })],
+    today: [[11, 24, 22, 59], [11, 24, 23, 0], [5, 30, 21, 59], [5, 30, 22, 0]].map(([m, d, h, min]) => pragueToday(new Date(Date.UTC(2026, m, d, h, min)))),
   };
 }'''
 
@@ -181,11 +183,12 @@ class ChristmasTram(unittest.TestCase):
         self.assertEqual(drive.count("greasingCar.js"), 1)
         self.assertNotIn("three", re.findall(r"(?m)^import .*$", read("src/season.js")).__repr__())
 
-    def test_the_looks_day_is_todays_on_the_games_own_timetable(self):
-        """The game ships one timetable: where that is the one read and it does not cover today, the look goes by
-        today's date in Prague; a kept or archived timetable, the game's own on a day it covers, and a seeded, headless
-        or performance ride keep the timetable's day (the maintainer, 25 December 2026)."""
-        self.assertEqual(self.got["look"], ["2026-12-25", "2026-10-21", "2026-10-21", "2026-10-21", "2026-07-01", "2026-10-21"])
+    def test_the_looks_day_is_the_day_picked_else_todays(self):
+        """The game ships one timetable, weeks old: with no day asked for, or only the stand-in the picker offers where
+        no timetable covers today, the look goes by today's date in Prague; a day picked on purpose stays, the game's
+        first day too where it is no stand-in; a seeded, headless or performance ride keeps the day read (the
+        maintainer, 25 December 2026; the rule is the light's, #1557)."""
+        self.assertEqual(self.got["look"], ["2026-12-25"] * 3 + ["2026-10-21", "2026-10-23", "2026-12-28", "2026-12-25", "2026-10-21", "2026-10-21"])
         # (Prague's day turns at 23:00 UTC in winter and at 22:00 in summer)
         self.assertEqual(self.got["today"], ["2026-12-24", "2026-12-25", "2026-06-30", "2026-07-01"])
 
@@ -205,7 +208,7 @@ class TheRidesDay(unittest.TestCase):
             with sync_playwright() as p:
                 browser = gpu.launch(p)[0]
                 for name, now, more in (("december", "2026-12-25T10:00:00Z", ""), ("july", "2026-07-01T10:00:00Z", ""),
-                                        ("seeded", "2026-12-25T10:00:00Z", "&seed=1")):
+                                        ("seeded", "2026-12-25T10:00:00Z", "&seed=1"), ("picked", "2026-12-25T10:00:00Z", "&day=2026-10-23")):
                     page = browser.new_page()
                     page.set_default_timeout(120000)
                     said, asked = [], []
@@ -231,7 +234,7 @@ class TheRidesDay(unittest.TestCase):
     def test_an_ordinary_ride_in_december_shows_them(self):
         g = self.got["december"]
         self.assertEqual(len(g["said"]), 1, g)
-        self.assertRegex(g["said"][0], r"^free ride: Christmas trams of 2026-12-25 \(today; the timetable's day is \d{4}-\d\d-\d\d\): single on 23/\d+ \(")
+        self.assertRegex(g["said"][0], r"^free ride: Christmas trams of 2026-12-25 \(the timetable's day is \d{4}-\d\d-\d\d\): single on 23/\d+ \(")
         self.assertEqual(len(g["drawing"]), 1)
 
     def test_an_ordinary_ride_in_july_does_not(self):
@@ -243,6 +246,12 @@ class TheRidesDay(unittest.TestCase):
         """`&seed=` with `&at=`: the ride tools/headless.py drives. The shipped timetable's day is outside the season."""
         g = self.got["seeded"]
         self.assertTrue(g["timetable"], "the timetable's trams were read")
+        self.assertEqual((g["said"], g["drawing"]), ([], []))
+
+    def test_a_day_picked_on_purpose_stays(self):
+        """`&day=2026-10-23`, a day of the game's own timetable that is not the picker's stand-in (its first day)."""
+        g = self.got["picked"]
+        self.assertTrue(g["timetable"] and "2026-10-23" in g["timetable"][0], g)
         self.assertEqual((g["said"], g["drawing"]), ([], []))
 
 
