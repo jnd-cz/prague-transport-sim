@@ -14,8 +14,8 @@ the north. The photo was taken in April, cars drive on the right. A junction `N`
 - `plain`: the photo with the arms' names (cyan `A`, `B`, ..., clockwise from the north). Across each arm lies a cyan RULER, a metre a
   tick, numbers each 5 m. **Its numbers grow to the right of a driver who comes IN by that arm**, so the incoming lanes
   are on its higher side and the outgoing ones on its lower side. At its high end a scale of 10 m runs into the junction: how far on something lies.
-  Where shade is wide it is drawn brightened (bluish, grainy). `.summer` is another flight (2024, trees in leaf, older paint: use it only for what
-  shade or a car hides), `.part-K` a closer view of a part of a large junction.
+  Where shade is wide it is drawn brightened (bluish, grainy). `.summer` is another flight (August 2026, trees in leaf, newer paint: use it for what
+  shade or a car hides, and say so where it shows other lanes than April's), `.part-K` a closer view of a part of a large junction.
 - `.arms-K`: each arm closer, TURNED so that its cars come in upwards, the same ruler across it, the junction above it. Up its right side: how
   many metres further in than the ruler (minus: further out). **Read the strips, the arrows, the stop line and the zebra here**; the whole picture says what leads where.
 - `build`: what the build has, over the same photo: the car paths, each with its number and an arrow head at its end; thin green the survey's kerbs, islands
@@ -121,15 +121,15 @@ the surface is seen over its last 25 m), and for every other arm whether the way
 Asked of the arms whose lanes the first reading only guessed or did not see. The reader has the vocabulary of "arms, by name" above and
 these lines, no first answer, no picture of the build and no word that there was a first reading.
 
-`arms/NNNNX.jpg` shows arm X of junction NNNN TURNED so that its cars come IN upwards, twice: LEFT the leaf-off flight (April 2026, the newer paint), RIGHT the
-summer flight (June 2024: trees in leaf, other cars, another shade, roofs that lean another way), the same ruler across both. A wide arm has two files, `.leafoff` and `.summer`. The ruler's metres grow to the
+`arms/NNNNX.jpg` shows arm X of junction NNNN TURNED so that its cars come IN upwards, twice: LEFT the leaf-off flight (April 2026), RIGHT the
+summer flight (August 2026, the newer paint: trees in leaf, other cars, another shade, roofs that lean another way), the same ruler across both. A wide arm has two files, `.leafoff` and `.summer`. The ruler's metres grow to the
 driver's right, so on a two-way street the way in lies on its higher side; up the right edge the metres further in (+) or out (-). Shade is brightened (bluish, grainy). Where it is not clear what lies around the arm,
 `NNNN.jpg` is the whole junction, north up, its arms named.
 
 One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", "strips": [...], "stop": [...], "zebra": [...], "signal": 0, "works": 0, "note": ""}
-- `works`: 1 where the newer flight shows the arm under road works or temporary marking, also where you then read its lanes off the older one; else 0.
+- `works`: 1 where the August flight, the newer, shows the arm under road works or temporary marking, also where you then read its lanes off the older one; else 0.
 - Look at BOTH flights before you write. What a roof, a crown, a parked car or shade hides in one is often plain in the other. Follow a line or a kerb along the whole 48 m, and carry it to the ruler where
-  it is hidden only there. Where the two show different paint or kerbs the leaf-off one is newer and holds.
+  it is hidden only there. Where the two show different paint or kerbs the summer one (August 2026) is newer and holds: give the arm as August has it, and say in the note what was otherwise in April.
 - `by`: the flight that told you the lanes: `leafoff`, `summer` or `both`.
 - a strip's basis is what you SEE its edges by: `paint` a line, `kerb` a kerb, `rails` the tracks, `cars` moving or waiting cars in that lane, or the rows of parked cars it runs between. A lane with one edge seen and
   the other only reckoned is `guess`: so are the two halves of a two-way street without a middle line, unless a car driving or waiting in its half shows them. A one-way lane between two kerbs or rows of parked cars is seen.
@@ -142,3 +142,34 @@ One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", 
 - `unreadable` with `strips` [] where neither flight shows the road. An honest guess or gap is worth more than a lane made up: how much is still hidden is what is asked here.
 
 Where this reading and the first see a lane otherwise, a third reader has the same task and picture, and is told of neither (`--gather A --anew L N`).
+
+Until 24 December 2026 these lines called the leaf-off flight the newer, and the readers L to N of the tram's set worked by that. What is read by the lines as they stand now is
+gathered with `--august READER SECOND` (`by_august`): August's lanes are taken only where both readers saw the same ones.
+
+**Which state is built: the street as it lasts, by the last picture that shows it clear.** The two flights are 7-8 April and 12-13 August 2026.
+
+| April | August | built |
+|---|---|---|
+| under works | clear | August's lanes; what the works' lanes closed goes with them |
+| clear | under works | **April's lanes; the works stay a dated note** (`august: "works"`) |
+| under works | under works | nothing: the street's division decides |
+| clear | clear, both readers saw other lanes or arrows | August's |
+| clear | clear, one reader alone or the two differ | April's, marked `disputed` |
+
+Why April's lanes stay under August's works: works pass, and the lanes round a fence are nobody's lasting street. Of the 227 arms under works in April 89 still were in August. The other choice does not take
+the works into the game either: the street end would go to the rules' estimate, which is worse than lanes a picture showed. If the works leave another street behind, the note says which arms the next flight has to settle.
+
+`august` on an arm, handed on by `street_ends`: `read` (lanes seen close up in August), `same` (small pictures of both flights compared), `works`, `disputed`; without it April's picture is all there is.
+
+The tram set, held to August by the server (#1524): 2,435 arms compared, 391 read again close up, 233 of them by two readers.
+
+| street ends of the tram set | April alone | one reader enough | both readers |
+|---|---:|---:|---:|
+| handed over | 3,186 | 3,290 | 3,198 |
+| of them with no guess left out and every lane's way told | 2,970 | 3,068 | 2,980 |
+| of April's with other lanes or arrows | | 18 | 37 |
+| of April's gone | | 0 | 1 |
+| arms left out for works | 127 | 43 | 111 |
+
+By both readers, of the 3,198: 2,708 compared the same, 130 seen close up, 96 under works in August, 33 disputed, 231 April's alone. The one gone is 825 A: both saw a bus lane out and a lane in where April shows two lanes out.
+Nothing is built from these yet: they wait for an independent check, made blind.

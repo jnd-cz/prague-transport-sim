@@ -127,6 +127,31 @@ class Arrows(unittest.TestCase):
         self.assertEqual({k: v[0] for k, v in got.items()}, {(1, 1): [{"left"}, {"through"}], (2, 1): [{"right"}]})
 
 
+class Sets(unittest.TestCase):
+    """Two files of junctions read, those at the tram's tracks and those beyond (#1505): every count is told apart by the set."""
+
+    def test_the_counts_of_each_set_and_of_both(self):
+        docs = [{**read_junction(["left", "right"], o=(x, 0.0)), "id": f"{x},0", "set": s, "never": [["A", "A", "island"]]}
+                for x, s in ((0.0, "tram"), (100.0, "corridors"), (200.0, "corridors"))]
+        P = {k: line((x + 1, -60), (x + 1, -1)) for k, x in enumerate((0, 100, 200))}
+        got, n = jp.read_marks({"junctions": docs}, P, {(k, 1): [2 * k, 2 * k + 1] for k in P})
+        self.assertEqual((len(got), n["of them taken"], {s: v["of them taken"] for s, v in n["by set"].items()}), (3, 3, {"tram": 1, "corridors": 2}))
+        got, c = jp.read_closed({"junctions": docs}, P, {(k, 1): [k] for k in P}, {(k, -1): [k] for k in P})
+        self.assertEqual({s: v["ways read as closed"] for s, v in c["by set"].items()}, {"tram": 1, "corridors": 2})
+        both = jp.with_counts(n, c)
+        self.assertEqual((both["ways read as closed"], both["by set"]["corridors"]["of them taken"], both["by set"]["corridors"]["ways read as closed"]), (3, 2, 2))
+        self.assertEqual({k: v["set"] for k, v in jp.read_mouths({"junctions": docs}, P).items()}, {(0, 1): "tram", (1, 1): "corridors", (2, 1): "corridors"})
+
+    def test_the_junctions_beyond_are_found_by_their_node(self):
+        reading = {"junctions": [{"node": 11, "set": "tram"}, {"node": 13, "set": "corridors"}]}
+        recs = [{"id": 5, "nodes": [0, 1]}, {"id": 6, "nodes": [2, 3]}]
+        self.assertEqual(jp.read_beyond(reading, recs, [10, 11, 12, 13]), {6})
+        self.assertIsNone(jp.read_beyond({"junctions": reading["junctions"][:1]}, recs, [10, 11, 12, 13]))
+        n = jp.tally({0: {"kink": (1, 2)}, 1: {"s-bend": (3, 4)}}, [0, 1], {0: 5, 1: 6}, {5: ["9"], 6: []}, beyond={6})
+        self.assertEqual((n["junctions on the tram network"]["kink"], n["junctions read beyond it"]["kink"], n["junctions read beyond it"]["s-bend"]), (1, 0, 1))
+        self.assertNotIn("junctions read beyond it", jp.tally({}, [0], {0: 5}, {}))
+
+
 class SeveralStreets(unittest.TestCase):
     def test_edges_in_a_row_are_one_street_the_last_counts(self):
         P = {1: line((1, -60), (1, -9)), 2: line((1, -9), (1, -1))}
@@ -217,6 +242,26 @@ class Mouths(unittest.TestCase):
         got, n = jp.read_closed({"junctions": [doc]}, self.P, {(1, 1): [0]}, {(1, -1): [0]})
         self.assertEqual((got, n["ways closed to the reader under road works or temporary marking, not taken"]), ({}, 1))
 
+    def test_a_lane_of_a_road_no_car_may_drive_is_that_road_s(self):
+        # (the street's line runs in its lane out, the lane in lies on a car park's aisle beside it)
+        P, ways = {1: line((-1.5, -60), (-1.5, -1)), 2: line((1.7, -60), (1.7, -1))}, {(1, 1), (1, -1)}
+        doc = read_junction(["left"])
+        got = jp.read_mouths({"junctions": [doc]}, P, ways)[(1, 1)]
+        self.assertEqual(([x[1] for x in got["lanes"]], got["beside"]), (["both"], 1))
+        # (all that was seen is the aisle's: nothing of the street's is known)
+        doc["arms"]["A"]["strips"][0][4] = "guess"
+        self.assertEqual(jp.read_mouths({"junctions": [doc]}, P, ways), {})
+        # (one roadway the map draws twice)
+        got = jp.read_mouths({"junctions": [read_junction(["left"])]}, {1: line((0, -60), (0, -1)), 2: P[2]}, ways)[(1, 1)]
+        self.assertEqual((len(got["lanes"]), got["beside"]), (2, 0))
+
+    def test_the_division_s_way_in_has_the_map_s_ways(self):
+        mm = lambda *p: np.round(np.diff(np.array(p, float) * 1000, axis=0, prepend=[[0, 0]])).astype(int).ravel().tolist()  # noqa: E731
+        doc = {"junctions": [read_junction([])]}
+        for oneway, car, want in ((0, 1, {(1, 1): ["both"]}), (-1, 1, {(1, 1): ["out"]}), (1, 1, {}), (0, 0, {})):
+            E = {"xy": [mm((90, 90), (99, 99)), mm((1, -60), (1, -1))], "car": [0, car], "psv": [0, 1], "oneway": [0, oneway]}
+            self.assertEqual({k: [x[1] for x in v["lanes"]] for k, v in jp.street_ends(doc, E).items()}, want)
+
     def test_the_network_s_tracks_not_the_reader_s(self):
         doc = {"junctions": [read_junction(["left", "right"])]}
         n = jp.tracks_at(doc, {5: line((1.5, -60), (1.5, 10)), 6: line((3.1, -60), (3.1, 10)), 8: line((30, -60), (30, 10))})
@@ -224,6 +269,12 @@ class Mouths(unittest.TestCase):
         self.assertEqual(n["of them with a car lane on the rails the reader does not say so of"], 1)
         # (the track on the line between two lanes makes neither a lane on the rails)
         self.assertEqual([x[0] for x in jp.read_mouths(doc, self.P)[(1, 1)]["lanes"]], ["drive", "rails", "drive"])
+
+    def test_a_short_street_s_end_is_the_nearer_junction_s(self):
+        P = {1: line((1, -30), (1, -5))}
+        near, far = ({**read_junction([a], o=(0.0, y)), "id": a} for a, y in (("left", 0.0), ("right", -14.0)))
+        for docs in ([near, far], [far, near]):
+            self.assertEqual({k: v["id"] for k, v in jp.read_mouths({"junctions": docs}, P).items()}, {(1, 1): "left"})
 
     def test_two_streets_or_two_arms_are_left_out(self):
         doc = read_junction(["left"])

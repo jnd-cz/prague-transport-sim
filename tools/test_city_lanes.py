@@ -3,10 +3,13 @@
 groups, stop lines and reasons, a lane on the rails, the lanes a crossing crosses; and the bench that measured them
 before (tools/bench/city_lanes.py, #1140): the lanes of an edge by OSM, a line moved sideways, the cut to tiles.
 python -P -E tools/test_city_lanes.py. No data needed."""
+import gzip
 import importlib.util
+import json
 import math
 import os
 import sys
+import tempfile
 import unittest
 
 import numpy as np
@@ -262,6 +265,17 @@ class Tool(unittest.TestCase):
         turns, by, n = T.read_turns(tags, doc, {"way": [10, 11]}, P, into, {11: {"turn:lanes": "|"}})
         self.assertEqual(turns, {(0, 1): [{"left"}, {"right"}], (1, 1): [set(), set()]})   # (the lane not seen keeps the tag's)
         self.assertEqual((by, n["approaches left to a maintainer's fact"], n["of them otherwise than OSM's"]), ({(0, 1): "0,0"}, 1, 1))
+
+    def test_the_junctions_read_are_two_sets_the_trams_first(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = {s: os.path.join(d, f"{s}.json.gz") for s in ("tram", "corridors", "none")}
+            for s, rows in (("tram", [{"id": "a", "node": 1}]), ("corridors", [{"id": "b", "node": 1}, {"id": "c", "node": 2}])):
+                with gzip.open(files[s], "wt", encoding="utf-8") as f:
+                    json.dump({"junctions": rows}, f)
+            got = T.junctions_read(files)
+            self.assertEqual([(j["id"], j["set"]) for j in got["junctions"]], [("a", "tram"), ("c", "corridors")])   # (node 1 is the tram set's)
+            self.assertEqual(got["sets"], {"tram": 1, "corridors": 1, "none": 0})     # (a set with no file is told, not silent)
+            self.assertIsNone(T.junctions_read({"none": files["none"]}))
 
     def test_turn_lanes_say_which_lane_a_movement_leaves_by(self):
         marks = T.turn_marks("left|through|through;right")

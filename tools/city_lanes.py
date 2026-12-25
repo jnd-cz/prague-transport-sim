@@ -38,7 +38,7 @@ at their end to the lanes at the start of each leaving edge that a way over the 
 (`junction_paths`): straight on lane to lane (the lanes over share the last), a turn from the lane on its side; by
 OSM's `turn:lanes` where the way has it and it counts the approach's lanes (`connectors`), and before it by the arrows
 read in the junction's picture where its lanes were read as many (`read_turns`, raw/junction-reading, #1505; the
-lanes' `read`: the approaches' lanes so decided; a maintainer's fact goes before both); at a signalled approach
+lanes' `read`: the approaches' lanes so decided; a maintainer's fact goes before both; two sets of junctions, JUNCTIONS_READ); at a signalled approach
 only to the exits its car head leads to (data/city.heads.json); never back into its own street, and not the way back
 (over 150 degrees) where the approach has another. At a node where two edges meet and no junction is, the lanes run on
 (`joins`, the same shape). **A path's curve** is the build's (the maintainer, 2026-12-11: smooth curves from the entry
@@ -258,15 +258,26 @@ def turn_tags(E, facts=None):
     return out
 
 
-JUNCTIONS_READ = os.path.join(ROOT, "raw", "junction-reading", "readings.json.gz")   # tools/junction_reading.py --gather
+# the junctions read, a file a set: those at the tram's tracks (tools/junction_reading.py --gather), and those beyond them on the main
+# streets and bus streets (tools/junction_corridors.py --keep). The first goes before the others.
+JUNCTIONS_READ = {"tram": os.path.join(ROOT, "raw", "junction-reading", "readings.json.gz"),
+                  "corridors": os.path.join(ROOT, "raw", "junction-reading", "corridors.json.gz")}
 
 
-def junctions_read(path=JUNCTIONS_READ):
-    """The junctions' readings (#1505), or None without the file."""
-    if not os.path.exists(path):
-        return None
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        return json.load(f)
+def junctions_read(paths=None):
+    """The junctions' readings (#1505), every set's (`paths`: {set: file}, else JUNCTIONS_READ) in one document, or None without
+    a file: `junctions`, each with its `set`, and `sets`: how many each gives, 0 without its file. A junction two sets have (its OSM node) is the first's."""
+    out, sets, seen = [], {}, set()
+    for name, path in (JUNCTIONS_READ if paths is None else paths).items():
+        if not os.path.exists(path):
+            sets[name] = 0
+            continue
+        with gzip.open(path, "rt", encoding="utf-8") as f:
+            mine = [{**j, "set": name} for j in json.load(f)["junctions"] if j["node"] not in seen]
+        seen |= {j["node"] for j in mine}
+        sets[name] = len(mine)
+        out += mine
+    return {"format": 1, "sets": sets, "junctions": out} if out else None
 
 
 def read_turns(turns, reading, E, P, into, facts=None):
@@ -275,20 +286,20 @@ def read_turns(turns, reading, E, P, into, facts=None):
     not seen keeps the tag's where the tag counts the same lanes."""
     import junction_paths as jp
     got, n = jp.read_marks(reading, P, into)
-    n, out, by = Counter(n), dict(turns or {}), {}
+    more, out, by, of = Counter(), dict(turns or {}), {}, {j["id"]: j.get("set") for j in reading["junctions"]}
     for (e, d), (marks, j) in got.items():
         if any(k.startswith("turn:lanes") for k in (facts or {}).get(E["way"][e] if E.get("way") else None, ())):
-            n["approaches left to a maintainer's fact"] += 1
+            more["approaches left to a maintainer's fact", of[j]] += 1
             continue
         tag = out.get((e, d))
         same_n = tag is not None and len(tag) == len(marks)
         if same_n:
             marks = [m or t for m, t in zip(marks, tag)]
-        n["approaches with the arrows read"] += 1
-        n["of them OSM has no arrows of" if tag is None else "of them as OSM's" if same_n and marks == tag
-          else "of them otherwise than OSM's" if same_n else "of them OSM counts other lanes of"] += 1
+        more["approaches with the arrows read", of[j]] += 1
+        more["of them OSM has no arrows of" if tag is None else "of them as OSM's" if same_n and marks == tag
+             else "of them otherwise than OSM's" if same_n else "of them OSM counts other lanes of", of[j]] += 1
         out[(e, d)], by[(e, d)] = marks, j
-    return out, by, dict(n)
+    return out, by, jp.with_counts(n, jp.by_set(more))
 
 
 LOCAL = {"parking_aisle": "aisle", "driveway": "driveway", "drive-through": "drive-through", "fuel": "fuel", "yard": "yard"}
@@ -1634,9 +1645,9 @@ def as_written(p0, p1, h, kn=None, n=25):
     return knotted([(p0, None, a), *mid, (p1, b, None)], n)
 
 
-def held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, routes, structures, G):
+def held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, routes, structures, G, reading=None):
     """The counts of tools/junction_paths.py for the paths as they are written (#1505): over a kerb, an island or a
-    platform, or of a shape no car drives, by the tram line whose track is at their junction."""
+    platform, or of a shape no car drives, by the tram line whose track is at their junction; and of the junctions `reading` has beyond them."""
     import junction_paths as jp
     E, xy = R["edges"], R["nodes"]["xy"]
     recs = [r for r in found if not r["fork"] and not r.get("driveway")]
@@ -1647,7 +1658,7 @@ def held_to_survey(found, R, L, pairs, ends, lines, surface, track, platforms, r
     junction = {c: of.get((L["edge"][a], ends[c][0])) for c, (a, _) in enumerate(pairs)}
     plats = jp.outlines(platforms)
     got, seen = jp.check(lines[:len(pairs)], surface, track[1], plats, skip)
-    return jp.tally(got, seen, junction, {r["id"]: n for r, (_, _, n) in zip(recs, near)})
+    return jp.tally(got, seen, junction, {r["id"]: n for r, (_, _, n) in zip(recs, near)}, beyond=jp.read_beyond(reading, recs, R["nodes"].get("id")))
 
 
 def lights(R, H, J, into, head):
@@ -2064,7 +2075,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         import junction_paths as jp
         turns, read_by, read_counts = read_turns(turns, reading, E, P, into, facts)
         never, n_closed = jp.read_closed(reading, P, into, out_of)
-        read_counts.update(n_closed)
+        read_counts = {"junctions read": reading.get("sets"), **jp.with_counts(read_counts, n_closed)}
     use = lambda e, d: bool(into0.get((e, d)) or out0.get((e, d)))   # noqa: E731
     pairs, joins, numbers_j, head, ends = junction_paths(R, H, into, out_of, P, turns, (short, node_g, use, M), bans and bans[:3],
                                                          closed, forks, never)
@@ -2207,7 +2218,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         for pt in parts:
             if pt[0] < len(pairs) and drawn[pt[0]] is not None and pt[7] != "none":
                 drawn[pt[0]] = as_written(np.asarray(pt[1], float), np.asarray(pt[3], float), handles[pt[0]], knots.get(pt[0]))
-        numbers["junction paths held to the survey"] = held_to_survey(found, R, L, pairs, ends, drawn, surface, track, platforms, routes, structures, G)
+        numbers["junction paths held to the survey"] = held_to_survey(found, R, L, pairs, ends, drawn, surface, track, platforms, routes, structures, G, reading)
     lap("junctions")
     numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head)
     lap("lights")
