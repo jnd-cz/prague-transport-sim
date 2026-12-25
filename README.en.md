@@ -264,11 +264,14 @@ tram, dark glass is the game.
   quarter of the time), the game goes on at low after 20 seconds, says so, and starts at low on this device from
   then on. The menu shows what automatic means now; your own choice always holds. Reset all settings (Data) or a
   performance test the computer passes brings medium back.
-- Obstacles (Gameplay in the menu: off, normal or many): parked cars fouling the track (ring the bell and the
-  driver comes back sooner) and pedestrians crossing (the bell hurries them). As often on a line as in the city, and
-  for the same points: a car hit costs 300, a pedestrian 500; on a free ride through the city it is only said. In the
-  city a car stands where cars drive on the rails or right beside them and a pedestrian comes off the footway; where
-  there is no such lane, a pedestrian steps onto the track in the car's place. The other cars and trams stop for them too.
+- Obstacles (Gameplay in the menu: off, normal or many): parked cars fouling the track and pedestrians stepping onto it.
+  A car hit costs 300 points, a pedestrian 500; on a free ride through the city it is only said. Ring the bell: a
+  pedestrian hurries, and a driver who hears it comes back sooner.
+  - The city has about half as many as a line. A car stands only where cars drive on the rails or right beside them, and
+    always where you can see it and stop from the speed allowed, never round a bend. The driver hears the bell from 80 m
+    and is off within 10 seconds, or comes back in 15 to 35 seconds without it, and then drives on like any other car.
+  - A pedestrian in the city steps off a footway more than 50 m from a marked crossing, or crosses on red at one. The
+    other cars and trams stop for obstacles too.
 
 ### The city
 

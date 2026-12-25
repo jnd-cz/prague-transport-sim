@@ -1141,7 +1141,7 @@ export class RideGame {
 
   _comeGap(st) { return st.comeRate > 0 ? -Math.log(1 - this.comeRand()) / st.comeRate : Infinity; }
 
-  ringBell() { this.audio.emit('bell'); ring(this.obstacles, this.tram.s); }
+  ringBell() { this.audio.emit('bell'); ring(this.obstacles, this.tram.s, this.hazards?.rules.bell); }
 
   // ------------------------------------------------------------------ the switch ahead
   // thrown to its next way out (the ride's own key), or to way `to`: at once, as by radio, the corner's switches together

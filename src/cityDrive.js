@@ -66,7 +66,7 @@ import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
-import { CityObstacles, GUESTS } from './cityObstacles.js';
+import { CityObstacles, GUESTS, rulesOf } from './cityObstacles.js';
 import { ObstacleView } from './cityObstaclesView.js';
 import { obstacleRate } from './obstacles.js';
 import { StopAccess } from './stopAccess.js';
@@ -731,10 +731,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (a run's stop crowds and passengers drawn, #1203 step 2: src/runCrowd.js)
   const crowd = run && people ? new RunCrowd(world, game) : null;
   let obstView = null;
-  if (obstRate) {
-    game.hazards = new CityObstacles({ game, ride, graph, rate: obstRate, seed: game.seed, traffic: traffic?.traffic ?? null });
+  // (none with no traffic: its lanes and footways are where they stand and where they go on to)
+  if (obstRate && traffic) {
+    game.hazards = new CityObstacles({ game, ride, graph, rate: obstRate, seed: game.seed, traffic: traffic.traffic, heads: (await S.carFiles)?.heads ?? null, rules: rulesOf(q.get('obst')) });
     obstView = new ObstacleView(world, game.hazards);
-    if (traffic) { traffic.gameView.game.obstacles = game.obstacles; traffic.gameView.obstacles = obstView; }
+    traffic.gameView.game.obstacles = game.obstacles; traffic.gameView.obstacles = obstView;
     if (crowd) crowd.obstacles = obstView;
   }
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
@@ -1000,7 +1001,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       run: run ? { trip: tripId, date: dayCtx?.day.date ?? null, number: run.run ? `${run.run.group}/${run.run.number}` : null, why: run.why,
         now: tr ? { id: tr.id, line: tr.line, k: L.rec.trips.indexOf(tr) + 1, of: L.rec.trips.length } : null } : null,
       from: platform?.id ?? null, to: toName || null, nextStop: game.stops[game.nextStop]?.name ?? null, clock: clockOf(game.clock),
-      obstacles: obstRate ? obstAsked : 'off', score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: page.pilot ? 'autopilot' : 'driving',
+      obstacles: game.hazards ? obstAsked : 'off', score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: page.pilot ? 'autopilot' : 'driving',
       tram: { s: r(ride.s, 10), kmh: r(tram.v * 3.6, 10), notch: tram.notch, a: r(tram.a, 100), edge: ride.place.edge, off: r(ride.place.off ?? 0, 10),
         dir: p?.dir ?? null, x: r(x, 10), y: r(y, 10), z: r(z, 100) },
     };
@@ -1082,7 +1083,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
   // counted with their ways, step 4)
   S.perfLog.reset({ line: 'city', weather: look, model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
-    trams: !!trams, traffic: traffic ? level : 'off', obstacles: obstRate ? obstAsked : 'off', controls: mode });
+    trams: !!trams, traffic: traffic ? level : 'off', obstacles: game.hazards ? obstAsked : 'off', controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
   await tiles.settle([[x0, y0]], FIRST, S.first ? null : (done, total) => load.wait(t('load.ground'), done / total), scene.fog.far);
