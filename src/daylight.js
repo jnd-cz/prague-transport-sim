@@ -26,10 +26,10 @@ const isLit = (m) => m && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m
 let lamps = null; // the lamps' light, made once a page: { N (src/nightLight.js), light (its NightLight) }
 
 export class Daylight {
-  // `mode`: 'auto' by the clock, 'night' always; `shown`: the day and why it is that one (src/timetables.js
-  // shownDate); `targets`: what the scene is drawn on (null the page, the mirror's picture: a program differs by it)
-  constructor({ mode = 'auto', shown, sky, objects = null, renderer, scene, camera, targets = [null] }) {
-    Object.assign(this, { mode, date: shown.date, dated: shown.by, sky, objects, renderer, scene, camera, targets });
+  // `mode`: 'auto' by the clock, 'night' always; `date`: the day the look follows (src/season.js
+  // lookDay); `targets`: what the scene is drawn on (null the page, the mirror's picture: a program differs by it)
+  constructor({ mode = 'auto', date, sky, objects = null, renderer, scene, camera, targets = [null] }) {
+    Object.assign(this, { mode, date, sky, objects, renderer, scene, camera, targets });
     Object.assign(this, { at: null, sun: null, lit: 0, dusk: 0, field: null, coming: null, over: false, ahead: null });
   }
 
@@ -65,7 +65,7 @@ export class Daylight {
   }
 
   facts() {
-    return { mode: this.mode, date: this.date, dated: this.dated, height: +this.sun.height.toFixed(2), azimuth: Math.round(this.sun.azimuth), lamps: +this.lit.toFixed(3), beam: this.field ? +this.dusk.toFixed(3) : 0, figures: christmasSeason(this.date), ahead: this.ahead };
+    return { mode: this.mode, date: this.date, height: +this.sun.height.toFixed(2), azimuth: Math.round(this.sun.azimuth), lamps: +this.lit.toFixed(3), beam: this.field ? +this.dusk.toFixed(3) : 0, figures: christmasSeason(this.date), ahead: this.ahead };
   }
 
   // (once a ride: without them, their files not read, it goes on in the dark with a warning)

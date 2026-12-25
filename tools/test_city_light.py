@@ -9,7 +9,7 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   noon every light, colour and the sun's way are those of `&light=day`, and no program has the night's code; with the
   sun low they lie between day and night, the lamps dark (16:10 among them); late in the evening (22:00) the lamps, their light on the street and
   the headlights burn and the sky's light is the lowest;
-- the day a ride shows (src/timetables.js shownDate): the day asked for; today with none asked for and where the game's own
+- the day a ride's look follows (src/season.js lookDay): the day asked for; today with none asked for and where the game's own
   first day stands in for today; a seeded ride's the timetable's; an address without trams and day keeps the day's light;
 - a ride that crosses civil dusk: the lamps come up in it; a fresh page's first dusk: the lamps fetched and the night's
   programs made beside its frames;
@@ -58,10 +58,9 @@ STATE = """() => { const W = window.weather, L = window.tileObjects.lamps, s = W
   return { sky: s.background.getHexString(), fog: s.fog.color.getHexString(), sun: +W.sun.intensity.toFixed(4), hemi: +W.hemi.intensity.toFixed(4), sunColour: W.sun.color.getHexString(),
     hemiColour: W.hemi.color.getHexString(), from: a(W.sun.position.clone().normalize()), lamps: s.userData.lamps ?? 0, code: !!s.userData.nightCode,
     drawn: L ? { glow: L.level ? L.drawn.glow : 0, stand: [...L.meshes.values()].some((m) => m.visible) } : null, beam: window.ride.daylight?.facts().beam ?? 0, facts: window.ride.daylight?.facts() ?? null }; }"""
-SHOWN = """async () => { const { shownDate } = await import('/src/timetables.js'), today = '2026-12-25', first = '2026-10-21';
-  const of = (o) => { const s = shownDate({ today, ...o }); return `${s.date} ${s.by}`; };
-  return [of({ read: first }), of({}), of({ asked: first, read: first, standIn: first }), of({ asked: first, read: first }), of({ asked: '2026-10-23', read: '2026-10-23', standIn: first }),
-    of({ asked: '2026-12-28', read: first, standIn: first }), of({ asked: 'x', read: first, standIn: first }), of({ asked: first, read: first, standIn: first, seeded: true }), of({ read: first, seeded: true })]; }"""
+LOOK_DAY = """async () => { const { lookDay } = await import('/src/season.js'), today = '2026-12-25', first = '2026-10-21', of = (o) => lookDay({ today, ...o });
+  return [of({ day: first }), of({}), of({ asked: first, day: first, standIn: first }), of({ asked: first, day: first }), of({ asked: '2026-10-23', day: '2026-10-23', standIn: first }),
+    of({ asked: '2026-12-28', day: first, standIn: first }), of({ asked: 'x', day: first, standIn: first }), of({ asked: first, day: first, standIn: first, fixed: true }), of({ day: first, fixed: true })]; }"""
 LOOKS = ("sky", "fog", "sun", "hemi", "sunColour", "hemiColour", "from")
 
 
@@ -125,12 +124,10 @@ def main():
             check(sun["full"] == [None, None] and sun["jump"] < 0.02, f"the light by the sun's height: full day {sun['full']}, a jump of {sun['jump']}")
             check(sun["lamps"][:2] == [0, 0] and 0.4 < sun["lamps"][2] < 0.6 and sun["lamps"][3] == 1, f"the lamps by the sun's height: {sun['lamps']}")
 
-            shown = page.evaluate(SHOWN)
-            print(f"the day shown: {shown}", flush=True)
-            check(shown == ["2026-12-25 today", "2026-12-25 today", "2026-12-25 today", "2026-10-21 asked", "2026-10-23 asked",
-                            "2026-12-28 asked", "2026-12-25 today", "2026-10-21 timetable", "2026-10-21 timetable"], f"the day a ride shows: {shown}")
-            bare = page.evaluate("() => ({ light: window.ride.daylight?.facts() ?? null, shown: window.ride.shown })")
-            check(bare["light"] is None and bare["shown"]["by"] == "today", f"no trams and no day asked for: {bare}")
+            shown = page.evaluate(LOOK_DAY)
+            print(f"the look's day: {shown}", flush=True)
+            check(shown == ["2026-12-25"] * 3 + ["2026-10-21", "2026-10-23", "2026-12-28", "2026-12-25", "2026-10-21", "2026-10-21"], f"the day a ride's look follows: {shown}")
+            check(page.evaluate("() => window.ride.daylight === null"), "no trams and no day asked for: not the day's light")
             day = begin(f"{ride}&time=12:00&light=day", "day-fixed")
             noon = begin(f"{ride}&time=12:00", "noon")
             facts = noon["facts"] or {}
@@ -153,14 +150,14 @@ def main():
             check(night["lamps"] == 1 and night["code"] and night["hemi"] <= 0.4 and night["drawn"] and night["drawn"]["glow"] > 20 and night["drawn"]["stand"],
                   f"the night: {night}")
 
-            # with the game's timetable read: no day asked for, then its first day as the menu's picker writes it
+            # with the game's timetable read (the page's own `trams=0` would hold): no day asked for, then its first day as the menu's picker writes it
             now = "async () => (await import('/src/runCards.js')).pragueToday()"
             for more in ("", "&day=2026-10-21"):
                 was = page.evaluate(now)
-                begin(f"?line=city&from={FROM}&cars=0&time=12:00{more}", None, 200)
-                got = page.evaluate("() => ({ shown: window.ride.shown, light: window.ride.daylight.facts().date, trams: !!window.ride.trams })")
-                print(f"the day shown{more}: {got}", flush=True)
-                check(got["trams"] and got["shown"]["by"] == "today" and got["shown"]["date"] == got["light"] and got["light"] in (was, page.evaluate(now)), f"the timetable's trams{more}: {got}")
+                begin(f"?line=city&from={FROM}&trams=1&cars=0&time=12:00{more}", None, 200)
+                got = page.evaluate("() => ({ look: window.ride.lookDay, light: window.ride.daylight?.facts().date, trams: !!window.ride.trams })")
+                print(f"the look's day{more}: {got}", flush=True)
+                check(got["trams"] and got["look"] == got["light"] and got["light"] in (was, page.evaluate(now)), f"the timetable's trams{more}: {got}")
 
             # over civil dusk: from just before it, the clock moved on by the ride's own steps
             begin(f"{ride}&time={at['-5.9']}", None, 500)

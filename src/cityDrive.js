@@ -76,6 +76,7 @@ import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
+import { lookDay } from './season.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
@@ -84,7 +85,7 @@ import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffi
 import { readRuns, pragueToday, provisional } from './runCards.js';
 import { runRoute, runOf, tripAt, forward, startStop, runUrl } from './cityRun.js';
 import { dayRoutes, matchDay } from './dayRoutes.js';
-import { listTimetables, dayTimetable, shownDate, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
+import { listTimetables, dayTimetable, archiveIndex, timetableBuffer, layoutsFor } from './timetables.js';
 import { feedDays } from './gtfsRuns.js';
 import { RideGame, OFF_ROUTE, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
@@ -655,6 +656,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const gameRef = { game: null };
   // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
   if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
+  // A seeded check, its replay and the menu's performance test keep to fixed days: the same autumn day's cold as the
+  // line game's checks (tools/bench/u3.js: the heater draws current at contacts, so today's forecast could change a
+  // drive), and the timetable's day for the look, which else follows the day picked or today (src/season.js lookDay)
+  const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
+  const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: bench || benchmark });
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
     { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
       wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
@@ -682,9 +688,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // what lies on the rail (src/rail.js, #1557): the address's `rail`, else the menu's; an address that names its weather
   // means the rail by it too, whatever the menu keeps (a link, a seeded check)
   const rail = railFor(q.get('rail') || (q.get('weather') ? 'auto' : $('optRail').value), look);
-  // A seeded check and its replay use the same fixed autumn day as the line game's checks (tools/bench/u3.js):
-  // the heater draws current at contacts, so today's forecast could change a drive.
-  const bench = window.headless || Number.isFinite(window.runSeed) || (q.has('seed') && q.has('at'));
+  // (a seeded check's fixed autumn day: `bench` above)
   const toutAt = outdoorTemperature(q.get('temp') || (bench ? 'autumn' : $('optTemp').value));
   // (a run's passengers, #1203: the T3's saloon they use, src/main.js SALOON; loaded once)
   const saloon = run ? (S.saloon ??= await (await load.get('assets/passengers/t3-saloon.json')).json()) : null;
@@ -730,14 +734,12 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
   // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky)
   weather?.apply(look, world);
-  // the date the ride shows, by which it has its light and its season: today where the game's old timetable stands in
-  const shown = shownDate({ asked: q.get('day'), read: dayCtx?.day.date, standIn: dayCtx?.standIn, today: pragueToday(), seeded: bench || benchmark });
   // the light by the game's clock (#1557, src/daylight.js): the address's `light` (auto, day, night) over the menu's; a
   // seeded check, a performance test, the menu's backdrop and an address without trams and day (a tool's) keep the day's,
   // whose picture is the page's without it
   const lightAsked = q.get('light') || (bench || benchmark || (!tripId && !wantTrams && !q.get('day')) ? 'day' : $('optLight').value);
   const daylight = weather && !backdrop && ['auto', 'night'].includes(lightAsked) ? new (await import('./daylight.js')).Daylight({
-    mode: lightAsked, shown, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
+    mode: lightAsked, date: lookDate, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
   await daylight?.start(time);
   gameRef.game = game;
   // the junctions near the tram made (looked for twice a second), then stepped with the simulation
@@ -1340,7 +1342,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, shown, daylight, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
+  const api = { ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, lookDay: lookDate, daylight, worked, contacts: true, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return time; }, set time(v) { time = v; game.clock = v; },
     // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
     get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
@@ -1442,7 +1444,7 @@ async function readDay(load, graph, date) {
     if (pick && pick !== game) buffer = await timetableBuffer(pick, game);
     on = d;
     if (d !== date) console.warn(`free ride: no timetable covers ${date}; ${d} read instead`);
-    // (the day read for a date none covers, where today is one: src/timetables.js shownDate)
+    // (the day read for a date none covers, where today is one: src/season.js lookDay)
     const now = pragueToday(), its = dayTimetable(kept, game, now, archive, pack).date;
     if (its !== now) standIn = its;
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
