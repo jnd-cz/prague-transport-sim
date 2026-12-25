@@ -240,7 +240,7 @@ def main(argv=None):
     ap.add_argument("--along", type=float, default=ALONG)
     ap.add_argument("--tiles", metavar="2001-2030")
     ap.add_argument("--keep", nargs="+", metavar="READER", help="the readers' records so far, gathered by place, and every reader's file, into raw/")
-    ap.add_argument("--august", metavar="READER", help="with --keep: the reader of arms read again with August's picture as the newer")
+    ap.add_argument("--august", nargs="+", metavar="READER", help="with --keep: `junction_reading.py --gather`'s")
     ap.add_argument("--unpack", metavar="GZ", help="a pack of --keep, wherever it lies, written back into --out")
     a = ap.parse_args(argv)
     path = os.path.join(a.out, "plan.json")

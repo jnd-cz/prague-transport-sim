@@ -92,26 +92,21 @@ The arms under works in April (127 and 100) are worth reading again on August's 
 ## Held to August's picture
 
 The same day 637 arms of this set were read again on both flights, with August's as the newer: those under works, those guessed for shade, crowns or a blur, and all of the junctions not
-usable before. `gather --august U` takes them in (`by_august`):
+usable before. [How such looks are taken in](junction-reading.md) is one rule for both sets: August's lanes only where two readers saw the same, April's lanes where the works came after April.
 
-- **Under works in April, clear in August**: the new lanes take the arm's place whole, also where they are guesses, for the first ones were the works' own. What those closed goes with them.
-- **Under works in August**: the arm hands nothing over, whatever April shows.
-- **Any other arm**: a lane seen now fills in a guess. Where the two flights' lanes differ April's would stay; it does not happen among these.
-- **`august: 1`** marks an arm whose lanes were seen on August's picture. `street_ends` hands it on with each street end.
+| | April alone | one reader enough | both readers |
+|---|---:|---:|---:|
+| junctions that can be used, of 1,122 | 1,112 | 1,120 | 1,113 |
+| arms under works, left out | 100 | 46 | 92 |
+| street ends handed over | 2,562 | 2,899 | 2,613 |
+| of them with no guess left out and every lane's way told | 2,261 | 2,487 | 2,303 |
+| of them whose lanes were seen in August | 0 | 301 | 45 |
 
-| | before | with the August looks |
-|---|---:|---:|
-| junctions that can be used, of 1,122 | 1,112 | 1,120 |
-| arms under works, left out | 100 | 54 |
-| street ends handed over | 2,562 | 2,899 |
-| of them with no guess left out and every lane's way told | 2,261 | 2,487 |
-| of them whose lanes hold on August's picture | 0 | 301 |
-
-No street end is lost, and none of the 2,562 has other lanes than before. So **2,598 of the 2,899 still rest on April's picture alone**: a street painted anew or dug up since hands over what lay
-there in April, as 508 A of the tram's set does.
+No street end is lost, and none of the 2,562 has other lanes than before. **286 more rest on one reader's word**: at 267 arms nobody looked a second time (only 127 of the 637, a random fifth, were read twice), at 12 the two differ. The other 2,568 rest on April's picture
+alone until the rest of this set is held to August's.
 
 Of the 127 arms two readers held to August, they differ at 15: at 3 on whether it is under works (2437 B, 2671 A, 2874 C), at 12 on the lanes seen (2015 A and B, 2027 D, 2056 B, 2086 D, 2150 C, 2219 A,
-2475 D, 2571 C, 2700 C, 2791 B, 3092 A). The first of the two is taken; nobody has decided between them.
+2475 D, 2571 C, 2700 C, 2791 B, 3092 A). None of them takes August's lanes.
 
 The gathered file is not in use: it waits for an independent check, made blind. `corridors.json.gz` is still April's.
 

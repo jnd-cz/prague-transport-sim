@@ -144,4 +144,32 @@ One record an arm: {"n": 12, "arm": "B", "q": "clear", "hid": "", "by": "both", 
 Where this reading and the first see a lane otherwise, a third reader has the same task and picture, and is told of neither (`--gather A --anew L N`).
 
 Until 24 December 2026 these lines called the leaf-off flight the newer, and the readers L to N of the tram's set worked by that. What is read by the lines as they stand now is
-gathered with `--august READER`: an arm under works in April and clear in August then takes the lanes read since, one under works in August is left out, and an arm whose lanes were seen in August is marked `august`.
+gathered with `--august READER SECOND` (`by_august`): August's lanes are taken only where both readers saw the same ones.
+
+**Which state is built: the street as it lasts, by the last picture that shows it clear.** The two flights are 7-8 April and 12-13 August 2026.
+
+| April | August | built |
+|---|---|---|
+| under works | clear | August's lanes; what the works' lanes closed goes with them |
+| clear | under works | **April's lanes; the works stay a dated note** (`august: "works"`) |
+| under works | under works | nothing: the street's division decides |
+| clear | clear, both readers saw other lanes or arrows | August's |
+| clear | clear, one reader alone or the two differ | April's, marked `disputed` |
+
+Why April's lanes stay under August's works: works pass, and the lanes round a fence are nobody's lasting street. Of the 227 arms under works in April 89 still were in August. The other choice does not take
+the works into the game either: the street end would go to the rules' estimate, which is worse than lanes a picture showed. If the works leave another street behind, the note says which arms the next flight has to settle.
+
+`august` on an arm, handed on by `street_ends`: `read` (lanes seen close up in August), `same` (small pictures of both flights compared), `works`, `disputed`; without it April's picture is all there is.
+
+The tram set, held to August by the server (#1524): 2,435 arms compared, 391 read again close up, 233 of them by two readers.
+
+| street ends of the tram set | April alone | one reader enough | both readers |
+|---|---:|---:|---:|
+| handed over | 3,186 | 3,290 | 3,198 |
+| of them with no guess left out and every lane's way told | 2,970 | 3,068 | 2,980 |
+| of April's with other lanes or arrows | | 18 | 37 |
+| of April's gone | | 0 | 1 |
+| arms left out for works | 127 | 43 | 111 |
+
+By both readers, of the 3,198: 2,708 compared the same, 130 seen close up, 96 under works in August, 33 disputed, 231 April's alone. The one gone is 825 A: both saw a bus lane out and a lane in where April shows two lanes out.
+Nothing is built from these yet: they wait for an independent check, made blind.

@@ -337,16 +337,16 @@ class Files(unittest.TestCase):
         here, there = look(0, "paint", "paint"), look(0, "paint", "paint", at=1.5)
         for r, x, works, word, lanes, after, mark in (
                 # works in April alone: the look's lanes take the place of the works' own, however they lie, and the mark goes
-                (RECORD, there, {"A"}, "open in August, every lane seen", there["strips"], set(), 1),
+                (RECORD, there, {"A"}, "open in August, every lane seen", there["strips"], set(), "read"),
                 (RECORD, look(0, "guess", "guess", hid="unpainted"), {"A"}, "open in August, no lane seen", look(0, "guess", "guess")["strips"], set(), None),
-                # works in August: left out, seen before or not
+                # works in both: left out; in August alone: April's lanes are the lasting ones, the works a note
                 (RECORD, look(1, "paint", "paint", at=1.5), {"A"}, "still under works in August", april, {"A"}, None),
-                (RECORD, look(1, "paint", "paint"), set(), "under works in August", april, {"A"}, None),
-                # no works: a guess is filled in; of a lane seen otherwise in April the first stays, unmarked
-                (guessed, there, set(), "seen now", there["strips"], set(), 1),
+                (RECORD, look(1, "paint", "paint", at=1.5), set(), "under works in August, April's lanes stand", april, set(), "works"),
+                # no works: a guess is filled in; of a lane seen otherwise in April the first stays
+                (guessed, there, set(), "seen now", there["strips"], set(), "read"),
                 (guessed, look(0, "paint", "paint", by="leafoff"), set(), "seen now", here["strips"], set(), None),
-                (RECORD, here, set(), "no more seen, the first kept", april, set(), 1),
-                (RECORD, there, set(), "seen otherwise, the first kept", april, set(), None)):
+                (RECORD, here, set(), "the same", april, set(), "read"),
+                (RECORD, there, set(), "seen otherwise, April's stand", april, set(), "disputed")):
             got, left, told = jr.by_august(r, {"A": x}, works)
             a = got["arms"]["A"]
             self.assertEqual((told, left, a.get("august")), ({"A": word}, after, mark), word)
@@ -357,6 +357,47 @@ class Files(unittest.TestCase):
         self.assertEqual((got[0]["never"], got[0]["borne"], got[1]), ([["C", "A", "arrow"]], ["C-A"], {"C"}))
         self.assertTrue(got[0]["moves"] and all(m[1] == 0 for m in got[0]["moves"] if m[0] == "A"))
         self.assertEqual(r["arms"], RECORD["arms"])
+
+    def test_august_by_two_readers(self):
+        def look(*bases, works=0, at=0, by="summer", **more):
+            x = {**self.look(*bases, by=by, **more), "works": works}
+            return {**x, "strips": [[*s[:2], s[2] + at, s[3] + at, *s[4:]] for s in x["strips"]]}
+        guessed, other = changed(), look("paint", "paint", at=1.5)
+        for s in guessed["arms"]["A"]["strips"]:
+            s[4] = "guess"
+        bus, arrow = look("paint", "paint"), look("paint", "paint")
+        lane = next(k for k, s in enumerate(bus["strips"]) if s[0] in jr.DRIVEN and s[1] == "in")
+        bus["strips"][lane][0] = "bus"
+        arrow["strips"][lane][5] = "right" if arrow["strips"][lane][5] != "right" else "left"
+        alone = "seen to one reader or otherwise to two, April's stand"
+        for r, x, y, works, word, taken, left, mark in (
+                # one reader's lanes are never taken, two who saw them otherwise neither
+                (RECORD, other, None, {"A"}, "open in August to one reader or otherwise to two, left out", 0, {"A"}, None),
+                (RECORD, other, look("paint", "paint"), {"A"}, "open in August to one reader or otherwise to two, left out", 0, {"A"}, None),
+                (guessed, other, None, set(), alone, 0, set(), None),
+                (RECORD, other, None, set(), "seen otherwise, April's stand", 0, set(), "disputed"),
+                (RECORD, other, look("paint", "paint"), set(), "seen otherwise, April's stand", 0, set(), "disputed"),
+                (RECORD, bus, look("paint", "paint"), set(), "seen otherwise, April's stand", 0, set(), "disputed"),
+                # both saw them: taken
+                (RECORD, other, other, {"A"}, "open in August, every lane seen", 1, set(), "read"),
+                (guessed, other, other, set(), "seen now", 1, set(), "read"),
+                (RECORD, other, other, set(), "other lanes in August", 1, set(), "read"),
+                (RECORD, bus, bus, set(), "other lanes in August", 1, set(), "read"),
+                (RECORD, arrow, arrow, set(), "other arrows in August", 1, set(), "read"),
+                (RECORD, arrow, look("paint", "paint"), set(), "the same", 0, set(), "read"),
+                # but not where a lane is hidden to them, or their lanes are the older picture's
+                (RECORD, look("paint", "guess", at=1.5, hid="shade"), look("paint", "guess", at=1.5, hid="shade"), set(), "seen otherwise, April's stand", 0, set(), "disputed"),
+                (RECORD, look("paint", "guess", hid="shade"), look("paint", "guess", hid="shade"), set(), "some of April's lanes seen, April's stand", 0, set(), None),
+                (RECORD, {**other, "by": "leafoff"}, other, set(), "seen otherwise, April's stand", 0, set(), "disputed"),
+                # works to one of the two
+                (RECORD, look("paint", "paint", works=1), look("paint", "paint"), set(), "under works in August to one of two, April's lanes stand", 0, set(), "disputed"),
+                (RECORD, look("paint", "paint", works=1), look("paint", "paint"), {"A"}, "still under works in August", 0, {"A"}, None)):
+            got, still, told = jr.by_august(r, {"A": x}, works, {"A": y} if y else {})
+            a = got["arms"]["A"]
+            self.assertEqual((told, still, a.get("august")), ({"A": word}, left, mark), word)
+            self.assertEqual(a["strips"], (x if taken else r["arms"]["A"])["strips"], word)
+        got = jr.by_august(RECORD, {}, {"B"}, {}, same={"A", "B"})[0]["arms"]
+        self.assertEqual((got["A"].get("august"), got["B"].get("august")), ("same", None))
 
     def test_gathered_with_the_looks_on_august(self):
         quiet = lambda *_: None  # noqa: E731
@@ -369,11 +410,17 @@ class Files(unittest.TestCase):
             of = lambda **more: jr.gather(["A"], d, raw, quiet, **more)["junctions"][0]["arms"]["A"]  # noqa: E731
             x = {**self.look("paint", "paint"), "works": 0}
             jr.save(os.path.join(d, "arms", "read", "U-1.json"), {"arms": [x]})
-            self.assertEqual((of().get("works"), of(august="U").get("works"), of(august="U").get("august")), (1, None, 1))
+            self.assertEqual((of().get("works"), of(august=["U"]).get("works"), of(august=["U"]).get("august")), (1, None, "read"))
+            self.assertEqual(of(august=["U", "V"]).get("works"), 1)      # (one reader of two)
+            jr.save(os.path.join(d, "arms", "read", "V-1.json"), {"arms": [x]})
+            self.assertEqual(of(august=["U", "V"]).get("works"), None)
             # (a second reader of before held April's picture to be the newer: their field lifts no mark; and a look on August has to say it)
             self.assertEqual(of(second="U").get("works"), 1)
             jr.save(os.path.join(d, "arms", "read", "U-1.json"), {"arms": [{k: v for k, v in x.items() if k != "works"}]})
-            self.assertEqual(of(august="U").get("works"), 1)
+            self.assertEqual(of(august=["U"]).get("works"), 1)
+            # (small pictures compared: the same only where nobody says otherwise)
+            jr.save(os.path.join(d, "draws.json"), {jr.COMPARED: {"Y": [[3, "B", "same", "", ""], [3, "C", "same", "", ""]], "Z": [[3, "C", "cannot", "", ""]]}})
+            self.assertEqual(jr.same_in_august(os.path.join(d, "draws.json")), {3: {"B"}})
 
     def test_moves_of_an_arm_whose_lanes_change(self):
         r = changed()

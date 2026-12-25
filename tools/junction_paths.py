@@ -264,8 +264,8 @@ def read_mouths(doc, P, ways=None):
     one-way by `ways` the lanes read against it are left out (`with_one_way`), `against` of them. An arm read under road works or temporary
     marking (`works`, tools/junction_reading.py) hands nothing over: its lanes are not the street's to stay. With `ways` a lane of a road beside
     the street that no car may drive is left out too (`of_a_road_beside`), `beside` of them. set: which of the sets of
-    `city_lanes.junctions_read` the junction is of. august: whether the lanes hold on the picture of August 2026 (`junction_reading.by_august`);
-    else they are April's alone, and the street may have been painted or dug up since. Of two junctions that read one end (a short street between them), the one it ends nearest.
+    `city_lanes.junctions_read` the junction is of. august: what the picture of August 2026 says of them, a word (`junction_reading.by_august`; "works": April's lanes, dug up in August);
+    "": they are April's alone, and the street may have been painted or dug up since. Of two junctions that read one end (a short street between them), the one it ends nearest.
     P: {edge: its line}; ways: the (edge, direction)s a car may drive, else all."""
     from junction_reading import DRIVEN, SET_BACK
     asked = ways is not None
@@ -309,7 +309,7 @@ def read_mouths(doc, P, ways=None):
                     held[v[1:]] = far
                     out[v[1:]] = {"id": j["id"], "set": j.get("set"), "arm": a, "q": j["arms"][a]["q"], "at": tuple(np.round(o, 2).tolist()),
                                   "lanes": seen, "guessed": len(mine) - len(seen), "against": against, "beside": beside,
-                                  "august": bool(j["arms"][a].get("august"))}
+                                  "august": j["arms"][a].get("august", "")}
     return out
 
 
