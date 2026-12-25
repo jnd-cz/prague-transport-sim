@@ -119,7 +119,7 @@ function lay(car, style) {
   if (laid.has(style)) return laid.get(style);
   const meshes = [];
   car.updateMatrixWorld(true);
-  car.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.name !== 'plate' && o.name !== 'display') meshes.push(o); });
+  car.traverse((o) => { if (o.isMesh && o.visible && !o.isInstancedMesh && o.name !== 'plate' && o.name !== 'display') meshes.push(o); });
   const inv = car.matrixWorld.clone().invert(), ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3();
   const at = [], col = [];
   for (const [from, y, a, c] of strings(style)) {
@@ -130,8 +130,9 @@ function lay(car, style) {
     const hit = ray.intersectObjects(meshes, false)[0];
     if (!hit) continue;
     const p = hit.point.applyMatrix4(inv).addScaledVector(d, -PROUD);
-    // (a look through a wheel arch or past a corner meets something inside the body: no bulb hangs there)
-    if ((from === 'L' || from === 'R') ? Math.abs(p.x) < 0.8 : Math.abs(p.z) < 5.6) continue;
+    // (a look through a wheel arch or past a corner meets something inside the body: no bulb hangs there. One at the
+    // mirrors meets their arms; nor on what is hidden, as the headlights' beams are: both found by #1554's pictures)
+    if ((from === 'L' || from === 'R') ? Math.abs(p.x) < 0.8 || Math.abs(p.x) > 1.36 : Math.abs(p.z) < 5.6) continue;
     at.push(p.x, p.y, p.z);
     col.push(...c);
   }
