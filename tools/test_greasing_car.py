@@ -9,7 +9,8 @@ the game's own timetable of October, no day picked, goes by today's date (src/se
 every stop of its sheet in the sheet's minute by its plan, stands at none it passes nor on another waiting tram, is found there driving its route, on its
 time to LATE s, with its model in the world, and F8 says so. A seeded one after it has the timetable's own vehicles again
 and no greasing car; an ordinary one after that has the greasing car's fleet back, not planned anew; one on 25 December the
-weekend's sheet; one on a day picked on purpose, 23 October, none."""
+weekend's sheet; one on a day picked on purpose, 23 October, none.
+Those are a player's rides (PLAYER); a page a program drives has none on 23 December either."""
 import faulthandler
 import json
 import os
@@ -64,6 +65,8 @@ UNIT = '''async () => {
   return { days, even, pace, area, parts, deck, same, gone, ms, cars: m.userData.cars.length, kind: m.userData.kind, name: m.userData.fleet };
 }'''
 
+# (a page a program drives keeps the timetable's day, src/cityDrive.js `dayFixed`: a player's browser has no such flag)
+PLAYER = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })"
 URL = f"?line=city&at={AT[0]},{AT[1]}&time={TIME}"
 RIDES = [("july", "2026-07-01", ""), ("working", "2026-12-23", ""), ("seeded", "2026-12-23", "&seed=1"), ("again", "2026-12-23", ""), ("weekend", "2026-12-25", ""), ("picked", "2026-12-23", "&day=2026-10-23")]
 BRIEF = '''() => { const A = window.ride, F = A.trams.fleet, kept = F === window.fleet0; window.fleet0 ??= F.vehicles.some((x) => x.works) ? F : undefined;
@@ -147,13 +150,15 @@ def unit(page, base, check):
     check(r["same"] and r["gone"] == 0, "the second car's geometries are the first's, and disposing one leaves them")
 
 
-def city(browser, base, check):
+def city(browser, base, check, rides=RIDES, player=True):
     """The rides' brief facts by their names, the working day's with CITY's and what the page had fetched by then."""
     page, asked, errors, out = browser.new_context(viewport={"width": 1100, "height": 800}).new_page(), {}, [], {}
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: asked.__setitem__(r.url.split("?")[0].split("/", 3)[3], r))
     page.set_default_timeout(120000)
-    for name, day, more in RIDES:
+    if player:
+        page.add_init_script(PLAYER)
+    for name, day, more in rides:
         page.clock.set_fixed_time(f"{day}T12:00:00Z")
         if not out:
             page.goto(f"{base}/{URL}{more}")
@@ -191,7 +196,7 @@ def main():
             if gone:
                 print(f"no data/{gone[0]}: python -I tools/snapshot.py data-fetch (the city's page skipped)")
             else:
-                rides = city(browser, base, check)
+                rides, driven = city(browser, base, check), city(browser, base, check, [("driven", "2026-12-23", "")], False)["driven"]
                 off, on, seeded, again, weekend, picked = (rides[name] for name, _, _ in RIDES)
                 print(json.dumps(on))
                 print(json.dumps({k: {x: v[x] for x in ("vehicles", "works", "look", "kept")} for k, v in rides.items()}))
@@ -202,6 +207,7 @@ def main():
                 check(again["works"] == 1 and again["kept"], f"an ordinary ride after the seeded one: {again}")
                 check(weekend["works"] == 1 and not weekend["kept"] and weekend["status"] and weekend["status"]["sheet"] == "weekend", f"25 December: {weekend}")
                 check(picked["works"] == 0 and picked["status"] is None and picked["look"] == "2026-10-23", f"a day picked on purpose: {picked}")
+                check(driven["works"] == 0 and driven["status"] is None and driven["bytes"] == {} and driven["look"] < "2026-11", f"a page a program drives, on 23 December: {driven}")
                 for r in (on, weekend):  # (the sheets' Florenc is the loop at Těšnov, where the timetable's line 7 waits too)
                     check(r["over"]["looks"] > 100 and not r["over"]["on"] and r["over"]["loop"] == 2, f"5572 on other waiting trams, or out of the loop's queue: {r['over']}")
                 if on["works"]:
