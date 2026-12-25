@@ -104,6 +104,11 @@ class Records(unittest.TestCase):
                   record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
             self.assertTrue(L.problems(r), r)
 
+    def test_a_height_on_a_point_not_seen_is_rough(self):
+        self.assertFalse(L.rough(record(by=["foot", "shadow"])))
+        self.assertTrue(L.rough(record(by=["shadow"])))
+        self.assertTrue(L.rough(record(by=["foot", "shadow"], note="the bend is a guess")))
+
     def test_two_readers(self):
         legends = {n: {"apr": {"way": 10.0}} for n in (1, 2, 3)}
         n, words, off = L.agree({1: record(1), 2: record(2), 3: {"n": 3, "stands": "none"}}, {1: record(1), 2: record(2, form="top"), 3: record(3)}, legends, log=lambda *_: None)

@@ -33,6 +33,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -603,6 +604,14 @@ def rise(ground, at, shadow, azimuth):
     return float(z[1] - z[0]) if np.isfinite(z).all() else 0.0
 
 
+GUESSED = re.compile(r"guess|estimat|usual|carried down|inferred")
+
+
+def rough(r):
+    """Whether a record's height rests on a point the reader did not see: no foot among what was seen, or a note that says so."""
+    return "foot" not in r.get("by", ()) or bool(GUESSED.search(r.get("note", "").lower()))
+
+
 def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
     names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))})
@@ -641,6 +650,8 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
                 a = math.radians(leg[f]["way"])
                 up = rise(ground, p["at"], first["shadow"][f], leg[f]["way"])
                 row["high"], row["rise"], row["from"] = round(got[f]["high"] + up, 1), round(up, 1), f
+                if rough(first):
+                    row["rough"] = True
                 row["arms"] = [[round(math.hypot(u, v), 1), round((math.degrees(a + math.atan2(u, v))) % 360)] for u, v in got[f]["arms"]]
             if isinstance(first["stands"], list):
                 row["foot"] = [round(v, 2) for v in place(panel(p["at"], legends[p["n"]]["apr"]["way"]), *first["stands"][1:])]
