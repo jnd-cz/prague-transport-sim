@@ -99,10 +99,11 @@ that keeps its weather when a source is away. The first two points above need no
 1. **The look and the rail apart**: two values in place of one word, the menu's second choice, the run's record. Nothing drawn
    changes, and seeded runs must come out the same to the last figure. First, because every later step would touch it.
 2. **The clock's light**: the sun's formula and a table of colours by its height (`src/sun.js`), the menu's "Light: by the
-   clock, day, night", the lamps, windows, Christmas figures and our headlights from civil dusk to civil dawn
-   (`src/daylight.js`). Checks, seeded runs and the performance test keep the day's light. Built with it, from step 3:
-   every lit material takes the street's light where its program is made (`src/litMaterials.js`), in place of the trial's
-   search of the scene; and the headlights are a formula in that code, not a picture drawn with every frame.
+   clock, day, night", the lamps, windows and Christmas figures from civil dusk to civil dawn (`src/daylight.js`); our
+   headlights show on the road from the sun 2 degrees under the horizon, half an hour before the lamps. Checks, seeded runs
+   and the performance test keep the day's light. Built with it, from step 3: every lit material takes the street's light
+   where its program is made (`src/litMaterials.js`), in place of the trial's search of the scene; and the headlights are a
+   formula in that code, not a picture drawn with every frame.
 3. **The lamps by day too**: their models on by default, once the published tiles name their types. Until then a lamp
    whose type is unknown stands as a plain post, after dark only.
 4. **Prague's weather now**: cloud, direct sun, visibility, rain and snow within the hour, every 30 minutes.
