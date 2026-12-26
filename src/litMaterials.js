@@ -4,7 +4,7 @@
 // code of their own into it (src/weather.js, src/people.js ...); each keeps doing so as three.js has it, by
 // `onBeforeCompile` and `customProgramCacheKey`, and what is added here comes after it, where a program is made while it
 // is asked for. By day nothing is added and the programs are the same as without this file.
-// Loaded first of all by src/main.js: a material made before it with code of its own would miss it.
+// Loaded by src/main.js before all that makes a material: one made before it with code of its own would miss it.
 import * as THREE from 'three';
 
 // `only`: the materials that take the code so far, null for all. Asked of each, for three.js looks a material's program up

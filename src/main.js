@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
-import './litMaterials.js'; // (first: before any material is made)
 import './standardLight.js'; // (before anything compiles)
+import './litMaterials.js'; // (before any material is made)
 import { compileAhead } from './compileAhead.js';
 import { Route } from './route.js';
 import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, builtWays, DtmSurface, chainTunnels } from './terrain.js';
