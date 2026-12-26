@@ -82,7 +82,7 @@ KINDS = [
      f"--checks {DRAWN} on every line; every seedless move needs a reason", "seeded checks"),
     ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
-                 "src/landmarks.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
+                 "src/landmarks.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
                  "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
@@ -94,7 +94,8 @@ KINDS = [
                  "src/localFiles.js", "src/packagesMenu.js", "src/menu.js", "src/keys.js", "src/report.js", "src/deployState.js", "src/debugOverlay.js", "src/inspect.js",
                  "src/provenance.js", "src/buildId.js", "src/main.js", "src/compileAhead.js", "src/boot.js", "src/announceMenu.js", "src/cameras.js", "src/input.js", "src/cabCommands.js", "src/perfTest.js", "src/perfReport.js", "src/perfStrip.js",
                  "src/vehicleMenu.js", "src/lineFiles.js", "index.html", "app.webmanifest", "assets/*",
-                 "src/trafficView.js", "src/cars.js", "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/drawcost.py", "tools/bench/drawcost.js", "tools/shot.py"),
+                 "src/trafficView.js", "src/streetLights.js", "tools/test_street_lights.py", "src/cars.js",
+                 "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/drawcost.py", "tools/bench/drawcost.js", "tools/shot.py"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "
      "with main's", "seeded checks"),
     ("loading", ("src/groundFile.js", "src/cityTracks.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js",

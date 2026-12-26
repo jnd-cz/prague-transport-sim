@@ -81,6 +81,7 @@ import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
+import { settle, still } from './settle.js';
 import { CityTrackSigns } from './cityTrackSigns.js';
 import { runSeed, rng } from './random.js';
 import { cityTraffic, readCarFiles, carModels, peopleModels } from './cityTraffic.js';
@@ -584,7 +585,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // The tram heads (#1195): with the junctions read, every head of theirs within HEADS_NEAR m of the tram, on whatever
   // track, each at its stop line on the right of its own way; without them, the route's own, unlit
   const heads = new Map(); // a head's key -> its model
-  const headGroup = new THREE.Group();
+  const headGroup = still(new THREE.Group());
   world.add(headGroup);
   // the facing switches' lamps (#1252): each within src/cityLamps.js NEAR m of the tram, lit for the leg its switch
   // lies in, on whatever track
@@ -605,11 +606,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       if (m || d > HEADS_NEAR) continue;
       const a = graph.pointAlong(h.edge, 0, Math.max(0, h.off - 1)), b = graph.pointAlong(h.edge, 0, h.off + 1);
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, hx = (b[0] - a[0]) / l * h.dir, hy = (b[1] - a[1]) / l * h.dir;
-      const o = makeTramSignal(), lat = -2.4;
+      const o = makeTramSignal({ whole: true }), lat = -2.4;
       o.position.set(h.pole?.[0] ?? h.x - hy * lat, ride._z(h.edge, h.off), -(h.pole?.[1] ?? h.y + hx * lat));
       o.rotation.y = Math.atan2(-hx, hy);
       o.userData.head = h;
-      headGroup.add(o);
+      headGroup.add(settle(o));
       heads.set(h.key, o);
     }
   };
@@ -711,6 +712,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
         traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
+        mirror.hidden = [traffic.view.lights.group, traffic.view.pedLights.group]; // (the street's signals: those ahead alone, #908)
         if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
       }
     } catch (e) { tiles.cancelLater(ride); console.warn('free ride: no traffic', e); traffic = null; }
@@ -1203,15 +1205,16 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     tiles.cancelLater(ride);
     traffic?.dispose();
     page.traffic = null;
+    mirror.hidden = [];
     cars?.sync(camera, null, null);
     ride.place._release(true);
     ride.place.unlock();
     // (the figures off our cars, the walkers and the crowds gone with the ride)
     if (crowd) { people.detach(model); crowd.dispose(); }
     people?.sync(camera, null, null);
-    for (const root of [model, posts, headGroup, driver, switchLamps?.group, trackSigns.group]) {
+    for (const root of [model, posts, headGroup, driver, switchLamps?.group, trackSigns.group, trackSigns.diag]) { // (diag: in no group while F8's overlay is off)
       if (!root) continue;
-      world.remove(root);
+      root.removeFromParent();
       disposeModel(root);
     }
     if (window.ride === api) window.ride = null;
