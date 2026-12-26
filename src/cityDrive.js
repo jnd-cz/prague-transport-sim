@@ -922,7 +922,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // ("Take a ride" taken over, #1450: the strip gone, the desk back, the points shown where there is a run to drive)
     taken: ({ ok }) => { S.strip?.show(null); document.body.classList.remove('watching'); if (ok) $('score').style.display = ''; },
     // (the lesson's prompt now; ended: kept on the device, src/welcome.js)
-    lesson: ({ prompt, state }) => { S.lessonPrompt?.show(prompt); if (state === 'finished' || state === 'skipped') keepLesson(state); },
+    lesson: ({ prompt, state, to }) => {
+      S.lessonPrompt?.show(prompt);
+      if (state === 'finished') S.lessonPrompt?.say('lesson.done', { to }, 10);
+      if (state === 'finished' || state === 'skipped') keepLesson(state);
+    },
     // (the ride goes on at the lower level and the device keeps the verdict: src/trafficAuto.js)
     level: ({ name }) => {
       level = name;

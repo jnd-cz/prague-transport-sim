@@ -3,7 +3,8 @@
 // its actions read from their tables as it is drawn, each where the text names its action (`{doors}`: "Close the
 // doors [D] and drive on [W]", the maintainer, 2026-12-26), else after the text (src/controlName.js: the key, a pad's button before it, or on a
 // touch screen the touch button's label; a mapping changed there changes the prompt; no letter stands in a text),
-// and Skip. On a touch screen it stands under the top bar and the mirror, clear of the pedals. A stop's name is the build's data,
+// and Skip. The lesson's end is said in the same box for a few seconds, with no step's number and no Skip (`say`:
+// the message at the top was small and under the minimap, the maintainer's yes of 2026-12-26). On a touch screen it stands under the top bar and the mirror, clear of the pedals. A stop's name is the build's data,
 // set as text.
 import { t, onLangChange } from './i18n.js';
 import { controlNames } from './controlName.js';
@@ -29,20 +30,35 @@ export class LessonPrompt {
     document.body.append(this.el);
     this.onSkip = onSkip;
     this.prompt = null;
+    this.note = null; // (the lesson's end said: { text, vars })
+    this.timer = 0;
     this.covered = false;
     onLangChange(() => this.draw());
   }
 
   // the prompt (src/lesson.js `prompt`), or null: taken away
-  show(prompt) { this.prompt = prompt; this.draw(); }
+  show(prompt) { this.prompt = prompt; this.note = null; clearTimeout(this.timer); this.draw(); }
+
+  // a last word in the prompt's place for `seconds` (the i18n key and its values; a stop's name set as text)
+  say(text, vars, seconds) {
+    this.prompt = null;
+    this.note = { text, vars };
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => { this.note = null; this.draw(); }, seconds * 1000);
+    this.draw();
+  }
 
   // the menu or an end screen over the ride: not shown meanwhile
-  cover(on) { if (on !== this.covered) { this.covered = on; this.el.hidden = on || !this.prompt; } }
+  cover(on) { if (on !== this.covered) { this.covered = on; this.el.hidden = on || !(this.prompt || this.note); } }
 
   draw() {
-    const P = this.prompt;
-    this.el.hidden = this.covered || !P;
-    if (!P) { this.el.replaceChildren(); return; }
+    const P = this.prompt, N = this.note;
+    this.el.hidden = this.covered || !(P || N);
+    if (!P) {
+      delete this.el.dataset.step;
+      this.el.replaceChildren(...(N ? [Object.assign(document.createElement('span'), { className: 'what', textContent: t(N.text, N.vars) })] : []));
+      return;
+    }
     this.el.dataset.step = P.id;
     const n = Object.assign(document.createElement('span'), { className: 'n', textContent: `${P.n} / ${P.of}` });
     const what = Object.assign(document.createElement('span'), { className: 'what' });
