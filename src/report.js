@@ -9,6 +9,7 @@
 import { toLatLon } from './geo.js';
 import { t, getLang, onLangChange } from './i18n.js';
 import { deployState, check as checkHost } from './deployState.js';
+import { webgpuAnswer } from './webgpu.js';
 
 const KINDS = ['driving', 'stops', 'signals', 'track', 'city', 'traffic', 'controls', 'speed', 'other'];
 const SHOT_W = 1280; // px: the screenshot's largest width
@@ -164,9 +165,10 @@ body.shift #rpBtn { display: block }
   async send() {
     const $ = this.$, note = $('rpNote').value.trim();
     if (!note) { $('rpMsg').textContent = t('fb.empty'); return; }
-    const rec = { kind: $('rpKind').value, note, ...this.facts, ...pageFacts(), shot: $('rpShot').checked ? this.img : null, t: Date.now() };
     $('rpSend').disabled = true;
     $('rpMsg').textContent = t('fb.sending');
+    await webgpuAnswer();
+    const rec = { kind: $('rpKind').value, note, ...this.facts, ...pageFacts(), shot: $('rpShot').checked ? this.img : null, t: Date.now() };
     const id = await postFeedback(rec);
     if (id) {
       $('rpMsg').textContent = t('fb.sent', { id });
