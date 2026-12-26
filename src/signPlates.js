@@ -23,7 +23,8 @@ import { settle, still } from './settle.js';
 const NEAR = 300, AWAY = 360; // m from the tram: drawn within, left out past (src/cityTrackSigns.js)
 const DETAIL = 45;            // m: past it a 15 mm rod is under half a pixel wide (1080p, 60 degrees)
 const STAND = 2.6;            // m right of the track, on a pole (src/cityTrackSigns.js)
-const HANG_TOP = 5.04, ROD = 1.25; // m over the rails a hung sign's top, m from there up to the span (the same)
+const HANG_TOP = 5.04, ROD = 1.25, ROD_MIN = 0.3; // m over the rails a hung sign's top, m from there up to the span where the
+                              // tile's rope is not known, and at least: under a lower rope it hangs lower (the same)
 const FOOT = 2.6;             // m over the rails a plate on a pole begins (src/models.js makeSpeedBoard)
 const DIAMOND_UP = 5.9;       // m over the rails a diamond's middle: over the wire, as on the photos
 const REACH = 16, BOARD_REACH = 30; // m to the span it hangs from (src/cityTrackSigns.js)
@@ -197,34 +198,40 @@ export class SignPlates {
     const zt = S.z(r.edge, at);
     if (!Number.isFinite(zt)) return null;
     const q = S._at(r.edge, at, dir);
-    let { x, y } = q, top, up = 0, down = 0, hang = hangers;
+    let { x, y } = q, top, up = 0, down = 0, hang = hangers, rope = null;
     if (r.at) {
       [x, y] = r.at; top = DIAMOND_UP + h / 2; up = 0.25; hang = 1;
     } else {
       const lat = span ? tramClearance({ radiusAt: () => S._radius(r.edge, at) }, 0) + Math.max(0.2, w / 2) : STAND;
       x += q.hy * lat; y -= q.hx * lat;
-      if (span) { top = HANG_TOP; up = ROD; } else { top = FOOT + h; down = top; hang = 0; }
+      if (span) {
+        rope = S.rope(x, y);
+        top = Math.min(HANG_TOP, (rope ?? Infinity) - zt - ROD_MIN);
+        up = rope ? rope - zt - top : ROD;
+      } else { top = FOOT + h; down = top; hang = 0; }
     }
     const matrix = new THREE.Matrix4().makeRotationY(Math.atan2(-q.hx, q.hy)).setPosition(x, zt + top, -y);
     // (the picture's first row is its top: the texture is not flipped)
-    r.slot = { matrix, cell: [u / W, v / H, cw / W, ch / H], form: [w, h, up, down], look: [hang, r.dir === 0 ? 1 : 0], x, y, z: zt + top, hung: !!span };
+    r.slot = { matrix, cell: [u / W, v / H, cw / W, ch / H], form: [w, h, up, down], look: [hang, r.dir === 0 ? 1 : 0], x, y, z: zt + top, hung: !!span, ropeless: rope === undefined };
     return r.slot;
   }
 
   // the signs round (x, y): those within NEAR m, kept until AWAY m, in the near or the far draw call
   look(x, y) {
     const near = [], far = [];
+    let again = false; // (one hung before its tile was held: again, from the rope the tile draws)
     for (const r of this.recs) {
       const d = Math.hypot(r.x - x, r.y - y);
       if (d > (this.on.has(r) ? AWAY : NEAR)) { this.on.delete(r); continue; }
+      if (r.slot?.ropeless && this.signs.rope(r.slot.x, r.slot.y) !== undefined) { r.slot = null; again = true; }
       if (!this._slot(r)) continue;
       this.on.add(r);
       (d < DETAIL ? near : far).push(r);
     }
     const same = (a, b) => a.length === b.length && a.every((r, i) => r === b[i]);
-    if (!same(near, this.shown.near)) this.near.fill(near.map((r) => r.slot), this.group);
-    if (!same(far, this.shown.far)) this.far.fill(far.map((r) => r.slot), this.group);
-    const moved = !same(near, this.shown.near) || !same(far, this.shown.far);
+    if (again || !same(near, this.shown.near)) this.near.fill(near.map((r) => r.slot), this.group);
+    if (again || !same(far, this.shown.far)) this.far.fill(far.map((r) => r.slot), this.group);
+    const moved = again || !same(near, this.shown.near) || !same(far, this.shown.far);
     this.shown = { near, far };
     if (moved && this.marks) this._mark();
   }

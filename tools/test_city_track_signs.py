@@ -12,14 +12,15 @@ Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the sw
 - the route's diagnostic boards are hidden, and shown after F8;
 - the signs hang from the overhead line's spans (the user, 2026-12-14): of the boards at least HUNG_MIN of the records
   find a span (236 of 289 on 2026-12-14: the rest have only an arm from the left, or a span on the side of the board
-  that would mislead, or none near), and so do R07's plate and call.
+  that would mislead, or none near), and so do R07's plate and call; each one's rod ends on the rope the tiles draw (#1234).
 With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same place with the radio and F8:
 - the plates take over every board, contact or radio sign and number plate (none drawn one by one), every face is in the
   atlas, all of them take two draw calls at most, and no matrix of theirs is made again each frame (#908);
 - the records are the files': the boards, and of data/city.plates.json (skipped where the build has none) the section
   insulators', the photographed and, with the radio, the receivers' signs; F8 marks those a rule or a photo put there;
 - with the supports' switch too (`gfx=signs,supports`, #1234) the insulators' diamonds are here unless its models have one;
-- R07's plate hangs ahead on the right as without the switch, and the signs take fewer draw calls of a frame.
+- R07's plate hangs ahead on the right as without the switch, each plate's rod ends on the rope the tiles draw, and the
+  signs take fewer draw calls of a frame.
 `--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed), and
 at PLATES without and with the switch, with the signs' draw calls (none where the data has no sign near).
 """
@@ -72,7 +73,13 @@ SIGNS = r"""() => {
   const A = window.ride, T = A.trackSigns, P = T.plates, q = A.ride.at(A.ride.s), h = A.ride.heading(A.ride.s, 3);
   const alone = [...T.drawn.values()].map((o) => o.userData.trackSign).filter((k) => ['board', 'contact', 'radio', 'plate'].includes(k));
   const r07 = P.recs.find((r) => r.key === 'speedSwitch:R07' && P.on.has(r)), dx = r07 ? r07.slot.x - q[0] : 0, dy = r07 ? r07.slot.y - q[1] : 0;
-  return { ...P.counts(), alone, r07: r07 && { ahead: +(dx * h[0] + dy * h[1]).toFixed(1), right: +(dx * h[1] - dy * h[0]).toFixed(1), hung: r07.slot.hung } };
+  // (each hung plate's rod against the rope the tiles draw there, m; those whose rope is known)
+  const rods = [];
+  for (const { slot } of P.on) {
+    const rope = slot.hung && window.tileObjects.ropeOver(slot.x, slot.y);
+    if (rope) rods.push(+(slot.z + slot.form[2] - rope).toFixed(3));
+  }
+  return { ...P.counts(), alone, rods, r07: r07 && { ahead: +(dx * h[0] + dy * h[1]).toFixed(1), right: +(dx * h[1] - dy * h[0]).toFixed(1), hung: r07.slot.hung } };
 }"""
 
 # the plates' nodes whose world matrix a frame makes again (src/settle.js, as tools/test_sign_draws.py marks them)
@@ -115,7 +122,13 @@ STATE = r"""() => {
   }
   const hungEl = {};
   for (const o of T.drawn.values()) if (['plate', 'call'].includes(o.userData.trackSign)) hungEl[o.userData.trackSign] = !!o.userData.hung;
-  return { ...T.counts(), spanned: T.spanned(), hungEl, near: near.length, missing: near.filter((r) => !T.drawn.has(r.id)).map((r) => r.id).slice(0, 5), far: far.length, el };
+  // (each hung sign's rod against the rope the tiles draw there, m; those whose rope is known)
+  const rods = [];
+  for (const o of T.drawn.values()) {
+    const rope = o.userData.hung && window.tileObjects.ropeOver(o.position.x, -o.position.z);
+    if (rope) rods.push(+(o.position.y + o.userData.boardTop + o.userData.rod - rope).toFixed(3));
+  }
+  return { ...T.counts(), rods, spanned: T.spanned(), hungEl, near: near.length, missing: near.filter((r) => !T.drawn.has(r.id)).map((r) => r.id).slice(0, 5), far: far.length, el };
 }""".replace("NEAR", str(NEAR)).replace("AWAY", str(AWAY))
 
 
@@ -218,6 +231,7 @@ def main():
     b = r["spanned"].get("board", [0, 1])
     check(b[0] >= HUNG_MIN * b[1], f"boards hung from a span: {b[0]} of {b[1]}")
     check(r["hungEl"] == {"plate": True, "call": True}, f"R07's plate and call hung from a span: {r['hungEl']}")
+    check(r["rods"] and max(map(abs, r["rods"])) < 0.02, f"hung signs' rods against the ropes they hang from, m: {r['rods']}")
     check(r["distants"] >= 1, f"the route's distant signals: {r['distants']}")
     check(r["diagnostic"] > 0 and not r["diagShown"] and f8["diagShown"], f"the diagnostic boards: {r['diagnostic']}, shown {r['diagShown']}, after F8 {f8['diagShown']}")
     radios = rr["records"].get("radio", 0)
@@ -232,6 +246,7 @@ def main():
         n, e = x["records"], x["r07"]
         check(e is not None and e["hung"] and e["ahead"] > 0 and 0.5 < e["right"] < 4, f"R07's plate with the switch ({name}): {e}")
         check(n.get("plate") == speed, f"the number plates ({name}): {n}")
+        check(x["rods"] and max(map(abs, x["rods"])) < 0.02, f"hung plates' rods against the ropes they hang from ({name}), m: {x['rods']}")
         if files:
             check(n.get("board", 0) + n.get("photo", 0) == boards + files["photo"] and n.get("insulator") == files["insulator"], f"the boards and the placed signs ({name}): {n}, the files {boards} and {files}")
     check(sc["records"].get("contact") == contacts and "receiver" not in sc["records"], f"the contact signs without the radio: {sc['records']}")
