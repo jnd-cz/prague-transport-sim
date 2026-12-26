@@ -5,7 +5,8 @@ src/stopModels.js, loaded in the bare page of tools/street_models.py through too
 the table of docs/research/stop-furniture.md, key by key; every part's size by those figures; its triangles within a
 budget, the far level fewer than the near; no face without area, none turned inside out, none whose back is seen from
 outside, by pictures of every part; the glass within its part; the glyphs for every stop's name, letter and line of
-data/city.stops.json, no name narrowed past reading; the records of a made-up tile drawn at
+data/city.stops.json, no name narrowed past reading; a shelter's
+name as large as the one src/shelters.js letters; the records of a made-up tile drawn at
 the same places as without the switch, with what is written on them; three materials and no more; a pair of near and far
 levels drawing each thing once, the glass with the near one alone.
 """
@@ -27,6 +28,7 @@ ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 BUDGET = {"post": (270, 80, 0), "shelter": (430, 170, 20), "shelter:long": (700, 170, 34), "rail": (190, 60, 4), "bench": (570, 90, 0),
           "bin": (260, 30, 0), "cycle-stand": (90, 20, 0), "bollard": (20, 12, 0), "board": (60, 26, 0), "clock": (520, 175, 0), "machine": (32, 14, 0)}
 LONG = {"P.5", "P.6", "P.7"}
+COLUMNS = {"P.2": (-0.61, 1.83), "P.3": (-1.83, 1.83), "P.7": (-3.35, 0), "P.12": (-1.83, 1.83)}  # m along the shelter: those its name stands between
 SEEN = 45       # pixels of a part's pictures (16 or more of 240 x 240) that may show a face's back: the seams' own
 NARROWEST = 0.55  # of its width: a stop's name narrowed further is not read
 
@@ -56,6 +58,8 @@ def main():
         dims, m, inside, turned, levels, made, glyphs = (call("dims"), call("measure"), call("insideOut"), call("insideOut", 3, "bin"),
                                                          call("levels"), call("madeUp"), call("glyphs", texts))
         names = call("nameRows", sorted({(s["name"], s.get("code") or "") for s in stops}))
+        longest = sorted({s["name"] for s in stops}, key=len)[-10:]
+        lettered = call("shelterNames", list(COLUMNS), ["H", "Kobylisy", "Královský letohrádek", *longest])
         cost = call("stopCost", "P.3")
     doc, fails = table(), []
     for k in sorted(doc.keys() | dims.keys()):
@@ -106,6 +110,11 @@ def main():
     for name, rows, k in names:
         if " ".join(rows).split() != name.split() or k < NARROWEST:
             fails.append(f"{name}: set as {rows}, narrowed to {k:.2f}")
+    # a shelter's name: as high and as long as src/shelters.js letters it (#889), between the columns
+    for kind, name, high, long, model_high, model_long, left, right in lettered:
+        if abs(model_high - high) > 0.008 or abs(model_long - long) > 0.03 * long + 0.01 or left < COLUMNS[kind][0] or right > COLUMNS[kind][1]:
+            fails.append(f"{kind} {name}: {model_high:.3f} x {model_long:.3f} m from {left:.2f} to {right:.2f}, today's shelter {high:.3f} x {long:.3f}")
+    capital = next(r for r in lettered if r[1] == "H")
     # the made-up tile: the same things at the same places; and only the clocks more, one of them round its mast
     models = dict(made["models"])
     posts = sorted(models.pop("post:island", []) + models.pop("post:straight", []))
@@ -128,6 +137,7 @@ def main():
     if cost["models"]["calls"] > 4 or cost["far"]["calls"] > 2:
         fails.append(f"a stop's draw calls: {cost}")
     print(f"{len(m)} parts at two levels, {len(doc)} documented dimensions, {len(texts)} texts, {len(names)} names on posts; "
+          f"a capital on a shelter {1000 * capital[4]:.0f} mm, on today's {1000 * capital[2]:.0f} mm; "
           f"a post and a shelter {cost['today']['calls']} draw calls today, {cost['models']['calls']} near, {cost['far']['calls']} far")
     for f in fails:
         print("FAIL", f)

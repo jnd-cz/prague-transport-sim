@@ -29,7 +29,8 @@ export const DIM = {
   shelterRise: 0.09,         // the roof's front edge over its back edge
   shelterPost: 0.125,        // the round column's width
   shelterRibs: [6, 12],      // the spaces between ribs, from the first column to the last, of the 4 m and the 7 m one
-  fascia: [1.87, 2.31], glass: [0.23, 2.245], glassDots: [0.90, 1.50], dotPitch: 0.15, seat: 0.485, seatLength: 1.80,
+  fascia: [1.87, 2.31], shelterName: 0.1875, // (the name's em, as src/shelters.js letters it: capitals 0.134)
+  glass: [0.23, 2.245], glassDots: [0.90, 1.50], dotPitch: 0.15, seat: 0.485, seatLength: 1.80,
   oldShelter: [2.75, 1.45, 2.35], // the older one: length, depth, the eaves' height
   railHeight: 1.10, railTube: 0.0483, railInfill: 0.0337, railBay: 2.0, railGlass: [0.19, 0.99],
   bin: [0.675, 0.375, 1.015],     // width, depth, height with the hood
@@ -599,12 +600,15 @@ function postText(t, kind, m, { name, code, lines = [], request }) {
   SHEETS.slice(0, lines.length).forEach(([x, sy], i) => t.write(lines[i], [x, sy + 0.075, CASE_Z + 0.009], 0.055, b, { centre: true, max: 0.13 }));
   return t;
 }
-// a shelter's lit name in the fascia, left of its middle, and the same on its back
+// a shelter's lit name in the fascia, left of its middle, and the same on its back; a long one moves to the middle, one
+// longer than the plate is set smaller, as src/shelters.js does
 function shelterText(t, kind, m, { name }) {
   if (!name || !LAYOUTS[kind]) return t;
-  const { L, back } = outlineOf(kind), [a, b] = L.bays[0], w = L.supports[b] - L.supports[a], x = L.supports[a] + w * 0.36, o = { color: WHITE, centre: true, max: w * 0.6 };
-  t.write(name, [x, 2.05, back + 0.05], 0.12, m, o);
-  return t.write(name, [-x, 2.05, -back + 0.05], 0.12, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeRotationY(Math.PI)), o);
+  const { L, back } = outlineOf(kind), [a, b] = L.bays[0], w = L.supports[b] - L.supports[a], most = Math.min(3.25, w - 0.174) - 0.094, long = textWidth(name, DIM.shelterName);
+  const size = DIM.shelterName * Math.min(1, most / long), half = (w - most) / 2 + Math.min(long, most) / 2, x = L.supports[a] + Math.max(w * 0.36, half), o = { color: WHITE, centre: true };
+  const y = (DIM.fascia[0] + DIM.fascia[1]) / 2 - 0.36 * size; // (the capitals' middle in the fascia's)
+  t.write(name, [x, y, back + 0.05], size, m, o);
+  return t.write(name, [-x, y, -back + 0.05], size, new THREE.Matrix4().multiplyMatrices(m, new THREE.Matrix4().makeRotationY(Math.PI)), o);
 }
 // a departures board's first row, the platform's letter and the stop's name; then a row a line
 function boardText(t, m, { name, code, lines = [] }) {

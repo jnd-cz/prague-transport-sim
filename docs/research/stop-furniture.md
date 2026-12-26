@@ -59,6 +59,26 @@ stops, which can be facts of `data/truth.json` once `tools/features.py` reads on
 | `makeIprBench` (`src/benches.js`), two meshes a kind, one level | the same benches as one geometry, a plain far level |
 | nothing | `clock`, `clock:pole` |
 
+## The size of a shelter's name
+
+A capital's height, in millimetres. The real ones by the fascia (0.44 m) at the same place on the photo, two of them also by the
+bench (1.80 m); ±10 %.
+
+| Name on a shelter | Capital | By |
+|---|---|---|
+| `src/shelters.js`, today's | 134 | its code: the em 187.5, one row |
+| the models until 26 December 2026 | 86 | their code: the em 120 |
+| the models now | 134 | `shelterName` below |
+| Biskupcova, 19 Dec 2026 | 77 | the bench; 78 by the fascia |
+| Vozovna Žižkov, 5 Dec 2026 | 75 | the bench; 77 by the fascia |
+| Albertov, 29 Nov 2026 | 70 | the fascia |
+| Basilejské náměstí, 26 Sep 2026 | 69 | the fascia |
+| Palackého náměstí (nábřeží), 23 Dec 2026, two rows | 67 | the fascia |
+| Urbanova, 21 Aug 2025 | 106 | the fascia |
+
+So the real names are nearer the models' first size. The larger one is the maintainer's choice: the name reads from the cab
+as it did.
+
 ## Dimensions the models use
 
 Metres; a pair of heights is from and to over the paving. `tools/test_stop_models.py` compares each value with `DIM` in
@@ -85,6 +105,7 @@ Metres; a pair of heights is from and to over the paving. `tools/test_stop_model
 | `shelterPost` | `0.125` | M | 18 Dec Nákladové nádraží Žižkov |
 | `shelterRibs` | `[6, 12]` | M | 5 strips of light on 19 Dec Biskupcova, 11 on 5 Dec Vozovna Žižkov: one under each rib between the columns |
 | `fascia` | `[1.87, 2.31]` | M | 5 Dec Vozovna Žižkov 1.82, 22 Nov Palmovka 1.90 for its foot; its top IPR's |
+| `shelterName` | `0.1875` | the maintainer | The size of the name's letters (the em): as `src/shelters.js` has it, capitals of 134 mm, on the maintainer's word of 26 December 2026. The real ones are smaller, see below |
 | `glass` | `[0.23, 2.245]` | S | IPR p. 6–9 |
 | `glassDots` | `[0.9, 1.5]` | S | IPR p. 29: signs for people with poor sight at 0.8–1.0 and 1.4–1.6 m; on the photos a single row in each |
 | `dotPitch` | `0.15` | M | 5 Dec Vozovna Žižkov: 21 dots in a bay of 3.2 m; IPR's table has 0.125 |
