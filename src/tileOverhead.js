@@ -98,8 +98,9 @@ export function spans(supports) {
 
 // The tile's overhead line as meshes: `tracks` pieces(), `supports` the catenary_pole, wall_rosette and catenary_node
 // records. `models` (src/supportModels.js, ?gfx=supports, #1234): the masts, arms, rosettes and rope ends as Prague has
-// them, else the plain cones and tubes; `near` (src/nearbatch.js) has them drawn near the camera only
-export function buildOverhead(tracks, supports, models = null, near = null) {
+// them, else the plain cones and tubes; `near` (src/nearbatch.js) has them drawn near the camera only; `paints` a mast's
+// colour by its place where it carries a lamp of another (src/lampModels.js)
+export function buildOverhead(tracks, supports, models = null, near = null, paints = null) {
   const M = materials(), wire = [], poles = new Map(), roses = [], kit = models && new models.SupportKit();
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
   for (const pc of tracks) {
@@ -207,7 +208,7 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   const out = [];
   if (kit) {
-    for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg));
+    for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg), paints?.get(`${p.x},${p.y}`));
     wire.push(...kit.ropes);
     out.push(...kit.meshes({ near }));
   }
@@ -236,5 +237,5 @@ export function buildOverhead(tracks, supports, models = null, near = null) {
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under, masts: poles };
 }

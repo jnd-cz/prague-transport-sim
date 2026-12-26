@@ -8,9 +8,10 @@ Part 1 (no world data needed; the T3 is in git): a set of two cars drawn by the 
 indicators lit and in their dark half, the collector low and high, another sign, in a curve, and before a second set: the
 two pictures' difference over the trams' pixels, and eight draw calls at most. Each state is taken on while the model is
 hidden, as on a ride. Then what is drawn from there and what is not: a livery, more sets than there is room for, a set
-gone far, one no longer asked for, one only the mirror sees.
+gone far, one no longer asked for, one only the mirror sees. Our own set in the mirror's picture: the same as its model's in as
+many draws, its passenger there too, and nothing of it from here in the camera's.
 Part 2 (with the city's data): at the reference place the near trams' own draw calls stay under a budget, each set is drawn
-once, and the trams' state is the same with and without the instances.
+once, the mirror draws ours from here, and the trams' state is the same with and without the instances.
 --pictures: both pictures of every case side by side, and the page's own at the reference place.
 """
 import argparse
@@ -38,7 +39,7 @@ CALLS = 8
 SYNTHETIC = r"""async (pictures) => {
   const THREE = await import('three'), models = await import('/src/models.js'), vehicles = await import('/src/vehicles.js');
   const { loadRigged } = await import('/src/rigged.js'), { T3 } = await import('/src/tram.js');
-  const { NearTrams, SETS } = await import('/src/nearTrams.js'), { CityTrams } = await import('/src/cityTrams.js');
+  const { NearTrams, SETS } = await import('/src/nearTrams.js'), { CityTrams } = await import('/src/cityTrams.js'), { poseMirror } = await import('/src/cameras.js');
   await vehicles.loadRegistry();
   const man = vehicles.byId.get('t3h');
   const files = await Promise.all([man.model, man.rig].map(async (f) => {
@@ -167,8 +168,33 @@ SYNTHETIC = r"""async (pictures) => {
   camera.lookAt(X, 0, -Y + 2000);
   ask(); near.sync(camera); out.many.behind = near.drawn;
   ask(); near.sync(camera, rear); out.many.mirror = near.drawn;
+  // our own set, in the mirror's picture alone, as the game's mirror sees it; a box on its car stands for a passenger
+  for (const m of many) world.remove(m.model);
+  const ours = make(straight(0)), back = new THREE.PerspectiveCamera(30, W / H, 0.3, 300);
+  const rider = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.7, 0.4), new THREE.MeshLambertMaterial({ color: 0x20a040 }));
+  rider.position.set(0, 1.8, 0);
+  ours.model.userData.cars[1].userData.rig.full.add(rider);
+  const view = camera.clone();
+  out.ours = [];
+  for (const [state, s] of Object.entries({ standing: {}, 'doors open': { doorU: 1 }, indicating: lit('right'), 'in a curve': { at: bend, posed: 20.4, doorU: 0.4 }, 'another sign': { sign: ['9', null] } })) {
+    Object.assign(ours, REST, { doorU: s.doorU ?? 0, show: s.show ?? REST.show, posed: s.posed ?? 20, at: s.at ?? REST.at });
+    models.setConsistLine(ours.model, ...(s.sign ?? ['17', 'Vozovna Kobylisy']));
+    trams.t = 0; pose(ours);
+    ours.model.updateMatrixWorld(true);
+    poseMirror(back, ours.model); back.updateMatrixWorld(); // (as the game's mirror looks back along the set)
+    near.sync(view, back, ours.model);
+    camera.copy(back); camera.updateProjectionMatrix();
+    const own = shot(), group = near.ours.group;
+    const shown = [group.visible];
+    near.mirrored(true); const inst = shot(); shown.push(group.visible); near.mirrored(false); shown.push(group.visible);
+    const again = shot();
+    ours.model.visible = false; const bg = shot(); ours.model.visible = true;
+    rider.visible = false; near.mirrored(true); const empty = shot(); near.mirrored(false); rider.visible = true;
+    out.ours.push({ state, ...compare(own.d, inst.d, bg.d), calls: [own.calls, inst.calls], again: compare(own.d, again.d, bg.d).mean, shown, rider: compare(inst.d, empty.d, bg.d).mean > 0,
+      picture: pictures ? inst.c.toDataURL('image/png') : null, own: pictures ? own.c.toDataURL('image/png') : null });
+  }
   near.dispose();
-  out.gone = !world.children.includes(near.group) && many.every((m) => m.model.visible);
+  out.gone = !world.children.includes(near.group) && !world.children.includes(near.ours.group) && many.every((m) => m.model.visible);
   return out;
 }"""
 
@@ -187,7 +213,8 @@ CITY = r"""async () => {
   A.step(1 / 60, 600);
   for (let i = 0; i < 400 && !(window.tileObjects?.settled && i > 60); i++) await new Promise((ok) => setTimeout(ok, 50));
   const R = window.renderer, scene = A.mirror.source, render = R.render, cams = {}, calls = {};
-  R.render = function (sc, cam) { render.call(this, sc, cam); if (sc === scene) { const k = cam === A.mirror.camera ? 'mirror' : 'main'; cams[k] = cam; calls[k] = R.info.render.calls; } };
+  const mine = window.world.getObjectByName('our tram in the mirror'), ours = {};
+  R.render = function (sc, cam) { render.call(this, sc, cam); if (sc === scene) { const k = cam === A.mirror.camera ? 'mirror' : 'main'; cams[k] = cam; calls[k] = R.info.render.calls; ours[k] = !!mine?.visible; } };
   for (let i = 0; i < 12; i++) await new Promise((ok) => requestAnimationFrame(ok));
   R.render = render;
   const all = [...A.trams.near.values()], near = all.filter((n) => !n.far), group = window.world.getObjectByName('near trams');
@@ -202,7 +229,7 @@ CITY = r"""async () => {
     for (const n of own) n.model.visible = true;
     if (group) group.visible = true;
   }
-  return { calls, trams, all: all.length, near: near.length, own: own.length, worn: near.filter(worn).length, group: !!group,
+  return { calls, trams, ours, all: all.length, near: near.length, own: own.length, worn: near.filter(worn).length, group: !!group,
     drawn: group ? group.children[0].count : 0, seen: near.filter((n) => n.model.visible).length,
     state: all.map((n) => `${n.model.userData.vehicle.line}/${n.model.userData.vehicle.run} ${n.place.s.toFixed(3)} ${n.v.toFixed(3)} ${n.doorU ?? 0}`).sort() };
 }"""
@@ -247,6 +274,15 @@ def synthetic(browser, base, pictures):
     want[f"past {r['SETS']} sets their own models, the rest in {CALLS} calls ({m})"] = (
         m["taken"] == m["sets"] == r["SETS"] and m["own"] == m["of"] - r["SETS"] and 0 < m["drawn"] <= m["cars"] and 0 < m["calls"] <= CALLS)
     want[f"none drawn out of the view, the ones only the mirror sees drawn ({m})"] = m["behind"] == 0 and m["mirror"] == m["drawn"]
+    for c in r["ours"]:
+        print(f"  our own set in the mirror, {c['state']}: {c['px']} pixels, {c['mean']:.2f} of 255 apart on average, {c['share']:.2%} over 48; calls {c['calls'][0]} -> {c['calls'][1]}")
+        if pictures:
+            for k, name in (("own", "own-model"), ("picture", "instances")):
+                picture(c[k], os.path.join(pictures, f"mirror-{c['state'].replace(' ', '-')}-{name}.png"))
+        want[f"ours in the mirror, {c['state']}: like its own model ({c['mean']:.2f}, {c['share']:.2%})"] = c["px"] > 5000 and c["mean"] <= MEAN and c["share"] <= SHARE
+        want[f"ours in the mirror, {c['state']}: at most {CALLS} draw calls and its passenger ({c['calls']})"] = 0 < c["calls"][1] <= CALLS + 1 < c["calls"][0]
+        want[f"ours in the mirror, {c['state']}: from here in its picture alone, its model as before after ({c['shown']}, {c['again']:.2f})"] = c["shown"] == [False, True, False] and c["again"] == 0
+    want["ours in the mirror: its passenger is seen in one picture at least"] = any(c["rider"] for c in r["ours"])
     want["taken out of the world at the ride's end, the models shown again"] = r["gone"]
     return want
 
@@ -272,6 +308,9 @@ def city(browser, base, pictures):
             a["group"] and a["near"] > 0 and a["own"] == a["worn"],
         f"without them each its own model ({b['own']} of {b['near']})": not b["group"] and b["own"] == b["near"] == a["near"],
         "the trams' state is the same": a["state"] == b["state"],
+        f"ours drawn from here in the mirror alone ({a['ours']}; own models {b['ours']})": a["ours"] == {"main": False, "mirror": True} and not any(b["ours"].values()),
+        f"the mirror's calls fall by more than the near trams' ({b['calls']} -> {a['calls']})":
+            b["calls"]["mirror"] - a["calls"]["mirror"] > b["trams"].get("mirror", 0) - a["trams"].get("mirror", 0) + 60,
         f"the near trams' draw calls stay within {CALLS} a view ({a['trams']}; own models {b['trams']})":
             0 < a["trams"]["main"] <= CALLS + 69 * a["worn"] and a["trams"]["main"] < b["trams"]["main"] and a["trams"].get("mirror", 0) <= CALLS + 69 * a["worn"],
     }
