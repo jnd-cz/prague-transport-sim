@@ -262,6 +262,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_terrain_fallback.py` (-P -E): Last no-data proposal for #20: ordinary track's IPR terrain plus the approved drawing offset.
 - `traffic_lint.js` (page): Dev tool: watch what the player would see while the autopilot drives the whole line headless with the re… · docs/testing.md › Lints
 - `tram_feed.py` (-I): The trams' timetable package for the page (#985): the pinned PID GTFS (raw/PID_GTFS.zip) cut t… · docs/deployment.md › Timetable archive
+- `tram_models.py` (-P -E, browser): The timetable's modern trams drawn alone (#1520): sheets by day and by night, a curve, their figures.
+- `tram_types.py` (-I): Which low-floor tram types serve each line, from each depot (#1520): the shares src/cityTramTypes.js deals out by.
 - `tree_fit.py` (-P -E): Whether the tree register's trees lie in the frame the tree rows lie in (#1155): used by tools/geoportal.py at every
 - `trip_ends.py` (-I): Where each line's trips start and end in the pinned timetable (raw/PID_GTFS.z… · docs/world-build.md › Which places a ground change runs
 - `validation.py` (-I): The validation report of a build (#23): data/lineN.validate.json (tools/osm_validate.py) against limits.
@@ -295,6 +297,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_survey.py` (-P -E): The city's survey against each line's own (#715 step 4): data/city.dtm.json (tools/dtm.py… · docs/world-build.md › Tiles and survey
 - `city_traffic.js` (page): What a step costs for a few hundred cars and walkers round the player (#1140 step 1,
 - `city_traffic.py` (-P -E, browser): What a step costs for a few hundred cars and walkers round the player (#1140 step 1,
+- `city_tram_types.js` (page): The timetable's trams as their own types on the city's page (#1520, `?line=city&gfx=tramtypes`), for
 - `cityframe.js` (page): Dev bench (not part of the game): where a frame's time goes on the city's page (`?line=city`,… · docs/performance.md › City profiling
 - `contactors.js` (page): Run by tools/test_sounds.py: real TR37 transitions, recorded before the audio frame (#590).
 - `crossingSlab.js` (page): Rendered pedestrian surfaces above rail heads, grouped in 20 m route sections (#146).
@@ -361,5 +364,6 @@ what it says of itself, and the section of the developer guides that tells more.
 - `track_fit.py` (-P -E): The curve fit alone, on a line's tracks or the whole network, without a build (#237):
 - `track_holes.py` (-P -E): Holes in a line's drawn tracks (#237): python -P -E tools/bench/track_holes.py [--lines 9,17,22,23,37]
 - `track_topology.py` (-P -E): DI's network graph against OSM's track graph, junction by junction (#237):
+- `tram_models.js` (page): The timetable's modern trams drawn alone (#1520), for tools/tram_models.py and tools/test_tram_models.py: sheets from
 - `u3.js` (page): Dev check (not part of the game): cars turning across our track in front of the tram (PLAN U3). · docs/testing.md › Lints
 - `walkers.js` (page): Dev check (not part of the game): pedestrians on the footway network. In the page, after a shift

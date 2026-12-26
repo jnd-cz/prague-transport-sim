@@ -295,7 +295,7 @@ export function carsOf(single, line, night = false) {
 
 export class Fleet {
   // `ways`: Ways; `routes`: data/city.routes.json `routes`; `day`: the worker's answer (src/runCards.js readRuns with
-  // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape], ...], `callStops`, `stopIds`, `calls`;
+  // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape, low floor], ...], `callStops`, `stopIds`, `calls`;
   // `rests`: data/city.rests.json (null: each tram waits at its next trip's first stop); `single`: data/truth.json
   // singleCars (null: every tram a single car); `ours`: the first trip of the vehicle the player drives, which takes no
   // spare track: its run keeps its trips' platforms (src/cityRun.js), so a spare's platform was another's place, and
@@ -311,7 +311,7 @@ export class Fleet {
     this.g = ways.g;
     this.shapes = new Map(routes.filter((r) => r.status === 'covered').map((r) => [r.shape, r]));
     this.trip = new Map();
-    day.trips.forEach((t, i) => this.trip.set(t[0], { i, id: t[0], line: t[1], dep: t[3], arr: t[5], head: t[6], shape: t[7] }));
+    day.trips.forEach((t, i) => this.trip.set(t[0], { i, id: t[0], line: t[1], dep: t[3], arr: t[5], head: t[6], shape: t[7], low: t[8] }));
     this.day = day;
     this.vehicles = [];
     for (const r of day.runs) for (const v of r.vehicles) {

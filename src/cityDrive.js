@@ -654,9 +654,12 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const gameRef = { game: null };
   // (the trams' planning, src/edgeLimits.js loopsOn among it: 2.5 s of a blocked page on the Arc A770 PC, #1315)
   if (wantTrams && dayCtx && !S.first) await load.show(t('load.plan'));
+  // (the low-floor ones as their own types, #1520, `?gfx=tramtypes`: their module and shares loaded only then)
+  const wireTop = (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP;
+  const types = GFX.tramTypes && wantTrams && dayCtx ? await import('./cityTramTypes.js').then((m) => m.TramTypes.load(world, { wire: wireTop })).catch((e) => { console.warn('free ride: the trams\' types not built', e); return null; }) : null;
   if (wantTrams && dayCtx) try { const one = new Tram(1).length, pair = new Tram(2).length; trams = timetableTrams(dayCtx, graph, ride, world, (cars) => (cars > 1 ? pair : one), run?.run,
     { junctions, dealer, vehicle, player: () => ({ route: ride.route, s: ride.s, length: tram.length, v: tram.v, sigRoom: sigRoom() }),
-      wire: (e, off) => (objects?.wireAt(e, off) ?? CONTACT_WIRE) - RAIL_TOP }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
+      wire: wireTop, types }); } catch (e) { console.warn('free ride: the timetable\'s trams not read', e); }
 
   // the way to the end stop (`&to`, #1146): the guide, or why there is none
   let guide = null;
@@ -1143,7 +1146,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const n = ride.nextSwitch(), c = contactAhead();
     const under = c && n && Math.abs(c.s - n.s) < 1 ? `switch in ${n.dist.toFixed(0)} m, its contact in ${Math.max(0, c.contact - (ride.s - PANTO_FROM_FRONT)).toFixed(0)} m (under it drawing current: diverging, coasting: straight)\n` : '';
     // (the clock is the top bar's, the game's: the timetable's the trams run by)
-    const clockText = trams ? `${trams.count} trams on the way, ${trams.near.size} near\n` : '';
+    const clockText = trams ? `${trams.count} trams on the way, ${trams.near.size} near\n${overlay.on ? trams.types?.text(camera.position) ?? '' : ''}` : '';
     // (F8: the next signal's controller, its stage and calls)
     const sg = overlay.on && junctions ? game.signals.find((x) => x.s > ride.s) : null;
     const sigText = sg ? `signal in ${(sg.s - ride.s).toFixed(0)} m: ${junctions.describe(sg.jn)}\n` : '';
@@ -1253,6 +1256,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         if (trial && n.model.userData.rigged) timetableDetail(n, Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2));
         else setConsistDetail(n.model, k / Math.max(1, distance));
       }
+      trams.types?.sync(camera, k);
       P.end();
     }
     if (view.chase || insp) hud.panel.setLook(0);
