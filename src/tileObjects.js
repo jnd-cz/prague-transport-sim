@@ -50,7 +50,7 @@ import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
 import { buildFurniture } from './furniture.js';
 import { buildShelters, buildStopFurniture } from './platforms.js';
-import { buildOverhead, pieces, trackAt } from './tileOverhead.js';
+import { buildOverhead, DELTA_RISE, pieces, trackAt } from './tileOverhead.js';
 import { GFX } from './gfx.js';
 import { NearBatches } from './nearbatch.js';
 import { landmarkHaze } from './landmarks.js';
@@ -223,7 +223,7 @@ export class TileObjects {
     this.rails = rails;
     this.near = near;
     this.lamps = null; // (?gfx=lamps: the street lamps of the tiles held, src/lampModels.js, eye(), #1089)
-    this.levels = null; // (?gfx=supports on a page without `near`, the city's: the supports' own two levels, eye())
+    this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
@@ -254,10 +254,11 @@ export class TileObjects {
     this.railMat = railStripMaterial();
     this.held = new Map();  // key -> the tile's meshes
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
+    this.ropes = new Map(); // key -> the tile's span ropes and bracket arms as drawn (src/tileOverhead.js)
     this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
     this.busy = new Set();
     this.failed = new Map(); // key -> when to ask again (ms)
-    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, signs: 0, ruleShelters: 0, spans: 0, poles: 0, ms: 0 };
+    this.fetched = { tiles: 0, files: 0, bytes: 0, buildings: 0, trees: 0, pieces: 0, features: 0, zebras: 0, tunnels: 0, decks: 0, platforms: 0, signs: 0, ruleShelters: 0, spans: 0, bent: 0, sunk: 0, ropeRise: DELTA_RISE, poles: 0, ms: 0 };
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
@@ -370,11 +371,11 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.lamps?.set(key, null); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); } })
+      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this.lamps?.set(key, null); this.feats.delete(key); this.ropes.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); } })
         .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
-    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.lamps?.set(key, null); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); }
+    for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.lamps?.set(key, null); this.held.delete(key); this.littered.delete(key); this.feats.delete(key); this.ropes.delete(key); this.wires.delete(key); this.lmDrawn.delete(key); this.network?.set(key, null); }
     // (the fallen leaves: a tile a tick, where the ground is drawn in detail, so that its lookup answers)
     if (this.lookup && this.weather === 'leaves') {
       for (const key of drawn.keys()) if (this.held.has(key) && !this.littered.has(key)) { this._litter(key); break; }
@@ -406,6 +407,19 @@ export class TileObjects {
     return null;
   }
 
+  // the height of the span's rope or the arm nearest (x, y), as drawn, within `reach` m; null where none is, undefined
+  // where the tile there is not held (what hangs there asks again: src/cityTrackSigns.js, src/cityLamps.js)
+  ropeOver(x, y, reach = 2.5) {
+    let best = reach, z = this.ropes.has(this.tiles.keyAt(x, y)) ? null : undefined;
+    for (const ropes of this.ropes.values()) for (const { P } of ropes) for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i], dx = b.x - a.x, dz = b.z - a.z;
+      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (-y - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(a.x + t * dx - x, a.z + t * dz + y);
+      if (d < best) { best = d; z = a.y + t * (b.y - a.y); }
+    }
+    return z;
+  }
+
   // the landmarks whose buildings the held tiles draw (their indices in the landmarks' file, src/cityLandmarks.js)
   landmarksDrawn() {
     const out = [];
@@ -435,10 +449,12 @@ export class TileObjects {
     if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
-    const placed = ft ? await this._features(ft.header) : [];
+    // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
+    const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
+    const placed = ft ? await this._features(ft.header, !stops) : [];
     const feats = ft ? new Features(ft.header) : null;
-    if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
+    if (feats) this.feats.set(key, feats);
     if ((GFX.lamps || GFX.night) && feats && !this.lamps) { const L = await import('./lampModels.js'); if (GFX.xmas) await import('./xmasModels.js'); this.lamps ??= new L.LampField(this.group, { night: GFX.night }); }
     const lamps = feats && GFX.lamps ? LAMPS.flatMap((k) => feats.of(k)) : null;
     let masts = null;
@@ -447,23 +463,27 @@ export class TileObjects {
     if (rails && this.rails) out.push(...this._tracks(rails));
     // (the overhead line over the tile's tracks, with the supports of its feature records: src/tileOverhead.js)
     if (rails) {
-      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [];
+      const supports = feats ? [...feats.of('catenary_pole'), ...feats.of('wall_rosette'), ...feats.of('catenary_node')] : [], webs = feats ? feats.of('catenary_rope') : [];
       const A = new Float32Array(rails.buf, rails.at, (rails.end - rails.at) >> 2);
       const P = pieces(rails.header, A, this.trackFields, this.trackRoofs), byEdge = new Map();
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), lamps && this.lamps.paints(lamps));
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), lamps && this.lamps.paints(lamps), webs);
       out.push(...oh.meshes);
+      this.ropes.set(key, oh.ropes);
       masts = oh.masts;
       this.fetched.spans += oh.spans;
+      this.fetched.bent += oh.bent;
       this.fetched.poles += oh.poles;
+      this.fetched.sunk += oh.sunk;
     }
     if (lamps) this.lamps.set(key, lamps, masts);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._decks(dk));
-    if (pf) out.push(...this._platforms(pf));
+    if (pf) out.push(...this._platforms(pf, !stops));
+    if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -479,12 +499,12 @@ export class TileObjects {
   // a tile's street detail (covers, inlets, hydrants: src/streets.js) and furniture (benches, bins, stands, bollards,
   // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
   // in the file and not drawn
-  async _features(header) {
+  async _features(header, furniture = true) {
     const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
     const out = [];
     // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
     // (by the near rule where the world has one: its sets keep each mesh's sphere to the instances drawn)
-    for (const g of [buildStreetDetail(data, ground, this.near), await buildFurniture(data, ground, this.near), buildShelters(data, ground)]) {
+    for (const g of [buildStreetDetail(data, ground, this.near), ...(furniture ? [await buildFurniture(data, ground, this.near), buildShelters(data, ground)] : [])]) {
       for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
@@ -583,8 +603,8 @@ export class TileObjects {
   // tops' first (`runs`), then the kerbs' faces; a platform to the checks (tools/lint.js), as a line's own strip was.
   // And its stops' signs and rule's shelters (src/platforms.js buildStopFurniture; this.signs: a stop's id -> its sign
   // while its tile is held).
-  _platforms({ header, at, end, buf }) {
-    const things = buildStopFurniture(header);
+  _platforms({ header, at, end, buf }, furniture = true) {
+    const things = furniture ? buildStopFurniture(header) : [];
     for (const m of things) {
       m.userData.part = 'platforms';
       if (m.userData.sign) { this.signs.set(m.userData.stop, m); const free = m.dispose; m.dispose = () => { if (this.signs.get(m.userData.stop) === m) this.signs.delete(m.userData.stop); free(); }; }
