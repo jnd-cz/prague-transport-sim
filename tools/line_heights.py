@@ -1476,13 +1476,14 @@ GRAPH = ROOT / 'data' / 'city.graph.json'
 GRAPH_HEIGHTS = ROOT / 'data' / 'city.heights.json'
 
 
-def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS, surface=None):
+def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS, surface=None, rejected=()):
     """The heights along every edge of the city's track graph, every OUT_STEP m from its first node (a), as a line's
     drawn tracks take them: read along the chains (Lookup.along), the samples no chain gives filled from the surface
     (fill_gaps) and the edges' ends brought together where they meet (join_ends), so that who draws an edge needs
     nothing but this file (#715: the page drew a sample without a height at 0 m, and edges met 1.4 cm apart at their
     nodes; 1,917 samples of 186 edges and 3 whole edges had none). `z` per edge in millimetres (null only where the
-    surface has no height either), `src` per edge as ranges [[s0, s1, source], ...]; `graph` the graph's build.
+    surface has no height either), `src` per edge as ranges [[s0, s1, source], ...]; `graph` the graph's build; `rejected`
+    the supplied heights that are not used (tools/height_vertices.py, #1510), [[x, y, supplied m, used m], ...], for F8.
     `surface(xy)` -> m or None (default: the lidar plus the style's lift, as a line's). None where the graph is not
     built."""
     import sources
@@ -1512,7 +1513,8 @@ def write_graph_heights(lookup, graph=GRAPH, dst=GRAPH_HEIGHTS, surface=None):
         src_all.append(rs)
         for a, b, v in rs:
             metres[v] += b - a
-    out = {'format': 1, 'graph': g['build'], 'step': OUT_STEP, 'z': zs_all, 'src': src_all}
+    out = {'format': 1, 'graph': g['build'], 'step': OUT_STEP, 'z': zs_all, 'src': src_all,
+           'rejected': sorted({(*(round(float(v), 1) for v in w['xy']), round(w['z'], 2), round(w['line'], 2)) for w in rejected})}
     out['provenance'] = sources.stamp('line_heights.py', {
         'z': sources.entry('heights', [round(metres[k]) for k in LEVELS], 'm (the graph\'s edges)')})
     out['attribution'] = sources.attribution(out['provenance'])
@@ -1749,6 +1751,7 @@ def main():
     staged = staged_heights(args.staged)
     took('staged')
     chs = build_chains(staged)
+    rejected = staged.get('rejected_vertices', [])
     del staged
     ha.apply(chs)
     took('chains and answers')
@@ -1794,12 +1797,14 @@ def main():
     lookup, report = Lookup(chs), {'network': {**summary, 'steps_by_cause': dict(by), 'unexplained_steps': bad,
                                                'moved_m': {'p50': q(.5), 'p90': q(.9), 'p99': q(.99)},
                                                'held_over_60m': held,
+                                               'rejected_vertices': [dict(w, lat=round(float(F.ll(*w['xy'])[0]), 5), lon=round(float(F.ll(*w['xy'])[1]), 5))
+                                                                     for w in rejected],
                                                'neighbour_snaps': [[round(float(v), 5) for v in F.ll(*xy)] + [z] for xy, z in ha.NEIGHBOUR_LOG],
                                                'floor_snaps': [[round(float(v), 5) for v in F.ll(*xy)] + [z] for xy, z in ha.FLOOR_LOG],
                                                'held_settled': [[round(float(v), 5) for v in F.ll(*xy)] + [rule, z] for xy, rule, z in ha.LIDAR_LOG],
                                                'dropped_by_answers': [[round(float(v), 5) for v in F.ll(*xy)]
                                                                       for c in chs for xy in c.dropped]}, 'lines': {}}
-    write_graph_heights(lookup)
+    write_graph_heights(lookup, rejected=rejected)
     took("the graph's heights")
     nulls = 0
     if len(args.lines) > 1:  # (each line's writing reads only the chains: side by side, ~30 s a line, #511)

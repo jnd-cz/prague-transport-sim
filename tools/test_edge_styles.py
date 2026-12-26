@@ -106,6 +106,13 @@ class AsLine(unittest.TestCase):
         back = E.edge_sections(c, 2, opens=False)     # (drawn the other way: its 150 m from its first node is x 450)
         self.assertTrue(any(a < 150 < b and style == "embedded" for a, b, style, _ in back))
 
+    def test_the_photos_readings_are_laid_beside_what_lies_there(self):
+        import style_reading as R
+        styles = [[[40.0, 60.0, "grass", "survey"]], [], [], [], []]
+        with patch.object(R, "settled", return_value=["a piece"]), patch.object(R, "on_edges", return_value={0: [[0.0, 40.0, "setts", "photo"]]}):
+            self.assertEqual(E.lay_photo(city(), styles), ["a piece"])
+        self.assertEqual(styles[0], [[0.0, 40.0, "setts", "photo"], [40.0, 60.0, "grass", "survey"]])
+
     def test_a_lines_sections_against_the_edges(self):
         styles = [[[40.0, 60.0, "grass", "survey"]], [], [], [], []]
         line = {"route": {"path": [[0, 1, 0.0, 200.0, 0.0, 200.0]]}}

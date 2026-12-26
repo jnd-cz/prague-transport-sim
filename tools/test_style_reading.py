@@ -122,6 +122,51 @@ class Pieces(unittest.TestCase):
         self.assertAlmostEqual(c["paved"], 0.25, delta=0.02)
 
 
+class Settled(unittest.TestCase):
+    """What the readings lay where only the default panels lie (the maintainer, 2026-12-24, #1114)."""
+    TABLE = [["ballast", "ballast", "sure", 7], ["setts", "setts", "sure", 20], ["embedded", "embedded", "sure", 9], ["setts", "embedded", "sure", 3]]
+    LINE, OTHER = LineString([(0, 0), (100, 0)]), LineString([(110, 3), (0, 3)])
+
+    def reading(self, runs, twins=()):
+        return R.Reading([LineString([(0, 0), (110, 0)])], {0: runs}, {0: list(twins)})
+
+    def test_a_track_beside_the_one_read_is_laid_only_where_it_was_seen_the_same(self):
+        runs = [[0, 60, "ballast", "sure", ""], [60, 64, "paved", "sure", ""], [64, 110, "ballast", "sure", ""]]
+        p = lambda *ts: {"style": "panels", "tracks": list(ts)}  # noqa: E731
+        near = lambda lay: [[(round(a), round(b), s) for a, b, s in t] for t in lay]  # noqa: E731
+        self.assertEqual(near(R.to_lay(p(self.LINE), self.reading(runs), self.TABLE)), [[(0, 60, "ballast"), (64, 100, "ballast")]])
+        self.assertIsNone(R.to_lay(p(self.OTHER), self.reading(runs), self.TABLE))
+        self.assertIsNone(R.to_lay(p(self.OTHER), self.reading(runs, [[0, 60, "differs"]]), self.TABLE))
+        # (each track by its own length: the other one is 10 m longer; its first 46 m were not looked at)
+        got = near(R.to_lay(p(self.LINE, self.OTHER), self.reading(runs, [[0, 60, "same"]]), self.TABLE))
+        self.assertEqual(got, [[(0, 60, "ballast"), (64, 100, "ballast")], [(50, 110, "ballast")]])
+
+    def test_only_a_trusted_reading_against_the_panels_is_laid_and_to_a_near_end(self):
+        r = self.reading([[0, 2, "unreadable", "sure", ""], [2, 40, "setts", "sure", ""], [40, 70, "embedded", "sure", ""], [70, 90, "setts", "likely", ""],
+                          [90, 110, "panels", "sure", ""]])
+        self.assertEqual([[(round(a), round(b), s) for a, b, s in t] for t in R.to_lay({"style": "panels", "tracks": [self.LINE]}, r, self.TABLE)],
+                         [[(0, 40, "setts")]])
+
+    def test_it_lies_on_the_edges_where_they_have_no_section(self):
+        T = tracks([(0, 0, 60, 0), (100, 0, 60, 0)])
+        p = {"tracks": [self.LINE], "parts": [[(0, 0.0, 60.0), (1, 40.0, 0.0)]]}
+        got = R.on_edges(T, [(p, None, [[(10.0, 90.0, "ballast")]])], [[[20.0, 25.0, "embedded", "junction"]], []])
+        self.assertEqual(got, {0: [[10.0, 20.0, "ballast", "photo"], [25.0, 60.0, "ballast", "photo"]], 1: [[10.0, 40.0, "ballast", "photo"]]})
+
+    def test_a_city_with_no_section_on_its_track(self):
+        truth = {k: {"answers": []} for k in ("grassReview", "openTrackReview", "trackSurfaceReview", "trackPieces")} | {"trackStyles": []}
+        T, flat = tracks([(0, 0, 60, 0), (60, 0, 100, 0)], [(0, 1, 1, 0)]), type("F", (), {"xy": staticmethod(lambda a, b: (a, b))})
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(R.settled(T, [[], []], truth, tmp, flat, lambda *a: None), [])     # (a checkout without readings)
+            os.makedirs(os.path.join(tmp, os.path.dirname(R.KEPT)))
+            R.write_kept({"agreement": self.TABLE, "strips": [{"tier": "ride", "line": [[0, 0], [100, 0]], "length": 100.0, "runs": [[0, 100.0, "ballast", "sure", ""]]}]}, tmp)
+            lay = lambda st: R.on_edges(T, R.settled(T, st, truth, tmp, flat, lambda *a: None), st)  # noqa: E731
+            self.assertEqual(lay([[], []]), {0: [[0.0, 60.0, "ballast", "photo"]], 1: [[0.0, 40.0, "ballast", "photo"]]})
+            self.assertEqual(lay([[[0.0, 60.0, "panels", "scheme"]], []]), {})     # (a source lays panels on part of the piece: not the default's)
+            truth["trackPieces"]["answers"] = [{"id": "mine", "style": "panels", "between": [[10, 0], [50, 0]]}]
+            self.assertEqual(lay([[], []]), {})     # (an answer of the maintainer against it, laid in the build or not)
+
+
 class Trust(unittest.TestCase):
     TABLE = [["setts", "setts", "sure", 26], ["panels", "setts", "sure", 1], ["embedded", "embedded", "sure", 11], ["setts", "embedded", "sure", 3],
              ["grass", "grass", "sure", 9], ["panels", "panels", "likely", 3]]
@@ -163,12 +208,23 @@ class Kept(unittest.TestCase):
         self.assertEqual(reading.at(99.8, 0, 1, 0)[:2], ("setts", "sure"))
         self.assertEqual(got["agreement"], Trust.TABLE)
 
+    def test_later_looks_go_into_the_kept_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, os.path.dirname(R.KEPT)))
+            R.write_kept({"agreement": [], "strips": [{"tier": "ride", "line": [[0, 0], [100, 0]], "length": 100.0, "runs": [[0, 100.0, "ballast", "sure", ""]]}]}, tmp)
+            R.amend([{"line": [[0, 0], [100, 0]], "runs": [[10, 40, "unreadable", "sure", "works"]]}, {"line": [[80, 3], [20, 3]], "other": "same"}], tmp, lambda *a: None)
+            reading, body = R.kept(tmp)
+        self.assertEqual(body["strips"][0]["runs"], [[0, 10.0, "ballast", "sure", ""], [10.0, 40.0, "unreadable", "sure", "works"], [40.0, 100.0, "ballast", "sure", ""]])
+        self.assertEqual(body["strips"][0]["twins"], [[20.0, 80.0, "same"]])
+        self.assertEqual(body["about"], R.ABOUT)
+
     def test_the_kept_figures_hold_what_the_cards_go_by(self):
         root = R.ROOT
         with open(os.path.join(root, R.JUDGED), encoding="utf-8") as f:
             cal = json.load(f)
         self.assertEqual(R.tally(cal["answers"]), R.kept(root)[1]["agreement"])
         self.assertGreater(len(cal["second"]), 200)
+        self.assertEqual(R.kept(root)[1]["about"], R.ABOUT)
         self.assertTrue(all(a["teach"] == R.teaches(*((int(v) + 0.5) * R.SQUARE for v in a["square"].split(","))) for a in cal["answers"]))
 
     def test_a_second_reading_and_the_placed_ends_against_the_first(self):
