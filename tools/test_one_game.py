@@ -201,6 +201,9 @@ class Repository(unittest.TestCase):
         for p in ("src/cityDrive.js", "src/rideGame.js", "src/cityMenu.js", "src/tram.js"):
             self.assertNotIn(p, self.rows)
 
+    def test_no_text_that_nothing_shows(self):
+        self.assertEqual(G.strings(self.code)[1], [], "src/i18n.js: texts no page asks for")
+
     def test_the_documents_tables_have_their_marks(self):
         text = G.read(os.path.join(G.ROOT, G.DOC))
         self.assertIn("<!-- one_game.py code -->", text)

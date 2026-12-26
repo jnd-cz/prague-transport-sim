@@ -102,6 +102,24 @@ class NoteTest(unittest.TestCase):
         self.assertIn(f"{b['id']} [alpha] ? line 9, ?, 1 errors seen", out.getvalue())
         self.assertRegex(feedback.new_id(), feedback.ID)
 
+    def test_webgpu_lines(self):
+        ff, cr = "Mozilla/5.0 (X11; Linux) Gecko/20100101 Firefox/159.0", "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36"
+        yes = {"state": "yes", "level": "core", "vendor": "intel", "architecture": "xe-hpg", "software": False, "features": ["timestamp-query"]}
+        note = lambda gpu, ua, w: ("alpha", {"kind": "perf", "ua": ua, "machine": {"gpu": gpu, **({"webgpu": w} if w else {})}})  # noqa: E731
+        # (newest first: a machine's latest answer counts, one still asked for only where no older note has it)
+        got = [note("Arc", cr, {"state": "asked"}), note("Arc", cr, yes), note("Arc", cr, {"state": "failed", "why": "lost"}),
+               note("Arc", ff, {"state": "none", "secure": True}), note("UHD", ff, {"state": "none", "secure": False}),
+               note("Mali", cr, {**yes, "level": "compatibility", "vendor": "arm", "architecture": "", "features": []}),
+               note("Old", cr, {"state": "no adapter", "ms": 12}), note("Box", cr, {**yes, "vendor": "google", "architecture": "swiftshader", "software": True}),
+               note("New", cr, {"state": "later"}), note("Before", cr, None), ("alpha", {"kind": "driving"})]
+        rows = feedback.webgpu_lines(got)
+        self.assertEqual(rows[0], "WebGPU, by machine and browser (7): yes 2, software 1, no adapter 1, none 1, not on this address 1, asked 1")
+        self.assertEqual([re.sub(r" +", " ", r).strip() for r in rows[1:]], [
+            "Arc Chrome yes: intel xe-hpg, timestamp-query", "Mali Chrome yes: arm, the level for older chips",
+            "Box Chrome software: google swiftshader, timestamp-query", "Old Chrome no adapter", "Arc Firefox none",
+            "UHD Firefox not on this address", "New Chrome asked"])
+        self.assertEqual(feedback.webgpu_lines([note("Before", cr, None)]), [])
+
     def test_perf_table(self):
         run = lambda fps, o20, o33, g=None: {"frames": 100, "fps": fps, "over": {"20": o20, "33": o33}, "gpuMs": g}  # noqa: E731
         arc, ff, cr = {"gpu": "Intel Arc A770"}, "Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/159.0", \

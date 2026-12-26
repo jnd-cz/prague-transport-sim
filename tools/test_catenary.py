@@ -338,7 +338,7 @@ class Fold(unittest.TestCase):
         n = C.styles(recs, pts)
         self.assertEqual({o["id"]: o["style"] for o in recs},
                          {"centre": "centre", "side": "arm", "L": "span", "R": "span", "both": "span+arm", "far": "arm", "w": "wall"})
-        self.assertEqual(n, {"span": 2, "arm": 2, "centre": 1, "span+arm": 1, "wall": 1, "node": 0})
+        self.assertEqual({k: v for k, v in n.items() if v}, {"span": 2, "arm": 2, "centre": 1, "span+arm": 1, "wall": 1})
 
     def test_one_answers_two_poles_near_each_other_are_one(self):
         poles = [{"id": "c1", "x": 0.0, "y": 0.0}, {"id": "c1", "x": 2.0, "y": 0.0}, {"id": "c2", "x": 2.5, "y": 0.0},
@@ -429,6 +429,27 @@ class Surveyed(unittest.TestCase):
         self.assertEqual(len(air), 6)
         self.assertTrue(all(len(o["ties"]) == 2 for o in recs if o["kind"] == "catenary_node"))
 
+    def test_across_a_street_from_one_pole_the_span_hangs_from_an_air_node(self):
+        # (#1234, the maintainer, 2026-12-24: poles on the left at 60, 80 and 100 m, on the right at 60 and 100 only: the
+        # right end of the span at 80 m is a node tied to the two, a third of the way from the outer track, y -3, to them)
+        def run(*pts, rule=None, posts=None, nodes=True):
+            sup = (rule or C.Rule(line())).supports(survey=sv(*pts), nodes=nodes, posts=posts)
+            return [(round(a[1], 2), a[4]["ties"]) if len(a) == 5 else "rule" for s, side, a in sup if round(s) == 80 and side < 0]
+        left, right = [(s, 11, False, f"l{s}") for s in (60, 80, 100)], [(s, -12, False, f"r{s}") for s in (60, 100)]
+        self.assertEqual(run(*left, *right), [(6.0, [[60, -12], [100, -12]])])
+        self.assertEqual(run(*left, *right, nodes=False), ["rule"])
+        # (the opposite support a rosette: the same; a row end that is one, or poles too far apart: the rule's as before)
+        self.assertEqual(run(*left[::2], (80, 11, True, "w"), *right), [(6.0, [[60, -12], [100, -12]])])
+        self.assertEqual(run(*left, right[0], (100, -12, True, "w")), ["rule"])
+        self.assertEqual(run(*left, (56, -12, False, "a"), (104, -12, False, "b")), ["rule"])
+        # (a lamp post at the mark may carry the span; one in the row beside it does not count)
+        self.assertEqual(run(*left, *right, posts=sv((82, -7, False, "lamp"))), ["rule"])
+        self.assertEqual(len(run(*left, *right, posts=sv((70, -7, False, "lamp")))[0]), 2)
+        # (a track between the two poles: a fork)
+        fork = line()
+        fork["tracks"] = [*fork["tracks"], {"p": [[70, -3], [75, -20]]}]
+        self.assertEqual(run(*left, *right, rule=C.Rule(fork)), ["rule"])
+
     def test_a_second_pole_on_a_side_half_an_interval_on_is_a_station_of_its_own(self):
         # (#1332: two poles on the left 8 m apart; on the straight, 25 m spans, the farther from the tracks stands by; on a
         # curve under 50 m, 12 m spans, each is a station, as the loop at Sidliste Dablice has them)
@@ -500,6 +521,12 @@ class Surveyed(unittest.TestCase):
         sup = r.supports(survey=sv((100, 6, True, "hook")))
         self.assertEqual(sorted((side, len(a)) for s, side, a in sup if round(s) == 100), [(-1, 4), (1, 5)])  # (the rule's across)
 
+    def test_a_pole_known_to_carry_its_arm_hangs_no_span_to_what_stands_across(self):
+        # (#1234: Klapkova's arms had spans to the archive's old wall brackets across the street)
+        pole = (100.0, 5.0, False, {"sid": "pole", "source": "dtm-ti-wms", "alone": True})
+        sup = C.Rule(line()).supports(survey=C.Survey([pole, (100.0, -8.0, True, {"sid": "bracket", "source": "dtmpoints"})]))
+        self.assertEqual([(side, a[4]["sid"]) for s, side, a in sup if round(s) == 100], [(1, "pole")])
+
     def test_a_far_pole_alone_takes_the_rules_anchor_across_or_carries_nothing(self):
         # (#277: a lone anchor over 9 m off the route has no arm on the page; 19 on line 17 were drawn by nothing)
         r = C.Rule(line())
@@ -528,6 +555,53 @@ class Surveyed(unittest.TestCase):
                              survey=sv((a0, 6, False, "pole"), (a1, 6, True, "hook"), (a2, 12, False, "far")))
             self.assertEqual([(round(s), side, a[4]["sid"]) for s, side, a in sup if len(a) == 5], [(a0, 1, "pole")])
             self.assertEqual(sorted({round(s) for s, _, a in sup if len(a) == 4 and a0 < s < a2}), want)
+
+    def test_nothing_of_the_rules_stands_between_a_gate_and_the_next_support_near_it(self):
+        # (#1234: Barrandov's arches 45 m apart had the rule's pair or air nodes half way between them)
+        def gate(x, sid):
+            return [(float(x), y, False, {"sid": f"{sid}{y}", "source": "dtm-ti-wms", "gate": "arch", "across": [float(x), -y]}) for y in (5.0, -5.0)]
+        for nodes in (False, True):
+            r = C.Rule(line(spans=[[0, 200]]))
+            sup = r.supports(survey=C.Survey(gate(50, "a") + gate(95, "b") + gate(180, "c")), nodes=nodes)
+            at = sorted({round(s) for s, _, _ in sup})
+            self.assertFalse([s for s in at if 50 < s < 95])
+            self.assertTrue([s for s in at if 95 < s < 180])   # (85 m: the rule's stand there)
+
+    def test_nothing_stands_where_none_is_known_to(self):
+        # (#1234: two marks north of Hlávkův most stood in the roadway; taken out of the truth, the rule put them back)
+        pts = [(float(x), y, False, {"sid": f"{x},{y}", "source": "dtm-ti-wms"}) for x in (20, 60, 140, 180) for y in (5.0, -5.0)]
+        at = lambda none: sorted({round(s) for s, _, a in C.Rule(line()).supports(survey=C.Survey(pts, none=none)) if len(a) == 4 and 60 < s < 140})
+        free = at(())
+        self.assertGreater(len(free), 1)
+        x, y = next(a[2:4] for s, side, a in C.Rule(line()).supports(survey=C.Survey(pts)) if len(a) == 4 and round(s) == free[0])
+        self.assertEqual(at([(x + 3, y)]), free[1:])
+        self.assertEqual(at([(x + 3, y + 40)]), free)
+
+    def test_a_pair_askew_holds_the_span_where_the_rules_pole_would_stand_at_none(self):
+        # (#1234: DPP's 039 28 and 039 27 stand 15 m askew; the rule's pole square across from each stood in the roadway)
+        sv = lambda none: C.Survey([(100.0, 16.0, False, {"sid": "a", "source": "dtm-ti-wms"}), (115.0, -14.0, False, {"sid": "b", "source": "dtm-ti-wms"})], none=none)
+        got = lambda none: [(round(s), side, a[4]["sid"] if len(a) > 4 else None) for s, side, a in C.Rule(line()).supports(survey=sv(none)) if 90 < s < 125]
+        self.assertEqual([q[2] for q in got(())].count(None), 2)
+        x, y = next(a[2:4] for s, side, a in C.Rule(line()).supports(survey=sv(())) if round(s) == 115 and side == 1)
+        self.assertEqual(got([(x, y)]), [(108, 1, "a"), (108, -1, "b")])
+
+    def test_a_gates_feet_pair_with_each_other_only(self):
+        # (#1234: Barrandov, straight masts 3 and 9 m from an arch: a station took one foot of each)
+        def two(x, sid, **m):
+            return [(float(x), y, False, {"sid": f"{sid}{y}", "source": "dtm-ti-wms", **({"gate": "arch", "across": [float(x), -y]} if m else {})}) for y in (5.0, -5.0)]
+        sup = C.Rule(line()).supports(survey=C.Survey(two(60, "g", gate=1) + two(63, "p") + two(110, "h", gate=1) + two(119, "q")))
+        at = sorted((round(s), side, a[4]["sid"]) for s, side, a in sup if 55 < s < 125 and len(a) == 5)
+        self.assertEqual(at, [(s, side, f"{n}{5.0 * side}") for s, n in ((60, "g"), (63, "p"), (110, "h"), (119, "q")) for side in (-1, 1)])
+
+    def test_between_one_sided_arms_the_rule_goes_on_with_an_arm(self):
+        # (#1234: a pair of poles with a span stood between them)
+        r = C.Rule(line())
+        sup = r.supports(survey=sv((60, 5, False, "a"), (140, 6, False, "b")))
+        self.assertEqual([(round(s), side, round(a[1], 2)) for s, side, a in sup if 60 < s < 140], [(87, 1, 5.33), (113, 1, 5.67)])
+        for others in (((60, 5, False, "a"), (140, -6, False, "b")), ((20, 5, False, "a"), (190, 6, False, "b"))):   # (the other side; too far)
+            sup = r.supports(survey=sv(*others))
+            mid = {s for s, _, _ in sup if 100 <= s <= 120}
+            self.assertTrue(mid and all({side for s, side, _ in sup if s == m} == {1, -1} for m in mid))
 
     def test_a_run_that_comes_by_twice_meets_the_support_on_both_passes(self):
         # (#1174: out along y 0 and back along y -3, 203 m further along the run; a there and back within PASS m is

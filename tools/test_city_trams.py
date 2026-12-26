@@ -113,7 +113,8 @@ RUN = """async (speed) => {
     inKind: F.where(vin, (pin[0].t0 + pin[0].t1) / 2).move.kind, inYard: yardEnd(vin.depotIn, xy(inEnd)), after: F.where(vin, last.t1 + 1),
     outYard: yardEnd(vin.depot, xy(outStart)), before: F.where(vin, first.t0 - 1) };
   // `where` against itself as it was before #1495, with no run kept by its knot: at every bound of every move of the day
-  // and between, with the limits and without them
+  // and between, with the limits and without them (a stretch's run by the tram's cars, as `where` asks it since #733:
+  // with none, the limits held behind a train of NaN m and 3.6 M of 5.8 M answers differed, the batch of 25 December)
   const { DWELL, VMAX, ACC, along } = await import('/src/cityRuns.js'), driveTime = (d) => (d > 0 ? d / VMAX + VMAX / ACC : 0);
   const old = (F, v, t) => {
     const p = F.plan(v);
@@ -131,7 +132,7 @@ RUN = """async (speed) => {
       return { move: m, R, s, standing: true };
     }
     if (m.kind !== 'trip') {
-      const run = m.kind === 'out' || m.kind === 'in' ? F._run(R, 0, R.length) : null;
+      const run = m.kind === 'out' || m.kind === 'in' ? F._run(R, 0, R.length, v.cars) : null;
       return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, m.t1 - m.t0, t - m.t0), standing: t >= m.t1 };
     }
     const K = m.knots;
@@ -139,7 +140,7 @@ RUN = """async (speed) => {
     for (let i = 0; i < K.length - 1; i++) {
       const [s0, t0] = K[i], [s1, t1] = K[i + 1];
       if (t > t1) continue;
-      const run = F._run(R, s0, s1);
+      const run = F._run(R, s0, s1, v.cars);
       if (run) return t - t0 >= run.total ? { move: m, R, s: s1, standing: true, until: t1 } : { move: m, R, s: s0 + run.pos(t - t0), standing: false };
       const arrive = t1 - Math.min(DWELL, Math.max(0, t1 - t0 - driveTime(s1 - s0)));
       return { move: m, R, s: s0 + along(s1 - s0, arrive - t0, t - t0), standing: t >= arrive };

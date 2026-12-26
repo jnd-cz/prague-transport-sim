@@ -59,7 +59,8 @@ FLIGHTS = (("leafoff", "April 2026"), ("summer", "August 2026"))
 ROW = 80.0       # m a row of a sheet shows
 WIDE = 6.0       # m either side of the axis: the other track of a double track whole
 SCALE = 20       # px a metre
-OLDER = (("older2025", "March 2025"), ("older2024", "2024, leaf-off"))
+OLDER = (("older2025", "March 2025"), ("leafoff2024", "7-8 April 2024"))
+OLDER_FLOWN = "7-8 April 2024 and March 2025, leaf-off"
 CLOSE = 40.0, 3.0, 40    # m a row, m either side, px a metre: the sheets of the older flights, near enough to see a sett's rows
 KNOWN = 20       # of the maintainer's answers of setts and of asphalt each, 18 m of them, among the older flights' stretches unmarked
 ROWS = 3         # rows a sheet, each on both flights
@@ -419,7 +420,7 @@ def verdicts(ps, mine, root=ROOT):
             c, why = c3 if how else c, why2
         if how is None and why in ("differ", "unseen", "third") and was is not None and was["outcome"] != "unread":
             how, why2 = settle(p, c4, mine(p, c4), was)       # (two of the four alike, and the older flights not against them)
-            c, why = c4 if how else c, why if why == "third" else why2
+            c, why = {**c4, "older": True} if how else c, why if why == "third" else why2
         if how == "read" and not confirmed(p, c, was):
             how, why = None, "older"
         if how is None and alone(p, one):     # (the ruling asks for no second reading)
@@ -429,15 +430,16 @@ def verdicts(ps, mine, root=ROOT):
             for _, *q in R.samples(p["tracks"][c["track"]], 5.0) if r else ():
                 g = r.seen.near(*q)
                 if g:
-                    rows[key, g[0]] = body[key][g[0]]
+                    rows[key, g[0]] = {**body[key][g[0]], "by": key}
         out.append((how, why, c, list(rows.values())))
     return out
 
 
 def look(c, rows):
     """A settled piece's evidence in words: what two readers saw alike, and what each flight showed."""
-    show = lambda k: "; ".join(dict.fromkeys(r[k] for r in rows if r.get(k)))  # noqa: E731
-    return f"{SP.said(c['runs'])}; April: {show('april')}; August: {show('august')}"
+    show = lambda k, old=False: "; ".join(dict.fromkeys(r[k] for r in rows if r.get(k) and (r.get("by") == "older") is old))  # noqa: E731
+    was = f"; March 2025: {show('april', True)}; April 2024: {show('august', True)}" if show("april", True) else ""
+    return f"{SP.said(c['runs'])}; April 2026: {show('april')}; August 2026: {show('august')}{was}"     # (an older row's names: `OLDER`)
 
 
 def facts(p, c, card, day):
@@ -453,7 +455,9 @@ def facts(p, c, card, day):
             ends = SP.ends_on({**p, "tracks": [p["tracks"][c["track"]]]}, 0, a, b, ll)
         out.append({"id": f"{card}-p{len(out)}", "card": card, "style": st, "between": [ends[0][0], ends[0][-1]], "ends": ends, "asRead": True,
                     "drawn": p["style"], "by": SP.laid_by(p), "read": sure,
-                    "source": f"{SP.PHOTO} IPR's orthophoto of {FLOWN} by two readers apart (tools/style_second.py), {day} (#1545)"})
+                    "source": f"{SP.PHOTO} IPR's orthophoto of {FLOWN} by two readers apart"
+                              + (f", borne out on those of {OLDER_FLOWN} by another" if st == "embedded" or c.get("older") else "")
+                              + f" (tools/style_second.py), {day} (#1545)"})
     return out
 
 

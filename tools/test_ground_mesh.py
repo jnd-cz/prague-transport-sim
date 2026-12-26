@@ -793,6 +793,15 @@ class Walls(unittest.TestCase):
         self.assertEqual(np.round(zf, 3).tolist(), [184.68, 189.97, 189.97])
         self.assertEqual(steps["ties"]["pool corners yielded"]["over 20 cm"], 1)
 
+    def test_survey_water_keeps_its_level_under_a_bank_of_a_higher_rank(self):
+        # (#733: the Botic's water under Pod Jezerkou's bridge, 202.55 m, shares a corner with the sidewalk at the bridge's
+        # end, 205.96 m: outside OSM's water it took the sidewalk's height)
+        prio, kind = gm.survey_ranks(np.array(["water", "sidewalk", "paved"]), np.array([False, False, True]))
+        self.assertEqual(kind.tolist(), ["pool", "raised", "survey"])
+        self.assertGreater(prio[0], prio[1])
+        zf, _, _ = gm.weld(np.zeros(2), np.zeros(2), np.array([202.55, 205.96]), prio[:2], kind[:2])
+        self.assertEqual(np.round(zf, 2).tolist(), [202.55, 205.96])
+
     def test_equal_rank_survey_heights_apart_are_a_step(self):
         # (#664: line 37's parking areas #3121 and #3130 share (6459.6, 827.4) at 203.19 and 202.06 m: each keeps its own,
         # and the corners under them take the nearer, a terrain one 0.44 m off welded, one 0.6 m off kept (STEP's wall);
@@ -1441,6 +1450,35 @@ class UnderADeck(unittest.TestCase):
         self.assertEqual(gm.under_decks(D, shapely.box(-10, -10, 80, 20), px, py).tolist(), [True, False])
         D["areas"][-1]["r"] = [[29, 2, 1.0], [34, 2, 1.0], [34, 8, 1.0], [29, 8, 1.0]]
         self.assertTrue(gm.under_decks(D, shapely.box(-10, -10, 80, 20), np.array([29.0]), np.array([5.0])).all())
+
+    def test_a_street_that_comes_to_a_deck_at_its_height_stays_up(self):
+        # (#733: Pod Jezerkou's bridge over a brook, the deck north of y = 0 at 206 m; the raster falls into the brook
+        # within 1 m of it, the street south of it at 206. A corner of the street's triangle stays, one of the bank's
+        # triangle under the deck does not)
+        deck = shapely.box(-20, 0, 20, 12)
+        brook = lambda x, y: np.where(np.asarray(y) > -1.0, 202.5, 205.9)  # noqa: E731
+        x, y = np.array([0.0, 5.0, 0.0]), np.array([0.0, -0.5, 0.0])
+        got = gm.lands(deck, x, y, np.array([1.0, 5.0, 1.0]), np.array([-4.0, -6.0, 3.0]), np.full(3, 206.0), brook)
+        self.assertEqual(got.tolist(), [True, True, False])
+        # (a street passing under the deck, its surface at the deck's level by its edge, Slánská's: the raster out there
+        # is the low street's; and no deck, no end)
+        low = gm.lands(deck, x, y, np.array([1.0, 5.0, 1.0]), np.array([-4.0, -6.0, -3.0]), np.full(3, 206.0),
+                       lambda x, y: np.full(len(x), 202.0))
+        self.assertFalse(low.any())
+        self.assertFalse(gm.lands(None, x, y, x, y, np.full(3, 206.0), brook).any())
+
+    def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
+        # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)
+        D = {"areas": [{"c": "paved", "l": 1, "r": [[-20, 0, 186.8], [20, 0, 186.8], [20, 12, 186.8], [-20, 12, 186.8]]}]}
+        deck = gm.deck_area(D, shapely.box(-30, -30, 30, 30))
+        raster = lambda x, y: np.where(np.asarray(y) > -1.0, 184.7, 186.7)  # noqa: E731
+        x, y = np.array([0.0, 0.0, 5.0]), np.array([0.0, 0.0, -9.0])
+        tx, ty = np.array([1.0, 1.0, 6.0]), np.array([-2.0, 3.0, -10.0])
+        z, up = gm.yard_at_deck(D, deck, x, y, tx, ty, np.array([184.7, 184.7, 186.7]), raster)
+        self.assertEqual((z.tolist(), up.tolist()), ([186.7, 184.7, 186.7], [True, False, False]))
+        # (a yard under the deck's level stays on the raster, a step down from the deck)
+        z, up = gm.yard_at_deck(D, deck, x, y, tx, ty, np.full(3, 183.0), lambda x, y: np.full(len(x), 185.6))
+        self.assertFalse(up.any())
 
     def test_the_trams_area_under_a_cover_lies_at_the_rails(self):
         # (#788: in a tunnel of the route, off the rock: a corner of the tram's area 4 m over the rails beside it at
