@@ -24,7 +24,7 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 ### Vaše směna
 
 - Poprvé hra přivítá třemi volbami: **První jízda** (krátká lekce na lince 17 z Podolské vodárny přes Výtoň na
-  Palackého náměstí: jedna výzva po druhé, dveře, rozjezd, výběh, brzdění, zastávka, první návěstidlo a výhybka;
+  Palackého náměstí: jedna výzva po druhé, dveře, rozjezd, výběh, brzdění, zastávka, první návěstidlo, výhybka, nižší rychlost a auto v cestě;
   bez jízdního řádu a bez bodů, s jednoduchým ovládáním, lekci lze přeskočit), **Projížďka** (linka 22 z Národního divadla na Pohořelec: tramvaj jede sama, díváte se zvenku,
   pruh nad pultem nabízí změnu pohledu a převzetí řízení; body se počítají až od převzetí) a **Jet směnu** (menu).
   Obě jízdy pak zůstávají v menu na kartě Jízda; po Obnovit výchozí (Data) hra přivítá znovu.
@@ -289,7 +289,7 @@ zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. Při náv
 otevřená karta) se menu otevře nad místem, kde jste skončili, a nahoře v něm **Pokračovat** rozjede poslední jízdu tam,
 kde zůstala: pořadí i s časem, body a zastávkami, volnou jízdu i s cílem; pozastavenou, dokud nepokračujete. Hra si ji
 ukládá v tomto zařízení při odjezdu z každé zastávky, každých 10 s jízdy a při odchodu ze stránky. Zahájit směnu přes
-uložené pořadí s body se nejdřív zeptá. **Jet pořadí z jízdního řádu** ukáže všechny
+uložené pořadí s body se nejdřív zeptá; První jízda a Projížďka ho nechají uložené a neptají se. **Jet pořadí z jízdního řádu** ukáže všechny
 tramvajové spoje dne (dnešního, pokrývá-li ho jízdní řád) s jejich pořadím, podle času (výchozí), podle linky a
 pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu
 nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;

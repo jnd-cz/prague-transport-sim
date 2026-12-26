@@ -24,8 +24,8 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 ### Your shift
 
 - The first time, the game greets you with three choices: **First drive** (a short lesson on line 17 from Podolská
-  vodárna by Výtoň to Palackého náměstí: one prompt at a time, the doors, setting off, coasting, braking, a stop, the
-  first signal and switch; no timetable and no points, on the simple controls, and the lesson can be skipped), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
+  vodárna by Výtoň to Palackého náměstí: one prompt at a time, the doors, setting off, coasting, braking, a stop, the first
+  signal, switch, lower speed limit and car in the way; no timetable and no points, on the simple controls, and the lesson can be skipped), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
   drives itself, you watch from outside, and a strip over the desk offers to change the view and to take over; points
   count from the takeover) and **Drive a shift** (the menu). Both rides then stay in the menu, on the Drive tab; after a Reset (Data) the game greets you again.
 - The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
@@ -301,7 +301,7 @@ and the language at its top whatever the tab. Coming back to the game (the page 
 opens the menu over the place you left, and **Continue** at its top begins the last ride again where it was: a run with
 its clock, points and stops, a free ride with its end stop; paused until you go on. The game keeps it on this device as
 the tram leaves each stop, every 10 s of driving and as the page is left. Start over a kept run with points asks
-first. **Drive a run of the timetable** lists every tram trip of the day
+first; First drive and Take a ride leave it kept and ask nothing. **Drive a run of the timetable** lists every tram trip of the day
 (today where a timetable covers it) with its run, by time (the default), by line and run or by stop (every line
 through it), irregular ones too (short turns, pull-outs, pull-ins). In the menu over the city the trip leaving next by
 your device's clock is picked until you pick another, or the free ride; **Start stop** under the list begins it at a
