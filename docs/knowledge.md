@@ -656,6 +656,23 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   90 m while the return track 3 m beside it, the archive and the lidar under both agreed within 0.2 m. Where DI is the
   source, the archive sided with the lidar at every such stretch of the network; on a bridge it does not (the bare-earth
   lidar and the archive both lie under the deck, DI 6-14 m over them: the `structure_hint` flag). `archive_over_di`.
+- **A lone height a whole metre off is a wrong digit in the record** (#1510, 2026-12-24, snapshot 2026-12-18a). At Nádražní
+  (50.05587 N 14.40901 E) one vertex of the archive's as-built record of 2020 reads 194.95 m on both tracks, its
+  neighbours 10 m either side 194.07 and 193.79 m. DI's records (entered 2026-03-08) end at that vertex and run
+  straight between their ends' heights, so one wrong point became a hump 1.0 m high and 72 m long, the rail level for
+  60 m and then falling at 44 ‰ where the lidar (2023), the survey (2021) and the surface model (2026) have a steady
+  14 ‰. Of the 160,098 supplied vertices with a height, 28 points stand 0.5 m and more off the line through their
+  neighbours with both the lidar and the surface model against them: 18 within 6 cm of a whole number of metres
+  (1, 2, 4 and 100 m), 25 in the archive, 3 in DI alone. DI repeats four of the archive's 25; at nine others it has a
+  height of its own, within 6 cm of the neighbours' line at eight (the ninth is a street record over the tunnel DI
+  measured, at Kobylisy). `tools/height_vertices.py` leaves them out before the heights are staged; F8 marks them with
+  a red ball. Why no ramp, bridge or portal goes with them: their grades join in vertical curves of 500 m and more, on
+  a deck or in a tunnel the lidar and the surface model do not both contradict the rail, and the vertices beside a
+  rejected one must lie on the ground. Two wrong vertices side by side are not found, nor one in a record newer than
+  the lidar's flight where the ground was rebuilt: at the depot Hostivař (7615, -2823) two vertices of a record of 2024
+  lie 0.75 m under their neighbours, the surface model with the neighbours, the lidar 0.5 m under those. Left out, they
+  would have raised the depot's fan 0.23 m: `held_settled` takes the rail's offset over the lidar from the heights
+  within 100 m, and that record's is the rebuilt ground's.
 - **The lidar settles most held heights** (#202, 2026-11-08): where the archive and the survey disagree by over 0.3 m and
   DI has a height too, the source the 1 m lidar lies within 10 cm of matched DI at 148 of 155 bins (the archive 137 of
   141, the survey 11 of 14). On ordinary track the rail lies a median +1 cm over the lidar (p10 -7, p90 +18 cm). The
@@ -846,6 +863,30 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   ramp stays where the raster has the street round it high as well: under the railway bridge at Nádraží Libeň, line 37
   (5959, 688), its rim at 204.0 m and the survey's street at 202.9-203.5 m. `tools/bench/deck_ramps.py` counts what
   is left: on the published ground of 2026-12-02 48 places the rule cuts stood 1 m or more over the survey, up to 9 m.
+- **IPR's raster falls away before a deck's end** (#733), the other way round: it has no bridges, and it joins what a
+  deck spans to the street beyond its end with a slope that begins up to 9 m out on the street. At Pod Jezerkou,
+  (1608, -3558), the street stands at 205.9 m up to the deck over Botič, an upright abutment and wing walls under its
+  end, and the raster falls from there to 202.5 m in the last 3-4 m. The survey has both heights at every corner of
+  the deck's end: the street's edge (`Hranice dopravní stavby`, `Hranice stavby`, 205.7-206.1 m) and the bank's
+  (`Hranice přírodního a polopřírodního`, 202.5 m). Three steps took the lower one, each from the raster: the corner's
+  height nearest the raster (`tools/dtm.py` `ring`), the street surface where the raster stood 0.3 m or more off the
+  survey (`tools/survey_street.py`), and any street corner within 1.5 m of a deck and 2 m over the raster
+  (`tools/ground_mesh.py` `off_the_deck`, right under a deck, #761, #824). IPR's surface model, which has the bridges,
+  has the street at the deck's height along 7,994 m of the decks' edges, at 405 ends; the ground drawn on the data of
+  2026-12-14 stood more than 1 m under it along 2,260 m, at 244 ends, and more than 2 m along 1,679 m. Now a corner
+  whose own ground comes up to the deck stands at it, by the survey's heights (`dtm.landing`) and once more by the
+  decks as built (`dtm.meet_decks`: at the ramps onto the viaduct by Florenc the survey's line along the joint has the
+  heights of the street under it alone), `tools/ipr_pits.py` fills the fall in the raster (`falls`), and a street that
+  comes to the deck at its height keeps it (`ground_mesh.lands`, `ground_mesh.yard_at_deck`): the ground is solid up
+  to the deck, its face upright under the deck's end, rather than a deck of ours laid over the slope, and cars,
+  walkers and the drawing read the one ground. The bridge models' tops go under it with it: they stay out where the
+  ground lies more than 1.5 m under them (`tools/tile_bridges.py`), the jagged pieces at the decks' corners. A fall
+  the surface model has too stays, the sunken car ramps by Hlavní nádraží among them.
+- **A stream's piece under a deck has the deck's height in the survey** (#733): the survey cuts the water at the deck's
+  edges, and the piece between them shares its corners with the deck alone. It was drawn across the street and the
+  tracks, by Na Groši over the Hostivař brook 2.4 m up. `dtm.streams_under` gives such a piece the level of the open
+  stream it joins. The planters in the deck by Divadlo pod Palmovkou are drawn twice, green at the deck's level and
+  water under it: that water is Rokytka's.
 - **The survey has a bridge's abutment as a footing** (layer 010000018303 `Patka, deska, monolit, pilíř`, no area of
   the world: a gantry's base in a road too, #548): at Slánská its outline runs along the sidewalk's back edge at the
   street's 339.4-340.8 m and along the deck's end at 346.7-346.9 m, 2.3 m apart, railings on its top at 348.1 m; no
@@ -2441,6 +2482,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     squares that may have taught the readers), and two blind readings agree within 0.3 m on nine in ten of the borders
     both have. One in seven of the second reading's borders was not in the first, and of 11 answered changes of surface
     4 were read, 4 were read as no change and 3 were hidden: no border read does not mean none is there.
+  - **The build lays what is read only where nothing but the default panels lies** (the maintainer, 2026-12-24;
+    `tools/style_reading.py` `settled`, `photo` in `data/city.styles.json`): ballast, grass and setts read for sure, on
+    whole pieces of 10 m and more, and on a track beside the one read only where it was looked at itself. 51 pieces,
+    4.1 km of track (ballast 3.0, setts 1.0, grass 0.06). Read again blind on every one of their tracks (2026-12-24),
+    the readable metres agreed on 99 %. The one place that did not, 39 m at Belárie (50.0127 N 14.4018 E), was a
+    building site on the day of the flight: **a photo shows a day**, and fresh gravel or bare sleepers in a slab are works.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure

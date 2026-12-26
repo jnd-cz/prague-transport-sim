@@ -4,8 +4,9 @@
 timetable). A free ride on a street whose car lanes run on the rails, at 08:00 at Medium, stepped a minute: cars drive the city's lanes and
 walkers walk the tiles' footways round our tram, the lanes' lights are the city's controllers' (those with no tram
 group made round the player too, src/cityJunctions.js `traffic`), and nothing throws. Then a car stands on the track of
-a timetable tram ahead of it, going its way (held there by the test): the tram stands behind it, its hold `car`
-(src/cityTrams.js _drive, Traffic.inWay), and the traffic's cars see that tram's body (Traffic.others)."""
+a timetable tram ahead of it, going its way (held there by the test): the tram stands behind it, or behind one of the
+traffic's queued on its track before it, its hold `car` (src/cityTrams.js _drive, Traffic.inWay), and the traffic's cars
+see that tram's body (Traffic.others)."""
 import faulthandler
 import json
 import os
@@ -283,9 +284,16 @@ RUN = """async () => {
     A.step(1 / 30);
     whys.add(n.why);
     if (T._obstacles?.some((o) => o.what === 'tram' && o.tram?.run === run)) seen++;
-    const gap = pick.at - c.half - n.place.s;
-    // (behind the car placed: one of the traffic's on its track before it holds it on the way, as it should)
-    if (n.v < 0.05 && n.why === 'car' && n.by === c) { stoodBehind = { gap, by: true }; break; }
+    // (behind the car placed: one of the traffic's on its track before it holds it on the way, as it should; or behind one
+    // of the traffic's queued on the track between them, the gap to that one: the car placed holds its lane, and a tram
+    // that comes slowly finds the cars behind it there first, tram 23/2 16.4 m short of the car placed, held at a switch
+    // and a crossing on its way, the batch of 25 December, #733)
+    const b = n.v < 0.05 && n.why === 'car' ? n.by : null;
+    if (b === c) { stoodBehind = { gap: pick.at - c.half - n.place.s, by: true }; break; }
+    if (b?.path) {
+      const p = b.path.at(b.s), m = X.viewOf(n.R).nearestOnHeading(p.x, p.y, p.hx, p.hy, 0.7);
+      if (m && m.d < 1.6 && m.s > n.place.s && m.s < pick.at) { stoodBehind = { gap: m.s - b.half - n.place.s, by: 'queued' }; break; }
+    }
   }
   T.update = update;
   c.active = false;

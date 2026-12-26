@@ -17,7 +17,9 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
 - **The survey's grass track:** a `green` area under the track axis (the survey's ground-level area at the route,
   data/lineN.dtm.json) for MIN_GRASS metres and more, read every SAMPLE m, runs less than JOIN m apart one section.
   The facts (the maintainer's marks, the list) win where they overlap (line 22 Koh-i-noor - Slavia, whose bank fell 0.5 m
-  across the rails).
+  across the rails). Not on a bridge (more than BRIDGE_HEAD m inside its ends) nor in a tunnel: the ground-level area
+  there is the ground under the deck or over the tunnel, not the track's bed (the Hlubočepy viaduct's sleepers were
+  grass by the valley's green under it; 596 m of the city's 1,346 m of the survey's grass lay so, 2026-12-22).
 
 - **The answered review** (data/truth.json `grassReview`, tools/grass_review.py): OSM's grass the maintainer confirmed,
   between the card's two points, on every line passing them (#715 step 3); as strong as the maintainer's marks.
@@ -58,11 +60,17 @@ grass track, read by the page (src/heights.js) and the height import (tools/trac
   where it names one. Track the scheme does not name (depots, yards) has no section, as before. The other drawn
   tracks take its grass, setts and asphalt (`schemed`: the lidar's ballast, laid after the heights, still wins there).
 
+- **The orthophoto's readings** (#1114, the maintainer, 2026-12-24; tools/style_reading.py `settled`): ballast, grass and
+  setts read for sure, on whole pieces of track where none of the above has a section, so where the default panels lay.
+  They are laid once for the whole city (tools/edge_styles.py), after everything else, and a line takes them from
+  data/city.styles.json along its route (`with_photo`, `source: "photo"`). No hole is cut into them: they
+  end where the photo shows the surface change. They win over nothing: a fact or an answer given later takes their place.
+
 - **The exact pieces** (#1114; truth.json `trackPieces`, the answers to tools/style_pieces.py's cards): the style
   between two points, on each of the tracks it names (`ends`: that track's points, two or more), laid as marked over everything above (`exact`): a piece's ends are the style's real borders.
 
 `styles` is a list of {s0, s1, style, source, mark | stretch | card | hole}, by s0: `source` 'user', 'review', 'list',
-'survey', 'lidar', 'scheme', 'junction', 'hole' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
+'survey', 'lidar', 'scheme', 'junction', 'hole', 'photo' or 'piece'; `mark` is the index of the maintainer's mark in truth.json `trackStyles`, `stretch` the index in
 `grassTrack.stretches`, `card` the review card's id. How high the rails stand over each style is a fact in truth.json (`railAboveDeck`), which the
 page reads with the sections. Where ground-level areas overlap at a point, the higher rank counts. The page picked the
 one whose surface lay nearest the lidar ground, then the rank (src/terrain.js DtmSurface._hitTri): on all five lines
@@ -690,7 +698,7 @@ def answer_places(data, a, path):
     between them this line's route shares (`mark_places`), so an answer holds on every line and every track's edge that
     passes a part of its place; on a line without a route over the city's graph, between the points' places on its
     path where both lie within 15 m of it."""
-    places = mark_places(data, a)
+    places = mark_places(data, a, turn=False)
     if places is not None:
         return places
     pts = [Point(*map(float, Frame().xy(*e))) for e in a["between"]]
@@ -752,6 +760,24 @@ def sections(data, truth, survey, opens=(), track="ours", scheme=None):
     fill = [{"s0": a, "s1": b, "style": st, "source": "scheme"} for s0, s1, st in runs if st in SCHEME_PAVED
             for a, b in minus(s0, s1, secs) if b - a >= 1]
     return exact(sorted(secs + fill, key=lambda x: x["s0"]), data, truth)
+
+
+def with_photo(secs, data, root=ROOT):
+    """A line's sections with what the orthophoto's readings laid along its route in the city's styles
+    (data/city.styles.json, tools/edge_styles.py `lay_photo`, #1114), where the line has none. A line on no graph, or on
+    another than the city's styles, has none of them."""
+    route, p = data.get("route") or {}, Path(root) / "data" / "city.styles.json"
+    if not route.get("path") or not there(p, root):
+        return secs
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    if doc.get("graph") != route.get("graph"):
+        return secs
+    import edge_lists
+    out = list(secs)
+    for style in sorted({x[2] for v in doc["styles"] for x in v if x[3] == "photo"}):
+        runs = edge_lists.intervals(route["path"], [[x for x in v if x[3] == "photo" and x[2] == style] for v in doc["styles"]])
+        out += [{"s0": a, "s1": b, "style": style, "source": "photo"} for s0, s1 in runs for a, b in minus(s0, s1, secs) if b - a >= 1]
+    return sorted(out, key=lambda x: x["s0"])
 
 
 def exact(secs, data, truth):
@@ -848,14 +874,15 @@ def city_tracks(build, root=ROOT):
     return _CITY[build]
 
 
-def mark_places(data, t, track="ours"):
+def mark_places(data, t, track="ours", turn=True):
     """The route positions [(s0, s1)] of a fact between two points on the track (`between`: lat, lon each), on this
     line's track `track`: the part of the way between the points over the city's graph that the line's route shares
     (tools/track_marks.py; docs/decisions/2026-12-01-world-and-service.md, decisions 1-3). The fact holds on both
     tracks of a double track, the other direction's at the same route positions; with `track` it is the one track its
     points lie on: this line's own where its route runs it, the other direction's (at the points' places along the
     route) where its opposite route does. None where the fact has no two points or the line no route over the city's
-    graph: the caller's older rule then."""
+    graph: the caller's older rule then. `turn` False: no track's way turns round past an end (tools/track_marks.py;
+    a maintainer's mark or answered card, whose points are its ends)."""
     ends, route = t.get("between"), data.get("route") or {}
     if not ends or any(isinstance(e, str) for e in ends) or not route.get("path"):
         return None
@@ -866,9 +893,10 @@ def mark_places(data, t, track="ours"):
     T, P = city
     pts = [tuple(map(float, Frame().xy(*e))) for e in ends]
     one = "track" in t
-    key = (route.get("graph"), json.dumps(ends), one)   # (once a fact: every edge of the city asks, tools/edge_styles.py)
+    key = (route.get("graph"), json.dumps(ends), one, turn)   # (once a fact: every edge of the city asks, tools/edge_styles.py)
     if key not in _STRETCH:
-        _STRETCH[key] = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH)
+        _STRETCH[key] = track_marks.stretch(T, P, pts[0], pts[1], reach=track_marks.ONE if one else track_marks.REACH,
+                                            turn=turn)
     mark = _STRETCH[key]
     ours = [tuple(x) for x in track_marks.on_route(route["path"], mark)]
     if not one or track == "ours":
@@ -887,7 +915,7 @@ def spans(data, truth, survey, opens=(), track="ours", scheme=None):
     for mark, t in enumerate(truth.get("trackStyles", [])):
         # (a mark holds wherever its place is, on whichever line passes it; one for a track names it by the asking line's
         # direction, so it keeps to that line: #715 step 3)
-        places = mark_places(data, t, track)
+        places = mark_places(data, t, track, turn=False)
         if places is not None:   # (two points on the track: the part of the way between them this line's route shares)
             user += [{"s0": s0, "s1": s1, "style": t["style"], "source": "user", "mark": mark,
                       **({"track": t["track"]} if "track" in t else {})} for s0, s1 in places]
@@ -934,10 +962,13 @@ def spans(data, truth, survey, opens=(), track="ours", scheme=None):
     facts, found = user + listed, []
     if survey is not None:
         rt = Route(data["path"], data.get("pathExt"))
+        bridged = on_bridge(data)   # (the ground under a deck and over a tunnel is not the track's: no grass of it there)
+        tunnels = [(float(a), float(b)) for a, b in data.get("tunnels") or []]
         start, s = None, 0
         while s <= rt.length + SAMPLE:
             x, y = rt.at(s)[:2]
-            green = s <= rt.length and survey.class_at(x, y) == "green"
+            green = (s <= rt.length and not bridged(s) and not any(a <= s <= b for a, b in tunnels)
+                     and survey.class_at(x, y) == "green")
             if green and start is None:
                 start = s
             if not green and start is not None:
@@ -1064,9 +1095,9 @@ def main():
     import open_track
     opens = open_track.found(data)
     scheme = Scheme.load(ROOT)
-    data["styles"] = sections(data, truth, survey, opens, scheme=scheme)
+    data["styles"] = with_photo(sections(data, truth, survey, opens, scheme=scheme), data)
     # (the other direction's track beside the route, by route s, where it differs from ours: #584)
-    back = sections(data, truth, survey, opens, "back", scheme) if len(data.get("pathBack") or []) > 1 else data["styles"]
+    back = with_photo(sections(data, truth, survey, opens, "back", scheme), data) if len(data.get("pathBack") or []) > 1 else data["styles"]
     if back != data["styles"]:
         data["stylesBack"] = back
     else:

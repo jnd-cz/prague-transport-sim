@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from shapely.geometry import LineString, Point, box
@@ -19,6 +20,7 @@ from shapely.geometry import LineString, Point, box
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from dtmp_tracks import Segments, ROOT, di_data, archive_data, surface_evidence
 import dtmp_tracks as research
+import height_vertices
 from track_heights import HeightGuard
 import import_track_heights as stage
 from track_decks import Decks, load_decks
@@ -216,7 +218,8 @@ class Guard(unittest.TestCase):
         self.assertEqual(stage.conflict_records(rows), {'1'})
 
     def test_staging_keeps_di_xy_raw_z_provenance_and_does_not_add_archive_only_geometry(self):
-        di, archived = path('di-1', 0), [path(1, 200), path(99, 250, 20)]
+        hump = {**path(98, 200), 'coords': [(x, 30, 201 if x == 60 else 200) for x in (0, 20, 40, 60, 80, 100, 120)]}
+        di, archived = path('di-1', 0), [path(1, 200), path(99, 250, 20), hump]
         di['sources'] = [{'file': 'DI.zip', 'sha256': 'hash', 'state': '2026-09-30'}]
         original = deepcopy(di)
         with tempfile.TemporaryDirectory() as tmp:
@@ -234,12 +237,14 @@ class Guard(unittest.TestCase):
                     load_decks=lambda root: Decks([]),
                     load_context=lambda decks: __import__('track_context').TrackContext(),
                     surface_evidence=lambda rows: None,
+                    height_vertices=ground_at(200),
                     Terrain=lambda: lambda xs, ys: [None]*len(xs),
                     bridge_structures=lambda structures, ids, *rest: (structures, ids, [], None),
                 ),
                 redirect_stdout(io.StringIO()),
             ):
                 result = stage.stage({})
+        self.assertEqual([(w['id'], w['z']) for w in result['rejected_vertices']], [(98, 201)])  # (#1510)
         self.assertEqual(di, original)
         self.assertEqual(len(result['geometry']), 1)
         self.assertEqual(result['geometry'][0]['xy'], [(0, 0), (10, 0)])
@@ -278,6 +283,7 @@ class Guard(unittest.TestCase):
                     load_decks=lambda root: Decks([]),
                     load_context=lambda decks: __import__('track_context').TrackContext(),
                     surface_evidence=lambda rows: None,
+                    height_vertices=ground_at(200),
                     Terrain=lambda: lambda xs, ys: [None]*len(xs),
                     bridge_structures=lambda structures, ids, *rest: (structures, ids, [], None),
                 ),
@@ -285,6 +291,12 @@ class Guard(unittest.TestCase):
             ):
                 result = stage.stage({})
         self.assertTrue(all(r['selected_by_source_m']['archive'] == 0 for r in result['lines']))
+
+
+def ground_at(z):
+    """The rule of tools/height_vertices.py over a level ground in place of the pinned rasters (raw/ is not in CI)."""
+    flat = lambda xs, ys: [z]*len(xs)  # noqa: E731
+    return SimpleNamespace(settled=height_vertices.settled, told=height_vertices.told, grounds=lambda: (flat, flat))
 
 
 def deck_record(identity='deck-1', z=200):
