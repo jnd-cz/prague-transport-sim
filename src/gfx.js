@@ -26,6 +26,8 @@
 //            as before 2026-12-20. Without it cars keep a list of the obstacles near them for 1/15 s and walkers
 //            their clear pavement for 1/10 s, which decides the same (#1429: 1,170 paired samples equal) and
 //            costs a tenth less of the traffic's time. `trafficscan`, the switch that asked for it, still reads
+//   signs    city only: the driver's signs as plates of one atlas, two draw calls for all of them, with the section
+//            insulators', the radio receivers' and the photographed ones (src/signPlates.js, #1521)
 //   tramtypes  city only: the timetable's low-floor trams as the 15T, KT8D5R.N2P, 14T and 52T (src/cityTramTypes.js, #1520)
 //   supports  city only: the overhead line's masts, arms and rosettes as Prague has them (src/supportModels.js, #1234)
 //   stops     city only: the stops' furniture as Prague has it, posts, shelters, railings and the rest (src/stopModels.js, #889)
@@ -39,7 +41,7 @@
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas', 'night'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas', 'night'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -72,6 +74,7 @@ export const GFX = {
   xmas: list.includes('xmas'),
   night: list.includes('night'),
   tramDetail: list.includes('tramdetail'),
+  signs: list.includes('signs'),
   farTrams: !list.includes('nofartrams'),
   nearTrams: !list.includes('nonearinst'),
   tramTypes: list.includes('tramtypes'),
