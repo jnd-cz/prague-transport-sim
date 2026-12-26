@@ -14,7 +14,8 @@
 // route request holds it (src/trackGraph.js Switch.lock) from the receiver on, and the tram over it (`over`) to its frog.
 
 import * as THREE from 'three';
-import { makeSwitchIndicator, makeSpeedSwitchSignal } from './models.js';
+import { makeSwitchIndicator, makeSpeedSwitchSignal, disposeModel, onePiece } from './models.js';
+import { settle, still } from './settle.js';
 import { MOVE } from './switchRadio.js';
 import { lampNames } from './freeRide.js';
 
@@ -26,7 +27,7 @@ const FACE_FROM = 15;           // m before the switch the point a lamp beside t
 const BLINK = 2.5;              // phases a second of a locked lamp's blink (src/game.js)
 
 // a lamp taken away: its own geometry and materials freed (the faces' textures are shared, src/models.js keptTexture)
-const drop = (mesh) => mesh.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+const drop = disposeModel;
 const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
 
 export class CityLamps {
@@ -35,7 +36,7 @@ export class CityLamps {
   constructor(records, graph, { z } = {}) {
     this.graph = graph;
     this.z = z;
-    this.group = new THREE.Group();
+    this.group = still(new THREE.Group());
     this.drawn = new Map(); // record id -> { rec, sw, mesh, names, leg, moving, shown }
     this.recs = [];
     for (const rec of records || []) {
@@ -65,7 +66,7 @@ export class CityLamps {
       if (have && d > AWAY) { this.group.remove(have.mesh); drop(have.mesh); this.drawn.delete(id); }
       if (have || d > NEAR) continue;
       const made = this._make(r);
-      if (made) { this.group.add(made.mesh); this.drawn.set(id, made); }
+      if (made) { onePiece(made.mesh); this.group.add(settle(made.mesh)); this.drawn.set(id, made); }
     }
   }
 
