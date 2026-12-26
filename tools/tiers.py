@@ -108,7 +108,7 @@ KINDS = [
     ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
                     "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js", "src/speedSwitch.js",
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/compileAhead.js", "src/run.js",
-                    "src/input.js", "src/cabCommands.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
+                    "src/input.js", "src/cabCommands.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js", "src/rail.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",

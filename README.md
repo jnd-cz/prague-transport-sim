@@ -151,9 +151,9 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S nebo brzdový pedál: pak je na brzdném stupni 5.
 - Prázdný vůz zrychluje podle stupně 0,6–1,8 m/s², plný pomaleji; gravitace na sklonech (Chotkova ~7 %),
   odpor v obloucích, couvání po uvolnění brzdy v kopci, boční pohodlí v obloucích.
-- Za deště a sněhu klesá adheze kola a kolejnice. Zvlášť kluzká jsou místa s rozježděným listím na podzim
-  a namrzlé přechody pro chodce v zimě. Příliš velký proud protočí kola,
-  příliš silná brzda je zablokuje (ploché body). Pískujte držením A; nouzová brzda pískuje sama a její
+- Adhezi určuje, co leží na kolejnici: sucho, mokro, mokro s listím, sníh s ledem. Déšť a sníh ji snižují.
+  Zvlášť kluzká jsou místa s rozježděným listím na podzim a namrzlé přechody pro chodce v zimě. Příliš velký proud
+  protočí kola, příliš silná brzda je zablokuje (ploché body). Pískujte držením A; nouzová brzda pískuje sama a její
   magnetické kolejnicové brzdy na adhezi nezávisí.
 - Rychlosti: 50 km/h, pokud traťová rychlost neříká jinak, nejvýše 65 km/h tramvaje T3. Každý oblouk dovolí √(a·R)
   s nevyrovnaným bočním zrychlením 0,8 m/s², nejméně 15 km/h, není-li trať značena níž. Výhybka proti hrotu je 15 km/h
@@ -310,8 +310,10 @@ na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrýv
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:
 
-- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
-  teplota.
+- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí, kolejnice a venkovní
+  teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
+  mokré s listím, se sněhem a ledem v jakémkoli počasí. Kolejnice i každá její změna jsou v záznamu jízdy, takže
+  Pokračovat a opakovaná jízda mají stejnou.
 - **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (jízda linky 17 od Palackého náměstí;
   ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.

@@ -70,7 +70,7 @@ export class PerfTest {
 
   async start(reference = false, primary = null) {
     const P = this.page, data = P.data, selStop = P.selStop, selTrip = P.selTrip;
-    const keep = { auto: $('optAuto').checked, weather: $('optWeather').value, model: $('optModel').value, cars: $('optCars').value };
+    const keep = { auto: $('optAuto').checked, weather: $('optWeather').value, rail: $('optRail').value, model: $('optModel').value, cars: $('optCars').value };
     if (reference) { $('optModel').value = 'detailed'; $('optCars').value = 'auto'; }
     const named = reference ? data.stops.slice(0, -1).findIndex((st) => st.name === REF_STOP) : -1;
     const si = named >= 0 ? named : Math.floor((data.stops.length - 1) / 2), at8 = (trip) => Math.abs(trip[si] - 8 * 3600);
@@ -79,11 +79,13 @@ export class PerfTest {
     selTrip.value = data.timetable.reduce((b, trip, i) => (at8(trip) < at8(data.timetable[b]) ? i : b), 0);
     $('optAuto').checked = true;
     $('optWeather').value = 'dry';
+    $('optRail').value = 'auto';
     window.runSeed = 1;
     try { await P.start({ lead: PT_LEAD }, primary ? { traffic: 'low' } : {}); } finally {
       delete window.runSeed;
       $('optAuto').checked = keep.auto;
       $('optWeather').value = keep.weather;
+      $('optRail').value = keep.rail;
       $('optModel').value = keep.model;
       $('optCars').value = keep.cars;
     }

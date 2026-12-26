@@ -228,6 +228,7 @@ export class Sky {
   // w: the weather (SKY's keys); world: the built world, whose materials take it (src/world.js setWeather)
   apply(w, world) {
     const cfg = SKY[w], { scene, camera } = this;
+    this.now = w; // (a note's and the log's: what is drawn; what lies on the rail is the run's own, src/rail.js)
     this.sky.set(cfg.sky);
     scene.fog.color.set(cfg.sky);
     [scene.fog.near, scene.fog.far] = cfg.fog;
