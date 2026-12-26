@@ -6,6 +6,7 @@
 // the tram's equipment (src/tr37.js) at once. No page and no drawing here: src/input.js has the keys and the view.
 import { Autopilot } from './autopilot.js';
 import { t } from './i18n.js';
+import { keyOf } from './keys.js';
 
 export const CAB = new Set(['press', 'release', 'foot', 'pad', 'blur', 'pedals', 'mode', 'say']);
 // (the actions of src/keys.js that are the driver's hand on the tram, the game's doors and bell, or the pause)
@@ -44,7 +45,7 @@ export class Cab {
       P.pilot = P.pilot ? null : new Autopilot();
       game.autopilot = !!P.pilot;
       if (!P.pilot) this.takeOver();
-      game.msg(t(P.pilot ? 'msg.autoOn' : 'msg.autoOff'), 'info', 4);
+      game.msg(t(P.pilot ? 'msg.autoOn' : 'msg.autoOff', { take: keyOf('autopilot') }), 'info', 4);
       return;
     }
     const main = { mainOff: 0, mainRun: 1, mainStart: 2 }[act];
@@ -106,7 +107,8 @@ export class Cab {
     }
     if (this.command() > 0 && prev <= 0 && game.doorState !== 'closed') {
       if (this.arcade()) tram.eq.lever = 0;
-      P.emit('warning'); game.msg(t('msg.closeDoors'), 'warn');
+      P.emit('warning');
+      if (!game.prompted?.has('doors')) game.msg(t('msg.closeDoors', { key: keyOf('doors') }), 'warn'); // (a prompt says it already, #1450)
     }
     if (this.command() !== prev) P.emit(this.command() > prev ? 'notch.up' : 'notch.down');
     this.leverHeard = tram.eq.lever;

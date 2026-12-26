@@ -194,6 +194,9 @@ other section (`exact`). "Unsure" takes no other answer back, and the import nam
 no set holds any more, a reading that has changed, a piece whose length (by more than 2 m) or number of tracks is no longer
 what the answered card said, an end placed more than 80 m from its piece; and it says how many metres each answer writes. The sets are cut from the built styles: write them again after a rebuild that moves the
 styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
+Where only the default panels lay on a whole piece, `tools/edge_styles.py` lays a trusted reading without an answer (the
+maintainer, 2026-12-24): its card then says "by photo", is read as built, and stands in a class of its own; an answer to
+it wins over the reading. A later look at one track goes into the readings with `tools/style_reading.py --amend FILE`.
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
 ### Loops and lanes
@@ -415,8 +418,9 @@ behind a tram ahead on their track and before one in their way on another (a mer
 pace (300 points on a run). The second tram at a stop serves it from behind the first where it fits the platform
 (D 1/2 § 27.6). A tram asks for the switches ahead only as far as the tram before it. Cars and
 walkers use `src/cityTraffic.js` at the selected traffic level (#1193). Use `&traffic=off` to disable them.
-The menu's obstacles (`src/cityObstacles.js`, #1311) are on the rides the menu begins; a ride an address begins and a
-seeded one have none unless the address says `&obstacles=normal` or `many` (`off` over the menu's).
+The menu's obstacles (`src/cityObstacles.js`, #1311) are on the rides the menu begins; the first screen's two rides
+(#1450), a ride an address begins and a seeded one have none unless the address says `&obstacles=normal` or `many`
+(`off` over the menu's).
 Run `python -I tools/test_all.py --browser -k test_city_signals.py` for the controller and timetable tests.
 `tools/bench/city_signals.py` drives a run over each line game's route and counts the heads met at stop, the seconds
 held, the heads passed at stop and the trams one inside another.

@@ -103,7 +103,11 @@ export class Autopilot {
       // (once the doorway is clear, #942: everyone boarding past the leaves' line, everyone alighting past it outward, those on the
       // steps finishing while the doors close; before, once the last one was on the floor; and nobody is still running for it)
       const clear = g.doorwayClear ? g.doorwayClear(st) : st.served && st.waiting === 0 && st.alight === 0; // (tools/test_drives.py's stand-in game)
-      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && (st.last || g.clock >= st.sched)) g.toggleDoors();
+      // (a stop with no departure, a ride by its platforms, #1450: once nobody is left to get on or off. Its first
+      // stop is served before anyone has begun to walk to the doors, so the clear doorway alone shut them on the
+      // first step and the tram left empty)
+      const due = st.sched == null ? !st.waiting && !st.alight : g.clock >= st.sched;
+      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && (st.last || due)) g.toggleDoors();
     }
 
     // target speed: line speed, upcoming restrictions, then everything we must stop for
