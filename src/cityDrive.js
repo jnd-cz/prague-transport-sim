@@ -712,6 +712,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
         traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
         traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
+        mirror.hidden = [traffic.view.lights.group, traffic.view.pedLights.group]; // (the street's signals: those ahead alone, #908)
         if (game.pax) game.stopAccess = new StopAccess(traffic.traffic, game); // (a run's comers and alighters on the footways, #1203)
       }
     } catch (e) { tiles.cancelLater(ride); console.warn('free ride: no traffic', e); traffic = null; }
@@ -1348,6 +1349,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     tiles.cancelLater(ride);
     traffic?.dispose();
     page.traffic = null;
+    mirror.hidden = [];
     cars?.sync(camera, null, null);
     ride.place._release(true);
     ride.place.unlock();
