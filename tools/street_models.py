@@ -37,12 +37,19 @@ def page_html(script):
     return f'<!doctype html><meta charset="utf-8"><title>street models</title>{imap}<body style="margin:0">{script}'
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # (the city's page asks for its modules all at once: Windows refuses what the default backlog of 5 does not hold, and
+    # the page never opens; tools/serve.py's server has the same 128)
+    request_queue_size = 128
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] != PAGE:
             return super().do_GET()
-        view = '<script type="module">(await import("/tools/bench/street_models.js")).viewer()</script>'
-        body = page_html("" if "?bare" in self.path else view).encode("utf-8")
+        module = re.sub(r"\W", "", self.path.partition("?")[2]) or "street_models"  # (another tool's page: ?stop_models)
+        view = f'<script type="module">(await import("/tools/bench/{module}.js")).viewer()</script>'
+        body = page_html("" if module == "bare" else view).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -55,7 +62,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def server():
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
+    with Server(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
         threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{s.server_port}{PAGE}"
@@ -64,8 +71,8 @@ def server():
 
 
 @contextlib.contextmanager
-def bench(p):
-    """call(function name, *arguments) of tools/bench/street_models.js in a bare page; a page error is raised."""
+def bench(p, module="street_models"):
+    """call(function name, *arguments) of tools/bench/MODULE.js in a bare page; a page error is raised."""
     with server() as url:
         browser, _ = gpu.launch(p)
         page = browser.new_page(viewport={"width": 1000, "height": 800})
@@ -75,8 +82,8 @@ def bench(p):
         page.goto(url + "?bare")
 
         def call(name, *args):
-            out = page.evaluate("async ([n, a]) => { const m = await import('/tools/bench/street_models.js');"
-                                " return typeof m[n] === 'function' ? m[n](...a) : Object.keys(m[n]); }", [name, list(args)])
+            out = page.evaluate("async ([f, n, a]) => { const m = await import(`/tools/bench/${f}.js`);"
+                                " return typeof m[n] === 'function' ? m[n](...a) : Object.keys(m[n]); }", [module, name, list(args)])
             if errors:
                 raise RuntimeError("; ".join(errors))
             return out

@@ -1,0 +1,420 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Prague's street lamps (#1089), each built in code from the dimensions in docs/research/street-lamps.md: the swan-neck
+// lamp, the one with a level arm, the historic lantern, the park and platform lamp, and the heads that stand on an
+// overhead-line mast (one, two or four luminaires, or the lantern). Fetched and drawn only with ?gfx=lamps
+// (src/tileObjects.js) and by tools/street_lamps.py.
+//
+// A part is one geometry at two levels, near and far, drawn as instances of one material. A lamp stands on y 0, its arm
+// along +x; a head stands on y 0 at its mast's top. Which type stands where, which way it turns and which mast it hangs
+// on are the records' (tools/lamp_types.py), never decided here.
+import * as THREE from 'three';
+import { Solid } from './solids.js';
+import { NightLight, dark } from './nightLight.js';
+
+// m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
+export const DIM = {
+  column: [[0.159, 5.2], [0.133, 9.2]], // the tubes from the foot up: [diameter, the height each ends at]
+  foot: [0.42, 0.34, 0.95],             // the cast shell round the foot: its width below and under the dome, its height
+  armPipe: 0.060,
+  crookCrest: 10.5, crookReach: 2.0,    // the pipe's axis at its highest; the luminaire's end out from the column
+  levelTop: 10.3, levelReach: 2.6, levelStub: 0.85, // (the thicker piece by the column)
+  luminaire: [0.75, 0.30, 0.17], bowl: 0.10, // length, width, depth of the shell; the clear bowl under it
+  headCrest: 2.2, headReach: 2.0,       // over the mast's top, out from its axis
+  socket: 1.6,                          // a head's pipe goes this far down inside its mast (a lower mast shows it)
+  twinCrest: [2.0, 1.3], twinReach: 1.6, twinSpread: 35, // the arms' degrees either side of the way across the road
+  quadCrest: [2.6, 1.7], quadReach: [2.8, 1.6], quadSpread: 40,
+  lantern: [[0.33, 4.6], [0.24, 8.5], [0.14, 11.0]], lanternTop: 11.5, // the stepped mast, and its finial's tip
+  lanternOut: 0.92, lanternCrest: 11.0, globe: 0.46, globeAt: 9.3,     // the scroll bracket; the glass and its middle
+  park: [[0.114, 3.2], [0.076, 5.2]], parkTop: 5.3, parkFoot: [0.36, 0.26, 0.80], parkBox: [0.42, 0.24, 0.16],
+  // the Christmas figures (src/xmasModels.js): their lowest and highest point over the pavement, how far out from the mast
+  star: [5.5, 8.2, 1.25], comet: [3.55, 6.05, 1.9], angel: [4.5, 6.7, 2.3], girl: [4.6, 7.0, 1.5], bell: [3.05, 5.35, 1.75],
+};
+
+// the instances' colours
+export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light: 0xc3c8c9 };
+export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
+// the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
+const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffc850, size: 0.7 }, figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 } };
+export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
+const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
+const RAD = Math.PI / 180;
+
+// a hull's section [x, half width, bottom, top]: its corners, the underside's two first
+const corners = ([x, w, a, b]) => [[x, a, -w], [x, a, w], [x, b, w * 0.72], [x, b, -w * 0.72]];
+
+// a solid that also keeps which of its faces shine: the colour's fourth byte (src/solids.js leaves it free)
+export class LampSolid extends Solid {
+  constructor() { super(); this.lit = []; this.shines = 0; this.lights = []; }
+
+  vertex(p, n) { this.lit.push(this.shines); return super.vertex(p, n); }
+
+  // faces added by `draw` shine at night, with a glow round `at`: [x, y, z, its kind], or a list of them
+  shining(at, draw, shines = 255) { this.shines = shines; draw(); this.shines = 0; this.lights.push(...(at.length && !Array.isArray(at[0]) ? [at] : at)); return this; }
+
+  // another solid's faces, turned `deg` about y and moved
+  add(o, deg = 0, at = [0, 0, 0]) {
+    const c = Math.cos(deg * RAD), s = Math.sin(deg * RAD), i0 = this.pos.length / 3;
+    const put = (to, a, d) => { for (let i = 0; i < a.length; i += 3) to.push(c * a[i] + s * a[i + 2] + d[0], a[i + 1] + d[1], c * a[i + 2] - s * a[i] + d[2]); };
+    put(this.pos, o.pos, at); put(this.nor, o.nor, [0, 0, 0]);
+    this.col.push(...o.col); this.lit.push(...o.lit);
+    for (const i of o.idx) this.idx.push(i0 + i);
+    for (const [x, y, z, ...kind] of o.lights) this.lights.push([c * x + s * z + at[0], y + at[1], c * z - s * x + at[2], ...kind]);
+    return this;
+  }
+
+  // a four-sided body along x through sections [x, half width, bottom, top]; the ends closed
+  hull(sections, under = true) {
+    const Q = sections.map(corners);
+    for (let i = 0; i + 1 < Q.length; i++) for (let j = under ? 0 : 1; j < 4; j++) { const k = (j + 1) % 4; this.quad(Q[i][j], Q[i + 1][j], Q[i + 1][k], Q[i][k]); }
+    const e = Q.at(-1);
+    this.quad(Q[0][0], Q[0][1], Q[0][2], Q[0][3]);
+    return this.quad(e[3], e[2], e[1], e[0]);
+  }
+
+  // the far level's luminaire: one length of hull, its underside shining from the share `f` of it outwards
+  farHead(a, b, f, at) {
+    const A = corners(a), B = corners(b), [m, n] = [0, 1].map((j) => A[j].map((v, i) => v + (B[j][i] - v) * f));
+    this.hull([a, b], false).quad(A[0], m, n, A[1]);
+    return this.shining(at, () => this.paint(BOWL).quad(m, B[0], B[1], n));
+  }
+
+  // a pipe with both ends closed (src/solids.js leaves them open), for one that ends in the air
+  rod(line, r, n) {
+    const i0 = this.pos.length / 3, at = (i) => this.pos.slice(3 * i, 3 * i + 3), all = Array.from({ length: n }, (_, j) => j);
+    this.pipe(line, r, n);
+    const i1 = this.pos.length / 3 - n - 1, a = all.map((j) => at(i0 + n - 1 - j)), b = all.map((j) => at(i1 + j));
+    return this.fan(a).fan(b);
+  }
+
+  geometry(name) {
+    const g = super.geometry(name), C = g.attributes.color.data;
+    for (let i = 0; i < this.lit.length; i++) C.array[i * 4 + 3] = this.lit[i];
+    g.setAttribute('lit', new THREE.InterleavedBufferAttribute(C, 1, 3, true));
+    g.userData.lights = this.lights;
+    return g;
+  }
+}
+
+const UP = [0, 1, 0], sides = (far) => (far ? 3 : 8);
+
+// stepped tubes from y0 up, a short cone at each step
+function tubes(s, steps, y0, far) {
+  const p = [[steps[0][0] / 2, y0]];
+  steps.forEach(([d, top], i) => { const next = steps[i + 1]; p.push([d / 2, next ? top - 0.05 : top]); if (next) p.push([next[0] / 2, top + 0.05]); });
+  // (far: one tapered tube)
+  return s.paint(WHITE).turned([0, 0, 0], UP, far ? [p[0], p.at(-1)] : p, sides(far), 1);
+}
+
+// the shell round the foot, closing on a column `d` thick
+function foot(s, [wide, under, h], d, colour, far) {
+  s.paint(colour);
+  if (far) return s.tube([0, 0, 0], [0, h, 0], wide / 2, d / 2, 3, 0);
+  return s.turned([0, 0, 0], UP, [[wide / 2, 0], [under / 2, h - 0.14], [under * 0.38, h - 0.03], [d / 2, h]], 8, 0);
+}
+
+// a pipe from (0, y0) up, over a quarter of an ellipse rx wide and ry high to `crest`, and on to x, `drop` lower
+function bend(y0, crest, rx, ry, x, drop = 0, far = false) {
+  const n = far ? 1 : 5, out = [[0, y0]];
+  for (let i = y0 < crest - ry - 1e-6 ? 0 : 1; i <= n; i++) { const f = i / n * Math.PI / 2; out.push([rx * (1 - Math.cos(f)), crest - ry + ry * Math.sin(f)]); }
+  if (x > rx + 1e-6) out.push([x, crest - drop]);
+  return out;
+}
+
+// the luminaire along +x, its neck at (x, y): a dark shell, wider and deeper outwards, the clear bowl under its outer half
+function luminaire(s, x, y, far) {
+  const [l, w, d] = DIM.luminaire, b = DIM.bowl;
+  const y1 = y - d * 0.4, x0 = x + l * 0.44, x1 = x + l * 0.9, W = w * 0.42, at = [(x0 + x1) / 2, y1 - b / 2, 0];
+  s.paint(SHELL);
+  if (far) return s.farHead([x, w * 0.4, y1, d * 0.6 + y], [x + l, w * 0.5, y1, d * 0.4 + y], 0.44, at);
+  s.hull([[x, 0.05, y - 0.045, y + 0.045], [x + l * 0.42, w / 2, y - d * 0.4, y + d * 0.6], [x + l * 0.86, w / 2, y - d * 0.4, y + d * 0.5], [x + l, w * 0.3, y - d * 0.3, y + d * 0.2]]);
+  return s.shining(at, () => s.paint(BOWL).hull([[x0, W * 0.8, y1 - b * 0.6, y1 + 0.005], [(x0 + x1) / 2, W, y1 - b, y1 + 0.005], [x1, W * 0.7, y1 - b * 0.7, y1 + 0.005]]));
+}
+
+// an arm with its luminaire: the pipe from y0 up to `crest` and out, the luminaire's far end at `reach`
+function arm(y0, crest, reach, rx, ry, far, drop = 0) {
+  const s = new LampSolid(), x = reach - DIM.luminaire[0];
+  const line = bend(y0, crest, rx, ry, x + 0.02, drop, far);
+  s.paint(WHITE).pipe(line, DIM.armPipe / 2, far ? 3 : 6);
+  return luminaire(s, x, crest - drop, far);
+}
+
+function crook(far) {
+  const s = new LampSolid(), top = DIM.column.at(-1)[1];
+  tubes(s, DIM.column, far ? 0 : DIM.foot[2] - 0.05, far);
+  foot(s, DIM.foot, DIM.column[0][0], WHITE, far);
+  return s.add(arm(top - 0.05, DIM.crookCrest, DIM.crookReach, 0.95, 1.0, far));
+}
+
+function level(far) {
+  const s = new LampSolid(), [l] = DIM.luminaire, x = DIM.levelReach - l, y = DIM.levelTop - 0.05, r = DIM.armPipe / 2;
+  tubes(s, [DIM.column[0], [DIM.column[1][0], DIM.levelTop]], far ? 0 : DIM.foot[2] - 0.05, far);
+  foot(s, DIM.foot, DIM.column[0][0], WHITE, far);
+  s.paint(WHITE).tube([0, y, 0], [x + 0.02, y, 0], r, r, far ? 3 : 6, 0);
+  if (!far) s.box([DIM.levelStub / 2, y, 0], [DIM.levelStub, 0.10, 0.08], 'x-');
+  return luminaire(s, x, y, far);
+}
+
+const head = (far) => new LampSolid().add(arm(-DIM.socket, DIM.headCrest, DIM.headReach, 0.95, 0.9, far));
+
+function twin(far) {
+  const s = new LampSolid();
+  DIM.twinCrest.forEach((y, i) => s.add(arm(i ? 0.2 : -DIM.socket, y, DIM.twinReach, 0.7, 0.75, far), DIM.twinSpread * (i ? -1 : 1)));
+  return s;
+}
+
+function quad(far) {
+  const s = new LampSolid(), a = DIM.quadSpread;
+  DIM.quadCrest.forEach((y, i) => { for (const k of [-1, 1]) s.add(arm(k > 0 && !i ? -DIM.socket : 0, y, DIM.quadReach[i], i ? 0.75 : 1.7, i ? 0.8 : 1.8, far), k * a); });
+  if (!far) { // (the bar that ties the two long arms)
+    const x = DIM.quadReach[0] - 1.05, y = DIM.quadCrest[0] - 0.02, c = Math.cos(a * RAD) * x, z = Math.sin(a * RAD) * x;
+    s.paint(WHITE).tube([c, y, z], [c, y, -z], 0.018, 0.018, 4, 0);
+  }
+  return s;
+}
+
+// the lantern above `y0` of its mast: the scroll bracket, the hanging lamp, the finial; `mast` its top tube too
+function scroll(far) {
+  const s = new LampSolid(), out = DIM.lanternOut, g = DIM.globe / 2, y = DIM.globeAt, crest = DIM.lanternCrest, n = far ? 4 : 8, top = DIM.lantern.at(-1);
+  if (!far) {
+    s.paint(WHITE).turned([0, 0, 0], UP, [[top[0] / 2, top[1] - 0.08], [0.13, top[1]], [0.05, top[1] + 0.1], [0.06, top[1] + 0.2], [0.01, DIM.lanternTop]], 6, 1);
+    const rx = (out - 0.24) / 2, line = [[0.24, y - 0.1], [0.24, crest - rx * 1.4]];
+    for (let i = 1; i <= 8; i++) { const f = Math.PI - i / 8 * Math.PI * 1.02; line.push([0.24 + rx + rx * Math.cos(f), crest - rx * 1.4 + rx * 1.4 * Math.sin(f)]); }
+    s.rod(line, 0.028, 5);
+    // (the scroll inside the bow, as one flat curl of iron)
+    const curl = Array.from({ length: 9 }, (_, i) => { const f = i / 8 * Math.PI * 1.7, r = 0.20 - 0.013 * i; return [0.24 + rx + r * Math.cos(f), crest - 0.42 + r * Math.sin(f)]; });
+    s.rod(curl.reverse(), 0.014, 4);
+    s.box([0.13, y - 0.02, 0], [0.26, 0.05, 0.05], 'x-').box([0.13, crest - rx * 1.4 - 0.25, 0], [0.26, 0.04, 0.04], 'x-');
+  } else {
+    s.paint(WHITE).rod([[0, crest - 0.5], [out * 0.55, crest], [out, y + 0.5]], 0.035, 3);
+  }
+  s.paint(0x9a9a9a);
+  const cap = y + g * 0.75;
+  if (far) s.tube([out, cap, 0], [out, y + 0.95, 0], 0.12, 0, 4, 0);
+  else s.turned([out, 0, 0], UP, [[0.15, cap], [0.17, cap + 0.12], [0.09, cap + 0.18], [0.10, cap + 0.55], [0.03, cap + 0.62], [0.025, crest - 0.45]], n, 3);
+  return s.shining([out, y, 0], () => {
+    s.paint(GLOBE);
+    if (far) s.tube([out, y - g, 0], [out, y, 0], 0, g, 4, 0).tube([out, y, 0], [out, cap, 0], g, 0.12, 4, 0);
+    else s.turned([out, 0, 0], UP, [[0, y - g], [g * 0.62, y - g * 0.8], [g, y - g * 0.1], [g * 0.92, y + g * 0.4], [0.15, cap]], n, 0);
+  });
+}
+
+function lantern(far) {
+  const s = new LampSolid();
+  tubes(s, DIM.lantern, 0, far);
+  if (!far) for (const y of [0.6, 3.0, 6.2]) s.turned([0, 0, 0], UP, [[0.19, y], [0.19, y + 0.06]], 8, 3);
+  return s.add(scroll(far));
+}
+
+// (on a mast of 8.5 m the lantern's own mast goes on from there: its top tube, the same height over the street)
+function lanternHead(far) {
+  const s = new LampSolid(), y = DIM.lantern[1][1], [d, top] = DIM.lantern[2], n = sides(far);
+  s.paint(WHITE).tube([0, y - DIM.socket, 0], [0, top, 0], d / 2, d / 2, n, far ? 1 : 0); // (near: the finial's foot closes it)
+  s.add(scroll(far));
+  return new LampSolid().add(s, 0, [0, -y, 0]);
+}
+
+function park(far) {
+  const s = new LampSolid(), [l, w, h] = DIM.parkBox, T = DIM.parkTop, x0 = -0.1, x1 = x0 + l * 0.5, x2 = x0 + l;
+  tubes(s, DIM.park, far ? 0 : DIM.parkFoot[2] - 0.05, far);
+  foot(s, DIM.parkFoot, DIM.park[0][0], CONCRETE, far);
+  // (a box over the post, its lid going on over the bowl)
+  s.paint(CAST);
+  const at = [(x1 + x2) / 2, T - h * 0.8, 0];
+  if (far) return s.farHead([x0, w / 2, T - h * 0.8, T], [x2, w / 2, T - h * 0.4, T - 0.02], 0.3, at);
+  s.hull([[x0, w / 2, T - h, T], [x1, w / 2, T - h, T], [x2, w * 0.4, T - h * 0.4, T - 0.03]]);
+  return s.shining(at, () => s.paint(BOWL).hull([[x1 + 0.005, w * 0.46, T - h * 0.98, T - h * 0.6], [x2 - 0.03, w * 0.34, T - h * 0.62, T - h * 0.35]]));
+}
+
+const MAKE = { crook, level, lantern, park, head, twin, quad, 'lantern-head': lanternHead };
+export const PARTS = Object.keys(MAKE);
+export const HEADS = ['head', 'twin', 'quad', 'lantern-head']; // (they stand on a mast)
+export const register = (parts) => Object.assign(MAKE, parts); // (more parts drawn the same way: src/xmasModels.js)
+const made = new Map();
+export function lampPart(key, lv = 'near') {
+  const k = `${key}/${lv}`;
+  if (!made.has(k)) made.set(k, MAKE[key](lv === 'far').geometry(`lamp:${k}`));
+  return made.get(k);
+}
+
+// one material for all: a shining face keeps its own colour whatever the paint, and gives light by uLit (0 day, 1 night)
+const uLit = { value: 0 };
+let material = null;
+export function lampMaterial() {
+  if (material) return material;
+  material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uLit = uLit;
+    s.uniforms.uGlow = { value: new THREE.Color(GLOW) };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\nvLit = lit;\nif (lit > 0.1) vColor.rgb = color.rgb;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uGlow;\nvarying float vLit;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLit * (vLit > 0.9 ? uGlow * 1.6 : vLit > 0.5 ? vec3(1.25, 0.72, 0.09) : vLit > 0.1 ? vec3(0.9, 1.0, 1.25) : vec3(0.0));');
+  };
+  material.customProgramCacheKey = () => 'street-lamps';
+  return material;
+}
+
+// the glow round a lit luminaire: one set of points for every lamp, added over the picture, no light on what is near
+function glowMaterial() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, a] of [[0, 1], [0.12, 0.55], [0.35, 0.16], [1, 0]]) r.addColorStop(at, `rgba(255,255,255,${a})`);
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), vertexColors: true, size: 1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('uniform float size;', 'uniform float size;\nattribute float wide;').replace('gl_PointSize = size;', 'gl_PointSize = size * wide;'); };
+  m.customProgramCacheKey = () => 'lamp-glow';
+  return m;
+}
+
+const MAST = 8.5;          // m: an overhead mast's top over its foot (src/supportModels.js DIM.mastHeight)
+export const SWITCH = 60;  // m from the camera: the near level inside, the far one outside (as src/supportModels.js)
+export const REACH = 500;  // m: no lamp's body beyond (its column of 0.16 m is a third of a pixel at 1080p)
+const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green' };
+const _c = new THREE.Color(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+
+// the part a record is drawn with, or null: `lamp` its type, with a paint of its own after a colon (`crook:green`), `mast`
+// where it stands on an overhead mast
+export const partOf = (r) => { const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t; return MAKE[k] ? k : null; };
+const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
+
+// The lamps of the tiles held, drawn as one mesh a part and level for the whole page (a mesh a tile, part and level was
+// 5 to 9 draw calls a tile): refilled when a tile comes or goes and when the camera has moved a tenth of SWITCH.
+export class LampField {
+  constructor(group, { night = false } = {}) {
+    Object.assign(this, { group, night, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
+    this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
+    uLit.value = night ? 1 : 0;
+    this.light = night ? new NightLight() : dark();
+  }
+
+  // a tile's lamp records (src/features.js `of`), or null when the tile goes; `masts` the overhead masts drawn
+  // there by their place (src/tileOverhead.js), for a head on one taller than usual
+  set(key, records, masts = null) {
+    if (!records) { if (this.tiles.delete(key)) this.dirty = true; return; }
+    const by = new Map(), counts = {};
+    for (const r of records) {
+      const k = r.lamp && `${r.lamp}/${r.lampBy}`;
+      if (k) counts[k] = (counts[k] || 0) + 1;
+      const part = partOf(r);
+      if (!part || r.gz === undefined) continue;
+      const [x, y] = r.mast ?? [r.x, r.y], p = r.mast && masts?.get(`${x},${y}`), z = p ? p.zg + Math.max(MAST, p.top - p.zg) : r.gz + (r.mast ? MAST : 0);
+      _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
+      _m.compose(_v.set(x, z, -y), _q, ONE);
+      const add = (key, hex) => {
+        if (!by.has(key)) by.set(key, { m: [], c: [], g: [] });
+        const b = by.get(key);
+        b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
+      };
+      add(part, paintOf(r, part));
+      // (a Christmas figure hangs from the same mast or column, its heights over the ground; ?gfx=xmas)
+      if (r.xmas && MAKE[r.xmas]) { _m.setPosition(x, p ? p.zg : r.gz, -y); add(r.xmas, WHITE); }
+    }
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const b of by.values()) {
+      b.m = new Float32Array(b.m); b.c = new Float32Array(b.c);
+      for (let i = 12; i < b.m.length; i += 16) { x0 = Math.min(x0, b.m[i]); x1 = Math.max(x1, b.m[i]); z0 = Math.min(z0, b.m[i + 2]); z1 = Math.max(z1, b.m[i + 2]); }
+    }
+    this.tiles.set(key, { by, counts, box: [x0, x1, z0, z1] });
+    this.dirty = true;
+  }
+
+  // how many lamps of each type the tiles held have, by the rule that chose it (tools/lamp_types.py)
+  counts() {
+    const out = {};
+    for (const t of this.tiles.values()) for (const [k, n] of Object.entries(t.counts)) out[k] = (out[k] || 0) + n;
+    return out;
+  }
+
+  // before a draw: `fog` its end (m); by night `renderer` draws the light on the street first
+  update(camera, fog, renderer = null) {
+    this._fill(camera, fog);
+    if (this.light && renderer) { let s = this.group; while (s.parent) s = s.parent; this.light.update(renderer, s, camera); }
+  }
+
+  // the paint of the masts that carry a lamp of `records`, by their place: the lantern's green goes down to the street
+  paints(records) {
+    return new Map(records.filter((r) => r.mast && partOf(r)).map((r) => [`${r.mast[0]},${r.mast[1]}`, paintOf(r, partOf(r))]));
+  }
+
+  // the driven tram's headlights on the street: its leading car and its front, m ahead of the car's middle
+  beam(car, front) {
+    const e = car.matrixWorld.elements;
+    this.light.headlights(e[12] + e[8] * front, e[14] + e[10] * front, e[13], e[8], e[10]);
+  }
+
+  _fill(camera, fog) {
+    const { x, z } = camera.position;
+    if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
+    this.at = [x, z, fog]; this.dirty = false;
+    const t0 = performance.now(), reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
+    for (const t of this.tiles.values()) {
+      const [x0, x1, z0, z1] = t.box, all = this.night ? fog : reach;
+      if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
+      for (const [part, b] of t.by) for (let i = 0; i < b.m.length / 16; i++) {
+        const d2 = (b.m[i * 16 + 12] - x) ** 2 + (b.m[i * 16 + 14] - z) ** 2;
+        if (d2 < all * all && this.night) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
+          const kind = KINDS[l[3] ?? 'lamp'];
+          if (kind.size < 1 && d2 > reach * reach / 4) continue; // (a figure's rope: its own light past 250 m)
+          _v.set(l[0], l[1], l[2]).applyMatrix4(_m.fromArray(b.m, i * 16));
+          glow.push([_v.x, _v.y, _v.z, kind]);
+          if (kind.power && d2 < 250 * 250) street.push([_v.x, _v.z, b.g[i], Math.max(2, _v.y - b.g[i]), kind.colour, kind.power * (part === 'park' ? 0.6 : part === 'quad' || part === 'twin' ? 0.7 : 1), d2]);
+        }
+        if (d2 > reach * reach) continue;
+        const k = `${part}/${d2 < SWITCH * SWITCH ? 'near' : 'far'}`;
+        let f = fill.get(k);
+        if (!f) fill.set(k, f = []);
+        f.push(b, i);
+      }
+    }
+    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, triangles: 0, calls: 0 });
+    for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
+    for (const [k, f] of fill) {
+      const n = f.length / 2, mesh = this._mesh(k, n), M = mesh.instanceMatrix, C = mesh.instanceColor;
+      for (let j = 0; j < n; j++) {
+        const b = f[2 * j], i = f[2 * j + 1];
+        for (let q = 0; q < 16; q++) M.array[j * 16 + q] = b.m[i * 16 + q];
+        for (let q = 0; q < 3; q++) C.array[j * 3 + q] = b.c[i * 3 + q];
+      }
+      for (const [a, w] of [[M, 16], [C, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * w); a.needsUpdate = true; }
+      mesh.count = n; mesh.visible = true;
+      d[k.endsWith('/near') ? 'near' : 'far'] += n; d.calls++; d.triangles += n * mesh.geometry.index.count / 3;
+    }
+    this._glow(glow);
+    this.light?.set(street.sort((a, b) => a[6] - b[6]));
+    d.refills++; d.ms = +(performance.now() - t0).toFixed(2);
+  }
+
+  _mesh(k, n) {
+    let mesh = this.meshes.get(k);
+    if (mesh && mesh.instanceMatrix.count >= n) return mesh;
+    if (mesh) { this.group.remove(mesh); mesh.dispose(); }
+    mesh = new THREE.InstancedMesh(lampPart(...k.split('/')), lampMaterial(), Math.ceil(n * 1.5) + 8);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3);
+    mesh.name = `lamp:${k}`;
+    mesh.frustumCulled = false; // (they stand all round the camera)
+    mesh.userData.part = 'furniture';
+    this.group.add(mesh);
+    this.group.userData.added?.([mesh]);
+    this.meshes.set(k, mesh);
+    return mesh;
+  }
+
+  _glow(at) {
+    if (!at.length) { if (this.points) this.points.visible = false; return; }
+    if (!this.points || this.points.geometry.attributes.position.count < at.length) {
+      if (this.points) { this.group.remove(this.points); this.points.geometry.dispose(); }
+      const g = new THREE.BufferGeometry(), n = Math.ceil(at.length * 1.5);
+      for (const [k, w] of [['position', 3], ['color', 3], ['wide', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
+      this.points = new THREE.Points(g, this.points?.material ?? glowMaterial());
+      this.points.name = 'lamp:glow';
+      this.points.frustumCulled = false;
+      this.group.add(this.points);
+    }
+    const { position, color, wide } = this.points.geometry.attributes;
+    at.forEach(([x, y, z, k], i) => { position.setXYZ(i, x, y, z); _c.set(k.colour).multiplyScalar(k.glow ?? 1); color.setXYZ(i, _c.r, _c.g, _c.b); wide.setX(i, k.size); });
+    position.needsUpdate = color.needsUpdate = wide.needsUpdate = true;
+    this.points.geometry.setDrawRange(0, at.length);
+    this.points.visible = true;
+    this.drawn.calls++;
+  }
+}

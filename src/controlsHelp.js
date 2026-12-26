@@ -191,7 +191,7 @@ export class ControlsHelp {
     document.body.append(box);
     this.picked = false;
     this.show(deviceNow());
-    this.hold = holdGame(game);
+    this.hold = holdGame(game, this.hud.setPause);
     this.read = true;
     this.tip.classList.add('hidden');
     box.showModal();

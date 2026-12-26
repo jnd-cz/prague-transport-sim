@@ -11,13 +11,15 @@
 //   resting tracks in the queue there (Fleet `_rest`), not at the platform it came to: a choice, the sheets do not say
 //   where in the loop it stands.
 // - **Its times:** the sheets give one time to a stop it passes and two where it stands. It stops at none it passes. It
-//   passes each within the minute the sheet gives, at an even pace between, never faster than the track's limits
-//   (`paced`). Held up, it makes its time up at those limits (`paceAt`, src/cityTrams.js), having no stops to wait at.
+//   passes each within the minute the sheet gives, at an even pace between, never faster than the track's limits,
+//   each held until its rear has left it (`paced`; src/cityRuns.js heldBehind). Held up, it makes its time up at those
+//   limits (its `pace`, src/cityTrams.js step), having no stops to wait at.
 // - **Its days** (`sheetOf`): every day of the season but 24 and 31 December, a working day's sheet on working days, the
 //   weekend's on Saturdays, Sundays and the holidays. The sheets are dated 23 and 25 December 2026; that the season's
 //   other days, and other seasons, run the same is assumed, and F8 says so.
 import { christmasSeason } from './season.js';
-import { Ways, runProfile, VMAX } from './cityRuns.js';
+import { Ways, runProfile, heldBehind, VMAX } from './cityRuns.js';
+import { T3 } from './tram.js';
 import { nearestEdge } from './freeRide.js';
 import { limitsAlong } from './edgeLimits.js';
 
@@ -148,7 +150,7 @@ export function greasingRun({ file, graph, routes, dir, limits, names, date }) {
       // (src/cityRuns.js _trip: its start and end alone are stands, and the drive between them is this one)
       drive(R, ready) {
         const start = Math.max(points[0][1], ready);
-        if (!lims.has(id)) lims.set(id, limitsAlong(limits, R.pieces, R.length, { top: VMAX * 3.6 }));
+        if (!lims.has(id)) lims.set(id, heldBehind(limitsAlong(limits, R.pieces, R.length, { top: VMAX * 3.6 }), R.length, T3.length));
         return { start, run: (this.run = paced(lims.get(id), R.length, points, start)) };
       } })),
     t0: trips[0].points[0][1], t1: trips[trips.length - 1].points.at(-1)[1], plan: null, why: null });

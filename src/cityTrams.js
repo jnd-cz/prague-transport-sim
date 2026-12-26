@@ -78,7 +78,7 @@ import { PASS_NEAR } from './placementAlong.js';
 import { REQUEST } from './freeRide.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { indicating, junctionTurns } from './indicators.js';
-import { signalsAt } from './lamps.js';
+import { signalsAt, updateLights } from './lamps.js';
 
 export const NEAR = 800;  // m round the player the trams drive on the graph and are drawn
 const LEAVE = 900;        // m at which a near one goes back to the timetable alone
@@ -144,9 +144,11 @@ export class CityTrams {
   // CityJunctions or null (no signals then); `player`: () => { route, s, length } (its front on its route) or null;
   // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model);
   // `skip`: the fleet's vehicles that are the player's tram (its run's), planned with the others but not driven here;
-  // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null
-  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null } = {}) {
-    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire });
+  // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null; `types`:
+  // src/cityTramTypes.js TramTypes, which draws the low-floor ones as their own types (#1520), or null
+  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null, types = null } = {}) {
+    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire, types });
+    types?.assign(fleet);
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
     this.festive = null;     // the season's decorated trams (wear, #1547), or none
@@ -176,6 +178,7 @@ export class CityTrams {
     this._w0 = place(); this._w1 = place(); this._w2 = place();
     // (_drive's check of each other near tram: one callback kept, no pairs made)
     this._look = { n: null, A: null, s0: 0, look: 0, key: '', near: null };
+    this._first = [{ s: 0, car: null }]; // (_drive's car before a signal, as CityJunctions.queue reads it)
     this._others = (m, u) => {
       const L = this._look, n = L.n;
       if (m !== n) this._ahead(L.A, n.R, L.s0, L.look, this._wayD, m.R, m.place.s, m.place.length, this._key(u) < L.key, u, m.pts, m.v, n.v, L.near);
@@ -264,11 +267,13 @@ export class CityTrams {
     const H = this._held;
     H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.cap = Infinity; H.capBy = null;
     // the signals ahead
+    let head = null; // (the first of them)
     if (J) {
       J.pass(v, n.R, s0, n.ready ||= (a, b) => this._ready(n, a, b), v.cars ?? 1);
       for (const sig of J.bind(n.R).signals) {
         if (sig.s <= s0) continue;
         if (sig.s - s0 > SIGHT) break;
+        head ??= sig;
         const d = this._stopShort(n, sig.s) - s0, a = J.aspect(sig);
         if (a === 'go') { if (n.stopFor === sig) n.stopFor = null; continue; }
         if (a === 'warn' && n.go !== sig && n.stopFor !== sig && n.v > 1) {
@@ -299,6 +304,13 @@ export class CityTrams {
     // GAP m before it, as behind a tram)
     const car = this.cars?.(n.R, s0, look);
     if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
+    // (a car before its signal at a light of the same junction: that light is served first, as for ours, #733)
+    if (car?.kind === 'car' && head) {
+      const q = this._first[0];
+      q.s = car.s; q.car = car.who;
+      J.queue(head, s0, this._first);
+      q.car = null;
+    }
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
@@ -833,6 +845,9 @@ export class CityTrams {
   // carried one: fb-20261213-184807-bf5882bd)
   _model(v) {
     let model = this.models.get(v);
+    // (a decorated tram stays a T3, #1547: the strings of lights are laid on its body alone)
+    if (!model && !v.works && !this.festive?.has(v) && (model = this.types?.model(v))) this.models.set(v, model);
+    if (model?.userData.tramType) { this.types.show(model, true); return model; }
     if (model && this.dealer && !v.works && !this.dealer.again(model.userData.dealt?.numbers)) {
       disposeModel(model);
       this.models.delete(v);
@@ -851,7 +866,8 @@ export class CityTrams {
     // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
     // world it stands in does not move)
     const update = model.updateMatrixWorld;
-    model.updateMatrixWorld = function () { if (this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
+    // (nor while it is hidden, drawn by src/farTrams.js or src/nearTrams.js)
+    model.updateMatrixWorld = function () { if (this.visible && this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
     this.models.set(v, model);
     return model;
   }
@@ -860,7 +876,15 @@ export class CityTrams {
   // loaded; the models made before then are dressed here, and moved so that the new parts get their places.
   wear(festive) {
     this.festive = festive;
-    for (const [v, model] of this.models) if (festive.has(v)) { festive.dress(model); model.userData.moved = true; }
+    for (const [v, model] of [...this.models]) {
+      if (!festive.has(v)) continue;
+      if (!model.userData.tramType) { festive.dress(model); model.userData.moved = true; continue; }
+      // (one drawn as a type of its own before the module came, #1520: a T3 from here on, _model dresses it)
+      const n = this.near.get(v);
+      if (n) { this.far(n, false, false); this.world.remove(model); }
+      this.types.show(model, false); this.types.forget(model); this.models.delete(v);
+      if (n) { n.model = this._model(v); this.world.add(n.model); n.model.userData.moved = true; this._sign(v, n.model, n.move); }
+    }
   }
 
   // The way a tram drives move `w.move` on (#1272): the move's own, or, where its front is less than its length, GAP and
@@ -917,6 +941,7 @@ export class CityTrams {
     let m = p.slice(Math.max(0, i)).find((x) => x.kind === 'trip');
     if (!m) for (let k = i; k >= 0 && !m; k--) if (p[k]?.kind === 'trip') m = p[k];
     if (!m) return;
+    if (model.userData.tramType) { this.types.sign(model, String(m.trip.line), m.trip.head || null); return; }
     setConsistLine(model, String(m.trip.line), m.trip.head || null, model.userData.run);
   }
 
@@ -932,7 +957,9 @@ export class CityTrams {
     n.place._release(true);
     n.place.unlock();
     this.junctions?.forget(v);
+    this.far(n, false, false);
     this.world.remove(n.model);
+    if (n.model.userData.tramType) { this.types.show(n.model, false); this.types.forget(n.model); this.models.delete(v); }
     this.dealer?.give(n.model.userData.dealt?.numbers); // (its numbers free for another; it takes them again where they still are)
     this.near.delete(v);
   }
@@ -942,6 +969,7 @@ export class CityTrams {
     for (const [v, n] of this.near) this._drop(v, n);
     for (const model of this.models.values()) disposeModel(model);
     this.models.clear();
+    this.types?.dispose();
   }
 
   _at(R, q, out = [0, 0, 0, 0]) {
@@ -988,9 +1016,11 @@ export class CityTrams {
   // Their looks posed too (#1313): the brake lamps, the indicators, the doors and the collector at the wire's height over
   // its first car's pantograph (read as it moves), on a detailed model's full level (its light one has none, src/rigged.js)
   pose(u = 1) {
+    this.types?.begin();
     for (const [v, n] of this.near) {
       const s = u < 1 && n.wasR === n.R && n.was !== undefined && Math.abs(n.place.s - n.was) <= JUMP ? n.was + (n.place.s - n.was) * u : n.place.s;
       const M = n.model, d = M.userData;
+      if (d.tramType) { this.types.pose(n, s, n.at ||= (q) => this._at(n.R, q), this.looks(n), (this.t ?? 0) + 0.17 * ((v.run | 0) % 4)); continue; }
       // (one standing where it was drawn stays as it was, its matrices too: most of the near ones stand at stops and
       // signals, and their running gear was solved again every frame, #1284; its doors and collector move them too)
       if (s !== n.posed || n.R !== n.posedR) {
@@ -1002,20 +1032,42 @@ export class CityTrams {
           n.collector = p ? this.wire(p.edge, p.off) : null;
         }
       }
-      if (!(d.kind === 'simple' || d.rigged)) continue;
-      // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
-      // src/models.js poseT3 has it, without its object a call)
-      const L = this.looks(n, this._looks), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4), n.sig ||= { left: false, right: false }); // (its own: the lamps keep it)
-      n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
-      const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
-      const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
-      if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) continue;
-      if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
-      n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
-      const st = this._st;
-      st.braking = L.braking; st.signals = sig;
-      if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
-      poseT3(M, st);
+      this._poseLook(v, n);
     }
+  }
+
+  // A near tram drawn by src/farTrams.js from now on, its own model hidden and no longer posed, or by its model again,
+  // posed as it stands (`pose`: not where it goes away)
+  far(n, on, pose = true) {
+    if (!!n.far === on) return;
+    const M = n.model;
+    n.far = on;
+    M.visible = !on;
+    setRiggedLevel(M, on ? 'light' : 'full'); // (its running gear is not solved on the light level: src/rigged.js gear)
+    if (on || !pose) return;
+    placeConsist(M, n.posed, n.at);
+    M.userData.moved = true;
+    n.lookKey = n.posedDoors = n.posedColl = undefined;
+    this._poseLook(M.userData.vehicle, n);
+  }
+
+  // (pose's: its lamps, doors and collector)
+  _poseLook(v, n) {
+    const M = n.model, d = M.userData;
+    if (!(d.kind === 'simple' || d.rigged)) return;
+    // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
+    // src/models.js poseT3 has it, without its object a call)
+    const L = this.looks(n, this._looks), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4), n.sig ||= { left: false, right: false }); // (its own: the lamps keep it)
+    n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
+    const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
+    const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
+    if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) return;
+    if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
+    n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
+    const st = this._st;
+    st.braking = L.braking; st.signals = sig;
+    if (n.far) { updateLights(d.lampState, st); return; }
+    if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
+    poseT3(M, st);
   }
 }

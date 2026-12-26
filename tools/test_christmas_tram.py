@@ -221,7 +221,10 @@ class TheRidesDay(unittest.TestCase):
                     page.on("request", lambda r, asked=asked: asked.append(r.url))
                     page.clock.set_fixed_time(now)
                     page.goto(f"http://127.0.0.1:{server.server_port}/?line=city&at={AT[0]},{AT[1]}&time=08:00{more}", timeout=120000)
-                    page.wait_for_function("() => window.ride")
+                    try:
+                        page.wait_for_function("() => window.ride")
+                    except Exception as e:  # (which of the five, and what the page last said)
+                        raise AssertionError(f"{name}: no ride ({type(e).__name__}); the page said {said[-6:]}") from None
                     if name == "december":
                         for _ in range(100):
                             if any("Christmas trams of" in s for s in said):
