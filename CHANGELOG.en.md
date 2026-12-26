@@ -5,6 +5,24 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
+## alpha-9 (draft)
+
+- **Performance:** about twice the frames on a slow computer (the test Intel N100: from 12 to 24 a second) and no
+  long stalls; the other trams, signs, signals and lamps are drawn together (#908, #1006, #1481, #1495).
+- **First start:** a first screen with three choices: First drive with a short lesson, Take a ride (the tram drives
+  itself, take over whenever you like) and Drive a shift. Both rides stay in the menu (#1450).
+- **The screen while driving** is clearer: fewer messages at once, the controls on request with F1 (#1469).
+- **Bridges:** decks with their roadway, sidewalks and tracks like a street, the track's surface from aerial photos;
+  the hump in Nádražní street is gone (#733, #1510, #1114).
+- **Christmas:** until 6 January a few trams wear strings of lights, and the greasing car 5572 drives its real
+  route (#1547, #1554).
+- **Derailing:** a tram within the speed limit no longer derails just past a curve (#1475).
+- **Overhead line:** masts on a slope or behind a wall show only what stands out of the ground (#1234).
+- **Updates:** the game says when the server has a new version or is being updated (#1459).
+- **To try, by a switch in the address** (`&gfx=` and names separated by commas): `lamps` street lamps, `stops` stop
+  furniture, `signs` the driver's signs, `supports` overhead line supports, `tramtypes` low-floor tram types;
+  `&historic=1` historic cars (#1089, #889, #1521, #1234, #1520, #1519).
+
 ## alpha-8 (2026-12-20)
 
 - **Trips run their own route in the right direction.** With a newer timetable many trips started at the wrong

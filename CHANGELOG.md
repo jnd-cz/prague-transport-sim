@@ -5,6 +5,24 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 úkoly v [repozitáři](https://github.com/jnd-cz/prague-transport-sim/issues). English: CHANGELOG.en.md.
 
 <!-- help -->
+## alpha-9 (koncept)
+
+- **Výkon:** na slabém počítači asi dvojnásobek snímků (zkušební Intel N100: z 12 na 24 za sekundu) a žádné dlouhé
+  záseky; ostatní tramvaje, značky, návěstidla a lampy se kreslí společně (#908, #1006, #1481, #1495).
+- **První spuštění:** úvodní obrazovka se třemi volbami: První jízda s krátkou lekcí, Svezte se (tramvaj jede sama,
+  převezmete ji, kdy chcete) a Jízda podle pořadí. Obě jízdy zůstávají v menu (#1450).
+- **Obrazovka při jízdě** je přehlednější: méně hlášek najednou, ovládání na požádání klávesou F1 (#1469).
+- **Mosty:** mostovky s vozovkou, chodníky a kolejemi jako ulice, kolejový svršek podle leteckých snímků; hrb
+  v Nádražní ulici je pryč (#733, #1510, #1114).
+- **Vánoce:** do 6. ledna jezdí několik souprav se světelnými řetězy a mazací tramvaj 5572 po své skutečné trase
+  (#1547, #1554).
+- **Vykolejení:** tramvaj jedoucí povolenou rychlostí už nevykolejí těsně za obloukem (#1475).
+- **Trolej:** stožáry ve svahu a za zdí ukazují jen to, co z nich vyčnívá (#1234).
+- **Aktualizace:** hra oznámí, když je na serveru nová verze nebo se právě nahrává (#1459).
+- **Na zkoušku, přepínačem v adrese** (`&gfx=` a názvy oddělené čárkou): `lamps` pouliční lampy, `stops` vybavení
+  zastávek, `signs` návěsti pro řidiče, `supports` trolejové podpěry, `tramtypes` nízkopodlažní typy vozů;
+  `&historic=1` historické vozy (#1089, #889, #1521, #1234, #1520, #1519).
+
 ## alpha-8 (20. 12. 2026)
 
 - **Spoje jedou svou trasou a správným směrem.** S novějším jízdním řádem začínala řada spojů na opačné konečné
