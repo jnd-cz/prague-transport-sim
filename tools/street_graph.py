@@ -28,8 +28,10 @@ for the city, not per line, part of the baseline every line is driven on).
   meets the tram. Not where OSM has the way and the tram way share the crossing's node, nor in a `hall` (a depot's, a
   building's passage: the street runs in under the same roof). Where the survey has a deck over the crossing
   (data/city.dtm.json, level 1 and up), or the maintainer says the way lies on one (data/truth.json `tunnelRoads`),
-  the ground under the way is the tunnel's floor: over the cut and along that deck its edges are a bridge's (`level` 1,
-  `deck_stretches`), split where it comes onto it. Elsewhere the ground over the tunnel is the street and the way stays on it. A
+  the ground under the way is the tunnel's floor: over the cut and along that deck a road's edges are a bridge's
+  (`level` 1, `deck_stretches`), split where it comes onto it; a walked way stays whole at the street's level, its
+  heights the deck's by tools/tile_network.py `over_decks` (a footway on a bridge has none and is walked unseen).
+  Elsewhere the ground over the tunnel is the street and the way stays on it. A
   fact also says where a way does run through the tunnel at the rails (`passes` "through"): that crossing stays. Each
   such place is in the roads file's `over`: [{way, on: road or foot, track: [edge, mm], xy, by: deck, fact or ground}].
 - **junctions** (roads file): the road graph's nodes where three edges or more meet, joined into one junction where
@@ -973,13 +975,13 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
     pr, pf = [], []
     xr = track_crossings(roads, tracks, tram_nodes, spans, through, pr)
     xf = track_crossings(foot, tracks, tram_nodes, spans, through, pf)
-    (dr, br), (df, bf) = (deck_stretches(w, p, tracks, spans, decks, tunnel_facts) for w, p in ((roads, pr), (foot, pf)))
+    (dr, br), (_, bf) = (deck_stretches(w, p, tracks, spans, decks, tunnel_facts) for w, p in ((roads, pr), (foot, pf)))
     over = [{"way": ways[wi][0], "on": on, "track": [ti, mm(m)], "xy": xy, "by": by}
             for on, ways, p, bs in (("road", roads, pr, br), ("foot", foot, pf, bf)) for (wi, xy, ti, m), by in zip(p, bs)]
     log(f"OSM: {len(roads)} road ways, {len(foot)} walked ways; over the track: {sum(map(len, xr.values()))} road "
         f"crossings, {sum(map(len, xf.values()))} footway crossings ({time.time() - t0:.0f} s)")
     log(f"over a track's tunnel: {len(pr)} places of roads, {len(pf)} of footways ({dict(Counter(q['by'] for q in over))}); "
-        f"{len(dr)} road ways and {len(df)} walked ways on a deck there")
+        f"{len(dr)} road ways on a deck there")
 
     def splits(ways, xs, ds):
         out = {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xs.items()}
@@ -990,8 +992,7 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
     R = Graph(roads, splits(roads, xr, dr))
     lifted(R, dr)
     on_road = {n for _, _, ids, _ in roads for n in ids if tagged.get(n, {}).get("highway") == "crossing"}
-    Fg = Graph(foot, splits(foot, xf, df), force=on_road)
-    lifted(Fg, df)
+    Fg = Graph(foot, splits(foot, xf, {}), force=on_road)    # (none lifted: tile_network over_decks)
     for e in Fg.edges:
         e["side"] = edge_sides(e, side_of[e["way"]]) if e["on"] in (1, 3) and e["way"] in side_of else None
     # (the crossings: one record each, its places on the graphs it lies on)

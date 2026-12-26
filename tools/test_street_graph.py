@@ -285,7 +285,7 @@ class OverTunnels(unittest.TestCase):
         res = self.built(decks=decks)
         self.assertEqual(res["crossings"], [])
         self.assertEqual(self.level1(res["roads"]), [(1, 85, 145)])    # (ABUT m past each end)
-        self.assertEqual(self.level1(res["foot"]), [(2, 85, 145)])
+        self.assertEqual((self.level1(res["foot"]), len(res["foot"].edges)), ([], 1))    # (tile_network over_decks)
         self.assertEqual({o["by"] for o in res["over"]}, {"deck"})
         self.assertEqual([round(e["length"]) for e in res["roads"].edges], [85, 60, 155])
 

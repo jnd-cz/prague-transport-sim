@@ -1762,9 +1762,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     each). Read on the leaf-off orthophoto every one passes on top; none runs in the tunnel, none shares a node with
     the tram way. `covered=yes` is no sign of the lower level: Zahradní Město's covered footways are the platforms of
     the railway, on the deck. `tools/street_graph.py` `track_crossings` records none of them and `deck_stretches` lifts
-    those on a survey's deck; the roads file's `over` lists them (F8).
+    the roads on a survey's deck; the roads file's `over` lists every place (F8).
   - *A deck's edge in the tiles' ground is a slope*: the cutting's wall is spread over 1-5 m past the survey's deck, so
     a span whose ends stand on the ground there hung up to 5 m under its deck (Zahradní Město). `ABUT` puts them 5 m out.
+    A footway's stations took their deck by the ground next to it (`onto_decks`), which is that slope: over the
+    tunnels 49 of 111 stood on the cutting's floor (2026-12-27). `tools/tile_network.py` `over_decks` follows the deck
+    from the place in `over` instead: 84 of 85 on it, the other a gap in the survey at Zahradní Město.
   - *The shape.* No source has it. The rule: `round` under 12 m of ground or more at the middle of its length
     (Vyšehrad: 20 m), else `square` (Barrandov 6-8 m, Třebenická 6.6 m); the ground over the cut and covered ones
     reaches 11 m, so the old 8 m took the 94 m under Barrandov's roundabout for rock. Whether Barrandov's and

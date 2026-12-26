@@ -34843,7 +34843,7 @@
   ]
  },
  "tunnelRoads": {
-  "note": "Roads and footways at a track's tunnel, over the rule (tools/street_graph.py, #449). The rule: a way OSM puts at the street's level that crosses a track inside its tunnel passes over it, on the survey's deck where it has one, else on the ground over the tunnel. Per fact: `id`; `way`, OSM's way; `passes`: `over` (it lies on a deck over the tracks: over the cut its edges are a bridge's, level 1, whether the survey has the deck or not) or `through` (it runs through the tunnel at the rails and crosses them there); `osm`, what the way tagged when the fact was recorded; `at`, x, y in the city frame where it crosses the track.",
+  "note": "Roads and footways at a track's tunnel, over the rule (tools/street_graph.py, #449). The rule: a way OSM puts at the street's level that crosses a track inside its tunnel passes over it, on the survey's deck where it has one, else on the ground over the tunnel. Per fact: `id`; `way`, OSM's way; `passes`: `over` (it lies on a deck over the tracks: over the cut a road's edges are a bridge's, level 1, whether the survey has the deck or not) or `through` (it runs through the tunnel at the rails and crosses them there); `osm`, what the way tagged when the fact was recorded; `at`, x, y in the city frame where it crosses the track.",
   "facts": [
    {
     "id": "hlavni-nadrazi-ramp-over-the-tram-cutting",
