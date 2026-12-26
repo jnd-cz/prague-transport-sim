@@ -108,6 +108,8 @@ RAW = {
     "ortho": (True, "CC BY 4.0 open data"),
     "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -161,6 +163,10 @@ SOURCES = {
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
                          "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state",
                          licence="unstated"),
+    # the times and stops of one car's day, read off two published sheets: the facts are kept, not the sheets (#1554)
+    "greasing-runs": Source("Dopravní podnik hl. m. Prahy, the two run sheets of the Christmas greasing car 5572", "reference",
+                            "Christmas greasing car's run: Dopravní podnik hl. m. Prahy, dpp.cz/vanoce",
+                            "sheets of 23 and 25 December 2026, read 2026-12-24", "state", licence="unstated"),
     # TSK's open data on IPR's portal (tools/ipr_layers.py, #556)
     "tsk-parking": Source("TSK Praha, parking sections of the paid zones and reserved stalls", "ipr-layers",
                           "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched", licence="cc-by"),
@@ -201,8 +207,9 @@ LAYERS = {
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
     # nothing else has a height (#202), the curve across a short hold; where none, the game's surface profile
     "heights": ("dtm-di", "dtmp-tracks", "truth", "zps", "ipr-dtm", "rule:curve", "rule:surface"),
-    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112)
-    "trackSurface": ("ipr-scheme",),
+    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112), and where
+    # the scheme does not say either, what was read on the orthophoto (tools/style_reading.py `settled`, #1114)
+    "trackSurface": ("ipr-scheme", "ortho"),
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules
