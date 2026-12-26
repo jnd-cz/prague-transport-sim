@@ -1,0 +1,151 @@
+# Street lamps near the tram read from the orthophoto: how, and how far they can be trusted (#1542)
+
+The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
+told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
+**State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
+
+## The set
+
+222,878 lamp points in the archive, 46,937 within 150 m of a track above the ground, 32,783 lamps once doubles are taken together.
+
+| tier | lamps | what |
+|---|---|---|
+| 1 | 10,372 | within 20 m of a track: the tram's own streets |
+| 2 | 17,157 | farther, and seen from a track past OSM's houses |
+| 3 | 5,254 | hidden from every track by houses |
+
+2,045 control places are mixed in, one for 16 lamps: bare places 5 to 9 m from a lamp. The readers are told that some places never had a lamp, not which.
+
+## The pictures
+
+| flight | pixel | used for |
+|---|---|---|
+| 7 and 8 April 2026 | 7 cm | what stands today |
+| 12 and 13 August 2026 | 10 cm | what stands today; other shadows |
+| 7 and 8 April 2024 | 5 cm | form and height where 2026 is dark (the maintainer's advice, 2026-12-24) |
+| 30 June 2025, true orthophoto | 10 cm | 278 places under roofs or in shade: houses do not lean there, and the morning lights other streets |
+
+Eight places a sheet. A panel is turned so that shadows fall straight up it, with the archive's point at [0, 0]. A reader marks the shadow's foot, the place where the arm leaves the column, and
+each luminaire's shadow; the tool works out height, arm length and the arm's way.
+
+**Height** = the shadow's length x the tangent of the sun's height + the ground's rise under the shadow (IPR's 1 m terrain).
+
+- The sun's height comes from the date and the way the shadows of DPP's poles fall round the place. **The way must be a true bearing:** the city frame's north lies 7.8 degrees west of true north. Without that August's
+  heights came out 7 to 16 % under April's.
+- One reader's April and August heights lie 0.31 m apart in the middle, 0.84 m at 90 % (1,813 lamps). Two degrees of error in the way are 0.3 to 2 % of the height; 0.3 m of shadow read wrong are 0.3 to 0.4 m.
+- Where the foot lay in shade the archive's point was taken for it. Such a height, and one whose note calls a point a guess, is marked `rough`.
+
+## Tier 1
+
+| | lamps |
+|---|---|
+| stand at the archive's point | 7,884 |
+| stand 1 to 6 m off | 310 |
+| gone, the lamp stands on another point of the archive | 266 |
+| **gone** | **1,385 (13 %)** |
+| cannot be told | 527 (5 %) |
+
+Of the 8,194 that stand:
+
+| form | lamps | | family | lamps |
+|---|---|---|---|---|
+| one luminaire on an arm | 4,050 | | street | 7,042 |
+| luminaire on the top, no arm | 2,437 | | park | 620 |
+| two luminaires | 629 | | historic | 227 |
+| hung on a wire | 121 | | stop | 18 |
+| three or more | 62 | | cannot be told | 287 |
+| on a wall | 20 | | | |
+| cannot be told | 875 | | | |
+
+| height, m (rough ones left out) | lamps | 10 % | middle | 90 % |
+|---|---|---|---|---|
+| street, one arm | 2,491 | 8.2 | 10.0 | 11.8 |
+| street, no arm | 1,232 | 9.0 | 10.2 | 12.1 |
+| street, two luminaires | 495 | 8.8 | 10.9 | 12.3 |
+| park | 357 | 3.8 | 4.8 | 5.9 |
+| historic | 70 | 8.2 | 10.4 | 12.0 |
+
+An arm is 2.1 m long in the middle (1.1 to 2.9 m).
+
+## How far it can be trusted
+
+These figures are of the readers' own words, before the blind check's corrections. A second reader, who knew nothing of the first, had a random tenth: 1,053 places. Both are the same model on the same picture: agreement, not proof.
+
+| | the same |
+|---|---|
+| stands, gone, cannot be told | 978 of 1,053 (93 %) |
+| ... where the record is `high` / `medium` / `low` | 486 of 487 / 285 of 303 / 31 of 44 |
+| form, where both tell it | 586 of 626 (94 %) |
+| ... where the record is `high` / `medium` | 452 of 471 / 126 of 145 |
+| family, where both tell it | 710 of 727 (98 %) |
+| height | 0.27 m apart in the middle, 0.91 at 90 % (512) |
+
+- **`gone` is rarely contradicted:** of 149 such lamps the second reader sees one there at 6, nearly all in deep shade, and cannot tell at 16.
+- **Controls:** of 636 bare places 2 were called a lamp there. Where a reader gave a lamp aside of one instead, its foot lay within 1 m of a real lamp of the archive at 30 of the first 35: a check of the places, since readers do not see the
+  archive's points.
+- **What cannot be told** lies under crowns, under one long roof, and in deep shade.
+
+**Not told: whether a lamp holds the tram's wire.** The panel is 11 m wide and the wire mostly not on it. #1511's pictures show it, and its reading has it. `wired` marks 124 lamps whose reader noted it in passing.
+
+## Tier 2, its first quarter
+
+Batches 119 to 168, 4,519 lamps, read on 25 December under the rules below; not yet checked blind (`unchecked`). Of all 4,575 lamps of tier 2 read so far, with the calibration's: 3,657 stand, 408 are gone, 50 stand on another point, 460 cannot be told. Of
+those standing 1,920 have the luminaire on the top, 1,222 one arm, 342 two luminaires; 2,151 are street lamps and **1,433 park lamps**. Two readers say the same of 441 of 480 places (92 %), of the form at 302 of 319 (95 %), of the family at 309 of 328 (94 %);
+heights lie 0.21 m apart in the middle, 0.74 at 90 %. Of 281 controls one was called a lamp.
+
+- By paths in parks stand posts of 1.0 to 1.5 m, probably bollard lights. They are recorded as `park` lamps with that height.
+- At a few places by the city's edge April 2024 was flown at another hour: its panel is turned wrongly there. Readers left its shadows out, and the check refuses a shadow over 15 degrees off.
+
+## Read more than once
+
+The first batches showed three gaps in the instructions, and the places they touched were read again by one more reader (`V`), whose word goes before the first's: 286 for tram stops' lamps of flat panels and overhead masts without a
+luminaire, 163 for **a second luminaire lower on the same column**, over a crossing or a platform. One sentence of the mended instructions had ruled those out; it was wrong and was in force from batch 65 to the end. **Two luminaires at different heights are therefore
+rather too few than too many.** 278 undecided places were read again with the true orthophoto, which settled 137.
+
+## Against PR #1522's rule
+
+The rule draws 10,164 of these lamps.
+
+- 1,330 of them are gone, and 265 more stand on another point, which the layer has too: **1,595 lamps too many (16 %)**.
+- 1,612 street lamps drawn as swan-necks (`crook`, grey or green) have no arm. The rule has no type for them: a column of 9 to 12 m with the luminaire on its top.
+- 474 more swan-necks have two luminaires, 93 in the centre hang on a wire, 206 are low park lamps.
+- Of its 1,167 park lamps 191 are street lamps with an arm.
+- The bridges are right: three or more luminaires at 14 of 14 `quad`, two or more at 8 of 8 `twin`.
+- Of its 82 lanterns 14 are read as historic, and 42 as plain lamps with an arm. In all 227 lamps are read as historic.
+- Of the 94 records it leaves out as doubles, 81 have a lamp standing at or beside them: the lamp is the kept record's.
+
+## The hand-over
+
+`raw/lamp-reading/lamps.json.gz`, by lamp (`lamps`):
+
+| field | |
+|---|---|
+| `id`, `at`, `tier`, `track` | the archive's point as `data/city.features.json` names it, its place, m to the nearest track |
+| `stands` | `there`, `["off", x, y]` (in the April panel's m), `none`, `?` |
+| `foot`, `is` | where a lamp `off` its point stands; the archive's point it stands on, if any: then this lamp is gone |
+| `form` | `arm`, `top` (within about 0.5 m of the column), `two`, `more`, `span`, `wall`, `?` |
+| `family` | `street`, `park`, `historic`, `stop`, `?` |
+| `sure`, `by` | how sure the reader is of the whole; what was seen (`2024`, `2025`: only there) |
+| `high`, `rise`, `from`, `rough` | m to where the arm leaves the column, or the luminaire without an arm; the ground's rise in it; the flight; resting on a point nobody saw |
+| `arms` | [m, compass way in the city's frame] of each luminaire from the column's top; one much lower on the column comes out too long |
+| `readers`, `second` | each reader's word; the second one's form and family |
+| `pair`, `unchecked` | the lamp within 2 m that may be the same one; a tier without a blind check |
+| `wired`, `note` | a tram's wire noted in passing; the reader's words |
+
+`extra`: [x, y, reader, place] of lamps seen that the archive has not within 2.5 m; one reader each, not checked. `readers.json.gz` beside it holds the same, every reader's file and the plan; `--unpack` and `--gather` make it all again, byte for byte.
+
+## The blind check, and the rules it gave
+
+An independent session read 162 places of tier 1 again, blind (25 December, [on PR #1546](https://github.com/jnd-cz/prague-transport-sim/pull/1546#issuecomment-8055424150)): fit for a build. Lamp by lamp the records held;
+`none` was wrong in three clusters. The rules, applied by `--gather` to every tier:
+
+1. **What lies over the street hides it.** 63 lamps called gone count as `?`: 49 under the white arch of a tram bridge, 8 under a leaning shop front, 6 masts on a viaduct that probably carry a small lamp (`checked.json` in the pack; no
+   reader's file is changed). 30 more whose note names a roof were read again with the true orthophoto: 17 `?`, 5 gone, 8 standing. The readers' instructions say it since tier 2.
+2. **`is` drops that lamp and moves nothing:** the other point has it (15 of 15 right).
+3. **A lamp `off` without `is` may move to `foot`** (13 of 13 within 0.8 m). Where two standing lamps would then be within 2 m of each other, both carry `pair`, the other's id: 15 pairs. Draw one of the two.
+4. **A lamp only 2024 or 2025 shows, read `low`, counts as `?`.**
+5. **Form and family where `sure` is `high` or `medium`; height without `rough`** (0.33 m apart in the middle, 1.27 m at 90 %).
+6. **Gone is the lamp, not the pole:** at about 120 a mast or a signal's post stands there. And it is the state of 2026: 37 notes name works, where new lamps may follow.
+
+Lamps of a tier no blind check has passed carry `unchecked`; no build should take them. To draw a sample of a tier: a seed of the checker's own, `random.Random(SEED).sample` over the tier's lamps in `lamps.json.gz` that have one word in `readers` (the second reader's and the ones read again are left out), 40 or more,
+with a dozen of the plan's controls. Cut their panels from the sheets with `again()`, read them before opening `lamps.json.gz`, and hold the two with `--agree`.
