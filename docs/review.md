@@ -194,6 +194,9 @@ other section (`exact`). "Unsure" takes no other answer back, and the import nam
 no set holds any more, a reading that has changed, a piece whose length (by more than 2 m) or number of tracks is no longer
 what the answered card said, an end placed more than 80 m from its piece; and it says how many metres each answer writes. The sets are cut from the built styles: write them again after a rebuild that moves the
 styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
+Where only the default panels lay on a whole piece, `tools/edge_styles.py` lays a trusted reading without an answer (the
+maintainer, 2026-12-24): its card then says "by photo", is read as built, and stands in a class of its own; an answer to
+it wins over the reading. A later look at one track goes into the readings with `tools/style_reading.py --amend FILE`.
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
 ### Loops and lanes

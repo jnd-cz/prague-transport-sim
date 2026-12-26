@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), and its ramps under a
-deck's end, cut down to the street's own level (#996).
+"""Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), its ramps under a
+deck's end, cut down to the street's own level (#996), and its falls before a deck's end, filled up to the deck (#733).
 
 IPR's 1 m raster (tools/ipr_dtm.py) holds pits a few metres across with vertical sides and flat floors, 1-14 m deep,
 inside the survey's level-0 roads and sidewalks, where ČÚZK's DMR 5G (the 2009-2013 lidar) has level street: open
@@ -51,11 +51,33 @@ the rim held, the footing's side free) where the raster stands over them. DMR 5G
 not asked: under a deck it is no measured ground either (at Slánská it climbs from the deck's end and stands 3 m
 under the approach road).
 
-The fills are one file for the city, data/ipr.fills.json (FILLS), from every line's survey (data/line*.dtm.json),
+A **fall** is the other way round (#733): the raster has no bridges, and it joins the ground the deck spans to the
+street beyond its end with a slope that begins up to 9 m out on the street. At Pod Jezerkou (1608, -3558) the street
+stands at 205.9 m up to the deck over Botic, by the survey's own street lines, and the raster falls from there to the
+brook's 202.5 m; the road and the sidewalks dipped 3.6 m before the deck, the rails beside them held. A fall is a
+connected set of a level-0 street's cells FALL_UNDER or more under the level of the area's own outline (outline_level),
+FALL_DEEP or more at the deepest, that reaches a deck (within DECK_EDGE of one) and goes no further than FALL_REACH
+from it. One that goes further at the first of FALL_UNDER is taken at the next: a sidewalk a little lower than its
+outline all along joined Pod Jezerkou's southern fall for 24 m. Only cells whose outline's level lies within FALL_JOIN
+of the nearest deck's, and FALL_GRADE a metre from it, are asked: a street that passes under the deck stands a storey
+lower, and one beside a ramp behind its wall, by Florenc's Wilsonova (1200, 458), too. It is **filled** when
+- its rim (the cells RIM m outside, on a street and under no deck) holds FALL_RIM cells or more, and the raster there
+  stands within RAMP_SURVEY of the outline's level (their median): the street is at that level beyond the fall;
+- IPR's surface model, which has the bridges, does not see the ground down there too: over the cells filled by
+  SEEN_DEEP or more it stands SEEN_LOW or more under the fill at most at half of them. Of the 406 falls the rest of the
+  rule found in the city (2026-12-20) it stood so at 19, the sunken car ramps by Hlavní nádraží (1067, -300) among
+  them, and within 0.5 m of the fill or over it (cars, trees) at 380 of the others.
+Its cells, and those between it and its rim, take heights from the rim and the deck's edge together (from_rim), where
+the raster stands under them: the street runs from its own ground to the deck without a dip. The falls are found on
+the raster with the pits filled and the ramps cut, and have the last word where a ramp's cut took such a street down.
+
+The fills are one file for the city, data/ipr.fills.json (FILLS): the pits and ramps from every line's survey
+(data/line*.dtm.json), the falls from the city's (data/city.dtm.json, where it is built; else the lines'),
 read by every reader of IPR (ipr_dtm.IprDtm: tile() and fill()), so the street surface, the city mesh, the walls and
 the beds read one ground. It is built after every line's survey and before the heights (tools/rebuild.py); the steps
 before it (tools/dtm.py, tools/track_styles.py's open_track) read the raster as it is (IprDtm(fills=None)). Each pit
-the rule kept, with the reason, is in the file's `kept`, each ramp in `rampsKept` (a heuristic logs what it decided).
+the rule kept, with the reason, is in the file's `kept`, each ramp in `rampsKept`, each fall in `fallsKept` (a
+heuristic logs what it decided).
 
     python -P -E tools/ipr_pits.py              # data/ipr.fills.json from every line's survey
     python -P -E tools/ipr_pits.py --check      # the pits and ramps it fills left in the raster as the readers see it
@@ -101,6 +123,14 @@ CLEAR_SHARE = 0.8  # the share of the street's cells under a ramp's decks that l
 # (the scan's places, #996: the ramps 0.86-1.0, Slánská 0.91, Jiráskovo náměstí 0.86; the covers and the bridges IPR
 # kept 0.0-0.6: Národní divadlo 0.14-0.28, the tram tunnel under Wilsonova 0.58, Přístaviště 0-0.31)
 RAMP_SURVEY = 0.5  # m: the area's own level at the ramp's highest cell off its rim's plane, at most
+# the falls before a deck's end (#733)
+FALL_UNDER, FALL_DEEP = (0.2, 0.4, 0.8), 0.4  # m under the level of the street's outline: a fall's cells (the first of
+# these at which it ends within FALL_REACH), its deepest
+FALL_REACH = 20.0  # m from the deck: a fall goes no further (one that does is another level, or the survey's error)
+FALL_RIM = 3  # cells: its rim, at least (a sidewalk or a paved strip 1-2 m across has no more)
+FALL_JOIN, FALL_GRADE = 1.0, 0.08  # m, and m a metre from the deck: its end off the outline's level, at most
+SEEN_LOW, SEEN_DEEP = 0.7, 1.0  # m: the surface model this far under a fill sees the ground there; the cells asked
+OUTLINE_STEP = 2.0  # m between the points read along an outline (outline_level)
 
 
 def disc(r=R):
@@ -267,6 +297,101 @@ def ramps(a, cls, deck, level_at, deck_at, dmr=None):
     return out
 
 
+def falls(a, cls, deck, level_at, deck_at, seen=None):
+    """The falls before a deck's end in window a (heights, NaN where no ground; rows north to south) and the rule's
+    verdict on each (#733). cls, deck: as ramps'. level_at(rows, cols): the street areas' outline levels at cells
+    (outline_level), NaN without one; deck_at(rows, cols): the decks' levels at cells they cover; seen(rows, cols): the
+    surface model at cells (None: not asked).
+    Returns [{"kind": "fall", "j", "i" (its deepest cell), "class", "deep", "reach" (m from the deck), "join" (the
+    deck's level less the outline's), "rim" (the raster less the outline's level there), "seen" (the surface model less
+    the fill, the median of the cells filled deep), "cells": (rows, cols,
+    heights), "kept", "round": None}]: "kept" is None for a fall to fill, else why it stays."""
+    from scipy import ndimage
+    ok = ~np.isnan(a)
+    street = (cls >= 1) & (cls <= len(STREET)) & ok & (deck == 0)
+    if not street.any() or not (deck > 0).any():
+        return []
+    far, (nj, ni) = ndimage.distance_transform_edt(deck == 0, return_indices=True)
+    st = street & (far <= FALL_REACH + RIM[1] + 2)
+    if not st.any():
+        return []
+    level, join = np.full(a.shape, np.nan), np.full(a.shape, np.nan)  # (join: the nearest deck's level less the outline's)
+    level[st] = level_at(*np.nonzero(st))
+    join[st] = deck_at(nj[st], ni[st]) - level[st]
+    with np.errstate(invalid="ignore"):
+        st &= np.abs(join) <= FALL_JOIN + FALL_GRADE * far
+        under = level - a
+        low = st & (under >= FALL_UNDER[0])
+    out, sets = [], []
+    todo = [(0, low)]
+    while todo:
+        at, mask = todo.pop()
+        lab, _ = ndimage.label(mask, structure=np.ones((3, 3)))
+        for k, sl in enumerate(ndimage.find_objects(lab), 1):
+            m = lab[sl] == k
+            if far[sl][m].min() > DECK_EDGE or under[sl][m].max() < FALL_DEEP:
+                continue
+            if far[sl][m].max() > FALL_REACH and at + 1 < len(FALL_UNDER):
+                part = np.zeros(a.shape, bool)
+                part[sl] = m & (under[sl] >= FALL_UNDER[at + 1])
+                todo.append((at + 1, part))
+                continue
+            # (its own window: a tile has thousands of such sets, and a city hundreds of tiles)
+            w = tuple(slice(max(s.start - RIM[1] - 2, 0), s.stop + RIM[1] + 2) for s in sl)
+            m = np.zeros(a[w].shape, bool)
+            m[tuple(slice(s.start - v.start, s.stop - v.start) for s, v in zip(sl, w))] = lab[sl] == k
+            sets.append((w, m, FALL_UNDER[at]))
+    for w, m, least in sets:
+        A, dk, fr = a[w], deck[w], far[w]
+        with np.errstate(invalid="ignore"):
+            deep = st[w] & (under[w] >= least)
+        cj, ci = np.nonzero(m)
+        e = int(np.argmax(under[w][m]))
+        j0, i0 = w[0].start, w[1].start
+        c = int(np.bincount(cls[w][m]).argmax())
+        p = {"kind": "fall", "j": int(cj[e]) + j0, "i": int(ci[e]) + i0, "class": STREET[c - 1],
+             "deep": round(float(under[w][m].max()), 2), "reach": round(float(fr[m].max()), 1), "join": None, "rim": None,
+             "seen": None, "dmr": None, "kept": None, "cells": None, "round": None}
+        out.append(p)
+        if p["reach"] > FALL_REACH:
+            p["kept"] = "runs on"
+            continue
+        # (the deck's cells along it, each at the deck's own level there)
+        edge = ndimage.binary_dilation(m, iterations=2) & (dk > 0)
+        Z = np.where(edge, np.nan, A)
+        ej, ei = np.nonzero(edge)
+        Z[ej, ei] = deck_at(ej + j0, ei + i0)
+        edge &= np.isfinite(Z)
+        lv = level[w]
+        p["join"] = round(float(np.median(join[w][m & (fr <= DECK_EDGE)])), 2)
+        ring = (ndimage.binary_dilation(m, iterations=RIM[1]) & ~ndimage.binary_dilation(m, iterations=RIM[0])
+                & st[w] & ~deep)
+        if ring.sum() < FALL_RIM:
+            p["kept"] = "no rim"
+            continue
+        p["rim"] = round(float(np.median((A - lv)[ring])), 2)
+        if abs(p["rim"]) > RAMP_SURVEY:
+            p["kept"] = "not at the survey's level"
+            continue
+        dom = m | (ndimage.binary_dilation(m, iterations=RIM[0]) & st[w] & ~deep & ~ring)
+        zf = from_rim(Z, dom, ring | edge)
+        fj, fi = np.nonzero(dom)
+        with np.errstate(invalid="ignore"):
+            up = A[fj, fi] < zf - 0.01
+        gj, gi, zf, was = fj[up] + j0, fi[up] + i0, zf[up], A[fj, fi][up]
+        if seen is not None and len(gj):
+            ask = zf - was >= SEEN_DEEP
+            ask = ask if ask.any() else np.ones(len(ask), bool)
+            s = np.asarray(seen(gj[ask], gi[ask]), float) - zf[ask]
+            if np.isfinite(s).any():
+                p["seen"] = round(float(np.nanmedian(s)), 2)
+                if p["seen"] < -SEEN_LOW:
+                    p["kept"] = "seen down there"
+                    continue
+        p["cells"] = (gj, gi, zf.astype(np.float32))
+    return out
+
+
 def from_rim(a, part, rim):
     """Heights for a ramp part's cells (in np.nonzero(part)'s order) from its rim's: each the mean of its eight
     neighbours in the part or on the rim, the rim's held at the raster's heights and the part's other sides free (the
@@ -329,12 +454,48 @@ def survey_level(V, x, y):
     return float(np.median(V[:, 2]))
 
 
-def areas(root=ROOT):
+def outline_level(V, x, y, near=SURVEY_NEAR):
+    """The street's level at points (x, y) from its outline's points V [[x, y, z]] (outline_points: every OUTLINE_STEP
+    m): those within `near` m, weighted by the inverse square of their distance, so the level runs from one kerb's to
+    the other's and to the deck's edge at the street's end; NaN without points."""
+    x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))
+    if not len(V):
+        return np.full(len(x), np.nan)
+    from scipy.spatial import cKDTree
+    k = min(48, len(V))
+    d, i = cKDTree(V[:, :2]).query(np.column_stack([x, y]), k=k, distance_upper_bound=near)
+    d, i = d.reshape(len(x), k), i.reshape(len(x), k)
+    has = np.isfinite(d)
+    w = np.where(has, 1.0 / (np.where(has, d, 1.0) ** 2 + 0.25), 0.0)
+    z = np.where(has, V[np.where(has, i, 0), 2], 0.0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(w.sum(1) > 0, (w * z).sum(1) / w.sum(1), np.nan)
+
+
+def outline_points(ring, holes=(), step=OUTLINE_STEP):
+    """An outline's points with heights, every `step` m along the edges whose two ends have one: (n, 3)."""
+    out = []
+    for r in (ring, *holes):
+        for p, q in zip(r, [*r[1:], r[0]]):
+            if p[2] is None:
+                continue
+            n = 1 if q[2] is None else max(1, int(math.ceil(math.dist(p[:2], q[:2]) / step)))
+            q = p if q[2] is None else q
+            out += [[p[c] + (q[c] - p[c]) * t / n for c in range(3)] for t in range(n)]
+    return np.asarray(out, float).reshape(-1, 3)
+
+
+def areas(root=ROOT, city=False):
     """Every line's survey areas once (data/line*.dtm.json; an area in several lines' files is read once):
-    [(class, level, outer ring [[x, y, z]], holes)] in the city frame."""
+    [(class, level, outer ring [[x, y, z]], holes)] in the city frame. city: the city's (data/city.dtm.json) where it is
+    built, else the lines'."""
     seen, out, lines = set(), [], []
-    for f in sorted(glob.glob(os.path.join(root, "data", "line*.dtm.json"))):
-        lines.append(os.path.basename(f)[4:-9])
+    files = sorted(glob.glob(os.path.join(root, "data", "line*.dtm.json")))
+    whole = os.path.join(root, "data", "city.dtm.json")
+    if city and os.path.exists(whole):
+        files = [whole]
+    for f in files:
+        lines.append("city" if f == whole else os.path.basename(f)[4:-9])
         with open(f, encoding="utf-8") as fh:
             for a in json.load(fh)["areas"]:
                 k = (a["c"], a.get("l", 0), tuple(map(tuple, a["r"][:3])), len(a["r"]))
@@ -362,6 +523,24 @@ def paint(shape, origin, polys, ids=False):
             ImageDraw.Draw(mask).polygon([(q[0] - ox, oy - q[1]) for q in hl], fill=1)
             im.paste(under, (0, 0), mask)
     return np.asarray(im, dtype=np.int32 if ids else np.uint8)
+
+
+def by_centre(ids, origin, polys, where):
+    """paint's ids with the cells of the mask `where` read by their centres: the last of `polys` (as paint's, [(code,
+    ring, holes)]) that holds the centre, 0 where none does. Pillow draws a polygon's border whole, a cell too far out:
+    beside a deck the ramp's last cell read as the deck's, or as the street's behind its wall, and stayed low (#733)."""
+    import shapely
+    j, i = np.nonzero(where)
+    if not len(j) or not polys:
+        return ids
+    shapes = [shapely.Polygon([q[:2] for q in r], [[q[:2] for q in h] for h in holes if len(h) > 2]) for _, r, holes in polys]
+    shapes = [g if g.is_valid else shapely.make_valid(g) for g in shapes]
+    at, k = shapely.STRtree(shapes).query(shapely.points(origin[0] + i, origin[1] - j), predicate="intersects")
+    last = np.full(len(j), -1, np.int64)
+    np.maximum.at(last, at, k)
+    out = ids.copy()
+    out[j, i] = np.append([c for c, _, _ in polys], 0)[last]
+    return out
 
 
 def order(c, lv):
@@ -545,44 +724,134 @@ def ramp_scan(ipr, survey, dmr=None, log=print):
     return found
 
 
+def fall_scan(ipr, survey, dmr=None, log=print, only=None, surface=None):
+    """The falls before a deck's end on every tile with a survey street and a deck (#733), as ramp_scan's ramps. only:
+    the tiles (e, n) to scan; surface: IPR's surface model (ipr_dsm.IprDsm), None where it is not there."""
+    from geo import Frame, tile_box
+    from scipy import ndimage
+    from zps_decks import SURFACE_OFFSET  # (the surface model's height over the bare earth on a street)
+    F = Frame()
+    found, t0 = [], time.time()
+    streets, decks = tiles_of(survey), deck_tiles(survey)
+    tiles = sorted(t for t in set(streets) & set(decks) if only is None or t in only)
+    log(f"{len(tiles)} tiles with survey streets and decks", flush=True)
+    own, top = {}, {}
+    for te, tn in tiles:
+        ks = streets[(te, tn)]
+        x0, y0, x1, y1 = tile_box(te, tn)
+        E0, N1 = x0 + F.E0 - MARGIN, y1 + F.N0 + MARGIN
+        i0, j0 = int(math.floor(E0 - ipr.e0)), int(math.floor(ipr.n0 - N1))
+        n = int(x1 - x0) + 2 * MARGIN + 1
+        origin = (ipr.e0 + i0 - F.E0, ipr.n0 - j0 - F.N0)  # (cell (0, 0)'s centre, city frame)
+        # (a deck made of several areas, its carriageway and sidewalks: the highest painted last)
+        mine = sorted(decks[(te, tn)], key=lambda k: survey[k][1])
+        tops = [(k + 1, survey[k][2], survey[k][3]) for k in mine]
+        dids = paint((n, n), origin, tops, ids=True)
+        dids = by_centre(dids, origin, tops, (dids > 0) & ~ndimage.binary_erosion(dids > 0, np.ones((3, 3)), border_value=1))
+        if not dids.any():
+            continue
+        J, I = np.mgrid[j0:j0 + n, i0:i0 + n]
+        a = ipr.cells(I.ravel(), J.ravel()).reshape(I.shape).astype(np.float64)
+        if np.isnan(a).all():
+            continue
+        polys = sorted(((order(survey[k][0], survey[k][1]), k) for k in ks if order(survey[k][0], survey[k][1])[0] is not None),
+                       key=lambda t: (t[0][1], t[1]))
+        lows = [(k + 1, survey[k][2], survey[k][3]) for _, k in polys]
+        ids = paint(a.shape, origin, lows, ids=True)
+        ids = by_centre(ids, origin, lows, ndimage.binary_dilation(dids > 0, np.ones((3, 3)), iterations=3) & (dids == 0))
+        code = np.zeros(len(survey) + 1, np.uint8)
+        code[[k + 1 for _, k in polys]] = [o[0] for o, _ in polys]
+        cls = code[ids]
+
+        def level_at(j, i, ids=ids, origin=origin):
+            out = np.full(len(j), np.nan)
+            at = ids[j, i]
+            for c in np.unique(at[at > 0]).tolist():
+                if c not in own:
+                    own[c] = outline_points(survey[c - 1][2], survey[c - 1][3])
+                m = at == c
+                out[m] = outline_level(own[c], origin[0] + i[m], origin[1] - j[m])
+            return out
+
+        def deck_at(j, i, dids=dids, origin=origin):
+            out = np.full(len(j), np.nan)
+            at = dids[j, i]
+            for c in np.unique(at[at > 0]).tolist():
+                if c not in top:
+                    top[c] = outline_points(survey[c - 1][2], survey[c - 1][3])
+                m = at == c
+                out[m] = outline_level(top[c], origin[0] + i[m], origin[1] - j[m])
+            return out
+
+        def seen(j, i, i0=i0, j0=j0):
+            return surface.sample(ipr.e0 + i0 + i, ipr.n0 - j0 - j) - SURFACE_OFFSET
+
+        for p in falls(a, cls, dids, level_at, deck_at, seen if surface is not None else None):
+            x, y = origin[0] + p["i"], origin[1] - p["j"]
+            if not (x0 <= x < x1 and y0 <= y < y1):
+                continue  # (its own tile has it)
+            if dmr:
+                z = float(dmr(np.array([x + F.E0]), np.array([y + F.N0]))[0])
+                p["dmr"] = None if z != z else round(z, 2)
+            if p["cells"] is not None:
+                rr, cc, z = p["cells"]
+                p["cells"] = (cc + i0, rr + j0, z)
+            p["x"], p["y"] = round(float(x), 1), round(float(y), 1)
+            found.append(p)
+    log(f"{len(tiles)} tiles, {time.time() - t0:.0f} s, {len(found)} falls", flush=True)
+    return found
+
+
+FALL_META = ("x", "y", "class", "deep", "reach", "join", "rim", "seen", "dmr")
 RAMP_META = ("x", "y", "class", "high", "clear", "rim", "rough", "survey", "dmr")
 
 
-def write(found, lines, path=FILLS, ramps_found=()):
+def write(found, lines, path=FILLS, ramps_found=(), falls_found=()):
     """The fills file: the pits filled with their cells (raster column, row, height), the kept street pits with why;
-    the ramps under a deck's end (ramp_scan) likewise, in `ramps` and `rampsKept`."""
+    the ramps under a deck's end (ramp_scan) likewise, in `ramps` and `rampsKept`, and the falls before one (fall_scan),
+    in `falls` and `fallsKept`."""
     from atomic import replacing
     fill = [p for p in found if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
     kept = [p for p in found if p["kept"] is not None and p["class"] is not None]
     cut = [p for p in ramps_found if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
     stay = [p for p in ramps_found if p["kept"] is not None]
+    up = [p for p in falls_found if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
+    down = [p for p in falls_found if p["kept"] is not None]
     meta = ("x", "y", "class", "depth", "street", "rim", "rough", "survey", "dmr")
-    out = {"about": "IPR's pits under the survey's streets, filled from their rim, and its ramps under a deck's end, "
-                    "cut to the street's own level (tools/ipr_pits.py, #867, #996): cells [raster column, row, height in m]",
+    out = {"about": "IPR's pits under the survey's streets, filled from their rim, its ramps under a deck's end, cut to "
+                    "the street's own level, and its falls before one, filled up to the deck (tools/ipr_pits.py, #867, "
+                    "#996, #733): cells [raster column, row, height in m]",
            "lines": lines,
            "rule": {k: globals()[k] for k in ("R", "SKIRT", "DEEP", "LONG_SIDE", "RIM", "MIN_RIM", "RIM_ROUGH",
                                               "SURVEY_OFF", "SURVEY_OVER", "SURVEY_NEAR", "SHARE", "ON_STREET", "DMR_LEVEL",
                                               "DECK_EDGE", "RAMP_OVER", "RAMP_HIGH", "BED_OVER", "DECK_CLEAR",
-                                              "CLEAR_SHARE", "RAMP_SURVEY")},
+                                              "CLEAR_SHARE", "RAMP_SURVEY", "FALL_UNDER", "FALL_DEEP", "FALL_REACH",
+                                              "FALL_RIM", "FALL_JOIN", "FALL_GRADE", "SEEN_LOW", "SEEN_DEEP", "OUTLINE_STEP")},
            "filled": [{**{k: p[k] for k in meta},
                        "cells": [[int(i), int(j), round(float(z), 3)] for i, j, z in zip(*p["cells"])]} for p in fill],
            "kept": [{**{k: p[k] for k in meta}, "why": p["kept"]} for p in kept],
            "ramps": [{**{k: p[k] for k in RAMP_META},
                       "cells": [[int(i), int(j), round(float(z), 3)] for i, j, z in zip(*p["cells"])]} for p in cut],
-           "rampsKept": [{**{k: p[k] for k in RAMP_META}, "why": p["kept"]} for p in stay]}
+           "rampsKept": [{**{k: p[k] for k in RAMP_META}, "why": p["kept"]} for p in stay],
+           "falls": [{**{k: p[k] for k in FALL_META},
+                      "cells": [[int(i), int(j), round(float(z), 3)] for i, j, z in zip(*p["cells"])]} for p in up],
+           "fallsKept": [{**{k: p[k] for k in FALL_META}, "why": p["kept"]} for p in down]}
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     return fill, kept
 
 
+APPLIED = ("filled", "ramps", "falls")   # (the records whose cells the raster takes: tools/tile_keys.py keys these)
+
+
 def load(path=FILLS):
     """{(tile column, tile row): (rows, cols, heights)} of the fills file in a raster of tw x th tiles, as a function
-    of (tw, th): the pits' cells and the ramps'; {} without the file."""
+    of (tw, th): the pits' cells, the ramps' and the falls'; {} without the file."""
     if not path or not os.path.exists(path):
         return lambda tw, th: {}
     with open(path, encoding="utf-8") as fh:
         d = json.load(fh)
-    cells = [c for key in ("filled", "ramps") for p in d.get(key) or [] for c in p["cells"]]
+    cells = [c for key in APPLIED for p in d.get(key) or [] for c in p["cells"]]
 
     def by_tile(tw, th):
         out = {}
@@ -608,24 +877,45 @@ def main(argv):
     T = dmr5g.Tiles(fetch=False)
     found = scan(ipr, survey, T.sample)
     slopes = ramp_scan(ipr, survey, T.sample)
+    try:
+        from ipr_dsm import IprDsm
+        surface = IprDsm()
+    except SystemExit as e:
+        print(f"the falls are not checked against the surface model: {e}")
+        surface = None
+    if not check:  # (the falls on the raster with the pits filled and the ramps cut: where a ramp's cut takes a street
+        # that comes to the deck at its height down with it, at Wilsonova's end by (1227, 280), the fall has the last word)
+        write(found, lines, ramps_found=slopes)
+        ipr = IprDtm(fills=FILLS)
+    low = fall_scan(ipr, areas(city=True)[0], T.sample, surface=surface)
     if check:  # (the raster as the readers see it: the pits and ramps the rule fills are gone)
         left = [p for p in found if p["kept"] is None]
         by = Counter(p["class"] for p in left)
         print(f"street pits the rule would fill, left in the raster as read: {len(left)} {dict(by)}")
         for p in sorted(left, key=lambda p: -p["depth"])[:20]:
             print(f"  ({p['x']}, {p['y']}) {p['class']} {p['depth']} m")
-        up = [p for p in slopes if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
+        with open(FILLS, encoding="utf-8") as fh:  # (a cell a fall filled stands over the ramp's cut by the rule)
+            raised = {(c[0], c[1]) for p in json.load(fh).get("falls") or [] for c in p["cells"]}
+        up = [p for p in slopes if p["kept"] is None and p["cells"] is not None
+              and any((int(i), int(j)) not in raised for i, j in zip(*p["cells"][:2]))]
         print(f"ramps under a deck's end the rule would cut, left in the raster as read: {len(up)}")
         for p in sorted(up, key=lambda p: -p["high"])[:20]:
             print(f"  ({p['x']}, {p['y']}) {p['class']} {p['high']} m over the survey")
-        return 1 if left or up else 0
-    fill, kept = write(found, lines, ramps_found=slopes)
+        deep = [p for p in low if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
+        print(f"falls before a deck's end the rule would fill, left in the raster as read: {len(deep)}")
+        for p in sorted(deep, key=lambda p: -p["deep"])[:20]:
+            print(f"  ({p['x']}, {p['y']}) {p['class']} {p['deep']} m under the survey")
+        return 1 if left or up or deep else 0
+    fill, kept = write(found, lines, ramps_found=slopes, falls_found=low)
     print(f"lines {', '.join(lines)}: {len(found)} pits; filled {len(fill)} "
           f"({dict(Counter(p['class'] for p in fill))}), {sum(len(p['cells'][0]) for p in fill)} cells")
     print("kept on the streets:", dict(Counter(p["kept"] for p in kept)))
     cut = [p for p in slopes if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
     print(f"ramps under a deck's end: {len(slopes)} parts; cut {len(cut)} ({dict(Counter(p['class'] for p in cut))}), "
           f"{sum(len(p['cells'][0]) for p in cut)} cells; kept: {dict(Counter(p['kept'] for p in slopes if p['kept']))}")
+    deep = [p for p in low if p["kept"] is None and p["cells"] is not None and len(p["cells"][0])]
+    print(f"falls before a deck's end: {len(low)}; filled {len(deep)} ({dict(Counter(p['class'] for p in deep))}), "
+          f"{sum(len(p['cells'][0]) for p in deep)} cells; kept: {dict(Counter(p['kept'] for p in low if p['kept']))}")
     print("wrote", os.path.relpath(FILLS, ROOT))
     return 0
 

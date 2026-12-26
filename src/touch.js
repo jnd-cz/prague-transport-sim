@@ -5,7 +5,7 @@ import { t } from './i18n.js';
 
 const KEY = 'tram-touch';
 const FS_KEY = 'tram-fullscreen'; // '1' yes, '0' no, unset: not asked yet
-const STARTS = ['btnStart', 'btnPerfTest', 'btnPerfRef'];
+const STARTS = ['btnStart', 'btnPerfTest', 'btnPerfRef', 'btnFirstDrive', 'btnTakeRide', 'welcomeDrive', 'welcomeRide']; // (the first rides' too, #1450)
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* (no storage) */ } return null; };
 const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const fsAble = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);

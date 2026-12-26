@@ -412,7 +412,7 @@ export class Game {
           // (crossing at more than ~18°: streets meet the track at a slant where it curves through a
           // junction, Kobylisy; "more than 37°" missed most of that junction)
           const cos = Math.abs(((b[0] - a[0]) * h.hx + (b[1] - a[1]) * h.hy) / L);
-          if (cos < 0.95) out.push({ s: n.s, start: n.s - (r.w || 3) / 2 / Math.max(0.3, Math.sqrt(1 - cos * cos)), car: !r.f && !!r.c });
+          if (cos < 0.95) out.push({ s: n.s, start: n.s - (r.w || 3) / 2 / Math.max(0.3, Math.sqrt(1 - cos * cos)), car: !r.f && !!r.c, yard: !r.f && !r.c });
           break;
         }
       }
@@ -439,7 +439,20 @@ export class Game {
   // still move or hang it). No conflict within 30 m (a cycle path or footway we do not have): an
   // on-demand crossing (d.demand), resting on GO for the tram.
   _placeSignals(list) {
-    const C = this._routeConflicts(), GAP = 20, JUNCTION_GAP = 30;
+    const every = this._routeConflicts(), GAP = 20, JUNCTION_GAP = 30;
+    let C = every; // (a signal's own: below)
+    // (the first conflict from `from` on, within 40 m, else the one nearest the signal's own crossing within 30 m: its
+    // index, -1 none: the crossing point can lie between two clusters, Palackého náměstí s 12435 is 15 m after one and
+    // 12 m before the next, and the nearest one was the far side of the junction)
+    const conflictOf = (d, from) => {
+      let k = C.findIndex((c) => c.s > from - 3), best = k < 0 ? Infinity : C[k].s - from;
+      if (best > 40) {
+        k = -1; best = Infinity;
+        C.forEach((c, i) => { const e = Math.abs(c.s - d.cross); if (e < best) { best = e; k = i; } });
+        if (best > 30) k = -1;
+      }
+      return k;
+    };
     const edge = (lo, hi) => Math.min(...C.slice(lo, hi + 1).map((c) => c.start)); // the cluster's near edge
     const clusterOf = (k) => { let lo = k, hi = k; while (lo > 0 && C[lo].s - C[lo - 1].s < GAP) lo--; while (hi < C.length - 1 && C[hi + 1].s - C[hi].s < GAP) hi++; return [lo, hi]; };
     // (the last conflict of the junction a head lets the tram into: on while the next lies within JUNCTION_GAP m,
@@ -450,20 +463,17 @@ export class Game {
     for (const d of out) {
       const s0 = d.s;
       d.s0 = s0; // (its input position: a stable id for the annotations, docs/architecture.md §10.4)
-      // (the first conflict ahead of the signal, within 40 m: the crossing point can lie between two
-      // clusters, Palackého náměstí s 12435 is 15 m after one and 12 m before the next, and the nearest
-      // one was the far side of the junction)
       // (from the platform end for a signal standing along a platform: Přístaviště's stood 72 m before
       // the crossing that follows the platform, matched to nothing and ran on demand mid-platform)
       const plat = this.stops?.find((st) => d.s > (st.p0 ?? st.target - 30) - 1 && d.s < st.target + 2);
       const from = plat ? Math.max(d.s, plat.target) : d.s;
       if (plat) plats.add(d);
-      let k = C.findIndex((c) => c.s > from - 3), best = k < 0 ? Infinity : C[k].s - from;
-      if (best > 40) {
-        k = -1; best = Infinity;
-        C.forEach((c, i) => { const e = Math.abs(c.s - d.cross); if (e < best) { best = e; k = i; } });
-        if (best > 30) k = -1;
-      }
+      // (a road no through traffic takes, `yard`: a driveway or a road closed to vehicles, before the signal's own
+      // crossing is no part of its junction, nor does it join one to what lies before it; where nothing else is near,
+      // it is the junction as before: tools/placement.py place_signals, a player's note fb-20261219-205017, #733)
+      C = every.filter((c) => !(c.yard && c.s < d.cross));
+      let k = conflictOf(d, from);
+      if (k < 0) { C = every; k = conflictOf(d, from); }
       // (OSM's head on the tram's track, or the one the maintainer placed: it stands where it is mapped, #1068)
       if (d.own) { d.edge = d.s + 4; if (k >= 0) ends.set(d, junctionEnd(clusterOf(k)[1])); continue; }
       if (k < 0) { d.demand = true; moved.push(`${Math.round(s0)} on demand`); continue; }
