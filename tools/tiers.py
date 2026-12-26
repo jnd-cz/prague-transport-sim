@@ -84,7 +84,7 @@ KINDS = [
     ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/farTrams.js", "src/nearTrams.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
-                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js",
+                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js",
                  "src/xmasModels.js", "src/nightLight.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
