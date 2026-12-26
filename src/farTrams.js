@@ -86,6 +86,27 @@ function part(o, inv, show, pan) {
   return g;
 }
 
+// A car's lamps: src/lamps.js's own geometry, its functions named by the vertex (`fn`), and the indicators' glows beside
+// them. `signals`: the glows' meshes by side, `inv`: from the world to the car's frame (src/nearTrams.js draws them too)
+export function lampGeometry(lamps, signals, inv) {
+  const g = lamps.clone(), at = new Float32Array(g.attributes.position.count), lit = [g];
+  for (const { fn, start, count } of lamps.userData.lamps) at.fill(FN.indexOf(fn), start, start + count);
+  g.setAttribute('fn', new THREE.BufferAttribute(at, 1));
+  for (const [side, fn] of [['left', 5], ['right', 6]]) for (const o of signals[side]) {
+    const q = part(o, inv, 0, false), m = o.material, C = q.attributes.color, e = m.emissive, k = m.emissiveIntensity;
+    for (let i = 0; i < C.count; i++) C.setXYZ(i, Math.min(1, C.getX(i) + e.r * k), Math.min(1, C.getY(i) + e.g * k), Math.min(1, C.getZ(i) + e.b * k));
+    q.setAttribute('fn', filled(C.count, fn));
+    lit.push(q);
+  }
+  for (const q of lit) for (const a of Object.keys(q.attributes)) if (!['position', 'color', 'fn'].includes(a)) q.deleteAttribute(a);
+  return mergeGeometries(lit);
+}
+// a car's lamps as they are `on` (src/lamps.js lightsForCar), as instance i of the two attributes that light them
+export function lampLevels(A, B, i, on) {
+  A.setXYZW(i, on.corner === 2 ? LIT : on.corner ? TAIL : DIM, on.extra ? LIT : DIM, on.rev ? LIT : DIM, on.head ? LIT : DIM);
+  B.setXYZ(i, on.pos ? LIT : DIM, on.indL ? 1 : 0, on.indR ? 1 : 0);
+}
+
 // A body simplified: its corners in one cube of `cell` m drawn at one spot, their mean weighed by the area they bear (a
 // large panel keeps its plane beside small parts), one corner there for each of the six ways a face looks and each paint (the
 // red band beside the cream, averaged, was a pale one).
@@ -169,23 +190,9 @@ export function farGeometry(vehicle) {
         (o.material.userData.glass ? glass : body).push(g);
       });
     }
-    // the lamps: src/lamps.js's own geometry, its functions named by the vertex, and the indicators' glows beside them
-    const lit = [];
-    const g = lamps.clone(), at = new Float32Array(g.attributes.position.count);
-    for (const { fn, start, count } of lamps.userData.lamps) at.fill(FN.indexOf(fn), start, start + count);
-    g.setAttribute('fn', new THREE.BufferAttribute(at, 1));
-    lit.push(g);
-    for (const [side, fn] of [['left', 5], ['right', 6]]) for (const o of r.signals[side]) {
-      const q = part(o, inv, 0, false), m = o.material, C = q.attributes.color, e = m.emissive, k = m.emissiveIntensity;
-      for (let i = 0; i < C.count; i++) C.setXYZ(i, Math.min(1, C.getX(i) + e.r * k), Math.min(1, C.getY(i) + e.g * k), Math.min(1, C.getZ(i) + e.b * k));
-      for (const a of ['normal', 'show', 'pan']) q.deleteAttribute(a);
-      q.setAttribute('fn', filled(C.count, fn));
-      lit.push(q);
-    }
-    for (const q of lit) for (const a of Object.keys(q.attributes)) if (!['position', 'color', 'fn'].includes(a)) q.deleteAttribute(a);
     const foot = box.isEmpty() ? 0 : box.min.y;
     const whole = mergeGeometries(body), fine = coarse(whole, LEVELS[0].cell), bodies = [fine, ...LEVELS.slice(1).map((l) => coarse(fine, l.cell))];
-    return { bodies, whole: whole.index.count / 3, glass: mergeGeometries(glass), lamps: mergeGeometries(lit), foot, reach: wire - foot };
+    return { bodies, whole: whole.index.count / 3, glass: mergeGeometries(glass), lamps: lampGeometry(lamps, r.signals, inv), foot, reach: wire - foot };
   } finally { disposeModel(set); }
 }
 
@@ -201,7 +208,7 @@ function patched(mat, key, foot) {
   mat.customProgramCacheKey = () => `far-trams-${key}`;
   return mat;
 }
-function lampMaterial() {
+export function lampMaterial() {
   const mat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -259,8 +266,7 @@ class View {
     this.box.expandByPoint(S.center);
     body.setMatrixAt(j, car.matrix); this.glass.setMatrixAt(i, car.matrix);
     body.geometry.attributes.instancePose.setXYZ(j, stretch, open, lead); this.pose.setXYZ(i, stretch, open, lead);
-    this.lampA.setXYZW(i, on.corner === 2 ? LIT : on.corner ? TAIL : DIM, on.extra ? LIT : DIM, on.rev ? LIT : DIM, on.head ? LIT : DIM);
-    this.lampB.setXYZ(i, on.pos ? LIT : DIM, on.indL ? 1 : 0, on.indR ? 1 : 0);
+    lampLevels(this.lampA, this.lampB, i, on);
   }
 
   end() {

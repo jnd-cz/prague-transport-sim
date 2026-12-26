@@ -266,7 +266,8 @@ def synthetic(browser, base, pictures):
 
 def city(browser, base, pictures):
     got = {}
-    for name, query in (("instances", ""), ("own models", "&gfx=nofartrams")):
+    # (the nearer ones as their own models in both: src/nearTrams.js hides those too, tools/test_near_trams.py)
+    for name, query in (("instances", "&gfx=nonearinst"), ("own models", "&gfx=nofartrams,nonearinst")):
         page, errors = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1), []
         page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
         page.goto(f"{base}/?line=city{query}", timeout=300000)
