@@ -110,7 +110,7 @@ The others are small, or can be dropped by a decision.
 | **M1** | The browser tab names its line | **done with step 1:** the tab says "Tatra T3 — Prague tram" | `i18n.js` `applyStatic` |
 | M2 | The touch buttons change with the language | **done with step 1** | `cityDrive.js` `driveCity` |
 | M3 | The sound of a crash fades at a shift's end | cut in 0.05 s | `audio.js:662-672`; `cityDrive.js:1196` |
-| M4 | The feedback note holds the seed, weather, obstacles and passengers | none of them | `main.js:761-783`; `cityDrive.js:980-992` |
+| M4 | The feedback note holds the seed, weather, obstacles and passengers | the weather and the rail since #1557, none of the others | `main.js:761-783`; `cityDrive.js:980-992` |
 | M5 | The far scenery is left out if made for another build | not tested | `main.js:141-148`; `cityMain.js:49-54` |
 | M6 | The console lists where the data fell back to a rule | nothing | `provenance.js:26-46` |
 | M7 | Review mode rests while its camera is still | it draws every frame | `cityMain.js:160` |

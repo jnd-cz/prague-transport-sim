@@ -52,7 +52,16 @@ function markings() {
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   markedGlass = new THREE.MeshBasicMaterial({ name: 'marked-glass', map, ...glassSurface });
+  glassIn();
   return markedGlass;
+}
+
+// the glass in the sky's light, `share` of the full day's (src/daylight.js): these materials take no light of their own,
+// and a pane as bright as by day is a white haze after dark
+let skyShare = 1;
+export function glassIn(share = skyShare) {
+  skyShare = share;
+  for (const [m, day] of [[glass, 0xa2bfc3], [roofGlass, 0x82999d], [markedGlass, 0xffffff]]) m?.color.set(day).multiplyScalar(share);
 }
 
 function box(parts, w, h, d, x, y, z) {

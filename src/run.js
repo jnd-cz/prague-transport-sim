@@ -11,10 +11,12 @@ import { Traffic } from './traffic.js';
 import { TrafficView } from './trafficView.js';
 import { Autopilot } from './autopilot.js';
 import { rng } from './random.js';
+import { railFor } from './rail.js';
 
 // world: what the page loaded for its line { scene, data, route, ground, audio, saloon (the T3's, for the passengers) }; o: the run's options:
 //   seed (the run's seeded stream, src/random.js), cars, wiring ('su' / 'early'), controls ('arcade' / 'advanced'), autopilot (it drives),
-//   trip, startStop, weather, obstacles, traffic (low, medium, high), assist, deadman, autoSwitch, toutAt (the outdoor temperature by the clock),
+//   trip, startStop, weather (drawn by the page), rail (what lies on it, with its changes, or 'auto': by the weather, src/rail.js),
+//   obstacles, traffic (low, medium, high), assist, deadman, autoSwitch, toutAt (the outdoor temperature by the clock),
 //   vehicle, dealer (the fleet's, its own stream from the seed), facts (the maintainer's facts the game reads: substations,
 //   speedFacts, signFacts), extra (Game options over these: the performance test's lead)
 export function createRun({ scene, data, route, ground, audio, saloon }, o) {
@@ -23,7 +25,7 @@ export function createRun({ scene, data, route, ground, audio, saloon }, o) {
   // one seeded stream for the whole run (rules and traffic), apart from Math.random
   const random = rng(o.seed);
   const game = new Game(data, route, tram, audio, {
-    weather: o.weather,
+    rail: railFor(o.rail, o.weather),
     tripIndex: o.trip,
     startStop: o.startStop,
     assist: o.assist,

@@ -40,6 +40,7 @@ import { stuckWatch } from './stuck.js';
 import { stopsWatch } from './stops.js';
 import { Autopilot } from '../../src/autopilot.js';
 import { trafficWatch } from '../traffic_lint.js';
+import { RAIL_OF } from '../../src/rail.js';
 
 export const WEATHERS = { autumn: 'leaves', rain: 'rain', winter: 'snow' }; // (a check's weather, as the menu names it)
 
@@ -238,9 +239,11 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
     r.stats.finished = stuck === null && done; // (a run cut short by `secs` did not get through either)
     out.traffic = { ...r, ...at };
   }
-  // (the weather's stress test: the stops' result with what the drive found, as tools/bench/stops.js run `full`)
+  // (the weather's stress test: the stops' result with what the drive found, as tools/bench/stops.js run `full`; the
+  // weather it ran in read from the rail)
   if (weather) out[weather] = { ...out.stops, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0,
-    signalEvents: G.signalsPassed.slice(0, 20), collisionPenalty: Math.round(G.penalties.collision || 0), weather: G.weather, requestedWeather: WEATHERS[weather] };
+    signalEvents: G.signalsPassed.slice(0, 20), collisionPenalty: Math.round(G.penalties.collision || 0),
+    weather: Object.keys(RAIL_OF).find((w) => RAIL_OF[w] === G.rail.now), requestedWeather: WEATHERS[weather] };
   if (W.u3) {
     const place = A.ride.place;
     out.u3 = { ...at, stuck, hits: R.hits.length, collisions: R.hits, signalPenalty: G.penalties.signal || 0, collisionPenalty: Math.round(G.penalties.collision || 0),
