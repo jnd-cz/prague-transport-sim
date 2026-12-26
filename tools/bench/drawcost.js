@@ -159,7 +159,7 @@ export function split() {
 
 export function layers({ rounds = 12, gpu = true } = {}) {
   const A = window.ride, R = window.renderer, scene = A.mirror.source, camera = window.weather?.camera ?? A.view.camera, gl = R.getContext();
-  const F = takeFrames(), L = split(), px = new Uint8Array(4), M = A.mirror, info = R.info.render, fog = scene.fog;
+  const F = takeFrames(), L = split(), px = new Uint8Array(4), M = A.mirror, info = R.info.render, fog = scene.fog, { near, far } = fog;
   const mirrored = (on) => { A.farTrams?.mirrored(on); }; // (the trams drawn together: the mirror's, not the camera's)
   const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   const ext = gpu ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
@@ -173,14 +173,14 @@ export function layers({ rounds = 12, gpu = true } = {}) {
     R.render(scene, camera);
     const t2 = performance.now(), calls = info.calls, triangles = info.triangles;
     wait();
-    // (the mirror's picture as src/mirror.js draws it: its fog, its target, our own car shown)
+    // (the mirror's picture as src/mirror.js draws it: the scene's fog nearer, its target, our own car shown)
     const vis = A.model.visible, t3 = performance.now();
-    A.model.visible = true; M.fog.color.copy(fog.color); scene.fog = M.fog; mirrored(true);
+    A.model.visible = true; fog.near = M.camera.far * 0.4; fog.far = M.camera.far; mirrored(true);
     R.setRenderTarget(M.target);
     R.render(scene, M.camera);
     const t4 = performance.now(), rear = info.calls;
     R.setRenderTarget(null);
-    scene.fog = fog; A.model.visible = vis; mirrored(false); scene.matrixWorldAutoUpdate = true;
+    fog.near = near; fog.far = far; A.model.visible = vis; mirrored(false); scene.matrixWorldAutoUpdate = true;
     wait();
     return { matrices: t1 - t0, draw: t2 - t1, mirror: t4 - t3, calls, triangles, rear };
   };
@@ -227,7 +227,7 @@ export function layers({ rounds = 12, gpu = true } = {}) {
       out.layers[k] = { matrices: d('matrices'), draw: d('draw'), mirror: d('mirror'), calls: d('calls'), triangles: d('triangles'), rear: d('rear'), ...count(L[k]) };
     }
   } finally {
-    scene.fog = fog; mirrored(false); scene.matrixWorldAutoUpdate = true;
+    fog.near = near; fog.far = far; mirrored(false); scene.matrixWorldAutoUpdate = true;
     if (window.gpuPasses) window.gpuPasses.paused = false;
     F.release();
   }

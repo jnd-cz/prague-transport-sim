@@ -183,6 +183,22 @@ export function dayTimetable(kept, game, date, archive = [], pack = null) {
   return { pick: p, date: p && `${p.start.slice(0, 4)}-${p.start.slice(4, 6)}-${p.start.slice(6, 8)}`, archived: false };
 }
 
+// A quiet day of the newest timetable among `list` (entries with start, end), for a ride that wants few trams round it
+// (the first screen's, #1450): its first Sunday, else its first Saturday (YYYY-MM-DD); null where it has neither
+export function quietDay(list) {
+  const t = [...list].sort(newestFirst)[0];
+  if (!t) return null;
+  for (const wd of [0, 6]) {
+    const d = new Date(`${iso(t.start)}T12:00:00Z`);
+    for (let i = 0; i < 7; i++, d.setUTCDate(d.getUTCDate() + 1)) {
+      const day = d.toISOString().slice(0, 10);
+      if (day.replaceAll('-', '') > t.end) break;
+      if (d.getUTCDay() === wd) return day;
+    }
+  }
+  return null;
+}
+
 // the first day of the newest timetable among `list` (YYYYMMDD; '' for none)
 export function newestStart(list) {
   return list.reduce((m, t) => (t.start > m ? t.start : m), '');
