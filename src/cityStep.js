@@ -18,7 +18,8 @@
 // 'message' { text, kind, ttl, at }; 'look' { x, y } (what stands round the tram looked for again); 'route' { posts, track,
 // turns } (the route made again: what of it is new); 'keep' { rec } (the ride's record, for the page's storage); 'trip' (a
 // trip done), 'offer' { stop, choices, none } and 'offerOver' (the ways back to a run's route), 'end' (the run's end or a
-// derailment); 'level' { name } (the traffic lowered).
+// derailment); 'level' { name } (the traffic lowered); 'taken' { ok } ("Take a ride" taken over, #1450) and 'lesson'
+// { prompt, state } ("First drive"'s prompt now, and how the lesson stands: src/lesson.js).
 // No three.js, no document, no storage and no wall clock (tools/test_city_step.py): the page gives `parts` (the frame's
 // timed parts, src/perf.js), `now` (a skipped wait's share of a frame) and `trafficClock` (a performance test's).
 import { PANTO_FROM_FRONT } from './tram.js';
@@ -67,6 +68,7 @@ const COMMANDS = {
   // the page holds the ride's end back: its end screen is up, the menu or the feedback form open
   busy(on) { this.busy = on; },
   offered(on) { this.offered = on; }, // (the offer's card there still, or closed by the page)
+  skipLesson() { if (this.lesson) { this.lesson.skip(); this._lesson(); } }, // (the lesson's prompt skipped, #1450)
   // the traffic to a lower level (the page's judge of this machine, src/trafficAuto.js)
   level(name) { if (this.traffic?.traffic.lowerLevel(name)) { this.event('level', { name }); this.game.msg(t('traffic.lowered'), 'info', 10); } },
   remade() { this.remade(); }, // (`settle` between two steps, for the tape)
@@ -77,11 +79,16 @@ export class CityStep {
   // timetable's at the start; radio: the switches by radio (a contact in the wire then sets none); url, id: the ride's
   // address part and its id, for its record; date: the run's day; ways(): src/ridePlan.js PlayerWays;
   // alternative(rec, choice): a terminus's other platform; keeps: the page keeps this ride's record (not the one behind
-  // the menu, nor a performance test's); taping: its commands kept for `replay` (tools/test_city_replay.py)
+  // the menu, nor a performance test's); taping: its commands kept for `replay` (tools/test_city_replay.py).
+  // The first rides' (#1450): touring: "Take a ride", the autopilot's until the player takes over, no points before;
+  // lesson, readLesson: "First drive"'s script and its one reader of the game (src/lesson.js, read by the page as such
+  // a ride begins); served: a ride named by its platforms, no trip of a day its own
   constructor({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, clock, url, id, date, ways, alternative,
+    touring = false, lesson = null, readLesson = null, served = false,
     keeps = true, taping = false, parts = NO_PARTS, now = () => 0, trafficClock = () => null }) {
-    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, keeps, taping, parts, now, trafficClock });
+    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, touring, lesson, readLesson, served, keeps, taping, parts, now, trafficClock });
     this.pilot = null;     // the autopilot driving, or null
+    this.taken = false;    // "Take a ride": the player has taken over
     this.time = clock;     // the timetable's clock, s
     this.ticks = 0;        // steps made
     this.queue = [];       // commands sent, not yet applied
@@ -110,6 +117,7 @@ export class CityStep {
     game.told = (text, kind, ttl) => this.event('message', { text, kind, ttl, at: this.aged });
     tram.eq.onLineContactor = (edge) => this.event('contactor', { edge });
     this._junctions(0);
+    if (this.lesson) { this.lesson.step(this.readLesson(game)); this._lesson(); }
   }
 
   // ------------------------------------------------------------------ in and out
@@ -227,6 +235,8 @@ export class CityStep {
     if (traffic) { P.begin('traffic'); traffic.step(h, this.trafficClock()); P.end(); }
     if (this.run?.endAt && !this.stubSaid && ride.following && ride.line.s1 - ride.s < 800) { this.stubSaid = true; game.msg(t('run.stubEnd', { at: esc(this.run.endAt) }), 'warn', 12); }
     if (game.log.length !== this.logged) { this.logged = game.log.length; this._keep(); } // (the ride kept as the tram leaves each stop)
+    if (this.touring && !this.taken && !this.pilot) this._taken();
+    if (this.lesson?.step(this.readLesson(game))) this._lesson();
     this._ending();
     this.ticks++;
   }
@@ -268,6 +278,32 @@ export class CityStep {
     this.pilot = null;
     this.game.autopilot = false;
     this.cab.takeOver();
+  }
+
+  // ------------------------------------------------------------------ the first rides (#1450)
+  // "Take a ride" taken over: the ride the player's own from here. The stops kept before are the player's too ("back to
+  // stop" does not hand the ride back to the autopilot), and the points count from here wherever the tram is: set
+  // back on the track or back at a stop. `ok`: there is a run to drive (not ended, the tram on its rails)
+  _taken() {
+    const { game } = this;
+    this.taken = true;
+    this.url = own(this.url);
+    for (const b of this.snaps) { b.url = own(b.url); if (b.fallback) b.fallback = own(b.fallback); }
+    game.scoring = true;
+    game.prompted = null;
+    const ok = game.onRun && !game.derailed;
+    if (ok) game.msg(t('intro.taken'), 'good', 8);
+    this.event('taken', { ok });
+  }
+  // The lesson's prompt as its last step left it; `prompted`: what it says, which the desk's chips and messages then
+  // leave out. Ended: said once, and the page keeps it on the device; the run ended or left under it: nothing said
+  _lesson() {
+    const { game, lesson } = this, prompt = lesson.prompt ?? null;
+    game.prompted = prompt ? new Set(prompt.hides) : null;
+    if (lesson.state === 'finished') game.msg(t('lesson.done', { to: esc(this.run.trips[0].to) }), 'good', 10);
+    if (lesson.state === 'skipped') game.msg(t('lesson.skipped'), 'info', 6);
+    if (lesson.state !== 'on') this.lesson = null;
+    this.event('lesson', { prompt, state: lesson.state });
   }
 
   // ------------------------------------------------------------------ a wait skipped
@@ -392,7 +428,7 @@ export class CityStep {
     this.offered = false;  // and the cards go)
     const L = ride.line, tr = run && L ? tripAt(L.rec, ride.s - L.s0) : null;
     this.event('end', { kind, line: tr?.line ?? this.line?.route ?? null, at: game.ended?.stop ?? game.stops[game.nextStop]?.name ?? '', clock: game.clock,
-      endAt: run?.endAt ?? null, score: run ? game.score : null, log: game.log, penalties: game.penalties });
+      endAt: run?.endAt ?? null, score: run && game.scoring ? game.score : null, log: game.log, penalties: game.penalties });
   }
 
   // ------------------------------------------------------------------ the ride's record
@@ -412,9 +448,9 @@ export class CityStep {
       const tr = tripAt(L.rec, R.s - L.s0), nx = L.stops.find((x) => !game.runStops.get(x.n)?.done) ?? L.stops[L.stops.length - 1];
       const x0 = L.rec.stops[nx.n], next = L.rec.trips[x0[4]] ?? tr, at = [...L.stops].reverse().find((x) => game.runStops.get(x.n)?.served);
       return { ...base, kind: 'run', url: this.url, rel: +(R.s - L.s0).toFixed(2), game: game.saved(), changes: L.rec.changes,
-        fallback: runUrl(next.id, this.date, x0[5] ?? 0),
+        fallback: this.served ? this.url : runUrl(next.id, this.date, x0[5] ?? 0),
         label: { run: number, line: tr.line, head: tr.head || tr.to, k: L.rec.trips.indexOf(tr) + 1, n: L.rec.trips.length, stop: nx.name,
-          dep: nx.dep ?? null, score: Math.round(game.score), at: at?.name ?? null } };
+          dep: nx.dep ?? null, score: Math.round(game.score), at: at?.name ?? null, first: !game.scoring } };
     }
     const to = guide && !guide.arrived ? guide.name : null, toq = to ? `&to=${encodeURIComponent(to)}` : '';
     return { ...base, kind: 'free', url: `place=${base.edge},${base.off}&dir=${base.dir}${toq}`, fallback: `at=${base.x},${base.y}&dir=${base.dir}${toq}`,
@@ -425,6 +461,9 @@ export class CityStep {
   // The ride let go: its watch of the tram's equipment off (src/audio.js keeps the last tram's, and the ride with it by that)
   close() { this.tram.eq.onLineContactor = null; }
 }
+
+// (a ride's address as the player's own: "Take a ride" taken over, #1450)
+const own = (u) => new URLSearchParams([...new URLSearchParams(u)].filter(([k]) => k !== 'intro')).toString();
 
 // a kept state with the penalty for leaving the route
 const withPenalty = (b) => ({ ...b, game: { ...b.game, score: b.game.score - OFF_ROUTE,
