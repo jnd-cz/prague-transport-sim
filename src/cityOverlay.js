@@ -10,6 +10,8 @@
 //       pink line          orthophoto (data/city.graph.json `src`), 0.4 m up
 //     cyan / blue /        heights not measured on the track (data/city.heights.json `src`): the curve across a short
 //       yellow / red line  hold / the maintainer's reviewed span / the lidar / the game's surface profile, 0.6 m up
+//     red ball             a supplied height that is not used, where it would have the rail (`rejected`,
+//                          tools/height_vertices.py, #1510)
 //   on each tile the ground holds (the city's junction heads fetched with the first toggle):
 //     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
 //       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
@@ -258,6 +260,7 @@ export function createCityOverlay(scene, ctx) {
         if (stretch(e, from, Math.min(to, graph.length[e]), 0.6, c)) n.height++;
       }
     }
+    for (const [x, y, z] of H?.rejected || []) { add(g, 'ball', HEIGHT_SRC.surface, x, z, -y); n.rejected = (n.rejected || 0) + 1; }
     segments(g, byColor);
     edgeN = n;
     return g;

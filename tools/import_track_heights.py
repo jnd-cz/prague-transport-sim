@@ -32,8 +32,10 @@ from dtmp_tracks import (
     write_json,
 )
 from geo import Frame
+import height_vertices
 from ipr_dtm import IprDtm
 from track_heights import HeightGuard, TERRAIN_EXTEND
+from track_profile import radii
 import track_bridges
 from track_decks import load_decks
 from track_context import load_context
@@ -233,12 +235,17 @@ def stage(review):
     took = lambda what: print(f'  (staging: {what}, {time.time() - t0:.0f} s)', flush=True)  # noqa: E731
     districts, paths = di_data()
     provenance, _, archived_paths = archive_data()
-    current, archive = Segments(paths), Segments(archived_paths)
+    # (the heights no track can have and the ground contradicts are left out, #1510; the geometry below keeps them as supplied)
+    used, used_archive, rejected = height_vertices.settled(paths, archived_paths, *height_vertices.grounds(), radii()['min'])
+    print(f"{len(rejected)} supplied heights not used, a lone vertex the lidar and the surface model both contradict:", flush=True)
+    for w in rejected:
+        print('  ' + height_vertices.told(w), flush=True)
+    current, archive = Segments(used), Segments(used_archive)
     structures, structure_ids, tunnels = structure_mask(separate_tunnels=True)
     osm_mapped = structures  # (what OSM maps, before the maintainer's structures: their state, #670)
     structures, structure_ids = truth_structures(ROOT, structures, structure_ids)
     terrain = Terrain()
-    structures, structure_ids, bridge_pieces, bridges = bridge_structures(structures, structure_ids, paths, current,
+    structures, structure_ids, bridge_pieces, bridges = bridge_structures(structures, structure_ids, used, current,
                                                                           archive, terrain)
     took('sources, structures and bridges')
     decks = load_decks(ROOT)
@@ -396,6 +403,7 @@ def stage(review):
         'rail_above_deck_facts': decks.facts,
         'archive_acquired': provenance['acquired'],
         'geometry': geometry,
+        'rejected_vertices': rejected,
         'route_samples': route_samples,
         'archive_sources': archive_sources,
         'height_samples': staged,

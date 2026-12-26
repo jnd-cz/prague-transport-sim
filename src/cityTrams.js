@@ -169,6 +169,7 @@ export class CityTrams {
     this._w0 = place(); this._w1 = place(); this._w2 = place();
     // (_drive's check of each other near tram: one callback kept, no pairs made)
     this._look = { n: null, A: null, s0: 0, look: 0, key: '' };
+    this._first = [{ s: 0, car: null }]; // (_drive's car before a signal, as CityJunctions.queue reads it)
     this._others = (m, u) => {
       const L = this._look, n = L.n;
       if (m !== n) this._ahead(L.A, n.R, L.s0, L.look, this._wayD, m.R, m.place.s, m.place.length, this._key(u) < L.key, u, m.pts, m.v, n.v);
@@ -255,11 +256,13 @@ export class CityTrams {
     const H = this._held;
     H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.cap = Infinity; H.capBy = null;
     // the signals ahead
+    let head = null; // (the first of them)
     if (J) {
       J.pass(v, n.R, s0, n.ready ||= (a, b) => this._ready(n, a, b), v.cars ?? 1);
       for (const sig of J.bind(n.R).signals) {
         if (sig.s <= s0) continue;
         if (sig.s - s0 > SIGHT) break;
+        head ??= sig;
         const d = this._stopShort(n, sig.s) - s0, a = J.aspect(sig);
         if (a === 'go') { if (n.stopFor === sig) n.stopFor = null; continue; }
         if (a === 'warn' && n.go !== sig && n.stopFor !== sig && n.v > 1) {
@@ -289,6 +292,13 @@ export class CityTrams {
     // GAP m before it, as behind a tram)
     const car = this.cars?.(n.R, s0, look);
     if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
+    // (a car before its signal at a light of the same junction: that light is served first, as for ours, #733)
+    if (car?.kind === 'car' && head) {
+      const q = this._first[0];
+      q.s = car.s; q.car = car.who;
+      J.queue(head, s0, this._first);
+      q.car = null;
+    }
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
