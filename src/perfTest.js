@@ -6,6 +6,7 @@ import { machine, cpuScore, testPhase } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
+import { webgpuAnswer } from './webgpu.js';
 import { PERF_KEY } from './menu.js';
 import { judgeSample } from './trafficAuto.js';
 import { tripRows, pickRows, hm } from './runPicker.js';
@@ -23,7 +24,7 @@ export function offerPerf(el, perfLog, line, report = null) {
   let pref = null;
   try { pref = localStorage.getItem(PERF_KEY); } catch { /* (no storage) */ }
   if (pref === 'never') return;
-  const send = async () => { el.textContent = (await sendNote({ kind: 'perf', line })) ? t('res.perfSent') : t('fb.errorFailed'); };
+  const send = async () => { await webgpuAnswer(); el.textContent = (await sendNote({ kind: 'perf', line })) ? t('res.perfSent') : t('fb.errorFailed'); };
   if (pref === 'always') { send(); return; }
   el.innerHTML = `<div>${t('res.perfAsk')}</div><button id="perfSend">${t('res.perfSend')}</button> <button id="perfAlways">${t('res.perfAlways')}</button>`;
   // (el may not be in the page yet: the city's end screen adds it after, src/runEnd.js)
@@ -203,6 +204,7 @@ export class PerfTest {
     $('results').classList.remove('hidden');
     $('ptSend').onclick = async () => {
       $('ptSend').disabled = true;
+      await webgpuAnswer();
       $('ptSend').textContent = (await sendNote({ kind: 'perftest', line: data.line, perftest: sum })) ? t('pt.sent') : t('fb.errorFailed');
     };
     $('ptMenu').onclick = () => {
