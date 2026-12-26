@@ -12,7 +12,7 @@ needs data/ with the city's tiles, data/city.placement.json and data/city.stops.
 - The lesson (src/lesson.js) played by a script of inputs to its end: one prompt at a time with its keys from
   src/keys.js; the door key alone passes nothing, the doors shut do; moving, coasting (40 m rolled), braking, then "drive on"; on to
   Výtoň on the autopilot with its hand off the doors, the first signal, the first facing switch and the first lower
-  limit explained as they come, the first two's chips left out; "stop at the platform" only within a gentle braking's
+  limit explained as they come (a road car in the way too: the script's cases), the first two's chips left out; "stop at the platform" only within a gentle braking's
   reach; standing at the platform, the doors open, the passengers boarded, the doors closed and away: finished, kept
   in `tram.welcome`, its end said where the prompt stood. Begun again and skipped it stays finished. In an automated browser Skip at
   the first prompt leaves the player driving and keeps `skipped`. The Controls tab folds the keys beyond the basic ones.
@@ -77,7 +77,7 @@ KEPT_RUN = """try { if (!localStorage.getItem('test.run')) { localStorage.setIte
   id: 'kept', kind: 'run', url: '?line=city&trip=none', saved: Date.now(), label: { run: '9/3', line: '9', head: 'Sídliště Řepy', k: 1, n: 4, stop: 'Anděl', dep: 36000, score: 120 } })); } } catch {}"""
 # the lesson's script alone (src/lesson.js), fed readings: [what is shown after each case]
 PURE = """async () => { const { Lesson } = await import('/src/lesson.js');
-  const R = (o) => ({ onRun: true, ended: false, doors: 'closed', v: 8, s: 0, command: 1, stop: null, signal: null, sw: null, limit: null, ...o });
+  const R = (o) => ({ onRun: true, ended: false, doors: 'closed', v: 8, s: 0, command: 1, stop: null, signal: null, sw: null, limit: null, car: null, ...o });
   const st = (n, dist, o = {}) => ({ n, name: 'S' + n, dist, at: false, served: false, boarded: false, ...o });
   const seen = (L) => { const p = L.prompt; return p ? [p.id, p.vars.stop, p.text] : [L.state]; };
   // to the step `to` ('coast', 'brake', 'on') on the way to stop 1, 300 m on
@@ -117,6 +117,14 @@ PURE = """async () => { const { Lesson } = await import('/src/lesson.js');
   L = upTo('coast'); L.step(R({ s: 15, v: 5, command: 0, stop: st(1, 285), limit: { id: 30, dist: 100, v: 30 } })); out.limit = [...seen(L), L.prompt.vars.v, L.prompt.keys];
   L.step(R({ s: 20, v: 5, command: 0, stop: st(1, 280) })); out.limitPast = seen(L);
   L.step(R({ s: 25, v: 5, command: 0, stop: st(1, 275), limit: { id: 20, dist: 90, v: 20 } })); out.limitNext = seen(L);
+  // (a road car in the tram's way: warned of once, while one is ahead, for 80 m of driving at most, not at the stop)
+  const car = (dist, how = 'on') => ({ id: 'car', dist, how });
+  L = upTo('coast'); L.step(R({ s: 15, v: 5, command: 0, stop: st(1, 285), car: car(110) })); out.car = [...seen(L), L.prompt.keys];
+  L.step(R({ s: 90, v: 5, command: 0, stop: st(1, 210), car: car(60) })); out.carOn = seen(L);
+  L.step(R({ s: 96, v: 5, command: 0, stop: st(1, 204), car: car(60) })); out.carLong = seen(L);
+  L.step(R({ s: 100, v: 5, command: 0, stop: st(1, 200), car: car(40, 'cross') })); out.carOnce = seen(L);
+  L = upTo('coast'); L.step(R({ s: 15, v: 5, command: 0, stop: st(1, 285), car: car(110, 'cross') })); L.step(R({ s: 20, v: 5, command: 0, stop: st(1, 280) })); out.carGone = seen(L);
+  L = upTo('coast'); L.step(R({ s: 15, v: 5, command: 0, stop: st(1, 30), car: car(60) })); out.carPast = seen(L);
   return out; }"""
 RIDE = """async () => { const A = window.ride, G = A.game, $ = (id) => document.getElementById(id), strip = $('rideStrip');
   const { keyOf } = await import('/src/keys.js');
@@ -261,6 +269,8 @@ def main():
               f"the stop asked for within a gentle braking's reach at the speed driven (63 m at 8 m/s, 31 m at 4 m/s, 15 m creeping), driven on to before: {u['reach']}, {u['far'][0]}, {u['near'][0]}")
         check(u["short"][0] == "on" and u["shortStill"][0] == "on" and u["again"][0] == "stop" and u["held"][0] == "stop",
               f"standing short of the platform under \"stop\": asked to drive on, the stop again once it moves; standing under the brake it is not: {u['short'][0]}, {u['shortStill'][0]}, {u['again'][0]}, {u['held'][0]}")
+        check(u["car"] == ["car", "S1", "lesson.car", ["brake"]] and u["carOn"][0] == "car" and u["carLong"][0] == "coast" and u["carOnce"][0] == "coast" and u["carGone"][0] == "coast" and u["carPast"][0] == "coast",
+              f"a road car in the tram's way warned of once with the brake's control: while it is ahead, 80 m of driving at most, not one beyond the stop: {u['car']}, {u['carOn'][0]}, {u['carLong'][0]}, {u['carOnce'][0]}, {u['carGone'][0]}, {u['carPast'][0]}")
         check(u["limit"] == ["limit", "S1", "lesson.limit", 30, ["brake"]] and u["limitPast"][0] == "coast" and u["limitNext"][0] == "coast",
               f"the first lower limit explained with its speed and the brake's control, once: {u['limit']}, {u['limitPast'][0]}, {u['limitNext'][0]}")
         # (First drive, and its lesson skipped: the player drives on, the device keeps it; "Autopilot from the start"

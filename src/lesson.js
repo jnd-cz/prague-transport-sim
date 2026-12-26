@@ -7,7 +7,11 @@
 // to begin it in, SPARE m; the maintainer's yes of 2026-12-26: asked 890 m before the stop, a beginner stood far
 // short of it); a tram standing short of the platform under it is asked to drive on again. A tram signal, a facing
 // switch and a lower speed limit are explained
-// when the first one comes within NEAR m, in place of the step then shown, until the front has passed it. A player
+// when the first one comes within NEAR m, in place of the step then shown, until the front has passed it. So is the
+// first road car in the tram's way (on its track ahead, or crossing it: the traffic's own lists, which the autopilot
+// brakes for) within CAR_NEAR m: watch for cars and keep a distance (the maintainer, 2026-12-26, after a first drive
+// that ended in a crossing car); it is shown while a car is in the way, for CAR_RUN m of driving at most, as a car
+// may go on ahead for a whole street. A player
 // who already stands at the stop is not asked to coast first: the steps before the platform are passed over.
 // A stop missed before its doors opened is not waited for: the lesson goes on to the run's next stop, and where that
 // is the run's last it ends there with the run. A tram standing again while a prompt says to let it roll or to
@@ -22,6 +26,9 @@
 // Pure: no DOM.
 
 const NEAR = 160;   // m ahead a signal or a switch is explained from
+const CAR_NEAR = 120; // m ahead a car in the tram's way is warned of: as far as the autopilot looks for one on the track
+                      // (src/autopilot.js), and a gentle braking's reach from 50 km/h (96 m at SLOW, with LEAD s 124 m)
+const CAR_RUN = 80;   // m driven the warning stays for at most
 const ROLL = 40;    // m rolled with the controller at 0 that count as coasting
 const BRAKED = 10;  // m under the brake that count as braking
 const STANDING = 0.3; // m/s under which the tram stands
@@ -36,11 +43,16 @@ export const stopNear = (v, dist) => dist <= (v * v) / (2 * SLOW) + LEAD * v + S
 // at (standing at its platform), served (the doors opened there), boarded (nobody left to get on or off) } or null),
 // signal (the next within NEAR: { id, dist, state ('go' | 'stop' | 'warn') } or null), sw (the next facing switch
 // within NEAR: { id, dist, how ('radio' | 'coast' | 'power' | 'lies') } or null), limit (the lower speed limit ahead
-// that needs braking soonest, within NEAR: { id, dist, v (km/h) } or null), ended (the run ended at its last stop) }
+// that needs braking soonest, within NEAR: { id, dist, v (km/h) } or null), car (the nearest road car in the tram's
+// way within CAR_NEAR: { id, dist, how ('on' its track | 'cross'ing it) } or null), ended (the run ended at its last stop) }
 export function readLesson(game) {
   const tram = game.tram, s = tram.s, st = game.onRun ? game.stops[game.nextStop] ?? null : null;
   const d = game.doorState, sig = game.signals.find((g) => g.s > s) ?? null, w = game.nextSwitch(), c = w ? game.nextContact() : null;
   const nl = game.nextLimitChange();
+  let car = null;
+  for (const [list, how] of [[game.carsOnTrack, 'on'], [game.carsCrossing, 'cross']]) {
+    for (const c of list || []) if (c.s > s && c.s - s < CAR_NEAR && (!car || c.s - s < car.dist)) car = { id: 'car', dist: c.s - s, how };
+  }
   return {
     onRun: game.onRun, ended: game.ended?.why === 'end', doors: d === 'open' || d === 'closed' ? d : 'moving', v: tram.v, s, command: Math.sign(tram.notch),
     stop: st && { n: st.n, name: st.name, dist: st.target - s, at: game.atPlatform && Math.abs(tram.v) < 0.05, served: !!st.served,
@@ -48,6 +60,7 @@ export function readLesson(game) {
     signal: sig && sig.s - s < NEAR ? { id: sig.key, dist: sig.s - s, state: sig.state } : null,
     sw: w && w.s - s < NEAR ? { id: Math.round(w.s), dist: w.s - s, how: game.opts.autoIrc ? 'radio' : !c ? 'lies' : c.required === 'diverging' ? 'power' : 'coast' } : null,
     limit: nl && nl.d < NEAR ? { id: nl.v, dist: nl.d, v: nl.v } : null,
+    car,
   };
 }
 
@@ -70,8 +83,8 @@ export class Lesson {
     this.k = 0;            // the step shown
     this.state = 'on';     // 'on', 'finished', 'skipped', or 'off' (the run ended or left under it)
     this.at = null;        // the lesson's stop: the run's next as it begins (its index in the route's stops)
-    this.aside = null;     // a signal, a switch or a limit explained now: { kind, id, how (a switch's, a signal's state), v (a limit's) }
-    this.told = new Set(); // 'signal', 'sw', 'limit': explained once each
+    this.aside = null;     // a signal, a switch, a limit or a car explained now: { kind, id, how (a switch's, a signal's state), v (a limit's), s0 (where it began) }
+    this.told = new Set(); // 'signal', 'sw', 'limit', 'car': explained once each
     this._from = null;     // where the stretch a step counts began
     this._was = null;      // the step it counts for
   }
@@ -99,12 +112,13 @@ export class Lesson {
     if (this.at !== null && this.k <= AT_STOP && r.stop && r.stop.n !== this.at) { this.at = r.stop.n; this.k = Math.min(this.k, ON); }
     // a signal, a switch or a lower limit explained while it is ahead, once the tram is under way
     if (this.aside && !(r[this.aside.kind] && r[this.aside.kind].id === this.aside.id)) this.aside = null;
+    if (this.aside?.kind === 'car' && (r.s - this.aside.s0 > CAR_RUN || r.stop?.at)) this.aside = null;
     if (!this.aside && this.k > 1 && this.k < AT_STOP) {
-      for (const kind of ['signal', 'sw', 'limit']) {
+      for (const kind of ['car', 'signal', 'sw', 'limit']) {
         const x = r[kind];
         if (!x || this.told.has(kind) || (r.stop && r.stop.n === this.at && x.dist > r.stop.dist)) continue; // (past the stop: later)
         this.told.add(kind);
-        this.aside = { kind, id: x.id };
+        this.aside = { kind, id: x.id, s0: r.s };
         break;
       }
     }
@@ -132,6 +146,7 @@ export class Lesson {
     if (this.aside?.kind === 'signal') return { id: 'signal', text: `lesson.signal.${this.aside.how === 'stop' ? 'stop' : 'go'}`, vars, keys: [], hides: ['signal'], n, of };
     if (this.aside?.kind === 'sw') return { id: 'switch', text: `lesson.switch.${this.aside.how}`, vars, keys: [], hides: ['switch'], n, of };
     // (nothing slows the tram for a limit: the player does; the desk's chip with the metres to it stays)
+    if (this.aside?.kind === 'car') return { id: 'car', text: 'lesson.car', vars, keys: ['brake'], hides: [], n, of };
     if (this.aside?.kind === 'limit') return { id: 'limit', text: 'lesson.limit', vars: { ...vars, v: this.aside.v }, keys: ['brake'], hides: [], n, of };
     return { id, text: `lesson.${id}`, vars, keys, hides, n, of };
   }
