@@ -435,7 +435,7 @@ export class TR37 {
     if (w.stand) {
       const enough = w.fixed && v < 1 && this.shoe === 1 && !w.slide && w.stopDist > 0.3 &&
         v * v < 2 * (w.stopDist - 0.3) * (this.shoeF / w.inertia + Math.min(0, w.aCoast));
-      s = now <= -3 && (enough || (v < 0.3 && (w.aCoast ?? 0) > -0.3)) ? now : Math.min(-3, -pick(-w.force, F));
+      s = now <= -3 && (enough || (v < 0.3 && (w.aCoast ?? 0) > -0.3)) ? (enough ? Math.max(now, -4) : now) : Math.min(-3, -pick(-w.force, F));
     } else if (w.coast) s = 0;
     else if (w.force > 0) s = pick(w.force, (k) => this.driveForce(k));
     else {
@@ -546,8 +546,13 @@ export class TR37 {
     // the shoes' first stage comes in on top of the electric brake at ≈6.5 km/h, and with step 5 that made 1.6 m/s² for the last metre
     // (#1488): the foot eases off to the lightest step from 3 on that still stops in time, the way until the shoes come in counted on
     // that step alone (counted with the shoes from the start, a full tram let go of step 5 too soon down 67 ‰ and ran 3 m past the stop)
-    if (w.fixed && w.aNeed > 0 && !w.stand && v < 2.5) {
-      const vs = 1.8, u = Math.min(v, vs), left = (v * v) / (2 * w.aNeed), shoes = (C.shoeForce[1] * this.cars) / w.inertia;
+    // (the shoes in, up to 0.1 m before the point: aNeed ends 0.8 m before it, and for those last centimetres it stayed on step 5 until LO
+    // fell and stood at 1.4 m/s² on the full shoes, a jolt of 7 m/s³)
+    // (behind something that moves the same, 0.3 m kept: on step 5 throughout it stood 2.3 m sooner than meant behind a waiting car, on the
+    // full shoes, and moved up twice at Karlínské náměstí. Only with the shoes in: moving up, steps 3 and 4 bring them in late)
+    if ((w.fixed ? w.aNeed > 0 || w.stand : !w.urgent && w.stopDist > 0.3) && v < 2.5) {
+      const spare = w.slide || this.shoe !== 1 ? 0 : !w.fixed ? w.stopDist - 0.3 : v < 1.6 ? w.stopDist - 0.1 : 0;
+      const vs = 1.8, u = Math.min(v, vs), left = Math.max(w.fixed && w.aNeed > 0 ? (v * v) / (2 * w.aNeed) : 0, spare), shoes = (C.shoeForce[1] * this.cars) / w.inertia;
       const stopsIn = (k) => {
         const a = F(k) / w.inertia + (w.aCoast ?? 0);
         if ((v > vs && a <= 0) || a + shoes <= 0) return Infinity;
