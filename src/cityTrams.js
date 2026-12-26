@@ -145,6 +145,7 @@ export class CityTrams {
     types?.assign(fleet);
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
+    this.festive = null;     // the season's decorated trams (wear, #1547), or none
     this.looked = -Infinity;
     this.count = 0;          // vehicles on the way at the last look
     this.t = null;           // the clock at the last step
@@ -834,7 +835,8 @@ export class CityTrams {
   // carried one: fb-20261213-184807-bf5882bd)
   _model(v) {
     let model = this.models.get(v);
-    if (!model && (model = this.types?.model(v))) this.models.set(v, model);
+    // (a decorated tram stays a T3, #1547: the strings of lights are laid on its body alone)
+    if (!model && !this.festive?.has(v) && (model = this.types?.model(v))) this.models.set(v, model);
     if (model?.userData.tramType) { this.types.show(model, true); return model; }
     if (model && this.dealer && !this.dealer.again(model.userData.dealt?.numbers)) {
       disposeModel(model);
@@ -846,6 +848,7 @@ export class CityTrams {
     model = makeT3({ line: v.line, cars, vehicle: this.vehicle, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null, dealt });
     model.userData.vehicle = v;
     model.userData.dealt = dealt;
+    if (this.festive?.has(v)) this.festive.dress(model); // (a Christmas tram of the season's days, #1547: drawn only)
     // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
     // world it stands in does not move)
     const update = model.updateMatrixWorld;
@@ -853,6 +856,21 @@ export class CityTrams {
     model.updateMatrixWorld = function () { if (this.visible && this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
     this.models.set(v, model);
     return model;
+  }
+
+  // The season's decorated trams (#1547): `festive` is src/christmasTram.js festive(), given once its module has
+  // loaded; the models made before then are dressed here, and moved so that the new parts get their places.
+  wear(festive) {
+    this.festive = festive;
+    for (const [v, model] of [...this.models]) {
+      if (!festive.has(v)) continue;
+      if (!model.userData.tramType) { festive.dress(model); model.userData.moved = true; continue; }
+      // (one drawn as a type of its own before the module came, #1520: a T3 from here on, _model dresses it)
+      const n = this.near.get(v);
+      if (n) { this.far(n, false, false); this.world.remove(model); }
+      this.types.show(model, false); this.types.forget(model); this.models.delete(v);
+      if (n) { n.model = this._model(v); this.world.add(n.model); n.model.userData.moved = true; this._sign(v, n.model, n.move); }
+    }
   }
 
   // The way a tram drives move `w.move` on (#1272): the move's own, or, where its front is less than its length, GAP and

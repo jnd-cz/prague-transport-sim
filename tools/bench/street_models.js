@@ -102,8 +102,8 @@ function supportScene(def, level) {
   return scene;
 }
 
-const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 400);
-const look = (from, to, fov) => { camera.position.set(...from); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...to); };
+export const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 400);
+export const look = (from, to, fov) => { camera.position.set(...from); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...to); };
 
 // a scene drawn from `from` looking at `to` (tools/bench/street_lamps.js)
 export function shoot(scene, from, to, fov) { look(from, to, fov); renderer.render(scene, camera); return camera; }
@@ -272,7 +272,7 @@ export function joints() {
   return out;
 }
 
-const count = (meshes, camera = null) => {
+export const count = (meshes, camera = null) => {
   let triangles = 0, calls = 0, lines = 0;
   const f = camera && new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const m of meshes) {
