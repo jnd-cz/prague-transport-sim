@@ -7,7 +7,9 @@ import * as M from '/tools/bench/street_models.js';
 import * as supports from '/src/supportModels.js';
 import { DIM, PARTS, HEADS, PAINTS, SWITCH, REACH, LampField, lampPart, partOf } from '/src/lampModels.js';
 import { FIGURES } from '/src/xmasModels.js';
-import { NightLight } from '/src/nightLight.js';
+import { NightLight, NIGHT_CODE, headlights, streetLight } from '/src/nightLight.js';
+import { addCode } from '/src/litMaterials.js';
+import { DEEP, lightAt } from '/src/sun.js';
 import { readObjects } from '/src/tileObjects.js';
 import { Features } from '/src/features.js';
 
@@ -21,11 +23,23 @@ const TYPE = { head: 'crook', 'lantern-head': 'lantern' }, X = -5.6; // (a lamp 
 
 // the lamps of a sheet: one every 25 m along the street, as records a tile would carry
 const row = (part, xmas) => [-50, -25, 0, 25, 50].map((y) => ({ xmas, lamp: TYPE[part] ?? part, lampBy: 'fact', x: X, y, gz: 0, heading: 90, mast: HEADS.includes(part) ? [X, y] : undefined }));
+// a sheet's scene after dark, as src/daylight.js has a ride's: the night's sky, the lamps up, their light in every material
+let lit = null;
+function dark(s, field) {
+  const L = lightAt(DEEP), sky = new THREE.Color().setRGB(...L.sky, THREE.SRGBColorSpace);
+  s.background = sky; s.fog.color.copy(sky);
+  s.traverse((o) => { if (o.isHemisphereLight) o.intensity = 1.6 * L.hemi; else if (o.isDirectionalLight) o.intensity = 1.6 * L.sun; });
+  addCode(NIGHT_CODE); streetLight(1);
+  field.shine(1, lit ??= new NightLight());
+}
+const day = () => { addCode(null); streetLight(0); new LampField(new THREE.Group()); };
+
 function scene(part, night, level, xmas) {
   const s = new THREE.Scene(), g = new THREE.Group();
   M.lights(s, false); M.street(s); s.add(g);
-  const f = new LampField(g, { night });
+  const f = new LampField(g);
   s.fog = new THREE.Fog(0xc9d3db, 300, 900);
+  if (night) dark(s, f);
   f.set('a', row(part, xmas));
   if (HEADS.includes(part)) {
     const k = new supports.SupportKit();
@@ -34,6 +48,7 @@ function scene(part, night, level, xmas) {
   }
   return (from, to, fov, tram = false) => {
     if (tram) s.add(M.theTram());
+    if (night) s.traverse((o) => { for (const m of o.material ? [o.material].flat() : []) m.needsUpdate = true; }); // (the tram's and the lamps' are the day sheets' too)
     f.update({ position: new THREE.Vector3(...from) }, 900, M.gl());
     if (level === 'far') for (const [k, m] of f.meshes) if (k.endsWith('/near')) m.geometry = lampPart(k.split('/')[0], 'far');
     M.shoot(s, from, to, fov);
@@ -42,56 +57,75 @@ function scene(part, night, level, xmas) {
 }
 
 export function sheet(part) {
-  const w = 480, h = 420, day = scene(part, false), far = scene(part, false, 'far'), top = part === 'park' ? DIM.parkTop : part.startsWith('lantern') ? DIM.lanternTop : 10.7, x = X + 1;
+  const w = 480, h = 420, by = scene(part, false), far = scene(part, false, 'far'), top = part === 'park' ? DIM.parkTop : part.startsWith('lantern') ? DIM.lanternTop : 10.7, x = X + 1;
   M.init(w, h);
   const three = [[X + 9, 1.7, 14], [X + 0.8, top * 0.5, 0], part === 'park' ? 24 : 42];
   const cells = [
-    ['across the street', () => day([X + 1, top / 2, 26], [X + 1, top / 2, 0], part === 'park' ? 15 : 27)],
-    ['along it, from the tracks', () => day([X + 20, top / 2, 0.01], [X, top / 2, 0], part === 'park' ? 18 : 33)],
-    ['beside a T3', () => day([-13, 1.7, 17], [-2.5, top * 0.42, 0], 44, true)],
-    ['the head', () => day([x + 3, top - 2.5, 4.5], [x, top - 0.8, 0], part === 'park' ? 22 : 38)],
-    ['the foot', () => day([X + 2.2, 1.6, 2.6], [X, 0.7, 0], 42)],
+    ['across the street', () => by([X + 1, top / 2, 26], [X + 1, top / 2, 0], part === 'park' ? 15 : 27)],
+    ['along it, from the tracks', () => by([X + 20, top / 2, 0.01], [X, top / 2, 0], part === 'park' ? 18 : 33)],
+    ['beside a T3', () => by([-13, 1.7, 17], [-2.5, top * 0.42, 0], 44, true)],
+    ['the head', () => by([x + 3, top - 2.5, 4.5], [x, top - 0.8, 0], part === 'park' ? 22 : 38)],
+    ['the foot', () => by([X + 2.2, 1.6, 2.6], [X, 0.7, 0], 42)],
     [`the far level (past ${SWITCH} m), the camera of the last`, () => far(...three)],
-    ['three-quarter', () => day(...three)],
+    ['three-quarter', () => by(...three)],
   ];
   // (last: a lit field sets the shared material's uniform)
   let night = null;
-  cells.push(['lit, as with ?gfx=lamps,night', () => { night = scene(part, true); night(...three); }]);
+  cells.push(['lit, after dark', () => { night = scene(part, true); night(...three); }]);
   cells.push(['lit, down the street', () => night([-1.5, 2.6, 62], [-2.5, 4.5, 0], 40)]);
   const out = M.compose(`${part}: ${TITLES[part]}`, cells, 3, w, h);
-  new LampField(new THREE.Group()); // (the day's again)
+  day(); // (again)
   return out;
 }
 
 // a Christmas figure's sheet: on the mast or column it hangs from, as on the photos
 export function figureSheet(key) {
-  const w = 480, h = 420, part = key === 'star' ? 'level' : 'head', [lo, hi, out] = DIM[key], mid = (lo + hi) / 2, x = X + out / 2, day = scene(part, false, null, key), far = scene(part, false, 'far', key);
+  const w = 480, h = 420, part = key === 'star' ? 'level' : 'head', [lo, hi, out] = DIM[key], mid = (lo + hi) / 2, x = X + out / 2, by = scene(part, false, null, key), far = scene(part, false, 'far', key);
   M.init(w, h);
   const close = [[x, 1.7, 9], [x, mid, 0], 26], three = [[X + 9, 1.7, 14], [X + 0.8, 5.3, 0], 42];
-  const cells = [['close, from the pavement', () => day(...close)], ['three-quarter', () => day(...three)], ['beside a T3', () => day([-13, 1.7, 17], [-2.5, 4.5, 0], 44, true)],
+  const cells = [['close, from the pavement', () => by(...close)], ['three-quarter', () => by(...three)], ['beside a T3', () => by([-13, 1.7, 17], [-2.5, 4.5, 0], 44, true)],
     [`the far level (past ${SWITCH} m), the camera of the last but one`, () => far(...three)]];
   let night = null;
   cells.push(['lit, close', () => { night = scene(part, true, null, key); night(...close); }], ['lit, three-quarter', () => night(...three)], ['lit, beside a T3', () => night([-13, 1.7, 17], [-2.5, 4.5, 0], 44, true)],
     ['lit, down the street', () => night([-1.5, 2.6, 62], [-2.5, 4.5, 0], 40)], ['lit, from behind', () => night([x - 1, 1.7, -9], [x, mid, 0], 40)]);
   const url = M.compose(`${key}: ${FIGURE_TITLES[key]}`, cells, 3, w, h);
-  new LampField(new THREE.Group());
+  day();
   return url;
 }
 
 // the light on the street read back from its picture: [at a lamp's foot, a height away, past its edge, in the beam 12 m
-// ahead, behind the tram], the ground's height it keeps, and how often it is drawn as the camera stands, moves and drives
+// ahead, behind the tram], the ground's height it keeps, and how often it is drawn as the camera stands and moves
 export function nightCheck() {
   M.init(64, 64);
-  const n = new NightLight(), r = M.gl(), s = new THREE.Scene(), cam = (x) => ({ position: new THREE.Vector3(x, 210, 0) }), buf = new Uint16Array(4);
+  const n = new NightLight(), r = M.gl(), cam = (x) => ({ position: new THREE.Vector3(x, 210, 0) }), buf = new Uint16Array(4);
   const at = (x, z) => { r.readRenderTargetPixels(n.target, Math.floor((x + 192) / 0.75), Math.floor((z + 192) / 0.75), 1, 1, buf); return [...buf].map((v) => THREE.DataUtils.fromHalfFloat(v)); };
   n.set([[30, 30, 204, 10, 0xffffff, 1]]);
-  n.update(r, s, cam(0));
+  n.update(r, cam(0));
   const out = { foot: at(30.3, 30.3), away: at(40.3, 30.3)[0], past: at(70, 30)[0], draws: [n.draws] };
-  n.update(r, s, cam(3)); out.draws.push(n.draws);
-  n.update(r, s, cam(10)); out.draws.push(n.draws);
-  n.headlights(0, 0, 208, 0, -2);
-  n.update(r, s, cam(0)); n.update(r, s, cam(0)); out.draws.push(n.draws);
-  return Object.assign(out, { beam: at(0.3, -12)[0], behind: at(0.3, 5)[0], lamp: at(30.3, 30.3)[0] });
+  n.update(r, cam(3)); out.draws.push(n.draws);
+  n.update(r, cam(10)); out.draws.push(n.draws);
+  return Object.assign(out, ground());
+}
+
+// a grey ground in the dark as its material draws it (red, 0 to 255): with the lamps' code and the lamps off against the
+// same ground without the code; under a lamp; in our headlights 12 m ahead, behind the tram, with them off
+function ground() {
+  const r = M.gl(), s = new THREE.Scene(), g = new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), px = new Uint8Array(4);
+  const mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x808080 })), cam = new THREE.OrthographicCamera(-40, 40, 40, -40, 1, 100);
+  mesh.position.y = 200; s.add(mesh, new THREE.HemisphereLight(0xffffff, 0xffffff, 0.3));
+  cam.position.set(0, 210, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 200, 0);
+  const at = (x, z) => { r.setRenderTarget(null); r.render(s, cam); const gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    gl.readPixels(Math.floor((x + 40) / 80 * w), Math.floor((40 - z) / 80 * h), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px[0]; };
+  const n = new NightLight();
+  n.set([[30, 30, 200, 10, 0xffffff, 1]]); n.update(r, cam);
+  const out = { bare: at(0, -12) };
+  addCode(NIGHT_CODE); mesh.material.needsUpdate = true;
+  out.off = [at(0, -12), at(30, 30)];
+  streetLight(1); out.dark = at(0, -12); out.lamp = at(30, 30);
+  headlights(0, 0, 200, 0, -2); out.beam = at(0, -12); out.behind = at(0, 8);
+  headlights(0, 0, 200, 0, -2, 0); out.beamOff = at(0, -12);
+  day();
+  return out;
 }
 
 export const dims = () => DIM;

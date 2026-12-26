@@ -31,17 +31,16 @@
 //   tramtypes  city only: the timetable's low-floor trams as the 15T, KT8D5R.N2P, 14T and 52T (src/cityTramTypes.js, #1520)
 //   supports  city only: the overhead line's masts, arms and rosettes as Prague has them (src/supportModels.js, #1234)
 //   stops     city only: the stops' furniture as Prague has it, posts, shelters, railings and the rest (src/stopModels.js, #889)
-//   lamps     city only: the street lamps as models (src/lampModels.js, #1089), of tiles whose records name their types
+//   lamps     city only: the street lamps as models by day too (src/lampModels.js, #1089), of tiles whose records name
+//            their types; after dark they stand without it (src/daylight.js, #1557)
 //   xmas      with lamps: the Christmas lights on their masts (src/xmasModels.js), of tiles whose records name them (#1089)
-//   night     city only: a trial of the night, with `lamps` the street lamps lit and their light on the street
-//            (src/nightLight.js); the game has no night yet (#1089)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
 // A performance test's result and a note carry the list, the scale and what the canvas got (src/perf.js machine),
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas', 'night'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -72,7 +71,6 @@ export const GFX = {
   stops: list.includes('stops'),
   lamps: list.includes('lamps'),
   xmas: list.includes('xmas'),
-  night: list.includes('night'),
   tramDetail: list.includes('tramdetail'),
   signs: list.includes('signs'),
   farTrams: !list.includes('nofartrams'),
