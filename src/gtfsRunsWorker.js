@@ -5,7 +5,7 @@
 // (a date the feed does not cover falls back to its first day), facts: data/truth.json vehicleRuns, layouts: run orders the
 // day may borrow, [{ name, pieces }] (tools/timetable.php's order files; #1201) }. Out also: layout, the borrowed one's name or null.
 // Out: { id, date, runs, trips: [[trip id, line, first stop's name, departure s, last stop's name, arrival s,
-// headsign, shape id, 1 where the feed names it low-floor (#1520)], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
+// headsign, shape id, 1 where the feed names it low-floor, 0 where not, undefined where it does not say (#1520)], ...] (the active ones), and with `calls` asked: names (the stops' names) and calls[i], trip i's
 // [name index, departure s, ...]; with `ids` too: stopIds (the stops' GTFS IDs) and callStops[i], trip i's stops as
 // indices into them (src/cityRuns.js matches them to a route's stops), ms } or { id, error }. With `pack` ({ network,
 // timetable }: the host's timetable pack, src/timetablePack.js) in place of `buffer`: the same, for its day. With

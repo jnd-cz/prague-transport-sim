@@ -5,7 +5,7 @@
 // (tools/vehicle_runs.py's rules, the run order borrowed there). tools/test_gtfs_runs_js.py holds it to
 // tools/timetable_pack.py, the format's reference. Pure: no DOM, it runs in the worker.
 import { crc32 } from './buildId.js';
-import { shapeOut } from './gtfsRuns.js';
+import { shapeOut, lowFloor } from './gtfsRuns.js';
 
 const MAGIC = 'TTPK', VERSION = 1;
 export const NETWORK = 1, TIMETABLE = 2;
@@ -212,7 +212,7 @@ export function packDay(net, tt, date, { calls = false, ids = false, shapes = fa
     const id = idOf(k), line = R.short[route];
     lineOf.set(id, line);
     trips.push([id, line, S.name[cs[0]], dep0, S.name[cs[cs.length - 2]], arrN, tr.headsign[k],
-      q.shape[si] >= 0 ? net.shapes.id[q.shape[si]] : '', +((tr.flags[k] >> 1 & 3) === 1)]);
+      q.shape[si] >= 0 ? net.shapes.id[q.shape[si]] : '', lowFloor(tr.flags[k] >> 1 & 3)]);
     tripCalls.push(cs);
     if (shapes && q.shape[si] >= 0) { // (its shape: its line, direction and pull-in or pull-out by the calls' operation types)
       let s = byShape.get(q.shape[si]);
