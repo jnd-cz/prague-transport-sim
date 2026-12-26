@@ -300,10 +300,10 @@ export class CityStep {
   _lesson() {
     const { game, lesson } = this, prompt = lesson.prompt ?? null;
     game.prompted = prompt ? new Set(prompt.hides) : null;
-    if (lesson.state === 'finished') game.msg(t('lesson.done', { to: esc(this.run.trips[0].to) }), 'good', 10);
     if (lesson.state === 'skipped') game.msg(t('lesson.skipped'), 'info', 6);
     if (lesson.state !== 'on') this.lesson = null;
-    this.event('lesson', { prompt, state: lesson.state });
+    // (finished: said where the prompt stood, src/lessonPrompt.js `say`; the stop's name is the build's, set there as text)
+    this.event('lesson', { prompt, state: lesson.state, to: lesson.state === 'finished' ? this.run.trips[0].to : null });
   }
 
   // ------------------------------------------------------------------ a wait skipped

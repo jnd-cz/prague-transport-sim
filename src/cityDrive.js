@@ -127,6 +127,7 @@ import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './re
 import { RunEnd } from './runEnd.js';
 import { playerMessage } from './deployState.js';
 import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
+import { railFor } from './rail.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, mmss } from './skipWait.js';
 import { fmtTime } from './game.js';
@@ -265,9 +266,13 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   addEventListener('keydown', wake, true);
   addEventListener('pointerdown', wake, true);
   // The last ride, kept on this device: where it stands, for the menu's next opening over it, and what Continue begins
-  // there (src/cityStep.js `record`). A ride the page opened under the menu (`backdrop`) keeps nothing.
+  // there (src/cityStep.js `record`). A ride the page opened under the menu (`backdrop`) keeps nothing. A ride begun as
+  // a first ride (`guest`, #1450) leaves another kept run with points as it is, so Continue still begins that run:
+  // the first rides are tried beside a shift, they do not end one (the maintainer's report of 2026-12-26).
   const keep = (rec = null) => {
     if (!cur || cur.backdrop || cur.benchmark) return;
+    const k = cur.guest ? keptRec() : null;
+    if (k?.kind === 'run' && k.label?.score && k.id !== cur.id) return;
     try { localStorage.setItem(KEPT, JSON.stringify({ ...(rec ?? cur.record()), build: graph.build, saved: Date.now() })); } catch { /* storage unavailable */ }
   };
   // the kept ride Continue begins, or null (none, or only a place kept before #1261)
@@ -767,13 +772,16 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   Object.assign(lamps, { indicate: null, night: true, high: false, held: false, lit: false, turns: [], kerb: [] });
   // (the game's clock is the timetable's the trams run by; on a run, its stops and the stop rules, #1184)
   const sky0 = q.get('weather') || $('optWeather').value, look = WEATHER_LOOK[sky0] ? sky0 : 'dry';
+  // what lies on the rail (src/rail.js, #1557): the address's `rail`, else the menu's; an address that names its weather
+  // means the rail by it too, whatever the menu keeps (a link, a seeded check)
+  const rail = railFor(q.get('rail') || (q.get('weather') ? 'auto' : $('optRail').value), look);
   // (a seeded check's fixed autumn day: `bench` above)
   const toutAt = outdoorTemperature(q.get('temp') || (bench ? 'autumn' : $('optTemp').value));
   // (a run's passengers, #1203: the T3's saloon they use, src/main.js SALOON; loaded once)
   const saloon = run ? (S.saloon ??= await (await load.get('assets/passengers/t3-saloon.json')).json()) : null;
   const events = []; // (what the simulation says to the page, in order: src/cityStep.js)
   const game = new RideGame({ ride, lists, tram, audio: soundEvents(events), lamps, tracks, guide, run, clock: clock0, junctions, saloon, seed: runSeed(),
-    opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked, weather: look, toutAt, scoring: !(run && intro) } });
+    opts: { assist, autoIrc: radio, deadman: $('optDeadman').checked, rail, toutAt, scoring: !(run && intro) } });
   if (run && resume?.kind === 'run' && resume.game) game.restore(resume.game, resume.same); // (a run continued: its points, its stops)
   else if (run && game.onRun) { // (a run begun: the shift's start, as src/main.js says it; from the depot's yard, #1247, #1309)
     const st = game.stops[game.nextStop], out = ride.line?.rec.pullOut;
@@ -841,6 +849,13 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the menu's weather drawn (the address's `weather` over it): the sky, the light, the fog and the far plane, the rain or
   // the snow, the materials' wet, snow and autumn, the trees and the fallen leaves (src/weather.js Sky)
   weather?.apply(look, world);
+  // the light by the game's clock (#1557, src/daylight.js): the address's `light` (auto, day, night) over the menu's; a
+  // seeded check, a performance test, a page a program drives and the menu's backdrop keep the day's, whose picture is
+  // the page's without it
+  const lightAsked = q.get('light') || (dayFixed ? 'day' : $('optLight').value);
+  const daylight = weather && !backdrop && ['auto', 'night'].includes(lightAsked) ? new (await import('./daylight.js')).Daylight({
+    mode: lightAsked, date: lookDate, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
+  await daylight?.start(clock0);
   gameRef.game = game;
   // the simulation's step and all it changes (#37): the page sends it commands (`send`) and hears its events (`hear`)
   const core = new CityStep({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab: S.cab, events, clock: clock0, url: rideUrl, id, date: dayCtx?.day.date ?? null,
@@ -918,7 +933,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // ("Take a ride" taken over, #1450: the strip gone, the desk back, the points shown where there is a run to drive)
     taken: ({ ok }) => { S.strip?.show(null); document.body.classList.remove('watching'); if (ok) $('score').style.display = ''; },
     // (the lesson's prompt now; ended: kept on the device, src/welcome.js)
-    lesson: ({ prompt, state }) => { S.lessonPrompt?.show(prompt); if (state === 'finished' || state === 'skipped') keepLesson(state); },
+    lesson: ({ prompt, state, to }) => {
+      S.lessonPrompt?.show(prompt);
+      if (state === 'finished') S.lessonPrompt?.say('lesson.done', { to }, 10);
+      if (state === 'finished' || state === 'skipped') keepLesson(state);
+    },
     // (the ride goes on at the lower level and the device keeps the verdict: src/trafficAuto.js)
     level: ({ name }) => {
       level = name;
@@ -951,9 +970,11 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     return objects?.wireAt(edge, off) ?? CONTACT_WIRE;
   };
   // our tram's model at `s` (where it is drawn: the frame's drawnS, below)
+  let headsOn = 0; // (our headlights: 0 off, 1 dipped, 2 full, for their light on the street after dark)
   const pose = (s = ride.s) => {
     placeConsist(model, s, (q) => ride.at(q));
     const lights = tramLights(tram, lamps);
+    headsOn = lights.highBeam ? 2 : lights.head ? 1 : 0;
     if (core.pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, s, tram.v, lights.braking); // (src/main.js placeTram)
     poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights,
       collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock });
@@ -1011,7 +1032,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       lookDay: lookDate, run: run ? { trip: tripId, date: dayCtx?.day.date ?? null, number: run.run ? `${run.run.group}/${run.run.number}` : null, why: run.why,
         now: tr ? { id: tr.id, line: tr.line, k: L.rec.trips.indexOf(tr) + 1, of: L.rec.trips.length } : null } : null,
       from: platform?.id ?? null, to: toName || null, nextStop: game.stops[game.nextStop]?.name ?? null, clock: clockOf(game.clock),
-      score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: core.pilot ? 'autopilot' : 'driving',
+      weather: look, rail: String(game.rail), light: daylight ? lightAsked : 'day', score: run ? r(game.score) : null, derailed: game.derailed, ended: game.ended?.why ?? null, mode: core.pilot ? 'autopilot' : 'driving',
       tram: { s: r(ride.s, 10), kmh: r(tram.v * 3.6, 10), notch: tram.notch, a: r(tram.a, 100), edge: ride.place.edge, off: r(ride.place.off ?? 0, 10),
         dir: p?.dir ?? null, x: r(x, 10), y: r(y, 10), z: r(z, 100) },
     };
@@ -1056,7 +1077,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const [x0, y0] = ride.at(ride.s);
   // (the frame-time log from here: what the ride drives, for the summary a note carries, #1225; the tiles of its start
   // counted with their ways, step 4)
-  S.perfLog.reset({ line: 'city', weather: look, model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
+  S.perfLog.reset({ line: 'city', weather: look, rail: String(game.rail), light: daylight ? lightAsked : 'day', model: model.userData.vehicle ?? null, run: tripId ?? null, route: line ? line.shape : null, from: platform?.id ?? null,
     trams: !!trams, traffic: traffic ? level : 'off', controls: mode });
   // (a ride after the first: the ground round its start streamed in while the loading screen counts it, as Start's in
   // the line game, src/main.js)
@@ -1258,7 +1279,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       hud.panel.setLook(view.look, lookMax(camera));
       P.end();
     }
-    P.begin('weather'); weather?.update(dt, now / 1000); P.end();
+    P.begin('weather'); daylight?.update(game.clock); weather?.update(dt, now / 1000); P.end();
     // (the traffic's walkers, the stop crowds and our set's passengers in one sync: src/people.js, src/runCrowd.js; those
     // on the cars hidden with it in the cab view. Without a run the traffic's stand-in game gives the models the clock)
     if (people) {
@@ -1283,7 +1304,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if ((menuOn || game.paused) && now - lastDraw < IDLE_MS) return;
     lastDraw = now;
     S.draws++;
-    if (objects?.lamps?.light) objects.lamps.beam(model.userData.cars[0], leadFront(model)); // (?gfx=night: our headlights' light on the street)
+    daylight?.beam(model.userData.cars[0], leadFront(model), headsOn);
     draw(); // (the tiles' objects: src/cityMain.js, its part named there)
     // (the scene's matrices updated here, as the render would at its start, to name their time apart: #1225)
     // (driving frames only, as the line game's: not behind the menu or a pause, inspecting or skipping a wait; the
@@ -1323,7 +1344,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   // (for the page's test and the console: the ride, its tram, and steps of the simulation without the frames' clock)
   // (`paused`: the frames step nothing, a test steps; the player's pause is game.paused)
-  const api = { get taken() { return core.taken; }, get lesson() { return core.lesson; }, skipLesson: () => send('skipLesson'), ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, worked: core.worked, core, get contacts() { return core.contacts; }, set contacts(v) { core.contacts = v; }, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
+  const api = { get taken() { return core.taken; }, get lesson() { return core.lesson; }, skipLesson: () => send('skipLesson'), ride, tram, model, view, opened, lists, posts, trams, junctions, traffic, crowd, people, get heads() { return heads; }, switchLamps, trackSigns, lookDay: lookDate, daylight, worked: core.worked, core, get contacts() { return core.contacts; }, set contacts(v) { core.contacts = v; }, game, hud, audio, controls, lamps, mirror, pad, touch, guide, platform, overlay, paused: false,
     get time() { return core.time; }, set time(v) { core.time = v; game.clock = v; },
     // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
     get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
@@ -1357,6 +1378,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (lessonRide && controlsWas !== mode && $('optControls').value === mode) $('optControls').value = controlsWas;
     if (overlay.on) overlay.toggle();
     trams?.clear();
+    daylight?.stop();
     farTrams?.dispose();
     nearTrams?.dispose();
     tiles.cancelLater(ride);
@@ -1404,7 +1426,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     at: (s) => { const p = ride.at(s); return { x: p[0], y: p[1] }; },
     height: (s) => ride.height(s),
   };
-  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
+  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, guest: !!(run && intro), record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
   if (params.has('inspect') && !backdrop && !page.inspect.active) page.inspect.toggle(true); // (`?inspect`: begun in it)
   window.ride = api;
   requestAnimationFrame(frame);

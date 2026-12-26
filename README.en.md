@@ -24,8 +24,8 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 ### Your shift
 
 - The first time, the game greets you with three choices: **First drive** (a short lesson on line 17 from Podolská
-  vodárna by Výtoň to Palackého náměstí: one prompt at a time, the doors, setting off, coasting, braking, a stop, the
-  first signal and switch; no timetable and no points, on the simple controls, and the lesson can be skipped), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
+  vodárna by Výtoň to Palackého náměstí: one prompt at a time, the doors, setting off, coasting, braking, a stop, the first
+  signal, switch, lower speed limit and car in the way; no timetable and no points, on the simple controls, and the lesson can be skipped), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
   drives itself, you watch from outside, and a strip over the desk offers to change the view and to take over; points
   count from the takeover) and **Drive a shift** (the menu). Both rides then stay in the menu, on the Drive tab; after a Reset (Data) the game greets you again.
 - The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
@@ -157,9 +157,9 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   let go, the lever is on 0, and to brake on, hold S or the brake pedal while letting go: then it is on brake step 5.
 - An empty car accelerates at 0.6–1.8 m/s² by step, a full car more slowly; gravity on gradients (Chotkova
   ~7 %), curve resistance, rolling back when the brake is released on a hill, lateral comfort in curves.
-- Rain and snow reduce wheel–rail adhesion. Watch for patches of crushed leaves in autumn and icy rails at
-  pedestrian crossings in winter. Too much power spins the wheels, too much
-  brake locks them (flats). Hold A to sand; the emergency brake sands automatically and its magnetic track
+- What lies on the rail sets the adhesion: dry, wet, wet with leaves, snow and ice. Rain and snow reduce it. Watch
+  for patches of crushed leaves in autumn and icy rails at pedestrian crossings in winter. Too much power spins the
+  wheels, too much brake locks them (flats). Hold A to sand; the emergency brake sands automatically and its magnetic track
   brakes don't depend on adhesion.
 - Speeds: 50 km/h unless the track's posted speed says otherwise, up to the T3's 65 km/h. Each curve allows
   √(a·R) with 0.8 m/s² unbalanced lateral acceleration, at least 15 km/h unless the track is posted lower. A facing
@@ -301,7 +301,7 @@ and the language at its top whatever the tab. Coming back to the game (the page 
 opens the menu over the place you left, and **Continue** at its top begins the last ride again where it was: a run with
 its clock, points and stops, a free ride with its end stop; paused until you go on. The game keeps it on this device as
 the tram leaves each stop, every 10 s of driving and as the page is left. Start over a kept run with points asks
-first. **Drive a run of the timetable** lists every tram trip of the day
+first; First drive and Take a ride leave it kept and ask nothing. **Drive a run of the timetable** lists every tram trip of the day
 (today where a timetable covers it) with its run, by time (the default), by line and run or by stop (every line
 through it), irregular ones too (short turns, pull-outs, pull-ins). In the menu over the city the trip leaving next by
 your device's clock is picked until you pick another, or the free ride; **Start stop** under the list begins it at a
@@ -329,8 +329,14 @@ departure the tram is the driver's again. Any control brings time back to ×1 so
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
-- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
-  outdoor temperature.
+- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather, what is
+  on the rail, the light and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
+  weather (the default), or dry, wet, wet with leaves, snow and ice in any weather. The rail and each change of it are
+  in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
+  today's date, or the day you picked a run for (the default): in December dusk falls around four, and at about a
+  quarter to five the street lamps, the windows and the Christmas lights come on; your headlights light the road
+  and the rails too, the high beams (`Shift+L`) farther. To drive in daylight always, or always at night, pick day
+  or night.
 - **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (a run of line 17 from
   Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.

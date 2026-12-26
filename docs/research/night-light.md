@@ -1,8 +1,9 @@
-# Night and the light of the day (#1089): a proposal with a trial
+# Night and the light of the day (#1089, #1557)
 
 Asked by the maintainer on 24 December 2026: how night should work so that the Christmas lights glow and the streets stay
-drivable, and what real light by the time of day and the weather would take. The trial is `?gfx=supports,lamps,xmas,night`
-on the city's page (`src/nightLight.js`); the game has no night of its own yet.
+drivable, and what real light by the time of day and the weather would take. The maintainer agreed to the steps below on
+25 December 2026; the first two are built (#1557): `src/rail.js`, and `src/daylight.js` with `src/sun.js` and
+`src/nightLight.js`. The menu's Light, or `&light=auto`, `day`, `night` in a city ride's address.
 
 ## What the photos ask for
 
@@ -19,7 +20,8 @@ rails where a street has no lamps.
    camera, one soft disc a lamp, drawn when the camera has moved 8 m. Every lit material reads it once a pixel at its own
    place, so roads, platforms, trams, people and fronts are lit alike. A lamp more costs one small disc, not a light in every
    material. It keeps the ground's height too: a front is dark above the lamp's head, the river under a bridge stays dark.
-3. **The own headlights**: one long soft shape in the same picture, drawn anew with every frame while a tram is driven.
+3. **The own headlights**: one long soft shape in the same picture, drawn anew with every frame while a tram is driven (since
+   step 2 a formula in the materials' code).
 4. **Windows**: 28 % of a front's windows lit, the same ones every time. The share is a guess.
 5. **The sky**: a dark brown-blue and a quarter of the day's light from it, so that nothing is quite black.
 
@@ -37,9 +39,8 @@ holds 30 to 90 lamps.
 | Bílá labuť, Na Poříčí with its stars | 4.06 | 7.32 | 139, by night 564 |
 
 That is 0.4 to 4.8 ms more, too much to put into the game as it is: it has not been tried on the N100 of the roadmap's goal.
-Two things to try first, neither measured yet. The picture is drawn anew every frame for the headlights alone, which could
-be a shape of their own. The long frame is probably the shaders of every material made again at once, since the trial changes
-materials already in use; the game would set this where it makes them.
+Step 2 below does it otherwise: the headlights need no picture drawn every frame, and the shaders are made ahead of dusk, one
+after another, and one material a frame takes its own, where the trial changed every material at once.
 
 ## Real light by the clock and the weather
 
@@ -97,10 +98,14 @@ that keeps its weather when a source is away. The first two points above need no
 
 1. **The look and the rail apart**: two values in place of one word, the menu's second choice, the run's record. Nothing drawn
    changes, and seeded runs must come out the same to the last figure. First, because every later step would touch it.
-2. **The clock's light**: the sun's formula, a table of colours by its height, the lamps' switch. Lines of the sky's set-up
-   alone (`src/weather.js Sky`), a menu line "Light: by the clock, day, night". No download worth naming.
-3. **The street's light in the materials** where they are made, in place of the trial's search of the scene for them; the
-   lamps' models on by default first (their tiles come with the next batch), else the street is dark.
+2. **The clock's light**: the sun's formula and a table of colours by its height (`src/sun.js`), the menu's "Light: by the
+   clock, day, night", the lamps, windows and Christmas figures from civil dusk to civil dawn (`src/daylight.js`); our
+   headlights show on the road from the sun 2 degrees under the horizon, half an hour before the lamps. Seeded runs, page
+   tests and the performance test keep the day's light. Built with it, from step 3: every lit material takes the street's light
+   where its program is made (`src/litMaterials.js`), in place of the trial's search of the scene; and the headlights are a
+   formula in that code, not a picture drawn with every frame.
+3. **The lamps by day too**: their models on by default, once the published tiles name their types. Until then a lamp
+   whose type is unknown stands as a plain post, after dark only.
 4. **Prague's weather now**: cloud, direct sun, visibility, rain and snow within the hour, every 30 minutes.
 5. **Other vehicles**: trams' lit saloons and headlights, cars' beams in the same picture; shop windows, stops, signals and
    signs, some of which today keep a day's brightness at night.
