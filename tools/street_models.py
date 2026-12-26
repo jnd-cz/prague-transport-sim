@@ -64,8 +64,8 @@ def server():
 
 
 @contextlib.contextmanager
-def bench(p):
-    """call(function name, *arguments) of tools/bench/street_models.js in a bare page; a page error is raised."""
+def bench(p, module="street_models"):
+    """call(function name, *arguments) of tools/bench/MODULE.js in a bare page; a page error is raised."""
     with server() as url:
         browser, _ = gpu.launch(p)
         page = browser.new_page(viewport={"width": 1000, "height": 800})
@@ -75,8 +75,8 @@ def bench(p):
         page.goto(url + "?bare")
 
         def call(name, *args):
-            out = page.evaluate("async ([n, a]) => { const m = await import('/tools/bench/street_models.js');"
-                                " return typeof m[n] === 'function' ? m[n](...a) : Object.keys(m[n]); }", [name, list(args)])
+            out = page.evaluate("async ([f, n, a]) => { const m = await import(`/tools/bench/${f}.js`);"
+                                " return typeof m[n] === 'function' ? m[n](...a) : Object.keys(m[n]); }", [module, name, list(args)])
             if errors:
                 raise RuntimeError("; ".join(errors))
             return out
