@@ -793,7 +793,8 @@
   ]
  },
  "trackStyleKinds": {
-  "embedded": "rails laid in the street surface (asphalt, setts), cars drive on the track",
+  "embedded": "rails laid in the street's asphalt, cars drive on the track",
+  "setts": "rails laid in the street's setts (cobbles), flush with them, cars drive on the track",
   "panels": "large concrete panels on a track body of its own, flush with the rail heads",
   "grass": "grassed track: the vegetation below the rail heads (by design 3-5 cm, or down near the rail foot)",
   "ballast": "open track: rails on sleepers in ballast, the ballast below the sleeper tops"
@@ -828,15 +829,11 @@
   },
   {
    "line": "22",
-   "from": "Újezd",
-   "to": "Národní třída",
-   "between": [[50.0816764, 14.4044644], [50.0811628, 14.4196241]],
-   "via": [
-    "Národní divadlo"
-   ],
-   "style": "embedded",
-   "extent": "all",
-   "source": "user 2026-10-29"
+   "between": [[50.0811766, 14.4053993], [50.0813912, 14.4128571]],
+   "style": "panels",
+   "extent": "most Legií and Vítězná from the change of surface east of Újezd to the middle of the crosswalk at the bridge's Národní divadlo end",
+   "note": "the west end is the pin of the card surface-stretch-50.08118-14.40540, user 2026-11-14 (#574): \"from pin to the west: setts, from the pin to east: panels\"; the east end the crosswalk's middle on the leaf-off orthophoto of April 2026, where OSM has the crossing too",
+   "source": "user 2026-12-24, #1407: \"Most legií and part of vítězná is panels, the photos are correct. The thin strip of setts in one place is short and I wouldn't bother with it, use standard panels there.\" (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
   },
   {
    "line": "22",
@@ -916,6 +913,38 @@
    "style": "ballast",
    "extent": "both tracks over the viaduct's north-east span, from its south-west end to where the lidar's open ballast begins past its north-east end (city edge 297 m 1365-1929 in the 2026-12-14a data)",
    "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
+  },
+  {
+   "line": "22",
+   "between": [[50.0816764, 14.4044644], [50.0811766, 14.4053993]],
+   "style": "setts",
+   "extent": "the junction at Újezd from the stop in Újezd street, and Vítězná to the change of surface",
+   "note": "the point of change: the card surface-stretch-50.08118-14.40540, user 2026-11-14 (#574)",
+   "source": "user 2026-12-24, #1407: \"Setts all through junctions. At újezd they extend a bit further in the etreet towards bridge, the earlier answers should have the exact point of change.\" (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
+  },
+  {
+   "line": "22",
+   "between": [[50.0813912, 14.4128571], [50.0814086, 14.4134528]],
+   "style": "setts",
+   "extent": "the junction at Národní divadlo, from the middle of the crosswalk on the bridge to just past the stop line in Národní",
+   "note": "the end in Národní: the change the user marked 2026-11-14 on the card surface-switch-50.08139-14.41341 (#574), placed by the user's photographs to about 2 m",
+   "source": "user 2026-12-24, #1407: \"Setts all through junctions. [...] At národní divadlo side they end in the middle of crosswalk.\" (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
+  },
+  {
+   "line": "22",
+   "between": [[50.0814086, 14.4134528], [50.0822129, 14.4185771]],
+   "style": "embedded",
+   "extent": "Národní between its two changes of surface",
+   "note": "the east end, 20 m before the crosswalk at Spálená, by the user's photograph, placed from the rails in it to about 2 m",
+   "source": "user 2026-12-24, #1407: \"Asphalt looks like wrong answer in between. That's for most of národní divadlo - národní section.\""
+  },
+  {
+   "line": "22",
+   "between": [[50.0822129, 14.4185771], [50.0811356, 14.419635]],
+   "style": "setts",
+   "extent": "the curve from Národní into Spálená, and Spálená to the change of surface past the stop Národní třída",
+   "note": "the user's photographs show setts in the curve and at the stop; the start in Národní is placed from the one of the curve, to about 2 m",
+   "source": "user 2026-11-14, track surface review (#574): the cards surface-stretch-50.08169-14.41941 (setts), surface-switch-50.08225-14.41911 (no change in the curve) and surface-switch-50.08114-14.41963 (the surface changes here) (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
   }
  ],
  "grassTrack": {
