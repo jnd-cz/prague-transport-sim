@@ -55,7 +55,10 @@
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
+  "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
+  "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
+  "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)",
   "supportGates": "tools/support_fit.py: the gates' feet squared, no other support between two gates, the styles `gate:arch`, `gate:twin`, `gate:portal` (#1234)",
   "supportArms": "tools/support_fit.py: these supports carry an arm, no span to anything across (#1234)"
  },
@@ -793,7 +796,8 @@
   ]
  },
  "trackStyleKinds": {
-  "embedded": "rails laid in the street surface (asphalt, setts), cars drive on the track",
+  "embedded": "rails laid in the street's asphalt, cars drive on the track",
+  "setts": "rails laid in the street's setts (cobbles), flush with them, cars drive on the track",
   "panels": "large concrete panels on a track body of its own, flush with the rail heads",
   "grass": "grassed track: the vegetation below the rail heads (by design 3-5 cm, or down near the rail foot)",
   "ballast": "open track: rails on sleepers in ballast, the ballast below the sleeper tops"
@@ -828,15 +832,11 @@
   },
   {
    "line": "22",
-   "from": "Újezd",
-   "to": "Národní třída",
-   "between": [[50.0816764, 14.4044644], [50.0811628, 14.4196241]],
-   "via": [
-    "Národní divadlo"
-   ],
-   "style": "embedded",
-   "extent": "all",
-   "source": "user 2026-10-29"
+   "between": [[50.0811766, 14.4053993], [50.0813912, 14.4128571]],
+   "style": "panels",
+   "extent": "most Legií and Vítězná from the change of surface east of Újezd to the middle of the crosswalk at the bridge's Národní divadlo end",
+   "note": "the west end is the pin of the card surface-stretch-50.08118-14.40540, user 2026-11-14 (#574): \"from pin to the west: setts, from the pin to east: panels\"; the east end the crosswalk's middle on the leaf-off orthophoto of April 2026, where OSM has the crossing too",
+   "source": "user 2026-12-24, #1407: \"Most legií and part of vítězná is panels, the photos are correct. The thin strip of setts in one place is short and I wouldn't bother with it, use standard panels there.\" (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
   },
   {
    "line": "22",
@@ -904,6 +904,50 @@
    "extent": "between the two points: both tracks past Bertramka towards Anděl (line 9 s 6844-7060 in the 2026-11-21 build), the open-track cards open-50.07214-14.39185 and open-50.07217-14.39187",
    "note": "level with the road beside it; the rails' heights there come from the track archive (DI's axes carry none) and stood up to 0.82 m over IPR's 2023 lidar in ground batch C (#539)",
    "source": "user 2026-11-21 (session), on the two cards answered paved on 2026-11-14 (#591): \"bertramka is embedded asphalt, same level as the road next to it\""
+  },
+  {
+   "between": [[50.0359785, 14.395417], [50.0371757, 14.4000377]],
+   "style": "ballast",
+   "extent": "both tracks over the viaduct's south-west span, end to end (OSM's bridge; city edge 297 m 967-1327 in the 2026-12-14a data). Not the 38 m between the spans: a pale slab without sleepers on the orthophoto",
+   "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
+  },
+  {
+   "between": [[50.0373819, 14.4004672], [50.0417265, 14.4042651]],
+   "style": "ballast",
+   "extent": "both tracks over the viaduct's north-east span, from its south-west end to where the lidar's open ballast begins past its north-east end (city edge 297 m 1365-1929 in the 2026-12-14a data)",
+   "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
+  },
+  {
+   "line": "22",
+   "between": [[50.0816764, 14.4044644], [50.0811766, 14.4053993]],
+   "style": "setts",
+   "extent": "the junction at Újezd from the stop in Újezd street, and Vítězná to the change of surface",
+   "note": "the point of change: the card surface-stretch-50.08118-14.40540, user 2026-11-14 (#574)",
+   "source": "user 2026-12-24, #1407: \"Setts all through junctions. At újezd they extend a bit further in the etreet towards bridge, the earlier answers should have the exact point of change.\" (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
+  },
+  {
+   "line": "22",
+   "between": [[50.0813912, 14.4128571], [50.0814086, 14.4134528]],
+   "style": "setts",
+   "extent": "the junction at Národní divadlo, from the middle of the crosswalk on the bridge to just past the stop line in Národní",
+   "note": "the end in Národní: the change the user marked 2026-11-14 on the card surface-switch-50.08139-14.41341 (#574), placed by the user's photographs to about 2 m",
+   "source": "user 2026-12-24, #1407: \"Setts all through junctions. [...] At národní divadlo side they end in the middle of crosswalk.\" (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
+  },
+  {
+   "line": "22",
+   "between": [[50.0814086, 14.4134528], [50.0822129, 14.4185771]],
+   "style": "embedded",
+   "extent": "Národní between its two changes of surface",
+   "note": "the east end, 20 m before the crosswalk at Spálená, by the user's photograph, placed from the rails in it to about 2 m",
+   "source": "user 2026-12-24, #1407: \"Asphalt looks like wrong answer in between. That's for most of národní divadlo - národní section.\""
+  },
+  {
+   "line": "22",
+   "between": [[50.0822129, 14.4185771], [50.0811356, 14.419635]],
+   "style": "setts",
+   "extent": "the curve from Národní into Spálená, and Spálená to the change of surface past the stop Národní třída",
+   "note": "the user's photographs show setts in the curve and at the stop; the start in Národní is placed from the one of the curve, to about 2 m",
+   "source": "user 2026-11-14, track surface review (#574): the cards surface-stretch-50.08169-14.41941 (setts), surface-switch-50.08225-14.41911 (no change in the curve) and surface-switch-50.08114-14.41963 (the surface changes here) (was embedded from Újezd to Národní třída, all: user 2026-10-29)"
   }
  ],
  "grassTrack": {
@@ -6395,6 +6439,36 @@
       "off the lidar m": 0.5
      },
      "why": "the road passes under the deck at the street's level (IPR 197.6 m). On #762's ground the road's area (7120, one outline on two levels) took the street surface, which follows the tracks onto the deck: 205.3 m, a slab in the viaduct 1.04 m over the deck's underside (the lines' check groundUnderDecks 0 -> 2 on the batch's first build, #761)"
+    }
+   ]
+  },
+  "krejcarek-road-bridge-end": {
+   "line": "37",
+   "at": [
+    3927.0,
+    679.0
+   ],
+   "reach": 25,
+   "issue": 733,
+   "what": "the road bridge by Krejcárek, its south end (40 m east of line 37's viaduct): the approach road, its sidewalks and parapets up to the deck over the railway, the road ending 1 m before the deck at the joint",
+   "said": "The Nuselská street bridge in your screenshots showed the problem: ground from street falls down before it reaches the deck surface",
+   "source": "the user, 2026-12-20 (session), of every bridge end; measured here the same day: IPR's surface model has the road at 218.0-219.2 m up to the deck, the ground of the data of 2026-12-14 fell from 218.4 m to the abutment's foot at 204-209 m in the last 10 m",
+   "sections": [
+    {
+     "name": "along the approach road to the deck's end, 17 m",
+     "from": [
+      3928.0,
+      687.0
+     ],
+     "to": [
+      3926.7,
+      670.6
+     ],
+     "expect": {
+      "largest step m": 0.1,
+      "off the chord m": 0.25
+     },
+     "why": "the road climbs evenly to the deck, 217.6 to 219.1 m (the survey's outline at the deck, IPR's surface model along it)"
     }
    ]
   },
@@ -25073,6 +25147,286 @@
      403.58
     ],
     "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
+   }
+  ]
+ },
+ "christmasLights": {
+  "note": "The Christmas figures of light rope on the lamp masts in Advent (tools/lamp_types.py figures, src/xmasModels.js), where a photo shows one (#1089): `street` with `lamp`, every lamp of that type along it, or `at` [x, y] (city frame, m), the one lamp there. More of them hang along Hartigova than the photos show.",
+  "figures": [
+   {
+    "id": "xmas-na-porici",
+    "street": "Na Poříčí",
+    "lamp": "level",
+    "figure": "star",
+    "source": "the maintainer's photos of 2026-12-05 (unlit) and 2026-12-12 (lit): a star with two tails on every column in view, both sides; the columns out of view are taken to carry one too"
+   },
+   {
+    "id": "xmas-hartigova-comet",
+    "at": [4536.84, -58.85],
+    "figure": "comet",
+    "source": "the maintainer's photos of 2026-11-10 and 2026-11-12, unlit"
+   },
+   {
+    "id": "xmas-hartigova-angel",
+    "at": [3833.05, -71.49],
+    "figure": "angel",
+    "source": "the maintainer's photos of 2026-11-29 (unlit by day, lit at 16:32) and 2026-12-06"
+   },
+   {
+    "id": "xmas-hartigova-girl",
+    "at": [3694.83, -90.94],
+    "figure": "girl",
+    "source": "the maintainer's photos of 2026-12-06; the mast by the photo's own position, which strays some 15 m"
+   },
+   {
+    "id": "xmas-hartigova-bell",
+    "at": [4960.2, -127.91],
+    "figure": "bell",
+    "source": "the maintainer's photo of 2026-12-03, unlit; the mast by the photo's own position, which strays some 15 m"
+   }
+  ]
+ },
+ "streetLamps": {
+  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only.",
+  "streets": [
+   {
+    "id": "lamps-na-porici",
+    "street": "Na Poříčí",
+    "lamp": "level",
+    "source": "the maintainer's photos of 2026-12-05 and 2026-12-12: dark green columns with a level arm, on both sides"
+   },
+   {
+    "id": "lamps-marianske-hradby",
+    "street": "Mariánské hradby",
+    "lamp": "level",
+    "source": "the maintainer's photo of 2026-11-14: dark green columns with a level arm"
+   },
+   {
+    "id": "lamps-stefanikuv-most",
+    "street": "Štefánikův most",
+    "lamp": "twin",
+    "source": "the maintainer's photo of 2026-11-07: two luminaires on every overhead mast"
+   },
+   {
+    "id": "lamps-hlavkuv-most",
+    "street": "Hlávkův most",
+    "lamp": "quad",
+    "source": "the maintainer's photos of 2026-11-07: four luminaires on every overhead mast"
+   },
+   {
+    "id": "lamps-most-legii",
+    "street": "most Legií",
+    "lamp": "lantern",
+    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative"
+   },
+   {
+    "id": "lamps-vitezna",
+    "street": "Vítězná",
+    "lamp": "lantern",
+    "within": [
+     -1300,
+     -575,
+     -1000,
+     -500
+    ],
+    "source": "the maintainer's photo of 2026-11-14 at Újezd: hanging glass lanterns on green stepped masts along the street"
+   }
+  ]
+ },
+ "trackSigns": {
+  "note": "Signs for the tram driver that a photo shows and the build's rules do not place (#1521; docs/research/driver-signs.md). `kind` and what it says (`v` km/h, `arrow`, `types`, `length` m) name a face of assets/signs/atlas.json; `at` its place on the track (lat, lon), `heading` the way it is read (degrees, east 0, north 90), `mount` what holds it. The phone's position is 10 to 50 m off: the place is read from what stands on the photo (the stop's post, the portal, the arm). A sign with a speed limits the track too: `osm` is what OSM posted there (null: nothing). A section insulator has no heading; `label` names the support of data/city.features.json it hangs at, `each` says there is one sign for each direction. `check` says what is not settled.",
+  "facts": [
+   {
+    "id": "stvanice-30",
+    "kind": "point",
+    "v": 30,
+    "at": [
+     50.095233,
+     14.437011
+    ],
+    "heading": 80.6,
+    "osm": null,
+    "mount": "rope",
+    "check": "whether the plate is lasting",
+    "place": "Hlávkův most, before the stop Štvanice towards Vltavská",
+    "source": "the maintainer's photo of 2026-11-15, read by Claude 2026-12-24 (#1521): on the span wire over the track going north; a yellow 30 with the black triangle under it (D 1/2 § 49.16)"
+   },
+   {
+    "id": "u-bulhara-10",
+    "kind": "restriction",
+    "v": 10,
+    "length": 63,
+    "at": [
+     50.085825,
+     14.437241
+    ],
+    "heading": -148.6,
+    "osm": null,
+    "mount": "wall",
+    "check": "whether the plate is lasting, and where its end stands",
+    "place": "the tram underpass at U Bulhara, towards Hlavní nádraží",
+    "source": "the maintainer's photo of 2026-11-21, read by Claude 2026-12-24 (#1521): on the beam of the portal the trams going to Hlavní nádraží enter by; the end plate is not on the photo, so it is taken to hold to the other portal"
+   },
+   {
+    "id": "kralovka-v",
+    "kind": "switchV",
+    "v": 10,
+    "at": [
+     50.085027,
+     14.380957
+    ],
+    "heading": 50.2,
+    "osm": null,
+    "mount": "arm",
+    "place": "Královka loop, the exit to Bělohorská",
+    "source": "the maintainer's photo of 2026-12-06, read by Claude 2026-12-24 (#1521): on the arm where the loop's two tracks have joined, before the switch to the street (§ 49.20)"
+   },
+   {
+    "id": "namesti-miru-r",
+    "kind": "smallRadius",
+    "v": 15,
+    "arrow": "right",
+    "length": 69,
+    "at": [
+     50.074989,
+     14.435904
+    ],
+    "heading": 164.8,
+    "osm": null,
+    "mount": "rope",
+    "place": "Náměstí Míru, under the stop towards the centre",
+    "source": "the maintainer's photo of 2026-12-19, read by Claude 2026-12-24 (#1521): an \"r\" with an arrow to the right (§ 49.19); the curve to the right there is the one #1307's list has as \"under the stop towards the centre\" (operation small-radius-curves), 26 m on the survey's track"
+   },
+   {
+    "id": "krejcarek-25",
+    "kind": "point",
+    "v": 25,
+    "at": [
+     50.100592,
+     14.473076
+    ],
+    "heading": 84.2,
+    "osm": 25,
+    "mount": "arm",
+    "place": "Krejcárek towards Palmovka, the foot of the descent before Sokolovská",
+    "source": "the maintainer's photo of 2026-11-15, read by Claude 2026-12-24 (#1521): a 25 with the black triangle under it (§ 49.16), where OSM posts 25 km/h over 10 m, too short a stretch for the build's own plate"
+   },
+   {
+    "id": "trojska-priority-1",
+    "kind": "priorityCrossing",
+    "at": [
+     50.119117,
+     14.434922
+    ],
+    "heading": 31.6,
+    "mount": "arm",
+    "place": "Trojská, the S-curve below Nad Trojou, going up",
+    "source": "the maintainer's photo of 2026-11-08, read by Claude 2026-12-24 (#1521): the green plate on the arm (§ 49.2)"
+   },
+   {
+    "id": "trojska-priority-2",
+    "kind": "priorityCrossing",
+    "at": [
+     50.120797,
+     14.441743
+    ],
+    "heading": -170.0,
+    "mount": "arm",
+    "check": "which way it is read",
+    "place": "Trojská, 160 m east of Nad Trojou",
+    "source": "the maintainer's photo of 2026-11-08, read by Claude 2026-12-24 (#1521): the green plate on the arm (§ 49.2); the way is taken from the crossing 36 m on"
+   },
+   {
+    "id": "narodni-give-way",
+    "kind": "give",
+    "arrow": "right",
+    "types": "T KT",
+    "at": [
+     50.081428,
+     14.413234
+    ],
+    "heading": 157.8,
+    "mount": "rope",
+    "check": "which wire of the junction it hangs on",
+    "place": "Národní divadlo, towards most Legií",
+    "source": "the maintainer's photo of 2026-11-22, read by Claude 2026-12-24 (#1521): give way to the oncoming tram, on a strip under it \"T KT\" and an arrow to the right (§ 49.5)"
+   },
+   {
+    "id": "spalena-risk",
+    "kind": "risk",
+    "length": 500,
+    "at": [
+     50.080371,
+     14.419804
+    ],
+    "heading": -98.2,
+    "mount": "rope",
+    "check": "which way it is read",
+    "place": "Spálená at Lazarská",
+    "source": "the maintainer's photo of 2026-12-12, read by Claude 2026-12-24 (#1521): a stretch of raised accident risk, 500 m (§ 49.28)"
+   },
+   {
+    "id": "ceskomoravska-risk",
+    "kind": "risk",
+    "length": 500,
+    "at": [
+     50.10207,
+     14.501686
+    ],
+    "heading": 162.1,
+    "mount": "arm",
+    "place": "Českomoravská at Nádraží Libeň",
+    "source": "the maintainer's photo of 2026-12-03, read by Claude 2026-12-24 (#1521): a stretch of raised accident risk, 500 m (§ 49.28)"
+   },
+   {
+    "id": "zelivskeho-zone-end",
+    "kind": "zoneEnd",
+    "v": 40,
+    "at": [
+     50.085312,
+     14.470324
+    ],
+    "heading": -83.5,
+    "mount": "rope",
+    "place": "Jana Želivského, south of the stop Nákladové nádraží Žižkov",
+    "source": "the maintainer's photo of 2026-12-18, read by Claude 2026-12-24 (#1521): the end of the zone of 40 km/h from 22 to 6 h (§ 49.22); the zones are operation night-zones, and no limit goes by the hour"
+   },
+   {
+    "id": "zelivskeho-diode",
+    "kind": "diode",
+    "at": [
+     50.088524,
+     14.468858
+    ],
+    "place": "Jana Želivského, 210 m south of Ohrada",
+    "source": "the maintainer's photo of 2026-12-06, read by Claude 2026-12-24 (#1521): insulators in both wires with a feeder on the span wire, the diamond with a white bar",
+    "each": true
+   },
+   {
+    "id": "olsanska-section",
+    "kind": "section",
+    "at": [
+     50.084063,
+     14.468838
+    ],
+    "place": "Olšanská, west of the stop Nákladové nádraží Žižkov",
+    "source": "the maintainer's photo of 2026-12-12, read by Claude 2026-12-24 (#1521): a diamond with four dots over each track, on the centre mast's arms",
+    "each": true
+   },
+   {
+    "id": "nad-trojou-diode",
+    "kind": "diode",
+    "label": "ÚD 265",
+    "place": "Trojská at Nad Trojou",
+    "source": "the maintainer's photo of 2026-11-08, read by Claude 2026-12-24 (#1521): the diamond with a white bar"
+   },
+   {
+    "id": "narodni-trida-diode",
+    "kind": "diode",
+    "label": "ÚD 73",
+    "place": "Národní třída",
+    "source": "the maintainer's photo of 2026-12-12, read by Claude 2026-12-24 (#1521): the diamond with a white bar",
+    "check": "whether the mast is ÚD 73"
    }
   ]
  },

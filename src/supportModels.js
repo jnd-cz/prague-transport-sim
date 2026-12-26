@@ -369,10 +369,12 @@ export class SupportKit {
     return Math.max(asked, asked + (DIM.mastHeight - asked) * f);
   }
 
-  // a mast standing in the ground at `foot`, whole: where mastHeight() is less than its length its foot is under the ground
-  stand(kind, foot, asked, tie) {
+  // a mast standing in the ground at `foot`, whole: where mastHeight() is less than its length its foot is under the ground.
+  // How far it stands out of the ground
+  stand(kind, foot, asked, tie, paint) {
     const h = this.mastHeight(asked, tie);
-    this.mast(kind, foot.clone().setY(foot.y + Math.min(0, h - DIM.mastHeight)), Math.max(DIM.mastHeight, h));
+    this.mast(kind, foot.clone().setY(foot.y + Math.min(0, h - DIM.mastHeight)), Math.max(DIM.mastHeight, h), paint);
+    return h;
   }
 
   // the end of a rope from `at` towards `to`

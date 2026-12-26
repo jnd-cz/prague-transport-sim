@@ -1218,7 +1218,10 @@ export function groundUnderDecks(g, world) {
 // on the structure is the outline and a street of the structure (any other class of it) lies within OUTLINE_BELOW m
 // under it, the street is covered: on Trojský most the outline stood 0.02-0.5 m over the carriageway and the sidewalks
 // in patches (line 17, the maintainer's notes of 2026-11-27). Counted per sample; places per span and 10 m, the highest.
-const OUTLINE_ACROSS = 20, OUTLINE_BELOW = 3;
+// A deck's underside and sides (`slab`, tools/tile_decks.py) are no street: under the concrete of a tram deck's top
+// beside an open track's strip (class deck too) the deck's own underside lay 1.02 m down, 29 places on line 17 and 49
+// on line 37 (#733)
+const OUTLINE_ACROSS = 20, OUTLINE_BELOW = 3, NO_STREET = new Set(['deck', 'slab']);
 export function outlineOverStreets(g, world) {
   const r = g.route, pr = r.ground?.profile;
   if (!pr) return check('deck-outline-under-streets', 0, []);
@@ -1234,7 +1237,7 @@ export function outlineOverStreets(g, world) {
         if (!hits.length) continue;
         n++;
         if (surveyOf(hits[0])[0] !== 'deck') continue;
-        const street = hits.find((h) => surveyOf(h)[0] !== 'deck' && hits[0].point.y - h.point.y < OUTLINE_BELOW);
+        const street = hits.find((h) => !NO_STREET.has(surveyOf(h)[0]) && hits[0].point.y - h.point.y < OUTLINE_BELOW);
         if (!street) continue;
         const mag = hits[0].point.y - street.point.y, key = `${Math.round(a)}:${Math.round(s / 10)}`;
         if (!(bad.get(key)?.mag >= mag)) bad.set(key, { s, x: p.x, y: p.y, mag, n: 0, info: `the outline ${mag.toFixed(2)} m over the ${surveyOf(street)[0]}, ${l} m across` });
