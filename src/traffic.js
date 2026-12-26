@@ -110,7 +110,7 @@ function walkAt(w, s, out) {
 // order: one with no x has not been stepped yet, for all who read it.
 const newWalker = (walk, s, dir, v, side, alpha, goal, door = null) => ({ walk, s, dir, v, side, alpha, goal, walked: 0, door, to: null, person: null,
   prev: null, travel: null, trail: null, carry: null, carryAt: 0, still: null, leave: false, waitKerb: false, waitFor: null, why: null, pressed: null,
-  turnedAt: undefined, turnedBy: null, turnedById: undefined, scanAt: -Infinity, scanX: 0, scanY: 0, clear: false, stood: 0 });
+  turnedAt: undefined, turnedBy: null, turnedById: undefined, scanAt: -Infinity, scanX: 0, scanY: 0, clear: false, stood: 0, edgeX: null });
 
 // A polyline with arc length lookups (for roads and footways).
 export class Path {
@@ -3642,7 +3642,10 @@ export class Traffic {
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
         // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
-        else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
+        // A crossing whose walk begins inside TRACK_CLEAR, after a lane's crossing that ends 2.1 m from the first track, has
+        // no such edge: there the first step on it is the edge (w.edgeX, the crossing it has looked across). Looking at the
+        // first track only, it walked into a tram coming on the second, 3.3 m on (city 9's (1033, 163), #733).
+        else if (w.walk.cross?.trk && dA < TRACK_CLEAR && ((dH >= TRACK_CLEAR || (dH >= RAILS && w.edgeX !== w.walk.cross))
           ? (this.foot ? this._tramWaitAll(w, here, true, 15)
             : this._tramWaitAll(w, here, false, w.dir > 0 ? w.walk.path.length - w.s : w.s))
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
@@ -3670,6 +3673,8 @@ export class Traffic {
         }
         else {
           w.waitKerb = false;
+          // (on a crossing over the tracks, off their rails within TRACK_CLEAR: it has looked across it, above; off one, none)
+          if (w.walk.cross?.trk) { if (dA < TRACK_CLEAR && dH >= RAILS) w.edgeX = w.walk.cross; } else if (w.edgeX) w.edgeX = null;
           const s0 = w.s;
           w.s += w.dir * w.v * dt;
           w.walked += w.v * dt;
