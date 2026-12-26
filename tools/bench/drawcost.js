@@ -131,7 +131,7 @@ export function split() {
   const A = window.ride, out = {}, world = window.world, seen = new Set();
   const put = (name, node) => { if (!node?.parent || seen.has(node)) return; seen.add(node); (out[name] ||= []).push(node); };
   for (const n of A.trams?.near.values() ?? []) put('timetable trams', n.model);
-  put('timetable trams', A.farTrams?.group); // (and those drawn together, their own models hidden)
+  put('timetable trams', A.farTrams?.group); put('timetable trams', A.nearTrams?.group); // (and those drawn together, their own models hidden)
   put('our tram', A.model);
   const objects = window.tileObjects?.group;
   for (const m of objects?.children ?? []) put(`tiles: ${m.userData.part || 'other'}`, m);
