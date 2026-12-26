@@ -23,6 +23,11 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 
 ### Your shift
 
+- The first time, the game greets you with three choices: **First drive** (a short lesson on line 17 from Podolská
+  vodárna by Výtoň to Palackého náměstí: one prompt at a time, the doors, setting off, coasting, braking, a stop, the
+  first signal and switch; no timetable and no points, on the simple controls, and the lesson can be skipped), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
+  drives itself, you watch from outside, and a strip over the desk offers to change the view and to take over; points
+  count from the takeover) and **Drive a shift** (the menu). Both rides then stay in the menu, on the Drive tab; after a Reset (Data) the game greets you again.
 - The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
   surroundings load quickly). A run of the
   timetable or the free ride from the menu begins right there, with no page load; "Back to menu" pauses the ride and
@@ -252,6 +257,10 @@ tram, dark glass is the game.
 - The other trams are the day's timetable: each drives its own run, from the depot in the morning back to it,
   stops at its stops and at red signals, and falls behind when it is held up. Keep your distance from the one
   ahead.
+- From the first Sunday of Advent to 6 January a few of the city's timetable trams wear strings of lights,
+  like the real Christmas trams; the runs the operator published for the day decide which, otherwise the day
+  does (the same for every player). Unless you pick a run of a particular day they go by today's date, so in
+  December an ordinary free ride has them too, though the timetable shipped with the game is October's.
 - Cars drive in the lanes beside the tracks, following the real road geometry and one-way streets, and on
   the surrounding road network, continuing across junctions. They give way at junctions, keep their
   distance, queue behind trams on shared track and stop for walkers; trams stop behind cars on their track.

@@ -52,6 +52,28 @@ function parts(root, key) {
   return out;
 }
 
+// Where a kind's records stand: [record, turn (rad about y), x, y, the build's ground there] each. A bicycle parking's
+// stands, each loop at right angles to the way it faces, the row along it: where the build gives them, at its places and
+// heights (a tile's `stands`, tools/tile_features.py stands, #720); else (capacity + 1) / 2 of them side by side along its
+// front, on the record's height
+export function placesOf(kind, list) {
+  const places = [], stands = kind === 'bicycle_parking', off = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  for (const o of list) {
+    const turn = yaw(o.heading ?? 0) + (stands ? Math.PI / 2 : 0);
+    if (o.stands) {
+      for (let k = 0; k + 2 < o.stands.length; k += 3) places.push([o, turn, o.stands[k], o.stands[k + 1], o.stands[k + 2]]);
+      continue;
+    }
+    const n = stands ? Math.max(1, Math.ceil((o.capacity ?? 2) / 2)) : 1;
+    q.setFromAxisAngle(up, turn);
+    for (let k = 0; k < n; k++) {
+      off.set(0, 0, (k - (n - 1) / 2) * STAND_GAP).applyQuaternion(q);
+      places.push([o, turn, o.x + off.x, o.y - off.z, o.gz]);
+    }
+  }
+  return places;
+}
+
 // The furniture group: data.features' records, ground.surface(x, y) the drawn ground, near the line's NearBatches.
 // log: { kind: { drawn, without } } (records drawn, and those of a variant no model stands for).
 export async function buildFurniture(data, ground, near = null) {
@@ -61,7 +83,6 @@ export async function buildFurniture(data, ground, near = null) {
   if (!feats) return group;
   const scenes = await loadFurniturePack();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  const off = new THREE.Vector3();
   for (const [kind, def] of Object.entries(KINDS)) {
     const recs = feats.of(kind), byModel = new Map();
     log[kind] = { drawn: 0, without: 0 };
@@ -74,23 +95,7 @@ export async function buildFurniture(data, ground, near = null) {
     for (const [model, list] of byModel) {
       const root = model.startsWith('bench:') ? makeIprBench(model.slice(6), LEVEL) : scenes.get(`${model}--${LEVEL}`);
       if (!root) { log[kind].without += list.length; continue; }
-      // (a bicycle parking's stands, each loop at right angles to the way it faces, the row along it: where the build gives
-      // them, at its places and heights (a tile's `stands`, tools/tile_features.py stands, #720); else (capacity + 1) / 2
-      // of them side by side along its front, on the record's height)
-      const places = [];
-      for (const o of list) {
-        const turn = yaw(o.heading ?? 0) + (kind === 'bicycle_parking' ? Math.PI / 2 : 0);
-        if (o.stands) {
-          for (let k = 0; k + 2 < o.stands.length; k += 3) places.push([o, turn, o.stands[k], o.stands[k + 1], o.stands[k + 2]]);
-          continue;
-        }
-        const n = kind === 'bicycle_parking' ? Math.max(1, Math.ceil((o.capacity ?? 2) / 2)) : 1;
-        q.setFromAxisAngle(up, turn);
-        for (let k = 0; k < n; k++) {
-          off.set(0, 0, (k - (n - 1) / 2) * STAND_GAP).applyQuaternion(q);
-          places.push([o, turn, o.x + off.x, o.y - off.z, o.gz]);
-        }
-      }
+      const places = placesOf(kind, list);
       const meshes = parts(root, model).map(({ geometry, material }) => new THREE.InstancedMesh(geometry, material, places.length));
       places.forEach(([o, turn, x, y, gz], i) => {
         q.setFromAxisAngle(up, turn);

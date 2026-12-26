@@ -221,6 +221,83 @@ class Build(unittest.TestCase):
         self.assertEqual((w["z"].tolist(), w["left"].tolist(), w["right"].tolist()), ([5.0] * 4, [0.0] * 4, [0.0] * 4))
         self.assertEqual((c["stations in a tunnel"], c["stations in a tunnel with no height"]), (4, 0))
 
+    def test_a_street_under_the_deck_it_runs_onto_stands_on_it(self):
+        # (#733: OSM's bridge begins at x 30, the survey's deck at x 18; the ground under the deck falls to 195. A deck
+        # 6 m over the road at x 6-9 is a bridge over it, not the road's)
+        class Decks:
+            def tops(self, xs, ys, skip):
+                return [[200.3] if x >= 18 else [206.0] if 6 <= x <= 9 else [] for x in np.asarray(xs, float)]
+        R = {"edges": {"a": [0, 1], "b": [1, 2], "xy": [flat([[0, 0], [30, 0]]), flat([[30, 0], [60, 0]])], "car": [1, 1], "psv": [0, 0],
+                       "level": [0, 1]}}
+        ground = lambda x, y: np.where(np.asarray(x, float) >= 18, 195.0, 200.0)  # noqa: E731
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None, decks=Decks())
+        (w,) = [w for k in out for w in out[k] if w["edge"] == 0]
+        np.testing.assert_allclose(w["z"], [200.0] * 6 + [200.3] * 5)   # (stations 0, 3 ... 30: from x 18 on the deck)
+        np.testing.assert_allclose(w["left"][6:], 0.0)                   # (its sides on the deck too)
+        self.assertEqual(c["stations under a deck their street runs onto, on it"], 5)
+        (b,) = [w for k in out for w in out[k] if w["edge"] == 1]
+        np.testing.assert_allclose(b["z"], 200.3)                        # (the bridge from the street's height on)
+        out, _ = tn.roads(R, ground, T, E0, N0, log=lambda *a: None)
+        (w,) = [w for k in out for w in out[k] if w["edge"] == 0]
+        self.assertEqual(w["z"][-1], 195.0)                               # (without the decks: the ground under it)
+
+    def test_a_bridge_keeps_to_its_own_deck(self):
+        # a chain of two bridge edges (x 0-30, 30-60) between streets at 200 and 201; a deck under it 1.5 m lower all
+        # along, and its own deck rising 1 m to the middle; past x 51 no deck: on the line from the last to the street
+        def own(x):
+            return 200.0 + 1.0 * (1 - abs(x - 30) / 30) + x / 60
+        class Decks:
+            def tops(self, xs, ys, skip):
+                return [[own(x) - 1.5, own(x) + 0.1 * (y > 1)] if x <= 51 else [] for x, y in zip(np.asarray(xs, float), np.asarray(ys, float))]
+        R = {"edges": {"a": [0, 1, 2, 3], "b": [1, 2, 3, 4], "car": [1, 1, 1, 1], "psv": [0, 0, 0, 0], "level": [0, 1, 1, 0],
+                       "xy": [flat([[-10, 0], [0, 0]]), flat([[0, 0], [30, 0]]), flat([[30, 0], [60, 0]]), flat([[60, 0], [70, 0]])]}}
+        ground = lambda x, y: np.where(np.asarray(x, float) <= 0, 200.0, np.where(np.asarray(x, float) >= 60, 201.0, 190.0))  # noqa: E731
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None, decks=Decks())
+        z = {w["edge"]: w for k in out for w in out[k]}
+        np.testing.assert_allclose(z[1]["z"], [own(x) for x in tn.stations(30.0)])
+        np.testing.assert_allclose(z[1]["left"], 0.1 / tn.ACROSS)       # (its deck rises to its left)
+        np.testing.assert_allclose(z[1]["right"], 0.0)
+        x = tn.stations(30.0) + 30
+        ok = x <= 51
+        np.testing.assert_allclose(z[2]["z"][ok], [own(v) for v in x[ok]])
+        np.testing.assert_allclose(z[2]["z"][~ok], np.interp(x[~ok], [x[ok][-1], 60], [own(x[ok][-1]), 201.0]))
+        np.testing.assert_allclose(z[2]["left"][~ok], 0.0)
+        self.assertEqual(c["stations on a bridge between its decks"], int((~ok).sum()) - 1)
+        self.assertEqual(c["stations on a bridge on the ground past the survey's deck"], 1)   # (x 60: the street's own)
+        # (with no deck at all: the line between the streets' heights, not the ground under it)
+        class NoDecks:
+            def tops(self, xs, ys, skip):
+                return [[] for _ in xs]
+        out, _ = tn.roads(R, ground, T, E0, N0, log=lambda *a: None, decks=NoDecks())
+        z = {w["edge"]: w for k in out for w in out[k]}
+        np.testing.assert_allclose(z[1]["z"], 200 + tn.stations(30.0) / 60)
+
+    def test_a_bridge_is_walked_from_its_street_ends(self):
+        # (Vltavská, #733: a chain begins mid-bridge where three bridge edges meet (node 0, the ground under it at 188);
+        # from its street end at 193 it runs 20 m on the ground, OSM's bridge past the survey's deck, then on the deck)
+        class Decks:
+            def tops(self, xs, ys, skip):
+                return [[194.0 + 0.02 * (20 - x)] if x <= 20 else [] for x in np.asarray(xs, float)]
+        R = {"edges": {"a": [0, 1, 2, 9], "b": [1, 2, 3, 0], "car": [1, 1, 1, 1], "psv": [0, 0, 0, 0], "level": [1, 1, 0, 1],
+                       "xy": [flat([[0, 0], [20, 0]]), flat([[20, 0], [40, 0]]), flat([[40, 0], [50, 0]]), flat([[0, -9], [0, 0]])]}}
+        R["edges"]["a"].append(0)
+        R["edges"]["b"].append(8)
+        for k, v in (("xy", flat([[0, 0], [0, 9]])), ("car", 1), ("psv", 0), ("level", 1)):
+            R["edges"][k].append(v)
+        ground = lambda x, y: np.where(np.asarray(x, float) > 20, 193.0, 188.0)  # noqa: E731
+        out, c = tn.roads(R, ground, T, E0, N0, log=lambda *a: None, decks=Decks())
+        z = {w["edge"]: w for k in out for w in out[k]}
+        np.testing.assert_allclose(z[0]["z"], [194.0 + 0.02 * (20 - x) for x in tn.stations(20.0)])
+        np.testing.assert_allclose(z[1]["z"], [194.0] + [193.0] * 7)     # (x 20 under the deck, x 23 ... 40 on the ground)
+        np.testing.assert_allclose(z[3]["z"], 188.0)   # (a chain no street meets: the ground at its ends, the page's span)
+
+    def test_the_bridges_chains_join_as_the_page_joins_them(self):
+        # (on through a node where one other edge of a bridge meets it, a street there or not; not where two others do)
+        E = {"a": [0, 2, 1, 3, 3, 3, 7], "b": [1, 1, 3, 4, 5, 6, 3], "level": [1, 1, 0, 1, 1, 1, 0]}
+        self.assertEqual(sorted(map(sorted, tn.chains(E))), [[(0, True), (1, False)], [(3, True)], [(4, True)], [(5, True)]])
+        E = {"a": [0, 2, 1], "b": [1, 1, 3], "level": [1, 1, 1]}
+        self.assertEqual(sorted(map(sorted, tn.chains(E))), [[(0, True)], [(1, True)], [(2, True)]])
+
     def test_a_vienna_stop_names_the_lanes_between_its_track_and_the_kerb(self):
         # the track along y = 0 west to east (track edge 0); the road over it the same way (road edge 0) with a lane
         # each way 2.5 m off its line: east right of it (y = -2.5, between the track and the kerb 4 m out), west left

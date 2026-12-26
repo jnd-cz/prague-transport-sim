@@ -23,6 +23,11 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 
 ### Vaše směna
 
+- Poprvé hra přivítá třemi volbami: **První jízda** (krátká lekce na lince 17 z Podolské vodárny přes Výtoň na
+  Palackého náměstí: jedna výzva po druhé, dveře, rozjezd, výběh, brzdění, zastávka, první návěstidlo a výhybka;
+  bez jízdního řádu a bez bodů, s jednoduchým ovládáním, lekci lze přeskočit), **Projížďka** (linka 22 z Národního divadla na Pohořelec: tramvaj jede sama, díváte se zvenku,
+  pruh nad pultem nabízí změnu pohledu a převzetí řízení; body se počítají až od převzetí) a **Jet směnu** (menu).
+  Obě jízdy pak zůstávají v menu na kartě Jízda; po Obnovit výchozí (Data) hra přivítá znovu.
 - Hra se otevře s menu nad městem, tam, kde jste naposledy jeli (poprvé na klidné zastávce Dědina, jejíž okolí se
   načte rychle). Pořadí z jízdního řádu
   nebo volná jízda z menu začne hned na místě, bez načítání stránky; „Zpět do menu“ jízdu pozastaví a menu ukáže
@@ -241,6 +246,10 @@ tmavé sklo je hra.
 
 - Ostatní tramvaje jezdí podle jízdního řádu dne: každá jede své pořadí, ráno z vozovny a nakonec zase do ní, staví
   na svých zastávkách a před červenou, a když ji něco zdrží, má zpoždění. Od tramvaje před sebou držte odstup.
+- Od první adventní neděle do Tří králů nosí ve městě několik tramvají jízdního řádu světelné řetězy, jako
+  skutečné vánoční tramvaje; které to jsou, určuje seznam pořadí, který dopravce pro ten den zveřejnil, jinak
+  den (stejné pro všechny hráče). Kde si nevyberete pořadí určitého dne, řídí se dnešním datem, takže v prosinci
+  jezdí i v obyčejné volné jízdě, třebaže jízdní řád dodaný se hrou je říjnový.
 - Auta jezdí v pruzích podél kolejí po skutečném tvaru silnic a v jednosměrkách i po okolní silniční síti, přes
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.

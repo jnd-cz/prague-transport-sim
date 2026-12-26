@@ -7,6 +7,10 @@ no game in it). src/traffic.js `_updateWalkers` stepped on made-up walks and tra
 - towards a track it turns back before it and walks away, and pacing between a dead end and the tracks is no reason to
   leave; on a crossing over a reserved track it turns back onto the sidewalk it came from;
 - one held in one place for no reason leaves after STILL_T; one waiting at the kerb for its red stays;
+- a car standing in a junction's connector (past the lanes' ends, inConnector) holds a walker whose next step is in it,
+  as one in a lane does, and the walker goes on once it has gone;
+- on a crossing over two tracks whose walk begins inside TRACK_CLEAR, the first step on it looks at both tracks: it waits
+  there for a tram coming on the second, not on the first's rails;
 - none appears between the tracks."""
 import faulthandler
 from pathlib import Path
@@ -173,6 +177,33 @@ class Walkers(unittest.TestCase):
         self.assertFalse(r['gone'] or r['leave'], r)
         self.assertEqual(r['leaves'], [])
 
+    def test_a_car_standing_in_a_junctions_connector_holds_it_until_gone(self):
+        # a connector across the walk at x 10 (no lane there), a car standing in it; the walker looks 1.5 m ahead. Without
+        # the connector's points the walker walked through the car: at Karlovy lázně 24 times on city 17 seed 2 (#733)
+        r = self.run_js('''
+          const mk = (grid) => {
+            const tr = fixture({ walk: walk(0, 50, 1, 0, 100), w: { s: 2 } });
+            if (grid) {
+              tr.connGrid = new Map();
+              for (let y = 44; y <= 56; y += 2) {
+                const k = Math.floor(10 / 4) * 100003 + Math.floor(y / 4);
+                if (!tr.connGrid.has(k)) tr.connGrid.set(k, []);
+                tr.connGrid.get(k).push([10, y]);
+              }
+            }
+            tr.cars = [{ active: true, kind: 'road', pose: { x: 10, y: 50, hx: 0, hy: 1 }, half: 2.2, halfW: 0.9 }];
+            return tr;
+          };
+          const a = mk(true), b = mk(false);
+          const held = run(a, 7), why = a.slots[0]?.why, through = run(b, 7);
+          a.cars[0].active = false;
+          return { held, why, through, after: run(a, 5) };''')
+        self.assertLess(r['held']['x'], 8.8, r)
+        self.assertFalse(r['held']['gone'] or r['held']['leave'], r)
+        self.assertEqual(r['why'], 'car', r)
+        self.assertGreater(r['through']['x'], 11, r)
+        self.assertGreater(r['after']['x'], 11, r)
+
     def test_on_a_crossing_over_the_tracks_it_waits_for_the_tram_then_crosses(self):
         # (#683) a crossing (cross.trk) down over a track along x at y 0, at x 20; our tram on it at s (= x), 10 m/s: the
         # walker waits at the edge (TRACK_CLEAR) while the tram comes or stands over the crossing, then crosses; a tram
@@ -217,6 +248,32 @@ class Walkers(unittest.TestCase):
           return { a, why, b };''')
         self.assertEqual(r['why'], 'tram', r)
         self.assertGreaterEqual(r['a']['lo'], 2.8, r)  # (at the first track's edge)
+        self.assertLess(r['b']['lo'], -6, r)  # (over both and on)
+
+    def test_on_a_crossing_begun_inside_the_clearance_it_looks_at_every_track(self):
+        # (#733) a lane's crossing ends 2.1 m before the first of two tracks 3.2 m apart (y 0 and -3.2), where the walk over
+        # them (cross.trk) begins: inside TRACK_CLEAR, so it never stands at the crossing's edge. An oncoming tram on the
+        # second at 10 m/s: it waits where the crossing begins, off the first track's rails, and crosses once the tram is
+        # past. (It looked at the first track only, went over it and into the tram on the second: city 9's (1033, 163),
+        # 11 times over three seeds of #1466's batch.)
+        r = self.run_js('''
+          const A = walk(20, 12, 0, -1, 9.9), C = walk(20, 2.1, 0, -1, 14);
+          C.cross = { k: 'zebra', src: 'osm', trk: true, r: [] };
+          A.links[1] = [{ walk: C, s: 0 }]; C.links[0] = [{ walk: A, s: 9.9 }];
+          const tr = fixture({ tracks: [0, -3.2], lane: (x, y) => y > 2.1, walk: A, w: { s: 2 } });
+          tr.cars = [];
+          tr.route = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y), s: x }) };
+          tr.back = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y + 3.2), s: x }) };
+          const far = { s: -500, v: 0, length: 15 }, theirs = { s: 0, v: 10, length: 15, alpha: 1 };
+          tr.ahead = []; tr.oncoming = [theirs]; tr.game = { tram: far };
+          const a = run(tr, 8), why = tr.slots[0]?.why, onC = tr.slots[0]?.walk === C;
+          theirs.s = 60;  // (gone past)
+          const b = run(tr, 12);
+          return { a, why, onC, b };''')
+        self.assertTrue(r['onC'], r)
+        self.assertEqual(r['why'], 'tram', r)
+        self.assertGreaterEqual(r['a']['lo'], 1.6, r)  # (where the crossing begins, off the first track's rails)
+        self.assertFalse(r['a']['gone'] or r['a']['leave'], r)
         self.assertLess(r['b']['lo'], -6, r)  # (over both and on)
 
     def test_none_appears_between_the_tracks(self):
