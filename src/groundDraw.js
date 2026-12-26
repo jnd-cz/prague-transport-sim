@@ -13,7 +13,7 @@ import { ChunkedGeometry, FOOT_SNOW, GROUND_SNOW, STREET_SNOW, W } from './world
 // the bridge, canopies) as slabs with sides and an underside.
 const DTM_COLORS = {
   road: '#55565a', parking: '#5e5f63', cycle: '#7d5a52', tram: '#6c675d', sidewalk: '#a39d90', island: '#9b968a', median: '#9b968a',
-  platform: '#b3ad9f', paved: '#9b968b', stairs: '#aaa59a', green: '#6f8a4e', water: '#5d7f95', deck: '#8f897e',
+  platform: '#b3ad9f', paved: '#9b968b', stairs: '#aaa59a', green: '#6f8a4e', water: '#5d7f95', deck: '#b5b4b0',
   rail: '#6a6258', roof: '#5f6266', wall: '#8a8172',
 };
 // with the ground file (#509) the streets are its own: the decks of our bridges alone
@@ -187,7 +187,7 @@ function buildParapets(cg, parapets, col) {
 
 // (by weather: carriageways get slush, footways and the rest trodden snow, lawns all of it; all but
 // lawns and water 0.8 darker when wet)
-const DTM_KIND = { road: 'street', parking: 'street', tram: 'street', cycle: 'street', green: 'green', water: 'water' };
+export const DTM_KIND = { road: 'street', parking: 'street', tram: 'street', cycle: 'street', green: 'green', water: 'water' };
 const SLAB_OVER = 0.15, SLAB_MIN = 0.1; // m: a survey slab's underside over the contact wire, and the thinnest a slab is drawn
 // The ground file's draw classes as the page colours them (#509): the colours of the layers they replace (the terrain's
 // land cover in buildTerrain, the survey's DTM_COLORS, the beds' styles, the kerbs' sides), and the material groups
@@ -198,6 +198,15 @@ const TERRAIN_LAND = { '': 0, grass: 1, wood: 2, water: 3 };
 export const STYLE_BED_HEX = { grass: '#5d7c3a', ballast: '#6e6457', panels: '#a3a097', embedded: '#55565a', setts: '#7a7268' };
 const KERB_SIDE = '#8e8a82', BED_HEX = '#77736a';
 export const GROUND_GROUPS = ['terrain', 'street', 'other', 'green', 'water', 'bed'];
+// the material groups' weather (src/weather.js weatherize), the tiles' decks' too (src/tileObjects.js, #733)
+export const GROUND_WEATHER = {
+  terrain: { wet: wetFactor('#8d8c80', '#77766c'), snow: GROUND_SNOW, veg: true },
+  street: { wet: 0.8, snow: STREET_SNOW, slush: true },
+  other: { wet: 0.8, snow: FOOT_SNOW },
+  green: { snow: GROUND_SNOW },
+  water: {},
+  bed: { wet: wetFactor(BED_HEX, '#5f5c56'), snow: STREET_SNOW, slush: true },
+};
 const RAISED_DRAW = new Set(['sidewalk', 'island', 'median', 'platform']);
 // styles[class][draw name] = [group, r, g, b] (src/groundWorker.js), the terrain's and the surveyed water's with the land
 // class as a fifth (the far ground draws both with the terrain's material); a wall is drawn as the face above it, a
@@ -223,14 +232,7 @@ export function groundStyles(layout) {
 export function attachGround(group, tiles, hole = null, near = []) {
   // (GFX.side: both faces, or ?gfx=front the front ones only, to measure what the back ones cost: #705)
   const mat = (opts) => weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: GFX.side }), opts);
-  const mats = {
-    terrain: mat({ wet: wetFactor('#8d8c80', '#77766c'), snow: GROUND_SNOW, veg: true }),
-    street: mat({ wet: 0.8, snow: STREET_SNOW, slush: true }),
-    other: mat({ wet: 0.8, snow: FOOT_SNOW }),
-    green: mat({ snow: GROUND_SNOW }),
-    water: mat({}),
-    bed: mat({ wet: wetFactor(BED_HEX, '#5f5c56'), snow: STREET_SNOW, slush: true }),
-  };
+  const mats = Object.fromEntries(Object.entries(GROUND_WEATHER).map(([k, o]) => [k, mat(o)]));
   const sub = new THREE.Group();
   sub.matrixAutoUpdate = false;
   group.add(sub);

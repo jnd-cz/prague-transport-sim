@@ -4,9 +4,10 @@
 // height and an AI tram's cars for the rules are their own (c.pose, t.boxes), and a step that is not drawn moves the
 // traffic as a drawn one does. src/between.js draws the movers (movers()) between the last two steps.
 import * as THREE from 'three';
-import { makeCar, fitCar, makeCrowd, makeT3, placeConsist, poseT3, setNextStop, makeTrafficLights, makePedLights, disposeModel, setOpacity } from './models.js';
+import { makeCar, fitCar, makeCrowd, makeT3, placeConsist, poseT3, setNextStop, disposeModel, setOpacity } from './models.js';
 import { setRiggedLevel, FULL_IN, FULL_OUT } from './rigged.js';
 import { indicating } from './indicators.js';
+import { StreetLights } from './streetLights.js';
 
 
 export class TrafficView {
@@ -20,9 +21,9 @@ export class TrafficView {
     this.walkerSlots = traffic.walkerCap; // (the level's cap: every slot an instance, src/traffic.js TRAFFIC_LEVELS)
     this.crowd = makeCrowd(this.walkerSlots);
     this.group.add(this.crowd);
-    this.lights = makeTrafficLights(traffic.heads);
+    this.lights = new StreetLights(traffic.heads, 'car');
     this.group.add(this.lights.group);
-    this.pedLights = makePedLights(traffic.pedHeads);
+    this.pedLights = new StreetLights(traffic.pedHeads, 'walk');
     this.group.add(this.pedLights.group);
   }
 
@@ -38,23 +39,24 @@ export class TrafficView {
     for (const t of T.ahead) { gone.delete(t); this._tram(t, T.route, (s) => T.ground.profile.height(s), cam); }
     for (const t of T.oncoming) { gone.delete(t); this._tram(t, T.back, (s, q) => T.ground.trackAt(q.x, q.y), cam); }
     for (const t of gone) { const m = this.trams.get(t); this.group.remove(m); disposeModel(m); this.trams.delete(t); }
-    // (the city's heads by their groups, below: of its 2,300 lanes with a light each has its group's, #1481)
-    if (!T.headLights) for (const lane of T.lightLanes) if (lane.light.head >= 0) this.lights.set(lane.light.head, T.lightAspect(lane.light));
-    // Hidden heads have zero scale until their tile provides a height. Set the current aspect
-    // in the same frame as placement, skipping the rest of the city and tuple iterators.
-    for (const h of T.headLights || []) if (T.heads[h[0]].h != null) this.lights.set(h[0], T.lightAspect(h[1]));
-    if (T.headsPlaced?.length) {
-      for (const i of T.headsPlaced) this.lights.place(i, T.heads[i].h);
-      T.headsPlaced.length = 0;
-    }
+    // the signal heads: each on its tile's ground once that came (h null until then, #1192), then those near the camera,
+    // src/streetLights.js, and what they show
+    this._heads(this.lights, T.heads, T.headsPlaced, cam);
+    this._heads(this.pedLights, T.pedHeads, T.pedPlaced, cam);
+    // (the city's by their groups: headLights[i] and pedLights[i] are head i's, #1481. A line's by its lanes and crossings)
+    if (T.headLights) for (const i of this.lights.shown) this.lights.set(i, T.lightAspect(T.headLights[i][1]));
+    else for (const lane of T.lightLanes) if (lane.light.head >= 0) this.lights.set(lane.light.head, T.lightAspect(lane.light));
     for (const x of T.pedCross) { const a = T.pedAspect(x); for (const i of x.heads) this.pedLights.set(i, a); }
-    // (the city's walkers' heads by their groups, and each on its tile's ground once it came, #1192)
-    for (const h of T.pedLights || []) if (T.pedHeads[h[0]].h != null) this.pedLights.set(h[0], h[2].aspect(h[1]) === 'green' ? 'green' : 'red');
-    if (T.pedPlaced?.length) {
-      for (const i of T.pedPlaced) this.pedLights.place(i, T.pedHeads[i].h);
-      T.pedPlaced.length = 0;
-    }
+    if (T.pedLights) for (const i of this.pedLights.shown) { const h = T.pedLights[i]; this.pedLights.set(i, h[2].aspect(h[1]) === 'green' ? 'green' : 'red'); }
     this._walkers();
+  }
+
+  _heads(lights, heads, placed, cam) {
+    if (placed?.length) {
+      for (const i of placed) lights.place(i, heads[i].h);
+      placed.length = 0;
+    }
+    lights.near(cam[0], -cam[1]);
   }
 
   // what the steps move, for the page to draw between the last two (src/between.js): the cars in sight and the other

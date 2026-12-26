@@ -41,7 +41,7 @@ import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
 import { rng } from './random.js';
 import { endKey } from './trackGraph.js';
-import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE } from './lineJunctions.js';
+import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE, FLUSH_REACH } from './lineJunctions.js';
 
 export const REACH = 1100;  // m round the player a controller runs (past src/cityTrams.js LEAVE: every tram driven is in it)
 const AWAY = 1300;          // m at which it is forgotten
@@ -387,6 +387,21 @@ export class CityJunctions {
     if (J.called(sig.g) || J.open(sig.g) || J.starting.has(sig.g)) { delete m[k]; return; }
     m[k] = (m[k] ?? 0) + dt;
     if (m[k] >= LOCK) { J.request(sig.g, J.clock, who); delete m[k]; }
+  }
+
+  // A tram at `from` before its signal (s along one route): the first of `cars` ([{ s, car }] on its track) standing
+  // between them at a light of the signal's controller has that light served first (src/junction.js flush, one queue,
+  // the cars first), as the line game's do (src/lineJunctions.js queue, #1190). Before, the tram's own call held the
+  // program in the stage where those cars stand at red: the tram at go behind a car at stop (a player's note
+  // fb-20261219-083834 at Strossmayerovo náměstí, #733)
+  queue(sig, from, cars) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c || sig.s - from <= 0 || sig.s - from > FLUSH_REACH) return;
+    for (const o of cars || []) {
+      if (o.s <= from || o.s >= sig.s || o.car.conn) continue;
+      const L = o.car.lane?.light || o.car.next?.light;
+      if (L && L.J?.ctl === sig.ctl) { c.J.flush(sig.g, L.group); return; }
+    }
   }
 
   // a tram committed to the junction holds the signal's group

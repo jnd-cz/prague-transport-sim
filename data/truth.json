@@ -55,6 +55,8 @@
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
+  "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
+  "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
  },
  "t3PhotoModel": [
@@ -899,6 +901,18 @@
    "extent": "between the two points: both tracks past Bertramka towards Anděl (line 9 s 6844-7060 in the 2026-11-21 build), the open-track cards open-50.07214-14.39185 and open-50.07217-14.39187",
    "note": "level with the road beside it; the rails' heights there come from the track archive (DI's axes carry none) and stood up to 0.82 m over IPR's 2023 lidar in ground batch C (#539)",
    "source": "user 2026-11-21 (session), on the two cards answered paved on 2026-11-14 (#591): \"bertramka is embedded asphalt, same level as the road next to it\""
+  },
+  {
+   "between": [[50.0359785, 14.395417], [50.0371757, 14.4000377]],
+   "style": "ballast",
+   "extent": "both tracks over the viaduct's south-west span, end to end (OSM's bridge; city edge 297 m 967-1327 in the 2026-12-14a data). Not the 38 m between the spans: a pale slab without sleepers on the orthophoto",
+   "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
+  },
+  {
+   "between": [[50.0373819, 14.4004672], [50.0417265, 14.4042651]],
+   "style": "ballast",
+   "extent": "both tracks over the viaduct's north-east span, from its south-west end to where the lidar's open ballast begins past its north-east end (city edge 297 m 1365-1929 in the 2026-12-14a data)",
+   "source": "user 2026-12-22, PR 1466: \"on a quick look i don't see any grass around Hlubočepy. Agree that it should be fixed by the style data and its review.\" The orthophoto (IPR Praha 2026, leaf-off; tools/place_picture.py) shows concrete sleepers on ballast over both spans, the two tracks in one bed between the walkways' kerbs. The data had grass (the survey's green on the ground under the deck), panels (the scheme) and no section"
   },
   {
    "line": "22",
@@ -6422,6 +6436,36 @@
       "off the lidar m": 0.5
      },
      "why": "the road passes under the deck at the street's level (IPR 197.6 m). On #762's ground the road's area (7120, one outline on two levels) took the street surface, which follows the tracks onto the deck: 205.3 m, a slab in the viaduct 1.04 m over the deck's underside (the lines' check groundUnderDecks 0 -> 2 on the batch's first build, #761)"
+    }
+   ]
+  },
+  "krejcarek-road-bridge-end": {
+   "line": "37",
+   "at": [
+    3927.0,
+    679.0
+   ],
+   "reach": 25,
+   "issue": 733,
+   "what": "the road bridge by Krejcárek, its south end (40 m east of line 37's viaduct): the approach road, its sidewalks and parapets up to the deck over the railway, the road ending 1 m before the deck at the joint",
+   "said": "The Nuselská street bridge in your screenshots showed the problem: ground from street falls down before it reaches the deck surface",
+   "source": "the user, 2026-12-20 (session), of every bridge end; measured here the same day: IPR's surface model has the road at 218.0-219.2 m up to the deck, the ground of the data of 2026-12-14 fell from 218.4 m to the abutment's foot at 204-209 m in the last 10 m",
+   "sections": [
+    {
+     "name": "along the approach road to the deck's end, 17 m",
+     "from": [
+      3928.0,
+      687.0
+     ],
+     "to": [
+      3926.7,
+      670.6
+     ],
+     "expect": {
+      "largest step m": 0.1,
+      "off the chord m": 0.25
+     },
+     "why": "the road climbs evenly to the deck, 217.6 to 219.1 m (the survey's outline at the deck, IPR's surface model along it)"
     }
    ]
   },
@@ -24898,6 +24942,89 @@
      403.58
     ],
     "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
+   }
+  ]
+ },
+ "christmasLights": {
+  "note": "The Christmas figures of light rope on the lamp masts in Advent (tools/lamp_types.py figures, src/xmasModels.js), where a photo shows one (#1089): `street` with `lamp`, every lamp of that type along it, or `at` [x, y] (city frame, m), the one lamp there. More of them hang along Hartigova than the photos show.",
+  "figures": [
+   {
+    "id": "xmas-na-porici",
+    "street": "Na Poříčí",
+    "lamp": "level",
+    "figure": "star",
+    "source": "the maintainer's photos of 2026-12-05 (unlit) and 2026-12-12 (lit): a star with two tails on every column in view, both sides; the columns out of view are taken to carry one too"
+   },
+   {
+    "id": "xmas-hartigova-comet",
+    "at": [4536.84, -58.85],
+    "figure": "comet",
+    "source": "the maintainer's photos of 2026-11-10 and 2026-11-12, unlit"
+   },
+   {
+    "id": "xmas-hartigova-angel",
+    "at": [3833.05, -71.49],
+    "figure": "angel",
+    "source": "the maintainer's photos of 2026-11-29 (unlit by day, lit at 16:32) and 2026-12-06"
+   },
+   {
+    "id": "xmas-hartigova-girl",
+    "at": [3694.83, -90.94],
+    "figure": "girl",
+    "source": "the maintainer's photos of 2026-12-06; the mast by the photo's own position, which strays some 15 m"
+   },
+   {
+    "id": "xmas-hartigova-bell",
+    "at": [4960.2, -127.91],
+    "figure": "bell",
+    "source": "the maintainer's photo of 2026-12-03, unlit; the mast by the photo's own position, which strays some 15 m"
+   }
+  ]
+ },
+ "streetLamps": {
+  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only.",
+  "streets": [
+   {
+    "id": "lamps-na-porici",
+    "street": "Na Poříčí",
+    "lamp": "level",
+    "source": "the maintainer's photos of 2026-12-05 and 2026-12-12: dark green columns with a level arm, on both sides"
+   },
+   {
+    "id": "lamps-marianske-hradby",
+    "street": "Mariánské hradby",
+    "lamp": "level",
+    "source": "the maintainer's photo of 2026-11-14: dark green columns with a level arm"
+   },
+   {
+    "id": "lamps-stefanikuv-most",
+    "street": "Štefánikův most",
+    "lamp": "twin",
+    "source": "the maintainer's photo of 2026-11-07: two luminaires on every overhead mast"
+   },
+   {
+    "id": "lamps-hlavkuv-most",
+    "street": "Hlávkův most",
+    "lamp": "quad",
+    "source": "the maintainer's photos of 2026-11-07: four luminaires on every overhead mast"
+   },
+   {
+    "id": "lamps-most-legii",
+    "street": "most Legií",
+    "lamp": "lantern",
+    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative"
+   },
+   {
+    "id": "lamps-vitezna",
+    "street": "Vítězná",
+    "lamp": "lantern",
+    "within": [
+     -1300,
+     -575,
+     -1000,
+     -500
+    ],
+    "source": "the maintainer's photo of 2026-11-14 at Újezd: hanging glass lanterns on green stepped masts along the street"
    }
   ]
  }

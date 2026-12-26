@@ -120,10 +120,25 @@ MODULE = """async () => {
     out.goBefore = before; out.goAfter = after;
   }
   // a stretch at the limits (src/cityRuns.js runProfile): 300 m at 36 km/h from a stand to a stand, 1 m/s² up and down
-  const { runProfile } = await import('/src/cityRuns.js');
+  const { runProfile, heldBehind } = await import('/src/cityRuns.js');
   const P = runProfile({ at: () => 36 }, 100, 400);
   let mono = true, vmax = 0;
   for (let t = 0.5; t <= P.total + 1; t += 0.5) { const d = P.pos(t) - P.pos(t - 0.5); if (d < -1e-6) mono = false; vmax = Math.max(vmax, d / 0.5); }
+  // (a 15 km/h switch from 100 to 120 m as a tram 30.4 m long keeps it: from its front's entry until its rear has left it)
+  const H = heldBehind({ at: (s) => (s >= 100 && s < 120 ? 15 : 50) }, 400, 30.4);
+  out.heldBehind = [99, 100, 119, 150, 151, 400].map((s) => H.at(s));
+  // cars queued on a tram's track before its signal: their light of its controller is served first, a light of another
+  // junction's, a car past the signal, one behind the tram and one further than the reach are not (CityJunctions.queue)
+  out.queue = null;
+  for (const m of by.values()) {
+    const { sig } = m.values().next().value, rec = X.byHead.get(sig.key)[0], car = rec.groups.find((x) => x.kind === 'car');
+    if (!car) continue;
+    const Q = mk(1), J = Q._make(rec).J, at = (s, ctl = rec.ctl) => [{ s, car: { lane: { light: { J: { ctl }, group: car.id } } } }];
+    const said = (from, cars) => { J.flushes.clear(); Q.queue(sig, from, cars); return J.flushes.get(sig.g)?.[0] === car.id; };
+    out.queue = { before: said(sig.s - 50, at(sig.s - 10)), other: said(sig.s - 50, at(sig.s - 10, 'x')), past: said(sig.s - 50, at(sig.s + 5)),
+      behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)) };
+    break;
+  }
   out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
   // the right of way (src/cityTrams.js _giveWay): two ways that cross; the nearer goes, the other waits before the crossing
   const T = window.ride.trams;
@@ -185,8 +200,11 @@ PALACKEHO = """async () => {
   if (!first || !next || !J.byHead.has(right)) return out;
   const [rec, g] = J.byHead.get(right), ctl = rec.ctl, turn = { ctl, g };
   const sw = A.ride.graph.switches.get(1523), main = A.game.signals.find((s) => s.key === straight).jn;
-  const lit = (o) => o.children.filter((m) => m.geometry?.type === 'CircleGeometry' && m.material.color.getHex() === 0xfffdf0)
-    .map((m) => m.position.x < 0 ? 'L' : m.position.x > 0 ? 'R' : m.position.y < 3.8 ? 'B' : 'M').join('');
+  // (the lit lenses, as their corners' colours have them)
+  const lit = (o) => {
+    const m = o.children.find((x) => x.material?.isMeshBasicMaterial && x.material.vertexColors), C = m.geometry.attributes.color, P = m.geometry.attributes.position, n = C.count / 4;
+    return [0, 1, 2, 3].filter((k) => C.getX(k * n) > 0.5).map((k) => { const x = P.getX(k * n), y = P.getY(k * n); return x < -0.1 ? 'L' : x > 0.1 ? 'R' : y < 3.8 ? 'B' : 'M'; }).join('');
+  };
   // A run can return to the same face on a different leg. Read its nearest pass,
   // then forget that direction when the route changes (RideGame.sigs keeps old passes).
   const h = J.heads.find((x) => x.key === '6657441838@720+');
@@ -226,8 +244,7 @@ HEADS = """async () => {
   const q = A.ride.at(A.ride.s), want = A.junctions.heads.filter((h) => Math.hypot(h.x - q[0], h.y - q[1]) < 450);
   for (const [key, m] of A.heads) {
     if (A.game.signals.some((s) => s.key === key)) ours++; else other++;
-    let n = 0;
-    m.traverse((x) => { if (x.geometry?.type === 'CircleGeometry' && x.material.color.getHex() === 0xfffdf0) n++; });
+    const n = m.userData.lit.length;
     // (the end of go blinks: dark for half a second)
     if (n || A.junctions.face(m.userData.head, A.game).blink) lit++;
   }
@@ -354,6 +371,8 @@ class CitySignals(unittest.TestCase):
         self.assertAlmostEqual(p["half"], 150.0, delta=1.0)
         self.assertAlmostEqual(p["end"], 300.0, delta=1e-6)
         self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
+        self.assertEqual(r["heldBehind"], [50, 15, 15, 15, 50, 50], "a restriction left by the front alone")
+        self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False})
         w = r["way"]
         self.assertIsNone(w["first"], "the first in the order gave way")
         self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")

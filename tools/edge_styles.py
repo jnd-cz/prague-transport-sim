@@ -16,8 +16,10 @@ metres along the track: a platform's hole, a junction's pad, a run of grass join
 - the other tracks round it, its facing switches from the graph's passes, its bridges and tunnels
   (data/city.structures.json),
 - the city's survey (data/city.dtm.json) and the facts (data/truth.json).
-The sections on the edge itself are kept: [[from, to, style, source], ...] in metres from its first node; and the
-rails' height over the bed by them (`lift`, every 2 m of the edge, in mm: a line's `lift` along its route), worked
+The sections on the edge itself are kept: [[from, to, style, source], ...] in metres from its first node. Where after
+all of them only the default panels lie on a whole piece of track, the readings of the orthophoto lay it (`photo`:
+tools/style_reading.py `settled`, #1114): last, over nothing, and once for the whole city, as a piece runs over many
+edges. A line's file takes them from here (tools/track_styles.py `with_photo`). And the rails' height over the bed by them (`lift`, every 2 m of the edge, in mm: a line's `lift` along its route), worked
 out from all the edges' sections as one field over the graph (tools/edge_lift.py), not edge by edge.
 """
 import argparse
@@ -288,6 +290,16 @@ def fill_paths(city, todo, values, calculate, jobs, start):
             collect(pool.map(_path, groups))
 
 
+def lay_photo(city, styles, root=ROOT, log=print):
+    """The readings of the orthophoto laid where only the default panels lie (tools/style_reading.py `settled`, #1114), into
+    `styles`; the settled pieces."""
+    import style_reading as R
+    found = R.settled(city.T, styles, city.truth, root, log=log)
+    for e, secs in R.on_edges(city.T, found, styles).items():
+        styles[e] = sorted(styles[e] + secs)
+    return found
+
+
 def lifts_of(city, styles):
     """Every edge's lift from the edges' sections (tools/edge_lift.py `field`), in mm every LIFT_STEP m."""
     ed = city.g["edges"]
@@ -407,6 +419,8 @@ def main():
     folder = city_cache.directory("track-styles") if not (args.check or args.written) else None
     calculate = CachedStyles(style_store(folder)) if folder else path_sections
     fill_paths(city, todo, styles, calculate, args.jobs, t0)
+    if not (args.check or args.written):   # (--check holds the rules on an edge against those on a line: a line only copies these)
+        lay_photo(city, styles)
     lifts = lifts_of(city, styles)
     by, src = {}, {}
     for secs in styles:
@@ -448,7 +462,9 @@ def main():
                 print(f"    s {s0:.0f}-{s1:.0f}: {dd * 1000:.0f} mm")
         return 0
     doc = {"format": FORMAT, "graph": city.build, "styles": styles, "lift": {"step": TS.LIFT_STEP, "unit": 0.001, "v": lifts}}
-    doc["provenance"] = sources.stamp("edge_styles.py", {"styles": sources.single("streets", "zps", sum(1 for s in styles if s), "edges")})
+    doc["provenance"] = sources.stamp("edge_styles.py", {
+        "styles": sources.single("streets", "zps", sum(1 for s in styles if s), "edges"),
+        "read": sources.single("trackSurface", "ortho", sum(1 for s in styles if any(x[3] == "photo" for x in s)), "edges")})
     doc["attribution"] = sources.attribution(doc["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as fh:
         json.dump(doc, fh, ensure_ascii=False, separators=(",", ":"))

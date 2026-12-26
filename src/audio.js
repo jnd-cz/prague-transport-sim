@@ -677,15 +677,17 @@ export class TramAudio {
     g.linearRampToValueAtTime(target, t + seconds);
   }
 
-  watchEquipment(eq) {
+  // `told`: its edges are handed over by contactor() (the city's, events of its step, src/cityStep.js), not called back
+  watchEquipment(eq, told = false) {
     if (this.equipment === eq) return;
     if (this.equipment) this.equipment.onLineContactor = null;
     this.equipment = eq;
     this.contactorEvents.length = 0;
     // Observe every simulation substep, including a close and protection opening in the same step.
-    eq.onLineContactor = (edge) => { if (this.active) this.contactorEvents.push(edge); };
+    if (!told) eq.onLineContactor = (edge) => this.contactor(edge);
     this.lastP = this.lastShoe = undefined;
   }
+  contactor(edge) { if (this.active) this.contactorEvents.push(edge); }
 
   update(tram, curvatureLimit, dt) {
     this.watchEquipment(tram.eq);
