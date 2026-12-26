@@ -55,7 +55,9 @@
   "tramHeadPlaces": "tools/city_placement.py approach_heads, placed_approaches: an approach's OSM signals replaced by the heads the maintainer clicked where they stand; tools/city_heads.py --approach-import writes it (#1234)",
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
-  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
+  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
+  "supportGates": "tools/support_fit.py: the gates' feet squared, no other support between two gates, the styles `gate:arch`, `gate:twin`, `gate:portal` (#1234)",
+  "supportArms": "tools/support_fit.py: these supports carry an arm, no span to anything across (#1234)"
  },
  "t3PhotoModel": [
   {
@@ -14056,7 +14058,7 @@
   ]
  },
  "tractionPoles": {
-  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto.",
+  "note": "The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame (tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py prints which and how far; #1234); farther only on an answer (`supportGates` `placed`). A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer. `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto. `poleWas`: where the maintainer placed a pole set right since, the photo having shifted its deck (#1234); `how` then says by what: on the surveyed lamp post, or read on the orthophoto. `none`: places where no pole stands, a mark confirmed before and taken out since: an import leaves them out (tools/pole_review.py corrected), and the rule stands no pole there (tools/catenary.py NONE_NEAR).",
   "poles": [
    {
     "id": "bridge@-735176,-1041554",
@@ -14100,10 +14102,14 @@
    },
    {
     "id": "bridge@-736296,-1045054",
-    "x": 6442.72,
-    "y": -1962.96,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023966861 (#1174)",
+    "x": 6442.98,
+    "y": -1963.33,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023966861 (#1174)",
+    "poleWas": [
+     6442.72,
+     -1962.96
+    ],
     "on": "lamp"
    },
    {
@@ -14493,10 +14499,14 @@
    },
    {
     "id": "bridge@-739376,-1047434",
-    "x": 3346.15,
-    "y": -4439.6,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023543683 (#1174)",
+    "x": 3346.96,
+    "y": -4439.85,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023543683 (#1174)",
+    "poleWas": [
+     3346.15,
+     -4439.6
+    ],
     "on": "lamp"
    },
    {
@@ -14564,32 +14574,28 @@
     "on": "archive"
    },
    {
-    "id": "bridge@-741476,-1041974",
-    "x": 1271.32,
-    "y": 991.4,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
-   },
-   {
-    "id": "bridge@-741476,-1041974",
-    "x": 1293.07,
-    "y": 1009.43,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
+    "id": "bridge@-741476,-1042114",
+    "x": 1242.15,
+    "y": 872.52,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)",
+    "poleWas": [
+     1242.13,
+     870.5
+    ],
+    "on": "lamp"
    },
    {
     "id": "bridge@-741476,-1042114",
-    "x": 1242.13,
-    "y": 870.5,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)"
-   },
-   {
-    "id": "bridge@-741476,-1042114",
-    "x": 1249.6,
-    "y": 912.88,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)"
+    "x": 1249.52,
+    "y": 914.81,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)",
+    "poleWas": [
+     1249.6,
+     912.88
+    ],
+    "on": "lamp"
    },
    {
     "id": "bridge@-741476,-1042114",
@@ -14601,18 +14607,26 @@
    },
    {
     "id": "bridge@-741476,-1042114",
-    "x": 1266.12,
-    "y": 838.31,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)",
+    "x": 1266.09,
+    "y": 838.8,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)",
+    "poleWas": [
+     1266.12,
+     838.31
+    ],
     "on": "lamp"
    },
    {
     "id": "bridge@-741476,-1042114",
-    "x": 1273.3,
-    "y": 878.4,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)",
+    "x": 1273.12,
+    "y": 878.65,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022755406 (#1174)",
+    "poleWas": [
+     1273.3,
+     878.4
+    ],
     "on": "lamp"
    },
    {
@@ -14633,34 +14647,50 @@
    },
    {
     "id": "bridge@-741616,-1042114",
-    "x": 1235.07,
-    "y": 832.35,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023246358 (#1174)",
+    "x": 1235.22,
+    "y": 832.68,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023246358 (#1174)",
+    "poleWas": [
+     1235.07,
+     832.35
+    ],
     "on": "lamp"
    },
    {
     "id": "bridge@-741616,-1042254",
-    "x": 1221.59,
-    "y": 754.26,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022788618 (#1174)",
+    "x": 1221.49,
+    "y": 753.96,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022788618 (#1174)",
+    "poleWas": [
+     1221.59,
+     754.26
+    ],
     "on": "lamp"
    },
    {
     "id": "bridge@-741616,-1042254",
-    "x": 1228.05,
-    "y": 792.89,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022788618 (#1174)",
+    "x": 1228.27,
+    "y": 792.61,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022788618 (#1174)",
+    "poleWas": [
+     1228.05,
+     792.89
+    ],
     "on": "lamp"
    },
    {
     "id": "bridge@-741616,-1042254",
-    "x": 1251.25,
-    "y": 757.48,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022788618 (#1174)",
+    "x": 1251.89,
+    "y": 756.78,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022788618 (#1174)",
+    "poleWas": [
+     1251.25,
+     757.48
+    ],
     "on": "lamp"
    },
    {
@@ -14721,25 +14751,39 @@
    },
    {
     "id": "bridge@-742316,-1042254",
-    "x": 491.14,
-    "y": 807.03,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022305932 (#1174)"
-   },
-   {
-    "id": "bridge@-742316,-1042254",
-    "x": 492.45,
-    "y": 737.62,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022305932 (#1174)",
+    "x": 491.48,
+    "y": 805.25,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022305932 (#1174)",
+    "poleWas": [
+     491.14,
+     807.03
+    ],
     "on": "lamp"
    },
    {
     "id": "bridge@-742316,-1042254",
-    "x": 516.2,
-    "y": 807.47,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022305932 (#1174)"
+    "x": 492.55,
+    "y": 737.27,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022305932 (#1174)",
+    "poleWas": [
+     492.45,
+     737.62
+    ],
+    "on": "lamp"
+   },
+   {
+    "id": "bridge@-742316,-1042254",
+    "x": 516.49,
+    "y": 805.63,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022305932 (#1174)",
+    "poleWas": [
+     516.2,
+     807.47
+    ],
+    "on": "lamp"
    },
    {
     "id": "bridge@-742316,-1042254",
@@ -14815,10 +14859,14 @@
    },
    {
     "id": "bridge@-743016,-1042254",
-    "x": -240.34,
-    "y": 730.07,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022883604 (#1174)",
+    "x": -240.13,
+    "y": 729.2,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022883604 (#1174)",
+    "poleWas": [
+     -240.34,
+     730.07
+    ],
     "on": "lamp"
    },
    {
@@ -14839,10 +14887,14 @@
    },
    {
     "id": "bridge@-743016,-1042254",
-    "x": -228.94,
-    "y": 733.28,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022883604 (#1174)",
+    "x": -228.52,
+    "y": 732.29,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022883604 (#1174)",
+    "poleWas": [
+     -228.94,
+     733.28
+    ],
     "on": "lamp"
    },
    {
@@ -14934,20 +14986,6 @@
    },
    {
     "id": "bridge@-743296,-1042674",
-    "x": -552.42,
-    "y": 303.34,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
-    "x": -546.04,
-    "y": 317.57,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
     "x": -532.19,
     "y": 293.89,
     "how": "confirmed as marked (dtmpoints:lamp)",
@@ -14961,20 +14999,6 @@
     "how": "confirmed as marked (dtmpoints:lamp)",
     "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)",
     "on": "lamp"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
-    "x": -510.37,
-    "y": 284.73,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
-   },
-   {
-    "id": "bridge@-743296,-1042674",
-    "x": -504.09,
-    "y": 298.8,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
    },
    {
     "id": "bridge@-743296,-1042674",
@@ -15017,10 +15041,14 @@
    },
    {
     "id": "bridge@-743436,-1042674",
-    "x": -574.61,
-    "y": 312.47,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021984724 (#1174)",
+    "x": -574.52,
+    "y": 312.81,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021984724 (#1174)",
+    "poleWas": [
+     -574.61,
+     312.47
+    ],
     "on": "lamp"
    },
    {
@@ -15094,101 +15122,135 @@
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -984.41,
-    "y": -554.98,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -984.68,
+    "y": -556.06,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -984.41,
+     -554.98
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -983.36,
-    "y": -540.78,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -983.09,
+    "y": -539.44,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -983.36,
+     -540.78
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -948.78,
-    "y": -558.9,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -949.12,
+    "y": -559.56,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -948.78,
+     -558.9
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -947.91,
-    "y": -544.21,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -947.53,
+    "y": -543.09,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -947.91,
+     -544.21
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -913.2,
-    "y": -562.41,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -913.33,
+    "y": -563.02,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -913.2,
+     -562.41
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -912.06,
-    "y": -547.43,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -911.75,
+    "y": -546.5,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -912.06,
+     -547.43
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -869.63,
-    "y": -566.54,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -870.49,
+    "y": -567.03,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -869.63,
+     -566.54
+    ]
    },
    {
     "id": "bridge@-743716,-1043514",
-    "x": -868.15,
-    "y": -551.95,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)"
+    "x": -868.93,
+    "y": -550.55,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797022122703 (#1174)",
+    "poleWas": [
+     -868.15,
+     -551.95
+    ]
    },
    {
     "id": "bridge@-743716,-1043654",
     "x": -829.74,
-    "y": -570.71,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023908221 (#1174)"
+    "y": -571.16,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023908221 (#1174)",
+    "poleWas": [
+     -829.74,
+     -570.71
+    ]
    },
    {
     "id": "bridge@-743716,-1043654",
-    "x": -829.22,
-    "y": -557.17,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023908221 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -979.65,
-    "y": -1504.79,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
-   },
-   {
-    "id": "bridge@-743716,-1044494",
-    "x": -979.49,
-    "y": -1518.99,
-    "how": "confirmed as marked (rule:placement)",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
+    "x": -828.13,
+    "y": -554.43,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023908221 (#1174)",
+    "poleWas": [
+     -829.22,
+     -557.17
+    ]
    },
    {
     "id": "bridge@-743856,-1043514",
-    "x": -1017.64,
-    "y": -553.25,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023183258 (#1174)"
+    "x": -1017.35,
+    "y": -553.13,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023183258 (#1174)",
+    "poleWas": [
+     -1017.64,
+     -553.25
+    ]
    },
    {
     "id": "bridge@-743856,-1043514",
-    "x": -1015.99,
-    "y": -537.28,
-    "how": "placed on the map",
-    "source": "maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023183258 (#1174)"
+    "x": -1015.74,
+    "y": -536.26,
+    "how": "read on the orthophoto",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, each flight's place less what it shifts the surveyed rails and gutter inlets beside it; across the track the two agree within 0.5 m, and with the surveyed deck's edge (docs/knowledge.md). Placed first: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023183258 (#1174)",
+    "poleWas": [
+     -1015.99,
+     -537.28
+    ]
    },
    {
     "id": "bridge@-743856,-1044494",
@@ -16740,45 +16802,75 @@
    },
    {
     "id": "poles@-739656,-1041694",
-    "x": 3011.81,
-    "y": 1371.29,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+    "x": 3011.32,
+    "y": 1369.34,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)",
+    "poleWas": [
+     3011.81,
+     1371.29
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739656,-1041694",
-    "x": 3021.23,
-    "y": 1391.75,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+    "x": 3021.57,
+    "y": 1391.12,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)",
+    "poleWas": [
+     3021.23,
+     1391.75
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739656,-1041694",
-    "x": 3057.05,
-    "y": 1365.82,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+    "x": 3056.15,
+    "y": 1364.23,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)",
+    "poleWas": [
+     3057.05,
+     1365.82
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739656,-1041694",
-    "x": 3066.16,
-    "y": 1386.82,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+    "x": 3065.78,
+    "y": 1386.02,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)",
+    "poleWas": [
+     3066.16,
+     1386.82
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739656,-1041694",
-    "x": 3102.23,
-    "y": 1360.42,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+    "x": 3101.75,
+    "y": 1359.02,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)",
+    "poleWas": [
+     3102.23,
+     1360.42
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739656,-1041694",
-    "x": 3105.16,
+    "x": 3104.41,
     "y": 1381.64,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)"
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796296474388 (#277)",
+    "poleWas": [
+     3105.16,
+     1381.64
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739656,-1041694",
@@ -16796,31 +16888,51 @@
    },
    {
     "id": "poles@-739796,-1041694",
-    "x": 2918.35,
-    "y": 1381.6,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+    "x": 2918.38,
+    "y": 1379.68,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)",
+    "poleWas": [
+     2918.35,
+     1381.6
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739796,-1041694",
-    "x": 2928.39,
-    "y": 1403.1,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+    "x": 2928.5,
+    "y": 1401.54,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)",
+    "poleWas": [
+     2928.39,
+     1403.1
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739796,-1041694",
-    "x": 2965.07,
-    "y": 1376.23,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+    "x": 2964.77,
+    "y": 1374.34,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)",
+    "poleWas": [
+     2965.07,
+     1376.23
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-739796,-1041694",
-    "x": 2975.24,
-    "y": 1397.83,
-    "how": "placed on the map",
-    "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)"
+    "x": 2974.9,
+    "y": 1396.22,
+    "how": "on the surveyed lamp post",
+    "source": "set right on the maintainer's word of 2026-12-24 to check the poles on raised decks on both flights (#1234), not the maintainer's own place, which `poleWas` keeps: IPR's photo shifts the deck, and the pole is the archive's surveyed lamp post (dtmpoints 606560), which both flights show with the shift its neighbours have. Placed first: maintainer, pole review (reports\\review\\pole-gaps.json), 1796393270109 (#277)",
+    "poleWas": [
+     2975.24,
+     1397.83
+    ],
+    "on": "lamp"
    },
    {
     "id": "poles@-741616,-1042534",
@@ -17021,6 +17133,48 @@
     "source": "maintainer, pole review (reports\\review\\pole-gaps.json), 1796393145125 (#277)"
    },
    {
+    "id": "read@-887.2,-1518.1",
+    "x": -887.21,
+    "y": -1518.06,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-887.4,-1503.7",
+    "x": -887.39,
+    "y": -1503.72,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-921.9,-1518.5",
+    "x": -921.9,
+    "y": -1518.48,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-922.1,-1504.1",
+    "x": -922.09,
+    "y": -1504.14,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-954.8,-1518.9",
+    "x": -954.81,
+    "y": -1518.88,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
+    "id": "read@-955.0,-1504.5",
+    "x": -954.98,
+    "y": -1504.54,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 (#1234), not the maintainer's own answer: the bridge's bays carry the same poles as at the archive's lamp posts east of them (606560 at -816.7 and -851.1), each flight's place less what it shifts those; the two agree within 0.5 m. The rule had stood five pairs of its own along here"
+   },
+   {
     "id": "support_off:catenary_pole:rule:-743549.9,-1042219.4",
     "x": -742.55,
     "y": 807.56,
@@ -17042,7 +17196,57 @@
     "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024, the pole the archive has there (dtmp:981013), settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): the pole stands there, none where the build had it"
    }
   ],
-  "walls": []
+  "walls": [],
+  "none": [
+   {
+    "id": "bridge@-741476,-1041974",
+    "x": 1271.32,
+    "y": 991.4,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
+   },
+   {
+    "id": "bridge@-741476,-1041974",
+    "x": 1293.07,
+    "y": 1009.43,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023575771 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -552.42,
+    "y": 303.34,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -546.04,
+    "y": 317.57,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -510.37,
+    "y": 284.73,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743296,-1042674",
+    "x": -504.09,
+    "y": 298.8,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797023028465 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -979.65,
+    "y": -1504.79,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
+   },
+   {
+    "id": "bridge@-743716,-1044494",
+    "x": -979.49,
+    "y": -1518.99,
+    "source": "maintainer, 2026-12-24 (#1234): take it out; IPR's orthophotos of 7-8 April 2026 and 8 June 2024 show no pole and no shadow there. Confirmed before: maintainer, bridge pole review (reports\\review\\bridge-poles.json), 1797021935412 (#1174)"
+   }
+  ]
  },
  "landmarks": {
   "note": "The city's landmarks as the maintainer answered the review of where IPR's 3D buildings (2020) and its surface model (2026) disagree (tools/city_landmarks.py, #715). `buildings`: a building of the 3D buildings the landmark rule picks (src/landmarks.js) that the surface sees under LANDMARK_HIGH; `landmark` whether it is one, keyed by its feature ID in the layer (`b3d:N`; `members` every feature of a building in parts). `structures`: a structure the surface sees LANDMARK_TALL m tall with no building of the 3D buildings there, keyed by its highest 8 m block's centre in S-JTSK (`dsm@E,N`); `what` tower, building, crane or none, `landmark` whether it is drawn as one, `top` its height over the terrain (m), `area` its blocks of LANDMARK_TALL m (m²), `name` the maintainer's. x, y in the city frame (tools/geo.py). A chimney found gone stays a landmark (the maintainer, 2026-12-06; tools/city_landmarks.py CHIMNEY).",
@@ -24869,6 +25073,442 @@
      403.58
     ],
     "source": "read on IPR's orthophoto of 8 June 2024, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/first-rides.json, #1487): bars over the tracks in the street's shade, plain in June and faint in April; read the same by a second reader not told the first reading (the second review of PR #1490, 2026-12-23)"
+   }
+  ]
+ },
+ "supportGates": {
+  "note": "The overhead line's gates over both tracks (#1234): `stretches`, each with its `kind` (`arch`: Barrandov's round ones; `portal`: a bent tube with leaning legs) and a `line` along the track, x, y in the city frame (tools/geo.py); two supports across the track there are one gate, and nothing else stands between two of them. `twins`: the middles of arches that are two side by side with rungs between. `lone`: the one foot a source has of a gate whose other none has. `poles`: straight masts in such a stretch, no gate's feet, by their source's id. `placed`: the maintainer's own poles (`tractionPoles`) that a gate would move over 1 m or leave out for DPP's foot beside them, each with the answer (tools/gate_feet_review.py; `source` says whose): `fit` true, it goes there; false, it stays; with none it stays.",
+  "stretches": [
+   {
+    "kind": "arch",
+    "name": "Barrandov, west of the tunnels",
+    "line": [
+     [
+      -4550.5,
+      -5631.5
+     ],
+     [
+      -4492.5,
+      -5610.3
+     ],
+     [
+      -4435.2,
+      -5587.4
+     ],
+     [
+      -4377.8,
+      -5564.5
+     ],
+     [
+      -4321.2,
+      -5540.0
+     ],
+     [
+      -4267.1,
+      -5510.2
+     ],
+     [
+      -4216.4,
+      -5475.0
+     ],
+     [
+      -4167.1,
+      -5437.8
+     ],
+     [
+      -4117.9,
+      -5400.5
+     ]
+    ],
+    "source": "maintainer, 2026-12-23, photos of the line, #1234; each one seen on IPR's orthophoto of 2026"
+   },
+   {
+    "kind": "arch",
+    "name": "Barrandov, between and past the tunnels",
+    "line": [
+     [
+      -3943.8,
+      -5310.9
+     ],
+     [
+      -3886.8,
+      -5338.7
+     ],
+     [
+      -3831.1,
+      -5369.4
+     ],
+     [
+      -3775.5,
+      -5400.1
+     ],
+     [
+      -3719.6,
+      -5430.4
+     ],
+     [
+      -3658.5,
+      -5446.1
+     ],
+     [
+      -3596.3,
+      -5435.2
+     ],
+     [
+      -3543.1,
+      -5401.0
+     ]
+    ],
+    "source": "maintainer, 2026-12-23, photos of the line, #1234; each one seen on IPR's orthophoto of 2026"
+   },
+   {
+    "kind": "arch",
+    "name": "Barrandov, above the viaducts",
+    "line": [
+     [
+      -3439.1,
+      -5315.9
+     ],
+     [
+      -3389.0,
+      -5283.7
+     ],
+     [
+      -3333.7,
+      -5261.8
+     ],
+     [
+      -3275.1,
+      -5251.1
+     ],
+     [
+      -3215.5,
+      -5251.9
+     ],
+     [
+      -3157.3,
+      -5264.2
+     ],
+     [
+      -3101.5,
+      -5285.3
+     ],
+     [
+      -3046.1,
+      -5307.4
+     ],
+     [
+      -2990.7,
+      -5329.5
+     ],
+     [
+      -2935.3,
+      -5351.5
+     ],
+     [
+      -2879.0,
+      -5371.3
+     ],
+     [
+      -2821.5,
+      -5387.1
+     ],
+     [
+      -2763.0,
+      -5398.7
+     ],
+     [
+      -2703.9,
+      -5406.1
+     ],
+     [
+      -2644.3,
+      -5409.2
+     ]
+    ],
+    "source": "maintainer, 2026-12-23, photos of the line, #1234; each one seen on IPR's orthophoto of 2026"
+   },
+   {
+    "kind": "arch",
+    "name": "Barrandov, the viaducts",
+    "line": [
+     [
+      -2616.3,
+      -5409.1
+     ],
+     [
+      -2556.2,
+      -5405.7
+     ],
+     [
+      -2496.5,
+      -5397.7
+     ],
+     [
+      -2437.6,
+      -5385.2
+     ],
+     [
+      -2379.8,
+      -5368.2
+     ],
+     [
+      -2323.5,
+      -5346.8
+     ],
+     [
+      -2269.0,
+      -5321.1
+     ],
+     [
+      -2216.9,
+      -5290.9
+     ],
+     [
+      -2168.0,
+      -5255.7
+     ],
+     [
+      -2122.7,
+      -5216.0
+     ],
+     [
+      -2081.5,
+      -5172.1
+     ],
+     [
+      -2044.7,
+      -5124.4
+     ],
+     [
+      -2012.8,
+      -5073.3
+     ],
+     [
+      -1984.8,
+      -5020.0
+     ],
+     [
+      -1957.2,
+      -4966.4
+     ],
+     [
+      -1929.7,
+      -4912.8
+     ],
+     [
+      -1901.1,
+      -4859.8
+     ]
+    ],
+    "source": "maintainer, 2026-12-23, photos of the line, #1234; each one seen on IPR's orthophoto of 2026"
+   },
+   {
+    "kind": "portal",
+    "name": "the bridge below Krejcárek",
+    "line": [
+     [
+      3950.6,
+      382.2
+     ],
+     [
+      3959.4,
+      438.6
+     ],
+     [
+      3953.2,
+      495.4
+     ],
+     [
+      3942.9,
+      551.7
+     ],
+     [
+      3927.4,
+      606.8
+     ],
+     [
+      3904.2,
+      659.1
+     ],
+     [
+      3878.5,
+      710.3
+     ],
+     [
+      3861.2,
+      764.7
+     ],
+     [
+      3856.5,
+      821.6
+     ]
+    ],
+    "source": "maintainer, 2026-12-23, photos of the line, #1234; each one seen on IPR's orthophoto of 2026"
+   }
+  ],
+  "twins": [
+   {
+    "x": -4295.2,
+    "y": -5528.4,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -4230.4,
+    "y": -5481.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -3430.2,
+    "y": -5311.1,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -3369.1,
+    "y": -5276.2,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -2384.6,
+    "y": -5371.6,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -2300.9,
+    "y": -5338.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   },
+   {
+    "x": -1922.7,
+    "y": -4902.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: two arches side by side, rungs between"
+   }
+  ],
+  "lone": [
+   {
+    "x": -4230.4,
+    "y": -5481.5,
+    "source": "orthophoto, looked at 2026-12-23, #1234: an arch over both tracks, no source has its other foot"
+   }
+  ],
+  "poles": [
+   {
+    "sid": "ti:1000424937190",
+    "label": "284 01",
+    "x": -3043.7,
+    "y": -5305.1,
+    "source": "orthophoto, looked at 2026-12-23, #1234: straight shadows beside an arch's bent one"
+   },
+   {
+    "sid": "ti:1000424937976",
+    "label": "",
+    "x": -3047.5,
+    "y": -5314.4,
+    "source": "orthophoto, looked at 2026-12-23, #1234: straight shadows beside an arch's bent one"
+   },
+   {
+    "sid": "ti:1000424942388",
+    "label": "283 07",
+    "x": -2919.9,
+    "y": -5353.7,
+    "source": "orthophoto, looked at 2026-12-23, #1234: straight shadows beside an arch's bent one"
+   },
+   {
+    "sid": "ti:1000424942503",
+    "label": "283 08",
+    "x": -2923.3,
+    "y": -5363.1,
+    "source": "orthophoto, looked at 2026-12-23, #1234: straight shadows beside an arch's bent one"
+   }
+  ],
+  "placed": [
+   {
+    "x": 3855.86,
+    "y": 774.5,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3860.11,
+    "y": 753.17,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3866.34,
+    "y": 732.01,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3866.71,
+    "y": 776.72,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3870.8,
+    "y": 756.08,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3874.38,
+    "y": 711.74,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3876.45,
+    "y": 736.03,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   },
+   {
+    "x": 3883.93,
+    "y": 716.23,
+    "fit": true,
+    "source": "read on IPR's orthophotos of 7-8 April 2026 and 8 June 2024 on the maintainer's word of 2026-12-24 to pick the anchor points (#1234), not the maintainer's own answer: the photo shifts this raised deck, 1.0-2.4 m north in one flight and 1.1-2.4 m south in the other, and the foot was placed by the first; DPP's foot, or the one square across from it, is right (docs/knowledge.md)"
+   }
+  ]
+ },
+ "supportArms": {
+  "note": "Supports that carry the wire over both tracks by an arm of their own, seen on photos, where the build hung a span to something across the street (an old wall bracket of the archive's, another pole): `poles`, each by its source's id (`sid`), its label and place, x, y in the city frame (tools/geo.py).",
+  "poles": [
+   {
+    "sid": "ti:1000424940718",
+    "label": "097 24",
+    "x": 3876.1,
+    "y": 1273.6,
+    "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261122_101942"
+   },
+   {
+    "sid": "ti:100045431220",
+    "label": "NB 134e",
+    "x": 3005.7,
+    "y": 3570.7,
+    "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
+   },
+   {
+    "sid": "ti:1000424938385",
+    "label": "134 02",
+    "x": 3001.2,
+    "y": 3560.4,
+    "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
+   },
+   {
+    "sid": "ti:100045431849",
+    "label": "NB 134f",
+    "x": 2988.5,
+    "y": 3538.1,
+    "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
+   },
+   {
+    "sid": "ti:100045434884",
+    "label": "ÚD 230",
+    "x": 2980.3,
+    "y": 3525.8,
+    "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
    }
   ]
  }

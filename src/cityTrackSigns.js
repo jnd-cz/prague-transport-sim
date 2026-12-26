@@ -46,7 +46,8 @@ const BOARD_REACH = 30; // m a board may hang on the safe side of its place: a l
                         // of the 289 boards hang so, 202 within SPAN_REACH
 const SPAN_SAME = 1.0;  // m along the track within which two supports' spans are one span (its two ends)
 const HANG_TOP = 5.04;  // m over the rails a hung sign's top (src/gameView.js _mount)
-const ROD = 1.25;       // m: the rod up to the span (src/gameView.js _mount)
+const ROD = 1.25;       // m: the rod up to the span (src/gameView.js _mount), where the tile's own rope is not known
+const ROD_MIN = 0.3;    // m of rod at least: under a lower rope (a structure's) the sign hangs lower
 const RADIUS_SPAN = 6;  // m either side of a place its track's radius is read over
 const HUNG = new Set(['board', 'contact', 'radio', 'plate', 'call', 'distant']);
 const RELEASE = new Set(['end', 'higher', 'climbEnd', 'descentEnd', 'zoneEnd']); // (src/gameView.js)
@@ -58,11 +59,12 @@ const drop = (obj) => obj.traverse((o) => { o.geometry?.dispose(); o.material?.d
 export class CityTrackSigns {
   // `graph`: src/trackGraph.js; `z(edge, m)`: the track's height (NaN where not known yet: the sign waits for the next
   // look); `limits`: data/city.limits.json; `switches`: data/city.placement.json `switches`; `radio`: the radio sets
-  // the switches (the menu's automatic switches); `top`: km/h, the car's top speed (a `higher` board's under it, as
+  // the switches (the menu's automatic switches); `rope(x, y)`: the height of the
+  // rope drawn there (src/tileObjects.js ropeOver); `top`: km/h, the car's top speed (a `higher` board's under it, as
   // src/edgeLimits.js signsAlong); `speeds`: data/city.speeds.json, or a promise of it (the diagnostic boards' posted
   // speeds; none without)
-  constructor(graph, { z, limits = null, switches = [], radio = false, top = Math.round(T3.vMax * 3.6), speeds = null, supports = [] } = {}) {
-    Object.assign(this, { graph, z, radio, top, limits, runs: null });
+  constructor(graph, { z, limits = null, switches = [], radio = false, top = Math.round(T3.vMax * 3.6), speeds = null, supports = [], rope = () => null } = {}) {
+    Object.assign(this, { graph, z, rope, radio, top, limits, runs: null });
     // the spans by edge: [{ m, left, right }], left and right of the edge's own way (a support's `side` +1: left)
     this.spans = new Map();
     for (const [, , , spans] of supports || []) {
@@ -134,8 +136,11 @@ export class CityTrackSigns {
   look(x, y) {
     for (const r of this.recs) {
       const d = Math.hypot(r.x - x, r.y - y), have = this.drawn.get(r.id);
-      if (have && d > AWAY) { this.group.remove(have); drop(have); this.drawn.delete(r.id); }
-      if (have || d > NEAR) continue;
+      // (one hung before its tile was held: again, from the rope the tile draws)
+      const again = have?.userData.ropeless && this.rope(have.position.x, -have.position.z) !== undefined;
+      if (again) this.hung--;
+      if (have && (d > AWAY || again)) { this.group.remove(have); drop(have); this.drawn.delete(r.id); }
+      if (have && !again || d > NEAR) continue;
       const o = this._make(r);
       if (o) { this.group.add(o); this.drawn.set(r.id, o); }
     }
@@ -187,11 +192,13 @@ export class CityTrackSigns {
       if (ud.pole) ud.pole.visible = false;
       const box = new THREE.Box3().setFromObject(o), half = Math.max(0.2, (box.max.x - box.min.x) / 2);
       const lat = -(tramClearance({ radiusAt: () => this._radius(e, at) }, 0) + half);
-      o.position.set(q.x - q.hy * lat, zt + HANG_TOP - ud.boardTop, -(q.y + q.hx * lat));
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, ROD, 4), new THREE.MeshLambertMaterial({ color: 0x333333 }));
-      rod.position.y = ud.boardTop + ROD / 2;
+      const x = q.x - q.hy * lat, y = q.y + q.hx * lat, rope = this.rope(x, y);
+      const top = Math.min(HANG_TOP, (rope ?? Infinity) - zt - ROD_MIN), h = rope ? rope - zt - top : ROD;
+      o.position.set(x, zt + top - ud.boardTop, -y);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, h, 4), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+      rod.position.y = ud.boardTop + h / 2;
       o.add(rod);
-      ud.hung = true;
+      Object.assign(ud, { hung: true, ropeless: rope === undefined, rod: h });
       this.hung++;
       return true;
     }

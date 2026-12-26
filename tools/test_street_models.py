@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"mast": (190, 65), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (490, 130),
+BUDGET = {"mast": (190, 65), "arm": (60, 10), "rope-end": (65, 0), "rosette": (120, 10), "lamp": (80, 25), "gate": (490, 130), "gate:twin": (1000, 300), "pull-off": (45, 15), "section": (150, 15), "seat": (40, 0), "diamond": (70, 18), "cable": (22, 10), "bead": (24, 0), "arrester": (115, 15),
           "car": (185, 75), "walk": (130, 55), "cycle": (185, 75), "tram": (125, 70), "call": (35, 25), "p-plate": (30, 25),
           "button": (15, 10), "lock": (16, 10), "post": (55, 35)}
 SEEN = 6  # pixels of a part's pictures (8 of 240 x 240 or more) that may show a face's back: the seams' own
@@ -48,6 +48,8 @@ def sizes(d, s):
             "mast:two-step": (d["twoStep"][0][0] + col, H, None), "mast:octagon": (d["octagon"][0], H, d["octagon"][0]),
             "mast:heb": (d["heb"][1], H + d["heb"][1] / 2, d["heb"][0]), "rosette": (None, d["rosette"][1], d["rosette"][0]),
             "gate:arch": (None, d["archHeight"] + d["archTube"] / 2, None),
+            "section": (d["runners"], None, None), "diamond": (None, None, d["diamond"] * 2 ** 0.5), "cable": (1.0, d["cable"], d["cable"]),
+            "gate:twin": (None, d["archHeight"] + d["archTube"] / 2, None),
             "gate:portal": (None, d["portalHeight"] + d["portalTube"] / 2, None)},
         "signals": {
             "car:200:3": head(s["car200"], 3), "car:200:1": head(s["car200"], 1), "car:300:3": head(s["car300"], 3),
@@ -60,7 +62,7 @@ def sizes(d, s):
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with sync_playwright() as p, street_models.bench(p) as call:
-        dims, m, aspects, tiles, split, inside, joints = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints"))
+        dims, m, aspects, tiles, split, inside, joints, ropes = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints", "ropes"))
     docs = {"supports": table("overhead-supports.md"), "signals": table("signal-heads.md")}
     fails = []
     for group, want in docs.items():
@@ -70,8 +72,8 @@ def main():
     for group, parts in sizes(docs["supports"], docs["signals"]).items():
         for key, want in parts.items():
             for lv, slack in (("near", 0.012), ("far", 0.06)):
-                if (key, lv) == ("rosette", "far"):
-                    continue  # (a square of the star's area)
+                if (key, lv) in (("rosette", "far"), ("section", "far")):
+                    continue  # (a square of the star's area; the insulator's body alone)
                 p = m[group][key][lv]
                 got = [b - a for a, b in zip(p["min"], p["max"])]
                 # (a round part of few sides is narrower across its flats, and the far level has no sleeve at the foot)
@@ -80,7 +82,7 @@ def main():
                     fails.append(f"{key}/{lv}: {', '.join(bad)} m")
     for group in ("supports", "signals"):
         for key, levels in m[group].items():
-            for lv, most in zip(("near", "far"), BUDGET[key.split(":")[0]]):
+            for lv, most in zip(("near", "far"), BUDGET.get(key) or BUDGET[key.split(":")[0]]):
                 p = levels[lv]
                 if p is None:
                     if most:
@@ -110,13 +112,23 @@ def main():
                 fails.append(f"{name}: arms {t['armOver']} m over the wire")
         if any(v > 1 for v in t["off"]) or ("wall" in name) != bool(t["off"]):
             fails.append(f"{name}: rosettes {t['off']} degrees off the track's square")
-        if any(v < 8.49 for v in t["heights"]):
+        if any(v < 8.49 for v in t["heights"]) or t["heights"] and name in ("portal", "arch", "twin"):
             fails.append(f"{name}: masts {t['heights']} m")
     for key, red in inside.items():
         if red > SEEN:
             fails.append(f"{key}: the back of its faces seen from outside, {red} pixels")
     if joints["gate"] > 0.001 or joints["eye"] > 0.001:
         fails.append(f"joints: {joints}")
+    # (nothing that holds the wire ends in the air: staggered masts, a tight curve on a grade, two tracks not level, #1234)
+    for name, spans, bent in (("plain", 10, 0), ("models", 6, 0), ("astray", 2, 1)):
+        r = ropes[name]
+        if r["loose"] or r["bent"] != bent or r["spans"] != spans:
+            fails.append(f"ropes, {name}: {len(r['loose'])} of {r['ends']} ends hold nothing, {r['loose'][:3]}; {r['bent']} bent, {r['spans']} spans")
+    # (0.30 m over each wire; a higher wire between two takes the rope closer; beside a mast a hanger; a rope over 4.5 m)
+    if ropes["heights"] != [[5.64, 5.64], [5.64, 5.64, 5.64], [6.29], [4.94]]:
+        fails.append(f"the ropes' heights over their wires: {ropes['heights']}")
+    if ropes["random"]["sag"] < -1e-6 or ropes["random"]["over"] < 0.119:
+        fails.append(f"20,000 ropes at random: bent downwards by up to {-ropes['random']['sag']} m, {ropes['random']['over']} m over a wire at least")
     if split["wrong"] or not split["near"] or not split["far"]:
         fails.append(f"near and far: {split}")
     print(f"{sum(len(m[g]) for g in ('supports', 'signals'))} parts at two levels, {len(m['lamps'])} lamps, "

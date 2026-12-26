@@ -22,6 +22,8 @@ import { lampNames } from './freeRide.js';
 // the cab's 62 degrees; a depot's throat holds 40 lamps within 300 m)
 const NEAR = 200, AWAY = 240;
 const ON_SUPPORT = 4.5;         // m over the track a lamp beside it hangs (the wire's: 6.15, src/models.js)
+const ON_WIRE = 6.15;           // m over the track one hung from the wire has its box at most (src/models.js), and
+const UNDER_ROPE = 0.45;        // m under the rope it hangs from
 const FACE_FROM = 15;           // m before the switch the point a lamp beside the track faces
 const BLINK = 2.5;              // phases a second of a locked lamp's blink (src/game.js)
 
@@ -31,10 +33,12 @@ const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l];
 
 export class CityLamps {
   // `records`: the placement's switches; `graph`: src/trackGraph.js; `z(edge, off)`: the track's height (NaN where not
-  // known yet: the lamp waits for the next look)
-  constructor(records, graph, { z } = {}) {
+  // known yet: the lamp waits for the next look); `rope(x, y)`: the height of the rope drawn there
+  // (src/tileObjects.js ropeOver)
+  constructor(records, graph, { z, rope = () => null } = {}) {
     this.graph = graph;
     this.z = z;
+    this.rope = rope;
     this.group = new THREE.Group();
     this.drawn = new Map(); // record id -> { rec, sw, mesh, names, leg, moving, shown }
     this.recs = [];
@@ -62,8 +66,10 @@ export class CityLamps {
   look(x, y) {
     for (const r of this.recs) {
       const d = Math.hypot(r.x - x, r.y - y), id = r.rec.id, have = this.drawn.get(id);
-      if (have && d > AWAY) { this.group.remove(have.mesh); drop(have.mesh); this.drawn.delete(id); }
-      if (have || d > NEAR) continue;
+      // (one hung before its tile was held: again, from the rope the tile draws)
+      const again = have?.ropeless && this.rope(have.mesh.position.x, -have.mesh.position.z) !== undefined;
+      if (have && (d > AWAY || again)) { this.group.remove(have.mesh); drop(have.mesh); this.drawn.delete(id); }
+      if (have && !again || d > NEAR) continue;
       const made = this._make(r);
       if (made) { this.group.add(made.mesh); this.drawn.set(id, made); }
     }
@@ -93,7 +99,8 @@ export class CityLamps {
     if (!Number.isFinite(z)) return null;
     // (its number on a plate under it, where OSM has one: data/city.placement.json `number`)
     const number = rec.number ?? null;
-    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false, number }) : makeSwitchIndicator({ number });
+    const rope = rec.speed || side ? null : this.rope(x - hy * lat, y + hx * lat);
+    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false, number }) : makeSwitchIndicator({ number, ...(rope ? { y: Math.min(ON_WIRE, rope - z - UNDER_ROPE), hang: rope - z } : {}) });
     // (its face to the tram; one of before hung over the track a little right of its middle: src/gameView.js)
     mesh.position.set(x - hy * lat, z, -(y + hx * lat));
     mesh.rotation.y = Math.atan2(-hx, hy);
@@ -108,7 +115,7 @@ export class CityLamps {
       mesh.add(arm);
     }
     mesh.userData.lamp = rec.id;
-    return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null };
+    return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null, ropeless: rope === undefined };
   }
 
   // each leg's name as the lamp shows it: the leg most in line 'straight', the others 'left' or 'right' of the way in;

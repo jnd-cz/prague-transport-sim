@@ -100,6 +100,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick count… · docs/performance.md › What the fragments cost
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
+- `gate_feet_review.py` (-P -E): The poles the maintainer placed at a gate that the build would move over 1 m, or leave out, for their review (#1234): a
 - `geo.py` (-P -E): The one coordinate conversion of the world (docs/decisions/2026-10-29-city-frame-and-tiles.md, #7). · AGENTS.md › Data
 - `geo_cells.py` (-I): A fixed lattice of cells over the city frame (#326): the feature services' answers are asked and named per cell, so
 - `geoportal.py` (-P -E): Import Geoportál Praha (IPR Praha) open data for a built line: LOD2 3D buildings, retaining · DATA.md › Publishing
@@ -213,6 +214,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on… · docs/deployment.md › Package submissions
 - `substations.py` (-P -E): The tram network's traction substations from the local OSM extract, for the wire i… · docs/testing.md › Traction and driving checks
+- `support_fit.py` (-P -E): The overhead line's surveyed supports set right before the build hangs its spans from them (#1234): the gates over both
 - `support_reading.py` (-P -E): The overhead line's supports read from the orthophoto along the whole tram network, and the build held against them (#1511).
 - `surface_review.py` (-P -E): What the track is laid in, by OSM, for the user to check: the setts and concrete stretches, where OSM's surface
 - `survey_ground_answers.py` (-I): The user's answers to the survey-ground review cards into data/truth.json surveyGround.pla… · docs/review.md › Survey ground

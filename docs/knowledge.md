@@ -4076,6 +4076,15 @@ Review these when realism matters; most move into the build in M2.
   Measured 2026-12-05 along the routes, rule alone → with the survey: line 17 797 → 850 spans, 857 of its poles the
   service's, 183 rosettes the archive's brackets, 299 rule poles left; line 22 750 → 854, 824 / 332 / 324. Of the
   surveyed supports alone on their side, 21 % had one across within 12 m and 52 % none within 60 m.
+  **Gates, and supports on bridges** (#1234, `tools/support_fit.py`, 2026-12-23): Barrandov's line has 57 arches over both
+  tracks and the bridge below Krejcárek 21 portals; DPP's points are their feet, up to 0.8 m askew, and nothing else stands
+  between two (the rule had stood pairs of poles half way). Not every pair there is an arch: straight masts 284 01 and
+  283 07/283 08 stand 3 and 9 m from one, told by their shadows on the orthophoto. The orthophoto is set on the ground:
+  Krejcárek's deck lies 1–1.5 m aside in it, so feet clicked there are off by as much. A bridge's supports stand in a row
+  a fixed way in from the deck's edge, each side its own (0.1–0.4 m on Dvorecký most, 2.0–2.5 m on Čechův). In
+  Klapkova and by Palmovka masts carry an arm over both tracks although an old wall bracket or a mast stands across.
+  A pole the maintainer placed moves by 1 m at most unseen; eight at Krejcárek's portals that would go farther, or are
+  DPP's foot a second time, stay until answered (`tools/gate_feet_review.py`, `reports/review/gate-feet.json`).
   **A support's height on the tiles** (#1174, `tools/tile_features.py` `stand`): the tiles' ground holds one level a
   place, so under a bridge it is the ground below the deck. On batch N's data (2026-12-10) 455 of the city's 11,256
   poles stood more than 2 m under their own rail, from the river or the valley up to the wire (351 by the rule, 94
@@ -4111,6 +4120,33 @@ Review these when realism matters; most move into the build in M2.
   a bridge (it counted the lamps as supports known); the maintainer's review of where they stand is
   `tools/bridge_poles_review.py` (`reports/review/bridge-poles.json`, 53 cards over 8.4 km of bridges' track), its
   answers poles in `data/truth.json` `tractionPoles`.
+- **The orthophoto shifts a raised deck** (#1234, 2026-12-24): IPR's photo is laid on the ground's height, so a street lamp
+  beside the bridge below Krejcárek stands on its surveyed point in both flights, and the deck 9-17 m over the ground does
+  not. At 12 surveyed portal feet the April 2026 flight shows them 1.0-2.4 m north of the survey, that of June 2024 1.1-2.4 m
+  south, both 0.5-1.3 m east; about 0.11 m a metre of height, more or less with where the camera flew over. The survey is right: the archive's
+  poles of 2022 (606010) and its lamps on them (606560) agree within 0.6 m, and keep one place by the manhole at each
+  portal (606081). DPP's records of the poles say "odvozením" (derived), accuracy class 9: they are the archive's points,
+  so the record's date says nothing of a rebuilt bridge. **What to anchor to on a bridge**, best first: a surveyed point; for a gate's
+  foot without one, the other foot and square across the track (within 0.4 m of the next here); the other foot and the vector between
+  the two feet on the photo, both at one height and so shifted alike; a single flight's place never, unless moved back by
+  what the nearest surveyed point is shifted. Eight poles placed on the April photo alone at its north end stood 1.3-2.8 m off by this and
+  are settled so (`supportGates` `placed`). **The other bridges** (the maintainer's word, 2026-12-24): the 133 placed poles on
+  decks over 4 m high with no surveyed overhead-line pole within 3 m were read on both flights. The shift is no one figure: the April flight
+  draws most Legií's two halves 1.4 m and 1.7 m towards each other (two exposures meet along the tracks), Hlávkův most 3.2 m
+  south, Libeňský most 1.5 m north, and June 2024 moves Libeňský's rails 0.15 m only. So it is measured at each pole, from the
+  surveyed rails, gutter inlets (106300) and lamp posts (606560) beside it. 26 poles were a surveyed lamp post placed 0.3-2.0 m off it and
+  stand on it now; most Legií's 12 stand where the two flights agree less their shift, 0.3-3.0 m from where they were placed (8.3 m
+  either side of the tracks' middle, on the deck's surveyed edge). `poleWas` keeps the maintainer's place, and an answer
+  imported again keeps the correction (`tools/pole_review.py` `corrected`). A pole on a surveyed lamp is moved onto no row
+  (`tools/support_fit.py`). **Not settled**: along the track Barrandov's western viaduct has nothing surveyed to
+  measure by, and its two flights differ by up to 1.6 m there (the eastern one's by 0.2 m); its arches stand 13.0 m
+  wide on the parapet's outer face in both flights, 0.5 m a side past the surveyed deck's edge, where the build has
+  them 11.2-11.8 m wide on the deck.
+  **Where no pole stands** (the maintainer's word, the same day): eight marks of the rule's, confirmed on the cards (Mánesův most 4,
+  Palackého most 2, north of Hlávkův most 2 in the roadway), show no pole and no shadow in either flight. Taking them out is not enough, the rule stands its own there again: `tractionPoles`
+  `none` lists them, and the rule stands no span with a pole within 6 m of one (`tools/catenary.py` NONE_NEAR). North of
+  Hlávkův most DPP's 039 25 to 039 28 stand in pairs 15 and 17 m askew along the track; there the span goes from pole to
+  pole. On Palackého most's west part three pairs of poles stand on the bays, read on both flights.
 - **Air nodes between a bridge's poles** (#1174, `tools/catenary.py` `air_nodes`, `src/tileOverhead.js`): a bridge's
   poles may stand farther apart than a span, the spans between them hanging from nodes in the air, each held by a wire
   from the pole or node before it to the one after it (the maintainer's drawing, 2026-12-10). The maintainer's poles

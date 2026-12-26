@@ -52,6 +52,22 @@ class Hangs(unittest.TestCase):
         got, _ = self.hz([poles((6, 5, 7, 6, 1, 5), kind="wall_rosette"), poles((6, -5, 7, 6, -1, 5), kind="catenary_node")], [[210.0], [210.0]])
         self.assertEqual((got[0][0], got[1][0]), ([206.74], [206.74]))
 
+    def test_a_gates_span_hangs_between_its_legs(self):
+        # (#1234: at a span's 6.74 m it ran over a portal's beam)
+        for style, want in (("gate:portal", 205.9), ("gate:arch", 206.05), ("gate:twin", 206.05), ("span", 206.74)):
+            g = {**poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5)), "style": [style, style]}
+            self.assertEqual(self.hz([g])[0][0][0], [want, want])
+
+    def test_an_arch_names_the_next_one_its_feeder_lines_run_to(self):
+        def gate(x, style="gate:arch"):
+            return [((x, y, 7, x, 1 if y > 0 else -1, 5), [[x, -y]], style) for y in (5, -5)]
+        every = gate(6) + gate(46) + gate(130) + gate(150, "gate:portal") + gate(170)
+        g = {**poles(*(p for p, _, _ in every)), "ties": [t for _, t, _ in every], "style": [s for _, _, s in every]}
+        got = tf.gate_lines([g], {0: [206.05] * 10})[0]
+        self.assertEqual([len(t) for t in got], [2, 2, 1, 1, 2, 2, 1, 1, 1, 1])   # (84 m is too far; a portal carries none)
+        self.assertEqual(got[0][1], [46.0, -5.0, 46.0, 5.0, 206.05])
+        self.assertEqual(got[4][1][0], 170.0)
+
     def test_no_span_under_a_structure_off_the_track_or_from_a_lone_anchor_too_far_for_an_arm(self):
         g = poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5), (30, 5, 7, 30, 1, 5), (30, -5, 7, 30, -1, 5))
         got, n = self.hz([g], under=lambda e, m: 26 <= m <= 34)

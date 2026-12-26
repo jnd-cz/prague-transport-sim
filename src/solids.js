@@ -84,14 +84,14 @@ export class Solid {
 
   // a round pipe of radius r along `line`, [x, y] points on z 0, up on the left, over and down on the right: its joints
   // mitred, so that every piece keeps its thickness; both ends open. A joint of over 30 degrees shows as an edge.
-  pipe(line, r, n = 8) {
+  pipe(line, r, n = 8, z = 0) {
     const dir = line.slice(1).map((p, i) => { const l = Math.hypot(p[0] - line[i][0], p[1] - line[i][1]); return [(p[0] - line[i][0]) / l, (p[1] - line[i][1]) / l]; });
     const ring = (i, own) => {
       const a = dir[Math.max(0, i - 1)], b = dir[Math.min(dir.length - 1, i)], l = Math.hypot(a[0] + b[0], a[1] + b[1]), u = [(a[0] + b[0]) / l, (a[1] + b[1]) / l];
       const c = u[0] * a[0] + u[1] * a[1], k = r / c, d = c < Math.cos(Math.PI / 12) ? own : u;
       return Array.from({ length: n + 1 }, (_, j) => {
         const f = 2 * Math.PI * (j % n) / n, cos = Math.cos(f), sin = Math.sin(f);
-        return this.vertex(new THREE.Vector3(line[i][0] - u[1] * k * cos, line[i][1] + u[0] * k * cos, r * sin), new THREE.Vector3(-d[1] * cos, d[0] * cos, sin));
+        return this.vertex(new THREE.Vector3(line[i][0] - u[1] * k * cos, line[i][1] + u[0] * k * cos, z + r * sin), new THREE.Vector3(-d[1] * cos, d[0] * cos, sin));
       });
     };
     dir.forEach((d, i) => {
