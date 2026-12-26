@@ -25,7 +25,10 @@ Generated in code, part of the AGPL-3.0 code: the built-in tram (`src/t3simple.j
 on a general-arrangement drawing and a colour elevation of the T3, which are not copied into the repository,
 #427), cars, people, signals, signs and street furniture (`src/models.js`), the overhead line's supports and the signal
 heads (`src/supportModels.js`, `src/signalModels.js`: their figures from the sources in
-[overhead-supports.md](docs/research/overhead-supports.md) and [signal-heads.md](docs/research/signal-heads.md), #1234), textures drawn on canvas
+[overhead-supports.md](docs/research/overhead-supports.md) and [signal-heads.md](docs/research/signal-heads.md), #1234),
+the historic trams (`src/historicTrams.js`: their figures from the sources in
+[historic-trams.md](docs/research/historic-trams.md), their look drawn after the maintainer's own photos, which are not in
+the repository, #1519), textures drawn on canvas
 (the tram's livery, plates, facades, signs), and all sound
 (built-in Web Audio synthesis, `src/audio.js`; the optional sample pack above uses the same licence). Models made for the project by agents are AGPL-3.0 as well
 ([decision](docs/decisions/2026-10-29-tests-and-licences.md)), each with an entry here.

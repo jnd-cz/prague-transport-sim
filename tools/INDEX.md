@@ -121,6 +121,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `heavy.py` (-I): Heavy jobs take turns (#280, #536): a command, or a tool run alone, waits for the machine's othe… · docs/heavy-jobs.md › Monitor and recover
 - `height_answers.py` (-P -E): The maintainer's answers on the track heights and the rules that apply them before the solve (tools/line_heights.py, #418).
 - `height_survey.py` (-P -E): The survey polygons visible to the shared track height samples, in survey order (#1381).
+- `historic_trams.py` (-P -E, browser): Prague's historic trams drawn alone (#1519): contact sheets by day and night, a viewer, the shapes' cost.
 - `import_track_heights.py` (-P -E): Stage guarded DI/archive height proposals for #20; never rewrites game geometr… · docs/heavy-jobs.md › Choose a queue turn
 - `ipr_dsm.py` (-P -E): IPR Praha's 1 m surface model: the terrain with what stands on it (buildings, bridge decks, green cover),… · DATA.md › IPR 1 m surface
 - `ipr_dtm.py` (-P -E): IPR Praha's 1 m terrain raster (the first level of the terrain chain, tools/sources.py; #10). · DATA.md › IPR 1 m terrain
@@ -315,6 +316,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ground_tiles.py` (-P -E, browser): The ground's tiles along a drive (#30): a line loaded as a player loads i… · docs/world-build.md › Line files and network
 - `heads.js` (page): Dev prototype (not part of the game): what the surveyed traffic signal heads of Prague's technical map
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
+- `historic_trams.js` (page): Prague's historic trams drawn alone (#1519), for tools/historic_trams.py and its test: contact sheets by day and by
 - `hud.py` (-P -E, browser): The HUD's cost on a slow CPU (#706): what one update writes into the page and how long it… · docs/performance.md › The HUD's cost
 - `ipr_dsm.py` (-P -E): IPR's surface model (tools/ipr_dsm.py, photogrammetric, spring 2026) against what is known, per line (#1052):
 - `kerb_causes.py` (-P -E): A checks folder's flat kerb samples sorted by what each source has across the kerb there (#800). · docs/review.md › Survey ground
