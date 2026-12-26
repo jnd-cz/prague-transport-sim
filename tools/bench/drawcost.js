@@ -132,7 +132,7 @@ export function split() {
   const put = (name, node) => { if (!node?.parent || seen.has(node)) return; seen.add(node); (out[name] ||= []).push(node); };
   for (const n of A.trams?.near.values() ?? []) put('timetable trams', n.model);
   put('timetable trams', A.farTrams?.group); put('timetable trams', A.nearTrams?.group); // (and those drawn together, their own models hidden)
-  put('our tram', A.model);
+  put('our tram', A.model); put('our tram', A.nearTrams?.ours.group); // (in the mirror's picture ours is one of them)
   const objects = window.tileObjects?.group;
   for (const m of objects?.children ?? []) put(`tiles: ${m.userData.part || 'other'}`, m);
   if (objects) seen.add(objects);
@@ -160,7 +160,7 @@ export function split() {
 export function layers({ rounds = 12, gpu = true } = {}) {
   const A = window.ride, R = window.renderer, scene = A.mirror.source, camera = window.weather?.camera ?? A.view.camera, gl = R.getContext();
   const F = takeFrames(), L = split(), px = new Uint8Array(4), M = A.mirror, info = R.info.render, fog = scene.fog;
-  const mirrored = (on) => { A.farTrams?.mirrored(on); }; // (the trams drawn together: the mirror's, not the camera's)
+  const mirrored = (on) => { A.farTrams?.mirrored(on); A.nearTrams?.mirrored(on); }; // (the trams drawn together: the mirror's, not the camera's)
   const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   const ext = gpu ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
   if (window.gpuPasses) window.gpuPasses.paused = true;
