@@ -25,7 +25,7 @@ const COAST_T = 8;
 // Time in hand (#242: with time to spare on the timetable the driver coasts, brakes more mildly, goes less hard into curves and
 // presses the pedals less to save power; late, he catches up on the probe's plan): the next stop's time in the timetable (its departure) less now, less
 // the run there at the line's limits and a dwell. Up to MILD_FROM s in hand it catches up: the target UNDER_LATE under the limit, the
-// curves at the limit, brake step 1 held down a descent only to HOLD_LATE under. (At a 15 km/h limit 0.4 and 1 m/s under held it at
+// curves at the limit, brake step 1 held down a descent only to HOLD_LATE under (a higher step: src/tr37.js autoDrive). (At a 15 km/h limit 0.4 and 1 m/s under held it at
 // 10-14.5 km/h, where the drivers of two line 23 rides held 14-16 down Chotkova; with these and the curves at 1.0 m/s², line 23's moving
 // time fell 1448 -> 1363 s and its drive presses 99 -> 83, energy the same, #431.) From there it grows milder, fully so MILD_SPAN s later:
 // UNDER and HOLD, the curves as at GENTLE_A, the target down to 10 km/h under the limit (never under 70 % of it nor MILD_FLOOR), the coasting into
@@ -61,6 +61,7 @@ const STOP_MARGIN = 0.8; // m: at a stop or a signal, the tram stands this far s
 const STAND_SHORT = 2.4; // m: standing this close is arrived (a stop zone may start only 2.5 m before the point)
 const V_BUTTON = 4.2; // m/s: slow enough for the switch button: the accelerator stands at 30 or less coasting (ZR9, T3SU-24 § 8.2; tools/test_electric.py: 31 at 20 km/h), with the 1–2 km/h it comes in over the plan
 const V_BUTTON_COAST = 5.3; // m/s: the fastest the button still works coasting through (28 at 19 km/h coasting into Anděl, line 9 seed 1)
+const TURN_AHEAD = 0.8; // m/s: this far under the curve to a turn's contact, a brake already on for it stays on
 const TURN_ROOM = 4; // s from a turn on the drive pedal to the brake fully there: ≈1.5 s on the pedal, 2.5 s for the brake loops (src/tr37.js coastSettle)
 const BUTTON_LEAD = 2; // s at V_BUTTON before a turn's contact that braking for the button is to have reached it: the brake there settled
 
@@ -312,7 +313,7 @@ export class Autopilot {
       if (dc > 0 && there > V_BUTTON && (tr.v > V_BUTTON || dc < lead) && (there < 0.75 * vLine || noRoom || brakeIn)) {
         // (the next limit only where it binds more than the next one: taken for it whatever, the contact 660 m ahead at Malostranská hid
         // Chotkova's hairpins from the drive's target, and it pressed to step 3 down 48 ‰ between them, from 22 to 39 km/h, #396)
-        const cl = { v: V_BUTTON * 3.6, d: dc + 12 - lead };
+        const cl = { v: V_BUTTON * 3.6, d: dc + 12 - lead, turn: true };
         if (!nl || curveTo(cl) < curveTo(nl)) nl = cl;
         vLimit = Math.min(vLimit, curveTo(cl));
         vt = Math.min(vt, vLimit);
@@ -455,8 +456,12 @@ export class Autopilot {
     const aUp = tr.v > 20 / 3.6 ? 1.2 : 1.0;
     let aPlan = Math.max(-1.1, Math.min(aUp, ((tr.v > vt ? vt : vtDrive) - tr.v) * 0.9));
     // (once on the curve to it, not from the moment a lower limit is in sight: that had it stop accelerating 300 m before every curve)
+    // (braking for a turn's contact it brakes on up to TURN_AHEAD under that curve: 0.45 m/s under it on step 5 it let go to step 1, came
+    // to the contact at 18 km/h with the accelerator at 31, over the button's 30, and turned on the drive pedal; test drive "turn under
+    // a contact 25 m before the stop", #1015)
+    const forTurn = tr.notch < 0 && lower.some((l) => l.turn && l.v / 3.6 < tr.v && tr.v >= curveTo(l) - TURN_AHEAD);
     let aToLimit = 0;
-    for (const l of lower) if (l.v / 3.6 < tr.v && tr.v >= curveTo(l) - 0.3) aToLimit = Math.max(aToLimit, (tr.v * tr.v - (l.v / 3.6 - 0.3) ** 2) / (2 * Math.max(3, l.d - 12)));
+    for (const l of lower) if (l.v / 3.6 < tr.v && tr.v >= curveTo(l) - (l.turn && forTurn ? TURN_AHEAD : 0.3)) aToLimit = Math.max(aToLimit, (tr.v * tr.v - (l.v / 3.6 - 0.3) ** 2) / (2 * Math.max(3, l.d - 12)));
     // near a speed it holds, gently: a hard gain took it from one brake step's force to the next and from 14 to 10 km/h and
     // back down a gradient, and it asked for drive there; into a lower limit ahead, the deceleration that ends there, not
     // a lag behind it
@@ -502,7 +507,7 @@ export class Autopilot {
     // km/h 20 m before Anděl in rain, line 9 seeds 2 and 5, #265; a driver coasts through on the button and brakes after it)
     const throughBtn = lowMu && btnSoon && fixedAt !== null && !hazard && tr.v > 1 &&
       (tr.v * tr.v) / (2 * Math.max(0.5, fixedAt - STOP_MARGIN - tr.s - (cd.contact - tr.panto))) < 1.0;
-    const coast = (!onCurve && between) || (onCurve && need > -300 && !shortUphill) || (!onCurve && Math.abs(vt - tr.v) < 0.25 && Math.abs(need) < 3000) ||
+    const coast = (!onCurve && between && !forTurn) || (onCurve && need > -300 && !shortUphill) || (!onCurve && Math.abs(vt - tr.v) < 0.25 && Math.abs(need) < 3000) ||
       (btnSoon && vt > vLine - 0.6 && !onCurve && !urgent && !hazard && tr.v > vt - 0.25 && tr.v < vt + 0.6) || throughBtn || gravityUp;
     // a turn under a contact while braking or coasting in: the switch button draws the current, the drive pedal stays off;
     // too fast for the button (the accelerator over 30), only the drive pedal can: the wrong way otherwise
@@ -573,7 +578,7 @@ export class Autopilot {
     // (a hazard past the point it stops at anyway rings the bell and changes nothing else: it took the last metres' rule away,
     // step 5 at 4 km/h and 3.6 m short at Nádraží Modřany, line 17 seed 5)
     tr.eq.autoDrive({ trackOk, lowMu: mu < 0.2, maxDrive, minDrive, force: need, stand, coast, power: button ? null : wantPower, urgent: urgent || (hazard && !(fixed && onCurve)), v: tr.v, dt, slip: tr.slip, slide: tr.slide,
-      holdBrake: fixed && !shortUphill && !this.patchCoast,
+      holdBrake: fixed && !shortUphill && !this.patchCoast, behind: stopWhy === 'tram',
       stopDist: stopAt === null ? null : stopAt - tr.s, noDrive: (inApproach || (onCurve && tr.v > 0.1) || coastingIn || this.patchCoast) && !needPedal && !shortUphill, fixed, aNeed,
       aSoon: onCurve ? (tr.v * tr.v) / (2 * Math.max(0.3, dLeft - tr.v * 0.5)) : 0, aCoast, inertia: tr.inertia, grade, sandLeft: tr.sand > 0, slideA: 0.75 * 9.81 * g.muAt(tr.s) + 9.81 * gradeHere,
       railA: mu < 0.2 ? railA(tr.sanding || this.input.sand) : null,
