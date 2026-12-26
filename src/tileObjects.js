@@ -44,6 +44,7 @@ import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from '.
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
 import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW } from './worldMesh.js';
+import { DTM_KIND, GROUND_WEATHER } from './groundDraw.js';
 import { addRail, railStripMaterial } from './railStrip.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
@@ -261,8 +262,15 @@ export class TileObjects {
     // (a tunnel's vault and floor, and its portals' stone: src/structures.js buildRockTunnels' two)
     this.tunnelIn = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.tunnelOut = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: wetFactor('#8b8475', '#6b6559'), snow: GROUND_SNOW });
-    // (the survey's decks: a bridge's carriageway, sidewalks and slab, tools/tile_decks.py; src/groundDraw.js buildDtm's)
-    this.deckMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: 0.8, snow: GROUND_SNOW });
+    // (the survey's decks: a bridge's carriageway, sidewalks and slab, tools/tile_decks.py; src/groundDraw.js buildDtm's.
+    // By class in the ground's materials (src/groundDraw.js GROUND_WEATHER, DTM_KIND): a carriageway's slush, a walkway's
+    // trodden snow, a track's strip `bed:<style>` the bed's, so a street goes on over its bridge as it lies on the ground;
+    // before, every deck took the lawns' snow. The slab's sides and underside (`slab`) lie behind a bridge model's face
+    // where both do; no top is pulled forward: the rails stand 3 cm over a deck and stay in front of it, #733)
+    const deckMat = (o, back = 0) => weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide,
+      ...(back ? { polygonOffset: true, polygonOffsetFactor: back, polygonOffsetUnits: back } : {}) }), o);
+    this.deckMats = { ...Object.fromEntries(['street', 'other', 'green', 'water', 'bed'].map((k) => [k, deckMat(GROUND_WEATHER[k])])),
+      slab: deckMat({ wet: 0.8, snow: GROUND_SNOW }, 2) };
     // (the stops' platforms the survey does not draw: src/platforms.js platformMesh's, tools/tile_platforms.py)
     this.platformMat = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { wet: 0.8, snow: GROUND_SNOW });
     // (the zebras' paint: src/streets.js buildZebras' own)
@@ -285,6 +293,15 @@ export class TileObjects {
     this.potMat = weatherize(new THREE.MeshLambertMaterial({ color: 0x9a968c }), { snow: GROUND_SNOW });
     this.litterGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.litterMat = null; // (its texture is drawn the first autumn)
+  }
+
+  // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
+  // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
+  samples() {
+    const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
+    crown.setColorAt(0, new THREE.Color());
+    return [crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
+      ...[this.tunnelIn, this.tunnelOut, ...Object.values(this.deckMats), this.platformMat, this.paint].map((m) => new THREE.Mesh(this.potGeo, m))];
   }
 
   // a tile's fallen leaves, once its ground is drawn in detail and the weather is 'leaves': round each tree of its
@@ -465,7 +482,7 @@ export class TileObjects {
     if (this.lamps) this._lampsOf(key);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
-    if (dk) out.push(...this._tunnels(dk, 'decks'));
+    if (dk) out.push(...this._decks(dk));
     if (pf) out.push(...this._platforms(pf));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
@@ -495,7 +512,7 @@ export class TileObjects {
   }
 
   // a tile's tunnels: runs of triangles [vertices, r, g, b, inside] (tools/tile_tunnels.py), the inside's in one mesh
-  // and the portals' in another. A tile's decks (tools/tile_decks.py) are the same file, all in one mesh.
+  // and the portals' in another. The colours are sRGB, as the page's every other (read as linear before: paler, #733)
   _tunnels({ header, at, end, buf }, part = 'tunnels') {
     const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, out = [];
     for (const inside of [1, 0]) {
@@ -503,7 +520,7 @@ export class TileObjects {
       let v = 0;
       for (const [n, r, g, b, where] of header.runs) {
         if (where === inside) {
-          const c = new THREE.Color(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+          const c = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
           for (let i = v; i < v + n; i++) { pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); col.push(c.r, c.g, c.b); }
         }
         v += n;
@@ -514,23 +531,49 @@ export class TileObjects {
       geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
-      const m = new THREE.Mesh(geo, part === 'decks' ? this.deckMat : inside ? this.tunnelIn : this.tunnelOut);
+      const m = new THREE.Mesh(geo, inside ? this.tunnelIn : this.tunnelOut);
       m.position.set(ox, oz, -oy);
       m.updateMatrix();
       m.matrixAutoUpdate = false;
       Object.assign(m.userData, { part, own: true });
-      // (a deck is a surveyed surface to the checks, as a line's own was, src/groundDraw.js buildDtm: tools/lint.js
-      // reads what carries the rails; with ?keepgeo each run's class, the level 1, for tools/bench/crossingSlab.js)
-      if (part === 'decks') {
-        m.userData.surface = 'dtm';
-        if (KEEP && header.classes) {
-          let f = 0;
-          m.userData.surfaceRanges = header.runs.map(([n], k) => [f, (f += n / 3), header.classes[k], 1, null]);
-        }
-      }
       out.push(m);
     }
     this.fetched[part] += 1;
+    return out;
+  }
+
+  // a tile's decks (tools/tile_decks.py): runs of triangles [vertices, r, g, b, 0] by class (header.classes), a mesh a
+  // material (deckMats), the colours sRGB
+  _decks({ header, at, end, buf }) {
+    const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, by = {}, c = new THREE.Color(), out = [];
+    let v = 0;
+    header.runs.forEach(([n, r, g, b], k) => {
+      const cls = header.classes?.[k] ?? '';
+      const kind = cls === 'slab' ? 'slab' : cls.startsWith('bed:') ? 'bed' : DTM_KIND[cls] || 'other';
+      const o = (by[kind] ??= { pos: [], col: [], ranges: [] }), f = o.pos.length / 9;
+      c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
+      for (let i = v; i < v + n; i++) { o.pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); o.col.push(c.r, c.g, c.b); }
+      o.ranges.push([f, f + n / 3, cls, 1, null]);
+      v += n;
+    });
+    for (const [kind, o] of Object.entries(by)) {
+      if (!o.pos.length) continue;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+      geo.computeVertexNormals();
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, this.deckMats[kind]);
+      m.position.set(ox, oz, -oy);
+      m.updateMatrix();
+      m.matrixAutoUpdate = false;
+      // (a deck is a surveyed surface to the checks, as a line's own was, src/groundDraw.js buildDtm: tools/lint.js
+      // reads what carries the rails; with ?keepgeo each run's class, the level 1, for tools/bench/crossingSlab.js)
+      Object.assign(m.userData, { part: 'decks', own: true, surface: 'dtm', deckKind: kind });
+      if (KEEP) m.userData.surfaceRanges = o.ranges;
+      out.push(m);
+    }
+    this.fetched.decks += 1;
     return out;
   }
 

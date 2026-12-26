@@ -109,6 +109,7 @@ RAW = {
     "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -202,8 +203,9 @@ LAYERS = {
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
     # nothing else has a height (#202), the curve across a short hold; where none, the game's surface profile
     "heights": ("dtm-di", "dtmp-tracks", "truth", "zps", "ipr-dtm", "rule:curve", "rule:surface"),
-    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112)
-    "trackSurface": ("ipr-scheme",),
+    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112), and where
+    # the scheme does not say either, what was read on the orthophoto (tools/style_reading.py `settled`, #1114)
+    "trackSurface": ("ipr-scheme", "ortho"),
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules

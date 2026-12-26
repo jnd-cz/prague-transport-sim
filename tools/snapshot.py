@@ -171,6 +171,13 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/support_reading.py --plan, --order, --pictures, readers by docs/research/support-reading.md, --gather "
                 "(some 50 million tokens of readers; the maintainer approves a run)"},
+    {"name": "lamp-reading", "globs": ["raw/lamp-reading/*"],
+     "source": "The street lamps within 150 m of a tram track read place by place (tools/lamp_reading.py) from IPR Praha's orthophotos of 7 and 8 "
+               "April 2026 and 12 and 13 August 2026 at the lamp points of its Archivní DTM: which stand, form, family, height, arms; the reading "
+               "only: by lamp (lamps.json.gz) and every reader's own records with the plan (readers.json.gz; #1542)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lamp_reading.py --plan, --order, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --gather "
+                "(the maintainer approves a run)"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",
