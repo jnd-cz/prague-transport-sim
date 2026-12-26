@@ -422,6 +422,8 @@ export class CityStep {
   }
   // (the run as it begins: "back a stop" before the first stop served)
   begun() { if (this.run) this.snaps.push(this.record()); }
+  // The ride let go: its watch of the tram's equipment off (src/audio.js keeps the last tram's, and the ride with it by that)
+  close() { this.tram.eq.onLineContactor = null; }
 }
 
 // a kept state with the penalty for leaving the route

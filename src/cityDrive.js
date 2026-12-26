@@ -1195,7 +1195,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     $('mirror').classList.add('hidden');
     document.body.classList.remove('shift');
     core.fast = null;
-    tram.eq.onLineContactor = null; // (the core's observer: src/audio.js keeps the last tram's equipment, and would keep the ride by it)
+    core.close();
     hud.said = null;
     S.skipBtn.show(null);
     if (overlay.on) overlay.toggle();
