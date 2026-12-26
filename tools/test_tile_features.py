@@ -111,6 +111,35 @@ class Hangs(unittest.TestCase):
         self.assertEqual((north["hz"], north["also"]), ([206.74], [None]))
         self.assertEqual((south["hz"], south["also"]), ([206.74], [[[8, 6, -1, 2, 206.79]]]))
 
+    def test_a_junctions_web_goes_to_the_page_with_its_heights(self):
+        import overhead_webs
+        import features
+        track = [[(0.0, 0.0), (40.0, 0.0)]]
+        known = [(6.0, 5.0, False, {"sid": "ti:1", "source": "dtm-ti-wms"}), (6.0, -5.0, False, {"sid": "ti:2", "source": "dtm-ti-wms"})]
+        web = {"id": "web@6,0", "name": "t", "source": "", "knots": [], "ropes": [["ti:1", "ti:2"]], "posts": {}, "none": []}
+        recs = features.records(features.pack(overhead_webs.apply([], [web], track, known)))   # (as through the city's file)
+        over = tf.wire_over({"edges": {"xy": [[0, 0, 40000, 0]]}}, {"h": {}, "step": 2.0, "unit": 0.001, "normal": 5.34})
+        out = tf.cut({"version": 1, "groups": features.pack(recs)}, ground, T, E0, N0, rail=lambda e, m: 200.0, over=over)
+        got = {g["kind"]: g for groups in out.values() for g in groups}
+        rope = got["catenary_rope"]
+        self.assertEqual(rope["p"], [[6.0, 5.0, 206.74, 6.0, 0.0, 205.64, 6.0, -5.0, 206.74]])
+        self.assertEqual(rope["hung"], [[[1, 0, 6.0, 205.34, 1.0, 0.0]]])
+        self.assertEqual((rope["tied"], got["catenary_pole"]["rope"]), ([["pole", "pole"]], [206.74]))
+        self.assertFalse({"line", "ends", "holds", "web"} & (set(rope) | set(got["catenary_pole"])))   # (the build's own)
+
+    def test_a_pole_that_only_a_web_hangs_from_stands_on_the_structure_of_the_wire_nearest_it(self):
+        # (two tracks, edge 0 on a bridge 12 m over the ground, edge 1 on the ground: a pole by each, neither with a track of
+        # its own; the poles of nábřeží Kapitána Jaroše stood 10 m under the deck, #1234)
+        rope = {"kind": "catenary_rope", "source": "truth", "mount": "air", "id": ["r"], "xy": [30.0, 20.0], "web": ["w"],
+                "line": [[10.0, 20.0, 50.0, 20.0]], "ends": [["a", "b"]], "tied": [["pole", "pole"]], "holds": [[[0, 5.0, 6.0, 1], [1, 5.0, 34.0, 1]]]}
+        poles = {"kind": "catenary_pole", "source": "truth", "mount": "ground", "id": ["a", "b", "c"], "xy": [10.0, 20.0, 50.0, 20.0, 12.0, 20.0],
+                 "edge": [None, None, None], "span": [None, None, None], "also": [None, None, None], "web": ["w", "w", None]}
+        over = tf.wire_over({"edges": {"xy": [[16000, 0, 0, 40000], [44000, 0, 0, 40000]]}}, {"h": {}, "step": 2.0, "unit": 0.001, "normal": 5.34})
+        out = tf.cut({"version": 1, "groups": [rope, poles]}, ground, T, E0, N0, rail=lambda e, m: {0: 212.0, 1: 200.1}.get(e), over=over)
+        got = next(g for groups in out.values() for g in groups if g["kind"] == "catenary_pole")
+        self.assertEqual((got["gz"], got["on"]), ([212.0 - tf.FOOT, 200.0, 200.0], ["track", "ground", "ground"]))   # (`c` is in no web)
+        self.assertEqual(got["rope"], [218.74, 206.84, None])
+
 
 class Cut(unittest.TestCase):
     def test_a_groups_records_go_to_their_tiles_with_their_columns_and_the_ground_under_each(self):

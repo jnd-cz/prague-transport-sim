@@ -20,7 +20,8 @@ city's 11,256 more than 2 m under their own rail on batch N's data, 144 of them 
 carries a track (`edge`, `span`: m along it): where that track's top of rail (data/city.heights.json) stands more than
 STAND m over the ground under the support, the support stands on the track's structure, its foot FOOT m under the rail,
 and its `on` says so (`track`; `ground` where it stands on the ground; a tile's group has the column where one of its
-records stands off the ground). A support whose rail is more than STAND m *under*
+records stands off the ground). A support that only a junction's web hangs from carries no track, and takes the one of
+the hold nearest it, as its ropes' height does (`web_tracks`, #1234). A support whose rail is more than STAND m *under*
 the ground there keeps the ground's height and is counted (110 on batch N's data, 75 of them surveyed: a pole on a
 slope or a wall's top above its track, or by a track under a structure, where no pole is drawn). A wall rosette hangs
 at its span's height, so its `gz` is the ground's.
@@ -35,6 +36,11 @@ track, #1174, #1234); a wall rosette and an air node hold it at the span's heigh
 (the wire file's `roofs`, tools/edge_wire.py: the wire hangs from the structure; where the file has none, a wire LOW m
 or more under normal), the track has no height, or a lone anchor stands more than ARM_MAX m off its track (no bracket
 arm reaches). The build sees every tile at once, so a span whose anchors lie in two tiles hangs at one height.
+
+**A junction's web** (#1234, tools/overhead_webs.py): a rope's record gets its points with their heights (`p`: [x, y, z,
+...] from end to end), `hung` (the wires it holds: [the point's number, edge, m, the wire's height, the way it runs x, y])
+and `tied` (what each end is: `pole`, `wall`, `knot` or `wire`), and a support its ropes hang from `rope`, the height they
+are tied at: the page draws them as they stand.
 
 **A point on a deck** (#1174): the survey's points (covers, inlets, lights, poles, signs) carry no level, and a point
 inside a deck's outline (the survey's areas of level 1 or more, as the page reads them: tools/zps_decks.py PageDecks)
@@ -92,7 +98,7 @@ GROUPS = {   # a kind's group, for the decisions on decks and the review set's c
                      "warning_beacon", "lattice_mast"), "post"),
 }
 # (their own rules, a wall's, the air's)
-NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "catenary_node", "light_on_building", "signal_on_building")
+NOT_ON_DECKS = ("catenary_pole", "wall_rosette", "catenary_node", "catenary_rope", "light_on_building", "signal_on_building")
 HANGS = ("catenary_pole", "wall_rosette", "catenary_node")   # the kinds a span hangs from (`hangs`)
 SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, a line's world)
 GATE_OVER = {'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9}   # m: between a gate's legs, tied to them (docs/research/overhead-supports.md, #1234)
@@ -189,12 +195,36 @@ def drawn_rails(heights, graph):
     return rail
 
 
-def stand(g, z, rail, log=None):
+def web_tracks(groups):
+    """{support id: (edge, m)}: the hold nearest each support that carries no track of its own, only ropes of a junction's
+    web (tools/overhead_webs.py): of the wires the webs hold, as their ropes are tied by (heights() there)."""
+    holds, at = [], []
+    for g in groups:
+        for (x0, y0, x1, y1), hung in zip(g.get("line") or (), g.get("holds") or ()):
+            length = math.hypot(x1 - x0, y1 - y0) or 1.0
+            for e, m, d, *_ in hung or ():
+                holds.append((e, m))
+                at.append((x0 + (x1 - x0) * d / length, y0 + (y1 - y0) * d / length))
+    if not at:
+        return {}
+    at, out = np.asarray(at, float), {}
+    for g in groups:
+        if g["kind"] not in SUPPORTS or "web" not in g:
+            continue
+        for i, (fid, web) in enumerate(zip(g["id"], g["web"])):
+            if web and (g.get("edge") or [None] * len(g["id"]))[i] is None:
+                out[fid] = holds[int(np.argmin(np.hypot(*(at - g["xy"][2 * i:2 * i + 2]).T)))]
+    return out
+
+
+def stand(g, z, rail, log=None, held=None):
     """A support group's heights where it stands on its track's structure (STAND, FOOT): (heights, its `on` column).
-    `log`: a Counter of the decisions by source ("track", "over": more than STAND m under the ground there, kept)."""
+    `held`: web_tracks(), the track of a support that has none. `log`: a Counter of the decisions by source ("track", "over": more than STAND m under the ground there, kept)."""
     z = np.array(z, float)
     on = ["ground"] * len(z)
     for i, (e, m) in enumerate(zip(g.get("edge") or [None] * len(z), g.get("span") or [None] * len(z))):
+        if e is None and held:
+            e, m = held.get(g["id"][i], (e, m))
         r = rail(e, m) if rail else None
         if r is None or not math.isfinite(z[i]):
             continue
@@ -378,18 +408,71 @@ def on_decks(g, xy, z, decks, facts=None, log=None):
     return z, on
 
 
-def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None, facts=None, under=None, drawn=None):
+def webs(groups, zs, rail, wire, under, heading, log=None):
+    """The groups with the junctions' webs in them as the page reads them (the module's text): {group index: group}, for the
+    ropes' and those with a support of a web. `wire(edge, m)`: the wire over the rail, m; `heading(edge, m)`: the way it runs."""
+    import overhead_webs
+    recs, foot = [], {}
+    for gi, g in enumerate(groups):
+        if g["kind"] != overhead_webs.KIND and "web" not in g:
+            continue
+        cols = columns(g)
+        for i, fid in enumerate(g["id"]):
+            recs.append({**{c: g[c][i] for c in cols}, "kind": g["kind"], "x": g["xy"][2 * i], "y": g["xy"][2 * i + 1]})
+            foot[fid] = float(zs[gi][i])
+    lines, tops = overhead_webs.heights(recs, rail, wire, under, foot, log)
+    out = {}
+    for gi, g in enumerate(groups):
+        if g["kind"] == overhead_webs.KIND:
+            g = {k: v for k, v in g.items() if k not in ("line", "ends", "holds", "web")}
+            got = [lines.get(i, ([], [])) for i in g["id"]]
+            g["p"] = [p for p, _ in got]
+            g["hung"] = [[[*h, *(round(v, 3) for v in heading(h[1], h[2]))] for h in hung] for _, hung in got]
+        elif "web" in g:
+            g = {k: v for k, v in g.items() if k != "web"}
+            g["rope"] = [tops.get(i) for i in g["id"]]
+        else:
+            continue
+        out[gi] = g
+    return out
+
+
+def wire_over(graph, wire):
+    """(wire(edge, m): the contact wire over the rail, m (data/city.wire.json), heading(edge, m): the way the track runs)."""
+    import tile_tracks
+    import track_graph
+    edges = {}
+
+    def over(e, m):
+        h = wire["h"].get(str(int(e)))
+        return tile_tracks.along(h, wire["step"], wire["unit"], m) if h else wire["normal"]
+
+    def heading(e, m):
+        e = int(e)
+        if e not in edges:
+            p = np.asarray(track_graph.edge_points(graph, e), float)[:, :2]
+            edges[e] = p, np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        p, d = edges[e]
+        i = min(max(int(np.searchsorted(d, m)) - 1, 0), len(p) - 2)
+        v = p[i + 1] - p[i]
+        return tuple((v / (np.hypot(*v) or 1.0)).tolist())
+    return over, heading
+
+
+def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None, facts=None, under=None, drawn=None, over=None):
     """{(e, n): [groups]}: each group's records by the tile of their point, in the group's order, with `gz`, and a
     group with a `stop` column its stops' `name` from `names` ({id: name}). `rail`: rails(), so that a support stands
     on its track's structure where the track is over the ground (stand(); `log` its decisions), and the height its span
-    hangs from (hangs(), over `drawn`'s rail, drawn_rails(), else `rail`'s; `under` its stretches under a structure); `decks`: Decks, so that a point lies on a deck where
-    it should (on_decks(), `facts` the answers, `log` the decisions too)."""
+    hangs from (hangs(), over `drawn`'s rail, drawn_rails(), else `rail`'s; `under` its stretches under a structure;
+    `over` wire_over()'s two, for the junctions' webs); `decks`: Decks, so that a point lies on a deck where it should
+    (on_decks(), `facts` the answers, `log` the decisions too)."""
     out = defaultdict(list)
     # (the ground under every record asked once, tile by tile: a group at a time it read each tile's ground again for
     # each of the 35 groups, 407 s for the city)
     groups = [g for g in features["groups"] if len(g["id"])]
     every = np.concatenate([np.asarray(g["xy"], float).reshape(-1, 2) for g in groups]) if groups else np.zeros((0, 2))
     zs = ground(every[:, 0], every[:, 1])
+    held = web_tracks(groups)
     at, heights = 0, []
     for g in groups:
         n = len(g["id"])
@@ -398,7 +481,7 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
         at += n
         on = None
         if g["kind"] in SUPPORTS:
-            z, on = stand(g, z, rail, log)
+            z, on = stand(g, z, rail, log, held)
         else:
             z, on = on_decks(g, xy, z, decks, facts, log)
         if g["kind"] == "bicycle_parking":
@@ -409,7 +492,9 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
         for k, v in counts.items():
             log["hang", k] += v
     lines = gate_lines(groups, {gi: h for gi, (h, _) in hung.items()})
+    spun = webs(groups, [z for z, _ in heights], drawn or rail, over[0], under, over[1], log) if over else {}
     for gi, (g, (z, on)) in enumerate(zip(groups, heights)):
+        g = spun.get(gi, g)
         if gi in lines:
             g = {**g, "ties": lines[gi]}
         if gi in hung:
@@ -507,7 +592,7 @@ def main():
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
     out = cut(features, CityGround(index), T, E0, N0, names, rails(heights), log, decks, facts, under_of(graph, wire),
-              drawn_rails(heights, graph) if graph else None)
+              drawn_rails(heights, graph) if graph else None, wire_over(graph, wire) if graph and wire else None)
     sizes = write(out, index.get("graph"), features["version"], index)
     kinds = Counter()
     off = Counter()
