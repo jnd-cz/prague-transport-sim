@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The driver's signs as plates of one atlas (#1521), behind the switch `?gfx=signs` on the city's page: every speed and
 // gradient board, contact sign, receiver's sign and speed switch's number plate that src/cityTrackSigns.js would draw one
-// by one (3 or 4 draw calls and a canvas texture each), and the signs of data/city.plates.json (tools/track_plates.py):
+// by one (two draw calls and a canvas texture each, #1556), and the signs of data/city.plates.json (tools/track_plates.py):
 // the section insulators' diamonds, the radio receivers' signs, those only a photo shows. All of them in two draw calls:
 // - near, within DETAIL m of the tram: the plate with its fixings, a clamp and a rod (or one near each end of a wide
 //   plate) up to the span it hangs from, or its pole;

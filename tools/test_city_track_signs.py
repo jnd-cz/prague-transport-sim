@@ -19,9 +19,9 @@ With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same plac
 - the records are the files': the boards, and of data/city.plates.json (skipped where the build has none) the section
   insulators', the photographed and, with the radio, the receivers' signs; F8 marks those a rule or a photo put there;
 - with the supports' switch too (`gfx=signs,supports`, #1234) the insulators' diamonds are here unless its models have one;
-- R07's plate hangs ahead on the right as without the switch, and fewer draw calls are made in a frame.
+- R07's plate hangs ahead on the right as without the switch, and the signs take fewer draw calls of a frame.
 `--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed), and
-at PLATES without and with the switch, with the draw calls of a frame.
+at PLATES without and with the switch, with the signs' draw calls (none where the data has no sign near).
 """
 import argparse
 import faulthandler
@@ -54,13 +54,20 @@ COUNT_CALLS = """(() => {
     P[k] = function (...a) { window.__calls++; return f.apply(this, a); };
   }
 })()"""
-# the middle of 30 frames' draw calls (some also draw a mirror)
-FRAME_CALLS = """() => new Promise((done) => {
-  const n = [];
-  let had = window.__calls;
-  const step = () => { n.push(window.__calls - had); had = window.__calls; if (n.length < 40) requestAnimationFrame(step); else done(n.slice(10).sort((a, b) => a - b)[15]); };
-  requestAnimationFrame(step);
-})"""
+# the draw calls the signs take of a frame, and the frame's: the same page's, the tram paused, with their group and without
+# (two loads of a page differ in their people and cars by more than the signs take)
+OWN_CALLS = """async () => {
+  const A = window.ride, G = A.trackSigns.group, was = A.paused, frame = () => new Promise((ok) => requestAnimationFrame(ok));
+  // (a mean over 24 frames: some also draw the mirror)
+  const mean = async () => { for (let i = 0; i < 4; i++) await frame(); const c = window.__calls; for (let i = 0; i < 24; i++) await frame(); return (window.__calls - c) / 24; };
+  A.paused = true;
+  const all = await mean();
+  G.visible = false;
+  const without = await mean();
+  G.visible = true;
+  A.paused = was;
+  return { own: +(all - without).toFixed(1), frame: +all.toFixed(1) };
+}"""
 SIGNS = r"""() => {
   const A = window.ride, T = A.trackSigns, P = T.plates, q = A.ride.at(A.ride.s), h = A.ride.heading(A.ride.s, 3);
   const alone = [...T.drawn.values()].map((o) => o.userData.trackSign).filter((k) => ['board', 'contact', 'radio', 'plate'].includes(k));
@@ -129,13 +136,13 @@ def placed():
         return {k: sum(v.values()) for k, v in json.load(f)["counts"].items()}
 
 
-def open_at(page, base, at, radio=0, gfx=""):
+def open_at(page, base, at, radio=0, gfx="", some=True):
     e, m, d = at
     page.goto(f"{base}/?line=city&radio={radio}&trams=0&place={e},{m}&dir={d}" + (f"&gfx={gfx}" if gfx else ""), timeout=300000)
     page.wait_for_function("() => window.ride && window.ride.trackSigns", timeout=300000)
     # (the signs are looked for twice a second of the page's own steps; the frames run)
-    page.wait_for_function("() => { const T = window.ride.trackSigns; return T.plates ? T.plates.counts().calls > 0 : %s && Object.keys(T.counts().drawn).length > 0; }"
-                           % ("false" if "signs" in gfx else "true"), timeout=120000)
+    page.wait_for_function("() => { const T = window.ride.trackSigns; return T.plates ? %s || T.plates.counts().calls > 0 : %s && (%s || Object.keys(T.counts().drawn).length > 0); }"
+                           % ("false" if some else "true", "false" if "signs" in gfx else "true", "false" if some else "true"), timeout=120000)
     page.wait_for_timeout(1500)
 
 
@@ -171,9 +178,9 @@ def main():
             out["f8"] = page.evaluate("() => window.ride.trackSigns.counts()")
             open_at(page, base, R07, radio=1)
             out["radio"] = page.evaluate(STATE)
-            out["callsWithout"] = page.evaluate(FRAME_CALLS)
+            out["callsWithout"] = page.evaluate(OWN_CALLS)
             open_at(page, base, R07, radio=1, gfx="signs")
-            out["callsWith"] = page.evaluate(FRAME_CALLS)
+            out["callsWith"] = page.evaluate(OWN_CALLS)
             page.keyboard.press("F8")
             page.wait_for_timeout(1500)
             out["signs"] = page.evaluate(SIGNS)
@@ -189,10 +196,10 @@ def main():
                     page.screenshot(path=os.path.join(args.shots, f"{name}.png"))
                 for name, at in PLATES.items():
                     for gfx in ("", "signs"):
-                        open_at(page, base, at, radio=1, gfx=gfx)
+                        open_at(page, base, at, radio=1, gfx=gfx, some=False)
                         page.wait_for_timeout(8000)    # (the tiles round the place)
                         page.screenshot(path=os.path.join(args.shots, f"plates-{name}-{gfx or 'before'}.png"))
-                        out[f"{name} {gfx or 'before'}"] = page.evaluate(FRAME_CALLS)
+                        out[f"{name} {gfx or 'before'}"] = page.evaluate(OWN_CALLS)
             browser.close()
             check(not errors, f"page errors: {errors[:3]}")
     except PlaywrightError:
@@ -220,7 +227,7 @@ def main():
     check(not sg["missing"] and not sc["missing"], f"every face is in the atlas: {sg['missing']} {sc['missing']}")
     check(0 < sg["calls"] <= 2 and 0 < sc["calls"] <= 2, f"the plates' draw calls: {sg['calls']}, {sc['calls']}")
     check(out["still"]["nodes"] > 1 and out["still"]["again"] == 0, f"the plates stand: their matrices made again in a frame: {out['still']}")
-    check(out["callsWith"] < out["callsWithout"], f"a frame's draw calls: {out['callsWithout']} without the switch, {out['callsWith']} with it")
+    check(0 < out["callsWith"]["own"] < out["callsWithout"]["own"], f"the signs' draw calls of a frame: {out['callsWithout']} without the switch, {out['callsWith']} with it")
     for name, x in (("radio", sg), ("contacts", sc)):
         n, e = x["records"], x["r07"]
         check(e is not None and e["hung"] and e["ahead"] > 0 and 0.5 < e["right"] < 4, f"R07's plate with the switch ({name}): {e}")
