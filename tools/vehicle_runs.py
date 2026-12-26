@@ -11,8 +11,10 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    line, then day type, then run). A trip that starts before the previous one ended, or an inactive tram trip lying
    between two active ones, starts a new piece. A feed lays out run by run only the day type it was released on: a
    day of another type borrows the order of a feed released on its type (`--layout`: of those given, the one holding
-   the most of the day's trips, if more than the feed's own release day; its pieces first, the day's other trips by
-   rule 1 after them; #1201). With Wednesday's order, a weekday read from a Sunday feed gets every run number the
+   the most of the day's trips, if more than the feed's own release day and at least HELD of the day's; its pieces
+   first, the day's other trips by rule 1 after them; #1201). An order holding less misleads: on the holiday days of
+   2026-12 those held 16-50 % and gave more wrong joins than the feed's own pieces on every day measured, an ordinary
+   day's holds 97-100 % (#1299). With Wednesday's order, a weekday read from a Sunday feed gets every run number the
    realtime reports, against 1 in 5 (docs/knowledge.md).
 2. **Stitching.** A piece's end is closed where the vehicle goes to a depot (the last row's `trip_operation_type` 8),
    its start where it comes from one (7); midday breaks stay inside a piece. (A depot's gate stop does not close a
@@ -23,6 +25,13 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    inside the weekday runs), a weekday's feed has never needed it. Every join is logged as inferred. Calibrated by
    cutting a weekday's runs where the service changes (`--calibrate`): 81 % of the cuts rejoined right on the feeds
    of 2026-10-21 and 2026-12-02 (#985).
+   **Holes first** (2b, #1299): trips of another service are filed apart also where a run goes on after them. A wait of
+   over GAP inside a piece, with no depot trip (op 8, op 7) at its sides, is a hole: an open piece of the same line
+   that starts at its terminus MIN_LAYOVER to GAP after the arrival, and ends as long before the next departure at
+   that one's terminus, fills it; holes by their arrival, each taking the piece that leaves first. On the night of
+   2026-12-24 the every-day night trips fill the holes of the day's own night runs so: 18 of the 25 such pieces were
+   seen on the street under the run they belong to, none under another (7 not seen). A feed's own ordinary day has
+   none to fill. Its joins are logged as inferred too.
 3. **Numbers and depots.** A run's group is its trips' line (9 and 10 share one, `data/truth.json` vehicleRuns); its
    number is its place among the group's runs in file order, mapped onto the observed numbers (with their gaps) when
    the feed has as many runs as were observed (a group may have one list per timetable, a weekday's and a weekend's:
@@ -60,6 +69,7 @@ GATE = 750.0     # m: a stop this near a depot's stop is where a vehicle leaves 
 RADIUS = 400.0   # m: a terminus's arrival and departure platforms (p99 of the file's own joins: 213 m)
 GAP = 3600       # s: the longest layover a stitch bridges
 MIN_LAYOVER = 180  # s: the shortest a tram turns at a terminus in the file's own runs (3 min, 37 of 6,110; 94 % >= 6 min)
+HELD = (4, 5)  # an order is borrowed from this share of the day's trips on (holiday days 16-50 %, ordinary 97-100 %, #1299)
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
@@ -245,8 +255,9 @@ def read_layout(path):
 
 def choose_layout(trips, layouts):
     """The order a day borrows (#1201): of `layouts` [(name, pieces)], the one holding the most of the day's active trips,
-    if it holds more of them than the feed's own release day runs (whose order the file gives); else None (the feed's
-    own order). PID's file lays out run by run only the day type a feed is released on (#985)."""
+    if it holds more of them than the feed's own release day runs (whose order the file gives) and at least HELD of the
+    day (#1299); else None (the feed's own order). PID's file lays out run by run only the day type a feed is released
+    on (#985)."""
     act = {t.id for t in trips if t.active}
     own = sum(1 for t in trips if t.active and t.release)
     best, bn = None, own
@@ -254,7 +265,7 @@ def choose_layout(trips, layouts):
         n = sum(1 for p in pcs for i in p if i in act)
         if n > bn:
             best, bn = (name, pcs), n
-    return best
+    return best if bn * HELD[1] >= len(act) * HELD[0] else None
 
 
 def borrowed_pieces(trips, order):
@@ -297,6 +308,38 @@ def closed_start(piece, depots):
 
 def closed_end(piece, depots):
     return piece[-1].op1 == 8
+
+
+def fill_holes(pcs, xy, radius=RADIUS, gap=GAP, min_layover=MIN_LAYOVER):
+    """Rule 2b (#1299): the open pieces that fit a hole inside another piece, put there. Returns (the pieces left, in
+    their order; {id of the trip before a join: id of the trip after it}, two for each hole filled)."""
+    def near(a, b):
+        (ax, ay), (bx, by) = xy.get(a, (-math.inf, -math.inf)), xy.get(b, (math.inf, math.inf))
+        return math.hypot(ax - bx, ay - by) <= radius
+    free = collections.defaultdict(list)  # line: [(departure, piece)] of the open pieces
+    for j, p in enumerate(pcs):
+        if p[0].op0 != 7 and p[-1].op1 != 8:
+            free[p[0].line].append((p[0].dep, j))
+    for v in free.values():
+        v.sort()
+    holes = sorted((a.arr, i, k) for i, p in enumerate(pcs) for k, (a, b) in enumerate(zip(p, p[1:]))
+                   if b.dep - a.arr > gap and a.op1 != 8 and b.op0 != 7)
+    put, joins = {}, {}
+    for arr, i, k in holes:
+        a, b = pcs[i][k], pcs[i][k + 1]
+        for x in free[a.line]:
+            f = pcs[x[1]]
+            if min_layover <= x[0] - arr <= gap and min_layover <= b.dep - f[-1].arr <= gap and \
+                    near(a.last, f[0].first) and near(f[-1].last, b.first):
+                free[a.line].remove(x)
+                put[(i, k)] = x[1]
+                joins[a.id], joins[f[-1].id] = f[0].id, b.id
+                break
+    gone = set(put.values())
+
+    def whole(i):
+        return [t for k, u in enumerate(pcs[i]) for t in [u] + (whole(put[(i, k)]) if (i, k) in put else [])]
+    return [whole(i) for i in range(len(pcs)) if i not in gone], joins
 
 
 def stitch(pcs, depots, xy, radius=RADIUS, gap=GAP, min_layover=MIN_LAYOVER):
@@ -363,10 +406,12 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP, layout=None):
     pieces of an order to borrow, choose_layout, #1201)."""
     depots = Depots(facts, stops, xy)
     pcs = borrowed_pieces(trips, layout)[0] if layout else pieces(trips)
+    pcs, filled = fill_holes(pcs, xy)
     nxt = stitch(pcs, depots, xy, radius, gap)
     out = []
     for c in chains(pcs, nxt):
         ts = [t for i in c for t in pcs[i]]
+        joined = {pcs[a][-1].id for a in c[:-1]}
         groups = collections.Counter(group_of(t.line, facts) for t in ts)
         top = max(groups.values())
         group = next(group_of(t.line, facts) for t in ts if groups[group_of(t.line, facts)] == top)
@@ -388,7 +433,7 @@ def runs(trips, stops, xy, facts, radius=RADIUS, gap=GAP, layout=None):
             vs.append({"trips": v, "depot": vd, "depotIn": vi or vo})
         out.append({"group": group, "place": place, "pieces": len(c), "trips": ts, "vehicles": vs, "depot": depot,
                     "depotIn": in_d or out_d or in_t or out_t, "how": how.strip() or "none",
-                    "stitched": [(pcs[a][-1].id, pcs[b][0].id) for a, b in zip(c, c[1:])]})
+                    "stitched": [(a.id, b.id) for a, b in zip(ts, ts[1:]) if a.id in joined or a.id in filled]})
     out.sort(key=lambda r: r["place"])
     seq = collections.Counter()
     for r in out:

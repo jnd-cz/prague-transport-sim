@@ -107,6 +107,8 @@ class Page(unittest.TestCase):
         # its own; the Saturday comes back as one run without a stitch)
         sat = [{"name": "sat.order.json", "pieces": [["t1", "t7", "t8", "t4"]]}]
         cases += [("base", T.TRIPS, T.SATURDAY, T.FACTS, sat), ("base", T.TRIPS, T.MONDAY, T.FACTS, sat)]
+        # (#1299: holes filled, nested pieces and near misses; an order holding 3 of Saturday's 4 trips not borrowed)
+        cases += [("holes", T.HOLES, T.MONDAY), ("holes", T.HOLES, T.SATURDAY)]
         for name, trips, date, *more in cases:
             facts = more[0] if more else T.FACTS
             layouts = more[1] if len(more) > 1 else ()

@@ -15,6 +15,8 @@ export const RADIUS = 400;      // m: a terminus's arrival and departure platfor
 export const GAP = 3600;        // s: the longest layover a stitch bridges; a longer gap cuts the vehicle
 export const MIN_LAYOVER = 180; // s: the shortest a tram turns at a terminus
 
+export const HELD = [4, 5];     // an order is borrowed from this share of the day's trips on (#1299)
+
 const R = 6371008.8, LAT0 = 50.08 * Math.PI / 180, KX = R * Math.cos(LAT0) * Math.PI / 180, KY = R * Math.PI / 180;
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
@@ -264,8 +266,8 @@ export function pieces(trips) {
 
 // The order a day borrows (#1201): of `layouts` [{ name, pieces: [[trip id, ...], ...] }] (tools/timetable.php's
 // <name>.order.json: rule 1's pieces of a feed's release day), the one holding the most of the day's active trips, if it
-// holds more of them than the feed's own release day runs (whose order the file gives); else null. As
-// tools/vehicle_runs.py choose_layout.
+// holds more of them than the feed's own release day runs (whose order the file gives) and at least HELD of the day
+// (one holding a part of a holiday misleads its joins, #1299); else null. As tools/vehicle_runs.py choose_layout.
 export function chooseLayout(trips, layouts) {
   const act = new Set(trips.filter((t) => t.active).map((t) => t.id));
   let best = null, bn = trips.filter((t) => t.active && t.release).length;
@@ -274,7 +276,7 @@ export function chooseLayout(trips, layouts) {
     for (const p of l.pieces) for (const id of p) if (act.has(id)) n++;
     if (n > bn) { best = l; bn = n; }
   }
-  return best;
+  return bn * HELD[1] >= act.size * HELD[0] ? best : null;
 }
 
 // rule 1 with a borrowed order (#1201): the order's pieces with the day's active trips in them, cut where time goes
@@ -307,6 +309,45 @@ export function borrowedPieces(trips, order) {
 function before(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
   return false;
+}
+
+// rule 2b (#1299): the open pieces that fit a hole inside another piece, put there (a wait of over GAP with no depot
+// trip at its sides; the same line, from its terminus MIN_LAYOVER to GAP after the arrival, back as long before the next
+// departure; holes by their arrival, each taking the piece that leaves first). { pieces, joins: Map(id of the trip before
+// a join -> id of the trip after it) }. As tools/vehicle_runs.py fill_holes, whose text has the evidence.
+export function fillHoles(pcs, stops) {
+  const near = (a, b) => {
+    const p = stops.get(a), q = stops.get(b);
+    return !!p && !!q && Math.hypot(p.x - q.x, p.y - q.y) <= RADIUS;
+  };
+  const byKey = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+  const free = new Map(), holes = [];
+  pcs.forEach((p, i) => {
+    if (p[0].op0 !== 7 && p[p.length - 1].op1 !== 8) {
+      if (!free.has(p[0].line)) free.set(p[0].line, []);
+      free.get(p[0].line).push([p[0].dep, i, 0]);
+    }
+    for (let k = 0; k + 1 < p.length; k++) {
+      if (p[k + 1].dep - p[k].arr > GAP && p[k].op1 !== 8 && p[k + 1].op0 !== 7) holes.push([p[k].arr, i, k]);
+    }
+  });
+  for (const v of free.values()) v.sort(byKey);
+  const put = pcs.map(() => null), gone = new Set(), joins = new Map(), fits = (w) => w >= MIN_LAYOVER && w <= GAP;
+  for (const [arr, i, k] of holes.sort(byKey)) {
+    const a = pcs[i][k], b = pcs[i][k + 1], open = free.get(a.line) ?? [];
+    const n = open.findIndex(([dep, j]) => {
+      const e = pcs[j][pcs[j].length - 1];
+      return fits(dep - arr) && fits(b.dep - e.arr) && near(a.last, pcs[j][0].first) && near(e.last, b.first);
+    });
+    if (n < 0) continue;
+    const j = open.splice(n, 1)[0][1];
+    (put[i] ??= new Map()).set(k, j);
+    gone.add(j);
+    joins.set(a.id, pcs[j][0].id);
+    joins.set(pcs[j][pcs[j].length - 1].id, b.id);
+  }
+  const whole = (i) => (put[i] ? pcs[i].flatMap((t, k) => (put[i].has(k) ? [t, ...whole(put[i].get(k))] : [t])) : pcs[i]);
+  return { pieces: pcs.map((_, i) => i).filter((i) => !gone.has(i)).map(whole), joins };
 }
 
 // rule 2: open piece ends joined to open piece starts at the same terminus; Map(end piece -> start piece)
@@ -359,7 +400,7 @@ function groupOf(line, facts) {
 export function vehicleRuns(feed, facts, opts = {}) {
   const gap = opts.gap ?? GAP;
   const { gate, digit, byTrack } = makeDepots(facts, feed.stops);
-  const pcs = opts.layout ? borrowedPieces(feed.trips, opts.layout).pieces : pieces(feed.trips);
+  const { pieces: pcs, joins } = fillHoles(opts.layout ? borrowedPieces(feed.trips, opts.layout).pieces : pieces(feed.trips), feed.stops);
   const nxt = stitch(pcs, feed.stops, opts);
   const followed = new Set(nxt.values());
   const out = [];
@@ -367,7 +408,7 @@ export function vehicleRuns(feed, facts, opts = {}) {
     if (followed.has(s)) continue;
     const c = [s];
     while (nxt.has(c[c.length - 1])) c.push(nxt.get(c[c.length - 1]));
-    const ts = c.flatMap((i) => pcs[i]);
+    const ts = c.flatMap((i) => pcs[i]), joined = new Set(c.slice(0, -1).map((i) => pcs[i][pcs[i].length - 1].id));
     const count = new Map();
     for (const t of ts) { const g = groupOf(t.line, facts); count.set(g, (count.get(g) || 0) + 1); }
     const top = Math.max(...count.values());
@@ -392,7 +433,7 @@ export function vehicleRuns(feed, facts, opts = {}) {
     });
     out.push({ group, place, pieces: c.length, trips: ts.map((t) => t.id), vehicles: vs, depot, depotIn: inD || outD || inT || outT, how,
       night: ts.some((t) => t.night) && !ts.every((t) => t.night),
-      stitched: c.slice(1).map((b, k) => [pcs[c[k]][pcs[c[k]].length - 1].id, pcs[b][0].id]),
+      stitched: ts.slice(1).map((b, k) => [ts[k].id, b.id]).filter(([a]) => joined.has(a) || joins.has(a)),
       start: first.dep, end: last.arr, first: first.first, last: last.last, lines: [...new Set(ts.map((t) => t.line))] });
   }
   out.sort((a, b) => a.place - b.place);
