@@ -87,7 +87,8 @@ MARKED = ("user", "review", "surface")          # by another of the maintainer's
 BESIDE = (2.5, 3.5)     # m from the track's axis: the strips of the built style and of the read one
 BY = {"scheme": "IPR's network scheme", "lidar": "the lidar", "list": "the grassed-track list", "survey": "the survey's green",
       "junction": "the junction rule", "hole": "a road crossing's hole", "user": "the maintainer's mark",
-      "review": "an answered grass or open-track card", "surface": "an answered surface card", "piece": "an exact piece"}
+      "review": "an answered grass or open-track card", "surface": "an answered surface card", "piece": "an exact piece",
+      "photo": "the orthophoto's reading"}
 COLOUR = {"embedded": "#2a5aff", "setts": "#e100e1", "panels": "#ff2828", "grass": "#00d73c", "ballast": "#ff8c00"}  # (place_picture.py --styles)
 SAMPLE = 12      # cards a class in the city's set
 SPLIT = (40.0, 150.0)   # m: a class an answer goes against parts into short, middle and long pieces
@@ -645,6 +646,8 @@ def cards(lines, root=ROOT, log=print):
             otherwise.setdefault((how[i], p["style"], saw[i]), []).append(i)
         elif how[i] == "marked":
             put(i, "read otherwise than you answered", "not offered: what is built stays until you answer")
+        elif laid_by(p) == "photo" and i not in done:   # (it agrees with itself: no proof of the readings beside the others)
+            put(i, f"{ours(i)}, laid as read", f"the photo reads {ours(i)}, where only the default panels lay")
         elif how[i] in ("same", "likely") or i in done:
             put(i, f"{ours(i)}, read so", f"the photo reads {ours(i)} as it is built")
         elif how[i]:
@@ -664,8 +667,8 @@ def cards(lines, root=ROOT, log=print):
                 "title": "Track style pieces of the city off the lines with sets of their own, by what is built and what the photo reads: a sample "
                          "of each",
                 "rule": "A piece is the track of one style between two style borders; its class is the built style with the "
-                        "one read on the orthophoto. The sample says how far the readings can be trusted; they do not enter the "
-                        "build by themselves.",
+                        "one read on the orthophoto. The sample says how far the readings can be trusted; by themselves they enter "
+                        "the build only where the default panels alone lay.",
                 "classes": classes, "findings": sorted(out, key=lambda c: (c["class"], -c["mag"]))}
         write_set(path, body)
     elif os.path.exists(path):

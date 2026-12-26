@@ -10,7 +10,8 @@ trams, ride, junctions), and a chain's next step under `name.property` (tram.eq.
 tram.eq), with the files that do. After a file's name: `()` it calls the property, `=` it writes it. Comments are left out.
 
 A floor, not the whole: a read through another name (a parameter `g`, a field taken apart, a loop's `c` over the cars)
-is not seen. src/cityDrive.js steps and draws in one function, so its reads are the host's, both sides together.
+is not seen. Since stage 2 the city's step is src/cityStep.js (`core` on the page), so src/cityDrive.js's reads are the
+page's own: what it draws, and what it makes of the ride before its step begins.
 """
 import argparse
 import json
@@ -20,7 +21,7 @@ import sys
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NAMES = ("game", "tram", "eq", "traffic", "trams", "ride", "junctions")
+NAMES = ("game", "tram", "eq", "traffic", "trams", "ride", "junctions", "core")
 HOST = "src/cityDrive.js"
 
 COMMENT = re.compile(r"/\*.*?\*/|(?<![:\\'\"`])//[^\n]*", re.S)
