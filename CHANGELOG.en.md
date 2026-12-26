@@ -5,7 +5,7 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
-## alpha-9 (draft)
+## alpha-9 (2026-12-26)
 
 - **Performance:** about twice the frames on a slow computer (the test Intel N100: from 12 to 24 a second) and no
   long stalls; the other trams, signs, signals and lamps are drawn together (#908, #1006, #1481, #1495).

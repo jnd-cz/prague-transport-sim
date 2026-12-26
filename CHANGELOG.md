@@ -5,7 +5,7 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 úkoly v [repozitáři](https://github.com/jnd-cz/prague-transport-sim/issues). English: CHANGELOG.en.md.
 
 <!-- help -->
-## alpha-9 (koncept)
+## alpha-9 (26. 12. 2026)
 
 - **Výkon:** na slabém počítači asi dvojnásobek snímků (zkušební Intel N100: z 12 na 24 za sekundu) a žádné dlouhé
   záseky; ostatní tramvaje, značky, návěstidla a lampy se kreslí společně (#908, #1006, #1481, #1495).
