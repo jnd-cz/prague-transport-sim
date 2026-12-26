@@ -26,6 +26,7 @@
 //            as before 2026-12-20. Without it cars keep a list of the obstacles near them for 1/15 s and walkers
 //            their clear pavement for 1/10 s, which decides the same (#1429: 1,170 paired samples equal) and
 //            costs a tenth less of the traffic's time. `trafficscan`, the switch that asked for it, still reads
+//   tramtypes  city only: the timetable's low-floor trams as the 15T, KT8D5R.N2P, 14T and 52T (src/cityTramTypes.js, #1520)
 //   supports  city only: the overhead line's masts, arms and rosettes as Prague has them (src/supportModels.js, #1234)
 //   lamps     city only: the street lamps as models (src/lampModels.js, #1089), of tiles whose records name their types
 //   xmas      with lamps: the Christmas lights on their masts (src/xmasModels.js), of tiles whose records name them (#1089)
@@ -37,7 +38,7 @@
 // so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'supports', 'lamps', 'xmas', 'night'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'tramtypes', 'supports', 'lamps', 'xmas', 'night'];
 const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -71,6 +72,7 @@ export const GFX = {
   tramDetail: list.includes('tramdetail'),
   farTrams: !list.includes('nofartrams'),
   nearTrams: !list.includes('nonearinst'),
+  tramTypes: list.includes('tramtypes'),
   side: list.includes('front') ? THREE.FrontSide : THREE.DoubleSide,
   maxPixelRatio: pr ? Math.max(0.25, +pr[1]) : 1.75,
   fixed: !!pr,                                 // (pr<n>: the pixel ratio as asked, no render scale)
