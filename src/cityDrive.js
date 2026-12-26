@@ -90,6 +90,7 @@ import { compileAhead } from './compileAhead.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
 import { CityTrams, timetableDetail } from './cityTrams.js';
+import { FarTrams } from './farTrams.js';
 import { CityJunctions } from './cityJunctions.js';
 import { CityLamps } from './cityLamps.js';
 import { settle, still } from './settle.js';
@@ -783,6 +784,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   const chaseWas = view.chase;
   game.trams = trams;
+  // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
+  let farTrams = null;
+  if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }
   // the cars and the walkers round our tram (#1193, src/cityTraffic.js): the city's lanes, read once a page, at the
   // menu's level (`&traffic=` over it; `off` or `&cars=0`: none)
   let traffic = null;
@@ -1207,13 +1211,16 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
       const trial = GFX.tramDetail && trams.vehicle === 't3h';
       // In the cab the cameras are a few metres apart. Protect both with the larger pixel scale.
-      const rearK = trial && mirrorShown() && !insp ? mirror.target.height / (2 * Math.tan(mirror.camera.fov * Math.PI / 360)) : 0;
+      const rearK = (trial || farTrams) && mirrorShown() && !insp ? mirror.target.height / (2 * Math.tan(mirror.camera.fov * Math.PI / 360)) : 0;
       for (const n of trams.near.values()) {
         const cars = n.model.userData.cars, a = cars[0].position, b = cars[cars.length - 1].position;
         const distance = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
-        if (trial && n.model.userData.rigged) timetableDetail(n, Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2));
+        const px = Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2);
+        if (farTrams) { trams.far(n, farTrams.wants(n, px)); if (n.far) continue; }
+        if (trial && n.model.userData.rigged) timetableDetail(n, px);
         else setConsistDetail(n.model, k / Math.max(1, distance));
       }
+      farTrams?.sync(trams.near.values(), camera, k, rear, rearK);
       P.end();
     }
     if (view.chase || insp) hud.panel.setLook(0);
@@ -1276,7 +1283,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     }
     if (mirrorShown() && !insp) {
       const m0 = performance.now();
-      P.begin('mirror'); S.gpu.pass('mirror'); mirror.draw(now, !game.paused, poseOurMirror, model); S.gpu.end(mirror.drew); P.end();
+      P.begin('mirror'); S.gpu.pass('mirror'); farTrams?.mirrored(true); mirror.draw(now, !game.paused, poseOurMirror, model); farTrams?.mirrored(false); S.gpu.end(mirror.drew); P.end();
       const ms = performance.now() - m0;
       drawMs += ms;
       logged?.mirror(mirror.drew, ms);
@@ -1290,6 +1297,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     get time() { return core.time; }, set time(v) { core.time = v; game.clock = v; },
     // (what the menu's traffic level became: asked, the level now, why, and the judge's last window and verdict)
     get trafficAuto() { return { asked: levelAsked, level: traffic ? level : 'off', why: auto?.why ?? 'chosen', seen: judge?.seen ?? null, verdict: judge?.verdict ?? null }; },
+    // (the timetable's trams drawn together, or null: src/farTrams.js, #908)
+    farTrams,
     get pilot() { return core.pilot; }, set pilot(v) { core.pilot = v; game.autopilot = !!v; },
     step: (h, n = 1) => { for (let i = 0; i < n; i++) { tell(); core.tick(h); hear(); } core.sWas = null; pose(); trams?.pose(); poseDriver(); }, // (drawn where they stop)
     skip: () => send('skip'), get fast() { return core.fast; } };
@@ -1316,6 +1325,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (lessonRide && controlsWas !== mode && $('optControls').value === mode) $('optControls').value = controlsWas;
     if (overlay.on) overlay.toggle();
     trams?.clear();
+    farTrams?.dispose();
     tiles.cancelLater(ride);
     traffic?.dispose();
     page.traffic = null;
