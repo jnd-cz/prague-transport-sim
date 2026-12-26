@@ -29,7 +29,7 @@ export const DIM = {
   shelterRise: 0.09,         // the roof's front edge over its back edge
   shelterPost: 0.125,        // the round column's width
   shelterRibs: [6, 12],      // the spaces between ribs, from the first column to the last, of the 4 m and the 7 m one
-  fascia: [1.87, 2.31], shelterName: 0.1875, // (the name's em, as src/shelters.js letters it: capitals 0.134)
+  fascia: [1.87, 2.31], shelterName: 0.1875, // (the name's em, as src/shelters.js letters it: capitals 0.134, larger than the real 0.07 to be read in the game)
   glass: [0.23, 2.245], glassDots: [0.90, 1.50], dotPitch: 0.15, seat: 0.485, seatLength: 1.80,
   oldShelter: [2.75, 1.45, 2.35], // the older one: length, depth, the eaves' height
   railHeight: 1.10, railTube: 0.0483, railInfill: 0.0337, railBay: 2.0, railGlass: [0.19, 0.99],

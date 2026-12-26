@@ -76,8 +76,9 @@ bench (1.80 m); ±10 %.
 | Palackého náměstí (nábřeží), 23 Dec 2026, two rows | 67 | the fascia |
 | Urbanova, 21 Aug 2025 | 106 | the fascia |
 
-So the real names are nearer the models' first size. The larger one is the maintainer's choice: the name reads from the cab
-as it did.
+So the real capitals are 67 to 78 mm on five of the six, and the models' first size was nearer them. The larger one is
+deliberate, the maintainer's decision of 26 December 2026: it is more readable in the game, and may be adjusted after further
+testing. `shelterName` is the one value to change: an em of 0.10 gives capitals of 72 mm, the real ones' middle.
 
 ## Dimensions the models use
 
@@ -105,7 +106,7 @@ Metres; a pair of heights is from and to over the paving. `tools/test_stop_model
 | `shelterPost` | `0.125` | M | 18 Dec Nákladové nádraží Žižkov |
 | `shelterRibs` | `[6, 12]` | M | 5 strips of light on 19 Dec Biskupcova, 11 on 5 Dec Vozovna Žižkov: one under each rib between the columns |
 | `fascia` | `[1.87, 2.31]` | M | 5 Dec Vozovna Žižkov 1.82, 22 Nov Palmovka 1.90 for its foot; its top IPR's |
-| `shelterName` | `0.1875` | the maintainer | The size of the name's letters (the em): as `src/shelters.js` has it, capitals of 134 mm, on the maintainer's word of 26 December 2026. The real ones are smaller, see below |
+| `shelterName` | `0.1875` | the maintainer | The size of the name's letters (the em): as `src/shelters.js` has it, capitals of 134 mm, larger than the real ones on purpose, to be readable in the game (the maintainer, 26 December 2026; see above) |
 | `glass` | `[0.23, 2.245]` | S | IPR p. 6–9 |
 | `glassDots` | `[0.9, 1.5]` | S | IPR p. 29: signs for people with poor sight at 0.8–1.0 and 1.4–1.6 m; on the photos a single row in each |
 | `dotPitch` | `0.15` | M | 5 Dec Vozovna Žižkov: 21 dots in a bay of 3.2 m; IPR's table has 0.125 |
