@@ -9,9 +9,10 @@ import { buildFurniture } from '/src/furniture.js';
 import { makeIprShelter } from '/src/shelters.js';
 import { buildShelters, buildStopFurniture } from '/src/platforms.js';
 import { NearBatches } from '/src/nearbatch.js';
-import { backsSeen, camera, compose, canvas, count, draw, init, lights, look, measurePart, street, theTram } from '/tools/bench/street_models.js';
+import { camera, compose, count, gl, init, insideOut as backsSeen, lights, look, measureOne, street, theTram } from '/tools/bench/street_models.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const draw = (scene) => gl().render(scene, camera), canvas = () => gl().domElement;
 // (a stop as the build writes one: src/tileObjects.js gives the kit the same fields)
 const KRAL = { stop: 'a', name: 'Královský letohrádek', code: 'A', lines: ['1', '2', '20', '22', '23', '25', '97'] };
 const VOZ = { stop: 'b', name: 'Vozovna Žižkov', code: 'B', lines: ['1', '9', '10', '11', '13', '98', '99'] };
@@ -77,10 +78,10 @@ export function measure() {
     const g = stops.stopPart(k, 'glass');
     let glass = null;
     if (g) { g.computeBoundingBox(); const b = g.boundingBox; glass = { triangles: g.index.count / 3, min: b.min.toArray(), max: b.max.toArray() }; }
-    return [k, { near: measurePart(stops.stopPart(k, 'near')), far: measurePart(stops.stopPart(k, 'far')), glass }];
+    return [k, { near: measureOne(stops.stopPart(k, 'near')), far: measureOne(stops.stopPart(k, 'far')), glass }];
   }));
 }
-export const insideOut = (turned = -1, key = null) => Object.fromEntries(stops.PARTS.filter((k) => !key || k === key).flatMap((k) => ['near', 'far'].map((lv) => [`${k}/${lv}`, backsSeen(stops.stopPart(k, lv), undefined, 0, turned)])));
+export const insideOut = (turned = -1, key = null) => backsSeen(null, turned, [['stop', stops.PARTS.filter((k) => !key || k === key), stops.stopPart, null]]);
 
 // the glyphs: the characters of `texts` the sheet lacks, how much of it is used, and each one drawn (some of its pixels white)
 export function glyphs(texts) {

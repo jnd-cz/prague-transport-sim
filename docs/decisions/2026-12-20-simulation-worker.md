@@ -207,7 +207,9 @@ Each is a PR that can merge alone and be measured alone.
    - A check that no core module imports three.js or names `document`, `window` or `localStorage`.
    - Step work for a simulated second within 2 % of main's.
 3. **The views draw from snapshots, still inline.** `src/cityTrams.js` split; cars, walkers, trams, desk, sound
-   and heads read the snapshot; each thing drawn between its own steps.
+   and heads read the snapshot; each thing drawn between its own steps. In two PRs (the maintainer, 2026-12-22):
+   first `src/cityTrams.js` and `src/cityTraffic.js` split into a driving and a drawing half, then the snapshot's
+   layout.
    - Pictures equal to main's at the reference places while every thing steps at 60 Hz.
    - A far thing moves on every drawn frame (#1438's point).
    - A check that no view module reads a core object.
@@ -255,6 +257,51 @@ page-side modules of the city's page read 205 properties of `game`, `tram`, `eq`
 - **The 49 called** are stage 2's to sort: a value computed on request goes into the snapshot or becomes a query.
 - `game` has 83 of the properties and `tram` with its equipment 82: the desk's and the sound's block of the
   snapshot is some 150 numbers, far under the cars' and walkers'.
+
+## Stage 2, built (2026-12-22)
+
+`src/cityStep.js` (`CityStep`) owns a city ride's step and its state; `src/cityDrive.js` makes the ride's parts, sends
+commands and draws. The order inside a step is the old one.
+
+- **Commands** are plain values with a name. The driver's are the methods of `src/cabCommands.js` (shared with the line
+  game, which applies them at once); the page's others are in `src/cityStep.js` `COMMANDS`: pause, autopilot, switch
+  thrown, wait skipped, a choice on a card, back on the rails, the traffic's level, and what the page alone knows (a
+  screen is up). A test's ride keeps each with the step it came before (`tape`, at most 50,000 entries); a player's
+  keeps none.
+- **The inline host applies a command as it is sent**, between two steps. A step never sees the difference, and the
+  tools that press a key and read the game in one call keep working. The Worker host cannot offer that: such a tool
+  stays inline.
+- **Events** keep their order: sounds, announcements, the line contactor's edges, messages, the record to keep, the
+  cards and the end screen, the route made again, a look for what stands round the tram. The page hears them after the
+  frame's steps. The distance to the next stop, said to the announcements at every step, is no event but one record used
+  again (`stopAhead`): a field of the snapshot later.
+- **For the Worker, what the page compares with the core's own state:** `tell` in `src/cityDrive.js` sends `busy` and
+  `offered` only where they differ from what the core holds, and the core sets both itself. A page-side copy of what was
+  last sent has to follow the `end`, `offer` and `offerOver` events, or "Ride on" after the run's end is never sent and
+  the ride's later end never shown. The cab's held keys outlive a ride and are on no tape, a card's choice (`way`) names
+  its place in the list but not the offer, and `trip` and `end` carry the game's own log and penalties: each needs its
+  own value before the two sides are apart (the review of PR #1479, 2026-12-24).
+- **Messages carry their text**, made in the core by `t()`: the smaller change. Keys and values wait for stage 4, when
+  the Worker needs the language anyway (the maintainer, 2026-12-22). `src/i18n.js` and `src/random.js`
+  still read the page where they load or are asked for a seed: the two exceptions `tools/test_city_step.py` names.
+- **Not in the core yet:** the ride's making (files read, parts built) stays in `rideCity`. The timetable's trams and
+  the traffic's city adapter are stepped by the core but still import drawing modules (stage 3 splits them).
+- **The switches outlive a ride:** they lie on the page's track graph, so a ride begins on what the last one left, and a
+  seed's drive depends on the ride before it on its page (#733, 2026-12-22). The Worker's core takes its switches with
+  the ride's start, or a tape does not replay there. Until then equality is judged on fresh pages (`--batch 1`).
+- **The ground the step reads today**, unchanged and left for stage 3, where the views take over the drawn heights:
+
+  | Read, on the city's page | Where | What it is to take instead |
+  |---|---|---|
+  | a road where its edge's layer has no height: past the edge's ends, no tile held | `src/traffic.js` `road.hf` | the edge's own profile, held at its ends |
+  | a bridge or tunnel with no layer height | `ground.way`, `src/cityTraffic.js` `spans` | the level's stored heights |
+  | the rock over a tunnel's mouth, by the road and the walk beside it | `portals`, `_walkHeight` | the profile at the mouth |
+  | every walk's height, and what a walker stands on | `_walkHeight`, `walk.hf` | the footways layer's stations (`src/footways.js` reads them, for `under` only) |
+  | a car with no road under it | `_poseCar` | the last road's profile |
+  | the cars' and walkers' light poles | `head.h`, `later` | the view, as nothing decides by them |
+  | two levels told apart (over or under) by a difference of heights | `LEVEL_APART` in `src/traffic.js` | the path's level |
+
+  Our tram, the timetable's trams and the stops read the graph's stored heights only.
 
 ## With #1438
 

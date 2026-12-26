@@ -76,8 +76,8 @@ def bench(p, module="street_models"):
         page.goto(url + "?bare")
 
         def call(name, *args):
-            out = page.evaluate(f"async ([n, a]) => {{ const m = await import('/tools/bench/{module}.js');"
-                                " return typeof m[n] === 'function' ? m[n](...a) : Object.keys(m[n]); }", [name, list(args)])
+            out = page.evaluate("async ([f, n, a]) => { const m = await import(`/tools/bench/${f}.js`);"
+                                " return typeof m[n] === 'function' ? m[n](...a) : Object.keys(m[n]); }", [module, name, list(args)])
             if errors:
                 raise RuntimeError("; ".join(errors))
             return out

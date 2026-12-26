@@ -7,7 +7,8 @@ import { buildOverhead, pieces } from '/src/tileOverhead.js';
 import { Solid } from '/src/solids.js';
 import * as supports from '/src/supportModels.js';
 import * as signals from '/src/signalModels.js';
-import { CONTACT_WIRE, makeT3, placeConsist, makePerson, makeTrafficLights, makePedLights, makeTramSignal } from '/src/models.js';
+import { CONTACT_WIRE, makeT3, placeConsist, makePerson, makeTramSignal } from '/src/models.js';
+import { StreetLights } from '/src/streetLights.js';
 import { readObjects } from '/src/tileObjects.js';
 import { Features } from '/src/features.js';
 import { NearBatches } from '/src/nearbatch.js';
@@ -104,12 +105,14 @@ function supportScene(def, level) {
 export const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 400);
 export const look = (from, to, fov) => { camera.position.set(...from); camera.fov = fov; camera.updateProjectionMatrix(); camera.lookAt(...to); };
 
+// a scene drawn from `from` looking at `to` (tools/bench/street_lamps.js)
+export function shoot(scene, from, to, fov) { look(from, to, fov); renderer.render(scene, camera); return camera; }
+
+export const gl = () => renderer;
 export function init(w = 480, h = 360) {
   if (!renderer) { renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(renderer.domElement); }
   renderer.setPixelRatio(1); renderer.setSize(w, h); camera.aspect = w / h;
 }
-export const draw = (scene) => renderer.render(scene, camera);
-export const canvas = () => renderer.domElement;
 // cells: [[caption, draw()], ...] onto one picture, `across` in a row; a JPEG's data URL
 export function compose(title, cells, across, w, h) {
   const c = document.createElement('canvas'), n = Math.ceil(cells.length / across);
@@ -143,12 +146,13 @@ export function supportSheet(id) {
   ], 3, w, h);
 }
 
+// the game's street signal heads (src/streetLights.js), those round the origin drawn
+const streetLights = (heads, kind) => { const L = new StreetLights(heads, kind); L.near(0, 0); return L.group; };
 // what the game draws today in the same place, for the sheets' last cell
 function today(kind) {
   if (!kind) return null;
   const h = [{ x: 0, z: 0, h: 0, face: 0 }];
-  if (kind === 'car') return makeTrafficLights(h).group;
-  if (kind === 'walk') return makePedLights(h).group;
+  if (kind === 'car' || kind === 'walk') return streetLights(h, kind);
   const s = makeTramSignal({ distant: kind === 'distant' }); s.userData.set('stop'); return s;
 }
 function signalScene(def, { night = false, level = 'near', aspect = def.aspects[0], object = null } = {}) {
@@ -192,7 +196,8 @@ export function signalSheet(id) {
 }
 
 // ---- the parts' measures, for the test and the docs' table
-export function measurePart(g) {
+// (also tools/bench/street_lamps.js)
+export const measureOne = (g) => {
   if (!g) return null;
   const p = g.attributes.position, ix = g.index, A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), N = V(0, 0, 0), n = V(0, 0, 0);
   let bad = 0, flipped = 0, finite = true;
@@ -208,45 +213,43 @@ export function measurePart(g) {
   g.computeBoundingBox();
   const b = g.boundingBox;
   return { triangles: ix.count / 3, vertices: p.count, bad, flipped, finite, min: b.min.toArray(), max: b.max.toArray() };
-}
+};
 export function measure() {
-  const one = measurePart;
+  const one = measureOne;
   const of = (keys, f) => Object.fromEntries(keys.map((k) => [k, { near: one(f(k, 'near')), far: one(f(k, 'far')) }]));
   return { supports: of(supports.PARTS, supports.supportPart), signals: of(signals.PARTS, signals.signalPart),
     lamps: Object.fromEntries(signals.LAMP_KINDS.map((k) => [k, one(signals.lampPart(k))])) };
 }
 
-// How many pixels of a part show the back of a face from outside, over pictures of it from the directions `all`
-const ROUND = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [[i * Math.PI / 4 + 0.1, 0.05], [i * Math.PI / 4 + 0.1, 0.9]]), BEFORE = [-1.1, -0.5, 0.05, 0.6, 1.2].flatMap((a) => [[a, 0.05], [a, 0.7]]);
-export function backsSeen(g, all = ROUND, open = 0, turned = -1) {
-  const W = 240; init(W, W);
-  const back = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 }), front = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.FrontSide });
-  const c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), gl = renderer.getContext(), px = new Uint8Array(W * W * 4), scene = new THREE.Scene();
-  const dirs = all.filter(([az, el]) => !open || Math.sin(az) * Math.cos(el) * open < 0.02);
-  if (turned >= 0) { g = g.clone(); g.setIndex(g.index.clone()); const a = g.index.array, t = a[turned * 3]; a[turned * 3] = a[turned * 3 + 1]; a[turned * 3 + 1] = t; }
-  const b = new THREE.Box3().setFromBufferAttribute(g.attributes.position), mid = b.getCenter(V(0, 0, 0)), size = b.getSize(V(0, 0, 0)), views = size.y > 4 * size.x ? [0.1, 0.5, 0.9] : size.x > 4 * size.y ? [0.05, 0.5, 0.95] : [0.5];
-  const r = views.length > 1 ? Math.max(0.5, Math.max(size.x, size.y) / 6) : size.length() / 2; let red = 0;
-  // (the back faces first, so that a sheet drawn from both sides shows its front)
-  const A = new THREE.Mesh(g, back), B = new THREE.Mesh(g, front); A.renderOrder = 0; B.renderOrder = 1; scene.clear(); scene.add(A, B); scene.background = new THREE.Color(0);
-  for (const v of views) for (const [az, el] of dirs) {
-    const at = views.length < 2 ? mid : size.y > size.x ? V(mid.x, b.min.y + v * size.y, mid.z) : V(b.min.x + v * size.x, mid.y, mid.z);
-    const d = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    c.left = c.bottom = -r; c.right = c.top = r; c.updateProjectionMatrix(); c.position.copy(at).addScaledVector(d, 40); c.lookAt(at);
-    renderer.render(scene, c); gl.readPixels(0, 0, W, W, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    for (let i = 0; i < px.length; i += 4) if (px[i] > 128 && px[i + 1] < 64) red++;
-  }
-  return red;
-}
-
 // How many pixels of each part show the back of a face from outside: the winding judged by what is seen, not by the normals,
 // which src/solids.js makes from the winding. The supports from all round and above, the signals from before and above, none
 // from the side a part is open on against what carries it (OPEN). `turned`: with the i-th triangle turned round, to see that the check would tell.
+const GROUPS = [['support', supports.PARTS, supports.supportPart, null], ['signal', signals.PARTS, signals.signalPart, /^(post|mast|arm)$/]];
 const OPEN = { 'support arm': -1, 'support rope-end': -1, 'support rosette': -1, 'signal arm': 1, 'signal mast': -1 }; // (along x)
-export function insideOut(key = null, turned = -1) {
-  const out = {};
-  for (const [group, keys, f, posts] of [['support', supports.PARTS, supports.supportPart, null], ['signal', signals.PARTS, signals.signalPart, /^(post|mast|arm)$/]]) for (const k of keys) for (const lv of ['near', 'far']) {
+export function insideOut(key = null, turned = -1, groups = GROUPS) {
+  const W = 240; init(W, W);
+  const back = new THREE.MeshBasicMaterial({ color: 0xff0000, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 8 }), front = new THREE.MeshBasicMaterial({ color: 0x00ff00, side: THREE.FrontSide }), out = {};
+  const c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), gl = renderer.getContext(), px = new Uint8Array(W * W * 4), scene = new THREE.Scene();
+  const look = (g, all, open) => {
+    const dirs = all.filter(([az, el]) => !open || Math.sin(az) * Math.cos(el) * open < 0.02);
+    if (turned >= 0) { g = g.clone(); g.setIndex(g.index.clone()); const a = g.index.array, t = a[turned * 3]; a[turned * 3] = a[turned * 3 + 1]; a[turned * 3 + 1] = t; }
+    const b = new THREE.Box3().setFromBufferAttribute(g.attributes.position), mid = b.getCenter(V(0, 0, 0)), size = b.getSize(V(0, 0, 0)), views = size.y > 4 * size.x ? [0.1, 0.5, 0.9] : size.x > 4 * size.y ? [0.05, 0.5, 0.95] : [0.5];
+    const r = views.length > 1 ? Math.max(0.5, Math.max(size.x, size.y) / 6) : size.length() / 2; let red = 0;
+    // (the back faces first, so that a sheet drawn from both sides shows its front)
+    const A = new THREE.Mesh(g, back), B = new THREE.Mesh(g, front); A.renderOrder = 0; B.renderOrder = 1; scene.clear(); scene.add(A, B); scene.background = new THREE.Color(0);
+    for (const v of views) for (const [az, el] of dirs) {
+      const at = views.length < 2 ? mid : size.y > size.x ? V(mid.x, b.min.y + v * size.y, mid.z) : V(b.min.x + v * size.x, mid.y, mid.z);
+      const d = V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      c.left = c.bottom = -r; c.right = c.top = r; c.updateProjectionMatrix(); c.position.copy(at).addScaledVector(d, 40); c.lookAt(at);
+      renderer.render(scene, c); gl.readPixels(0, 0, W, W, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 0; i < px.length; i += 4) if (px[i] > 128 && px[i + 1] < 64) red++;
+    }
+    return red;
+  };
+  const round = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [[i * Math.PI / 4 + 0.1, 0.05], [i * Math.PI / 4 + 0.1, 0.9]]), before = [-1.1, -0.5, 0.05, 0.6, 1.2].flatMap((a) => [[a, 0.05], [a, 0.7]]);
+  for (const [group, keys, f, posts] of groups) for (const k of keys) for (const lv of ['near', 'far']) {
     const g = (!key || key === `${k}/${lv}`) && f(k, lv);
-    if (g) out[`${k}/${lv}`] = backsSeen(g, !posts || posts.test(k) ? ROUND : BEFORE, OPEN[`${group} ${k.split(':')[0]}`], turned);
+    if (g) out[`${k}/${lv}`] = look(g, !posts || posts.test(k) ? round : before, OPEN[`${group} ${k.split(':')[0]}`]);
   }
   return out;
 }
@@ -285,7 +288,7 @@ export const count = (meshes, camera = null) => {
 // the heads of a middling junction, each drawn by today's models and by the kit: draw calls and triangles
 export function signalCost(tramHeads = 6, cars = 12, walkers = 16) {
   const at = (n) => Array.from({ length: n }, (_, i) => ({ x: i * 3, z: 0, h: 0, face: 0 })), flat = (g) => { const l = []; g.traverse((o) => { if (o.isMesh) l.push(o); }); return l; };
-  const old = [...at(tramHeads).flatMap(() => flat(makeTramSignal())), ...flat(makeTrafficLights(at(cars)).group), ...flat(makePedLights(at(walkers)).group)];
+  const old = [...at(tramHeads).flatMap(() => flat(makeTramSignal())), ...flat(streetLights(at(cars), 'car')), ...flat(streetLights(at(walkers), 'walk'))];
   const kit = new signals.SignalKit();
   for (const p of at(tramHeads)) kit.add(signals.tramPost(), p);
   for (const p of at(cars)) kit.add(signals.carPost(), p);

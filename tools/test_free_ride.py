@@ -356,6 +356,10 @@ def main():
         # (the city's lanes and their connectors, #1188: where the build's file is there)
         if os.path.exists(os.path.join(serve.ROOT, "data", "city.lanes.json")):
             check(o.get("lane", 0) > 0 and o.get("connector", 0) > 0, f"the dev overlay draws no lane or no connector of the city's: {o}")
+        # (the supplied heights the build left out, #1510: where the build's file lists them)
+        with open(os.path.join(serve.ROOT, "data", "city.heights.json"), encoding="utf-8") as f:
+            left_out = len(json.load(f).get("rejected", []))
+        check(o.get("rejected", 0) == left_out, f"the dev overlay marks {o.get('rejected', 0)} of the {left_out} heights left out")
         check(not r["overlayOff"] and r["overlayAgain"] == o, f"F8 off and on: {r['overlayOff']}, then {r['overlayAgain']} (first {o})")
         # (ground come after a tile's markers were made: they are made again, so the counts keep no trace of the order)
         seam = r["overlaySeam"]

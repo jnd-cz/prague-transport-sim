@@ -149,7 +149,10 @@ is 6.50–6.80 m between the band's 25 cm kerbs (OP3), radius kerbs at its corne
 - **Ramps** (pp. 230–239): on a level stop, 1:9 over 2.00 m from 24 cm down to 2 cm, plus 0.25 m of edging (2.50 m
   in all). On the steepest permitted grade, 50 ‰ (ČSN 73 6425-1), 1:8 over 1.25 m at one end and 2.95 m at the other.
 
-### Furniture (ch. 07–09, skimmed)
+### Furniture (ch. 07–09)
+
+Read in full on 24 December 2026: sizes and pages are in [ipr-catalogue.md](../ipr-catalogue.md), these lines are the
+first skim.
 
 - **Shelters** (p. 246): A7-02, A1-04, A1-02 by Olgoj Chorchoj, placed also by PID's standards. Bollard EVO at capes
   and Vienna-type stops (p. 271).
