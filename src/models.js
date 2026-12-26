@@ -16,6 +16,33 @@ import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from '
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
+// The plain parts of a sign, a signal or a lamp (a colour each, no texture) drawn as one mesh, their colours the
+// corners' (#908: each was a draw call and a material of its own); a hidden one (the pole of a sign that hangs) goes.
+// `key`: a kind whose parts are always the same, its geometry then made once for all of them. `keep`: parts left as they are
+const PLAIN = new THREE.MeshLambertMaterial({ vertexColors: true });
+PLAIN.userData.shared = true;
+const plainGeometry = new Map();
+export function onePiece(g, key = null, keep = []) {
+  const own = g.children.filter((m) => m.isMesh && m.material.isMeshLambertMaterial && !m.material.map && !m.material.transparent && !keep.includes(m));
+  if (!own.length) return null;
+  let geo = key && plainGeometry.get(key);
+  if (!geo) {
+    geo = mergeGeometries(own.filter((m) => m.visible).map((m) => {
+      m.updateMatrix();
+      const p = m.geometry.clone().applyMatrix4(m.matrix), n = p.attributes.position.count, c = new Float32Array(3 * n), was = p.attributes.color;
+      // (one merged before keeps its corners' colours: a hung signal's, its rod added since)
+      if (was) c.set(was.array); else for (let i = 0; i < n; i++) m.material.color.toArray(c, 3 * i);
+      p.deleteAttribute('uv');
+      return p.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    }));
+    if (key) { geo.userData.shared = true; plainGeometry.set(key, geo); }
+  }
+  for (const m of own) { g.remove(m); disposeModel(m); }
+  const one = new THREE.Mesh(geo, PLAIN);
+  g.add(one);
+  return one;
+}
+
 // Resources that outlive one object carry userData.shared: the detailed T3's geometry and textures
 // (every set shares them), the cached sign and leaf textures. disposeModel leaves them alone.
 const shared = (x) => !!x.userData?.shared;
@@ -799,7 +826,9 @@ function callTexture(dir) {
   return callTex[dir];
 }
 
-export function makeTramSignal({ distant = false } = {}) {
+// `whole`: its pole one piece with the rest of it (a head that never hangs)
+const LENS = { L: [-0.17, 0.1], M: [0, 0.1], R: [0.17, 0.1], B: [0, -0.12] }, LENS_ON = new THREE.Color(0xfffdf0), LENS_OFF = new THREE.Color(0x2f3532);
+export function makeTramSignal({ distant = false, whole = false } = {}) {
   const g = new THREE.Group();
   const top = distant ? 3.9 : 3.8;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, top + 0.45, 8), lambert(0xa9adb0));
@@ -819,17 +848,19 @@ export function makeTramSignal({ distant = false } = {}) {
   const housing = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.2), lambert(0x0e0e0e));
   housing.position.set(0, top, 0.12);
   g.add(plate, plateBack, housing);
-  const on = new THREE.MeshBasicMaterial({ color: 0xfffdf0 });
-  const off = new THREE.MeshBasicMaterial({ color: 0x2f3532 });
-  const lensGeo = new THREE.CircleGeometry(0.07, 20);
-  const pos = { L: [-0.17, 0.1], M: [0, 0.1], R: [0.17, 0.1], B: [0, -0.12] };
-  const lamps = {};
-  for (const [k, [x, y]] of Object.entries(pos)) {
-    const m = new THREE.Mesh(lensGeo, off);
-    m.position.set(x, top + y, 0.225);
-    g.add(m);
-    lamps[k] = m;
-  }
+  // (the four lenses one mesh, each lit by its corners' colour: userData.lit names the lit ones)
+  const lensGeo = mergeGeometries(Object.values(LENS).map(([x, y]) => new THREE.CircleGeometry(0.07, 20).translate(x, top + y, 0.225)));
+  const lensColour = new THREE.BufferAttribute(new Float32Array(lensGeo.attributes.position.count * 3), 3), lensN = lensColour.count / 4;
+  lensGeo.setAttribute('color', lensColour);
+  g.add(new THREE.Mesh(lensGeo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  g.userData.lit = null;
+  const light = (lit) => {
+    if (lit === g.userData.lit) return;
+    g.userData.lit = lit;
+    Object.keys(LENS).forEach((k, i) => { for (let v = i * lensN; v < (i + 1) * lensN; v++) (lit.includes(k) ? LENS_ON : LENS_OFF).toArray(lensColour.array, v * 3); });
+    lensColour.needsUpdate = true;
+  };
+  light('');
   let callFace = null;
   if (distant) {
     if (!pPlateTex) pPlateTex = keptTexture(96, 128, (c, w, h) => {
@@ -853,13 +884,14 @@ export function makeTramSignal({ distant = false } = {}) {
   // call: 'off' | 'on' (request registered) | 'blink-off' (blinking phase dark)
   g.userData.set = (state, { goDir = 'straight', blink = false, call: callState = 'off' } = {}) => {
     const aspect = state === 'stop' ? ASPECT.stop : state === 'go' || state === 'warn' ? ASPECT[goDir] : [];
-    const lit = new Set(blink ? [] : aspect);
-    for (const [k, m] of Object.entries(lamps)) m.material = lit.has(k) ? on : off;
+    light(blink ? '' : Object.keys(LENS).filter((k) => aspect.includes(k)).join(''));
     if (callFace) {
       const tex = callTexture(callState === 'on' ? goDir : 'none');
       if (callFace.material.map !== tex) { callFace.material.map = tex; callFace.material.needsUpdate = true; }
     }
   };
+  onePiece(g, `signal ${distant} ${whole}`, whole ? [] : [pole]);
+  if (whole) delete g.userData.pole;
   return g;
 }
 
@@ -912,6 +944,7 @@ export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {
     g.add(plate, stem);
     g.userData.plate = text;
   }
+  onePiece(g);
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);
     if (mat.map !== tex) { mat.map = tex; mat.needsUpdate = true; }
@@ -1126,6 +1159,7 @@ export function stopNameLayout(c, text, hand, first, second) {
 // box with the electrical warning sticker. Faces +Z; origin at platform level.
 // code: the platform's letter in the circle (GTFS platform_code: A, B, ...; the maintainer on #940), none without one.
 let stopTopTex = null, timetableTex = null, baseTex = null;
+const stopFaces = new Map(); // a common face's name -> [geometry, material]
 export function makeStopSign(name, request = false, lines = ['22'], code = null) {
   const g = new THREE.Group();
   const red = lambert(0xd5161e);
@@ -1142,8 +1176,15 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     g.add(m);
     return m;
   };
-  const face = (y, h, tex, w = W - 0.04) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex }));
+  // (`common`: a face every sign has alike, its geometry and material one for all: src/platforms.js draws a tile's at once)
+  const face = (y, h, tex, w = W - 0.04, common = null) => {
+    let part = common && stopFaces.get(common);
+    if (!part) {
+      part = [new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex })];
+      if (common) { for (const x of part) x.userData.shared = true; stopFaces.set(common, part); }
+    }
+    const m = new THREE.Mesh(...part);
+    if (common) m.userData.common = common;
     m.position.set(0, y, 0.065); // in front of the deepest (12 cm) panel boxes
     g.add(m);
   };
@@ -1166,7 +1207,7 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     for (const x of [52, 64, 96, 108]) { c.beginPath(); c.arc(x, 97, 3.2, 0, Math.PI * 2); c.fill(); }
   });
   panel(3.17, 0.58, red, 0.12);
-  face(3.17, 0.54, stopTopTex);
+  face(3.17, 0.54, stopTopTex, undefined, 'top');
   // name plate with the platform's letter and the lines: the name in capitals, on one row or two (stopNameLayout), the
   // letter beside its first row
   const nameTex = canvasTexture(256, 220, (c, w, h) => {
@@ -1209,7 +1250,7 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     }
   });
   panel(1.55, 0.7, red);
-  face(1.55, 0.66, timetableTex);
+  face(1.55, 0.66, timetableTex, undefined, 'timetable');
   // base box with the "danger: electrical equipment" sticker
   if (!baseTex) baseTex = keptTexture(128, 128, (c, w, h) => {
     c.fillStyle = '#d5161e'; c.fillRect(0, 0, w, h);
@@ -1220,11 +1261,12 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     c.beginPath(); c.moveTo(66, 44); c.lineTo(60, 55); c.lineTo(65, 55); c.lineTo(61, 62); c.lineTo(69, 51); c.lineTo(64, 51); c.closePath(); c.fill();
   });
   panel(0.42, 0.62, red, 0.12);
-  face(0.42, 0.58, baseTex);
+  face(0.42, 0.58, baseTex, undefined, 'base');
   // grey back of the panels
   const back = new THREE.Mesh(new THREE.PlaneGeometry(W, 3.2), lambert(0xb01218));
   back.position.set(0, 1.75, -0.05);
   back.rotation.y = Math.PI;
   g.add(back);
+  onePiece(g, 'stop sign').userData.common = 'frame';
   return g;
 }
