@@ -244,12 +244,12 @@ RUN = """async (speed) => {
     if (n.pts && n.x0 !== undefined) before.set(n, places(n));
     setBody(n, pts);
   };
-  C._leaders = (reader, n, look, W, key) => {
+  C._leaders = (reader, n, look, W, key, near) => {
     const H = C._held, H0 = { ...H };
     C._held = { ...H };
     C.tramDecisions = false;
     pairs = 0;
-    leaders(reader, n, look, W, key);
+    leaders(reader, n, look, W, key, near);
     ref.full += pairs;
     const expected = C._held;
     C.tramDecisions = true;
@@ -257,13 +257,13 @@ RUN = """async (speed) => {
     const now = [...C.near.values()].filter((m) => before.has(m)).map((m) => [m, places(m)]), old = C._held = H0;
     for (const [m] of now) Object.assign(m, before.get(m));
     W.n = 0;
-    leaders(reader, n, look, W, key);
+    leaders(reader, n, look, W, key, near);
     for (const [m, p] of now) Object.assign(m, p);
     if (Object.keys(old).some((k) => old[k] !== expected[k])) ref.stale++;
     C._held = H;
     W.n = 0;
     pairs = 0;
-    leaders(reader, n, look, W, key);
+    leaders(reader, n, look, W, key, near);
     ref.kept += pairs;
     C._fouled = checked;
     C.tramDecisions = left;

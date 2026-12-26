@@ -138,6 +138,7 @@ function ring(h) {
   for (let i = n - 2; i >= 1; i--) left.push(new THREE.Vector2(-r[i].x, r[i].y));
   return [...r.slice(SEAM), ...left, ...r.slice(0, SEAM + 1)];
 }
+export { ring as outline }; // (src/greasingCarModel.js, a T3's body cut down)
 
 // the texture's layout: the sides in the top 512 rows (u along the outline at REF_H, v by height), the
 // roof's top in the 128 below (u along the car, v across)
@@ -219,7 +220,7 @@ function atU(u) {
 const LIVERIES = new Map();
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function livery(paint = {}) {
-  const key = JSON.stringify([paint.body, paint.band, paint.roof]);
+  const key = JSON.stringify([paint.body, paint.band, paint.roof, paint.wrap?.name]);
   if (LIVERIES.has(key)) return LIVERIES.get(key);
   const red = paint.body || COL.red, own = !paint.body;
   const C = { ...COL, red, cream: paint.band || COL.cream, roof: paint.roof || COL.roof,
@@ -264,16 +265,19 @@ function livery(paint = {}) {
       if (az > 3.3 && az < 5.9) col(LIV.gutter - 0.012, LIV.gutter + 0.004, '#3a3c3e');
     }
   }
+  // (a car wrapped in a picture: `paint.wrap` paints it, under the windows and doors; those behind `paint.closed` it has not)
+  paint.wrap?.(g, { X, Y, L, uAt, sideU });
+  const open = ([, z]) => !(z < paint.closed);
   const along =(sign, z0, z1) => { const a = sideU(sign, z0), b = sideU(sign, z1); return [Math.min(a, b), Math.max(a, b)]; };
   // windows: a thin rubber edge, glass, the transom and the upper pair of hoppers
-  for (const [sign, list] of [[-1, WIN_R], [1, WIN_L]]) for (const [z0, z1] of list) {
+  for (const [sign, list] of [[-1, WIN_R], [1, WIN_L]]) for (const [z0, z1] of list.filter(open)) {
     const [a, b] = along(sign, z0, z1), m = (a + b) / 2;
     rrect(a, b, LIV.glass[0], LIV.glass[1], 8, glass(...LIV.glass), COL.rubber, 2);
     span(a, b, LIV.transom[0], LIV.transom[1], '#c9c3b2');
     span(m - du(0.009), m + du(0.009), LIV.transom[1], LIV.glass[1], '#c9c3b2');
   }
   // the doors (right side): four cream leaves, each with a tall pane over a lower one, a dark gap in the middle
-  for (const [z0, z1] of DOORS) {
+  for (const [z0, z1] of DOORS.filter(open)) {
     const [a, b] = along(-1, z0, z1), w = (b - a) / 4;
     span(a, b, BOT_H, 2.6, C.cream);
     for (let k = 0; k < 4; k++) {
@@ -348,7 +352,7 @@ function livery(paint = {}) {
   g.restore();
   // the louvres of the motor-generator's air intake, left side
   for (let k = 0; k < 3; k++) {
-    const [a, b] = along(1, -1.37 + k * 0.41, -1.37 + k * 0.41 + 0.38);
+    const z = (paint.louvre ?? -1.37) + k * 0.41, [a, b] = along(1, z, z + 0.38);
     for (let h = 0.87; h < 1.29; h += 0.035) span(a, b, h, h + 0.016, C.louvre);
   }
   // the roof's top: grey, the caps cream at the ends

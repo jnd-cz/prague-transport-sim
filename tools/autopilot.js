@@ -11,6 +11,7 @@ export async function autopilot(startStop, untilStop, { obstacles = 'off', weath
   $('selStop').dispatchEvent(new Event('change'));
   $('optObst').value = obstacles;
   $('optWeather').value = weather;
+  $('optRail').value = 'auto'; // (by the weather, src/rail.js)
   $('optAuto').checked = false;
   const g = await startShift(), tr = g.tram;
   g.audio.setMuted(true);

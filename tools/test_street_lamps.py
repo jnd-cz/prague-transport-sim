@@ -85,6 +85,8 @@ def main():
         fails.append(f"near {f['near']}, far {f['far']} of {len(inside_reach)} lamps within {f['reach']} m")
     if f["head"] != [[5.2, 208.5, -20]] or f["twin"] != [[6, 209, -40]]:
         fails.append(f"heads at {f['head']} and {f['twin']}: not on their masts' tops")
+    if f["sunk"] != [200.9, 208.5, 208.5]:
+        fails.append(f"heads on masts 0.9, 7.1 and 8.5 m out of the ground at 200 m: {f['sunk']}")
     if f["counts"] != {"crook/street": 201, "twin/street": 1, "none/same": 1, "park/street": 1} or f["unknown"] is not None:
         fails.append(f"counts {f['counts']}, an unknown type {f['unknown']}")
     if f["still"] != 0 or f["moved"] != 1 or f["gone"] != 0:
@@ -100,8 +102,13 @@ def main():
     n = night
     if abs(n["foot"][0] - 1) > 0.03 or abs(n["foot"][3] / n["foot"][0] + 6) > 0.05 or abs(n["away"] - 0.354) > 0.03 or n["past"] != 0:
         fails.append(f"the light on the street: {n['foot']} at a lamp's foot, {n['away']} its height away, {n['past']} past its edge")
-    if n["draws"] != [1, 1, 2, 4] or n["beam"] < 0.4 or n["behind"] != 0 or n["lamp"] < 0.95:
-        fails.append(f"the light's picture drawn {n['draws']} times, the beam {n['beam']}, behind it {n['behind']}, the lamp {n['lamp']}")
+    if n["draws"] != [1, 1, 2]:
+        fails.append(f"the light's picture drawn {n['draws']} times")
+    if n["off"] != [n["bare"]] * 2 or n["dark"] != n["bare"] or n["behind"] != n["bare"] or n["beamOff"] != n["bare"]:
+        fails.append(f"a dark ground without the lamps' code {n['bare']}, with it and the lamps off {n['off']}, with them on away from any {n['dark']}, "
+                     f"behind the headlights {n['behind']}, with those off {n['beamOff']}: all should be alike")
+    if n["lamp"] < n["bare"] + 60 or n["beam"] < n["bare"] + 40:
+        fails.append(f"a dark ground of {n['bare']}: under a lamp {n['lamp']}, in the headlights {n['beam']}")
     print(f"{len(parts)} parts at two levels, {len(want)} documented dimensions, {f['first']['calls']} draw calls for {f['near'] + f['far'] + 2} lamps")
     for x in fails:
         print("FAIL", x)
