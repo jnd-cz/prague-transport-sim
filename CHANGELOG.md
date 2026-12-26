@@ -17,7 +17,8 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 - **Vánoce:** do 6. ledna jezdí několik souprav se světelnými řetězy a mazací tramvaj 5572 po své skutečné trase
   (#1547, #1554).
 - **Den a noc:** světlo se řídí hodinami hry a dnešním datem: soumrak, po setmění pouliční lampy, okna a naše
-  světlomety. V menu volba Světlo (podle hodin, den, noc) a zvlášť stav kolejnic nezávisle na počasí (#1557).
+  světlomety. Novinka na zkoušku: když je po setmění hra pomalá, zvolte v menu Světlo → den. Stav kolejnic se nově
+  volí zvlášť, nezávisle na počasí (#1557).
 - **Vykolejení:** tramvaj jedoucí povolenou rychlostí už nevykolejí těsně za obloukem (#1475).
 - **Trolej:** stožáry ve svahu a za zdí ukazují jen to, co z nich vyčnívá (#1234).
 - **Aktualizace:** hra oznámí, když je na serveru nová verze nebo se právě nahrává (#1459).

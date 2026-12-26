@@ -17,8 +17,8 @@ in brackets are the [repository's issues](https://github.com/jnd-cz/prague-trans
 - **Christmas:** until 6 January a few trams wear strings of lights, and the greasing car 5572 drives its real
   route (#1547, #1554).
 - **Day and night:** the light follows the game's clock and today's date: dusk, and after dark street lamps,
-  windows and our headlights. The menu has Light (by the clock, day, night) and, apart from the weather, the state
-  of the rail (#1557).
+  windows and our headlights. New and on trial: if the game is slow after dark, choose Light → day in the menu. The
+  state of the rail is now chosen apart from the weather (#1557).
 - **Derailing:** a tram within the speed limit no longer derails just past a curve (#1475).
 - **Overhead line:** masts on a slope or behind a wall show only what stands out of the ground (#1234).
 - **Updates:** the game says when the server has a new version or is being updated (#1459).
