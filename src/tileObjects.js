@@ -292,6 +292,15 @@ export class TileObjects {
     this.litterMat = null; // (its texture is drawn the first autumn)
   }
 
+  // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
+  // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
+  samples() {
+    const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
+    crown.setColorAt(0, new THREE.Color());
+    return [crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
+      ...[this.tunnelIn, this.tunnelOut, ...Object.values(this.deckMats), this.platformMat, this.paint].map((m) => new THREE.Mesh(this.potGeo, m))];
+  }
+
   // a tile's fallen leaves, once its ground is drawn in detail and the weather is 'leaves': round each tree of its
   // crown mesh, as src/trees.js lays them (6 + 8 k patches within 1.3 crown radii, k the tree's size; 3 of 4 on a
   // carriageway left out; none on a track's bed or off the ground held), each by its tree's place
