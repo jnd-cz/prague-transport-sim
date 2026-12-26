@@ -85,6 +85,8 @@ def main():
         fails.append(f"near {f['near']}, far {f['far']} of {len(inside_reach)} lamps within {f['reach']} m")
     if f["head"] != [[5.2, 208.5, -20]] or f["twin"] != [[6, 209, -40]]:
         fails.append(f"heads at {f['head']} and {f['twin']}: not on their masts' tops")
+    if f["sunk"] != [200.9, 208.5, 208.5]:
+        fails.append(f"heads on masts 0.9, 7.1 and 8.5 m out of the ground at 200 m: {f['sunk']}")
     if f["counts"] != {"crook/street": 201, "twin/street": 1, "none/same": 1, "park/street": 1} or f["unknown"] is not None:
         fails.append(f"counts {f['counts']}, an unknown type {f['unknown']}")
     if f["still"] != 0 or f["moved"] != 1 or f["gone"] != 0:

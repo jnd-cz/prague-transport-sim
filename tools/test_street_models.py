@@ -62,7 +62,7 @@ def sizes(d, s):
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with sync_playwright() as p, street_models.bench(p) as call:
-        dims, m, aspects, tiles, split, inside, joints, ropes = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints", "ropes"))
+        dims, m, aspects, tiles, split, inside, joints, ropes, sunk = (call(f) for f in ("dims", "measure", "litAspects", "madeUp", "splitCheck", "insideOut", "joints", "ropes", "sunkMasts"))
     docs = {"supports": table("overhead-supports.md"), "signals": table("signal-heads.md")}
     fails = []
     for group, want in docs.items():
@@ -129,6 +129,10 @@ def main():
         fails.append(f"the ropes' heights over their wires: {ropes['heights']}")
     if ropes["random"]["sag"] < -1e-6 or ropes["random"]["over"] < 0.119:
         fails.append(f"20,000 ropes at random: bent downwards by up to {-ropes['random']['sag']} m, {ropes['random']['over']} m over a wire at least")
+    # (a mast on ground high over the track stands out of it as far as its rope asks, whole masts to 2 m over the rail: #1234)
+    for s, plain, top, foot in zip(sunk, (7.14, 5.24, 4.64, 4.14, 2.84, 0.9, 1.4), (8.5, 8.5, 6.72, 4.31, 2.84, 0.9, 1.4), (0, 0, -1.78, -4.19, -5.66, -7.6, -7.1)):
+        if max(abs(s["plain"] - plain), abs(s["models"][0] - top), abs(s["models"][1] - foot)) > 0.02 or s["sunk"] != (s["d"] > 2.1):
+            fails.append(f"a mast on ground {s['d']} m over the rail: {s}")
     if split["wrong"] or not split["near"] or not split["far"]:
         fails.append(f"near and far: {split}")
     print(f"{sum(len(m[g]) for g in ('supports', 'signals'))} parts at two levels, {len(m['lamps'])} lamps, "
