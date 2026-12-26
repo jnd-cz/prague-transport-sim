@@ -57,7 +57,8 @@
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
   "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
   "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
-  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)"
+  "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
+  "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)"
  },
  "t3PhotoModel": [
   {
@@ -24996,6 +24997,203 @@
      -500
     ],
     "source": "the maintainer's photo of 2026-11-14 at Újezd: hanging glass lanterns on green stepped masts along the street"
+   }
+  ]
+ },
+ "trackSigns": {
+  "note": "Signs for the tram driver that a photo shows and the build's rules do not place (#1521; docs/research/driver-signs.md). `kind` and what it says (`v` km/h, `arrow`, `types`, `length` m) name a face of assets/signs/atlas.json; `at` its place on the track (lat, lon), `heading` the way it is read (degrees, east 0, north 90), `mount` what holds it. The phone's position is 10 to 50 m off: the place is read from what stands on the photo (the stop's post, the portal, the arm). A sign with a speed limits the track too: `osm` is what OSM posted there (null: nothing). A section insulator has no heading; `label` names the support of data/city.features.json it hangs at, `each` says there is one sign for each direction. `check` says what is not settled.",
+  "facts": [
+   {
+    "id": "stvanice-30",
+    "kind": "point",
+    "v": 30,
+    "at": [
+     50.095233,
+     14.437011
+    ],
+    "heading": 80.6,
+    "osm": null,
+    "mount": "rope",
+    "check": "whether the plate is lasting",
+    "place": "Hlávkův most, before the stop Štvanice towards Vltavská",
+    "source": "the maintainer's photo of 2026-11-15, read by Claude 2026-12-24 (#1521): on the span wire over the track going north; a yellow 30 with the black triangle under it (D 1/2 § 49.16)"
+   },
+   {
+    "id": "u-bulhara-10",
+    "kind": "restriction",
+    "v": 10,
+    "length": 63,
+    "at": [
+     50.085825,
+     14.437241
+    ],
+    "heading": -148.6,
+    "osm": null,
+    "mount": "wall",
+    "check": "whether the plate is lasting, and where its end stands",
+    "place": "the tram underpass at U Bulhara, towards Hlavní nádraží",
+    "source": "the maintainer's photo of 2026-11-21, read by Claude 2026-12-24 (#1521): on the beam of the portal the trams going to Hlavní nádraží enter by; the end plate is not on the photo, so it is taken to hold to the other portal"
+   },
+   {
+    "id": "kralovka-v",
+    "kind": "switchV",
+    "v": 10,
+    "at": [
+     50.085027,
+     14.380957
+    ],
+    "heading": 50.2,
+    "osm": null,
+    "mount": "arm",
+    "place": "Královka loop, the exit to Bělohorská",
+    "source": "the maintainer's photo of 2026-12-06, read by Claude 2026-12-24 (#1521): on the arm where the loop's two tracks have joined, before the switch to the street (§ 49.20)"
+   },
+   {
+    "id": "namesti-miru-r",
+    "kind": "smallRadius",
+    "v": 15,
+    "arrow": "right",
+    "length": 69,
+    "at": [
+     50.074989,
+     14.435904
+    ],
+    "heading": 164.8,
+    "osm": null,
+    "mount": "rope",
+    "place": "Náměstí Míru, under the stop towards the centre",
+    "source": "the maintainer's photo of 2026-12-19, read by Claude 2026-12-24 (#1521): an \"r\" with an arrow to the right (§ 49.19); the curve to the right there is the one #1307's list has as \"under the stop towards the centre\" (operation small-radius-curves), 26 m on the survey's track"
+   },
+   {
+    "id": "krejcarek-25",
+    "kind": "point",
+    "v": 25,
+    "at": [
+     50.100592,
+     14.473076
+    ],
+    "heading": 84.2,
+    "osm": 25,
+    "mount": "arm",
+    "place": "Krejcárek towards Palmovka, the foot of the descent before Sokolovská",
+    "source": "the maintainer's photo of 2026-11-15, read by Claude 2026-12-24 (#1521): a 25 with the black triangle under it (§ 49.16), where OSM posts 25 km/h over 10 m, too short a stretch for the build's own plate"
+   },
+   {
+    "id": "trojska-priority-1",
+    "kind": "priorityCrossing",
+    "at": [
+     50.119117,
+     14.434922
+    ],
+    "heading": 31.6,
+    "mount": "arm",
+    "place": "Trojská, the S-curve below Nad Trojou, going up",
+    "source": "the maintainer's photo of 2026-11-08, read by Claude 2026-12-24 (#1521): the green plate on the arm (§ 49.2)"
+   },
+   {
+    "id": "trojska-priority-2",
+    "kind": "priorityCrossing",
+    "at": [
+     50.120797,
+     14.441743
+    ],
+    "heading": -170.0,
+    "mount": "arm",
+    "check": "which way it is read",
+    "place": "Trojská, 160 m east of Nad Trojou",
+    "source": "the maintainer's photo of 2026-11-08, read by Claude 2026-12-24 (#1521): the green plate on the arm (§ 49.2); the way is taken from the crossing 36 m on"
+   },
+   {
+    "id": "narodni-give-way",
+    "kind": "give",
+    "arrow": "right",
+    "types": "T KT",
+    "at": [
+     50.081428,
+     14.413234
+    ],
+    "heading": 157.8,
+    "mount": "rope",
+    "check": "which wire of the junction it hangs on",
+    "place": "Národní divadlo, towards most Legií",
+    "source": "the maintainer's photo of 2026-11-22, read by Claude 2026-12-24 (#1521): give way to the oncoming tram, on a strip under it \"T KT\" and an arrow to the right (§ 49.5)"
+   },
+   {
+    "id": "spalena-risk",
+    "kind": "risk",
+    "length": 500,
+    "at": [
+     50.080371,
+     14.419804
+    ],
+    "heading": -98.2,
+    "mount": "rope",
+    "check": "which way it is read",
+    "place": "Spálená at Lazarská",
+    "source": "the maintainer's photo of 2026-12-12, read by Claude 2026-12-24 (#1521): a stretch of raised accident risk, 500 m (§ 49.28)"
+   },
+   {
+    "id": "ceskomoravska-risk",
+    "kind": "risk",
+    "length": 500,
+    "at": [
+     50.10207,
+     14.501686
+    ],
+    "heading": 162.1,
+    "mount": "arm",
+    "place": "Českomoravská at Nádraží Libeň",
+    "source": "the maintainer's photo of 2026-12-03, read by Claude 2026-12-24 (#1521): a stretch of raised accident risk, 500 m (§ 49.28)"
+   },
+   {
+    "id": "zelivskeho-zone-end",
+    "kind": "zoneEnd",
+    "v": 40,
+    "at": [
+     50.085312,
+     14.470324
+    ],
+    "heading": -83.5,
+    "mount": "rope",
+    "place": "Jana Želivského, south of the stop Nákladové nádraží Žižkov",
+    "source": "the maintainer's photo of 2026-12-18, read by Claude 2026-12-24 (#1521): the end of the zone of 40 km/h from 22 to 6 h (§ 49.22); the zones are operation night-zones, and no limit goes by the hour"
+   },
+   {
+    "id": "zelivskeho-diode",
+    "kind": "diode",
+    "at": [
+     50.088524,
+     14.468858
+    ],
+    "place": "Jana Želivského, 210 m south of Ohrada",
+    "source": "the maintainer's photo of 2026-12-06, read by Claude 2026-12-24 (#1521): insulators in both wires with a feeder on the span wire, the diamond with a white bar",
+    "each": true
+   },
+   {
+    "id": "olsanska-section",
+    "kind": "section",
+    "at": [
+     50.084063,
+     14.468838
+    ],
+    "place": "Olšanská, west of the stop Nákladové nádraží Žižkov",
+    "source": "the maintainer's photo of 2026-12-12, read by Claude 2026-12-24 (#1521): a diamond with four dots over each track, on the centre mast's arms",
+    "each": true
+   },
+   {
+    "id": "nad-trojou-diode",
+    "kind": "diode",
+    "label": "ÚD 265",
+    "place": "Trojská at Nad Trojou",
+    "source": "the maintainer's photo of 2026-11-08, read by Claude 2026-12-24 (#1521): the diamond with a white bar"
+   },
+   {
+    "id": "narodni-trida-diode",
+    "kind": "diode",
+    "label": "ÚD 73",
+    "place": "Národní třída",
+    "source": "the maintainer's photo of 2026-12-12, read by Claude 2026-12-24 (#1521): the diamond with a white bar",
+    "check": "whether the mast is ÚD 73"
    }
   ]
  }

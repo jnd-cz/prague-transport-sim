@@ -61,7 +61,7 @@ KINDS = [
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py", "src/dayRoutes.js", "tools/test_day_routes.py", "src/routeMatch.js", "src/routeMatchWorker.js", "tools/test_route_match.py",
                    "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py",
                    "tools/city_shifts.py", "tools/test_city_shifts.py", "tools/bench/city_shift.js", "tools/bench/city_day.js",  # (whole shifts, #1017)
-                   "src/cityTrackSigns.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314)
+                   "src/cityTrackSigns.js", "src/signPlates.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314, #1521)
      # (the page module against the tool, #985)
      "tools/test_gtfs_runs_js.py (the page's runs and cut = the tools' on the pinned feed, the five lines' cards, the "
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_runs_answer_key.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
@@ -112,7 +112,7 @@ KINDS = [
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",
-                    "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js",  # (the limits a route reads, #1056)
+                    "src/edgeLimits.js", "tools/edge_limits.py", "tools/test_edge_limits.py", "tools/edge_limits_ref.js", "tools/sign_facts.py",  # (the limits a route reads, #1056)
                     "src/cityLists.js", "src/junction.js", "src/lineJunctions.js",
                     "src/hypot.js", "tools/test_hypot.py",  # (the steps' lengths with no garbage, #1481)
                     "src/footways.js", "tools/test_footways.py",  # (the walkers' footways from the tiles, #1192)

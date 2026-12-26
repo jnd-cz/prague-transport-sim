@@ -664,6 +664,12 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const trackSigns = new CityTrackSigns(graph, { z: (e, m) => ride._z(e, m), limits: lists?.limits, switches: placement?.switches, radio,
     supports: placement?.supports, speeds: load.get('data/city.speeds.json').then((r) => (r.ok ? r.json() : null)) });
   world.add(trackSigns.group);
+  // (#1521: the signs as plates of one atlas, with their switch; without it nothing of theirs is read)
+  if (GFX.signs) {
+    import('./signPlates.js').then((m) => m.signPlates(trackSigns, load))
+      .then((p) => { trackSigns.plates = p; trackSigns.group.add(p.group); })
+      .catch((e) => console.warn('the signs\' plates not drawn, the boards as without the switch', e));
+  }
   const HEADS_NEAR = 500, HEADS_AWAY = 600;
   const lookHeads = (x, y) => {
     for (const h of junctions.heads) {

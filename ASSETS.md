@@ -29,7 +29,8 @@ heads (`src/supportModels.js`, `src/signalModels.js`: their figures from the sou
 street lamps (`src/lampModels.js`: drawn from the measures in [street-lamps.md](docs/research/street-lamps.md), read off the
 maintainer's photos, of which nothing is copied, #1089), the Christmas lights on their masts (`src/xmasModels.js`: figures of
 the photos' kind and size, drawn anew), textures drawn on canvas
-(the tram's livery, plates, facades, signs), and all sound
+(the tram's livery, plates, facades, signs), the driver's signs' atlas `assets/signs/` (drawn by `tools/sign_atlas.py` from
+shapes in the code: no font, picture or photo is read, #1521), and all sound
 (built-in Web Audio synthesis, `src/audio.js`; the optional sample pack above uses the same licence). Models made for the project by agents are AGPL-3.0 as well
 ([decision](docs/decisions/2026-10-29-tests-and-licences.md)), each with an entry here.
 

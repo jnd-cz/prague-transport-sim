@@ -24,6 +24,8 @@
 // track. The distant signals hang alike. The entry signal stands low by the rail, the marker on the wire. Not as the line
 // game: no kerb is looked for (the city's ride has no kerb line), nor a structure the span hangs under (the line game's
 // `under`), and a board on a platform is not moved off it (the build's places do not step off platforms yet: #1057).
+// With `?gfx=signs` (#1521) the boards, the contact and radio signs and the number plates are src/signPlates.js's instead
+// (`plates`), in two draw calls: a record it takes over is `plated`, and `face` is what its plate shows.
 import * as THREE from 'three';
 import { settle, still } from './settle.js';
 import { T3, tramClearance } from './tram.js';
@@ -81,17 +83,18 @@ export class CityTrackSigns {
     this.group = still(new THREE.Group());
     this.recs = []; // { id, kind, edge, m, dir, x, y, make }
     this.drawn = new Map(); // id -> its model
-    const add = (id, kind, at, dir, make, after = false) => {
+    this.plates = null; // (src/signPlates.js, with its switch)
+    const add = (id, kind, at, dir, make, after = false, face = null) => {
       if (!at) return;
       const [x, y] = graph.pointAlong(at[0], 0, at[1]);
-      this.recs.push({ id, kind, edge: at[0], m: at[1], dir, x, y, make, after });
+      this.recs.push({ id, kind, edge: at[0], m: at[1], dir, x, y, make, after, face });
     };
     // (the boards: their faces as src/edgeLimits.js signsAlong gives them)
     (limits?.signs || []).forEach((r, i) => {
       const face = { kind: r.kind };
       for (const k of ['v', 'digit', 'arrow', 'curve', 'permille']) if (r[k] !== undefined) face[k] = r[k];
       if (face.v !== undefined && face.kind === 'higher') face.v = Math.min(face.v, top);
-      add(`sign:${i}`, 'board', r.at, r.dir, () => makeSpeedBoard({ s: 0, ...face }), RELEASE.has(r.kind));
+      add(`sign:${i}`, 'board', r.at, r.dir, () => makeSpeedBoard({ s: 0, ...face }), RELEASE.has(r.kind), { ...face, fact: r.fact });
     });
     for (const rec of switches || []) {
       // (an element's way: the record's on its own edge; on an edge before it, the way towards the fork, the record
@@ -104,7 +107,7 @@ export class CityTrackSigns {
       }
       const sp = rec.speed;
       if (!sp) continue;
-      add(`${rec.id}:plate`, 'plate', sp.plate, way(sp.plate), () => makeSwitchNumberPlate(sp.number));
+      add(`${rec.id}:plate`, 'plate', sp.plate, way(sp.plate), () => makeSwitchNumberPlate(sp.number), false, sp.number);
       add(`${rec.id}:call`, 'call', sp.call, way(sp.call), () => { const o = makeCallSignal(); o.userData.trunk = rec.trunk; return o; });
       add(`${rec.id}:entry`, 'entry', sp.entry, way(sp.entry), () => makeEntrySignal('go'));
     }
@@ -135,10 +138,12 @@ export class CityTrackSigns {
 
   // the signs within NEAR m of (x, y) made, those past AWAY m taken away
   look(x, y) {
+    this.plates?.look(x, y);
     for (const r of this.recs) {
+      if (r.plated && !this.drawn.has(r.id)) continue;
       const d = Math.hypot(r.x - x, r.y - y), have = this.drawn.get(r.id);
-      if (have && d > AWAY) { this.group.remove(have); drop(have); this.drawn.delete(r.id); }
-      if (have || d > NEAR) continue;
+      if (have && (r.plated || d > AWAY)) { this.group.remove(have); drop(have); this.drawn.delete(r.id); }
+      if (have || r.plated || d > NEAR) continue;
       const o = this._make(r);
       if (o) { onePiece(o); this.group.add(settle(o)); this.drawn.set(r.id, o); }
     }
@@ -210,6 +215,7 @@ export class CityTrackSigns {
   // trunk, { call, callUntil }, src/rideGame.js; none before #380)
   update(game, ride, lists = null, debug = false) {
     this._diag(ride, lists, debug);
+    this.plates?.update(ride, debug);
     const sigs = game?.signals || [];
     if (sigs !== this.routeSigs) {
       this.routeSigs = sigs;

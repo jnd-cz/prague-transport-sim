@@ -43,6 +43,11 @@ the lowest of `base` and `fine` at a metre is the limit, `fine` alone the restri
   timetable route (data/city.routes.json) and kept as places {kind, at [edge, m], dir, from}: `from` the ends the routes
   that have the board came onto its edge by (-1: a route starting there), which a route must come by to read it; a
   warning's `for`, the restriction's place, which the route must pass.
+- **The plates photos show** (data/truth.json `trackSigns`, tools/sign_facts.py, #1521), that OSM's posted speeds do not
+  have: each holds its `length` from its place (a point restriction with none, POINT_LONG) and `restriction-past` m
+  more, a switch's "V" plate over the diverging leg of the next switch it faces (V_AHEAD), as a facing
+  switch's stretch does. Each stands among `signs` with its `fact`, in place of the rule's own of its kind within
+  SAME_BOARD m.
 Not here: a stop's pass point (src/speedRules.js stopPassPoints, from the stops the route reads). After the lines'
 heights (tools/rebuild.py CITY_AFTER: the gradients read data/city.heights.json).
 """
@@ -55,6 +60,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
+import sign_facts  # noqa: E402
 import sources  # noqa: E402
 import track_graph  # noqa: E402
 
@@ -76,6 +82,9 @@ TIP = 4.0              # m before the fork (src/speedRules.js TIP)
 FROG = 11.5            # m past the fork where none is measured (src/speedRules.js FROG)
 DIAMOND = 3.0          # m either side of a crossing node (src/speedRules.js DIAMOND)
 NEAR_TRACKWORK = 15.0  # m (src/speedRules.js NEAR_TRACKWORK)
+V_AHEAD = 40.0         # m from a "V" plate to the switch it stands for (D 1/2 § 49.20)
+POINT_LONG = 10.0      # m a point restriction holds past its plate where its fact gives no length: OSM's own at Krejcárek
+SAME_BOARD = 40.0      # m along the track within which a photographed plate and the rule's of its kind are one
 ALT_LOOK = 14.0        # m along a leg for its line (src/graphRoute.js ALT_LOOK)
 GAUGE, FROG_RANGE = 1.435, (5.0, 25.0)   # (src/graphRoute.js frogAt)
 
@@ -448,6 +457,53 @@ def speed_switches(G, placement, faced, facts):
     return out
 
 
+def photographed(G, placed, facts, faced):
+    """The photographed plates' (sign_facts.placed) limits and boards: ([(edge, dir, from, to, v)] for `base`, the same
+    for `fine`, their `signs`). dir 0 forward, 1 back."""
+    past, posted, fine, boards = facts["past"], [], [], []
+    for f, e, m, d in placed:
+        v = f["v"]
+        if f["kind"] == "switchV":
+            trunk = facing_ahead(G, e, m, d)
+            if trunk is None:
+                raise SystemExit(f"data/truth.json trackSigns {f['id']}: no switch faced within {V_AHEAD:g} m of the plate")
+            straight = G.straightest(trunk)
+            for leg in G.switches[trunk]:
+                if leg != straight and (trunk, leg) in faced:
+                    fe, fd, a, b = faced[(trunk, leg)]
+                    fine.append((fe, fd, a, b, v))
+        else:
+            to = m + d * (f.get("length", POINT_LONG) + past)
+            posted.append((e, 0 if d > 0 else 1, r1(min(m, to)), r1(max(m, to)), v))
+        board = {"kind": f["kind"], "v": v, "at": [e, r1(m)], "dir": d,
+                 "from": sorted({-1, *(G.passes.get(end_key(e, 0 if d > 0 else 1)) or ())}), "fact": f["id"]}
+        if f.get("arrow"):
+            board["curve" if f["kind"] == "smallRadius" else "arrow"] = f["arrow"]
+        boards.append(board)
+    return posted, fine, boards
+
+
+def facing_ahead(G, e, m, d):
+    """The trunk of the first switch faced from (e, m) going the way d within V_AHEAD m, or None."""
+    k, left = end_key(e, 1 if d > 0 else 0), V_AHEAD - (G.length[e] - m if d > 0 else m)
+    while left >= 0:
+        if k in G.switches:
+            return k
+        outs = G.passes.get(k) or ()
+        if len(outs) != 1:
+            return None
+        left -= G.length[outs[0] >> 1]
+        k = outs[0] ^ 1
+    return None
+
+
+def with_photographed(boards, seen):
+    """`boards` with the photographed ones, the rule's of the same kind, edge and way within SAME_BOARD m of one out."""
+    out = [b for b in boards if not any(b["kind"] == s["kind"] and b["dir"] == s["dir"] and b["at"][0] == s["at"][0]
+                                        and abs(b["at"][1] - s["at"][1]) <= SAME_BOARD for s in seen)]
+    return sorted(out + seen, key=lambda b: (b["at"], b["dir"], b["kind"]))
+
+
 def place_stretches(G, routes, placement, runs, facts):
     """The local rules by place on the edges between their two stops, where OSM posts no speed: [(edge, dir, from,
     to, v)] (dir 0 forward, 1 back), by the timetable's routes that run from one stop straight to the other."""
@@ -497,7 +553,8 @@ def build(root=ROOT):
     for n, d in parts.items():
         if d.get("graph") != G.build:
             raise SystemExit(f"data/city.{n}.json is of graph {d.get('graph')}, the graph is {G.build}: python -P -E tools/rebuild.py")
-    facts = speed_facts(load("truth.json"))
+    truth = load("truth.json")
+    facts = speed_facts(truth)
     curv, K = parts["curvature"]["curvature"], parts["curvature"]["K"]
     cn = parts["cant"]
     cant = [{"step": cn["step"], "unit": cn["unit"], "c": c} for c in cn["cant"]]
@@ -512,13 +569,23 @@ def build(root=ROOT):
     places = place_stretches(G, parts["routes"]["routes"], parts["placement"], raw, facts)
     for e, d, a, b, v in places:
         fine[e][d].append([a, b, v])
+    known = [f for f in sign_facts.facts(truth) if f["kind"] in sign_facts.SPEED]
+    seen, posted, slow = [], [], []
+    if known:
+        from geo import Frame
+        posted, slow, seen = photographed(G, sign_facts.placed(G, known, Frame().xy), facts, faced)
+        for lst, new in ((base, posted), (gentle, posted), (fine, slow)):
+            for e, d, a, b, v in new:
+                lst[e][d].append([a, b, v])
+                lst[e][d].sort()
     lp = loops(G)
     count["loop"] = len(lp)
-    lists = {x["id"]: x for x in load("truth.json").get("operation", {}).get("lists", [])}
+    lists = {x["id"]: x for x in truth.get("operation", {}).get("lists", [])}
     gradients = [x for x in (lists.get("dangerous-gradients") or {}).get("entries", [])
                  if x.get("kind") == "dangerous-gradient" and x.get("from") and x.get("to")]
     boards = signs(G, parts["routes"]["routes"], runs, curv, K, parts["heights"]["z"], parts["placement"]["stops"], gradients)
-    count["signs"] = len(boards)
+    boards = with_photographed(boards, seen)
+    count["signs"], count["photographed"] = len(boards), len(seen)
     for f in fine:
         for x in f:
             x.sort()
@@ -527,7 +594,9 @@ def build(root=ROOT):
     return {"format": FORMAT, "graph": G.build,
             "facts": {k: v for k, v in facts.items() if k != "places"}, "ids": FACTS, "places": facts["places"],
             "ahead": CURVE_AHEAD, "gentleAccel": GENTLE_A, "smallRadius": SMALL_RADIUS,
-            "base": base, "gentle": gentle, "fine": fine, "speedSwitches": fast, "loops": [[list(x) for x in p] for p in lp], "signs": boards, "counts": count,
+            "base": base, "gentle": gentle, "fine": fine, "speedSwitches": fast, "loops": [[list(x) for x in p] for p in lp], "signs": boards,
+            "photographed": {"base": posted, "fine": slow},   # (the stretches of theirs above, for the check without them)
+            "counts": count,
             "provenance": prov, "attribution": sources.attribution(prov)}
 
 
@@ -877,7 +946,7 @@ def main():
     nf = sum(len(x) for e in out["fine"] for x in e)
     print(f"the edges' speed limits ({out['graph']}): {nb} stretches of a curve's or a posted speed both ways, {nf} of "
           f"trackwork ({c['facing']} facing legs, {c['trailing']} trailing, {c['crossing']} crossing ends, {c['place']} by "
-          f"place; {c['loop']} loops' paths); {c['signs']} speed boards; wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
+          f"place; {c['loop']} loops' paths); {c['signs']} speed boards, {c['photographed']} of them from photos; wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
 
 
 if __name__ == "__main__":
