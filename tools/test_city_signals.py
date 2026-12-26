@@ -185,8 +185,11 @@ PALACKEHO = """async () => {
   if (!first || !next || !J.byHead.has(right)) return out;
   const [rec, g] = J.byHead.get(right), ctl = rec.ctl, turn = { ctl, g };
   const sw = A.ride.graph.switches.get(1523), main = A.game.signals.find((s) => s.key === straight).jn;
-  const lit = (o) => o.children.filter((m) => m.geometry?.type === 'CircleGeometry' && m.material.color.getHex() === 0xfffdf0)
-    .map((m) => m.position.x < 0 ? 'L' : m.position.x > 0 ? 'R' : m.position.y < 3.8 ? 'B' : 'M').join('');
+  // (the lit lenses, as their corners' colours have them)
+  const lit = (o) => {
+    const m = o.children.find((x) => x.material?.isMeshBasicMaterial && x.material.vertexColors), C = m.geometry.attributes.color, P = m.geometry.attributes.position, n = C.count / 4;
+    return [0, 1, 2, 3].filter((k) => C.getX(k * n) > 0.5).map((k) => { const x = P.getX(k * n), y = P.getY(k * n); return x < -0.1 ? 'L' : x > 0.1 ? 'R' : y < 3.8 ? 'B' : 'M'; }).join('');
+  };
   // A run can return to the same face on a different leg. Read its nearest pass,
   // then forget that direction when the route changes (RideGame.sigs keeps old passes).
   const h = J.heads.find((x) => x.key === '6657441838@720+');
@@ -226,8 +229,7 @@ HEADS = """async () => {
   const q = A.ride.at(A.ride.s), want = A.junctions.heads.filter((h) => Math.hypot(h.x - q[0], h.y - q[1]) < 450);
   for (const [key, m] of A.heads) {
     if (A.game.signals.some((s) => s.key === key)) ours++; else other++;
-    let n = 0;
-    m.traverse((x) => { if (x.geometry?.type === 'CircleGeometry' && x.material.color.getHex() === 0xfffdf0) n++; });
+    const n = m.userData.lit.length;
     // (the end of go blinks: dark for half a second)
     if (n || A.junctions.face(m.userData.head, A.game).blink) lit++;
   }

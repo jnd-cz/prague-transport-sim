@@ -89,8 +89,9 @@ LAYERS = [
     ("cars: step", [("step", "cityTraffic.js")]),
     ("walkers, passengers: drawn", [(None, "people.js"), (None, "mintPeople.js"), (None, "runCrowd.js"), (None, "passengerView.js")]),
     ("cars: drawn", [("draw", "cityTraffic.js"), (None, "trafficView.js"), (None, "cars.js")]),
-    ("junctions: step", [("stepJunctions", None)]),
-    ("our tram: step", [("stepOnce", None)]),
+    # (the step is src/cityStep.js, its events done by the page's `hear`; stepJunctions and stepOnce: a root before #37's stage 2)
+    ("junctions: step", [("_junctions", "cityStep.js"), ("look", "cityDrive.js"), ("stepJunctions", None)]),
+    ("our tram: step", [(None, "cityStep.js"), ("hear", "cityDrive.js"), ("stepOnce", None)]),
     ("desk, chips, minimap", [(None, "hud.js"), (None, "panel.js"), (None, "touch.js"), ("showRoute", None), ("text", "cityDrive.js"), (None, "chips.js")]),
     ("our tram: pose", [("pose", "cityDrive.js"), (None, "cabframe.js"), (None, "cameras.js")]),
     ("sound", [(None, "audio.js")]),
@@ -308,7 +309,7 @@ def measure(args):
                 at = ref["at"] - 900
                 hm = f"{int(at // 3600):02d}:{int(at % 3600 // 60):02d}"
                 page.evaluate("document.getElementById('optModel').value = 't3h'; window.runSeed = 1")
-                page.evaluate(f"() => window.cityPage.begin('?trip={ref['id']}&stop={ref['si']}&time={hm}{tail}').then(() => null)")
+                page.evaluate(f"() => window.cityPage.begin('?trip={ref['id']}&stop={ref['si']}&time={hm}&obstacles=off{tail}').then(() => null)")
                 page.wait_for_function(f"() => window.cityPage.ride?.url?.includes('{ref['id']}') && document.getElementById('menu').classList.contains('hidden')",
                                        timeout=300000)
                 page.wait_for_timeout(4000)  # (the ride's start: its tiles and trams)
