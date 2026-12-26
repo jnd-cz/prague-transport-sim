@@ -32,7 +32,7 @@ ends, and how hard the end of a stop is.
     ([UA 12 pp. 157–158](ckd-other-types.md)).
 
   So half of the full force is the documented lower figure and nearly the whole of it the upper bound. A third (9.2 of 27.6 kN, as
-  `src/tr37.js` has it) is under both. Ivanov's rule that a car on a slope must neither start nor roll back with the pedal released
+  `src/tr37.js` had it) is under both. It has 13 kN since #1488, [measured on 7269](../t3-ride-2026-12-24.md), just under the half. Ivanov's rule that a car on a slope must neither start nor roll back with the pedal released
   (Iv p. 98) fits either.
 - **Mechanics.** Rod force 540 N at most and 450 N at the mark "braked" (05 pp. 3, 8), spring 1,320 N (05 p. 3), stroke at least 18 mm
   (05 p. 10), drum 280 mm, lining 11 mm new and 5 worn (05 pp. 1, 5). No document gives the friction, the torque or a time.
@@ -53,7 +53,7 @@ come in by themselves, at the **first stage**: BK9 is open, so BR1 drops when th
 On **step 5 and beyond** they come in fully when the current falls under 120 A. On steps 1 and 2 they stay off. The T5C5
 does the same by its notes: nothing on step 1, half force on 2 to 4, full on 5. The K2's manual tells the T3's own sequence in words: first stage
 from step 3, LO's coil cut at step 4 (UA 12 p. 157). `src/tr37.js` has both contacts at the right angles
-(`br1Angle` 9.5, `loAngle` 20.5). What is in doubt is only the first stage's force (`shoeForce`).
+(`br1Angle` 9.5, `loAngle` 20.5). The first stage's force (`shoeForce`) is measured on one car; whether that was the first stage is not certain.
 
 ## Traction and the relay
 
