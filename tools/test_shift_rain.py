@@ -7,6 +7,9 @@ reaches AT m along the route within START s, and the page throws nothing. In the
 stopped at the start: the shift's programs were awaited with renderer.compileAsync, whose poll in a timer threw on a
 material disposed meanwhile ("Cannot read properties of undefined (reading 'isReady')"), past the caller's try, and
 never settled (src/main.js compileAhead now).
+compileAhead reads three.js's own record of a material's program (`currentProgram`, `isReady`), which is no public
+interface (#1006): on the line's page and on the shift's scene every compiled material must have both, and a program
+held back HELD ms must hold compileAhead back as long. Without them it would take every material as done and wait for none.
 """
 import argparse
 import faulthandler
@@ -23,6 +26,7 @@ import serve  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = 300  # s: the drive to AT done by then
 AT = 1500     # m along the route the drive goes
+HELD = 400    # ms a program is said not to be ready
 
 RUN = """async ([seed, most, at]) => {
   // (the seeded checks' own drive, tools/bench/u3.js, as the rain check runs it, to `at` m along the route)
@@ -62,6 +66,25 @@ HAZARD = """async () => {
 }"""
 
 
+# the materials compiled in a scene of three, how many have no program compileAhead can ask, and how long compileAhead
+# waits for one that says for `held` ms that it is not ready
+WAITS = """async (held) => {
+  const THREE = await import('three'), { compileAhead } = await import('/src/compileAhead.js'), R = window.renderer;
+  const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+  s.add(new THREE.HemisphereLight());
+  for (const M of [THREE.MeshStandardMaterial, THREE.MeshLambertMaterial, THREE.MeshBasicMaterial]) s.add(new THREE.Mesh(new THREE.BoxGeometry(), new M()));
+  const mats = [...R.compile(s, cam)], progs = mats.map((m) => R.properties.get(m).currentProgram);
+  const none = progs.filter((p) => typeof p?.isReady !== 'function').length;
+  if (none) return { mats: mats.length, none, ms: null };
+  const p = progs[0], own = p.isReady, t0 = performance.now();
+  p.isReady = function () { return performance.now() - t0 >= held && own.call(this); };
+  try { await compileAhead(R, s, cam); } finally { p.isReady = own; }
+  return { mats: mats.length, none, ms: Math.round(performance.now() - t0) };
+}"""
+SHIFT = """() => { const R = window.renderer, mats = [...R.compile(window.scene, window.camera)];
+  return { mats: mats.length, none: mats.filter((m) => typeof R.properties.get(m).currentProgram?.isReady !== 'function').length }; }"""
+
+
 class Quiet(serve.NoCache):
     def log_message(self, *args):
         pass
@@ -97,6 +120,10 @@ def main():
                   f" page errors {errors[:2]}", flush=True)
             if hz["ours"] != "settled":
                 fails.append(f"compileAhead with a disposed material: {hz['ours']}")
+            w = page.evaluate(WAITS, HELD)
+            print(f"compiled: {w['mats']} materials, {w['none']} with no program to ask; one held back {HELD} ms: compileAhead took {w['ms']} ms", flush=True)
+            if w["none"] or not w["mats"] or w["ms"] < HELD:
+                fails.append(f"compileAhead does not wait for the programs: {w}")
             page.close()
             for seed in (int(x) for x in args.seeds.split(",")):
                 page = browser.new_page(viewport={"width": 1280, "height": 720})
@@ -113,6 +140,11 @@ def main():
                     fails.append(f"seed {seed}: the shift's weather {r['weather']}")
                 if errors:
                     fails.append(f"seed {seed}: page errors {errors[:3]}")
+                if r["ok"]:
+                    c = page.evaluate(SHIFT)
+                    print(f"  the shift's scene: {c['mats']} materials, {c['none']} with no program to ask", flush=True)
+                    if c["none"] or not c["mats"]:
+                        fails.append(f"seed {seed}: the shift's scene has materials with no program: {c}")
                 page.close()
             browser.close()
     finally:
