@@ -157,7 +157,7 @@ then hides the car and subtracts the empty studio's draw calls to measure the ca
 For the full render sweep, use the shared queue:
 `python -I tools/heavy.py "T3 photo render sweep" -- python -P -E tools/test_t3photo.py --export --screenshots`.
 
-Uses the project's existing Python/Playwright and pinned Three.js 0.160.0, with its own server on a
+Uses the project's existing Python/Playwright and pinned three.js (`index.html`'s import map), with its own server on a
 free port and a whole-test timeout. It verifies physical dimensions, independent door movement,
 wheel/bogie/coupler poses, folded and raised collector linkage closure, finite geometry, and a GLB
 export/import round-trip retaining the hierarchy, materials and embedded lettering and rubber textures.

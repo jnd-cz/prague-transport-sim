@@ -134,7 +134,11 @@ class Heights(unittest.TestCase):
 
     def test_a_pole_on_a_slope_ties_its_ropes_over_its_foot(self):
         _, tops = self.heights(VEE, foot={"catenary_pole:ti:1": 207.0, "catenary_pole:ti:2": float("nan")})
-        self.assertEqual((tops["catenary_pole:ti:1"], tops["catenary_pole:ti:2"]), (208.5, 206.74))
+        self.assertEqual((tops["catenary_pole:ti:1"], tops["catenary_pole:ti:2"]), (208.0, 206.74))
+        _, tops = self.heights(VEE, foot={"catenary_pole:ti:1": 206.4, "catenary_pole:ti:2": 206.5})   # (clear of the wall's top, and not)
+        self.assertEqual((tops["catenary_pole:ti:1"], tops["catenary_pole:ti:2"]), (206.74, 207.5))
+        import tile_features
+        self.assertEqual((W.CLEAR, W.RISE, W.SPAN_OVER), (tile_features.CLEAR, tile_features.RISE, tile_features.SPAN_OVER))
 
     def test_a_knot_close_to_a_pole_hangs_no_steeper(self):
         lines, _ = self.heights(web([["dtmp:9", 0], [0, [50.5, 0.0, "wire"]], [0, [52.0, 0.0, "wire"]]], [(50.5, 2.5)], {"dtmp:9": [50.5, 3.5, "post"]}))

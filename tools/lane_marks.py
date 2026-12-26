@@ -64,6 +64,7 @@ import math
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, OrderedDict, defaultdict
 
@@ -83,6 +84,10 @@ FLIGHTS = {
                 "service's sheets are), asked at 0.05 m"),
     "summer": ("https://gs-pub.praha.eu/imgs/rest/services/ort/letecke_snimkovani/ImageServer",
                "IPR Praha, orthophoto, 0.1 m a pixel (the service's description: flown 8 June 2024)"),
+    "leafoff2024": ("https://gp-dc.iprpraha.cz/arcgis/rest/services/ort/ort_hist_2024_mimoveget/ImageServer",
+                    "IPR Praha, leaf-off orthophoto of 7 and 8 April 2024 at 5 cm a pixel (IPR's archive layer)"),
+    "true2025": ("https://gp-dc.iprpraha.cz/arcgis/rest/services/ort/ort_hist_2025_true/ImageServer",
+                 "IPR Praha, true orthophoto of 30 June 2025 at 10 cm a pixel: what stands does not lean (IPR's archive layer)"),
 }
 # (what IPR states of when the photos were taken, read 2026-12-11; no date per sheet)
 FLIGHT_WORDS = {"leafoff": "ort/ortofotomapa_archiv, Ortofotomapa 2026 mimovegetační: Barevná mimovegetační ortofotomapa Prahy. "
@@ -113,11 +118,16 @@ SHADE_RISE = 4.0   # of 255: the least ridge in shade, over the shade's black
 SHADE_RATIO = 0.3  # in shade a ridge is this share of the asphalt's brightness over the black (lifted, the noise
 SHADE_NOISE = 3.5  # is lifted with it: and this many of the shade's own deviations)
 KEEP = 24        # tiles held in memory
+REFUSALS = (401, 403, 407, 429)   # the provider says no: not asked again (AGENTS.md)
 
 
 def cache_dir():
     base = os.environ.get("TRAMDATA_CACHE")
     return os.path.join(base, "ortho-tiles") if base else os.path.join(ROOT, "reports", "ortho-tiles")
+
+
+class Refused(Exception):
+    """The provider refused a tile. Nothing more is asked of it in this run."""
 
 
 class Photo:
@@ -157,6 +167,10 @@ class Photo:
                         f.write(data)
                     self.asked += 1
                     return True
+            except urllib.error.HTTPError as err:
+                if err.code in REFUSALS:
+                    raise Refused(f"tile {i},{j}: {err}") from err
+                self.log(f"lane_marks: tile {i},{j}: {err}")
             except OSError as err:
                 self.log(f"lane_marks: tile {i},{j}: {err}")
         return False

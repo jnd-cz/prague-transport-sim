@@ -32,6 +32,8 @@ const ARM_MAX = 9;        // m: an anchor farther from its track reaches it by n
 const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of each other are one arm (tools/catenary.py one_arm)
 const SPAN_OVER = 6.74;   // m over the rail a span is tied to its supports (tools/tile_features.py)
 const POLE_H = 7.4;       // m: the pole's mesh
+const SUNK = 4.7;         // m: a pole whose rope is tied lower than this over its foot stands on ground 2 m or more over its track
+const POLE_LEAST = 0.9;   // m out of the ground, a mast sunk in ground as high as its rope: on a wall's top, by its shadow (#1234)
 // a support's style (tools/catenary.py styles, #1234): a pole that carries a span wire is the heavier one, a bracket's
 // pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
 // up the pole to STAY_AT of the arm's length (src/catenary.js draws a line's own as a wire)
@@ -132,8 +134,9 @@ export function ropeHeights(L, za, zb, hangs) {
 // records. The result's `ropes`: each rope and arm drawn, { P (its points, the world's), bent (whether it runs to a wire
 // it does not cross) }, for what hangs from them (src/tileObjects.js ropeOver) and F8. `models` (src/supportModels.js,
 // ?gfx=supports, #1234): the masts, arms, rosettes and rope ends as Prague has them, else the plain cones and tubes;
-// `near` (src/nearbatch.js) has them drawn near the camera only; `webs`: the junctions' ropes, the catenary_rope records
-export function buildOverhead(tracks, supports, models = null, near = null, webs = []) {
+// `near` (src/nearbatch.js) has them drawn near the camera only; `paints` a mast's colour by its place where it carries a
+// lamp of another (src/lampModels.js); `webs`: the junctions' ropes, the catenary_rope records
+export function buildOverhead(tracks, supports, models = null, near = null, paints = null, webs = []) {
   const M = materials(), wire = [], poles = new Map(), roses = [], kit = models && new models.SupportKit();
   const V = (x, z, y) => new THREE.Vector3(x, z, -y);
   const byEdge = new Map();   // (the wire as drawn, so that what holds it ends on it)
@@ -220,7 +223,7 @@ export function buildOverhead(tracks, supports, models = null, near = null, webs
       if (gate(a)) continue;
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
-      poles.set(k, { x: a.x, y: a.y, zg, top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4), light: LIGHT.has(a.style) });
+      poles.set(k, { x: a.x, y: a.y, zg, tie: Math.max(poles.get(k)?.tie ?? -Infinity, a.hz - zg), top: Math.max(poles.get(k)?.top ?? -Infinity, a.hz + 0.4), light: LIGHT.has(a.style) });
     }
     let a = sp.L, b = sp.R;
     if (gate(a ?? b)) { a ??= b; b ??= a; }
@@ -270,8 +273,8 @@ export function buildOverhead(tracks, supports, models = null, near = null, webs
   for (const o of supports) {
     if ((o.rope ?? null) === null) continue;
     if (o.kind === 'wall_rosette') { roses.push([o.x, o.rope, o.y]); continue; }
-    const k = `${o.x},${o.y}`;
-    poles.set(k, { x: o.x, y: o.y, zg: o.gz ?? o.rope - SPAN_OVER, top: Math.max(poles.get(k)?.top ?? -Infinity, o.rope + 0.4), light: false });
+    const k = `${o.x},${o.y}`, zg = o.gz ?? o.rope - SPAN_OVER;
+    poles.set(k, { x: o.x, y: o.y, zg, tie: Math.max(poles.get(k)?.tie ?? -Infinity, o.rope - zg), top: Math.max(poles.get(k)?.top ?? -Infinity, o.rope + 0.4), light: false });
   }
   for (const o of webs) {
     const P = [];
@@ -347,7 +350,7 @@ export function buildOverhead(tracks, supports, models = null, near = null, webs
   let supply = null;
   if (kit) {
     supply = kit.supplies(poles);
-    for (const p of poles.values()) kit.mast(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), kit.mastHeight(p.top - p.zg));
+    for (const p of poles.values()) p.stood = kit.stand(p.light ? 'three-step-light' : 'three-step', V(p.x, p.zg, p.y), Math.max(POLE_LEAST, p.top - p.zg), p.tie, paints?.get(`${p.x},${p.y}`));
     wire.push(...kit.ropes);
     out.push(...kit.meshes({ near }));
   }
@@ -367,7 +370,7 @@ export function buildOverhead(tracks, supports, models = null, near = null, webs
     const ps = [...poles.values()].filter((p) => p.light === light);
     if (!ps.length) continue;
     const mesh = new THREE.InstancedMesh(light ? M.lightGeo : M.poleGeo, M.pole, ps.length);
-    ps.forEach((p, i) => { const h = Math.max(3, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
+    ps.forEach((p, i) => { const h = p.stood = Math.max(POLE_LEAST, p.top - p.zg); m.makeScale(1, h / POLE_H, 1).setPosition(p.x, p.zg + h / 2, -p.y); mesh.setMatrixAt(i, m); });
     out.push(mesh);
   }
   if (tubes.length) {
@@ -382,5 +385,5 @@ export function buildOverhead(tracks, supports, models = null, near = null, webs
   }
   // (each mesh's sphere over what it draws, so that a tile's overhead behind the camera is not drawn)
   for (const o of out) { o.userData.part = 'catenary'; if (o.isInstancedMesh) { if (o.userData.total === undefined) o.computeBoundingSphere(); } else o.geometry.computeBoundingSphere(); }
-  return { meshes: out, spans: drawn, arms, poles: poles.size, gates, insulators: supply?.['ÚD'] ?? 0, feeds: supply?.NB ?? 0, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under, bent, ropes: lines };
+  return { meshes: out, spans: drawn, arms, poles: poles.size, sunk: [...poles.values()].filter((p) => p.tie < SUNK).length, gates, insulators: supply?.['ÚD'] ?? 0, feeds: supply?.NB ?? 0, light: [...poles.values()].filter((p) => p.light).length, tubes: tubes.length, rosettes: roses.length, elsewhere, under, bent, ropes: lines, masts: poles };
 }

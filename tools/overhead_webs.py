@@ -42,7 +42,7 @@ ONE = 0.6          # m: a post read this near a surveyed pole is that pole (the 
 EMPTY = 8.0         # m: a post read this near such a place takes the spans of the rule's pole there
 ON_WIRE = 1.6      # m: an end at a wire is moved onto the track this near
 SPAN_OVER = 6.74   # m over the rail a rope is tied to its support (tools/tile_features.py)
-RISE = 1.5         # m over its foot a pole on ground over that height holds it (tools/tile_features.py)
+CLEAR, RISE = 0.3, 1.0  # m: a rope at that height this far over a pole's foot stays there, else it is held RISE over the foot (tools/tile_features.py)
 OVER = 0.30        # m a rope lies over the wire it holds (src/tileOverhead.js DELTA_RISE)
 SLOPE = 0.3        # a rope's steepest (src/tileOverhead.js ROPE_SLOPE)
 WHAT = {"lamp": "dtmpoints:lamp", "post": "dtmpoints", "seen": "truth"}   # a post's source in its record
@@ -343,7 +343,7 @@ def heights(recs, rail, wire, under=None, foot=None, log=None):
     for o in sup:
         z = near(o["x"], o["y"])[2] + SPAN_OVER
         f = (foot or {}).get(o["id"])
-        tops[o["id"]] = max(z, f + RISE) if f is not None and math.isfinite(f) and o["kind"] == "catenary_pole" else z
+        tops[o["id"]] = f + RISE if f is not None and math.isfinite(f) and o["kind"] == "catenary_pole" and z < f + CLEAR else z
     links = defaultdict(list)
     named = {}
     for rid, (o, L, nodes) in lines.items():

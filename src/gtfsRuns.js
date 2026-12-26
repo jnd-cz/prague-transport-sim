@@ -117,6 +117,11 @@ async function services(entries, date) {
   return active;
 }
 
+// a trip's low-floor flag (trips.txt wheelchair_accessible, #1520): 1 named low-floor, 0 named not, undefined where the feed
+// does not say. GTFS has 1 and 2 for the two, and 0, a blank or no column for no information; the host's pack keeps all
+// three of those as 0 (tools/timetable_pack.py), so both readings (src/timetablePack.js) take them as unknown
+export const lowFloor = (v) => (+v === 1 ? 1 : +v === 2 ? 0 : undefined);
+
 // { date, trips: [{ id, line, service, block, night, active, dep, arr, first, last, op0, op1, rows }] in the file's
 //   order (inactive ones kept: they cut pieces), stops: Map(stop id -> { name, lat, lon, x, y }) of the trams' stops }
 // `orFirstDay`: a date outside the feed's days (feed_info.txt; an older zip than today) is the feed's first day.
@@ -143,7 +148,7 @@ export async function readFeed(buffer, date = null, { orFirstDay = false, stopTi
     const route = r[c.route_id];
     if (!tram.has(route)) return;
     const t = { id: r[c.trip_id], line: tram.get(route), route, dir: c.direction_id !== undefined ? +r[c.direction_id] || 0 : 0, service: r[c.service_id], block: c.block_id !== undefined ? r[c.block_id] ?? '' : '',
-      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), active: active.has(r[c.service_id]), release: released.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
+      head: c.trip_headsign !== undefined ? r[c.trip_headsign] : '', shape: c.shape_id !== undefined ? r[c.shape_id] : '', night: night.has(route), low: lowFloor(r[c.wheelchair_accessible]), active: active.has(r[c.service_id]), release: released.has(r[c.service_id]), dep: null, arr: null, first: null, last: null, op0: 1, op1: 1, rows: 0, lo: 0, hi: 0 };
     trips.push(t);
     byId.set(t.id, t);
   });

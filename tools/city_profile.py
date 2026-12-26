@@ -89,8 +89,9 @@ LAYERS = [
     ("cars: step", [("step", "cityTraffic.js")]),
     ("walkers, passengers: drawn", [(None, "people.js"), (None, "mintPeople.js"), (None, "runCrowd.js"), (None, "passengerView.js")]),
     ("cars: drawn", [("draw", "cityTraffic.js"), (None, "trafficView.js"), (None, "cars.js")]),
-    ("junctions: step", [("stepJunctions", None)]),
-    ("our tram: step", [("stepOnce", None)]),
+    # (the step is src/cityStep.js, its events done by the page's `hear`; stepJunctions and stepOnce: a root before #37's stage 2)
+    ("junctions: step", [("_junctions", "cityStep.js"), ("look", "cityDrive.js"), ("stepJunctions", None)]),
+    ("our tram: step", [(None, "cityStep.js"), ("hear", "cityDrive.js"), ("stepOnce", None)]),
     ("desk, chips, minimap", [(None, "hud.js"), (None, "panel.js"), (None, "touch.js"), ("showRoute", None), ("text", "cityDrive.js"), (None, "chips.js")]),
     ("our tram: pose", [("pose", "cityDrive.js"), (None, "cabframe.js"), (None, "cameras.js")]),
     ("sound", [(None, "audio.js")]),

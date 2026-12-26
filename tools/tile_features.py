@@ -30,8 +30,8 @@ before #1055's sweep): `hz`, a support's anchor height for the span it carries (
 entry's fifth value for its own: a span hangs SPAN_OVER m over its track's top of rail as the tiles draw it
 (`drawn_rails`); a span whose two anchors carry
 spans over several tracks hangs at the highest of them (one wire between the anchors, #1174); a pole on ground over
-that height holds it RISE m over its foot (a pole on a slope or a wall's top above its track, #1174); a wall rosette and
-an air node hold it at the span's height; a gate's span hangs lower, between its legs (GATE_OVER, #1234). None where no span hangs there: the track is under a structure at the span
+that height, or less than CLEAR m under it, holds it RISE m over its foot (a pole on a slope or a wall's top above its
+track, #1174, #1234); a wall rosette and an air node hold it at the span's height; a gate's span hangs lower, between its legs (GATE_OVER, #1234). None where no span hangs there: the track is under a structure at the span
 (the wire file's `roofs`, tools/edge_wire.py: the wire hangs from the structure; where the file has none, a wire LOW m
 or more under normal), the track has no height, or a lone anchor stands more than ARM_MAX m off its track (no bracket
 arm reaches). The build sees every tile at once, so a span whose anchors lie in two tiles hangs at one height.
@@ -55,6 +55,9 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 
 **Where a record goes:** to the tile its point lies in. Every kind goes, drawn yet or not, so that a kind the page
 learns to draw needs no build.
+
+**A street lamp's type** (#1089): `lamp`, `lampBy`, `mast` and `heading`, by tools/lamp_types.py; `xmas`, its Christmas
+figure, only in a tile that has one.
 
 **A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
 y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
@@ -99,7 +102,8 @@ HANGS = ("catenary_pole", "wall_rosette", "catenary_node")   # the kinds a span 
 SPAN_OVER = 6.74   # m over the top of rail a span hangs from (src/catenary.js, a line's world)
 GATE_OVER = {'gate:arch': 6.05, 'gate:twin': 6.05, 'gate:portal': 5.9}   # m: between a gate's legs, tied to them (docs/research/overhead-supports.md, #1234)
 LINE_GAP = 60.0    # m along: two arches this near carry each track's feeder line from one to the other (`gate_lines`)
-RISE = 1.5         # m over its foot a pole on ground over its span's height holds the span (#1174)
+CLEAR = 0.3        # m: a span at its normal height this far over a pole's foot stays there: 0.4 m on the wall by the embankment (059 12, a photo, #1234)
+RISE = 1.0         # m over its foot a pole on ground over its span's height holds the span: the masts there stand 1.0 to 1.8 m out of it by their shadows (#1174, #1234)
 ARM_MAX = 9.0      # m off its track: a lone anchor farther carries no bracket arm (tools/catenary.py ARM)
 LOW = 0.3          # m under its normal height: the wire there hangs from a structure (where the wire file has no roofs)
 STAND_GAP = 1.0    # m between a bicycle parking's stands, side by side (docs/research/osm2world/objects.md, idea 8)
@@ -255,7 +259,7 @@ def hangs(groups, zs, rail, under):
         n["spans over several tracks at their highest"] += k in pair and highest[pair[k]] > top[k] + 1e-6
         for gi, i, j, _, _ in a:
             z = zs[gi][i]
-            h = t if groups[gi]["kind"] != "catenary_pole" or not math.isfinite(z) else max(t, z + RISE)
+            h = t if groups[gi]["kind"] != "catenary_pole" or not math.isfinite(z) or t >= z + CLEAR else z + RISE
             n["poles over their span, held RISE over the foot"] += groups[gi]["kind"] == "catenary_pole" and h > t
             if j < 0:
                 hz[gi][i] = round(h, 2)
@@ -481,6 +485,8 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
             part["xy"] = [v for i in idx for v in g["xy"][2 * i:2 * i + 2]]
             for c in cols:
                 part[c] = [g[c][i] for i in idx]
+            if not any(part.get("xmas") or ()):
+                part.pop("xmas", None)
             part["gz"] = [round(float(z[i]), 2) if math.isfinite(z[i]) else None for i in idx]
             if on is not None and any(on[i] != "ground" for i in idx):   # (`on` where something stands off the ground)
                 part["on"] = [on[i] for i in idx]
@@ -554,6 +560,8 @@ def main():
         decks = Decks(json.load(f)["areas"])
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
         facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
+    import lamp_types
+    lamps = lamp_types.of_city(features)   # (each street lamp's type, mast and way: #1089)
     log = Counter()
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
@@ -581,6 +589,7 @@ def main():
         print(f"  points: {sum(by.values())} {say} ({', '.join(f'{k} {c}' for k, c in sorted(by.items(), key=lambda kv: -kv[1])) or 'none'})")
     hang = {k[1]: c for k, c in log.items() if len(k) == 2 and k[0] == "hang"}
     print(f"  spans: {hang.get('spans', 0)} hung ({', '.join(f'{k} {c}' for k, c in sorted(hang.items()) if k != 'spans') or 'none left out'})")
+    print("  " + "\n  ".join(lamp_types.say(lamps)))
     stops = [v for gs in out.values() for g in gs if "name" in g for v in zip(g["stop"], g["name"])]
     print(f"  stops named: {sum(1 for s, n in stops if n)} of the {sum(1 for s, _ in stops if s)} records with a stop "
           f"({len(names)} stops in data/city.stops.json)")
