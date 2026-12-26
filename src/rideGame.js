@@ -141,9 +141,7 @@ export class RideGame {
     this._mark = { score: 0, penalties: {}, log: 0 }; // (the score, the penalties and the log's length at the last trip's end)
     this.paused = false;
     this.autopilot = false;
-    const now = new Date();
-    // (the day's time, or the page's: the timetable's clock its trams run by)
-    this.clock = clock ?? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    this.clock = clock ?? 0; // (the page's: the timetable's clock its trams run by)
     this.doorState = 'closed';
     this.doorTimer = 0;
     this.frontOnly = false;
@@ -597,6 +595,7 @@ export class RideGame {
   msg(text, kind = 'info', ttl = 4) {
     this.messages.push({ text, kind, ttl, t: 0 });
     if (this.messages.length > 5) this.messages.shift();
+    this.told?.(text, kind, ttl); // (to the page, as an event: src/cityStep.js)
   }
 
   // the limits along the route as the autopilot reads them (src/game.js limits, gentleLimits), the lowest of `lim`
