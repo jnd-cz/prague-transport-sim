@@ -75,27 +75,27 @@ is between two such stretches of one track within 40 m.
 
 **Which asphalt becomes setts.** Only what something tells to be setts, stretch by stretch:
 
-| Asphalt in the 104 junctions of setts | Metres of track | |
+| Asphalt in the 106 junctions of setts (data of 26 December, #1569) | Metres of track | |
 |---|---:|---|
 | The maintainer answered asphalt | 182 | stays |
-| The orthophoto reads as asphalt (`tools/style_reading.py`, #1498) | 408 | stays |
-| It reads as setts | 1,171 | becomes setts |
-| It cannot be read, and what was read in that junction is setts by 10 to 1 | 696 | becomes setts, with the rest |
+| The orthophoto reads as asphalt (`tools/style_reading.py`, #1498) | 419 | stays |
+| It reads as setts | 1,233 | becomes setts |
+| It cannot be read, and what was read in that junction is setts by 10 to 1 | 698 | becomes setts, with the rest |
 | It cannot be read, and that is not so | 491 | stays |
 
-A junction is of setts where they are then more than half of its paved beds: 104 of 248. The rest are left as built. 5,362 m² turn, in 28 junctions.
+A junction is of setts where they are then more than half of its paved beds: 106 of 248. The rest are left as built. 5,557 m² turn, in 30 junctions.
 A reading is not a fact: of those #1498 checked, the ones sure of setts were right 20 times of 20, of asphalt 9 of 12. Its cards ask the
 maintainer; an answer goes in the styles, and the rule then follows it.
 
 **The first version of this rule was wrong** (8832b644, found by review). It took a junction for setts from 35 % on and turned all of its asphalt:
 7,200 m², 182 m of track against the maintainer's own answers.
 
-**The area** is the beds of setts, 59,323 m² in all, with 3,734 m² of road between them: gaps up to 4 m between two beds side by side, less where they run
+**The area** is the beds of setts, 59,777 m² in all, with 3,735 m² of road between them: gaps up to 4 m between two beds side by side, less where they run
 apart, and holes no wider than 9 m. A larger hole keeps its own surface, as the asphalt triangles at two of the junctions looked at do.
 Only a street's surface is taken: never an island, a platform or a pavement.
 
-**Not every junction is one surface.** 82 of the 104 have no asphalt left in them, 22 have. In 30 a leg lies in grass, ballast or panels
-(3,690 m²): it keeps its own bed and is no part of the area.
+**Not every junction is one surface.** 83 of the 106 have no asphalt left in them, 23 have. In 31 a leg lies in grass, ballast or panels
+(5,198 m²): it keeps its own bed and is no part of the area.
 
 **The stones.** No stone is cut in the mesh. Each vertex in a junction also carries its place in the frames of the two rails nearest to it, and the
 drawing decides at each pixel:
@@ -264,7 +264,8 @@ borders as edges of the triangles; in a junction four numbers more for the two r
 - **The rails mirror the sky under a roof too.** 1.4 km of the net is in tunnels and 16.8 km in depot halls
   (`data/city.structures.json`), and some runs under bridges. The day's light of the game reaches there as well, but a head shows it
   more. The build is to write it into the rails.
-- Tracks on bridges' decks (6.9 km) and the prebuilt lines' page keep today's look.
+- Tracks on bridges' decks (6.9 km) have their style's strip in its plain colour (#1569), not this look: where setts run onto a deck, their colour changes
+  at its end. The prebuilt lines' page keeps today's look.
 - Along 1.0 km of bed with rows the rows are more than 20 % closer or wider than drawn, where a track is brought to another's rows.
 - In a junction's open field a thin second joint shows here and there, where the drawing is turned back.
 - The game has no night. The night pictures are lit by stand-in lamps of `tools/track_look.py`.

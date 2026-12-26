@@ -21,7 +21,8 @@ junction that leaves road between the tracks, and stretches of asphalt where the
   about 1 m where two run apart at 45 degrees) and the holes that a disc of HOLE m does not enter (a larger one keeps its own surface). Only a street's surface is taken (STREET): never an island, a platform, a
   pavement or grass, by the survey (data/city.dtm.json). Beds of grass, ballast and panels are no part of it.
 
-A reading is no fact: the build does not use one. An answer on a card of #1114 becomes a fact in the styles, and then counts here as one.
+A reading is no fact. The build lays only the surest of setts, grass and ballast itself (`photo` in the styles, tools/style_reading.py `settled`), and those are
+no answer here (ANSWERS). An answer on a card of #1114 becomes a fact in the styles, and then counts here as one.
 The rule is meant for the build in the end (tools/track_styles.py, tools/ground_partition.py); until then the page reads the file.
 """
 import argparse
