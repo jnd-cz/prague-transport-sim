@@ -127,6 +127,9 @@ const ALAMPS = [['speed', 'red'], ['doors', 'red'], ['current', 'green'], ['read
 
 // ------------------------------------------------------------------ drawing the parts (HTML / SVG strings)
 const lab = (id) => C[id][getLang() === 'cs' ? 'cs' : 'en'];
+// the desk's control a key works, by the label printed on it ("DVEŘE II" for the doors' key: the last of the key's
+// controls, the switch after its warning button), or null: what a prompt names on a touch screen (src/controlName.js, #1450)
+export const deskLabel = (key) => { const id = Object.keys(KEYS).reverse().find((k) => KEYS[k][1] === key); return id ? lab(id).replace(/-?<br>/g, ' ').toUpperCase() : null; };
 // a control: btn | rot | tog | cam | glow, on a plate (ch chrome, r red letters, y the yellow sticker, yr red on yellow)
 function ctl(id, x, y, kind, o = {}) {
   const c = C[id], k = KEYS[id];

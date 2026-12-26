@@ -183,7 +183,8 @@ Check the [failure signatures](docs/known-failures.md) before attributing a regr
 ### Reproduce a problem
 
 1. Find the command and output in `reports/check-runs/`. Check the input identity, mode and skipped cases.
-2. For a seeded ride, preserve the line, seed, weather and traffic settings. Use the replay address in
+2. For a seeded ride, preserve the line, seed, weather, rail and traffic settings
+   (a note's `rail` whole, as the city's `&rail=`: src/rail.js). Use the replay address in
    [headless results](docs/testing.md#headless-checks). Compare the same base and inputs.
 3. For a visual change use [paired views](docs/testing.md#compare-a-view-or-rebuilt-data).
    Use [performance tools](docs/performance.md) to separate simulation, drawing and GPU costs.

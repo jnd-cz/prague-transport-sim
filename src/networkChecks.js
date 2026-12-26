@@ -156,7 +156,8 @@ export class ReviewNetwork {
     for (const ms of objects.held.values()) for (const m of ms) if (m.userData.trees) {
       for (const p of m.userData.wx.dims) if (near(p)) obstacles.push({ p, name: 'tree' });
     }
-    for (const [i, p] of this.placement.supports.entries()) if (near(p)) obstacles.push({ p, name: 'support ' + i });
+    // (a rope's end in the air, a 2, is no obstacle: tools/overhead_webs.py)
+    for (const [i, p] of this.placement.supports.entries()) if (p[2] !== 2 && near(p)) obstacles.push({ p, name: 'support ' + i });
     for (const [i, p] of this.placement.shelters.entries()) if (near(p)) obstacles.push({ p, name: 'shelter ' + i });
     return { lines, obstacles, notes };
   }
