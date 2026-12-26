@@ -51,6 +51,7 @@ define('TTP_KY', 6371008.8 * M_PI / 180);
 const TTP_GATE = 750;        // m: tools/vehicle_runs.py's rules and numbers (src/gtfsRuns.js the same)
 const TTP_RADIUS = 400;
 const TTP_GAP = 3600;
+const TTP_USUAL = 2700;      // s: the longest layover a stitch takes first (#1299)
 const TTP_MIN_LAYOVER = 180;
 const TTP_HELD = [4, 5];     // an order is borrowed from this share of the day's trips on (#1299)
 const TTP_WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -904,13 +905,20 @@ function ttp_fill_holes($pcs, $places) {
   return [$out, $joins];
 }
 
-// rule 2: open piece ends joined to open piece starts at the same terminus: [end piece => start piece]
+// rule 2: open piece ends joined to open piece starts at the same terminus, waits up to TTP_USUAL first, then what is
+// left up to TTP_GAP (#1299): [end piece => start piece]
 function ttp_stitch($pcs, $places) {
+  $nxt = [];
+  foreach ([TTP_USUAL, TTP_GAP] as $longest) $nxt += ttp_stitch_up_to($pcs, $places, $longest, $nxt);
+  return $nxt;
+}
+function ttp_stitch_up_to($pcs, $places, $longest, $done) {
+  $followed = array_flip($done);
   $arrivals = $departures = [];
   foreach ($pcs as $i => $p) {
     $e = $p[count($p) - 1];
-    if ($e['op1'] !== 8) $arrivals[] = [$e['arr'], $i];
-    if ($p[0]['op0'] !== 7) $departures[] = [$p[0]['dep'], $i];
+    if ($e['op1'] !== 8 && !isset($done[$i])) $arrivals[] = [$e['arr'], $i];
+    if ($p[0]['op0'] !== 7 && !isset($followed[$i])) $departures[] = [$p[0]['dep'], $i];
   }
   $byTime = fn($a, $b) => $a[0] <=> $b[0] ?: $a[1] <=> $b[1];
   usort($arrivals, $byTime);
@@ -929,7 +937,7 @@ function ttp_stitch($pcs, $places) {
       $ep = $places[$p['last']] ?? null;
       $block = $s['block'] !== '' && $p['block'] === $s['block'];
       $d = $sp && $ep ? hypot($ep[1] - $sp[1], $ep[2] - $sp[2]) : INF;
-      if (!(($block || (TTP_MIN_LAYOVER <= $dep - $p['arr'] && $dep - $p['arr'] <= TTP_GAP)) && $d <= TTP_RADIUS)) continue;
+      if (!(($block || (TTP_MIN_LAYOVER <= $dep - $p['arr'] && $dep - $p['arr'] <= $longest)) && $d <= TTP_RADIUS)) continue;
       $key = [($p['block'] !== $s['block'] || $s['block'] === '') ? 1 : 0, $p['line'] !== $s['line'] ? 1 : 0, $p['arr'], $i];
       if ($bk === null || $key < $bk) { $best = $i; $bk = $key; }
     }

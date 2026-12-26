@@ -21,7 +21,9 @@ The rule (docs/knowledge.md, PID timetable; measured on #985):
    piece: several termini are gates, Vozovna Kobylisy, Starý Hloubětín, and a tram turning there goes on.) Open ends
    are joined to open starts of other pieces at the same terminus (within RADIUS), the start MIN_LAYOVER to GAP after
    the end (a `block_id` pair at once), the line free to change: at each departure, among the waiting arrivals, the
-   same block, then the same line, then the one that arrived first. Weekends need it (every-day trips are stored
+   same block, then the same line, then the one that arrived first. Waits up to USUAL are joined first, then what is
+   still open up to GAP: on the street 99 % of the layovers are within 45 min, the rest mostly late in the evening
+   (122 of 45-60 min, 24 longer; 72 h of realtime, #1299), and a long wait offered at once takes other trams' trips. Weekends need it (every-day trips are stored
    inside the weekday runs), a weekday's feed has never needed it. Every join is logged as inferred. Calibrated by
    cutting a weekday's runs where the service changes (`--calibrate`): 81 % of the cuts rejoined right on the feeds
    of 2026-10-21 and 2026-12-02 (#985).
@@ -68,6 +70,7 @@ TRACK = os.path.join(ROOT, "data", "city.depots.json")  # the depots nearest by 
 GATE = 750.0     # m: a stop this near a depot's stop is where a vehicle leaves or enters the depot (#985 section 4)
 RADIUS = 400.0   # m: a terminus's arrival and departure platforms (p99 of the file's own joins: 213 m)
 GAP = 3600       # s: the longest layover a stitch bridges
+USUAL = 2700     # s: the longest one a stitch takes first (99 % of 19,629 street layovers of 2026-12-06..09, #1299)
 MIN_LAYOVER = 180  # s: the shortest a tram turns at a terminus in the file's own runs (3 min, 37 of 6,110; 94 % >= 6 min)
 HELD = (4, 5)  # an order is borrowed from this share of the day's trips on (holiday days 16-50 %, ordinary 97-100 %, #1299)
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -342,10 +345,19 @@ def fill_holes(pcs, xy, radius=RADIUS, gap=GAP, min_layover=MIN_LAYOVER):
     return [whole(i) for i in range(len(pcs)) if i not in gone], joins
 
 
-def stitch(pcs, depots, xy, radius=RADIUS, gap=GAP, min_layover=MIN_LAYOVER):
-    """Rule 2: join open piece ends to open piece starts. Returns {end piece index: start piece index}."""
-    arrivals = sorted((p[-1].arr, i) for i, p in enumerate(pcs) if not closed_end(p, depots))
-    departures = sorted((p[0].dep, i) for i, p in enumerate(pcs) if not closed_start(p, depots))
+def stitch(pcs, depots, xy, radius=RADIUS, gap=GAP, min_layover=MIN_LAYOVER, usual=USUAL):
+    """Rule 2: join open piece ends to open piece starts, waits up to `usual` first, then what is left up to `gap`.
+    Returns {end piece index: start piece index}."""
+    nxt = {}
+    for longest in (min(usual, gap), gap):
+        nxt |= _stitch(pcs, depots, xy, radius, longest, min_layover, nxt)
+    return nxt
+
+
+def _stitch(pcs, depots, xy, radius, gap, min_layover, done):
+    followed = set(done.values())
+    arrivals = sorted((p[-1].arr, i) for i, p in enumerate(pcs) if not closed_end(p, depots) and i not in done)
+    departures = sorted((p[0].dep, i) for i, p in enumerate(pcs) if not closed_start(p, depots) and i not in followed)
     nxt, waiting, k = {}, [], 0
     for dep, j in departures:
         while k < len(arrivals) and arrivals[k][0] <= dep:

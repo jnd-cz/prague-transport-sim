@@ -268,6 +268,15 @@ HOLES = [
 ]
 
 
+# (the same in a feed, for the page: w1 waits 58 min for w4, w2 20 min for w3)
+WAITS = [
+    ("w1", "R1", "WE", "", [("C1", 600, 1), ("A1", 660, 1)]), ("x1", "R1", "WK", "", [("C1", 600, 1), ("A1", 660, 1)]),
+    ("w2", "R1", "WE", "", [("C1", 630, 1), ("A1", 690, 1)]), ("x2", "R1", "WK", "", [("C1", 600, 1), ("A1", 660, 1)]),
+    ("w3", "R1", "WE", "", [("A2", 710, 1), ("C1", 770, 1)]), ("x3", "R1", "WK", "", [("C1", 600, 1), ("A1", 660, 1)]),
+    ("w4", "R1", "WE", "", [("A2", 718, 1), ("C1", 780, 1)]),
+]
+
+
 class Holes(unittest.TestCase):
     """Rule 2b (#1299): a piece filed apart fills the hole of the run it belongs to."""
 
@@ -340,6 +349,15 @@ class Stitch(unittest.TestCase):
                self.piece("y1", "1", "C1", 0, "A2", 3400),
                self.piece("d", "1", "A1", 3900, "B1", 9000)]
         self.assertEqual(self.stitch(pcs), {1: 3})
+
+    def test_waits_up_to_45_minutes_are_joined_before_longer_ones(self):
+        # (#1299: e1 arrived first and would take s1 after 50 min; e2, 20 min before s1, is the usual wait)
+        e1, e2 = self.piece("e1", "1", "C1", 0, "A1", 3600), self.piece("e2", "1", "C1", 0, "A1", 5400)
+        s1, s2 = self.piece("s1", "1", "A2", 6600, "B1", 9000), self.piece("s2", "1", "A2", 7100, "B1", 9500)
+        self.assertEqual(self.stitch([e1, e2, s1]), {1: 2})
+        self.assertEqual(self.stitch([e1, s1]), {0: 1})            # (50 min, with nothing else to take)
+        self.assertEqual(self.stitch([e1, e2, s1, s2]), {1: 2, 0: 3})  # (58 min, once s1 is taken)
+        self.assertEqual(V.stitch([e1, s1], None, XY, gap=1800), {})
 
 
 if __name__ == "__main__":

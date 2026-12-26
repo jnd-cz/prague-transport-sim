@@ -13,6 +13,7 @@
 export const GATE = 750;        // m: a stop this near a depot's stop is where a vehicle leaves or enters the depot
 export const RADIUS = 400;      // m: a terminus's arrival and departure platforms
 export const GAP = 3600;        // s: the longest layover a stitch bridges; a longer gap cuts the vehicle
+export const USUAL = 2700;      // s: the longest layover a stitch takes first (99 % of the street's, #1299)
 export const MIN_LAYOVER = 180; // s: the shortest a tram turns at a terminus
 
 export const HELD = [4, 5];     // an order is borrowed from this share of the day's trips on (#1299)
@@ -350,12 +351,18 @@ export function fillHoles(pcs, stops) {
   return { pieces: pcs.map((_, i) => i).filter((i) => !gone.has(i)).map(whole), joins };
 }
 
-// rule 2: open piece ends joined to open piece starts at the same terminus; Map(end piece -> start piece)
+// rule 2: open piece ends joined to open piece starts at the same terminus, waits up to USUAL first, then what is left
+// up to `gap` (#1299); Map(end piece -> start piece)
 export function stitch(pcs, stops, { radius = RADIUS, gap = GAP, minLayover = MIN_LAYOVER } = {}) {
-  const byTime = (a, b) => a[0] - b[0] || a[1] - b[1];
-  const arrivals = pcs.map((p, i) => [p[p.length - 1].arr, i]).filter(([, i]) => pcs[i][pcs[i].length - 1].op1 !== 8).sort(byTime);
-  const departures = pcs.map((p, j) => [p[0].dep, j]).filter(([, j]) => pcs[j][0].op0 !== 7).sort(byTime);
-  const nxt = new Map(), waiting = [];
+  const nxt = new Map();
+  for (const longest of [Math.min(USUAL, gap), gap]) stitchUpTo(pcs, stops, radius, longest, minLayover, nxt);
+  return nxt;
+}
+function stitchUpTo(pcs, stops, radius, gap, minLayover, nxt) {
+  const byTime = (a, b) => a[0] - b[0] || a[1] - b[1], followed = new Set(nxt.values());
+  const arrivals = pcs.map((p, i) => [p[p.length - 1].arr, i]).filter(([, i]) => pcs[i][pcs[i].length - 1].op1 !== 8 && !nxt.has(i)).sort(byTime);
+  const departures = pcs.map((p, j) => [p[0].dep, j]).filter(([, j]) => pcs[j][0].op0 !== 7 && !followed.has(j)).sort(byTime);
+  const waiting = [];
   let k = 0;
   for (const [dep, j] of departures) {
     while (k < arrivals.length && arrivals[k][0] <= dep) waiting.push(arrivals[k++][1]);
@@ -373,7 +380,6 @@ export function stitch(pcs, stops, { radius = RADIUS, gap = GAP, minLayover = MI
     }
     if (best >= 0) { waiting.splice(waiting.indexOf(best), 1); nxt.set(best, j); }
   }
-  return nxt;
 }
 
 // rule 4: a run's trips cut at its depot breaks (a pull-in, a pull-out, or trips more than `gap` apart)
