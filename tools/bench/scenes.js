@@ -138,9 +138,10 @@ export const useFormat = (f) => { FORMAT = f; };
 // v }, seed, surface (the ground's height at x, y: 0 without), local (the city's format: roads whose lanes are a car's for
 // its own places only), shut (the city's format: roads not open to cars) }; `format`: the roads and lanes in the city's format
 // ('city', #1190) or the build's own of a line ('line', data/lineN.network.json). Returns the Traffic; its game stub is
-// T.game (T.game.hits: the collisions the rules report).
-export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, local = [], shut = [], format = FORMAT } = {}) {
-  const N = network(roads, walks), city = format === 'city' ? cityNetwork(roads, N, local, shut) : null;
+// T.game (T.game.hits: the collisions the rules report). `given`: { R, C }, the roads and lanes in the city's format
+// themselves (tools/bench/lane_scenes.js); `laneChange`: the cars change lane for their turn (#1508).
+export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, local = [], shut = [], format = FORMAT, given = null, laneChange = false } = {}) {
+  const N = network(roads, walks), city = given || (format === 'city' ? cityNetwork(roads, N, local, shut) : null);
   const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1)), backRoute = back ? new Route(dense(back, 1)) : null;
   // (the track as a graph of one edge a route, its graph route over it: the rules find what lies by the track on its
   // edges, src/trackView.js, as on the city's graph, #1193)
@@ -151,7 +152,7 @@ export function build({ roads = [], walks = [], track = null, back = null, tram 
   const game = {
     tram: { s: tram?.s ?? 0, v: tram?.v ?? 0, cars: 1, length: T3.length },
     backRoute, platforms: [], stops: [], signals: [], segments: [], gauntlets: [], limits: [],
-    data: { line: 'scene', stops: [], switches: [] }, opts: { speedFacts: { past: [] } }, clock: 0, nextStop: 0, hits,
+    data: { line: 'scene', stops: [], switches: [] }, opts: { speedFacts: { past: [] }, laneChange }, clock: 0, nextStop: 0, hits,
     _collision(what) { hits.push({ clock: this.clock, what }); },
   };
   const ground = { surface, way: () => () => 0, trackAt: () => 0, profile: { height: () => 0, overBridge: () => false } };

@@ -287,6 +287,12 @@ tram only where the scene has a track), at the game's step, in milliseconds each
 first, then on the lines: `S.play('name', args)` in a page that imports the module gives what a scene reports;
 `SCENES` holds them (a jam's scene with its fix switched off shows the jam).
 
+**Lane changes before a junction** (#1508, off by default: `&lanechange=1`,
+[the design](decisions/2026-12-24-lane-changes-before-junctions.md)): `tools/test_lane_change.py` plays each rule on
+streets built in code and again with that rule taken out of `src/laneChange.js`. `tools/lane_reach.py` counts in the lane
+graph the turns no car can reach; `tools/lane_turns.py --route 17 --seeds 1` drives a city route without and with the
+switch and counts which of them got cars, beside the drive's own checks. With F8 the counts are in the page's text.
+
 **Debugging traffic** (#1338): a jam is read from where it forms, not chased place by place.
 - **Replay:** each seeded check's run to a place or a time, paused there with the inspector on:
   `?line=N&replay=CHECK&seed=S&at=<route s>` or `&t=<game s>` (`src/main.js` `replayTo`). The compare's report lists one
