@@ -49,6 +49,7 @@ import { endKey } from './trackGraph.js';
 import { GraphRoute } from './graphRoute.js';
 import { callsOn } from './cityRun.js';
 import { limitsAlong } from './edgeLimits.js';
+import { T3, COUPLING_GAP } from './tram.js';
 
 export const YARD = 450;      // m: a depot's yard, the graph's track ends this near its stop (tools/stop_depots.py)
 export const REVERSE = 150;   // m: reversing permitted at the graph's nodes this near a yard's track ends (the same)
@@ -268,14 +269,14 @@ const driveTime = (d) => (d > 0 ? d / VMAX + VMAX / ACC : 0);
 // that each finds the ones waiting there before it.
 // A stretch driven at the track's limits from a stand to a stand (#1195; the maintainer on its PR, 2026-12-10: the
 // timetable's trams keep close to their speed limit and wait at the stop for their departure): `lim.at(s)` km/h along
-// the route, the speed up and down by ACC. { total (s), pos(τ): m from s0 at time τ }, a metre a step.
+// the route, the speed up and down by ACC. { total (s), pos(τ): m from s0 at time τ, when(s): the time it is there }, a metre a step.
 export function runProfile(lim, s0, s1) {
   const n = Math.max(1, Math.ceil(s1 - s0)), ds = (s1 - s0) / n;
   const v = new Float32Array(n + 1), T = new Float32Array(n + 1);
   for (let i = 1; i < n; i++) v[i] = Math.min(lim.at(s0 + i * ds) / 3.6, Math.sqrt(v[i - 1] * v[i - 1] + 2 * ACC * ds));
   for (let i = n - 1; i > 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * ACC * ds));
   for (let i = 0; i < n; i++) T[i + 1] = T[i] + (2 * ds) / Math.max(0.2, v[i] + v[i + 1]);
-  return { total: T[n], pos(tau) {
+  return { total: T[n], when(s) { const x = Math.max(0, Math.min(n, (s - s0) / ds)), i = Math.min(n - 1, Math.floor(x)); return T[i] + (T[i + 1] - T[i]) * (x - i); }, pos(tau) {
     if (tau <= 0) return 0;
     if (tau >= T[n]) return s1 - s0;
     let lo = 0, hi = n;
@@ -284,6 +285,24 @@ export function runProfile(lim, s0, s1) {
     const a = (v[hi] * v[hi] - v[lo] * v[lo]) / (2 * ds), u = tau - T[lo];
     return Math.min((lo + 1) * ds, lo * ds + v[lo] * u + 0.5 * a * u * u);
   } };
+}
+
+// The limits `lim` along a route of `length` m as a tram `len` m long keeps them: at front s the lowest a metre each
+// from its rear to its front, as our tram's (src/rideGame.js limitUnder): a restriction holds from the front's entry
+// until the rear has left it (data/truth.json restriction-start-end, D 1/2 § 25.1). Read at the front alone, a tram of
+// line 6 sped up to 30 and then 50 km/h with both cars still on Strossmayerovo náměstí's switches (a player's note
+// fb-20261219-084023, #733)
+export function heldBehind(lim, length, len) {
+  const n = Math.ceil(length) + 1, back = Math.max(0, Math.ceil(len)), out = new Float32Array(n), q = new Int32Array(n);
+  let a = 0, b = 0; // (the metres that may yet be the lowest, their limits rising: q[a..b))
+  for (let m = 0; m < n; m++) {
+    const v = lim.at(m);
+    while (b > a && lim.at(q[b - 1]) >= v) b--;
+    q[b++] = m;
+    while (q[a] < m - back) a++;
+    out[m] = lim.at(q[a]);
+  }
+  return { at: (s) => out[Math.max(0, Math.min(n - 1, Math.floor(s)))] };
 }
 
 // A vehicle's cars (data/truth.json singleCars): one where the fact names its first trip's line or it is a run going
@@ -295,22 +314,25 @@ export function carsOf(single, line, night = false) {
 
 export class Fleet {
   // `ways`: Ways; `routes`: data/city.routes.json `routes`; `day`: the worker's answer (src/runCards.js readRuns with
-  // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape], ...], `callStops`, `stopIds`, `calls`;
+  // calls and ids): `runs`, `trips` [[id, line, first, dep, last, arr, head, shape, low floor], ...], `callStops`, `stopIds`, `calls`;
   // `rests`: data/city.rests.json (null: each tram waits at its next trip's first stop); `single`: data/truth.json
   // singleCars (null: every tram a single car); `ours`: the first trip of the vehicle the player drives, which takes no
   // spare track: its run keeps its trips' platforms (src/cityRun.js), so a spare's platform was another's place, and
   // 26/18 drove behind 26/20 all day, 8 to 18 min late (#1017)
   // `limits`: data/city.limits.json (null: a trip's stretch spread evenly over its time in the timetable, as before #1195)
-  constructor(ways, routes, day, { rests = null, single = null, limits = null, ours = null } = {}) {
+  // `works`: a vehicle of the day the timetable does not have, on its own sheet (src/greasingCar.js: a record as below, its
+  // trips with their `drive`, its routes among `routes`), planned among the others; null: none
+  constructor(ways, routes, day, { rests = null, single = null, limits = null, ours = null, works = null } = {}) {
     this.limits = limits;
     this.ours = ours;
-    this.lims = new WeakMap();  // a route -> its limits along it
-    this.runs = new WeakMap();  // a route -> Map(`s0|s1` -> its stretch's profile)
+    this.lims = new WeakMap();  // a route -> by a tram's cars, its limits along it as that tram keeps them (heldBehind)
+    this.runs = new WeakMap();  // a route -> Map(`s0|s1|cars` -> its stretch's profile)
+    this.runBy = new WeakMap(); // (_runOf)
     this.ways = ways;
     this.g = ways.g;
     this.shapes = new Map(routes.filter((r) => r.status === 'covered').map((r) => [r.shape, r]));
     this.trip = new Map();
-    day.trips.forEach((t, i) => this.trip.set(t[0], { i, id: t[0], line: t[1], dep: t[3], arr: t[5], head: t[6], shape: t[7] }));
+    day.trips.forEach((t, i) => this.trip.set(t[0], { i, id: t[0], line: t[1], dep: t[3], arr: t[5], head: t[6], shape: t[7], low: t[8] }));
     this.day = day;
     this.vehicles = [];
     for (const r of day.runs) for (const v of r.vehicles) {
@@ -320,6 +342,7 @@ export class Fleet {
       this.vehicles.push({ run: r.number, digit: v.digit ?? r.digit, depot: v.depot, depotIn: v.depotIn || v.depot, line: trips[0].line,
         night: !!r.night, cars, trips, t0: trips[0].dep, t1: trips[trips.length - 1].arr, plan: null, why: null });
     }
+    if (works) this.vehicles.push(works);
     this.cache = new Map(); // the ways between shapes and depots, by their ends
     this.rests = rests;
     this.restAt = new Map(); // `ARR>DEP` (the arriving route's last stop, the departing one's first) -> { p, i, cand, spare }
@@ -457,9 +480,9 @@ export class Fleet {
     v._moves = [];
     // (it arrives RESERVE of its drive early, up to RESERVE_MAX, for the delays on its way, but not before the trams
     // leaving its first stop ahead of it have left: it would stand in their way at the platform)
-    const drive = out.reduce((x, R) => x + this._depotTime(R), 0), dep = v.trips[0].dep, prev = this._depBefore(r0.stops[0][0], dep);
+    const drive = out.reduce((x, R) => x + this._depotTime(R, v.cars), 0), dep = v.trips[0].dep, prev = this._depBefore(r0.stops[0][0], dep);
     let t = Math.min(dep - DWELL, Math.max(dep - DWELL - Math.min(RESERVE_MAX, RESERVE * drive), prev + DWELL / 2)) - drive;
-    for (const R of out) { const T = this._depotTime(R); v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + T }); t += T; }
+    for (const R of out) { const T = this._depotTime(R, v.cars); v._moves.push({ kind: 'out', segs: [R], t0: t, t1: t + T }); t += T; }
     v._i = 0;
     v.late = 0;  // s: the latest it ends a trip past the timetable's arrival
     v.held = 0;  // s: how long it waited behind a tram leaving after it (a single track's order)
@@ -470,12 +493,12 @@ export class Fleet {
   // into the depot follows
   _trip(v, ready) {
     const trip = v.trips[v._i], r = v._recs[v._i];
-    let K = this._knots(trip, r, ready), R = this._tripRoute(r);
+    let K = this._knots(trip, r, v.cars, ready), R = this._tripRoute(r);
     if (v._board && v._board.i === v._i) { // (from a spare track's platform onto its route past its first stop)
       const J = this._joinRoute(r, v._board.at);
       v._board = null;
       const K1 = [[0, K[0][1]], ...K.filter(([x]) => x >= J.s2 - 0.5).map(([x, u]) => [x - J.s2 + J.wl, u])];
-      for (let i = 0; i + 1 < K1.length; i++) K1[i + 1][1] = Math.max(K1[i + 1][1], K1[i][1] + this._stretchTime(J.R, K1[i][0], K1[i + 1][0]));
+      for (let i = 0; i + 1 < K1.length; i++) K1[i + 1][1] = Math.max(K1[i + 1][1], K1[i][1] + this._stretchTime(J.R, K1[i][0], K1[i + 1][0], v.cars));
       K = K1;
       R = J.R;
     }
@@ -494,7 +517,7 @@ export class Fleet {
     let t = v._end + DWELL;
     const inn = this._pullIn(v, r, t);
     if (!inn) return this._fail(v, `no way from ${r.shape}'s end into depot ${v.depotIn}`);
-    for (const R of inn) { const T = this._depotTime(R); v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + T }); t += T; }
+    for (const R of inn) { const T = this._depotTime(R, v.cars); v._moves.push({ kind: 'in', segs: [R], t0: t, t1: t + T }); t += T; }
     v.plan = v._moves;
     v._moves = null;
     return false;
@@ -588,7 +611,7 @@ export class Fleet {
   // A depot run's way R (out of the yard to the first trip, or into it): driven at the track's limits from a stand to a
   // stand (data/city.limits.json, the yard's tracks with their own), as the trips' stretches are; at SLOW without the
   // limits. Before, every depot run went at SLOW (20 km/h) the whole way, up to 20 km out of Vokovice, #1247
-  _depotTime(R) { return this._run(R, 0, R.length)?.total ?? slowTime(R.length); }
+  _depotTime(R, cars) { return this._run(R, 0, R.length, cars)?.total ?? slowTime(R.length); }
 
   // at SLOW where `room` s leave the time, else as fast as they do up to FAST
   _driveTime(d, room) { return slowTime(d) <= room ? slowTime(d) : Math.max(room, d / FAST + FAST / ACC); }
@@ -716,7 +739,7 @@ export class Fleet {
     if (spare && best && v.trips[0].id !== this.ours) {
       for (const o of this._mine) if (o.key === trackKey(tracks[best.k]) && o.arr > end && o.arr < L0) best.rank[0] = Math.max(best.rank[0], L0 - o.leave);
     }
-    if (spare && v.trips[0].id !== this.ours && (!best || best.rank[0] > SPARE_GAIN)) {
+    if (spare && !v.works && v.trips[0].id !== this.ours && (!best || best.rank[0] > SPARE_GAIN)) {
       for (const [ks, rec] of Object.entries(spare)) {
         const k = +ks, w = this._spareWay(r, nx, pi, k, tracks[k], rec);
         if (!w) continue;
@@ -785,6 +808,9 @@ export class Fleet {
       const z = R0.pieces[R0.pieces.length - 1], c = w.C.pieces[0];   // (C goes on from the trip's end: no reversal between)
       if (cut < R0.length - 0.5 && !w.pre.length && z.edge === c.edge && z.dir === c.dir && Math.abs(z.to - c.from) < 0.5) {
         K.splice(j + 1, K.length, [cut, K[K.length - 1][1]]); C = joined(this.g, R0, cut, w.C); pre = R0.length - cut;
+        // (a works car's trip ends there too, so that it drives on over the join, src/cityTrams.js _onward. The timetable's
+        // trams are taken off there and come back once their place is free: #733)
+        if (v.works) v._last.segs = [upTo(this.g, R0, cut, { pieces: [] })];
       }
       if (used - Sq - w.sFront - pre > 1) S.short++;
     }
@@ -867,24 +893,33 @@ export class Fleet {
     return { all, places: Object.fromEntries(this.stats) };
   }
 
-  // the stretch s0..s1 of route R driven at the limits: its profile, or null without the limits' file
-  _run(R, s0, s1) {
+  // the stretch s0..s1 of route R driven at the limits by a tram of `cars`: its profile, or null without the limits' file
+  _run(R, s0, s1, cars) {
     if (!this.limits || s1 - s0 < 0.5) return null;
     let m = this.runs.get(R);
     if (!m) this.runs.set(R, (m = new Map()));
-    const k = `${s0.toFixed(1)}|${s1.toFixed(1)}`;
+    const k = `${s0.toFixed(1)}|${s1.toFixed(1)}|${cars}`;
     let p = m.get(k);
     if (!p) {
-      let lim = this.lims.get(R);
-      if (!lim) this.lims.set(R, (lim = limitsAlong(this.limits, R.pieces, R.length, { top: VMAX * 3.6 })));
+      let by = this.lims.get(R);
+      if (!by) this.lims.set(R, (by = { all: limitsAlong(this.limits, R.pieces, R.length, { top: VMAX * 3.6 }) }));
+      const lim = (by[cars] ??= heldBehind(by.all, R.length, T3.length * cars + COUPLING_GAP * (cars - 1)));
       m.set(k, (p = runProfile(lim, s0, s1)));
     }
     return p;
   }
 
+  // (`where`'s: _run by the knot or the move that asks for it, kept once the day is planned. A knot and a move are one
+  // vehicle's, whose cars never change, so they stand for `cars` too)
+  _runOf(of, R, s0, s1, cars) {
+    let p = this.runBy.get(of);
+    if (p === undefined) this.runBy.set(of, (p = this._run(R, s0, s1, cars)));
+    return p;
+  }
+
   // the shortest time route R's stretch s0..s1 is driven in between two stands
-  _stretchTime(R, s0, s1) {
-    return this._run(R, s0, s1)?.total ?? driveTime(s1 - s0);
+  _stretchTime(R, s0, s1, cars) {
+    return this._run(R, s0, s1, cars)?.total ?? driveTime(s1 - s0);
   }
 
   _tripRoute(r) {
@@ -894,8 +929,13 @@ export class Fleet {
 
   // [[s, departure], ...]: the trip's calls (the feed's stops and departures) matched in order to its route's stops,
   // from the route's start to its end, none sooner than the tram can drive it (from `ready` on)
-  _knots(trip, r, ready = -Infinity) {
+  _knots(trip, r, cars, ready = -Infinity) {
     const R = this._tripRoute(r);
+    if (trip.drive) { // (a works car's: it stands at its ends alone and is driven between them as its sheet has it)
+      const { start, run } = trip.drive(R, ready), K = [[0, start], [R.length, start + run.total]];
+      this.runBy.set(K[0], { total: run.total, pos: (u) => Math.min(K[1][0], run.pos(u)) }); // (K cut short by a full terminus, _rest)
+      return K;
+    }
     const out = callsOn(this.day, trip.i, r.stops).map(([k, t]) => [r.stops[k][1], t]);
     if (out.length < 2) out.splice(0, out.length, [0, trip.dep], [r.length, trip.arr]);
     // (the feed's times are whole minutes: stops a few hundred metres apart share one. Each run of a time is spread
@@ -913,46 +953,57 @@ export class Fleet {
       i = j + 1;
     }
     // (from the route's start and to its end, where its first and last stops stand off them)
-    if (out[0][0] > 0.5) out.unshift([0, out[0][1] - this._stretchTime(R, 0, out[0][0])]);
+    if (out[0][0] > 0.5) out.unshift([0, out[0][1] - this._stretchTime(R, 0, out[0][0], cars)]);
     const z = out[out.length - 1];
-    if (r.length - z[0] > 0.5) out.push([r.length, z[1] + this._stretchTime(R, z[0], r.length)]);
+    if (r.length - z[0] > 0.5) out.push([r.length, z[1] + this._stretchTime(R, z[0], r.length, cars)]);
     out[0][1] = Math.max(out[0][1], ready);
-    for (let i = 0; i + 1 < out.length; i++) out[i + 1][1] = Math.max(out[i + 1][1], out[i][1] + this._stretchTime(R, out[i][0], out[i + 1][0]));
+    for (let i = 0; i + 1 < out.length; i++) out[i + 1][1] = Math.max(out[i + 1][1], out[i][1] + this._stretchTime(R, out[i][0], out[i + 1][0], cars));
     return out;
   }
 
   // Where vehicle v is at time t: { move, R (the GraphRoute it is on), s, standing, until? (a trip's stand at a stop: the
   // departure it waits for) } or null (in its depot). With the limits' file a trip's stretch is driven at the track's
   // limits and the tram stands at the stop until its departure; without, the stretch is spread over its time.
-  where(v, t) {
+  // `out`: an answer given before, written over (`until` undefined where there is none)
+  where(v, t, out = null) {
     const p = this.plan(v);
     if (!p || t < p[0].t0 || t > p[p.length - 1].t1) return null;
     let m = p[0];
-    for (const x of p) { if (x.t0 <= t) m = x; else break; }
-    const R = m.segs[0];
+    for (let i = 0; i < p.length && p[i].t0 <= t; i++) m = p[i];
+    const R = m.segs[0], o = out || { move: null, R: null, s: 0, standing: false, until: undefined };
+    o.move = m; o.R = R; o.until = undefined;
     if (m.kind === 'rest') { // (on its resting track: driving its legs, standing between them)
       let s = 0;
       for (const g of m.legs) {
         if (t < g.t0) break;
-        if (t < g.t1) return { move: m, R, s: g.s0 + along(g.s1 - g.s0, g.t1 - g.t0, t - g.t0), standing: false };
+        if (t < g.t1) { o.s = g.s0 + along(g.s1 - g.s0, g.t1 - g.t0, t - g.t0); o.standing = false; return o; }
         s = g.s1;
       }
-      return { move: m, R, s, standing: true };
+      o.s = s; o.standing = true;
+      return o;
     }
     if (m.kind !== 'trip') {
-      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._run(R, 0, R.length) : null; // (a depot run at the limits: _depotTime)
-      return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, T, t - m.t0), standing: t >= m.t1 };
+      const T = m.t1 - m.t0, run = m.kind === 'out' || m.kind === 'in' ? this._runOf(m, R, 0, R.length, v.cars) : null; // (a depot run at the limits: _depotTime)
+      o.s = run ? run.pos(t - m.t0) : along(R.length, T, t - m.t0); o.standing = t >= m.t1;
+      return o;
     }
     const K = m.knots;
-    if (t <= K[0][1]) return { move: m, R, s: K[0][0], standing: true, until: K[0][1] };
+    if (t <= K[0][1]) { o.s = K[0][0]; o.standing = true; o.until = K[0][1]; return o; }
     for (let i = 0; i < K.length - 1; i++) {
-      const [s0, t0] = K[i], [s1, t1] = K[i + 1];
+      const a = K[i], b = K[i + 1], t1 = b[1];
       if (t > t1) continue;
-      const run = this._run(R, s0, s1);
-      if (run) return t - t0 >= run.total ? { move: m, R, s: s1, standing: true, until: t1 } : { move: m, R, s: s0 + run.pos(t - t0), standing: false };
+      const s0 = a[0], t0 = a[1], s1 = b[0], run = this._runOf(a, R, s0, s1, v.cars);
+      if (run) {
+        o.standing = t - t0 >= run.total;
+        o.s = o.standing ? s1 : s0 + run.pos(t - t0);
+        if (o.standing) o.until = t1;
+        return o;
+      }
       const arrive = t1 - Math.min(DWELL, Math.max(0, t1 - t0 - driveTime(s1 - s0))); // (it stands DWELL s before the next departure where the time leaves it)
-      return { move: m, R, s: s0 + along(s1 - s0, arrive - t0, t - t0), standing: t >= arrive };
+      o.s = s0 + along(s1 - s0, arrive - t0, t - t0); o.standing = t >= arrive;
+      return o;
     }
-    return { move: m, R, s: K[K.length - 1][0], standing: true };
+    o.s = K[K.length - 1][0]; o.standing = true;
+    return o;
   }
 }

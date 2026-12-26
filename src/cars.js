@@ -87,7 +87,8 @@ function patch(mat, name, decl, vert, uv = '') {
   return mat;
 }
 // the paint: vertices marked `paint` take the instance's colour
-const PAINT_VERT = 'vColor = vec3(1.0);\n#ifdef USE_COLOR\n  vColor *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n  vColor = mix(vColor, instanceColor, paint);\n#endif';
+// (vColor is a vec4 since three.js r183, its alpha 1 where the colours have none)
+const PAINT_VERT = 'vColor = vec4(1.0);\n#ifdef USE_COLOR\n  vColor.rgb *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\n  vColor.rgb = mix(vColor.rgb, instanceColor, paint);\n#endif';
 const bodyMaterial = (name) => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), name, 'attribute float paint;', PAINT_VERT);
 
 function instanced(geo, mat, n, colours = false) {
@@ -128,9 +129,9 @@ function typeOf(t, { near, far }) {
   fg.setAttribute('paint', new THREE.BufferAttribute(fp, 1));
   const lamps = instanced(mergeGeometries(lampGeos), patch(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamps',
     'attribute float lamp;\nattribute vec4 instanceLamps;',
-    'vColor = color;\n  float lv = lamp < 0.5 ? instanceLamps.x : lamp < 1.5 ? instanceLamps.y : lamp < 2.5 ? instanceLamps.z : instanceLamps.w;\n'
+    'vColor = vec4(color, 1.0);\n  float lv = lamp < 0.5 ? instanceLamps.x : lamp < 1.5 ? instanceLamps.y : lamp < 2.5 ? instanceLamps.z : instanceLamps.w;\n'
     + '  vec3 lit = lamp < 0.5 ? vec3(1.0, 0.95, 0.8) : lamp < 1.5 ? vec3(1.0, 0.04, 0.02) : vec3(1.0, 0.45, 0.02);\n'
-    + '  vColor = mix(vColor * 0.6, lit, lv);'), NEAR_MAX);
+    + '  vColor.rgb = mix(vColor.rgb * 0.6, lit, lv);'), NEAR_MAX);
   lamps.geometry.setAttribute('instanceLamps', new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 4), 4));
   return {
     t, wheels,

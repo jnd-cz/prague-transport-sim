@@ -109,7 +109,8 @@ comparisons. It is a candidate for those, and for #574's review cards where it p
 
 ## What could not be read
 
-Figures only: some width splits (track standards pp. 32, 82), booklet pp. 8–9, 32–41, 68–70, kerb standard pp. 11,
+The pages that are only figures were looked at as pictures on 24 December 2026; what they show of furniture, lamps,
+kerbs and platforms is in [ipr-catalogue.md](../ipr-catalogue.md). Figures only: some width splits (track standards pp. 32, 82), booklet pp. 8–9, 32–41, 68–70, kerb standard pp. 11,
 17, 18, grate sheet pp. 3–4, the TSK territorial maps (the drawings: [drawings.md](drawings.md)). The scheme's
 reconstruction years are drawn as outlines, not text. The track standards' chapter 10 (stop signs) is missing from
 v1.00, and what the 24 cm stop edge is measured from is not stated. The barriers booklet is photos only and marked not
