@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { yaw } from './features.js';
 import { disposeModel, makeStopSign } from './models.js';
+import { settle } from './settle.js';
 import { makeIprShelter } from './shelters.js';
 
 // Place an object at route position s with lateral offset, facing direction of travel
@@ -27,14 +28,6 @@ export function place(obj, route, s, lateral, h = 0, faceBack = false, z = null)
 // The stop shelters are IPR's (src/shelters.js, #252, #889): their length on local X, their front +Z, Y = 0 the paving
 // at their middle. Each at three detail levels by distance (THREE.LOD: the renderer picks one a frame).
 const SHELTER_LEVELS = [['near', 0], ['middle', 30], ['far', 90]];
-
-// A placed shelter's local matrices once: it never moves (the scene's root still multiplies them into the world each
-// frame, three.js's force from an automatic root)
-function settle(obj) {
-  obj.updateMatrixWorld(true);
-  obj.traverse((o) => { o.matrixAutoUpdate = false; });
-  return obj;
-}
 
 // THREE.LOD keeps all its levels as children, and the scene's matrix update walks all of them every frame: 63 shelters'
 // ~25 nodes took line 17's from 0.5 to 0.8 ms (tools/frametime.py, #889). This one keeps only the level it draws.
@@ -108,7 +101,9 @@ export function buildShelters(data, ground, log = {}) {
 // A city tile's stop signs and rule's shelters (the platforms layer's `signs` and `shelters`, tools/tile_platforms.py
 // furniture): each where the build stood it, x, y, z and h, the way trams run there (radians from east). The classic red
 // Prague stop sign (zastávkový označník) faces the tram coming; a shelter's front faces the track on its left. Each
-// frees its own name plate with its tile (`dispose`, src/tileObjects.js _drop); userData.stop: the stop's id.
+// frees its own name plate with its tile (`dispose`, src/tileObjects.js _drop); userData.stop: the stop's id. What every
+// sign has alike (userData.common: its frame, its pictures) is drawn for all of the tile's at once, an instance a sign:
+// a sign was 13 draw calls, and the 19 near Palackého náměstí a tenth of all of them (#908).
 export function buildStopFurniture({ signs = [], shelters = [] }) {
   const out = [];
   for (const g of signs) {
@@ -118,6 +113,15 @@ export function buildStopFurniture({ signs = [], shelters = [] }) {
     Object.assign(sign.userData, { stop: g.id, sign: true });
     sign.dispose = () => disposeModel(sign);
     out.push(settle(sign));
+  }
+  const alike = new Map(); // a common part's name -> its mesh on each sign
+  for (const sign of out) for (const m of sign.children) if (m.userData.common) (alike.get(m.userData.common) ?? alike.set(m.userData.common, []).get(m.userData.common)).push(m);
+  for (const [name, ms] of alike) {
+    const all = new THREE.InstancedMesh(ms[0].geometry, ms[0].material, ms.length);
+    all.name = `stop signs: ${name}`;
+    ms.forEach((m, i) => { all.setMatrixAt(i, m.matrixWorld); m.removeFromParent(); });
+    all.computeBoundingSphere();
+    out.push(settle(all));
   }
   for (const g of shelters) {
     const sh = iprShelter(g.model, g.name);

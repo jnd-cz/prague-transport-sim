@@ -19,6 +19,7 @@ import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
+import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
 import { frameParts as P, watchCompiles } from './perf.js';
@@ -67,8 +68,9 @@ export async function startCity(load, params, lines = []) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
   resize();
-  const world = new THREE.Group();
-  scene.add(world);
+  // (neither ever moves: nothing below them is multiplied again for their sake, src/settle.js)
+  const world = still(new THREE.Group());
+  still(scene).add(world);
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)

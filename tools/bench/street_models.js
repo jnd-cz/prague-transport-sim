@@ -7,7 +7,8 @@ import { buildOverhead, pieces } from '/src/tileOverhead.js';
 import { Solid } from '/src/solids.js';
 import * as supports from '/src/supportModels.js';
 import * as signals from '/src/signalModels.js';
-import { CONTACT_WIRE, makeT3, placeConsist, makePerson, makeTrafficLights, makePedLights, makeTramSignal } from '/src/models.js';
+import { CONTACT_WIRE, makeT3, placeConsist, makePerson, makeTramSignal } from '/src/models.js';
+import { StreetLights } from '/src/streetLights.js';
 import { readObjects } from '/src/tileObjects.js';
 import { Features } from '/src/features.js';
 import { NearBatches } from '/src/nearbatch.js';
@@ -145,12 +146,13 @@ export function supportSheet(id) {
   ], 3, w, h);
 }
 
+// the game's street signal heads (src/streetLights.js), those round the origin drawn
+const streetLights = (heads, kind) => { const L = new StreetLights(heads, kind); L.near(0, 0); return L.group; };
 // what the game draws today in the same place, for the sheets' last cell
 function today(kind) {
   if (!kind) return null;
   const h = [{ x: 0, z: 0, h: 0, face: 0 }];
-  if (kind === 'car') return makeTrafficLights(h).group;
-  if (kind === 'walk') return makePedLights(h).group;
+  if (kind === 'car' || kind === 'walk') return streetLights(h, kind);
   const s = makeTramSignal({ distant: kind === 'distant' }); s.userData.set('stop'); return s;
 }
 function signalScene(def, { night = false, level = 'near', aspect = def.aspects[0], object = null } = {}) {
@@ -286,7 +288,7 @@ const count = (meshes, camera = null) => {
 // the heads of a middling junction, each drawn by today's models and by the kit: draw calls and triangles
 export function signalCost(tramHeads = 6, cars = 12, walkers = 16) {
   const at = (n) => Array.from({ length: n }, (_, i) => ({ x: i * 3, z: 0, h: 0, face: 0 })), flat = (g) => { const l = []; g.traverse((o) => { if (o.isMesh) l.push(o); }); return l; };
-  const old = [...at(tramHeads).flatMap(() => flat(makeTramSignal())), ...flat(makeTrafficLights(at(cars)).group), ...flat(makePedLights(at(walkers)).group)];
+  const old = [...at(tramHeads).flatMap(() => flat(makeTramSignal())), ...flat(streetLights(at(cars), 'car')), ...flat(streetLights(at(walkers), 'walk'))];
   const kit = new signals.SignalKit();
   for (const p of at(tramHeads)) kit.add(signals.tramPost(), p);
   for (const p of at(cars)) kit.add(signals.carPost(), p);
