@@ -365,7 +365,7 @@ def main():
         n, a = until("open", 8000)
         check(a["step"] == "open" and a["v"] < 0.05 and a["next"] == "Výtoň" and a["doors"] == "closed" and not any("dveře" in c for c in a["chips"]),
               f"standing at the platform of {a['next']}: passed, then: {a['text']!r}, {a['chips']}")
-        page.evaluate("() => { const A = window.ride; delete A.game.toggleDoors; A.pilot = null; A.controls.takeOver(); }")
+        page.evaluate("() => { const A = window.ride; delete A.game.toggleDoors; A.pilot = null; A.controls.cab.takeOver(); }")
         page.keyboard.press("d")
         n, a = until("board", 400)
         m, b = until("leave", 6000)

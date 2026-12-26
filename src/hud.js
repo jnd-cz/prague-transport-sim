@@ -172,7 +172,7 @@ export class Hud {
     map.oncancel = (e) => { e.preventDefault(); this.closeMap(); };
     map.append(title, close, canvas);
     document.body.append(map);
-    this.hold = holdGame(game);
+    this.hold = holdGame(game, this.setPause);
     map.showModal();
     this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas, index));
     this.mapSize.observe(canvas);
@@ -280,10 +280,11 @@ export class Hud {
     this.help.hint(game);
 
     // messages
-    const key = game.messages.map((m) => m.text).join('|');
+    const said = this.said?.() ?? game.messages; // (`said`: the city's page keeps them from its simulation's events)
+    const key = said.map((m) => m.text).join('|');
     if (key !== this.lastMsgKey) {
       this.lastMsgKey = key;
-      e.msgs.innerHTML = game.messages.map((m) => `<div class="${m.kind}">${m.text}</div>`).join('');
+      e.msgs.innerHTML = said.map((m) => `<div class="${m.kind}">${m.text}</div>`).join('');
     }
     if (game.action) {
       put(e.action, 'display', 'block');
