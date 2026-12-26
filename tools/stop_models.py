@@ -17,7 +17,6 @@ import argparse
 import base64
 import contextlib
 import functools
-import http.server
 import json
 import math
 import sys
@@ -85,7 +84,7 @@ def at_stops(names, shots):
             print(f"--from={a} --at={b}  # {n}", flush=True)
         return
     with sync_playwright() as p:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(street_models.Handler, directory=str(ROOT)))
+        server = street_models.Server(("127.0.0.1", 0), functools.partial(street_models.Handler, directory=str(ROOT)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser, _ = gpu.launch(p)
         try:

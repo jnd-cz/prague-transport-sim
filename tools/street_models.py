@@ -37,6 +37,12 @@ def page_html(script):
     return f'<!doctype html><meta charset="utf-8"><title>street models</title>{imap}<body style="margin:0">{script}'
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # (the city's page asks for its modules all at once: Windows refuses what the default backlog of 5 does not hold, and
+    # the page never opens; tools/serve.py's server has the same 128)
+    request_queue_size = 128
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] != PAGE:
@@ -56,7 +62,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def server():
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
+    with Server(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
         threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{s.server_port}{PAGE}"
