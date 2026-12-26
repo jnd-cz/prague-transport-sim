@@ -85,7 +85,8 @@ KINDS = [
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/farTrams.js", "src/nearTrams.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
                  "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js",
-                 "src/xmasModels.js", "src/nightLight.js",
+                 "src/xmasModels.js", "src/nightLight.js", "src/daylight.js", "src/sun.js", "src/litMaterials.js", "src/season.js",
+                 "tools/test_city_light.py",  # (the light by the clock, #1557)
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
@@ -108,7 +109,7 @@ KINDS = [
     ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
                     "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js", "src/speedSwitch.js",
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/compileAhead.js", "src/run.js",
-                    "src/input.js", "src/cabCommands.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js",
+                    "src/input.js", "src/cabCommands.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js", "src/rail.js",
                     "tools/traffic_lint.js", "tools/autopilot.js", "src/trafficView.js", "src/platformRules.js",
                     "src/carTypes.js", "src/passengers", "src/passengers/*", "src/passengerView.js",
                     "src/trackGraph.js", "src/graphRoute.js", "src/trackPlace.js", "src/switchRadio.js", "src/routeFile.js", "src/edgeLists.js", "src/placementAlong.js",

@@ -22,7 +22,9 @@ export const LANDMARK_UNIFORMS = { uLandmarkFar: { value: 950 * LANDMARK_STRETCH
 // looks more natural, not like floating in the air"): the fog's colour at the far plane, as the world's ground there,
 // then HILL's tone faded in over HILL_IN of the far plane's distance, as much as the landmarks' haze lets it (HILL_K at
 // most), so that a landmark stands on a hill as hazy as itself.
-const HILL = new THREE.Color('#5d6a5b'), HILL_K = 0.55, HILL_IN = 0.6;
+export const HILL_DAY = '#5d6a5b';
+export const HILL = new THREE.Color(HILL_DAY); // (by day; src/weather.js Sky.shine darkens it with the sky)
+const HILL_K = 0.55, HILL_IN = 0.6;
 
 // a material's fog made the landmarks' haze: from the fog's start to LANDMARK_UNIFORMS' end
 export function landmarkHaze(material) {

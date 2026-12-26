@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Prague's street lamps (#1089), each built in code from the dimensions in docs/research/street-lamps.md: the swan-neck
 // lamp, the one with a level arm, the historic lantern, the park and platform lamp, and the heads that stand on an
-// overhead-line mast (one, two or four luminaires, or the lantern). Fetched and drawn only with ?gfx=lamps
-// (src/tileObjects.js) and by tools/street_lamps.py.
+// overhead-line mast (one, two or four luminaires, or the lantern). Fetched and drawn with ?gfx=lamps, after dark without
+// it too (src/tileObjects.js standLamps, src/daylight.js), and by tools/street_lamps.py.
 //
 // A part is one geometry at two levels, near and far, drawn as instances of one material. A lamp stands on y 0, its arm
 // along +x; a head stands on y 0 at its mast's top. Which type stands where, which way it turns and which mast it hangs
 // on are the records' (tools/lamp_types.py), never decided here.
 import * as THREE from 'three';
 import { Solid } from './solids.js';
-import { NightLight, dark } from './nightLight.js';
 
 // m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
 export const DIM = {
@@ -225,8 +224,18 @@ function park(far) {
   return s.shining(at, () => s.paint(BOWL).hull([[x1 + 0.005, w * 0.46, T - h * 0.98, T - h * 0.6], [x2 - 0.03, w * 0.34, T - h * 0.62, T - h * 0.35]]));
 }
 
+// No type: a lamp of a tile whose records name none (built before tools/lamp_types.py) has a place and nothing else, so its
+// light stands on a plain post of the common column's height, after dark only
+function post(far) {
+  const s = new LampSolid(), T = DIM.column.at(-1)[1], n = sides(far);
+  tubes(s, DIM.column, 0, far);
+  s.paint(SHELL).tube([0, T + 0.05, 0], [0, T + 0.2, 0], 0.27, 0.12, n, 1);
+  return s.shining([0, T, 0], () => s.paint(BOWL).tube([0, T - 0.05, 0], [0, T + 0.05, 0], 0.2, 0.27, n, 0));
+}
+
 const MAKE = { crook, level, lantern, park, head, twin, quad, 'lantern-head': lanternHead };
 export const PARTS = Object.keys(MAKE);
+MAKE.post = post;
 export const HEADS = ['head', 'twin', 'quad', 'lantern-head']; // (they stand on a mast)
 export const register = (parts) => Object.assign(MAKE, parts); // (more parts drawn the same way: src/xmasModels.js)
 const made = new Map();
@@ -280,11 +289,30 @@ const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] 
 // The lamps of the tiles held, drawn as one mesh a part and level for the whole page (a mesh a tile, part and level was
 // 5 to 9 draw calls a tile): refilled when a tile comes or goes and when the camera has moved a tenth of SWITCH.
 export class LampField {
-  constructor(group, { night = false } = {}) {
-    Object.assign(this, { group, night, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
+  // `days`: drawn by day too, not after dark only
+  constructor(group, { days = true } = {}) {
+    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
     this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
-    uLit.value = night ? 1 : 0;
-    this.light = night ? new NightLight() : dark();
+    uLit.value = 0;
+  }
+
+  // how far the lamps are up, 0 (by day) to 1; `light`: the picture of their light on the street (src/nightLight.js NightLight)
+  shine(level, light = this.light) {
+    if ((level > 0) !== (this.level > 0) || light !== this.light) this.dirty = true;
+    Object.assign(this, { level, light });
+    uLit.value = level;
+    if (this.points) this.points.material.opacity = level;
+  }
+
+  // from the first dusk they stand unlit, a new part a frame (`days` false: not by day)
+  stand(on) { if (on !== this.standing) { this.standing = on; this.dirty = true; } }
+
+  // what is drawn with a program of its own once they burn, to have it made ahead (src/daylight.js): a lamp's body, its glow
+  parts() {
+    const body = new THREE.InstancedMesh(lampPart('post', 'far'), lampMaterial(), 1);
+    body.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+    this.glow ??= glowMaterial();
+    return [body, new THREE.Points(new THREE.BufferGeometry(), this.glow)];
   }
 
   // a tile's lamp records (src/features.js `of`), or null when the tile goes; `masts` the overhead masts drawn
@@ -295,7 +323,7 @@ export class LampField {
     for (const r of records) {
       const k = r.lamp && `${r.lamp}/${r.lampBy}`;
       if (k) counts[k] = (counts[k] || 0) + 1;
-      const part = partOf(r);
+      const part = r.lamp === undefined && r.lampBy === undefined ? 'post' : partOf(r);
       if (!part || r.gz === undefined) continue;
       const [x, y] = r.mast ?? [r.x, r.y], p = r.mast && masts?.get(`${x},${y}`), z = p ? p.zg + Math.max(MAST, p.top - p.zg) : r.gz + (r.mast ? MAST : 0);
       _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
@@ -305,7 +333,7 @@ export class LampField {
         const b = by.get(key);
         b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
       };
-      add(part, paintOf(r, part));
+      add(part, part === 'post' ? PAINTS.grey : paintOf(r, part));
       // (a Christmas figure hangs from the same mast or column, its heights over the ground; ?gfx=xmas)
       if (r.xmas && MAKE[r.xmas]) { _m.setPosition(x, p ? p.zg : r.gz, -y); add(r.xmas, WHITE); }
     }
@@ -328,7 +356,7 @@ export class LampField {
   // before a draw: `fog` its end (m); by night `renderer` draws the light on the street first
   update(camera, fog, renderer = null) {
     this._fill(camera, fog);
-    if (this.light && renderer) { let s = this.group; while (s.parent) s = s.parent; this.light.update(renderer, s, camera); }
+    if (this.level > 0 && renderer) this.light?.update(renderer, camera);
   }
 
   // the paint of the masts that carry a lamp of `records`, by their place: the lantern's green goes down to the street
@@ -336,23 +364,17 @@ export class LampField {
     return new Map(records.filter((r) => r.mast && partOf(r)).map((r) => [`${r.mast[0]},${r.mast[1]}`, paintOf(r, partOf(r))]));
   }
 
-  // the driven tram's headlights on the street: its leading car and its front, m ahead of the car's middle
-  beam(car, front) {
-    const e = car.matrixWorld.elements;
-    this.light.headlights(e[12] + e[8] * front, e[14] + e[10] * front, e[13], e[8], e[10]);
-  }
-
   _fill(camera, fog) {
     const { x, z } = camera.position;
     if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
     this.at = [x, z, fog]; this.dirty = false;
-    const t0 = performance.now(), reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
-    for (const t of this.tiles.values()) {
-      const [x0, x1, z0, z1] = t.box, all = this.night ? fog : reach;
+    const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
+    if (up || this.days) for (const t of this.tiles.values()) {
+      const [x0, x1, z0, z1] = t.box, all = lit ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
-      for (const [part, b] of t.by) for (let i = 0; i < b.m.length / 16; i++) {
+      for (const [part, b] of t.by) if (up || part !== 'post') for (let i = 0; i < b.m.length / 16; i++) {
         const d2 = (b.m[i * 16 + 12] - x) ** 2 + (b.m[i * 16 + 14] - z) ** 2;
-        if (d2 < all * all && this.night) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
+        if (d2 < all * all && lit) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
           const kind = KINDS[l[3] ?? 'lamp'];
           if (kind.size < 1 && d2 > reach * reach / 4) continue; // (a figure's rope: its own light past 250 m)
           _v.set(l[0], l[1], l[2]).applyMatrix4(_m.fromArray(b.m, i * 16));
@@ -368,7 +390,9 @@ export class LampField {
     }
     const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, triangles: 0, calls: 0 });
     for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
+    let fresh = 0;
     for (const [k, f] of fill) {
+      if (!lit && this.standing && !this.meshes.has(k) && fresh++) { this.dirty = true; continue; } // (one new part a frame)
       const n = f.length / 2, mesh = this._mesh(k, n), M = mesh.instanceMatrix, C = mesh.instanceColor;
       for (let j = 0; j < n; j++) {
         const b = f[2 * j], i = f[2 * j + 1];
@@ -380,7 +404,7 @@ export class LampField {
       d[k.endsWith('/near') ? 'near' : 'far'] += n; d.calls++; d.triangles += n * mesh.geometry.index.count / 3;
     }
     this._glow(glow);
-    this.light?.set(street.sort((a, b) => a[6] - b[6]));
+    if (lit) this.light?.set(street.sort((a, b) => a[6] - b[6]));
     d.refills++; d.ms = +(performance.now() - t0).toFixed(2);
   }
 
@@ -405,8 +429,9 @@ export class LampField {
       if (this.points) { this.group.remove(this.points); this.points.geometry.dispose(); }
       const g = new THREE.BufferGeometry(), n = Math.ceil(at.length * 1.5);
       for (const [k, w] of [['position', 3], ['color', 3], ['wide', 1]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w));
-      this.points = new THREE.Points(g, this.points?.material ?? glowMaterial());
+      this.points = new THREE.Points(g, this.glow ??= glowMaterial());
       this.points.name = 'lamp:glow';
+      this.points.material.opacity = this.level;
       this.points.frustumCulled = false;
       this.group.add(this.points);
     }

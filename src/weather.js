@@ -9,7 +9,7 @@
 //   autumn: the terrain's grass and woods and the tree crowns in autumn colours; leaf litter
 import * as THREE from 'three';
 import { GFX } from './gfx.js';
-import { LANDMARK_UNIFORMS, LANDMARK_STRETCH } from './landmarks.js';
+import { LANDMARK_UNIFORMS, LANDMARK_STRETCH, HILL, HILL_DAY } from './landmarks.js';
 
 // The snow's code is in a material's shader only while it snows (#705). In every weather its two octaves of noise
 // ran for every fragment, with uSnow 0 scaling the result away: about half of the fill cost (DEVELOPING.md, "What
@@ -223,24 +223,42 @@ export class Sky {
     this.rain = makeRain();
     this.snow = makeSnow();
     scene.add(this.rain, this.snow);
+    this.day = { sun: sun.color.clone(), hemi: hemi.color.clone(), from: sun.position.clone(), rain: this.rain.material.color.clone(), snow: this.snow.material.color.clone() };
   }
 
   // w: the weather (SKY's keys); world: the built world, whose materials take it (src/world.js setWeather)
   apply(w, world) {
     const cfg = SKY[w], { scene, camera } = this;
-    this.sky.set(cfg.sky);
-    scene.fog.color.set(cfg.sky);
+    this.now = w; // (a note's and the log's: what is drawn; what lies on the rail is the run's own, src/rail.js)
     [scene.fog.near, scene.fog.far] = cfg.fog;
     // nothing past the fog's end is seen: the far plane there (1600 m before, half the triangles looking along the
     // track at Spojovací lay past 950 m, #610)
     camera.far = cfg.fog[1] * FAR_MARGIN;
     camera.updateProjectionMatrix();
     LANDMARK_UNIFORMS.uLandmarkFar.value = cfg.fog[1] * LANDMARK_STRETCH; // (the landmarks' lighter haze, src/landmarks.js)
-    this.sun.intensity = cfg.sun;
-    this.hemi.intensity = cfg.hemi;
+    this.shine(null);
     this.rain.visible = w === 'rain';
     this.snow.visible = w === 'snow';
     world.userData.setWeather(w);
+  }
+
+  // The light of an hour over the weather's own (#1557): `light` as src/sun.js lightAt gives it, null the full day's, each
+  // part a share of the weather's; `from`: the way the sun shines from (its length does not matter), else the day's
+  shine(light, from = null) {
+    const cfg = SKY[this.now ?? 'dry'], day = this.day, at = (c, v) => c.setRGB(...v, THREE.SRGBColorSpace);
+    this.sky.set(cfg.sky);
+    HILL.set(HILL_DAY);
+    if (light) {
+      const dry = new THREE.Color(SKY.dry.sky).getRGB({}, THREE.SRGBColorSpace), share = [light.sky[0] / dry.r, light.sky[1] / dry.g, light.sky[2] / dry.b];
+      for (const c of [this.sky, HILL]) { const o = c.getRGB({}, THREE.SRGBColorSpace); at(c, [o.r * share[0], o.g * share[1], o.b * share[2]]); }
+    }
+    this.scene.fog.color.copy(this.sky);
+    this.sun.intensity = cfg.sun * (light?.sun ?? 1);
+    this.hemi.intensity = cfg.hemi * (light?.hemi ?? 1);
+    if (light) { at(this.sun.color, light.sunColour); at(this.hemi.color, light.hemiColour); } else { this.sun.color.copy(day.sun); this.hemi.color.copy(day.hemi); }
+    this.sun.position.copy(from ?? day.from);
+    // (the drops and the flakes shine by the sky's light, no less than the lamps' of a street)
+    for (const k of ['rain', 'snow']) this[k].material.color.copy(day[k]).multiplyScalar(Math.max(0.3, light?.hemi ?? 1));
   }
 
   // each frame: the rain, then the snow (dt: s; t: the page's time, s)

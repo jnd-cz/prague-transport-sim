@@ -72,7 +72,7 @@ RUN = """async (only) => {
       if (o.crossing) g.carsCrossing = T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) ? [o.crossing] : [];
       if (o.crossing?.near != null && g.carsCrossing.length) R.clearance = o.crossing.near - tr.s;
       const plan = pilot.step(g, h) || {};
-      tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, weather: o.weather ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
+      tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, rail: o.rail ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
       if (tr.slip) R.slipSecs += h;
       if (tr.electric > 0) { R.lineJ += tr.electric * h; R.mechJ += Math.max(0, tr.drive * tr.v) * h; } else R.brakeJ -= tr.electric * h;
       if (tr.slide) R.slideSecs += h;
@@ -169,10 +169,10 @@ RUN = """async (only) => {
     { name: 'leaves, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.15, leaves: true },
     // snow: the rail at 0.12, packed snow and ice at the pedestrian crossings 0.08 (src/game.js; #265)
     // Pohořelec, line 22: a car commits at the far end while we pull away. Wait clear until it has crossed.
-    { name: 'snow, car crossing towards us', stops: [20, 200], mu: 0.12, weather: 'snow', leaves: true, crossing: { s: 56, near: 40, to: 40 } },
-    { name: 'snow, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', patches: [[300, 308], [690, 698]], patchMu: 0.08, leaves: true },
-    { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
-    { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, weather: 'snow', grade: uphill(0.04), leaves: true },
+    { name: 'snow, car crossing towards us', stops: [20, 200], mu: 0.12, rail: 'snow', leaves: true, crossing: { s: 56, near: 40, to: 40 } },
+    { name: 'snow, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, rail: 'snow', patches: [[300, 308], [690, 698]], patchMu: 0.08, leaves: true },
+    { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, rail: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
+    { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, rail: 'snow', grade: uphill(0.04), leaves: true },
     { name: 'leaves, up 50 per mille', stops: [20, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), leaves: true },
     // Krymská, autumn seeds 2 and 5: on a descent the shoes locked the wheels on
     // unsanded rail at 3 km/h. The patch can end before the sign while the rear car is still on it.

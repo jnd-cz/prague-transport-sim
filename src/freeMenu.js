@@ -66,7 +66,7 @@ function searchField(input, list, names, pick) {
 // `canStart()`: Start has something else to open (a run picked). Returns { on(), toggle(), start(), label(), ready() }.
 export function initFreeMenu({ selLine, graph = null, read = undefined, go = (url) => { location.search = url; }, city = false,
   onEdit = () => {}, onChange = () => {}, canStart = () => false }) {
-  const box = $('freeBox'), lineOnly = [...document.querySelectorAll('#menu [data-line-only]')];
+  const box = $('freeBox'), lineOnly = [...document.querySelectorAll('#menu [data-line-only]')], cityOnly = [...document.querySelectorAll('#menu [data-city-only]')];
   const from = $('freeFrom'), dir = $('freeDir'), to = $('freeTo'), way = $('freeWay');
   let plan = null, reading = null, stop = null, end = null;
   const kept = keptRide();
@@ -111,6 +111,7 @@ export function initFreeMenu({ selLine, graph = null, read = undefined, go = (ur
   const toggle = () => {
     box.hidden = !on();
     for (const el of lineOnly) el.hidden = on();
+    for (const el of cityOnly) el.hidden = !on();
     $('menuLine').hidden = on(); // (the head's line number: the free ride has none)
     keep({ on: on() });
     if (on()) readAll();
