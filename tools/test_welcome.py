@@ -106,7 +106,7 @@ PURE = """async () => { const { Lesson } = await import('/src/lesson.js');
   return out; }"""
 RIDE = """async () => { const A = window.ride, G = A.game, $ = (id) => document.getElementById(id), strip = $('rideStrip');
   const { keyOf } = await import('/src/keys.js');
-  return { run: A.opened.run, from: A.opened.from, pilot: !!A.pilot, chase: A.view.chase, taken: A.taken, scoring: G.scoring, score: G.score,
+  return { run: A.opened.run, from: A.opened.from, pilot: !!A.pilot, chase: A.view.chase, taken: A.taken, scoring: G.scoring, obstacles: !!A.obstacles, score: G.score,
     scoreShown: getComputedStyle($('score')).display !== 'none', onRun: G.onRun, clock: G.clock, doors: G.doorState, v: A.tram.v,
     stops: G.stops.map((st) => [st.name, st.sched, !!st.served, !!st.done]), next: G.nextStop, penalties: G.penalties, log: G.log,
     strip: strip.hidden ? null : { text: strip.firstChild.textContent, buttons: [...strip.querySelectorAll('button')].map((b) => [b.dataset.action, b.querySelector('kbd').textContent, b.lastChild.textContent, b.classList.contains('done')]) },
@@ -299,6 +299,7 @@ def main():
         r = page.evaluate(RIDE)
         check([x[0] for x in r["stops"]] == DRIVE_STOPS and all(x[1] is None for x in r["stops"]) and r["from"]["id"] == "U583Z1P" and r["line"] == "17" and r["onRun"],
               f"First drive from the menu: line 17 by its platforms, no stop with a departure: {r['stops']}, {r['run']}")
+        check(not r["obstacles"], "no obstacles on First drive, the menu's at normal (#1311)")
         check(not r["pilot"] and not r["scoring"] and not r["scoreShown"] and r["strip"] is None and r["doors"] == "open" and not r["menu"] and "served=" not in r["search"],
               f"the player's from the start, no points, no strip, the doors open at the stop: pilot {r['pilot']}, scoring {r['scoring']}, strip {r['strip']}")
         # ---- the lesson, played by a script of inputs to its end: each step passed by what the tram does
@@ -412,6 +413,7 @@ def main():
             chips: [...document.getElementById('assist').children].map((c) => c.textContent) }; }""")
         check(w["watching"] and not w["dash"] and w["top"] and w["pitch"] == 0 and w["k"] == 1 and not any("AUTOPILOT" in c for c in w["chips"]),
               f"until the takeover the desk is away, the view the V key's own behind the tram, the strip alone names the autopilot: {w}")
+        check(not r["obstacles"], "no obstacles on \"Take a ride\", the menu's at normal (#1311)")
         check(r["pilot"] and r["chase"] and not r["scoring"] and not r["scoreShown"] and not r["taken"] and r["dev"] == "",
               f"on the autopilot in the outside view, no points and no lateness shown: pilot {r['pilot']}, chase {r['chase']}, scoring {r['scoring']}, {r['dev']!r}")
         st = r["strip"] or {"text": "", "buttons": []}

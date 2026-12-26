@@ -69,14 +69,14 @@ def main_test(base):
             page.click("#btnToMenu")
             page.wait_for_function(MENU)
 
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&obstacles=off")
         page.wait_for_function("() => window.ride")
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
 
         # a run by its address: begun at once, the address then without it; driven past its next stop, kept
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={pick['first']}&day={pick['date']}&stop={pick['firstCall']}")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&obstacles=off&trip={pick['first']}&day={pick['date']}&stop={pick['firstCall']}")
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
         page.evaluate(PAST, [1, 40000])
         a = page.evaluate(NOW)
@@ -136,7 +136,7 @@ def main_test(base):
         cdp.detach()
 
         # a free ride guided to an end stop: kept, reloaded, continued with its guide and clock
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&from={JUNCTION[0]}&to={JUNCTION[1]}")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&obstacles=off&from={JUNCTION[0]}&to={JUNCTION[1]}")
         page.wait_for_function("() => window.ride && window.ride.guide")
         page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(3); A.step(0.05, 60); A.tram.eq.setLever(-5); A.step(0.05, 200); }")
         f = page.evaluate(NOW)

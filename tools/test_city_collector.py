@@ -56,7 +56,7 @@ def main():
     server = serve.Server(("127.0.0.1", 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_port}/?line=city"
+    base = f"http://127.0.0.1:{server.server_port}/?line=city&obstacles=off"
     fails = []
     try:
         with sync_playwright() as p:

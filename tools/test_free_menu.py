@@ -257,7 +257,7 @@ def main():
         # ---------------------------------------------------------------- the menu at each width
         for size in SIZES:
             ctx, page = context(size)
-            page.goto(f"{base}/?line={LINE}", timeout=240000)
+            page.goto(f"{base}/?line={LINE}&obstacles=off", timeout=240000)
             page.wait_for_function(MENU, timeout=240000)
             page.select_option("#selLine", "city")
             page.wait_for_function(PLAN, timeout=60000)
@@ -343,7 +343,7 @@ def main():
         for name, ids in STARTS.items():
             heads = []
             for pid in ids:
-                page.goto(f"{base}/?line=city&radio=0&from={pid}&trams=0", timeout=180000)
+                page.goto(f"{base}/?line=city&obstacles=off&radio=0&from={pid}&trams=0", timeout=180000)
                 o = ride_opened(page, pid)
                 d = ((o["front"][0] - o["sign"][0]) ** 2 + (o["front"][1] - o["sign"][1]) ** 2) ** 0.5
                 dot = o["heading"][0] * o["along"][0] + o["heading"][1] * o["along"][1]
@@ -354,14 +354,14 @@ def main():
                 check(not page.errors, f"{name} {pid}: page errors {page.errors[:3]}")
             check(heads[0][0] * heads[1][0] + heads[0][1] * heads[1][1] < 0, f"{name}: its two platforms face opposite ways: {heads}")
         # ---------------------------------------------------------------- a wrong turn: a new way
-        page.goto(f"{base}/?line=city&radio=0&from={WRONG[0]}&to={WRONG[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&obstacles=off&radio=0&from={WRONG[0]}&to={WRONG[1]}&trams=0", timeout=180000)
         ride_opened(page, "the wrong turn")
         r = page.evaluate(DRIVE, {"wrong": True})
         w = r.get("wrong")
         check(w and w["took"] and w["plans"] > r["plans0"] and (w["way"] or w["why"]) and w["edge"] == w["on"],
               f"the switch thrown against the way, the tram on its other leg, a new way from there: {w}")
         # ---------------------------------------------------------------- Tab at a junction's corner, and in a depot
-        page.goto(f"{base}/?line=city&radio=0&from={CORNER}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&obstacles=off&radio=0&from={CORNER}&trams=0", timeout=180000)
         ride_opened(page, "the corner")
         t = page.evaluate(TABS)
         check(t["corner"] == 2 and sorted(t["ways"]) == ["left", "right", "straight"], f"Anděl A: a corner of two switches, ways {t['ways']} ({t['dist']:.1f} m ahead)")
@@ -370,12 +370,12 @@ def main():
               f"Tab: each press the corner's next way out: {[(p['at'], p['name']) for p in t['presses']]} from {t['at0']}")
         check(all(p["set"] and p["follows"] and p["chip"] == p["name"] for p in t["presses"]), f"Tab: every switch of the way set together, the route by it, the chip naming it: {t['presses']}")
         check(any(p["steps"] == 2 for p in t["presses"]), f"Tab: a way through both switches set at one press: {t['presses']}")
-        page.goto(f"{base}/?line=city&radio=0&at={DEPOT[0][0]},{DEPOT[0][1]}&dir={DEPOT[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&obstacles=off&radio=0&at={DEPOT[0][0]},{DEPOT[0][1]}&dir={DEPOT[1]}&trams=0", timeout=180000)
         ride_opened(page, "the depot")
         t = page.evaluate(TABS)
         check(t["corner"] == 1 and len(t["ways"]) == t["legs"] and t["near"] >= 1, f"Vozovna Motol: a switch with another {t['near']} within 30 m stands by itself: {t}")
         check(all(p["set"] and p["steps"] == 1 and p["nearMoved"] == 0 for p in t["presses"]), f"Tab in the depot: one switch at a time, the one behind it untouched: {t['presses']}")
-        page.goto(f"{base}/?line=city&radio=0&at={LOOP[0][0]},{LOOP[0][1]}&dir={LOOP[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&obstacles=off&radio=0&at={LOOP[0][0]},{LOOP[0][1]}&dir={LOOP[1]}&trams=0", timeout=180000)
         ride_opened(page, "the loop")
         t = page.evaluate(TABS)
         check(t["corner"] == 2 and t["ways"] == ["farLeft", "left", "straight"] and t["near"] == 1,
@@ -387,7 +387,7 @@ def main():
         ctx.close()
         # ---------------------------------------------------------------- the ride at a phone's width
         ctx, page = context("phone")
-        page.goto(f"{base}/?line=city&radio=0&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&obstacles=off&radio=0&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
         o = ride_opened(page, "phone")
         page.wait_for_function(SETTLED, timeout=120000)
         page.wait_for_timeout(1000)
@@ -404,7 +404,7 @@ def main():
         ctx.close()
         # ---------------------------------------------------------------- the radio, the menu's default (#1202)
         ctx, page = context("desktop")
-        page.goto(f"{base}/?line=city&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
+        page.goto(f"{base}/?line=city&obstacles=off&from={JUNCTION[0]}&to={JUNCTION[1]}&trams=0", timeout=180000)
         ride_opened(page, "the radio")
         page.wait_for_function(SETTLED, timeout=120000)
         r = page.evaluate(RADIO)

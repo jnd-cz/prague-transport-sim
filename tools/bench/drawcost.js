@@ -39,7 +39,7 @@ export async function begin({ line = '17', stop = 'Palackého náměstí', at = 
   if (!ref) return null;
   document.getElementById('optModel').value = model;
   window.runSeed = seed;
-  try { await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=${traffic}`); } finally { delete window.runSeed; }
+  try { await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=${traffic}&obstacles=off`); } finally { delete window.runSeed; }
   window.menu.back?.();
   const { Autopilot } = await import('/src/autopilot.js');
   window.ride.pilot = new Autopilot();

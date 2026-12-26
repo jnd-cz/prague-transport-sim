@@ -24,11 +24,12 @@ export class RunCrowd {
     this.objects = new THREE.Group(); // (the runners' box figures: src/people.js draws its people in their place)
     scene.add(this.objects);
     this.runners = new Map();
+    this.obstacles = null; // (src/cityDrive.js sets it with the menu's obstacles)
     this.pax = new PassengerView();
     this.usedSpots = (stop) => this.pax.usedAt(stop); // (the places the boarders walked from stay empty)
   }
 
-  meshOf(o) { return this.runners.get(o) || null; } // (a runner's box figure; no obstacles on the city's page)
+  meshOf(o) { return this.runners.get(o) || this.obstacles?.get(o) || null; } // (a runner's box figure, or an obstacle's: src/cityObstaclesView.js, #1311)
 
   // after the steps, before drawing: the crowd's places, and our set's passengers for src/people.js sync (model: our set's,
   // posed for this frame; shows: its model shows passengers, its manifest's `passengers`)
