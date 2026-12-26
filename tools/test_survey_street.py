@@ -115,6 +115,28 @@ class Surface(unittest.TestCase):
         for y in (0.5, W / 2, W - 0.5):
             self.assertLess(np.abs(at(x, np.full(len(x), y)) - crowned(x, y)).max(), CROWN + 0.01)
 
+    def test_up_to_a_deck_over_a_brook(self):
+        # (the road ends on a deck at x 80; the raster has no bridge and falls 4 m over its last 5 m, the outline stays
+        # at the street's level. Those cells are filled (tools/ipr_pits.py falls, #733): the surface runs level up to
+        # the deck, where with the raster as it is it went down with it)
+        end = [(0.0, 0.0), (40.0, 0.0), (80.0, 0.0), (80.0, W), (40.0, W), (0.0, W)]
+        falls = lambda x, y: 206.0 - 4.0 * np.clip((np.asarray(x, float) - 75.0) / 5.0, 0.0, 1.0)  # noqa: E731
+        areas = [road(lambda x, y: 206.0, end), dict(road(lambda x, y: 206.0, [(80.0, 0.0), (95.0, 0.0), (95.0, W), (80.0, W)]), l=1)]
+        x, y = np.meshgrid(np.arange(60.0, 79.6, 0.5), np.arange(1.0, W, 1.0))
+        got = {}
+        for name in ("raster", "filled"):
+            L = Lidar(falls if name == "raster" else lambda x, y: np.maximum(falls(x, y), 205.99))
+            if name == "filled":   # (column, row of the cells of x 75-79, y 0-14, as IprDtm keeps them: by tile)
+                i, j = np.meshgrid(np.arange(375, 380), np.arange(286, 301))
+                L._fills = {}
+                for tx, ty in {(int(a) // 256, int(b) // 256) for a, b in zip(i.ravel(), j.ravel())}:
+                    m = (i // 256 == tx) & (j // 256 == ty)
+                    L._fills[(tx, ty)] = (j[m] - ty * 256, i[m] - tx * 256, np.full(int(m.sum()), 206.0))
+            s = ss.SurveyStreet({"areas": areas}, L, Frame())
+            got[name] = float(np.nanmin(s.at(BOX, x.ravel(), y.ravel())))
+        self.assertLess(got["raster"], 205.0)
+        self.assertGreater(got["filled"], 205.95)
+
     def test_split_across(self):
         """A road split at x 60 by a line drawn straight from kerb to kerb, under the crown: no trough along it."""
         a = road(pts=[(0.0, 0.0), (60.0, 0.0), (60.0, W), (0.0, W)])

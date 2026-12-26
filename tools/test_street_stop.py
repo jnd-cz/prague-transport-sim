@@ -8,7 +8,9 @@ keep behind the kerb until the tram stands; Staromestska from Manesuv most (line
 Strossmayerovo namesti with the tram 35 m short of the sign, as second behind another. `slow`: the tram rolls in at 13 km/h from
 75 m out, as a careful driver: people set off below 4 m/s, which the autopilot alone is there only for the last metres. They set
 off before the tram stands, every step they are on the platform (its band and its ends), none is faster than a run or jumps, all
-get on, and nobody is in the way of a moving car at the stop on the roadway.
+get on, and nobody is in the way of a moving car at the stop on the roadway. The tram stands within 4 m of its sign, or of where the
+autopilot holds it behind a car standing on its track past the sign (5.3 m behind the car's rear, src/autopilot.js): at Brezineveska
+a queue from the junction beyond reached back over the stop and the tram stood 4.8 m short, 5.3 m behind the last car (#1466).
 
     python -P -E tools/test_street_stop.py --root ../transport-game --shot reports/stop.png   # another checkout, only measured
 """
@@ -57,7 +59,8 @@ CREEP = """const cap = (s, v) => (s > st.target - 75 && s <= st.target ? Math.mi
 # to the next stop `id` and through it (the tram `short` m before its sign, behind the tail of one standing there), every step drawn:
 # of those waiting the most any is off the platform (`off`: across it past its band, at the roadway stop its kerb; along it past its
 # ends) while the tram comes and (at a platform) while it stands, how far they came to meet it (`came`; `from`: m before the stop as the first had come 0.5 m), the fastest of them (m/s), in a
-# moving car's way (`hit`), and s from its standing until the first and the last is on
+# moving car's way (`hit`), and s from its standing until the first and the last is on; `stand`: as it came to stand there, what the
+# autopilot stopped for, its stop point in m before the sign and the rear of the first car on our track ahead in m past the sign
 DRIVE = """async ([dt, id, short, slow]) => {
   const A = window.ride, G = A.game, T = G.tram, C = A.crowd;
   A.paused = true;
@@ -69,7 +72,7 @@ DRIVE = """async ([dt, id, short, slow]) => {
   if (short) { const gap = G.tramAheadGap.bind(G); G.tramAheadGap = () => { const g = gap(), d = st.target - short + 2 - T.s; return st.done || d < -1 ? g : g === null ? d : Math.min(g, d); }; }
   const [lo, hi] = G.platformEnds(st), [b0, b1] = st.band, kerb = st.kerb;
   const place = (r) => { const q = G.route.nearest(r.x, -r.z), o = G.route.at(q.s), h = G.route.heading(q.s); return [q.s, -(-h.hy * (r.x - o.x) + h.hx * (-r.z - o.y))]; };
-  const out = { name: st.name, id, waiting: st.waiting, kerb, band: [b0, b1], ends: +(hi - lo).toFixed(1), came: 0, from: null, off: 0, at: null, offStanding: 0, fast: 0, hit: 0, gotOff: 0, walkers: 0, first: null, last: null };
+  const out = { name: st.name, id, waiting: st.waiting, kerb, band: [b0, b1], ends: +(hi - lo).toFixed(1), came: 0, from: null, off: 0, at: null, offStanding: 0, fast: 0, hit: 0, gotOff: 0, walkers: 0, first: null, last: null, stand: null };
   const go = G.walkerOut.bind(G), was = new Map(), tr = G.stopAccess?.traffic;
   G.walkerOut = (a, p) => { const w = go(a, p); if (st.arrived && !st.done) { out.gotOff++; if (w != null) out.walkers++; } return w; };
   let spots = null;
@@ -77,6 +80,10 @@ DRIVE = """async ([dt, id, short, slow]) => {
     if (!st.arrived) spots = new Map(C.crowdSpots(st).slice(0, st.waiting).map((p) => [p.key, p]));
     A.step(dt);
     if (st.target - T.s > 100) continue;
+    if (st.arrived && out.stand === null) {
+      const P = A.pilot, c = (G.carsOnTrack || []).filter((o) => o.s > T.s).sort((a, b) => a.s - b.s)[0];
+      out.stand = { why: P.stopWhy, before: P.stopAtS == null ? null : +(st.target - P.stopAtS).toFixed(1), car: c ? +(c.s - c.car.half - st.target).toFixed(1) : null };
+    }
     if (st.arrived && out.first === null && st.waiting < out.waiting) out.first = +(G.clock - st.arriveClock).toFixed(1);
     if (st.arrived && out.last === null && st.waiting === 0) out.last = +(G.clock - st.arriveClock).toFixed(1);
     for (const r of C.sync(A.model, true).recs) {
@@ -152,7 +159,12 @@ def main_test(base):
         check(not slow or (st["from"] or 0) >= SLOW_FROM, f"{who}: the first sets off with the tram {st['from']} m before the stop")
         check(st["off"] <= OUT, f"{who}: until it stands all of them on the platform: {st['off']} m off at most (m to the stop, along, across: {st['at']})")
         check(st["offStanding"] <= OUT, f"{who}: and while it stands: {st['offStanding']} m off at most")
-        check(abs(st["short"] - short) < 4, f"{who}: the tram stood {st['short']} m before the sign")
+        # (against the sign, or the car's hold where the autopilot stood behind a car on its track past it)
+        want, against = short, "the sign" if not short else f"{short} m before it, behind the tram ahead"
+        h = st.get("stand") or {}
+        if h.get("why") == "car" and h.get("before") is not None and h["before"] > short:
+            want, against = h["before"], f"a car's hold {h['before']} m before it, the car's rear {h['car']} m past it"
+        check(abs(st["short"] - want) < 4, f"{who}: the tram stood {st['short']} m before the sign, measured against {against}")
         check(st["left"] == 0, f"{who}: they board, the first {st['first']} s and the last {st['last']} s after it stood: {st['left']} left")
         check(0 < st["fast"] <= RUN, f"{who}: none faster than a run: {st['fast']} m/s")
         check(st["problems"] == [], f"{who}: the passengers' counts and places right: {st['problems'][:2]}")

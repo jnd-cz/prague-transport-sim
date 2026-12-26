@@ -290,7 +290,7 @@ def main():
     note = next((n for n in notes if n.get("note") == "city lag here"), None)
     sent = next((n for n in notes if n.get("kind") == "perf" and n.get("note") == "stutters at the bridge"), None)
     print(f"the report shown: {' '.join(report['shown'].split())[:400]}")
-    if not ("Frames per second" in report["shown"] and "Where a frame's time went" in report["shown"] and report["paused"]):
+    if not ("Frames per second" in report["shown"] and "WebGPU" in report["shown"] and "Where a frame's time went" in report["shown"] and report["paused"]):
         fails.append(f"the report dialog shows {report['shown']!r}, the ride paused {report['paused']}")
     if not sent or sent.get("line") != "city" or not sent.get("report") or (sent.get("perf") or {}).get("seconds", 0) < 10 \
             or not (sent.get("machine") or {}).get("gpu") or "draw" not in ((sent.get("perf") or {}).get("parts") or {}):

@@ -55,6 +55,13 @@ class Styles(unittest.TestCase):
         secs = T.sections(DATA, {"trackStyles": []}, sv)
         self.assertEqual(secs, [{"s0": 100, "s1": 160, "style": "grass", "source": "survey"}])   # (the 12 m piece is too short)
 
+    def test_the_green_under_a_bridge_or_over_a_tunnel_is_not_the_tracks(self):
+        # (the Hlubočepy viaduct: the valley's green under the deck made its sleepers grass, 2026-12-22)
+        sv = T.Survey({"areas": [rect(100, 400, -5, 5, "green")]})
+        secs = T.sections({**DATA, "bridges": [[150.0, 250.0]], "tunnels": [[300.0, 380.0]]}, {"trackStyles": []}, sv)
+        # (a bridge's head, BRIDGE_HEAD m inside its end, meets the ground at grade: its green still counts)
+        self.assertEqual([(x["s0"], x["s1"]) for x in secs], [(100, 156), (244, 296)])
+
     def test_short_gaps_are_one_section_and_the_users_marks_win(self):
         sv = T.Survey({"areas": [rect(100, 160, -5, 5, "green"), rect(180, 260, -5, 5, "green"), rect(360, 440, -5, 5, "green")]})
         truth = {"trackStyles": [{"line": "x", "from": "C", "to": "D", "style": "embedded"}]}
@@ -340,6 +347,27 @@ class Exact(unittest.TestCase):
         truth["trackPieces"]["answers"] = [{"id": "piece-d", "style": "setts", "between": [ll(150, 0), ll(260, 0)],
                                             "ends": [[ll(400, 0), ll(420, 0)], [ll(400, 40), ll(420, 40)]]}]
         self.assertEqual([spans_of([x])[0] for x in T.sections(data, truth, None) if x["source"] == "piece"], [(400, 420, "setts")])
+
+
+class Photo(unittest.TestCase):
+    """#1114: what the orthophoto's readings laid on the city's edges, along a line's route."""
+
+    def test_a_line_takes_it_where_it_has_no_section(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        doc = {"graph": "g1", "styles": [[[0.0, 50.0, "ballast", "photo"], [60.0, 100.0, "grass", "survey"]], [[20.0, 80.0, "ballast", "photo"]]]}
+        data = {"route": {"graph": "g1", "path": [[0, 1, 0.0, 100.0, 0.0, 100.0], [1, -1, 100.0, 0.0, 100.0, 200.0]]}}
+        secs = [{"s0": 30.0, "s1": 40.0, "style": "embedded", "source": "junction"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(T.with_photo(secs, data, tmp), secs)     # (no city styles yet)
+            (Path(tmp) / "data").mkdir()
+            (Path(tmp) / "data" / "city.styles.json").write_text(json.dumps(doc), encoding="utf-8")
+            got = T.with_photo(secs, data, tmp)
+            self.assertEqual([(*spans_of([x])[0], x["source"]) for x in got],
+                             [(0, 30, "ballast", "photo"), (30, 40, "embedded", "junction"), (40, 50, "ballast", "photo"), (120, 180, "ballast", "photo")])
+            self.assertEqual(T.with_photo(secs, {"route": {**data["route"], "graph": "g0"}}, tmp), secs)
+            self.assertEqual(T.with_photo(secs, {}, tmp), secs)
 
 
 def styled(style, **extra):

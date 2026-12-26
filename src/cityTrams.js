@@ -73,7 +73,7 @@ import { PASS_NEAR } from './placementAlong.js';
 import { REQUEST } from './freeRide.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { indicating, junctionTurns } from './indicators.js';
-import { signalsAt } from './lamps.js';
+import { signalsAt, updateLights } from './lamps.js';
 
 export const NEAR = 800;  // m round the player the trams drive on the graph and are drawn
 const LEAVE = 900;        // m at which a near one goes back to the timetable alone
@@ -169,6 +169,7 @@ export class CityTrams {
     this._w0 = place(); this._w1 = place(); this._w2 = place();
     // (_leaders' check of each other near tram: one callback kept, no pairs made)
     this._look = { n: null, A: null, W: null, s0: 0, look: 0, key: '' };
+    this._first = [{ s: 0, car: null }]; // (_drive's car before a signal, as CityJunctions.queue reads it)
     this._others = (m, u) => {
       const L = this._look, n = L.n;
       if (m === n) return;
@@ -265,11 +266,13 @@ export class CityTrams {
     const H = this._held;
     H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.cap = Infinity; H.capBy = null;
     // the signals ahead
+    let head = null; // (the first of them)
     if (J) {
       J.pass(v, n.R, s0, n.ready ||= (a, b) => this._ready(n, a, b), v.cars ?? 1);
       for (const sig of J.bind(n.R).signals) {
         if (sig.s <= s0) continue;
         if (sig.s - s0 > SIGHT) break;
+        head ??= sig;
         const d = this._stopShort(n, sig.s) - s0, a = J.aspect(sig);
         if (a === 'go') { if (n.stopFor === sig) n.stopFor = null; continue; }
         if (a === 'warn' && n.go !== sig && n.stopFor !== sig && n.v > 1) {
@@ -295,6 +298,13 @@ export class CityTrams {
     // GAP m before it, as behind a tram)
     const car = this.cars?.(n.R, s0, look);
     if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
+    // (a car before its signal at a light of the same junction: that light is served first, as for ours, #733)
+    if (car?.kind === 'car' && head) {
+      const q = this._first[0];
+      q.s = car.s; q.car = car.who;
+      J.queue(head, s0, this._first);
+      q.car = null;
+    }
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
@@ -868,7 +878,8 @@ export class CityTrams {
     // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
     // world it stands in does not move)
     const update = model.updateMatrixWorld;
-    model.updateMatrixWorld = function () { if (this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
+    // (nor while it is hidden, drawn by src/farTrams.js or src/nearTrams.js)
+    model.updateMatrixWorld = function () { if (this.visible && this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
     this.models.set(v, model);
     return model;
   }
@@ -941,6 +952,7 @@ export class CityTrams {
     n.place._release(true);
     n.place.unlock();
     this.junctions?.forget(v);
+    this.far(n, false, false);
     this.world.remove(n.model);
     this.dealer?.give(n.model.userData.dealt?.numbers); // (its numbers free for another; it takes them again where they still are)
     this.near.delete(v);
@@ -1011,20 +1023,42 @@ export class CityTrams {
           n.collector = p ? this.wire(p.edge, p.off) : null;
         }
       }
-      if (!(d.kind === 'simple' || d.rigged)) continue;
-      // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
-      // src/models.js poseT3 has it, without its object a call)
-      const L = this.looks(n, this._looks), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4), n.sig ||= { left: false, right: false }); // (its own: the lamps keep it)
-      n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
-      const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
-      const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
-      if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) continue;
-      if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
-      n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
-      const st = this._st;
-      st.braking = L.braking; st.signals = sig;
-      if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
-      poseT3(M, st);
+      this._poseLook(v, n);
     }
+  }
+
+  // A near tram drawn by src/farTrams.js from now on, its own model hidden and no longer posed, or by its model again,
+  // posed as it stands (`pose`: not where it goes away)
+  far(n, on, pose = true) {
+    if (!!n.far === on) return;
+    const M = n.model;
+    n.far = on;
+    M.visible = !on;
+    setRiggedLevel(M, on ? 'light' : 'full'); // (its running gear is not solved on the light level: src/rigged.js gear)
+    if (on || !pose) return;
+    placeConsist(M, n.posed, n.at);
+    M.userData.moved = true;
+    n.lookKey = n.posedDoors = n.posedColl = undefined;
+    this._poseLook(M.userData.vehicle, n);
+  }
+
+  // (pose's: its lamps, doors and collector)
+  _poseLook(v, n) {
+    const M = n.model, d = M.userData;
+    if (!(d.kind === 'simple' || d.rigged)) return;
+    // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
+    // src/models.js poseT3 has it, without its object a call)
+    const L = this.looks(n, this._looks), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4), n.sig ||= { left: false, right: false }); // (its own: the lamps keep it)
+    n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
+    const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
+    const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
+    if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) return;
+    if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
+    n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
+    const st = this._st;
+    st.braking = L.braking; st.signals = sig;
+    if (n.far) { updateLights(d.lampState, st); return; }
+    if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
+    poseT3(M, st);
   }
 }
