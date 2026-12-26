@@ -20,7 +20,8 @@ city's 11,256 more than 2 m under their own rail on batch N's data, 144 of them 
 carries a track (`edge`, `span`: m along it): where that track's top of rail (data/city.heights.json) stands more than
 STAND m over the ground under the support, the support stands on the track's structure, its foot FOOT m under the rail,
 and its `on` says so (`track`; `ground` where it stands on the ground; a tile's group has the column where one of its
-records stands off the ground). A support whose rail is more than STAND m *under*
+records stands off the ground). A support that only a junction's web hangs from carries no track, and takes the one of
+the hold nearest it, as its ropes' height does (`web_tracks`, #1234). A support whose rail is more than STAND m *under*
 the ground there keeps the ground's height and is counted (110 on batch N's data, 75 of them surveyed: a pole on a
 slope or a wall's top above its track, or by a track under a structure, where no pole is drawn). A wall rosette hangs
 at its span's height, so its `gz` is the ground's.
@@ -194,12 +195,36 @@ def drawn_rails(heights, graph):
     return rail
 
 
-def stand(g, z, rail, log=None):
+def web_tracks(groups):
+    """{support id: (edge, m)}: the hold nearest each support that carries no track of its own, only ropes of a junction's
+    web (tools/overhead_webs.py): of the wires the webs hold, as their ropes are tied by (heights() there)."""
+    holds, at = [], []
+    for g in groups:
+        for (x0, y0, x1, y1), hung in zip(g.get("line") or (), g.get("holds") or ()):
+            length = math.hypot(x1 - x0, y1 - y0) or 1.0
+            for e, m, d, *_ in hung or ():
+                holds.append((e, m))
+                at.append((x0 + (x1 - x0) * d / length, y0 + (y1 - y0) * d / length))
+    if not at:
+        return {}
+    at, out = np.asarray(at, float), {}
+    for g in groups:
+        if g["kind"] not in SUPPORTS or "web" not in g:
+            continue
+        for i, (fid, web) in enumerate(zip(g["id"], g["web"])):
+            if web and (g.get("edge") or [None] * len(g["id"]))[i] is None:
+                out[fid] = holds[int(np.argmin(np.hypot(*(at - g["xy"][2 * i:2 * i + 2]).T)))]
+    return out
+
+
+def stand(g, z, rail, log=None, held=None):
     """A support group's heights where it stands on its track's structure (STAND, FOOT): (heights, its `on` column).
-    `log`: a Counter of the decisions by source ("track", "over": more than STAND m under the ground there, kept)."""
+    `held`: web_tracks(), the track of a support that has none. `log`: a Counter of the decisions by source ("track", "over": more than STAND m under the ground there, kept)."""
     z = np.array(z, float)
     on = ["ground"] * len(z)
     for i, (e, m) in enumerate(zip(g.get("edge") or [None] * len(z), g.get("span") or [None] * len(z))):
+        if e is None and held:
+            e, m = held.get(g["id"][i], (e, m))
         r = rail(e, m) if rail else None
         if r is None or not math.isfinite(z[i]):
             continue
@@ -447,6 +472,7 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
     groups = [g for g in features["groups"] if len(g["id"])]
     every = np.concatenate([np.asarray(g["xy"], float).reshape(-1, 2) for g in groups]) if groups else np.zeros((0, 2))
     zs = ground(every[:, 0], every[:, 1])
+    held = web_tracks(groups)
     at, heights = 0, []
     for g in groups:
         n = len(g["id"])
@@ -455,7 +481,7 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
         at += n
         on = None
         if g["kind"] in SUPPORTS:
-            z, on = stand(g, z, rail, log)
+            z, on = stand(g, z, rail, log, held)
         else:
             z, on = on_decks(g, xy, z, decks, facts, log)
         if g["kind"] == "bicycle_parking":
