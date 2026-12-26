@@ -110,7 +110,7 @@ function walkAt(w, s, out) {
 // order: one with no x has not been stepped yet, for all who read it.
 const newWalker = (walk, s, dir, v, side, alpha, goal, door = null) => ({ walk, s, dir, v, side, alpha, goal, walked: 0, door, to: null, person: null,
   prev: null, travel: null, trail: null, carry: null, carryAt: 0, still: null, leave: false, waitKerb: false, waitFor: null, why: null, pressed: null,
-  turnedAt: undefined, turnedBy: null, turnedById: undefined, scanAt: -Infinity, scanX: 0, scanY: 0, clear: false, stood: 0 });
+  turnedAt: undefined, turnedBy: null, turnedById: undefined, scanAt: -Infinity, scanX: 0, scanY: 0, clear: false, stood: 0, edgeX: null });
 
 // A polyline with arc length lookups (for roads and footways).
 export class Path {
@@ -735,6 +735,7 @@ export class Traffic {
     this.connectors = new Map();
     this.conflicts = new Map();
     this.laneGrid = new Map(); // lane points in 4 m cells (is a point in a lane?)
+    this.connGrid = new Map(); // the connectors' points in 4 m cells, each as it is made (_connectorOf: inConnector)
     const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
     for (const r of this.roads) r.lanes = [];
     for (const L of N.lanes) {
@@ -773,6 +774,7 @@ export class Traffic {
     this.connectors = new Map();
     this.conflicts = new Map();
     this.laneGrid = new Map();
+    this.connGrid = new Map();
     const E = R.edges, L = C.lanes, nL = L.edge.length, drive = C.kinds.indexOf('drive');
     // (a car park's aisle, a driveway, a yard: lanes a car takes only to reach a place on them, never through, `local`,
     // #1188. The traffic has no places to go to: no car is put on one or turns into one, and one whose only way on is
@@ -1037,10 +1039,18 @@ export class Traffic {
   }
 
   // whether (x, y) lies in a car lane (within 1.6 m of a lane's centre line)
-  inLane(x, y, radius = LANE_RADIUS) {
+  inLane(x, y, radius = LANE_RADIUS) { return this._inGrid(this.laneGrid, x, y, radius); }
+
+  // whether (x, y) lies on a junction's connector a car has taken (within 1.6 m of its line): the lanes end at a junction's
+  // mouth, and a car standing on its way through (behind another, for a tram) stood on the footways crossing the junction
+  // there, where a walker's next step was in no lane: the walkers walked through it, at Karlovy lázně 24 times on city 17
+  // seed 2 (the batch of 25 December, #733)
+  inConnector(x, y, radius = LANE_RADIUS) { return !!this.connGrid && this._inGrid(this.connGrid, x, y, radius); }
+
+  _inGrid(grid, x, y, radius) {
     const xmax = Math.floor((x + radius) / 4), ymin = Math.floor((y - radius) / 4), ymax = Math.floor((y + radius) / 4);
     for (let i = Math.floor((x - radius) / 4); i <= xmax; i++) for (let j = ymin; j <= ymax; j++) {
-      const cell = this.laneGrid.get(i * 100003 + j);
+      const cell = grid.get(i * 100003 + j);
       if (!cell) continue;
       for (let k = 0; k < cell.length; k++) { const q = cell[k]; if (Math.abs(q[0] - x) < radius && Math.abs(q[1] - y) < radius && hyp(q[0] - x, q[1] - y) < radius) return true; }
     }
@@ -1126,6 +1136,13 @@ export class Traffic {
         return ha(x, y) * (1 - t) + hb(x, y) * t;
       };
       c.path.hf = c.hf;
+      // (its points every 2 m, for a walker that steps where a car stands in it: inConnector)
+      for (let s = 0; s <= c.path.length + 1; s += 2) {
+        const q = c.path.at(Math.min(s, c.path.length)), k = Math.floor(q.x / 4) * 100003 + Math.floor(q.y / 4);
+        const G = (this.connGrid ??= new Map());
+        if (!G.has(k)) G.set(k, []);
+        G.get(k).push([q.x, q.y]);
+      }
     }
     this.connectors.set(key, c);
     return c;
@@ -3491,7 +3508,7 @@ export class Traffic {
       w.scanX = ahead.x; w.scanY = ahead.y;
       const reach = TRACK_CLEAR + WALK_PAD;
       w.clear = this.game.walkerTrackDist(ahead.x, ahead.y, reach) >= reach
-        && !this.inLane(ahead.x, ahead.y, LANE_RADIUS + WALK_PAD);
+        && !this.inLane(ahead.x, ahead.y, LANE_RADIUS + WALK_PAD) && !this.inConnector(ahead.x, ahead.y, LANE_RADIUS + WALK_PAD);
     }
     return w.clear && Math.abs(ahead.x - w.scanX) + Math.abs(ahead.y - w.scanY) < WALK_PAD;
   }
@@ -3625,7 +3642,10 @@ export class Traffic {
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
         // tracks, 3.2 m apart); between two tracks only where off the rails of all (tracks apart).
         // (#1192: and at a signalled one of the tiles' footways, before the tracks, for its group's green)
-        else if (w.walk.cross?.trk && dA < TRACK_CLEAR && (dH >= TRACK_CLEAR
+        // A crossing whose walk begins inside TRACK_CLEAR, after a lane's crossing that ends 2.1 m from the first track, has
+        // no such edge: there the first step on it is the edge (w.edgeX, the crossing it has looked across). Looking at the
+        // first track only, it walked into a tram coming on the second, 3.3 m on (city 9's (1033, 163), #733).
+        else if (w.walk.cross?.trk && dA < TRACK_CLEAR && ((dH >= TRACK_CLEAR || (dH >= RAILS && w.edgeX !== w.walk.cross))
           ? (this.foot ? this._tramWaitAll(w, here, true, 15)
             : this._tramWaitAll(w, here, false, w.dir > 0 ? w.walk.path.length - w.s : w.s))
           : dH >= RAILS && this._tramWait(w, ahead, here))) w.waitKerb = true;
@@ -3641,8 +3661,9 @@ export class Traffic {
         else if (!clear && (laneAhead = this.inLane(ahead.x, ahead.y)) && !this.inLane(here.x, here.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
         // (#683) a car standing where its next step goes (queued over the crossing): it waits, at the kerb or halfway;
         // from a car that stands for it it steps back (the car saw it ahead, the walker the car: neither went, a jam
-        // behind the car, line 23 s 4709, seed 1; walking on, it walked into the car's front)
-        else if (laneAhead && (cAt = this._carAt(ahead.x, ahead.y)) && !this._carAt(here.x, here.y)) {
+        // behind the car, line 23 s 4709, seed 1; walking on, it walked into the car's front). In a lane or on a junction's
+        // connector a car has taken: one stood in a junction, on the footway's crossing past the lanes' ends (inConnector)
+        else if ((laneAhead || (!clear && this.inConnector(ahead.x, ahead.y))) && (cAt = this._carAt(ahead.x, ahead.y)) && !this._carAt(here.x, here.y)) {
           // (where the car sees it and stands for it: at once, or the two wait for each other a moment, a circle of waits.
           // _obstacleAhead's first look, 2 m on, reaches back a half length and a walker's: from about its middle forward;
           // beside its back half, it waits)
@@ -3652,6 +3673,8 @@ export class Traffic {
         }
         else {
           w.waitKerb = false;
+          // (on a crossing over the tracks, off their rails within TRACK_CLEAR: it has looked across it, above; off one, none)
+          if (w.walk.cross?.trk) { if (dA < TRACK_CLEAR && dH >= RAILS) w.edgeX = w.walk.cross; } else if (w.edgeX) w.edgeX = null;
           const s0 = w.s;
           w.s += w.dir * w.v * dt;
           w.walked += w.v * dt;

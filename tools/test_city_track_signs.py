@@ -15,7 +15,7 @@ Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the sw
   that would mislead, or none near), and so do R07's plate and call.
 With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same place with the radio and F8:
 - the plates take over every board, contact or radio sign and number plate (none drawn one by one), every face is in the
-  atlas, and all of them take two draw calls at most;
+  atlas, all of them take two draw calls at most, and no matrix of theirs is made again each frame (#908);
 - the records are the files': the boards, and of data/city.plates.json (skipped where the build has none) the section
   insulators', the photographed and, with the radio, the receivers' signs; F8 marks those a rule or a photo put there;
 - with the supports' switch too (`gfx=signs,supports`, #1234) the insulators' diamonds are here unless its models have one;
@@ -66,6 +66,18 @@ SIGNS = r"""() => {
   const alone = [...T.drawn.values()].map((o) => o.userData.trackSign).filter((k) => ['board', 'contact', 'radio', 'plate'].includes(k));
   const r07 = P.recs.find((r) => r.key === 'speedSwitch:R07' && P.on.has(r)), dx = r07 ? r07.slot.x - q[0] : 0, dy = r07 ? r07.slot.y - q[1] : 0;
   return { ...P.counts(), alone, r07: r07 && { ahead: +(dx * h[0] + dy * h[1]).toFixed(1), right: +(dx * h[1] - dy * h[0]).toFixed(1), hung: r07.slot.hung } };
+}"""
+
+# the plates' nodes whose world matrix a frame makes again (src/settle.js, as tools/test_sign_draws.py marks them)
+STILL = r"""async () => {
+  const seen = [], M = Math.PI * 1e-9, frame = () => new Promise((ok) => requestAnimationFrame(ok));
+  window.ride.trackSigns.plates.group.traverse((o) => seen.push(o));
+  await frame();
+  for (const o of seen) o.matrixWorld.elements[3] = M; // (never read of an affine matrix, and 0 when made)
+  for (let i = 0; i < 3; i++) await frame();
+  const again = seen.filter((o) => o.matrixWorld.elements[3] !== M).length;
+  for (const o of seen) o.matrixWorld.elements[3] = 0;
+  return { nodes: seen.length, again };
 }"""
 
 
@@ -165,6 +177,7 @@ def main():
             page.keyboard.press("F8")
             page.wait_for_timeout(1500)
             out["signs"] = page.evaluate(SIGNS)
+            out["still"] = page.evaluate(STILL)
             open_at(page, base, R07, gfx="signs")
             out["signsContacts"] = page.evaluate(SIGNS)
             open_at(page, base, R07, radio=1, gfx="signs,supports")
@@ -206,6 +219,7 @@ def main():
     check(not sg["alone"] and not sc["alone"], f"with the plates no sign is drawn one by one: {sg['alone'][:5]} {sc['alone'][:5]}")
     check(not sg["missing"] and not sc["missing"], f"every face is in the atlas: {sg['missing']} {sc['missing']}")
     check(0 < sg["calls"] <= 2 and 0 < sc["calls"] <= 2, f"the plates' draw calls: {sg['calls']}, {sc['calls']}")
+    check(out["still"]["nodes"] > 1 and out["still"]["again"] == 0, f"the plates stand: their matrices made again in a frame: {out['still']}")
     check(out["callsWith"] < out["callsWithout"], f"a frame's draw calls: {out['callsWithout']} without the switch, {out['callsWith']} with it")
     for name, x in (("radio", sg), ("contacts", sc)):
         n, e = x["records"], x["r07"]

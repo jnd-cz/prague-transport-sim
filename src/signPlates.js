@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { tramClearance } from './tram.js';
 import { SIGN_SCALE } from './speedSigns.js';
 import { GFX } from './gfx.js';
+import { settle, still } from './settle.js';
 
 const NEAR = 300, AWAY = 360; // m from the tram: drawn within, left out past (src/cityTrackSigns.js)
 const DETAIL = 45;            // m: past it a 15 mm rod is under half a pixel wide (1080p, 60 degrees)
@@ -132,7 +133,7 @@ class Batch {
       this.mesh = new THREE.InstancedMesh(g, this.material, this.max);
       this.mesh.frustumCulled = false; // (its instances are anywhere round the tram)
       this.mesh.name = this.detail ? 'sign plates' : 'sign plates, far';
-      group.add(this.mesh);
+      group.add(settle(this.mesh)); // (at the world's origin: its instances have the places)
     }
     if (!this.mesh) return;
     const { cell, form, look } = this.mesh.geometry.attributes;
@@ -154,7 +155,7 @@ export class SignPlates {
     Object.assign(this, { signs, atlas, file });
     this.graph = signs.graph;
     if (file && file.graph !== this.graph.build) { console.warn(`signs: data/city.plates.json is of graph ${file.graph}, the graph is ${this.graph.build}`); this.file = file = null; }
-    this.group = new THREE.Group();
+    this.group = still(new THREE.Group());
     this.recs = [];
     this.missing = new Set(); // the faces the atlas lacks
     const receivers = (file?.plates || []).some((p) => p.rule === 'receiver');
@@ -252,7 +253,7 @@ export class SignPlates {
       this.marks.setMatrixAt(i, m.makeTranslation(r.slot.x, r.slot.z + 0.45, -r.slot.y));
       this.marks.setColorAt(i, c.setHex(RULE_COLOR[r.rule]));
     });
-    this.group.add(this.marks);
+    this.group.add(settle(this.marks));
   }
 
   // Of the ride's route: how many signs of each rule it passes and reads, { rule: { face: n } }

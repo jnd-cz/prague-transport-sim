@@ -125,9 +125,10 @@ Check source coverage, scenery, seams and route data before publishing an expand
 With `TRAMDATA_CACHE`, the city survey keeps the rail network's district checks and all district
 boundaries. Each expansion intersects its own tiles with those boundaries, including districts
 outside the rail network. The survey also stores each district's outline heights before ground
-correction. The key covers the ordered rings, holes, terrain raster and nearby 3D boundary points
-at all levels, including points in neighboring districts. Areas that need DMR 5G force their
-district to be calculated again. The city still resolves shared ground, decks and kerbs together.
+correction. The key covers the ordered rings, holes, terrain and surface rasters and nearby 3D boundary points
+at all levels, and the decks' outlines, including those in neighboring districts. Areas that need
+DMR 5G force their district to be calculated again. The city still resolves shared ground, decks and
+kerbs together.
 
 For changes in coverage, the shared heights step records the 25 m cells containing its sample points.
 It reads whole surface and tunnel polygons whose bounding boxes meet those cells, including holes.
@@ -279,7 +280,7 @@ The table maps steps to outputs. Use `tools/rebuild.py` for current arguments, p
 | `dtm` → `zps_source` | `lineN.dtm.json`, `lineN.zps.json` | the surveyed streets (DTM ZPS), their ground level judged against IPR (`tools/zps_ground.py`, #446), their decks checked against Mosty 3D and the raised rails, flat over the ways under them, thinner by `maxheight` (`tools/zps_decks.py`, #445), railway yards, lawns and paved yards on IPR's ground marked to take the lidar inside and the passages' plugged portals on IPR's floor (`tools/zps_inside.py`, #444), with their kerbs put back (`tools/kerbs.py`, #21), then the survey's own lines for review mode; the districts per line are `DTM` in `tools/dtm_packages.py`, lines held from it are `HOLD` |
 | `placement` | `lineN.json`, `lineN.built.geojson` | where each signal stands and where the front stops beside a hung one, by the game's rules with the rule that decided (`signals`; `signalsRaw` as `build_line` found them), where each platform is drawn, and the stop types from the survey's areas (`vienna`: so after `dtm`, #701). The compiled world for review (docs/architecture.md §10.4). The game logs where its own rules disagree (`game.placementDiffs`, #22). From here on a line with surveyed streets needs its `lineN.dtm.json`: a step that reads it and finds none stops `rebuild.py` (`tools/step_inputs.py`) |
 | `track_styles` | `lineN.json` | the track styles (`styles`: the maintainer's marks, prazsketramvaje.cz's grassed-track list, answered review cards, the survey's grass; cut at platforms and crossings, #479, #503) and the rails' height over the bed every 2 m (`lift`, blended inside each section, #480) |
-| `line_heights` (all lines once) | `lineN.json`, `city.heights.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails; the city's edges the same way (filled from the surface, their ends joined where they meet: `write_graph_heights`, #715), so who draws an edge reads only the file |
+| `line_heights` (all lines once) | `lineN.json`, `city.heights.json` | the top of rail every 2 m along the path, the opposite path and every drawn track (`heights`, `heightSource`, a track's `zs`, #197); where no source has one, the surface plus the lift (`surface`, #480): no sample is left without a height, else the build fails; the supplied heights left out as no track's are in `rejected` (`tools/height_vertices.py`, #1510); the city's edges the same way (filled from the surface, their ends joined where they meet: `write_graph_heights`, #715), so who draws an edge reads only the file |
 | `deck_fit` (a line after the heights; `--city` once, first of the city's steps after them) | `lineN.dtm.json`, `city.dtm.json` (in place) | the survey's decks laid to their ways once the rails are solved (#1018): a track's deck at its rails, a road flush beside it too, a road bridge extruded from its ends, a track on a structure with no deck given one (`inv` 2); an area it changes keeps the survey's rings as `r0` / `h0`, which the rails' staging reads (`track_decks.survey_areas`), so the step run again writes the same (line 9: 23 s; the city 3 min, 2.6 GB) |
 | `line_structures` | `lineN.json` | the spans the route runs on a bridge, those with a deck the track lies on, and the roads under it with their clearance (`spans`, `realDecks`, `underpasses`, #480) |
 | `cross_level` | `lineN.json` | the cross level of paved track where the road tilts across both tracks: one plane of IPR across them, the rails tilted with it (`crossLevel`, #538) |
@@ -370,6 +371,10 @@ graph 0ffcad51, 2,404 edges:
   have its pad: line 23 at s 787-803, line 22 at s 4251-4265), the city's survey against the line's (line 9 at s
   8683-8706, line 17 at s 16426-16445), and the ends of the lidar's ballast runs, read every 2 m from a path's start
   and so up to 2 m apart.
+- After every edge has its sections, the pieces of track that only the default panels lay take what was read on the
+  orthophoto, where such readings are trusted (`lay_photo`, source `photo`, #1114; `tools/style_reading.py` `settled`,
+  half a minute): a piece runs over many edges, so this is one pass over the city, and a line's `track_styles` copies it from
+  this file along its route (`with_photo`). `--check` leaves it out on both sides.
 - The rails' lift over the bed, in the same file, is one field over the graph (`tools/edge_lift.py`: the offset
   blended by the distance along the tracks to the lifted bed's nearest end), not each edge's own reading: read edge by
   edge the bed stepped by over 10 mm at 46 of the graph's 2,799 passes between edges (110 mm where two ballast tracks

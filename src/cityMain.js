@@ -19,6 +19,7 @@ import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
+import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
 import { frameParts as P, watchCompiles } from './perf.js';
@@ -67,8 +68,9 @@ export async function startCity(load, params, lines = []) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
   resize();
-  const world = new THREE.Group();
-  scene.add(world);
+  // (neither ever moves: nothing below them is multiplied again for their sake, src/settle.js)
+  const world = still(new THREE.Group());
+  still(scene).add(world);
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
@@ -132,7 +134,7 @@ export async function startCity(load, params, lines = []) {
     await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights }, weather,
       lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, index: file.index,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
-      draw: () => { P.begin('objects'); objects?.tick(); objects?.eye(camera, renderer.domElement.height, scene.fog.far); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
+      draw: () => { P.begin('objects'); objects?.tick(); objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
       sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
     return;
   }
@@ -165,7 +167,7 @@ export async function startCity(load, params, lines = []) {
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     objects?.tick(now);
-    objects?.eye(camera, renderer.domElement.height, scene.fog.far);
+    objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer);
     copies?.update(objects?.landmarksDrawn() ?? NONE, camera);
     const ortho = review.views?.ortho;
     if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }

@@ -9,7 +9,7 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9e8e3');
 const camera = new THREE.PerspectiveCamera(37, innerWidth / innerHeight, .05, 120);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 document.querySelector('#stage').append(renderer.domElement);
 const env = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
