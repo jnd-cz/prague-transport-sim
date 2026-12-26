@@ -76,13 +76,13 @@ pantograph up and no current drawn. *Stáhni sběrač* is another sign, for an o
 
 ## Counts on the built city (graph dc3f5662)
 
-294 speed and gradient boards, 5 of them only by a photo; 254 insulator diamonds; 762 receiver's signs (the radio); 10 signs only a
+294 speed and gradient boards, 5 of them only by a photo; 254 insulator diamonds; 755 receiver's signs (the radio); 10 signs only a
 photo shows. Along the most frequent route of a line there and back (`python -P -E tools/track_plates.py --lines`):
 
 | Line | Limits, slow curves | Ends | Higher, end | Warnings | Gradients | Insulators (diode) | Receivers | Other |
 |---|---|---|---|---|---|---|---|---|
 | 9 | 8 (1 by photo) | 5 | 4 | 2 | – | 27 (1) | 18 | risk 1 |
-| 17 | 20 | 12 | 28 | 4 | 4 | 40 (1) | 38 | priority crossing 2 |
+| 17 | 20 | 12 | 28 | 4 | 4 | 40 (1) | 36 | priority crossing 2 |
 | 22 | 10 (1 by photo) | 4 | 4 | 3 | – | 33 (1) | 38 | risk 1 |
 | 23 | 10 | 6 | 4 | 5 | – | 17 (1) | 24 | risk 1 |
 | 37 | 6 (1 by photo) | 2 | 8 | – | – | 15 | 22 | risk 1 |
