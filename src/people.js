@@ -218,6 +218,9 @@ export class People {
     this.clips = Object.fromEntries(assets.near.animations.map((c) => [c.name, c]));
   }
 
+  // (what the compile ahead cannot find in the scene, src/mintPeople.js)
+  samples() { return this.mint ? this.mint.samples() : []; }
+
   _figure() {
     const f = this.pool.pop();
     if (f) { f.root.visible = true; return f; }

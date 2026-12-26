@@ -9,7 +9,8 @@
 // reference test line 17's shift of the line game.
 // The last ride kept on this device heads the Drive tab (#1261): what it was and how long ago, and Continue, which
 // begins it again where it was left (src/cityDrive.js resume). Start over a kept run with points says so once first.
-// Under it the first screen's two rides (#1450, src/welcome.js): First drive and Take a ride, begun as Start begins one.
+// Under it the first screen's two rides (#1450, src/welcome.js): First drive and Take a ride, begun at once: they
+// leave a kept run with points as it is (src/cityDrive.js keep), so nothing is asked.
 import { t, getLang, setLang, onLangChange } from './i18n.js';
 import { initMenu } from './menu.js';
 import { loadedVersion, versionLine } from './deployState.js';
@@ -55,25 +56,23 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   fromSel.addEventListener('change', runPicked);
   // what Start begins, said beside it (a reason the last one did not begin, in red, until the next choice)
   let replace = false; // (Start over a kept run with points: said once, and the next Start begins)
-  let asked = null;    // (the ride that was said of, where no control of the menu begins it again: a first ride's, #1450)
   const showStart = (why = null) => {
-    if (!why) { replace = false; asked = null; }
+    if (!why) replace = false;
     const w = picked ? picked.label : free?.label();
     what.textContent = why ?? (w ? t('menu.startWhat', { what: w }) : t('menu.startNone'));
     what.classList.toggle('bad', !!why);
     $('btnStart').disabled = !w;
   };
-  // the ride begun (the page closes the menu); over a kept run with points, once it was said that it replaces it
-  const begin = (url) => {
+  // the ride begun (the page closes the menu); over a kept run with points, once it was said that it replaces it.
+  // `guest`: a first ride, which replaces none (the maintainer, 2026-12-26: the first screen's choice began no ride)
+  const begin = (url, guest = false) => {
     const k = kept(), l = k?.label;
-    if (k?.kind === 'run' && l?.score && !replace) {
+    if (!guest && k?.kind === 'run' && l?.score && !replace) {
       showStart(t('menu.replaceRun', { run: l.run ?? l.line, pts: l.score }));
       replace = true;
-      asked = url;
       return null;
     }
     replace = false;
-    asked = null;
     return start(url);
   };
   // Continue: the last ride kept, as the menu opens
@@ -97,13 +96,13 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   };
   $('btnContinue').addEventListener('click', () => { void resume(); });
   // the first screen's rides (#1450): a row under Continue, each button with its line and stops (the build's names, as
-  // text) for its tip; begun as Start begins a ride, a kept run with points said first
+  // text) for its tip; begun at once, a kept run with points left as it is
   const firstBox = Object.assign(document.createElement('div'), { id: 'firstBox', className: 'row' });
   const firstLabel = document.createElement('span');
   const firstBtn = Object.fromEntries(['drive', 'ride'].map((k) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', id: k === 'drive' ? 'btnFirstDrive' : 'btnTakeRide' });
     b.dataset.shift = '';
-    b.addEventListener('click', () => { void begin(firstRideUrl(k)); });
+    b.addEventListener('click', () => { void begin(firstRideUrl(k), true); });
     return [k, b];
   }));
   firstBox.style.alignItems = 'center';
@@ -128,8 +127,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
     try { localStorage.setItem('tram.line', selLine.value); } catch { /* storage unavailable */ }
     location.search = `?line=${encodeURIComponent(selLine.value)}`; // (a line game's own world)
   });
-  // (after "this replaces your kept run": Start begins the ride that was said of, the first screen's choice too)
-  $('btnStart').addEventListener('click', () => { if (replace && asked) void begin(asked); else if (picked) void begin(picked.url); else free.start(); });
+  $('btnStart').addEventListener('click', () => { if (picked) void begin(picked.url); else free.start(); });
 
   // the run picker: a run the city's graph covers picked for Start, one of a line game loads its page as there
   let picker = null;
@@ -208,7 +206,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   return {
     vehicles, // (the registry's vehicles, once read: [] where it was not)
     // a first ride begun ('drive' or 'ride', src/welcome.js), as its button begins it
-    first: (kind) => begin(firstRideUrl(kind)),
+    first: (kind) => begin(firstRideUrl(kind), true),
     // a driving frame at `now` (ms) to the automatic scale: a function to call at the next frame's start where it steps
     // (a change of the canvas's size after a frame's draw showed that frame black, #705), else null
     autoScale(now) { return setting('scale') === 'auto' && !GFX.fixed && autoScale.frame(now) !== null ? scale : null; },
