@@ -25,7 +25,9 @@ Generated in code, part of the AGPL-3.0 code: the built-in tram (`src/t3simple.j
 on a general-arrangement drawing and a colour elevation of the T3, which are not copied into the repository,
 #427), cars, people, signals, signs and street furniture (`src/models.js`), the overhead line's supports and the signal
 heads (`src/supportModels.js`, `src/signalModels.js`: their figures from the sources in
-[overhead-supports.md](docs/research/overhead-supports.md) and [signal-heads.md](docs/research/signal-heads.md), #1234), the
+[overhead-supports.md](docs/research/overhead-supports.md) and [signal-heads.md](docs/research/signal-heads.md), #1234), the furniture of the stops
+(`src/stopModels.js`: drawn by hand to figures of IPR's catalogue and to dimensions read on the maintainer's own photos, of which
+no pixel is used: [stop-furniture.md](docs/research/stop-furniture.md), #889), the
 street lamps (`src/lampModels.js`: drawn from the measures in [street-lamps.md](docs/research/street-lamps.md), read off the
 maintainer's photos, of which nothing is copied, #1089), the Christmas lights on their masts (`src/xmasModels.js`: figures of
 the photos' kind and size, drawn anew), textures drawn on canvas

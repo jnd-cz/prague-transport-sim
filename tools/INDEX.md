@@ -200,6 +200,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `stepcache.py` (-P -E): Build steps keyed by what they read (#511): a step's run traced, what it read and wrote recor… · docs/world-build.md › The step cache
 - `stepped_review.py` (-I): tools/lint.js `steppedCurves`' rule in Python (#368, #672): where a polyline turns in a s… · docs/world-build.md › The single steps
 - `stop_depots.py` (-P -E): The depot nearest by track to every tram platform (#985 step 5): data/city.depots.json, which the vehicle runs read
+- `stop_models.py` (-P -E, browser): The stops' furniture of src/stopModels.js drawn alone (#889): contact sheets, a viewer, the parts' sizes.
 - `stop_platform.py` (-P -E): A stop's platform as the game reads it, for any track and direction (#1058): its widths, whether the survey draws
 - `stop_points.py` (-P -E): Where a tram's front stops: the stop points of the city's tracks, a fact of the world (#7… · docs/world-build.md › Tiles and survey
 - `stop_signs_review.py` (-P -E): The maintainer's stop signs as a line's build applies them (data/truth.json `stopSigns`, #258, #670,… · DATA.md › Publishing
@@ -340,6 +341,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `sim_messages_worker.js` (page): The worker of tools/bench/sim_messages.py (#37, docs/decisions/2026-12-20-simulation-worker.md, stage 1): a stand-in
 - `spacing.js` (page): Track pair spacing at the pilot cross-sections (#20): our route against the opposite one, every 5 m, as the
 - `speedLimits.js` (page): The game's speed limits along the route and what sets them (#211). Seedless.
+- `stop_models.js` (page): The stops' furniture of src/stopModels.js drawn alone (#889), for tools/stop_models.py: contact sheets, the viewer page,
 - `stops.js` (page): Dev check (not part of the game): how the autopilot brings the tram to its stops (#351). A watcher on the
 - `street_at_walls.py` (-P -E): The street's corners at the survey's walls and stairs, against their own street (#653).
 - `street_lamps.js` (page): The street lamps drawn alone (#1089), for tools/street_lamps.py and tools/test_street_lamps.py: a contact sheet a type

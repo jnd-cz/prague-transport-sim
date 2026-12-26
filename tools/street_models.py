@@ -41,8 +41,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] != PAGE:
             return super().do_GET()
-        view = '<script type="module">(await import("/tools/bench/street_models.js")).viewer()</script>'
-        body = page_html("" if "?bare" in self.path else view).encode("utf-8")
+        module = re.sub(r"\W", "", self.path.partition("?")[2]) or "street_models"  # (another tool's page: ?stop_models)
+        view = f'<script type="module">(await import("/tools/bench/{module}.js")).viewer()</script>'
+        body = page_html("" if module == "bare" else view).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

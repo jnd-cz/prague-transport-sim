@@ -223,7 +223,7 @@ export class TileObjects {
     this.rails = rails;
     this.near = near;
     this.lamps = null; // (?gfx=lamps: the street lamps of the tiles held, src/lampModels.js, eye(), #1089)
-    this.levels = null; // (?gfx=supports on a page without `near`, the city's: the supports' own two levels, eye())
+    this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
     this.lookup = lookup;
     this.littered = new Set(); // (the tiles whose leaves are made)
     this.weather = 'dry';
@@ -435,7 +435,9 @@ export class TileObjects {
     if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
-    const placed = ft ? await this._features(ft.header) : [];
+    // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
+    const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
+    const placed = ft ? await this._features(ft.header, !stops) : [];
     const feats = ft ? new Features(ft.header) : null;
     if (feats) this.feats.set(key, feats);
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
@@ -463,7 +465,8 @@ export class TileObjects {
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._decks(dk));
-    if (pf) out.push(...this._platforms(pf));
+    if (pf) out.push(...this._platforms(pf, !stops));
+    if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
@@ -479,12 +482,12 @@ export class TileObjects {
   // a tile's street detail (covers, inlets, hydrants: src/streets.js) and furniture (benches, bins, stands, bollards,
   // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
   // in the file and not drawn
-  async _features(header) {
+  async _features(header, furniture = true) {
     const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
     const out = [];
     // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
     // (by the near rule where the world has one: its sets keep each mesh's sphere to the instances drawn)
-    for (const g of [buildStreetDetail(data, ground, this.near), await buildFurniture(data, ground, this.near), buildShelters(data, ground)]) {
+    for (const g of [buildStreetDetail(data, ground, this.near), ...(furniture ? [await buildFurniture(data, ground, this.near), buildShelters(data, ground)] : [])]) {
       for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
     }
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
@@ -583,8 +586,8 @@ export class TileObjects {
   // tops' first (`runs`), then the kerbs' faces; a platform to the checks (tools/lint.js), as a line's own strip was.
   // And its stops' signs and rule's shelters (src/platforms.js buildStopFurniture; this.signs: a stop's id -> its sign
   // while its tile is held).
-  _platforms({ header, at, end, buf }) {
-    const things = buildStopFurniture(header);
+  _platforms({ header, at, end, buf }, furniture = true) {
+    const things = furniture ? buildStopFurniture(header) : [];
     for (const m of things) {
       m.userData.part = 'platforms';
       if (m.userData.sign) { this.signs.set(m.userData.stop, m); const free = m.dispose; m.dispose = () => { if (this.signs.get(m.userData.stop) === m) this.signs.delete(m.userData.stop); free(); }; }
