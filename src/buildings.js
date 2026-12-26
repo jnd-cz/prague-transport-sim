@@ -117,14 +117,14 @@ export const CLASS_COLORS = {
 // the classes' wall materials with their texture's metres (w across, h a storey), and the roofs' material: the line's
 // the tiles' buildings (src/tileObjects.js)
 export function lod2Materials() {
-  const side = GFX.side; // (both faces, or ?gfx=front the front ones only, to measure what the back ones cost: #705)
+  const side = GFX.side, window = (mat, ...rect) => { mat.userData.window = rect; return mat; }; // (the window's part of a texture's tile, which src/nightLight.js lights: left, foot, right, top) // (both faces, or ?gfx=front the front ones only, to measure what the back ones cost: #705)
   const classes = {
     // (snow on whatever points up: roofs, ledges)
-    old: { mat: weatherize(new THREE.MeshLambertMaterial({ map: facadeTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 3.5, h: 3.2 },
-    panel: { mat: weatherize(new THREE.MeshLambertMaterial({ map: panelTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 3.6, h: 2.8 },
+    old: { mat: window(weatherize(new THREE.MeshLambertMaterial({ map: facadeTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), 0.28, 0.22, 0.72, 0.75), w: 3.5, h: 3.2 },
+    panel: { mat: window(weatherize(new THREE.MeshLambertMaterial({ map: panelTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), 0.18, 0.33, 0.51, 0.77), w: 3.6, h: 2.8 },
     church: { mat: weatherize(new THREE.MeshLambertMaterial({ map: churchTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 5, h: 9 },
     industrial: { mat: weatherize(new THREE.MeshLambertMaterial({ map: industrialTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 6, h: 4 },
-    glass: { mat: weatherize(new THREE.MeshLambertMaterial({ map: glassTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), w: 1.5, h: 3.6 },
+    glass: { mat: window(weatherize(new THREE.MeshLambertMaterial({ map: glassTexture(), vertexColors: true, side }), { snow: GROUND_SNOW }), 0.05, 0.2, 1, 1), w: 1.5, h: 3.6 },
   };
   return { classes, roof: weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side }), { snow: GROUND_SNOW }) };
 }

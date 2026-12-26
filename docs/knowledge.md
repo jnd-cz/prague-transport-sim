@@ -4230,6 +4230,9 @@ Review these when realism matters; most move into the build in M2.
   `nezjištěno` at 5. No pole type, height, arm or luminaire. Kept by Technologie hlavního města Prahy (178) with its
   register number (`evidencnicisloobjektu`), entered 2024-2025. So it confirms that a lamp still stands but cannot
   choose its model.
+- **No attribute of the archive's lamps tells a lamp's type or its arm's way** (#1089): the second layer's angle is 0 on all
+  39,420 of its points along the network, and the decorative code stands on plain lamps too. What they do tell, the lamps
+  shared with overhead masts and the doubled records: [street-lamps.md](research/street-lamps.md#what-the-sources-hold).
 - **The archive's lamps over the whole city** (#1089; `tools/city_points.py --prague`, `raw/dtmpoints/prague.json`,
   fetched 2026-12-06: 1,127,491 points of the kept kinds, the server's own count). 222,878 lamps (on poles 220,932,
   decorative 757, on buildings 1,189), 160,907 once the second layer's twins within 1 m of a first-layer lamp are
