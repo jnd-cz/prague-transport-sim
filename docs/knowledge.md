@@ -1715,6 +1715,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     (38 m, 8.7 m); 5 have a deck over 91-100 % of them and the ground's floor under: Těšnov and Hlavní nádraží under
     Wilsonova, Seifertova under the railway, Na Veselí under 5. května, Nádraží Zahradní Město. Those are underpasses,
     a bridge's to roof (#449).
+  - *A street over them is untagged* (#449, measured 2026-12-24, extract of 2026-12-18). OSM gives the ways over a
+    track's tunnel no bridge, tunnel or layer, so each was a level crossing with the track below: 26 records of 13 road
+    ways and 38 of footways (Barrandov 28, Třebenická 14, Zahradní Město 10, Těšnov, Hlavní nádraží and Na Veselí 4
+    each). Read on the leaf-off orthophoto every one passes on top; none runs in the tunnel, none shares a node with
+    the tram way. `covered=yes` is no sign of the lower level: Zahradní Město's covered footways are the platforms of
+    the railway, on the deck. `tools/street_graph.py` `track_crossings` records none of them and `deck_stretches` lifts
+    those on a survey's deck; the roads file's `over` lists them (F8).
+  - *A deck's edge in the tiles' ground is a slope*: the cutting's wall is spread over 1-5 m past the survey's deck, so
+    a span whose ends stand on the ground there hung up to 5 m under its deck (Zahradní Město). `ABUT` puts them 5 m out.
   - *The shape.* No source has it. The rule: `round` under 12 m of ground or more at the middle of its length
     (Vyšehrad: 20 m), else `square` (Barrandov 6-8 m, Třebenická 6.6 m); the ground over the cut and covered ones
     reaches 11 m, so the old 8 m took the 94 m under Barrandov's roundabout for rock. Whether Barrandov's and

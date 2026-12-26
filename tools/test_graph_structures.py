@@ -75,6 +75,23 @@ class Structures(unittest.TestCase):
         end = G.build(GRAPH, [way(6, [(96, 0), (100, 0)], bridge="yes")], [], xy)
         self.assertEqual(end["bridges"][0], [[96.0, 100.0]])
 
+    def test_a_tubes_false_breaks_are_closed(self):
+        # (#449: Barrandov's west tunnel, OSM's ways 3-5 m off the tracks: 2 m breaks, and 103 m of one track with no
+        # tunnel beside the other's; a hall's break and two tunnels one after the other stay)
+        from shapely.geometry import LineString
+        lines = [LineString([(0, 0), (300, 0)]), LineString([(0, 4), (300, 4)])]
+        runs = [[[20.0, 60.0], [62.0, 120.0]], [[22.0, 50.0], [100.0, 118.0], [200.0, 230.0]]]
+        kinds = [["tube", "tube"], ["tube", "tube", "tube"]]
+        self.assertEqual(G.whole(lines, runs, kinds), ([[[20.0, 120.0]], [[22.0, 118.0], [200.0, 230.0]]], [["tube"], ["tube", "tube"]]))
+        self.assertEqual(runs[0], [[20.0, 60.0], [62.0, 120.0]])
+        halls = [["hall", "hall"], ["tube", "tube", "tube"]]
+        self.assertEqual(G.whole(lines, runs, halls), (runs, halls))
+        # (a track too far off, and one whose tunnel ends before the break does)
+        far = [lines[0], LineString([(0, 9), (300, 9)])]
+        self.assertEqual(G.whole(far, runs, kinds)[0][1], runs[1])
+        short = [[[20.0, 80.0]], [[22.0, 50.0], [100.0, 118.0]]]
+        self.assertEqual(G.whole(lines, short, [["tube"], ["tube", "tube"]])[0], short)
+
 
 if __name__ == "__main__":
     unittest.main()
