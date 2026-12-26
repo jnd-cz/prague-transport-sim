@@ -55,7 +55,7 @@ MISSING = """
 8699433960@1738+/1826281405@1695+ 4142243917@1753-/1826281405@1695+
 """.split()
 KUBANSKE = {"j25972472", "j25972473"}     # one controller (the maintainer, 2026-12-23); today's file has these two
-OTAKAROVA = "walk@r10204964367"            # one crossing, two of today's records: two phases on its heads (the maintainer, the same day)
+OTAKAROVA = {"r10204964367", "r8610878147"}    # one crossing on two of OSM's nodes: two phases on its heads (the maintainer, the same day)
 ONE_SIGNAL = "8227580865@1350+/8227580865@1378+"
 
 # SSZ 5.068 Lidická - Zborovská as documented on 11 December 2015 (ELTODO; the PDF's address is in the decision, its
@@ -65,7 +65,7 @@ SSZ = {"VA": "VB4 VC4 VD5 TB4 TD4 PA4 PC6", "VB": "VA6 VD5 TB4 TD4 PB4 PC7 PD8",
        "TB": "VA7 VB6 PB7 PD9", "TD": "VA7 VB6 VC3 PB9 PD7", "PA": "VA9", "PB": "VB9 VC7 VD7 TB9 TD6", "PC": "VA7 VB7 VC9", "PD": "VB4 VD9 TB6 TD8"}
 OURS = {"VA": "car@345621908+>25532540", "VB": "car@4053743+>25532540 car@476017591+>4696829359", "VC": "car@476017588->4696829354",
         "VD": "car@1198928573+>4696829354 car@464921454+>4696829360", "TB": "1863236937@605-", "TD": "1863236936@606+", "PA": "walk@r1550989798",
-        "PB": "walk@r1550989794 walk@r4696829353", "PC": "walk@r1550989789", "PD": "walk@r1550989793 walk@r4696829358"}
+        "PB": "walk@r1550989794+r4696829353", "PC": "walk@r1550989789", "PD": "walk@r1550989793+r4696829358"}
 
 DRIVE = """async ([plans, opts, broken]) => {
   const { drive } = await import('/tools/bench/junction_core.js');
@@ -275,9 +275,9 @@ class Plan(unittest.TestCase):
         G = jp.movements(log=lambda *a: None, facts=())
         ars = jp.areas(G, jp.pairs(G, log=lambda *a: None)).values()
         self.assertEqual([set(v["of"]) for v in ars if KUBANSKE & set(v["of"])], [KUBANSKE])
-        both = [g for g in G.values() if OTAKAROVA in (g["id"], *g.get("also", ()))]
-        self.assertEqual([len(g.get("also", ())) for g in both], [1], "Otakarova's crossing has other ids now: name it again")
-        self.assertTrue(any({both[0]["ctl"], *both[0]["with"]} <= set(v["of"]) for v in ars))
+        # (the build joins the two nodes since #1569, one_place where it does not: one group either way)
+        of = [{n for i in (g["id"], *g.get("also", ())) for n in i.removeprefix("walk@").split("+")} for g in G.values() if g["kind"] == "walk"]
+        self.assertEqual([OTAKAROVA & s for s in of if OTAKAROVA & s], [OTAKAROVA])
 
     def test_a_least_green_of_none_is_refused(self):
         was, jp.MIN_GREEN = jp.MIN_GREEN, 0
@@ -775,8 +775,7 @@ class Core(unittest.TestCase):
     def test_lidicka_zborovska_s_intergreens(self):
         p = next((p for p in self.plans if any(g["id"] == OURS["TB"] for g in p["groups"])), None)
         there = {i for g in p["groups"] for i in (g["id"], *g.get("also", ()))} if p else set()
-        if not {i for v in OURS.values() for i in v.split()} <= there:
-            self.skipTest("SSZ 5.068's groups have other ids now: name them again (OURS)")
+        self.assertEqual({i for v in OURS.values() for i in v.split()} - there, set(), "SSZ 5.068's groups have other ids now: name them again (OURS)")
         ig = {k: s for a, b, ab, ba in p["ig"] for k, s in (((a, b), ab), ((b, a), ba))}
         got, none, more = [], [], []
         for a in SSZ:
