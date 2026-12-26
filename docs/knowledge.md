@@ -399,7 +399,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   night lines at 17–19:30, and the feed files the night trips of 23:39–05:20 that run every day as 25 pieces of their own, leaving
   holes of 3.5–6.5 h in the runs that drive them. On tram.mobilnitabla.cz 58 trams ran all night; all 58 changeovers
   kept the car and the run number, and 18 of the 25 pieces were seen under the run whose hole they fit (7 not seen, none
-  under another). So rule 2b fills the holes first (`tools/vehicle_runs.py` `fill_holes`): 298 runs become 267, a feed's
+  under another). So rule 2b fills the holes first (`tools/vehicle_runs.py` `fill_holes`): 298 runs become 268, a feed's
   ordinary release day has none to fill. One piece of line 99 is split between two runs, which the rule leaves apart. No car
   went from its last night trip straight on to a run of the next service day (55 of 58 not out again by 08:30).
 - **How long trams wait at a terminus** (#1299; 72 h of GTFS realtime, Sun 2026-12-06 to Wed 12-09, 19,629 waits of the same
