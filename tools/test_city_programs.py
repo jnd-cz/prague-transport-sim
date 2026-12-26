@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A ride in the city compiles its programs behind the loading screen, not as it drives (#908; src/compileAhead.js).
 
-Usage: python -P -E tools/test_city_programs.py [--list]
+Usage: python -P -E tools/test_city_programs.py [--list] [--params bed=1]
 
 A material's program was compiled in the frame it first showed in: 11 to 41 ms of that frame at half this processor's
 rate. A run each from Palackého náměstí and Karlovo náměstí, driven by the autopilot for SECONDS s of its own clock at
 30 frames a second: the draws, the mirror's too, may compile at most LEFT programs once the screen has closed.
---list: what each compiled in the drive is drawn on.
+--list: what each compiled in the drive is drawn on. --params: the page with a dev switch on, whose materials are to be
+compiled ahead as well (docs/review.md, Dev switches).
 """
 import argparse
 import faulthandler
@@ -71,6 +72,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--list", action="store_true", help="what each program compiled in the drive is drawn on")
+    ap.add_argument("--params", default="", help="more of the page's address, as bed=1")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     missing = [f for f in NEEDS if not os.path.exists(os.path.join(ROOT, "data", f))]
@@ -87,7 +89,7 @@ def main():
             for line, stop in PLACES:
                 page, errors = browser.new_page(viewport={"width": 1280, "height": 720}), []
                 page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/?line=city", timeout=300000)
+                page.goto(f"http://127.0.0.1:{server.server_port}/?line=city{args.params and '&' + args.params}", timeout=300000)
                 page.wait_for_function(READY, timeout=300000)
                 r = page.evaluate(DRIVE, [line, stop, SECONDS])
                 page.close()
@@ -104,7 +106,7 @@ def main():
     fails = [k for k, ok in want.items() if not ok]
     for k in fails:
         print("FAIL", k)
-    print(f"city programs: {len(want) - len(fails)} of {len(want)} checks: {'FAIL' if fails else 'pass'}")
+    print(f"city programs{args.params and f' with {args.params}'}: {len(want) - len(fails)} of {len(want)} checks: {'FAIL' if fails else 'pass'}")
     sys.exit(1 if fails else 0)
 
 
