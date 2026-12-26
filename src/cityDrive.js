@@ -1265,6 +1265,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if ((menuOn || game.paused) && now - lastDraw < IDLE_MS) return;
     lastDraw = now;
     S.draws++;
+    if (objects?.lamps?.light) objects.lamps.beam(model.userData.cars[0], leadFront(model)); // (?gfx=night: our headlights' light on the street)
     draw(); // (the tiles' objects: src/cityMain.js, its part named there)
     // (the scene's matrices updated here, as the render would at its start, to name their time apart: #1225)
     // (driving frames only, as the line game's: not behind the menu or a pause, inspecting or skipping a wait; the
