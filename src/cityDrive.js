@@ -265,9 +265,13 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   addEventListener('keydown', wake, true);
   addEventListener('pointerdown', wake, true);
   // The last ride, kept on this device: where it stands, for the menu's next opening over it, and what Continue begins
-  // there (src/cityStep.js `record`). A ride the page opened under the menu (`backdrop`) keeps nothing.
+  // there (src/cityStep.js `record`). A ride the page opened under the menu (`backdrop`) keeps nothing. A ride begun as
+  // a first ride (`guest`, #1450) leaves another kept run with points as it is, so Continue still begins that run:
+  // the first rides are tried beside a shift, they do not end one (the maintainer's report of 2026-12-26).
   const keep = (rec = null) => {
     if (!cur || cur.backdrop || cur.benchmark) return;
+    const k = cur.guest ? keptRec() : null;
+    if (k?.kind === 'run' && k.label?.score && k.id !== cur.id) return;
     try { localStorage.setItem(KEPT, JSON.stringify({ ...(rec ?? cur.record()), build: graph.build, saved: Date.now() })); } catch { /* storage unavailable */ }
   };
   // the kept ride Continue begins, or null (none, or only a place kept before #1261)
@@ -1404,7 +1408,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     at: (s) => { const p = ride.at(s); return { x: p[0], y: p[1] }; },
     height: (s) => ride.height(s),
   };
-  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
+  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, guest: !!(run && intro), record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
   if (params.has('inspect') && !backdrop && !page.inspect.active) page.inspect.toggle(true); // (`?inspect`: begun in it)
   window.ride = api;
   requestAnimationFrame(frame);
