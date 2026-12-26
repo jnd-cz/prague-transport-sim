@@ -51,6 +51,9 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 **Where a record goes:** to the tile its point lies in. Every kind goes, drawn yet or not, so that a kind the page
 learns to draw needs no build.
 
+**A street lamp's type** (#1089): `lamp`, `lampBy`, `mast` and `heading`, by tools/lamp_types.py; `xmas`, its Christmas
+figure, only in a tile that has one.
+
 **A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
 y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
 STAND_GAP m apart side by side along its front, the row's middle at the record's point. On a slope each stands on its
@@ -387,6 +390,8 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
             part["xy"] = [v for i in idx for v in g["xy"][2 * i:2 * i + 2]]
             for c in cols:
                 part[c] = [g[c][i] for i in idx]
+            if not any(part.get("xmas") or ()):
+                part.pop("xmas", None)
             part["gz"] = [round(float(z[i]), 2) if math.isfinite(z[i]) else None for i in idx]
             if on is not None and any(on[i] != "ground" for i in idx):   # (`on` where something stands off the ground)
                 part["on"] = [on[i] for i in idx]
@@ -460,6 +465,8 @@ def main():
         decks = Decks(json.load(f)["areas"])
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
         facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
+    import lamp_types
+    lamps = lamp_types.of_city(features)   # (each street lamp's type, mast and way: #1089)
     log = Counter()
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
@@ -487,6 +494,7 @@ def main():
         print(f"  points: {sum(by.values())} {say} ({', '.join(f'{k} {c}' for k, c in sorted(by.items(), key=lambda kv: -kv[1])) or 'none'})")
     hang = {k[1]: c for k, c in log.items() if len(k) == 2 and k[0] == "hang"}
     print(f"  spans: {hang.get('spans', 0)} hung ({', '.join(f'{k} {c}' for k, c in sorted(hang.items()) if k != 'spans') or 'none left out'})")
+    print("  " + "\n  ".join(lamp_types.say(lamps)))
     stops = [v for gs in out.values() for g in gs if "name" in g for v in zip(g["stop"], g["name"])]
     print(f"  stops named: {sum(1 for s, n in stops if n)} of the {sum(1 for s, _ in stops if s)} records with a stop "
           f"({len(names)} stops in data/city.stops.json)")

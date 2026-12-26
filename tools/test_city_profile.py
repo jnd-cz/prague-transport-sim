@@ -19,13 +19,13 @@ def frame(fn, url="", line=0):
 
 
 ROOT_F, FRAME = frame("(root)"), frame("frame", "http://x/src/cityDrive.js", 906)
-STEP, FOULED = frame("stepOnce", "http://x/src/cityDrive.js", 765), frame("_fouled", "http://x/src/cityTrams.js?v=1", 312)
+STEP, FOULED = frame("tick", "http://x/src/cityStep.js", 765), frame("_fouled", "http://x/src/cityTrams.js?v=1", 312)
 HYPOT = frame("hypot", "", -1)  # (a builtin: no script, line -1)
 
 
 class Reading(unittest.TestCase):
     def test_cpu(self):
-        # root -> frame -> stepOnce -> _fouled; root -> (garbage collector)
+        # root -> frame -> tick -> _fouled; root -> (garbage collector)
         prof = {"nodes": [{"id": 1, "callFrame": ROOT_F, "children": [2, 5]}, {"id": 2, "callFrame": FRAME, "children": [3]},
                           {"id": 3, "callFrame": STEP, "children": [4]}, {"id": 4, "callFrame": FOULED},
                           {"id": 5, "callFrame": frame("(garbage collector)")}],
@@ -33,12 +33,12 @@ class Reading(unittest.TestCase):
         f = C.fold(C.cpu_items(prof), 0.5)
         self.assertAlmostEqual(f["total"], 5.5)  # (2.75 ms in 0.5 s)
         self.assertAlmostEqual(f["sites"]["_fouled (cityTrams.js:313)"], 4)
-        self.assertAlmostEqual(f["sites"]["stepOnce (cityDrive.js:766)"], 1)
+        self.assertAlmostEqual(f["sites"]["tick (cityStep.js:766)"], 1)
         self.assertAlmostEqual(f["modules"]["cityTrams.js"], 4)
         self.assertAlmostEqual(f["modules"]["(native)"], 0.5)
-        self.assertAlmostEqual(f["entries"]["stepOnce (cityDrive.js:766)"], 5)
+        self.assertAlmostEqual(f["entries"]["tick (cityStep.js:766)"], 5)
         self.assertAlmostEqual(f["entries"]["(outside a frame)"], 0.5)
-        self.assertEqual(list(f["chains"]["_fouled (cityTrams.js:313)"]), ["stepOnce (cityDrive.js:766) < frame (cityDrive.js:907)"])
+        self.assertEqual(list(f["chains"]["_fouled (cityTrams.js:313)"]), ["tick (cityStep.js:766) < frame (cityDrive.js:907)"])
 
     def test_heap(self):
         prof = {"head": {"callFrame": ROOT_F, "selfSize": 0, "children": [
@@ -47,28 +47,33 @@ class Reading(unittest.TestCase):
         f = C.fold(C.heap_items(prof), 2)
         self.assertAlmostEqual(f["total"], 2)
         self.assertAlmostEqual(f["sites"]["hypot ((native):0)"], 1.5)
-        self.assertAlmostEqual(f["entries"]["stepOnce (cityDrive.js:766)"], 2)
+        self.assertAlmostEqual(f["entries"]["tick (cityStep.js:766)"], 2)
         self.assertEqual(C.entry_of([ROOT_F, STEP]), "(outside a frame)")
 
     def test_layers(self):
         def at(*calls):
             return [ROOT_F, FRAME, *(frame(fn, f"http://x/src/{f}" if f else "") for fn, f in calls)]
         for want, stack in {
-            "timetable's trams: step": at(("stepOnce", "cityDrive.js"), ("step", "cityTrams.js"), ("inWay", "traffic.js")),
-            "walkers: step": at(("stepOnce", "cityDrive.js"), ("step", "cityTraffic.js"), ("_updateWalkers", "traffic.js")),
-            "cars: step": at(("stepOnce", "cityDrive.js"), ("step", "cityTraffic.js"), ("update", "traffic.js")),
-            "our tram: step": at(("stepOnce", "cityDrive.js"), ("update", "rideGame.js")),
+            "timetable's trams: step": at(("tick", "cityStep.js"), ("step", "cityTrams.js"), ("inWay", "traffic.js")),
+            "walkers: step": at(("tick", "cityStep.js"), ("step", "cityTraffic.js"), ("_updateWalkers", "traffic.js")),
+            "cars: step": at(("tick", "cityStep.js"), ("step", "cityTraffic.js"), ("update", "traffic.js")),
+            "our tram: step": at(("tick", "cityStep.js"), ("update", "rideGame.js")),
+            "junctions: step": at(("tick", "cityStep.js"), ("_junctions", "cityStep.js"), ("step", "cityJunctions.js")),
             "walkers, passengers: drawn": at(("sync", "people.js"), ("Matrix4", "three.module.js")),
             "three.js: the draws": at(("underSky", "cityDrive.js"), ("WebGLRenderer.render", "three.module.js"), ("sort", "")),
             "desk, chips, minimap": at(("update", "hud.js"), ("section", "hud.js"), ("at", "freeRide.js")),
             "the frame's rest": at(("poseDriver", "cityDrive.js")),
         }.items():
             self.assertEqual(C.layer_of(stack), want)
+        # (what the step said, done by the page; a root before the step had a file of its own)
+        self.assertEqual(C.layer_of(at(("hear", "cityDrive.js"), ("emit", "audio.js"))), "our tram: step")
+        self.assertEqual(C.layer_of(at(("hear", "cityDrive.js"), ("look", "cityDrive.js"), ("lookHeads", "cityDrive.js"))), "junctions: step")
+        self.assertEqual(C.layer_of(at(("stepOnce", "cityDrive.js"), ("update", "rideGame.js"))), "our tram: step")
         # (a tile's load goes on in a promise, outside the frame's callback)
         self.assertEqual(C.layer_of([ROOT_F, frame("_load", "http://x/src/tileObjects.js")]), "tiles")
         self.assertEqual(C.layer_of([ROOT_F, frame("json", "")]), "outside a frame")
         # 6 MB of the trams' step in 2 s at 30 frames a second, the clock at its pace: 120 steps
-        t = C.by_layer([(at(("stepOnce", "cityDrive.js"), ("step", "cityTrams.js")), 6), (at(("sync", "people.js")), 3)],
+        t = C.by_layer([(at(("tick", "cityStep.js"), ("step", "cityTrams.js")), 6), (at(("sync", "people.js")), 3)],
                        {"secs": 2, "frames": 60, "pace": 1})
         self.assertEqual(t["timetable's trams: step"], {"mb_s": 3, "kb_frame": 100, "kb_step": 50})
         self.assertEqual(t["walkers, passengers: drawn"], {"mb_s": 1.5, "kb_frame": 50})
@@ -91,7 +96,7 @@ class Reading(unittest.TestCase):
         def one(mb, fps):
             w = {"secs": 1, "frames": fps, "fps": fps, "p50": 16.7, "p90": 16.7, "p99": 33.3, "max": 50, "pace": 1, "drove": 0, "parts": {"trams": 3.4},
                  "trams": 30}
-            t = {"total": mb, "modules": {"cityTrams.js": mb}, "entries": {"stepOnce": mb}, "sites": {"_fouled": mb}, "chains": {}}
+            t = {"total": mb, "modules": {"cityTrams.js": mb}, "entries": {"tick": mb}, "sites": {"_fouled": mb}, "chains": {}}
             layers = {"cars: step": {"mb_s": mb, "kb_frame": 10 * mb, "kb_step": mb / 6}, "tiles": {"mb_s": 1, "kb_frame": 2}}
             stops = {"n": fps, "ms_s": 1.5, "max": 3, "p50": 1, "ms": 9, "over5": 0}
             return {"label": "drive", "windows": [w, w], "cpu": t, "heap": t, "layers": layers, "pauses": {"young": stops, "full": stops, "window": w}}
