@@ -151,7 +151,8 @@ export async function digests(copy) {
 }
 
 // what the field draws of made-up tiles: every lamp once, near or far, none twice, none past its reach, none after its
-// tile is gone; a head on its mast's top, a mast taller than usual with its head higher
+// tile is gone; a head on its mast's top, a mast taller than usual with its head higher, on one that the ground high over
+// its track hides down on what shows of it (#1234)
 export function fieldCheck(types) {
   const g = new THREE.Group(), f = new LampField(g), eye = (x) => ({ position: new THREE.Vector3(x, 3, 0) }), one = (o) => ({ lamp: 'crook', lampBy: 'street', gz: 200, heading: 90, y: 0, ...o });
   const many = Array.from({ length: 200 }, (_, i) => one({ x: i * 10 }));
@@ -180,6 +181,8 @@ export function fieldCheck(types) {
   // (a lamp's figure hangs from the same place, its heights over the ground)
   f.set('e', [one({ x: 1002, y: 3, mast: [1002, 3], xmas: 'comet' })]); f.update(eye(1000), 950);
   out.figure = at('comet/near');
+  f.set('e', null); f.set('m', [0.9, 7.1, 8.5].map((_, i) => one({ x: 1003 + i, y: 5, mast: [1003 + i, 5] })), new Map([0.9, 7.1, 8.5].map((stood, i) => [`${1003 + i},5`, { zg: 200, top: 200 + stood, stood }])));
+  f.update(eye(1000), 950); out.sunk = at('head/near').map((p) => p[1]);
   return out;
 }
 

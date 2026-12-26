@@ -276,6 +276,9 @@ function glowMaterial() {
 }
 
 const MAST = 8.5;          // m: an overhead mast's top over its foot (src/supportModels.js DIM.mastHeight)
+// m over its foot a head stands on the mast `p` drawn (src/tileOverhead.js: `stood`, how far it stands out of the ground):
+// at MAST at least where its pipe reaches down into the mast, else on the top of one that ground high over its track hides
+export const headAt = (p) => { const h = p.stood ?? p.top - p.zg; return h < MAST - DIM.socket ? h : Math.max(MAST, h); };
 export const SWITCH = 60;  // m from the camera: the near level inside, the far one outside (as src/supportModels.js)
 export const REACH = 500;  // m: no lamp's body beyond (its column of 0.16 m is a third of a pixel at 1080p)
 const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green' };
@@ -325,7 +328,7 @@ export class LampField {
       if (k) counts[k] = (counts[k] || 0) + 1;
       const part = r.lamp === undefined && r.lampBy === undefined ? 'post' : partOf(r);
       if (!part || r.gz === undefined) continue;
-      const [x, y] = r.mast ?? [r.x, r.y], p = r.mast && masts?.get(`${x},${y}`), z = p ? p.zg + Math.max(MAST, p.top - p.zg) : r.gz + (r.mast ? MAST : 0);
+      const [x, y] = r.mast ?? [r.x, r.y], p = r.mast && masts?.get(`${x},${y}`), z = p ? p.zg + headAt(p) : r.gz + (r.mast ? MAST : 0);
       _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
       _m.compose(_v.set(x, z, -y), _q, ONE);
       const add = (key, hex) => {

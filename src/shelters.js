@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const HEIGHT = 2.455;
-const STANDARD_DEPTH = 1.858;
+export const HEIGHT = 2.455;
+export const STANDARD_DEPTH = 1.858;
 const POST_BASE = -.18;  // The anchor plate is below the ±0.000 paving datum (IPR catalogue, pp. 10–11).
 const GLASS_BOTTOM = .23, GLASS_TOP = 2.245;
 const FASCIA_Y = 2.13, FASCIA_HEIGHT = .36, FASCIA_DEPTH = .15;
 const STANDARD_POSTS = [-1.83, 1.83], PASSAGE_POSTS = [-1.83, -.61, 1.83];
-const LAYOUTS = {
+export const LAYOUTS = {
   'P.1': { length: 4.040, supports: STANDARD_POSTS, bays: [[0, 1]], side: 1.08, citylight: true },
   'P.2': { length: 4.040, supports: PASSAGE_POSTS, bays: [[1, 2]], side: 1.08, citylight: true, passage: true },
   'P.3': { length: 4.040, supports: STANDARD_POSTS, bays: [[0, 1]], side: .58 },
