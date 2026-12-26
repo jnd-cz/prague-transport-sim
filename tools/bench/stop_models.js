@@ -125,7 +125,8 @@ export async function madeUp() {
   const KEY = { 'bench:backrest': 'bench:backrest', 'bench:backless': 'bench:backless', 'bin-large': 'bin', 'cycle-stand': 'cycle-stand', bollard: 'bollard', 'railing-glass': 'rail:glass', 'railing-glass-short': 'rail:glass-short' };
   for (const m of group.children) today[KEY[m.name.split(':').slice(2).join(':')]] = all(m);
   for (const s of buildShelters({ features: feats }, { at: () => NaN }).children) put(`shelter:${s.name.split(' ')[1]}`, s);
-  for (const o of buildStopFurniture({ signs: SIGNS, shelters: RULED })) put(o.userData.sign ? 'post' : `shelter:${o.userData.rule}`, o);
+  // (a sign or a rule's shelter each; what else is in the list is a mesh of the signs' common parts, at the tile's origin, #908)
+  for (const o of buildStopFurniture({ signs: SIGNS, shelters: RULED })) if (o.userData.sign || o.userData.rule) put(o.userData.sign ? 'post' : `shelter:${o.userData.rule}`, o);
   const said = Object.fromEntries(meshes.filter((m) => m.isLOD).map((m) => [m.name, m.userData.said]));
   return { today, models, glass, said, materials: [...new Set(meshes.flatMap((m) => (m.isLOD ? m.levels[0].object : m).material?.name ?? []))], signs: [...known.keys()], sets: sets.sets.length };
 }
