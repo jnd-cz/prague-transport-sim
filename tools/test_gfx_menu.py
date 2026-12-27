@@ -155,9 +155,10 @@ def rides(browser, base, check, shots):
     p.page.click("#btnBack")
     p.page.click("#btnToMenu")
     p.page.wait_for_function(MENU)
+    before = p.page.evaluate("() => window.cityPage.kept()?.url ?? null")
     s = p.tick("#optGfx-supports")
     r = p.page.evaluate("() => { window.menu.show('drive'); return { kept: window.cityPage.kept()?.url ?? null, shown: !document.getElementById('contBox').hidden }; }")
-    check(s["key"] == "supports" and r["shown"] and "U1040Z1P" in (r["kept"] or ""), f"a tick from the menu over a ride: the page again, the ride kept for Continue: {s['key']!r} {r}")
+    check(s["key"] == "supports" and r["shown"] and before and r["kept"] == before, f"a tick from the menu over a ride: the page again, the ride kept for Continue as it was: {s['key']!r} {r}, before {before!r}")
     p.got.clear()
     menu_ui.reveal(p.page, "#btnReset")
     with p.page.expect_navigation():

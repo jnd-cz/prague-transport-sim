@@ -43,8 +43,8 @@
 //   xmas      with lamps: the Christmas lights on their masts (src/xmasModels.js), of tiles whose records name them (#1089)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
-// A performance test's result and a note carry the list (the menu's experiments in it as if named), the scale and what the canvas got (src/perf.js machine),
-// so a number says what it ran with.
+// A performance test's result and a note carry the list (the menu's experiments in it as if named), the scale and what
+// the canvas got (src/perf.js machine), so a number says what it ran with.
 import * as THREE from 'three';
 
 const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas'];
