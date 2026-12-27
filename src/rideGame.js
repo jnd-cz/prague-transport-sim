@@ -550,13 +550,14 @@ export class RideGame {
   // 1.5 m/s²), jerk (over 2.2 m/s³) and the curve's sideways acceleration (over 1.0 m/s²) cost points on a run, the more
   // the fuller the tram; over 1.4 m/s² sideways it says so once, on any ride, and again after it fell below 0.8. Missing
   // on the city's page until #1308's side-by-side table showed it: 0 on every seed of line 17's trip 40, 74-93 in the
-  // line game (#733, 2026-12-21; #1261 had left it for the passengers, #1203)
+  // line game (#733, 2026-12-21; #1261 had left it for the passengers, #1203). The first screen's rides score none
+  // (`scoring`; the maintainer, 2026-12-24: comfort is a topic for later lessons)
   _comfort(dt) {
     const tram = this.tram;
     if (!(tram.passengers > 0)) return;
     const harsh = Math.max(0, Math.abs(tram.a) - 1.5) * 4 + Math.max(0, Math.abs(tram.jerk) - 2.2) * 0.6
       + Math.max(0, this.latAcc - 1.0) * 5;
-    if (harsh > 0 && this.onRun) {
+    if (harsh > 0 && this.onRun && this.scoring) {
       const pts = harsh * dt * (0.5 + tram.passengers / 60);
       this.score -= pts;
       this.penalties.comfort = (this.penalties.comfort || 0) + pts;

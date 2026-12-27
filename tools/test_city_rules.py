@@ -14,7 +14,7 @@ tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
     deviations; set back on the rails after a derailment, held 10 s too (the user, 2026-12-14);
   - the sand box refilled at a trip's end;
   - passenger comfort as the line game scores it: a harsh pull and a curve taken fast with passengers aboard cost
-    points, the curve said once; nothing with nobody aboard (#1308);
+    points, the curve said once; nothing with nobody aboard, nor on a ride that scores nothing (#1308);
   - driven by the autopilot: the junction turns and the kerb stops along its route, and its indicators on at them.
 - 31/1's run begun in its depot's yard (test_run_depot's): the shift's start in the depot said."""
 import faulthandler
@@ -122,6 +122,12 @@ RULES = """async () => {
   const sc2 = G.score;
   T.passengers = 0; G._comfort(1);
   out.comfort.empty = +(sc2 - G.score).toFixed(3);
+  // (the first screen's rides, `scoring` false: no points, the curve said all the same)
+  const sc3 = G.score, pc3 = G.penalties.comfort, scoring = G.scoring;
+  T.passengers = 60; G.scoring = false; G.latWarned = false; G.messages.length = 0;
+  G._comfort(1);
+  out.comfort.unscored = [sc3 - G.score, G.penalties.comfort - pc3, said().filter((x) => /passengers thrown sideways/.test(x)).length];
+  G.scoring = scoring;
   Object.assign(T, { passengers: pax, a, jerk }); G.latAcc = lat; G.latWarned = false;
   // (the sand at a trip's end)
   T.sand = 0.2;
@@ -204,6 +210,7 @@ def main_test(base):
         check(r["onRun"] and c["pts"] == 13.5 and c["pen"] == 13.5 and c["said"] == 1 and c["empty"] == 0,
               f"passenger comfort as the line game's: {c['pts']} points and {c['pen']} of the comfort penalty for 2 s "
               f"of 2 m/s² in a 1.5 m/s² curve with 60 aboard, the curve said {c['said']} times, {c['empty']} with nobody aboard")
+        check(c["unscored"] == [0, 0, 1], f"on a ride that scores nothing no comfort points, the curve said: {c['unscored']}")
 
         begin_paused(page, pick["first"], pick["date"])
         b = page.evaluate(BLINK, 900)

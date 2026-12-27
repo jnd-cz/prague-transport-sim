@@ -9,7 +9,8 @@ before it leaves, its doors open and the stop served (#1202), the run's tram not
 terminus's turn, it stays on the run's route into the second trip with every faced switch in the route's leg.
 The stop rules (src/stopRules.js, #1184) give the line game's numbers; on the autopilot the run is driven again from its
 first stop through the turn into its third trip: every stop it must serve served, none left early, each needed one
-timed, no point lost and every faced switch in the run's leg (its contacts worked by the current the line game counts)."""
+timed, no point lost but the passengers' comfort, and every faced switch in the run's leg (its contacts worked by the
+current the line game counts)."""
 import faulthandler
 import json
 import os
@@ -196,7 +197,12 @@ def main_test(base):
         assert a["needed"] >= 10 and a["served"] >= a["needed"], a
         assert not any(x.get("missed") for x in a["log"]), a["log"]
         assert a["timed"] >= a["needed"] - 3 and all(-5 <= x["dev"] <= 120 for x in a["log"] if "dev" in x), a["log"]
-        assert a["penalties"] == {} and a["score"] > 0, (a["penalties"], a["score"])
+        # (no points lost but the passengers' comfort, the line game's rule (#1308), which every drive pays: the jolts of
+        # coming to a stand and of starting, 97 % jerk, 0.75-1.0 a km here on 2026-12-27; the line game's line 17 pays about 4)
+        lost = dict(a["penalties"])
+        comfort = lost.pop("comfort", 0)
+        assert lost == {} and a["score"] > 0, (a["penalties"], a["score"])
+        assert 0 < comfort < 2 * a["at"] / 1000, f"comfort {comfort} points over {a['at'] / 1000:.1f} km"
         # the top bar as the line game's (the user, 2026-12-10): the trip's line, its direction and the run, the game's
         # clock (the bubble has none of its own); every stop sign along with its lines
         top = a["top"]
