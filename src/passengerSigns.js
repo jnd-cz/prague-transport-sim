@@ -3,30 +3,32 @@
 // DPT1/2/3. Physical columns, rows, and the face on a section are separate choices.
 // Never use the duty/run number as a fleet number.
 import { callsOn } from './cityRun.js';
-import { tramMatrix } from './tramMatrix.js';
+// The normal city menu and printed plates need no glyph data. Modern panels
+// and T3M canvases share the first request. A later sign can retry a failed load.
+export let tramMatrix;
+let loading;
+export function loadSignFont() {
+  return loading ??= import('./tramMatrix.js').then((m) => {
+    tramMatrix = m.tramMatrix;
+  }, (e) => {
+    loading = null;
+    console.warn('Could not load tram display lettering', e);
+  });
+}
 
+// The service table assigns a vehicle type, never a fleet number. Expose that
+// assumption in the inspector. The equipment bench also exercises other layouts.
 const narrow = new Set(['KT8', 'KT8D5R.N2P', '14T', 'T3R.P', 'T3R.PLF']);
-// Observations through Dec 2026. A dated individual fit overrides the model's
-// typical equipment. Where the timetable has only a type it cannot identify a car.
-const amberKT = new Set([9059, 9089, 9094, 9098, 9099, 9101, 9102, 9104, 9105, 9107, 9108, 9109, 9110]);
-const green14 = new Set([9122, 9126, 9132, 9138, 9146, 9149, 9162, 9168]);
-const greenPLF = new Set([8264, 8276, 8277, 8278, 8279, 8281, 8284]);
-
-export function hardware(type, fleet, installed) {
-  const car = Number(fleet);
-  const lowerBox = type === '15T' && (car === 9224 || car === 9245);
-  const family = installed || (lowerBox ? 'em' : null) || ((type === 'KT8' || type === 'KT8D5R.N2P') && !amberKT.has(car)
-    || type === '14T' && green14.has(car) || type === 'T3M' || type === 'T3M2-DVC'
-    || type === 'T3R.P' || type === 'T3R.PLF' && greenPLF.has(car) ? 'buse' : 'bustec');
+export function hardware(type, layout = null) {
+  const family = layout?.family ?? (['KT8', 'KT8D5R.N2P', 'T3M', 'T3M2-DVC', 'T3R.P'].includes(type) ? 'buse' : 'bustec');
   const green = family === 'buse';
   const number = green ? 28 : 32, side = green ? 112 : 120;
   const front = type === 'T3M' || type === 'T3M2-DVC' ? number : narrow.has(type) ? side : 144;
-  // The short end windows of a 52T can stack route above destination (9503,
-  // 9518). 9506 has the long composition there. Leave the centre panels alone.
-  const stacked = type === '52T' && family === 'bustec' && car !== 9506;
+  const stacked = type === '52T' && family === 'bustec' && !layout?.long;
   const boarding = type === '15T' && family === 'bustec';
-  const split = lowerBox && family === 'em';
-  return { family, stacked, boarding, split, kind: green ? 1 : family === 'em' ? 2 : 0, height: family === 'em' ? 20 : 19, front, side, number };
+  const split = type === '15T' && family === 'em' && !!layout?.split;
+  return { family, stacked, boarding, split, kind: green ? 1 : family === 'em' ? 2 : 0, height: family === 'em' ? 20 : 19,
+    front, side, number, assumed: !layout, glyphs: 'observed and reconstructed', estimatedGrid: family === 'em' || stacked };
 }
 
 // Each car occupies one array layer. Stacked bands, with dark gutters, let

@@ -42,7 +42,21 @@ DRIVE = r"""async ([line, stop, seconds]) => {
     made.push(`${m.type}${R.getRenderTarget() ? ' in the mirror' : ''}: ${path.join(' < ')}`);
   };
   window.runSeed = 1;
+  let scene, camera;
+  const compile = R.compile;
+  R.compile = function (group, cam, target) {
+    if (target?.isScene) { scene = target; camera = cam; }
+    return compile.call(this, group, cam, target);
+  };
   await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=low`);
+  R.compile = compile;
+  // A new, real-sized panel must reuse the sampled program even on a route with no board.
+  const { matrixSurface } = await import('/src/matrixSurface.js');
+  const panel = matrixSurface({ width: 256, height: 128, family: 'pid', w: 1.4, h: 0.7 });
+  const before = R.info.programs.length;
+  R.compile(panel, camera, scene);
+  if (R.info.programs.length !== before) throw new Error('first PID board compiled while driving');
+  panel.userData.releaseMatrix();
   window.menu.back?.();
   const { Autopilot } = await import('/src/autopilot.js');
   window.ride.pilot = new Autopilot();

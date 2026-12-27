@@ -1,72 +1,122 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A PID board and its two opposing faces (#1572). The platforms tile owns the stop's position
-// and heading. truth.json names the installations and estimates the mast offset along the island.
+// A PID mast and its two opposing faces (#1572). New platforms tiles carry the whole
+// placement. truth.json identifies the installation and its departure arrow observations.
 import * as THREE from 'three';
 import { DIM, StopKit, SWITCH } from './stopModels.js';
 import { matrixSurface } from './matrixSurface.js';
 import { WIDTH, HEIGHT, drawBoard, boardTime } from './pidDisplay.js';
 import { nextDepartures } from './pidDepartures.js';
 
-function faces(g, site, state, centre, turn) {
+// Retire with the last tiles without header.boards. Use the same rule as
+// tools/tile_platforms.py board_place, with the game's graph and stop placement.
+function legacyDeck({ header, at, buf, end }, x, y, top) {
+  const [ox, oy, oz] = header.o, points = new Float32Array(buf, at, (end - at) >> 2);
+  const ray = new THREE.Ray(new THREE.Vector3(x - ox, y - oy, top + 1 - oz), new THREE.Vector3(0, 0, -1));
+  const a = new THREE.Vector3(), b = a.clone(), c = a.clone(), hit = a.clone();
+  let start = 0, best;
+  header.runs.forEach(([n], i) => {
+    if (['platform', 'sidewalk', 'island', 'paved'].includes(header.classes[i])) {
+      for (let k = start; k < start + n * 3; k += 9) {
+        if (!ray.intersectTriangle(a.fromArray(points, k), b.fromArray(points, k + 3), c.fromArray(points, k + 6), false, hit)) continue;
+        const z = hit.z + oz;
+        if (Math.abs(z - top) <= 1 && (best == null || Math.abs(z - top) < Math.abs(best - top))) best = z;
+      }
+    }
+    start += n * 3;
+  });
+  return best;
+}
+
+function legacyMast(g, graph, { stops, shelters }, lookup, decks) {
+  const st = stops.find((s) => s.id === g.id);
+  if (!st?.post || !st.band) throw new Error(g.id + ': no platform for PID board');
+  const [[e, m]] = st.post, d = st.dir, [inner, outer] = st.band;
+  const across = +Math.max(inner + 1.5, Math.min(4, outer - 1)).toFixed(2);
+  if (across + 0.16 > outer || st.point[0] !== e) throw new Error(g.id + ': check PID board clearance or post edge');
+  for (let back = st.shelter ? 7 : 8; ; back = Math.max(15, back + 1)) {
+    const t = m - d * back;
+    if (t < 0 || t > graph.length[e] || (st.p0[0] === e && d * (t - st.p0[1]) < 0.16) ||
+      (st.p1[0] === e && d * (st.p1[1] - t) < 0.16)) throw new Error(g.id + ': no room for PID board');
+    const [x0, y0] = graph.pointAlong(e, 0, t);
+    const [ax, ay] = graph.pointAlong(e, 0, t - 3), [bx, by] = graph.pointAlong(e, 0, t + 3);
+    const h = Math.atan2((by - ay) * d, (bx - ax) * d), c = Math.cos(h), s = Math.sin(h);
+    if (shelters.some(([sx, sy]) => {
+      const dx = sx - x0, dy = sy - y0, diff = dx * s - dy * c - across;
+      return Math.abs(dx * c + dy * s) < 5 && diff > -2.5 && diff < 1.4;
+    })) continue;
+    const x = x0 + s * across, y = y0 - c * across;
+    let z = lookup?.height(x, y);
+    if (decks && (!Number.isFinite(z) || Math.abs(z - g.z) > 1)) z = legacyDeck(decks, x, y, g.z);
+    return { ...g, x: +x.toFixed(2), y: +y.toFixed(2), h: +h.toFixed(4), across, back,
+      z: Number.isFinite(z) && Math.abs(z - g.z) <= 1 ? +z.toFixed(2) : g.z };
+  }
+}
+
+function faces(g, site, state, centre, turn, placement) {
   const [w, h, base] = DIM.board;
   const lod = new THREE.LOD(), pair = new THREE.Group(), frame = new Uint8Array(WIDTH * HEIGHT);
   lod.name = 'PID ' + g.id;
   lod.position.copy(centre);
   lod.position.y += base + h / 2;
   lod.rotation.y = turn;
+  // The model changes level at SWITCH. Both sides retain the same luminous
+  // surface throughout. matrixSurface fades it to the last mip at distance.
   lod.addLevel(pair, 0);
-  lod.addLevel(new THREE.Object3D(), SWITCH);
-  Object.assign(lod.userData, { stop: g.id, name: g.name, code: g.code, site, rows: [] });
-  // Only an in-range face in view reads the clock. Both sides share the departure calculation.
-  const seen = new WeakMap(); // The tiles can outlive a ride. Never retain the previous game.
+  Object.assign(lod.userData, { stop: g.id, name: g.name, code: g.code, site, placement, rows: [] });
+  const width = Math.min(w * 0.83, 2 * h - 0.14);
+  const a = matrixSurface({ width: WIDTH, height: HEIGHT, family: 'pid', w: width, h: width / 2 });
+  const b = new THREE.Mesh(a.geometry, a.material);
+  b.name = a.name;
+  a.position.z = 0.077;
+  b.position.z = -a.position.z;
+  b.rotation.y = Math.PI;
+  pair.add(a, b);
+
+  const seen = new WeakMap(); // Tiles can outlive a ride. Never retain the previous game.
   let last = '';
-  function refresh(scene) {
-    const game = state.game, second = Math.floor(game?.clock ?? 0);
+  const position = new THREE.Vector3();
+  a.onBeforeRender = b.onBeforeRender = function (renderer, scene, camera) {
+    a.userData.setNight(scene.userData.lamps ?? 0);
+    const { game, day } = state, second = Math.floor(game?.clock ?? 0);
     const previous = seen.get(game);
-    if (!game || (previous?.second === second && previous.day === state.day)) return;
-    const day = state.day;
-    seen.set(game, { second, day });
-    const rows = nextDepartures(day?.boards?.get(g.id) ?? [], g.id, site, game, state.lineTrips?.[game.opts.tripIndex]?.trip);
+    if (previous?.day === day && previous?.second === second) return;
+    if (!game && last === 'review') return;
+    if (previous && camera && position.setFromMatrixPosition(camera.matrixWorld).distanceToSquared(lod.position) > SWITCH ** 2) return;
+    if (game) seen.set(game, { second, day });
+    const rows = game ? nextDepartures(day?.boards?.get(g.id) ?? [], g.id, site, game, state.lineTrips?.[game.opts.tripIndex]?.trip) : [];
     const clock = state.date || day?.date;
-    const stamp = clock ? boardTime(clock, second) : { date: '', time: '' };
+    const stamp = game && clock ? boardTime(clock, second) : { date: '', time: '' };
     Object.assign(lod.userData, stamp, { rows });
-    for (const mesh of pair.children) mesh.userData.setNight(scene.userData.lamps ?? 0);
-    const key = JSON.stringify([stamp, ...rows.map((r) => [r.line, r.destination, r.low, r.arrow, Math.floor(r.seconds / 60)])]);
+    const key = game ? JSON.stringify([stamp, ...rows.map((r) => [r.line, r.destination, r.low, r.arrow, Math.floor(r.seconds / 60)])]) : 'review';
     if (key === last) return;
     last = key;
-    drawBoard(lod.userData, frame);
-    for (const mesh of pair.children) mesh.userData.setMatrix(frame);
-  }
-  for (const side of [1, -1]) {
-    const width = Math.min(w * 0.83, 2 * h - 0.14);
-    const mesh = matrixSurface({ width: WIDTH, height: HEIGHT, family: 'pid', w: width, h: width / 2 });
-    mesh.position.z = side * 0.077;
-    if (side < 0) mesh.rotation.y = Math.PI;
-    const before = mesh.onBeforeRender;
-    mesh.onBeforeRender = function (renderer, scene, ...args) {
-      refresh(scene);
-      before.call(this, renderer, scene, ...args);
-    };
-    pair.add(mesh);
-  }
-  // Level selection changes visibility, and departure updates change texels.
-  // The pole, faces and empty far level keep their transforms for the whole tile.
+    a.userData.setMatrix(drawBoard(lod.userData, frame));
+  };
   lod.traverse((node) => { node.updateMatrix(); node.matrixAutoUpdate = false; });
-  lod.dispose = () => { for (const mesh of pair.children) mesh.userData.releaseMatrix(); };
+  lod.dispose = () => {
+    if (state.placements.get(g.id) === placement) state.placements.delete(g.id);
+    a.userData.releaseMatrix();
+    lod.dispose = null;
+  };
   return lod;
 }
 
-export function boardThings(signs, state, near, lookup) {
+export async function boardThings(records, state, near, lookup, decks) {
   const kit = new StopKit(), out = [];
-  for (const g of signs) {
-    const site = state.sites[g.id], c = Math.cos(g.h), s = Math.sin(g.h);
-    const x = g.x - c * site.back + s * site.right, y = g.y - s * site.back - c * site.right;
-    const z = lookup?.height(x, y);
+  state.placements ??= new Map();
+  for (const rec of records) {
+    const legacy = rec.across == null, site = state.sites?.[rec.id] ?? {};
+    const g = legacy ? legacyMast(rec, state.graph, await state.placement(), lookup, decks) : rec;
+    const { x, y, z, h, back, across } = g, c = Math.cos(h), s = Math.sin(h);
     const mast = DIM.board[0] / 2 - 0.08; // right end towards the road
-    const centre = new THREE.Vector3(x - s * mast, z ?? g.z, -y - c * mast);
+    const centre = new THREE.Vector3(x - s * mast, z, -y - c * mast);
     const turn = Math.atan2(-c, s);
+    const placement = { x, y, z, h, back, across, source: site.source, estimated: true, legacy,
+      reason: back > 8 ? 'clear of surveyed shelter' : back === 7 ? 'ahead of rule shelter' : 'standard setback',
+      glyphs: 'reconstructed PID lettering and accents' };
+    state.placements.set(g.id, placement);
     kit.put('board', centre, turn);
-    out.push(faces(g, site, state, centre, turn));
+    out.push(faces(g, site, state, centre, turn, placement));
   }
   out.push(...kit.meshes({ near }));
   for (const m of out) m.userData.part = 'platforms';

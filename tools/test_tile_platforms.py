@@ -7,6 +7,7 @@ import math
 import os
 import struct
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -83,8 +84,8 @@ class Furniture(unittest.TestCase):
         at = staticmethod(lambda e, m: (m, 0.0) if e != 8 else (100.0 - m, 0.0))   # (edge 8 is drawn the other way)
         length = {7: 100.0, 8: 100.0, 9: 100.0}
 
-    def things(self, stops, ground=FLAT, rail_of=lambda e: None if e == 9 else RAIL):
-        return tp.furniture(stops, {"a": {"code": "B", "lines": ["9", "22"]}}, self.Net, rail_of, ground, 500, 0, 0)
+    def things(self, stops, ground=FLAT, rail_of=lambda e: None if e == 9 else RAIL, **kwargs):
+        return tp.furniture(stops, {"a": {"code": "B", "lines": ["9", "22"]}}, self.Net, rail_of, ground, 500, 0, 0, **kwargs)
 
     def test_a_sign_and_a_shelter_stand_right_of_the_way_trams_run(self):
         st = {"id": "a", "name": "Stop", "dir": 1, "point": [7, 40.0], "surveyed": True, "request": True,
@@ -120,6 +121,61 @@ class Furniture(unittest.TestCase):
         st = {"id": "c", "name": "S", "dir": 1, "point": [7, 99.0], "surveyed": True, "post": [[8, 99.5], -2.3]}
         g = self.things([st])[0][(0, -1)]["signs"][0]
         self.assertEqual((g["x"], g["y"], g["h"]), (0.5, -2.3, 0.0))
+
+    def test_board_uses_its_own_tile_and_ground_and_only_the_observed_stop(self):
+        st = {"id": "a", "name": "Stop", "dir": 1, "point": [7, 40], "post": [[7, 40], -2.3],
+              "band": [1.5, 3.9], "p0": [7, 0], "p1": [7, 40], "surveyed": True}
+        ground = lambda x, y: 200 + x / 100  # noqa: E731
+        out, counts = tp.furniture([st, {**st, "id": "b"}], {"a": {"code": "B"}}, self.Net,
+                                   lambda e: RAIL, ground, 500, -35, 0, boards={"a"})
+        self.assertEqual((counts["signs"], counts["boards"]), (2, 1))
+        self.assertEqual(out[(0, -1)]["boards"], [])
+        mast = out[(-1, -1)]["boards"][0]
+        self.assertEqual(mast, {"id": "a", "name": "Stop", "code": "B", "x": 32, "y": -3, "z": 200.32,
+                                "h": 0, "back": 8, "across": 3})
+        blob = tp.platforms_file("e-1_n-1", "g", [], (-535, -500, -35, 0), out[(-1, -1)])
+        header, _ = tile_file.unpack(blob)
+        self.assertEqual((header["boards"], header["o"][2]), ([mast], 200.32))
+
+    def test_board_clears_shelters_and_vienna_kerb_in_reverse_direction(self):
+        st = {"id": "a", "name": "S", "dir": -1, "point": [7, 40], "post": [[7, 40], -5.9],
+              "band": [5, 7], "p0": [7, 80], "p1": [7, 40], "vienna": 5}
+        out, _ = self.things([st], boards={"a"}, shelters=[(51, 6)])
+        b = out[(0, 0)]["boards"][0]
+        self.assertEqual((b["x"], b["y"], b["back"]), (56, 6.5, 16))
+        rule = {**st, "shelter": [[7, 52], -6.5, "P.3"]}
+        out, _ = self.things([rule], boards={"a"}, shelters=[(47, -6)])
+        self.assertEqual(out[(0, 0)]["boards"][0]["back"], 7)
+        with self.assertRaisesRegex(ValueError, "no room"):
+            self.things([{**st, "p0": [7, 48]}], boards={"a"})
+        with self.assertRaisesRegex(ValueError, "clearance"):
+            self.things([{**st, "band": [5, 6]}], boards={"a"})
+        with self.assertRaisesRegex(ValueError, "unplaced"):
+            self.things([st], boards={"x"})
+
+    def test_bridge_board_uses_sloping_sidewalk_not_the_street_below(self):
+        import tile_decks
+        def deck(z):
+            return [(30, -5, z), (38, -5, z + 0.8), (30, -1, z)]
+
+        st = {"id": "a", "name": "S", "dir": 1, "point": [7, 40], "post": [[7, 40], -2.3],
+              "band": [1.5, 3.9], "p0": [7, 0], "p1": [7, 40], "surveyed": True}
+        # Mast at (32, -3). The triangle's centroid may belong to a neighbouring tile.
+        blob = tile_decks.decks_file("near", "g", {"sidewalk": deck(200) + deck(209), "slab": deck(200.3),
+                                                   "roof": deck(200.4)}, (33, -500, 533, 0))
+        with tempfile.TemporaryDirectory() as root:
+            entry = tile_file.put("near", "decks", blob, root)
+            tiles = [{"name": "near", "e": 1, "n": -1, "decks": entry}, {"name": "far", "e": 4, "n": -1, "decks": entry}]
+            index = {"tile": 500, "origin": [467, 0], "tiles": tiles}
+            read = tp.board_decks(index, root)
+            out, counts = self.things([st], ground=lambda x, y: 191, boards={"a"}, deck=read)
+            self.assertEqual((counts["on deck"], out[(0, -1)]["boards"][0]["z"]), (1, 200.2))
+            self.assertIsNone(read(32, -3, 191))
+            self.assertIsNone(read(35, -1, 200))
+            # A published layer in the objects file takes precedence over stale build output.
+            tile_file.put("near", "objects", tile_file.objects_file("near", "g", [("decks", blob)]), root)
+            tile_file.put("near", "decks", b"stale", root)
+            self.assertAlmostEqual(tp.board_decks(index, root)(32, -3, 200.5), 200.2, places=4)
 
     def test_a_tile_of_signs_alone(self):
         things = {"signs": [{"id": "a", "x": 1.0, "y": 2.0, "z": 201.0, "h": 0.0, "name": "S", "code": None, "lines": [], "request": False}],

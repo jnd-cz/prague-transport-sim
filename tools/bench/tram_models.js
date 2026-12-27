@@ -3,7 +3,7 @@
 // fixed cameras by day and by night, the geometries' measures, their pose on a curve. Nothing of the game loads but the
 // modules shown (src/tramTypes.js, src/cityTramTypes.js), on a track made here.
 import * as THREE from 'three';
-import { hardware, signCalls, LAYER, BAND, STRIDE } from '/src/passengerSigns.js';
+import { hardware, loadSignFont, signCalls, LAYER, BAND, STRIDE } from '/src/passengerSigns.js';
 import { SHAPES } from '/src/tramShapes.js';
 import { build, buildSteps, bonesOf, collectorPose, digitBits, halfWidth, noseAt } from '/src/tramTypes.js';
 import { TramTypes, assignTypes, OVER } from '/src/cityTramTypes.js';
@@ -25,6 +25,7 @@ async function stage(w, h) {
   r.setSize(w, h);
   const scene = new THREE.Scene(), T = new TramTypes({ lines: {}, depots: {}, all: {} }, scene);
   await T.build();
+  await loadSignFont();
   // (the city's page's lights, and as there no tone mapping: src/cityMain.js)
   const sun = new THREE.DirectionalLight(0xfff1dc, 1.6), sky = new THREE.HemisphereLight(0xdfe9f5, 0x6b6a5c, 1.6);
   sun.position.set(-300, 500, 200);
@@ -37,10 +38,10 @@ async function stage(w, h) {
   return { r, scene, T, light };
 }
 // a tram put on the stage: its front at s
-function put(st, id, s, at, { line = '17', fleetNumber, door = 0, braking = false, indicate = null, behind = 0 } = {}) {
-  const v = { line, run: 1, digit: 1, fleetNumber };
+function put(st, id, s, at, { line = '17', layout, door = 0, braking = false, indicate = null, behind = 0 } = {}) {
+  const v = { line, run: 1, digit: 1 };
   st.T.kinds.set(v, { type: id, why: 'the sheet' });
-  const node = st.T.model(v), n = { model: node, R: { length: 1e4 }, doorU: door, collector: 5.34 };
+  const node = st.T.model(v, layout), n = { model: node, R: { length: 1e4 }, doorU: door, collector: 5.34 };
   st.T.show(node, true); st.T.sign(node, line, '');
   st.T.pose(n, s, (q) => { const p = at(q); return [p[0] + behind, p[1], p[2], p[3]]; }, { braking, indicate }, 0.1);
   return n;
@@ -221,7 +222,7 @@ function boarding(st) {
   T.forget(node);
   // Same camera on the pendant of a car with two cases. Count only the
   // central portion, clear of the door leaf and the main panel above it.
-  const split = put(st, '15T', 0, straight, { line: '3', fleetNumber: 9245 });
+  const split = put(st, '15T', 0, straight, { line: '3', layout: { family: 'em', split: true } });
   T.sign(split.model, '3', 'Lehovec');
   function pendant(door) {
     split.doorU = door;
@@ -234,8 +235,8 @@ function boarding(st) {
   return { warning, pendant: light > dark + 60 && shut === dark, stationary: same(number(first), number(second)) && lit(number(first)) > 60,
     moves: !same(lower(first), lower(second)) && lit(lower(second)) > 100,
     hold: !same(closed, held), restores: same(closed, back), stable,
-    separate: hardware('15T', 9224).split && hardware('15T', 9245).split && !hardware('15T', 9253).split
-      && hardware('15T', 9426).boarding };
+    separate: hardware('15T', { family: 'em', split: true }).split && !hardware('15T', { family: 'em' }).split
+      && hardware('15T').boarding && hardware('15T').assumed };
 }
 
 export async function displays() {
@@ -275,10 +276,10 @@ export async function displays() {
     result.push({ id, lit, stable, diff, short, next: r.next, row: r.row, draws: T.stats().draws });
     T.forget(node);
   }
-  const profiles = [['KT8', 9071], ['KT8', 9109], ['15T', null, 'em'], ['52T']].map(args => {
+  const profiles = [['KT8'], ['KT8', { family: 'bustec' }], ['15T', { family: 'em' }], ['52T']].map(args => {
     const p = hardware(...args); return [p.front, p.side, p.number, p.height];
   });
   const doors = boarding(st);
   T.dispose(); st.r.dispose();
-  return { result, profiles, calls, doors, long: !hardware('52T', 9506).stacked && hardware('52T', 9518).stacked };
+  return { result, profiles, calls, doors, long: !hardware('52T', { long: true }).stacked && hardware('52T').stacked };
 }

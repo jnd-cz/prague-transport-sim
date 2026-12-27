@@ -301,7 +301,9 @@ async function buildCity() {
   world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
-  objects.pid.sites = truth.pidBoards;
+  let boardPlacement;
+  Object.assign(objects.pid, { sites: truth.pidBoards, graph: data.trackGraph,
+    placement: () => boardPlacement ??= load.get('data/city.placement.json').then((r) => r.json()) });
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
@@ -557,7 +559,10 @@ async function start(extra = {}, o = menuOpts()) {
     facts: { substations: truth.substations?.list, speedFacts: speedFacts(truth), signFacts: signFacts(truth) },
   });
   ({ game, traffic, tram } = run);
-  if (objects) objects.pid.game = game;
+  if (objects) {
+    objects.pid.game = game;
+    game.pidBoards = objects.pid.placements;
+  }
   // (the stop crowd's places the boarders walked from stay empty, #249: src/passengerView.js)
   if (paxView) run.gameView.usedSpots = (stop) => paxView.usedAt(stop);
   pilot = run.pilot;
@@ -601,7 +606,8 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  await compileAhead(renderer, scene, camera);
+  const sample = objects ? new THREE.Group().add(await objects.pidSample()) : null;
+  await compileAhead(renderer, scene, camera, 5000, [null], sample);
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');

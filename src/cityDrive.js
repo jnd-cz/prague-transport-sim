@@ -648,6 +648,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const model = makeT3({ line: line ? line.route : '', cars: tram.cars, vehicle, dealt: ourSet(dealer, vehicle, tram.cars) });
   world.add(model);
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
+  if (objects) objects.pid.placement = readPlacement;
   if (objects && dayCtx?.truth.pidBoards) objects.pid.sites = dayCtx.truth.pidBoards;
   let lists = null;
   try {
@@ -816,6 +817,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   const chaseWas = view.chase;
   game.trams = trams;
+  if (objects) game.pidBoards = objects.pid.placements;
   if (objects) Object.assign(objects.pid, { game, day: dayCtx?.day, date: lookDate });
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
   let farTrams = null;
@@ -1102,6 +1104,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the samples: the walkers' and the tiles' that are not in the scene yet)
   const compiled = performance.now(), samples = new THREE.Group();
   for (const m of [...(objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
+  if (objects) samples.add(await objects.pidSample());
   await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], samples);
   S.compiledAhead = { ms: Math.round(performance.now() - compiled), programs: renderer.info.programs.length };
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,

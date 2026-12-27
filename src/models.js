@@ -2,7 +2,7 @@
 // Low-poly models built from primitives: cars, pedestrians, signals and signs; the T3 sets (the built-in car
 // in src/t3simple.js, rigged glTF vehicles as the hybrid in src/rigged.js, conflig's classic loaded here).
 import * as THREE from 'three';
-import { tramMatrix } from './tramMatrix.js';
+import { loadSignFont, tramMatrix } from './passengerSigns.js';
 import { riggedReady, riggedIds, loadRigged, makeRiggedSet, setRiggedLine, poseRigged, forgetRigged } from './rigged.js';
 import { localUrl } from './localFiles.js';
 import { makeSimpleSet, poseSimple, detailSimple, ROUTE_BOX, MIRROR_EYE } from './t3simple.js';
@@ -84,11 +84,25 @@ export function setOpacity(obj, a) {
   });
 }
 
-function canvasTexture(w, h, draw) {
+function canvasTexture(w, h, draw, led = false) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv);
+  const paint = () => draw(cv.getContext('2d'), w, h);
+  if (!led || tramMatrix) paint();
+  else {
+    // The returned canvas is immediately usable. Repaint only this texture,
+    // never a replacement belonging to a later destination or vehicle.
+    let disposed = false;
+    const cancel = () => { disposed = true; };
+    t.addEventListener('dispose', cancel);
+    t.userData.ready = loadSignFont().then(() => {
+      t.removeEventListener('dispose', cancel);
+      if (disposed || !tramMatrix) return;
+      paint();
+      t.needsUpdate = true;
+    });
+  }
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
@@ -163,18 +177,18 @@ function routeBoxTexture(line, variant) {
       g.fillText(text, 0, 0);
     }
     g.restore();
-  });
+  }, variant === 'T3M');
 }
 // the T3M's side panel: the route number large on the left, the destination over the next stop beside it (each only
 // when the set has it)
 function ledPanelTexture(line, dest, next) {
-  return canvasTexture(560, 95, (g, w, h) => greenDots(g, w, h, 112, 'side', line, dest, next));
+  return canvasTexture(560, 95, (g, w, h) => greenDots(g, w, h, 112, 'side', line, dest, next), true);
 }
 const mirrorPlateTexture = (line) => numberTexture(line, 104, 128, '#ffffff', DPP_BLUE, 0.85);
 // in the rear window: navy on white, or a T3M's green display as on its front (#600, a tester's note of 2026-11-14:
 // "The end panel with line number on T3M type should be same led dot style as in front")
 const rearPlateTexture = (line, variant) => variant === 'T3M'
-  ? canvasTexture(168, 114, (g, w, h) => greenDots(g, w, h, 28, 'number', line))
+  ? canvasTexture(168, 114, (g, w, h) => greenDots(g, w, h, 28, 'number', line), true)
   : numberTexture(line, 144, 128, '#1d3f86', '#f4f4f0', 1.0);
 const runCardTexture = (run) => numberTexture(run, 112, 72, '#f4f4f0', '#151515', 0.8);
 // the destination in capitals on two lines when it is more than one word (split nearest the middle)

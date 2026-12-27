@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { SHAPES } from './tramShapes.js';
 import { matrixTexture, OPTICS } from './matrixSurface.js';
-import { hardware, writeSigns, STRIDE, LAYER, BAND, nextCall } from './passengerSigns.js';
+import { hardware, writeSigns, tramMatrix, loadSignFont, STRIDE, LAYER, BAND, nextCall } from './passengerSigns.js';
 import { buildSteps, bonesOf, collectorPose, CODE } from './tramTypes.js';
 import { placeUnit, gearOf } from './articulated.js';
 import { signalsAt } from './lamps.js';
@@ -129,9 +129,9 @@ function material(uniforms) {
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vTint;')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         totalEmissiveRadiance += vGlow;
+        float fp = max(length(dFdx(vMatrix.xy)), length(dFdy(vMatrix.xy)));
         if (vMatrix.z >= 0.) {
           vec2 pos = vMatrix.xy;
-          float fp = max(length(dFdx(pos)), length(dFdy(pos)));
           float kind = floor(vMatrix.w + 0.5);
           bool blank = false;
           if (kind == 5. || kind == 7.) {
@@ -247,11 +247,11 @@ export class TramTypes {
 
   // a vehicle's stand-in for its model, or null where it is a T3 (or no row is free): a node with what
   // src/cityTrams.js and src/cityDrive.js read of a model, its look a row of the texture
-  model(v) {
+  model(v, layout = null) {
     const kind = this.kinds.get(v);
     if (!kind?.type || !this.meshes.has(kind.type) || !this.free.length) return null;
     const node = new THREE.Group(), T = SHAPES[kind.type], b = bonesOf(T);
-    const rec = { v, T, b, node, row: this.free.pop(), on: false, far: false, key: null, line: null, profile: hardware(T.id, v.fleetNumber, v.displayFamily) };
+    const rec = { v, T, b, node, row: this.free.pop(), on: false, far: false, key: null, line: null, profile: hardware(T.id, layout) };
     node.name = `${kind.type} ${v.line}/${v.run}`;
     node.userData = { kind: 'type', tramType: kind.type, why: kind.why, rec, vehicle: v, cars: [node], run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}` };
     this.rows.set(rec.row, rec);
@@ -271,13 +271,16 @@ export class TramTypes {
     const r = node.userData.rec;
     r.line = line; r.dest = dest; r.calls = calls; r.stop = -1; r.full = true;
     // A boarding page must never replace a do-not-board instruction.
-    const special = r.v.workingSign;
-    r.passenger = (!special || special === 'depot') && !/^NENASTUPUJTE$/i.test((dest || '').trim());
+    r.passenger = !/^NENASTUPUJTE$/i.test((dest || '').trim());
     Object.assign(node.userData, { line, dest, panel: r.profile });
   }
 
   _display(r) {
     if (r.line == null) return;
+    if (!tramMatrix) {
+      if (!this.lettering) this.lettering = loadSignFont().then(() => { this.lettering = null; });
+      return;
+    }
     const i = nextCall(r.calls, r.distance ?? 0);
     const changed = i !== r.stop;
     if (changed) {
@@ -290,8 +293,7 @@ export class TramTypes {
     }
     const phase = r.via.length ? r.phase % (2 + r.via.length) : 0;
     if (!r.full && !changed && r.shown === phase) return;
-    const state = { line: r.line, dest: r.dest || '', next: r.next, via: r.via, phase,
-      special: r.v.workingSign || '', inverse: !!r.v.inverseSign };
+    const state = { line: r.line, dest: r.dest || '', next: r.next, via: r.via, phase };
     writeSigns(this.signs.image.data, LAYER * r.row, r.profile, state, !r.full);
     r.shown = phase; r.full = false;
     this.signs.addLayerUpdate(r.row); this.signs.needsUpdate = true;
@@ -417,7 +419,7 @@ export class TramTypes {
     let near = null, best = Infinity;
     for (const r of this.rows.values()) { const p = r.node.position, d = r.on ? Math.hypot(p.x - eye.x, p.z - eye.z) : Infinity; if (d < best) { best = d; near = r; } }
     return `types near: ${list(s.types) || 'none'} (${s.near} near, ${s.far} far level: ${s.draws} draws, ${s.triangles} triangles); the day's: ${list(s.day)}\n` +
-      (near ? `${near.node.name}: ${near.T.name}, ${near.node.userData.why}\n` : '');
+      (near ? `${near.node.name}: ${near.T.name}, ${near.node.userData.why}, ${near.profile.family} (${near.profile.assumed ? 'assumed by type' : 'specified'}, ${near.profile.glyphs} glyphs)\n` : '');
   }
 
   dispose() {

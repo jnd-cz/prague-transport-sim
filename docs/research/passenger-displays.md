@@ -28,10 +28,13 @@ They combine counted examples with estimates for obscured and unseen variants.
 - T3M has 28 × 19 at both ends and 112 × 19 over the right window. Its panels
   use cached geometry with canvas dots and mipmaps. Do not apply a digital
   front to a Prague T3 or T3SUCS with a printed number.
-- See `hardware` for the working roster. An explicit equipment value takes
-  precedence, then a known fleet number, then the type default. The timetable
-  generally gives no individual car. A duty number cannot identify equipment.
-  This does not add vehicle models for types still represented by a T3.
+- `hardware` uses the model default in service. The timetable supplies duties,
+  not individual car identities. The alternative hardware on 9224, 9245 and
+  9506 remains a bench fixture. No number range is guessed from a duty.
+  F8 labels the nearest model and the assumptions. Inspect
+  `window.ride.trams.types.rows` for each record's `profile`, including
+  `assumed`, `estimatedGrid` and the mixed origin of the glyphs.
+  Types still represented by a T3 have no new vehicle model here.
 - The common amber design shares glyphs and composition across models. A
   28-column route prefix leaves the rest for a destination or two lines with
   seven-row capitals. Compare the diagonal 1, the lowercase x-height, háček,
@@ -66,9 +69,27 @@ low-floor flag lights the wheelchair. Arrows follow the onward stop at each plat
 Where the observation covers only a particular destination, both must
 match. At Anděl D the right arrow was seen on 12 and 20 displaying Na
 Knížecí. Leave the arrow blank for services continuing via that stop.
-Cooling equipment has no reliable field. Site offsets are estimates.
+Cooling equipment has no reliable field.
+
+The 28 cited installations are facts. The mast locations are estimates.
+`tools/tile_platforms.py` starts behind the stop post, fits the foot to the
+platform band and checks for nearby shelters. The offset is measured in the
+direction of travel. At Lihovar D check the elevated sidewalk under the mast
+against the deck, since the ground lookup returns the street far below it.
+Tiles with no boards field temporarily use the corresponding placement rule
+on the page. Remove that path after the rebuilt platform layer is deployed.
+The line and city games expose `game.pidBoards`. On the review page use
+`window.tileObjects.pid.placements`. Each entry gives the source, position,
+setback, reason, estimated status and which path supplied the mast.
 
 ## Rendering and checks
+
+The first T3M canvas or detailed tram sign requests the tram matrix and
+glyph tables. The compile samples use a tiny blank PID material. Each board
+shares one 256 × 128 R8 texture across its two opposing faces (42.7 KiB
+including mipmaps). Between 48 and 60 m the image blends into its last mip.
+Beyond 60 m a populated board keeps its mean light and skips timetable
+refreshes until the viewer returns.
 
 The fleet reuses the body draw. Three padded masks per car occupy a shared
 160 × 96 × 128 single-channel array (1.875 MiB before mipmaps). Upload the

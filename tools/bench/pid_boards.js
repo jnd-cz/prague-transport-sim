@@ -58,13 +58,14 @@ export function connectors() {
     stops: { id: ['a', 'b', 'c'], name: ['A', 'B', 'C'] } };
   const tt = {
     meta: { first: '20261225', days: 1, units: { '0': 1, '3': 60 } }, calendars: { masks: [[1], [0]] },
-    sequences: { route: [0, 1], shape: [-1, -1], stops: [2, 3], stop: [0, 2, 0, 1, 2], flags: [0, 0, 0, 1, 0],
+    sequences: { icons: ['Mb', '', '', '', ''], route: [0, 1], shape: [-1, -1], stops: [2, 3], stop: [0, 2, 0, 1, 2], flags: [0, 0, 0, 1, 0],
       headsign: ['', '', 'Direct', '', ''] },
     profiles: { sequence: [0, 1], run: [120, 1, 2], dwell: [0, 0, 1, 0, 0] },
-    trips: { profile: [0, 1, 1], calendar: [0, 0, 1], start: [120, 2, 3], idKind: [0, 0, 0], idText: ['tram', 'bus', 'off'],
+    trips: { icons: ['Ra', '', ''], profile: [0, 1, 1], calendar: [0, 0, 1], start: [120, 2, 3], idKind: [0, 0, 0], idText: ['tram', 'bus', 'off'],
       flags: [0, 2, 0], headsign: ['C', 'C', 'C'] }, runs: { calendar: [] },
   };
-  const day = packDay(net, tt, null, { boardStops: ['a', 'b', 'c'] });
+  const day = packDay(net, tt, null, { calls: true, ids: true, boardStops: ['a', 'b', 'c'] });
+  check(day.signIcons.get('a') === 'Mb' && day.headIcons.get('tram') === 'Ra', 'pack supplies transfer icons');
   const a = day.boards.get('a');
   check(day.trips.length === 1 && a.length === 2, 'active bus and tram, only tram simulated');
   check(a[1].join() === 'bus,180,133,Direct,1,B', 'dwell, pack time units, call headsign and accessibility');
@@ -79,26 +80,40 @@ export async function fullZip() {
     ['feed_info.txt', 'feed_start_date,feed_end_date\n20261225,20261225\n'],
     ['calendar_dates.txt', 'service_id,date,exception_type\non,20261225,1\n'],
     ['routes.txt', 'route_id,route_type,route_short_name\nb,3,133\nt,0,9\n'],
-    ['trips.txt', 'route_id,service_id,trip_id,trip_headsign,wheelchair_accessible\nb,on,bus,C,1\nb,off,off,X,0\nt,on,tram,T,2\n'],
+    ['trips.txt', 'route_id,service_id,trip_id,trip_headsign,wheelchair_accessible,headsign_icons\nb,on,bus,C,1,\nb,off,off,X,0,\nt,on,tram,T,2,Ra\n'],
     ['stops.txt', 'stop_id,stop_name,stop_lat,stop_lon\na,A,50,14\nb,B,50,14\nc,C,50,14\nd,A,50,14\n'],
-    ['stop_times.txt', 'trip_id,stop_id,stop_sequence,departure_time,arrival_time,pickup_type,stop_headsign\n' +
+    ['stop_times.txt', 'trip_id,stop_id,stop_sequence,departure_time,arrival_time,pickup_type,stop_headsign,stop_icons\n' +
       'bus,a,1,24:01:00,24:01:00,0,Direct\nbus,b,2,24:03:00,24:03:00,1,\nbus,c,3,24:05:00,24:05:00,0,\n' +
       'off,a,1,11:11:00,11:11:00,0,\noff,b,2,11:12:00,11:12:00,0,\n' +
-      'tram,c,2,01:00:00,01:00:00,0,\ntram,a,1,00:40:00,00:40:00,0,T2\n'],
+      'tram,c,2,01:00:00,01:00:00,0,\ntram,a,1,00:40:00,00:40:00,0,T2,Mb\n'],
   ]));
   const feed = await readFeed(await zip.arrayBuffer(), null, { boardStops: ['a', 'b', 'c', 'd'] });
   const a = feed.boards.get('a');
   check(feed.trips.length === 1 && feed.stops.size === 2 && a.length === 2, 'zip leaves tram trips and stops alone');
   check(a[0].join() === 'tram,2400,9,T2,0,C' && a[1].join() === 'bus,86460,133,Direct,1,B', 'full zip board calls');
   for (const id of ['b', 'c', 'd']) check(!feed.boards.get(id).length, 'drop-only, terminal and same-name neighbour');
+  const { withTransfer, loadSignFont } = await import('/src/passengerSigns.js');
+  const worker = await readRuns(await zip.arrayBuffer(), { depots: [] }, null, { calls: true, ids: true, boardStops: ['a'] });
+  const title = withTransfer('C', worker.headIcons.get('tram')), next = withTransfer('A', worker.signIcons.get('a'));
+  check(title === 'C [R]' && next === 'A [B]', 'worker returns both transfer columns');
+  await loadSignFont();
+  const { tramMatrix } = await import('/src/passengerSigns.js');
+  const panel = (dest) => tramMatrix({ family: 'bustec', role: 'front', width: 144, height: 19, line: '9', dest });
+  for (const name of [title, next]) {
+    const plain = panel(name[0]);
+    check(panel(name).some((dot, i) => dot !== plain[i]), 'transfer changes the rendered face');
+  }
   return 'all-mode zip, terminal and drop-only filters, exact platform';
 }
 
-export async function mounted() {
+export async function mounted(records) {
+  const { TrackGraph } = await import('/src/trackGraph.js');
+  const { PerspectiveCamera } = await import('three');
   const { boardThings } = await import('/src/pidBoards.js');
   const get = async (path) => (await fetch('/data/' + path)).json();
-  const [{ pidBoards: sites, vehicleRuns }, stops, zip] = await Promise.all([
-    get('truth.json'), get('city.stops.json'), fetch('/data/tram.gtfs.zip').then((r) => r.arrayBuffer()),
+  const [{ pidBoards: sites, vehicleRuns }, stops, placement, graph, zip] = await Promise.all([
+    get('truth.json'), get('city.stops.json'), get('city.placement.json'), get('city.graph.json'),
+    fetch('/data/tram.gtfs.zip').then((r) => r.arrayBuffer()),
   ]);
   const ids = Object.keys(sites);
   const andel = 'U1040Z4P', next = 'Na Knížecí';
@@ -112,28 +127,77 @@ export async function mounted() {
     'Anděl D arrow requires the observed next stop and destination');
   const day = await readRuns(zip, vehicleRuns, null, { calls: true, ids: true, boardStops: ids });
   const game = { clock: 31680, stops: [] };
-  const signs = stops.stops.filter((s) => sites[s.id]).map((s) => ({ ...s, x: s.q[0], y: s.q[1], h: 0, z: 0 }));
-  check(signs.length === ids.length && ids.length > 0, 'all installations have a platform');
-  const things = boardThings(signs, { sites, day, game }, null);
-  let faces = 0, rows = 0, freed = 0;
+  const signs = stops.stops.filter((s) => sites[s.id]).map((s) => ({ ...s, z: 200 }));
+  check(signs.length === ids.length && ids.length === 28, 'all 28 installations have a platform');
+  const legacy = { sites, graph: new TrackGraph(graph), placement: async () => placement };
+  const old = await boardThings(signs, legacy, null);
+  const scene = { userData: { lamps: 1 } }, camera = new PerspectiveCamera();
+  for (const board of old.filter((o) => o.isLOD)) {
+    const { stop, placement: mast } = board.userData;
+    const g = records.find((rec) => rec.id === stop);
+    check(mast.legacy && ['x', 'y', 'h', 'z', 'back', 'across'].every((k) => g[k] === mast[k]), 'old tile matches build at ' + stop);
+    const [inner, outer] = placement.stops.find((st) => st.id === stop).band;
+    check(g.across - 1.32 > inner && g.across + 0.15 < outer, 'panel and foot within platform at ' + stop);
+    const [a] = board.levels[0].object.children;
+    a.onBeforeRender(null, scene);
+    check(a.material.map.image.data.some(Boolean) && !board.userData.rows.length, 'review shows the title without departures');
+    board.dispose();
+  }
+  check(!legacy.placements.size, 'old tile placement cleanup');
+  // The lower street under Lihovar D is another sidewalk. Interpolate the sloping deck
+  // in the old tile's own frame and ignore the roof, slab and an upper pedestrian level.
+  const lihovar = records.find((r) => r.id === 'U337Z12P');
+  const deck = (z) => [-2, -2, z, 6, -2, z + 0.8, -2, 2, z];
+  const buf = new Float32Array([...deck(0), ...deck(-0.4), ...deck(9), ...deck(-0.1)]).buffer;
+  const header = { o: [lihovar.x, lihovar.y, 200], classes: ['slab', 'sidewalk', 'roof'], runs: [[3], [6], [3]] };
+  const raised = await boardThings(signs.filter((s) => s.id === lihovar.id), legacy, null, { height: () => 191 },
+    { header, buf, at: 0, end: buf.byteLength });
+  check(legacy.placements.get(lihovar.id).z === 199.8, 'Lihovar D stands on its deck');
+  for (const o of raised) o.dispose?.();
+  const state = { sites, day, game };
+  const things = await boardThings(records, state, null);
+  check(state.placements.get(andel).reason === 'clear of surveyed shelter' && state.placements.get('U474Z8P').across > 5,
+    'shelter clearance at Anděl and the Vienna-type kerb at Vysočany');
+  let faces = 0, rows = 0, freed = 0, materials = 0, planes = 0;
   for (const board of things.filter((o) => o.isLOD)) {
     board.traverse((node) => check(!node.matrixAutoUpdate, 'fixed platform sign transforms'));
-    const [a, b] = board.levels[0].object.children, fire = () => a.onBeforeRender(null, { userData: { lamps: 1 } });
-    for (const mesh of [a, b]) mesh.material.map.addEventListener('dispose', () => freed++);
+    const { placement: p } = board.userData;
+    check(p.source && p.estimated && p.glyphs && !p.legacy, 'placement provenance');
+    const [a, b] = board.levels[0].object.children;
+    const fire = (mesh, distance) => {
+      camera.position.copy(board.position);
+      camera.position.z += distance;
+      camera.updateMatrixWorld();
+      board.update(camera);
+      check(board.levels[0].object.visible, 'no dark replacement at ' + distance);
+      mesh.onBeforeRender(null, scene, camera);
+    };
+    check(a.material === b.material && a.geometry === b.geometry, 'one material and plane per board');
+    check(a.position.z > 0 && b.position.z === -a.position.z && a.rotation.y === 0 && b.rotation.y === Math.PI,
+      'opposing normal and text orientation');
+    const m = a.material.map;
+    m.addEventListener('dispose', () => freed++);
+    a.material.addEventListener('dispose', () => materials++);
+    a.geometry.addEventListener('dispose', () => planes++);
     game.clock = 31680;
-    fire();
-    const m = a.material.map, v = m.version;
-    check(m.image.data.some(Boolean) && m.image.data.every((x, i) => x === b.material.map.image.data[i]), 'both faces');
+    const initial = m.version;
+    fire(a, 55);
+    const v = m.version;
+    check(v === initial + 1 && m.image.data.some(Boolean), 'one upload for both faces');
     check(board.userData.rows.length <= 6, 'bounded timetable');
     rows += board.userData.rows.length;
-    fire();
+    fire(b, -55);
     check(m.version === v, 'pause does not upload');
     game.clock += 60;
-    fire();
-    check(m.version > v, 'simulated minute repainted');
+    fire(b, -64);
+    check(m.version === v, 'distant face keeps the last lit frame');
+    fire(b, -55);
+    fire(a, 55);
+    check(m.version === v + 1, 'one repaint on approach after a simulated minute');
     board.dispose();
     faces += 2;
   }
-  check(rows && faces === 2 * ids.length && freed === faces, 'faces made, populated and released');
+  check(rows && faces === 2 * ids.length && !state.placements.size, 'faces made, populated and released');
+  check([freed, materials, planes].every((n) => n === ids.length), 'each shared resource disposed once');
   return ids.length + ' installations, ' + rows + ' rows, ' + freed + ' textures released';
 }

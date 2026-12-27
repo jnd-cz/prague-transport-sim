@@ -48,12 +48,17 @@ export function matrixMaterial({ width, height, family, rim = 0, rounding = 0 })
   const night = { value: 0 };
   const kind = { bustec: 0, buse: 1, em: 2, pid: 3 }[family];
   if (kind === undefined) throw new RangeError('matrix family ' + family);
-  m.customProgramCacheKey = () => 'matrix-surface-v1';
+  m.customProgramCacheKey = () => 'matrix-surface-v2';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.dotNight = night;
     sh.uniforms.dotStyle = { value: new THREE.Vector4(kind, rim, rounding, 0) };
+    // Fade to the final mip's integrated light over the last 12 m before
+    // the stop furniture changes level. Measure in view space, mirrors too.
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float dotFar;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ndotFar = smoothstep(48., 60., length(modelViewMatrix[3].xyz));');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + OPTICS + '\nuniform vec4 dotStyle; uniform float dotNight;')
+      .replace('#include <common>', '#include <common>\n' + OPTICS + '\nuniform vec4 dotStyle; uniform float dotNight; varying float dotFar;')
       .replace('#include <map_fragment>', /* glsl */ `
         vec2 dims = vec2(textureSize(map, 0));
         vec2 uvDot = vec2(vMapUv.x, 1.0-vMapUv.y);
@@ -62,6 +67,10 @@ export function matrixMaterial({ width, height, family, rim = 0, rounding = 0 })
         vec2 coord = (uvDot - dotStyle.y) * dims / (1.0 - 2.0 * dotStyle.y);
         float fp = max(length(dFdx(coord)), length(dFdy(coord)));
         float meanDot = texture2D(map, coord/dims).r;
+        if (dotStyle.x == 3. && dotFar > 0.) {
+          meanDot = mix(meanDot, textureLod(map, vec2(0.5), 8.).r, dotFar);
+          fp = max(fp, dotFar);
+        }
         float dotValue = texelFetch(map, ivec2(clamp(floor(coord), vec2(0.), dims-1.)), 0).r;
         vec3 emitted = diode(coord, fp, dotValue, meanDot, dotStyle.x, dotNight);
         if (edgeDot > 0.) discard;

@@ -124,6 +124,16 @@ export async function startCity(load, params, lines = []) {
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
   // (the historic trams standing and running by the Castle, a prototype: loaded only when asked for, #1519)
   const trackGraph = new TrackGraph(graph);
+  if (objects) {
+    objects.pid.graph = trackGraph;
+    let placement;
+    objects.pid.placement = () => placement ??= load.get('data/city.placement.json').then((r) => r.json());
+    // On the review page there is no ride to supply installation facts.
+    if (params.has('review')) {
+      const facts = await load.get('data/truth.json');
+      if (facts.ok) objects.pid.sites = (await facts.json()).pidBoards;
+    }
+  }
   if (params.has('historic')) import('./historicShow.js').then((m) => m.startHistoric({ load, params, scene, camera, renderer, graph: trackGraph, tracks, step: heights.step, objects }))
     .then((show) => { window.historic = show; }, (e) => console.warn('the historic trams not shown', e));
   if (!params.has('review')) {

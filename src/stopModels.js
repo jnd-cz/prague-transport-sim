@@ -363,7 +363,7 @@ function board(far) {
   upright(s, 0, [y0, y0 + h], 0, w, 0.14);
   upright(s, x, [0, y0], 0, 0.14, 0.14, 'y+y-');
   face(s.paint(0x0b0d10), -w / 2 + 0.05, w / 2 - 0.05, y0 + 0.05, y0 + h - 0.05, 0.07 + LAYER);
-  if (far) return face(s.paint(PALE), -w / 2 + 0.12, w / 2 - 0.3, y0 + 0.25, y0 + 0.29, 0.07 + 2 * LAYER);
+  if (far) return s; // The PID face keeps its mean light at distance.
   // (a wedge under it, from its free end to the post)
   s.paint(BLACK).fan([[a, y0 - 0.12, 0.05], [a, y0, 0.05], [b, y0, 0.05]]).fan([[a, y0, -0.05], [a, y0 - 0.12, -0.05], [b, y0, -0.05]]);
   s.quad([b, y0, -0.05], [a, y0 - 0.12, -0.05], [a, y0 - 0.12, 0.05], [b, y0, 0.05]);

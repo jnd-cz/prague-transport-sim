@@ -79,7 +79,7 @@ def main():
     check(panels["profiles"] == [[112, 112, 28, 19], [120, 120, 32, 19], [144, 120, 32, 20], [144, 120, 32, 19]],
           "actual green and amber grid families, narrow and wide, original and retrofit")
     check(all(panels["doors"].values()), f"15T boarding page, hold and return without uploads: {panels['doors']}")
-    check(panels["long"], "52T equipment by car")
+    check(panels["long"], "52T long equipment layout and default stacked layout")
     for p in panels["result"]:
         check(p["short"] == (p["id"] in ("52T", "15T")), f"{p['id']}: stacked page in the spare part of the number band only on 52T and 15T")
         check(p["stable"] and p["diff"] == [False, True, False] and p["next"] == "Flora [A]" and p["row"] == 0,
