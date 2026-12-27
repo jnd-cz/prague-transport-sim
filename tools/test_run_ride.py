@@ -198,7 +198,7 @@ def main_test(base):
         assert not any(x.get("missed") for x in a["log"]), a["log"]
         assert a["timed"] >= a["needed"] - 3 and all(-5 <= x["dev"] <= 120 for x in a["log"] if "dev" in x), a["log"]
         # (no points lost but the passengers' comfort, the line game's rule (#1308), which every drive pays: the jolts of
-        # coming to a stand and of starting, 97 % jerk, 0.75-1.0 a km here on 2026-12-27; the line game's line 17 pays about 4)
+        # coming to a stand and of starting, 97 % jerk, 0.75-1.15 a km here on 2026-12-27; the line game's line 17 pays about 4)
         lost = dict(a["penalties"])
         comfort = lost.pop("comfort", 0)
         assert lost == {} and a["score"] > 0, (a["penalties"], a["score"])
