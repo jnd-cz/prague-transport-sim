@@ -17,8 +17,8 @@ import { OURS, aspectsOf, build } from './assetOurs.js';
 import { Unreadable, count, oddities } from './assetReport.js';
 import { freeModel, readModel } from './assetFile.js';
 import { checkFolder } from './packageCheck.js';
-import { bothTexts, creditOf, licenceOf, numbersOf, reportText, sizeOf, verdict } from './packageText.js';
-import { clean, metres, number, say, sentence, size as bytesOf } from './assetText.js';
+import { bothTexts, creditOf, licenceOf, numbersOf, parted, reportText, verdict } from './packageText.js';
+import { clean, metres, number, say, sentence, size as bytesOf, toFix } from './assetText.js';
 import { getLang, onLangChange, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -304,15 +304,15 @@ function folder() {
   if (!pack) { $('pack').replaceChildren(); return; }
   const r = pack.result, title = el('h2', say('pack', { name: clean(pack.name) }));
   if (!r) { $('pack').replaceChildren(title, el('p', pack.now ? say('checking', pack.now) : say('loading', { file: clean(pack.name) }))); return; }
-  const levels = (findings, tag) => ['stop', 'look', 'note'].flatMap((l) => { const f = findings.filter((x) => x.level === l); return f.length ? [el(tag, say(`level.${l}`)), items(f)] : []; });
+  const levels = (findings, tag, model = false) => parted(findings, model).flatMap(([head, f]) => [el(tag, head), items(f)]);
   const word = el('p', verdict(r)), row = (key, text) => el('tr', null, el('th', say(key)), el('td', text));
   word.className = r.stops ? 'verdict stop' : r.looks ? 'verdict look' : 'verdict'; word.id = 'verdict';
   const model = (m) => {
     const show = el('button', say('pack.show')), head = el('h3', `${clean(m.path)} `, show);
     show.type = 'button'; show.setAttribute('aria-label', `${say('pack.show')}: ${clean(m.path)}`); show.onclick = () => open(pack.given, m.path);
-    const facts = m.numbers ? [`${m.numbers.size ? `${sizeOf(m.numbers.size)}; ` : ''}${numbersOf(m.numbers)}`] : [];
+    const facts = m.numbers ? [numbersOf(m.numbers).join('; ')] : [];
     if (m.says) facts.push(say('pack.says', { who: clean(m.says) }));
-    const box = el('div', null, head, ...facts.map((t) => { const p = el('p', t); p.className = 'dim'; return p; }), ...(m.findings.length ? levels(m.findings, 'h4') : [el('p', say('pack.fine'))]));
+    const box = el('div', null, head, ...facts.map((t) => { const p = el('p', t); p.className = 'dim'; return p; }), ...(m.findings.length ? levels(m.findings, 'h4', true) : [el('p', say('fine'))]));
     box.className = 'model';
     return box;
   };
@@ -340,7 +340,22 @@ function words() {
   aspectsOf(ours.kind, ours.key).forEach(([a, more = {}], i) => { $('aspect').options[i].textContent = [a, ...Object.keys(more)].map((k) => say(`a.${k}`)).join(' + '); });
   const found = findings();
   $('warnings').replaceChildren(...found.map((f) => { const li = el('li', sentence(f)); li.className = 'bad'; li.dataset.code = f.code; return li; }), ...(model && !found.length ? [el('li', say('fine'))] : []));
-  numbers(); parts(); hour();
+  numbers(); parts(); hour(); summary();
+}
+
+// the same findings and numbers as plain text, for a contributor to hand to whoever (or whatever) makes the model
+function summary() {
+  const any = !!(model || failure), found = findings();
+  const rows = [...$('report').querySelectorAll('tr')].slice(1).map((tr) => { const [a, b] = [...tr.querySelectorAll('td')].map((td) => td.textContent.replace(/\n/g, '; ')); return `- ${tr.querySelector('th').textContent}: ${a} → ${b}`; });
+  $('summaryText').value = !any ? '' : [say('s.head', { file: model?.file ?? given ?? '?', size: model ? bytesOf(model.bytes) : say('r.unread') }), say('s.beside', { ours: say(`${ours.kind}.${ours.key}`) }), '',
+    ...toFix(found), '', say('s.numbers'), ...rows, '', say('s.expects')].join('\n');
+  $('summaryText').setAttribute('aria-label', say('summary'));
+  $('copy').disabled = !any;
+  $('copied').textContent = '';
+}
+async function copy() {
+  const t = $('summaryText');
+  try { await navigator.clipboard.writeText(t.value); $('copied').textContent = say('copied'); } catch { t.focus(); t.select(); $('copied').textContent = say('copyFailed'); }
 }
 
 // ------------------------------------------------------------------ the picture: the view and a line that says what it shows
@@ -378,6 +393,7 @@ $('tram').onchange = showTram;
 $('turn').onclick = () => { quarter = (quarter + 1) % 4; arrange(); };
 $('reset').onclick = whole;
 $('save').onclick = save;
+$('copy').onclick = copy;
 $('pick').onclick = () => $('file').click();
 $('file').onchange = () => { if ($('file').files.length) open(named($('file').files)); };
 $('folder').onclick = () => $('files').click();

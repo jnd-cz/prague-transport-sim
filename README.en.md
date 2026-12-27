@@ -493,10 +493,12 @@ game's address (on your own computer `http://localhost:8742/asset-viewer.html`).
   metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
 - **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and
   the bulb are parts of their own. **Save picture** keeps the view, to go with the model.
+- **Summary to hand on:** the findings and the numbers stand under the table once more as plain text. **Copy the
+  summary** puts it on the clipboard, for instance for the AI assistant you make the model with.
 - **A whole folder:** before you send your models, check the folder in one go. It holds the models, a file `LICENSE.txt` that
   names the licence (CC BY 4.0, for example), `CREDITS.txt` with a line "Author: Your Name", and notes if you like. The page
-  says what to put right and what is worth a look, and **Save the report** keeps it in Czech and English. Nothing in the
-  folder is run.
+  says what to fix and what is worth a look, in the same words as for one model, and **Save the report** keeps it in Czech
+  and English. Nothing in the folder is run.
 
 ## Testing
 

@@ -172,7 +172,7 @@ def main():
             page.set_input_files("#files", str(bad))
             page.wait_for_function("() => window.assetViewer.facts().pack?.result && window.assetViewer.facts().model")
             side = page.inner_text("#pack")
-            check("the page says what is wrong", "Not yet." in side and "setup.exe" in side and "There is no licence" in side and "Jana Testová (in CREDITS.txt)" in side, side)
+            check("the page says what is wrong", "Not yet: 2 to fix first." in side and "setup.exe" in side and "There is no licence" in side and "Jana Testová (in CREDITS.txt)" in side, side)
             check("the first model stands beside ours", page.evaluate("() => window.assetViewer.facts().model.file") == "lamps/lamp.gltf")
             if shots:
                 shots.mkdir(parents=True, exist_ok=True)
@@ -183,6 +183,10 @@ def main():
             with page.expect_download() as d:
                 page.click("#savePack")
             saved = Path(d.value.path()).read_text(encoding="utf-8")
+            # (one text in both places: what the viewer's own summary says of this model stands in the folder's report)
+            own = page.input_value("#summaryText")
+            fix = own[own.index("To fix:"):own.index("\n\n", own.index("To fix:"))]
+            check("the report tells of a model in the words of the viewer's summary", fix.count("\n") == 1 and f"sunk.glb\n--------\n{fix}\n" in saved and own[own.index("What the game expects"):] in saved, fix)
             check(f"the report saved in both languages: {d.value.suggested_filename}", saved.index("Kontrola složky Lampy Žižkov") < saved.index("Check of the folder Lampy Žižkov") and "Chybí licence" in saved and "There is no licence" in saved)
             page.click("#language")
             check("and in Czech on the page", "Ještě ne." in page.inner_text("#pack"))

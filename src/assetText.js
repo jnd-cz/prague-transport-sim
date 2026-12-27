@@ -6,6 +6,10 @@ import { getLang } from './i18n.js';
 const WORDS = {
   en: {
     title: 'Asset viewer', lead: 'Your model beside the game\'s own, at one scale.',
+    summary: 'Summary to hand on', summaryHelp: 'Copy the text below to your AI assistant or into a message: it says what to fix and how the model stands beside ours.',
+    copy: 'Copy the summary', copied: 'Copied.', copyFailed: 'Copying failed: select the text and copy it by hand.',
+    's.head': 'Prague tram simulator, asset viewer: report on {file} ({size})', 's.beside': 'Compared with the game\'s own model: {ours}', 's.fix': 'To fix:', 's.numbers': 'Numbers (the game\'s own model → yours):',
+    's.expects': 'What the game expects of a model: glTF 2.0 (.glb) in metres, Y up, the origin at the foot where the model stands on the ground (a part that hangs on a mast has it where it is fixed), no Draco, meshopt or KTX2 compression, glass by plain transparency (alpha blend) and not by transmission, no lights in the file, one scene. Every material is drawn by itself: few materials help more than few triangles.',
     pick: 'Choose a file…', drop: 'or drop a .glb here; a .gltf together with its files. It stays in this browser, nothing is sent.', dropNow: 'Drop the model here',
     loading: 'Reading {file}…', none: 'No model yet.', noGl: 'This browser gives the page no WebGL: nothing can be drawn.', language: 'Česky',
     ours: 'Ours (left)', yours: 'Yours (right)', beside: 'Beside it', shows: 'Shows', 'kind.lamp': 'Street lamps', 'kind.signal': 'Signals', 'kind.support': 'Overhead line supports',
@@ -40,10 +44,10 @@ const WORDS = {
     'w.lights': 'Lights in the file: {n}. They are off here: the game lights the street by itself.',
     'w.unknown': 'The file requires {what}, which is not supported: what it describes is missing here.',
     more: 'and {n} more', folder: 'Check a folder…', folderHelp: 'or drop your whole folder: the models, their licence and credit, and notes are checked together.', checking: 'Checking {file} ({i} of {n})…',
-    pack: 'The folder {name}', 'pack.ready': 'It can be sent.', 'pack.look': 'It can be sent. Worth a look first: {looks}.', 'pack.stop': 'Not yet. To put right: {stops}. Worth a look: {looks}.',
-    'level.stop': 'To put right', 'level.look': 'Worth a look', 'level.note': 'Good to know', 'pack.licence': 'Licence', 'pack.credit': 'Credit', 'pack.none': 'not found', 'pack.models': 'Models',
-    'pack.show': 'Show', 'pack.save': 'Save the report', 'pack.fine': 'Nothing odd found.', 'pack.says': 'The file says of itself: {who}', 'pack.in': '{what} (in {file})',
-    'pack.numbers': 'triangles: {triangles}, draw calls: {calls}, materials: {materials}, textures: {textures}, {bytes}', 'pack.size': '{size} m (width × height × depth)', 'pack.sum': 'Files: {n}, {bytes} together',
+    pack: 'The folder {name}', 'pack.ready': 'It can be sent.', 'pack.look': 'It can be sent. First go through what is listed below: {looks}. What is meant that way may stay.', 'pack.stop': 'Not yet: {stops} to fix first. Besides that to go through: {looks}.',
+    'level.look': 'Worth a look:', 'level.note': 'Good to know:', 'pack.licence': 'Licence', 'pack.credit': 'Credit', 'pack.none': 'not found', 'pack.models': 'Models',
+    'pack.show': 'Show', 'pack.save': 'Save the report', 'pack.says': 'The file says of itself: {who}', 'pack.in': '{what} (in {file})',
+    'pack.sum': 'Files: {n}, {bytes} together',
     'pack.head': 'Check of the folder {name}', 'pack.foot': 'Made by the asset viewer of the Prague tram game. The files were only read, nothing in the folder was run.',
     'kind.model': 'model', 'kind.image': 'picture', 'kind.sound': 'sound', 'kind.data': 'data', 'kind.text': 'text', 'kind.none': 'not for the game',
     'w.noFiles': 'The folder is empty.',
@@ -88,6 +92,10 @@ const WORDS = {
   },
   cs: {
     title: 'Prohlížeč modelů', lead: 'Váš model vedle modelu ze hry, ve stejném měřítku.',
+    summary: 'Shrnutí k předání', summaryHelp: 'Text níže zkopírujte svému AI pomocníkovi nebo do zprávy: říká, co opravit a jak si model stojí vedle našeho.',
+    copy: 'Zkopírovat shrnutí', copied: 'Zkopírováno.', copyFailed: 'Zkopírovat se nepodařilo: označte text a zkopírujte ho ručně.',
+    's.head': 'Simulátor pražských tramvají, prohlížeč modelů: zpráva o souboru {file} ({size})', 's.beside': 'Porovnáno s modelem ze hry: {ours}', 's.fix': 'Opravit:', 's.numbers': 'Čísla (model ze hry → váš):',
+    's.expects': 'Co hra od modelu čeká: glTF 2.0 (.glb) v metrech, osa Y nahoru, počátek v patě, kde model stojí na zemi (díl zavěšený na stožáru ho má v místě uchycení), bez komprese Draco, meshopt a KTX2, sklo obyčejnou průhledností (alpha blend), ne přes transmission, žádná světla v souboru, jedna scéna. Každý materiál se kreslí zvlášť: málo materiálů pomůže víc než málo trojúhelníků.',
     pick: 'Vybrat soubor…', drop: 'nebo sem přetáhněte .glb; .gltf i s jeho soubory. Zůstane v tomto prohlížeči, nic se neodesílá.', dropNow: 'Pusťte model sem',
     loading: 'Čte se {file}…', none: 'Zatím žádný model.', noGl: 'Prohlížeč stránce neposkytl WebGL: nejde nic vykreslit.', language: 'English',
     ours: 'Náš (vlevo)', yours: 'Váš (vpravo)', beside: 'Vedle něj', shows: 'Svítí', 'kind.lamp': 'Pouliční lampy', 'kind.signal': 'Návěstidla a semafory', 'kind.support': 'Podpěry trolejového vedení',
@@ -122,10 +130,10 @@ const WORDS = {
     'w.lights': 'Světla v souboru: {n}. Tady jsou vypnutá: ulici osvětluje hra sama.',
     'w.unknown': 'Soubor vyžaduje {what}, což neumíme: co popisuje, tu chybí.',
     more: 'a další ({n})', folder: 'Zkontrolovat složku…', folderHelp: 'nebo přetáhněte celou složku: zkontrolují se najednou modely, licence, autorství i poznámky.', checking: 'Kontroluje se {file} ({i} z {n})…',
-    pack: 'Složka {name}', 'pack.ready': 'Můžete ji poslat.', 'pack.look': 'Můžete ji poslat. Nejdřív se ale podívejte na tyto věci: {looks}.', 'pack.stop': 'Ještě ne. Je potřeba opravit: {stops}. Stojí za pohled: {looks}.',
-    'level.stop': 'Opravte', 'level.look': 'Stojí za pohled', 'level.note': 'Pro informaci', 'pack.licence': 'Licence', 'pack.credit': 'Autor', 'pack.none': 'nenalezeno', 'pack.models': 'Modely',
-    'pack.show': 'Ukázat', 'pack.save': 'Uložit zprávu', 'pack.fine': 'Nic zvláštního jsme nenašli.', 'pack.says': 'Soubor o sobě říká: {who}', 'pack.in': '{what} (v souboru {file})',
-    'pack.numbers': 'trojúhelníky: {triangles}, vykreslovací volání: {calls}, materiály: {materials}, textury: {textures}, {bytes}', 'pack.size': '{size} m (šířka × výška × hloubka)', 'pack.sum': 'Souborů: {n}, celkem {bytes}',
+    pack: 'Složka {name}', 'pack.ready': 'Můžete ji poslat.', 'pack.look': 'Můžete ji poslat. Nejdřív projděte, co je níže: {looks}. Co je tak schválně, může zůstat.', 'pack.stop': 'Ještě ne. Nejdřív opravte: {stops}. Kromě toho projděte: {looks}.',
+    'level.look': 'Stojí za pohled:', 'level.note': 'Pro informaci:', 'pack.licence': 'Licence', 'pack.credit': 'Autor', 'pack.none': 'nenalezeno', 'pack.models': 'Modely',
+    'pack.show': 'Ukázat', 'pack.save': 'Uložit zprávu', 'pack.says': 'Soubor o sobě říká: {who}', 'pack.in': '{what} (v souboru {file})',
+    'pack.sum': 'Souborů: {n}, celkem {bytes}',
     'pack.head': 'Kontrola složky {name}', 'pack.foot': 'Zprávu vytvořil prohlížeč modelů pražské tramvajové hry. Soubory se jen četly, nic ze složky se nespouštělo.',
     'kind.model': 'model', 'kind.image': 'obrázek', 'kind.sound': 'zvuk', 'kind.data': 'data', 'kind.text': 'text', 'kind.none': 'není pro hru',
     'w.noFiles': 'Složka je prázdná.',
@@ -192,3 +200,6 @@ export function sentence({ code, unit, level, ...facts }, lang = getLang()) {
   const shown = Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, value(k, v)]));
   return say(`w.${code}`, { ...shown, unit: unit && say(`unit.${unit}`, {}, lang) }, lang);
 }
+
+// what is to fix in a model, line by line: in the viewer's summary and in a folder's report alike
+export const toFix = (findings, lang = getLang()) => [say('s.fix', {}, lang), ...(findings.length ? findings.map((f) => `- ${sentence(f, lang)}`) : [`- ${say('fine', {}, lang)}`])];

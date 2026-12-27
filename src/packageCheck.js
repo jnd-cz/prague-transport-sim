@@ -138,7 +138,7 @@ export async function checkFolder(given, rules, progress = () => {}) {
   many('stop', 'nothingIn', kept.filter((g) => !g.file.size));
   for (const g of big) say('stop', 'tooBig', { files: [g.path], bytes: g.file.size, most: rules.caps[typeOf(g)] });
   const plain = new RegExp(rules.path), seen = new Map();
-  many('look', 'oddName', kept.filter((g) => !plain.test(g.path)));
+  many('look', 'oddName', kept.filter((g) => typeOf(g) && !plain.test(g.path))); // (of what stays)
   for (const g of kept) { const k = g.path.toLowerCase(); seen.set(k, [...(seen.get(k) ?? []), g]); }
   for (const same of seen.values()) if (same.length > 1) many('look', 'sameName', same);
 

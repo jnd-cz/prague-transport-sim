@@ -248,6 +248,8 @@ def main():
                 page.screenshot(path=str(shots / f"{name}.png"), **how)
 
         # ---- a sound model: its numbers, by the report and on the page
+        text = "() => document.getElementById('summaryText').value"
+        check("no summary and nothing to copy before a model", page.evaluate(text) == "" and page.is_disabled("#copy"))
         good = glb()
         f = give(("my lamp.glb", good))
         m = f["model"]
@@ -257,6 +259,12 @@ def main():
         check("its bounds in metres", all(near(a, b) for a, b in zip(m["min"] + m["max"], [-0.08, 0, -0.15, 0.75, 9.15, 0.15])), (m["min"], m["max"]))
         check("the file's size", m["bytes"] == len(good), m["bytes"])
         check("nothing odd", f["findings"] == [] and page.inner_text("#warnings") == "Nothing odd found.", f["findings"])
+        told = page.evaluate(text)
+        check("the summary to hand on: the file, what to fix, the numbers of both, what the game expects",
+              all(w in told for w in ("my lamp.glb", "To fix:\n- Nothing odd found.", "- Triangles: ", " → ", "the origin at the foot")) and "{" not in told and "undefined" not in told and not page.is_disabled("#copy"), told)
+        page.click("#copy")
+        page.wait_for_function("() => document.getElementById('copied').textContent")
+        check("the copy says how it went", page.inner_text("#copied") in ("Copied.", "Copying failed: select the text and copy it by hand."), page.inner_text("#copied"))
         drawn = page.evaluate(DRAWN)
         # (the glass is drawn from both sides, its 12 triangles twice)
         check("three.js draws it with as many calls", drawn == {"calls": 5, "triangles": 60}, drawn)
@@ -324,11 +332,13 @@ def main():
             check(f"{name}: {', '.join(c for c, _ in want) or 'nothing'}", ok, got)
             said = page.inner_text("#warnings")
             check("  in words", bool(said) and "{" not in said and "undefined" not in said and not re.search(r"\bw\.\w", said), said)
+            check("  and in the summary", all(f"- {line}" in page.evaluate(text) for line in said.splitlines()), page.evaluate(text))
         give(("a light.glb", glb(change=light)))
         lit = page.evaluate("() => { let n = 0; window.assetViewer.scene.traverse((o) => { n += !!o.isLight; }); return n; }")
         check("a file's light does not light the street", lit == 2, lit)
         gone = give(("Draco.glb", next(d for n, d, _ in FAULTS if n == "Draco")))
         check("a file that cannot be read leaves no model behind", gone["model"] is None and "not read" in page.inner_text("#report") and page.evaluate(DRAWN)["calls"] == 0, gone["model"])
+        check("its summary names the file and why", "Draco.glb" in page.evaluate(text) and page.inner_text("#warnings") in page.evaluate(text), page.evaluate(text))
 
         # ---- a .gltf and its files; what it names is never fetched
         j, data = lamp(change=lambda j: (j["buffers"][0].update(uri="parts/lamp%20one.bin"), j["images"].__setitem__(0, {"uri": "steel.png"})))
@@ -399,6 +409,7 @@ def main():
         check("the same words in both languages", same == [], same)
         page.click("#language")
         check("in Czech", page.inner_text("h1") == "Prohlížeč modelů" and "Trojúhelníky" in page.inner_text("#report") and page.title() == "Prohlížeč modelů")
+        check("the summary in Czech too", "Opravit:" in page.evaluate(text) and "Co hra od modelu čeká" in page.evaluate(text), page.evaluate(text))
         shot("czech")
         page.set_viewport_size({"width": 390, "height": 844})
         check("no sideways scroll on a phone", page.evaluate("() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('side').scrollWidth <= innerWidth"))
