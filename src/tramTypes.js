@@ -389,7 +389,11 @@ export function* buildSteps(id, far = false) {
       const x = sg * (halfWidth(T, q.y) + 0.006);
       const at = (u, v, gap = 0) => [x + sg * gap, q.y + v, z - sg * u];
       M.face(k, [at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)], [sg, 0, 0], RGB.board);
-      panel(M, k, [sg, 0, 0], q.number ? 2 : q.short ? 3 : 1, w, h, (u, v) => at(u, v, 0.004));
+      const paired = T.id === '15T' && !q.number;
+      panel(M, k, [sg, 0, 0], q.number ? 2 : q.short ? 3 : paired ? 4 : 1, w, h, (u, v) => at(u, v, 0.004));
+      // Older 15T units also have a small, separate number immediately under
+      // the main case. Collapse its two triangles on cars without that box.
+      if (paired) panel(M, k, [sg, 0, 0], 5, 0.65, 0.245, (u, v) => at(u, v - 0.235, 0.004));
     }
     yield k;
   }

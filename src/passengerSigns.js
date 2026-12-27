@@ -14,7 +14,8 @@ const greenPLF = new Set([8264, 8276, 8277, 8278, 8279, 8281, 8284]);
 
 export function hardware(type, fleet, installed) {
   const car = Number(fleet);
-  const family = installed || ((type === 'KT8' || type === 'KT8D5R.N2P') && !amberKT.has(car)
+  const lowerBox = type === '15T' && (car === 9224 || car === 9245);
+  const family = installed || (lowerBox ? 'em' : null) || ((type === 'KT8' || type === 'KT8D5R.N2P') && !amberKT.has(car)
     || type === '14T' && green14.has(car) || type === 'T3M' || type === 'T3M2-DVC'
     || type === 'T3R.P' || type === 'T3R.PLF' && greenPLF.has(car) ? 'buse' : 'bustec');
   const green = family === 'buse';
@@ -23,7 +24,9 @@ export function hardware(type, fleet, installed) {
   // The short end windows of a 52T can stack route above destination (9503,
   // 9518). 9506 has the long composition there. Leave the centre panels alone.
   const stacked = type === '52T' && family === 'bustec' && car !== 9506;
-  return { family, stacked, kind: green ? 1 : family === 'em' ? 2 : 0, height: family === 'em' ? 20 : 19, front, side, number };
+  const boarding = type === '15T' && family === 'bustec';
+  const split = lowerBox && family === 'em';
+  return { family, stacked, boarding, split, kind: green ? 1 : family === 'em' ? 2 : 0, height: family === 'em' ? 20 : 19, front, side, number };
 }
 
 // Each car occupies one array layer. Stacked bands, with dark gutters, let
@@ -40,6 +43,14 @@ export function writeSigns(dst, offset, profile, state, sideOnly = false) {
     const start = offset + k * BAND * STRIDE;
     dst.fill(0, start, start + BAND * STRIDE);
     for (let y = 0; y < height; y++) dst.set(mask.subarray(y * width, (y + 1) * width), start + (6 + y) * STRIDE + 8);
+  }
+  // The 15T and 52T never need both compact layouts. The 15T lower
+  // row slides in the shader. Opening the doors never uploads a new mask.
+  if ((profile.boarding && !sideOnly) || profile.split) {
+    const role = profile.split ? 'upper' : 'boarding';
+    const mask = tramMatrix({ ...state, family, role, width: 96, height });
+    const start = offset + 2 * BAND * STRIDE;
+    for (let y = 0; y < height; y++) dst.set(mask.subarray(y * 96, (y + 1) * 96), start + (6 + y) * STRIDE + 52);
   }
   if (profile.stacked && !sideOnly) {
     // Reuse the empty part of the number band. Columns 48..155 include

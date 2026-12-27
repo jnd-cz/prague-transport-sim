@@ -37,8 +37,8 @@ async function stage(w, h) {
   return { r, scene, T, light };
 }
 // a tram put on the stage: its front at s
-function put(st, id, s, at, { line = '17', door = 0, braking = false, indicate = null, behind = 0 } = {}) {
-  const v = { line, run: 1, digit: 1 };
+function put(st, id, s, at, { line = '17', fleetNumber, door = 0, braking = false, indicate = null, behind = 0 } = {}) {
+  const v = { line, run: 1, digit: 1, fleetNumber };
   st.T.kinds.set(v, { type: id, why: 'the sheet' });
   const node = st.T.model(v), n = { model: node, R: { length: 1e4 }, doorU: door, collector: 5.34 };
   st.T.show(node, true); st.T.sign(node, line, '');
@@ -193,6 +193,51 @@ export function poseCost(n = 40, steps = 300) {
 
 // Exercise the live texture, not just the glyph compositor. Reuse the same row
 // between types to catch stale pixels when a wide panel gives way to a narrow one.
+// The full-size panel stays behind the sliding leaves. Its open-door page
+// holds the number in place while the lower line moves in whole columns.
+function boarding(st) {
+  const { T } = st, n = put(st, '15T', 0, straight), node = n.model;
+  const panel = node.userData.rec.T.sideBoards[0], z = panel.d, y = panel.y;
+  const cam = [V(3.9, y, z), V(0, y, z), 10];
+  const [, g] = canvas(640, 200);
+  T.sign(node, '11', 'Spojovací', [{ s: 7, name: 'Flora [A]' }]);
+  function see(door, clock) {
+    n.doorU = door;
+    T.begin(clock);
+    T.pose(n, 0, straight, { braking: false, indicate: null }, clock);
+    shot(st, g, cam, 0, 0, 640, 200);
+    return g.getImageData(0, 0, 640, 200).data;
+  }
+  const closed = see(0, 3), sent = T.signUploads;
+  const first = see(1, 4), second = see(1, 5), held = see(0, 5.2), back = see(0, 6.5);
+  const number = (p) => p.slice(640 * 60 * 4, 640 * 97 * 4);
+  const lower = (p) => p.slice(640 * 107 * 4, 640 * 140 * 4);
+  const lit = (p) => p.reduce((n, v, i) => n + (i % 4 === 0 && v > 150 && p[i + 2] < 105), 0);
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  const stable = sent === T.signUploads;
+  T.sign(node, '11', 'NENASTUPUJTE');
+  const instruction = see(1, 7);
+  const warning = lit(instruction) > 100 && same(instruction, see(1, 8));
+  T.forget(node);
+  // Same camera on the pendant of a car with two cases. Count only the
+  // central portion, clear of the door leaf and the main panel above it.
+  const split = put(st, '15T', 0, straight, { line: '3', fleetNumber: 9245 });
+  T.sign(split.model, '3', 'Lehovec');
+  function pendant(door) {
+    split.doorU = door;
+    T.pose(split, 0, straight, { braking: false, indicate: null }, 9);
+    shot(st, g, [V(3.9, y - 0.235, z), V(0, y - 0.235, z), 10], 0, 0, 640, 200);
+    return lit(g.getImageData(270, 65, 100, 70).data);
+  }
+  const dark = pendant(0), light = pendant(1), shut = pendant(0);
+  T.forget(split.model);
+  return { warning, pendant: light > dark + 60 && shut === dark, stationary: same(number(first), number(second)) && lit(number(first)) > 60,
+    moves: !same(lower(first), lower(second)) && lit(lower(second)) > 100,
+    hold: !same(closed, held), restores: same(closed, back), stable,
+    separate: hardware('15T', 9224).split && hardware('15T', 9245).split && !hardware('15T', 9253).split
+      && hardware('15T', 9426).boarding };
+}
+
 export async function displays() {
   const st = await stage(640, 200), T = st.T, result = [];
   const [, g] = canvas(640, 200);
@@ -233,6 +278,7 @@ export async function displays() {
   const profiles = [['KT8', 9071], ['KT8', 9109], ['15T', null, 'em'], ['52T']].map(args => {
     const p = hardware(...args); return [p.front, p.side, p.number, p.height];
   });
+  const doors = boarding(st);
   T.dispose(); st.r.dispose();
-  return { result, profiles, calls, long: !hardware('52T', 9506).stacked && hardware('52T', 9518).stacked };
+  return { result, profiles, calls, doors, long: !hardware('52T', 9506).stacked && hardware('52T', 9518).stacked };
 }

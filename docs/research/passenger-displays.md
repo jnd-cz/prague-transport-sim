@@ -39,6 +39,19 @@ They combine counted examples with estimates for obscured and unseen variants.
   reconstructed letters. Page timing and the interchange selection are
   approximations. Changing a sign must leave the spoken and menu names alone.
 
+On the 15T the sliding leaf can hide the route field. Keep the hardware fixed.
+The newer amber panel then shows a centred ten-row number over a destination
+moving through the central 64 columns. The lower line uses rows 12–18 with
+room above for accents. Photographs show this behaviour per section and
+through the end of closing. The game has one shared door fraction, so all
+three sections switch together. The one-second hold and 16 columns per
+second are estimates. A single uniform moves the read position without
+transferring any image data. The older layout seen on 9224 and 9245 has a
+separate lower number box that lights with the doors open. The upper
+panel then shows two text rows without the large route field. Its exact
+grid and supplier are inferred. Similar fleet numbers alone are insufficient
+to infer that second box.
+
 The PID board is 256 × 128. The rules occupy rows 20 and 114 (zero based).
 Route numbers align right, text starts at column 44. Six rows start at row
 28 with pitch 14. The date and time start at row 117. The platform letter is

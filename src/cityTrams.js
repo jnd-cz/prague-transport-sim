@@ -1026,7 +1026,7 @@ export class CityTrams {
   // Their looks posed too (#1313): the brake lamps, the indicators, the doors and the collector at the wire's height over
   // its first car's pantograph (read as it moves), on a detailed model's full level (its light one has none, src/rigged.js)
   pose(u = 1) {
-    this.types?.begin();
+    this.types?.begin(this.t ?? 0);
     for (const [v, n] of this.near) {
       const s = u < 1 && n.wasR === n.R && n.was !== undefined && Math.abs(n.place.s - n.was) <= JUMP ? n.was + (n.place.s - n.was) * u : n.place.s;
       const M = n.model, d = M.userData;

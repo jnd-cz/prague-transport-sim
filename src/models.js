@@ -133,7 +133,7 @@ function greenDots(g, w, h, width, role, line, dest = '', next = '') {
       const x = (i % width + 0.5) * dx, y = (Math.floor(i / width) + 0.5) * dy;
       g.moveTo(x + r, y); g.arc(x, y, r, 0, Math.PI * 2);
     }
-    g.fillStyle = lit ? '#bde451' : '#283221'; g.fill();
+    g.fillStyle = lit ? '#bde451' : '#1b2219'; g.fill();
   }
 }
 // The route box on the built-in car's front cap (src/t3simple.js ROUTE_BOX): in a dark rim, white digits on DPP

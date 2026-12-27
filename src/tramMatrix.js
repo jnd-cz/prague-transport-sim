@@ -13,6 +13,19 @@ function readFace(source) {
 }
 
 const numbers = readFace(glyphs.numbers);
+// 15T door-open number. The small 11 has two broad flags, with no foot.
+// Complete the less frequent digits to the same ten-row height.
+const boarding = readFace(`0      1    2      3      4       5      6      7      8      9
+.####. ..## .####. #####. ...##.. ###### .####. ###### .####. .####.
+##..## .### ##..## ....## ..###.. ##.... ##..## ....## ##..## ##..##
+##..## #### ....## ....## .####.. ##.... ##.... ...##. ##..## ##..##
+##..## ..## ...##. ...##. ##.##.. #####. #####. ...##. ##..## ##..##
+##..## ..## ..##.. ..###. ##.##.. ....## ##..## ..##.. .####. .#####
+##..## ..## .##... ....## ####### ....## ##..## ..##.. ##..## ....##
+##..## ..## ##.... ....## ...##.. ....## ##..## .##... ##..## ....##
+##..## ..## ##.... ....## ...##.. ....## ##..## .##... ##..## ....##
+##..## ..## ##.... ....## ...##.. ##..## ##..## .##... ##..## ##..##
+.####. ..## ###### #####. ...##.. .####. .####. .##... .####. .####.`);
 const heavy = readFace(glyphs.heavy);
 const slim = { ...numbers, ...readFace(glyphs.slim) };
 const regular = readFace(glyphs.regular);
@@ -176,7 +189,7 @@ export function tramMatrix({ width, height, family, role, line, dest, next, via 
   const invertLine = service ? number === '!' || number === 'L' : !!inverse;
   const heading = clean(service || (special && special !== 'depot' ? special : dest));
   const bilingual = /^NENASTUPUJTE$/i.test(heading);
-  const start = bilingual || role === 'stacked' ? 0 : routeWidth;
+  const start = bilingual || role === 'boarding' || role === 'stacked' ? 0 : routeWidth;
   const space = width - start;
 
   function paint(run, left, room, baseline, dark = false, roundUp = false) {
@@ -193,6 +206,29 @@ export function tramMatrix({ width, height, family, role, line, dest, next, via 
     }
   }
 
+  if (role === 'upper') {
+    // Older split display with the number in a second case. The upper case
+    // starts with an arrow, then two left-aligned lines in the 5 x 7 face.
+    const { title } = connections(shortName(heading).toUpperCase());
+    const arrow = ['.#.', '.##', '###', '.##', '.#.'];
+    paint({ width: 3, pieces: [{ x: 0, rows: arrow }] }, 0, 3, base + 7);
+    function left(text, x, y) {
+      const row = oneRow(text, lower, width - x);
+      paint(row, x, row.width, y);
+    }
+    left(title, 4, base + 8);
+    left(connections(clean(next)).title, 2, base + 18);
+    return pixels;
+  }
+  if (role === 'boarding') {
+    // When the sliding leaf hides the normal route field, centre the number
+    // above the destination. It remains stationary as the lower line moves.
+    const { title } = connections(heading.toUpperCase());
+    const route = /^\d+$/.test(number) ? typeset(number, boarding, 1) : oneRow(number, headings, width);
+    paint(route, 0, width, base + 9);
+    paint(oneRow(title, headings, width), 0, width, height - 1);
+    return pixels;
+  }
   if (role === 'stacked' && !bilingual) {
     const { title } = connections(shortName(heading).toUpperCase());
     twoRows(number, title, false);

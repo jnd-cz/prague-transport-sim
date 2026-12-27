@@ -81,13 +81,24 @@ const VERTEX = /* glsl */ `
   else if (aCode == ${CODE.saloon}) vGlow = aLin * (0.35 + 0.6 * uNight);
   else if (aCode == ${CODE.digit}) {
     // Surface coordinates are in dots. Each sign occupies its own padded band.
-    float mode = aState.w, band = aOpen.w;
+    // State 4 is compact amber, 5/6 are the split unit shut/open.
+    float mode = aState.w >= 5.0 ? 2.0 : aState.w == 4.0 ? 0.0 : aState.w, band = aOpen.w;
     // A negative front width selects the short 52T mask beside its number.
+    // The game's 15T leaves open together. Real panels follow the leaf
+    // covering their number (the rear door of each pair seen from outside).
+    bool boarding = band == 4.0 && aState.w == 4.0;
+    if (band == 4.0) band = 1.0;
+    if (band == 5.0) band = 2.0;
     bool stacked = band == 3.0 && aState.z < 0.;
     if (band == 3.0) band = stacked ? 2.0 : 1.0;
     float width = stacked ? 108. : band == 0.0 ? abs(aState.z) : band == 1.0 ? (mode == 1.0 ? 112. : 120.) : (mode == 1.0 ? 28. : 32.);
     vec2 grid = vec2(width, mode == 2.0 ? 20.0 : 19.0);
-    vMatrix = vec4(aOpen.xy * 0.001 * grid + vec2(stacked ? 48. : 8., 6. + ${BAND}. * band), aRow, mode);
+    vMatrix = vec4(aOpen.xy * 0.001 * grid + vec2(stacked ? 48. : 8., 6. + ${BAND}. * band), aRow, boarding ? 4. : mode);
+    if (aOpen.w == 4.0 && aState.w == 6.0) vMatrix.w = 6.;
+    if (aOpen.w == 5.0) {
+      vMatrix.x = 24. + (aOpen.x * 0.001 - 0.5) * 64.;
+      vMatrix.w = aState.w == 6.0 ? 7. : 5.;
+    }
     vTint = vec3(0.);
   }
   else if (aCode >= ${CODE.head}) {
@@ -109,21 +120,47 @@ function material(uniforms) {
     vec3 aFar = (boneAt(aBone.y) * vec4(position + vec3(0.0, 0.0, aOpen.z * 0.001), 1.0)).xyz;
     transformed = mix((aBoneM * vec4(position, 1.0)).xyz, aFar, aBone.z / 255.0);
   } else {
+    if (aCode == ${CODE.digit} && aOpen.w == 5.0 && aState.w < 5.0) transformed = vec3(0.);
     if (aOpen.w < -0.5) transformed += aOpen.xyz * 0.001 * aState.y;
     transformed = (aBoneM * vec4(transformed, 1.0)).xyz;
   }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n  varying vec3 vTint; varying vec3 vGlow; varying vec4 vMatrix; uniform highp sampler2DArray uSigns; uniform float uNight;\n' + OPTICS)
+      .replace('#include <common>', '#include <common>\n  varying vec3 vTint; varying vec3 vGlow; varying vec4 vMatrix; uniform highp sampler2DArray uSigns; uniform float uNight, uScroll;\n' + OPTICS)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vTint;')
       .replace('#include <emissivemap_fragment>', /* glsl */ `
         totalEmissiveRadiance += vGlow;
         if (vMatrix.z >= 0.) {
           vec2 pos = vMatrix.xy;
           float fp = max(length(dFdx(pos)), length(dFdy(pos)));
+          float kind = floor(vMatrix.w + 0.5);
+          bool blank = false;
+          if (kind == 5. || kind == 7.) {
+            // Fixed second housing. Its central number lights only while open.
+            blank = kind == 5. || abs(pos.x - 24.) >= 16.;
+            pos.x = clamp(pos.x, 3., 45.);
+            kind = 2.;
+          } else if (kind == 6.) {
+            blank = abs(pos.x - 68.) >= 48.;
+            pos += vec2(32., ${BAND}.);
+            pos.x = clamp(pos.x, 49., 151.);
+            kind = 2.;
+          } else if (kind == 4.) {
+            // Door-open 15T. Read the stationary top row and move the bottom
+            // in whole columns through the central 64-dot aperture. Keep
+            // derivatives from the glass, including at the clipping boundary.
+            kind = 0.;
+            blank = abs(pos.x - 68.) >= 32.;
+            pos += vec2(32., ${BAND}.);
+            if (pos.y >= 80.) pos.x += uScroll;
+            blank = blank || abs(pos.x - 100.) >= 48.;
+            pos.x = clamp(pos.x, 49., 151.);
+          }
           vec3 coord = vec3(pos / vec2(textureSize(uSigns, 0).xy), vMatrix.z);
-          float exactDot = texelFetch(uSigns, ivec3(floor(vMatrix.xyz + vec3(0., 0., 0.5))), 0).r;
+          float exactDot = texelFetch(uSigns, ivec3(floor(vec3(pos, vMatrix.z + 0.5))), 0).r;
           float meanDot = textureLod(uSigns, coord, clamp(log2(max(fp, 1.)), 0., 3.)).r;
-          totalEmissiveRadiance = diode(pos, fp, exactDot, meanDot, floor(vMatrix.w + 0.5), uNight);
+          // Only the lit mask moves. The unlit diode lattice stays fixed
+          // across the entire glass, including outside the moving window.
+          totalEmissiveRadiance = diode(vMatrix.xy, fp, blank ? 0. : exactDot, blank ? 0. : meanDot, kind, uNight);
         }`);
 
   };
@@ -141,7 +178,7 @@ export class TramTypes {
     this.tex = new THREE.DataTexture(this.data, W, MAX, THREE.RGBAFormat, THREE.FloatType);
     this.signs = matrixTexture(new THREE.DataArrayTexture(new Uint8Array(MAX * LAYER), STRIDE, BAND * 3, MAX));
     this.signUploads = 0;
-    this.uniforms = { uSigns: { value: this.signs }, uRows: { value: this.tex }, uNight: { value: 0 } };
+    this.uniforms = { uSigns: { value: this.signs }, uRows: { value: this.tex }, uNight: { value: 0 }, uScroll: { value: 0 } };
     this.mat = material(this.uniforms);
     this.meshes = new Map();   // type -> [near, far]
     this.kinds = new Map();    // vehicle -> { type, why }
@@ -233,6 +270,9 @@ export class TramTypes {
   sign(node, line, dest, calls = []) {
     const r = node.userData.rec;
     r.line = line; r.dest = dest; r.calls = calls; r.stop = -1; r.full = true;
+    // A boarding page must never replace a do-not-board instruction.
+    const special = r.v.workingSign;
+    r.passenger = (!special || special === 'depot') && !/^NENASTUPUJTE$/i.test((dest || '').trim());
     Object.assign(node.userData, { line, dest, panel: r.profile });
   }
 
@@ -259,7 +299,9 @@ export class TramTypes {
   }
 
   // before a frame's poses: the rows' origin near the camera (a float has 0.5 mm at 8 km), every row then written anew
-  begin() {
+  begin(clock = 0) {
+    // The photographs constrain direction and aperture. Speed is estimated.
+    this.uniforms.uScroll.value = Math.floor(clock * 16) % 160 - 80;
     if (!this.next) return;
     this.origin = this.next; this.next = null;
     this.group.position.set(...this.origin);
@@ -281,12 +323,17 @@ export class TramTypes {
     r.distance = s - (n.off || 0);
     r.phase = Math.floor(clock / 2);
     const sig = signalsAt(looks.indicate, clock), door = n.doorU ?? 0;
+    // The compact layout survives the last part of closing. A one-second
+    // hold is an estimate. A time jump cannot keep a stale page on screen.
+    if (r.passenger && r.profile.boarding && door > 0) r.lastOpen = clock;
+    const compact = r.passenger && r.profile.boarding && clock >= r.lastOpen && clock - r.lastOpen < 1;
+    const mode = r.profile.split ? (r.passenger && door > 0 ? 6 : 5) : compact ? 4 : r.profile.kind;
     n.indicating = !!looks.indicate;
-    const bits = LIT.head + LIT.tail + (looks.braking ? LIT.brake : 0) + (sig.left ? LIT.left : 0) + (sig.right ? LIT.right : 0), key = bits + 32 * Math.round(door * 1000);
+    const bits = LIT.head + LIT.tail + (looks.braking ? LIT.brake : 0) + (sig.left ? LIT.left : 0) + (sig.right ? LIT.right : 0), key = bits + 32 * Math.round(door * 1000) + 65536 * mode;
     if (key === r.key) return;
     r.key = key;
     const o = r.row * W * 4;
-    this.data[o] = bits; this.data[o + 1] = door; this.data[o + 2] = r.profile.stacked ? -r.profile.front : r.profile.front; this.data[o + 3] = r.profile.kind;
+    this.data[o] = bits; this.data[o + 1] = door; this.data[o + 2] = r.profile.stacked ? -r.profile.front : r.profile.front; this.data[o + 3] = mode;
     this.fresh = true;
   }
 
