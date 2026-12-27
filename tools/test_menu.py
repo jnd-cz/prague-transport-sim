@@ -336,6 +336,7 @@ class Menu(unittest.TestCase):
                   const r = await fetch(a.href), b = new Uint8Array(await r.arrayBuffer());
                   return [new URL(a.href).pathname, a.download, r.status, String.fromCharCode(b[0], b[1])]; }))""")
                 self.assertEqual(got, [[f"/assets/templates/{k}.zip", f"{k}-template.zip", 200, "PK"] for k in ("vehicle", "livery", "sounds", "fleet")])
+                page.context.close()  # (two of the game's pages at once are too much for a machine without a GPU)
 
 
 if __name__ == "__main__":
