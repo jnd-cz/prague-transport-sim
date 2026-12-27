@@ -89,7 +89,7 @@ def stripes(w=1024, h=64):
     palette, row = bytes((26, 90, 74, 214, 226, 208, 20, 60, 52, 255, 255, 255)), bytearray(w)
     for x in range(w):
         end = min(x, w - 1 - x)
-        row[x] = 1 if 40 <= end < 66 or 84 <= end < 98 else 2 if end < 28 else 0
+        row[x] = 1 if 150 <= end < 176 or 194 <= end < 208 else 2 if end < 28 else 0  # (clear of the fleet number on the side)
     packed = bytes(row[x] << 6 | row[x + 1] << 4 | row[x + 2] << 2 | row[x + 3] for x in range(0, w, 4))
 
     def chunk(kind, data):
