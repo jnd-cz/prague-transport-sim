@@ -753,9 +753,9 @@ def complete_walks(decks, walks):
         if np.any((outer - inner < 1) | (outer - inner > 4) | (np.abs(z - street) > 0.35)):
             raise ValueError(f"{r['id']}: unverified sidewalk gap")
 
-        def rim(l):
-            return np.column_stack([origin + np.column_stack([s, sign * l]) @ axes, z])
-        ring = np.concatenate([rim(inner), rim(outer)[::-1]])
+        # Trace the inner edge forwards and the outside back to the start.
+        sl = np.column_stack([np.r_[s, s[::-1]], sign * np.r_[inner, outer[::-1]]])
+        ring = np.column_stack([origin + sl @ axes, np.r_[z, z[::-1]]])
         poly = shapely.Polygon(ring[:, :2])
         if any(decks.cls[j] == "sidewalk" and poly.intersection(decks.polys[j]).area > 0.1
                for j in decks.tree.query(poly)):

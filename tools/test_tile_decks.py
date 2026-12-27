@@ -497,37 +497,37 @@ class Keyed(unittest.TestCase):
             truth = json.load(f)
         self.assertNotIn("pending", truth["bridgeEdges"])
         by = {}
+        def fitted(r, lift):
+            one = {"bridgeEdges": {"crossings": [r]}, "streetLamps": truth["streetLamps"]}
+            origin, axes = td.bridge_frame(r)
+            end = 600 if r["profile"] == "recesses" else math.ceil(math.dist(r["axis"][:2], r["axis"][2:])) + 20
+
+            def point(s, l):
+                x, y = origin + np.array([s, l]) @ axes
+                return [x, y, 210 + lift + s * 0.01]
+            walls = [(point(s, 3), point(s + 2, 3), 1, 0, -1) for s in range(144, 580, 2)]
+            areas = []
+            for side, sign in (("left", 1), ("right", -1)):
+                run = [point(0, sign * 5), point(0, sign * 7)]
+                posts = r.get("posts", {})
+                ms = posts.get(side, [])
+                if posts.get("kind") == "cap":
+                    for a, b, c in np.reshape(ms, (-1, 3)):
+                        run.extend([point(a, sign * 7), point((a + b) / 2, sign * 8.7), point(b, sign * 9),
+                                    point((b + c) / 2, sign * 8.7), point(c, sign * 7)])
+                if posts.get("kind") == "pier":
+                    for m in ms:
+                        run.extend([point(m - 2, sign * 7), point(m, sign * 8), point(m + 2, sign * 7)])
+                run.extend([point(end, sign * 7), point(end, sign * 5)])
+                areas.append({"c": "sidewalk", "l": 1, "r": run})
+            return td.bridge_profiles(one, td.Decks(areas), walls)[0]
+
         # Repeat every reviewed span on a synthetic inclined deck. Include a curved
         # return at each group of capped posts and a bulge at each projecting pier.
         for r in truth["bridgeEdges"]["crossings"]:
             self.assertFalse({"level", "left", "right", "review", "rightPath", "shellTrim"} & r.keys())
             self.assertTrue({"profile", "pitch"} <= set(r["estimated"]))
-            one = {"bridgeEdges": {"crossings": [r]}, "streetLamps": truth["streetLamps"]}
-            origin, axes = td.bridge_frame(r)
-            end = 600 if r["profile"] == "recesses" else math.ceil(math.dist(r["axis"][:2], r["axis"][2:])) + 20
-
-            def fitted(lift):
-                def point(s, l):
-                    x, y = origin + np.array([s, l]) @ axes
-                    return [x, y, 210 + lift + s * 0.01]
-                walls = [(point(s, 3), point(s + 2, 3), 1, 0, -1) for s in range(144, 580, 2)]
-                areas = []
-                for side, sign in (("left", 1), ("right", -1)):
-                    run = [point(0, sign * 5), point(0, sign * 7)]
-                    posts = r.get("posts", {})
-                    ms = posts.get(side, [])
-                    if posts.get("kind") == "cap":
-                        for a, b, c in np.reshape(ms, (-1, 3)):
-                            run.extend([point(a, sign * 7), point((a + b) / 2, sign * 8.7), point(b, sign * 9),
-                                        point((b + c) / 2, sign * 8.7), point(c, sign * 7)])
-                    if posts.get("kind") == "pier":
-                        for m in ms:
-                            run.extend([point(m - 2, sign * 7), point(m, sign * 8), point(m + 2, sign * 7)])
-                    run.extend([point(end, sign * 7), point(end, sign * 5)])
-                    areas.append({"c": "sidewalk", "l": 1, "r": run})
-                return td.bridge_profiles(one, td.Decks(areas), walls)[0]
-
-            p, q = fitted(0), fitted(0.55)
+            p, q = fitted(r, 0), fitted(r, 0.55)
             by[p["id"]] = p
             for profile, lift in ((p, 0), (q, 0.55)):
                 for s, z in profile["level"]:
