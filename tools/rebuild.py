@@ -11,7 +11,8 @@
 First, once, the city's track graph (track_graph: data/city.graph.json, from DI's network as every line's build_line
 reads it, #715), its speeds (osm_speeds --graph, data/city.speeds.json), OSM's structures (graph_structures,
 data/city.structures.json), its curvature (cant --graph, data/city.curvature.json) and the timetable's routes over it
-(graph_routes, data/city.routes.json): none reads a line's file, and a line's build may take its route from them
+(graph_routes, data/city.routes.json, after city_platforms below: its stops stand at the platforms' stop
+points, #1241): none reads a line's file, and a line's build may take its route from them
 (build_line.py --from-routes, #715 step 2). Then the city's world along it, still without a line (#715 step 4): its
 platforms with their stop points and the timetable's stops bound to them (city_platforms: data/city.platforms.json,
 data/city.stops.json), the survey round every track (dtm --city: data/city.dtm.json; it reads the platforms), the survey's lines round
@@ -25,7 +26,7 @@ data/city.features.json, #973; it reads the survey and the platforms), and the t
 (tram_feed: data/tram.gtfs.zip, #985) with the depot nearest by track to each of its platforms (stop_depots:
 data/city.depots.json, #985), and what stands on the track per edge and direction: the signals, stop points and
 crossings by the line's placement rules along every route and track (city_placement: data/city.placement.json,
-#1025), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
+#1025), the driver's signs by it and by the features (track_plates: data/city.plates.json, #1521), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
 (street_graph: data/city.roads.json, data/city.footways.json, #16), and the tracks where the timetable's trams rest at
 the termini between their trips (loop_rests: data/city.rests.json, #1161; it reads the placement's stops and the
 roads' crossings), and the tram heads where they stand, each tied to
@@ -35,12 +36,13 @@ structures under every edge (edge_structures: data/city.decks.json) and its cros
 data/city.crosslevel.json): both read the built top of rail; then the city's street surface (street_profile --city:
 data/city.streets.*, 2,580 squares of 300 m in a pool, what a tile's ground reads as a line's reads its own, #715
 stage C), and the contact wire's height over every edge, lower under a structure (edge_wire: data/city.wire.json,
-#1059). The city's steps run each when the steps whose files it reads have ended (WAITS, WAITS_AFTER: side by side
+#1059), and on the street surface the carriageway's division (carriageway: data/city.carriageway.json, #556) and the
+city's lanes and junction paths on it (city_lanes --areas: data/city.lanes.json, #1188). The city's steps run each
+when the steps whose files it reads have ended (WAITS, WAITS_AFTER: side by side
 where they read nothing of each other, #1157). Then per line:
 build_line first, then platforms (dtm names the shelters' stops from them, #617); then, side by side (each step
 reads only what those two wrote, and only the first group writes data/lineN.json, each writer whole and renamed):
   osm_speeds → cant → clearances → survey points (→ for line 17: OSM signals) → the OSM validation
-  geoportal
   dtm → zps_source (lines with surveyed streets, not those in dtm_packages.HOLD: the areas, then
     the source lines for review mode)
 then placement (the signals and the platforms placed, and the stop types from the survey's areas: after dtm, #701),
@@ -68,9 +70,10 @@ and packs the tiles whose layer changed): tile_objects.py
 the buildings, walls and trees per tile on that ground, step 5, and
 tile_tracks.py the tracks per tile, tile_zebras.py the crossings' paint per tile, tile_tunnels.py the tunnels through rock,
 tile_decks.py the survey's decks over the ground, tile_platforms.py the stops' platforms the survey does not draw (#1058),
+tile_network.py the footways, crossings, doors, platforms' accesses and roads' heights per tile (#1189),
 bridge_ways.py the ways on bridges on the decks the tiles' models carry them at (the survey's where near), data/city.bridgeways.json,
 and tile_features.py the placed objects per tile,
-#31; about 20 min where
+#31; each layer a cached step, from the index as the ground left it, #1243; about 20 min where
 reports/city-ground holds none); a rebuild of some lines builds none.
 
 A step whose tool, the modules it imports and the files it read hash as in one of its recorded runs is skipped, and
@@ -84,6 +87,8 @@ validation.md; reports/rebuild/timeline.jsonl, a line per step as it ends (where
 start, seconds, CPU seconds, peak GB, exit or "skip"), from which the run's critical path and idle cores are read
 (#1041). After it: python -I tools/snapshot.py data-publish.
 """
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -143,9 +148,8 @@ def writers(line):
 def after(line):
     """The steps after the groups, in order: placement (it reads the platforms and OSM's signals, and the survey for the
     stop types: beside dtm.py it read the previous build's survey, #701), then the track styles (they read the survey's
-    areas, and the heights read the styles: #479), then the feature layer (it reads the survey's shelter footprints
-    and the line's roads and paths, #14)."""
-    return [["placement.py", "--line", line], ["track_styles.py", "--line", line], ["features.py", "--line", line]]
+    areas, and the heights read the styles: #479). (No feature layer of the line's: the tiles' is the city's, #1145.)"""
+    return [["placement.py", "--line", line], ["track_styles.py", "--line", line]]
 
 
 def steps(line, say=True):
@@ -155,7 +159,7 @@ def steps(line, say=True):
     stop)."""
     w = writers(line)
     first = [["build_line.py", *BUILD.get(line, ["--line", line])], *[st for st in w if st[0] in BEFORE]]
-    groups = [[st for st in w if st[0] not in BEFORE], [["geoportal.py", "--line", line]]]
+    groups = [[st for st in w if st[0] not in BEFORE]]   # (no Geoportál of the line's: the build reads the city's, #1145)
     if line in HOLD:
         if say:
             print(f"line {line}: survey held, not built ({HOLD[line]}; tools/dtm_packages.py HOLD)", flush=True)
@@ -167,8 +171,9 @@ def steps(line, say=True):
 
 def names():
     """Every step's name (for --from)."""
-    out = {"build_line", "geoportal", "dtm", "zps_source", "ipr_pits", "line_heights", "line_structures", "cross_level", "street_profile"}
+    out = {"build_line", "dtm", "zps_source", "ipr_pits", "line_heights", "line_structures", "cross_level", "street_profile"}
     out |= {st[0][:-3] for st, _, _ in CITY + CITY_AFTER}
+    out |= {st[0][:-3] for st in PACKERS}
     return out | {st[0][:-3] for st in writers("17") + after("17") + ground_steps("17")}
 
 
@@ -207,7 +212,6 @@ def timeline(label, st, t, rec, code):
     by side the overview reads what runs now from the starts no end answers (#1157)."""
     if TIMELINE is None:
         return
-    import json
     row = {"where": label, "step": st[0][:-3], "args": st[1:], "start": round(t, 1), "secs": round(time.time() - t, 1),
            "cpu": rec.get("cpu") if rec else None, "peak_gb": rec.get("peak_gb") if rec else None, "exit": code}
     if code == "start":
@@ -302,12 +306,13 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["osm_speeds.py", "--graph"], "graph_speeds.log", "the track graph's speeds"),  # (and the way trams run on each edge)
         (["graph_structures.py"], "graph_structures.log", "the track graph's structures"),  # (OSM's bridges, tunnels, roads under)
         (["cant.py", "--graph"], "graph_curvature.log", "the track graph's curvature"),
-        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),  # (after the speeds' one-way tracks)
         (["geoportal.py", "--city"], "city_geoportal.log", "Geoportál round every track"),  # (LOD2, bridges, walls, trees; #715)
         # (the whole Budovy 3D layer by #610's rule, the review's answers, the terrain's silhouette; #715 stage D step 4)
         (["city_landmarks.py", "--build"], "city_landmarks.log", "the city's landmarks and silhouette"),
         # the city's world along the graph (#715 step 4): each reads the ones before it
         (["city_platforms.py"], "city_platforms.log", "the city's platforms and stops"),
+        # (after the speeds' one-way tracks; the stops' signs from the platforms' stop points, #1241)
+        (["graph_routes.py"], "graph_routes.log", "the track graph's routes"),
         (["dtm.py", "--city"], "city_dtm.log", "the city's survey"),  # (it names the shelters' stops from the platforms)
         (["zps_source.py", "--city"], "city_zps.log", "the city's survey lines"),  # (walls, stairs edges; the stairs' areas)
         # (the styles' baseline where no fact or source says, the edges' and the lines': the graph, the stops' names; #1112)
@@ -320,6 +325,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track"),  # (the graph, the platforms; #985 step 5)
         # (the routes, the platforms, the survey, the timetable package; #1025)
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
+        # (the placement's switches, the features' labelled supports, the photographed signs of truth.json; #1521)
+        (["track_plates.py"], "track_plates.log", "the driver's signs beside the speed boards"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
         # (the routes, the speeds, the feed's runs with the depots, the placement's stops, the roads' crossings: where
@@ -341,7 +348,12 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
               (["edge_cross_level.py"], "edge_cross_level.log", "the cross level of every edge"),  # (the decks, the styles)
               (["street_profile.py", "--city", "--changed"], "city_street_profile.log", "the city's street surface"),  # (the heights, decks)
               # (the built top of rail, the bridge models, the posted clearances; #1059)
-              (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge")]
+              (["edge_wire.py"], "edge_wire.log", "the contact wire's height over every edge"),
+              # (the roads, the street surface, the survey once the decks are fit, TSK's layers, the photo's paint; #556)
+              (["carriageway.py"], "city_carriageway.log", "the carriageway's division"),
+              # (the division, the roads, the heads' groups, the track with its routes and structures; the junctions
+              # as areas with arms; #1188)
+              (["city_lanes.py", "--areas"], "city_lanes.log", "the city's lanes and junction paths")]
 
 
 # What each of the city's steps waits for, by its tool: the steps of its list whose files it reads (#1157). A step
@@ -357,7 +369,7 @@ WAITS = {
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
-    "graph_routes": ("track_graph", "osm_speeds"), "city_platforms": ("track_graph", "osm_speeds"),
+    "graph_routes": ("track_graph", "osm_speeds", "city_platforms"), "city_platforms": ("track_graph", "osm_speeds"),
     "edge_drive": ("track_graph", "graph_routes"),
     "dtm": ("track_graph", "city_platforms"), "zps_source": ("dtm",),
     "ipr_track_scheme": ("track_graph", "city_platforms"),
@@ -365,7 +377,10 @@ WAITS = {
     "edge_beds": ("dtm", "edge_styles"),
     "edge_cant": ("city_platforms", "graph_routes", "ipr_track_scheme", "osm_speeds", "graph_structures"),
     "features": ("cant", "dtm", "city_platforms", "graph_structures"),
-    "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features"),
+    "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features",
+                       "graph_structures",    # (the bridges and tunnels: a street over or under the track, #1234)
+                       "geoportal"),          # (the buildings the switches' lamps keep out of, #1252)
+    "track_plates": ("track_graph", "features", "city_placement"),
     "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }
@@ -376,6 +391,7 @@ WAITS_AFTER = {
     "deck_fit": (), "edge_limits": (), "edge_wire": ("deck_fit",),
     "edge_structures": ("deck_fit",), "edge_cross_level": ("deck_fit", "edge_structures"),
     "street_profile": ("deck_fit", "edge_structures", "edge_cross_level"),
+    "carriageway": ("deck_fit", "street_profile"), "city_lanes": ("carriageway",),
 }
 STEP_GB = 2.0   # (a step with no record of its peak: the city's steps hold 0.4 to 6 GB)
 
@@ -447,7 +463,13 @@ def last_gb(label):
     """A step's peak memory in its last recorded run (STEP_GB without one), for by_need."""
     def gb(st):
         recs = CACHE.records(CACHE.name(label, st[0], st[1:]))
-        return float(recs[0].get("peak_gb") or STEP_GB) if recs else STEP_GB
+        peak = float(recs[0].get("peak_gb") or STEP_GB) if recs else STEP_GB
+        # On Linux a step's record gives the largest process. Count the new workers and the parent together.
+        if label == "city" and st[0] in ("edge_styles.py", "edge_cross_level.py", "graph_routes.py"):
+            jobs = min(int(os.environ.get("TRAM_CITY_JOBS", "1")), max(1, (os.cpu_count() or 2) // 2))
+            if jobs > 1:
+                peak = max(peak, (jobs + 1) * (1.0 if st[0] == "graph_routes.py" else 3.5))
+        return peak
     return gb
 
 
@@ -519,28 +541,57 @@ def heights(lines):
 
 # The city's step after the heights that takes the machine's memory by itself: its pool counts its workers by the
 # memory free at its start (street_profile.CITY_WORKER_GB: ten workers, 28.8 GB in batch N), so it runs once the lines'
-# ground has given its memory back; the others (a core and under 3 GB each) run beside the ground (#1157).
-ALONE = ("street_profile",)
+# ground has given its memory back; the others (a core and under 3 GB each) run beside the ground (#1157). What reads
+# the street surface follows it there: the carriageway's division (5 min, 2 GB) and the lanes on it (4 min, 4 GB).
+ALONE = ("street_profile", "carriageway", "city_lanes")
 
 
-def city_after(alone=False):
+def city_after(alone=False, overlap=False):
     """The city's steps that read the top of rail (CITY_AFTER), after the lines' heights, each when what it reads
     stands (WAITS_AFTER): the decks' fit, the structures and the cross level in a chain, the limits and the wire
     beside them: main() runs these beside the lines' ground, which reads none of their files. alone: the street
     surface (ALONE), after both."""
+    import contextlib
+    import tempfile
     t = time.time()
     sts = [x for x in CITY_AFTER if (x[0][0][:-3] in ALONE) == alone]
-    times, fail = by_need(sts, WAITS_AFTER,
-                          lambda st, log: run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights"),
-                          gb=last_gb("city"), room=room_gb(),
-                          ended=[x[0][0][:-3] for x in CITY_AFTER if x[0][0][:-3] not in ALONE] if alone else ())
+    waits, gb, room, reserve = WAITS_AFTER, last_gb("city"), room_gb(), 0.0
+    if overlap:
+        # Ground and carriageway both read the street surface. Only the network packer needs the lanes.
+        reserve = max(7.0, 1.25 * max(gb(st) for st, _, _ in sts if st[0] in ("carriageway.py", "city_lanes.py")))
+        sts.append((CITY_TILES, "city_tiles.log", "the city's ground"))
+        waits = {**waits, "city_ground": ("street_profile",)}
+
+    def run(st, log):
+        if st == CITY_TILES:
+            return city_ground(reserve, release)
+        result = run_step("city", st, os.path.join(ROOT, "reports", "rebuild", log), phase="heights")
+        if release and st[0] == "city_lanes.py" and result[2] in (0, "skip"):
+            with open(release, "x"):
+                pass
+        return result
+
+    def need(st):
+        if st == CITY_TILES:
+            return 14.0
+        if overlap and st[0] in ("carriageway.py", "city_lanes.py"):
+            return reserve
+        return gb(st)
+
+    # A fresh path per run also covers lanes restored before ground has finished computing tile keys.
+    with tempfile.TemporaryDirectory(prefix="city-overlap-") if overlap else contextlib.nullcontext() as folder:
+        release = os.path.join(folder, "lanes-done") if folder else None
+        times, fail = by_need(sts, waits, run, gb=need, room=room,
+                              ended=[x[0][0][:-3] for x in CITY_AFTER if x[0][0][:-3] not in ALONE] if alone else ())
     if fail:
         return f"{fail[2]}: FAILED, see reports/rebuild/{fail[1]}"
     name = "city_streets.summary.log" if alone else "city_after.summary.log"
     with open(os.path.join(ROOT, "reports", "rebuild", name), "w", encoding="utf-8") as f:
         f.write(summary(times))
     ran = [t_[0][:-3] for t_ in times if t_[6]]
-    what = "the city's street surface" if alone else "the city's structures, cross level, limits and wire"
+    what = "the city's street surface, division and lanes" if alone else "the city's structures, cross level, limits and wire"
+    if overlap:
+        what += " and ground"
     return f"{what}: done in {(time.time() - t) / 60:.1f} min, {ran_text(ran, len(times))}"
 
 
@@ -570,6 +621,7 @@ def city_mesh():
         return city_terrain.cached()[1]
 
 
+MESH_GB = 17.3     # the city mesh at its peak (tools/city_terrain.py, untraced: its Job Object, 2026-12-23)
 GROUND_GB = 13.0   # a line's ground at its peak as measured (batch N: 11.1, 11.9, 11.9, 5.6, 5.4 GB; #1157)
 
 
@@ -619,7 +671,12 @@ TILE_ZEBRAS = ["tile_zebras.py"]     # (the pedestrian crossings' paint per tile
 TILE_TUNNELS = ["tile_tunnels.py"]   # (the tunnels through rock per tile: the vault, the floor, the portals, #1059)
 TILE_DECKS = ["tile_decks.py"]       # (the survey's decks per tile: a bridge's surface over the ground, its slab, #1059)
 TILE_PLATFORMS = ["tile_platforms.py"]  # (the stops' platforms the survey does not draw, as strips per tile, #1058)
+TILE_NETWORK = ["tile_network.py"]   # (the footways, crossings, doors, platforms' accesses, roads' heights and the lanes at
+                                     # crossings and Vienna-type stops per tile, #1189; it reads data/city.lanes.json)
 BRIDGE_WAYS = ["bridge_ways.py"]     # (the ways on bridges on the decks the tiles' models carry them at, #1145)
+# (the tiles' layers in the order they run: each a cached step (#1243), started from the index as the ground left it
+# (tools/tile_file.py ground_only) and reading what the ones before it wrote; bridge_ways reads tile_objects' models)
+PACKERS = [TILE_OBJECTS, TILE_TRACKS, TILE_FEATURES, TILE_ZEBRAS, TILE_TUNNELS, TILE_DECKS, TILE_PLATFORMS, TILE_NETWORK, BRIDGE_WAYS]
 
 
 def after_lines(built):
@@ -633,92 +690,72 @@ def after_lines(built):
     with ThreadPoolExecutor(2) as ex:   # (threads only wait on the step processes)
         a, g = ex.submit(city_after), ex.submit(ground, built)
         out += [a.result(), g.result()]
+    batch = sorted(built) == sorted(ALL_LINES) and not any("FAILED" in r for r in out)
+    overlap = batch and os.environ.get("TRAM_CITY_OVERLAP") == "1" and (room_gb() or 0) >= 25
     if "FAILED" not in out[-2]:
-        out.insert(-1, city_after(alone=True))   # (the ground's summary stays last of the three, as it ran last before)
-    if not any("FAILED" in r for r in out) and sorted(built) == sorted(ALL_LINES):   # (a batch's: one line's run builds none)
-        out.append(city_tiles())
+        out.insert(-1, city_after(alone=True, overlap=overlap))
+    if batch and not any("FAILED" in r for r in out):
+        out.append(city_tiles(ground_ready=overlap))
     return out
 
 
-def city_tiles():
+def city_ground(reserve=0.0, release=None):
+    """Run the self-scheduling ground builder inside the rebuild's heavy turn."""
+    log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
+    t = time.time()
+    st = CITY_TILES + (["--reserve-gb", str(reserve)] if reserve else [])
+    if release:
+        st += ["--release-file", release]
+    timeline("city", st, t, None, "start")
+    with open(log, "w", encoding="utf-8") as f:
+        r = subprocess.run([*PY, os.path.join(ROOT, "tools", st[0]), *st[1:]], cwd=ROOT, stdout=f,
+                           stderr=subprocess.STDOUT, env=step_env("ground"))
+    timeline("city", st, t, None, r.returncode)
+    return st[0], round(time.time() - t), r.returncode, "tile keys", None, None, True
+
+
+def note_later_objects(times):
+    """The first packer leaves only its own objects files. A tile getting its first objects in a later layer
+    was absent then, so no removal was traced. Record that absence for replay, just like pack_objects removing
+    an old tile. Otherwise new tiles change the directory listing and rerun tile_objects on the next build."""
+    _, _, _, _, key, first, _ = times[0]
+    if not first or "data/tiles" not in first["listings"]:
+        return
+    later = {r for t in times[1:] if t[5] for r, h in t[5]["outputs"].items()
+             if h and r.startswith("data/tiles/") and r.endswith(".objects.bin")}
+    missing = later - first["outputs"].keys() - first["inputs"].keys()
+    if missing:
+        first["outputs"].update(dict.fromkeys(sorted(missing)))
+        CACHE.amend(key, first)
+
+
+def city_tiles(ground_ready=False):
     """The city's tiles as the page fetches them (#715 stage D): city_ground.py builds the tiles whose key changed
     (tools/tile_keys.py; every tile where reports/city-ground holds none) and publishes every tile's ground,
     data/tiles/TILE.ground.bin, with data/tiles.json. After the lines' ground, which built the city mesh it reads. Not
-    a cached step: the tiles' own keys say what to build (its blocks' processes are not traced as a step's are)."""
-    log = os.path.join(ROOT, "reports", "rebuild", "city_tiles.log")
+    a cached step: the tiles' own keys say what to build (its blocks' processes are not traced as a step's are).
+    Then the index as the ground left it (tools/tile_file.py ground_only) and the layers' steps (PACKERS), each a
+    cached step as the lines' are: a rebuild with nothing changed skips them, and a change runs the first step it
+    reaches and every one after it, as each reads the index the one before it wrote (#1243: 14 min of a rebuild with
+    nothing changed, the buildings' 588 s of them, ran on every run)."""
+    import tile_file
     t = time.time()
-    timeline("city", CITY_TILES, t, None, "start")
-    with open(log, "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", CITY_TILES[0]), *CITY_TILES[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", CITY_TILES, t, None, r.returncode)   # (no tracer: seconds only)
-    if r.returncode:
+    if not ground_ready and city_ground()[2]:
         return "the city's tiles: FAILED, see reports/rebuild/city_tiles.log"
-    # (the buildings, walls and trees cut to the tiles, their heights from the ground just published: #715 stage D step 5)
-    t2 = time.time()
-    timeline("city", TILE_OBJECTS, t2, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_objects.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_OBJECTS[0]), *TILE_OBJECTS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_OBJECTS, t2, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the objects FAILED, see reports/rebuild/tile_objects.log"
-    t3 = time.time()
-    timeline("city", TILE_TRACKS, t3, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_tracks.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TRACKS[0]), *TILE_TRACKS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_TRACKS, t3, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the tracks FAILED, see reports/rebuild/tile_tracks.log"
-    t4 = time.time()
-    timeline("city", TILE_FEATURES, t4, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_features.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_FEATURES[0]), *TILE_FEATURES[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_FEATURES, t4, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the placed objects FAILED, see reports/rebuild/tile_features.log"
-    t5 = time.time()
-    timeline("city", TILE_ZEBRAS, t5, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_zebras.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_ZEBRAS[0]), *TILE_ZEBRAS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_ZEBRAS, t5, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the zebras FAILED, see reports/rebuild/tile_zebras.log"
-    t6 = time.time()
-    timeline("city", TILE_TUNNELS, t6, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_tunnels.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_TUNNELS[0]), *TILE_TUNNELS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_TUNNELS, t6, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the tunnels FAILED, see reports/rebuild/tile_tunnels.log"
-    t7 = time.time()
-    timeline("city", TILE_DECKS, t7, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_decks.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_DECKS[0]), *TILE_DECKS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_DECKS, t7, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the decks FAILED, see reports/rebuild/tile_decks.log"
-    t9 = time.time()
-    timeline("city", TILE_PLATFORMS, t9, None, "start")
-    with open(os.path.join(ROOT, "reports", "rebuild", "tile_platforms.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", TILE_PLATFORMS[0]), *TILE_PLATFORMS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", TILE_PLATFORMS, t9, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the platforms FAILED, see reports/rebuild/tile_platforms.log"
-    t8 = time.time()
-    with open(os.path.join(ROOT, "reports", "rebuild", "bridge_ways.log"), "w", encoding="utf-8") as f:
-        r = subprocess.run([*PY, os.path.join(ROOT, "tools", BRIDGE_WAYS[0]), *BRIDGE_WAYS[1:]], cwd=ROOT, stdout=f,
-                           stderr=subprocess.STDOUT, env=step_env("ground"))
-    timeline("city", BRIDGE_WAYS, t8, None, r.returncode)
-    if r.returncode:
-        return "the city's tiles: the bridge ways FAILED, see reports/rebuild/bridge_ways.log"
-    return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min"
+    index = tile_file.load_index(ROOT)
+    if index is None:
+        return "the city's tiles: FAILED, no data/tiles.json after city_ground.py"
+    tile_file.write_index(tile_file.ground_only(index, ROOT), ROOT)
+    times = []
+    for st in PACKERS:
+        times.append(run_step("city", st, os.path.join(ROOT, "reports", "rebuild", f"{st[0][:-3]}.log"), phase="ground"))
+        if times[-1][2] not in (0, "skip"):
+            return f"the city's tiles: {st[0][:-3]} FAILED, see reports/rebuild/{st[0][:-3]}.log"
+    note_later_objects(times)
+    with open(os.path.join(ROOT, "reports", "rebuild", "city_tiles.summary.log"), "w", encoding="utf-8") as f:
+        f.write(summary(times))
+    ran = [x[0][:-3] for x in times if x[6]]
+    return f"the city's tiles: done in {(time.time() - t) / 60:.1f} min, the layers' steps {ran_text(ran, len(times))}"
 
 
 def full_time(lines, par, side=None, gside=1):
@@ -767,7 +804,7 @@ def full_time(lines, par, side=None, gside=1):
     ground = max(max(per), sum(per) / max(1, gside)) if per else 0.0
     after = max(ground, chain([st for st, _, _ in CITY_AFTER if st[0][:-3] not in ALONE], WAITS_AFTER))
     after += seq("city", [st for st, _, _ in CITY_AFTER if st[0][:-3] in ALONE])
-    tiles = CITY_TILES_S if sorted(lines) == sorted(ALL_LINES) else 0.0
+    tiles = CITY_TILES_S + seq("city", PACKERS) if sorted(lines) == sorted(ALL_LINES) else 0.0
     return city + lined + heights + after + tiles, missing
 
 
@@ -788,6 +825,59 @@ def expect(lines, par, median=None, out=sys.stdout):
           + (f"; {len(missing)} steps without a record ({', '.join(missing[:4])}{' …' if len(missing) > 4 else ''})"
              + (f", so at least the history's {median / 60:.0f} min" if median else "") if missing else ""), file=out, flush=True)
     return secs or None
+
+
+def stages_gb(lines):
+    """The most the stages after the lines' own steps hold, from each step's peak in its kept runs (the step cache's
+    peak_gb); None where no line's ground has one. The heights' largest step beside the city mesh; the lines' grounds
+    side by side with the city's steps beside them (three at a time: a chain, the limits, the wire); the street surface
+    by itself. The steps' peaks added up: their moments differ, so a run holds less (50 GB added up, 34 held)."""
+    def peak(label, st):
+        recs = CACHE.records(CACHE.name(label, st[0], st[1:]))
+        return max([float(r.get("peak_gb") or 0) for r in recs] or [0.0])
+    grounds = [max(peak(f"line{line}", st) for st in ground_steps(line)) for line in lines]
+    if not any(grounds):
+        return None
+    tops = [peak("heights", ["line_heights.py", *lines])] + [peak(f"line{line}", ["street_profile.py", "--build", line]) for line in lines]
+    beside = sorted((peak("city", st) for st, _, _ in CITY_AFTER if st[0][:-3] not in ALONE), reverse=True)[:3]
+    alone = [peak("city", st) for st, _, _ in CITY_AFTER if st[0][:-3] in ALONE]
+    return max(max(tops) + MESH_GB, sum(grounds) + sum(beside), *alone)
+
+
+def held_gb(secs, records, last=10):
+    """The most the last whole rebuilds held at a look (heavy.py --history), whatever their options (the stages after
+    the lines' own steps, which hold the most, are the same with --parallel, --from or neither); None without one. A
+    run the step cache cut short held little and says nothing of a whole one: under half of `secs`, the whole run's
+    time. The most of the ten and not their middle: a claim too large waits longer, one too small loses the build."""
+    got = [r["gb"] for r in records if (r.get("kind") or "").split(" ")[0] == "rebuild.py" and r.get("rc") == 0 and r.get("gb")
+           and r.get("wall", 0) >= 0.5 * (secs or 0)]
+    return max(got[-last:], default=None)
+
+
+def claim_gb(lines, par, stages, held, wide):
+    """The memory a rebuild says it takes from the machine's share (#735): what its stages held in their last runs
+    (stages_gb), and no more than whole runs held together (held_gb); at least a line's build and PEAK_GB. Neither known:
+    GROUND_GB for each of the `wide` grounds free memory holds now. That count alone was the claim before: made in the
+    queue beside another job it read 2 grounds, 26 GB, and the run opened 4 at its turn and held 34."""
+    from ground_mesh import PEAK_GB
+    known = [g for g in (stages, held) if g]
+    return round(max(2.5 * (len(lines) if par else 1), PEAK_GB, min(known) if known else GROUND_GB * wide), 1)
+
+
+def turn(argv, records=None):
+    """What a rebuild with these arguments asks of the queue: {"share", "expect"} for its HeavyJob."""
+    from baseline_store import expected, history, kind_of
+    from sysinfo import city_street_cores, workers
+    lines, par, _ = args(argv)
+    records = history() if records is None else records
+    # (its expected time from a full run's steps, for the queue and its time rule, #815)
+    secs = expect(lines, par, expected(kind_of(["rebuild.py", *argv]), records))
+    try:
+        stages = stages_gb(lines)
+    except (OSError, ValueError, KeyError):  # (no raw/: the build itself says so, as in expect())
+        stages = None
+    gb = claim_gb(lines, par, stages, held_gb(secs, records), workers(GROUND_GB, most=len(lines)))
+    return {"share": {"gb": gb, "cores": max(city_street_cores(), (os.cpu_count() or 2) // 2)}, "expect": secs}
 
 
 def args(argv):
@@ -812,6 +902,52 @@ def args(argv):
     return lines or list(ALL_LINES), par, force
 
 
+STREETS = ("data/city.streets.json", "data/city.streets.bin")
+RECOVERY = (*STREETS, "data/tiles.json")
+
+
+def remember_outputs(cache):
+    """Keep the last complete batch's output hashes in this checkout. The step store already holds the bytes."""
+    from atomic import replacing
+    with replacing(os.path.join(cache.root, "reports", "rebuild", "outputs.json"), "w", encoding="utf-8") as f:
+        json.dump({r: cache.hashes.state(r) for r in RECOVERY}, f)
+
+
+def verified_blob(cache, h):
+    if not isinstance(h, str) or len(h) != 64 or any(c not in "0123456789abcdef" for c in h):
+        return False
+    with open(cache.blob(h), "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest() == h
+
+
+def recover_outputs(cache):
+    """Restore missing products before ipr_pits and line_heights list data/ (#1381). Both use line*.json
+    matches, but the tracer sees the entire directory. Every step still checks its inputs as usual."""
+    missing = {r for r in RECOVERY if not os.path.lexists(os.path.join(cache.root, r))}
+    if not missing:
+        return []
+    try:
+        with open(os.path.join(cache.root, "reports", "rebuild", "outputs.json"), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(saved, dict):
+        return []
+    restored = []
+    for group in (STREETS, ("data/tiles.json",)):
+        needed = [r for r in group if r in missing]
+        if not needed or any(cache.hashes.state(r) != saved.get(r) for r in group if r not in missing):
+            continue
+        # Never combine two street builds or trust a stale, damaged or pruned store entry.
+        try:
+            if all(verified_blob(cache, saved.get(r)) for r in needed):
+                cache.restore({"outputs": {r: saved[r] for r in needed}})
+                restored.extend(needed)
+        except OSError:
+            continue  # The regular build repairs a cache miss.
+    return restored
+
+
 def main():
     global CACHE
     got = args(sys.argv[1:])
@@ -820,12 +956,19 @@ def main():
         print(__doc__)
         sys.exit(0 if sys.argv[1:] in (["-h"], ["--help"]) else 2)
     lines, par, force = got
+    # Fix the same limits for the scheduler and its children. The children can still shrink to available RAM.
+    from sysinfo import city_path_jobs
+    os.environ.setdefault("TRAM_CITY_JOBS", str(city_path_jobs()))
+    os.environ.setdefault("TRAM_CITY_OVERLAP", "1" if (room_gb() or 0) >= 25 else "0")
     FORCE.update(force)
     CACHE = CACHE or stepcache.Cache(ROOT, stepcache.machine_dir())
     global TIMELINE
     os.makedirs(os.path.join(ROOT, "reports", "rebuild"), exist_ok=True)
     TIMELINE = open(os.path.join(ROOT, "reports", "rebuild", "timeline.jsonl"), "w", encoding="utf-8", newline="\n")
     t0 = time.time()
+    batch = sorted(lines) == sorted(ALL_LINES)
+    if batch and not force and (restored := recover_outputs(CACHE)):
+        print("restored before checking inputs:", ", ".join(restored), flush=True)
     first = city()
     if "FAILED" in first:
         print(first)
@@ -843,6 +986,8 @@ def main():
     results.insert(0, first)
     if built:
         results += after_lines(built)
+    if batch and not any("FAILED" in r for r in results):
+        remember_outputs(CACHE)
     CACHE.hashes.save()
     n, size = CACHE.prune()
     print("\n".join(results))
@@ -860,19 +1005,11 @@ def main():
 if __name__ == "__main__":
     if args(sys.argv[1:]) is None:
         main()  # (prints the usage and exits: no turn in the queue for that)
-    from baseline_store import HeavyJob, expected, kind_of
+    from baseline_store import HeavyJob
     from board import check_rebuild_label
     check_rebuild_label("rebuild", warn_only=True)  # (a local rebuild is fine; its publish needs the label, #280)
-    lines, par, _ = args(sys.argv[1:])
-    from ground_mesh import PEAK_GB
     CACHE = stepcache.Cache(ROOT, stepcache.machine_dir())
-    # (its expected time from a full run's steps, for the queue and its time rule, #815)
-    secs = expect(lines, par, expected(kind_of(sys.argv)))
     # (waits its turn among the heavy jobs, and the nightly baseline for it; a build: beside counts and other builds
-    # while 2.5 GB a line built side by side, a line's ground (one at a time) and half the cores fit, #728, #702)
-    # (the lines' ground side by side, as many as memory holds now: what ground() will take, #1157)
-    from sysinfo import workers
-    with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB, GROUND_GB * workers(GROUND_GB, most=len(lines))),
-                                    "cores": max(1, (os.cpu_count() or 2) // 2)},
-                  expect=secs):
+    # while its memory and half the cores fit, #728, #702)
+    with HeavyJob("rebuild", **turn(sys.argv[1:])):
         main()

@@ -148,8 +148,10 @@ class Archive(unittest.TestCase):
         self.assertEqual({k: (v["zip"], bool(v["order"])) for k, v in vs.items()},
                          {"20260119": (True, True), "20260108": (False, True)})
         left = sorted(os.listdir(self.dir))
+        pack = self.index()["pack"]   # (the night's timetable pack, #1210: the old window's days gone by now)
         self.assertEqual(left, sorted([".lock", "index.json", vs["20260119"]["name"], vs["20260119"]["order"],
-                                       vs["20260108"]["order"]]))
+                                       vs["20260108"]["order"], pack["network"], pack["timetable"]]))
+        self.assertRegex(pack["timetable"], r"^timetable-20260119-7-[0-9a-f]{8}\.ttp$")
 
     def test_update_downloads_then_finds_the_zip_unchanged(self):
         site = self.path("site")
@@ -175,6 +177,73 @@ class Archive(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_a_dry_run_says_what_it_would_do_and_leaves_the_archive(self):
+        a, b = self.path("a.zip"), self.path("b.zip")
+        feed(a, "20260105", "20260111")
+        feed(b, "20260108", "20260114")
+        php("add", a, "--dir", self.dir, "--today", "2026-01-05")
+        before = {n: open(os.path.join(self.dir, n), "rb").read() for n in os.listdir(self.dir) if not n.startswith(".")}
+        out = php("add", b, "--dir", self.dir, "--today", "2026-01-08", "--dry-run").stdout
+        self.assertIn("would add    20260108-20260114-", out)
+        self.assertIn("would change index.json", out)
+        self.assertRegex(out, r"done in [0-9.]+ s, peak memory \d+ MB")
+        self.assertIn("dry run: the archive is as it was", out)
+        after = {n: open(os.path.join(self.dir, n), "rb").read() for n in os.listdir(self.dir) if not n.startswith(".")}
+        self.assertEqual(after, before)
+        self.assertEqual(sorted(n for n in os.listdir(self.dir) if n.startswith(".dry")), [])
+
+    def test_over_http_only_its_keeper_runs_it(self):
+        site = self.path("site")
+        os.makedirs(os.path.join(site, "timetables"))
+        for f in ("timetable.php", "timetable_pack.php"):
+            shutil.copy(os.path.join(HERE, f), site)
+        src = self.path("src")
+        os.makedirs(src)
+        feed(os.path.join(src, "PID_GTFS.zip"), "20260105", "20260111")
+        # (the feed from a server of its own: php -S answers one request at a time, its own script's among them)
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=src))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with socket.socket() as s_:
+            s_.bind(("127.0.0.1", 0))
+            port = s_.getsockname()[1]
+        with open(os.path.join(site, "timetables", ".url"), "w") as f:
+            f.write(f"http://127.0.0.1:{server.server_port}/PID_GTFS.zip")
+        p = subprocess.Popen([PHP, "-S", f"127.0.0.1:{port}", "-t", site], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            for _ in range(200):
+                try:
+                    socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
+                    break
+                except OSError:
+                    time.sleep(0.05)
+            def get(q):
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/{q}", timeout=600) as r:
+                        return r.status, r.read().decode()
+                except urllib.error.HTTPError as e:
+                    return e.code, ""
+            self.assertEqual(get("timetable.php?key=x")[0], 404)       # (no key file yet)
+            with open(os.path.join(site, "timetables", ".key"), "w") as f:
+                f.write("sesame\n")
+            self.assertEqual(get("timetable.php")[0], 404)
+            self.assertEqual(get("timetable.php?key=wrong")[0], 404)
+            self.assertEqual(get("timetable_pack.php")[0], 404)
+            code, body = get("timetable.php?key=sesame&today=2026-01-05")
+            self.assertEqual(code, 200, body)
+            self.assertIn("timetable.php update --dry-run --url ", body)
+            self.assertIn("--today 2026-01-05", body)
+            self.assertIn("dry run: the archive is as it was", body)
+            self.assertEqual(sorted(os.listdir(os.path.join(site, "timetables"))), [".key", ".url"])
+            code, body = get("timetable.php?key=sesame&run=1&today=2026-01-05")
+            self.assertEqual(code, 200, body)
+            self.assertIn("20260105-20260111-", body)
+            self.assertIn("index.json", os.listdir(os.path.join(site, "timetables")))
+        finally:
+            p.terminate()
+            p.wait(timeout=10)
 
     def test_over_http_it_answers_nothing(self):
         with socket.socket() as s:
@@ -203,6 +272,55 @@ class Archive(unittest.TestCase):
         self.assertEqual(got, want)
         self.assertTrue(name.startswith("20261021-20261103-"), name)
         self.assertEqual(name, page_name(got, "20261021", "20261103"))
+
+
+
+PACK_PHP = os.path.join(HERE, "timetable_pack.php")
+
+
+def same_files(test, a, b):
+    """the two folders hold the same files, byte for byte"""
+    test.assertEqual(sorted(os.listdir(a)), sorted(os.listdir(b)))
+    for n in os.listdir(a):
+        with open(os.path.join(a, n), "rb") as fa, open(os.path.join(b, n), "rb") as fb:
+            test.assertTrue(fa.read() == fb.read(), f"{n} differs")
+
+
+@unittest.skipUnless(PHP, "no php on PATH: the host's PHP scripts are not run (CI runs them)")
+class Pack(unittest.TestCase):
+    """tools/timetable_pack.php writes what tools/timetable_pack.py (the reference) writes, to the byte (#1210)."""
+
+    def pack(self, lang, *args):
+        if lang == "php":
+            cmd = [PHP, "-d", "memory_limit=1G", PACK_PHP, "pack", *args, "--data", os.path.join(ROOT, "data")]
+        else:
+            cmd = [sys.executable, "-P", "-E", os.path.join(HERE, "timetable_pack.py"), "pack", *args]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_feed_and_a_nights_merge_are_the_references_bytes(self):
+        import test_timetable_pack as TP
+        with tempfile.TemporaryDirectory() as tmp:
+            old, new = os.path.join(tmp, "old.zip"), os.path.join(tmp, "new.zip")
+            TP.feed(old)
+            TP.feed(new, start="20260108", end="20260114", tram_b_minute=12,
+                    extra=[("R1", "WK", "1_9_260108", "Cé", "S1", [("A", "10:00:00", "10:00:00"), ("B", "10:10:00", "10:10:00"),
+                                                                  ("C", "10:20:00", "10:20:00")])])
+            for lang in ("php", "py"):
+                self.pack(lang, old, "--out", os.path.join(tmp, lang, "a"), "--no-runs", "--created", "X")
+                into = [n for n in os.listdir(os.path.join(tmp, lang, "a")) if n.startswith("timetable-")][0]
+                self.pack(lang, new, "--out", os.path.join(tmp, lang, "b"), "--no-runs", "--created", "X",
+                          "--into", os.path.join(tmp, lang, "a", into), "--today", "2026-01-08")
+            for d in ("a", "b"):
+                same_files(self, os.path.join(tmp, "php", d), os.path.join(tmp, "py", d))
+
+    @unittest.skipUnless(os.path.exists(tram_feed.GTFS_ZIP), "raw/ not fetched")
+    def test_the_pinned_feeds_days_with_the_trams_runs_are_the_references_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for lang in ("php", "py"):
+                self.pack(lang, tram_feed.GTFS_ZIP, "--out", os.path.join(tmp, lang), "--first", "2026-10-23", "--days", "2",
+                          "--created", "X")
+            same_files(self, os.path.join(tmp, "php"), os.path.join(tmp, "py"))
 
 
 if __name__ == "__main__":

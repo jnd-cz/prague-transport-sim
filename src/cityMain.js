@@ -7,23 +7,27 @@
 // Without `review` the same world is the city's page (src/cityDrive.js): the player's tram on the graph, the game's
 // menu over it (#1202); also for an address that names no line.
 import * as THREE from 'three';
+import { Sky, WEATHER_LOOK, WEATHER_UNIFORMS } from './weather.js';
 import { GFX } from './gfx.js';
 import { fetchGroundTiles, GroundTiles } from './groundFile.js';
 import { attachGround, groundStyles } from './groundDraw.js';
 import { fetchFar } from './farGround.js';
-import { fetchLandmarks } from './cityLandmarks.js';
+import { fetchLandmarks, LandmarkCopies, landmarkCorners } from './cityLandmarks.js';
 import { Landmarks } from './landmarks.js';
 import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
+import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
+import { frameParts as P, watchCompiles } from './perf.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
 const FIRST = 250; // m round the first view held before the page opens (tiles of 500 m: four at most)
 const FOG = [180, 950], FAR = 1.6;
+const NONE = []; // (no tile objects: every landmark's copy shown)
 
 // the ground as review mode reads it, from the tiles' lookups alone: a height where a tile is held, else the last
 // height read there (the camera stands on something while a tile comes)
@@ -51,6 +55,7 @@ export async function startCity(load, params, lines = []) {
   await load.begin('terrain');
   const canvas = $('gl');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+  watchCompiles(renderer.getContext()); // (the programs compiled, from the first: src/perf.js, #1225 step 6)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio));
   window.renderer = renderer;
   const scene = new THREE.Scene(), sky = new THREE.Color('#b9cfe0');
@@ -63,8 +68,9 @@ export async function startCity(load, params, lines = []) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
   resize();
-  const world = new THREE.Group();
-  scene.add(world);
+  // (neither ever moves: nothing below them is multiplied again for their sake, src/settle.js)
+  const world = still(new THREE.Group());
+  still(scene).add(world);
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
@@ -98,19 +104,47 @@ export async function startCity(load, params, lines = []) {
   }
   if (bridged) console.log(`city review: ${bridged} samples without a height drawn on the line between their neighbours`);
   for (const t of tracks) if (t.zs) t.zStep = heights.step; // (m between the samples: the review's track sources lie on them, #1168)
+  // (?bed=: the beds' surface and the rails' shine, a prototype, #1407; before the first tile is made)
+  if (params.has('bed')) {
+    const { dressTracks, BED_LOOK } = await import('./trackSurface.js');
+    if (BED_LOOK) console.log('track surface (ms)', JSON.stringify(await dressTracks(tiles, tracks, graph, objects, sky)));
+  }
   // (the rails: the tiles' own where the build has them, tools/tile_tracks.py; else every edge's made here)
   if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
-  let landmarks = null;
+  let landmarks = null, copies = null;
   try {
     const lm = await fetchLandmarks(load);
     if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
+    // (and nearer than the far plane: their copies in the world, each hidden while a held tile draws its building, #1320)
+    if (lm?.file) {
+      copies = window.landmarkCopies = new LandmarkCopies(lm.file, world);
+      if (objects) objects.landmarkCorners = landmarkCorners(lm.file);
+    }
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
+  // (the historic trams standing and running by the Castle, a prototype: loaded only when asked for, #1519)
+  const trackGraph = new TrackGraph(graph);
+  if (params.has('historic')) import('./historicShow.js').then((m) => m.startHistoric({ load, params, scene, camera, renderer, graph: trackGraph, tracks, step: heights.step, objects }))
+    .then((show) => { window.historic = show; }, (e) => console.warn('the historic trams not shown', e));
   if (!params.has('review')) {
     window.world = world;
+    // the weather (#1312): the sky, the light, the fog, the far plane (the line game's: the fog's end, src/weather.js
+    // FAR_MARGIN), the rain and the snow, each ride's as the menu sets it (src/cityDrive.js); the materials' wet, snow and
+    // autumn by the shared uniforms (src/world.js setWeather's), the tiles' trees and fallen leaves by their objects
+    world.userData.setWeather = (w) => {
+      const look = WEATHER_LOOK[w] || WEATHER_LOOK.dry;
+      WEATHER_UNIFORMS.uWet.value = look.wet;
+      WEATHER_UNIFORMS.uSnow.value = look.snow;
+      WEATHER_UNIFORMS.uAutumn.value = look.autumn;
+      objects?.setWeather(w);
+    };
+    const weather = window.weather = new Sky({ scene, camera, sky, sun, hemi });
     // (the ride the address asks for, or the menu: src/cityDrive.js reads the address)
-    await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights },
-      lines, attribution: credits({ graph, tiles: file.index }), draw: () => { objects?.tick(); if (landmarks) landmarks.draw?.(renderer, camera, scene); } });
+    await driveCity({ load, scene, camera, renderer, world, tiles, graph: trackGraph, tracks, step: heights.step, objects, files: { graph, heights }, weather,
+      lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, index: file.index,
+      // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
+      draw: () => { P.begin('objects'); objects?.tick(); objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
+      sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
@@ -120,7 +154,7 @@ export async function startCity(load, params, lines = []) {
     if (r.ok) called = await r.json();
   } catch (e) { console.warn('the city\'s names not read', e); }
   const data = { line: CITY, frame: { origin: file.layout.origin }, roads: called.streets, allRoads: [], places: called.places, tracks, stops: [],
-    trackGraph: new TrackGraph(graph), city: true };
+    trackGraph, city: true };
   window.world = world;
   const review = new Review({ scene, camera, canvas, data, route: null, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });
   window.review = review;
@@ -142,9 +176,16 @@ export async function startCity(load, params, lines = []) {
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     objects?.tick(now);
-    if (landmarks) landmarks.draw?.(renderer, camera, scene);
+    objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer);
+    copies?.update(objects?.landmarksDrawn() ?? NONE, camera);
     const ortho = review.views?.ortho;
-    renderer.render(scene, ortho || camera);
+    if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }
+    // (the sky and the landmarks past the far plane, the world over them without clearing its colour: src/main.js drawWorld)
+    landmarks.render(renderer, scene, camera);
+    const bg = scene.background;
+    scene.background = null;
+    renderer.autoClearColor = false;
+    try { renderer.render(scene, camera); } finally { renderer.autoClearColor = true; scene.background = bg; }
   };
   requestAnimationFrame(frame);
 }

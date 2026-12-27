@@ -58,10 +58,13 @@ export class GraphRoute {
   }
 
   // (edge, metres along it from its first node, dir) at route position s, or null off the pieces
-  placeAt(s) {
+  placeAt(s, out = null) {
     const p = this.pieces[this.index(s)];
     if (s < p.s0 - 1e-6 || s > p.s1 + 1e-6) return null;
-    return { edge: p.edge, off: p.from + (s - p.s0) * p.k, dir: p.dir };
+    // (`out`: an object written into instead of a new one, for the timetable's trams' many reads a step, #1284)
+    const o = out || {};
+    o.edge = p.edge; o.off = p.from + (s - p.s0) * p.k; o.dir = p.dir;
+    return o;
   }
 
   // The facing switches the route passes, at its `s`, as the game reads them (the line file's `switches`, which the

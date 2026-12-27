@@ -16,6 +16,7 @@ in tools/edge_limits_ref.js), a metre each:
 - the boards (src/speedSigns.js planSigns until #1056) against the build's read along the route: paired by kind and
   speed within 5 m (the page put a posted speed's board on its own 5 m samples, the build where OSM's speed changes),
   none of the build's alone, at most BOARDS of the page's;
+- the plates only a photo shows (data/truth.json `trackSigns`, #1521) are left out: the page's rules knew none;
 - each metre that differs is put down to its cause: the line's radius or cant not the city's within the metre's
   reach (`input`), a posted speed changing within 5 m (the page read them every 5 m: `posted`), a stretch's end
   within 1.5 m (the route's metres against the edge's: `end`), else `other`: none in `fine`, at most OTHER metres a
@@ -44,6 +45,7 @@ OTHER = 5
 # boards of the page a line with none of the build's within 5 m (3 on 2026-12-07: a 25 m stretch its 5 m samples made
 # 25 m, which is 24.x m and under MIN_STRETCH on the edges, lines 9 and 23; a curve 0.1 m inside the 15 m of a switch)
 BOARDS = 3
+NEAR = 5.01      # m: a board of the page and the build's paired within its 5 m samples, and a centimetre of rounding
 FACTS = {"facing": 15, "trailingDiverging": 15, "trailingStraight": 30, "crossing": 15, "general": 50,
          "smallRadius": 15, "past": 0, "curveAccel": 1.0}
 
@@ -110,6 +112,61 @@ class Rules(unittest.TestCase):
         tr2 = [x for x in fine[2][1] if x[2] == 15 and x[0] < 0]
         self.assertEqual(tr1, [[-4.0, f1[1], 30]])
         self.assertEqual(len(tr2), 1)
+
+    def test_a_speed_switch_lists_each_legs_stretch_with_its_speed(self):
+        # (#380) the same fork; its record in the placement as a speed switch, twice (a record each way it is walked)
+        G = graph([[(-30, 0), (0, 0)], [(0, 0), (40, 0)], [(0, 0)] + [(t, 0.012 * t * t) for t in range(2, 41, 2)]],
+                  passes=[[0, 1, 1, 0], [0, 1, 2, 0]])
+        faced = {}
+        fine, _ = EL.trackwork(G, FACTS, faced)
+        sp = {"number": "R99", "straight": 50, "diverging": 35}
+        place = {"switches": [{"trunk": 1, "speed": sp}, {"trunk": 1, "speed": sp}, {"trunk": 1}]}
+        fast = EL.speed_switches(G, place, faced, FACTS)
+        self.assertEqual([(x["number"], x["leg"], x["v"]) for x in fast], [("R99", 2, 50), ("R99", 4, 35)])
+        # (each the leg's own stretch in `fine`, kept there at the facing speed for a page that does not read the list)
+        for x in fast:
+            self.assertIn([x["from"], x["to"], 15], fine[x["edge"]][x["dir"]])
+        # a leg at the facing switch's speed or under is not listed
+        place["switches"][0]["speed"] = {**sp, "diverging": 15}
+        self.assertEqual([x["leg"] for x in EL.speed_switches(G, place, faced, FACTS)], [2])
+
+
+class Photographed(unittest.TestCase):
+    """The plates only a photo shows (data/truth.json `trackSigns`, tools/sign_facts.py, #1521)."""
+    def setUp(self):
+        # a trunk 0, a leg straight on (1) and one turning off (2); track 3 beside them
+        self.G = graph([[(-60, 0), (0, 0)], [(0, 0), (40, 0)], [(0, 0)] + [(t, 0.012 * t * t) for t in range(2, 41, 2)], [(-60, -20), (40, -20)]],
+                       passes=[[0, 1, 1, 0], [0, 1, 2, 0]])
+        self.faced = {}
+        EL.trackwork(self.G, FACTS, self.faced)
+
+    def seen(self, *facts):
+        return EL.photographed(self.G, facts, FACTS, self.faced)
+
+    def test_a_plate_limits_its_length_from_its_place_the_way_it_is_read(self):
+        posted, fine, boards = self.seen(({"id": "a", "kind": "restriction", "v": 10, "length": 30}, 3, 50.0, 1),
+                                         ({"id": "b", "kind": "point", "v": 30}, 3, 50.0, -1))
+        self.assertEqual(posted, [(3, 0, 50.0, 80.0, 10), (3, 1, 50.0 - EL.POINT_LONG, 50.0, 30)])
+        self.assertEqual(fine, [])
+        self.assertEqual([(b["kind"], b["v"], b["at"], b["dir"], b["fact"]) for b in boards], [("restriction", 10, [3, 50.0], 1, "a"), ("point", 30, [3, 50.0], -1, "b")])
+
+    def test_a_board_is_read_by_every_route_that_comes_onto_its_edge(self):
+        _, _, (b,) = self.seen(({"id": "a", "kind": "smallRadius", "v": 15, "length": 9, "arrow": "right"}, 1, 5.0, 1))
+        self.assertEqual((b["from"], b["curve"]), ([-1, 1], "right"))
+        self.assertNotIn("arrow", b)
+
+    def test_a_v_plate_slows_the_diverging_leg_of_the_next_switch_alone(self):
+        posted, fine, _ = self.seen(({"id": "v", "kind": "switchV", "v": 10}, 0, 40.0, 1))
+        e, d, a, b = self.faced[(1, 4)]
+        self.assertEqual((posted, fine), ([], [(e, d, a, b, 10)]))
+        self.assertEqual(e, 2)
+        with self.assertRaises(SystemExit):
+            self.seen(({"id": "v", "kind": "switchV", "v": 10}, 0, 40.0, -1))   # (no switch that way)
+
+    def test_a_photographed_plate_takes_the_place_of_the_rules_own(self):
+        rule = [{"kind": "smallRadius", "at": [3, 40.0], "dir": 1}, {"kind": "smallRadius", "at": [3, 40.0], "dir": -1}, {"kind": "end", "at": [3, 41.0], "dir": 1}]
+        out = EL.with_photographed(rule, [{"kind": "smallRadius", "at": [3, 60.0], "dir": 1, "fact": "x"}])
+        self.assertEqual([(b["kind"], b["dir"], b.get("fact")) for b in out], [("smallRadius", -1, None), ("end", 1, None), ("smallRadius", 1, "x")])
 
 
 class Signs(unittest.TestCase):
@@ -198,7 +255,13 @@ RUN = """async ([line, cityCurv, cityCant]) => {
   city.speedInfo = info;
   const cbase = OLD.LIMITS.limits(city, [], facts.past);
   const { limitsAlong, signsAlong } = await import('/src/edgeLimits.js');
-  const LIM = window.__limits ||= await (await fetch('/data/city.limits.json')).json();
+  const LIM = window.__limits ||= await (await fetch('/data/city.limits.json')).json().then((f) => {
+    // (without the plates only a photo shows, #1521: the page's old rules knew none)
+    const seen = f.photographed || { base: [], fine: [] }, out = (lst, some) => { for (const [e, d, a, b, v] of some) { const L = lst[e][d], i = L.findIndex((x) => x[0] === a && x[1] === b && x[2] === v); if (i >= 0) L.splice(i, 1); } };
+    out(f.base, seen.base); out(f.gentle, seen.base); out(f.fine, seen.fine);
+    f.signs = f.signs.filter((r) => !r.fact);
+    return f;
+  });
   const js = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6 }), jsGentle = limitsAlong(LIM, pieces, route.length, { top: T3.vMax * 3.6, gentle: true });
   // the boards: the page's plan as src/game.js _initSigns made it until #1056, and the build's read along the route
   const SF = (await import('/src/speedSigns.js')).signFacts(truth), S = OLD.SIGNS, H = data.heights;
@@ -289,19 +352,31 @@ def pair_signs(old, new):
             ub.add(j)
             d.append(x)
     name = lambda g: f"{g['kind']}{g['v'] if g['v'] is not None else ''}@{g['s']:.0f}"  # noqa: E731
-    far = [f"{name(old[i])} / {new[j]['s']:.0f}" for x, i, j in cand if x > 5 and i in ua and j in ub and abs(old[i]["s"] - new[j]["s"]) == x]
-    return {"old": len(old), "new": len(new), "1": sum(1 for x in d if x <= 1), "5": sum(1 for x in d if 1 < x <= 5),
-            "25": sum(1 for x in d if x > 5), "far": far, "oldOnly": [name(g) for i, g in enumerate(old) if i not in ua],
+    # (within 5 m and a centimetre: the page's board on its 5 m sample, the build's at the edge's metre, 5.004 m apart
+    # at line 17's end@15835 once the route began at its first stop's sign, #1241)
+    far = [f"{name(old[i])} / {new[j]['s']:.0f}" for x, i, j in cand if x > NEAR and i in ua and j in ub and abs(old[i]["s"] - new[j]["s"]) == x]
+    return {"old": len(old), "new": len(new), "1": sum(1 for x in d if x <= 1), "5": sum(1 for x in d if 1 < x <= NEAR),
+            "25": sum(1 for x in d if x > NEAR), "far": far, "oldOnly": [name(g) for i, g in enumerate(old) if i not in ua],
             "newOnly": [name(g) for j, g in enumerate(new) if j not in ub]}
 
 
 @unittest.skipUnless(os.path.exists(LIMITS), "needs data/city.limits.json (python -P -E tools/edge_limits.py)")
+def without_photographed(lim):
+    """`lim` without the plates only a photo shows (#1521), as RUN leaves them out on the page."""
+    seen = lim.get("photographed") or {"base": [], "fine": []}
+    for key, some in (("base", seen["base"]), ("gentle", seen["base"]), ("fine", seen["fine"])):
+        for e, d, *stretch in some:
+            lim[key][e][d].remove(stretch)
+    lim["signs"] = [r for r in lim["signs"] if not r.get("fact")]
+    return lim
+
+
 class Lines(unittest.TestCase):
     def test_the_citys_limits_along_each_lines_route_are_the_pages(self):
         from playwright.sync_api import sync_playwright
         import gpu  # (Chromium on the GPU where it has one, #463)
         lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
-        lim = read("city.limits.json")
+        lim = without_photographed(read("city.limits.json"))
         faulthandler.dump_traceback_later(900, exit=True)
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()

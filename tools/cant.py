@@ -150,11 +150,11 @@ def graph_curvature(g):
             acc += d
         return out
 
-    def next_one(e, end):
-        """The points of the edge e's end passes into most nearly straight, from the node outward, EXT m of them."""
+    def straight_on(e, end):
+        """(f, fend): the edge e's end passes into most nearly straight, or None."""
         mine = away(e, end)
         if len(mine) < 2:
-            return []
+            return None
         out_dir = unit(mine[0], mine[1])  # (into e from the node)
         best, bd = None, None
         for f, fend in passes.get((e, end), ()):
@@ -164,8 +164,36 @@ def graph_curvature(g):
             d = unit(theirs[0], theirs[1])
             dot = -(d[0] * out_dir[0] + d[1] * out_dir[1])  # (straight on: the other way out of the node)
             if bd is None or dot > bd:
-                best, bd = theirs, dot
-        return run(best, EXT)[1:] if best else []
+                best, bd = (f, fend), dot
+        return best
+
+    def next_one(e, end):
+        """EXT m from the edge e's end `end` outward: on through each edge it passes into most nearly straight, and
+        straight on past a dead end. The radius's chords reach 12 m past a metre; a chord past the run's last point lies
+        on it, its heading none and the turn read 90 degrees: R = 16 / (pi / 2) = 10.2 m, small-radius-speed on a
+        straight. The run stopped with the first edge: 490 edges read that radius at a node, 0.6 m edge 1658 between
+        1646 and 1659 on the straight past Okrouhlická's fork among them, and a dead end's last metres (#1268)."""
+        out, acc, cur, seen = [], 0.0, (e, end), {e}
+        while acc < EXT - 1e-9:
+            nxt = straight_on(*cur)
+            if nxt is None or nxt[0] in seen:
+                break
+            seen.add(nxt[0])
+            path = run(away(*nxt), EXT - acc)
+            for a, b in zip(path, path[1:]):
+                out.append(b)
+                acc += math.hypot(b[0] - a[0], b[1] - a[1])
+            cur = (nxt[0], 1 - nxt[1])
+        if acc < EXT - 1e-9:
+            # (straight on along the last 2 m read: the track's own or the run's)
+            line = (list(reversed(away(e, end))) + out)
+            q, k = line[-1], len(line) - 2
+            while k > 0 and math.hypot(q[0] - line[k][0], q[1] - line[k][1]) < 2.0:
+                k -= 1
+            if k >= 0 and line[k] != q:
+                ux, uy = unit(line[k], q)
+                out.append((q[0] + ux * (EXT - acc), q[1] + uy * (EXT - acc)))
+        return out
     out = []
     for i, path in enumerate(pts):
         before = next_one(i, 0)[::-1]

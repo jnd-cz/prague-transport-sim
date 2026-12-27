@@ -97,7 +97,7 @@ Anděl. The walkers' reach grows from 260 m to the cars' 420 m, so their cap cov
 
 | level of "Traffic" in the menu | cars a lane-km, cap | walkers a km of footway, cap | at the median stop | ms a step at the caps |
 |---|---|---|---|---|
-| Low | 2, 30 | 10, 250 | 25 cars, 225 walkers | 0.50 |
+| Low | 2, 30 | 4, 90 | 25 cars, 90 walkers | 0.50 (at 250 walkers) |
 | Medium (default) | 5, 100 | 20, 500 | 64 cars, 450 walkers | 1.53 |
 | High | 10, 200 | 30, 800 | 127 cars, 675 walkers | 3.59 |
 
@@ -105,7 +105,12 @@ Anděl. The walkers' reach grows from 260 m to the cars' 420 m, so their cap cov
 - The step's cost is the bench's, run at each level's caps (`--cars 30,100,200 --walkers 250,500,800`); High's is
   11 % of a step. What the levels cost to draw is not measured here: it is why there is a setting (#705; far figures
   instanced, #251), and the frame-time run of §8's step 7 sets the default.
-- The setting changes how many are put in, never a rule. The seeded checks run at High.
+- The setting changes how many are put in, never a rule. The seeded checks run at Low, comparable to the line game
+  (maintainer, 2026-12-15, #1304); High was their level until then, and its jams stay on #733 until #1338's tools show
+  their rules. Low's walkers were 10 a km up to 250 until then: on line 9 (seeds 1-5, the second pack's data) 216 stood
+  round the tram against the line game's 90, walkerHit 90 a run against main's 43, and seed 2 stuck behind walkers
+  crossing at Mezi Hřbitovy. At 4 a km up to 90: 81 round the tram, walkerHit 32, chains headed by a walker 3 against
+  main's 9, none stuck.
 - A stop's crowd does not follow it: passengers come from the timetable and the run (§6).
 - Later the densities may follow the place and the hour, with the setting a factor over them; not in alpha-7.
 
@@ -152,8 +157,10 @@ Counted on the city (lanes from OSM's count; the division changes the lanes' num
 **A movement** is a path from its approach's stop line through the junction's own edges to an exit, as
 `tools/junctions.py` already takes it for the conflicts. The lane file writes each as connectors, lane to lane:
 straight on lane to lane, a turn from the lane on its side, OSM's `turn:lanes` where it is tagged (`street_graph.py`
-does not read it yet: the lane build's step counts them). A connector's curve is made by the page from the two
-lanes' ends, as today.
+does not read it yet: the lane build's step counts them). A connector's curve is the build's (changed 2026-12-11,
+#1188, on the maintainer's word: smooth curves from the entry lane to the exit lane over the whole junction): the lanes
+end at their junction's mouth, an edge inside a junction holds none, and the file gives each path's two handles
+(`tools/city_lanes.py`).
 
 **A lane's light is its approach's car head's group**, written in the lane file as the group's id:
 
@@ -262,7 +269,13 @@ need, from the tile's `network` layer and the placement record:
 3. **The crowd's place:** the platform's outline, walked freely (§3).
 4. **Where a stop has no platform** (the Vienna type, a stop in the street): the lanes between the track and the
    sidewalk at the stop (lane, m from, m to), so that cars wait while the doors are open, and the crossing a boarder
-   walks. Today the line's network holds this by the line's `s`.
+   walks. Today the line's network holds this by the line's `s`. Decided by the maintainer (PR #1260, 2026-12-13):
+   only the lanes going the tram's way wait, a lane against it does not ("keep waiting only the cars behind tram
+   where passengers get off at road level"). Where such a lane runs through the stop beside the tram ("Újezd,
+   Dělnická or Vysočanská from center have lane through the stop where cars could pass next to the tram"), its cars
+   "must stop behind tram entering the stop" and enter the stop's area "only once tram get moving again", or at the
+   earliest after its doors close. The tiles' layer gives each such lane its span and its place right of the track
+   (`stopLanes`, `tools/tile_network.py`); the rule is the traffic's (#1190).
 5. **The doors' places** come from the tram's (edge, offset) and its model, as now.
 
 The passenger piece starts once the walkers read the tiles (§8 step 6); its rules (who boards, the saloon) do not

@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zipfile
 
 from playwright.sync_api import sync_playwright
 
@@ -107,6 +108,8 @@ class Page(unittest.TestCase):
         # its own; the Saturday comes back as one run without a stitch)
         sat = [{"name": "sat.order.json", "pieces": [["t1", "t7", "t8", "t4"]]}]
         cases += [("base", T.TRIPS, T.SATURDAY, T.FACTS, sat), ("base", T.TRIPS, T.MONDAY, T.FACTS, sat)]
+        # (#1299: holes filled, nested pieces and near misses; an order holding 3 of Saturday's 4 trips not borrowed)
+        cases += [("holes", T.HOLES, T.MONDAY), ("holes", T.HOLES, T.SATURDAY), ("waits", T.WAITS, T.SATURDAY)]
         for name, trips, date, *more in cases:
             facts = more[0] if more else T.FACTS
             layouts = more[1] if len(more) > 1 else ()
@@ -129,6 +132,11 @@ class Page(unittest.TestCase):
             _, py = python_runs(PINNED, date)
             _, js, ms = self.page_runs("/raw/PID_GTFS.zip", date, facts)
             print(f"  {date}: {len(js)} runs, {sum(len(r['stitched']) for r in js)} stitches, in the worker {ms} ms")
+            # (#1299: the weekday is its feed's own, the Saturday stitched in pieces: provisional)
+            trips, *_ = V.load(PINNED, date)
+            guess = self.page.evaluate("""async ([runs, n]) => (await import('/src/runCards.js')).provisional({ runs, trips: { length: n } })""",
+                                       [js, sum(t.active for t in trips)])
+            self.assertEqual(guess["provisional"], date.weekday() == 5, guess)
             self.compare(str(date), py, js)
             self.assertLess(ms, LIMIT_MS)
 
@@ -296,6 +304,155 @@ class Page(unittest.TestCase):
         # (Monday: A's order has the day's own timetable, and A's own release day holds it all: A's file order)
         self.assertEqual((mon["pick"], mon["archived"], mon["layouts"], mon["layout"]), (a, True, [a], None))
         self.assertEqual(mon["runs"], [[["t1", "t2", "t3", "t4"], 0], [["t5", "t6"], 0]])
+
+    PACK_DAY = """async ([net, tt, date]) => {
+      const { readRuns } = await import('/src/runCards.js');
+      const get = async (u) => (await fetch(u)).arrayBuffer();
+      const out = await readRuns({ network: await get(net), timetable: await get(tt) }, null, date, { calls: true, ids: true });
+      return { ...out, calls: out.calls.map((c) => [...c]), callStops: out.callStops.map((c) => [...c]) };
+    }"""
+
+    def pack_case(self, src, dates, facts=None, xy=None):
+        """the feed packed by tools/timetable_pack.py (with the trams' runs), each date read by the page's worker from
+        the pack and from the GTFS zip: (the pack's day, the GTFS day, the reference's decoded runs of the day)"""
+        import timetable_pack as P
+        keep = V.read_facts, V.places
+        if facts is not None:
+            V.read_facts, V.places = (lambda *a: facts), (lambda stops: {k: xy[k] for k in stops})
+        try:
+            net, tm = P.read_feed(src, dates[0], (dates[-1] - dates[0]).days + 1)
+            P.tram_runs(src, tm)
+        finally:
+            V.read_facts, V.places = keep
+        out = os.path.join(self.tmp.name, "pack")
+        names = P.pack(net, tm, out, "x")
+        for n in names:
+            os.replace(os.path.join(out, n), os.path.join(self.tmp.name, n))
+        with open(os.path.join(self.tmp.name, names[0]), "rb") as f:
+            net2 = P.decode_network(f.read())
+        with open(os.path.join(self.tmp.name, names[1]), "rb") as f:
+            tm2 = P.decode_timetable(f.read(), net2)
+        got = []
+        for d in dates:
+            i = (d - dates[0]).days
+            ref = [r for c in tm2["runs"] if c["days"] >> i & 1 for r in c["runs"]]
+            pk = self.page.evaluate(self.PACK_DAY, [f"/_feed/{names[0]}", f"/_feed/{names[1]}", d.isoformat()])
+            self.assertNotIn("error", pk, pk.get("error"))
+            gt = self.page.evaluate(RUN_IN_WORKER.replace("facts, layouts }", "facts, layouts, calls: true, ids: true }"),
+                                    [f"/_feed/{os.path.basename(src)}" if not src.startswith(ROOT) else "/" + os.path.relpath(src, ROOT),
+                                     d.isoformat(), facts or V.read_facts(), []])
+            got.append((pk, gt, ref))
+        return got
+
+    def same_day(self, pk, gt, ref):
+        # the day's trips: the same rows, and the same stops and departures, as the GTFS reading gives
+        self.assertEqual(pk["date"], gt["date"])
+        self.assertEqual(sorted(map(tuple, pk["trips"])), sorted(map(tuple, gt["trips"])))
+        stops = lambda d: {t[0]: [(d["names"][c[k]], c[k + 1], d["stopIds"][s]) for k, s in zip(range(0, len(c), 2), d["callStops"][i])]  # noqa: E731
+                           for i, (t, c) in enumerate(zip(d["trips"], d["calls"]))}
+        self.assertEqual(stops(pk), stops(gt))
+        # the day's runs: as the reference packed them, and as the GTFS reading chains them
+        self.assertEqual([(r["group"], r["number"], r["trips"], [(v["trips"], v["depot"], v["depotIn"], v["digit"]) for v in r["vehicles"]])
+                          for r in pk["runs"]],
+                         [(r["group"], r["number"], list(r["trips"]), [(list(r["trips"][sum(x[0] for x in r["stretches"][:j]):][:st[0]]),
+                           st[1] or None, st[2] or None, st[3] or None) for j, st in enumerate(r["stretches"])]) for r in ref])
+        self.assertEqual([(r["group"], r["number"], r["trips"]) for r in pk["runs"]],
+                         [(r["group"], r["number"], r["trips"]) for r in gt["runs"]])
+
+    def test_the_pack_gives_the_days_trips_and_runs(self):
+        # (#1210: the synthetic feed packed with its runs: Monday and Saturday read from the pack = read from the zip)
+        src = os.path.join(self.tmp.name, "packsrc.zip")
+        T.make_feed(src)
+        for pk, gt, ref in self.pack_case(src, [T.MONDAY, T.SATURDAY], T.FACTS, T.XY):
+            self.same_day(pk, gt, ref)
+            self.assertTrue(pk["pack"])
+        self.assertEqual(len(pk["runs"]), 1)
+
+    def test_both_readings_give_the_same_low_floor_flags(self):
+        # (#1520: 1 named low-floor, 0 named not, None where the feed does not say: a 0, a blank or no column at all)
+        plain, src = (os.path.join(self.tmp.name, n) for n in ("low0.zip", "low1.zip"))
+        T.make_feed(plain)
+        flag = {"t1": "1", "t2": "2", "t3": "0", "t4": "", "t5": "1", "t6": "2"}
+        with zipfile.ZipFile(plain) as z, zipfile.ZipFile(src, "w") as out:
+            for n in z.namelist():
+                text = z.read(n).decode("utf-8")
+                if n == "trips.txt":
+                    head, *rows = text.splitlines()
+                    text = "\n".join([head + ",wheelchair_accessible"] + [f"{r},{flag.get(r.split(',')[2], '')}" for r in rows]) + "\n"
+                out.writestr(n, text)
+        for feed, want in ((plain, dict.fromkeys(flag)),
+                           (src, {"t1": 1, "t2": 0, "t3": None, "t4": None, "t5": 1, "t6": 0})):
+            for pk, gt, ref in self.pack_case(feed, [T.MONDAY], T.FACTS, T.XY):
+                self.same_day(pk, gt, ref)
+                self.assertEqual({t[0]: t[8] for t in pk["trips"]}, want)
+
+    def test_the_hosts_pack_comes_first_for_its_days(self):
+        # (#1210: index.json names the pack; a day it covers is read from it, marked as the archive's before the newest
+        # feed's first day; a day it does not cover falls back to the timetables as before)
+        import timetable_pack as P
+        src = os.path.join(self.tmp.name, "packidx.zip")
+        T.make_feed(src)
+        arch = os.path.join(self.tmp.name, "packarch")
+        net, tm = P.read_feed(src, T.MONDAY, 7)
+        keep = V.read_facts, V.places
+        V.read_facts, V.places = (lambda *a: T.FACTS), (lambda stops: {k: T.XY[k] for k in stops})
+        try:
+            P.tram_runs(src, tm)
+        finally:
+            V.read_facts, V.places = keep
+        names = P.pack(net, tm, arch, "x")
+        with open(os.path.join(arch, "index.json"), "w", encoding="utf-8") as f:
+            json.dump({"versions": [{"name": "20260108-20260114-0000000a.zip", "start": "20260108", "end": "20260114",
+                                     "zip": False, "order": None, "days": {}}],
+                       "pack": {"network": names[0], "timetable": names[1], "first": "20260105", "days": 7}}, f)
+        self.page.route("**/timetables/*", lambda route: route.fulfill(
+            path=os.path.join(arch, route.request.url.rsplit("/", 1)[1].split("?")[0])))
+        try:
+            got = self.page.evaluate("""async (facts) => {
+              const T = await import('/src/timetables.js');
+              const { readRuns } = await import('/src/runCards.js');
+              const { versions, pack } = await T.archiveIndex();
+              const out = { pack: pack && [pack.start, pack.end, pack.name] };
+              for (const date of ['2026-01-05', '2026-01-10', '2026-02-01']) {
+                const { pick, archived } = T.dayTimetable([], null, date, versions, pack);
+                if (!pick) { out[date] = null; continue; }
+                const day = await readRuns(await T.timetableBuffer(pick), facts, date, {});
+                out[date] = { pack: !!pick.pack, archived, runs: day.runs.length, trips: day.trips.length, date: day.date };
+              }
+              return out;
+            }""", T.FACTS)
+        finally:
+            self.page.unroute("**/timetables/*")
+        self.assertEqual(got["pack"], ["20260105", "20260111", names[1]])
+        self.assertEqual(got["2026-01-05"], {"pack": True, "archived": True, "runs": 2, "trips": 6, "date": "2026-01-05"})
+        self.assertEqual(got["2026-01-10"]["trips"], 4)
+        self.assertIsNone(got["2026-02-01"])   # (no timetable here covers it: no game's, no player's)
+
+    @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
+    def test_the_pinned_feeds_pack_gives_its_days(self):
+        for pk, gt, ref in self.pack_case(PINNED, [dt.date(2026, 10, 21), dt.date(2026, 10, 22)]):
+            self.same_day(pk, gt, ref)
+            print(f"  {pk['date']} from the pack: {len(pk['trips'])} tram trips, {len(pk['runs'])} runs, in the worker {pk['ms']} ms "
+                  f"(from the zip: {gt['ms']} ms)")
+
+    def test_the_run_picker_marks_a_provisional_days_guessed_runs(self):
+        # (#1299: on Saturday the weekday-released feed leaves t1, t7, t8, t4 in pieces that rule 2 joins; on a day
+        # marked provisional their rows say so, on Monday (the file's own runs) and on a day not marked none do)
+        path = os.path.join(self.tmp.name, "guess.zip")
+        T.make_feed(path)
+        got = self.page.evaluate("""async (facts) => {
+          const { readRuns } = await import('/src/runCards.js');
+          const P = await import('/src/runPicker.js');
+          const out = {};
+          for (const date of ['2026-01-05', '2026-01-10']) {
+            const day = await readRuns(await (await fetch('/_feed/guess.zip')).arrayBuffer(), facts, date, { calls: true });
+            const marked = (o) => P.tripRows(day, o).filter((r) => r.guessed).map((r) => r.id).sort();
+            out[date] = { yes: marked({ provisional: true }), no: marked({ provisional: false }), plain: marked() };
+          }
+          return out;
+        }""", T.FACTS)
+        self.assertEqual(got["2026-01-05"], {"yes": [], "no": [], "plain": []})
+        self.assertEqual(got["2026-01-10"], {"yes": ["t1", "t4", "t7", "t8"], "no": [], "plain": []})
 
     def test_the_run_picker_orders_and_places_the_days_trips(self):
         path = os.path.join(self.tmp.name, "pick.zip")

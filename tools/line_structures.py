@@ -130,16 +130,23 @@ class Surface:
         return None
 
 
+BRIDGE_REACH = 100.0  # m round the line's track: the city's bridge models read (a span's deck share, DECK_SHARE)
+
+
 def bridge_triangles(data, root=ROOT):
-    """The bridge models' triangles (kind 1) from the line's quantised buildings (tools/geoportal.py
-    write_buildings): [(x, y) * 3]."""
+    """The bridge models' triangles (kind 1) within BRIDGE_REACH of the line's track, from the city's quantised buildings
+    (data/city.geo.json, .bld.bin, tools/geoportal.py --city write_buildings; the line's own file went, #1145):
+    [(x, y) * 3]."""
     b = (data.get("geo") or {}).get("buildings") if "geo" in data else None
-    gp = root / "data" / f"line{data['line']}.geo.json"
+    gp = root / "data" / "city.geo.json"
     if b is None and gp.exists():
         b = json.loads(gp.read_text(encoding="utf-8")).get("buildings")
     if not b:
         return []
     raw = (root / "data" / b["file"]).read_bytes()
+    pts = [p[:2] for k in ("path", "pathBack") for p in (data.get(k) or [])]
+    x0, x1 = min(p[0] for p in pts) - BRIDGE_REACH, max(p[0] for p in pts) + BRIDGE_REACH
+    y0, y1 = min(p[1] for p in pts) - BRIDGE_REACH, max(p[1] for p in pts) + BRIDGE_REACH
     q, out = b["q"], []
     for ch in b["chunks"]:
         if not ch.get("k"):
@@ -155,7 +162,8 @@ def bridge_triangles(data, root=ROOT):
                 for k in range(3):
                     x, y, _ = struct.unpack_from("<hhh", raw, (v + t + k) * 6)
                     tri.append((ox + x * q, oy + y * q))
-                out.append(tri)
+                if any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in tri):
+                    out.append(tri)
             v += count
     return out
 

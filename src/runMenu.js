@@ -6,10 +6,11 @@
 // its own timetable's trips (`here`); the city's page none (src/cityMenu.js). The status line and the lists are set as
 // text (a file's own words).
 import { t, onLangChange } from './i18n.js';
-import { readRuns, pragueToday } from './runCards.js';
-import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveVersions, timetableBuffer,
-  timetablePool, layoutsFor, newestFirst } from './timetables.js';
+import { readRuns, pragueToday, provisional } from './runCards.js';
+import { canKeep, keepTimetable, listTimetables, removeTimetable, dayTimetable, daysOf, archiveIndex, timetableBuffer,
+  timetablePool, layoutsFor, newestFirst, newestStart } from './timetables.js';
 import { runEnds, forward } from './cityRun.js';
+import { dayRoutes, matchDay } from './dayRoutes.js';
 import { Ways } from './cityRuns.js';
 import { tripRows, pickRows, whereDriven, stopNames, hm } from './runPicker.js';
 import { feedDays } from './gtfsRuns.js';
@@ -56,31 +57,34 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     }
   }
   // (the day the cards and the run picker show: today, or the one picked in the picker; `day`: its read)
-  let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [], archive = null, dayMarks = '', depotTrack = null;
+  let wantDay = null, day = null, dayRows = [], pickShown = [], keptNow = [], archive = null, pack = null, dayMarks = '', depotTrack = null;
   async function applyCards() {
     const kept = keptNow = [...await listTimetables().catch(() => []), ...session];
-    archive ??= await archiveVersions(); // (the host's timetable archive, #1201: [] offline or without one)
+    if (!archive) ({ versions: archive, pack } = await archiveIndex()); // (the host's archive and pack, #1201, #1210)
     listGtfs(kept);
-    const { pick, date, archived } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday(), archive);
+    const { pick, date, archived } = dayTimetable(kept, gameTimetable, wantDay ?? pragueToday(), archive, pack);
     fillDays(timetablePool(kept, gameTimetable, archive), date);
     if (!pick) { day = null; onNone(); renderPick(); gtfsMsg = ['data.gtfsAbout', {}]; showGtfs(); return; }
     gtfsMsg = ['data.gtfsBusy', {}];
     showGtfs();
     try {
       const buffer = await timetableBuffer(pick, gameTimetable);
-      const layouts = date ? await layoutsFor(date, archive, kept) : [];
-      const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, layouts });
-      // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order)
-      const lay = got.layout && layouts.find((l) => l.name === got.layout);
-      dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(pick.start) }) : '') +
-        (lay ? t('data.gtfsOrder', { date: isoDay(lay.start) }) : '');
+      const layouts = date && !pick.pack ? await layoutsFor(date, archive, kept) : []; // (a pack's runs come chained)
+      const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, ids: true, shapes: !!routeFile, layouts });
+      // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order; a pack's
+      // day names the feed it came from and the order file it borrowed, both named by their first day)
+      const lay = got.layout && (layouts.find((l) => l.name === got.layout)?.start ?? got.layout.slice(0, 8));
+      const guess = provisional(got); // (#1299: a day the feed files in pieces: its runs' joins mostly guessed)
+      dayMarks = (archived ? t('data.gtfsArchived', { date: isoDay(got.source ?? pick.start) }) : '') +
+        (lay ? t('data.gtfsOrder', { date: isoDay(lay) }) : '') + (guess.provisional ? t('data.gtfsProvisional', { n: guess.guessed }) : '');
       day = got;
-      dayRows = tripRows(got);
+      dayShapes = await shapesOf(got); // (the day's routes by shape, matched where the file has none of theirs, #1017)
+      dayRows = tripRows(got, guess);
       endsOf = await cityEnds(got);
       fillPickLists();
       renderPick();
       const mine = onDay(got);
-      window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards: mine?.cards ?? [], archived, layout: got.layout }; // (the console and tests)
+      window.runCards = { date: got.date, from: pick.name ?? 'game', runs: got.runs, cards: mine?.cards ?? [], archived, layout: got.layout, provisional: guess.provisional, guessed: guess.guessed }; // (the console and tests)
       const from = pick === gameTimetable ? t('data.gtfsGame') : span(pick), s = (got.ms / 1000).toFixed(1);
       gtfsMsg = mine ? ['data.gtfsDone', { date: got.date, from, runs: got.runs.length, found: mine.found, trips: mine.trips, s, marks: dayMarks }]
         : ['data.gtfsDay', { date: got.date, from, runs: got.runs.length, s, marks: dayMarks }];
@@ -93,9 +97,13 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
   function fillDays(all, date) {
     const sel = $('pickDay');
     sel.replaceChildren();
-    // (a day read from an older timetable than the newest known is marked as the archive's, #1201)
-    const newest = [...all].sort(newestFirst)[0];
-    for (const [d, tt] of daysOf(all)) sel.add(new Option(tt !== newest ? `${d} ${t('pick.archive')}` : d, d));
+    // (a day read from an older timetable than the newest known is marked as the archive's, #1201; a day of the host's
+    // pack, one before the newest feed's first, #1210)
+    const newest = [...all].sort(newestFirst)[0], first = newestStart([...all, ...(archive || [])]);
+    for (const [d, tt] of daysOf(pack ? [...all, pack] : all)) {
+      const ymd = d.replaceAll('-', ''), old = pack && pack.start <= ymd && ymd <= pack.end ? ymd < first : tt !== newest;
+      sel.add(new Option(old ? `${d} ${t('pick.archive')}` : d, d));
+    }
     sel.value = date ?? '';
   }
   function fillPickLists() {
@@ -110,22 +118,38 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
   }
   // Where each trip's run ends for the player on the city's page (src/cityRun.js runEnds: a turn with no way forward for a
   // one-ended car, a track's end for two-way trams): Map(trip id -> the stop), empty without the city's files
-  let endsOf = new Map(), speedsDir = null;
+  let endsOf = new Map(), speedsDir = null, dayShapes = null;
+  const speeds = async () => {
+    if (!speedsDir) {
+      const sp = await (await fetch('data/city.speeds.json')).json();
+      if (sp.graph !== graph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}`);
+      speedsDir = sp.dir;
+    }
+    return speedsDir;
+  };
   async function cityEnds(got) {
     if (!graph || !routeFile) return new Map();
     try {
-      if (!speedsDir) {
-        const sp = await (await fetch('data/city.speeds.json')).json();
-        if (sp.graph !== graph.build) throw new Error(`data/city.speeds.json is of graph build ${sp.graph}`);
-        speedsDir = sp.dir;
-      }
-      return runEnds(got, routeFile.byShape, forward(Ways, graph, speedsDir));
+      return runEnds(got, dayShapes ?? routeFile.byShape, forward(Ways, graph, await speeds()));
     } catch (e) { console.warn('the runs\' ends not found: the picker warns of none', e); return new Map(); }
   }
-  // null where the city's graph covers a shape's route (data/city.routes.json), else why not
+  // the day's routes by shape (src/dayRoutes.js, #1017): the file's that calls at a shape's trips' stops and runs its way,
+  // the others matched over the graph in the page; where that cannot be, the file's by the stops alone
+  async function shapesOf(got) {
+    if (!routeFile) return null;
+    try {
+      if (!graph) throw new Error('no track graph');
+      return (await matchDay(got, routeFile.file, graph, await speeds())).byShape;
+    } catch (e) {
+      console.warn('the run picker: the day\'s shapes not matched', e);
+      return dayRoutes(got, routeFile.routes).byShape;
+    }
+  }
+  // null where the city's graph covers a shape's route in the day's timetable (data/city.routes.json, src/dayRoutes.js),
+  // else why not
   function onGraph(shape) {
     if (!routeFile) return 'no data/city.routes.json';
-    const r = routeFile.route(shape);
+    const r = dayShapes ? dayShapes.get(shape) : routeFile.route(shape);
     return !r ? `no route of shape ${shape} in data/city.routes.json` : r.status === 'covered' ? null : `the route of shape ${shape}: ${r.status}`;
   }
   function renderPick() {
@@ -144,24 +168,26 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     const k = next?.() ? pickIndex(rows, where, mode) : -1, from = k >= MAX ? Math.max(0, Math.min(k - 10, rows.length - MAX)) : 0;
     pickShown = rows.slice(from, from + MAX).map((r, n) => ({ r, w: where[from + n] }));
     for (const [n, { r, w }] of pickShown.entries()) {
-      const run = r.run != null ? `${r.group}/${r.run}` : '–';
+      const run = r.run != null ? `${r.guessed ? '≈' : ''}${r.group}/${r.run}` : '–'; // (≈: its joins guessed, #1299)
       const time = hm(mode === 'stop' ? r.at : r.dep);
       const text = mode === 'line'
         ? `${run.padEnd(6)} ${time} ${r.line.padStart(3)} ${r.from} → ${r.to}`
         : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
       const end = w.city ? endsOf.get(r.id) : null;
       const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}`
-        : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(w.why ? 'pick.offTrack' : 'pick.notBuilt')}`;
+        : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(line ? 'pick.offTrack' : 'pick.offGraph')}`;
       const o = new Option(text + why, n);
       if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
       if (end) o.title = t('run.stubEnd', { at: end }); // (a track's end the one-ended car cannot turn at)
+      else if (r.guessed) o.title = t('pick.guessed');
       o.disabled = !!w.not;
       box.add(o);
     }
     // (the city's page has no line's own trips: its note counts the others)
     const more = rows.length <= pickShown.length ? '' : from ? t('pick.moreFrom', { shown: pickShown.length, at: hm(mode === 'stop' ? rows[from].at : rows[from].dep) })
       : t('pick.more', { shown: pickShown.length });
-    $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count, more }) + dayMarks;
+    const guessed = pickShown.some(({ r }) => r.guessed) ? ` ${t('pick.guessed')}` : '';
+    $('pickNote').textContent = t(line ? 'pick.note' : 'pick.noteCity', { n: rows.length, ...count, more }) + dayMarks + guessed;
     if (k >= 0) pickAt(k - from);
   }
   // The run picked before where the list still has it, else the one leaving next by the device's clock (the earliest

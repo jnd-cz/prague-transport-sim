@@ -80,11 +80,13 @@ class Picker(unittest.TestCase):
             # (line 37's trips, its timetable's and the pull-outs: on the city's page wherever the graph covers them)
             self.assertGreaterEqual(len(city), 110, note)
             self.assertTrue(all(o in city or o[2] for o in options), [o for o in options if o not in city][:3])
-            # line 17's runs that end at Libuš for a one-ended car say so, the warning in their title
+            # Only the trip into Libuš carries the warning, even when the same tram leaves Libuš and returns (#1382).
             page.select_option("#pickLine", "17")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
             ends = [o for o in options if "⚠" in o[1]]
-            self.assertTrue(ends and all("Libuš" in o[1] and "two-way" in o[3] for o in ends), ends[:3])
+            departures = [o for o in options if "Libuš →" in o[1]]
+            self.assertTrue(departures and not any("⚠" in o[1] or "two-way" in o[3] for o in departures), departures[:3])
+            self.assertTrue(ends and all("→ Libuš" in o[1] and "two-way" in o[3] for o in ends), ends[:3])
             # a trip of line 37 opens the city's page on its run, at its first stop and time
             page.select_option("#pickLine", "37")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text])")

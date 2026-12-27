@@ -93,6 +93,22 @@ class GraphCurvature(unittest.TestCase):
         self.assertGreater(r, 200.0)
         self.assertLess(r, 2000.0)
 
+    def test_the_heading_reads_on_through_a_short_edge_and_past_a_dead_end(self):
+        # (#1268: the reading stopped with the first edge, and a chord past its last point read 90 degrees: R 10.2 m on
+        # the straight past Okrouhlická's fork, where 0.6 m edge 1658 lies between two straights) edges 0, 1, 2 one
+        # straight along x: 0 to 100, a 0.6 m edge, then 100.6 to 200.6, its far end a dead end
+        flat = lambda pts: [round(pts[0][0] * 1000), round(pts[0][1] * 1000)] + [v for a, b in zip(pts, pts[1:]) for v in (  # noqa: E731
+            round(b[0] * 1000) - round(a[0] * 1000), round(b[1] * 1000) - round(a[1] * 1000))]
+        g = {"edges": {"a": [0, 1, 2], "b": [1, 2, 3],
+                       "xy": [flat([(float(x), 0.0) for x in range(0, 101, 10)]), flat([(100.0, 0.0), (100.6, 0.0)]),
+                              flat([(100.6 + x, 0.0) for x in range(0, 101, 10)])]},
+             "passes": [0, 1, 1, 0, 1, 1, 2, 0]}
+        c = C.graph_curvature(g)
+        self.assertEqual(c[0][-3:], [0, 0, 0])   # (it read 10.2 m)
+        self.assertEqual(c[2][:3], [0, 0, 0])
+        self.assertEqual(c[2][-3:], [0, 0, 0])   # (the dead end)
+        self.assertEqual(c[0][:3], [0, 0, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,7 @@
 // the lints read (#509); where no tile is held it answers null, and the 10 m grid answers (src/terrain.js useGroundLookup).
 import { farTile } from './farGround.js';
 import { FAR_MARGIN } from './weather.js';
+import { failed } from './deployState.js';
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
@@ -27,17 +28,8 @@ export const WINDOW_EVERY = 250; // ms: the window looked at this often
 export const RETRY_FIRST = 1000; // ms: a tile that failed is asked for again after this, doubling up to RETRY_MAX (#711)
 export const RETRY_MAX = 60000;
 
-// The file: every line has it, the page builds no ground of its own (#510). Missing, the line does not load.
-export async function fetchGround(load, lineId) {
-  const [jr, br] = await Promise.all([load.get(`data/line${lineId}.ground.json`), load.get(`data/line${lineId}.ground.bin`)]);
-  if (!jr.ok || !br.ok) throw new Error(`line ${lineId}: no ground file (data/line${lineId}.ground.*, tools/ground_mesh.py): ${jr.status} / ${br.status}`);
-  const layout = await jr.json();
-  if (!layout.tiles) throw new Error(`line ${lineId}: the ground file has no tiles (built before #30): python -P -E tools/ground_mesh.py --line ${lineId}`);
-  return { layout, buffer: await br.arrayBuffer() };
-}
-
-// The same ground from the city's tile files (data/tiles/NAME.ground.bin, tools/tile_file.py, #715 stage D step 2;
-// `?ground=tiles`): no file is fetched whole, each tile's when it is asked for. The tiles are the line's own
+// The ground from the city's tile files (data/tiles/NAME.ground.bin, tools/tile_file.py, #715 stage D step 2; the
+// line's own ground file went, #1145): no file is fetched whole, each tile's when it is asked for. The tiles are the line's own
 // (data/lineN.ground.json lists them: the world is still placed on every one at load, until its layers carry their
 // heights from the build), their files the city's: a city tile holds every line's tracks and the survey whole. The
 // classes' draw and area names are the index's (data/tiles.json), over every tile.
@@ -136,6 +128,13 @@ export class GroundTiles {
     this.busy = new Map(); // key -> the job's promise
     this.failed = new Map(); // key -> { n, next, error }: a tile whose job failed, not asked for again before `next` (#711)
     this.onFail = null; // (key, failed): told of each failure (src/main.js: the performance log)
+    this.onMade = null; // (kind 'tile' or 'far', key, ms): told of each tile's meshes made here (the frame log's events, #1225)
+    // (#1225 step 4) each tile's way, timed as it is made: { key, fetch (ms from asked to its files in hand: its own and its
+    // neighbours', fetched or kept), worker (the worker's own decoding), queue (back from the worker less that: the wait for
+    // a free worker and the message), wait (in `ready` for its frame), make, total (asked to made) }; `way` holds the times of
+    // the tiles on their way (asked, files, back, the worker's ms)
+    this.onWay = null;
+    this.way = new Map();
     this.pool = new Pool(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
       { styles, names: drawNames(L), cell: LOOKUP_CELL, unit: L.unit, tile: L.tile });
     this.lookup = new TiledLookup(this);
@@ -172,7 +171,7 @@ export class GroundTiles {
   // a tile's lookup (the first time with its far ground) and (`meshes`) its meshes, with its neighbours' blobs for the
   // normals on its border
   async _job(key, meshes) {
-    const t = this.tiles.get(key), lookup = !this.lookups.has(key), around = [];
+    const t = this.tiles.get(key), lookup = !this.lookups.has(key), around = [], w = meshes && this.onWay ? { ask: performance.now() } : null;
     if (meshes) {
       for (let de = -1; de <= 1; de++) for (let dn = -1; dn <= 1; dn++) {
         const r = (de || dn) && this.tiles.get(`${t.e + de},${t.n + dn}`);
@@ -180,6 +179,7 @@ export class GroundTiles {
       }
     }
     const [own, ...ring] = await Promise.all([t, ...around].map((r) => this.blob(r)));
+    if (w) w.files = performance.now();
     const coarse = lookup && !this.keep && !this.far && !this.coarse.has(key) ? COARSE_STEP : 0;
     return this.pool.run({ bytes: own.bytes, layout: own.layout, box: this.box(t), ring, lookup, meshes, coarse },
       [own.bytes, ...ring.map((r) => r.bytes)]).then((r) => {
@@ -190,17 +190,21 @@ export class GroundTiles {
         this.lookups.set(key, lk);
         const w = this.waiting.get(key);
         this.waiting.delete(key);
-        for (const fn of w || []) fn();
+        for (const { fn } of w || []) fn();
       }
       if (r.coarse) this._coarse(key, r.coarse);
-      if (r.meshes) this.ready.push([key, r.meshes]);
+      if (r.meshes) {
+        if (w) { w.back = performance.now(); w.work = r.times.decode + r.times.lookup + r.times.meshes; this.way.set(key, w); }
+        this.ready.push([key, r.meshes]);
+      }
     });
   }
   _coarse(key, c) {
     if (!this.makeCoarse || !c.idx.length) { this.coarse.set(key, c); return; }
-    const m = this.makeCoarse(c, this.boxOf(key));
+    const t0 = performance.now(), m = this.makeCoarse(c, this.boxOf(key));
     m.visible = !this.drawn.has(key);
     this.coarse.set(key, m);
+    this.onMade?.('far', key, performance.now() - t0);
   }
   // The far ground from the city's far file: each of its tiles within `r` of `at` (the camera; r the fog's end, taken
   // to the far plane past it: src/weather.js FAR_MARGIN) a far mesh, made here from the file's grid (src/farGround.js
@@ -234,6 +238,12 @@ export class GroundTiles {
     const dt = performance.now() - t0;
     this.times.make += dt;
     this.times.makeMax = Math.max(this.times.makeMax, dt);
+    this.onMade?.('tile', key, dt);
+    const w = this.way.get(key);
+    if (w) {
+      this.way.delete(key);
+      this.onWay?.({ key, fetch: w.files - w.ask, worker: w.work, queue: Math.max(0, w.back - w.files - w.work), wait: t0 - w.back, make: dt, total: t0 + dt - w.ask });
+    }
   }
   // one tile's meshes into the scene (each frame); drain(): all that are ready (the load, the benches)
   flush() { if (this.ready.length) this._make(...this.ready.shift()); }
@@ -255,6 +265,7 @@ export class GroundTiles {
     this.failed.set(key, f);
     console.warn(`ground tile ${key} failed (${f.n}×), asked again in ${Math.round(f.next - performance.now())} ms:`, f.error);
     if (this.onFail) this.onFail(key, f);
+    failed('tile'); // (the host read again, #1459: at the next pause when a ride is driven)
   }
   // every tile's lookup (the world is placed on it) and its far ground; a tile that fails stops the load (the world
   // would stand on the 10 m grid there)
@@ -265,14 +276,38 @@ export class GroundTiles {
       throw new Error(`ground tile ${k} (${this.failed.size} failed): ${f.error}`);
     }
   }
+  // The simulation's tiles (src/networkFeed.js sync, #1193): their lookups decoded and kept whatever the window drops, the
+  // set taken once all are in. heldHeight reads only those: what the city's cars and walkers stand on at a step then depends
+  // on where the feed was synced, not on what the camera had loaded (a drawn page's run and a check's of one seed parted,
+  // city17 by 7 km, #1308's check)
+  async hold(keys) {
+    const want = new Set(keys.filter((k) => this.tiles.has(k)));
+    await Promise.all([...want].map((k) => (this.lookups.has(k) ? null : this._want(k, false))));
+    this.pinned = want;
+  }
+  heldHeight(x, y) {
+    const k = this.keyAt(x, y);
+    if (!this.pinned?.has(k)) return null;
+    const lk = this.lookups.get(k);
+    return lk ? lk.height(x, y, true) : null;
+  }
   // fn() now where (x, y)'s tile holds its lookup, else once it comes (the window reaches it); where the file has no tile
   // there, now (the 10 m grid answers). What Start places off the track settles on the drawn ground this way, without
   // reading a lookup past the window (#658)
-  later(x, y, fn) {
+  later(x, y, fn, owner = null) {
     const k = this.keyAt(x, y);
     if (this.lookups.has(k) || !this.tiles.has(k)) { fn(); return; }
     if (!this.waiting.has(k)) this.waiting.set(k, []);
-    this.waiting.get(k).push(fn);
+    this.waiting.get(k).push({ fn, owner });
+  }
+  // Off-route tiles may never load. Their signal placements would keep an entire ride alive.
+  cancelLater(owner) {
+    for (const [k, list] of this.waiting) {
+      let n = 0;
+      for (const entry of list) if (entry.owner !== owner) list[n++] = entry;
+      if (n) list.length = n;
+      else this.waiting.delete(k);
+    }
   }
   // the tiles whose square comes within `r` of a point, nearest the first point first; `has`: which tiles there are (the
   // ground file's, or the far file's)
@@ -305,7 +340,7 @@ export class GroundTiles {
     }
     if (this.trim && !this.keep) {
       const hold = this.near(points, r + WINDOW_KEEP);
-      this.ready = this.ready.filter((e) => hold.has(e[0]));
+      this.ready = this.ready.filter((e) => hold.has(e[0]) || (this.way.delete(e[0]), false));
       for (const [k, ms] of this.drawn) {
         if (hold.has(k) || this.busy.has(k)) continue;
         this.drop(ms);
@@ -313,7 +348,7 @@ export class GroundTiles {
         const c = this.coarse.get(k);
         if (c && c.isObject3D) c.visible = true;
       }
-      for (const k of this.lookups.keys()) if (!hold.has(k) && !this.busy.has(k)) this.lookups.delete(k);
+      for (const k of this.lookups.keys()) if (!hold.has(k) && !this.busy.has(k) && !this.pinned?.has(k)) this.lookups.delete(k);
       // (a tile's file is kept a tile farther: the window's tiles read their neighbours' for the normals on their border)
       if (this.files.size) { const keep = this.near(points, r + WINDOW_KEEP + this.T); for (const k of this.files.keys()) if (!keep.has(k) && !this.busy.has(k)) this.files.delete(k); }
     }
@@ -397,13 +432,39 @@ export class GroundLookup {
     this.coverSet = new Set(lk.cover);
     this.hitZ = 0;
   }
+  // Traffic repeatedly samples the same dense 16 m cells. Mark the 4 x 4 subcells
+  // each triangle can touch in two bytes, only for cells traffic actually visits.
+  _mask(k, i, j) {
+    const { start, vx, vy, tv, tris } = this, first = start[k], n = start[k + 1] - first;
+    const masks = new Uint16Array(n), scale = 4 / this.cell;
+    // Include a millimetre at each edge, more than two negative barycentric
+    // weights of 1e-7 across even a full 500 m tile. Keep original triangle order.
+    for (let s = 0; s < n; s++) {
+      const t = 3 * tris[first + s], a = tv[t], b = tv[t + 1], c = tv[t + 2];
+      const x0 = Math.max(0, Math.floor((Math.min(vx[a], vx[b], vx[c]) - 0.001) * scale) - i * 4);
+      const x1 = Math.min(3, Math.floor((Math.max(vx[a], vx[b], vx[c]) + 0.001) * scale) - i * 4);
+      const y0 = Math.max(0, Math.floor((Math.min(vy[a], vy[b], vy[c]) - 0.001) * scale) - j * 4);
+      const y1 = Math.min(3, Math.floor((Math.max(vy[a], vy[b], vy[c]) + 0.001) * scale) - j * 4);
+      const row = (2 << x1) - (1 << x0);
+      for (let y = y0; y <= y1; y++) masks[s] |= row << (4 * y);
+    }
+    return masks;
+  }
   // (the triangle, its height in this.hitZ; -1 off the ground)
-  _find(x, y) {
+  _find(x, y, traffic = false) {
     const px = x - this.x0, py = y - this.y0, i = Math.floor(px / this.cell), j = Math.floor(py / this.cell);
     if (i < 0 || j < 0 || i >= this.nx || j >= this.ny) return -1;
     const { vx, vy, vz, tv, tris } = this, k = j * this.nx + i;
     let best = -1, bz = 0;
-    for (let s = this.start[k], e = this.start[k + 1]; s < e; s++) {
+    const first = this.start[k], end = this.start[k + 1];
+    let mask, bit;
+    if (traffic && end - first >= 24) {
+      const cells = this.masks ||= [];
+      mask = cells[k] ||= this._mask(k, i, j);
+      bit = 1 << ((Math.floor(px * 4 / this.cell) & 3) + 4 * (Math.floor(py * 4 / this.cell) & 3));
+    }
+    for (let s = first; s < end; s++) {
+      if (mask && !(mask[s - first] & bit)) continue;
       const t = 3 * tris[s], a = tv[t], b = tv[t + 1], c = tv[t + 2];
       const ax = vx[a], ay = vy[a], bx = vx[b], by = vy[b], cx = vx[c], cy = vy[c];
       const d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
@@ -417,7 +478,7 @@ export class GroundLookup {
     this.hitZ = bz;
     return best;
   }
-  height(x, y) { return this._find(x, y) < 0 ? null : this.hitZ; }
+  height(x, y, traffic = false) { return this._find(x, y, traffic) < 0 ? null : this.hitZ; }
   // the survey at (x, y): { z, c } (its class: 'road', 'sidewalk', …), null where the ground is not the survey's
   survey(x, y) {
     const t = this._find(x, y);

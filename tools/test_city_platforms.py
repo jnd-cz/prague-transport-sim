@@ -57,6 +57,12 @@ class Platforms(unittest.TestCase):
         unknown = C.world(C.osm_platforms([way([(100, 1.2), (160, 1.2)], 3)], plain, T.lines), C.Beside(tracks(run=(0, 0))))
         self.assertEqual((unknown[0]["edge"], unknown[0]["side"], unknown[0]["known"]), (0, 1, 0))
 
+    def test_a_platform_past_a_node_is_the_edges_it_lies_beside(self):
+        # (two edges in a line that meet at x 100: each one's path runs on past the node, so both are as near; #1058)
+        T = track_paths.Tracks(graph([[(0, 0), (100, 0)], [(100, 0), (200, 0)]], []), [1, 1])
+        out = C.world(C.osm_platforms([way([(104, -3), (135, -3)], 1), way([(60, -3), (96, -3)], 2)], plain, T.lines), C.Beside(T))
+        self.assertEqual([(p["edge"], p["side"]) for p in out], [(1, -1), (0, -1)])
+
     def test_the_timetables_stops_bound_to_the_platforms(self):
         T = tracks()
         beside = C.Beside(T)

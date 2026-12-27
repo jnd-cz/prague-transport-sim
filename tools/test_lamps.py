@@ -12,7 +12,6 @@ the rear, indicates right and shows that stop on its side display, and before a 
 import argparse
 import faulthandler
 import functools
-import http.server
 import json
 import os
 import sys
@@ -23,6 +22,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 # a car's lamps lit by function (the colours as built, not dimmed: src/t3simple.js setLamps)
@@ -31,7 +31,7 @@ LIT = """(car) => {
   for (const [fn, rs] of Object.entries(lp.byFn)) {
     let x = 0, y = 0;
     for (const r of rs) for (let i = r.start * 3; i < (r.start + r.count) * 3; i++) { x += C[i]; y += lp.lit[i]; }
-    if (x / y > 0.9) on.push(fn);
+    if (x / y > 0.4) on.push(fn !== 'corner' ? fn : x / y > 1 ? 'brake' : 'tail');
   }
   return on.sort().join(' ');
 }"""
@@ -83,7 +83,52 @@ AI = """async () => {
 FRAMES = "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
 
 
-class Quiet(http.server.SimpleHTTPRequestHandler):
+# The two player views use the same keyboard and lamp circuits. Take a short step on the city page
+# while its real-time clock is paused, or let the frame loop present the line game.
+CAB = """async city => {
+  const { tramLights } = await import('/src/lamps.js');
+  const a = city ? window.ride : null, g = a?.game ?? window.game;
+  const t = g.tram, e = t.eq, m = a?.model ?? window.tramModel, lit = %s;
+  if (city) a.paused = true;
+  const send = (key, type = 'keydown') => window.dispatchEvent(new KeyboardEvent(type, { key }));
+  const read = async () => {
+    if (city) a.step(.02, 2);
+    else for (let i = 0; i < 3; i++) await new Promise(r => requestAnimationFrame(r));
+    return [e.mainSwitch, e.control, e.direction, lit(m.userData.cars[0])];
+  };
+  const out = { wiring: e.wiring };
+  send('End'); send('j'); out.off = await read();
+  send('Insert'); out.one = await read();
+  send('Home'); send('Backspace'); out.start = await read();
+  send('Home', 'keyup'); send('PageDown'); out.reverse = await read();
+  send('Delete'); out.neutral = await read();
+  send('PageUp'); send('j'); out.forward = await read();
+  send('Backspace'); out.rescue = await read();
+  send('Home'); send('Home', 'keyup'); out.reset = await read();
+  const { Tram } = await import('/src/tram.js');
+  const solo = new Tram(1), eq = solo.eq;
+  eq.mode = 'advanced'; eq.park(false);
+  out.circuits = [0, .5, 2, 4, 27, 38, 40, 0].map((angle, i) => {
+    eq.pedal.brake = angle;
+    solo.update(.02, { deadmanTrip: i === 7 });
+    const l = tramLights(solo, { night: false });
+    return [l.braking, l.track];
+  });
+  if (city) {
+    // Back along the graph over a piece just traversed. The speedometer reads speed either way.
+    e.mode = 'advanced'; e.park(false); e.pressTo(3); a.step(.02, 180);
+    const start = t.s;
+    send('PageDown'); out.opposite = e.direction;
+    e.pressTo(-5); a.step(.02, 300); e.park(true); send('PageDown');
+    const before = t.s;
+    e.park(false); e.pressTo(2); a.step(.02, 150);
+    out.back = [start, before, t.s, t.v, t.kmh, !!g.rollFlag];
+  }
+  return out;
+}""" % LIT
+
+
+class Quiet(serve.NoCache):
     def log_message(self, *a):
         pass
 
@@ -97,7 +142,8 @@ def main():
         print(f"skipped: no data/line{args.line}.json (python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     errors, r = [], {}
@@ -110,6 +156,8 @@ def main():
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
             page.evaluate("document.getElementById('optAuto').checked = false")
             menu_ui.select(page, "#optModel", "t3simple")
+            r["defaultWiring"] = page.locator("#optWiring").input_value()
+            menu_ui.select(page, "#optWiring", "early")
             page.evaluate("document.getElementById('btnStart').click()")
             page.wait_for_function("() => window.game && window.tramModel && window.traffic && window.game.lamps", timeout=60000)
             page.wait_for_timeout(1500)
@@ -133,19 +181,25 @@ def main():
             page.evaluate(FRAMES)
             r["latched"] = page.evaluate(beams)
             r["ai"] = page.evaluate(AI)
+            page.keyboard.press("Shift+L")
+            r["line"] = page.evaluate(CAB, False)
+            if os.path.exists(os.path.join(ROOT, "data", "tiles.json")):
+                page.goto(f"{base}/?line=city&at=4673.84,-1830.48&trams=0&controls=advanced", timeout=180000)
+                page.wait_for_function("() => window.ride", timeout=120000)
+                r["city"] = page.evaluate(CAB, True)
             browser.close()
     finally:
         server.shutdown()
     print(json.dumps(r, ensure_ascii=False))
     ai = r["ai"]
     # (standing at its first stop, held braked: the brake lamps lit; the rear red lamps on both cars)
-    idle, on = "brake head pos tail | brake tail", "brake head indL pos tail | brake indL tail"
+    idle, on = "brake head pos | brake", "brake head indL pos | brake indL"
     want = {
         "our tram is the built-in model": r["kind"] == "simple",
-        "in service: the front lamps on the leading car, the tail and brake lamps on both, nothing blinking": r["rest"]["seen"] == [idle],
+        "in service: the front lamps on the leading car, the bright corners on both, nothing blinking": r["rest"]["seen"] == [idle],
         ", blinks the left indicators on both cars": r["left"]["indicate"] == "left" and r["left"]["seen"] == sorted([on, idle]),
         ", again switches them off": r["off"]["indicate"] is None and r["off"]["seen"] == [idle],
-        "/ blinks all of them": r["hazard"]["indicate"] == "hazard" and "brake head indL indR pos tail | brake indL indR tail" in r["hazard"]["seen"],
+        "/ blinks all of them": r["hazard"]["indicate"] == "hazard" and "brake head indL indR pos | brake indL indR" in r["hazard"]["seen"],
         "L held: the high beams' glow on the leading car, gone when let go; Shift+L latches it":
         r["flash"] == [True, False] and r["flashEnd"] == [False, False] and r["latched"] == [True, False],
         f"the line's junction turns and kerb stops found ({ai['ours']})": ai["ours"]["turns"] > 0 and ai["ours"]["kerb"] > 0 and ai["turns"] == ai["ours"]["turns"],
@@ -154,6 +208,20 @@ def main():
         and all("brake" in x for x in ai["kerbStop"]["lamps"]) and not ai["kerbStop"]["signals"].get("left"),
         "an AI tram before a junction turn indicates to its side": "turn" in ai and ai["turn"]["indicate"] == ai["turn"]["side"],
     }
+    for mode in ("line", "city"):
+        if mode not in r:
+            continue
+        cab = r[mode]
+        want[f"{mode} saved TR 37 wiring reaches the tram"] = r["defaultWiring"] == "su" and cab["wiring"] == "early"
+        want[f"{mode} control off, 1 alone, start, spring back, reverse, neutral and forward"] = (
+            cab["off"] == [0, False, 1, ""] and cab["one"] == [1, False, 1, ""]
+            and cab["start"] == [2, True, 1, "brake head"] and cab["reverse"] == [1, True, -1, "brake head rev"]
+            and cab["neutral"] == [1, True, 0, "brake head"] and cab["forward"] == [1, True, 1, "brake head pos"])
+        want[f"{mode} cab rescue and reset"] = cab["rescue"] == [1, True, 1, "brake extra head pos"] and cab["reset"] == cab["forward"]
+        want[f"{mode} BK10, K2, K1, rescue"] = cab["circuits"] == [[False, 0]] * 2 + [[True, 0]] * 3 + [[True, 1], [True, 2], [True, 2]]
+        if mode == "city":
+            start, before, after, v, kmh, rollback = cab["back"]
+            want["city reverse on graph, no rollback penalty"] = cab["opposite"] == 1 and before >= start and after < before and v < 0 < kmh and not rollback
     fails = [k for k, ok in want.items() if not ok] + [f"page error: {e}" for e in errors[:3]]
     if fails:
         print("FAILED\n  " + "\n  ".join(fails))

@@ -38,12 +38,12 @@ LAB = {"aligned": {"full": {"boardingDoorClear": 35.325, "boardingSettled": 43.5
 PAGE = """async () => {
   const bytes = async (u) => (await fetch(u)).arrayBuffer();
   const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const { input } = await import('/tools/saloon/body-footprint.js');
+  const { input, labPerson } = await import('/tools/saloon/body-footprint.js');
   const { prepareLayout } = await import('/tools/saloon/prepare-layout.js');
   const { prepareFloor } = await import('/tools/saloon/prepare-floor.js');
   const { passengerTiming } = await import('/tools/saloon/passenger-timing.js');
   const { convexOverlap } = await import('/src/passengers/packing-geometry.js');
-  const m = await bytes('/assets/t3h/tatra-t3-hybrid-nc.glb'), p = await bytes('/assets/people/person-near.glb'), sha = await hex(m);
+  const m = await bytes('/assets/t3h/tatra-t3-hybrid-nc.glb'), p = await labPerson(), sha = await hex(m);
   input.person = p; input.personSha = await hex(p);
   const { layout } = await prepareLayout(m, sha, 't3h');
   const out = { sha, layoutSha: layout.assetSha256, seats: layout.seats.length, doors: layout.doors.map((d) => [d.id, d.entryLevels.length]),

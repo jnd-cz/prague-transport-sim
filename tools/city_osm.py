@@ -202,8 +202,9 @@ def city_buildings(root=ROOT, reach=BUILDING_REACH):
     """The buildings within `reach` of every track of data/city.graph.json, from the snapshot's OSM extract."""
     from geo import Frame
     import osm_local
-    _, tracks = city_tracks(root)
-    return buildings(osm_local.ways(lambda t: "building" in t), Frame().xy, tracks, reach)
+    g, tracks = search_area(root)
+    return cached_layer("buildings", [g, reach],
+                        lambda: buildings(osm_local.ways(lambda t: "building" in t), Frame().xy, tracks, reach))
 
 
 def city_tracks(root=ROOT):
@@ -212,23 +213,67 @@ def city_tracks(root=ROOT):
     return g, [shapely.LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
 
 
+def search_area(root):
+    """Include the optional tiles in area queries. Leave city_tracks() strictly rails for physical tests."""
+    import city_tiles
+    import geo
+    g, tracks = city_tracks(root)
+    extra = city_tiles.extra(root)
+    if extra:
+        tracks.extend(shapely.box(*geo.tile_box(*c)) for c in extra)
+        g = {**g, "extra tiles": extra}
+    return g, tracks
+
+
+def cached_layer(name, graph, build):
+    """Share city layers across steps. Key the input geometry and projection even on a hit."""
+    import hashlib
+    import geo
+    import osm_local
+    from atomic import replacing
+    cache = os.environ.get("TRAMDATA_CACHE")
+    if not cache:
+        return build()
+    h = hashlib.sha256()
+    for path in (__file__, track_graph.__file__, geo.__file__, osm_local.__file__, os.path.join(geo.GRID_DIR, geo.GRID)):
+        with open(path, "rb") as f:
+            h.update(hashlib.file_digest(f, "sha256").digest())
+    h.update(json.dumps([graph, osm_local.base_id(), shapely.__version__, shapely.geos_version,
+                         geo.pyproj.__version__, geo.pyproj.proj_version_str], separators=(",", ":")).encode())
+    path = os.path.join(cache, "city-osm", f"{name}-{h.hexdigest()}.bin")
+    try:
+        with open(path, "rb") as f:
+            digest, body = f.read(32), f.read()
+        if hashlib.sha256(body).digest() == digest:
+            return json.loads(body)
+    except (OSError, ValueError):
+        pass
+    result = build()
+    body = json.dumps(result, separators=(",", ":")).encode()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with replacing(path, "wb") as f:
+        f.write(hashlib.sha256(body).digest())
+        f.write(body)
+    return result
+
+
 def city_roads(root=ROOT):
     """(the graph's build, the roads, the crossing nodes) round every track of data/city.graph.json."""
     from geo import Frame
     import osm_local
-    g, tracks = city_tracks(root)
+    g, tracks = search_area(root)
     F = Frame()
-    return g["build"], roads(osm_local.ways(is_road), F.xy, tracks), crossing_nodes(osm_local.nodes(is_crossing), F.xy, tracks)
+    rs, cs = cached_layer("roads", g, lambda: [roads(osm_local.ways(is_road), F.xy, tracks),
+                                             crossing_nodes(osm_local.nodes(is_crossing), F.xy, tracks)])
+    return g["build"], rs, cs
 
 
 def city_green(root=ROOT):
     """The green round every track of data/city.graph.json, from the snapshot's OSM extract."""
     from geo import Frame
     import osm_local
-    with open(os.path.join(root, "data", "city.graph.json"), encoding="utf-8") as f:
-        g = json.load(f)
-    tracks = [shapely.LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
-    return green(osm_local.ways(is_green), Frame().xy, tracks)
+    g, tracks = search_area(root)
+    return cached_layer("green", g, lambda: green(osm_local.ways(is_green), Frame().xy, tracks))
 
 
 def main():

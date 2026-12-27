@@ -100,18 +100,19 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
     return out
 
 
-PARTS = ["step ours", "step trams", "step junctions", "pose trams", "tiles", "tile objects", "landmarks", "matrices", "draw main",
-         "draw mirror", "mirror (its own)", "desk", "sound", "rest"]
+# (the page's own named parts of a frame, src/cityDrive.js and src/cityMain.js, #1225; `rest` the bench's: what none holds)
+PARTS = ["ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "desk", "sound", "tiles", "objects", "matrices", "draw",
+         "mirror", "rest"]
 
 
 def table(rows):
-    lines = ["| case | CPU slowed | frame median / p95 (ms) | fps | own time mean / p90 / p99 / max (ms) | GPU (ms) | draw calls | triangles | nodes / meshes / shown | trams near | tiles | drove (m) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| case | CPU slowed | processor score before / after | frame median / p95 (ms) | fps | own time mean / p90 / p99 / max (ms) | GPU (ms) | draw calls | triangles | nodes / meshes / shown | trams near | tiles | drove (m) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         t = r.get("trams") or {}
         d, m = t.get("detail"), t.get("meshes")
         near = f"{t.get('near')}" + (f" ({d['2']} whole, {d['1']} without plates, {d['0']} bodies; {m['shown']} of {m['all']} meshes)" if d and not d["none"] else "")
-        lines.append(f"| {r['case']}{' ?' + r['params'] if r.get('params') else ''}{', ' + r['vehicle'] if r.get('vehicle') else ''} | {r['cpu']:g} x | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | "
+        lines.append(f"| {r['case']}{' ?' + r['params'] if r.get('params') else ''}{', ' + r['vehicle'] if r.get('vehicle') else ''} | {r['cpu']:g} x | {r.get('cpuScoreBefore')} / {r.get('cpuScore')} | {r['frameMedian']} / {r['frameP95']} | {r['fps']} | "
                      f"{r['ownMean']} / {r['ownP90']} / {r['ownP99']} / {r['ownMax']} | {r.get('gpuMs')} | {r['calls']} | {r['triangles']:,} | "
                      f"{r['nodes']:,} / {r['meshes']:,} / {r['shown']:,} | {near} | {r.get('tiles')} | {r['drove']} |")
     return "\n".join(lines)

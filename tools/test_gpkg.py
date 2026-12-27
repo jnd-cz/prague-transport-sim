@@ -47,6 +47,19 @@ def in_cells(geom, cells, size, shift):
 
 
 class Near(unittest.TestCase):
+    def test_bounds_follow_the_district_rows_and_recover_from_a_damaged_entry(self):
+        from unittest import mock
+        rows = [blob(shapely.LineString([(i, 1), (i, 2)])) for i in range(256)] + [None]
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(os.environ, TRAMDATA_CACHE=root):
+            expected = gpkg.bounds(rows)
+            with mock.patch.object(shapely, "from_wkb", side_effect=AssertionError("decoded again")):
+                np.testing.assert_array_equal(gpkg.bounds(rows), expected)
+            folder = os.path.join(root, "gpkg-bounds")
+            with open(os.path.join(folder, os.listdir(folder)[0]), "wb") as f:
+                f.write(b"bad")
+            np.testing.assert_array_equal(gpkg.bounds(rows), expected)
+            np.testing.assert_array_equal(gpkg.bounds(rows[::-1]), expected[::-1])
+
     def test_kept_features_are_those_the_vertices_reach(self):
         """Every feature with a vertex in a cell is kept, in order and decoded as without keep; one GEOS cannot read
         (a line of one point) or an empty one passes to the decoder as before."""

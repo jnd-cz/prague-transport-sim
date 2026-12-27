@@ -28,6 +28,10 @@ On the five lines (2026-11-12) straight outline over 8 cm off its mean went from
 line. A vertex another outline sharing it agrees with IPR at is a step between them, not an error: it stays (line 9's
 track bed 0.30 m under the kerb it shares with a sidewalk on IPR; pulled down, the kerb went flat).
 """
+import bisect
+import math
+import statistics
+
 import numpy as np
 import shapely
 
@@ -87,6 +91,50 @@ def ring_fixes(r, poly, ground, skip=None, covered=None, blocked=None):
     return moves(st, covered, blocked) if st else {}
 
 
+def _offsets(d, length, e):
+    """Local median offsets in ring order. Only vertices within WIDE can vote."""
+    at, errors = d.tolist(), e.tolist()
+    length = float(length)
+    half = length / 2
+    # Keep the original wrapped distance test at the inclusive boundary. The
+    # binary search trims long rings, allowing for rounding in the modulo.
+    reach = WIDE + 8 * math.ulp(length)
+    out = np.full(len(at), np.nan)
+    if not length:
+        return out
+    for k, s in enumerate(at):
+        if not math.isfinite(errors[k]):
+            continue
+        if reach < s < length - reach:
+            indices = range(bisect.bisect_left(at, s - reach), bisect.bisect_right(at, s + reach))
+        else:
+            indices = range(len(at))  # includes the opposite end of the ring
+        left = right = math.inf
+        votes = []
+        for i in indices:
+            if i == k or not math.isfinite(errors[i]):
+                continue
+            delta = (at[i] - s + half) % length - half
+            if abs(delta) > WIDE:
+                continue
+            if delta < 0:
+                left = min(left, -delta)
+            elif delta > 0:
+                right = min(right, delta)
+            if abs(errors[i]) <= AGREE:
+                votes.append((abs(delta), errors[i]))
+        if left == math.inf or right == math.inf or len(votes) < MIN_AGREE:
+            continue
+        width = max(WIN, left, right)
+        local = [v for dist, v in votes if dist <= width]
+        if len(local) < MIN_AGREE:
+            # Keep NumPy's tie order when only the nearest MIN_AGREE count.
+            order = np.argsort([dist for dist, _ in votes])
+            local = [votes[i][1] for i in order[:MIN_AGREE]]
+        out[k] = statistics.median(local)
+    return out
+
+
 def assess(r, poly, ground, skip=None):
     """A ring's vertices against IPR (ring_fixes): their offsets, which are off and far off, and their new heights."""
     n = len(r)
@@ -98,9 +146,8 @@ def assess(r, poly, ground, skip=None):
     ok = np.isfinite(pin[:, 0])
     g, bend = np.full(n, np.nan), np.full(n, np.nan)
     if ok.any():
-        g[ok] = np.asarray(ground(pin[ok, 0], pin[ok, 1]), float)
-        a = np.asarray(ground(*(pin[ok] - CALM_REACH * tan[ok]).T), float)
-        b = np.asarray(ground(*(pin[ok] + CALM_REACH * tan[ok]).T), float)
+        p, step = pin[ok], CALM_REACH * tan[ok]
+        g[ok], a, b = np.asarray(ground(*np.vstack((p, p - step, p + step)).T), float).reshape(3, -1)
         bend[ok] = g[ok] - (a + b) / 2  # (IPR's own shape at the vertex: a lowered kerb, a driveway, a drain)
     e = s - g
     if skip is not None:
@@ -112,26 +159,12 @@ def assess(r, poly, ground, skip=None):
     for j in (-1, 1):
         nb = np.roll(np.arange(n), -j)
         face |= (np.hypot(*(xy[nb] - xy).T) < FACE) & (np.abs(s[nb] - s) > OFF)
-    off = np.zeros(n, bool)  # (off the local offset, or far off IPR with no offset in reach)
-    far = np.zeros(n, bool)  # (off by more than AGREE: what makes a run)
-    new = np.full(n, np.nan)
-    for k in range(n):
-        if not np.isfinite(e[k]):
-            continue
-        rel = (d - d[k] + L / 2) % L - L / 2  # (signed distance along the ring, wrapped)
-        cand = np.flatnonzero((np.abs(rel) <= WIDE) & (np.arange(n) != k) & np.isfinite(e))
-        lo, hi = rel[cand][rel[cand] < 0], rel[cand][rel[cand] > 0]
-        ag = cand[np.abs(e[cand]) <= AGREE]
-        ag = ag[np.argsort(np.abs(rel[ag]))]
-        if not len(lo) or not len(hi) or len(ag) < MIN_AGREE:
-            off[k] = far[k] = abs(e[k]) > AGREE
-            continue
-        w = max(WIN, -lo.max(), hi.min())
-        # (the agreeing vertices within w, or the MIN_AGREE nearest within WIDE: a run longer than the window)
-        o = float(np.median(e[ag[(np.abs(rel[ag]) <= w) | (np.arange(len(ag)) < MIN_AGREE)]]))
-        if abs(e[k] - o) > OFF:
-            off[k], far[k] = True, abs(e[k] - o) > AGREE
-            new[k] = g[k] + o
+    offset = _offsets(d, L, e)
+    delta = np.abs(e - offset)
+    # Without a local offset, only a point far off IPR starts a run.
+    unknown = ~np.isfinite(offset) & np.isfinite(e) & (np.abs(e) > AGREE)
+    off, far = unknown | (delta > OFF), unknown | (delta > AGREE)
+    new = np.where(off, g + offset, np.nan)
     return {"n": n, "s": s, "g": g, "e": e, "d": d, "L": L, "bend": bend, "face": face, "off": off, "far": far,
             "new": new}
 

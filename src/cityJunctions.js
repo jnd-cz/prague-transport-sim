@@ -20,19 +20,44 @@
 //   one that leaves the game (`forget`) out.
 // - **By hand:** a tram standing at its stop line LOCK s with no call registered calls by hand (`stand`).
 // - **Holds:** a tram committed to the junction holds its group (`hold`).
-// - **Cars and walkers:** none drive or walk here yet (#1190 to #1193). Their groups stay in each program as #1096 has
-//   them: a car stage runs its share with nobody in it, and a walkers' group with a button is pressed about every
-//   BUTTON s from the controller's stream, as the line game's.
+// - **Cars and walkers:** with no traffic on the ride, their groups stay in each program as #1096 has them: a car stage
+//   runs its share with nobody in it, and at a walkers' group with a button a walker comes about every BUTTON s (the
+//   controller's stream, as the line game's presses), presses it and waits for the green (`walks`: each one's wait, by
+//   controller). With the traffic (#1193, `traffic`), the cars' lights and the walkers' crossings read their groups here
+//   as the line game's do of src/lineJunctions.js (carGroups, walkGroup), the controllers with no tram group are made
+//   round the player too, and the traffic's walkers press the buttons.
+// - **A controller of trams alone** (no group it gives way to: a head the build placed by a crossing or a junction whose
+//   cars and walkers the data has no group for; 141 controllers, 143 heads, and the on-demand one, #1309): src/junction.js would rest it on the
+//   trams' go for good. The line game runs such a signal on its own cycle, the cross street's red between (src/game.js
+//   _initSignals), so here it gets a cross group with no heads (`alone`): a car group that meets each tram group, and the
+//   program runs as at a junction of cars, the trams' stage on their call. The on-demand crossing (the placement's
+//   `demand`: no street or footway there) gets a walkers' group with a button instead: it rests on the trams' go, a
+//   walker coming presses the button and waits for the green, and the trams have priority: the walkers' stage comes in a
+//   gap between them only (`yields`, src/junction.js), and a tram's call ends it once it had its minimum (the user,
+//   2026-12-14, #1309: "the walkers can press the button when they want to cross and wait for the green signal.
+//   Controller would usually give priority to the trams"). `walks` keeps their waits and the trams' calls held by it.
 import { Junction, AMBER, PHASE_HOLD } from './junction.js';
-import { PlacementAlong } from './placementAlong.js';
+import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
 import { rng } from './random.js';
-import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE } from './lineJunctions.js';
+import { endKey } from './trackGraph.js';
+import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE, FLUSH_REACH } from './lineJunctions.js';
 
 export const REACH = 1100;  // m round the player a controller runs (past src/cityTrams.js LEAVE: every tram driven is in it)
 const AWAY = 1300;          // m at which it is forgotten
 const WARM = 75;            // s a controller runs before it is first read, a random share of it (its phase)
 const STOP_SEARCH = 30;     // m before a check-in a stop still counts as the stop before the junction (src/game.js)
+
+const ALONE_MEET = 5;       // m from a stop line to where the trams and the cross group (`alone`) meet, either way
+
+// A controller's record as its program runs it: one of trams alone given its cross group with no heads (above), the
+// on-demand crossing's a walkers' group with a button (`demand`); any other as it is
+export function alone(rec, demand = false) {
+  if (rec.conflicts.length || rec.sections?.length || !rec.groups.length || rec.groups.some((g) => g.kind !== 'tram')) return rec;
+  const id = `${rec.ctl}~${demand ? 'walk' : 'cross'}`;
+  const g = demand ? { id, kind: 'walk', button: true, yields: true, heads: [] } : { id, kind: 'car', heads: [] };
+  return { ...rec, groups: [...rec.groups, g], conflicts: rec.groups.map((t) => [t.id, id, ALONE_MEET, ALONE_MEET]) };
+}
 
 // a string's 32-bit hash (FNV-1a): a controller's own stream from its id
 function hash(s) {
@@ -46,30 +71,156 @@ export class CityJunctions {
   // `seed`: the run's; `junction`: src/junction.js Junction's options (the benches')
   constructor(file, placement, graph, seed = 12345, junction = {}) {
     this.junction = junction;
+    this.file = file;
     if (file.graph !== graph.build) throw new Error(`data/city.junctions.json is of graph build ${file.graph}, data/city.graph.json is ${graph.build}: tools/rebuild.py's city phase`);
     Object.assign(this, { placement, graph, seed });
     this.byHead = new Map();   // a tram head's id -> [its controller's record, its group]
     this.recs = [];            // the records with a tram group: { rec, x, y } (where its tram heads' stop lines lie)
     this.heads = [];           // every tram head: { key, ctl, g, goDir, edge, off, dir, x, y } (its stop line's place)
     const placed = new Map(placement.signals.map((d) => [keyOf(d), d]));
+    // Interlaced tracks can have two separately controlled movements displayed on one head (#1415).
+    this.shownBy = new Map(placement.signals.filter((d) => d.shownBy).map((d) => [keyOf(d), d.shownBy]));
+    this.demand = new Set();   // the controllers of an on-demand crossing's head (`alone`)
     for (const rec of file.junctions) {
       let n = 0, x = 0, y = 0;
       for (const g of rec.groups) if (g.kind === 'tram') for (const h of g.heads) {
         this.byHead.set(h, [rec, g.id]);
         const d = placed.get(h);
         if (!d) continue;
+        if (d.demand) this.demand.add(rec.ctl);
         const p = graph.pointAlong(d.at[0], 0, d.at[1]);
         x += p[0]; y += p[1]; n++;
-        if (!d.drop) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
+        // (one head for two tracks side by side, or one signal's two records drawn in one place, is drawn once, by the
+        // record it is shownBy: tools/city_placement.py mark_approaches, the maintainer's answers, #1234; one_place, #1399)
+        if (!d.drop && !d.shownBy) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
     }
+    this._sharedHeads(placed);
     this.ctl = new Map();        // ctl -> { J, born, rand, since: Map(group -> the clock its stop began), buttons }
     this.epoch = 0;              // counts the controllers made: a tram's memory knows which it has met
     this.routes = new WeakMap(); // a route -> { along, signals, points }
     this.seen = new Map();       // who (a name) -> its memory
     this.objs = new WeakMap();   // who (an object): the same, forgotten with it
     this.clock = 0;
+    // ctl -> its walkers at its buttons and its trams held by them: { waits: [s each walker waited for the green],
+    // waiting: [the clock each one still waiting came], held: s a tram's call waited through the walkers' stage, holds:
+    // how many calls did } (kept over the controller's remaking)
+    this.walks = new Map();
+    this.walkersPress = false; // (the traffic's walkers press the buttons: no random presses, step)
+  }
+
+  // Palackého náměstí from Výtoň (maintainer, #1382): two successive heads. Past the platform
+  // a surveyed head and a generated one on the two legs of a fork describe one face. They
+  // share a check-in and show conflicting movements. Keep both groups for the driving rules.
+  _sharedHeads(placed) {
+    const { graph, heads } = this, hide = new Set();
+    const entry = (h) => endKey(h.edge, h.dir > 0 ? 0 : 1);
+    for (const turn of heads) {
+      const d = placed.get(turn.key);
+      if (!d.approach || !d.pole || turn.goDir === 'straight') continue;
+      const [rec] = this.byHead.get(turn.key);
+      for (const trunk of graph.passes.get(entry(turn)) || []) {
+        const sw = graph.switches.get(trunk);
+        if (sw?.legs.length !== 2) continue;
+        const leg = sw.legs.find((l) => l !== entry(turn));
+        const h = heads.find((x) => x.ctl === turn.ctl && entry(x) === leg && x.goDir === 'straight');
+        if (!h || placed.get(h.key).pole) continue;
+        if (!rec.conflicts.some(([a, b]) => (a === h.g && b === turn.g) || (a === turn.g && b === h.g))) continue;
+        if (!rec.contacts?.some((c) => c.kind === 'in' && c.groups.includes(h.g) && c.groups.includes(turn.g))) continue;
+        h.turn = turn; h.pole = d.pole;
+        hide.add(turn);
+        // The platform signal lets a tram turn the other way or continue to this fork.
+        for (const first of heads) {
+          if (placed.get(first.key).approach !== d.approach) continue;
+          const before = graph.switches.get(entry(first) ^ 1);
+          if (before?.legs.length === 2 && before.legs.includes(trunk ^ 1)) {
+            first.pole = placed.get(first.key).pole;
+            first.fork = { trunk: before.trunk, through: trunk ^ 1, side: turn.goDir === 'right' ? 'left' : 'right' };
+          }
+        }
+      }
+    }
+    this.heads = heads.filter((h) => !hide.has(h));
+  }
+
+  // The physical face may show go for the other movement while ours is at stop. The
+  // autopilot and the driver's penalty still read show() for their own movement alone.
+  face(h, game) {
+    const { turn, fork } = h;
+    if (turn && (this.aspect(turn) !== 'stop' ||
+        (this.aspect(h) === 'stop' && this.called(turn) && (!this.called(h) || this.toGo(turn) < this.toGo(h))))) return this.show(turn);
+    // RideGame.sigs is keyed by head AND pass. Only the current route's passes
+    // count, and only the nearest one's direction where the run returns here.
+    if (this._passesOf !== game.signals) {
+      this._passesOf = game.signals;
+      this._passes = new Map();
+      for (const s of game.signals) {
+        const face = this.shownBy.get(s.key) ?? s.key;
+        if (!this._passes.has(face)) this._passes.set(face, []);
+        this._passes.get(face).push(s);
+      }
+    }
+    const s = game.tram.s, passes = this._passes.get(h.key);
+    const own = passes?.reduce((a, b) => Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a);
+    const sh = this.show(own?.jn ?? h);
+    if (fork) sh.goDir = this.graph.switches.get(fork.trunk).set === fork.through ? 'straight' : fork.side;
+    return sh;
+  }
+
+  // The traffic's side (#1193): its lights on the city's lanes and its walkers' crossings (src/traffic.js _cityLights,
+  // _cityWalkLights, _groupRed) read their groups' controllers through carGroups and walkGroup. `heads`:
+  // data/city.heads.json, whose car and walkers' heads place the controllers with no tram group (where their heads
+  // stand), so that look() makes and forgets them round the player as it does the others. A group's controller is read
+  // through a stand-in (`_handle`): the controller while it runs, red while it does not (no car is driven or walker
+  // walked so far from the player, and the traffic reads every head of the city's).
+  traffic(heads) {
+    this.byCar = new Map();
+    this.byWalk = new Map();
+    for (const rec of this.file.junctions) for (const g of rec.groups) {
+      if (g.kind === 'car') this.byCar.set(g.id, rec);
+      else if (g.kind === 'walk') this.byWalk.set(g.id, rec);
+    }
+    const has = new Set(this.recs.map((r) => r.rec.ctl)), at = new Map();
+    for (const h of heads?.heads || []) {
+      const rec = h.pole && (this.byCar.get(h.group) || this.byWalk.get(h.group));
+      if (!rec || has.has(rec.ctl)) continue;
+      const a = at.get(rec) || [0, 0, 0];
+      a[0] += h.pole[0]; a[1] += h.pole[1]; a[2]++;
+      at.set(rec, a);
+    }
+    for (const [rec, [x, y, n]] of at) this.recs.push({ rec, x: x / n, y: y / n });
+    this.handles = new Map();
+    this.walkersPress = true;
+    return at.size;
+  }
+
+  // (a controller as the traffic holds it: its aspects and requests while it runs)
+  _handle(rec) {
+    let h = this.handles.get(rec.ctl);
+    if (h) return h;
+    const live = () => this.ctl.get(rec.ctl)?.J ?? null;
+    h = {
+      ctl: rec.ctl,
+      get J() { return live(); },
+      aspect: (g) => live()?.aspect(g) ?? 'red',
+      request: (g) => { live()?.request(g); },
+    };
+    this.handles.set(rec.ctl, h);
+    return h;
+  }
+
+  // the controllers of the car groups `ids` (src/lineJunctions.js carGroups): a Map group -> its stand-in
+  carGroups(ids) {
+    const out = new Map();
+    for (const id of ids) { const rec = this.byCar?.get(id); if (rec) out.set(id, this._handle(rec)); }
+    return out;
+  }
+
+  // the controller of walkers' group `id`, or null where no junction has it (src/lineJunctions.js walkGroup)
+  walkGroup(id) {
+    const rec = this.byWalk?.get(id);
+    return rec ? this._handle(rec) : null;
   }
 
   // the controllers within REACH m of (x, y) made, those past AWAY forgotten
@@ -84,10 +235,13 @@ export class CityJunctions {
   // (a controller, its clock its own: it runs a random share of WARM s first, its phase when first read)
   _make(rec) {
     const rand = rng(this.seed ^ hash(rec.ctl));
-    const J = new Junction(rec, this.junction);
+    const J = new Junction(alone(rec, this.demand.has(rec.ctl)), this.junction);
     for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     const c = { J, rand, born: ++this.epoch, since: new Map(), buttons: J.groups.filter((g) => g.button).map((g) => g.id),
-      trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id) };
+      trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id), yields: J.groups.filter((g) => g.yields).map((g) => g.id) };
+    if (c.buttons.length && !this.walks.has(rec.ctl)) this.walks.set(rec.ctl, { waits: [], waiting: [], held: 0, holds: 0, was: false });
+    c.walk = this.walks.get(rec.ctl) ?? null;
+    if (c.walk) c.walk.waiting.length = 0; // (those waiting when it was forgotten are not counted)
     for (const g of c.trams) if (J.aspect(g) === 'stop') c.since.set(g, this.clock - 60);
     this.ctl.set(rec.ctl, c);
     return c;
@@ -98,7 +252,18 @@ export class CityJunctions {
     this.clock += dt;
     for (const c of this.ctl.values()) {
       c.J.update(dt);
-      for (const id of c.buttons) if (c.rand() < dt / BUTTON) c.J.request(id);
+      const W = c.walk;
+      for (const id of c.buttons) {
+        // (a walker comes and presses; with the traffic, its walkers do: the stream is drawn the same)
+        if (c.rand() < dt / BUTTON && !this.walkersPress) { c.J.request(id); W.waiting.push(this.clock); }
+        if (W.waiting.length && c.J.aspect(id) === 'green') { for (const t of W.waiting) W.waits.push(this.clock - t); W.waiting.length = 0; }
+      }
+      // (a tram's call waiting through the walkers' stage of those that give way to the trams)
+      if (c.yields.length) {
+        const held = c.yields.some((id) => c.J.aspect(id) !== 'red') && c.trams.some((g) => c.J.called(g) && c.J.aspect(g) === 'stop');
+        if (held) { W.held += dt; if (!W.was) W.holds++; }
+        W.was = held;
+      }
       for (const g of c.trams) {
         if (c.J.aspect(g) !== 'stop') c.since.delete(g);
         else if (!c.since.has(g)) c.since.set(g, this.clock);
@@ -112,7 +277,7 @@ export class CityJunctions {
   bind(route) {
     let b = this.routes.get(route);
     if (b) return b;
-    const along = new PlacementAlong(route);
+    const along = new PlacementAlong(route, { passes: true }); // (a run's route passes a junction on several trips, #1285)
     const signals = [], points = [];
     for (const d of along.signals(this.placement.signals)) {
       const hit = !d.drop && this.byHead.get(d.key);
@@ -136,11 +301,13 @@ export class CityJunctions {
     let inn = null, out = null, enter = null;
     for (const c of rec.contacts || []) {
       if (!c.groups.includes(sig.g)) continue;
-      const s = along.sOf(c.at[0], c.at[1] / 1000, c.at[2]);
-      if (s === null) continue;
-      if (c.kind === 'in' && s <= sig.s + 1 && (!inn || s > inn.s)) inn = { s, cid: c.id };
-      if (c.kind === 'out' && s > sig.s && (!out || s < out.s)) out = { s, cid: c.id };
-      if (c.kind === 'enter' && s > sig.s && (!enter || s < enter.s)) enter = { s, cid: c.id };
+      // (on the signal's own pass where the route passes the contact more than once: a run's trips, #1285)
+      const all = along.passes(c.at[0], c.at[1] / 1000, c.at[2]);
+      for (const s of all.length > 1 ? all.filter((x) => Math.abs(x - sig.s) <= 2 * PASS_NEAR) : all) {
+        if (c.kind === 'in' && s <= sig.s + 1 && (!inn || s > inn.s)) inn = { s, cid: c.id };
+        if (c.kind === 'out' && s > sig.s && (!out || s < out.s)) out = { s, cid: c.id };
+        if (c.kind === 'enter' && s > sig.s && (!enter || s < enter.s)) enter = { s, cid: c.id };
+      }
     }
     list.push({ s: inn ? inn.s : sig.s - CALL, kind: 'in', cid: inn?.cid ?? null, sig });
     if (enter && (!out || enter.s < out.s)) list.push({ s: enter.s, kind: 'enter', cid: enter.cid, sig });
@@ -186,15 +353,15 @@ export class CityJunctions {
       if (p0 === null) return;
     }
     if (p <= p0) return;
-    const done = new Set();
+    let done = null; // (made at the first point passed: most steps pass none)
     for (const x of b.points) {
       if (x.s <= p0) continue;
       if (x.s > p) break;
       const c = this.ctl.get(x.sig.ctl);
       if (!c) continue;
       const key = x.cid ? `${x.sig.ctl}|${x.cid}` : `${x.sig.ctl}|${x.sig.g}|${x.kind}`;
-      if (done.has(key)) continue;   // (one contact, several groups' point: one pulse)
-      done.add(key);
+      if (done?.has(key)) continue;   // (one contact, several groups' point: one pulse)
+      (done ||= new Set()).add(key);
       this._pulse(c, x, who, ready);
     }
   }
@@ -220,6 +387,21 @@ export class CityJunctions {
     if (J.called(sig.g) || J.open(sig.g) || J.starting.has(sig.g)) { delete m[k]; return; }
     m[k] = (m[k] ?? 0) + dt;
     if (m[k] >= LOCK) { J.request(sig.g, J.clock, who); delete m[k]; }
+  }
+
+  // A tram at `from` before its signal (s along one route): the first of `cars` ([{ s, car }] on its track) standing
+  // between them at a light of the signal's controller has that light served first (src/junction.js flush, one queue,
+  // the cars first), as the line game's do (src/lineJunctions.js queue, #1190). Before, the tram's own call held the
+  // program in the stage where those cars stand at red: the tram at go behind a car at stop (a player's note
+  // fb-20261219-083834 at Strossmayerovo náměstí, #733)
+  queue(sig, from, cars) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c || sig.s - from <= 0 || sig.s - from > FLUSH_REACH) return;
+    for (const o of cars || []) {
+      if (o.s <= from || o.s >= sig.s || o.car.conn) continue;
+      const L = o.car.lane?.light || o.car.next?.light;
+      if (L && L.J?.ctl === sig.ctl) { c.J.flush(sig.g, L.group); return; }
+    }
   }
 
   // a tram committed to the junction holds the signal's group

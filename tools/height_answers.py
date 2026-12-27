@@ -463,7 +463,7 @@ def held_settled(chs):
 STREET = ROOT / 'data' / 'city.dtm.json'
 
 
-def street_heights(chs, path=None):
+def street_heights(chs, path=None, areas=None):
     """Each bin's `street`: the height of the city survey's paved area at its point (data/city.dtm.json, tools/city_survey.py:
     the areas of STREET_CLASSES on the ground level; under a bin of paved track the tram body's too), None where it lies
     in none. A track with one under it is flush with the road there, whatever its construction is known as (a depot's
@@ -474,7 +474,8 @@ def street_heights(chs, path=None):
         return 0
     import numpy as np
     import cross_level
-    areas = json.loads(path.read_text(encoding='utf-8'))['areas']
+    if areas is None:
+        areas = json.loads(path.read_text(encoding='utf-8'))['areas']
     bins = [x for c in chs for x in c.bins if x['xy']]
     if not bins:
         return 0
@@ -719,7 +720,7 @@ def snap_to_neighbour(chs):
     return len(moved)
 
 
-def tunnel_floors(chs, path=None):
+def tunnel_floors(chs, path=None, areas=None):
     """Each bin's `tunnel_floor`: the height of the city survey's floor under the ground's level at its point (data/city.dtm.json,
     the areas of UNDERGROUND: a tunnel's), filled from its outline as the page fills an area; None where it lies on none.
     Returns the bins with one."""
@@ -732,7 +733,9 @@ def tunnel_floors(chs, path=None):
     import numpy as np
     import cross_level
     # (survey_tris takes the ground level's areas: these are handed to it as on it)
-    areas = [{**a, 'l': 0} for a in json.loads(path.read_text(encoding='utf-8'))['areas']
+    if areas is None:
+        areas = json.loads(path.read_text(encoding='utf-8'))['areas']
+    areas = [{**a, 'l': 0} for a in areas
              if (a.get('l') or 0) < 0 and a.get('c') in UNDERGROUND]
     bins = [x for x in bins if x['xy']]
     if not areas or not bins:
@@ -813,10 +816,13 @@ def apply(chs):
     n1, n2, n3 = held_settled(chs)
     print(f'held heights settled by the lidar: {n1} where it sided with the archive or the survey, {n2} where only it had one, '
           f'{n3} where it confirmed the only source', flush=True)
-    print(f'{street_heights(chs)} bins with a paved area of the city survey under them', flush=True)
+    import height_survey
+    points = (x['xy'] for c in chs for x in c.bins if x['xy'])
+    areas = height_survey.read(STREET, points, (*STREET_CLASSES, TRAM_CLASS), UNDERGROUND) if STREET.exists() else None
+    print(f'{street_heights(chs, areas=areas)} bins with a paved area of the city survey under them', flush=True)
     print(f'{archive_before_lidar(chs)} heights took the lidar where an archive record surveyed before it stood over or lay under it', flush=True)
     print(f'{snap_to_neighbour(chs)} heights took the neighbouring track\'s at a step or dip', flush=True)
-    on = tunnel_floors(chs)
+    on = tunnel_floors(chs, areas=areas)
     print(f'{off_the_floor(chs)} heights took the neighbouring track\'s where they left the survey\'s floor in a tunnel '
           f'({on} bins on one)', flush=True)
     print(f'{answered_ground(chs)} heights took the ground, or part way to it, in {len(GROUND_ANSWERS)} areas an answer has '

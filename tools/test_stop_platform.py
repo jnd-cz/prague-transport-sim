@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A stop's platform as the game reads it (tools/stop_platform.py, #1058): python -P -E tools/test_stop_platform.py.
 
-The rules on a made-up straight track with a survey of bands beside it; the page's rules on a made-up line file give the
-same; and, where the built placement holds the fields (data/city.placement.json, published with the batch's rebuild),
-the five lines' own stops: every difference between the page's rules on the line files and the build's records has a
-reason (stop_platform.WHY)."""
-import json
+The rules on a made-up straight track with a survey of bands beside it. (The page's own rules on the line files, held
+to these on the five lines until the page read the build's records alone, are gone with them: #1058.)"""
 import os
 import sys
 import unittest
@@ -15,8 +12,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import placement as pl  # noqa: E402
 import stop_platform as sp  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-PLACEMENT = ROOT / "data" / "city.placement.json"
 
 
 class Bands:
@@ -141,68 +136,6 @@ class Rules(unittest.TestCase):
                           "strip drawn by the page": 1, "rule's shelter": 0, "sign": 1, "platform ends": 0})
 
 
-class PageRules(unittest.TestCase):
-    """The page's rules on a line's files (page_stops) give what the build's give along the same track."""
-
-    def page(self, stop, platforms, net_stop, net_plat=()):
-        data = {"path": [[0, 0], [200, 0]], "stops": [stop], "platforms": platforms}
-        return sp.page_stops(data, {"stops": [net_stop], "platforms": list(net_plat)})[0]
-
-    def same(self, p, t):
-        for k in ("inner", "outer", "surveyed", "standIn", "shelterOuter", "band"):
-            self.assertEqual(p[k], t[k], k)
-        for k in ("lane", "wait"):
-            self.assertAlmostEqual(p[k], t[k])
-        self.assertEqual(p["post"], t["post"])
-        if t["shelter"]:
-            self.assertEqual(tuple(p["shelter"]), t["shelter"][:2])
-
-    def test_an_island(self):
-        p = self.page({"name": "A", "s": 94.0, "sign": 100.0, "signOff": -2.6, "vienna": None},
-                      [{"path": "route", "s0": 60.0, "s1": 100.0, "side": -1, "far": 3.0, "area": 0, "w": 0, "vienna": None}],
-                      {"stand": False, "outer": 425}, [{"i": 0, "surveyed": True}])
-        self.same(p, things(sign=100.0, sign_off=-2.6))
-        self.assertFalse(p["borrowed"])
-
-    def test_a_vienna_type_stop_and_a_stand_in(self):
-        p = self.page({"name": "A", "s": 94.0, "vienna": 4.0}, [], {"stand": False, "outer": None})
-        self.same(p, things(Bands([(4.0, 8.0, "sidewalk")]), vienna=4.0, plat=None))
-        p = self.page({"name": "A", "s": 94.0, "vienna": None}, [], {"stand": True, "outer": None})
-        self.same(p, things(Bands([]), plat=None))
-
-    def test_a_platform_the_back_path_took(self):
-        p = self.page({"name": "A", "s": 94.0, "vienna": None},
-                      [{"path": "back", "s0": 300.0, "s1": 340.0, "side": -1, "far": 3.0, "area": 0, "w": 0, "vienna": None,
-                        "ours": [60.0, 100.0]}], {"stand": False, "outer": 425}, [{"i": 0, "surveyed": True}])
-        self.assertTrue(p["borrowed"])
-        self.assertEqual(p["band"], [1.5, 4.25])
-
-
-def built():
-    if not PLACEMENT.exists():
-        return None
-    plc = json.load(open(PLACEMENT, encoding="utf-8"))
-    return plc if any("band" in st for st in plc["stops"]) else None
-
-
-@unittest.skipUnless(built() and all((ROOT / "data" / f"line{n}.network.json").exists() for n in ("9", "17", "22", "23", "37")),
-                     "needs data/city.placement.json with the stops' platforms (tools/city_placement.py, #1058; published "
-                     "with the batch's rebuild) and the five lines' files")
-class Lines(unittest.TestCase):
-    def test_the_five_lines_own_stops_are_the_pages_or_have_a_reason(self):
-        import city_placement as cp
-        plc = built()
-        net = cp.Net(json.load(open(ROOT / "data" / "city.graph.json", encoding="utf-8")))
-        bad, n = [], 0
-        for line in cp.LINES:
-            r = sp.check_line(line, net, plc["stops"], plc.get("shelters") or [], str(ROOT))
-            n += r["same"]
-            bad += [f"line {line} {d['stop']} s {d['s']}: {d.get('field', 'no city stop')} {d.get('page')} -> {d.get('city')}"
-                    for d in r["differences"] + r["unmatched"] if d["why"] is None]
-            # (160 of 173 on the batch of 2026-12-11, as #1221 gives them; line 23 has 15 of its 18, each other with its reason)
-            self.assertGreaterEqual(r["same"] / r["stops"], 0.8, f"line {line}: {r['same']} of {r['stops']} stops the same")
-        self.assertEqual(bad, [], "\n".join(bad[:20]))
-        self.assertEqual({st["id"] for st in plc["stops"] if "band" not in st or "post" not in st}, set())
 
 
 if __name__ == "__main__":

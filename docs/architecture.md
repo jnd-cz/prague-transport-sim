@@ -42,8 +42,12 @@ commit that has them.
   - stops and platforms, signals and junction controllers, crossings, doors.
   - Every feature is attached to a **network edge** with an offset, not to a line's route position.
 - **All placement heuristics live here,** with a validation report on every build (handoff §3).
-  Today they live in `game.js` (`_placeSignals`, the platform rule) and `traffic.js` (`_stopLine`,
-  `_bindSignals`).
+  For the city's page they do (2026-12-14, #1055's sweep on the pack 51551e0a): what it still works out at
+  each start is the heads' mount beside the track (#1035), the pantograph's height (the build has the
+  wire's), the bicycle stands' spread and the trees' hue; parapets, track supports and road portals it
+  does not draw. The line game (`?line=N`, `?bot`, a line's review) keeps its own copies of nearly every
+  rule (`game.js` `_placeSignals`, the platform rule, `world.js`, `terrain.js`) until it draws from the
+  tiles (#1145).
 - **Output:** versioned schemas (`schemaVersion` in every file), compact binary tiles (PERF §6) and a
   small city-wide network index.
 
@@ -99,10 +103,18 @@ game and the traffic still make their own meshes.
   and the game's movers between the last two steps (`drawnS`, `src/between.js`, #722). The steps still read
   some poses off the meshes (`traffic._pathObstacles`: the other trams' cars), so a drawn pose is put back
   after the draw; once the core keeps its own state, the renderer blends two of its snapshots instead.
+  The city's page steps 1/60 s and does the same by route position: our tram and the camera (`src/cityDrive.js`
+  `drawnS`) and the timetable's trams (`src/cityTrams.js` `pose`) between the last two steps (#1267). Nothing the
+  steps read is drawn there, so nothing is put back.
 - **State in flat typed arrays** (structure of arrays) for the numerous things: cars, walkers,
   passengers. The WASM benchmark (PERF §9) showed data layout matters more than the language. WASM
   is worth it only for hot kernels later.
-- **The core runs in a Web Worker;** the renderer reads a state snapshot each frame. Then:
+- **The city ride's step is behind a boundary** (`src/cityStep.js`, #37 stage 2): the page sends it commands
+  (`src/cabCommands.js` has the driver's), it runs the fixed steps and returns events in their order. It names no page
+  and no Three.js (`tools/test_city_step.py`), and its tape of commands replays a drive to the same state
+  (`tools/test_city_replay.py`). The page still reads its objects to draw.
+- **The core runs in a Web Worker;** the renderer reads a state snapshot each frame
+  ([the design and its stages](decisions/2026-12-20-simulation-worker.md), #37). Then:
   - rendering and tile loading stop competing with the simulation;
   - the same core runs **in Node** for tests and CI;
   - replays and recorded bug scenes come almost for free (seed + inputs).

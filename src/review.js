@@ -178,6 +178,18 @@ export class Review {
     this.verdicts = new Verdicts(data.city ? 'city' : `line${data.line}`, { line: data.line, file: url || null }, () => this._sync());
     this._input();
     this._track();
+    const network = data.city && !url && !this.view.section && new URLSearchParams(location.search).has('network');
+    if (network && !at) at = [449, -1403, 0, Math.PI / 2, 185]; // Jugoslávská
+    if (!network && !this.view.section) {
+      const button = document.createElement('button');
+      button.textContent = 'Network';
+      button.title = 'Review roads, lanes and walks at this place on the city map';
+      button.onclick = () => {
+        const { x, y } = this.T;
+        location.href = '?line=city&review&network&at=' + [x, y, 0, 90, this.dist].join(',');
+      };
+      this.$('rvLayers').prepend(button);
+    }
     // findings: the data's own, then the file's
     let pts = [];
     if (this.dtm) {
@@ -218,6 +230,9 @@ export class Review {
       if (v.section) this.views.setSection(v.section);
       if (v.hide.length || v.xray.length) this._applyLayers();
       this.dirty = true;
+      if (network) return import('./networkReview.js').then(({ NetworkReview }) => {
+        this.network = new NetworkReview(this, window.tileObjects);
+      }).catch((e) => this._note('Network review unavailable · ' + e.message));
     });
   }
 
@@ -324,7 +339,7 @@ export class Review {
   _ui() {
     const css = document.createElement('style');
     css.textContent = `
-body.review #menu, body.review #cab, body.review #mirror, body.review #dash, body.review #help, body.review #action,
+body.review #menu, body.review #cab, body.review #mirror, body.review #dash, body.review #helpHint, body.review #action,
 body.review #pausePanel, body.review #assist, body.review #top, body.review #minimap, body.review #results { display: none !important }
 body.review #gl { touch-action: none }
 #review { position: fixed; top: 0; right: 0; width: 380px; max-height: 100%; display: flex; flex-direction: column; z-index: 60;
@@ -536,6 +551,7 @@ body.review #gl { touch-action: none }
   select(i) {
     const f = this.list[i];
     if (!f) return;
+    if (this.placing?.f !== f) this.placing = null;   // (points not yet placed are this card's: the next clicks are not theirs)
     this.cur = i;
     this.atPlace = false;
     this.T = { x: f.x, y: f.y, z: f.z };
@@ -546,9 +562,9 @@ body.review #gl { touch-action: none }
     // (the list scrolls on its own beside the map; on a phone the sheet scrolls, and stays at the card)
     if (getComputedStyle(this.$('rvList')).overflowY === 'auto') this.box.querySelector(`.rvItem[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
     else this.box.scrollTop = 0;
-    // (a card whose answer places many points opens on the flat photo, #1046: a point clicked lands on the photo's
-    // pixel whatever the ground or a bridge does there)
-    if (manyOf(f) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
+    // (a card whose answer places many points opens on the flat photo, #1046, as does one that says so, #1114: a point
+    // clicked lands on the photo's pixel whatever the ground or a bridge does there)
+    if ((manyOf(f) || f.flat) && !this.layers.flat) this.$('rvLayers').querySelector('[data-layer="flat"]').click();
     else if (this.layers.flat) { this.orthoAt = null; this._ortho(); }
     this._card(f);
     if (this.pano) this._pano(f);
@@ -708,6 +724,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
   verdict(v) {
     const f = this.list[this.cur];
     if (!f) return;
+    this.placing = null;   // (another answer in place of the one being placed)
     this._record(f, v, this.$('rvNote')?.value.trim() || '');
     const n = this.list.length;
     let next = null;
@@ -976,7 +993,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     return best;
   }
 
-  // the tiles' decks now held (src/tileObjects.js: a mesh a tile, its part `decks`; looked for once a second at most)
+  // the tiles' decks now held (src/tileObjects.js: a mesh a material a tile, its part `decks`; looked for once a second at most)
   _deckMeshes() {
     const now = performance.now();
     if (this.decksSeen && now - this.decksSeen.t < 1000) return this.decksSeen.list;
@@ -1261,6 +1278,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
     this.moved = performance.now();
     if (!this.nearAt || Math.hypot(T.x - this.nearAt.x, T.y - this.nearAt.y) > NEAR / 3) this._near();
     this._ortho();
+    this.network?.invalidate();
     this.dirty = true;
   }
 
@@ -1383,11 +1401,12 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
 
   _turn(dyaw, dpitch) {
     this.fixedView = false;
+    if (this.network?.topDown) return;
     this.yaw += dyaw;
     this.pitch = Math.max(0.12, Math.min(1.55, this.pitch + dpitch));
   }
 
-  _zoom(k) { this.fixedView = false; this.dist = Math.max(6, Math.min(1500, this.dist * k)); }
+  _zoom(k) { this.fixedView = false; this.dist = Math.max(6, Math.min(this.network?.topDown ? 450 : 1500, this.dist * k)); }
 
   _input() {
     const cv = this.canvas, ptr = new Map();
@@ -1401,7 +1420,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { cv.setPointerCapture(e.pointerId); } catch { /* (a pointer the browser no longer tracks) */ }
       // (a finger has no second button, and the map must move: one finger pans, two turn)
-      if (ptr.size === 1) { mode = e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey ? 'turn' : 'pan'; tap = { x: e.clientX, y: e.clientY, t: performance.now() }; }
+      if (ptr.size === 1) { mode = !this.network?.topDown && e.pointerType === 'mouse' && e.button === 0 && !e.shiftKey ? 'turn' : 'pan'; tap = { x: e.clientX, y: e.clientY, t: performance.now() }; }
       else { tap = null; two = pair(); }
     });
     cv.addEventListener('pointermove', (e) => {
@@ -1473,6 +1492,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
 
   // a tap or click: the pin there (a finger is wider than a mouse)
   _pick(cx, cy, touch) {
+    if (this.network) { this.network.pick(cx, cy); return; }
     if (this.placing) { this._place(cx, cy, touch); return; }
     const i = this._hit(cx, cy, touch ? 34 : 18);
     if (i >= 0) this.select(i);
@@ -1522,6 +1542,7 @@ ${f.kind === 'trackheight' ? '<div class="dim" id="rvPreview" aria-live="polite"
       if (h.has('f')) this._zoom(Math.exp(-1.5 * dt));
       this._render();
     }
+    this.network?.update();
     this.retry = (this.retry ?? 30) - dt;
     if (this.retry <= 0) { this.retry = 30; if (this.verdicts.state === 'offline') this.verdicts.send(); }
     this.urlWait = (this.urlWait || 0) - dt;

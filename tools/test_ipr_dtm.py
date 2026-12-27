@@ -83,6 +83,22 @@ class Sample(unittest.TestCase):
         r.e0, r.n0, r.tiles = e0, n0, {(0, 0): cells}
         return r
 
+    def test_many_tiles_and_local_samples_match_the_whole_image(self):
+        rng = np.random.default_rng(42)
+        grid = rng.uniform(170, 360, (48, 48)).astype(np.float32)
+        grid[12, 14] = np.nan
+        whole = self.raster(grid, 0.5, 47.5)
+        split = self.raster(grid, 0.5, 47.5)
+        split.tw, split.th = 8, 12
+        split.tiles = {(x, y): grid[y * 12:(y + 1) * 12, x * 8:(x + 1) * 8] for x in range(6) for y in range(4)}
+        e, n = rng.uniform(-1, 49, (2, 60, 40))
+        # Compare grouped reads to the short, ungrouped reads, including seams and outside points.
+        expected = np.stack([whole.sample(x, y) for x, y in zip(e, n)])
+        np.testing.assert_array_equal(split.sample(e, n), expected)
+        self.assertTrue(np.isnan(split.sample(e - 100, n)).all())
+        self.assertEqual(split.sample(9.7, 30.2), whole.sample(9.7, 30.2))
+        self.assertEqual(split.sample(e[:0], n[:0]).shape, (0, 40))
+
     def test_bilinear_on_cell_centres_off_the_metre_grid(self):
         i, j = np.meshgrid(np.arange(8.0), np.arange(8.0))
         r = self.raster((10 * i + j).astype(np.float32), -100.2778, -50.3889)  # z = 10 * column + row

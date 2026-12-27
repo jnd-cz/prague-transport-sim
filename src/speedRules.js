@@ -59,10 +59,11 @@ export function stopPassPoints(stops, facts) {
 }
 
 // Derailment, a game rule (#451; a share over the limit or a lateral acceleration held a while, not a flat offset): for DERAIL.secs on end, a curve under any part of the tram taken at more than
-// DERAIL.lateral unbalanced, 1.5 times the speed `curve-lateral-acceleration` allows there, or a switch, crossing or loop restriction of
-// DERAIL.upTo km/h or less taken at more than DERAIL.over times its speed. It was 22 km/h over any limit of 20 and under: 37 km/h on
-// a 15 km/h hairpin, and none at all on the curves #451 raised over 20.
-export const DERAIL = { lateral: 2.25, over: 1.5, upTo: 20, secs: 1 };
+// DERAIL.lateral unbalanced, 1.7 times the speed `curve-lateral-acceleration` allows there (1.7² × 1.0 m/s²: a flat R 50 m at
+// 43 km/h, R 100 m at 61), or a switch, crossing or loop restriction of DERAIL.upTo km/h or less taken at more than DERAIL.over
+// times its speed (25.5 km/h at 15). 1.7 since 2026-12-12 (the user, #1257; 1.5 before). It was 22 km/h over any limit of 20 and
+// under: 37 km/h on a 15 km/h hairpin, and none at all on the curves #451 raised over 20.
+export const DERAIL = { lateral: 2.89, over: 1.7, upTo: 20, secs: 1 };
 
 // 'curve', 'trackwork' or null: what the tram (front at s, `length` m, v m/s) would derail on if it kept this up, on `route`
 // (radiusAt, cantAt) under `limits` (the game's speedLimits: restriction)

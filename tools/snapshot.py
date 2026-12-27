@@ -15,6 +15,8 @@ The **built game data** (`data/`, except the hand-made `truth.json`) travels the
 Usage (python -I is enough; the store is reached with the system's `sftp`, ssh config host `tramdata`):
     python -I tools/snapshot.py fetch              # raw/ for snapshots/CURRENT (checks every hash; removes what it replaced)
     python -I tools/snapshot.py data-fetch         # data/ for data/MANIFEST.json
+    python -I tools/snapshot.py data-fetch --release [alpha-N]   # the same from the tag's public release, no login
+                                                   # (#721; default the tag at HEAD; --from URL: a copy of its files)
     python -I tools/snapshot.py status             # what differs locally
     python -I tools/snapshot.py publish 2026-12-02a --note "new OSM and GTFS"  # raw/ -> new snapshot (the day's first: a)
     python -I tools/snapshot.py data-publish --note "line 17 rebuilt"        # data/ -> MANIFEST (raw/ must match the snapshot;
@@ -40,10 +42,14 @@ import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
 import zlib
 
@@ -56,6 +62,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SNAPDIR = os.path.join(ROOT, "snapshots")
 DATA_MANIFEST = os.path.join(ROOT, "data", "MANIFEST.json")
 DATA_KEEP = {"truth.json", "MANIFEST.json"}  # in git, not in the store
+# built files no build writes any more, left in data/ by earlier ones: not published, removed by data-fetch (the line's
+# Geoportál and feature files, its own world's: the city's tiles draw it, #1145)
+RETIRED = re.compile(r"line\d+\.(geo\.json|bld\.bin|features\.json)")
+DATA_NOTICE = "LICENCES.md"  # the licences and credits that go with data/ (#721): written with it, in no manifest
 
 # The input groups of a snapshot: which files, where they come from, how to refresh them.
 SOURCES = [
@@ -133,8 +143,41 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha; download-service terms I.8, retained in raw/dtm-di/terms.pdf",
      "refresh": "python -P -E tools/dtmp_lines.py --fetch (on the maintainer's word; --places prints what it would ask)"},
     {"name": "ortho", "globs": ["raw/ortho/*"],
-     "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer, tools/ortho_lanes.py tiles)",
-     "licence": "CC BY 4.0, IPR Praha", "refresh": "rerun tools/ortho_lanes.py"},
+     "source": "IPR Praha orthophoto, leaf-off flight 2026 (ImageServer): six tiles of the lane-marking pilot on line 17 "
+               "(#309); no build reads them. tools/lane_marks.py keeps its tiles outside the snapshot",
+     "licence": "CC BY 4.0, IPR Praha", "refresh": "none (kept as fetched)"},
+    {"name": "ortho-tiles", "globs": ["raw/ortho-tiles/*/*.jpg", "raw/ortho-tiles/provenance.json"],
+     "source": "IPR Praha's orthophoto under the streets tools/lane_marks.py read (#556): tiles of 100 m of the city frame "
+               "at 0.05 m a pixel, as the ImageServer sent them (ort/mimovegetacni_letecke_snimkovani: the leaf-off "
+               "flight of 7 and 8 April 2026 at 7 cm, by IPR's archive layer of 2026; no day per sheet is stated). "
+               "Kept in the store on the maintainer's word (2026-12-11), never in the repository; the service, the "
+               "flight's days, the days fetched and the counts in raw/ortho-tiles/provenance.json",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lane_marks.py --priority main (fetches what the cache lacks; the maintainer approves a "
+                "run), then --priority main --to-raw"},
+    {"name": "lane-marks", "globs": ["raw/lane-marks/*"],
+     "source": "The painted lines along the streets, read by tools/lane_marks.py from IPR Praha's leaf-off orthophoto "
+               "(gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer, 0.05 m a pixel): "
+               "the reading only, per OSM way and place (the tiles it read are the group ortho-tiles). The flight, the day read and "
+               "the counts in raw/lane-marks/provenance.json (#556)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lane_marks.py --priority main (2.1 GB of tiles into the machine's cache, 1.5 h; the "
+                "maintainer approves a run)"},
+    {"name": "support-reading", "globs": ["raw/support-reading/*"],
+     "source": "The overhead line's supports along the tram network read picture by picture (tools/support_reading.py) from IPR Praha's "
+               "leaf-off orthophoto of 7 and 8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/"
+               "ImageServer): masts, gates and tall poles with their feet, what holds the wire, the verdicts of a build's supports; the "
+               "reading only: by place (readings.json.gz) and every reader's own records with the plan (readers.json.gz; #1511)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/support_reading.py --plan, --order, --pictures, readers by docs/research/support-reading.md, --gather "
+                "(some 50 million tokens of readers; the maintainer approves a run)"},
+    {"name": "lamp-reading", "globs": ["raw/lamp-reading/*"],
+     "source": "The street lamps within 150 m of a tram track read place by place (tools/lamp_reading.py) from IPR Praha's orthophotos of 7 and 8 "
+               "April 2026 and 12 and 13 August 2026 at the lamp points of its Archivní DTM: which stand, form, family, height, arms; the reading "
+               "only: by lamp (lamps.json.gz) and every reader's own records with the plan (readers.json.gz; #1542)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lamp_reading.py --plan, --order, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --gather "
+                "(the maintainer approves a run)"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",
@@ -323,6 +366,125 @@ class Store:
             print(f"  done in {time.time() - t0:.0f} s")
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- a public data release (#721)
+RELEASES = "https://github.com/jnd-cz/prague-transport-sim/releases/download/{tag}/"
+TRIES, PAUSE = 4, 5.0  # (a release's download tried again on a dropped connection, after PAUSE s, 2 PAUSE …)
+
+
+class Release:
+    """The built data of an alpha tag over HTTPS, with no login (#721; tools/data_release.py makes it): its release.json
+    names the zips that hold data/NAME, their sizes and hashes, and each file's hash. Read like the store: `download`
+    fetches the zips that hold the files wanted, checks each zip and then each file by its hash, and places them
+    through the machine cache when there is one."""
+
+    def __init__(self, base, tag=None):
+        self.base = base if base.endswith("/") else base + "/"
+        self.tag = tag or base.rstrip("/").rsplit("/", 1)[-1]
+        self._index = None
+
+    def get(self, name, dst=None):
+        """A file of the release: its bytes, or written to dst (a stall of QUIET s ends a try)."""
+        url = self.base + urllib.parse.quote(name)
+        last = None
+        for k in range(TRIES):
+            if k:
+                print(f"  ({name}: {last}; again in {PAUSE * k:.0f} s)", flush=True)
+                time.sleep(PAUSE * k)
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "prague-transport-sim data-fetch"})
+                with urllib.request.urlopen(req, timeout=QUIET) as r:
+                    if dst is None:
+                        return r.read()
+                    with open(dst + ".part", "wb") as fh:
+                        shutil.copyfileobj(r, fh, 1 << 20)
+                os.replace(dst + ".part", dst)
+                return dst
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    raise SystemExit(f"{url}: not there (404): is {self.tag} a release with its data? "
+                                     "https://github.com/jnd-cz/prague-transport-sim/releases") from e
+                last = f"HTTP {e.code}"
+            except OSError as e:
+                reason = e.reason if isinstance(e, urllib.error.URLError) else e
+                if isinstance(reason, ssl.SSLCertVerificationError):
+                    raise SystemExit(f"{url}: certificate verification failed ({reason}). "
+                                     "Check the system clock and the trusted CA certificates available to Python.") from e
+                last = str(e)
+        raise SystemExit(f"{url}: {last} ({TRIES} tries)")
+
+    def index(self):
+        if self._index is None:
+            self._index = json.loads(self.get("release.json"))
+        return self._index
+
+    def notice(self, data_dir):
+        """The release's LICENCES.md into data/, beside the data it goes with (ODbL 4.2)."""
+        with replacing(os.path.join(data_dir, DATA_NOTICE), "wb") as fh:
+            fh.write(self.get(self.index().get("notice", DATA_NOTICE)))
+
+    def download(self, kind, items, cache=None):
+        if kind != "builds":
+            raise SystemExit("a data release holds the built data only (data-fetch)")
+        if cache:
+            here = [(h, p) for h, p in items if cache.has(kind, h)]
+            for h, p in here:
+                cache.place(kind, h, p)
+            if here:
+                print(f"{len(here)} files from the cache {cache.root}")
+            items = [(h, p) for h, p in items if not cache.has(kind, h)]
+        if not items:
+            return
+        where = {}
+        for a in self.index()["archives"]:
+            for name, h in a["files"].items():
+                where.setdefault(h, (a, f"data/{name}"))
+        lacking = [p for h, p in items if h not in where]
+        if lacking:
+            raise SystemExit(f"the release {self.tag} lacks {len(lacking)} of the files data/MANIFEST.json names "
+                             f"({rel(lacking[0])}): it is another build. Its data is its tag's: fetch it in a checkout of "
+                             f"the tag (git checkout {self.tag}).")
+        want = sorted({h for h, _ in items})
+        tmpdir = tempfile.mkdtemp(prefix=".release-", dir=ROOT)
+        try:
+            t0 = time.time()
+            for a in self.index()["archives"]:
+                mine = [h for h in want if where[h][0] is a]
+                if not mine:
+                    continue
+                zp = os.path.join(tmpdir, a["name"])
+                print(f"downloading {a['name']} ({a['size'] / 1e6:.0f} MB) for {len(mine)} files ...", flush=True)
+                self.get(a["name"], zp)
+                if os.path.getsize(zp) != a["size"] or sha256(zp) != a["sha256"]:
+                    raise SystemExit(f"{a['name']} did not arrive intact (size or hash): run data-fetch again")
+                with zipfile.ZipFile(zp) as z:
+                    for h in mine:
+                        t = os.path.join(tmpdir, h)
+                        with z.open(where[h][1]) as src, open(t, "wb") as dst:
+                            shutil.copyfileobj(src, dst, 1 << 20)
+                        if sha256(t) != h:
+                            raise SystemExit(f"{where[h][1]} in {a['name']} is not the file the manifest names")
+                os.remove(zp)
+            for h in want:
+                if cache:
+                    cache.add(kind, h, os.path.join(tmpdir, h))
+            if cache:
+                cache.protect(os.path.join(cache.root, kind))
+            for h, dst in items:
+                if cache:
+                    cache.place(kind, h, dst)
+                else:
+                    put(os.path.join(tmpdir, h), dst)
+            print(f"  done in {time.time() - t0:.0f} s")
+        finally:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def head_tag(root=ROOT):
+    """The checkout's alpha tag at HEAD (any tag there if none is an alpha's), or None."""
+    tags = subprocess.run(["git", "tag", "--points-at", "HEAD"], cwd=root, capture_output=True, text=True).stdout.split()
+    return next((t for t in tags if t.startswith("alpha-")), tags[0] if tags else None)
 
 
 def put(src, dst):
@@ -766,8 +928,9 @@ DATA_DIRS = ("tiles",)   # data/'s folders of built files, listed as "tiles/NAME
 
 
 def data_names(d):
-    """The built files of data folder `d` (the manifest's names): its files but DATA_KEEP, and those of its DATA_DIRS."""
-    out = [f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f)) and f not in DATA_KEEP]
+    """The built files of data folder `d` and its DATA_DIRS, excluding DATA_KEEP, DATA_NOTICE and RETIRED."""
+    out = [f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))
+           and f not in DATA_KEEP and f != DATA_NOTICE and not RETIRED.fullmatch(f)]
     for sub in DATA_DIRS:
         s = os.path.join(d, sub)
         out += [f"{sub}/{f}" for f in os.listdir(s) if os.path.isfile(os.path.join(s, f))] if os.path.isdir(s) else []
@@ -855,6 +1018,11 @@ def data_fetch(store, cache=None):
             os.remove(os.path.join(d, f))
         if old:
             print(f"data/{sub}: {len(old)} files the build does not name removed ({old[0]}{', …' if len(old) > 1 else ''})")
+    gone = [f for f in os.listdir(os.path.join(ROOT, "data")) if RETIRED.fullmatch(f) and f not in man["files"]]
+    for f in gone:
+        os.remove(os.path.join(ROOT, "data", f))
+    if gone:
+        print(f"data: {len(gone)} files no build writes removed ({gone[0]}{', …' if len(gone) > 1 else ''})")
 
 
 def verify(store, sid, base="main"):
@@ -911,11 +1079,13 @@ def earlier_builds(root, versions=40):
 
 def data_diff(root=ROOT):
     """data/ against the checkout's MANIFEST (#835): (kind, file), kind new, missing, changed (the branch's own
-    build) or stale (a build an earlier manifest names: git moved the manifest, the file stayed, as after a merge)."""
+    build) or stale (a build an earlier manifest names: git moved the manifest, the file stayed, as after a merge). A file
+    written after the manifest is the branch's own build, whatever an earlier manifest names: a rebuild may return a
+    file to an earlier build's bytes (#735)."""
     with open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8") as fh:
         man = json.load(fh)
     d = os.path.join(root, "data")
-    here = data_names(d)
+    here, moved = data_names(d), os.path.getmtime(os.path.join(d, "MANIFEST.json"))
     diff, earlier = [], None
     for f in sorted(set(man["files"]) | set(here)):
         p = os.path.join(d, f)
@@ -927,7 +1097,8 @@ def data_diff(root=ROOT):
         elif os.path.getsize(p) != m["size"] or sha256(p) != m["sha256"]:
             if earlier is None:
                 earlier = earlier_builds(root)
-            diff.append(("stale" if sha256(p) in earlier.get(f, ()) else "changed", f))
+            stale = sha256(p) in earlier.get(f, ()) and os.path.getmtime(p) <= moved
+            diff.append(("stale" if stale else "changed", f))
     return diff
 
 
@@ -989,6 +1160,16 @@ if __name__ == "__main__":
         data_publish(store, note, opt("--snapshot"), cache, "--allow-drift" in args)
     elif cmd == "verify":
         verify(store, opt("--snapshot") or current_id(), opt("--base", "main"))
+    elif cmd == "data-fetch" and ("--release" in args or "--from" in args):
+        # (an alpha's public release, no login: #721. --release [TAG], default the tag at HEAD; --from URL, its folder)
+        i = args.index("--release") if "--release" in args else -1
+        tag = args[i + 1] if 0 <= i < len(args) - 1 and not args[i + 1].startswith("--") else head_tag()
+        if not tag and not opt("--from"):
+            raise SystemExit("name the release: --release alpha-N (HEAD has no tag; a release's data is its tag's: "
+                             "git checkout alpha-N first)")
+        release = Release(opt("--from") or RELEASES.format(tag=tag), tag)
+        data_fetch(release, cache)
+        release.notice(os.path.join(ROOT, "data"))
     elif cmd == "data-fetch":
         data_fetch(store, cache)
     elif cmd == "cache-prune":

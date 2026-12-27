@@ -318,14 +318,31 @@ class Tools(unittest.TestCase):
         for name in ("build_line.py", "dtm.py", "line_heights.py", "import_track_heights.py", "test_all.py"):
             self.assertTrue(queuing(TOOLS / name), name)
 
-    def test_developing_md_names_every_tool_that_takes_its_turn(self):
-        text = (ROOT / "DEVELOPING.md").read_text(encoding="utf-8")  # (moved from AGENTS.md, #727)
-        rule = re.search(r"\*\*Heavy jobs\*\* \(.*?\n- (.*?)\n- ", text, re.S).group(1)
-        tools = [p.name for p in sorted(TOOLS.glob("*.py")) if not p.name.startswith("test_")
-                 and p.name not in ("baseline_store.py", "heavy.py") and queuing(p)]
+    def test_documented_self_queuing_tools_match_the_code(self):
+        guide = (ROOT / "docs" / "heavy-jobs.md").read_text(encoding="utf-8")
+        start, end = "<!-- self-queuing tools -->", "<!-- end self-queuing tools -->"
+        for marker in (start, end):
+            self.assertEqual(guide.count(marker), 1, marker)
+        section = guide.split(start)[1].split(end)[0]
+        listed = set(re.findall(r"`(\w+\.py)`", section))
+        tools = {p.name for p in TOOLS.glob("*.py") if not p.name.startswith("test_")
+                 and p.name not in ("baseline_store.py", "heavy.py") and queuing(p)}
         self.assertIn("rebuild.py", tools)
-        for name in tools:
-            self.assertIn(f"`{name}`", rule, f"{name} takes its turn: DEVELOPING.md's heavy jobs paragraph names it")
+        self.assertEqual(listed, tools | {"test_all.py"})
+
+
+def git_cmd(paths):
+    """The first Git for Windows with a Bash wrapper. A bundled git.exe may have no bash.exe (#1385)."""
+    for folder in paths:
+        git = Path(folder, "git.exe")
+        if not git.is_file():
+            continue
+        bash = heavy.git_shell("bash", git)
+        if bash:
+            cmd = Path(bash).parents[1] / "cmd"
+            if (cmd / "git.exe").is_file():
+                return str(cmd)
+    return None
 
 
 class Shell(unittest.TestCase):
@@ -367,20 +384,37 @@ class Shell(unittest.TestCase):
         self.assertEqual(heavy.program(["bash", "x.sh"], windows=True, git=os.path.join(self.tmp.name, "git.exe")),
                          ["bash", "x.sh"])
 
-    @unittest.skipUnless(os.name == "nt" and heavy.git_shell("bash"), "Windows with Git for Windows")
+    def test_selects_full_git_when_another_git_and_wsl_come_first(self):
+        system = Path(self.tmp.name, "System32")
+        bundled = Path(self.tmp.name, "bundled", "cmd")
+        system.mkdir()
+        bundled.mkdir(parents=True)
+        (system / "bash.exe").touch()
+        (bundled / "git.exe").touch()
+        git, _ = self.git("cmd")
+        cmd = os.path.dirname(git)
+        self.assertEqual(git_cmd([system, bundled, cmd]), cmd)
+        self.assertIsNone(git_cmd([system, bundled]))
+
+    @unittest.skipUnless(os.name == "nt", "Windows with Git for Windows")
     def test_heavy_runs_a_bash_script_with_plain_bash(self):
         """As from PowerShell: only <Git>/cmd of Git's directories on PATH. The script finds Git's tools (uname)."""
-        root = os.path.dirname(os.path.dirname(heavy.git_shell("bash")))
-        path = [p for p in os.environ["PATH"].split(os.pathsep) if not os.path.normcase(p).startswith(os.path.normcase(root))]
+        cmd = git_cmd(os.get_exec_path())
+        if not cmd:
+            self.skipTest("no Git for Windows with Bash on PATH")
+        # Keep System32 ahead of Git as on Windows, but leave no second Git ahead of the one with Bash.
+        path = os.pathsep.join([os.path.join(os.environ["SystemRoot"], "System32"), cmd])
         env = {**os.environ, "TMP": self.tmp.name, "TEMP": self.tmp.name, "TMPDIR": self.tmp.name,
-               "PATH": os.pathsep.join([*path, os.path.join(root, "cmd")])}
+               "PATH": path}
         env.pop(heavy.HELD, None)
         env.pop("TRAM_HEAVY_NOWAIT", None)
         env["TRAM_HEAVY_DAY"] = "1"  # (not held for the night by day, #851)
         r = subprocess.run([sys.executable, "-I", str(TOOLS / "heavy.py"), "a script", "--", "bash", "-c",
                             'echo "$BASH_VERSION $(uname -s)"; exit 4'], env=env, capture_output=True, text=True, timeout=60)
-        self.assertEqual(r.returncode, 4, r.stderr)
-        self.assertRegex(r.stdout.strip(), r"^\d+\.\d+\S* (MINGW|MSYS)")
+        bash = heavy.git_shell("bash", os.path.join(cmd, "git.exe"))
+        detail = f"{bash}, PATH={path}\n{r.stdout}{r.stderr}"
+        self.assertEqual(r.returncode, 4, detail)
+        self.assertRegex(r.stdout.strip(), r"^\d+\.\d+\S* (MINGW|MSYS)", detail)
 
 
 if __name__ == "__main__":

@@ -26,6 +26,19 @@ def graph_of(lines):
 
 
 class Rules(unittest.TestCase):
+    def test_a_way_under_the_street_by_its_floor_alone(self):
+        # (#1244: the metro's vestibules, no tunnel or layer on them: their walkers stood on the street)
+        for tags in ({"highway": "corridor", "indoor": "yes", "level": "-1"}, {"highway": "footway", "level": "-2"},
+                     {"highway": "steps", "level": "-1;0"}, {"highway": "elevator", "level": "-2-7"},
+                     {"highway": "footway", "level": "-1", "tunnel": "building_passage"},
+                     {"highway": "service", "service": "parking_aisle", "level": "-1"}):
+            self.assertEqual(sg.level(tags), -1, tags)
+        for tags in ({"highway": "steps", "level": "-0.5;0"}, {"highway": "footway", "level": "0"}, {"highway": "footway", "level": "0;1"},
+                     {"highway": "footway", "footway": "sidewalk", "level": "-1"}, {"highway": "service", "level": "-1", "name": "Angolská"},
+                     {"highway": "footway", "level": "street"}, {"highway": "footway"}, {"highway": "footway", "tunnel": "building_passage"}):
+            self.assertEqual(sg.level(tags), 0, tags)
+        self.assertEqual(sg.level({"highway": "footway", "level": "-1", "layer": "1"}), 1)   # (OSM's layer first)
+
     def test_lanes_oneway_and_walking(self):
         self.assertEqual(sg.lanes({"highway": "primary", "lanes": "4"}, 1), [2, 2])
         self.assertEqual(sg.lanes({"highway": "primary", "lanes": "3", "lanes:forward": "2"}, -1), [1, 2])
@@ -41,6 +54,28 @@ class Rules(unittest.TestCase):
         # (a bus street closed to cars is a road the buses drive)
         self.assertEqual(sg.psv({"highway": "service", "access": "no", "psv": "yes"}), 1)
         self.assertEqual(sg.psv({"highway": "service", "access": "no"}), 0)
+
+    def test_side_tags_before_the_carriageway_fallback(self):
+        for left in (None, "no", "none", "separate", "yes"):
+            for right in (None, "no", "none", "separate", "yes"):
+                with self.subTest(left=left, right=right):
+                    tags = {"highway": "residential"}
+                    if left:
+                        tags["sidewalk:left"] = left
+                    if right:
+                        tags["sidewalk:right"] = right
+                    expected = 1 if "yes" in (left, right) else None if left and right else 2
+                    self.assertEqual(sg.walked(tags), expected)
+                    self.assertEqual(sg.survey_street(tags), expected is not None)
+
+        # A more specific side over the whole street, with the other side's answer kept.
+        for tags, expected in [({"sidewalk": "both", "sidewalk:left": "separate"}, 1),
+                               ({"sidewalk:both": "yes", "sidewalk:right": "no"}, 1),
+                               ({"sidewalk": "separate", "sidewalk:right": "yes"}, 1),
+                               ({"sidewalk": "both", "sidewalk:left": "no", "sidewalk:right": "separate"}, None)]:
+            tags["highway"] = "residential"
+            self.assertEqual(sg.walked(tags), expected)
+            self.assertEqual(sg.survey_street(tags), expected is not None)
 
     def test_the_bicycles_flags_on_a_road(self):
         self.assertEqual(sg.road_bike({"highway": "secondary"}), (1, [0, 0], 0))
@@ -220,6 +255,25 @@ class Graphs(unittest.TestCase):
 class Sidewalks(unittest.TestCase):
     """The survey's sidewalks along the streets: an untagged street walked on them, one whose sidewalk OSM maps as its
     own way, one whose sidewalks are `separate`, one OSM tags a sidewalk on one side of."""
+
+    def test_separate_sidewalk_beside_the_tracks(self):
+        # Dukelských hrdinů, #1376. A residential street with a separate sidewalk and none on the left.
+        # The road stays open to bikes. The independent sidewalk stays walkable. Even a survey strip cannot
+        # put walkers back on this road. On the next street a side OSM leaves open takes the survey's sidewalk.
+        import shapely
+        road = {"highway": "residential", "oneway": "yes", "sidewalk:left": "no", "sidewalk:right": "separate"}
+        ways = [(440154126, [(0, 0), (80, 0)], [1, 2], road),
+                (560581914, [(0, -8), (80, -8)], [3, 4], {"highway": "footway", "footway": "sidewalk"}),
+                (3, [(0, 50), (80, 50)], [5, 6], {"highway": "residential", "sidewalk:left": "no"})]
+        survey = [shapely.box(0, y - 6, 80, y - 3) for y in (0, 50)]
+        res = sg.build(ways, set(), {}, graph_of([((500, 500), (600, 500))]), log=lambda *a: None, survey=survey)
+        roads = {e["way"]: e for e in res["roads"].edges}
+        foot = {e["way"]: e for e in res["foot"].edges}
+        self.assertEqual(roads[440154126]["bike"], 1)
+        self.assertNotIn(440154126, foot)
+        self.assertEqual((foot[560581914]["on"], foot[560581914]["walk"], foot[560581914]["bike"]), (0, 1, 0))
+        self.assertEqual(foot[3]["on"], 3)
+        self.assertEqual([set(side) for side in foot[3]["side"]], [{0}, {400}])
 
     def test_the_survey_gives_the_streets_their_sidewalks(self):
         import shapely

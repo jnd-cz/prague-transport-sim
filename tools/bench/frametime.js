@@ -15,10 +15,12 @@
 // box cars instead); `stop`: the stop of the trip (its index in the menu); `ratio`: the renderer's pixel ratio (the
 // page's own unless given: the display's, at most 1.75; a higher one makes the fragments the limit on a fast GPU).
 import { startShift } from './shift.js';
+import { cpuScore } from '/src/perf.js';
 
 const AI = [45, 110, 180];
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * p))]; };
 const until = async (ok, ms = 120000) => {
   for (const t0 = performance.now(); !ok(); ) {
@@ -30,7 +32,9 @@ const count = (o) => { let n = 0; o.traverse(() => n++); return n; };
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 
 // livery: a livery id (#529) our set and the sets ahead wear; none, the vehicle's own
-export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fov = null, livery = null, traffic = 0, stop = 0, ratio = null } = {}) {
+// pageTimer: the page's own GPU passes run (src/perf.js GpuPasses) and the bench's timer does not (gpuMs null): the
+// page as a player has it, to measure what its logging costs (with ?gfx=nolog against without, #1225)
+export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fov = null, livery = null, traffic = 0, stop = 0, ratio = null, pageTimer = false } = {}) {
   const $ = (id) => document.getElementById(id);
   window.runSeed = 1; // (the run's seeded stream: the same traffic for every model)
   $('selStop').value = String(stop); $('selStop').dispatchEvent(new Event('change'));
@@ -71,7 +75,7 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
   const cpu = [], umw = [];
   let info = null;
   // (a query around every render of a frame: the landmarks' pass, the world, the mirror's picture when it is drawn)
-  const timer = gpuTimer(r.getContext()), gaps = [];
+  const timer = pageTimer ? null : gpuTimer(r.getContext()), gaps = [];
   let timed = 0;
   r.render = function (scene, cam) {
     const t = performance.now();
@@ -87,9 +91,22 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
     // (the game's scene only: the landmarks' pass renders its own scene first, 1 call, src/landmarks.js)
     if (!info && cpu.length > warm && scene === window.scene) info = { calls: r.info.render.calls, triangles: r.info.render.triangles };
   };
+  const before = cpuScore(); // (the machine's speed before and after the frames, #1225 step 5)
+  const gp = pageTimer ? null : window.gpuPasses; // (the page's GPU passes rest: one query at a time, #1225 step 6)
+  if (gp) gp.paused = true;
+  const n0 = window.perfLog?.n ?? 0;
+  // (the page's own time a frame: its frame callbacks timed here, by their frame's time, whatever its log does: with
+  // ?gfx=nolog against without, what the logging costs, #1225; the bench's own callbacks only resolve a promise)
+  const raf0 = window.requestAnimationFrame, ownAt = new Map();
+  let from = Infinity;
+  window.requestAnimationFrame = (cb) => raf0.call(window, (ft) => {
+    const a = performance.now();
+    try { cb(ft); } finally { if (ft >= from) ownAt.set(ft, (ownAt.get(ft) || 0) + performance.now() - a); }
+  });
   try {
     let t = performance.now();
     for (let i = 0; i < warm + frames; i++) {
+      if (i === warm) from = performance.now();
       await frame();
       const now = performance.now();
       if (i >= warm) gaps.push(now - t);
@@ -98,7 +115,10 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
     }
   } finally {
     r.render = orig;
+    window.requestAnimationFrame = raf0;
+    if (gp) gp.paused = false;
   }
+  const own = [...ownAt.values()];
   // (a query answers a few frames later: the last ones are waited for, at most a second)
   for (let i = 0; timer && timer.times.length < timed && i < 60; i++) { await frame(); timer.poll(); }
   const gpuMs = timer?.times.length ? timer.times.reduce((a, b) => a + b, 0) / (timer.times.length / (timed / gaps.length)) : null;
@@ -106,8 +126,12 @@ export async function run({ model = 't3h', frames = 600, warm = 120, ai = AI, fo
   for (const { m } of sets) window.scene.remove(m);
   const ms = (x) => +x.toFixed(2);
   return {
+    cpuScoreBefore: before, cpuScore: cpuScore(),
     model, kind: window.tramModel.userData.kind, fov: +window.camera.fov.toFixed(2), frames: gaps.length,
-    frameMedian: ms(median(gaps)), frameP95: ms(pct(gaps, 0.95)), fps: +(1000 / median(gaps)).toFixed(1),
+    frameMedian: ms(median(gaps)), frameP95: ms(pct(gaps, 0.95)), fps: +(1000 / median(gaps)).toFixed(1), frameMean: +mean(gaps).toFixed(3),
+    // (the frames the page's frame-time log counted meanwhile: 0 with ?gfx=nolog; the page's own time a frame, its
+    // frame callbacks', mean and median)
+    logged: (window.perfLog?.n ?? 0) - n0, ownMean: own.length ? +mean(own).toFixed(3) : null, ownMedian: own.length ? ms(median(own)) : null,
     renderMedian: ms(median(c2)), renderP95: ms(pct(c2, 0.95)), matrixMedian: ms(median(umw.slice(warm))), ...info,
     // (the GPU's time for a frame's draws, the mean over the measured frames; null where the browser has no timer)
     gpuMs: gpuMs === null ? null : ms(gpuMs),

@@ -39,9 +39,13 @@ class Stale(unittest.TestCase):
         git(self.root, "add", "data/MANIFEST.json")
         git(self.root, "commit", "-qm", "publish")
 
-    def write(self, f, b):
-        with open(os.path.join(self.root, "data", f), "wb") as fh:
+    def write(self, f, b, after=-60):
+        """A file of data/, written `after` seconds after the manifest: before it, as a merge finds the files."""
+        p = os.path.join(self.root, "data", f)
+        with open(p, "wb") as fh:
             fh.write(b)
+        t = os.path.getmtime(os.path.join(self.root, "data", "MANIFEST.json")) + after
+        os.utime(p, (t, t))
 
     def test_after_a_merge_the_old_files_are_stale(self):
         self.write("line9.json", b"old 9")
@@ -61,11 +65,20 @@ class Stale(unittest.TestCase):
         self.assertEqual(snapshot.stale_data(self.root), [])
         snapshot.require_current_data(self.root)
 
+    def test_a_rebuild_that_returns_a_file_to_an_earlier_build_is_the_branchs_own(self):
+        """#735, 2026-12-05: batch J's line17.validate.json came out as before batch I, and every check stopped on it."""
+        self.write("line9.json", b"old 9", after=60)
+        self.write("line17.json", b"17")
+        self.write("line22.json", b"22")
+        self.assertEqual(snapshot.data_diff(self.root), [("changed", "line9.json")])
+        snapshot.require_current_data(self.root)
+
     def test_the_override_warns_and_runs(self):
         self.write("line9.json", b"old 9")
         self.write("line17.json", b"17")
         self.write("line22.json", b"22")
-        with patch.dict(os.environ, {"TRAM_STALE_DATA": "1"}), patch("sys.stderr") as err:
+        # Keep the next fixture's Git configuration intact, including empty Windows values (#1385).
+        with patch.object(os, "environ", dict(os.environ, TRAM_STALE_DATA="1")), patch("sys.stderr") as err:
             snapshot.require_current_data(self.root)
         self.assertIn("line9.json", "".join(c.args[0] for c in err.write.call_args_list))
 

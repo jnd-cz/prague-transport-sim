@@ -2,6 +2,7 @@
 // The structures: our tunnels through rock, the road tunnels' portals and the ground fitted to their mouths, the
 // track's support and the bridges. (Retaining walls are the ground file's: tools/wall_lines.py, #765.)
 import * as THREE from 'three';
+import { STREET_BELOW } from './heights.js';
 import { weatherize, wetFactor } from './weather.js';
 import { ChunkedGeometry, GROUND_SNOW, STREET_SNOW, W } from './worldMesh.js';
 
@@ -41,6 +42,10 @@ export function buildRockTunnels(group, route, ground, rock, HW) {
     for (let k = 0; k < n; k++) {
       const s0 = a + ((b - a) * k) / n, s1 = a + ((b - a) * (k + 1)) / n, z0 = pr.height(s0), z1 = pr.height(s1);
       const c = cg._chunk(route.at(s0).x, route.at(s0).y), ci = inner._chunk(route.at(s0).x, route.at(s0).y);
+      // The survey can stop short of either portal. Carry it on at street level below the bed:
+      // at the wall feet (-0.3 m) the strip left a 27–29 cm trough beside the other track at Vyšehrad.
+      const f0 = z0 - pr.lift(s0) - STREET_BELOW, f1 = z1 - pr.lift(s1) - STREET_BELOW;
+      inner.quad(ci, P(s0, lo, f0), P(s0, hi, f0), P(s1, hi, f1), P(s1, lo, f1), vault);
       for (let i = 0; i < prof.length - 1; i++) {
         const [l0, h0] = prof[i], [l1, h1] = prof[i + 1];
         inner.quad(ci, P(s0, l0, z0 + h0), P(s1, l0, z1 + h0), P(s1, l1, z1 + h1), P(s0, l1, z0 + h1), vault);

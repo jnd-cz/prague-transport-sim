@@ -127,6 +127,24 @@ class Graph(unittest.TestCase):
         v, _, _, _ = O.graph_speeds(g, ways, xy, {})
         self.assertEqual(v[0], [[0.0, 100.0, 50]])
 
+    def test_a_curve_converging_at_a_fork_is_not_the_straights_way(self):
+        # (#1268: north of Okrouhlická the western curve's way, 10 km/h, lay nearer the straight's edge than its own way
+        # within 6 m of the switch) edge 0 runs along y = 0 to the switch at x = 100; way 1, the straight's, lies 0.3 m
+        # beside it; way 2, a curve, comes in from y = 30 and meets the straight 0.1 m from the edge over its last 8 m
+        xy = lambda lats, lons: (list(lons), list(lats))  # noqa: E731
+        geo = lambda pts: [{"lat": y, "lon": x} for x, y in pts]  # noqa: E731
+        g = {"build": "0badc0de", "edges": {"a": [0], "b": [1], "xy": [[0, 0, 100000, 0]]}}
+        ways = [{"id": 1, "geometry": geo([(0, 0.3), (100, 0.3)]), "tags": {"maxspeed": "15"}},
+                {"id": 2, "geometry": geo([(40, 30), (92, 0.1), (100, 0.1)]), "tags": {"maxspeed": "10"}}]
+        v, _, _, _ = O.graph_speeds(g, ways, xy, {})
+        self.assertEqual(v[0], [[0.0, 100.0, 15]])
+        # (a way the track goes on by stays the track's, the sample at their shared node too: way 1 ends at x = 70.3,
+        # way 3 goes on from there, nearer the edge)
+        straight = [{"id": 1, "geometry": geo([(0, 0.3), (70.3, 0.3)]), "tags": {"maxspeed": "15"}},
+                    {"id": 3, "geometry": geo([(70.3, 0.3), (100, 0.1)]), "tags": {"maxspeed": "50"}}]
+        v, _, _, _ = O.graph_speeds(g, straight, xy, {})
+        self.assertEqual(v[0], [[0.0, 70.3, 15], [70.3, 100.0, 50]])
+
 
 if __name__ == "__main__":
     unittest.main()

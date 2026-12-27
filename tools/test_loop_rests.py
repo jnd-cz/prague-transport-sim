@@ -3,6 +3,7 @@
 
     python -P -E tools/test_loop_rests.py      (the city's part needs data/ and raw/)
 """
+import math
 import os
 import sys
 import unittest
@@ -26,6 +27,36 @@ class Rooms(unittest.TestCase):
         front, room = LR.track_room([120.0], 0, -1, None, 0.0)   # (run the other way: the far end is its node a)
         self.assertAlmostEqual(front, LR.CLEAR)
         self.assertAlmostEqual(room, 120.0 - 2 * LR.CLEAR)
+
+    def test_a_track_stands_its_trams_where_it_has_parted_from_the_others(self):
+        # (a switch's leg parting later than CLEAR: the front and the room's start that far from its switches)
+        front, room = LR.track_room([120.0], 0, 1, None, 80.0, out=22.0, into=18.0)
+        self.assertAlmostEqual(front, 120.0 - 22.0)
+        self.assertAlmostEqual(room, 200.0 - 22.0 - 18.0)
+        front, room = LR.track_room([120.0], 0, 1, None, 80.0, out=9.0)   # (parted sooner: CLEAR still)
+        self.assertAlmostEqual(front, 120.0 - LR.CLEAR)
+
+    def test_parting_is_where_the_centre_lines_are_part_apart(self):
+        from shapely.geometry import LineString
+        # (a track run toward its switch at (0, 0), another leaving that switch at 1 in 10: 3 m apart 30.15 m back)
+        lines = [LineString([(100.0, 0.0), (0.0, 0.0)]), LineString([(0.0, 0.0), (100.0, 10.0)]), LineString([(0.0, 0.0), (-50.0, 0.0)])]
+        x = LR.parting(lines, [(0, 1)], True, step=0.05)
+        self.assertAlmostEqual(x, LR.PART / math.sin(math.atan(0.1)), delta=0.06)
+        self.assertEqual(LR.parting(lines, [(0, 1)], False), 0.0)   # (its other end: nothing near)
+
+    def test_on_a_curve_two_trams_need_more_than_on_straight_track(self):
+        from shapely.geometry import LineString
+        # (two concentric arcs, the inner one of 25 m radius: the inner track's ends swing out toward the outer one,
+        # the outer one's middle bulges in toward the inner one)
+        arc = lambda r: LineString([(r * math.cos(a / 100), r * math.sin(a / 100)) for a in range(0, 158)])  # noqa: E731
+        inner, outer = arc(25.0), arc(29.0)
+        s = inner.length / 2
+        d, need = LR.clear_of(inner, s, outer)
+        self.assertAlmostEqual(d, 4.0, delta=0.01)
+        self.assertAlmostEqual(need, 2 * LR.HALF + LR.SWING / 25.0 + LR.INNER / 29.0, delta=0.02)
+        self.assertGreater(need, LR.PART + 0.9)
+        d, need = LR.clear_of(LineString([(0, 0), (100, 0)]), 50.0, LineString([(0, 3.2), (100, 3.2)]))
+        self.assertAlmostEqual(need, LR.PART)   # (straight: the half widths alone)
 
     def test_the_first_stop_on_the_track_is_its_front(self):
         front, room = LR.track_room([120.0], 0, 1, 70.0, 0.0)
@@ -160,13 +191,44 @@ class City(unittest.TestCase):
         self.assertEqual(rec["board"][0], 2390)
         self.assertEqual(rec["alight"][0], p["tracks"][int(next(iter(p["off"]["U807Z4P>U807Z3P"])))]["edge"])
 
+    def test_nádraží_hostivařs_inner_track_is_a_spare_by_the_platform_beside_it(self):
+        # (the maintainer, #1161: a track of no line's, Nádraží Hostivař's third; #1229: its trams board at the platform
+        # 2.5 m beside it, which city.platforms.json binds to an edge 28.5 m off)
+        p = self.by[("Nádraží Hostivař", None)]
+        inner = next(i for i, t in enumerate(p["tracks"]) if t["name"] == "inner")
+        for turn in ("U453Z2P>U453Z1P", "U453Z4P>U453Z3P"):
+            rec = p["off"][turn][str(inner)]
+            self.assertEqual(rec["board"][0], p["tracks"][inner]["edge"], (turn, rec))
+
     def test_platforms_wait_behind_their_platform(self):
         # (the maintainer, #1161: Čechovo náměstí's D, its platform drawn by the next edge; Sídliště Řepy's C, its stop
-        # past its platform's end; Vysočanská's A, a street stop with none: a tram's length back)
-        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6), ("Vysočanská", 2145)):
+        # past its platform's end)
+        for name, edge in (("Čechovo náměstí", 1505), ("Sídliště Řepy", 6)):
             t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
             self.assertGreater(abs(t["stop"] - t["front"]), 10.0, (name, t))
             self.assertGreater(t["pull"], 0.0, (name, t))
+        # (Vysočanská's A, a street stop with none, would stand a tram's length back, but its sign stands 31.6 m past the
+        # switch behind it, a car and CLEAR: the first waits at the sign, and no queue pulls up past it, #1241, where its
+        # stop was the timetable's point 11 m past the sign)
+        t = next(t for t in self.by[("Vysočanská", None)]["tracks"] if t["edge"] == 2145)
+        self.assertAlmostEqual(t["front"], 93.62, delta=2.0)
+        self.assertNotIn("pull", t)
+
+    def test_a_platform_its_trams_arrive_on_short_of_room_waits_at_its_stop(self):
+        # (#1229: the track from where its trams arrive to its stop, `span`, too short for a pair waiting behind the one at
+        # the stop: the first waits at the stop; behind its platform the waiting pairs stood on the ones arriving. Bílá
+        # Hora's 17, 56 m. Ústřední dílny DP's 2389: line 11 arrived 54.5 m short of the stop at its timetable point;
+        # with its stop at its sign (#1241), 118.7 m, and its arrival at its own, 53.2 m, 65.5 m: a pair waits behind
+        # the platform, 1.7 m clear of the one arriving. Sídliště Řepy's 6, 176 m, keeps its trams behind its platform)
+        for name, edge, span, waits in (("Ústřední dílny DP", 2389, 65.5, "behind"), ("Bílá Hora", 17, 56.0, "at")):
+            t = next(t for t in self.by[(name, None)]["tracks"] if t["edge"] == edge)
+            got = abs(t.get("stop", t["front"]) - t["front"]) + t["room"]
+            self.assertAlmostEqual(got, span, delta=1.0, msg=(name, t))
+            self.assertEqual(waits, "at" if got < 2 * LR.DOUBLE + LR.QUEUE_GAP else "behind", (name, t))
+            if waits == "at":
+                self.assertNotIn("pull", t, (name, t))
+            else:
+                self.assertGreater(t["pull"], 0.0, (name, t))
 
     def test_libuš_is_a_dead_end(self):
         self.assertTrue(any(t.get("stub") for t in self.by[("Libuš", None)]["tracks"]))

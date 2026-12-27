@@ -11,9 +11,12 @@
 //   skippedReach  a way within a passing body's reach, beside the track, where the loop gives way nowhere
 //   skippedRails  a way on the rails (a lane along them) where the loop gives way nowhere, or not at every part of the
 //                 route it comes into the band at
+// Each of these also where the way comes near a part of the route other than the nearest one (a street the route takes
+// out and back: the car on one pass's rails, the other pass beside it, #1292), counted apart as `byPass`.
 // and as context: the waits, the band entries by kind and how many the give-way covers, and the let-gos further on.
 // The give-way spots and the let-go read the loop's rule (YIELD_GAP before the band, the group of tracks, the spot
-// before a junction): a change of that rule changes them here too. The entries' kinds are geometry only.
+// before a junction, and no nearer than where the car's box keeps clear of the passing bodies: _waitBack): a change of
+// that rule changes them here too. The entries' kinds are geometry only.
 import { placeUnit } from '../../src/articulated.js';
 import { T3, CAR_PITCH } from '../../src/tram.js';
 
@@ -29,6 +32,61 @@ const LET_GO = 2;        // m: a conflict this near the waiting spot when let go
 const NEAR = 3.6;        // m: a way that stays out of the band but within this may bring a car's corner into the body
 const S_JUMP = 4;        // m: a track s this far from those seen on a stretch is another part of the route
 const HOLDS = 5;         // m: a place's stretch of track (lo to hi) this near the s where a way comes into the band watches it
+const PASS_APART = 20;   // m: two points of the route this far apart along it are on two parts of it (#1292)
+
+// every part of route rt within `reach` m of (x, y), the nearest point of each ({ d, s }): runs of the route's 4 m samples
+// next to each other along it, each refined onto the chords to its neighbours (the route's nearest() gives the nearest
+// part's only; this check's own reading of the samples, not src/route.js's passes())
+export function partsNear(rt, x, y, reach) {
+  const S = samplesOf(rt), cx = Math.floor(x / S.cell), cy = Math.floor(y / S.cell), idx = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    for (const q of S.grid.get((cx + dx) * 100003 + (cy + dy)) || []) if (Math.hypot(q[0] - x, q[1] - y) < reach + 4) idx.push(q[3]);
+  }
+  idx.sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < idx.length;) {
+    let j = i;
+    while (j + 1 < idx.length && idx[j + 1] - idx[j] <= 2) j++;
+    let best = null;
+    for (let k = idx[i]; k <= idx[j]; k++) {
+      const a = S.samples[k], b = S.samples[k + 1];
+      if (!b) continue;
+      const ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey;
+      const t = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2));
+      const d = Math.hypot(a[0] + ex * t - x, a[1] + ey * t - y);
+      if (!best || d < best.d) best = { d, s: a[2] + (b[2] - a[2]) * t };
+    }
+    if (best && best.d < reach) out.push(best);
+    i = j + 1;
+  }
+  return out;
+}
+
+// a route's 4 m samples and their hash (src/route.js _buildSamples): the line game's route's own; for a route without
+// them (the city's page's, read by the track graph's edges, src/trackView.js) made alike from its at(s), once a route
+const SAMPLED = new WeakMap();
+function samplesOf(rt) {
+  if (rt.grid && rt.samples) return rt;
+  let S = SAMPLED.get(rt);
+  if (S) return S;
+  S = { cell: 40, grid: new Map(), samples: [] };
+  for (let s = 0; s <= rt.length; s += 4) {
+    const p = rt.at(s), q = [p.x, p.y, s, S.samples.length], k = Math.floor(p.x / S.cell) * 100003 + Math.floor(p.y / S.cell);
+    S.samples.push(q);
+    if (!S.grid.has(k)) S.grid.set(k, []);
+    S.grid.get(k).push(q);
+  }
+  SAMPLED.set(rt, S);
+  return S;
+}
+
+// the nearest point of the part of the route stretch w lies by: rt.nearest for the nearest part's, else of the parts near,
+// the one whose s is within PASS_APART of the stretch's
+function nearOf(w, x, y) {
+  if (!w.alt) return w.rt.nearest(x, y);
+  const lo = Math.min(w.sxIn, w.sxOut) - PASS_APART, hi = Math.max(w.sxIn, w.sxOut) + PASS_APART;
+  return partsNear(w.rt, x, y, NEAR + 4).find((m) => m.s >= lo && m.s <= hi) || null;
+}
 
 // the parts of the route a stretch comes near, each with the first s where it comes into the band there (null: never). A
 // part: its s within S_JUMP of the others seen on it, told by the s within NEAR, which runs on without gaps
@@ -74,33 +132,50 @@ function side(rt, n, q) {
 
 // where a path comes near a track, per track: one stretch per approach within NEAR of its centre, [{ rt, sIn, sOut, sxIn,
 // sxOut, bIn (where it first comes within the band, or null), bParts (addPart), railsLen (metres within RAILS), minD,
-// sides: [first, last], flips, startsIn, endsIn }] (cached on the path)
+// sides: [first, last], flips, startsIn, endsIn, alt }] (cached on the path). By the nearest part of the route; and by each
+// other part within NEAR (alt), where no stretch by the nearest takes up that part too
 export function stretches(path, tracks) {
   if (path._gwStretches) return path._gwStretches;
   const out = [];
   for (const rt of tracks) {
-    let cur = null, last = 0;
+    const step = (cur, n, q, s, last, list, alt) => {
+      const sd = Math.sign(side(rt, n, q)) || 1;
+      if (!cur) {
+        cur = { rt, sIn: s, sOut: path.length, sxIn: n.s, sxOut: n.s, bIn: null, bParts: [], railsLen: 0, minD: n.d, sides: [sd, sd], flips: 0, startsIn: s === 0, endsIn: true, alt };
+        list.push(cur);
+      }
+      if (sd !== cur.sides[1] && n.d > 0.05) cur.flips++;
+      if (n.d > 0.05) cur.sides[1] = sd;
+      cur.minD = Math.min(cur.minD, n.d);
+      cur.sxOut = n.s;
+      if (n.d < BAND && cur.bIn === null) cur.bIn = s;
+      addPart(cur.bParts, n.s, n.d < BAND ? n.s : null);
+      if (n.d < RAILS) cur.railsLen += s - last;
+      return cur;
+    };
+    const alts = [];
+    let cur = null, last = 0, open = [];
     for (let s = 0; ; s = Math.min(path.length, s + STEP)) {
       const q = path.at(s), n = rt.nearest(q.x, q.y);
       if (n && n.d < NEAR) {
-        const sd = Math.sign(side(rt, n, q)) || 1;
-        if (!cur) {
-          cur = { rt, sIn: s, sOut: path.length, sxIn: n.s, sxOut: n.s, bIn: null, bParts: [], railsLen: 0, minD: n.d, sides: [sd, sd], flips: 0, startsIn: s === 0, endsIn: true };
-          out.push(cur);
+        cur = step(cur, n, q, s, last, out, false);
+        const now = [];
+        for (const m of partsNear(rt, q.x, q.y, NEAR)) {
+          if (Math.abs(m.s - n.s) < PASS_APART) continue;
+          now.push(step(open.find((o) => Math.abs(m.s - o.sxOut) < PASS_APART) || null, m, q, s, last, alts, true));
         }
-        if (sd !== cur.sides[1] && n.d > 0.05) cur.flips++;
-        if (n.d > 0.05) cur.sides[1] = sd;
-        cur.minD = Math.min(cur.minD, n.d);
-        cur.sxOut = n.s;
-        if (n.d < BAND && cur.bIn === null) cur.bIn = s;
-        addPart(cur.bParts, n.s, n.d < BAND ? n.s : null);
-        if (n.d < RAILS) cur.railsLen += s - last;
-      } else if (cur) {
-        cur.sOut = s; cur.endsIn = false; cur = null;
+        for (const o of open) if (!now.includes(o)) { o.sOut = s; o.endsIn = false; }
+        open = now;
+      } else {
+        if (cur) { cur.sOut = s; cur.endsIn = false; cur = null; }
+        for (const o of open) { o.sOut = s; o.endsIn = false; }
+        open = [];
       }
       last = s;
       if (s >= path.length) break;
     }
+    const mine = out.filter((w) => w.rt === rt);
+    for (const a of alts) if (!mine.some((w) => w.bParts.some((o) => a.bParts.some((p) => p.lo <= o.hi + PASS_APART && p.hi >= o.lo - PASS_APART)))) out.push(a);
   }
   return (path._gwStretches = out);
 }
@@ -122,7 +197,7 @@ export function wayStretches(seq, tracks) {
   const out = [];
   for (const piece of seq) {
     for (const st of stretches(piece.path, tracks)) {
-      const prev = out.findLast((o) => o.rt === st.rt);
+      const prev = out.findLast((o) => o.rt === st.rt && !!o.alt === !!st.alt && (!st.alt || Math.abs(o.sxOut - st.sxIn) < PASS_APART));
       const dIn = piece.off + st.sIn, dOut = piece.off + st.sOut;
       if (prev && prev.endsIn && st.startsIn && Math.abs(prev.dOut - dIn) < 1e-6) {
         prev.flips += st.flips + (prev.sides[1] !== st.sides[0] ? 1 : 0);
@@ -146,7 +221,7 @@ export function wayStretches(seq, tracks) {
 export function reach(seq, w) {
   let least = Infinity, where = null;
   for (let d = w.dIn; d <= w.dOut + 1e-6; d += STEP) {
-    const q = wayAt(seq, d), n = w.rt.nearest(q.x, q.y);
+    const q = wayAt(seq, d), n = nearOf(w, q.x, q.y);
     if (!n) continue;
     const car = carBox(q);
     for (const dc of [-7, -3.5, 0, 3.5, 7]) {
@@ -159,7 +234,10 @@ export function reach(seq, w) {
   return { least, where };
 }
 
-export function run(traffic = window.run.traffic, game = window.run.game) {
+// `level(piece, s)`: where the page knows the levels by its files rather than by heights (the city's page, #1308:
+// tools/bench/city_run.js giveway), whether a piece of a way (its `lane`, or its connector `cn`) lies on another level
+// than our track at route position s; without it, by the heights (the line game's)
+export function run(traffic = window.run.traffic, game = window.run.game, { level = null } = {}) {
   const T = traffic, route = T.route, back = T.back, tracks = [route, back].filter(Boolean);
   const prof = T.ground.profile;
   const ourCars = game.tram.cars || 1, aiCars = game.line === '23' ? 1 : 2; // (traffic.js _newTram: two-car sets, 23 one)
@@ -171,23 +249,24 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
   const apart = (piece, q) => {
     const s = ourS(q.x, q.y);
     if (s === null) return false;
+    if (level) return level(piece, s);
     if (prof.overBridge && prof.overBridge(s)) return true;
     return !!piece.hf && Math.abs(piece.hf(q.x, q.y) - prof.height(s)) > LEVEL_APART;
   };
   const lanes = T.roads.flatMap((r) => r.lanes);
   const ways = [];
   for (const a of lanes) {
-    const A = { path: a.path, off: 0, conn: false, hf: a.road.hf };
+    const A = { path: a.path, off: 0, conn: false, hf: a.road.hf, lane: a };
     const nb = T.nextLanes(a);
     if (!nb.length) ways.push({ seq: [A], tag: `lane ${a.id}` });
     for (const b of nb) {
-      const cn = T.connector(a, b), B = { path: b.path, conn: false, hf: b.road.hf };
+      const cn = T.connector(a, b), B = { path: b.path, conn: false, hf: b.road.hf, lane: b };
       const seq = [A];
       let off = a.path.length;
       if (cn) {
-        seq.push({ path: cn.path, off, conn: true, hf: cn.hf });
+        seq.push({ path: cn.path, off, conn: true, hf: cn.hf, cn });
         // (a car already in the junction when the tram comes: its way starts on the connector)
-        ways.push({ seq: [{ path: cn.path, off: 0, conn: true, hf: cn.hf }, { ...B, off: cn.path.length }], tag: `in ${cn.id}`, inJunction: true });
+        ways.push({ seq: [{ path: cn.path, off: 0, conn: true, hf: cn.hf, cn }, { ...B, off: cn.path.length }], tag: `in ${cn.id}`, inJunction: true });
         off += cn.path.length;
       }
       seq.push({ ...B, off });
@@ -196,7 +275,8 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
   }
 
   const checks = { waitInBody: { count: 0, at: [], depth: [], byRule: {} }, letGoInBody: { count: 0, at: [] },
-    skippedCross: { count: 0, at: [] }, skippedReach: { count: 0, at: [], depth: [] }, skippedRails: { count: 0, at: [] } };
+    skippedCross: { count: 0, at: [] }, skippedReach: { count: 0, at: [], depth: [] }, skippedRails: { count: 0, at: [] },
+    byPass: { skippedCross: 0, skippedReach: 0, skippedRails: 0, at: [] } };
   const kinds = { cross: 0, rails: 0, reach: 0, clear: 0 }, covered = { cross: 0, rails: 0, reach: 0, clear: 0 };
   let waits = 0, letGoLater = 0;
   const seenEntry = new Set(), seenWait = new Set();
@@ -238,6 +318,10 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
         if (!cov && kind === 'cross') { checks.skippedCross.count++; checks.skippedCross.at.push(place(q0.x, q0.y)); }
         if (!cov && kind === 'rails') { checks.skippedRails.count++; checks.skippedRails.at.push(place(q0.x, q0.y)); }
         if (!cov && kind === 'reach') { checks.skippedReach.count++; checks.skippedReach.at.push(place(rr.where.x, rr.where.y)); checks.skippedReach.depth.push(r2(-rr.least)); }
+        if (!cov && w.alt && kind !== 'clear') {
+          const k = kind === 'cross' ? 'skippedCross' : kind === 'rails' ? 'skippedRails' : 'skippedReach';
+          checks.byPass[k]++; checks.byPass.at.push(place(q0.x, q0.y));
+        }
       }
     }
 
@@ -257,9 +341,16 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
       // place it crosses: standing on a lane along the rails, src/traffic.js _goesOn)
       if (T._goesOn && x.g.dC < x.dC && !T._goesOn(x, xs)) spots.push({ x, front: x.dC - YIELD_GAP, rule: 'inGroup', k: x.k });
     }
-    for (const { x, front, rule, k } of spots) {
-      // (on the first lane, not wholly on it: a car there is on the way of the lane before)
-      if (!inJunction && k === 0 && front - 2 * CAR_HALF < 0) continue;
+    for (const { x, front: f0, rule, k } of spots) {
+      // (no nearer than where the car's own box keeps clear of the bodies passing over the place: the loop's _waitBack,
+      // #1190. A spot clear only behind the way's start is the way before's, where a car coming onto this way stands; a
+      // car already in the junction cannot go back, and stands at least wholly on the connector)
+      const need = T._waitBack ? T._waitBack(x, CAR_L, CAR_W, f0 - CAR_HALF, 0, (d) => wayAt(seq, d)) : 0;
+      const front = inJunction ? Math.max(Math.min(f0, 2 * CAR_HALF), f0 - need) : f0 - need;
+      // (on the first lane, not wholly on it: a car there is on the way of the lane before. Since the loop's _waitBack, also
+      // where the place is further on: the spot before a junction after a short first lane, which the loop moves back along
+      // the car's own way, on the lane before)
+      if (!inJunction && (k === 0 || T._waitBack) && front - 2 * CAR_HALF < 0) continue;
       if (inJunction && front - CAR_HALF < 0) continue;
       const qc = wayAt(seq, x.dC), piece = seq[x.k];
       if (apart(piece, qc)) continue;

@@ -476,13 +476,8 @@ class Heights(unittest.TestCase):
                             "x0": 0, "y0": 0, "dx": 10, "dy": -10, "nx": 2, "ny": 2})
         self.assertEqual(np.round(g.height([0, 10, 0, 5, 9], [0, 0, -10, -2.5, -9]), 3).tolist(), [100, 101, 102, 101, 103.5])
 
-    def test_sections_every_2_m(self):
-        self.assertEqual(nw.sections(10, 20), [10, 12, 14, 16, 18, 20])
-        self.assertEqual(nw.sections(0, 1), [0, 0.5, 1])  # (at least two)
-
     def test_what_start_stands_on(self):
-        """heights(): the ways' ends once a chain, each head's surface at its cm point, and a platform's zo (a strip the
-        survey does not draw), zs (a Vienna-type one's sign on the opposite path) and zh (an opposite one's shelter)."""
+        """heights(): the ways' ends once a chain, each head's surface at its cm point."""
         class G:
             way_of = {3: 0, 5: 0, 7: 1}
 
@@ -492,57 +487,13 @@ class Heights(unittest.TestCase):
             def surface_many(self, xs, ys):
                 return [x + y / 100 for x, y in zip(xs, ys)]
 
-            def surface(self, x, y):
-                return x + y / 100
-
-            def track_at(self, x, y):
-                return 1000 + x
-        route = nw.Route([[0, 0], [100, 0]])
-        back = nw.Route([[100, 10], [0, 10]])
-
         class SG:
             heads = [(1.234, 0.0, 0.0)]
             ped_heads = []
-
-        class ST:
-            platforms = [
-                {"i": 0, "rt": route, "back": False, "s0": 10, "s1": 14, "side": -1, "outer": 4.0, "kerb": None, "surveyed": False},
-                {"i": 1, "rt": route, "back": False, "s0": 10, "s1": 14, "side": -1, "outer": 4.0, "kerb": None, "surveyed": True},
-                {"i": 2, "rt": back, "back": True, "s0": 20, "s1": 40, "side": -1, "outer": 5.0, "kerb": 3.0, "surveyed": True},
-                {"i": 3, "rt": back, "back": True, "s0": 20, "s1": 40, "side": -1, "outer": 5.0, "kerb": 3.0, "surveyed": True,
-                 "shared": True}]
-            stops = []
-        data = {"platforms": [{}, {}, {"stop": [70, 10], "shelter": 1}, {}], "stops": []}
-        z = nw.heights(G(), data, SG, ST)
+        z = nw.heights(G(), {}, SG)
         self.assertEqual(z["ways"], [[3, 1.0, 2.0], [7, 3.0, 4.0]])
         self.assertAlmostEqual(z["heads"][0], 1.23)
-        self.assertEqual(sorted(z["platforms"]), [0, 2])
-        self.assertEqual([round(v, 4) for v in z["platforms"][0]["zo"]], [9.96, 11.96, 13.96])  # (4 m right of the route: south)
-        # (the back path runs west: 3.8 m right of it is north, at the stop's s 30)
-        self.assertAlmostEqual(z["platforms"][2]["zs"], 70 + 13.8 / 100)
-        self.assertAlmostEqual(z["platforms"][2]["zh"], 1000 + 70)
-
-
-    def test_our_stop_once_for_every_set(self):
-        """stop_heights(): a Vienna-type stop's sign (at its pole where the build knows it) and shelter on the sidewalk,
-        a stand-in platform's outer kerb; nothing for one on an OSM platform (#694: one record whatever the set)."""
-        class G:
-            def surface(self, x, y):
-                return x + y / 100
-
-            def surface_many(self, xs, ys):
-                return [x + y / 100 for x, y in zip(xs, ys)]
-        route = nw.Route([[0, 0], [100, 0]])
-        z = nw.stop_heights(G(), {"sign": 52, "signOff": -4}, {"target": 50, "kerb": 3.0, "stand": False}, route)
-        self.assertAlmostEqual(z["zs"], 52 - 4 / 100)                  # (the pole: 4 m right of the route, south)
-        self.assertAlmostEqual(z["zh"], 38 - 5.4 / 100)                # (12 m back, 2.4 m past the 3 m kerb)
-        z = nw.stop_heights(G(), {"sign": 50}, {"target": 50, "kerb": 3.0, "stand": False}, route)
-        self.assertAlmostEqual(z["zs"], 50.5 - 3.6 / 100)              # (no pole known: half a metre on, 0.6 m past the kerb)
-        z = nw.stop_heights(G(), {}, {"target": 50, "kerb": None, "stand": True}, route)
-        self.assertEqual(sorted(z), ["zo"])
-        self.assertEqual(len(z["zo"]), len(nw.sections(19, 49)))
-        self.assertAlmostEqual(z["zo"][0], 19 - 4.1 / 100)
-        self.assertEqual(nw.stop_heights(G(), {}, {"target": 50, "kerb": None, "stand": False}, route), {})
+        self.assertEqual(sorted(z), ["heads", "pedHeads", "ways"])
 
 
 class DeckStretches(unittest.TestCase):

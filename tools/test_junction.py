@@ -30,7 +30,7 @@ SIM = """async ([rec, plan]) => {
   const J = new Junction(rec, { cycle: plan.cycle ?? 75, checkout: plan.checkout ?? true });
   const auto = plan.checkout !== false && !plan.leaves, pass = plan.pass ?? 6;
   const tram = new Set(rec.groups.filter((g) => g.kind === 'tram').map((g) => g.id));
-  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, goes: {}, served: [], aspects: {}, called: {} };
+  const dt = 0.1, out = { overlap: [], ig: [], greens: {}, goes: {}, ends: {}, served: [], aspects: {}, called: {} };
   const lastEnd = new Map(), was = new Map(rec.groups.map((g) => [g.id, J.green.has(g.id)]));
   const asks = [...(plan.asks || [])].sort((a, b) => a.t - b.t), pending = [];
   let leaves = [...(plan.leaves || [])], ai = 0;
@@ -59,6 +59,8 @@ SIM = """async ([rec, plan]) => {
       qi++;
       out.probes.push(Object.fromEntries([...tram].map((id) => [id, J.waiting(id)])));
     }
+    // (cars queued on a tram's track before its stop line, said each step from `from` to `to`: Junction.flush)
+    for (const f of plan.flushes || []) if (J.clock >= f.from - 1e-9 && J.clock < f.to) J.flush(f.id, f.g);
     J.update(dt);
     for (const g of rec.groups) {
       const gr = J.green.has(g.id);
@@ -75,7 +77,7 @@ SIM = """async ([rec, plan]) => {
           pending.splice(i, 1);
         }
       }
-      if (!gr && was.get(g.id)) lastEnd.set(g.id, J.clock);
+      if (!gr && was.get(g.id)) { lastEnd.set(g.id, J.clock); (out.ends[g.id] ||= []).push(+J.clock.toFixed(2)); }
       was.set(g.id, gr);
       (out.aspects[g.id] ||= new Set()).add(J.aspect(g.id));
       if (J.called(g.id)) out.called[g.id] = +((out.called[g.id] || 0) + dt).toFixed(1);
@@ -151,14 +153,16 @@ def crossing_alone():
     return scene(heads, track, straight())
 
 
-def merge(routes=True):
+def merge(routes=True, parts=False):
     """Two tracks merging at (0, 0) into one going west: one from the south (its head tS 10 m before the switch, a stop
-    40 m before the head on its route), one from the east (tE, 10 m before it, a free track on its route)."""
+    40 m before the head on its route), one from the east (tE, 10 m before it, a free track on its route). parts: the
+    record with what it was made of, (record, track, roads, heads, routes)."""
     track = straight((0, 1, [(0, -200), (0, 0)]), (1, 2, [(0, 0), (-200, 0)]), (3, 1, [(200, 0), (0, 0)]))
     heads = [head("tram", "tS", [0, 190000, 1], [[1, 1]]), head("tram", "tE", [2, 190000, 1], [[1, 1]])]
     rs = [{"edges": [[0, 1, 0.0, 200.0], [1, 1, 0.0, 200.0]], "stops": [["U1Z1P", 150.0, 0]]},
           {"edges": [[2, 1, 0.0, 200.0], [1, 1, 0.0, 200.0]], "stops": []}]
-    return scene(heads, track, straight(), rs if routes else ())
+    rec = scene(heads, track, straight(), rs if routes else ())
+    return (rec, track, straight(), heads, rs) if parts else rec
 
 
 def interlaced():
@@ -236,6 +240,18 @@ class Paths(unittest.TestCase):
         self.assertGreaterEqual(out["at"][1] / 1000 + 10, jn.OUT_MIN)
         self.assertEqual(len(rec["contacts"]), 3)
         self.assertNotIn("contacts", merge(routes=False))
+
+    def test_a_route_from_the_stop_before(self):
+        # (a trip that begins at the stop sign 40 m before tS's head: its check-in, IN_BACK m before the sign, lies before
+        # its start. The route through puts it there; the trip puts none, so a tram standing at the sign has one contact
+        # behind its first collector and none before it. Only where no route runs there, it is at the trip's start)
+        _, track, roads, heads, (through, _) = merge(parts=True)
+        start = {"edges": [[0, 1, 150.0, 200.0], [1, 1, 0.0, 200.0]], "stops": [["U1Z1P", 0.0, 0]]}
+        def ins(rs):
+            return [c["at"] for c in scene(heads, track, roads, rs).get("contacts", ()) if c["kind"] == "in" and c["groups"] == ["tS"]]
+        self.assertEqual(ins([through, start]), [[0, round((150 - jn.IN_BACK) * 1000), 1]])
+        self.assertEqual(ins([start, through]), [[0, round((150 - jn.IN_BACK) * 1000), 1]])
+        self.assertEqual(ins([start]), [[0, 150000, 1]])
 
 
     def test_a_shared_section(self):
@@ -374,6 +390,30 @@ class Controller(unittest.TestCase):
             self.assertLess(max(b - a for a, b in zip(goes, goes[1:])), 2 * 75, (g, goes))
         # (and the tram keeps its priority: a go to each call within the running stage's minimum and the change)
         self.assertGreaterEqual(r["greens"]["t"], 10)
+
+    def test_the_cars_queued_before_a_tram_go_first(self):
+        # (#1190, line 22 seed 4: five cars on the tram's track before its stop line in Karmelitská, at Újezd's light that
+        # meets the tram's group. The tram's call cut the cars' stage to its minimum each cycle, and its own go came with
+        # them still at red: it stood 183 s. One queue, the cars first: their stage is cut in for the tram as its own would
+        # be, held while they go, and the tram's go comes once they are gone)
+        ids = ["t", "c1", "c2"]
+        rec = {"ctl": "jtest", "groups": [{"id": g, "kind": "tram" if g == "t" else "car", "heads": [g]} for g in ids],
+               "conflicts": [[a, b, 10.0, 10.0] for i, a in enumerate(ids) for b in ids[i + 1:]]}
+        asks = [{"t": t, "id": "t"} for t in range(20, 300, 10)]
+        r = self.run_plan(rec, t=300, asks=asks, leaves=[], flushes=[{"from": 20, "to": 70, "id": "t", "g": "c1"}])
+        self.assertEqual(r["overlap"][:5], [])
+        self.assertEqual(r["ig"][:5], [])
+        # (c1 goes within a stage's minimum and the change after the queue is said, and stays green while it lasts)
+        go = next(t for t in r["goes"]["c1"] if t >= 20)
+        self.assertLess(go, 20 + 8 + 10, r["goes"])
+        end = next(t for t in r["ends"]["c1"] if t > go)
+        self.assertGreaterEqual(end, 70, (go, r["ends"]))
+        # (the tram goes only after: none of its goes while the cars are before it, and one soon after they are gone)
+        self.assertFalse([t for t in r["goes"].get("t", []) if 20 < t < 70], r["goes"])
+        self.assertLess(next(t for t in r["goes"]["t"] if t >= 70), 70 + 8 + 10 + 10, r["goes"])
+        # (without the queue said, the tram's own stage is cut in at once, as before)
+        r = self.run_plan(rec, t=300, asks=asks, leaves=[])
+        self.assertLess(next(t for t in r["goes"]["t"] if t >= 20), 20 + 8 + 10, r["goes"])
 
     def test_two_trams_one_after_the_other(self):
         rec = crossroads()

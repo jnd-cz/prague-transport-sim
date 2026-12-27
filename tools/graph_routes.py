@@ -13,13 +13,21 @@ pieces off the network where the graph has no track under the shape.
 A route: `route` (the line's number), `route_id`, `direction`, `shape`, `trips` (how many run on it), `edges`
 [[edge, dir, from, to], ...] in order (`dir` 1 from the edge's first node to its second, -1 back; `from`, `to` in metres
 along the edge from its first node), `off` [[x, y, metres], ...] (where it left the network, and how far it ran off),
-`length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern, s along the route.
+`length` (m), `stops` [[GTFS stop ID, s, metres aside], ...] of its most common trip's stop pattern: s along the route
+where the tram's front stops, beside the stop's sign (data/city.stops.json's stop point in data/city.platforms.json, as
+city_placement.py places it), else STOP_AHEAD past the timetable's point; metres aside, the timetable's point off the
+route (#1241). A route starts (ends) at its timetable shape's ends, reaching back (on) to its first (last) stop's sign
+where that stands beyond them, and a route whose loop leaves it by a switch it passed just before its end ends on the
+loop's leg (`ends`; Vysočanská's 31, matched onto the straight one).
 `turn` [start, end] (a covered route): how a tram turns there between this route and another meeting it at that stop's
 name (`ends`; the maintainer, #937, #940): "loop", going on never reversing (round the nearest loop back, `turnM` the
 metres); "depot", a pull-in (pull-out) run on into (out of) a depot near it, which turns the tram (`turnM` the metres); "triangle",
 backing into the starting stop and driving off forward (Zvonařka: a single-direction tram, with
 reversing); "single", a single track's end left driving the other way (Libuš, Pankrác: a bidirectional tram only); null
 where no route meets it there.
+The file's `frame`, `depots`, `signs` and `loops` are what the page's matcher reads (#1017, src/routeMatch.js: another
+timetable's shapes matched in the page as here): lat/lon to the city frame (frame_fit), the depots' tracks' edges
+(depot_edges), each stop's sign {stop ID: [edge, m, x, y]} (stop_signs) and the loop tracks (loop_tracks, city frame).
 Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
 "no connection at (x, y)" where its next edge does not continue the last through one of the graph's passes (DI's network
 has no switch where the trams turn: 7 places on 2026-11-29). #715: a route the graph does not cover is listed with its
@@ -314,16 +322,19 @@ def stop_names():
         return {r["stop_id"]: r["stop_name"] for r in csv.DictReader(io.TextIOWrapper(z.open("stops.txt"), encoding="utf-8-sig"))}
 
 
-def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
+def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND, how=None):
     """The metres a tram runs, never reversing, from route a's end onto route b within JOIN_WITHIN m of b's start
     ([[edge, dir, from, to], ...] each): ahead of a's end on the same edge, already on a's way the same way (0), or over
-    the passes, from a's end or from a switch it passed within LEAVE_WITHIN m before it; None where it cannot."""
+    the passes, from a's end or from a switch it passed within LEAVE_WITHIN m before it; None where it cannot. `how`, a
+    dict, gets the best way's `keep` (a's pieces up to the switch it leaves by; len(a): from a's end) and `way` (its
+    pieces from there; the metres are counted from there)."""
     e, d, _, t = a[-1]
-    froms, back = [(e, d, t)], abs(t - a[-1][2])
-    for x, xd, x0, x1 in reversed(a[:-1]):   # (the ends of a's pieces before its last, the nearest first)
+    froms, back = [(e, d, t, len(a))], abs(t - a[-1][2])
+    for k in range(len(a) - 2, -1, -1):   # (the ends of a's pieces before its last, the nearest first)
         if back > LEAVE_WITHIN:
             break
-        froms.append((x, xd, x1))
+        x, xd, x0, x1 = a[k]
+        froms.append((x, xd, x1, k + 1))
         back += abs(x1 - x0)
     acc, best = 0.0, None   # (the shortest of the ways onto b's pieces: the first one found ran 3.3 km round the streets
     for f, fd, u, u1 in b:  # at Depo Hostivař, onto b's start, where one of 400 m joined it 91 m on)
@@ -333,10 +344,12 @@ def way_on(lengths, passes, oneway, a, b, bound=TURN_BOUND):
             return max(0.0, (u - t) * d)
         if any(x == f and xd == fd and min(x0, x1) - 1.0 <= u <= max(x0, x1) + 1.0 for x, xd, x0, x1 in a):
             return 0.0
-        for x, xd, tx in froms:
+        for x, xd, tx, keep in froms:
             w = shortest_way(lengths, passes, oneway, x, xd, tx, f, fd, u, bound if best is None else min(bound, best))
             if w is not None and (best is None or w[0] < best):
                 best = w[0]
+                if how is not None:
+                    how.update(keep=keep, way=w[1])
         acc += abs(u1 - u)
     return best
 
@@ -371,9 +384,10 @@ def backed(lengths, passes, oneway, a, b, facing):
     return False
 
 
-def turn_of(lengths, passes, oneway, a, b, bound=TURN_BOUND):
-    """How a tram turns from route a's end onto route b: ("loop", metres), ("triangle", None), ("single", None) or None."""
-    m = way_on(lengths, passes, oneway, a, b, bound)
+def turn_of(lengths, passes, oneway, a, b, bound=TURN_BOUND, how=None):
+    """How a tram turns from route a's end onto route b: ("loop", metres), ("triangle", None), ("single", None) or None;
+    `how` as way_on's."""
+    m = way_on(lengths, passes, oneway, a, b, bound, how)
     if m is not None:
         return "loop", m
     for kind, facing in (("triangle", -1), ("single", 1)):
@@ -517,11 +531,16 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), pl
     def better(r, i, got):
         if got and rank(got, got[1]) < rank((r["turn"][i],) if r["turn"][i] else None, r["turnM"][i]):
             r["turn"][i], r["turnM"][i] = got[0], (round(got[1], 1) if got[1] is not None else None)
+    left = {}   # (id(a): (metres, a, how) of a's shortest loop, where it leaves a by a switch before its end)
+
     def meet(pairs):
         for a, b in pairs:
-            got = turn_of(lengths, passes, oneway, a["edges"], b["edges"], bound)
+            how = {}
+            got = turn_of(lengths, passes, oneway, a["edges"], b["edges"], bound, how)
             better(a, 1, got)
             better(b, 0, got)
+            if got and got[0] == "loop" and (id(a) not in left or got[1] < left[id(a)][0]):
+                left[id(a)] = (got[1], a, how)
     meet((a, b) for a in ok for b in ok if a is not b and last(a) is not None and last(a) == first(b))
     # (where no route meets an end at that stop's name, the same line's routes the other way: the trams go on round the
     # nearest loop back, to a start of another name; line 17 arrives at Sídliště Modřany and leaves from Levského)
@@ -609,6 +628,24 @@ def ends(routes, names, lengths, passes, oneway, bound=TURN_BOUND, depots=(), pl
              if b is not a and near(a["stops"][-1][0], b["stops"][0][0]))
         meet((a, b) for b in ok if b["turn"][0] is None for a in ok
              if a is not b and near(a["stops"][-1][0], b["stops"][0][0]))
+    # (a route whose loop leaves it by a switch before its end ends on the leg the loop takes, as far past the switch
+    # as it ran: its shape matched onto the other leg, the line on, #1241: Vysočanská's 31 on 2172, 8.6 m past the switch
+    # into the loop, 2171; from there the way round ran on 2.2 km and back; `left` the metres moved)
+    for m, a, how in left.values():
+        k = how.get("keep", len(a["edges"]))
+        if a["turn"][1] != "loop" or k >= len(a["edges"]) or a["turnM"][1] != round(m, 1):
+            continue
+        past = sum(abs(t - f) for _, _, f, t in a["edges"][k:])
+        tail, run = [], 0.0
+        for e, d, f, t in how["way"]:
+            if run + abs(t - f) >= past:
+                tail.append([e, d, f, round(f + d * (past - run), 2)])
+                break
+            tail.append([e, d, f, t])
+            run += abs(t - f)
+        a["edges"] = [list(x) for x in a["edges"][:k]] + [x for x in tail if abs(x[3] - x[2]) > AT_NODE]
+        a["turnM"][1] = round(m - past, 1)
+        a["left"] = round(past, 1)
     return ok
 
 
@@ -769,9 +806,170 @@ def route_of(net, to_graph, pts, matcher=None):
     return edges, off, m.points, m.length
 
 
+STOP_AHEAD = 6.0   # m: without a sign the front stops this far past the timetable's point (tools/placement.py STOP_AHEAD)
+SIGN_NEAR = 5.0    # m: a stop's sign place (on its track) this near the route lies on it
+SIGN_LOOK = 150.0  # m along the route from the timetable's point where its sign is looked for (city_placement.py LOOK)
+SIGN_REACH = 60.0  # m past a route's start (end) its first (last) stop's sign may stand (city_placement.py END_REACH)
+
+
+def stop_signs(root=ROOT, build=None):
+    """{stop ID: (edge, m, (x, y))}: each stop's sign on its track, data/city.stops.json's bound stop point in
+    data/city.platforms.json (the survey's or the maintainer's sign, OSM's stop position; none where a rule placed it):
+    where city_placement.py's stop_places puts the sign and its stop point (#1241)."""
+    from shapely.geometry import LineString, Point
+    rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
+    st, pf = rd("city.stops.json"), rd("city.platforms.json")
+    if build is not None and (st["graph"] != build or pf["graph"] != build):
+        sys.exit("data/city.stops.json or city.platforms.json is of another graph: tools/city_platforms.py first")
+    g = rd("city.graph.json")
+    lines, out = {}, {}
+    for s in st["stops"]:
+        p = pf["points"][s["point"]] if s.get("point") is not None else None
+        if p is None or p.get("src") in (None, "rule"):
+            continue
+        e = p["edge"]
+        if e not in lines:
+            lines[e] = LineString(track_graph.edge_points(g, e))
+        out[s["id"]] = (e, lines[e].project(Point(*p["on"])), tuple(p["on"]))
+    return out
+
+
+def to_signs(edges, first, last, lengths, passes, oneway):
+    """The route's edges with its start moved back to its first stop's sign where that stands behind it, on its first
+    edge or the one before, within SIGN_REACH m; its end on to its last stop's sign so (`first`, `last`: stop_signs'
+    (edge, m, xy) or None). A route matched from the timetable's shape starts and ends at its points, which stand off the
+    signs: Vysočanská's A 11 m past its sign (#1241)."""
+    edges = [list(p) for p in edges]
+    if first and edges:
+        e, d, f, _ = edges[0]
+        se, m, _ = first
+        if se == e and 0 < (f - m) * d <= SIGN_REACH:
+            edges[0][2] = round(m, 2)
+        elif se != e:
+            for y, yend in passes.get((e, 0 if d > 0 else 1), ()):
+                yd = 1 if yend == 1 else -1   # (it runs y towards the node e starts at)
+                run = (lengths[y] - m) if yd > 0 else m
+                if y == se and not (oneway[y] and oneway[y] != yd) and run + abs(f - (0 if d > 0 else lengths[e])) <= SIGN_REACH:
+                    edges[0][2] = round(0.0 if d > 0 else lengths[e], 2)   # (from e's first node, where y ends)
+                    edges.insert(0, [y, yd, round(m, 2), round(lengths[y] if yd > 0 else 0.0, 2)])
+                    break
+    if last and edges:
+        e, d, _, t = edges[-1]
+        se, m, _ = last
+        if se == e and 0 < (m - t) * d <= SIGN_REACH:
+            edges[-1][3] = round(m, 2)
+        elif se != e:
+            for y, yend in passes.get((e, 1 if d > 0 else 0), ()):
+                yd = 1 if yend == 0 else -1   # (it runs y away from the node e ends at)
+                run = m if yd > 0 else (lengths[y] - m)
+                if y == se and not (oneway[y] and oneway[y] != yd) and run + abs((lengths[e] if d > 0 else 0) - t) <= SIGN_REACH:
+                    edges[-1][3] = round(lengths[e] if d > 0 else 0.0, 2)   # (on to e's last node, where y begins)
+                    edges.append([y, yd, round(0.0 if yd > 0 else lengths[y], 2), round(m, 2)])
+                    break
+    return edges
+
+
+def stop_s(rl, q, sign):
+    """[s, offset] of a stop on the route's line `rl`: its stop point, beside its sign (`sign`: stop_signs' or None) where
+    that lies on the route within SIGN_LOOK m of the timetable's point `q`, else STOP_AHEAD past that point; the offset
+    the timetable point's off the route (#1241: the route's stops were its timetable points, 140 of 615 more than 3 m
+    off their signs)."""
+    from shapely.geometry import Point
+    from shapely.ops import substring
+    s0, off = rl.project(q), rl.distance(q)
+    if sign is not None:
+        lo, hi = max(0.0, s0 - SIGN_LOOK), min(rl.length, s0 + SIGN_LOOK)
+        part, p = substring(rl, lo, hi), Point(*sign[2])
+        if part.geom_type == "LineString" and part.distance(p) <= SIGN_NEAR:
+            return [round(lo + part.project(p), 1), round(off, 1)]
+    return [round(min(s0 + STOP_AHEAD, rl.length), 1), round(off, 1)]
+
+
+END_AT = 2.0   # m: a route starting (ending) this near its first (last) stop's timetable point starts (ends) at that stop
+
+
+def cut_edges(edges, lo, hi):
+    """The route's pieces from s = lo to s = hi."""
+    out, acc = [], 0.0
+    for e, d, f, t in edges:
+        a, b = acc, acc + abs(t - f)
+        acc = b
+        if b <= lo + 1e-9 or a >= hi - 1e-9:
+            continue
+        out.append([e, d, round(f + d * (max(lo, a) - a), 2), round(f + d * (min(hi, b) - a), 2)])
+    return out
+
+
+FRAME_DEG = 3          # the page's lat/lon to the city frame (#1017, src/routeMatch.js frameXY): a cubic in them,
+FRAME_STEP = 0.01      # its residuals on a grid this many degrees of latitude apart (of longitude 1.5 times), bilinear
+FRAME_MARGIN = 3000.0  # m round the graph's nodes: 13 mm at most off tools/geo.py's (2026-12-18; degree 6 alone: 25 mm)
+
+
+def frame_fit(g, F):
+    """data/city.routes.json `frame`: lat/lon to the city frame for the page's matcher (#1017), which matches a timetable's
+    shapes in the page as main() does here (geo.Frame: the ČÚZK grid's transformation, which the page has not). `xy`
+    = the cubic's `cx`, `cy` in u = (lon - lon0) * 100, v = (lat - lat0) * 100 (terms u^i v^j, i = 0..deg, j = 0..deg - i)
+    plus the residual grid's `rx`, `ry` (mm, rows by latitude from `lat`, `cols` a row from `lon`) between its nodes;
+    `error` the most it lies off geo.Frame over the box (m)."""
+    import numpy as np
+    nodes = np.array(g["nodes"]["xy"], float).reshape(-1, 2) / 1000
+    (x0, y0), (x1, y1) = nodes.min(0) - FRAME_MARGIN, nodes.max(0) + FRAME_MARGIN
+    terms = [(i, j) for i in range(FRAME_DEG + 1) for j in range(FRAME_DEG + 1 - i)]
+    gx, gy = (a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 61), np.linspace(y0, y1, 61)))
+    lat, lon = (np.asarray(a) for a in F.ll(gx, gy))
+    la0, lo0 = round(float(lat.mean()), 3), round(float(lon.mean()), 3)
+    A = lambda la, lo: np.stack([((lo - lo0) * 100) ** i * ((la - la0) * 100) ** j for i, j in terms], 1)  # noqa: E731
+    cx, cy = (np.linalg.lstsq(A(lat, lon), v, rcond=None)[0] for v in (gx, gy))
+    s, w, n, e = F.bbox([(x0, y0), (x1, y1)])
+    step, lstep = FRAME_STEP, FRAME_STEP * 1.5
+    la, lo = np.arange(s - step, n + 2 * step, step), np.arange(w - lstep, e + 2 * lstep, lstep)
+    GL, GO = np.meshgrid(la, lo, indexing="ij")
+    tx, ty = (np.asarray(a) for a in F.xy(GL.ravel(), GO.ravel()))
+    rx = np.round((tx - A(GL.ravel(), GO.ravel()) @ cx) * 1000).astype(int).reshape(GL.shape)
+    ry = np.round((ty - A(GL.ravel(), GO.ravel()) @ cy) * 1000).astype(int).reshape(GL.shape)
+
+    def at(R, qa, qo):
+        fi, fj = (qa - la[0]) / step, (qo - lo[0]) / lstep
+        i, j = np.floor(fi).astype(int), np.floor(fj).astype(int)
+        a, b = fi - i, fj - j
+        return (R[i, j] * (1 - a) * (1 - b) + R[i + 1, j] * a * (1 - b) + R[i, j + 1] * (1 - a) * b + R[i + 1, j + 1] * a * b) / 1000
+    vx, vy = (a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 157), np.linspace(y0, y1, 157)))
+    vla, vlo = (np.asarray(a) for a in F.ll(vx, vy))
+    err = np.hypot(A(vla, vlo) @ cx + at(rx, vla, vlo) - vx, A(vla, vlo) @ cy + at(ry, vla, vlo) - vy).max()
+    return {"lat0": la0, "lon0": lo0, "deg": FRAME_DEG, "cx": [float(v) for v in cx], "cy": [float(v) for v in cy],
+            "lat": round(float(la[0]), 6), "lon": round(float(lo[0]), 6), "step": step, "lstep": lstep, "rows": len(la),
+            "cols": len(lo), "rx": rx.ravel().tolist(), "ry": ry.ravel().tolist(), "error": round(float(err), 4)}
+
+
+def _route_init(g, directions):
+    global _network, _to_graph, _matcher
+    _network, _to_graph = network_on_graph(g)
+    _matcher = one_way_match({e: (-directions[i] if flip else directions[i]) for e, (i, flip) in _to_graph.items()})
+
+
+def _match_shape(xy):
+    start = time.monotonic()
+    result = route_of(_network, _to_graph, xy, _matcher)
+    return result, time.monotonic() - start
+
+
+def match_shapes(g, directions, shapes, jobs):
+    """Match independent shapes in timetable order. Repairs and terminal decisions stay in the parent."""
+    import sysinfo
+    from concurrent.futures import ProcessPoolExecutor
+    n = min(len(shapes), sysinfo.workers(1.0, most=jobs))
+    if n <= 1:
+        _route_init(g, directions)
+        yield from map(_match_shape, shapes)
+    else:
+        with ProcessPoolExecutor(n, initializer=_route_init, initargs=(g, directions)) as pool:
+            yield from pool.map(_match_shape, shapes)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--jobs", type=int, default=os.environ.get("TRAM_CITY_JOBS", "1"), help="maximum workers matching shapes")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     from shapely.geometry import LineString, Point
@@ -783,12 +981,10 @@ def main():
     g = json.load(open(graph, encoding="utf-8"))
     t0 = time.time()
     shapes, pts, stops = gtfs()
-    net, to_graph = network_on_graph(g)
     # (the way trams run on each edge, data/city.speeds.json, in the network's own direction of each edge)
     sp = json.load(open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8"))
     if sp["graph"] != g["build"]:
         sys.exit("data/city.speeds.json is of another graph: tools/osm_speeds.py --graph first")
-    matcher = one_way_match({e: (-sp["dir"][i] if flip else sp["dir"][i]) for e, (i, flip) in to_graph.items()})
     print(f"{len(shapes)} shapes of {len({s['route_id'] for s in shapes.values()})} tram routes; the network on the graph "
           f"{g['build']} ({time.time() - t0:.0f} s)", flush=True)
     passes = passes_of(g)
@@ -797,17 +993,48 @@ def main():
     import shapely
     tree = shapely.STRtree(glines)
     mended_total = 0
+    signs = stop_signs(build=g["build"])
+
+    def stops_on(line, ids):
+        """The route's `stops` on its line: [ID, s, offset] (stop_s), or [ID, None, None]."""
+        rl = LineString(line) if len(line) > 1 else None
+        st = []
+        for sid_ in ids:
+            if sid_ not in stops or rl is None:
+                st.append([sid_, None, None])
+                continue
+            x, y = F.xy(*stops[sid_])
+            st.append([sid_, *stop_s(rl, Point(float(x), float(y)), signs.get(sid_))])
+        return st
+
+    def by_sign(line, stop):
+        """Whether the route's stop [ID, s, offset] stands at its sign."""
+        q = signs.get(stop[0])
+        if q is None or stop[1] is None or len(line) < 2:
+            return False
+        return LineString(line).interpolate(stop[1]).distance(Point(*q[2])) <= SIGN_NEAR
+
+    def at_ends(line, ids):
+        """Whether the route starts at its first stop's timetable point, and ends at its last's (END_AT)."""
+        if len(line) < 2 or not ids:
+            return False, False
+        rl = LineString(line)
+        s = [rl.project(Point(*map(float, F.xy(*stops[k])))) if k in stops else None for k in (ids[0], ids[-1])]
+        return s[0] is not None and s[0] <= END_AT, s[1] is not None and s[1] >= rl.length - END_AT
     order = sorted(shapes, key=lambda s: (shapes[s]["route"].zfill(3), shapes[s]["direction"], -shapes[s]["trips"], s))
     if args.limit:
         order = order[:args.limit]
     out = []
-    for k, sid in enumerate(order):
-        sh = shapes[sid]
+    paths = []
+    for sid in order:
         xs, ys = F.xy([p[0] for p in pts[sid]], [p[1] for p in pts[sid]])
         xy = [(float(x), float(y)) for x, y in zip(xs, ys)]
-        xy = [p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5]
+        paths.append([p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5])
+    matched = match_shapes(g, sp["dir"], paths, args.jobs)
+    for k, (sid, xy, (result, elapsed)) in enumerate(zip(order, paths, matched, strict=True)):
+        sh = shapes[sid]
         t1 = time.time()
-        edges, off, line, length = route_of(net, to_graph, xy, matcher)
+        edges, off, line, length = result
         edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
         ends_at = [F.xy(*stops[sh["stops"][k]]) if sh["stops"] and sh["stops"][k] in stops else None for k in (0, -1)]
         moved = anchor_ends(edges, *[(float(q[0]), float(q[1])) if q is not None else None for q in ends_at], glines, lengths,
@@ -815,18 +1042,28 @@ def main():
         if moved != edges:
             edges, mended = moved, mended + 1
         if mended:
+            mended_total += mended
             line = [p for piece in edges for p in _piece_points(glines, piece)]
             length = LineString(line).length
-            mended_total += mended
-        rl = LineString(line) if len(line) > 1 else None
-        st = []
-        for sid_ in sh["stops"]:
-            if sid_ not in stops or rl is None:
-                st.append([sid_, None, None])
-                continue
-            x, y = F.xy(*stops[sid_])
-            q = Point(float(x), float(y))
-            st.append([sid_, round(rl.project(q), 1), round(rl.distance(q), 1)])
+        # (a route matched from its shape starts and ends at its first and last stops' timetable points; it starts and
+        # ends at those stops' points instead, beside their signs, reaching them where they stand beyond, cut where
+        # they stand before: the page's trips start and end standing at their stops, #1241)
+        at0, at1 = at_ends(line, sh["stops"])
+        signed = to_signs(edges, *[signs.get(sh["stops"][k]) if sh["stops"] else None for k in (0, -1)], lengths, passes,
+                          sp["dir"])
+        if signed != edges:
+            edges = signed
+            line = [p for piece in edges for p in _piece_points(glines, piece)]
+            length = LineString(line).length
+        st = stops_on(line, sh["stops"])
+        # (only to a stop at its sign: one without stands STOP_AHEAD past its timetable point wherever the route starts)
+        lo = st[0][1] if at0 and by_sign(line, st[0]) and 0.05 < st[0][1] <= SIGN_REACH else 0.0
+        hi = st[-1][1] if at1 and by_sign(line, st[-1]) and 0.05 < length - st[-1][1] <= SIGN_REACH else length
+        if (lo > 0.0 or hi < length) and hi - lo > 1.0:
+            edges = cut_edges(edges, lo, hi)
+            line = [p for piece in edges for p in _piece_points(glines, piece)]
+            length = LineString(line).length
+            st = stops_on(line, sh["stops"])
         off_m = sum(o[2] for o in off)
         gap = max(off, key=lambda o: o[2]) if off else None
         cut = breaks(lengths, passes, edges)
@@ -838,16 +1075,31 @@ def main():
                     "status": (f"no track for {gap[2]:.0f} m at ({gap[0]:.0f}, {gap[1]:.0f})" if gap and gap[2] >= GAP
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
-              f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
+              f"{length / 1000:.2f} km, off {off_m:.0f} m, {elapsed + time.time() - t1:.1f} s", flush=True)
     names = stop_names()
     xs = {k: F.xy(*v) for k, v in stops.items()}
-    ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()),
-         places={k: (float(x), float(y)) for k, (x, y) in xs.items()}, rests=loop_tracks(), lines=glines)
+    depots, rests = depot_edges(g, osm_yards()), loop_tracks()
+    ends(out, names, lengths, passes, sp["dir"], depots=depots,
+         places={k: (float(x), float(y)) for k, (x, y) in xs.items()}, rests=rests, lines=glines)
+    moved = [r for r in out if r.pop("left", None) is not None]
+    for r in moved:   # (an end moved onto the leg its loop takes: its line, length and stops again)
+        line = [p for piece in r["edges"] for p in _piece_points(glines, piece)]
+        r["length"], r["stops"] = round(LineString(line).length, 1), stops_on(line, [s[0] for s in r["stops"]])
+    print(f"{len(moved)} routes end on the leg their loop takes: "
+          + ", ".join(f"{r['route']} {r['shape']} at {names.get(r['stops'][-1][0], r['stops'][-1][0])}" for r in moved))
     for kind in KINDS[1:] + (None,):
         at = sorted({names.get(s, s) for r in out if r.get("turn") for k, s in ((0, r["stops"][0][0]), (1, r["stops"][-1][0]))
                      if r["turn"][k] == kind})
         print(f"route ends turning by {kind or 'no way'}: {len(at)} stops{': ' + ', '.join(at[:30]) if kind else ''}")
     res = {"format": 1, "graph": g["build"], "routes": out}
+    # (what the page's matcher reads, #1017: src/routeMatch.js matches another timetable's shapes as main() does)
+    res["frame"] = frame_fit(g, F)
+    res["depots"] = sorted(depots)
+    res["signs"] = {k: [e, round(m, 4), q[0], q[1]] for k, (e, m, q) in sorted(signs.items())}  # (as the tool reads them)
+    res["loops"] = [{"terminus": f["terminus"], "arrive": f["arrive"], "lines": sorted(f["lines"]),
+                     "points": [[round(x, 3), round(y, 3)] for x, y in f["points"]]} for f in rests]
+    print(f"the page's matcher: lat/lon to the frame within {res['frame']['error'] * 1000:.0f} mm, {len(depots)} depot "
+          f"tracks, {len(signs)} stop signs, {len(rests)} loop tracks")
     res["provenance"] = sources.stamp("graph_routes.py", {"routes": sources.single("timetable", "gtfs", len(out), "shapes")})
     res["attribution"] = sources.attribution(res["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as fh:

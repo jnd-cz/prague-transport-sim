@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Route geometry along the line: arc-length parameterised polyline in local metres
 // (x = east, y = north). Three.js world uses (x, height, -y).
+import { hyp } from './hypot.js';
 
 // Resample a polyline every `step` metres of its arc length and smooth it with a Gaussian
 // window (the window shrinks symmetrically at the ends, so end points stay put). OSM draws
@@ -93,7 +94,7 @@ export class Route {
     const t = Math.max(0, Math.min(1, (s - this.s[i]) / seg));
     out.x = a[0] + (b[0] - a[0]) * t;
     out.y = a[1] + (b[1] - a[1]) * t;
-    const dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9;
+    const dl = hyp(b[0] - a[0], b[1] - a[1]) || 1e-9;
     out.hx = (b[0] - a[0]) / dl;
     out.hy = (b[1] - a[1]) / dl;
     return out;
@@ -162,12 +163,53 @@ export class Route {
       const ex = r[0] - best[0], ey = r[1] - best[1], l2 = ex * ex + ey * ey;
       if (l2 < 1e-9) continue;
       const t = Math.max(0, Math.min(1, ((x - best[0]) * ex + (y - best[1]) * ey) / l2));
-      const d = Math.hypot(best[0] + ex * t - x, best[1] + ey * t - y);
+      const d = hyp(best[0] + ex * t - x, best[1] + ey * t - y);
       if (d < od) { od = d; os = best[2] + (r[2] - best[2]) * t; }
     }
     if (!out) return { d: od, s: os };
     out.d = od; out.s = os;
     return out;
+  }
+
+  // Every part of the route within `reach` m (under 36) of (x, y), the nearest point of each: [{ d, s }], nearest first. A
+  // part is a run of 4 m samples next to each other along the route: a street the route takes out and back is two, and
+  // nearest() gives only the nearer (#1292: a car on the rails of line 9's return pass, s 27303, swung its rear into our
+  // tram passing 3 m beside it on the outbound pass, s 1173). Each refined onto its chords as nearest() does, so the
+  // nearest part's point is nearest()'s.
+  passes(x, y, reach) {
+    const cx = Math.floor(x / this.cell), cy = Math.floor(y / this.cell), lim = (reach + 4) ** 2, hits = [], out = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const q of this.grid.get((cx + dx) * 100003 + (cy + dy)) || []) {
+        const d = (q[0] - x) ** 2 + (q[1] - y) ** 2;
+        if (d < lim) hits.push(q[3], d);
+      }
+    }
+    if (!hits.length) return out;
+    const order = [];
+    for (let i = 0; i < hits.length; i += 2) order.push(i);
+    order.sort((a, b) => hits[a] - hits[b]);
+    let bi = -1, bd = Infinity, prev = -Infinity;
+    const part = () => {
+      const best = this.samples[bi];
+      let od = Math.sqrt(bd), os = best[2];
+      for (let o = -1; o <= 1; o += 2) {
+        const r = this.samples[bi + o];
+        if (!r) continue;
+        const ex = r[0] - best[0], ey = r[1] - best[1], l2 = ex * ex + ey * ey;
+        if (l2 < 1e-9) continue;
+        const t = Math.max(0, Math.min(1, ((x - best[0]) * ex + (y - best[1]) * ey) / l2));
+        const d = Math.hypot(best[0] + ex * t - x, best[1] + ey * t - y);
+        if (d < od) { od = d; os = best[2] + (r[2] - best[2]) * t; }
+      }
+      if (od < reach) out.push({ d: od, s: os });
+    };
+    for (const i of order) {
+      if (hits[i] - prev > 2 && bi >= 0) { part(); bi = -1; bd = Infinity; }
+      if (hits[i + 1] < bd) { bd = hits[i + 1]; bi = hits[i]; }
+      prev = hits[i];
+    }
+    part();
+    return out.sort((a, b) => a.d - b.d);
   }
 
   // A combined run may visit this street in both directions. Select a traversal, not just

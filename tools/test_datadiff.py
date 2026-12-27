@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 from copy import deepcopy
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -133,7 +134,8 @@ class Files(unittest.TestCase):
                 reference.published(self.root, self.file.name, self.man, self.cache)
 
     def test_matching_working_copy_can_supply_a_reference_without_a_cache(self):
-        with patch.dict('os.environ', {'TRAMDATA_CACHE': ''}):
+        # Restoring the process environment drops empty GIT_CONFIG_VALUE_n entries on Windows (#1385).
+        with patch.object(os, 'environ', dict(os.environ, TRAMDATA_CACHE='')):
             self.assertEqual(reference.published(self.root, self.file.name, self.man), self.file)
 
     def test_point_search_respects_holes_and_long_source_segments(self):

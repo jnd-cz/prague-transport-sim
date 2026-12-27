@@ -102,6 +102,24 @@ class NoteTest(unittest.TestCase):
         self.assertIn(f"{b['id']} [alpha] ? line 9, ?, 1 errors seen", out.getvalue())
         self.assertRegex(feedback.new_id(), feedback.ID)
 
+    def test_webgpu_lines(self):
+        ff, cr = "Mozilla/5.0 (X11; Linux) Gecko/20100101 Firefox/159.0", "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36"
+        yes = {"state": "yes", "level": "core", "vendor": "intel", "architecture": "xe-hpg", "software": False, "features": ["timestamp-query"]}
+        note = lambda gpu, ua, w: ("alpha", {"kind": "perf", "ua": ua, "machine": {"gpu": gpu, **({"webgpu": w} if w else {})}})  # noqa: E731
+        # (newest first: a machine's latest answer counts, one still asked for only where no older note has it)
+        got = [note("Arc", cr, {"state": "asked"}), note("Arc", cr, yes), note("Arc", cr, {"state": "failed", "why": "lost"}),
+               note("Arc", ff, {"state": "none", "secure": True}), note("UHD", ff, {"state": "none", "secure": False}),
+               note("Mali", cr, {**yes, "level": "compatibility", "vendor": "arm", "architecture": "", "features": []}),
+               note("Old", cr, {"state": "no adapter", "ms": 12}), note("Box", cr, {**yes, "vendor": "google", "architecture": "swiftshader", "software": True}),
+               note("New", cr, {"state": "later"}), note("Before", cr, None), ("alpha", {"kind": "driving"})]
+        rows = feedback.webgpu_lines(got)
+        self.assertEqual(rows[0], "WebGPU, by machine and browser (7): yes 2, software 1, no adapter 1, none 1, not on this address 1, asked 1")
+        self.assertEqual([re.sub(r" +", " ", r).strip() for r in rows[1:]], [
+            "Arc Chrome yes: intel xe-hpg, timestamp-query", "Mali Chrome yes: arm, the level for older chips",
+            "Box Chrome software: google swiftshader, timestamp-query", "Old Chrome no adapter", "Arc Firefox none",
+            "UHD Firefox not on this address", "New Chrome asked"])
+        self.assertEqual(feedback.webgpu_lines([note("Before", cr, None)]), [])
+
     def test_perf_table(self):
         run = lambda fps, o20, o33, g=None: {"frames": 100, "fps": fps, "over": {"20": o20, "33": o33}, "gpuMs": g}  # noqa: E731
         arc, ff, cr = {"gpu": "Intel Arc A770"}, "Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/159.0", \
@@ -132,20 +150,128 @@ class NoteTest(unittest.TestCase):
             hits = [r for r in rows[1:] if re.search(pattern, r)]
             self.assertEqual(len(hits), 1, pattern + "\n" + "\n".join(rows))
         # one row per browser and version; the latest run's figures, all from that one run
-        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-2\s+2\s+32\s+84.4%\s+2.8%\s+-\s+-\s+-\s+26$")
-        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-1\s+1\s+34.4\s+73.8%\s+0.6%\s+-\s+-\s+-\s+-$")
-        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+58\s+1%\s+0%\s+-\s+-\s+-\s+-$")
-        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+60\s+0.5%\s+0%\s+-\s+-\s+-\s+-\s+nolog$")
-        row(r"^Intel Arc A770\s+Firefox\s+perftest 9\s+alpha-2\s+1\s+50\s+9%\s+3%\s+7.4\s+10.5\s+39.9 / 39.8\s+-$")  # (the timer-free measures, where the run has them)
+        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-2\s+2\s+32\s+84.4%\s+2.8%\s+-\s+-\s+-\s+26\s+-$")
+        row(r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-1\s+1\s+34.4\s+73.8%\s+0.6%\s+-\s+-\s+-\s+-\s+-$")
+        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+58\s+1%\s+0%\s+-\s+-\s+-\s+-\s+-$")
+        row(r"^Intel Arc A770\s+Chrome\s+reference\s+alpha-2\s+1\s+60\s+0.5%\s+0%\s+-\s+-\s+-\s+-\s+-\s+nolog$")
+        row(r"^Intel Arc A770\s+Firefox\s+perftest 9\s+alpha-2\s+1\s+50\s+9%\s+3%\s+7.4\s+10.5\s+39.9 / 39.8\s+-\s+-$")  # (the timer-free measures, where the run has them)
         row(r"^Intel\(R\) HD Graphics ~ 4 cores 1920x1200\s+Firefox\s+reference\s+alpha-6\s+1\s+17\s")
         row(r"^Intel\(R\) HD Graphics ~ 20 cores 2027x1267\s+Firefox\s+reference\s+alpha-6\s+1\s+43\s")
         row(r"^Adreno \(TM\) 650 ~ 8 cores 832x384\s+Firefox\s+reference\s+alpha-6\s+2\s+40\s")
-        row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-$")
+        row(r"^Android\s+Firefox\s+perf 22\s+\?\s+1\s+31\s+40%\s+12%\s+-\s+-\s+-\s+-\s+-$")
+        # (the processor score, #1225 step 5: a test's at its departure and after its minute; a shift's as it was sent)
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**ref(40, 2, 0), "cpuScoreBefore": 1250, "cpuScore": 1210}}),
+                                    ("alpha", {"kind": "perf", "machine": arc, "ua": ff, "version": v("alpha-7"), "line": "9", "perf": {**run(50, 9, 3), "cpuScore": 980}})])
+        self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+perf 9\s.*\s980$", "\n".join(rows))
+        self.assertRegex(rows[2], r"\s1250 / 1210$", "\n".join(rows))
         # (a run that names its frame's parts gets them on a line under its row, the costliest first, #1225)
         named = {**ref(20, 9, 3), "parts": {"game": {"ms": 9.1, "p90": 12.4, "max": 40}, "draw": {"ms": 6.2, "p90": 8, "max": 30},
                                            "other": {"ms": 0.4}}}
         rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": named})])
         self.assertEqual(rows[2], "    parts ms (p90): game 9.1 (12.4) · draw 6.2 (8) · other 0.4", "\n".join(rows))
+        # (the city's page's reference run is a row of its own beside the line game's)
+        city = {**ref(30, 20, 4), "line": "city", "city": True}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": city}),
+                                    ("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": ref(40, 2, 0)})])
+        self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
+        self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
+        measured = {**city, "pacing": {"frames": 500, "over33": 4, "gaps250": 1, "maxMs": 300, "fps": 29.5, "gameRate": 0.98},
+                    "renderPeak": {"geometries": 804, "textures": 187},
+                    "mirror": {"fresh": 250, "freshMs": 4, "cached": 250, "cachedMs": 0.2}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
+        self.assertIn("    traffic high", rows)
+        self.assertIn("    traffic low", rows)
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures", rows)
+        peaks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "heapPeakMB": 975}})])
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures, sampled JS heap 975 MB", peaks)
+        clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                                   "perftest": {**measured, "traffic": "medium", **extra}})
+                                      for extra in ({}, {"carHz": 30, "walkHz": 15})])
+        sample = {"level": "medium", "fps": 16, "cars": 100, "walkers": 500, "gameRate": 1}
+        pair = {"baseline": sample, "low": {**sample, "level": "low", "fps": 28, "cars": 30, "walkers": 90}}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficComparison": pair}})])
+        self.assertIn("departure medium: 16 fps, pace 1, 100 cars, 500 walkers", "\n".join(report))
+        self.assertIn("departure low: 28 fps, pace 1, 30 cars, 90 walkers", "\n".join(report))
+        # (the automatic traffic level's record: a ride lowered as it drove, a test's sample kept)
+        lowered = {"from": "medium", "at": 21, "level": "low", "fps": 9.4, "share": 0.46}
+        report = feedback.perf_table([("alpha", {"kind": "perf", "perf": {**measured, "traffic": "low", "trafficAuto": lowered}})])
+        self.assertIn("    automatic traffic: low, 9.4 fps with the steps 46 % of the time, 21 s into the ride", report)
+        kept = {"epoch": 1, "level": "low", "fps": 14.5, "share": 0.45, "at": "2026-12-20", "by": "test"}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficAuto": kept}})])
+        self.assertIn("    automatic traffic: low, 14.5 fps with the steps 45 % of the time, by the test's sample at Medium", report)
+        self.assertIn("    traffic medium", clocks)
+        self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
+        self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
+        self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
+        clock = {"navigation": "back_forward", "discarded": False, "hiddenMs": 4000, "count": 1,
+                 "events": [{"event": "pageshow-cached", "at": 5000}],
+                 "gaps": [{"phase": "warm", "at": 5200, "wallMs": 3400, "ms": 3399}]}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": {**arc, "pageTiming": clock},
+                                               "perftest": {**measured, "frames": 0, "timing": {"wallMs": 60001, "elapsedMs": 60000}}})])
+        self.assertIn("    test minute: wall 60001 ms, animation 60000 ms", rows)
+        self.assertIn("      warm at 5200 ms: wall 3400 ms, elapsed 3399 ms", rows)
+        self.assertIn("      pageshow-cached 5000 ms", rows)
+        # (a run's hitches under its row: the count and the longest records with where and what, #1225 step 2)
+        rec = {"t": 41312, "ms": 182.4, "med": 17, "own": 160.2, "s": 1212, "at": [-700, -1100], "tile": "1446,1077",
+               "parts": {"draw": 120.1, "trams": 30.2}, "made": {"programs": 2}, "events": [{"kind": "tile", "id": "1446,1078", "ms": 12.1, "at": 3}]}
+        hit = {**ref(30, 20, 4), "hitches": {"n": 7, "longest": 182.4, "over": 640, "last": [rec], "worst": [rec, {"t": 900, "ms": 60, "own": None, "parts": {}}]}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": hit})])
+        self.assertEqual(rows[2:], ["    hitches: 7, the longest 182.4 ms, 640 ms over the median in all",
+                                    "      hitch 182.4 ms at 41.3 s, 1212 m, tile 1446,1077: own 160.2 ms (draw 120.1 · trams 30.2); made 2 programs; tile 1446,1078 12.1 ms",
+                                    "      hitch 60 ms at 0.9 s: own ?"], "\n".join(rows))
+        # (step 3: what the frames spent outside the page's scripts, on a line before the hitches; a hitch's own share)
+        out = {**hit, "outsideMs": 3.1, "outsideP90": 9, "gc": None, "longTasks": {"n": 3, "ms": 310, "max": 120},
+               "longFrames": {"n": 12, "ms": 1840, "blocking": 900, "render": 400, "max": 200, "scripts": {"FrameRequestCallback (main.js)": {"ms": 1200, "n": 12}}},
+               "tileFetch": {"n": 24, "ground": 12, "objects": 12, "cached": 3, "mb": 12.1, "ms": 85, "p90": 140, "max": 300},
+               "hitches": {"n": 1, "longest": 182.4, "over": 165, "worst": [{**rec, "outside": 22.2, "gc": 31.5,
+                                                                            "longFrame": {"ms": 181, "blocking": 130, "render": 20, "scripts": {"FrameRequestCallback (main.js)": 160.1}}}]}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": out})])
+        self.assertEqual(rows[2], "    outside 3.1 ms a frame (p90 9) · long frames 12, 1840 ms (render 400; FrameRequestCallback (main.js) 1200) · long tasks 3, 310 ms"
+                                  " · tile files 24 (3 cached), 12.1 MB, 85 ms (p90 140) · gc ?", "\n".join(rows))
+        self.assertTrue(rows[4].endswith("; outside 22.2 ms; gc 31.5 MB; long frame 181 ms (render 20: FrameRequestCallback (main.js) 160.1)"), "\n".join(rows))
+        # (step 4: the tiles' ways by phase and the queue's depth, on a line of their own)
+        d = lambda ms, p90: {"ms": ms, "p90": p90, "max": p90}  # noqa: E731
+        way = {**ref(30, 20, 4), "tiles": {"ground": {"n": 24, "fetch": d(85, 140), "worker": d(40, 60), "queue": d(10, 30), "wait": d(16, 33),
+                                                     "make": d(3.1, 5), "total": d(170, 260)},
+                                          "objects": {"n": 20, "fetch": d(60, 90), "models": d(0, 0), "make": d(12, 20), "total": d(75, 110)},
+                                          "start": 9, "depth": {"jobs": {"mean": 1.2, "max": 4}, "ready": {"mean": 0.3, "max": 2}, "objects": {"mean": 0.5, "max": 3}},
+                                          "slowest": []}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": way})])
+        self.assertEqual(rows[2], "    tiles: ground 24 (fetch 85 (140) · worker 40 (60) · queue 10 (30) · wait 16 (33) · make 3.1 (5) · total 170 (260)), "
+                                  "objects 20 (fetch 60 (90) · models 0 (0) · make 12 (20) · total 75 (110)), 9 at the start; "
+                                  "queue: jobs 1.2 (most 4) · ready 0.3 (2) · objects 0.5 (3)", "\n".join(rows))
+        # (step 6: the GPU per pass and the programs compiled on a line of their own; without a timer the draws waited
+        # for; a hitch's compiling)
+        e = lambda ms, p90: {"n": 100, "ms": ms, "p50": ms, "p90": p90, "max": p90}  # noqa: E731
+        gp = {**ref(30, 20, 4), "gpu": {"timer": True, "main": e(2.1, 2.8), "landmarks": e(0.3, 0.4), "mirror": e(0.9, 1.2), "draw": e(2.4, 3.1)},
+              "compiles": {"n": 3, "ms": 120, "page": {"n": 130, "ms": 2100}},
+              "hitches": {"n": 1, "longest": 90, "over": 73, "worst": [{"t": 900, "ms": 90, "own": 80, "parts": {}, "compile": 61.5}]}}
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": gp})])
+        self.assertEqual(rows[2], "    gpu ms a frame, mean (p90): main 2.1 (2.8) · landmarks 0.3 (0.4) · mirror 0.9 (1.2) · draw 2.4 (3.1); "
+                                  "compiled 3 programs, 120 ms (the page 130, 2100 ms)", "\n".join(rows))
+        self.assertTrue(rows[4].endswith("own 80 ms; compiling 61.5 ms"), "\n".join(rows))
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**ref(30, 20, 4), "gpu": {"timer": False, "wait": e(9.1, 14)}}})])
+        self.assertEqual(rows[2], "    gpu: no timer, a draw waited for 9.1 ms (p90 14) in 100 samples", "\n".join(rows))
+
+
+class TraceTest(unittest.TestCase):
+    def test_trace_lines(self):
+        # (#1225 step 7: a recording's lines: its intervals, parts, and the longest interval with the frame before it
+        # and the events between)
+        rows = [[16.7, 16.7, 5, 100, 16.67, 2], [33.4, 16.7, 6, 101, 16.67, 2, 3], [113.4, 80, 4, 102, 16.67, 1, 0.4], [130.1, 16.7, 5, 103, 16.67, 2, 3]]
+        n = {"id": "fb-20261213-200000-0000abcd", "line": "city", "note": "jerky\nhere", "machine": {"gpu": "Intel Arc A770"},
+             "trace": {"v": 1, "seconds": 0.1, "frames": 4, "cut": False, "cols": ["t", "dt", "own", "s", "sim", "game", "draw"], "rows": rows,
+                       "events": [[50, "tile", "1,2", 12.3, None], [10, "objects", "3,4", 2, 9]], "hitches": []}}
+        lines = feedback.trace_lines(n, most=2)
+        self.assertEqual(lines[0], "fb-20261213-200000-0000abcd: Intel Arc A770, ?, ?, line city: 4 frames over 0.1 s", "\n".join(lines))
+        self.assertEqual(lines[1], "  the player: jerky here")
+        self.assertEqual(lines[3], "  parts ms a frame, mean (longest): game 1.75 (2) · draw 1.6 (3)", "\n".join(lines))
+        self.assertEqual(lines[5], "    80 ms at 0.1 s, 102 m: the frame before 6 ms own (draw 3 · game 2); tile 1,2 12.3 ms", "\n".join(lines))
+        self.assertTrue(lines[6].startswith("    16.7 ms at 0.0 s, 100 m: the first frame"), "\n".join(lines))
 
 
 def note(n, kind="driving", text="a bump", **more):
@@ -249,6 +375,22 @@ class StateTest(unittest.TestCase):
         feedback.refresh_citations(self.tmp, gh=gh, out=io.StringIO())
         self.assertEqual(len(calls), 2)
         self.assertEqual(feedback.citations(self.tmp)[b][0]["number"], 11)
+
+
+class FilesTest(unittest.TestCase):
+    """How the page's files came (src/perf.js Outside.filesNow, #339): a note's line and the line over the notes."""
+
+    def test_a_notes_line_and_the_summary(self):
+        p = {"files": {"code": {"cache": 0, "same": 163, "new": 2, "mb": 0.1, "sameMs": 3200, "newMs": 400},
+                       "tiles": {"cache": 5, "same": 33, "new": 2, "mb": 0.4, "sameMs": 0, "newMs": 700}, "partial": True}}
+        self.assertEqual(feedback.files(p), "files (partial): code 165 (0 cache, 163 unchanged, 2 new, 0.1 MB) · tiles 40 (5, 33, 2, 0.4 MB); "
+                                            "unchanged 3.2 s, new 1.1 s")
+        self.assertIn(feedback.files(p), feedback.outside(p))
+        fresh = {"files": {"code": {"cache": 0, "same": 0, "new": 165, "mb": 2.0}, "tiles": {"cache": 0, "same": 0, "new": 40, "mb": 9.0}}}
+        got = [("alpha", {"perf": p}), ("alpha", {"perftest": fresh}), ("alpha", {"perf": {}}), ("alpha", {})]
+        self.assertEqual(feedback.files_summary(got), "files in the browser (#339): 1 of 2 loads had nine in ten of the site's files already; "
+                                                      "in all 5 from the cache, 196 answered unchanged, 209 downloaded, 11.5 MB over the wire")
+        self.assertEqual(feedback.files_summary([("alpha", {})]), "")
 
 
 class SyncTest(unittest.TestCase):

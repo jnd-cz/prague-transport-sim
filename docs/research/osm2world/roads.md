@@ -147,7 +147,7 @@ so the class guess decides almost every carriageway; `area:highway` does not cov
 6. **Lane matching and `turn:lanes`** for the car lane graph (inside-out for through lanes, outside-in,
    the one-way split rule). **Take as an idea** for #16 and #46; it is simulation work, after W2.
 7. **Lane markings from the lane layout** (divider rules, 0.1 m lines; dashes from the style: 9 m period,
-   0.3 m wide). **Take the rules** where the orthophoto pilot (`tools/ortho_lanes.py`) has no reading;
+   0.3 m wide). **Take the rules** where the orthophoto's reading (`tools/lane_marks.py`) has none;
    the pilot reads dashes as 3 m on, 6 m off, the same period. Turn arrows from `turn:lanes`.
 8. **Crossings**: our zebra rule already reads the same tags; OSM2World's 3.0 m default matches our bars.
    Nothing to take.

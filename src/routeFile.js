@@ -26,6 +26,7 @@ export class RouteFile {
     if (json.format !== 1) throw new Error(`data/city.routes.json is of format ${json.format}, the page reads 1`);
     if (json.graph !== graph.build) throw new Error(`data/city.routes.json is of graph build ${json.graph}, data/city.graph.json is ${graph.build}: tools/rebuild.py's city phase`);
     this.graph = graph;
+    this.file = json; // (as read: the page's matcher reads its frame, signs, depots and loops, src/dayRoutes.js, #1017)
     this.routes = json.routes;
     this.byShape = new Map(json.routes.map((r) => [r.shape, r]));
   }

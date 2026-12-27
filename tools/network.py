@@ -57,12 +57,9 @@ The file, data/lineN.network.json, positions in cm, a path's points `p` in mm (f
 - `pedCross`: each signalled crossing's node `p`, its walking direction `c` (×10⁴), `sig`, `along` and `heads`;
   `pedHeads`: their heads' `p` and `face`;
 - `overBridge`: the signals (data.signals' indexes) over a bridge, on the road under it: the game leaves them out;
-  `overBridgeCrossings`: the pedestrian crossings (data.crossings' indexes) there: no jaywalker waits at them;
-- `platforms`: each placed OSM platform's index `i` in data.platforms, its `name` and whether the survey draws it
-  (`surveyed`: no strip of the page's);
-- `stops`: each of our stops (data.stops): `stand`, whether its stand-in platform is drawn, and `outer`, the shelter's
-  outer edge (cm right of the track) where our OSM platform stands, else null; the heights it stands on (heights(), cm):
-  a Vienna-type stop's sign `zs` and shelter `zh` on the sidewalk, a stand-in platform's outer kerb `zo`.
+  `overBridgeCrossings`: the pedestrian crossings (data.crossings' indexes) there: no jaywalker waits at them.
+  (The platforms and our stops, as the survey draws them, were here until #1058: the city's stop records hold them for
+  every track and direction, data/city.placement.json `stops`, tools/stop_platform.py.)
 
 No heights: what Start places stands on the drawn ground, the page reading it at load while every tile's lookup is held
 (src/main.js settleNetwork), or once its tile's lookup comes (ground.later). The ground file is not yet the settled
@@ -2720,109 +2717,12 @@ class Signals:
         return max_back, "edge"
 
 
-# ---------------------------------------------------------------- the platforms and our stops
-STAND_LEN = 30  # m: a stand-in platform's length, ending 1 m before the stop point (src/platforms.js buildStop)
-SHELTER_BACK = 12  # m: our shelter's middle behind the stop point (src/platforms.js buildStop)
-
-
-SURVEYED = {"platform", "island", "sidewalk"}  # (where the survey draws the platform: no strip of the page's)
-
-
-class Stops:
-    """What src/platforms.js reads of the survey (buildPlatforms, buildStop): whether the survey draws each OSM platform
-    off the doors' kerb (its middle a platform, island or sidewalk), and for each of our stops, at its stop point (its
-    sign for every set, src/game.js _stopZone, #694), whether the survey draws its stand-in platform and how far out the
-    shelter stands (no further than the surveyed platform's edge)."""
-
-    def __init__(self, data, survey, route, back):
-        self.data, self.survey, self.route, self.back = data, survey, route, back
-        self.platforms = []  # (the page's game.platforms: each placed OSM platform, then the ones both paths share)
-        also = []
-        for i, pl in enumerate(data.get("platforms") or []):
-            if "path" not in pl:
-                raise ValueError("the platforms have no placement (tools/placement.py, #419)")
-            rt = (back if pl["path"] == "back" else route) if pl["path"] else None
-            if not rt:
-                continue
-            s0, s1, side, far = pl["s0"], pl["s1"], pl["side"], pl.get("far")
-            inner = 1.5
-            outer = (min(inner + 6, max(inner + 2, far)) if pl.get("area") else
-                     inner + (pl.get("w") or max(2.4, min(3.5, far + 1 - inner if pl.get("gtfs") else 2 * far - 2 * inner))))
-            plat = {"i": i, "rt": rt, "back": rt is not route, "s0": s0, "s1": s1, "side": side, "inner": inner,
-                    "outer": outer, "name": pl.get("name"), "stop": pl.get("stop"), "twin": bool(pl.get("twin")),
-                    "ours": {"s0": pl["ours"][0], "s1": pl["ours"][1]} if pl.get("ours") else None}
-            self.platforms.append(plat)
-            if pl.get("also"):
-                also.append((plat, pl["also"]))
-            if side < 0 and "vienna" not in pl:
-                raise ValueError(f"platform {pl.get('name')}: no stop type from the build (tools/placement.py vienna)")
-            plat["kerb"] = pl["vienna"] if side < 0 else None
-            if plat["kerb"] is not None:
-                plat.update(inner=plat["kerb"], outer=plat["kerb"] + 2, surveyed=True)
-                continue
-            mx, my = self.offset(rt, (s0 + s1) / 2, side * (inner + outer) / 2)
-            plat["surveyed"] = self.class_at(mx, my) in SURVEYED
-        for plat, lst in also:
-            for a in lst:
-                art = back if a["path"] == "back" else route
-                if art:
-                    self.platforms.append({**plat, "rt": art, "back": art is not route, "s0": a["s0"], "s1": a["s1"],
-                                           "side": a["side"], "ours": None, "shared": True})
-        self.stops = [self.stop(i, s) for i, s in enumerate(data["stops"])]
-
-    @staticmethod
-    def offset(rt, s, lateral):
-        """Route.offset(): the point `lateral` m left of the route at s (its heading the chord over ±3 m)."""
-        x, y, _, _ = rt.at(s)
-        hx, hy = rt.heading(s, 3)
-        return x - hy * lateral, y + hx * lateral
-
-    def class_at(self, x, y):
-        return self.survey.class_at(np.array([x]), np.array([y]))[0]
-
-    def stop(self, i, st):
-        """buildStop()'s survey reads: {"target": the stop point, "stand": whether the survey draws the stand-in
-        platform (none of ours there, no Vienna type), "outer": the shelter's outer edge (m right of the track) where our
-        OSM platform stands, else None, "kerb": a Vienna-type stop's kerb offset, else None}. One for every set: the stop
-        point is the sign (src/game.js _initStops, #694; before it each set had its own, 9.5 m apart at Královka)."""
-        target = min(st["sign"] if st.get("sign") is not None else st["s"] + 6, self.route.length - 2)
-        osm = next((p for p in self.platforms if not p["back"] and p["side"] < 0 and p["s0"] < target - 8
-                    and p["s1"] > target - 20), None) or \
-            next((p for p in self.platforms if p["back"] and p["ours"] and p["ours"]["s0"] < target - 8
-                  and p["ours"]["s1"] > target - 20), None)
-        kerb = osm["kerb"] if osm else st["vienna"]
-        ax, ay = self.offset(self.route, target - STAND_LEN / 2 - 1, -2.8)
-        outer = osm["outer"] if osm else None
-        if osm:
-            lat, last = osm["inner"] + 0.5, None
-            while lat <= osm["outer"] + 0.01:
-                ox, oy = self.offset(self.route, target - SHELTER_BACK, -lat)
-                if self.class_at(ox, oy) == "platform":
-                    last = lat
-                elif last is not None:
-                    break
-                lat += 0.25
-            if last is not None:
-                outer = min(outer, last + 0.25)
-        return {"target": target, "stand": not osm and kerb is None and self.class_at(ax, ay) not in SURVEYED,
-                "outer": outer, "kerb": kerb}
-
-
 # ---------------------------------------------------------------- the heights
-def sections(s0, s1):
-    """src/platforms.js sections: a strip's cross-sections along its track, about every 2 m."""
-    n = max(2, math.ceil((s1 - s0) / 2))
-    return [s0 + (s1 - s0) * k / n for k in range(n + 1)]
-
-
-def heights(g, data, sg, st):
+def heights(g, data, sg):
     """The heights Start stands things on (#682), from the ground file as the page reads it (tools/ground_at.py), so
     that Start reads no ground: {"ways": [[a way of each bridge's and road tunnel's chain (data.roads' index), the
-    heights at the chain's two ends]], "heads", "pedHeads": each head's street surface, "platforms": {i: zo, zs, zh},
-    "stops": [{zo, zs, zh}]}. The platforms' as src/platforms.js settlePlatforms read them until #682: the street's surface
-    at the outer kerb of each cross-section of a strip the survey does not draw (zo), under a Vienna-type platform's sign
-    on the opposite path (zs) and the track's height under an opposite platform's shelter (zh). Our stops' as buildStop
-    read them once their tile came until #694 (stop_heights)."""
+    heights at the chain's two ends]], "heads", "pedHeads": each head's street surface}. (The platforms' and our stops'
+    heights were here until the tiles drew them, #1058: tools/tile_platforms.py.)"""
     ends, done, ways = g.way_ends(), set(), []
     for k in sorted(ends):
         c = g.way_of[k]
@@ -2832,60 +2732,10 @@ def heights(g, data, sg, st):
     out = {"ways": ways}
     for key, hs in (("heads", sg.heads), ("pedHeads", sg.ped_heads)):
         out[key] = g.surface_many([cm(x) / 100 for x, _, _ in hs], [cm(y) / 100 for _, y, _ in hs])
-    plats = {}
-    for p in st.platforms:
-        if p.get("shared"):
-            continue
-        pl, rt, z = data["platforms"][p["i"]], p["rt"], {}
-        if p["kerb"] is None and not p["surveyed"]:
-            pts = [Stops.offset(rt, s, p["side"] * p["outer"]) for s in sections(p["s0"], p["s1"])]
-            z["zo"] = g.surface_many([q[0] for q in pts], [q[1] for q in pts])
-        if p["kerb"] is not None and p["back"] and not pl.get("ours") and not pl.get("twin"):
-            at = rt.nearest(pl["stop"][0], pl["stop"][1])[1] if pl.get("stop") else p["s1"] - 0.5
-            z["zs"] = g.surface(*Stops.offset(rt, at, p["side"] * (p["kerb"] + 0.8)))
-        if pl.get("shelter") and p["back"] and not pl.get("ours"):
-            z["zh"] = g.track_at(*Stops.offset(rt, (p["s0"] + p["s1"]) / 2, p["side"] * (p["outer"] - 0.6)))
-        if z:
-            plats[p["i"]] = z
-    out["platforms"] = plats
-    out["stops"] = [stop_heights(g, data["stops"][i], s, st.route) for i, s in enumerate(st.stops)]
     return out
-
-
-def stop_heights(g, d, s, route):
-    """One of our stops' heights (src/platforms.js buildStop): {zs, zh} where it is Vienna-type, on the sidewalk's
-    surface (the sign at its pole, data.stops' sign and signOff, else half a metre past the stop point 0.6 m past the
-    kerb; the shelter 12 m behind the stop point, 2.4 m past the kerb), {zo} where the stand-in platform is drawn (the
-    street's surface at its outer kerb, 4.1 m right, from 31 to 1 m before the stop point)."""
-    z, t = {}, s["target"]
-    if s["kerb"] is not None:
-        at, off = (d["sign"], d["signOff"]) if d.get("signOff") is not None else (t + 0.5, -(s["kerb"] + 0.6))
-        z["zs"] = g.surface(*Stops.offset(route, at, off))
-        z["zh"] = g.surface(*Stops.offset(route, t - SHELTER_BACK, -(s["kerb"] + 2.4)))
-    if s["stand"]:
-        pts = [Stops.offset(route, q, -4.1) for q in sections(t - STAND_LEN - 1, t - 1)]
-        z["zo"] = g.surface_many([q[0] for q in pts], [q[1] for q in pts])
-    return z
 
 
 # ---------------------------------------------------------------- the file
-def platform_record(p, z=None):
-    """A placed OSM platform: its index `i` in data.platforms, `name`, whether the survey draws it and the heights it
-    stands on (heights(), cm)."""
-    out = {"i": p["i"], "name": p["name"], "surveyed": p["surveyed"]}
-    for k, v in (z or {}).items():
-        out[k] = [cm(a) for a in v] if isinstance(v, list) else cm(v)
-    return out
-
-
-def stop_record(s, z):
-    """One of our stops: `stand`, `outer` (cm or null) and the heights it stands on (stop_heights(), cm)."""
-    out = {"stand": s["stand"], "outer": None if s["outer"] is None else cm(s["outer"])}
-    for k, v in z.items():
-        out[k] = [cm(a) for a in v] if isinstance(v, list) else cm(v)
-    return out
-
-
 def walk_record(w):
     """A walk as the file keeps it: its points (mm), whether it is a link (a crossing or a join) or on a bridge's deck
     (with its way, data.roads' index: the deck's height, src/terrain.js way()), its links at each end ([walk, s cm])."""
@@ -2955,9 +2805,8 @@ def build(ln, log=print):
     back = Route(data["pathBack"]) if len(data.get("pathBack") or ()) > 1 else None
     net = Network(data, survey, route, back)
     sg = Signals(data, survey, route, back, net)
-    st = Stops(data, survey, route, back)
     import ground_at
-    z = heights(ground_at.Ground(ln, data, survey=survey), data, sg, st)
+    z = heights(ground_at.Ground(ln, data, survey=survey), data, sg)
     carried = net.deck_stretches(Decks(ln))
     recs = [road_record(r) for r in net.roads]
     fitted = sum(1 for r in net.roads if r["fitLo"] is not None)
@@ -2978,8 +2827,6 @@ def build(ln, log=print):
                          for (x, y, f), h in zip(sg.ped_heads, z["pedHeads"])],
             "overBridge": sg.over,
             "overBridgeCrossings": sg.over_crossings,
-            "platforms": [platform_record(p, z["platforms"].get(p["i"])) for p in st.platforms if not p.get("shared")],
-            "stops": [stop_record(s, h) for s, h in zip(st.stops, z["stops"])],
             "fitted": fitted}
 
 
@@ -2997,9 +2844,7 @@ def write(ln, net):
         "lights": sources.entry("signals", [sum(x["src"] == "osm" for x in net["lights"]),
                                             sum(x["src"] != "osm" for x in net["lights"])],
                                 "lanes bound to a signal: OSM's stop line, else the junction's edge"),
-        "pedHeads": sources.single("signals", "osm", len(net["pedHeads"]), "pedestrian heads at OSM's signalled crossings"),
-        "platforms": sources.single("stops", "osm", len(net["platforms"]), "OSM's platforms the survey draws"),
-        "stops": sources.single("stops", "osm", len(net["stops"]), "our stops' stand-in platforms and shelters by the survey")})
+        "pedHeads": sources.single("signals", "osm", len(net["pedHeads"]), "pedestrian heads at OSM's signalled crossings")})
     net["attribution"] = sources.attribution(net["provenance"])
     p = os.path.join(ROOT, "data", f"line{ln}.network.json")
     with replacing(p, "w", encoding="utf-8") as f:

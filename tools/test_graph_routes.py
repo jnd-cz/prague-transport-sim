@@ -42,6 +42,15 @@ class Breaks(unittest.TestCase):
 class OnNetwork(unittest.TestCase):
     """A route over the graph read back as pieces over DI's network (#715 step 2: a line's build takes its route so)."""
 
+    def test_shape_matching_preserves_timetable_order_and_direction(self):
+        from unittest import mock
+        with mock.patch.object(R, "network_on_graph", return_value=("net", {"x": (0, True)})), \
+                mock.patch.object(R, "one_way_match", return_value="match") as direction, \
+                mock.patch.object(R, "route_of", side_effect=lambda net, ids, xy, matcher: xy):
+            got = list(R.match_shapes({}, [1], ["later", "earlier"], 1))
+            self.assertEqual([result for result, _ in got], ["later", "earlier"])
+            direction.assert_called_once_with({"x": -1})
+
     def graph(self):
         from shapely.geometry import LineString
         from types import SimpleNamespace
@@ -247,6 +256,66 @@ class Ends(unittest.TestCase):
         self.assertEqual((a["turn"], b["turn"]), ([None, "triangle"], ["triangle", None]))
 
 
+    def test_an_end_past_the_switch_into_its_loop_moves_onto_the_loops_leg(self):
+        # (#1241, Vysočanská's 31: matched 8.6 m onto the straight leg, the line on east, past the switch into the loop)
+        # edge 0 into the switch; on along edge 1 (2 km, no way back) or into the loop's leg, edge 2 (20 m), then edge 3,
+        # where the departing route starts 10 m on
+        lengths = [100.0, 2000.0, 20.0, 60.0]
+        passes = R.passes_of({"passes": [0, 1, 1, 0, 0, 1, 2, 0, 2, 1, 3, 0]})
+        names = {"h1": "H1", "h2": "H2", "t1": "T", "t2": "T"}
+        a = {"status": "covered", "edges": [[0, 1, 0.0, 100.0], [1, 1, 0.0, 8.0]], "stops": [["h1", 0, 0], ["t1", 0, 0]]}
+        b = {"status": "covered", "edges": [[3, 1, 10.0, 60.0]], "stops": [["t2", 0, 0], ["h2", 0, 0]]}
+        R.ends([a, b], names, lengths, passes, [0] * 4)
+        self.assertEqual(a["edges"], [[0, 1, 0.0, 100.0], [2, 1, 0.0, 8.0]])
+        self.assertEqual((a["turn"][1], a["turnM"][1], a.get("left")), ("loop", 22.0, 8.0))
+        # (on the loop's leg already: it stays)
+        a = {"status": "covered", "edges": [[0, 1, 0.0, 100.0], [2, 1, 0.0, 8.0]], "stops": [["h1", 0, 0], ["t1", 0, 0]]}
+        R.ends([a, b], names, lengths, passes, [0] * 4)
+        self.assertEqual((a["edges"][-1], a["turnM"][1], a.get("left")), ([2, 1, 0.0, 8.0], 22.0, None))
+
+
+class Signs(unittest.TestCase):
+    """A route's stops at their signs, its ends reaching its first and last ones (#1241)."""
+
+    def test_an_end_reaches_the_sign_behind_or_beyond_it(self):
+        passes, run = R.passes_of(G), [0, 0, 0]
+        edges = [[0, 1, 20.0, 100.0], [1, 1, 0.0, 30.0]]
+        # (the first sign 11 m behind the start on its edge, the last 5 m beyond the end on its)
+        self.assertEqual(R.to_signs(edges, (0, 9.0, None), (1, 35.0, None), LENGTHS, passes, run),
+                         [[0, 1, 9.0, 100.0], [1, 1, 0.0, 35.0]])
+        # (the first on the edge before: back over the pass, the first edge from its node; the last on the next edge: on
+        # over it from the last edge's node)
+        edges2 = [[1, 1, 5.0, 50.0], [2, -1, 80.0, 70.0]]
+        self.assertEqual(R.to_signs(edges2, (0, 97.0, None), (2, 65.0, None), LENGTHS, passes, run),
+                         [[0, 1, 97.0, 100.0], [1, 1, 0.0, 50.0], [2, -1, 80.0, 65.0]])
+        self.assertEqual(R.to_signs([[0, 1, 20.0, 90.0]], None, (1, 15.0, None), LENGTHS, passes, run),
+                         [[0, 1, 20.0, 100.0], [1, 1, 0.0, 15.0]])
+        # (signs within the route, on an edge it does not meet, or past SIGN_REACH: the route as it is)
+        for first, last in (((0, 30.0, None), (1, 10.0, None)), ((2, 5.0, None), None)):
+            self.assertEqual(R.to_signs(edges, first, last, LENGTHS, passes, run), edges)
+        self.assertEqual(R.to_signs([[0, 1, 90.0, 100.0]], (0, 10.0, None), None, LENGTHS, passes, run),
+                         [[0, 1, 90.0, 100.0]])
+
+    def test_a_route_cut_to_its_first_and_last_stops(self):
+        # (a sign before the timetable's point the route ended at: it ends at the sign; both ways along an edge)
+        edges = [[0, 1, 20.0, 100.0], [1, 1, 0.0, 30.0]]
+        self.assertEqual(R.cut_edges(edges, 5.0, 100.0), [[0, 1, 25.0, 100.0], [1, 1, 0.0, 20.0]])
+        self.assertEqual(R.cut_edges(edges, 0.0, 110.0), edges)
+        self.assertEqual(R.cut_edges(edges, 0.0, 80.0), [[0, 1, 20.0, 100.0]])
+        self.assertEqual(R.cut_edges([[2, -1, 80.0, 0.0]], 10.0, 70.0), [[2, -1, 70.0, 10.0]])
+
+    def test_a_stop_stands_at_its_sign_else_ahead_of_its_timetable_point(self):
+        from shapely.geometry import LineString, Point
+        rl = LineString([(0, 0), (500, 0)])
+        q = Point(200, 4)   # (the timetable's point, 4 m off the track)
+        self.assertEqual(R.stop_s(rl, q, (0, 0, (189.0, 0.2))), [189.0, 4.0])
+        self.assertEqual(R.stop_s(rl, q, None), [206.0, 4.0])
+        # (a sign off the route, or further along than SIGN_LOOK: the rule's point)
+        self.assertEqual(R.stop_s(rl, q, (0, 0, (190.0, 9.0))), [206.0, 4.0])
+        self.assertEqual(R.stop_s(rl, q, (0, 0, (400.0, 0.0))), [206.0, 4.0])
+        self.assertEqual(R.stop_s(rl, Point(497, 1), None), [500.0, 1.0])
+
+
 class Anchor(unittest.TestCase):
     """A route's start on its first platform's track (the maintainer, #940: Depo Hostivař's B on the middle ring, where
     the shape was matched onto the outer one)."""
@@ -299,6 +368,64 @@ class Repair(unittest.TestCase):
         shape = LineString([(-300, 0), (300, 0), (300, 20), (600, 20)])
         mended, n = R.repair(edges, shape, lines, lengths, passes, [0, 0, 0])
         self.assertEqual((n, mended), (0, edges))
+
+
+class Frame(unittest.TestCase):
+    """The page's lat/lon to the city frame (#1017, frame_fit): a cubic and its residuals' grid within its `error` of the
+    frame it was fitted to, read as src/routeMatch.js frameXY reads it."""
+
+    class Bent:
+        """A frame bent as a projection is, and rippled as a grid shift: metres from lat, lon."""
+        K = (111320.0 * 0.643, 111190.0)
+
+        def xy(self, la, lo):
+            import numpy as np
+            la, lo = np.asarray(la, float), np.asarray(lo, float)
+            u, v = (lo - 14.43) * self.K[0], (la - 50.07) * self.K[1]
+            return u + 2e-6 * v * v + 0.05 * np.sin(la * 60), v - 1e-6 * u * u + 0.03 * np.cos(lo * 40)
+
+        def ll(self, x, y):
+            import numpy as np
+            x, y = np.asarray(x, float), np.asarray(y, float)
+            la, lo = 50.07 + y / self.K[1], 14.43 + x / self.K[0]
+            for _ in range(30):   # (the inverse by fixed point)
+                ex, ey = self.xy(la, lo)
+                la, lo = la - (ey - y) / self.K[1], lo - (ex - x) / self.K[0]
+            return la, lo
+
+        def bbox(self, pts, margin=0.0):
+            la, lo = self.ll([p[0] for p in pts], [p[1] for p in pts])
+            return min(la), min(lo), max(la), max(lo)
+
+    @staticmethod
+    def frame_xy(f, la, lo):
+        """src/routeMatch.js frameXY"""
+        u, v = (lo - f["lon0"]) * 100, (la - f["lat0"]) * 100
+        terms = [(i, j) for i in range(f["deg"] + 1) for j in range(f["deg"] + 1 - i)]
+        x = sum(c * u ** i * v ** j for c, (i, j) in zip(f["cx"], terms))
+        y = sum(c * u ** i * v ** j for c, (i, j) in zip(f["cy"], terms))
+        fi, fj = (la - f["lat"]) / f["step"], (lo - f["lon"]) / f["lstep"]
+        i, j = min(f["rows"] - 2, max(0, int(fi // 1))), min(f["cols"] - 2, max(0, int(fj // 1)))
+        a, b = fi - i, fj - j
+        at = lambda R: (R[i * f["cols"] + j] * (1 - a) * (1 - b) + R[(i + 1) * f["cols"] + j] * a * (1 - b)  # noqa: E731
+                        + R[i * f["cols"] + j + 1] * (1 - a) * b + R[(i + 1) * f["cols"] + j + 1] * a * b) / 1000
+        return x + at(f["rx"]), y + at(f["ry"])
+
+    def test_the_fit_lies_within_its_error_of_the_frame(self):
+        import random
+        F = self.Bent()
+        g = {"nodes": {"xy": [-9000000, -7000000, 11000000, 9000000]}}   # (two nodes, mm: the box)
+        f = R.frame_fit(g, F)
+        self.assertLess(f["error"], 0.005)   # (the real one: 13 mm off tools/geo.py, whose grid shift is not smooth)
+        self.assertEqual(len(f["rx"]), f["rows"] * f["cols"])
+        rnd = random.Random(1017)
+        worst = 0.0
+        for _ in range(300):
+            x, y = rnd.uniform(-9000, 11000), rnd.uniform(-7000, 9000)
+            la, lo = (float(v) for v in F.ll(x, y))
+            px, py = self.frame_xy(f, la, lo)
+            worst = max(worst, ((px - x) ** 2 + (py - y) ** 2) ** 0.5)
+        self.assertLessEqual(worst, f["error"] + 0.002)
 
 
 if __name__ == "__main__":

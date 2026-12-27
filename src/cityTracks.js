@@ -41,7 +41,7 @@ export function cityTracks(graph, heights, beds, styles, lineTracks, crossLevel,
     if (beds.bed[e]) t.bed = beds.bed[e];
     const L = styles.lift;
     if (L?.v[e]?.length) t.lift = { step: L.step, unit: L.unit, v: L.v[e] };
-    t.lean = [[crossLevel, 'crossLevel'], [cant, 'cant']].filter(([f, k]) => f[k][e]).map(([f, k]) => ({ step: f.step, unit: f.unit, v: f[k][e] }));
+    t.lean = [[crossLevel, 'crossLevel'], [cant, 'cant']].filter(([f, k]) => f[k][e]).map(([f, k]) => ({ kind: k, step: f.step, unit: f.unit, v: f[k][e] }));
     out.push(t);
   }
   return out;

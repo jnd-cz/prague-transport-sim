@@ -5,12 +5,13 @@
 // The ride as the player opens it, in the cab with the mirror: a free ride stands at its place with the timetable's
 // trams round it, a run (`&trip=`) is driven by the autopilot (`pilot`) from its first stop. Returns the frame
 // interval (median, p95), the page's own time a frame (its scripts from the frame's start to its end, as src/perf.js
-// counts the line game's) and its parts in ms a frame: the simulation's steps (ours, the timetable's trams, the
-// junctions), the trams' poses, the tiles' and their objects' ticks, the landmarks' pass, the scene's matrices, the
-// main draw, the mirror's draw, the desk and the sound; what a frame draws (calls, triangles, the scene's nodes and
-// how many are meshes shown) and the GPU's own time where the browser has a timer.
+// counts it) and its parts in ms a frame: the page's own named parts (src/cityDrive.js, src/perf.js FrameParts, #1225:
+// the steps of our tram, the timetable's trams and the junctions, the poses, the camera, the cab, the desk, the sound,
+// the tiles and their objects, the scene's matrices, the draw and the mirror's), read from its frame log as each frame
+// ends, and `rest`, the own time none of them holds; what a frame draws (calls, triangles, the scene's nodes and how
+// many are meshes shown) and the GPU's own time where the browser has a timer.
 // `pickTrip(line, at)`: a trip of the day's timetable to run, the line's nearest to `at` s (the ride's own fleet).
-import { gpuTimer } from '/src/perf.js';
+import { gpuTimer, cpuScore } from '/src/perf.js';
 
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 const pct = (a, p) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : 0; };
@@ -42,58 +43,28 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
     // (a run opens a minute before its trip leaves: stepped to where the tram moves, at most 3 min)
     for (let i = 0; i < 180 * 20 && A.tram.v < 0.5; i++) A.step(0.05);
   }
-  // each part's time in the frame under way (ms); a part inside another is taken out of it
-  const parts = {}, cur = {};
-  let depth = [];
-  const timed = (obj, name, key) => {
-    if (!obj || typeof obj[name] !== 'function') return () => {};
-    const orig = obj[name];
-    obj[name] = function (...a) {
-      const t = performance.now();
-      depth.push(0);
-      try { return orig.apply(this, a); } finally {
-        const d = performance.now() - t, inner = depth.pop();
-        cur[key] = (cur[key] || 0) + d - inner;
-        if (depth.length) depth[depth.length - 1] += d;
-      }
-    };
-    return () => { obj[name] = orig; };
+  // each part's time in the frame under way (ms): the page's own parts, as its frame log takes them at the frame's end
+  // (a frame the log does not count, the first after a gap, has none: all of it `rest`)
+  const parts = {}, cur = {}, log = window.perfLog, spent = log.spent;
+  log.spent = function (ms, sim, draw, P) {
+    if (P) for (const [k, v] of P.ms) cur[k] = v;
+    return spent.call(this, ms, sim, draw, P);
   };
-  const undo = [], scene = A.mirror.source;
-  // (render: the scene's matrices first, apart; then the draw, the main one or the mirror's by its camera)
+  const undo = [() => { log.spent = spent; }], scene = A.mirror.source;
+  // (render: the GPU's time of the main draw where the browser has a timer, and what it drew)
   const orig = R.render;
   let info = null, n = 0, ended = false;
   const timer = gpuTimer(R.getContext());
   let queried = 0;
   R.render = function (sc, cam) {
-    const t = performance.now();
-    sc.updateMatrixWorld();
-    const t1 = performance.now(), auto = sc.matrixWorldAutoUpdate;
-    sc.matrixWorldAutoUpdate = false;
-    const q = timer && n > warm;
+    const main = sc === scene && cam !== A.mirror.camera, q = main && timer && n > warm;
     if (q) { timer.begin(); queried++; }
     try { orig.call(this, sc, cam); } finally {
       if (q) timer.end();
-      sc.matrixWorldAutoUpdate = auto;
-      const t2 = performance.now(), k = sc !== scene ? 'draw other' : cam === A.mirror.camera ? 'draw mirror' : 'draw main';
-      cur.matrices = (cur.matrices || 0) + t1 - t;
-      cur[k] = (cur[k] || 0) + t2 - t1;
-      if (depth.length) depth[depth.length - 1] += t2 - t;
-      if (k === 'draw main') info = { calls: R.info.render.calls, triangles: R.info.render.triangles };
+      if (main) info = { calls: R.info.render.calls, triangles: R.info.render.triangles };
     }
   };
   undo.push(() => { R.render = orig; });
-  undo.push(timed(A.game, 'update', 'step ours'));
-  undo.push(timed(A.trams, 'step', 'step trams'));
-  undo.push(timed(A.junctions, 'step', 'step junctions'));
-  undo.push(timed(A.junctions, 'look', 'step junctions'));
-  undo.push(timed(A.trams, 'pose', 'pose trams'));
-  undo.push(timed(window.groundTiles, 'tick', 'tiles'));
-  undo.push(timed(window.tileObjects, 'tick', 'tile objects'));
-  undo.push(timed(window.landmarks, 'draw', 'landmarks'));
-  undo.push(timed(A.mirror, 'draw', 'mirror (its own)'));
-  undo.push(timed(A.hud, 'update', 'desk'));
-  undo.push(timed(A.audio, 'update', 'sound'));
   // the page's frames: its callback of requestAnimationFrame timed whole
   const raf = window.requestAnimationFrame.bind(window), own = [], gaps = [], calls = [], tris = [], slow = [];
   let last = null, done = null, began = null;
@@ -101,7 +72,6 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
   window.requestAnimationFrame = (cb) => raf((now) => {
     const t = performance.now();
     for (const k in cur) delete cur[k];
-    depth = [];
     info = null;
     cb(now);
     const t1 = performance.now();
@@ -121,8 +91,11 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
     }
     last = t;
   });
-  const s0 = A.ride.s;
+  const s0 = A.ride.s, before = cpuScore(); // (the machine's speed before and after the frames, #1225 step 5)
+  const gp = window.gpuPasses; // (the page's GPU passes rest: one query at a time, #1225 step 6)
+  if (gp) gp.paused = true;
   try { await finished; } finally {
+    if (gp) gp.paused = false;
     window.requestAnimationFrame = raf;
     for (const u of undo) u();
   }
@@ -143,6 +116,7 @@ export async function run({ frames = 600, seconds = null, warm = 120, pilot = fa
   }
   const gl = R.getContext(), med = median(own);
   return {
+    cpuScoreBefore: before, cpuScore: cpuScore(),
     // (the vehicle drawn: ours, and since #1202 the timetable's trams too)
     vehicle: A.model?.userData?.vehicle ?? null, kind: A.model?.userData?.kind ?? null,
     frames: own.length, drove: ms(A.ride.s - s0), speed: ms(A.tram.v), pilot: !!A.pilot, run: !!A.game.onRun,

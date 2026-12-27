@@ -3,7 +3,7 @@
 // its sounds (#636), the last three remembered per vehicle; and our set as a shift's start deals it from them.
 import { rng } from './random.js';
 import { pickVehicle } from './models.js';
-import { vehicleName, FleetDealer, preferredSet, fleetChoices, liveries, liveriesFor, soundPacksFor, defaultSounds } from './vehicles.js';
+import { vehicleName, FleetDealer, preferredSet, fleetChoices, liveries, liveriesFor, soundPacks, soundPacksFor, defaultSounds } from './vehicles.js';
 import { t, getLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +27,7 @@ export class VehicleMenu {
     this.liveryMenu();
     // Our tram's sounds (#636; a pack is an alternative to the built-in sounds, shipped with the game): the vehicle's own (the built-in sounds) or a sound pack for it, shipped or installed; remembered
     // per vehicle, played from the next shift's start.
+    $('soundCredit').textContent = [...defaultSounds].map((id) => soundPacks.get(id)?.licence?.credit).filter(Boolean).join(' ');
     this.soundPicks = {};
     try { this.soundPicks = JSON.parse(localStorage.getItem(SOUNDS_KEY) || '{}'); } catch { /* storage unavailable */ }
     this.soundsMenu();

@@ -4,13 +4,11 @@
 // height and an AI tram's cars for the rules are their own (c.pose, t.boxes), and a step that is not drawn moves the
 // traffic as a drawn one does. src/between.js draws the movers (movers()) between the last two steps.
 import * as THREE from 'three';
-import { makeCar, fitCar, makeCrowd, makeT3, placeConsist, poseT3, setNextStop, makeTrafficLights, makePedLights, disposeModel, setOpacity } from './models.js';
+import { makeCar, fitCar, makeCrowd, makeT3, placeConsist, poseT3, setNextStop, disposeModel, setOpacity } from './models.js';
 import { setRiggedLevel, FULL_IN, FULL_OUT } from './rigged.js';
 import { indicating } from './indicators.js';
-import { MAX_WALKERS } from './traffic.js';
+import { StreetLights } from './streetLights.js';
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), P = new THREE.Vector3(), E = new THREE.Euler();
-const NONE = new THREE.Matrix4().makeScale(0, 0, 0); // (an empty walker slot)
 
 export class TrafficView {
   constructor(scene, traffic) {
@@ -20,11 +18,12 @@ export class TrafficView {
     scene.add(this.group);
     this.cars = new Map();  // car slot -> its model (a slot keeps its model: makeCar by slot.model)
     this.trams = new Map(); // AI tram -> its model (dropped once the tram is in neither list)
-    this.crowd = makeCrowd(MAX_WALKERS);
+    this.walkerSlots = traffic.walkerCap; // (the level's cap: every slot an instance, src/traffic.js TRAFFIC_LEVELS)
+    this.crowd = makeCrowd(this.walkerSlots);
     this.group.add(this.crowd);
-    this.lights = makeTrafficLights(traffic.heads);
+    this.lights = new StreetLights(traffic.heads, 'car');
     this.group.add(this.lights.group);
-    this.pedLights = makePedLights(traffic.pedHeads);
+    this.pedLights = new StreetLights(traffic.pedHeads, 'walk');
     this.group.add(this.pedLights.group);
   }
 
@@ -40,9 +39,24 @@ export class TrafficView {
     for (const t of T.ahead) { gone.delete(t); this._tram(t, T.route, (s) => T.ground.profile.height(s), cam); }
     for (const t of T.oncoming) { gone.delete(t); this._tram(t, T.back, (s, q) => T.ground.trackAt(q.x, q.y), cam); }
     for (const t of gone) { const m = this.trams.get(t); this.group.remove(m); disposeModel(m); this.trams.delete(t); }
-    for (const lane of T.lightLanes) this.lights.set(lane.light.head, T.lightAspect(lane.light));
+    // the signal heads: each on its tile's ground once that came (h null until then, #1192), then those near the camera,
+    // src/streetLights.js, and what they show
+    this._heads(this.lights, T.heads, T.headsPlaced, cam);
+    this._heads(this.pedLights, T.pedHeads, T.pedPlaced, cam);
+    // (the city's by their groups: headLights[i] and pedLights[i] are head i's, #1481. A line's by its lanes and crossings)
+    if (T.headLights) for (const i of this.lights.shown) this.lights.set(i, T.lightAspect(T.headLights[i][1]));
+    else for (const lane of T.lightLanes) if (lane.light.head >= 0) this.lights.set(lane.light.head, T.lightAspect(lane.light));
     for (const x of T.pedCross) { const a = T.pedAspect(x); for (const i of x.heads) this.pedLights.set(i, a); }
+    if (T.pedLights) for (const i of this.pedLights.shown) { const h = T.pedLights[i]; this.pedLights.set(i, h[2].aspect(h[1]) === 'green' ? 'green' : 'red'); }
     this._walkers();
+  }
+
+  _heads(lights, heads, placed, cam) {
+    if (placed?.length) {
+      for (const i of placed) lights.place(i, heads[i].h);
+      placed.length = 0;
+    }
+    lights.near(cam[0], -cam[1]);
   }
 
   // what the steps move, for the page to draw between the last two (src/between.js): the cars in sight and the other
@@ -75,8 +89,8 @@ export class TrafficView {
     this._alpha(m, c.alpha);
     const p = c.pose;
     if (c.alpha <= 0 || !p) return;
-    if (m.userData.pose !== p) { // (a car standing still keeps its pose object)
-      m.userData.pose = p;
+    if (m.userData.pose !== p || m.userData.posed !== p.n) { // (a car standing still keeps its pose)
+      m.userData.pose = p; m.userData.posed = p.n;
       m.rotation.order = 'YXZ';
       m.position.set(p.x, p.z, -p.y);
       m.rotation.y = Math.atan2(p.hx, -p.hy);
@@ -121,19 +135,21 @@ export class TrafficView {
   }
 
   // the walkers, one instance each by its slot (a stable colour): fading by growing out of / sinking into the ground
-  // (the instances share one material)
+  // (the instances share one material). Each matrix written in its place: turned about the vertical, then moved (#1481)
   _walkers() {
-    const slots = this.traffic.slots || [];
-    for (let i = 0; i < MAX_WALKERS; i++) {
-      const w = slots[i];
-      if (!w || w.z === undefined) { this.crowd.setMatrixAt(i, NONE); continue; }
-      P.set(w.x, w.z - (1 - w.alpha) * 1.8, -w.y);
-      E.set(0, Math.atan2(w.hx, -w.hy), 0);
-      Q.setFromEuler(E);
-      M.compose(P, Q, ONE);
-      this.crowd.setMatrixAt(i, M);
+    const slots = this.traffic.slots || [], A = this.crowd.instanceMatrix.array;
+    let top = 0; // (drawn up to the last slot in use: High's 800 slots are mostly empty where the footways are few)
+    for (let i = 0; i < this.walkerSlots; i++) {
+      const w = slots[i], o = 16 * i;
+      if (!w || w.z === undefined) { for (let k = 0; k < 15; k++) A[o + k] = 0; A[o + 15] = 1; continue; } // (an empty slot)
+      top = i + 1;
+      const a = Math.atan2(w.hx, -w.hy), c = Math.cos(a), s = Math.sin(a);
+      A[o] = c; A[o + 1] = 0; A[o + 2] = -s; A[o + 3] = 0;
+      A[o + 4] = 0; A[o + 5] = 1; A[o + 6] = 0; A[o + 7] = 0;
+      A[o + 8] = s; A[o + 9] = 0; A[o + 10] = c; A[o + 11] = 0;
+      A[o + 12] = w.x; A[o + 13] = w.z - (1 - w.alpha) * 1.8; A[o + 14] = -w.y; A[o + 15] = 1;
     }
-    this.crowd.count = MAX_WALKERS;
+    this.crowd.count = top;
     this.crowd.instanceMatrix.needsUpdate = true;
   }
 }

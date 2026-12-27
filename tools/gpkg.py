@@ -2,6 +2,7 @@
 """Minimal GeoPackage reader (no GDAL): layers, attributes and geometries decoded from the
 GPKG binary header + WKB. Enough for the DTM Praha open data (points, lines, polygons, Z). A JVF package of the same
 data (`.jvf.zip`, as ČÚZK's DMVS gives it) is read through its GeoPackage, converted once (tools/zps_jvf.py, #715)."""
+import os
 import sqlite3
 import struct
 
@@ -95,17 +96,53 @@ def features(path, table, where="", params=(), keep=None):
     rows = c.execute(f'select * from "{table}" {where}', params)
     if keep is not None:
         import numpy as np
-        import shapely
-        rows = rows.fetchall()
         g = cols.index(gcol)
-        boxes = shapely.bounds(shapely.from_wkb(np.array([_body(r[g]) for r in rows], dtype=object), on_invalid="ignore"))
-        ok = keep(boxes) | ~np.isfinite(boxes).all(axis=1)
-        rows = [r for r, k in zip(rows, ok.tolist()) if k]
+        selected = []
+        while chunk := rows.fetchmany(32768):
+            boxes = bounds([r[g] for r in chunk])
+            ok = keep(boxes) | ~np.isfinite(boxes).all(axis=1)
+            selected.extend(r for r, k in zip(chunk, ok.tolist()) if k)
+        rows = selected
     for row in rows:
         d = dict(zip(cols, row))
         d["geom"] = geometry(d.pop(gcol))
         yield d
     c.close()
+
+
+def bounds(blobs):
+    """Reuse GEOS envelopes across district reads. The key covers every geometry in row order, never attributes.
+    Each corridor still selects its own rows and reads their current attributes from the GeoPackage."""
+    import hashlib
+    import numpy as np
+    import shapely
+    from atomic import replacing
+    cache = os.environ.get("TRAMDATA_CACHE")
+    if cache and len(blobs) >= 256:
+        h = hashlib.sha256(f"1 {shapely.__version__} {shapely.geos_version}".encode())
+        for b in blobs:
+            h.update(struct.pack("<I", len(b or b"")))
+            if b:
+                h.update(b)
+        path = os.path.join(cache, "gpkg-bounds", h.hexdigest())
+        size = 32 * len(blobs)
+        try:
+            with open(path, "rb") as f:
+                checksum, buf = f.read(32), f.read(size + 1)
+            if len(buf) == size and hashlib.sha256(buf).digest() == checksum:
+                return np.frombuffer(buf, "<f8").reshape(-1, 4)
+        except OSError:
+            pass
+    else:
+        path = None
+    boxes = shapely.bounds(shapely.from_wkb(np.array([_body(b) for b in blobs], dtype=object), on_invalid="ignore"))
+    if path:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        buf = boxes.astype("<f8", copy=False).tobytes()
+        with replacing(path, "wb") as f:
+            f.write(hashlib.sha256(buf).digest())
+            f.write(buf)
+    return boxes
 
 
 def _body(blob):

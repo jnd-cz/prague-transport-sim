@@ -23,6 +23,28 @@ TRACK = [shapely.LineString([(0, -100), (500, -100)])]
 
 
 class Green(unittest.TestCase):
+    def test_derived_layer_cache_checks_graph_extract_grid_and_payload(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import geo
+        import osm_local
+        with tempfile.TemporaryDirectory() as root, mock.patch.dict(os.environ, TRAMDATA_CACHE=root), \
+                mock.patch.object(geo, "GRID_DIR", root), mock.patch.object(osm_local, "base_id", return_value="one") as base:
+            grid = Path(root) / geo.GRID
+            grid.write_bytes(b"grid")
+            build = mock.Mock(return_value=[{"p": [[1, 2]]}])
+            self.assertEqual(C.cached_layer("green", {}, build), C.cached_layer("green", {}, build))
+            self.assertEqual(build.call_count, 1)
+            next((Path(root) / "city-osm").iterdir()).write_bytes(b"bad")
+            C.cached_layer("green", {}, build)
+            C.cached_layer("green", {"edges": []}, build)
+            base.return_value = "two"
+            C.cached_layer("green", {}, build)
+            grid.write_bytes(b"new")
+            C.cached_layer("green", {}, build)
+            self.assertEqual(build.call_count, 5)
+
     def test_what_counts_as_green(self):
         self.assertTrue(C.is_green({"landuse": "grass"}) and C.is_green({"leisure": "park"}) and C.is_green({"natural": "scrub"}))
         self.assertFalse(C.is_green({"landuse": "residential"}) or C.is_green({"natural": "water"}) or C.is_green({}))

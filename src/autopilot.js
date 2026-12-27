@@ -11,7 +11,7 @@ import { needed } from './stopRules.js';
 
 const SIGHT = 200; // m: on slippery rail it can stop from within this on the grip down a descent (#265)
 const TRAM_GAP = 2; // m behind the tram ahead when stopping (D 1/2 § 27.6: at least 1 m)
-const DECEL = 0.65; // planned braking (m/s2) behind something that moves, below B2 so there is margin
+const DECEL = 0.65; // planned braking (m/s2) behind something that moves, the most: below B2 so there is margin
 const PLAN_DECEL = 1.0; // … to a stop, a signal or a lower limit, the most on the level and empty (planAt: 0.85 of step 5 below that). Two real
 // rides on line 23 (2026-10-31) braked late and firmly: from 23–25 km/h at 0.69 and 0.86 m/s² on average, 1.05–1.09 at p90, after ≈45 m of
 // coasting; the autopilot may lean to the faster side where that makes sense and brake later, as a real driver (maintainer,
@@ -55,6 +55,7 @@ function runProfile(g) {
   for (let i = 1; i < n; i++) t[i] = t[i - 1] + ds / Math.max(0.5, (v[i] + v[i - 1]) / 2);
   return (s) => t[Math.max(0, Math.min(n - 1, Math.round(s / ds)))];
 }
+const BUILD = 1.5; // s the brake takes to come in full: down a descent the tram gathers speed meanwhile
 const STOP_SHORT = 3; // m: behind something that moves (a tram, a car), the planned curve ends this far before it
 const STOP_MARGIN = 0.8; // m: at a stop or a signal, the tram stands this far short of the point
 const STAND_SHORT = 2.4; // m: standing this close is arrived (a stop zone may start only 2.5 m before the point)
@@ -91,7 +92,8 @@ export class Autopilot {
     this.bellCooldown -= dt;
     const mild = this.mild = this._mild(g, tr), coastT = COAST_T * (1 + mild);
 
-    // doors: open at the platform, close once everyone is aboard and it is departure time
+    // doors: open at the platform, close once everyone is aboard and it is departure time (at a run's trip's last stop
+    // once everyone is off: its time is the arrival, the user, #1285)
     if (st) {
       const atStop = tr.v < 0.05 && g._atStop(st);
       if (atStop && !st.served && g.doorState === 'closed') g.toggleDoors();
@@ -100,7 +102,11 @@ export class Autopilot {
       // (once the doorway is clear, #942: everyone boarding past the leaves' line, everyone alighting past it outward, those on the
       // steps finishing while the doors close; before, once the last one was on the floor; and nobody is still running for it)
       const clear = g.doorwayClear ? g.doorwayClear(st) : st.served && st.waiting === 0 && st.alight === 0; // (tools/test_drives.py's stand-in game)
-      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && g.clock >= st.sched) g.toggleDoors();
+      // (a stop with no departure, a ride by its platforms, #1450: once nobody is left to get on or off. Its first
+      // stop is served before anyone has begun to walk to the doors, so the clear doorway alone shut them on the
+      // first step and the tram left empty)
+      const due = st.sched == null ? !st.waiting && !st.alight : g.clock >= st.sched;
+      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && (st.last || due)) g.toggleDoors();
     }
 
     // target speed: line speed, upcoming restrictions, then everything we must stop for
@@ -126,7 +132,10 @@ export class Autopilot {
     // line 9 seed 5, #265. Slippery rail only: its gentler braking plan puts the braking point at the contact, and on dry rail main's
     // timing stays)
     if (lowMu && cd && cd.contact - tr.panto < Math.max(60, tr.v * 12) && tr.v < V_BUTTON_COAST + 0.5) vt = Math.min(vt, V_BUTTON_COAST - 0.25);
-    let nl = own ? g.nextLimitChange(lim) : g.nextLimitChange();
+    // (every lower limit ahead, each on its own curve below. Planned on one alone, chosen for braking at 0.7 m/s² where the plan here
+    // brakes at up to 1, a 10 km/h switch 140 m ahead hid a 45 km/h limit 40 m ahead: it came into 50 before Krejcárek and 48 before
+    // Sídliště Barrandov 3-5 km/h too fast, 30 times in 22 whole days, #733)
+    const ahead = g.limitsAhead(lim);
     // the deceleration to plan on: 0.85 of what step 5 gives, so less on a steep downhill, where the electric brake has to hold the tram's
     // weight too (70 ‰ takes ≈0.7 of step 5's ≈1 m/s²: braking at 0.65 there ended on the track brakes), and less with a full load
     const gradeHere = g.profile.grade(tr.s - 7);
@@ -146,7 +155,9 @@ export class Autopilot {
     const limitPlan = (d) => (d > 400 ? limitDecel : planAt(Math.min(gradeHere, g.profile.grade(tr.s + d / 2 - 7), g.profile.grade(tr.s + d - 7)), 1));
     const vLine = vt;
     const curveTo = (limit) => Math.sqrt((limit.v / 3.6) ** 2 + 2 * limitPlan(limit.d) * Math.max(0, limit.d - 12)) - 0.3;
-    if (nl) vt = Math.min(vt, curveTo(nl));
+    // (nl: the one that binds now, or a turn's contact below)
+    let nl = null;
+    for (const l of ahead) { const v = curveTo(l); if (!nl || v < curveTo(nl)) nl = l; vt = Math.min(vt, v); }
     // (on slippery rail no faster down a descent than it stops from within SIGHT on the grip it has at that speed less the descent's pull,
     // the steepest in the next 250 m: down Modřanská rokle in snow it coasted to 60 km/h, where 0.085 of grip less the pull left 0.25
     // m/s², and a signal 272 m ahead needing 0.46 took it over three limits, overspeed 41, line 37 seed 5, #265. On the level it binds
@@ -167,6 +178,10 @@ export class Autopilot {
       const needStop = needed(st); // (src/stopRules.js: a request stop with nobody to board or alight is passed)
       if ((!st.served && needStop) || g.doorState !== 'closed') consider(st.target, true, 'stop');
     }
+    // (a run's rest on a terminus's track: it stands there until its vehicle's plan moves on to the first stop, as the
+    // timetable's trams do, not at the first stop from its arrival on, #1247, #1285 point 4; the city's page only)
+    const hold = g.restHold?.();
+    if (hold) consider(hold.s, true, 'rest');
     // a signal: when its GO starts blinking, stop if that is comfortable (~0.9 m/s2), else clear the
     // junction on it and keep going (the controller holds the phase for a committed tram); braking
     // for a blinking GO it could not stop for took it over the line on red (line 17 s 3158)
@@ -175,7 +190,13 @@ export class Autopilot {
     const sig = g.signals.find((x) => x.s > tr.s);
     if (this.stopFor && (this.stopFor !== sig || sig.state === 'go')) this.stopFor = null;
     if (sig && sig.state !== 'go') {
-      const d = sig.s - 3 - tr.s;
+      // (3 m before its head; where the next stop's sign lies within those 3 m, the head hung just past the platform's
+      // front, at the sign: the driver stops at the stop there, served or not, the head's stop line still ahead. 3 m before
+      // such a head the tram stood up to 2 m short of the sign, its first collector short of the junction's check-in
+      // contact 6 m before the sign (tools/junctions.py IN_BACK), so no call was lit; the city's page, whose driver calls
+      // by hand only with the doors closed, stood 37 s for it at Nademlejnská on line 37's route, a request stop, #1195)
+      const at = st && st.target < sig.s && st.target > sig.s - 3 ? st.target : sig.s - 3;
+      const d = at - tr.s;
       // (only a moving tram: one standing at the stop point stays; it went on red from there, s 14178.) Decided once, at the
       // first sight of the blinking, and a stop stays a stop while service braking (1.15 m/s²) still makes it: the test, met
       // again on the way down, turned a tram braking for it into one going through 82 m out at 41 km/h, which then slowed for
@@ -196,7 +217,7 @@ export class Autopilot {
       // (a tram that stopped anyway, for the passengers at a stop whose stop point is the signal's, has
       // nothing to clear: it drove off on red after the doors closed, Čechův most s 14907, seed 4)
       if (this.goThrough === sig && tr.v < 0.3) this.goThrough = null;
-      if (this.goThrough !== sig) consider(sig.s - 3, true, 'signal');
+      if (this.goThrough !== sig) consider(at, true, 'signal');
     }
     // (and a red one after it within sight: two signals 53 m apart, the second came into view only past the first, at 12.7 m/s
     // with 44 m left, and the tram crossed it on red at 6.9 m/s, line 17 seed 4 s 19808; the driver sees both)
@@ -223,6 +244,9 @@ export class Autopilot {
       const clear = g.keepClear(tr.s, tr.s + gap); // (not into a junction the tram ahead has not cleared)
       if (clear !== null) consider(clear, false, 'junction');
     }
+    // a switch ahead another tram holds: before its receiver (D 1/2 § 29.14-16, #1254; src/trackPlace.js waitAt)
+    const held = g.switchWaitAt?.();
+    if (held != null && held > tr.s - 1) consider(held, false, 'switch');
     // a car on our track ahead (shared lane, queuing on the tracks): stop behind it
     for (const c of g.carsOnTrack || []) if (c.s > tr.s && c.s - tr.s < 120) consider(c.s - c.car.half - 0.3 - 5, false, 'car');
     // a car crossing our track ahead (turning across, U3), or committed to it (too close to stop): stop
@@ -230,8 +254,11 @@ export class Autopilot {
     // stop before the junction was hit as we pulled away, line 17 s 16851)
     for (const c of g.carsCrossing || []) {
       if (c.s <= tr.s) continue;
-      consider(c.s - 6, false, 'car');
-      if (c.s - tr.s < 60 && tr.v > 1) hazard = true;
+      // On slippery rail allow for a car crossing towards us to reach the near end
+      // before we can stop. On dry rail keep tracking the car as it moves.
+      const s = mu < 0.2 && c.near > tr.s ? Math.min(c.near, c.s) : c.s;
+      consider(s - 6, false, 'car');
+      if (s - tr.s < 60 && tr.v > 1) hazard = true;
     }
     // Towards a stop or a signal the plan is one curve to the point, without a crawl at its end: the pedal changes then
     // come only from the deceleration still needed (aNeed), and once braking for it the drive pedal stays off (#351:
@@ -255,7 +282,11 @@ export class Autopilot {
     // is still at speed there, the drive pedal is the way: nothing else draws the current.)
     if (cd && (tr.v > V_BUTTON || cd.contact - tr.panto < BUTTON_LEAD * V_BUTTON)) {
       const dc = cd.contact - tr.panto;
-      const toLimit = nl && nl.d - 12 > dc ? curveTo({ v: nl.v, d: nl.d - dc }) : Infinity;
+      // (the lower limit past the contact that binds there)
+      let past = null;
+      const fromThere = (l, more = 0) => curveTo({ v: l.v, d: l.d - dc - more });
+      for (const l of ahead) if (l.d - 12 > dc && (!past || fromThere(l) < fromThere(past))) past = l;
+      const toLimit = past ? fromThere(past) : Infinity;
       const toPoint = fixedAt !== null && cd.contact + 4.5 < fixedAt ? Math.sqrt(2 * stopDecel * Math.max(0, fixedAt - STOP_MARGIN - cd.contact - 4.5)) : Infinity;
       const there = Math.min(toLimit, toPoint);
       // (the drive pedal's turn at speed needs room after it: ≈1.5 s on the pedal, then the brake loops' 2.5 s to settle before the
@@ -274,7 +305,7 @@ export class Autopilot {
       // speed there: the target, and down a descent what coasting gains over the last 2.5 s, where it coasts for the button)
       const lW = vPass * 2.5 + 2, gW = Math.min(g.profile.grade(cd.contact + 4.5 - 7), g.profile.grade(cd.contact + 4.5 - 7 - lW));
       const vArr = Math.sqrt(vPass * vPass + 2 * Math.max(0, -coastAt(vPass, gW)) * lW);
-      const early = Math.min(dP === null ? Infinity : Math.sqrt(2 * stopDecel * Math.max(0, dP - 0.5 * vArr)), toLimit < Infinity ? curveTo({ v: nl.v, d: nl.d - dc - 0.5 * vArr }) : Infinity);
+      const early = Math.min(dP === null ? Infinity : Math.sqrt(2 * stopDecel * Math.max(0, dP - 0.5 * vArr)), past ? fromThere(past, 0.5 * vArr) : Infinity);
       const brakeIn = vPass <= V_BUTTON_COAST && early < vArr && tr.eq.buttonStep(vArr) > 1;
       // (from the button's coasting speed, where the first brake steps are light, the button's speed is reached BUTTON_LEAD before the
       // contact: planned at it, the braking from 18.5 km/h began 3 m before it at Anděl, step 1 lifted the accelerator from 29 to 32, and
@@ -305,12 +336,31 @@ export class Autopilot {
         }
       }
     }
+    // (behind something that moves too: no more than the planned braking makes down the steepest of the way to it, time in
+    // hand or not. At DECEL whatever the descent, the 60-67 ‰ down to Pod Karlovem, where step 5 makes 0.5 m/s² with a
+    // set full at the peak, ran it into the tram standing at the stop at 16 km/h, eleven times in runs 13/7's and 11/6's day
+    // of 18 December 2026, #1017)
+    let moveDecel = DECEL;
+    if (stopAt !== null && !fixed) {
+      const d = Math.min(400, Math.max(0, stopAt - tr.s));
+      let g0 = gradeHere;
+      for (let x = 20; x <= d; x += 20) g0 = Math.min(g0, g.profile.grade(tr.s + x - 7));
+      moveDecel = Math.min(DECEL, planAt(g0) / (1 - 0.25 * mild));
+    }
+    // (and where that leaves it little over what the brake makes, BUILD before it is all there: rolling down 56 ‰ at 23 km/h
+    // it was 3 km/h over the curve by the time step 5 held, and touched the standing tram at 7. Over the last 40 m less and
+    // less of it: the brake is on by then)
+    const lag = BUILD * Math.min(1, (DECEL - moveDecel) / 0.1) * moveDecel;
+    const moveCurve = (d) => {
+      const l = lag * Math.max(0, Math.min(1, (d - 10) / 30));
+      return Math.max(Math.sqrt(l * l + 2 * moveDecel * Math.max(0, d - STOP_SHORT)) - l, d > 1 ? 0.8 : 0);
+    };
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
       // (the curve ends 3 m short: below ≈6 km/h the T3's electric brake fades and the shoes take ≈0.5 s to
       // come in, so a crawl up to the last 1.5 m overran stops and signals by 1–3 m, #241's checks; a driver
       // comes in slowly and lets the shoes stop it. The precise-stop bonus allows ±3 m.)
-      vMoving = Math.max(Math.sqrt(Math.max(0, 2 * DECEL * Math.max(0, d - STOP_SHORT))), d > 1 ? 0.8 : 0);
+      vMoving = moveCurve(d);
       if (d < 1) vMoving = 0;
       vt = Math.min(vt, vMoving);
     }
@@ -328,12 +378,13 @@ export class Autopilot {
     // (into a lower limit as into a point: it coasts COAST_T into the limit's curve with the gradient's own pull. Driving up to the
     // curve itself it pressed to step 3 down Chotkova's 48 ‰ between two hairpins, from 19 to 39 km/h, and braked 30 m on; the
     // driver of T3 6921 drove twice from Královský letohrádek to Malostranská, the autopilot 7-9 times, #396)
-    if (nl) {
-      const dl = Math.max(0, nl.d - 12);
+    const lower = nl && !ahead.includes(nl) ? [nl, ...ahead] : ahead; // (a turn's contact as a limit of its own among them)
+    for (const l of lower) {
+      const dl = Math.max(0, l.d - 12);
       const coastL = Math.min(dl, Math.max(look, coastT * tr.v));
       const gL = Math.min(gradeHere, g.profile.grade(tr.s + coastL / 2 - 7), g.profile.grade(tr.s + coastL - 7));
       const aCoastL = aCoast + (tr.mass * 9.81 * (gL - gradeHere)) / tr.inertia;
-      vtDrive = Math.min(vtDrive, Math.sqrt(Math.max(0, (nl.v / 3.6) ** 2 + 2 * limitPlan(nl.d) * Math.max(0, dl - coastL) + 2 * aCoastL * coastL)) - 0.3);
+      vtDrive = Math.min(vtDrive, Math.sqrt(Math.max(0, (l.v / 3.6) ** 2 + 2 * limitPlan(l.d) * Math.max(0, dl - coastL) + 2 * aCoastL * coastL)) - 0.3);
     }
     if (fixedAt !== null) {
       // (and what it still gains while the accelerator comes off, ≈1 s: up 37 ‰ on step 4 at 1.1 m/s² it drove from 14 to 20 km/h
@@ -357,13 +408,15 @@ export class Autopilot {
     }
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
-      vtDrive = Math.min(vtDrive, Math.max(Math.sqrt(Math.max(0, 2 * DECEL * Math.max(0, d - look - STOP_SHORT))), d > 1 ? 0.8 : 0));
+      vtDrive = Math.min(vtDrive, Math.max(moveCurve(d - look), d > 1 ? 0.8 : 0));
     }
     if (hazard && this.bellCooldown <= 0) { g.ringBell(); this.bellCooldown = 6; }
 
     // IRC: select the route direction for radio switches in range
     if (!g.opts.autoIrc) {
       for (const w of g.switches) {
+        // (a speed switch's selector before its receiver, as the driver: src/speedSwitch.js)
+        if (w.speedSwitch && !w.registered && !w.sel && w.plateAt - tr.s > 2 && w.plateAt - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
         if (w.auto && !w.passed && !w.ircSet && w.s - tr.s > 2 && w.s - tr.s < 70) { g.irc(w.required === 'straight' ? 'straight' : w.divSide); break; }
       }
     }
@@ -406,7 +459,8 @@ export class Autopilot {
     const aUp = tr.v > 20 / 3.6 ? 1.2 : 1.0;
     let aPlan = Math.max(-1.1, Math.min(aUp, ((tr.v > vt ? vt : vtDrive) - tr.v) * 0.9));
     // (once on the curve to it, not from the moment a lower limit is in sight: that had it stop accelerating 300 m before every curve)
-    const aToLimit = nl && nl.v / 3.6 < tr.v && tr.v >= curveTo(nl) - 0.3 ? (tr.v * tr.v - (nl.v / 3.6 - 0.3) ** 2) / (2 * Math.max(3, nl.d - 12)) : 0;
+    let aToLimit = 0;
+    for (const l of lower) if (l.v / 3.6 < tr.v && tr.v >= curveTo(l) - 0.3) aToLimit = Math.max(aToLimit, (tr.v * tr.v - (l.v / 3.6 - 0.3) ** 2) / (2 * Math.max(3, l.d - 12)));
     // near a speed it holds, gently: a hard gain took it from one brake step's force to the next and from 14 to 10 km/h and
     // back down a gradient, and it asked for drive there; into a lower limit ahead, the deceleration that ends there, not
     // a lag behind it
@@ -462,7 +516,9 @@ export class Autopilot {
     // (coasting in to a point, over what the drive may reach: holding a limit it pressed step 1 against a slight climb 105 m before
     // Kubánské náměstí, between braking for the limit and braking for the stop, line 22 seeds 2 and 3)
     const coastingIn = fixedAt !== null && tr.v > vtDrive + 0.3;
-    this.input.switchBtn = button;
+    // Keep a live button held through the turn's contact. A request to drive can precede
+    // traction current by several steps. Releasing it then threw the switch before Sídliště Petřiny (#1203).
+    this.input.switchBtn = button || !!(this.input.switchBtn && wantPower === true && tr.eq.buttonLive);
     // slippery rail: sand pulling away where it decides something, and braking on a slide (the equipment eases off a step): on every slip
     // and slide the box, then 90 s for a shift, was dry half way along, and then a leaf patch on 50 ‰ could not be left at all
     // (a moment longer than the slip it stops: sand flickering on and off is no use). Pulling away, only where slipping wheels
@@ -494,7 +550,11 @@ export class Autopilot {
     // sanded, it crept 3 m over it, line 9 seed 1 in autumn; a patch sanded holds 2.5 times as much)
     const railA = (sanded) => 9.81 * (sanded ? sandedMu(g.muAt(tr.s)) : g.muAt(tr.s)) * muSpeed(tr.v) + 9.81 * gradeHere;
     const needStop = fixed && stopAt !== null && tr.v > 0.8 ? (tr.v * tr.v) / (2 * Math.max(0.5, stopAt - tr.s)) : 0;
-    this.railSand = mu < 0.2 && needStop > Math.max(0.3, 1.1 * railA(false)) && tr.sand > 0;
+    // On a leaf patch while braking for a point, even the last 0.1 m/s² can exceed
+    // the grip left after a descent. Sand as the front reaches it so the rear axles
+    // also have sand when the shoes apply (Krymská, line 22, autumn seeds 2 and 5).
+    const sandFloor = onCurve && tr.notch < 0 && g.muAt(tr.s) < 0.07 ? 0 : 0.3;
+    this.railSand = mu < 0.2 && needStop > Math.max(sandFloor, 1.1 * railA(false)) && tr.sand > 0;
     // (a leaf patch the driver sees, on slippery rail: at speed off the drive pedal until the tram is over it, as a careful driver eases off
     // and tries again with less power (#265); pulling away or up a climb, where that would stall it, the drive stays on and it sands as
     // the first axle crosses (drivers sand while accelerating only where getting moving would be hard). Unsanded on the drive pedal any step spins on a patch's 0.06, and each spin is the pedal off and a press again:

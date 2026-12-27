@@ -265,10 +265,16 @@ class Surface:
     canopy over the deck is no witness of it) or the model has none. dsm: an IprDsm; frame: geo.Frame; ground: IPR's
     terrain at local points (a corner it lifts lies on it: the storey below, check)."""
 
+    def mask(self, x, y):
+        """A city can query its indexed cover locally without merging every building and tree crown."""
+        if hasattr(self.cover, "contains_xy"):
+            return self.cover.contains_xy(x, y)
+        return shapely.contains_xy(self.cover, x, y)
+
     def __init__(self, dsm, frame, cover=None, ground=None):
         self.dsm, self.F, self.ground = dsm, frame, ground
         self.cover = None if cover is None or cover.is_empty else cover
-        if self.cover is not None:
+        if self.cover is not None and not hasattr(self.cover, "contains_xy"):
             shapely.prepare(self.cover)
 
     def joined(self, areas, w0, w1):
@@ -284,7 +290,7 @@ class Surface:
         E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
         z = np.asarray(self.dsm.sample(E, N), float)
         if self.cover is not None:
-            z[shapely.contains_xy(self.cover, q[:, 0], q[:, 1])] = np.nan
+            z[self.mask(q[:, 0], q[:, 1])] = np.nan
         ok = np.isfinite(z)
         if ok.sum() < max(2, n / 2):
             return False
@@ -307,7 +313,7 @@ class Surface:
         E, N = self.F.to_jtsk(x, y)
         z = np.asarray(self.dsm.sample(E, N), float) - SURFACE_OFFSET
         if self.cover is not None and len(x):
-            z[shapely.contains_xy(self.cover, x, y)] = np.nan
+            z[self.mask(x, y)] = np.nan
         return z
 
     def at(self, areas, where):
@@ -329,7 +335,7 @@ class Surface:
             E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
             z = np.asarray(self.dsm.sample(E, N), float) - SURFACE_OFFSET
             if self.cover is not None:
-                z[shapely.contains_xy(self.cover, q[:, 0], q[:, 1])] = np.nan
+                z[self.mask(q[:, 0], q[:, 1])] = np.nan
             out[[n for n, _ in lst]] = z
         return out
 
@@ -942,6 +948,12 @@ def invent(areas, roads, surface, ground):
         x, y = np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
         sd = surface.points(x, y)
         tg = np.asarray(ground(x, y), float)
+        # A run must clear both profiles. Skip the survey lookup if even the terrain alone rules it out.
+        with np.errstate(invalid="ignore"):
+            high = sd - tg > INVENT_CLEAR
+        possible = np.flatnonzero(high)
+        if not len(possible) or s[possible[-1]] - s[possible[0]] < INVENT_MIN:
+            continue
         # (what the survey draws under the road at level 0, else the terrain: a culvert or a ditch under a street the
         # survey draws across at the street's level wants no deck; Hlavní nádraží's draws the cutting's floor)
         z0 = tg.copy()
@@ -949,7 +961,7 @@ def invent(areas, roads, surface, ground):
             for k, d in zip(*ground0.query(shapely.points(x, y), predicate="within")):
                 z0[k] = _deck_z(flat_c[d], x[k], y[k])
         with np.errstate(invalid="ignore"):
-            lifted = (sd - tg > INVENT_CLEAR) & (sd - z0 > INVENT_CLEAR)
+            lifted = high & (sd - z0 > INVENT_CLEAR)
         # (the deck's profile: the surface averaged over INVENT_SMOOTH either side, its 1 m cells seeing joints, kerbs and
         # cars: along the ramp's centre line it fell 4.5 % for 2 m, then 10 %, and the cars drove 12.5 %)
         fin = np.isfinite(sd)

@@ -19,6 +19,9 @@ The rules are the page's, as they were (docs/decisions/2026-11-07-speed-limits-a
   a trailing one from its frog on the leg come by to TIP m past the fork (straight or diverging by the legs' lines), a
   crossing DIAMOND m either side of its node, each `restriction-past` m on; written on the edge of the leg (a facing
   switch's: from TIP m before the leg's entry, on the route's piece before).
+- **The speed switches** (`speedSwitches`, D 1/2 § 30, #380): their facing stretches stay in `fine` at the facing
+  switch's speed and are listed again with the leg's speed of `speed-switches`, which the page allows while the switch
+  signal shows its number (the tram registered at the receiver: src/edgeLimits.js, src/game.js).
 - **The local rules by place** (`trojska-descent`): from the stop `from` to the next one, `to`, where OSM posts no
   speed, by the timetable's routes that run from one straight to the other (data/city.routes.json, the stops' points of
   data/city.placement.json).
@@ -40,6 +43,11 @@ the lowest of `base` and `fine` at a metre is the limit, `fine` alone the restri
   timetable route (data/city.routes.json) and kept as places {kind, at [edge, m], dir, from}: `from` the ends the routes
   that have the board came onto its edge by (-1: a route starting there), which a route must come by to read it; a
   warning's `for`, the restriction's place, which the route must pass.
+- **The plates photos show** (data/truth.json `trackSigns`, tools/sign_facts.py, #1521), that OSM's posted speeds do not
+  have: each holds its `length` from its place (a point restriction with none, POINT_LONG) and `restriction-past` m
+  more, a switch's "V" plate over the diverging leg of the next switch it faces (V_AHEAD), as a facing
+  switch's stretch does. Each stands among `signs` with its `fact`, in place of the rule's own of its kind within
+  SAME_BOARD m.
 Not here: a stop's pass point (src/speedRules.js stopPassPoints, from the stops the route reads). After the lines'
 heights (tools/rebuild.py CITY_AFTER: the gradients read data/city.heights.json).
 """
@@ -52,6 +60,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
+import sign_facts  # noqa: E402
 import sources  # noqa: E402
 import track_graph  # noqa: E402
 
@@ -73,6 +82,9 @@ TIP = 4.0              # m before the fork (src/speedRules.js TIP)
 FROG = 11.5            # m past the fork where none is measured (src/speedRules.js FROG)
 DIAMOND = 3.0          # m either side of a crossing node (src/speedRules.js DIAMOND)
 NEAR_TRACKWORK = 15.0  # m (src/speedRules.js NEAR_TRACKWORK)
+V_AHEAD = 40.0         # m from a "V" plate to the switch it stands for (D 1/2 § 49.20)
+POINT_LONG = 10.0      # m a point restriction holds past its plate where its fact gives no length: OSM's own at Krejcárek
+SAME_BOARD = 40.0      # m along the track within which a photographed plate and the rule's of its kind are one
 ALT_LOOK = 14.0        # m along a leg for its line (src/graphRoute.js ALT_LOOK)
 GAUGE, FROG_RANGE = 1.435, (5.0, 25.0)   # (src/graphRoute.js frogAt)
 
@@ -364,9 +376,10 @@ def _unit(x, y):
     return x / l, y / l
 
 
-def trackwork(G, facts):
+def trackwork(G, facts, faced=None):
     """([[forward], [back]] an edge each, and the counts): the switches' and crossings' stretches on the edges of the
-    legs they are passed by, in m along the edge, past its ends where they reach over the node."""
+    legs they are passed by, in m along the edge, past its ends where they reach over the node. `faced`: a dict given
+    is filled with each facing switch's stretch on each leg, (trunk, leg) -> [edge, dir, from, to]."""
     past = facts["past"]
     out = [[[], []] for _ in range(G.n)]
     count = {"facing": 0, "trailing": 0, "crossing": 0}
@@ -383,6 +396,7 @@ def trackwork(G, facts):
             d = 0 if end == 1 else 1     # left by its last node: forward
             a, b = (L + lo, L + hi) if end == 1 else (-hi, -lo)
         out[e][d].append([r1(a), r1(b), v])
+        return [e, d, r1(a), r1(b)]
 
     for trunk, legs in G.switches.items():
         node = G.node_at(trunk)
@@ -391,7 +405,9 @@ def trackwork(G, facts):
             # facing: the tram leaves the trunk's edge by `trunk` and enters `leg`
             z = next(x for x in legs if x != leg)
             fr = frog_at(G, z >> 1, lambda d, leg=leg: G.walk(leg, d))
-            put(leg, -TIP, (fr if fr is not None else FROG) + past, facts["facing"])
+            at = put(leg, -TIP, (fr if fr is not None else FROG) + past, facts["facing"])
+            if faced is not None:
+                faced[(trunk, leg)] = at
             count["facing"] += 1
             # trailing: by `leg` to the node, on into the trunk's edge; not where the leg's end is a trunk itself
             # (faced there: src/graphRoute.js trackwork), nor at a crossing
@@ -415,6 +431,77 @@ def trackwork(G, facts):
             put(k, -DIAMOND, DIAMOND + past, facts["crossing"], exit_=True)
             count["crossing"] += 1
     return out, count
+
+
+def speed_switches(G, placement, faced, facts):
+    """The speed switches' stretches (D 1/2 § 30, #380): a speed switch (data/city.placement.json `switches` with
+    `speed`, data/truth.json `speed-switches`) is passed at the number its switch signal shows, the leg's speed of the
+    list, once the tram has registered at its receiver; at `facing` without. Its stretch on each leg stays in `fine` at
+    `facing` (a page that does not know this list holds the tram to it) and is listed here with the leg's speed, the
+    same stretch to the decimetre, for the page to raise while the number shows (src/edgeLimits.js): [{number, trunk,
+    leg, edge, dir, from, to, v}] (dir 0 forward, 1 back). The leg most in line takes the straight speed."""
+    out, seen = [], set()
+    for rec in placement.get("switches") or ():
+        sp, trunk = rec.get("speed"), rec.get("trunk")
+        if not sp or trunk in seen or trunk not in G.switches:
+            continue
+        seen.add(trunk)
+        straight = G.straightest(trunk)
+        for leg in G.switches[trunk]:
+            v = sp.get("straight") if leg == straight else sp.get("diverging")
+            at = faced.get((trunk, leg))
+            if at is None or not v or v <= facts["facing"]:
+                continue
+            e, d, a, b = at
+            out.append({"number": sp["number"], "trunk": trunk, "leg": leg, "edge": e, "dir": d, "from": a, "to": b, "v": v})
+    return out
+
+
+def photographed(G, placed, facts, faced):
+    """The photographed plates' (sign_facts.placed) limits and boards: ([(edge, dir, from, to, v)] for `base`, the same
+    for `fine`, their `signs`). dir 0 forward, 1 back."""
+    past, posted, fine, boards = facts["past"], [], [], []
+    for f, e, m, d in placed:
+        v = f["v"]
+        if f["kind"] == "switchV":
+            trunk = facing_ahead(G, e, m, d)
+            if trunk is None:
+                raise SystemExit(f"data/truth.json trackSigns {f['id']}: no switch faced within {V_AHEAD:g} m of the plate")
+            straight = G.straightest(trunk)
+            for leg in G.switches[trunk]:
+                if leg != straight and (trunk, leg) in faced:
+                    fe, fd, a, b = faced[(trunk, leg)]
+                    fine.append((fe, fd, a, b, v))
+        else:
+            to = m + d * (f.get("length", POINT_LONG) + past)
+            posted.append((e, 0 if d > 0 else 1, r1(min(m, to)), r1(max(m, to)), v))
+        board = {"kind": f["kind"], "v": v, "at": [e, r1(m)], "dir": d,
+                 "from": sorted({-1, *(G.passes.get(end_key(e, 0 if d > 0 else 1)) or ())}), "fact": f["id"]}
+        if f.get("arrow"):
+            board["curve" if f["kind"] == "smallRadius" else "arrow"] = f["arrow"]
+        boards.append(board)
+    return posted, fine, boards
+
+
+def facing_ahead(G, e, m, d):
+    """The trunk of the first switch faced from (e, m) going the way d within V_AHEAD m, or None."""
+    k, left = end_key(e, 1 if d > 0 else 0), V_AHEAD - (G.length[e] - m if d > 0 else m)
+    while left >= 0:
+        if k in G.switches:
+            return k
+        outs = G.passes.get(k) or ()
+        if len(outs) != 1:
+            return None
+        left -= G.length[outs[0] >> 1]
+        k = outs[0] ^ 1
+    return None
+
+
+def with_photographed(boards, seen):
+    """`boards` with the photographed ones, the rule's of the same kind, edge and way within SAME_BOARD m of one out."""
+    out = [b for b in boards if not any(b["kind"] == s["kind"] and b["dir"] == s["dir"] and b["at"][0] == s["at"][0]
+                                        and abs(b["at"][1] - s["at"][1]) <= SAME_BOARD for s in seen)]
+    return sorted(out + seen, key=lambda b: (b["at"], b["dir"], b["kind"]))
 
 
 def place_stretches(G, routes, placement, runs, facts):
@@ -466,7 +553,8 @@ def build(root=ROOT):
     for n, d in parts.items():
         if d.get("graph") != G.build:
             raise SystemExit(f"data/city.{n}.json is of graph {d.get('graph')}, the graph is {G.build}: python -P -E tools/rebuild.py")
-    facts = speed_facts(load("truth.json"))
+    truth = load("truth.json")
+    facts = speed_facts(truth)
     curv, K = parts["curvature"]["curvature"], parts["curvature"]["K"]
     cn = parts["cant"]
     cant = [{"step": cn["step"], "unit": cn["unit"], "c": c} for c in cn["cant"]]
@@ -474,17 +562,30 @@ def build(root=ROOT):
     runs = without_own_pieces(G, raw, facts)
     base = base_limits(G, curv, K, cant, runs, facts, facts["curveAccel"])
     gentle = base_limits(G, curv, K, cant, runs, facts, GENTLE_A)
-    fine, count = trackwork(G, facts)
+    faced = {}
+    fine, count = trackwork(G, facts, faced)
+    fast = speed_switches(G, parts["placement"], faced, facts)
+    count["speed switches"] = len({x["trunk"] for x in fast})
     places = place_stretches(G, parts["routes"]["routes"], parts["placement"], raw, facts)
     for e, d, a, b, v in places:
         fine[e][d].append([a, b, v])
+    known = [f for f in sign_facts.facts(truth) if f["kind"] in sign_facts.SPEED]
+    seen, posted, slow = [], [], []
+    if known:
+        from geo import Frame
+        posted, slow, seen = photographed(G, sign_facts.placed(G, known, Frame().xy), facts, faced)
+        for lst, new in ((base, posted), (gentle, posted), (fine, slow)):
+            for e, d, a, b, v in new:
+                lst[e][d].append([a, b, v])
+                lst[e][d].sort()
     lp = loops(G)
     count["loop"] = len(lp)
-    lists = {x["id"]: x for x in load("truth.json").get("operation", {}).get("lists", [])}
+    lists = {x["id"]: x for x in truth.get("operation", {}).get("lists", [])}
     gradients = [x for x in (lists.get("dangerous-gradients") or {}).get("entries", [])
                  if x.get("kind") == "dangerous-gradient" and x.get("from") and x.get("to")]
     boards = signs(G, parts["routes"]["routes"], runs, curv, K, parts["heights"]["z"], parts["placement"]["stops"], gradients)
-    count["signs"] = len(boards)
+    boards = with_photographed(boards, seen)
+    count["signs"], count["photographed"] = len(boards), len(seen)
     for f in fine:
         for x in f:
             x.sort()
@@ -493,7 +594,9 @@ def build(root=ROOT):
     return {"format": FORMAT, "graph": G.build,
             "facts": {k: v for k, v in facts.items() if k != "places"}, "ids": FACTS, "places": facts["places"],
             "ahead": CURVE_AHEAD, "gentleAccel": GENTLE_A, "smallRadius": SMALL_RADIUS,
-            "base": base, "gentle": gentle, "fine": fine, "loops": [[list(x) for x in p] for p in lp], "signs": boards, "counts": count,
+            "base": base, "gentle": gentle, "fine": fine, "speedSwitches": fast, "loops": [[list(x) for x in p] for p in lp], "signs": boards,
+            "photographed": {"base": posted, "fine": slow},   # (the stretches of theirs above, for the check without them)
+            "counts": count,
             "provenance": prov, "attribution": sources.attribution(prov)}
 
 
@@ -843,7 +946,7 @@ def main():
     nf = sum(len(x) for e in out["fine"] for x in e)
     print(f"the edges' speed limits ({out['graph']}): {nb} stretches of a curve's or a posted speed both ways, {nf} of "
           f"trackwork ({c['facing']} facing legs, {c['trailing']} trailing, {c['crossing']} crossing ends, {c['place']} by "
-          f"place; {c['loop']} loops' paths); {c['signs']} speed boards; wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
+          f"place; {c['loop']} loops' paths); {c['signs']} speed boards, {c['photographed']} of them from photos; wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1e6:.2f} MB)")
 
 
 if __name__ == "__main__":

@@ -29,6 +29,20 @@ class Rules(unittest.TestCase):
         self.assertEqual(d['rule'], 'junctionEdge')
         self.assertAlmostEqual(d['s'], 500 - 4 - 4, places=1)    # (the street's near edge 4 m before its centre)
 
+    def test_a_driveway_before_the_signal_is_no_part_of_its_junction(self):
+        # (Botanicka zahrada, #733: a service road 15 m before the junction, the signal mapped past it)
+        drive = {**street(485), 'c': 0}
+        (d,), _ = self.placed([{'s': 488, 'cross': 494}], [street(500), drive])
+        self.assertAlmostEqual(d['s'], 500 - 4 - 4, places=1)
+        # (one past the signal's own place is as any road; and where nothing else crosses, the driveway is its junction)
+        (d,), _ = self.placed([{'s': 474, 'cross': 480}], [street(500), drive])
+        self.assertAlmostEqual(d['s'], 485 - 4 - 4, places=1)
+        (d,), _ = self.placed([{'s': 488, 'cross': 494}], [drive])
+        self.assertLess(d['s'], 485)
+        # (a street any car may take there holds the tram before it, as before)
+        (d,), _ = self.placed([{'s': 488, 'cross': 494}], [street(500), street(485)])
+        self.assertAlmostEqual(d['s'], 485 - 4 - 4, places=1)
+
     def test_no_conflict_near_it_runs_on_demand(self):
         (d,), _ = self.placed([{'s': 480, 'cross': 500}])
         self.assertTrue(d['demand'])
@@ -149,6 +163,13 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(s, 15, delta=0.6)
         self.assertLess(d, 1.0)
         self.assertEqual(R.at(3)[:2], (3.0, 0.0))
+
+    def test_batch_nearest_keeps_order_ties_and_reachable_chords(self):
+        route = pl.Route([[0, 0], [20, 0], [20, 20], [0, 20], [0, 0]])
+        points = [(10, 3.9), (200, 200), (0, 0), (20, 2), (10, 3.9), (-3, -1)]
+        self.assertEqual(route.nearest_many([], 4), [])
+        self.assertEqual(route.nearest_many(points, 4), [route.nearest(*p) for p in points])
+        self.assertLess(route.nearest_many(points, 4)[0][1], 4)
 
     def test_inside_a_junction_already_entered_there_is_none(self):
         # (#1068: the second street 20 m on is the same junction, its signal at the far side; 40 m on it is another)

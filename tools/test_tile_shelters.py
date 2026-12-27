@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The stops' shelters on the city's tiles (#1058; src/platforms.js buildShelters from src/tileObjects.js):
+"""The stops' shelters and signs on the city's tiles (#1058; src/platforms.js buildShelters and buildStopFurniture
+from src/tileObjects.js):
 python -P -E tools/test_tile_shelters.py
 (tools/serve.py's handler on a free port; needs data/ with the city's tiles and their feature files, tools/tile_features.py).
 The free ride opens at the tile with the most shelters; each shelter record of the tiles the page holds is drawn, once,
-where the record is, by its heading, on the ground the build found under it (`gz`), named for its stop."""
+where the record is, by its heading, on the ground the build found under it (`gz`), named for its stop, of the model
+the build chose (`variant`). And each sign and rule's shelter of the held tiles' platforms layer
+(tools/tile_platforms.py furniture) once, where its record is, the sign facing the tram coming, the shelter the track."""
 import faulthandler
 import json
 import math
@@ -36,7 +39,13 @@ SHELTERS = """async () => {
     out.push({ id: m.userData.feature, stop: m.userData.stop, x: m.position.x, y: -m.position.z, z: m.position.y,
       yaw: m.rotation.y, variant: m.name, plates: names.length, part: m.userData.part });
   }
-  return { held: [...O.held.keys()], shelters: out };
+  const things = [];
+  for (const m of O.group.children) {
+    if (!m.userData.sign && !m.userData.rule) continue;
+    things.push({ id: m.userData.stop, kind: m.userData.sign ? 'signs' : 'shelters', x: m.position.x, y: -m.position.z, z: m.position.y,
+      yaw: m.rotation.y, part: m.userData.part, model: m.userData.rule || null, known: O.signs.get(m.userData.stop) === m });
+  }
+  return { held: [...O.held.keys()], shelters: out, things, furniture: O.hasStopFurniture };
 }"""
 
 
@@ -51,9 +60,19 @@ def records(index):
             if g["kind"] != "shelter":
                 continue
             for i, k in enumerate(g["id"]):
-                rec = {c: g[c][i] for c in ("heading", "length", "width", "gz", "name") if c in g}
+                rec = {c: g[c][i] for c in ("heading", "length", "width", "gz", "name", "variant") if c in g}
                 rec.update(id=k, x=g["xy"][2 * i], y=g["xy"][2 * i + 1])
                 out.setdefault(f"{t['e']},{t['n']}", []).append(rec)
+    return out
+
+
+def furniture(index):
+    """{tile key: {"signs": [...], "shelters": [...]}} of the tiles' platforms layers."""
+    out = {}
+    for t in index["tiles"]:
+        if "platforms" in t:
+            header, _ = tile_file.read(t["name"], "platforms", serve.ROOT)
+            out[f"{t['e']},{t['n']}"] = {k: header.get(k) or [] for k in ("signs", "shelters")}
     return out
 
 
@@ -91,7 +110,7 @@ def main():
     def check(ok, what):
         if not ok:
             fails.append(what)
-    want = {rec["id"]: rec for k in r["held"] for rec in recs.get(k, ()) if rec["length"] >= 1 and rec["width"] > 1}
+    want = {rec["id"]: rec for k in r["held"] for rec in recs.get(k, ()) if rec.get("variant") not in (None, "none")}
     got = {s["id"]: s for s in r["shelters"]}
     check(key in r["held"], f"the tile {key} with the most shelters not held: {r['held']}")
     check(want and sorted(got) == sorted(want), f"shelters drawn {len(got)}, the held tiles' records {len(want)}: "
@@ -108,9 +127,38 @@ def main():
         check(s["stop"] == (w.get("name") or ""), f"{k} named {s['stop']!r}, its stop {w.get('name')!r}")
         check(not w.get("name") or s["plates"] >= 1, f"{k}: no name plate for {w.get('name')!r}")
         check(s["part"] == "furniture", f"{k}: part {s['part']}")
+        check(s["variant"] == f"shelter {w['variant']}", f"{k}: drawn as {s['variant']}, the build's model {w['variant']}")
+    # the stops' signs and rule's shelters of the platforms layer
+    signs = 0
+    if (index["layers"].get("platforms") or {}).get("furniture") != 1:
+        print("the tiles' platforms layer has no signs: python -P -E tools/tile_platforms.py, or the next batch (not checked)")
+    else:
+        furn = furniture(index)
+        check(r["furniture"], "the page does not read the tiles' signs")
+        for kind in ("signs", "shelters"):
+            wantf = {x["id"]: x for k in r["held"] for x in furn.get(k, {}).get(kind, ())}
+            gotf = [x for x in r["things"] if x["kind"] == kind]
+            check(sorted(x["id"] for x in gotf) == sorted(wantf), f"{kind} drawn {len(gotf)}, the held tiles' records {len(wantf)}")
+            for x in gotf:
+                w = wantf.get(x["id"])
+                if not w:
+                    continue
+                check(math.hypot(x["x"] - w["x"], x["y"] - w["y"]) < 0.01 and abs(x["z"] - w["z"]) < 0.005,
+                      f"{kind} {x['id']} at {x['x']:.2f}, {x['y']:.2f}, {x['z']:.2f}, its record {w['x']}, {w['y']}, {w['z']}")
+                # (a sign's face, its local +Z, against the way trams run; a shelter's to the track on its left)
+                fx, fy = math.sin(x["yaw"]), -math.cos(x["yaw"])
+                hx, hy = math.cos(w["h"]), math.sin(w["h"])
+                want_face = (-hx, -hy) if kind == "signs" else (-hy, hx)
+                check(abs(fx - want_face[0]) < 1e-3 and abs(fy - want_face[1]) < 1e-3, f"{kind} {x['id']} faces {fx:.2f}, {fy:.2f}, not {want_face}")
+                check(x["part"] == "platforms", f"{kind} {x['id']}: part {x['part']}")
+                check(kind != "signs" or x["known"], f"sign {x['id']} not found by its stop")
+                check(kind != "shelters" or x["model"] == w.get("model"), f"shelter {x['id']}: {x['model']}, the record's {w.get('model')}")
+            signs += len(gotf) if kind == "signs" else 0
+        check(signs > 0, "no sign on the held tiles")
     check(not errors, f"page errors: {errors[:3]}")
     named = sum(1 for s in got.values() if s["stop"])
-    print(f"{len(got)} shelters on {len(r['held'])} tiles ({named} named), the start at {at['name']} in tile {key}")
+    print(f"{len(got)} shelters on {len(r['held'])} tiles ({named} named), {signs} signs and "
+          f"{sum(1 for x in r['things'] if x['kind'] == 'shelters')} rule's shelters, the start at {at['name']} in tile {key}")
     for f in fails:
         print("FAIL", f)
     print("the tiles' shelters:", "OK" if not fails else f"{len(fails)} failed")

@@ -87,6 +87,7 @@ class Strings:
         self.seqs = strings(self.T)
         self.of = {e: k for k, seq in enumerate(self.seqs) for e, _ in seq}
         self._raw, self._all = {}, None
+        self.sample_dir = None   # optional directory private to one city street build
 
     @classmethod
     def load(cls, root=ROOT):
@@ -124,32 +125,51 @@ class Strings:
         that track's top of rail)."""
         if k in self._raw:
             return self._raw[k]
-        from edge_cross_level import beside, opposite
+        # A long string can reach many squares, including squares handed to replacement workers.
+        # Only the samples are independent of the square. runs() still decides which pairs to keep.
+        if self.sample_dir:
+            path = os.path.join(self.sample_dir, f"{k}.npz")
+            if os.path.isfile(path):
+                with np.load(path) as data:
+                    self._raw[k] = tuple(data.values())
+                return self._raw[k]
+        from edge_cross_level import beside_many, chords, opposite
         T, seq = self.T, self.seqs[k]
         n = int(sum(T.length[e] for e, _ in seq) / STEP) + 1
         p, t, zr, lf, cands = np.zeros((n, 2)), np.zeros((n, 2)), np.full(n, np.nan), np.zeros(n), []
         i, s0 = 0, 0.0
         for e, d in seq:
             line, length = T.lines[e], T.length[e]
-            while i < n and i * STEP <= s0 + length + 1e-9:
-                u = min(max(i * STEP - s0, 0.0), length)
-                at = u if d > 0 else length - u
-                q = line.interpolate(at)
-                a, b = line.interpolate(max(0.0, at - 0.5)), line.interpolate(min(length, at + 0.5))
-                m = math.hypot(b.x - a.x, b.y - a.y) or 1e-9
-                ux, uy = d * (b.x - a.x) / m, d * (b.y - a.y) / m
-                p[i], t[i] = (q.x, q.y), (ux, uy)
+            end = min(n, math.floor((s0 + length + 1e-9) / STEP) + 1)
+            u = np.clip(np.arange(i, end) * STEP - s0, 0.0, length)
+            ts = u if d > 0 else length - u
+            points, vectors = chords(line, ts, length, 0.5)
+            stations = []
+            for at, (x, y), (dx, dy) in zip(ts.tolist(), points.tolist(), vectors.tolist()):
+                m = math.hypot(dx, dy) or 1e-9
+                ux, uy = d * dx / m, d * dy / m
+                p[i], t[i] = (x, y), (ux, uy)
                 z = self.height(e, at)
                 zr[i] = np.nan if z is None else z
                 lf[i] = self._lift(e, at)
-                cands.append(beside(self, {e}, q.x, q.y, ux, uy))
+                stations.append((x, y, ux, uy))
                 i += 1
+            cands.extend(beside_many(self, {e}, stations))
             s0 += length
         off, zb = opposite(cands)
         off += [None] * (n - len(off))
         zb += [None] * (n - len(zb))
         self._raw[k] = (p, t, zr, lf, np.array([np.nan if v is None else v for v in off], float),
                         np.array([np.nan if v is None else v for v in zb], float))
+        if self.sample_dir and not os.path.isfile(path):
+            from atomic import replacing
+            # Two workers may finish the same string together. Publish only complete arrays.
+            try:
+                with replacing(path, "wb") as f:
+                    np.savez(f, *self._raw[k])
+            except PermissionError:   # Windows: another worker already opened the winner's file
+                if not os.path.isfile(path):
+                    raise
         return self._raw[k]
 
     def runs(self, ks):

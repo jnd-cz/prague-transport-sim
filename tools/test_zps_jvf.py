@@ -63,7 +63,8 @@ XML = """<?xml version='1.0' encoding='UTF-8'?>
    <vynast:SkupinaObjektu>Zařízení dopravních staveb</vynast:SkupinaObjektu>
    <vynast:ZaznamyObjektu>
     <vynast:ZaznamObjektuRefV>
-     <vynast:AtributyObjektu><vynast:SpolecneAtributyVsechObjektu><atr:ID>8</atr:ID></vynast:SpolecneAtributyVsechObjektu></vynast:AtributyObjektu>
+     <vynast:AtributyObjektu><vynast:SpolecneAtributyVsechObjektu><atr:ID>8</atr:ID></vynast:SpolecneAtributyVsechObjektu>
+      <atr:CisloBodu>000000000000003</atr:CisloBodu><atr:VyskaNaTerenu>219.60</atr:VyskaNaTerenu><atr:PopisObjektu>  OBR </atr:PopisObjektu></vynast:AtributyObjektu>
      <vynast:GeometrieObjektu><cmn:Bod3D><gml:pointProperty><gml:Point srsDimension="3"><gml:pos>-750997.91 -1045162.47 355.14</gml:pos>
       </gml:Point></gml:pointProperty></cmn:Bod3D></vynast:GeometrieObjektu>
     </vynast:ZaznamObjektuRefV>
@@ -107,7 +108,26 @@ class JVF(unittest.TestCase):
         self.assertEqual((f["HraniceJinehoObjektu"], f["OznaceniCyklostezky"]), (1, "-1"))
         self.assertEqual(f["geom"], ("LineString", [(-1.0, -2.0, 300.5), (-3.0, -4.0, 301.25)]))
         (f,) = gpkg.features(self.zip, STAND)
+        # (#63: a point's number and a height's label are text as written, not numbers)
+        self.assertEqual((f["CisloBodu"], f["VyskaNaTerenu"], f["PopisObjektu"]), ("000000000000003", "219.60", "  OBR "))
         self.assertEqual(f["geom"], ("Point", (-750997.91, -1045162.47, 355.14)))
+
+    def test_compare_takes_the_geopackages_utc_day_as_the_same(self):
+        """#63: the GeoPackage holds midnight's UTC day, one earlier; a record so dated is unchanged, not a changed one."""
+        def other(**change):
+            layers = J.read(self.zip)
+            attrs, _ = layers[SIDEWALK]["rows"][0]
+            attrs.update(change)
+            dst = os.path.join(self.dir.name, "other.gpkg")
+            J.write_gpkg(layers, dst)
+            rows, tot, differ = J.compare(self.zip, dst)
+            return tot["unchanged"], tot["same attributes"], tot["same geometry"], differ
+        self.assertEqual(other(), (3, 3, 3, {}))
+        self.assertEqual(other(DatumVkladu="2024-12-16", PopisObjektu=""), (3, 3, 3, {}))
+        self.assertEqual(other(DatumVkladu="2024-12-15"), (3, 2, 3, {"DatumVkladu": 1}))   # (two days: another date)
+        self.assertEqual(other(DatumVkladu="2024-12-18"), (3, 2, 3, {"DatumVkladu": 1}))   # (never a day later)
+        self.assertEqual(other(IDZmeny="101747"), (2, 2, 2, {}))                          # (another change: not compared)
+        self.assertEqual(J._same_day("2008-03-10", "2008-03-09"), True)
 
     def test_converted_once_and_read_with_a_keep(self):
         a = J.gpkg_of(self.zip)

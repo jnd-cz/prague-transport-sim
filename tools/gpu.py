@@ -50,3 +50,15 @@ def launch(pw, headless=True, gpu=True, args=(), quiet=False):
             print(f"note: no GPU for WebGL ({name or 'no WebGL'}): drawing in software (SwiftShader)", flush=True)
     browser = pw.chromium.launch(headless=headless, args=[*SOFTWARE, *args])
     return browser, renderer(browser)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--identity"]:
+    # A test_all child inside the page tests' exclusive turn (#1385). Its parent runs with -I.
+    import json
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser, name = launch(pw, quiet=True)
+        try:
+            print(json.dumps([browser.version, name] if name else None))
+        finally:
+            browser.close()

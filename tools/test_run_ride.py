@@ -62,6 +62,12 @@ CHAIN = """async () => {
   const ends = runEnds(day, byShape, ways);
   out.ends = {};
   for (const at of ends.values()) out.ends[at] = (out.ends[at] || 0) + 1;
+  // The same vehicle from Libuš and back: the last trip alone should warn when picked (#1382).
+  for (const [id, line, from] of day.trips) {
+    if (line !== '17' || from !== 'Libuš') continue;
+    const x = runRoute(day, byShape, ways, id);
+    if (x.endAt === from && x.trips.length > 1) { out.stub = [id, x.trips.at(-1).id]; break; }
+  }
   return out;
 }"""
 
@@ -70,14 +76,22 @@ DRIVE = """async (past) => {
   const A = window.ride, R = A.ride, T = A.tram, L = R.line;
   A.paused = true;
   const out = { opened: A.opened, time: A.time, following: R.following, at: R.s - L.s0, trips: L.rec.trips.length,
-    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id)).length : null,
+    // (planned with the others since #1247, so that they plan their tracks with it there, but not driven among them)
+    others: A.trams ? A.trams.fleet.vehicles.filter((v) => v.trips.some((t) => L.rec.trips[0].id === t.id) && (!A.trams.skip?.has(v) || A.trams.near.has(v))).length : null,
     doors: A.game.doorState, served: !!A.game.stops[A.game.nextStop]?.served };
   // (a run begins with its doors open, #1202: closed before the drive)
   if (A.game.doorState !== 'closed') A.game.toggleDoors();
   for (let i = 0; i < 400 && A.game.doorState !== 'closed'; i++) A.step(0.05);
+  // (driven as a driver drives, #1257: on the drive lever up to the limit under the tram and the lower one ahead, braking
+  // for it in time, so never over a curve's or a switch's derailment margin; `top` km/h at most)
+  const keep = (top = 99) => {
+    const G = A.game, nx = G.nextLimitChange(), lim = Math.min(top, G.currentLimit) / 3.6;
+    const ok = nx ? Math.min(lim, Math.sqrt((nx.v / 3.6) ** 2 + 2 * 0.5 * nx.d)) : lim;
+    T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
+  };
   const goal = L.s0 + L.rec.trips[1].s0 + past;
   for (let i = 0; i < 200000 && R.s < goal && R.following; i++) {
-    T.eq.setLever(T.v < 11 ? 5 : T.v > 13 ? -3 : 0);
+    keep(47);
     A.step(0.05);
   }
   out.drove = { at: R.s - L.s0, following: R.following, left: R.left, log: { ...R.place.log } };
@@ -136,6 +150,15 @@ def main_test(base):
         assert got["unbuilt"] == [], got["unbuilt"][:5]
         assert all(any(w.startswith(k) for k in KINDS) for w in got["whys"]), got["whys"]
         assert got["full"] >= 0.9 * got["vehicles"], f"{got['full']} of {got['vehicles']} chained to their last trip"
+        # Both rides still reach the stub. Only the trip into it gets the warning at startup.
+        for trip in got["stub"]:
+            opened = page.evaluate("""async url => {
+              await window.cityPage.begin(url);
+              const { game, opened } = window.ride;
+              return { run: opened.run, warned: game.messages.some(m => m.text.includes('Your run ends at Libuš')) };
+            }""", f"?line=city&trip={trip}&day={got['date']}&trams=0&cars=0")
+            assert opened["run"]["trip"] == trip and opened["run"]["endAt"] == "Libuš", opened
+            assert opened["warned"] == (trip == got["stub"][-1]), opened
         b = got["best"]
         page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
@@ -161,8 +184,10 @@ def main_test(base):
                                                   ("penalty", "late", 80)], r["departed"]
         assert pts(r["missed"]) == ("penalty", "missed", 150)
         assert r["zone"] == [[80, 112], [97, 109], [80, 112]], r["zone"]
-        # the run again, on the autopilot through two turns (#1184)
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0")
+        # the run again, on the autopilot through two turns (#1184), the timetable kept on a free track: without the
+        # timetable's trams and the cars (#1193: on Smíchov a car on our rails queued at a red held it 69 s, the trip's stops
+        # 121-198 s late; what the traffic costs a run is the seeded checks', tools/bench/city_run.js)
+        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0&cars=0")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         a = page.evaluate(AUTO, 2)
         print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Mirror texture cadence, composition and renderer state: python -P -E tools/test_mirror.py.
 
-Uses the real Three.js camera/target/geometry and a recording renderer, on its own free-port server.
+Uses a real renderer for edge coverage and a recording renderer for cadence on a free-port server.
 No whole city is needed to test timestamps or exception-safe visibility restoration.
 """
 from pathlib import Path
@@ -18,12 +18,13 @@ ROOT = Path(__file__).resolve().parent.parent
 SETUP = '''async () => {
   const THREE = await import('three');
   const {Mirror} = await import('/src/mirror.js');
-  window.fixture = () => {
+  window.fixture = (antialias=true, maxSamples=4) => {
     const source = new THREE.Scene(), model = new THREE.Group(), detail = new THREE.Group(), hidden = new THREE.Group();
     model.visible = false; hidden.visible = false;
     let box = {left:100, bottom:300, width:150, height:190};
     const r = {target:null, viewport:new THREE.Vector4(1,2,3,4), scissor:new THREE.Vector4(5,6,7,8),
       clipping:false, autoClear:true, calls:[], fail:false, getPixelRatio:()=>1,
+      getContext:()=>({getContextAttributes:()=>({antialias})}), capabilities:{maxSamples},
       getRenderTarget() {return this.target}, setRenderTarget(t) {this.target=t},
       getViewport(v) {return v.copy(this.viewport)}, setViewport(...v) {this.viewport = v.length===1 ? v[0].clone() : new THREE.Vector4(...v)},
       getScissor(v) {return v.copy(this.scissor)}, setScissor(...v) {this.scissor = v.length===1 ? v[0].clone() : new THREE.Vector4(...v)},
@@ -58,6 +59,42 @@ class MirrorTests(unittest.TestCase):
         cls.pw.stop()
         cls.host.__exit__(None,None,None)
 
+    def test_canvas_decision_and_supported_samples_survive_resize(self):
+        samples = self.page.evaluate('''() => [[false,4],[true,0],[true,2],[true,8]].map(([aa,max]) => {
+          const f = fixture(aa,max);
+          f.draw(0);
+          return f.mirror.target.samples;
+        })''')
+        self.assertEqual(samples, [0,0,2,4])
+
+    def test_antialiasing_in_the_reflection(self):
+        # A white square on black. Read the texture before the overlay's filtering can smooth the edges.
+        rows = self.page.evaluate('''async () => {
+          const THREE = await import('three'), {Mirror} = await import('/src/mirror.js');
+          return [false, true].map(antialias => {
+            const r = new THREE.WebGLRenderer({antialias}), gl = r.getContext(), scene = new THREE.Scene();
+            const tile = new THREE.Mesh(new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial());
+            tile.position.z = -4; tile.rotation.z = .3; scene.add(tile);
+            const m = new Mirror(r,scene,{getBoundingClientRect:()=>({left:0,bottom:150,width:120,height:140})});
+            scene.updateMatrixWorld(); // the main pass before the mirror
+            m.draw(0,true,()=>{},tile);
+            const t = m.target, pixels = new Uint8Array(t.width*t.height*4);
+            r.readRenderTargetPixels(t,0,0,t.width,t.height,pixels);
+            let white = 0, grey = 0;
+            for (let i=0; i<pixels.length; i+=4) {
+              if (pixels[i] === 255) white++;
+              else if (pixels[i] > 0) grey++;
+            }
+            const aa = gl.getContextAttributes().antialias && r.capabilities.maxSamples > 1;
+            t.dispose(); r.dispose();
+            return {aa, samples:t.samples, white, grey};
+          });
+        }''')
+        for row in rows:
+            self.assertGreater(row['white'], 0, row)
+            self.assertEqual(row['samples'] > 1, row['aa'], row)
+            self.assertEqual(row['grey'] > 0, row['aa'], row)
+
     def test_60_120_and_144_hz_capture_at_30_hz_but_present_every_frame(self):
         r = self.page.evaluate('''() => [60,120,144].map(hz => {
           const f=fixture(); for(let i=0;i<hz*3;i++) f.draw(i*1000/hz);
@@ -82,13 +119,17 @@ class MirrorTests(unittest.TestCase):
 
     def test_frames_slower_than_30_hz_capture_in_every_other_frame(self):
         # (#705: a slow machine drew the mirror's picture in every frame, a second walk of the scene)
-        r = self.page.evaluate('''() => [20,25,30].map(hz => {
+        # (down to 4 frames a second: the N100's 9 to 11 were at the earlier limit of 100 ms between frames)
+        r = self.page.evaluate('''() => [5,8,10,12,20,25,30].map(hz => {
           const f=fixture(); for(let i=0;i<hz*3;i++) f.draw(i*1000/hz);
           return {hz,...f.mirror.stats};
         })''')
         for row in r:
             self.assertEqual(row['updates'],-(-row['hz']*3//2),row)
             self.assertEqual(row['presents'],row['hz']*3)
+        # (slower than that, a picture two frames old is too old: every frame draws it)
+        r = self.page.evaluate('''() => { const f=fixture(); for(let i=0;i<9;i++) f.draw(i*1000/3); return f.mirror.stats; }''')
+        self.assertEqual(r['updates'],9)
 
     def test_hidden_frame_is_not_drawn_and_resizing_fills_new_target_before_presenting(self):
         r = self.page.evaluate('''() => {
@@ -131,12 +172,27 @@ class MirrorTests(unittest.TestCase):
         self.assertTrue(r['clear'])
         self.assertIsNone(r['target'])
 
+    def test_reuses_world_transforms_only_for_the_reflection(self):
+        r = self.page.evaluate('''() => {
+          const f=fixture(), s=f.mirror.source, seen=[], render=f.r.render;
+          f.r.render=function(scene,camera) {
+            seen.push([scene===s,scene.matrixWorldAutoUpdate]);
+            render.call(this,scene,camera);
+          };
+          f.draw(0);
+          const restored=s.matrixWorldAutoUpdate;
+          s.matrixWorldAutoUpdate=false;
+          f.draw(300); // (past the 250 ms within which the frame after a drawn picture shows that picture)
+          return {seen,restored,disabled:!s.matrixWorldAutoUpdate};
+        }''')
+        self.assertEqual(r,{'seen':[[True,False],[False,True]]*2,'restored':True,'disabled':True})
+
     def test_texture_draw_failure_restores_visibility_and_target(self):
         r = self.page.evaluate('''() => {
           const f=fixture(); f.r.fail=true; try {f.draw(0)} catch(e) {}
-          return {model:f.model.visible,detail:f.detail.visible,hidden:f.hidden.visible,target:f.r.target};
+          return {model:f.model.visible,detail:f.detail.visible,hidden:f.hidden.visible,target:f.r.target,auto:f.mirror.source.matrixWorldAutoUpdate};
         }''')
-        self.assertEqual(r,{'model':False,'detail':True,'hidden':False,'target':None})
+        self.assertEqual(r,{'model':False,'detail':True,'hidden':False,'target':None,'auto':True})
 
     def test_overlay_failure_restores_viewport_scissor_and_clear_mode(self):
         r = self.page.evaluate('''() => {

@@ -40,8 +40,9 @@ function bodyTo(route, p, c) {
 }
 
 export async function run(seed = 1, opts = {}) {
-  // (opts.stopAt: end where our tram reaches this route s, a replay of the moment, ?seed=N&at=S; opts.progress: a line per chunk)
-  const { trip = 40, chunk = 400, weather = 'dry', stopAt = Infinity, progress = () => {} } = opts;
+  // (opts.stopAt: end where our tram reaches this route s, opts.stopT: once the run's clock has gone this many s, a
+  // replay of the moment, ?replay=CHECK&seed=N&at=S or &t=T, src/main.js replayTo; opts.progress: a line per chunk)
+  const { trip = 40, chunk = 400, weather = 'dry', stopAt = Infinity, stopT = Infinity, progress = () => {} } = opts;
   window.headless = true;
   // the run (src/run.js, #226): its seeded stream, the first stop, the autopilot driving; nothing from the real weather:
   // the menu's default temperature is today's Prague forecast, which sets the autopilot's heaters and flap (#205)
@@ -54,6 +55,7 @@ export async function run(seed = 1, opts = {}) {
   const also = (opts.also || []).map((make) => make(game, traffic, { view: run.trafficView }));
   game.paused = false;
   const R = window._u3 = { seed, steps: 0, done: false, bells: 0, hits: [], cuts: [] };
+  const t0 = R.t0 = game.clock; // (the run's clock at its start: a replay's t counts from it)
   const yielded = new Set(), crossed = new Set(), cut = new Set();
   const ring = game.ringBell.bind(game);
   game.ringBell = () => { R.bells++; ring(); };
@@ -76,10 +78,18 @@ export async function run(seed = 1, opts = {}) {
     coll(what, pts);
   };
   const h = 1 / 30;
+  // (between chunks the tiles' network layers round the tram are settled, what the walkers walk and the lanes stand on:
+  // a chunk's steps read the same tiles each run of a seed, src/networkFeed.js, #1304)
+  const next = (f) => {
+    const N = window.networkFeed;
+    if (!N) { setTimeout(f, 0); return; }
+    const q = game.route.at(game.tram.s);
+    N.sync(q.x, q.y).then(() => setTimeout(f, 0), (e) => { console.warn('the network feed', e); setTimeout(f, 0); });
+  };
   await new Promise((resolve) => {
     const tick = () => {
       for (let k = 0; k < chunk; k++) {
-        if (game.finished || game.tram.s > game.route.length - 5 || game.tram.s >= stopAt) { R.done = true; break; }
+        if (game.finished || game.tram.s > game.route.length - 5 || game.tram.s >= stopAt || game.clock - t0 >= stopT) { R.done = true; break; }
         const alsoBefore = also.map((w) => w.before());
         // (headless nothing moves the camera: keep it at the cab for the once-a-second draw; the cars spawn round the
         // tram's front whatever it shows, traffic.focus, #722)
@@ -100,7 +110,7 @@ export async function run(seed = 1, opts = {}) {
           for (const c of traffic.cars) {
             if (!c.active || (c.alpha ?? 1) < 0.5 || !c.path) continue;
             if (c.z !== undefined && Math.abs(c.z - zT) > 2.5) continue;
-            const p = c.path.at(c.s);
+            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
             if (Math.abs(p.x - F.x) > L + 8 || Math.abs(p.y - F.y) > L + 8) continue;
             const box = carBoxOf(p, c);
             let d = Infinity;
@@ -122,7 +132,7 @@ export async function run(seed = 1, opts = {}) {
         for (const [c, b0] of lit) {
           if (!c.conn || c.lane !== b0.lane) continue;
           const b = c._atLine?.lane === b0.lane ? { ...b0, a: c._atLine.a, go: c._atLine.go } : b0;
-          if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: Math.round(b.lane.light.sig.cross), kind: b.lane.light.kind }); }
+          if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: b.lane.light.sig ? Math.round(b.lane.light.sig.cross) : b.lane.light.group, kind: b.lane.light.kind }); }
           else if (b.a === 'amber') R.carAmber = (R.carAmber || 0) + 1;
           else R.carGreen = (R.carGreen || 0) + 1;
         }
@@ -132,7 +142,7 @@ export async function run(seed = 1, opts = {}) {
           const W = game.route.at(opts.watch);
           for (const c of traffic.cars) {
             if (!c.active) continue;
-            const p = c.path.at(c.s);
+            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
             if (Math.hypot(p.x - W.x, p.y - W.y) > 40) continue;
             (R.watch ||= []).push(`${(game.clock % 1000).toFixed(1)} tram${Math.round(opts.watch - tr.s)} #${c.id} ${c.conn ? 'conn' : 'lane' + c.lane.id} toEnd${(c.toEnd ?? 0).toFixed(1)} next${c.next ? c.next.id : '-'} v${(c.vNow ?? 0).toFixed(1)} xing${c.xing ? `${Math.round(c.xing.sx)}@${(c.xing.dC - c.half).toFixed(1)}` : '-'}${c.yielding ? ' Y' : ''} why${c.why ?? '-'}${c.jBlock != null ? ' jb' + c.jBlock : ''} lead${c.lead?.id ?? '-'}`);
           }
@@ -156,7 +166,7 @@ export async function run(seed = 1, opts = {}) {
           const tracks = [[game.route, [tr, ...traffic.ahead], 'ours'], [traffic.back, traffic.oncoming, 'back']];
           for (const c of traffic.cars) {
             if (!c.active || (c.vNow ?? 1) > 0.3 || (c.alpha ?? 1) < 0.5 || !c.path) continue;
-            const p = c.path.at(c.s);
+            const p = traffic.carPoint ? traffic.carPoint(c) : c.path.at(c.s); // (its place across its strip, #1191)
             // (not a car on another level: a road over the tracks, as Balabenka's flyover 7.5 m above line 37 s 4675-4687)
             const lv = c.z !== undefined && game.route.nearest(p.x, p.y);
             if (lv && Math.abs(c.z - game.profile.height(lv.s)) > 2.5) continue;
@@ -211,7 +221,7 @@ export async function run(seed = 1, opts = {}) {
       R.tramS = Math.round(game.tram.s);
       progress(`drive: ${Math.round(game.clock)} s, s ${R.tramS}, stop ${game.nextStop}`);
       if ((R.stuck = stuck()) !== null) { R.done = true; R.stuckScene = stuckScene(game, traffic, pilot); }
-      if (!R.done) setTimeout(tick, 0);
+      if (!R.done) next(tick);
       else resolve();
     };
     tick();

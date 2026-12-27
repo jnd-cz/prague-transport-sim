@@ -14,6 +14,9 @@ route (data/lineN.json `route.path` and `.pathBack`) was made from, over data/ci
   0.1 m, the same leg and side, the other leg's point within 0.2 m and the frog within 0.5 m;
 - a place driven along the route over its switches, each requested for the route's leg, stays on it with `s` within
   1 mm of the route's; one switch set against the route stops it at the switch and counts it.
+And once, over every edge of the graph: `pointAlong` by the edge's running lengths (#1284) gives the point the walk
+from the edge's end gave before, from either end, at each of its points, between them and past its ends, within 1 µm;
+its `out` form writes into the array given; `GraphRoute.placeAt` into a given object is its plain form's.
 """
 import faulthandler
 import functools
@@ -154,6 +157,39 @@ RUN = """async (line) => {
 }"""
 
 
+POINTS = """async () => {
+  const { TrackGraph } = await import('/src/trackGraph.js');
+  const { GraphRoute } = await import('/src/graphRoute.js');
+  const graphFile = window.__graphFile ||= await (await fetch('/data/city.graph.json')).json();
+  const g = window.__graph ||= new TrackGraph(graphFile);
+  // (the walk from the edge's end, as pointAlong was before #1284)
+  const walk = (i, end, d) => {
+    const p = g.points(i), n = p.length;
+    let left = Math.max(0, d);
+    for (let k = 0; k < n - 1; k++) {
+      const a = end ? p[n - 1 - k] : p[k], b = end ? p[n - 2 - k] : p[k + 1];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (left <= l || k === n - 2) { const t = l > 0 ? Math.min(1, left / l) : 0; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+      left -= l;
+    }
+    return end ? p[0] : p[n - 1];
+  };
+  let worst = 0, at = null, asked = 0;
+  for (let i = 0; i < g.a.length; i++) {
+    const c = g.lengths(i), L = c[c.length - 1], ds = [-1, 0, L / 3, L / 2, L - 1e-3, L, L + 5];
+    for (let k = 1; k < c.length; k++) ds.push(c[k], (c[k - 1] + c[k]) / 2);
+    for (const end of [0, 1]) for (const d of ds) {
+      const q = g.pointAlong(i, end, d), r = walk(i, end, d), e = Math.hypot(q[0] - r[0], q[1] - r[1]);
+      asked++;
+      if (e > worst) { worst = e; at = { i, end, d, q, r }; }
+    }
+  }
+  const out = [7, 7], got = g.pointAlong(0, 0, 1, out);
+  const R = new GraphRoute(g, [[0, 1, 0, g.length[0]]]), plain = R.placeAt(R.length / 2), into = R.placeAt(R.length / 2, { edge: -1 });
+  return { edges: g.a.length, asked, worst, at, same: got === out, into: JSON.stringify(plain) === JSON.stringify(into) };
+}"""
+
+
 def main():
     lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
     faulthandler.dump_traceback_later(600, exit=True)
@@ -169,6 +205,7 @@ def main():
             page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
             for line in lines:
                 out.append(page.evaluate(RUN, line))
+            points = page.evaluate(POINTS)
             browser.close()
     finally:
         server.shutdown()
@@ -176,6 +213,10 @@ def main():
     fails = [f"line {r['line']}: {m}" for r in out for m in r["fails"]]
     for r in out:
         print(json.dumps({k: v for k, v in r.items() if k != "fails"}))
+    print(f"pointAlong by the running lengths against the walk: {points['edges']} edges, {points['asked']} points, the most apart "
+          f"{points['worst']:.2e} m; its out form {points['same']}, placeAt into an object {points['into']}")
+    if not (points["worst"] < 1e-6 and points["same"] and points["into"]):
+        fails.append(f"pointAlong against the walk: {points}")
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if fails:

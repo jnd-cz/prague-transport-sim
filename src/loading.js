@@ -129,6 +129,9 @@ export class Loader {
       m.noteError('load', error.message || error);
       m.failNote('load', this.el?.querySelector('.loadBox') || step);
     }, () => {});
+    // (a host in the middle of an update, or serving another commit by now: the player told so in place of the
+    // developer's message, which goes to the console, #1459; loaded only now, as report.js)
+    import('./deployState.js').then((m) => m.playerMessage(error)).then((msg) => { if (msg) step.textContent = msg; }, () => {});
     this.render(true);
   }
 
@@ -220,6 +223,16 @@ export class Loader {
     $('loadStep').textContent = label;
     $('loadBar').style.width = `${(f * 100).toFixed(1)}%`;
     $('loadPct').textContent = `${Math.floor(f * 100)} %`;
+  }
+
+  // the same, painted before the work that follows begins (#1315): a ride's or a shift's planning blocks the page for
+  // seconds, and the screen set just before it was never drawn, so the menu stood frozen over the old picture
+  // (two frames: the second's callback runs after the first is painted; a hidden tab paints none, and a slow machine's
+  // frame may take longer than nextFrame's 100 ms)
+  async show(label, f = 0) {
+    this.wait(label, f);
+    if (!this.el || document.hidden) return;
+    await new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 1000); });
   }
 
   fraction() {

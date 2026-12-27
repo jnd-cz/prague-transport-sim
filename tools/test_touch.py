@@ -1,18 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """On-screen controls and the viewport-sized mirror (#79): python -P -E tools/test_touch.py [--line 17]
-(its own server on a free port). On a phone (390 x 844, touch) a shift is driven by the buttons only:
-doors closed, ▲ touched a step while the finger is down, ▲ held steps the lever on and the tram moves, let go the lever is
-on 0 (#837), S held the same, the emergency brake held and let go, and let go with S held (brake step 5); the outside view turns by a
-drag. On desktops the buttons stay hidden and the mirror frame grows with the viewport, its aspect fixed.
-Full screen (#485): a phone asks once; "Not now" keeps a start in the page, "Full screen" enters it and so does each later
-start after leaving it; a desktop isn't asked. In landscape (844 x 390, 740 x 360) the controller is a column at the right
-(top to bottom: power, 0, brake, STOP), the other buttons at the left, the dashboard between them, no button over another
-or off the screen; in portrait the controller stays a row. Safari on an iPhone (no Fullscreen API, played here by a page
-script) is told once how to add the game to the home screen; started from there (display-mode standalone, also played)
-it asks nothing and counts as full screen; the web manifest and the icons it names are served. A phone whose controls
-were switched off keeps 🎮 in the shift, which brings them back; ⛶ stands apart from 🎮; a note's machine facts say
-whether the controls were on. Paused in a shift (#691), the pause panel has ⛶, which enters full screen and leaves it, its
-buttons on the screen and clear of the on-screen buttons, in portrait and in landscape."""
+(its own server on a free port). #661: the five steps of both pedals, sliding, release, cancellation, brake
+priority, the cab drag, the door controls and the emergency brake. Phone and tablet layouts keep the HUD, panel,
+mirror and controls apart. A desktop keeps the keyboard and viewport-sized mirror. Full screen follows the
+player's preference in either orientation, including pause and home-screen starts. A tablet's outside view turns
+and zooms on the canvas by real touches (#1288).
+"""
 import argparse
 import functools
 import http.server
@@ -62,23 +55,35 @@ def menu(browser, port, line, script):
 
 
 def layout(page):
-    """What's wrong with the landscape layout: [] when nothing."""
+    """Check all the actual hit areas, the mirror and each HUD tile in CSS pixels."""
     return page.evaluate("""() => {
-      const box = (e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.k || e.dataset.more || e.id, l: r.left, t: r.top, r: r.right, b: r.bottom }; };
-      const main = [...document.querySelectorAll('#touch .main button')].filter((e) => e.offsetParent).map(box);
-      const side = [...document.querySelectorAll('#touch .side button')].map(box), dash = box(document.getElementById('dash'));
-      const all = [...main, ...side], bad = [];
-      for (const b of all) if (b.l < 0 || b.t < 0 || b.r > innerWidth + 0.5 || b.b > innerHeight + 0.5) bad.push(`${b.k} off the screen`);
-      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
-        const a = all[i], c = all[j];
-        if (a.l < c.r - 0.5 && c.l < a.r - 0.5 && a.t < c.b - 0.5 && c.t < a.b - 0.5) bad.push(`${a.k} over ${c.k}`);
+      const bad = [], boxes = [];
+      for (const e of document.querySelectorAll('#touch button, #touchDesk button, #touchDesk .ctl:not(.inert), #mirror, #top > div')) {
+        const {left:x, top:y, width:w, height:h} = e.getBoundingClientRect();
+        if (!w || !h) continue;
+        const k = e.id || e.dataset.c || e.dataset.k || e.textContent.trim();
+        if (x < -.5 || y < -.5 || x+w > innerWidth+.5 || y+h > innerHeight+.5) bad.push(k+' off screen');
+        if (!e.closest('#top') && e.dataset.c !== 'napeti' && (w < (k === 'smer' ? 88 : 44) || h < 44)) bad.push(k+' too small');
+        for (const b of boxes) if (b.x < x+w-.5 && x < b.x+b.w-.5 && b.y < y+h-.5 && y < b.y+b.h-.5) bad.push(k+' over '+b.k);
+        boxes.push({x,y,w,h,k});
       }
-      const order = [...main].sort((a, b) => a.t - b.t).map((b) => b.k).join(' ');
-      if (order !== 'w n s space') bad.push(`controller top to bottom: ${order}`);
-      if (main.some((b) => b.l < dash.r - 0.5 || b.b - b.t < 58)) bad.push('the controller is not a column right of the dashboard, 58 px a button');
-      if (side.some((b) => b.r > dash.l + 0.5)) bad.push('a side button over the dashboard');
+      const top = document.getElementById('top');
+      const roof = document.querySelector('#cab .roof').getBoundingClientRect();
+      const mirror = document.getElementById('mirror').getBoundingClientRect();
+      if (mirror.width && mirror.top + 6 < roof.bottom) bad.push('roof over mirror');
+      if (new Set(boxes.filter(b=>top.querySelector('#'+CSS.escape(b.k))).map(b=>b.y)).size>1) bad.push('HUD wraps');
+      for (const sign of [-1,1]) {
+        const steps = [...document.querySelectorAll('#touch [data-step]')].filter(e=>Math.sign(+e.dataset.step)===sign);
+        if (steps.length !== 5 || steps.some((e,i)=>+e.dataset.step !== sign*(i+1) ||
+           (i && e.getBoundingClientRect().top >= steps[i-1].getBoundingClientRect().top))) bad.push('pedal order '+sign);
+      }
       return bad;
     }""")
+
+
+def outside(page):
+    page.tap("#touchDesk [data-more]")
+    page.tap("#pSheet [data-key='v']")
 
 
 def paused(page):
@@ -97,8 +102,34 @@ def paused(page):
     }""")
 
 
-def shift(browser, port, line, vp, mobile, before=None, script=None):
-    ctx = browser.new_context(viewport={"width": vp[0], "height": vp[1]}, is_mobile=mobile, has_touch=mobile)
+# the canvas's pointer events counted (a drag the browser takes over ends in a pointercancel)
+COUNT = """() => { const c = document.getElementById('gl'), n = window.__ptr = { down: 0, move: 0, up: 0, cancel: 0 };
+  for (const k of ['down', 'move', 'up', 'cancel']) c.addEventListener(`pointer${k}`, () => n[k]++, true); }"""
+CAMERA = "[camera.position.x, camera.position.y, camera.position.z]"
+
+
+def touch_drag(cdp, page, start, end, steps=30):
+    """touch points moved together from `start` to `end` in `steps` by CDP touch events: the camera at each fifth step"""
+    points = lambda ps: [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(ps)]  # noqa: E731
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": points(start)})
+    at = [page.evaluate(CAMERA)]
+    for k in range(1, steps + 1):
+        f = k / steps
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": points([(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+                                                                                          for a, b in zip(start, end)])})
+        page.wait_for_timeout(30)
+        if k % 5 == 0:
+            at.append(page.evaluate(CAMERA))
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(200)
+    counted = page.evaluate("({ ...window.__ptr })")
+    page.evaluate("Object.assign(window.__ptr, { down: 0, move: 0, up: 0, cancel: 0 })")
+    dist = lambda a, b: round(sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5, 2)  # noqa: E731
+    return {**counted, "first": dist(at[0], at[len(at) // 2]), "last": dist(at[len(at) // 2], at[-1])}
+
+
+def shift(browser, port, line, vp, mobile, before=None, script=None, dpr=1):
+    ctx = browser.new_context(viewport={"width": vp[0], "height": vp[1]}, is_mobile=mobile, has_touch=mobile, device_scale_factor=dpr)
     if script:
         ctx.add_init_script(script)
     page = ctx.new_page()
@@ -113,9 +144,55 @@ def shift(browser, port, line, vp, mobile, before=None, script=None):
     return ctx, page, errors
 
 
+def phone_failures(r):
+    """Same checks on the first phone in isolation and across all sizes in a full run."""
+    fails = []
+    if not r["buttons"]:
+        fails.append("no on-screen controls on a phone")
+    if not r["switchHeld"]:
+        fails.append("the held switch button vanished as the contact passed")
+    if r["doors"] != "closed" or r["notch"] != 3 or r["kmh"] <= 1:
+        fails.append(f"the buttons did not drive the tram (doors {r['doors']}, J3 held 1.2 s: lever {r['notch']}, {r['kmh']} km/h)")
+    if r["tap"] != [1, 0] or r["back"] != 0:
+        fails.append(f"the sprung lever: touched and lifted {r['tap']} (want [1, 0]), let go {r['back']} (want 0)")
+    if r["key"][0] != -1 or not -5 <= r["key"][1] <= -3 or r["key"][2] != 0:
+        fails.append(f"S held, its repeat, 1.2 s on, let go: lever {r['key']} (want -1, -3 to -5, 0)")
+    if r["held"] != -6 or r["released"] != 0:
+        fails.append(f"emergency brake held {r['held']}, released {r['released']} (want -6, 0)")
+    if r["stopBrake"] != [-6, -5, 0]:
+        fails.append(f"Space and S held, Space let go, S let go: lever {r['stopBrake']} (want [-6, -5, 0])")
+    if r["stopPedal"] != [-5, 0]:
+        fails.append(f"STOP released with brake pedal held, then lifted: {r['stopPedal']} (want [-5, 0])")
+    if r["orbit"] < 5:
+        fails.append("a drag does not turn the outside view")
+    if r["phoneErrors"]:
+        fails.append(f"page errors: {r['phoneErrors']}")
+    if not r["asked"] or r["noFull"] != [False, "0"]:
+        fails.append(f"full screen: a phone not asked, or 'Not now' still went full screen ({r['noFull']})")
+    if r["pedals"] != [4, -2, 0, 0]:
+        fails.append(f"brake priority, release, cancellation: {r['pedals']}")
+    if min(r["look"]) < .1:
+        fails.append(f"two-axis cab drag: {r['look']}")
+    if max(map(abs, r["forward"])) > .08:
+        fails.append(f"cab still turned after release: {r['forward']}")
+    if r["mirrorTap"][0] <= r["mirrorTap"][1]:
+        fails.append(f"tap to enlarge and restore the mirror: {r['mirrorTap']}")
+    for size, bad in r["layout"].items():
+        if bad:
+            fails.append(f"layout {size}: {'; '.join(bad)}")
+    for size, bad in r["pause"].items():
+        if bad:
+            fails.append(f"pause panel at {size}: {'; '.join(bad)}")
+    pf = r["pauseFs"]
+    if not (pf["label"].startswith("⛶") and pf["in"] and pf["out"] and pf["leave"] != pf["label"]):
+        fails.append(f"⛶ on the pause panel did not enter and leave full screen, or its label stays: {pf}")
+    return fails
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
+    ap.add_argument("--phone", action="store_true", help="only the first phone drive, including pedals, cab and pause")
     args = ap.parse_args()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -126,33 +203,70 @@ def main():
             def no(page):
                 r["asked"] = page.is_visible("#fsAsk")
                 page.tap("#fsAsk button[data-a='0']")
-            ctx, page, errors = shift(browser, port, args.line, (390, 844), True, no)
+            ctx, page, errors = shift(browser, port, args.line, (390, 844), True, no, dpr=3)
             r["noFull"] = [page.evaluate(FULL), page.evaluate("localStorage.getItem('tram-fullscreen')")]
-            r["portraitRow"] = len({round(b["y"]) for b in (page.locator(f"#touch .main button[data-k='{k}']").bounding_box()
-                                                           for k in ("s", "n", "w", "space"))})
-            r["buttons"] = page.is_visible("#touch button[data-k='w']")
-            tap = lambda k: page.tap(f"#touch button[data-k='{k}']")  # noqa: E731
+            r["layout"] = {"390x844@3": layout(page)}
+            page.tap("#mirror")
+            r["mirrorTap"] = [page.locator("#mirror").bounding_box()["width"]]
+            page.tap("#mirror")
+            r["mirrorTap"].append(page.locator("#mirror").bounding_box()["width"])
+            r["buttons"] = page.is_visible("#touch [data-step='1']")
+            # Bring just the HUD's next contact within range. The held button must stay under
+            # the finger as the contact passes and let go even when it is no longer needed.
+            page.evaluate("window.game.nextContact = () => ({contact: window.game.tram.panto + 50, required: 'diverging'})")
+            switch = page.locator("#touch [data-k=y]")
+            switch.wait_for(state="visible", timeout=5000)
+            box = switch.bounding_box()
+            page.mouse.move(box["x"] + 20, box["y"] + 20)
+            page.mouse.down()
+            page.wait_for_function("() => window.game.input?.switchBtn", timeout=5000)
+            page.evaluate("window.game.nextContact = () => null")
+            page.wait_for_timeout(300)
+            r["switchHeld"] = switch.is_visible()
+            page.mouse.up()
+            page.wait_for_function("() => !window.game.input.switchBtn", timeout=5000)
+            switch.wait_for(state="hidden", timeout=5000)
+            page.evaluate("delete window.game.nextContact")
             # (headless software WebGL draws line 17 at ~2.5 fps, so game time crawls: the test steps it)
             step = lambda sec: page.evaluate(f"for (let i = 0; i < {int(sec / 0.05)}; i++) window.game.update(0.05, {{}})")  # noqa: E731
-            tap("d")
+            page.tap("#touchDesk [data-c='dvere2']")
             step(6)
             r["doors"] = page.evaluate("window.game.doorState")
-            tap("n")
+            page.tap("#touchDesk [data-neutral]")
             lever = "window.game.tram.eq.lever"  # (arcade: the lever; the pedals follow on the next step)
-            # ▲ touched: a step while the finger is down, 0 once it lifts; held: on a step each 0.5 s; let go, 0 as after N (#837)
-            drive = page.locator("#touch button[data-k='w']").bounding_box()
-            page.mouse.move(drive["x"] + 20, drive["y"] + 20)
+            def pedal(n):
+                b = page.locator(f"#touch [data-step='{n}']").bounding_box()
+                return {"x": b["x"] + b["width"] / 2, "y": b["y"] + b["height"] / 2}
+            page.mouse.move(**pedal(1))
             page.mouse.down()
             r["tap"] = [page.evaluate(lever)]
             page.mouse.up()
             r["tap"].append(page.evaluate(lever))
             page.mouse.down()
+            page.mouse.move(**pedal(3))
             step(1.2)
             r["notch"] = page.evaluate(lever)
             step(2)
             page.mouse.up()
             r["back"] = page.evaluate(lever)
             step(3)
+            cdp = ctx.new_cdp_session(page)
+
+            def fingers(kind, *steps):
+                points = [dict(pedal(n), id=i) for i, n in enumerate(steps)]
+                cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+
+            fingers("touchStart", 4)
+            r["pedals"] = [page.evaluate(lever)]
+            fingers("touchStart", 4, -2)
+            r["pedals"].append(page.evaluate(lever))
+            # CDP ends the listed finger. Keep the cancelled drive finger on the screen.
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": [dict(pedal(-2), id=1)]})
+            r["pedals"].append(page.evaluate(lever))
+            fingers("touchEnd")
+            fingers("touchStart", -4)
+            fingers("touchCancel")
+            r["pedals"].append(page.evaluate(lever))
             r["kmh"] = round(page.evaluate("window.game.tram.v") * 3.6, 1)
             # the keyboard's S the same: a step at once, the key's repeat no step of its own, held on, let go 0
             page.keyboard.down("s")
@@ -163,12 +277,18 @@ def main():
             page.keyboard.up("s")
             r["key"].append(page.evaluate(lever))
             # the emergency brake: held, then let go (0, as any let go of the lever in the Simple controls)
-            stop = page.locator("#touch button[data-k='space']").bounding_box()
+            stop = page.locator("#touchDesk [data-stop]").bounding_box()
             page.mouse.move(stop["x"] + 20, stop["y"] + 20)
             page.mouse.down()
             r["held"] = page.evaluate("window.game.tram.eq.lever")
             page.mouse.up()
             r["released"] = page.evaluate("window.game.tram.eq.lever")
+            fingers("touchStart", -2)
+            page.keyboard.down("Space")
+            page.keyboard.up("Space")
+            r["stopPedal"] = [page.evaluate(lever)]
+            fingers("touchEnd")
+            r["stopPedal"].append(page.evaluate(lever))
             # brake held while the emergency stop is let go: brake step 5, until brake is let go too (maintainer, 2026-11-23)
             page.keyboard.down("Space")
             page.keyboard.down("s")
@@ -177,7 +297,17 @@ def main():
             r["stopBrake"].append(page.evaluate(lever))
             page.keyboard.up("s")
             r["stopBrake"].append(page.evaluate(lever))
-            tap("v")
+            # The glass moves the head in both axes. Lifting returns to the cab's forward view.
+            start = page.evaluate("[camera.rotation.x,camera.rotation.y]")
+            page.mouse.move(160, 300)
+            page.mouse.down()
+            page.mouse.move(250, 420, steps=6)
+            page.wait_for_timeout(650)
+            r["look"] = page.evaluate("([x,y])=>[camera.rotation.x-x,camera.rotation.y-y]", start)
+            page.mouse.up()
+            page.wait_for_timeout(900)
+            r["forward"] = page.evaluate("([x,y])=>[camera.rotation.x-x,camera.rotation.y-y]", start)
+            outside(page)
             page.wait_for_timeout(600)
             a = page.evaluate("[camera.position.x, camera.position.z]")
             page.mouse.move(195, 300)
@@ -187,6 +317,12 @@ def main():
             page.wait_for_timeout(300)
             b = page.evaluate("[camera.position.x, camera.position.z]")
             r["orbit"] = round(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5, 1)
+            outside(page)
+            page.set_viewport_size({"width": 844, "height": 390})
+            page.wait_for_timeout(300)
+            r["layout"]["844x390@3"] = layout(page)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(300)
             # ⛶ on the pause panel (#691): in, then out
             r["pause"] = {"390x844": paused(page)}
             fs = {"label": page.text_content("#btnFs")}
@@ -199,6 +335,14 @@ def main():
             r["pauseFs"] = fs
             r["phoneErrors"] = errors[:3]
             ctx.close()
+            if args.phone:
+                browser.close()
+                print(json.dumps(r))
+                fails = phone_failures(r)
+                if fails:
+                    sys.exit("; ".join(fails))
+                print("touch: phone drive, pedals, view and pause passed")
+                return
             # landscape: the question's yes, full screen again on a start after leaving it, the layout at two sizes
             def yes(page):
                 r["askedL"] = page.is_visible("#fsAsk")
@@ -206,18 +350,44 @@ def main():
                 page.wait_for_function(FULL, timeout=5000)
                 page.evaluate("document.exitFullscreen()")
                 page.wait_for_function(NOT_FULL, timeout=5000)
-            ctx, page, errors = shift(browser, port, args.line, (844, 390), True, yes)
+            ctx, page, errors = shift(browser, port, args.line, (844, 390), True, yes, dpr=2)
             page.wait_for_function(FULL, timeout=5000)
             r["fullAgain"] = page.evaluate(FULL)
             page.wait_for_timeout(300)
-            r["layout"] = {"844x390": layout(page)}
+            r["layout"]["844x390@2"] = layout(page)
             page.evaluate("document.exitFullscreen()")  # (a full-screen window can't be resized)
             page.wait_for_function(NOT_FULL, timeout=5000)
+            page.set_viewport_size({"width": 360, "height": 740})
+            page.wait_for_timeout(300)
+            r["layout"]["360x740@2"] = layout(page)
             page.set_viewport_size({"width": 740, "height": 360})
             page.wait_for_timeout(300)
-            r["layout"]["740x360"] = layout(page)
+            r["layout"]["740x360@2"] = layout(page)
             r["pause"]["740x360"] = paused(page)
+            page.tap("#btnResume")
+            page.set_viewport_size({"width": 640, "height": 360})
+            page.wait_for_timeout(300)
+            r["layout"]["640x360"] = layout(page)
+            r["pause"]["640x360"] = paused(page)
             r["landscapeErrors"] = errors[:3]
+            ctx.close()
+            # a tablet: a finger's long drag and a pinch on the canvas in the outside view, by touch events (#1288)
+            def no_full(page):
+                if page.is_visible("#fsAsk"):
+                    page.tap("#fsAsk button[data-a='0']")
+            ctx, page, errors = shift(browser, port, args.line, (768, 1024), True, no_full)
+            for w, h in [(768, 1024), (1024, 768), (360, 740), (800, 600), (568, 320), (768, 1024)]:
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_timeout(300)
+                r["layout"][f"{w}x{h}"] = layout(page)
+            outside(page)
+            page.wait_for_timeout(600)
+            page.evaluate(COUNT)
+            cdp = ctx.new_cdp_session(page)
+            r["tablet"] = {"touchAction": page.evaluate("getComputedStyle(document.getElementById('gl')).touchAction"),
+                           "drag": touch_drag(cdp, page, [(200, 500)], [(560, 560)]),
+                           "pinch": touch_drag(cdp, page, [(330, 500), (430, 500)], [(180, 500), (580, 500)]),
+                           "zoom": page.evaluate("visualViewport.scale"), "errors": errors[:3]}
             ctx.close()
             # the controls switched off in the menu: 🎮 stays in the shift and brings them back; ⛶ apart from it
             def off(page):
@@ -257,7 +427,7 @@ def main():
                 ctx, page, errors = shift(browser, port, args.line, vp, False)
                 box = page.locator("#mirror").bounding_box()
                 r["mirror"][f"{vp[0]}x{vp[1]}"] = [round(box["width"]), round(box["height"])]
-                r.setdefault("deskButtons", []).append(page.is_visible("#touch button[data-k='w']"))
+                r.setdefault("deskButtons", []).append(page.is_visible("#touch [data-step='1']"))
                 r.setdefault("deskAsked", []).append(page.evaluate("!!document.getElementById('fsAsk')?.classList.contains('show')"))
                 ctx.close()
             # a desktop reporting a coarse pointer without touch (#675): hidden at load, ⛶ in the menu changes nothing;
@@ -269,50 +439,35 @@ def main():
                 page.wait_for_timeout(300)
                 seen["afterFull"] = page.evaluate("document.body.classList.contains('touch')")
             ctx, page, errors = shift(browser, port, args.line, (1699, 1016), False, full, COARSE)
-            r["deskCoarse"] = {**seen, "shift": page.is_visible("#touch button[data-k='w']"), "errors": errors[:3]}
+            r["deskCoarse"] = {**seen, "shift": page.is_visible("#touch [data-step='1']"), "errors": errors[:3]}
             ctx.close()
             def menu_on(page):
                 seen["stored"] = page.evaluate("document.querySelector('.tbToggle:not(.fs)').classList.contains('on')")
             ctx, page, errors = shift(browser, port, args.line, (1280, 720), False, menu_on, STORED)
-            r["deskStored"] = {"marked": seen["stored"], "shift": page.is_visible("#touch button[data-k='w']"), "errors": errors[:3]}
+            r["deskStored"] = {"marked": seen["stored"], "shift": page.is_visible("#touch [data-step='1']"), "errors": errors[:3]}
             ctx.close()
             browser.close()
     finally:
         server.shutdown()
     print(json.dumps(r))
-    if not r["buttons"]:
-        fails.append("no on-screen controls on a phone")
-    if r["doors"] != "closed" or r["notch"] < 3 or r["kmh"] <= 1:
-        fails.append(f"the buttons did not drive the tram (doors {r['doors']}, ▲ held 1.2 s: lever {r['notch']}, {r['kmh']} km/h)")
-    if r["tap"] != [1, 0] or r["back"] != 0:
-        fails.append(f"the sprung lever: touched and lifted {r['tap']} (want [1, 0]), let go {r['back']} (want 0)")
-    if r["key"][0] != -1 or not -5 <= r["key"][1] <= -3 or r["key"][2] != 0:
-        fails.append(f"S held, its repeat, 1.2 s on, let go: lever {r['key']} (want -1, -3 to -5, 0)")
-    if r["held"] != -6 or r["released"] != 0:
-        fails.append(f"emergency brake held {r['held']}, released {r['released']} (want -6, 0)")
-    if r["stopBrake"] != [-6, -5, 0]:
-        fails.append(f"Space and S held, Space let go, S let go: lever {r['stopBrake']} (want [-6, -5, 0])")
-    if r["orbit"] < 5:
-        fails.append("a drag does not turn the outside view")
-    if r["phoneErrors"]:
-        fails.append(f"page errors: {r['phoneErrors']}")
+    fails.extend(phone_failures(r))
+    tb = r["tablet"]
+    d, pi = tb["drag"], tb["pinch"]
+    if d["cancel"] or d["move"] < 30 or d["first"] < 1 or d["last"] < 1:
+        fails.append(f"a finger's drag on a tablet: the browser took it ({d['cancel']} pointercancel, {d['move']} of 30 moves) or the view "
+                     f"stopped turning (m moved in its halves: {d['first']}, {d['last']}): {tb}")
+    if pi["cancel"] or pi["move"] < 60 or pi["first"] + pi["last"] < 1 or tb["zoom"] != 1 or tb["errors"]:
+        fails.append(f"a pinch on a tablet: the browser took it, the page zoomed or the view did not: {tb}")
     if any(r["deskButtons"]):
         fails.append("on-screen controls shown on a desktop")
     if r["deskCoarse"] != {"menu": [False, False], "afterFull": False, "shift": False, "errors": []}:
         fails.append(f"a desktop reporting a coarse pointer without touch: controls shown, or changed by ⛶ (#675): {r['deskCoarse']}")
     if r["deskStored"] != {"marked": True, "shift": True, "errors": []}:
         fails.append(f"a desktop with the controls switched on: not shown, or the menu's 🎮 does not say so: {r['deskStored']}")
-    if not r["asked"] or r["noFull"] != [False, "0"]:
-        fails.append(f"full screen: a phone not asked, or 'Not now' still went full screen ({r['noFull']})")
     if not r["askedL"] or not r["fullAgain"]:
         fails.append("full screen: 'Full screen' or the next start after leaving it did not enter it")
     if any(r["deskAsked"]):
         fails.append("full screen asked on a desktop")
-    if r["portraitRow"] != 1:
-        fails.append("in portrait the controller is no longer one row")
-    for size, bad in r["layout"].items():
-        if bad:
-            fails.append(f"landscape {size}: {'; '.join(bad)}")
     wb = r["wayBack"]
     if wb != {"off": True, "toggle": True, "factsOff": False, "back": True, "factsOn": True, "errors": []}:
         fails.append(f"controls switched off on a phone: no way back in the shift, or the note's facts miss it: {wb}")
@@ -324,14 +479,8 @@ def main():
     if r["home"]["asked"] or r["home"]["toggle"] or not r["home"]["fs"] or r["home"]["errors"]:
         fails.append(f"started from the home screen: asked, ⛶ offered or not counted as full screen: {r['home']}")
     m = r["manifest"]
-    if m["display"] != "fullscreen" or m["orientation"] != "landscape" or any(st != 200 or "image/png" not in (ct or "") for st, ct in m["icons"]):
+    if m["display"] != "fullscreen" or m["orientation"] != "any" or any(st != 200 or "image/png" not in (ct or "") for st, ct in m["icons"]):
         fails.append(f"the web manifest or its icons: {m}")
-    for size, bad in r["pause"].items():
-        if bad:
-            fails.append(f"pause panel at {size}: {'; '.join(bad)}")
-    pf = r["pauseFs"]
-    if not (pf["label"].startswith("⛶") and pf["in"] and pf["out"] and pf["leave"] != pf["label"]):
-        fails.append(f"⛶ on the pause panel did not enter and leave full screen, or its label stays: {pf}")
     if r["landscapeErrors"]:
         fails.append(f"page errors in landscape: {r['landscapeErrors']}")
     (w0, h0), (w1, h1) = r["mirror"].values()

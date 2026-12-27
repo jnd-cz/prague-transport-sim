@@ -130,13 +130,13 @@ class NightlyTest(unittest.TestCase):
     def setUp(self):
         import baseline_store
         import sysinfo
-        self.runs, self.store = [], {"published": False, "busy": []}
+        self.runs, self.store = [], {"halves": set(), "busy": []}
         self.patches = [
             mock.patch.object(autodeploy, "run", lambda log, *cmd: self.runs.append(cmd) or 0),
             mock.patch.object(autodeploy, "git", lambda *a: "abc1234"),
             mock.patch.object(baseline_store, "trees", lambda rev, root=None: {}),
             mock.patch.object(baseline_store, "key", lambda t: "k1"),
-            mock.patch.object(baseline_store, "published", lambda k: self.store["published"]),
+            mock.patch.object(baseline_store, "halves", lambda k: set(self.store["halves"])),
             mock.patch.object(baseline_store, "busy", lambda: self.store["busy"]),
             mock.patch.object(sysinfo, "workers", lambda gb, most=4: 4),
         ]
@@ -158,14 +158,45 @@ class NightlyTest(unittest.TestCase):
             self.assertEqual(self.at(hour, st), 0)
         self.assertEqual(self.runs, [], "outside NIGHT nothing runs")
         self.assertEqual(self.at(night[0], st), 1, "measured, not published")
-        self.assertEqual(len(self.runs), 1)
-        self.assertIn("--baseline", self.runs[0])
+        self.assertEqual(len(self.runs), 2)
+        self.assertTrue(all("--baseline" in r for r in self.runs))
         self.assertEqual(st["baseline_tried"], ["k1", "2026-11-11"])
         self.assertEqual(self.at(night[-1], st), 0)
-        self.assertEqual(len(self.runs), 1, "not again the same night")
-        self.store["published"] = True
+        self.assertEqual(len(self.runs), 2, "not again the same night")
+        self.store["halves"] = {"city", "lines"}
         self.assertEqual(self.at(night[0], st, day=12), 0)
-        self.assertEqual((len(self.runs), st["baseline"]), (1, "k1"), "published meanwhile: recorded, not measured")
+        self.assertEqual((len(self.runs), st["baseline"]), (2, "k1"), "published meanwhile: recorded, not measured")
+
+    def night(self, st, publishes, day):
+        """A night whose runs publish the halves in `publishes`, the others failing: (its exit, the lines it ran, its log)."""
+        def run(log, *cmd):
+            self.runs.append(cmd)
+            half = "city" if cmd[cmd.index("--lines") + 1] == "city" else "lines"
+            self.store["halves"] |= {half} & publishes
+            return int(half not in publishes)
+        self.runs.clear()
+        log = io.StringIO()
+        with mock.patch.object(autodeploy, "run", run):
+            code = autodeploy.nightly(log, st, now=datetime.datetime(2026, 11, day, autodeploy.NIGHT[0]))
+        self.assertTrue(all("--publish" in r and "--baseline" in r for r in self.runs))
+        return code, [r[r.index("--lines") + 1] for r in self.runs], log.getvalue()
+
+    def test_each_half_is_published_by_itself(self):
+        # (#1512: a half that fails leaves the other published; the next night measures the missing one alone)
+        for failing, other in (("city", "lines"), ("lines", "city")):
+            self.store["halves"], st = set(), {}
+            code, lines, log = self.night(st, {other}, 11)
+            self.assertEqual((code, lines), (1, ["city", autodeploy.LINES]))
+            self.assertIn(f"{autodeploy.HALVES[failing][0]} not published (exit 1)", log)
+            self.assertNotIn(f"{autodeploy.HALVES[other][0]} not published", log)
+            self.assertNotIn("baseline", st)
+            code, lines, _ = self.night(st, {failing}, 12)
+            self.assertEqual((code, lines, st["baseline"]), (0, [autodeploy.HALVES[failing][1]], "k1"))
+
+    def test_the_citys_checks_are_those_its_page_has(self):
+        self.night({}, {"city", "lines"}, 11)
+        city = self.runs[0]
+        self.assertEqual(city[city.index("--checks") + 1], "u3,redruns,stops,traffic,lint,giveway")
 
     def test_waits_for_a_heavy_job(self):
         self.store["busy"] = ["headless.py (pid 1)"]

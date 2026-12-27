@@ -2,7 +2,12 @@
 // The project's own passenger lab, street-life-boarding v14 (2026-10-27), tools/body-footprint.mjs (sha256 7a5da0964d26030d), run in a page
 // (tools/saloon.py) instead of Node: the person model's bytes and hash given (input.person, input.personSha). Otherwise as it was (#249 step 1).
 import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-// (what the Node tool read from files: the person model, src: assets/people/person-near.glb, the same bytes as the lab's)
+// The footprint and its hash use the original lab GLB, independent of the distant meshes packed with it.
+export async function labPerson() {
+  const { readZip } = await import('/src/packages.js');
+  const files = await readZip(await (await fetch('/assets/people/fallback.bin')).arrayBuffer());
+  return files.get('person-near.glb').buffer;
+}
 export const input={person:null,personSha:null};
 export function convexHull(points){const p=[...new Map(points.map(v=>[v.map(x=>x.toFixed(7)).join(','),v])).values()].sort((a,b)=>a[0]-b[0]||a[1]-b[1]),h=[],cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);for(const v of p){while(h.length>1&&cross(h.at(-2),h.at(-1),v)<=1e-8)h.pop();h.push(v);}const n=h.length;for(const v of p.slice(0,-1).reverse()){while(h.length>n&&cross(h.at(-2),h.at(-1),v)<=1e-8)h.pop();h.push(v);}h.pop();return h;}
 export function inflate(poly,margin){return poly.map((v,i)=>{const a=poly[(i+poly.length-1)%poly.length],b=poly[(i+1)%poly.length],nx=v[1]-a[1],nz=a[0]-v[0],mx=b[1]-v[1],mz=v[0]-b[0],l=Math.hypot(nx,nz),q=Math.hypot(mx,mz),x=nx/l+mx/q,z=nz/l+mz/q,d=x*mx/q+z*mz/q;return [v[0]+margin*x/d,v[1]+margin*z/d];});}

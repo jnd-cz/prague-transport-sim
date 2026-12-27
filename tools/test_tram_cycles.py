@@ -32,7 +32,7 @@ class TramCycles(unittest.TestCase):
             const t = {id:1,s:100,v:0,dwell:0,stop:{s:100,why:'car on track'}};
             const cars = [307,295,297].map(id=>({id,kind:'road',active:true,vNow:0,why:'lead'}));
             t.waitFor=cars[0]; cars[0].waitFor=cars[1]; cars[1].waitFor=cars[2]; cars[2].waitFor=t;
-            tr.ahead=[]; tr.oncoming=[t]; tr.cars=cars; tr.game={clock:800};
+            tr.ahead=[]; tr.oncoming=[t]; tr._othersNow=[]; tr.cars=cars; tr.game={clock:800};
             return {tr,t,cars};
           };
           window.tick = (tr,n) => { for(let i=0;i<n;i++) tr._tramCircles(1); };

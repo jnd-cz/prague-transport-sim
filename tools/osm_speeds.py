@@ -182,6 +182,31 @@ ALONG = 0.95      # |cos|: a way votes for the way trams run on an edge only run
                   # crossings a crossing way within MATCH voted a 7.7 m edge against its own track's direction (line 9)
 
 
+TIE = 0.5         # m: a way this much farther than the nearest is as near (two tracks converging at a fork)
+
+
+def own_way(seen):
+    """[(s, near, way)]: each sample's way, from `seen` [(s, {way: (d, ...)} within MATCH)]: the nearest, but a way
+    that is nearest only by a hair is the edge's own (the one most of its samples have nearest): one whose every
+    nearest sample has the edge's own way within TIE m as well. At a fork the two tracks' ways converge: within 6 m of
+    the switch north of Okrouhlická the western curve's way (maxspeed 10) lay 0.1 m from the straight's edge, nearer
+    than the straight's own way, and gave every route to Ke Stírce 10 km/h over 11 m of a straight (#1268). A way the
+    track goes on by stays its own, the sample at their shared node too (its stretch is cut there, `_cut`)."""
+    nearest = [min(near, key=lambda w: near[w][0]) if near else None for _, near in seen]
+    count = {}
+    for w in nearest:
+        if w is not None:
+            count[w] = count.get(w, 0) + 1
+    if not count:
+        return [(s, near, None) for s, near in seen]
+    own = max(count, key=lambda w: count[w])
+    hair = {w for w in count if w != own}
+    for (s, near), w in zip(seen, nearest):
+        if w in hair and not (own in near and near[own][0] <= near[w][0] + TIE):
+            hair.discard(w)
+    return [(s, near, own if w in hair else w) for (s, near), w in zip(seen, nearest)]
+
+
 def oneway(tags):
     """1: trams run the way's direction only; -1: against it only; 0: both ways or untagged."""
     v = (tags or {}).get("oneway")
@@ -262,8 +287,9 @@ def graph_speeds(g, ways, xy, fixes):
         acc = [0.0]
         for a, b in zip(path, path[1:]):
             acc.append(acc[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
-        vs, votes, j, s = [], {1: 0, -1: 0, 0: 0}, 0, 0.0   # (vs: (s, km/h, way) every STEP m)
+        votes, j, s = {1: 0, -1: 0, 0: 0}, 0, 0.0
         n = max(1, math.ceil(acc[-1] / STEP - 1e-9))
+        seen = []   # (s, {way: (d, km/h, vote, aligned)} within MATCH) every STEP m
         for k in range(n + 1):
             s = min(acc[-1], k * STEP)
             while j < len(path) - 2 and acc[j + 1] < s:
@@ -274,14 +300,18 @@ def graph_speeds(g, ways, xy, fixes):
             u = (s - acc[j]) / seg
             p = (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
             hx, hy = (b[0] - a[0]) / seg, (b[1] - a[1]) / seg
-            best, bd, way, vote, aligned = 0, MATCH[0], None, 0, False
+            near = {}
             for ca, cb, v, wid, one in grid.get((int(p[0] // CELL), int(p[1] // CELL)), []):
                 d, sx, sy = seg_dist(p, ca, cb)
                 ln = math.hypot(sx, sy) or 1
                 cos = (sx * hx + sy * hy) / ln
-                if d < bd and abs(cos) > MATCH[1]:
-                    best, bd, way, vote, aligned = v, d, wid, one * (1 if cos > 0 else -1), abs(cos) > ALONG
-            vs.append((s, best, way))
+                if d < MATCH[0] and abs(cos) > MATCH[1] and (wid not in near or d < near[wid][0]):
+                    near[wid] = (d, v, one * (1 if cos > 0 else -1), abs(cos) > ALONG)
+            seen.append((s, near))
+        vs = []   # (s, km/h, way)
+        for s, near, way in own_way(seen):
+            d, v, vote, aligned = near[way] if way is not None else (0, 0, 0, False)
+            vs.append((s, v, way))
             if way is not None:
                 by_way[way] = by_way.get(way, 0) + 1
                 if aligned:

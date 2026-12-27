@@ -3,6 +3,7 @@
 pinned feed's day opened as the menu opens it and driven by tools/bench/city_signals.js (skipped without
 data/city.junctions.json or the city's tiles).
     python -P -E tools/test_city_signals.py (own free-port server).
+    python -P -E tools/test_city_signals.py CitySignals.test_1_module CitySignals.test_1b_reference_heads
 
 - **The module, without the ride** (in the page for its graph): controllers of one seed made in another order show the
   same aspects second by second, another seed's do not; two timetable routes through one junction call two groups of
@@ -17,6 +18,8 @@ data/city.junctions.json or the city's tiles).
   and the run loses the line game's 300 points once.
 - **The rule** (line 37's route): the autopilot stands at a head at stop; driven past it by hand, the run loses the
   line game's 200 points once.
+- **A head just past a stop's sign** (line 37's route): the autopilot serves the stop at its sign, and the controller has
+  its call when the doors close.
 """
 import faulthandler
 import json
@@ -117,20 +120,36 @@ MODULE = """async () => {
     out.goBefore = before; out.goAfter = after;
   }
   // a stretch at the limits (src/cityRuns.js runProfile): 300 m at 36 km/h from a stand to a stand, 1 m/s² up and down
-  const { runProfile } = await import('/src/cityRuns.js');
+  const { runProfile, heldBehind } = await import('/src/cityRuns.js');
   const P = runProfile({ at: () => 36 }, 100, 400);
   let mono = true, vmax = 0;
   for (let t = 0.5; t <= P.total + 1; t += 0.5) { const d = P.pos(t) - P.pos(t - 0.5); if (d < -1e-6) mono = false; vmax = Math.max(vmax, d / 0.5); }
+  // (a 15 km/h switch from 100 to 120 m as a tram 30.4 m long keeps it: from its front's entry until its rear has left it)
+  const H = heldBehind({ at: (s) => (s >= 100 && s < 120 ? 15 : 50) }, 400, 30.4);
+  out.heldBehind = [99, 100, 119, 150, 151, 400].map((s) => H.at(s));
+  // cars queued on a tram's track before its signal: their light of its controller is served first, a light of another
+  // junction's, a car past the signal, one behind the tram and one further than the reach are not (CityJunctions.queue)
+  out.queue = null;
+  for (const m of by.values()) {
+    const { sig } = m.values().next().value, rec = X.byHead.get(sig.key)[0], car = rec.groups.find((x) => x.kind === 'car');
+    if (!car) continue;
+    const Q = mk(1), J = Q._make(rec).J, at = (s, ctl = rec.ctl) => [{ s, car: { lane: { light: { J: { ctl }, group: car.id } } } }];
+    const said = (from, cars) => { J.flushes.clear(); Q.queue(sig, from, cars); return J.flushes.get(sig.g)?.[0] === car.id; };
+    out.queue = { before: said(sig.s - 50, at(sig.s - 10)), other: said(sig.s - 50, at(sig.s - 10, 'x')), past: said(sig.s - 50, at(sig.s + 5)),
+      behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)) };
+    break;
+  }
   out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
   // the right of way (src/cityTrams.js _giveWay): two ways that cross; the nearer goes, the other waits before the crossing
   const T = window.ride.trams;
   if (T) {
     const line = (x0, y0, dx, dy, n, k0 = 0) => Array.from({ length: n }, (_, i) => [x0 + dx * (i + k0) * 2, y0 + dy * (i + k0) * 2]);
-    const mk = (id, body, way, more = {}) => ({ id: { line: id, run: 1 }, pts: body, way, held: false, sigRoom: Infinity, ...more });
+    // (each driving at 5 m/s: the timetable's trams wait for one moving only near the stretch, #1272)
+    const mk = (id, body, way, more = {}) => ({ id: { line: id, run: 1 }, pts: body, way, v: 5, held: false, sigRoom: Infinity, ...more });
     // a from the west 20 m before the crossing at (0, 0), b from the south 40 m before it
     const a = mk('a', line(-20, 0, -1, 0, 8), line(-20, 0, 1, 0, 60, 1)), b = mk('b', line(0, -40, 0, -1, 8), line(0, -40, 0, 1, 60, 1));
     // (a is before b in the order: b waits for it, not a for b; nor b for an a that stands, has a head at stop before
-    // the crossing, or is far off with b the nearer; a waits for a b too near to stop)
+    // the crossing, or is far off; a waits for a b too near to stop)
     const far = mk('a', line(-200, 0, -1, 0, 8), line(-200, 0, 1, 0, 150, 1));
     out.way = { first: T._giveWay(a, b), second: T._giveWay(b, a), firstStands: T._giveWay(b, { ...a, held: true }),
       red: T._giveWay(b, { ...a, sigRoom: 10 }), firstFar: T._giveWay(b, far), committed: T._giveWay(a, { ...b, v: 12 }),
@@ -167,6 +186,56 @@ BUMP = """async () => {
   return { found: true, gap, least, touching: !!G.touching, v: A.tram.v, collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
 }"""
 
+# At Palackého náměstí in the line 17 performance ride, read the rendered lenses while
+# the approach's two controllers cycle. The other direction's green is still our stop.
+PALACKEHO = """async () => {
+  await window.perfTest.start();
+  const A = window.ride, J = A.junctions;
+  A.paused = true;
+  const frame = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  await frame();
+  const platform = '6657426215@761+', straight = '5577007947@788+', right = '6657441838@789+';
+  const first = A.heads.get(platform), next = A.heads.get(straight);
+  const out = { keys: [platform, straight, right].filter((k) => A.heads.has(k)), platform: {}, next: {} };
+  if (!first || !next || !J.byHead.has(right)) return out;
+  const [rec, g] = J.byHead.get(right), ctl = rec.ctl, turn = { ctl, g };
+  const sw = A.ride.graph.switches.get(1523), main = A.game.signals.find((s) => s.key === straight).jn;
+  // (the lit lenses, as their corners' colours have them)
+  const lit = (o) => {
+    const m = o.children.find((x) => x.material?.isMeshBasicMaterial && x.material.vertexColors), C = m.geometry.attributes.color, P = m.geometry.attributes.position, n = C.count / 4;
+    return [0, 1, 2, 3].filter((k) => C.getX(k * n) > 0.5).map((k) => { const x = P.getX(k * n), y = P.getY(k * n); return x < -0.1 ? 'L' : x > 0.1 ? 'R' : y < 3.8 ? 'B' : 'M'; }).join('');
+  };
+  // A run can return to the same face on a different leg. Read its nearest pass,
+  // then forget that direction when the route changes (RideGame.sigs keeps old passes).
+  const h = J.heads.find((x) => x.key === '6657441838@720+');
+  const ride = { tram: { s: 90 }, signals: [h.goDir, 'left'].map((goDir, i) =>
+    ({ key: h.key, s: 100 + i * 500, jn: { ...h, goDir } })) };
+  out.passes = [J.face(h, ride).goDir];
+  ride.tram.s = 580;
+  out.passes.push(J.face(h, ride).goDir);
+  ride.signals = [];
+  out.passes.push(J.face(h, ride).goDir);
+  out.poles = [first, next].map((m) => [m.position.x, -m.position.z]);
+  for (let i = 0; i < 1800; i++) {
+    // The paused ride has not stepped a pantograph over the platform contact.
+    if (!out.platform.left) J.stand(first.userData.head, 'us', 0.1);
+    J.step(0.1);
+    if (!out.platform.left && J.aspect(first.userData.head) === 'go') {
+      for (const [dir, leg] of [['left', 1543], ['straight', 1572]]) {
+        sw.set = leg;
+        await frame();
+        out.platform[dir] = lit(first);
+      }
+    }
+    const a = J.show(main).aspect, b = J.show(turn).aspect;
+    if (a !== 'stop' && b !== 'stop') out.both = true;
+    if (a === 'warn' || b === 'warn') continue;
+    const dir = a === 'go' ? 'straight' : b === 'go' ? 'right' : 'stop';
+    if (!(dir in out.next)) { await frame(); out.next[dir] = lit(next); }
+  }
+  return out;
+}"""
+
 # the heads along the route lit (their lamps' colour, src/models.js makeTramSignal), after the frame drew them
 HEADS = """async () => {
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
@@ -174,12 +243,10 @@ HEADS = """async () => {
   let lit = 0, ours = 0, other = 0;
   const q = A.ride.at(A.ride.s), want = A.junctions.heads.filter((h) => Math.hypot(h.x - q[0], h.y - q[1]) < 450);
   for (const [key, m] of A.heads) {
-    if (A.game.sigs.has(key)) ours++; else other++;
-    let n = 0;
-    m.traverse((x) => { if (x.geometry?.type === 'CircleGeometry' && x.material.color.getHex() === 0xfffdf0) n++; });
+    if (A.game.signals.some((s) => s.key === key)) ours++; else other++;
+    const n = m.userData.lit.length;
     // (the end of go blinks: dark for half a second)
-    const o = A.game.sigs.get(key);
-    if (n || A.junctions.show(o ? o.jn : m.userData.head).blink) lit++;
+    if (n || A.junctions.face(m.userData.head, A.game).blink) lit++;
   }
   return { heads: A.heads.size, ours, other, lit, missing: want.filter((h) => !A.heads.has(h.key)).length, within450: want.length };
 }"""
@@ -198,8 +265,44 @@ PUSH = """async () => {
   const out = { atRed: r.atRed, stoodAt: nx ? nx.s - A.ride.s : null, before: G.signalsPassed.length, score: G.score };
   if (!r.atRed) return out;
   A.pilot = null;
-  for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = 8; A.step(1 / 30); }
+  // (at 8 m/s, or under the limit where it is lower: the run loses the head's points alone, not a speeding's too; with
+  // the city's traffic the run reached a head under 15 km/h, #1193)
+  for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = Math.min(8, G.currentLimit / 3.6 - 0.2); A.step(1 / 30); }
   return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score, key: G.signalsPassed[0]?.key === nx.key };
+}"""
+
+
+# the heads hung just past a stop's sign (within the autopilot's 3 m before a head): where the tram served the stop, how
+# far short of the sign it stood, whether its first collector was past the group's check-in the route binds (`reach`;
+# a second contact at a trip's start, the build's before #1195, lies past it) and whether its call was registered when
+# it closed its doors
+SIGN = """async () => {
+  const { run } = await import('/tools/bench/city_signals.js');
+  const { PANTO_FROM_FRONT } = await import('/src/tram.js');
+  const A = window.ride, G = A.game, R = A.ride, J = A.junctions;
+  const ins = J.bind(R.route).points.filter((x) => x.kind === 'in');
+  const near = new Map();
+  for (const sig of G.signals) {
+    const st = G.stops.find((x) => x.target < sig.s && x.target > sig.s - 3);
+    if (st) near.set(sig, st);
+  }
+  const met = [];
+  let doors = G.doorState;
+  const step = A.step;
+  A.step = function (...a) {
+    const r = step.apply(this, a);
+    if (doors !== 'closed' && G.doorState === 'closed') {
+      for (const [sig, st] of near) if (st.served && Math.abs(R.s - st.target) < 4 && !met.some((m) => m.key === sig.key)) {
+        const inn = Math.max(...ins.filter((x) => x.sig === sig.jn).map((x) => x.s));
+        // (atSign: a tram at the sign would have its first collector past the check-in; reach: this one, where it stands)
+        met.push({ key: sig.key, stop: st.name, short: +(st.target - R.s).toFixed(2), head: +(sig.s - R.s).toFixed(2),
+          atSign: inn < st.target - PANTO_FROM_FRONT, reach: inn < R.s - PANTO_FROM_FRONT, called: J.called(sig.jn) });
+      }
+    }
+    doors = G.doorState;
+    return r;
+  };
+  try { const res = await run({}); return { done: res.done, heads: near.size, met }; } finally { A.step = step; }
 }"""
 
 
@@ -225,9 +328,24 @@ class CitySignals(unittest.TestCase):
         stop_server(cls.server)
         faulthandler.cancel_dump_traceback_later()
 
-    def open(self, line):
-        trip, whole = bench.open_run(self.page, self.url, self.day, line, 1, AT)
+    def open(self, line, trams=True):
+        trip, whole = bench.open_run(self.page, self.url, self.day, line, 1, AT, trams=trams)
         self.assertTrue(trip, whole)
+        self.assertEqual(self.page.evaluate("""() => {
+          const A = window.ride;
+          return [A.paused, A.game.onRun, !!A.trams, A.traffic?.feed?.auto];
+        }"""), [True, True, trams, False])
+
+    def drive(self, script):
+        # city_signals.js yields between batches for network delivery. While the ride is
+        # paused the intervening frames only draw. Restore them before HEADS checks the lamps.
+        return self.page.evaluate("""async () => {
+          const { headless, headlessDraw } = window;
+          window.headless = true;
+          window.headlessDraw = false;
+          try { return await (""" + script + """)(); }
+          finally { window.headless = headless; window.headlessDraw = headlessDraw; }
+        }""")
 
     def test_1_module(self):
         self.open("37")
@@ -253,6 +371,8 @@ class CitySignals(unittest.TestCase):
         self.assertAlmostEqual(p["half"], 150.0, delta=1.0)
         self.assertAlmostEqual(p["end"], 300.0, delta=1e-6)
         self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
+        self.assertEqual(r["heldBehind"], [50, 15, 15, 15, 50, 50], "a restriction left by the front alone")
+        self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False})
         w = r["way"]
         self.assertIsNone(w["first"], "the first in the order gave way")
         self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")
@@ -262,9 +382,22 @@ class CitySignals(unittest.TestCase):
         self.assertTrue(w["committed"] is not None and 12 <= w["committed"] <= 20, f"the first waits for one too near to stop: {w}")
         self.assertTrue(w["inIt"] is not None and 12 <= w["inIt"] <= 20, f"one on the crossing: {w}")
 
+    def test_1b_reference_heads(self):
+        self.page.goto(self.url + "/?line=city")
+        self.page.wait_for_function("() => window.perfTest && window.cityPage?.ride")
+        r = self.page.evaluate(PALACKEHO)
+        print(f"\n  Palackého náměstí on 17: {r}", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        self.assertEqual(r["keys"], ["6657426215@761+", "5577007947@788+"])
+        self.assertEqual(r["poles"], [[-736.68, -1565.84], [-730.9, -1510.21]])
+        self.assertFalse(r.get("both"))
+        self.assertEqual(r["passes"], ["straight", "left", "straight"])
+        self.assertEqual(r["platform"], {"left": "LB", "straight": "MB"})
+        self.assertEqual(r["next"], {"straight": "MB", "right": "RB", "stop": "LR"})
+
     def test_2_run_among_the_trams(self):
         self.open("23")
-        r = self.page.evaluate("async () => { const { run } = await import('/tools/bench/city_signals.js'); return await run({ secs: 600 }); }")
+        r = self.drive("async () => { const { run } = await import('/tools/bench/city_signals.js'); return await run({ secs: 600 }); }")
         h = self.page.evaluate(HEADS)
         print(f"\n  line 23's route, 10 min: {r['km']} km, heads passed {r['signals']}, stood at {r['metStop']} ({r['waits']} s), aspects {r['aspects']}; "
               f"near trams up to {r['nearMax']}, the latest {r['lateMax']} s ({r['latest']}), {r['controllers']} controllers, by hand {r['byHand']}; heads {h}", file=sys.stderr)
@@ -288,7 +421,7 @@ class CitySignals(unittest.TestCase):
 
     def test_3_passed_at_stop(self):
         self.open("37")
-        r = self.page.evaluate(PUSH)
+        r = self.drive(PUSH)
         print(f"\n  line 37's route: stood {r.get('stoodAt')} m before a head at stop; passed by hand: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
         self.assertTrue(r["atRed"], "the autopilot met no head at stop on the whole trip")
@@ -297,6 +430,26 @@ class CitySignals(unittest.TestCase):
         self.assertGreater(r["stoodAt"], 2.5, "it stands past the stop point (3 m before the head)")
         self.assertEqual((r["passed"], r["penalty"], round(r["lost"])), (1, 200, 200))
         self.assertTrue(r["key"])
+
+    def test_3b_head_past_the_sign(self):
+        # (a head hung just past the platform's front: the tram serves the stop at its sign, not 3 m before the head, so
+        # its first collector is past the check-in contact 6 m before the sign and the controller has its call; 3 m before
+        # the head line 37's route stood 37 s at Nademlejnská and 26 s at Starý Hloubětín for the call by hand, #1195);
+        # no timetable's trams: one standing at the platform's front has ours serve the stop behind it, short of the sign
+        # (Starý Hloubětín with #1285's right of way)
+        self.open("37", trams=False)
+        r = self.drive(SIGN)
+        print(f"\n  line 37's route, heads within 3 m past a stop's sign: {r}", file=sys.stderr)
+        self.assertEqual(self.errors, [])
+        self.assertTrue(r["done"])
+        self.assertGreaterEqual(len(r["met"]), 2, "no head hung just past a served stop's sign on the route")
+        # (where the tram stood decides whether its collector passed the check-in: the autopilot stands up to 1.5 m short
+        # of the sign, and IN_BACK leaves the collector 1.5 m of it, tools/junctions.py; so the data is asserted at the sign)
+        self.assertTrue(any(m["atSign"] for m in r["met"]), "no such head whose check-in a tram at the sign has passed")
+        for m in r["met"]:
+            self.assertTrue(-0.3 < m["short"] < 1.5, f"not at the sign: {m}")
+            if m["reach"]:
+                self.assertTrue(m["called"], f"no call registered when the doors closed: {m}")
 
     def test_4_into_the_tram_ahead(self):
         self.open("23")
@@ -307,7 +460,7 @@ class CitySignals(unittest.TestCase):
             self.skipTest("no tram stood ahead on our track on the whole run")
         self.assertTrue(r["touching"])
         self.assertGreater(r["least"], -0.5, "our tram inside the one ahead")
-        self.assertEqual((r["collisions"], round(r["lost"])), (1, 300))
+        self.assertEqual((r["collisions"], round(r["lost"])), (1, 400))  # (the line game's points for the tram ahead, #1309)
         self.assertLess(r["v"], 0.2)
 
     def test_5_the_shared_section(self):
