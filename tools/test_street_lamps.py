@@ -97,7 +97,8 @@ def main():
         fails.append(f"refills: {f['still']} after 3 m, {f['moved']} after 1000 m; {f['gone']} lamps drawn of a tile that is gone")
     if f["ways"] != [[0, 0, -1], [1, 0, 0]]:
         fails.append(f"arms to north and east point {f['ways']}")
-    if any(not a or b not in ("head", "twin", "quad", "lantern-head") for _, a, b in f["types"]):
+    if any(not a or b != (lamp if lamp in lamp_types.ON_MAST else "lantern-head" if lamp == "lantern" else "head")
+           for lamp, a, b in f["types"]):
         fails.append(f"types without a part: {f['types']}")
     if f["paints"] != [0xa3a8aa, 0x3f5a4c]:
         fails.append(f"paints {[hex(c) for c in f['paints']]}")

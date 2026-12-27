@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The survey's decks per tile (tools/tile_decks.py, #1059): python -P -E tools/test_tile_decks.py.
 No data needed: a made-up bridge, 40 m of carriageway on its outline, over nothing or over a track."""
+import math
 import os
 import struct
 import sys
@@ -413,12 +414,13 @@ class Keyed(unittest.TestCase):
                 self.assertEqual(part[k], full[k])
 
     def test_bridge_profiles_share_the_repeat_origin_and_change_only_the_touched_tiles(self):
-        def local(pitch):
-            run = {"id": "test", "axis": [230, 0, 270, 0], "pitch": pitch, "level": [[0, 210], [40, 211]],
-                   "profile": "bars", "lamps": "lights", "source": "test", "left": [[[0, 6], [40, 6]]],
-                   "right": [[[0, -6], [12, -6]], [[15, -6], [40, -6]]]}
-            return td.edge_profiles({"bridgeEdges": {"crossings": [run]},
-                                     "streetLamps": {"streets": [{"id": "lights", "lamp": "twin"}]}}, 500, 250, 250)
+        def local(pitch, source="test", outer=6):
+            run = {"id": "test", "axis": [230, 0, 270, 0], "pitch": pitch, "profile": "bars", "lamps": "lights",
+                   "source": source, "spans": {"left": [[0, 40]], "right": [[0, 12], [15, 40]]}}
+            decks = td.Decks([area("sidewalk", 230, 270, 4, outer), area("paved", 230, 270, -6, -4)])
+            truth = {"bridgeEdges": {"crossings": [run]}, "streetLamps": {"streets": [{"id": "lights", "lamp": "twin"}]}}
+            self.assertEqual(td.bridge_profiles(truth, decks)[0]["head"], "twin")
+            return td.edge_profiles(truth, 500, 250, 250, decks, [], None)
 
         def keys(profiles):
             return td.keyed(td.Decks(self.areas(), None), None, self.INDEX, 500, 250, 250, profiles)
@@ -426,9 +428,16 @@ class Keyed(unittest.TestCase):
         a = local(1.7)
         self.assertEqual(set(a), {(0, 0), (1, 0)})
         self.assertEqual(a[0, 0], a[1, 0])
-        self.assertEqual(a[0, 0][0]["head"], "twin")
-        p, q = keys(a), keys(local(1.9))
-        self.assertEqual({k for k in p if p[k] != q[k]}, set(a))
+        r, = a[0, 0]
+        self.assertEqual(r["left"], [[[0, 6], [40, 6]]])
+        self.assertEqual(r["right"], [[[0, -6], [12, -6]], [[15, -6], [40, -6]]])
+        self.assertFalse({"source", "review", "lamps", "head", "spans"} & r.keys())
+        self.assertEqual(a, local(1.7, source="a new citation"))
+        self.assertEqual(keys(a), keys(local(1.7, source="a new citation")))
+        p = keys(a)
+        for changed in (local(1.9), local(1.7, outer=6.4)):
+            q = keys(changed)
+            self.assertEqual({k for k in p if p[k] != q[k]}, set(a))
         self.assertNotIn("edges", p[-1, 0])
         with self.assertRaises(ValueError):
             local(0)
@@ -439,11 +448,97 @@ class Keyed(unittest.TestCase):
             self.assertEqual(h.get("edges"), a.get(tile))
             self.assertEqual(body, tile_file.unpack(td.decks_file("t", "g", by, box))[1])
 
+    def test_missing_and_multilevel_decks_are_errors(self):
+        r = {"id": "crossing", "axis": [0, 0, 40, 0], "pitch": 2, "profile": "bars", "source": "test", "spans": [0, 40]}
+        truth = {"bridgeEdges": {"crossings": [r]}}
+        left = area("sidewalk", 0, 40, 4, 6)
+        right = area("sidewalk", 0, 40, -6, -4)
+        lower = area("paved", 0, 40, -8, -4, z=lambda x, y: 198)
+        for areas in ([left], [left, lower], [left, right, lower], [right, area("sidewalk", 0, 30, 4, 6)]):
+            with self.assertRaisesRegex(ValueError, "crossing"):
+                td.bridge_profiles(truth, td.Decks(areas))
+
+    def test_completed_walk_is_the_decks_surface_with_a_kerb_and_underside(self):
+        r = {"id": "gap", "axis": [230, 0, 270, 0], "completeWalk": "right", "spans": [1, 39]}
+        decks = td.Decks([area("sidewalk", 230, 270, 4, 6, z=lambda x, y: 210.15),
+                          area("paved", 230, 270, -7, -6.5), area("road", 230, 270, -4, 4)])
+        self.assertFalse(len(decks.levels([249], [-5])[0]))
+        td.complete_walks(decks, [r])
+        _, z, _, cls = decks.levels([249, 251], [-5, -5])
+        self.assertEqual(cls.tolist(), ["sidewalk", "sidewalk"])
+        np.testing.assert_allclose(z, 210.15)
+        out, _ = td.build(decks, None, Ground(), 500, 250, 250)
+        for tile in [(0, 0), (1, 0)]:
+            top = np.asarray(out[tile]["sidewalk"])
+            self.assertTrue(np.allclose(top[top[:, 1] < 0, 2], 210.15 + td.LIFT))
+            side = np.asarray(out[tile]["slab"])
+            self.assertTrue(np.any((side[:, 1] == -4) & np.isclose(side[:, 2], 210.15 - td.SLAB)))
+        with self.assertRaisesRegex(ValueError, "already present"):
+            td.complete_walks(decks, [r])
+
+    def test_hanger_pins_meet_the_lower_arch_on_each_side(self):
+        r = {"id": "fork", "axis": [0, 0, 40, 0], "level": [[0, 210], [40, 210]],
+             "hangers": {"ends": [2, 38], "pairs": 4, "origin": 0, "drift": 0, "inset": 0.8, "lateral": 5}}
+        arch = []
+        for sign in (-1, 1):
+            for dz in (0, 2):
+                a, b, c, d = [(s, sign * l, 215 + 0.1 * s + sign * 0.1 + dz) for s, l in ((0, 2), (0, 4), (40, 4), (40, 2))]
+                arch.extend([a, b, c, a, c, d])
+        pins = td.arch_pins(r, np.asarray(arch))
+        self.assertEqual(len(pins), 4)
+        for i, (s, half, right, left) in enumerate(pins):
+            np.testing.assert_allclose([s, half, right, left], [2 + 12 * i, 3.2, 214.9 + s / 10, 215.1 + s / 10])
+        with self.assertRaisesRegex(ValueError, "off arch"):
+            td.arch_pins(r, np.asarray(arch[:12]))
+
     def test_reviewed_profiles_have_ordered_runs_and_their_own_street_lamps(self):
         import json
         with open(os.path.join(td.ROOT, "data", "truth.json"), encoding="utf-8") as f:
-            profiles = td.edge_profiles(json.load(f), 500, 0, 0)
-        by = {r["id"]: r for runs in profiles.values() for r in runs}
+            truth = json.load(f)
+        self.assertNotIn("pending", truth["bridgeEdges"])
+        by = {}
+        # Repeat every reviewed span on a synthetic inclined deck. Include a curved
+        # return at each group of capped posts and a bulge at each projecting pier.
+        for r in truth["bridgeEdges"]["crossings"]:
+            self.assertFalse({"level", "left", "right", "review", "rightPath", "shellTrim"} & r.keys())
+            self.assertTrue({"profile", "pitch"} <= set(r["estimated"]))
+            one = {"bridgeEdges": {"crossings": [r]}, "streetLamps": truth["streetLamps"]}
+            origin, axes = td.bridge_frame(r)
+            end = 600 if r["profile"] == "recesses" else math.ceil(math.dist(r["axis"][:2], r["axis"][2:])) + 20
+
+            def fitted(lift):
+                def point(s, l):
+                    x, y = origin + np.array([s, l]) @ axes
+                    return [x, y, 210 + lift + s * 0.01]
+                walls = [(point(s, 3), point(s + 2, 3), 1, 0, -1) for s in range(144, 580, 2)]
+                areas = []
+                for side, sign in (("left", 1), ("right", -1)):
+                    run = [point(0, sign * 5), point(0, sign * 7)]
+                    posts = r.get("posts", {})
+                    ms = posts.get(side, [])
+                    if posts.get("kind") == "cap":
+                        for a, b, c in np.reshape(ms, (-1, 3)):
+                            run.extend([point(a, sign * 7), point((a + b) / 2, sign * 8.7), point(b, sign * 9),
+                                        point((b + c) / 2, sign * 8.7), point(c, sign * 7)])
+                    if posts.get("kind") == "pier":
+                        for m in ms:
+                            run.extend([point(m - 2, sign * 7), point(m, sign * 8), point(m + 2, sign * 7)])
+                    run.extend([point(end, sign * 7), point(end, sign * 5)])
+                    areas.append({"c": "sidewalk", "l": 1, "r": run})
+                return td.bridge_profiles(one, td.Decks(areas), walls)[0]
+
+            p, q = fitted(0), fitted(0.55)
+            by[p["id"]] = p
+            for profile, lift in ((p, 0), (q, 0.55)):
+                for s, z in profile["level"]:
+                    self.assertAlmostEqual(z, 210 + lift + td.LIFT + 0.01 * s, places=3)
+                for side in ("left", "right"):
+                    for run in profile.get(side, []):
+                        self.assertTrue(all(u[0] < v[0] for u, v in zip(run, run[1:])))
+                        for point in run:
+                            if point[2:3] == ["pier"]:
+                                self.assertEqual(abs(point[1]), 7)
+        self.assertEqual(len(by), 10)
         self.assertEqual(by["cechuv-most"]["head"], "pendants")
         self.assertEqual(by["most-legii"]["head"], "lantern")
         self.assertEqual(by["stefanikuv-most"]["head"], "twin")
@@ -455,24 +550,14 @@ class Keyed(unittest.TestCase):
             returns = [(p, q) for run in runs for p, q in zip(run, run[1:]) if len(p) > 3]
             self.assertEqual(len(returns), 8)
             self.assertTrue(all(p[2] == q[2] == "cap" and 0 < p[3] < 1 for p, q in returns))
-        self.assertEqual(len(by["cechuv-most"]["shellTrim"]), 3)
-        right = by["stefanikuv-most"]
-        (start, end, outer, inner), = right["shellTrim"]
-        path = right["rightPath"]
-        self.assertEqual((start, end), (path[0][0], path[-1][0]))
-        self.assertTrue(all(x < y for (x, *_), (y, *_) in zip(path, path[1:])))
-        self.assertTrue(all(left < -10 and 2 < left - edge < 3 and edge < outer < inner < 0
-                            for _, left, edge, _ in path))
+        self.assertEqual(by["stefanikuv-most"]["completeWalk"], "right")
         white = by["dvorecky-most"]
         self.assertEqual(white["head"], "flat")
         self.assertLess(white["pathInfill"][0][1], -3.1)
         self.assertGreater(white["pathInfill"][1][0], 4.2)
         arch = by["trojsky-most"]["hangers"]
         self.assertTrue(arch["median"][0] < arch["ends"][0] < arch["ends"][1] < arch["median"][1])
-        self.assertTrue(arch["crown"][0][0] < arch["ends"][0] < arch["ends"][1] < arch["crown"][-1][0])
-        self.assertTrue(all(p[0] < q[0] for p, q in zip(arch["crown"], arch["crown"][1:])))
-        self.assertTrue(all(2 < half < arch["lateral"] and abs(z1 - z2) < 0.3
-                            for _, half, z1, z2 in arch["crown"]))
+        self.assertNotIn("crown", arch)
         self.assertFalse(any(run[0][0] < 150 < run[-1][0] for run in by["most-legii"]["left"]))
 
     def test_an_areas_move_changes_the_keys_of_the_tiles_it_reaches_alone(self):

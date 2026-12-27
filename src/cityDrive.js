@@ -813,6 +813,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   const chaseWas = view.chase;
   game.trams = trams;
+  game.bridgeEdges = objects?.bridgeEdges;
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
   let farTrams = null;
   if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }

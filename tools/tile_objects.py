@@ -97,18 +97,22 @@ def tile_of(x, y, T, E0, N0):
     return int(math.floor((x + E0) / T)), int(math.floor((y + N0) / T))
 
 
-def decode_buildings(geo, blob):
+def decode_buildings(geo, blob, only_kind=None):
     """data/city.bld.bin as its chunks list it: [(the triangles' corners (n, 3) in m, the kind: 0 a building, 1 a
-    bridge model)]."""
+    bridge model)]. With only_kind, decode that kind alone (the arch for tools/tile_decks.py)."""
     q = geo["q"]
-    arr = np.frombuffer(blob, dtype="<i2").reshape(-1, 3).astype(float) * q
+    arr = np.frombuffer(blob, dtype="<i2").reshape(-1, 3)
+    if only_kind is None:
+        arr = arr.astype(float) * q
     out = []
     for ch in geo["chunks"]:
         o = np.asarray(ch["o"], float)
         v = ch["v"]
         kinds = ch.get("k") or [0] * len(ch["b"])
         for i, count in enumerate(ch["b"]):
-            out.append((arr[v:v + count] + o, kinds[i]))
+            if only_kind is None or kinds[i] == only_kind:
+                corners = arr[v:v + count]
+                out.append(((corners if only_kind is None else corners * q) + o, kinds[i]))
             v += count
     return out
 
@@ -616,12 +620,14 @@ def bridge_cutter(ground, root=ROOT, log=print):
     # (the surfaces a model's top goes under: the tiles' ground and, over it, the survey's decks the tiles draw,
     # tools/tile_decks.py)
     decks = tile_decks.Decks(areas, tracks)
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        tile_decks.complete_walks(decks, tile_decks.bridge_walks(json.load(f)))
 
     def levels(xs, ys):
         a, b = ground.levels(xs, ys), decks.levels(xs, ys)
         return tuple(np.concatenate([u, v]) for u, v in zip(a, b))
     not_over = not_crossed(graph, root, log)
-    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck, not_over)
+    return tile_bridges.Cutter(tracks, tile_bridges.Lifts(W.get("lifted"), W["unit"]), levels, on_deck, not_over, tile_bridges.PavingEdges(decks))
 
 
 def not_crossed(graph, root=ROOT, log=print):
@@ -718,6 +724,15 @@ def plan(index, geo, blob, K, root=ROOT, every=False, ask=(), log=print):
     cells = sorted(set(deps) | {c for d in deps.values() for c in d} | {(t["e"], t["n"]) for t in index.get("tiles") or []})
     names = {c: G.tile_name(*c) for c in cells}
     now = layer_keys.now(cells, index, root)
+    # Of bridgeEdges the cutter uses only the completed sidewalks. Key those by place
+    # here, including models based in another tile that reach them.
+    import tile_decks
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        walks = tile_decks.bridge_walks(json.load(f))
+    for walk in walks:
+        for c in tile_decks.tiles_of(tile_decks.bridge_box(walk), T, E0, N0):
+            if c in names:
+                now[names[c]].setdefault("walks", []).append(walk)
     dd = {names[c]: {names[d]: layer_keys.digest(now[names[d]]) for d in sorted(deps.get(c) or {c})} for c in cells}
     keys = {t: layer_keys.key_of(d) for t, d in dd.items()}
     stale = {t: ["--all"] for t in keys} if every else K.stale(keys, dd, root)
@@ -794,7 +809,12 @@ def main():
     modules, pkgs, _, missing = tr.found()
     if missing:
         raise SystemExit(f"tile_objects: {missing} child process(es) left no trace")
-    K.note(sorted(stale), keys, dd, layer_keys.reads(tr, modules, pkgs), built, blobs, {t: {"bridges": n} for t, n in mine.items()})
+    reads = layer_keys.reads(tr, modules, pkgs)
+    # plan() has already keyed this section by the geometry it contributes.
+    facts = reads["inputs"].get("data/truth.json")
+    if isinstance(facts, dict):
+        facts.get("sections", {}).pop("bridgeEdges", None)
+    K.note(sorted(stale), keys, dd, reads, built, blobs, {t: {"bridges": n} for t, n in mine.items()})
     K.k["tiles"] = {t: v for t, v in K.k["tiles"].items() if t in keys}   # (a tile no object reaches now: no key)
     K.save()
     m = measure(sizes, counts)

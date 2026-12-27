@@ -9,6 +9,8 @@
 // on are the records' (tools/lamp_types.py), never decided here.
 import * as THREE from 'three';
 import { Solid } from './solids.js';
+import { GLOW, lampLevel as uLit, lampMaterial } from './lampMaterials.js';
+export { GLOW, uLit as lampLevel, lampMaterial };
 
 // m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
 export const DIM = {
@@ -31,7 +33,6 @@ export const DIM = {
 
 // the instances' colours
 export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light: 0xc3c8c9 };
-export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
 // the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
 const KINDS = {
   lamp: { colour: GLOW, size: 3.2, power: 1.25 },
@@ -248,25 +249,6 @@ export function lampPart(key, lv = 'near') {
   const k = `${key}/${lv}`;
   if (!made.has(k)) made.set(k, MAKE[key](lv === 'far').geometry(`lamp:${k}`));
   return made.get(k);
-}
-
-// one material for all: a shining face keeps its own colour whatever the paint, and gives light by uLit (0 day, 1 night)
-const uLit = { value: 0 };
-export { uLit as lampLevel }; // The bridge trusses follow the same dusk transition.
-let material = null;
-export function lampMaterial() {
-  if (material) return material;
-  material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  material.onBeforeCompile = (s) => {
-    s.uniforms.uLit = uLit;
-    s.uniforms.uGlow = { value: new THREE.Color(GLOW) };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvLit = lit;\nif (lit > 0.1) vColor.rgb = color.rgb;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uGlow;\nvarying float vLit;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLit * (vLit > 0.9 ? uGlow * 1.6 : vLit > 0.5 ? vec3(1.25, 0.72, 0.09) : vLit > 0.1 ? vec3(0.9, 1.0, 1.25) : vec3(0.0));');
-  };
-  material.customProgramCacheKey = () => 'street-lamps';
-  return material;
 }
 
 // the glow round a lit luminaire: one set of points for every lamp, added over the picture, no light on what is near

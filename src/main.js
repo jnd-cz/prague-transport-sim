@@ -295,7 +295,7 @@ async function buildCity() {
   // (both from the tiles within reach of the tram, settled at fixed steps of a run, not as the scenery's files arrive:
   // src/networkFeed.js; with them a seed's run walked otherwise each time, #1304)
   ground.network = window.networkFeed = heights ? new NetworkFeed(groundFile.index, [heights, ...(foot ? [foot] : [])]) : null;
-  objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: LAYERS, lookup: groundTiles.lookup, rails: false, near: world.userData.near, legacyFacts: () => truth });
+  objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: LAYERS, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
   objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
   const setWeather = world.userData.setWeather;
   world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
@@ -598,7 +598,8 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  await compileAhead(renderer, scene, camera);
+  const samples = objects?.hasEdges ? new THREE.Group().add(...await objects.samples()) : null;
+  await compileAhead(renderer, scene, camera, 5000, [null], samples);
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');

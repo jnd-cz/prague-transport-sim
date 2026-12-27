@@ -61,6 +61,13 @@ strips 0.3-0.5 m over the deck, where the line's data had 0.9-1.3 m; the Mosty 3
 maintainer: "yes, let's put them on and see how it looks" (2026-12-15, #720). On a span with a carriageway no parapet is drawn (Čechův most's sidewalks 0.66-0.73 m
 over the rails are a kerb over the road, the maintainer, #549).
 
+**Road bridges with a photographed railing** (#1573): `bridgeEdges` in data/truth.json marks their spans, openings
+and special posts. Intersect the fitted pavement of each side with cross sections at EDGE_STEP m. Keep the outside of
+the paving and the height there, including its LIFT. Where the sidewalk itself is missing between a kerb and the
+outer apron, complete_walks lays it on the opposite sidewalk's grade. A track-only viaduct takes its fitted wall
+heights instead. An arch with hangers takes its upper pin positions from the city's bridge triangles. Only drawing
+fields go to the deck header, the same full profile for all tiles of a span.
+
 `Decks.levels` answers the decks under a point as tools/tile_objects.py CityGround.levels answers the ground: the
 bridge models' tops go under them (tools/tile_bridges.py under_ground).
 
@@ -186,27 +193,31 @@ class Decks:
         self.tracks, self.tops = tracks, {}
         self.polys, self.cls, self.rings, self.dense, self.t, self.ids, self.tin, self.up = [], [], [], [], [], [], [], []
         for k, a in enumerate(areas):
-            if (a.get("l") or 0) < 1 or len(a.get("r") or ()) < 3:
-                continue
-            rings = [a["r"]] + [h for h in a.get("h") or () if len(h) >= 3]
-            if any(q[2] is None for r in rings for q in r):
-                continue
-            poly = shapely.Polygon([q[:2] for q in rings[0]], [[q[:2] for q in h] for h in rings[1:]])
-            poly = poly if poly.is_valid else poly.buffer(0)
-            if poly.is_empty or poly.area < 0.01:
-                continue
-            self.polys.append(poly)
-            self.cls.append(a["c"])
-            self.rings.append([np.asarray(r, float) for r in rings])
-            self.dense.append(dense(rings))
-            self.t.append(ROOF if a["c"] == "roof" else float(a.get("t") or SLAB))
-            self.ids.append(k)
-            self.tin.append(self._tin(a, rings))
-            self.up.append(self._up(a))
+            self.add(k, a)
         self.tree = shapely.STRtree(self.polys) if self.polys else None
         for j, T in enumerate(self.tin):   # (a track's deck's corners at the level they are drawn at)
             if T is not None:
                 self.cap_all(T["v"], j)
+
+    def add(self, k, a):
+        import shapely
+        if (a.get("l") or 0) < 1 or len(a.get("r") or ()) < 3:
+            return
+        rings = [a["r"]] + [h for h in a.get("h") or () if len(h) >= 3]
+        if any(q[2] is None for r in rings for q in r):
+            return
+        poly = shapely.Polygon([q[:2] for q in rings[0]], [[q[:2] for q in h] for h in rings[1:]])
+        poly = poly if poly.is_valid else poly.buffer(0)
+        if poly.is_empty or poly.area < 0.01:
+            return
+        self.polys.append(poly)
+        self.cls.append(a["c"])
+        self.rings.append([np.asarray(r, float) for r in rings])
+        self.dense.append(dense(rings))
+        self.t.append(ROOF if a["c"] == "roof" else float(a.get("t") or SLAB))
+        self.ids.append(k)
+        self.tin.append(self._tin(a, rings))
+        self.up.append(self._up(a))
 
     @staticmethod
     def _up(a):
@@ -661,32 +672,273 @@ def box_of(decks, j):
     return (float(x0), float(y0), float(x1), float(y1))
 
 
-def edge_profiles(truth, T, E0, N0):
-    """Reviewed outer pavement runs (#1573) by tile, not by line. Keep the whole repeat origin
-    on either side of a tile joint: src/bridgeModels.js places by centre, posts by foot. No urban
-    furniture outside these reviewed runs is changed. The profile of a curved track-only span
-    dresses its existing wall triangles, so needs the full bend inside its box."""
-    lamps = {s["id"]: s["lamp"] for s in truth.get("streetLamps", {}).get("streets", [])}
-    by, ids = {}, set()
+EDGE_REACH = 20.0    # m from a bridge baseline, excluding paths branching onto the bank
+EDGE_STEP = 0.1      # m, short square returns at staircase and piers
+EDGE_ERROR = 0.08    # m, keep a straight bay across the survey's centimetre scatter
+
+
+def bridge_frame(r):
+    """The city origin and the along/left unit vectors of a bridge (src/bridgeModels.js frame)."""
+    x, y, a, b = r["axis"]
+    length = math.hypot(a - x, b - y)
+    if not length:
+        raise ValueError(f"invalid bridge axis {r['id']}")
+    return np.array([x, y]), np.array([[a - x, b - y], [y - b, a - x]]) / length
+
+
+def bridge_box(r):
+    x, y, a, b = r["axis"]
+    w = 85 if r.get("profile") == "recesses" else EDGE_REACH
+    return min(x, a) - w, min(y, b) - w, max(x, a) + w, max(y, b) + w
+
+
+def cross_sections(decks, r, classes, stations, sign, outer=True):
+    """Offset and fitted elevation at each cross section. Only intersect longitudinal limits of this
+    deck, so an island path across a stair or a second crossing below cannot extend the parapet."""
+    import shapely
+    origin, axes = bridge_frame(r)
+    near = decks.tree.query(shapely.box(*bridge_box(r))) if decks.tree is not None else []
+    rings = [decks.rings[j][0] for j in sorted(near) if decks.cls[j] in classes]
+    if not rings:
+        raise ValueError(f"{r['id']}: no {classes} on deck")
+    a, b = np.concatenate(rings), np.concatenate([np.roll(q, -1, axis=0) for q in rings])
+    for p in (a, b):
+        p[:, :2] = (p[:, :2] - origin) @ axes.T
+        p[:, 1] *= sign
+    keep = (np.maximum(a[:, 1], b[:, 1]) > 0) & (np.abs(b[:, 0] - a[:, 0]) > 1e-8)
+    a, b = a[keep], b[keep]
+    out = []
+    for start in range(0, len(stations), 256):
+        s = stations[start:start + 256]
+        t = (s[:, None] - a[:, 0]) / (b[:, 0] - a[:, 0])
+        l = a[:, 1] + t * (b[:, 1] - a[:, 1])
+        z = a[:, 2] + t * (b[:, 2] - a[:, 2])
+        hit = (t >= -1e-8) & (t <= 1 + 1e-8) & (l > 0) & (l <= EDGE_REACH)
+        # Recessed strips, sidewalk and edge paving meet at the same grade to within a kerb.
+        # Ignore a separate island landing beyond the walkway (Legií).
+        inner = np.min(np.where(hit, l, np.inf), axis=1, initial=np.inf)
+        if classes == ("sidewalk", "paved"):
+            hit &= l <= inner[:, None] + 7
+        if not hit.any(axis=1).all():
+            gap = s[np.flatnonzero(~hit.any(axis=1))[0]]
+            raise ValueError(f"{r['id']}: no {classes} on side {sign} at {gap:.2f} m")
+        levels = np.where(hit, z, np.nan)
+        if np.any(np.nanmax(levels, axis=1) - np.nanmin(levels, axis=1) > 0.4):
+            raise ValueError(f"{r['id']}: ambiguous levels on side {sign} at {s[0]:.2f}–{s[-1]:.2f} m")
+        idx = np.arange(len(s)), np.argmax(np.where(hit, l if outer else -l, -np.inf), axis=1)
+        out.append(np.column_stack([l[idx], z[idx]]))
+    return np.concatenate(out).T
+
+
+def bridge_walks(truth):
+    """Only the placement facts which affect the model cutter and the drawn sidewalk."""
+    return [{k: r[k] for k in ("id", "axis", "spans", "completeWalk")}
+            for r in truth.get("bridgeEdges", {}).get("crossings", []) if r.get("completeWalk")]
+
+
+def complete_walks(decks, walks):
+    """Between a surveyed kerb and its outer apron, use the opposite walk's elevation. Build a
+    normal sidewalk so the shell cutter, fitted levels, top, ends and underside agree.
+    Return the added areas for the feature layer's own deck index."""
+    import shapely
+    added = []
+    for r in walks:
+        sign = {"left": 1, "right": -1}[r["completeWalk"]]
+        origin, axes = bridge_frame(r)
+        a, b = r["spans"]
+        s = np.linspace(a, b, math.ceil((b - a) / SIDE_PIECE) + 1)
+        inner, street = cross_sections(decks, r, ("road",), s, sign)
+        outer, _ = cross_sections(decks, r, ("paved",), s, sign, outer=False)
+        _, z = cross_sections(decks, r, ("sidewalk",), s, -sign)
+        if np.any((outer - inner < 1) | (outer - inner > 4) | (np.abs(z - street) > 0.35)):
+            raise ValueError(f"{r['id']}: unverified sidewalk gap")
+
+        def rim(l):
+            return np.column_stack([origin + np.column_stack([s, sign * l]) @ axes, z])
+        ring = np.concatenate([rim(inner), rim(outer)[::-1]])
+        poly = shapely.Polygon(ring[:, :2])
+        if any(decks.cls[j] == "sidewalk" and poly.intersection(decks.polys[j]).area > 0.1
+               for j in decks.tree.query(poly)):
+            raise ValueError(f"{r['id']}: sidewalk already present")
+        added.append({"c": "sidewalk", "l": 1, "r": ring.tolist()})
+        decks.add(-len(added), added[-1])
+        decks.tree = shapely.STRtree(decks.polys)
+    return added
+
+
+def railing_run(decks, r, side, sign, start, end):
+    """Reduce the paving to its corners between special posts. A pier's plinth projects
+    through the rail. The rail itself continues to the plinth along the adjacent bays."""
+    import shapely
+    posts = r.get("posts", {})
+    kind = posts.get("kind")
+    special = [m for m in posts.get(side, []) if start <= m <= end]
+    s = np.unique(np.r_[np.linspace(start, end, math.ceil((end - start) / EDGE_STEP) + 1), special])
+    l, z = cross_sections(decks, r, ("sidewalk", "paved"), s, sign)
+    if kind in ("pier", "block"):
+        reach = 2.8 if kind == "pier" else 1.0
+        keep = np.ones(len(s), bool)
+        for m in special:
+            if start < m < end:
+                keep &= np.abs(s - m) > reach
+        l = np.interp(s, s[keep], l[keep])
+    # A cap group marks the roots and nose of a rounded lookout. Read its roots
+    # on the straight, away from the almost perpendicular first and last chord.
+    special_ids = np.searchsorted(s, special)
+    bows = {}
+    if kind == "cap":
+        if len(special_ids) % 3 or any(m < start + 0.25 or m > end - 0.25 for m in special):
+            raise ValueError(f"{r['id']}: incomplete lookout on {side}")
+        for i, j, k in special_ids.reshape(-1, 3):
+            l[i] = l[np.searchsorted(s, s[i] - 0.25)]
+            l[k] = l[np.searchsorted(s, s[k] + 0.25)]
+            for a, b in ((i, j), (j, k)):
+                dx, dy = s[b] - s[a], l[b] - l[a]
+                rise = (l[a:b] - l[a]) * dx - (s[a:b] - s[a]) * dy
+                bows[a] = round(float(np.max(rise) / math.hypot(dx, dy)), 2)
+                if not 0 < bows[a] < 1:
+                    raise ValueError(f"{r['id']}: missing lookout at {s[a]}")
+    ids = np.unique(np.r_[0, special_ids, len(s) - 1])
+    run = []
+    # A lattice bay turns at the nose of a rounded projection, a capped return
+    # follows its curve. Keep these straight chords within the coping width.
+    tolerance = 0.39 if r["profile"] == "lattice" else 0.17 if kind == "cap" else EDGE_ERROR
+    for i, j in zip(ids, ids[1:]):
+        first = len(run)
+        if i not in bows:
+            line = shapely.LineString(np.column_stack([s[i:j + 1], l[i:j + 1]]))
+            run.extend([[round(u, 2), round(sign * v, 2)] for u, v in list(line.simplify(tolerance).coords)[:-1]])
+        else:
+            run.append([float(s[i]), round(sign * float(l[i]), 2)])
+        if s[i] in special:
+            run[first].append(kind)
+            if i in bows:
+                run[-1].append(bows[i])
+    run.append([end, round(sign * float(l[-1]), 2)])
+    if end in special:
+        run[-1].append(kind)
+    return run, s, z + LIFT
+
+
+def bridge_profiles(truth, decks, walls=None):
+    """Common fitted profiles for the feature and deck builds. A run always has its complete
+    repeat origin and grade on both sides of any tile joint. Only decks need wall profiles."""
+    import shapely
+    lamps = {s["id"]: s for s in truth.get("streetLamps", {}).get("streets", [])}
+    out, ids = [], set()
     for r in truth.get("bridgeEdges", {}).get("crossings", []):
-        x, y, a, b = r["axis"]
-        if (x == a and y == b or r["id"] in ids or not r.get("source") or r["pitch"] <= 0 or len(r["level"]) < 2
-                or any(p[0] >= q[0] for p, q in zip(r["level"], r["level"][1:]))):
+        if r["id"] in ids or not r.get("source") or r["pitch"] <= 0:
             raise ValueError(f"invalid bridge edge {r['id']}")
         ids.add(r["id"])
-        width = 85 if r["profile"] == "recesses" else 20
-        if r["profile"] != "recesses":
-            for side in ("left", "right"):
-                end = -math.inf
-                for run in r[side]:
-                    if (len(run) < 2 or run[0][0] <= end or any(abs(p[1]) > width for p in run)
-                            or any(p[0] >= q[0] for p, q in zip(run, run[1:]))):
-                        raise ValueError(f"invalid {side} run on {r['id']}")
-                    end = run[-1][0]
+        profile = dict(r)
         if "lamps" in r:
-            r = {**r, "head": lamps[r["lamps"]]}
-        box = (min(x, a) - width, min(y, b) - width, max(x, a) + width, max(y, b) + width)
-        for key in tiles_of(box, T, E0, N0):
+            lamp = lamps[r["lamps"]]
+            profile.update(head=lamp["lamp"], extend=lamp.get("extend", False))
+        spans = r["spans"]
+        if r["profile"] == "recesses":
+            if walls is None:
+                continue
+            origin, axes = bridge_frame(r)
+            lo, hi = spans
+            pts = np.array([p for wall in walls for p in wall[:2]], float).reshape(-1, 3)
+            s, l = ((pts[:, :2] - origin) @ axes.T).T
+            use = (s >= lo - 2) & (s <= hi + 2) & (abs(l) < 85)
+            order = np.argsort(s[use])
+            s, z = s[use][order], pts[use, 2][order] + LIFT
+            if len(s) < 2 or s[0] > lo + 3 or s[-1] < hi - 3:
+                raise ValueError(f"{r['id']}: missing fitted wall")
+            stations = np.linspace(lo, hi, math.ceil((hi - lo) / RING_STEP) + 1)
+            grade = np.interp(stations, s, z)
+        else:
+            grades = []
+            for side, sign in (("left", 1), ("right", -1)):
+                profile[side] = []
+                last = -math.inf
+                limits = spans[side] if isinstance(spans, dict) else [spans]
+                posts = r.get("posts", {}).get(side, [])
+                if not limits or sorted(set(posts)) != posts or any(not any(a <= m <= b for a, b in limits) for m in posts):
+                    raise ValueError(f"invalid {side} limits or posts on {r['id']}")
+                for a, b in limits:
+                    if a <= last or b <= a:
+                        raise ValueError(f"invalid {side} run on {r['id']}")
+                    run, s, z = railing_run(decks, r, side, sign, a, b)
+                    profile[side].append(run)
+                    grades.append((s, z))
+                    last = b
+            lo, hi = min(s[0] for s, _ in grades), max(s[-1] for s, _ in grades)
+            stations = np.linspace(lo, hi, math.ceil((hi - lo) / RING_STEP) + 1)
+            levels = np.array([np.interp(stations, s, z, left=np.nan, right=np.nan) for s, z in grades])
+            covered = np.any(np.isfinite(levels), axis=0)
+            stations = stations[covered]
+            levels = levels[:, covered]
+            if np.any(np.nanmax(levels, axis=0) - np.nanmin(levels, axis=0) > 0.35):
+                raise ValueError(f"{r['id']}: different decks at opposing edges")
+            grade = np.nanmean(levels, axis=0)
+        line = shapely.LineString(np.column_stack([stations, grade]))
+        profile["level"] = [[round(s, 2), round(z, 3)] for s, z in line.simplify(0.018).coords]
+        out.append(profile)
+    return out
+
+
+def arch_pins(r, models):
+    """Slice the Mosty 3D arch at each hanger station. Locate paired pins inboard of the
+    narrower outside face. Intersect their verticals with the underside, including both
+    forks at either end. Test each side separately, since the mesh isn't symmetric."""
+    origin, axes = bridge_frame(r)
+    h = r["hangers"]
+    a, b = h["ends"]
+    p = models.reshape(-1, 3).copy()
+    p[:, :2] = (p[:, :2] - origin) @ axes.T
+    p[:, 1] -= h["origin"] + h["drift"] * p[:, 0]
+    tri = p.reshape(-1, 3, 3)
+    close = (abs(tri[:, :, 1]) < 2 * h["lateral"]).any(axis=1)
+    tri = tri[close]
+    out = []
+    for s in np.linspace(a, b, h["pairs"]):
+        floor = np.interp(s, *np.asarray(r["level"]).T) + TRACK_OVER
+        cut = tri[(tri[:, :, 0].min(axis=1) <= s) & (tri[:, :, 0].max(axis=1) > s)]
+        u, v = cut.reshape(-1, 3), np.roll(cut, 1, axis=1).reshape(-1, 3)
+        hit = (u[:, 0] > s) != (v[:, 0] > s)
+        u, v = u[hit], v[hit]
+        xy = u[:, 1:] + (v[:, 1:] - u[:, 1:]) * ((s - u[:, 0]) / (v[:, 0] - u[:, 0]))[:, None]
+        seg = xy.reshape(-1, 2, 2)
+        seg = seg[(seg[:, :, 1] > floor).all(axis=1)]
+        if not len(seg):
+            raise ValueError(f"{r['id']}: missing arch at {s:.2f} m")
+        half = min(seg[:, :, 0].max(), -seg[:, :, 0].min()) - h["inset"]
+        top = []
+        for l in (-half, half):
+            v, w = seg[:, 0], seg[:, 1]
+            hit = (v[:, 0] > l) != (w[:, 0] > l)
+            if not hit.any() or not 0 < half < h["lateral"]:
+                raise ValueError(f"{r['id']}: pin off arch at {s:.2f} m")
+            v, w = v[hit], w[hit]
+            z = v[:, 1] + (w[:, 1] - v[:, 1]) * (l - v[:, 0]) / (w[:, 0] - v[:, 0])
+            top.append(round(float(z.min()), 3))
+        out.append([round(float(s), 4), round(float(half), 3), *top])
+    return out
+
+
+def bridge_models(root=ROOT):
+    """Read only bridge models from the city's quantized building chunks."""
+    import tile_objects
+    with open(os.path.join(root, "data", "city.geo.json"), encoding="utf-8") as f:
+        geo = json.load(f)["buildings"]
+    with open(os.path.join(root, "data", geo["file"]), "rb") as f:
+        parts = [p for p, _ in tile_objects.decode_buildings(geo, f.read(), only_kind=1)]
+    return np.concatenate(parts) if parts else np.empty((0, 3))
+
+
+def edge_profiles(truth, T, E0, N0, decks, walls, models):
+    """Only the page's fields are part of either a tile or its key."""
+    by = {}
+    fields = ("id", "profile", "axis", "pitch", "estimated", "level", "left", "right", "arches", "markings", "path", "pathInfill")
+    for p in bridge_profiles(truth, decks, walls):
+        r = {k: p[k] for k in fields if k in p}
+        if "hangers" in p:
+            r["hangers"] = {k: v for k, v in p["hangers"].items() if k != "inset"}
+            r["hangers"]["crown"] = arch_pins(p, models)
+        for key in tiles_of(bridge_box(r), T, E0, N0):
             by.setdefault(key, []).append(r)
     return by
 
@@ -935,14 +1187,16 @@ def main():
         print("no data/city.wire.json: the decks over a track keep their whole thickness (tools/edge_wire.py)")
     T, (E0, N0) = index["tile"], index["origin"]
     decks = Decks(areas, tracks)
+    with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+        truth = json.load(f)
+    complete_walks(decks, bridge_walks(truth))
     walls, laid = [], {}
     if tracks is not None:
         with open(os.path.join(ROOT, "data", "city.structures.json"), encoding="utf-8") as f:
             laid = on_bridges(decks, tracks, json.load(f)["bridges"])
         walls, pn = parapets(decks, tracks)
         laid.update(pn)
-    with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
-        profiles = edge_profiles(json.load(f), T, E0, N0)
+    profiles = edge_profiles(truth, T, E0, N0, decks, walls, bridge_models())
     deps = keyed(decks, tracks, index, T, E0, N0, profiles)
     taken = layer_keys.taken(tr) if tr else ()
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}

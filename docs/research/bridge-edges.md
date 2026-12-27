@@ -1,36 +1,37 @@
 # Bridge edges and shared lamp posts (#1573)
 
 The maintainer’s photos reviewed on 27 December 2026 establish the silhouettes.
-The profiles’ dimensions, colours and repeat pitches are estimates. The station and
-offset coordinates in `data/truth.json` come from the fitted ZPS pavement outlines
-on graph `dc3f5662`, checked against Mosty 3D and the placed overhead supports.
+The profiles’ dimensions, colours and repeat pitches are estimates. The build selects the fitted ZPS pavement outlines and their heights on
+each side of the openings recorded in `data/truth.json`. Check these against
+Mosty 3D and the placed overhead supports after a survey change.
 Station increases along the recorded axis in both driving directions.
 
 ## What to check in the two pilots
 
-* Čechův most has 114 iron bays with medallions, eight short returns and six
+* Čechův most has 125 fitted bays including the short returns and six
   pairs of masts carrying two hanging globes each. The three arch runs follow
   the two measured pier intervals. The flanged web, paired roundels and braces
   dress the simplified solid shell. Its underside remains solid. Check the warm
   globes against the cool wash at each springing and the white centres of the
   roundels at night. The shared lamp level drives the wash on the weathered
   truss material. Its intensity and the pier facing are visual estimates.
-* Most Legií has 295 stone bays. Each of the eight lookout projections has three
+* Most Legií has 314 stone bays including the short and curved returns. Each of the eight lookout projections has three
   domed posts and two curved returns with four balusters each. The fourth value
   on a post gives the outward bow to the next post. It ranges from 0.44 to
   0.70 m on these paving outlines. Check the gilded crest facing an approaching
   tram. Keep the left opening at stations 149–151 m and both
   pavilion clearances at 319–324 m. There are 18 lantern heads on existing
   masts and two independent lamp points at the east end in these tiles.
+  The two shallow offsets and the broad island landing keep plain corners
+  until there is evidence of their caps.
 
 ## Other deck checks
 
 * On Štefánikův most the right sidewalk is missing between the surveyed road
   edge and the outer paved strip. The shell projects through this gap by up to
-  44 cm. The right path uses those two outlines and the opposite sidewalk’s
-  height. Its only shell correction is on the right, from 4 to 248 m, between
-  offsets −12.32 and −10.04 m. Check the 671 affected corners again if the
-  survey changes. The stair on the left remains open.
+  44 cm. The build fills the walkable gap from those two outlines and the
+  opposite sidewalk’s height before cutting the shell. Check the right path
+  around station 104 m and the open stair on the left.
 * At Dvorecký most compare the white blade railings and rectangular masts on
   both paths. The two left supports at stations 14.29 and 30.32 m have surveyed
   ties on the other side of a tile boundary from their track. With both ordinary
@@ -49,38 +50,40 @@ Station increases along the recorded axis in both driving directions.
 ## Placement and verification
 
 `tools/tile_decks.py` stores the complete repeat origin in each affected deck
-header. The local key includes the profile and the lamp type it reads from
-`streetLamps`. Repacking the 18 existing deck headers in memory added 16,648
-bytes across the city. The triangle payload is unchanged. Before the next
-rebuild, the same profiles come from the facts on the line page or one read of
-them on the city page. After rebuilding, check for `layers.decks.edges` in the
-index and compare the two sets of runs in `window.tileObjects.bridgeEdges`
-(`game.bridgeEdges` in a line game). Look there for missing paving and for
-the mast coordinates and IDs behind each head.
+header. Pitch, profile and other approximations travel in `estimated`.
+Source notes stay in truth. The page reads the deck records, with no second
+request for the facts. Existing tiles keep their original bridges until the
+batch owner builds decks, cut shells, features and packed objects together.
+Check `layers.decks.edges` in the new index. In the console inspect
+`window.tileObjects.bridgeEdges` (also `game.bridgeEdges` in either ride)
+for runs, missing paving, estimates, support coordinates and lamp IDs.
 
 A bay belongs to its centre’s tile and a separate post to its foot’s tile.
 The fitted footway supplies the height, tied at tile seams to the measured
 grade. Krejcárek follows the existing wall tops instead. The detailed ironwork
 switches to a simpler silhouette at 70 m, the balusters at 42 m. The bridge
 heads stay on by day even with the
-optional street detail off. The archive’s matched light points give way to
-one head on the mast that actually stands there. Turn on `?gfx=lamps` and
-repeat after dark to spot duplicates. Check in both directions and reload
-on each side of the Čechův boundary at city x = −194 m.
+optional street detail off. The build matches archive light records to
+supports on the same level. Only crossings with evidence for a repeating
+installation allow the build to fill a missing record. Look for
+`sources[].inferred` in the inspector. On graph `dc3f5662` the local
+preview has 54 matched and 63 inferred mast heads and two free-standing
+lights. The 98 converging survey points at Troja keep their IDs with
+`lampBy: hanger`. They cannot support free-standing columns in the tram path.
 
-Three strips of the Čechův Mosty 3D shell protruded through the outer paving
-by up to 49 cm. The measured `shellTrim` bands affect only the bridge class in
-the cut buildings layer. They lower 102 distinct corners just below the pavement
-before face normals are calculated. The source buffer and deck remain intact.
-Check the left edge at stations 63–67 m and the right edge at 11–61 m and
-172–182 m after a rebuild. A survey update may retire these adjustments.
+Turn on `?gfx=lamps` and repeat after dark to spot duplicates. Check in both
+directions and reload on each side of the Čechův boundary at city x = −194 m.
+The shader samples share the street light level. At dusk a daylight head
+remains until the corresponding street batch is ready.
 
-The synthetic tile tests check local invalidation, retained deck coordinates,
-fascia clearance and shared supports. The street-lamp bench checks the seam,
-an opening, the shell correction, an unrelated light below the deck, both
-lighting states and unload.
-Before and after the batch, compare the same cab views and confirm the rail
-and wire samples, camera timing, triangle counts and retained meshes.
+`tools/tile_bridges.py` clears the cut shell against the fitted paved edge
+before packing the building triangles. Inspect both sides from below and
+from the river. At Legií concentrate on stations 158–187 and 192–197 m
+on the left and 310–318 m on the right. Check Hlávkův north left at
+6–25 m and Čechův left at 63–67 m and right at 11–61 and 172–182 m.
+Verify the plinth remains visible and the foot is closed underneath.
+Compare the same cab views, rail and wire samples, timings, triangle counts
+and retained batches on the two sides of the data change.
 
 ## Stone profiles
 

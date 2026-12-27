@@ -42,6 +42,33 @@ def bld(models, q=0.05):
 
 
 class Rules(unittest.TestCase):
+    def test_arch_reader_selects_only_bridge_models(self):
+        data, blob = bld([(box(0, 0, 1, 1, 190, 200), 0), (box(1, 1, 3, 3, 200, 202), 1)])
+        (p, k), = to.decode_buildings(data, blob, only_kind=1)
+        self.assertEqual(k, 1)
+        np.testing.assert_array_equal(p, to.decode_buildings(data, blob)[1][0])
+
+    def test_completed_walk_changes_only_the_model_tiles_reaching_it(self):
+        from unittest.mock import patch
+        import geo
+        # The model belongs to tile 0 but reaches tile 1. Its neighbour in 2 does not.
+        data, blob = bld([(box(410, 20, 530, 40, 190, 200), 1), (box(1250, 0, 1255, 5, 200, 202), 0)])
+        entries = [{"e": i, "n": 0} for i in range(3)]
+        index = {"tile": T, "origin": [E0, N0], "tiles": entries}
+        with tempfile.TemporaryDirectory() as root:
+            os.mkdir(os.path.join(root, "data"))
+
+            def keys(end, source):
+                walk = {"id": "test", "axis": [510, 30, 600, 30], "spans": [0, end], "completeWalk": "right", "source": source}
+                with open(os.path.join(root, "data", "truth.json"), "w", encoding="utf-8") as f:
+                    json.dump({"bridgeEdges": {"crossings": [walk]}}, f)
+                with patch("layer_keys.now", return_value={geo.tile_name(i, 0): {} for i in range(3)}):
+                    return to.plan(index, {"buildings": data}, blob, None, root=root, every=True, log=lambda _: None)[2]
+            before = keys(75, "citation")
+            self.assertEqual(before, keys(75, "revised citation"))
+            after = keys(80, "citation")
+            self.assertEqual({k for k in after if after[k] != before[k]}, {geo.tile_name(i, 0) for i in range(2)})
+
     def test_expanding_the_index_preserves_overlapping_footprints_and_breaks_new_ties_by_way(self):
         square = [(0, 0), (1, 0), (1, 1), (0, 1)]
         rail = [{"id": 7, "k": "retail", "p": square}, {"id": 8, "k": "yes", "p": square}]

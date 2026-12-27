@@ -4,8 +4,8 @@
 // need not be held. Local x follows the path, y is up. Dimensions in metres, estimated from photos.
 import * as THREE from 'three';
 import { Solid } from './solids.js';
-import { LampSolid, register, ROPE, COLD, lampLevel, headAt, lampMaterial, lampPart, LampField } from './lampModels.js';
-import { weatherize } from './weather.js';
+import { LampSolid, register, ROPE, COLD, lampLevel, headAt, LampField } from './lampModels.js';
+import { trussMaterial } from './lampMaterials.js';
 
 const UP = [0, 1, 0], Z = [0, 0, 1], O = [0, 0, 0];
 const IRON = 0x507264, CAP = 0x789688, BRONZE = 0x37534c;
@@ -150,11 +150,12 @@ function stoneBay(kind, far) {
 // Four pairs of crossed rings on a single iron spine. The bay stretches along x to fit
 // the run. Draw circles at the nominal three metre pitch before stretching.
 function grille(s, far) {
-  const rust = 0x865237, n = far ? 8 : 12;
+  const rust = 0x865237, n = far ? 6 : 12;
   s.paint(0x653f2e).box([0, 0.55, 0], [0.012, 0.98, 0.073], 'y+ y-');
   for (let j = 0; j <= 4; j++) {
     const h = 0.09 + 0.23 * j;
-    s.paint(rust).box([0, h, 0], [0.58, 0.042, 0.063], 'x+ x-');
+    if (far) s.paint(rust).bar([-0.29, h], [0.29, h], 0.042);
+    else s.paint(rust).box([0, h, 0], [0.58, 0.042, 0.063], 'x+ x-');
     if (j === 4) break;
     for (const x of [-0.038, 0.038]) {
       const y = h + 0.115;
@@ -204,7 +205,11 @@ function carvedStone(s, x, far) {
       [0.81, 0.056, 0.13], [0.86, 0.03, 0.065], [0.916, 0.03, 0.065], [0.97, 0.058, 0.126]];
   for (const [y, w, d] of profile) {
     const top = section(y, w, d);
-    s.paint(w < 0.035 ? 0x79695d : 0xa59584).band(base, top);
+    s.paint(w < 0.035 ? 0x79695d : 0xa59584);
+    if (far) {
+      // Two crossed profiles retain the necks and the end-on depth at grazing angles.
+      for (let i = 0; i < 2; i++) s.quad(base[i], base[i + 2], top[i + 2], top[i]);
+    } else s.band(base, top);
     base = top;
   }
   if (!far) for (const side of [-1, 1]) {
@@ -389,8 +394,9 @@ function detail(kind, far) {
         .quad([0, 0.18, 0.23], [0, 0.18, -0.23], [0, 1.01, -0.23], [0, 1.01, 0.23]);
       s.paint(BASE).box([0, 1.07, 0], [w + 0.09, 0.14, 0.55], 'y+ y- x+ x-');
     } else {
-      s.paint(STONE).box([0, 0.52, 0], [w, 1.16, 0.46], 'y+ y-');
-      s.paint(BASE).box([0, 1.07, 0], [w + 0.09, 0.14, 0.55]).box([0, 0.1, 0], [w + 0.12, 0.24, 0.56], 'y-');
+      // The post stands on the foot. Seal the overhang where the paving ends.
+        s.paint(STONE).box([0, 0.61, 0], [w, 0.82, 0.46], 'y+ y-');
+      s.paint(BASE).box([0, 1.07, 0], [w + 0.09, 0.14, 0.55]).box([0, 0.11, 0], [w + 0.12, 0.22, 0.56]);
     }
     if (cap) {
       s.paint(LIGHT).box([0, 1.2, 0], [w, 0.13, 0.44], 'y+ y-');
@@ -500,36 +506,6 @@ function frame(r) {
     local: (a, b) => [(a - x) * u + (b - y) * v, (b - y) * u - (a - x) * v] };
 }
 
-// A cut bridge shell can still poke up along its outer edge. Sink only these measured bands
-// of shell vertices to just below the paving, before computing the face normals. Keep the
-// input tile intact. Repeated corners get the same height on every face.
-function shellTrim(paths) {
-  const edges = paths.filter((p) => p.shellTrim).map((r) => {
-    const z = r.level.map((p) => p[1]);
-    return { r, low: Math.min(...z) - 0.02, high: Math.max(...z) + 0.5 };
-  });
-  if (!edges.length) return null;
-  return ({ b, k, q, o: [x, y, z] }, raw) => {
-    let v = 0, out = raw;
-    for (let i = 0; i < b.length; i++) {
-      const start = v;
-      v += 3 * b[i];
-      if (k?.[i] !== 1) continue; // Mosty 3D only
-      for (const { r, low, high } of edges) for (let t = start; t < v; t += 3) {
-        const h = z + raw[t + 2] * q;
-        if (h < low || h > high) continue;
-        const [s, l] = r.local(x + raw[t] * q, y + raw[t + 1] * q);
-        if (!r.shellTrim.some(([a, b, lo, hi]) => s >= a && s <= b && l >= lo && l <= hi)) continue;
-        const top = r.grade(s);
-        if (h < top - 0.02 || h > top + 0.5) continue;
-        if (out === raw) out = raw.slice();
-        out[t + 2] = Math.floor((top - 0.035 - z) / q);
-      }
-    }
-    return out;
-  };
-}
-
 // Read only deck surfaces. A sparse metre index of their top edges lets a foot take the
 // nearest segment's interpolated height. A path under the bridge never counts as its top.
 function pavement(deck, box, paths) {
@@ -580,16 +556,6 @@ function pavement(deck, box, paths) {
 const mid = (a, b, t = 0.5) => a.map((v, i) => v + (b[i] - v) * t);
 const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-// One material for all tiles. The lamp field already tracks dusk. The fourth vertex byte here
-// represents reflected light on each surface, so there is no renderer light per bay or roundel.
-// City startup samples both render targets, even when the first tile has
-// no bridge. The lamp body uses per-instance colours, the railings do not.
-export function bridgeSamples(geometry, deck) {
-  const lamp = new THREE.InstancedMesh(lampPart('post', 'far'), lampMaterial(), 1);
-  lamp.setColorAt(0, new THREE.Color());
-  return [lamp, new THREE.InstancedMesh(geometry, deck, 1), new THREE.Mesh(geometry, trussMaterial())];
-}
-
 // Only structural heads belong in the daytime scene. A first bridge can
 // also be reached at night, while the street field owns the current level.
 export function daylightHeads(parent) {
@@ -598,27 +564,6 @@ export function daylightHeads(parent) {
   lampLevel.value = level;
   parent.add(group);
   return heads;
-}
-
-let truss = null;
-function trussMaterial() {
-  if (truss) return truss;
-  const m = weatherize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    { wet: 0.81, snow: 0.48 });
-  const base = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => `${key()}-truss`;
-  m.onBeforeCompile = (sh, renderer) => {
-    base(sh, renderer);
-    sh.uniforms.uTruss = lampLevel;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float lit; varying float vWash;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvWash = lit;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTruss; varying float vWash;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uTruss * vWash * vec3(0.82, 0.97, 1.12) * (vec3(0.07) + 2.7 * diffuseColor.rgb);`);
-  };
-  return (truss = m);
 }
 
 // The old bridge's cut shell still forms the soffit. Stand the outer girder, its flanges and the
@@ -784,35 +729,6 @@ function roadPaint(r, deck, meshes, material) {
   meshes.push(mesh);
 }
 
-// The right sidewalk is missing between a road and a narrow outer strip. Follow their own
-// edges at the opposite sidewalk's elevation. Its raised kerb covers the cut edge of the shell.
-function rightPath(r, own, meshes, material) {
-  if (!r.rightPath) return;
-  const s = new Solid();
-  const section = ([d, inside, outside, z]) => {
-    const point = (l, h) => {
-      const [x, y] = r.at(d, l);
-      return [x, z + h, -y];
-    };
-    return [point(inside, -0.22), point(inside, 0), point(inside - 0.18, 0),
-      point(outside, 0), point(outside, -0.22)];
-  };
-  for (let j = 1; j < r.rightPath.length; j++) {
-    const p = r.rightPath[j - 1], q = r.rightPath[j];
-    if (!own(r.at((p[0] + q[0]) / 2, (p[1] + p[2]) / 2))) continue;
-    const a = section(p), b = section(q);
-    for (let i = 0; i < 4; i++) {
-      s.paint([0x968e83, 0xbab5ac, 0xaaa49c, 0x918b82][i]).quad(a[i], a[i + 1], b[i + 1], b[i]);
-    }
-    if (j === 1) s.fan([a[4], a[3], a[1], a[0]]);
-    if (j === r.rightPath.length - 1) s.fan([b[0], b[1], b[3], b[4]]);
-  }
-  if (!s.idx.length) return;
-  const mesh = new THREE.Mesh(s.geometry('bridge:footway'), material);
-  mesh.name = 'bridge:footway'; mesh.userData = { part: 'decks', own: true };
-  meshes.push(mesh);
-}
-
 // Assign a different crown pin to every rod. Order the two staggered rows by their
 // intended rake, then use their ranks as stations on the actual arch. This turns the
 // first and last diagonals progressively upright without stacking pins at the ends.
@@ -831,7 +747,8 @@ function hangers(r, own, put, place, span) {
       if (own(mid(p, q))) span('median', p, q);
     }
     const arch = (t, shift, drop) => {
-      const end = Math.max(1, crown.findIndex(([d]) => d >= t)), p = crown[end - 1], q = crown[end];
+      const next = crown.findIndex(([d]) => d >= t);
+      const end = next < 0 ? crown.length - 1 : Math.max(1, next), p = crown[end - 1], q = crown[end];
       const [, half, right, left = right] = mid(p, q, (t - p[0]) / (q[0] - p[0]));
       return r.at(t, gap(t) + k * (half + shift), (k > 0 ? left : right) - drop);
     };
@@ -857,67 +774,42 @@ function hangers(r, own, put, place, span) {
   }
 }
 
-function onBridge(r, x, y, z) {
-  const [s, l] = r.local(x, y);
-  if (r.mastRange && (s < r.mastRange[0] || s > r.mastRange[1])) return false;
-  if (s < r.level[0][0] - 1 || s > r.level.at(-1)[0] + 1 || Math.abs(z - r.grade(s)) > 1.5) return false;
-  const runs = l > 0 ? r.left : r.right;
-  return runs.some((run) => s >= run[0][0] - 1 && s <= run.at(-1)[0] + 1 &&
-    Math.abs(l) <= Math.max(...run.map((q) => Math.abs(q[1]))) + 1);
+// The features layer owns placement, type and heading, including the added lights
+// inferred from a photographed pattern. The bridge only dresses their supports.
+const paints = { pendants: BRONZE, lantern: BRONZE, flat: WHITE, short: 0x383c41, column: 0x525b50 };
+const paintedHead = (q) => ({ ...q, day: true, paint: paints[q.lamp] });
+
+export function paintRecords(lamps) {
+  return lamps.filter((q) => q.lampBy === 'bridge').map(paintedHead);
 }
 
-// The wire builder and the bridge use the same test to exchange just the shaft.
-function carriesHead(r, p) {
-  if (!Number.isFinite(p.zg) || !onBridge(r, p.x, p.y, p.zg)) return false;
-  const [s, l] = r.local(p.x, p.y);
-  if (Math.abs(l) < (r.minOffset ?? 3.5)) return false;
-  const arch = r.hangers?.median ?? r.hangers?.ends;
-  return !arch || s < arch[0] || s > arch[1];
+export function replacesShaft(painted) {
+  const white = new Set(painted?.filter((q) => q.lamp === 'flat' && q.mast).map((q) => q.mast.join(',')));
+  return white.size ? (p) => white.has(`${p.x},${p.y}`) : null;
 }
 
-export function replacesShaft(records) {
-  const white = records.filter((r) => r.head === 'flat').map(frame);
-  return white.length ? (p) => white.some((r) => carriesHead(r, p)) : null;
-}
-
-// Attach to the actual masts, including supports placed where there was no archive light record.
-// Keep the survey's arms and ropes in buildOverhead. A lamp from the quay below stays on that quay.
 export function bridgeLights(paths, lamps, masts, put) {
-  const claimed = new Set(), heads = [], sources = [];
-  for (const r of paths) {
-    if (!r.head) continue;
-    for (const p of masts.values()) {
-      if (!carriesHead(r, p)) continue;
-      const [s, l] = r.local(p.x, p.y), along = Math.atan2(r.u, r.v) * 180 / Math.PI;
-      const matches = lamps.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.7 && Math.abs(q.gz - p.zg) < 1.6);
-      if (r.head === 'column' && !matches.length) continue;
-      for (const q of matches) claimed.add(q);
-      const heading = along + (r.head === 'pendants' ? 0 : Math.sign(l) * (r.head === 'short' ? -90 : 90));
-      const paint = { pendants: BRONZE, lantern: BRONZE, flat: WHITE, short: 0x383c41, column: 0x525b50 }[r.head];
-      heads.push({ ...matches[0], mast: [p.x, p.y], gz: p.zg, heading, lamp: r.head, lampBy: 'bridge', paint, day: true });
-      sources.push({ crossing: r.id, mast: [p.x, p.y], lamp: r.head, records: matches.map((q) => q.id) });
+  const sources = [];
+  const records = lamps.map((q) => {
+    if (q.lampBy !== 'bridge') return q;
+    const r = paths.find((path) => path.id === q.headingFrom);
+    const { lamp, mast } = q;
+    sources.push({ crossing: q.headingFrom, mast, lamp, records: [q.id], inferred: q.fixed === 'added', heading: q.heading });
+    const p = mast && masts.get(mast.join(','));
+    if (r && p) {
+      const [s, l] = r.local(p.x, p.y);
       const base = [p.x, p.y, r.grade(s)];
-      if (r.head === 'flat') put('blade', base, Math.sign(l) * r.u, Math.sign(l) * r.v, 0, (p.zg + headAt(p) - base[2]) / 8);
-      if (r.head === 'pendants') put('foot', base, r.u, r.v);
-      if (r.head === 'lantern') put('finial', base, r.v, -r.u, 0, (p.zg + headAt(p) + 2.98 - base[2]) / 10.83);
-      if (r.head === 'twin' || r.head === 'quad') {
+      if (lamp === 'flat') put('blade', base, Math.sign(l) * r.u, Math.sign(l) * r.v, 0, (p.zg + headAt(p) - base[2]) / 8);
+      if (lamp === 'pendants') put('foot', base, r.u, r.v);
+      if (lamp === 'lantern') put('finial', base, r.v, -r.u, 0, (p.zg + headAt(p) + 2.98 - base[2]) / 10.83);
+      if (lamp === 'twin' || lamp === 'quad') {
         const pier = (l > 0 ? r.left : r.right).some((run) => run.some(([m, , kind]) => kind === 'pier' && Math.abs(m - s) < 1.8));
-        put('flare', [p.x, p.y, base[2] + (r.head === 'twin' ? 1.2 : pier ? 1.1 : 0)], r.u, r.v);
+        put('flare', [p.x, p.y, base[2] + (lamp === 'twin' ? 1.2 : pier ? 1.1 : 0)], r.u, r.v);
       }
     }
-    for (const q of lamps) {
-      if (claimed.has(q) || !onBridge(r, q.x, q.y, q.gz)) continue;
-      const [s, l] = r.local(q.x, q.y);
-      // A dense row of points classified as pole lights converges into the track envelope.
-      // Keep the hanger rhythm there, never stand unverified street columns in the tram's path.
-      if (r.hangers && s > r.hangers.ends[0] - 1 && s < r.hangers.ends[1] + 1 && Math.abs(l) < r.hangers.lateral) claimed.add(q);
-      else if (r.standalone && s >= r.standalone[0] && s <= r.standalone[1] && q.lamp !== 'none') {
-        claimed.add(q);
-        heads.push({ ...q, lamp: r.head, lampBy: 'bridge', day: true, heading: Math.atan2(r.u, r.v) * 180 / Math.PI + Math.sign(l) * 90 });
-      }
-    }
-  }
-  return { lamps: [...lamps.filter((r) => !claimed.has(r)), ...heads], sources };
+    return paintedHead(q);
+  });
+  return { lamps: records, sources };
 }
 
 export function bridgeModels(records, deck, box, material, near, lamps, masts) {
@@ -999,7 +891,6 @@ export function bridgeModels(records, deck, box, material, near, lamps, masts) {
       }
     }
     roadPaint(r, deck, meshes, material);
-    rightPath(r, own, meshes, material);
     arches(r, own, meshes);
     hangers(r, own, put, place, span);
   }
@@ -1013,10 +904,5 @@ export function bridgeModels(records, deck, box, material, near, lamps, masts) {
     return Math.abs(l) < 9 && Math.abs(z - path.grade(s)) < 0.35 &&
       runs.some((run) => s >= run[0][0] && s <= run.at(-1)[0]) ? path.path : null;
   });
-  return { meshes, lamps: lights.lamps, surface, trim: shellTrim(paths), review: { records, runs, gaps, sources: lights.sources } };
-}
-
-export function paintRecords(records, lamps, supports) {
-  const anchors = new Map(supports.filter((a) => a.kind === 'catenary_pole').map((a) => [a.id, { x: a.x, y: a.y, zg: a.gz }]));
-  return bridgeLights(records.map(frame), lamps, anchors, () => {}).lamps.filter((r) => r.day);
+  return { meshes, lamps: lights.lamps, surface, review: { records, runs, gaps, sources: lights.sources } };
 }
