@@ -661,7 +661,37 @@ def box_of(decks, j):
     return (float(x0), float(y0), float(x1), float(y1))
 
 
-def keyed(decks, tracks, index, T, E0, N0):
+def edge_profiles(truth, T, E0, N0):
+    """Reviewed outer pavement runs (#1573) by tile, not by line. Keep the whole repeat origin
+    on either side of a tile joint: src/bridgeModels.js places by centre, posts by foot. No urban
+    furniture outside these reviewed runs is changed. The profile of a curved track-only span
+    dresses its existing wall triangles, so needs the full bend inside its box."""
+    lamps = {s["id"]: s["lamp"] for s in truth.get("streetLamps", {}).get("streets", [])}
+    by, ids = {}, set()
+    for r in truth.get("bridgeEdges", {}).get("crossings", []):
+        x, y, a, b = r["axis"]
+        if (x == a and y == b or r["id"] in ids or not r.get("source") or r["pitch"] <= 0 or len(r["level"]) < 2
+                or any(p[0] >= q[0] for p, q in zip(r["level"], r["level"][1:]))):
+            raise ValueError(f"invalid bridge edge {r['id']}")
+        ids.add(r["id"])
+        width = 85 if r["profile"] == "recesses" else 20
+        if r["profile"] != "recesses":
+            for side in ("left", "right"):
+                end = -math.inf
+                for run in r[side]:
+                    if (len(run) < 2 or run[0][0] <= end or any(abs(p[1]) > width for p in run)
+                            or any(p[0] >= q[0] for p, q in zip(run, run[1:]))):
+                        raise ValueError(f"invalid {side} run on {r['id']}")
+                    end = run[-1][0]
+        if "lamps" in r:
+            r = {**r, "head": lamps[r["lamps"]]}
+        box = (min(x, a) - width, min(y, b) - width, max(x, a) + width, max(y, b) + width)
+        for key in tiles_of(box, T, E0, N0):
+            by.setdefault(key, []).append(r)
+    return by
+
+
+def keyed(decks, tracks, index, T, E0, N0, profiles=None):
     """{(e, n): {part: digest}} of every tile an area reaches (tools/layer_keys.py): the areas that reach it, in their
     order, each with the areas and the tracks within REACH m of it; the tile's ground; the graph."""
     import shapely
@@ -683,7 +713,11 @@ def keyed(decks, tracks, index, T, E0, N0):
         h = layer_keys.hash_of([own[j], near, tr])
         for c in tiles_of(b, T, E0, N0):
             by.setdefault(c, []).append(h)
-    return {c: {"areas": layer_keys.hash_of(v), "ground": G.get(c), "graph": graph} for c, v in by.items()}
+    deps = {c: {"areas": layer_keys.hash_of(v), "ground": G.get(c), "graph": graph} for c, v in by.items()}
+    for c, runs in (profiles or {}).items():
+        if c in deps:
+            deps[c]["edges"] = layer_keys.hash_of(runs)
+    return deps
 
 
 def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
@@ -779,16 +813,18 @@ def build(decks, tracks, ground, T, E0, N0, log=print, only=None, walls=()):
     return out, n
 
 
-def decks_file(name, graph, by_class, box):
+def decks_file(name, graph, by_class, box, profiles=()):
     """A tile's file from its triangles by class."""
     pts = np.asarray([p for c in sorted(by_class) for p in by_class[c]], float)
     o = [round((box[0] + box[2]) / 2, 3), round((box[1] + box[3]) / 2, 3), round(float(pts[:, 2].mean()), 2)]
     header = {"tile": name, "layer": LAYER, "graph": graph, "o": o, "runs": [[len(by_class[c]), *rgb(c), 0] for c in sorted(by_class)],
               "classes": sorted(by_class)}
+    if profiles:
+        header["edges"] = profiles
     return tile_file.pack(header, (pts - np.asarray(o)).astype("<f4").tobytes())
 
 
-def write(out, graph, index, root=ROOT, kept=None):
+def write(out, graph, index, root=ROOT, kept=None, profiles=None):
     """The tiles' files and their part of data/tiles.json (the other layers' entries kept): ([bytes a tile], the tiles
     built {name: {layer: entry}}, their files {digest: bytes}). kept: {name: ((e, n), entry, file)} of the tiles not
     built, written as they are."""
@@ -803,7 +839,7 @@ def write(out, graph, index, root=ROOT, kept=None):
         name = names.get((e, n)) or f"e{e}_n{n}"
         box = tile_box(e, n)
         entry = entries.setdefault(name, {"name": name, "e": e, "n": n, "box": [round(v, 3) for v in box]})
-        blob = decks_file(name, graph, by_class, box)
+        blob = decks_file(name, graph, by_class, box, (profiles or {}).get((e, n)))
         tile_file.put(name, LAYER, blob, root)
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = {"bytes": len(blob), "digest": tile_file.digest(blob), "count": sum(len(v) for v in by_class.values()) // 3}
@@ -815,7 +851,7 @@ def write(out, graph, index, root=ROOT, kept=None):
         keep.add(tile_file.name_of(name, LAYER))
         entry[LAYER] = dict(e_)
     tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no deck now: its old file)
-    index.setdefault("layers", {})[LAYER] = {}
+    index.setdefault("layers", {})[LAYER] = {"edges": 1}
     import sources
     index["provenance"] = sources.stamp("tile_decks.py", prev=index.get("provenance"), lists={
         "decks": sources.single("structures", "zps", sum(e[LAYER]["count"] for e in entries.values() if LAYER in e), "triangles of the survey's decks: tops, undersides, sides")})
@@ -905,7 +941,9 @@ def main():
             laid = on_bridges(decks, tracks, json.load(f)["bridges"])
         walls, pn = parapets(decks, tracks)
         laid.update(pn)
-    deps = keyed(decks, tracks, index, T, E0, N0)
+    with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+        profiles = edge_profiles(json.load(f), T, E0, N0)
+    deps = keyed(decks, tracks, index, T, E0, N0, profiles)
     taken = layer_keys.taken(tr) if tr else ()
     names = {(t["e"], t["n"]): t["name"] for t in index.get("tiles") or []}
     names = {c: names.get(c) or G.tile_name(*c) for c in deps}
@@ -923,7 +961,7 @@ def main():
                    walls=walls)
     at = {names[c]: c for c in deps}
     kept = {t: (at[t], e, b) for t, (e, b) in layer_keys.kept(K, dd, stale, LAYER).items()}
-    sizes, built, blobs = write(out, graph, index, kept=kept)
+    sizes, built, blobs = write(out, graph, index, kept=kept, profiles=profiles)
     modules, pkgs, _, missing = tr.found()
     if missing:
         raise SystemExit(f"tile_decks: {missing} child process(es) left no trace")

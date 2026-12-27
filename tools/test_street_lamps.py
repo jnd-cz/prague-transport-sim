@@ -41,7 +41,11 @@ def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with sync_playwright() as p, street_models.bench(p, "street_lamps") as call:
         dims, parts, inside, one, two, field, night = call("dims"), call("measure"), call("insideOut"), call("digests", 1), call("digests", 2), call("fieldCheck", list(lamp_types.TYPES)), call("nightCheck")
+        bridge = call("bridgeCheck")
     fails = []
+    if bridge != {"east": [6, 7, 9, 9, 11, 11], "west": [1, 1, 3, 3, 5], "day": 1, "night": 2, "glow": 3,
+                  "gone": 0, "repeat": [6, 7, 9, 9, 11, 11], "lights": [2, 2]}:
+        fails.append(f"bridge seam, opening, shared mast and lights: {bridge}")
     want = table("street-lamps.md")
     for k in sorted(want.keys() | dims.keys()):
         if want.get(k) != dims.get(k):

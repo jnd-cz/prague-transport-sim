@@ -412,6 +412,48 @@ class Keyed(unittest.TestCase):
             for k in only:
                 self.assertEqual(part[k], full[k])
 
+    def test_bridge_profiles_share_the_repeat_origin_and_change_only_the_touched_tiles(self):
+        def local(pitch):
+            run = {"id": "test", "axis": [230, 0, 270, 0], "pitch": pitch, "level": [[0, 210], [40, 211]],
+                   "profile": "bars", "lamps": "lights", "source": "test", "left": [[[0, 6], [40, 6]]],
+                   "right": [[[0, -6], [12, -6]], [[15, -6], [40, -6]]]}
+            return td.edge_profiles({"bridgeEdges": {"crossings": [run]},
+                                     "streetLamps": {"streets": [{"id": "lights", "lamp": "twin"}]}}, 500, 250, 250)
+
+        def keys(profiles):
+            return td.keyed(td.Decks(self.areas(), None), None, self.INDEX, 500, 250, 250, profiles)
+
+        a = local(1.7)
+        self.assertEqual(set(a), {(0, 0), (1, 0)})
+        self.assertEqual(a[0, 0], a[1, 0])
+        self.assertEqual(a[0, 0][0]["head"], "twin")
+        p, q = keys(a), keys(local(1.9))
+        self.assertEqual({k for k in p if p[k] != q[k]}, set(a))
+        self.assertNotIn("edges", p[-1, 0])
+        with self.assertRaises(ValueError):
+            local(0)
+        out, _ = build(self.areas())
+        for tile, by in out.items():
+            box = (-250, -250, 250, 250)
+            h, body = tile_file.unpack(td.decks_file("t", "g", by, box, a.get(tile)))
+            self.assertEqual(h.get("edges"), a.get(tile))
+            self.assertEqual(body, tile_file.unpack(td.decks_file("t", "g", by, box))[1])
+
+    def test_reviewed_profiles_have_ordered_runs_and_their_own_street_lamps(self):
+        import json
+        with open(os.path.join(td.ROOT, "data", "truth.json"), encoding="utf-8") as f:
+            profiles = td.edge_profiles(json.load(f), 500, 0, 0)
+        by = {r["id"]: r for runs in profiles.values() for r in runs}
+        self.assertEqual(by["cechuv-most"]["head"], "pendants")
+        self.assertEqual(by["most-legii"]["head"], "lantern")
+        self.assertEqual(by["stefanikuv-most"]["head"], "twin")
+        self.assertEqual(by["hlavkuv-most-north"]["head"], "quad")
+        self.assertNotIn("libensky-most", by)
+        for side in ("left", "right"):
+            runs = by["most-legii"][side]
+            self.assertEqual(sum(p[2:] == ["cap"] for run in runs for p in run), 12)
+        self.assertFalse(any(run[0][0] < 150 < run[-1][0] for run in by["most-legii"]["left"]))
+
     def test_an_areas_move_changes_the_keys_of_the_tiles_it_reaches_alone(self):
         def keys(areas, index=self.INDEX):
             return td.keyed(td.Decks(areas, track()), track(), index, 500.0, 250.0, 250.0)

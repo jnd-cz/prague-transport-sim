@@ -74,7 +74,9 @@ export async function startCity(load, params, lines = []) {
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
-  const objects = (file.index.layers.buildings || file.index.layers.tracks || file.index.layers.features) && !params.has('bare') ? new TileObjects(world, file.index, tiles, { lookup: tiles.lookup }) : null;
+  const objects = (file.index.layers.buildings || file.index.layers.tracks || file.index.layers.features) && !params.has('bare') ? new TileObjects(world, file.index, tiles, {
+    lookup: tiles.lookup, legacyFacts: async () => (await load.get('data/truth.json')).json(),
+  }) : null;
   window.tileObjects = objects;
   await load.begin('world');
   // every edge of the city (2,393: one mesh of two rails each)

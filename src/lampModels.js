@@ -287,7 +287,7 @@ const _c = new THREE.Color(), _q = new THREE.Quaternion(), _m = new THREE.Matrix
 // the part a record is drawn with, or null: `lamp` its type, with a paint of its own after a colon (`crook:green`), `mast`
 // where it stands on an overhead mast
 export const partOf = (r) => { const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t; return MAKE[k] ? k : null; };
-const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
+const paintOf = (r, part) => r.paint ?? PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
 
 // The lamps of the tiles held, drawn as one mesh a part and level for the whole page (a mesh a tile, part and level was
 // 5 to 9 draw calls a tile): refilled when a tile comes or goes and when the camera has moved a tenth of SWITCH.
@@ -332,8 +332,9 @@ export class LampField {
       _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
       _m.compose(_v.set(x, z, -y), _q, ONE);
       const add = (key, hex) => {
-        if (!by.has(key)) by.set(key, { m: [], c: [], g: [] });
+        if (!by.has(key)) by.set(key, { m: [], c: [], g: [], day: [] });
         const b = by.get(key);
+        if (r.day && key === part) b.day.push(b.g.length);
         b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
       };
       add(part, part === 'post' ? PAINTS.grey : paintOf(r, part));
@@ -372,10 +373,11 @@ export class LampField {
     if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
     this.at = [x, z, fog]; this.dirty = false;
     const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
-    if (up || this.days) for (const t of this.tiles.values()) {
+    for (const t of this.tiles.values()) {
       const [x0, x1, z0, z1] = t.box, all = lit ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
-      for (const [part, b] of t.by) if (up || part !== 'post') for (let i = 0; i < b.m.length / 16; i++) {
+      for (const [part, b] of t.by) if (up || part !== 'post') for (let j = 0, n = up || this.days ? b.g.length : b.day.length; j < n; j++) {
+        const i = up || this.days ? j : b.day[j]; // the bridge silhouettes stand even with the street-wide detail off
         const d2 = (b.m[i * 16 + 12] - x) ** 2 + (b.m[i * 16 + 14] - z) ** 2;
         if (d2 < all * all && lit) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
           const kind = KINDS[l[3] ?? 'lamp'];

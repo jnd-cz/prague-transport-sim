@@ -128,6 +128,37 @@ function ground() {
   return out;
 }
 
+// Two tiles, one shared post on the seam, one quay light below. The lamp field draws only
+// the bridge head by day with generic lamps off, both at night and neither after unload.
+export async function bridgeCheck() {
+  const { bridgeModels } = await import('/src/bridgeModels.js');
+  const { NearBatches } = await import('/src/nearbatch.js');
+  const r = { id: 'test', profile: 'iron', pitch: 2, axis: [0, 0, 12, 0], level: [[0, 201], [12, 201]],
+    left: [[[0, 7], [12, 7]]], right: [[[0, -7], [4, -7]], [[8, -7], [12, -7]]], head: 'pendants' };
+  const top = new Float32Array([0, 7, 201, 12, 7, 201, 12, 5, 201, 0, -7, 201, 12, -7, 201, 12, -5, 201]);
+  const deck = { header: { o: [0, 0, 0], classes: ['sidewalk'], runs: [[6]] }, at: 0, end: top.byteLength, buf: top.buffer };
+  const masts = new Map([['6,6', { x: 6, y: 6, zg: 200.35, stood: 7.7 }]]);
+  const lamps = [{ id: 'a', x: 6, y: 6, gz: 201 }, { id: 'b', x: 6.1, y: 6, gz: 201 }, { id: 'quay', x: 6, y: 6, gz: 190 }];
+  const cam = new THREE.PerspectiveCamera(), field = new LampField(new THREE.Group(), { days: false });
+  const tile = (a, b) => {
+    const near = new NearBatches();
+    const d = bridgeModels([r], deck, [a, -10, b, 10], new THREE.MeshLambertMaterial(), near, b > 6 ? lamps : [], b > 6 ? masts : new Map());
+    field.set(a, d.lamps, masts);
+    near.update(cam, 900, 950);
+    const xs = [];
+    for (const mesh of d.meshes) for (let i = 0; i < mesh.count; i++) xs.push(mesh.instanceMatrix.array[16 * i + 12]);
+    return xs.sort((a, b) => a - b);
+  };
+  const east = tile(6, 12), west = tile(0, 6);
+  field.update(cam, 950);
+  const day = field.drawn.near;
+  field.shine(1); field.update(cam, 950);
+  const night = field.drawn.near, glow = field.drawn.glow;
+  field.set(6, null); field.set(0, null); field.update(cam, 950);
+  return { east, west, day, night, glow, gone: field.drawn.near, repeat: tile(6, 12),
+    lights: ['near', 'far'].map((level) => lampPart('pendants', level).userData.lights.length) };
+}
+
 export const dims = () => DIM;
 export function measure() {
   return Object.fromEntries([...PARTS, ...FIGURES].map((k) => [k, Object.fromEntries(['near', 'far'].map((lv) => {

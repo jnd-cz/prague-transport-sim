@@ -295,7 +295,7 @@ async function buildCity() {
   // (both from the tiles within reach of the tram, settled at fixed steps of a run, not as the scenery's files arrive:
   // src/networkFeed.js; with them a seed's run walked otherwise each time, #1304)
   ground.network = window.networkFeed = heights ? new NetworkFeed(groundFile.index, [heights, ...(foot ? [foot] : [])]) : null;
-  objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: LAYERS, lookup: groundTiles.lookup, rails: false, near: world.userData.near });
+  objects = window.tileObjects = new TileObjects(world, groundFile.index, groundTiles, { layers: LAYERS, lookup: groundTiles.lookup, rails: false, near: world.userData.near, legacyFacts: () => truth });
   objects.onMade = (key, ms, n) => P.event('objects', key, ms, n); // (the frame log's events, #1225)
   const setWeather = world.userData.setWeather;
   world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
@@ -608,6 +608,7 @@ async function start(extra = {}, o = menuOpts()) {
   $('menu').classList.add('hidden');
   // (the console's and the benches' game once its shift shows: made before its programs compile and the tiles' objects
   // come under the loading screen, #1315; a bench that took it at once sent its keys to a shift still behind the menu)
+  game.bridgeEdges = objects?.bridgeEdges;
   window.game = game;
   touch.sync();
   $('results').classList.add('hidden');
@@ -955,6 +956,7 @@ function frame(now) {
       // (a refill redraws the mirror's cached picture too: paused at a shift's start it kept the first frame's, without
       // the trees then around the cab)
       P.begin('near');
+      objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer);
       if (world?.userData.near?.update(camera, renderer.domElement.height, scene.fog.far) && window.mirror) window.mirror.last = null;
       P.end();
       const from = performance.now();

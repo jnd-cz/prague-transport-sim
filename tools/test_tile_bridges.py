@@ -152,6 +152,16 @@ class Ground(unittest.TestCase):
         self.assertTrue(np.allclose(T[:, :, 2], 201.2 - tb.MODEL_UNDER))
         self.assertTrue(some.all() and whole.all())
 
+    def test_pavement_side_fascia_survives_the_clearance_cut(self):
+        # The bridge equipment stands on the footway after the cut. The road and the underside
+        # of its slab must remain the same with a footway at the edge.
+        road = ground((-50, 50, 3, 5, 200.0, "survey", "road"), (-50, 50, 5, 8, 200.16, "survey", "sidewalk"))
+        c = cutter(road, on_deck=lambda xy: np.ones(len(xy), bool))
+        self.assertEqual(len(c.cut(slab(0, 4, 3.5, 4.5, 201))), 0)
+        lower = c.cut(slab(0, 4, 7, 8, 198.5))
+        self.assertAlmostEqual(area(lower), 4.0)
+        self.assertTrue(np.allclose(lower.reshape(-1, 3)[:, 2], 198.5))
+
     def test_nothing_of_a_model_in_the_vehicles_space_over_a_decks_carriageway(self):
         road = ground((-50, 50, 20, 60, 210.0, "survey", "road"))
         deck = lambda xy: np.ones(len(xy), bool)     # noqa: E731  (the survey has the place as a deck)

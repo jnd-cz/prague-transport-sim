@@ -213,6 +213,14 @@ class City(unittest.TestCase):
         self.assertEqual(lats, [(-1, 6.6), (1, 4.6)])
         self.assertTrue(all(-5 < o["y"] < 7 for o in recs if o["edge"] == 1 and 20 <= o["span"] <= 70))
 
+    def test_bridge_mast_shared_by_two_tracks_and_two_lamp_records(self):
+        pts = [[(0, -1.5), (100, -1.5)], [(100, 1.5), (0, 1.5)]]
+        spans = [[[20, 80]], [[20, 80]]]
+        lamps = [(49.95, 6, "post"), (50.05, 6, "globe")]
+        self.assertEqual(len(C.bridge_lamps(lamps, pts, spans, [])), 1)
+        placed = [(50, 6, False, {"sid": "placed", "source": "truth"})]
+        self.assertEqual(C.bridge_lamps(lamps, pts, spans, placed), [])
+
     def test_a_bridges_lamp_posts_carry_the_wire_where_no_pole_of_a_source_stands_near(self):
         # (#1174: edge 0 along x on y 0, a bridge from 20 to 80 m; a DPP pole at (70, 6))
         pts = [[(0, 0), (100, 0)]]

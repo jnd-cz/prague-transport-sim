@@ -215,7 +215,7 @@ export class TileObjects {
   // `near`: the world's NearBatches (src/nearbatch.js): the street detail and furniture drawn near the camera only, by
   // the line world's rule (without it every instance of a held tile is drawn: 22 tiles' of line 17 at Národní divadlo
   // were 290 draw calls and 0.6 M triangles more than the line's own, #1145)
-  constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null, network = null } = {}) {
+  constructor(group, index, tiles, { layers = null, lookup = null, rails = true, near = null, network = null, legacyFacts = null } = {}) {
     this.layers = layers && new Set(layers);
     this.network = network;
     this.onMade = null; // (key, ms, meshes): told of each tile's objects made (src/perf.js FrameParts.event, #1225)
@@ -223,6 +223,9 @@ export class TileObjects {
     this.rails = rails;
     this.near = near;
     this.lamps = null; // (the street lamps of the tiles held, src/lampModels.js: ?gfx=lamps, and once a ride is dark: standLamps, #1089, #1557)
+    this.bridgeEdges = new Map(); // F8/console: held profiles, runs without paving and the masts in use
+    this.bridgeLamps = new Map();
+    this.legacyFacts = index.layers.decks?.edges ? null : legacyFacts;
     this.masts = new Map(); // key -> the tile's overhead masts by their place, for the lamps on them
     this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
     this.lookup = lookup;
@@ -436,7 +439,7 @@ export class TileObjects {
   // what is kept by a tile's key beside its meshes, gone with it
   _forget(key) {
     this.lamps?.set(key, null);
-    for (const kept of [this.feats, this.ropes, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
+    for (const kept of [this.feats, this.ropes, this.wires, this.lmDrawn, this.masts, this.bridgeEdges, this.bridgeLamps]) kept.delete(key);
     this.network?.set(key, null);
   }
 
@@ -451,7 +454,20 @@ export class TileObjects {
     return this.lamps;
   }
 
-  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, LAMPS.flatMap((k) => f.of(k)), this.masts.get(key)); }
+  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, this.bridgeLamps.get(key) ?? LAMPS.flatMap((k) => f.of(k)), this.masts.get(key)); }
+
+  // Until the first rebuild with edge records, use the same reviewed runs against the deck
+  // triangles already in the tile. The line page already has the facts. One read for city review.
+  async _oldEdges(box) {
+    this.oldEdges ??= Promise.resolve(this.legacyFacts()).then((truth) => {
+      const lamps = new Map(truth.streetLamps?.streets.map((r) => [r.id, r.lamp]));
+      return (truth.bridgeEdges?.crossings || []).map((r) => ({ ...r, head: r.head ?? lamps.get(r.lamps) }));
+    }).catch((e) => { console.warn('Bridge profiles unavailable', e); return []; });
+    return (await this.oldEdges).filter(({ axis: [x, y, a, b], profile }) => {
+      const w = profile === 'recesses' ? 85 : 20;
+      return Math.max(x, a) + w >= box[0] && Math.min(x, a) - w < box[2] && Math.max(y, b) + w >= box[1] && Math.min(y, b) - w < box[3];
+    });
+  }
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
@@ -475,9 +491,11 @@ export class TileObjects {
     const placed = ft ? await this._features(ft.header, !stops) : [];
     const feats = ft ? new Features(ft.header) : null;
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
-    if (GFX.lamps && feats) await this.standLamps();
+    const edges = dk && (dk.header.edges ?? (this.legacyFacts && await this._oldEdges(t.box)));
+    const bridge = edges?.length ? await import('./bridgeModels.js') : null;
+    if ((GFX.lamps || bridge) && feats) await this.standLamps();
     if (feats) this.feats.set(key, feats);
-    const lamps = feats && GFX.lamps ? LAMPS.flatMap((k) => feats.of(k)) : null;
+    const lamps = feats && (GFX.lamps || bridge) ? LAMPS.flatMap((k) => feats.of(k)) : null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -489,7 +507,8 @@ export class TileObjects {
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), lamps && this.lamps.paints(lamps), webs);
+      const painted = lamps && bridge ? bridge.paintRecords(edges, lamps, supports) : lamps;
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && this.lamps.paints(painted), webs, !!bridge);
       out.push(...oh.meshes);
       this.masts.set(key, oh.masts);
       this.ropes.set(key, oh.ropes);
@@ -498,10 +517,17 @@ export class TileObjects {
       this.fetched.poles += oh.poles;
       this.fetched.sunk += oh.sunk;
     }
+    let detail;
+    if (bridge) {
+      detail = bridge.bridgeModels(edges, dk, t.box, this.deckMats.other, this.near ?? (this.levels ??= new NearBatches()), lamps || [], this.masts.get(key) ?? new Map());
+      this.bridgeEdges.set(key, detail.review);
+      this.bridgeLamps.set(key, detail.lamps);
+      out.push(...detail.meshes);
+    }
     if (this.lamps) this._lampsOf(key);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
-    if (dk) out.push(...this._decks(dk));
+    if (dk) out.push(...this._decks(dk, detail?.surface));
     if (pf) out.push(...this._platforms(pf, !stops));
     if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
@@ -564,7 +590,7 @@ export class TileObjects {
 
   // a tile's decks (tools/tile_decks.py): runs of triangles [vertices, r, g, b, 0] by class (header.classes), a mesh a
   // material (deckMats), the colours sRGB
-  _decks({ header, at, end, buf }) {
+  _decks({ header, at, end, buf }, surface = null) {
     const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, by = {}, c = new THREE.Color(), out = [];
     let v = 0;
     header.runs.forEach(([n, r, g, b], k) => {
@@ -572,7 +598,15 @@ export class TileObjects {
       const kind = cls === 'slab' ? 'slab' : cls.startsWith('bed:') ? 'bed' : DTM_KIND[cls] || 'other';
       const o = (by[kind] ??= { pos: [], col: [], ranges: [] }), f = o.pos.length / 9;
       c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-      for (let i = v; i < v + n; i++) { o.pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); o.col.push(c.r, c.g, c.b); }
+      const path = surface && (cls === 'sidewalk' || cls === 'paved');
+      for (let i = v; i < v + n; i++) {
+        if (path && i % 3 === 0) {
+          const j = i * 3, at = (i) => (A[i] + A[i + 3] + A[i + 6]) / 3;
+          const [red, green, blue] = surface(ox + at(j), oy + at(j + 1), oz + at(j + 2)) ?? [r, g, b];
+          c.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace);
+        }
+        o.pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); o.col.push(c.r, c.g, c.b);
+      }
       o.ranges.push([f, f + n / 3, cls, 1, null]);
       v += n;
     });
