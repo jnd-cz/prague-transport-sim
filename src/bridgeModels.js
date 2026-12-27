@@ -4,7 +4,7 @@
 // need not be held. Local x follows the path, y is up. Dimensions in metres, estimated from photos.
 import * as THREE from 'three';
 import { Solid } from './solids.js';
-import { LampSolid, register, ROPE, lampLevel, headAt } from './lampModels.js';
+import { LampSolid, register, ROPE, COLD, lampLevel, headAt } from './lampModels.js';
 import { weatherize } from './weather.js';
 
 const UP = [0, 1, 0], Z = [0, 0, 1], O = [0, 0, 0];
@@ -65,14 +65,38 @@ function column(far) {
   return s.shining([0, 0.73, 0], () => s.paint(0xf3edda).tube([0, 0.42, 0], [0, 1.05, 0], 0.15, 0.15, n));
 }
 
-function shortHead(far, length) {
-  const s = new LampSolid();
-  s.tube([0, -1.6, 0], [0, 0.25, 0], 0.097, 0.088, far ? 4 : 7, 1);
-  s.box([length / 2, 0.18, 0], [length, 0.085, 0.18]);
-  return s.shining([length - 0.19, 0.12, 0], () => s.paint(0xf7f5eb).box([length - 0.19, 0.12, 0], [0.38, 0.05, 0.17], 'y+'));
+// Dvorecký. A blade on the inboard face with a dark cross pin, just below the top cap.
+function flat(far) {
+  const s = new LampSolid(), lens = [0.47, 0.051, 0, 'led'];
+  if (far) {
+    s.hull([[0.09, 0.13, 0.075, 0.22], [0.7, 0.074, 0.092, 0.16]]);
+    return s.shining(lens, () => s.paint(0xe6edf3).quad([0.28, 0.069, -0.09], [0.66, 0.086, -0.064],
+      [0.66, 0.086, 0.064], [0.28, 0.069, 0.09]), COLD);
+  }
+  s.hull([[0.08, 0.085, 0.11, 0.18], [0.205, 0.086, 0.09, 0.2], [0.33, 0.158, 0.078, 0.21],
+    [0.51, 0.145, 0.079, 0.199], [0.67, 0.085, 0.096, 0.175], [0.715, 0.042, 0.11, 0.15]]);
+  s.tube([0.244, 0.155, -0.162], [0.244, 0.155, 0.162], 0.082, 0.082, 10, 3);
+  for (const k of [-1, 1]) s.paint(0x282e33).disc([0.244, 0.155, 0.164 * k], [0, 0, k], 0.064, 10);
+  return s.shining(lens, () => s.paint(0xe6edf3).hull([[0.31, 0.106, 0.065, 0.085],
+    [0.51, 0.104, 0.055, 0.086], [0.65, 0.059, 0.084, 0.099]]), COLD);
 }
 
-register({ pendants, column, short: (far) => shortHead(far, 0.85), flat: (far) => shortHead(far, 0.5) });
+// Troja. The ropes still meet the original shaft. Only the extension above its collar
+// rakes inwards. The short spigot turns back out over the carriageway.
+function short(far) {
+  const s = new LampSolid(), n = far ? 5 : 10;
+  s.tube([0, -1.6, 0], [0, -0.76, 0], 0.124, 0.129, n);
+  s.tube([0, -0.8, 0], [-0.74, 4.84, 0], 0.13, 0.069, n, 1);
+  if (!far) s.turned(O, UP, [[0.134, -0.92], [0.18, -0.84], [0.18, -0.76], [0.134, -0.73]], n);
+  s.tube([-0.735, 4.75, 0], [0.055, 4.84, 0], 0.031, 0.029, n);
+  s.hull(far ? [[-0.058, 0.121, 4.78, 4.93], [0.48, 0.094, 4.79, 4.92]] :
+    [[-0.058, 0.04, 4.805, 4.884], [0.057, 0.135, 4.77, 4.938], [0.276, 0.164, 4.765, 4.962],
+      [0.435, 0.099, 4.788, 4.926], [0.49, 0.036, 4.81, 4.89]]);
+  return s.shining([0.226, 4.731, 0], () => s.paint(0xe8e8dc).hull([[0.028, 0.082, 4.762, 4.783],
+    [0.235, 0.123, 4.731, 4.784], [0.427, 0.074, 4.767, 4.796]]));
+}
+
+register({ pendants, column, short, flat });
 
 // The return is a bowed half of a lookout, oriented outwards on either pavement. Its measured
 // mid-chord offset scales the bow. Follow its tangent when setting each square-cut baluster.
@@ -123,6 +147,76 @@ function stoneBay(kind, far) {
   return s;
 }
 
+// Four pairs of crossed rings on a single iron spine. The bay stretches along x to fit
+// the run. Draw circles at the nominal three metre pitch before stretching.
+function grille(s, far) {
+  const rust = 0x865237, n = far ? 8 : 12;
+  s.paint(0x653f2e).box([0, 0.55, 0], [0.012, 0.98, 0.073], 'y+ y-');
+  for (let j = 0; j <= 4; j++) {
+    const h = 0.09 + 0.23 * j;
+    s.paint(rust).box([0, h, 0], [0.58, 0.042, 0.063], 'x+ x-');
+    if (j === 4) break;
+    for (const x of [-0.038, 0.038]) {
+      const y = h + 0.115;
+      const ring = (r) => circle(0, y, r, n).slice(0, -1).map(([u, v]) => [x + u / 3, v, 0]);
+      s.paint(0x995f40).band(ring(0.103), ring(far ? 0.055 : 0.08));
+      if (!far) for (const k of [-1, 1]) {
+        const point = (a, b) => [x + (a - b * k) / 3, y + a * k + b, k * 0.004];
+        s.paint(rust).quad(point(-0.063, -0.01), point(0.063, -0.01), point(0.063, 0.01), point(-0.063, 0.01));
+      }
+    }
+  }
+}
+
+// The face between the projecting ribs is solid. Fold the top and bottom margins
+// into four shallow chevrons and raise a long, narrow diamond at the centre.
+function panelRelief(s, side, far) {
+  const point = (x, y, z) => [x, y, side * z];
+  for (const k of [-1, 1]) {
+    const rim = (i, d, z) => point((i - 4) * 0.095, 0.5 + k * (0.306 + (i % 2) * 0.04 + d), z);
+    const edge = (i) => point((i - 4) * 0.095, k < 0 ? -0.05 : 1, 0.15);
+    const step = far ? 8 : 1;
+    for (let i = 0; i < 8; i += step) {
+      const j = i + step;
+      s.paint(k < 0 ? 0xa39a8b : 0x776e64).quad(rim(i, 0, 0.12), rim(j, 0, 0.12),
+        rim(j, 0.027, 0.15), rim(i, 0.027, 0.15));
+      s.paint(0xa0988d).quad(rim(i, 0.027, 0.15), rim(j, 0.027, 0.15), edge(j), edge(i));
+    }
+  }
+  const rim = [point(0, 0.255, 0.12), point(0.047, 0.5, 0.12), point(0, 0.745, 0.12), point(-0.047, 0.5, 0.12)];
+  for (let i = 0; i < 4; i++) s.paint(0x928a80).tri(rim[i], rim[(i + 1) % 4], point(0, 0.5, 0.154));
+  if (!far) for (const k of [-1, 1]) {
+    const p = point(0.057 * k, 0.5, 0.12), tip = point(0, 0.5, 0.19);
+    s.paint(0xa59e94).tri(p, point(0, 0.559, 0.138), tip);
+    s.paint(0x6a645c).tri(p, tip, point(0, 0.441, 0.138));
+  }
+}
+
+// Square balusters with a narrow neck at each end. The deep taper on each face
+// projects towards the pavement and river, leaving slim vertical slots between stones.
+function carvedStone(s, x, far) {
+  const section = (y, w, d) => [[x - w, y, d], [x + w, y, d], [x + w, y, -d], [x - w, y, -d]];
+  let base = section(0.13, 0.059, 0.136);
+  const profile = far ? [[0.23, 0.026, 0.062], [0.31, 0.05, 0.1], [0.8, 0.054, 0.13],
+    [0.89, 0.03, 0.065], [0.97, 0.058, 0.126]] :
+    [[0.18, 0.059, 0.136], [0.218, 0.026, 0.062], [0.263, 0.026, 0.062],
+      [0.3, 0.05, 0.1], [0.33, 0.05, 0.1], [0.77, 0.054, 0.13],
+      [0.81, 0.056, 0.13], [0.86, 0.03, 0.065], [0.916, 0.03, 0.065], [0.97, 0.058, 0.126]];
+  for (const [y, w, d] of profile) {
+    const top = section(y, w, d);
+    s.paint(w < 0.035 ? 0x79695d : 0xa59584).band(base, top);
+    base = top;
+  }
+  if (!far) for (const side of [-1, 1]) {
+    const face = (w, y, z) => [[x - w, y, z * side], [x + w, y, z * side],
+      [x + w + 0.009, 1.1 - y, (z + 0.03) * side], [x - w - 0.009, 1.1 - y, (z + 0.03) * side]];
+    const inset = face(0.022, 0.397, 0.124);
+    s.paint(0xb8a693).band(face(0.036, 0.35, 0.098), inset);
+    s.paint(0x998474);
+    for (let i = 0; i < 4; i++) s.tri(inset[i], inset[(i + 1) % 4], [x, 0.555, 0.16 * side]);
+  }
+}
+
 // A repeat between two posts. Lower edges sit a little into the paving. Drop the fine tracery
 // at distance but keep the open backing, the outline of each circle and the shadow under the coping.
 function bay(style, far) {
@@ -156,6 +250,7 @@ function bay(style, far) {
     s.paint(0x293d39).fan(ring(0.108, 0.325));
     for (const k of [-1, 1]) {
       bar(k * 0.124, 0.18, 1.045, 0.014, 0.058, IRON);
+      s.paint(BRONZE).box([k * 0.107, 0.6, 0], [0.037, 0.058, 0.023], 'x- x+');
       if (far) {
         s.paint(CAP).bar([k * 0.15, 0.19], [k * 0.405, 1.035], 0.035);
         s.bar([k * 0.245, 0.19], [k * 0.42, 0.69], 0.03);
@@ -174,7 +269,6 @@ function bay(style, far) {
         for (let i = 0; i < 7; i++) s.quad(strip(i, -0.025), strip(i + 1, -0.025), strip(i + 1, 0.025), strip(i, 0.025));
       }
       for (const x of [0.19, 0.27, 0.345]) bar(k * x, 0.18, 1.035, 0.009, 0.043, IRON);
-      s.paint(BRONZE).bar([0.09 * k, 0.6], [0.13 * k, 0.6], 0.06);
     }
     if (!far) {
       rail(0.227, 0.034, 0.08, CAP); rail(0.968, 0.04, 0.08, CAP);
@@ -186,24 +280,30 @@ function bay(style, far) {
       }
       s.paint(CAP).box([-0.49, 0.115, 0], [0.072, 0.23, 0.25], 'y-');
     }
-  } else if (style === 'panels' || style === 'inserts' || style === 'lattice') {
-    const c = style === 'panels' ? 0x968c7e : style === 'lattice' ? 0x947f72 : 0xb7ac9f;
-    rail(1.05, 0.16, 0.4, c); rail(0.055, 0.21, 0.33, BASE);
-    if (style === 'panels') {
-      rail(0.55, 0.9, 0.24, c);
-      bar(-0.47, 0.12, 1, 0.068, 0.36, BASE);
-    } else if (style === 'inserts') {
-      bar(-0.29, 0.14, 1, 0.42, 0.3, c);
-      for (const y of [0.42, 0.72]) s.paint(BASE).box([0.21, y, 0], [0.58, 0.07, 0.09]);
-      if (!far) for (const x of [0.02, 0.2, 0.38]) bar(x, 0.14, 1, 0.014, 0.045, BASE);
-    } else {
-      bar(-0.46, 0.14, 1, 0.08, 0.33, c);
-      for (let i = 0; i < 4; i++) {
-        const x = -0.31 + i * 0.23;
-        for (const k of [-1, 1]) s.paint(c).bar([x - k * 0.1, 0.15], [x + k * 0.1, 0.98], 0.052);
-      }
+  } else if (style === 'panels') {
+    rail(1.065, 0.13, 0.42, 0x77716b);
+    rail(0.475, 1.05, 0.24, 0x8c857b);
+    rail(0.985, 0.03, 0.304, 0x5e5952);
+    for (const k of [-1, 1]) {
+      bar(k * 0.44, -0.05, 1, 0.12, 0.36, 0x9d9588);
+      panelRelief(s, k, far);
     }
-    if (!far) rail(1.13, 0.037, 0.43, LIGHT);
+  } else if (style === 'inserts') {
+    rail(1.085, 0.09, 0.36, 0xb7ac9f);
+    rail(0.01, 0.12, 0.34, 0x998e81);
+    for (const k of [-1, 1]) bar(k * 0.395, 0.07, 1.04, 0.21, 0.35, 0xb7ac9f);
+    grille(s, far);
+  } else if (style === 'lattice') {
+    // Close the ends of the coping and plinth where the bays turn sharply at a lookout.
+    s.paint(0x827265).box([0, 0.04, 0], [1, 0.18, 0.35]);
+    s.paint(0x79685d).box([0, 1.04, 0], [1, 0.14, 0.42], 'y+');
+    for (const k of [-1, 1]) {
+      bar(k * 0.44, 0.13, 0.97, 0.12, 0.38, 0x917d6c);
+      s.paint(0x988678).quad([-0.5, 1.11, k * 0.21], [0.5, 1.11, k * 0.21], [0.5, 1.14, 0], [-0.5, 1.14, 0]);
+      s.paint(0x79685d).tri([k * 0.5, 1.11, 0.21], [k * 0.5, 1.11, -0.21], [k * 0.5, 1.14, 0]);
+    }
+    if (!far) rail(0.957, 0.036, 0.306, BASE);
+    for (let i = 0; i < 6; i++) carvedStone(s, (i - 2.5) * 0.76 / 6, far);
   } else if (style === 'recesses') {
     // The survey already has the wall body. A bevel with a recessed centre masks only its inner face.
     rail(1.24, 0.07, 0.08, STEEL);
@@ -215,15 +315,27 @@ function bay(style, far) {
       s.paint(0xcbc1aa).band(rim(0.46, 0.4, 0.18), rim(0.385, 0.355, 0.158));
       s.paint(0x918a7c).fan(rim(0.385, 0.355, 0.158));
     }
+  } else if (style === 'white') {
+    // At a grazing angle the depth of the flat pickets reads as an almost continuous
+    // white screen. Keep the edges in the distant level too.
+    rail(1.307, 0.055, 0.121, WHITE);
+    rail(0.06, 0.079, 0.102, WHITE);
+    bar(-0.49, -0.035, 1.29, 0.02, 0.096, WHITE);
+    const n = far ? 12 : 17;
+    for (let i = 1; i < n; i++) {
+      const x = i / n - 0.49;
+      if (far) s.bar([x, 0.097], [x, 1.28], 0.013)
+        .quad([x, 0.097, -0.04], [x, 1.28, -0.04], [x, 1.28, 0.04], [x, 0.097, 0.04]);
+      else bar(x, 0.097, 1.28, 0.009, 0.073, WHITE);
+    }
   } else {
-    const c = style === 'white' ? WHITE : style === 'bars' ? 0xa5a695 : STEEL;
-    const h = style === 'white' ? 1.3 : 1.1;
+    const c = style === 'bars' ? 0xa5a695 : STEEL, h = 1.1;
     if (far) rail(h, 0.08, 0.075, c);
     else s.paint(c).tube([-0.5, h, 0], [0.5, h, 0], 0.045, 0.045, 8);
     rail(0.13, 0.065, 0.055, c);
     if (style === 'bars') rail(0.89, 0.06, 0.055, c);
     bar(-0.48, -0.04, h, 0.035, 0.072, c);
-    const n = far ? 5 : style === 'white' ? 17 : 12;
+    const n = far ? 5 : 12;
     for (let i = 1; i < n; i++) {
       const x = i / n - 0.48;
       if (far) s.paint(c).bar([x, 0.13], [x, h], 0.022);
@@ -237,13 +349,38 @@ function bay(style, far) {
 function detail(kind, far) {
   const s = new Solid();
   if (kind === 'hanger') {
-    s.paint(0xbac0c0).tube([0, -0.5, 0], [0, 0.5, 0], 0.065, 0.065, far ? 3 : 6);
-  } else if (kind === 'plate') {
-    s.paint(WHITE).box([0, -0.21, 0], [0.78, 0.53, 0.36]);
-    if (!far) {
-      s.tube([0, -0.15, 0], [0, 0.12, 0], 0.18, 0.12, 6, 1);
-      for (const x of [-0.28, 0.28]) s.paint(STEEL).tube([x, -0.18, -0.2], [x, -0.18, 0.2], 0.049, 0.049, 6, 3);
+    // The thin central rod broadens into forged sleeves at both pins.
+    const n = far ? 4 : 7;
+    s.paint(0xcfd4d2);
+    if (far) s.tube([0, -0.5, 0], [0, 0.5, 0], 0.057, 0.057, n);
+    else {
+      s.tube([0, -0.452, 0], [0, 0.453, 0], 0.05, 0.05, n);
+      for (const k of [-1, 1]) {
+        s.tube([0, k * 0.452, 0], [0, k * 0.49, 0], 0.05, 0.1, n)
+          .tube([0, k * 0.49, 0], [0, k * 0.5, 0], 0.1, 0.1, n, 1);
+      }
     }
+  } else if (kind === 'median') {
+    // Concrete barrier, recessed dark toe and an exposed top edge.
+    s.paint(0x807d72).box([0, 0.266, 0], [1, 0.53, 0.64], 'x- x+ y+ y-');
+    s.paint(0x665f55).box([0, -0.052, 0], [1, 0.319, 0.77], 'x- x+ y-');
+    s.paint(0xaeaba0).box([0, 0.544, 0], [1, 0.046, 0.656], 'x- x+');
+    if (!far) s.paint(0x55514c).box([-0.498, 0.314, 0], [0.004, 0.411, 0.646]);
+  } else if (kind === 'plate') {
+    // A pin between two welded cheeks, mirrored upside down under the crown.
+    const cheek = (z) => [[-0.372, -0.384, z], [0.19, -0.384, z], [0.151, 0.053, z],
+      [0.051, 0.144, z], [-0.08, 0.144, z], [-0.181, 0.031, z]];
+    s.paint(WHITE).band(cheek(-0.109), cheek(0.109)).fan(cheek(0.109)).fan(cheek(-0.109).reverse());
+    if (!far) {
+      s.paint(0x929599).tube([0, 0, -0.15], [0, 0, 0.15], 0.133, 0.133, 10, 3);
+      for (const k of [-1, 1]) {
+        s.paint(WHITE).disc([0, 0, k * 0.151], [0, 0, k], 0.121, 10);
+        s.tube([0, 0, k * 0.152], [0, 0, k * 0.193], 0.049, 0.046, 6, 1);
+      }
+    }
+  } else if (kind === 'recess') {
+    s.paint(0x454947).tube([0, -0.083, 0], [0, 0.128, 0], 0.162, 0.174, far ? 6 : 12, 2);
+    if (!far) s.paint(0x242827).disc([0, -0.085, 0], [0, -1, 0], 0.121, 12);
   } else if (kind === 'post' || kind === 'cap') {
     const cap = kind === 'cap', w = cap ? 0.53 : 0.27;
     if (far) {
@@ -268,6 +405,21 @@ function detail(kind, far) {
     if (!far) for (const k of [-1, 1]) {
       s.paint(STONE).box([2.35 * k, -0.75, 0], [1.1, 1, 0.8]);
       s.paint(BASE).ring([2.35 * k, -0.75, 0.405], Z, 0.41, 0.33, 18);
+    }
+  } else if (kind === 'blade') {
+    // One white rectangular shaft, tapered up to the cap. The surveyed left
+    // and right offsets are independent. Local +z faces the sidewalk.
+    const corners = (w, d, y) => [[-w, y, -d], [-w, y, d], [w, y, d], [w, y, -d]];
+    const top = corners(0.094, 0.103, 8.24);
+    s.paint(WHITE).band(corners(0.158, 0.201, -0.12), top).fan(top);
+    if (!far) {
+      s.paint(0x444749).box([0, 0.57, 0.193], [0.207, 0.437, 0.026]);
+      s.paint(0x92979a).box([0, 0.57, 0.209], [0.16, 0.372, 0.009]);
+      for (const y of [0.418, 0.739]) s.paint(0x474948).disc([0.043, y, 0.215], Z, 0.017, 6);
+      s.paint(0x363636).tri([-0.12, 1.65, 0.183], [0.12, 1.65, 0.183], [0, 1.86, 0.183]);
+      s.paint(0xedc043).tri([-0.101, 1.66, 0.185], [0.101, 1.66, 0.185], [0, 1.84, 0.185]);
+      s.paint(0x363636).tri([-0.026, 1.727, 0.186], [0.018, 1.727, 0.186], [0.017, 1.804, 0.186])
+        .tri([-0.021, 1.73, 0.186], [0, 1.676, 0.186], [0.029, 1.73, 0.186]);
     }
   } else if (kind === 'block') {
     s.paint(0xbcb7aa).box([0, 0.55, 0], [1, 1.25, 0.95]);
@@ -318,14 +470,17 @@ function instances(rows, material, near) {
     // Keep detail where it reads. Thin collars and finials can fade with screen size as one batch.
     const size = { foot: 0.23, finial: 0.225, return: 1.1, cap: 1.1 }[kind];
     if (size && far) continue;
-    const split = kind === 'iron' ? 70 : 42;
+    const split = kind === 'iron' ? 70 : kind === 'blade' ? 60 : 42;
     const name = `bridge:${kind}/${far ? 'far' : 'near'}`;
     if (!shapes.has(name)) shapes.set(name, detail(kind, far).geometry(name));
     const mesh = new THREE.InstancedMesh(shapes.get(name), material, transforms.length);
     mesh.name = name;
     mesh.userData.part = 'decks';
     transforms.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    near.add(mesh, name, size ?? 1.1, false, size ? null : far ? { from: split } : { to: split });
+    // A small viewport can still draw the lamp heads at 500 m. Keep their shafts
+    // and the full-height hangers in range even after the railings disappear.
+    const height = kind === 'blade' ? 8 : kind === 'hanger' ? 5 : size ?? 1.1;
+    near.add(mesh, name, height, false, size ? null : far ? { from: split } : { to: split });
     out.push(mesh);
   }
   return out;
@@ -349,7 +504,10 @@ function frame(r) {
 // of shell vertices to just below the paving, before computing the face normals. Keep the
 // input tile intact. Repeated corners get the same height on every face.
 function shellTrim(paths) {
-  const edges = paths.filter((p) => p.shellTrim);
+  const edges = paths.filter((p) => p.shellTrim).map((r) => {
+    const z = r.level.map((p) => p[1]);
+    return { r, low: Math.min(...z) - 0.02, high: Math.max(...z) + 0.5 };
+  });
   if (!edges.length) return null;
   return ({ b, k, q, o: [x, y, z] }, raw) => {
     let v = 0, out = raw;
@@ -357,9 +515,9 @@ function shellTrim(paths) {
       const start = v;
       v += 3 * b[i];
       if (k?.[i] !== 1) continue; // Mosty 3D only
-      for (let t = start; t < v; t += 3) for (const r of edges) {
+      for (const { r, low, high } of edges) for (let t = start; t < v; t += 3) {
         const h = z + raw[t + 2] * q;
-        if (h < r.level[0][1] - 0.02 || h > r.level.at(-1)[1] + 0.5) continue;
+        if (h < low || h > high) continue;
         const [s, l] = r.local(x + raw[t] * q, y + raw[t + 1] * q);
         if (!r.shellTrim.some(([a, b, lo, hi]) => s >= a && s <= b && l >= lo && l <= hi)) continue;
         const top = r.grade(s);
@@ -521,6 +679,8 @@ function arches(r, own, out) {
         // The level fascia and the feet of the uprights.
         paint(IRON, 0.15);
         strip(-0.63, -0.035, 0.14, false);
+        face(at(0, -0.035, 0.14, false), at(1, -0.035, 0.14, false),
+          at(1, -0.035, -0.56, false), at(0, -0.035, -0.56, false));
         paint(BRONZE, 0.09);
         strip(-0.18, -0.118, 0.16, false);
         for (let j = 0; j < 5; j++) strip(-0.54, -0.18, 0.165, false, j / 5, j / 5 + (j ? 0.022 : 0.064));
@@ -561,29 +721,145 @@ function arches(r, own, out) {
   }
 }
 
-// The upper chord is already in the cut shell. Fit just the network of tension rods,
-// descending to the strip between the two clearance envelopes (road and rail). Each
-// crosses its neighbour in elevation, with the plates and bolts only at the near level.
-function hangers(r, own, put, place) {
-  if (!r.hangers) return;
-  const { ends: [a, b], pairs, lateral, crown } = r.hangers, pitch = (b - a) / (pairs - 1);
-  const gap = (s) => r.hangers.origin + r.hangers.drift * s;
-  for (const k of [-1, 1]) for (let j = 0; j < pairs; j++) {
-    const s = a + pitch * j;
-    // Alternate the rake. The first and last stay turn into the arch, never beyond its ends.
-    const delta = Math.min(4, j + 1, pairs - j);
-    const i = j + (j + delta >= pairs || (j % 2 && j >= delta) ? -delta : delta);
-    const t = a + pitch * i;
-    const end = crown.findIndex(([d]) => d >= t), p = crown[end - 1], q = crown[end];
-    const [, half, top] = mid(p, q, (t - p[0]) / (q[0] - p[0]));
-    const A = r.at(s, gap(s) + k * lateral, r.grade(s) + 0.29);
-    const B = r.at(t, gap(t) + k * half, top);
-    if (own(A)) put('plate', A, r.u, r.v);
-    if (!own(mid(A, B))) continue;
-    const start = new THREE.Vector3(A[0], A[2], -A[1]), stop = new THREE.Vector3(B[0], B[2], -B[1]);
-    const d = stop.clone().sub(start), scale = new THREE.Vector3(1, d.length(), 1);
-    place('hanger', new THREE.Matrix4().compose(start.lerp(stop, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), scale));
+// Follow the centre of the fitted track bed and the actual inner sidewalk edges, including
+// the widening at the stop. These are narrow strips of paint, never changes to a running height.
+function roadPaint(r, deck, meshes, material) {
+  if (!r.markings) return;
+  const { header: h, at, end, buf } = deck, A = new Float32Array(buf, at, (end - at) >> 2);
+  const { origin, drift, kerbs: [lo, hi] } = r.markings;
+  const s = new Solid();
+  const point = (i) => {
+    const [d, l] = r.local(A[i] + h.o[0], A[i + 1] + h.o[1]);
+    return [d, l - (origin + drift * d), A[i + 2] + h.o[2]];
+  };
+  const top = ([d, l, z], offset) => {
+    const [x, y] = r.at(d, l + origin + drift * d + offset);
+    return [x, z + 0.012, -y];
+  };
+  let i = 0;
+  h.runs.forEach(([n], k) => {
+    const stop = i + n * 3, cls = h.classes?.[k];
+    if (cls === 'sidewalk' || cls === 'bed:embedded') for (; i < stop; i += 9) {
+      const tri = [point(i), point(i + 3), point(i + 6)];
+      if (tri.some(([d, , z]) => d < r.level[0][0] || d > r.level.at(-1)[0] || Math.abs(z - r.grade(d)) > 0.35)) continue;
+      const edge = [];
+      if (cls === 'sidewalk') {
+        for (const p of tri) if (Math.abs(p[1]) >= lo && Math.abs(p[1]) <= hi) edge.push(p);
+      } else {
+        for (let j = 0; j < 3; j++) {
+          const a = tri[j], b = tri[(j + 1) % 3];
+          if ((a[1] > 0) !== (b[1] > 0)) edge.push(mid(a, b, a[1] / (a[1] - b[1])));
+        }
+      }
+      if (edge.length !== 2) continue;
+      const [a, b] = edge.sort((a, b) => a[0] - b[0]);
+      if (b[0] - a[0] < 0.002) continue;
+      const kerb = cls === 'sidewalk', x = kerb ? Math.min(0, Math.sign(a[1]) * 0.13) : -0.063;
+      const y = x + (kerb ? 0.13 : 0.126);
+      s.paint(kerb ? 0xcececa : 0xe9e5d7).quad(top(a, x), top(b, x), top(b, y), top(a, y));
+    }
+    i = stop;
+  });
+  if (!s.idx.length) return;
+  const mesh = new THREE.Mesh(s.geometry('bridge:markings'), material);
+  mesh.name = 'bridge:markings'; mesh.userData = { part: 'decks', own: true };
+  meshes.push(mesh);
+}
+
+// The right sidewalk is missing between a road and a narrow outer strip. Follow their own
+// edges at the opposite sidewalk's elevation. Its raised kerb covers the cut edge of the shell.
+function rightPath(r, own, meshes, material) {
+  if (!r.rightPath) return;
+  const s = new Solid();
+  const section = ([d, inside, outside, z]) => {
+    const point = (l, h) => {
+      const [x, y] = r.at(d, l);
+      return [x, z + h, -y];
+    };
+    return [point(inside, -0.22), point(inside, 0), point(inside - 0.18, 0),
+      point(outside, 0), point(outside, -0.22)];
+  };
+  for (let j = 1; j < r.rightPath.length; j++) {
+    const p = r.rightPath[j - 1], q = r.rightPath[j];
+    if (!own(r.at((p[0] + q[0]) / 2, (p[1] + p[2]) / 2))) continue;
+    const a = section(p), b = section(q);
+    for (let i = 0; i < 4; i++) {
+      s.paint([0x968e83, 0xbab5ac, 0xaaa49c, 0x918b82][i]).quad(a[i], a[i + 1], b[i + 1], b[i]);
+    }
+    if (j === 1) s.fan([a[4], a[3], a[1], a[0]]);
+    if (j === r.rightPath.length - 1) s.fan([b[0], b[1], b[3], b[4]]);
   }
+  if (!s.idx.length) return;
+  const mesh = new THREE.Mesh(s.geometry('bridge:footway'), material);
+  mesh.name = 'bridge:footway'; mesh.userData = { part: 'decks', own: true };
+  meshes.push(mesh);
+}
+
+// Assign a different crown pin to every rod. Order the two staggered rows by their
+// intended rake, then use their ranks as stations on the actual arch. This turns the
+// first and last diagonals progressively upright without stacking pins at the ends.
+function hangers(r, own, put, place, span) {
+  if (!r.hangers) return;
+  const { ends: [a, b], pairs, lateral, crown, median } = r.hangers, pitch = (b - a) / (pairs - 1);
+  const gap = (s) => r.hangers.origin + r.hangers.drift * s;
+  const stagger = (j) => j % 2 ? 1 : -1;
+  const rake = (j) => j + stagger(j) * Math.min(j, pairs - j - 1, 4);
+  const pins = Array.from({ length: pairs }, (_, j) => j).sort((i, j) => rake(i) - rake(j));
+  for (const k of [-1, 1]) {
+    const foot = (s) => r.at(s, gap(s) + k * lateral);
+    const [from, to] = median ?? [a, b], n = Math.max(1, Math.round((to - from) / (pitch * 2)));
+    for (let j = 0; j < n; j++) {
+      const p = foot(from + (to - from) * j / n), q = foot(from + (to - from) * (j + 1) / n);
+      if (own(mid(p, q))) span('median', p, q);
+    }
+    const arch = (t, shift, drop) => {
+      const end = Math.max(1, crown.findIndex(([d]) => d >= t)), p = crown[end - 1], q = crown[end];
+      const [, half, right, left = right] = mid(p, q, (t - p[0]) / (q[0] - p[0]));
+      return r.at(t, gap(t) + k * (half + shift), (k > 0 ? left : right) - drop);
+    };
+    for (let i = 0; i < pairs; i++) {
+      const j = pins[i], side = stagger(j);
+      const s = a + pitch * j - (j === pairs - 1 ? 0 : side * (pitch / 2 - 0.405));
+      const t = a + pitch * i, sign = Math.sign(t - s) || 1;
+      // Separate planes keep the two rods apart at each crossing.
+      const offset = side * 0.145;
+      const A = r.at(s, gap(s) + k * (lateral + offset), r.grade(s) + 0.874);
+      const B = arch(t, offset, 0.249);
+      if (own(A)) put('plate', A, sign * r.u, sign * r.v);
+      if (own(B)) put('plate', B, -sign * r.u, -sign * r.v, 0, -1, -1);
+      if (i % 2) {
+        const recess = arch(t - pitch / 2, 0, 0);
+        if (own(recess)) put('recess', recess, r.u, r.v);
+      }
+      if (!own(mid(A, B))) continue;
+      const start = new THREE.Vector3(A[0], A[2], -A[1]), stop = new THREE.Vector3(B[0], B[2], -B[1]);
+      const d = stop.clone().sub(start), scale = new THREE.Vector3(1, d.length(), 1);
+      place('hanger', new THREE.Matrix4().compose(start.lerp(stop, 0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), scale));
+    }
+  }
+}
+
+function onBridge(r, x, y, z) {
+  const [s, l] = r.local(x, y);
+  if (r.mastRange && (s < r.mastRange[0] || s > r.mastRange[1])) return false;
+  if (s < r.level[0][0] - 1 || s > r.level.at(-1)[0] + 1 || Math.abs(z - r.grade(s)) > 1.5) return false;
+  const runs = l > 0 ? r.left : r.right;
+  return runs.some((run) => s >= run[0][0] - 1 && s <= run.at(-1)[0] + 1 &&
+    Math.abs(l) <= Math.max(...run.map((q) => Math.abs(q[1]))) + 1);
+}
+
+// The wire builder and the bridge use the same test to exchange just the shaft.
+function carriesHead(r, p) {
+  if (!Number.isFinite(p.zg) || !onBridge(r, p.x, p.y, p.zg)) return false;
+  const [s, l] = r.local(p.x, p.y);
+  if (Math.abs(l) < (r.minOffset ?? 3.5)) return false;
+  const arch = r.hangers?.median ?? r.hangers?.ends;
+  return !arch || s < arch[0] || s > arch[1];
+}
+
+export function replacesShaft(records) {
+  const white = records.filter((r) => r.head === 'flat').map(frame);
+  return white.length ? (p) => white.some((r) => carriesHead(r, p)) : null;
 }
 
 // Attach to the actual masts, including supports placed where there was no archive light record.
@@ -592,27 +868,18 @@ export function bridgeLights(paths, lamps, masts, put) {
   const claimed = new Set(), heads = [], sources = [];
   for (const r of paths) {
     if (!r.head) continue;
-    const inside = (x, y, z) => {
-      const [s, l] = r.local(x, y);
-      if (r.mastRange && (s < r.mastRange[0] || s > r.mastRange[1])) return false;
-      if (s < r.level[0][0] - 1 || s > r.level.at(-1)[0] + 1 || Math.abs(z - r.grade(s)) > 1.5) return false;
-      const runs = l > 0 ? r.left : r.right;
-      return runs.some((run) => s >= run[0][0] - 1 && s <= run.at(-1)[0] + 1 &&
-        Math.abs(l) <= Math.max(...run.map((q) => Math.abs(q[1]))) + 1);
-    };
     for (const p of masts.values()) {
-      if (!inside(p.x, p.y, p.zg)) continue;
+      if (!carriesHead(r, p)) continue;
       const [s, l] = r.local(p.x, p.y), along = Math.atan2(r.u, r.v) * 180 / Math.PI;
-      if (Math.abs(l) < 3.5) continue;
       const matches = lamps.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) < 1.7 && Math.abs(q.gz - p.zg) < 1.6);
       if (r.head === 'column' && !matches.length) continue;
-      if (r.minOffset && Math.abs(l) < r.minOffset) continue;
       for (const q of matches) claimed.add(q);
-      const heading = along + (r.head === 'pendants' ? 0 : Math.sign(l) * 90);
+      const heading = along + (r.head === 'pendants' ? 0 : Math.sign(l) * (r.head === 'short' ? -90 : 90));
       const paint = { pendants: BRONZE, lantern: BRONZE, flat: WHITE, short: 0x383c41, column: 0x525b50 }[r.head];
       heads.push({ ...matches[0], mast: [p.x, p.y], gz: p.zg, heading, lamp: r.head, lampBy: 'bridge', paint, day: true });
       sources.push({ crossing: r.id, mast: [p.x, p.y], lamp: r.head, records: matches.map((q) => q.id) });
       const base = [p.x, p.y, r.grade(s)];
+      if (r.head === 'flat') put('blade', base, Math.sign(l) * r.u, Math.sign(l) * r.v, 0, (p.zg + headAt(p) - base[2]) / 8);
       if (r.head === 'pendants') put('foot', base, r.u, r.v);
       if (r.head === 'lantern') put('finial', base, r.v, -r.u, 0, (p.zg + headAt(p) + 2.98 - base[2]) / 10.83);
       if (r.head === 'twin' || r.head === 'quad') {
@@ -621,7 +888,7 @@ export function bridgeLights(paths, lamps, masts, put) {
       }
     }
     for (const q of lamps) {
-      if (claimed.has(q) || !inside(q.x, q.y, q.gz)) continue;
+      if (claimed.has(q) || !onBridge(r, q.x, q.y, q.gz)) continue;
       const [s, l] = r.local(q.x, q.y);
       // A dense row of points classified as pole lights converges into the track envelope.
       // Keep the hanger rhythm there, never stand unverified street columns in the tram's path.
@@ -682,7 +949,12 @@ export function bridgeModels(records, deck, box, material, near, lamps, masts) {
     }
     for (const side of ['left', 'right']) for (const run of r[side]) {
       const offset = (side === 'left' ? -1 : 1) * (['white', 'bars', 'steel', 'iron'].includes(profile) ? 0.075 : 0.17);
-      const points = run.map(([s, l]) => r.at(s, l + offset));
+      const points = run.map(([s, l, , bow], i) => {
+        // The two outer posts of a lookout need the same inset along the street as
+        // across it. At the middle post the returns meet and these insets cancel.
+        const inward = (bow ? 1 : 0) - (run[i - 1]?.[3] ? 1 : 0);
+        return r.at(s + inward * Math.abs(offset), l + offset);
+      });
       for (let j = 1; j < points.length; j++) {
         const a = points[j - 1], b = points[j], d = distance(a, b), n = run[j - 1][3] ? 1 : Math.max(1, Math.round(d / pitch));
         let count = 0;
@@ -708,14 +980,17 @@ export function bridgeModels(records, deck, box, material, near, lamps, masts) {
         if (count) runs.push({ id: r.id, side, from: run[j - 1][0], to: run[j][0], profile, count });
       }
     }
+    roadPaint(r, deck, meshes, material);
+    rightPath(r, own, meshes, material);
     arches(r, own, meshes);
-    hangers(r, own, put, place);
+    hangers(r, own, put, place, span);
   }
   const lights = bridgeLights(paths, lamps, masts, put);
   meshes.push(...instances(rows, material, near));
   const path = paths.find((p) => p.path);
-  const surface = path && ((x, y, z) => {
+  const surface = path && ((x, y, z, cls) => {
     const [s, l] = path.local(x, y);
+    if (cls === 'deck' && !path.pathInfill?.some(([lo, hi]) => l >= lo && l <= hi)) return null;
     const runs = l > 0 ? path.left : path.right;
     return Math.abs(l) < 9 && Math.abs(z - path.grade(s)) < 0.35 &&
       runs.some((run) => s >= run[0][0] && s <= run.at(-1)[0]) ? path.path : null;

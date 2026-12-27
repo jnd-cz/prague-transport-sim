@@ -508,7 +508,7 @@ export class TileObjects {
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
       const painted = lamps && bridge ? bridge.paintRecords(edges, lamps, supports) : lamps;
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && this.lamps.paints(painted), webs, !!bridge);
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && this.lamps.paints(painted), webs, !!bridge, bridge?.replacesShaft(edges));
       out.push(...oh.meshes);
       this.masts.set(key, oh.masts);
       this.ropes.set(key, oh.ropes);
@@ -599,11 +599,11 @@ export class TileObjects {
       const kind = cls === 'slab' ? 'slab' : cls.startsWith('bed:') ? 'bed' : DTM_KIND[cls] || 'other';
       const o = (by[kind] ??= { pos: [], col: [], ranges: [] }), f = o.pos.length / 9;
       c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-      const path = surface && (cls === 'sidewalk' || cls === 'paved');
+      const path = surface && (cls === 'sidewalk' || cls === 'paved' || cls === 'deck');
       for (let i = v; i < v + n; i++) {
         if (path && i % 3 === 0) {
           const j = i * 3, at = (i) => (A[i] + A[i + 3] + A[i + 6]) / 3;
-          const [red, green, blue] = surface(ox + at(j), oy + at(j + 1), oz + at(j + 2)) ?? [r, g, b];
+          const [red, green, blue] = surface(ox + at(j), oy + at(j + 1), oz + at(j + 2), cls) ?? [r, g, b];
           c.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace);
         }
         o.pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); o.col.push(c.r, c.g, c.b);

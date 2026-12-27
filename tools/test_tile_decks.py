@@ -456,6 +456,23 @@ class Keyed(unittest.TestCase):
             self.assertEqual(len(returns), 8)
             self.assertTrue(all(p[2] == q[2] == "cap" and 0 < p[3] < 1 for p, q in returns))
         self.assertEqual(len(by["cechuv-most"]["shellTrim"]), 3)
+        right = by["stefanikuv-most"]
+        (start, end, outer, inner), = right["shellTrim"]
+        path = right["rightPath"]
+        self.assertEqual((start, end), (path[0][0], path[-1][0]))
+        self.assertTrue(all(x < y for (x, *_), (y, *_) in zip(path, path[1:])))
+        self.assertTrue(all(left < -10 and 2 < left - edge < 3 and edge < outer < inner < 0
+                            for _, left, edge, _ in path))
+        white = by["dvorecky-most"]
+        self.assertEqual(white["head"], "flat")
+        self.assertLess(white["pathInfill"][0][1], -3.1)
+        self.assertGreater(white["pathInfill"][1][0], 4.2)
+        arch = by["trojsky-most"]["hangers"]
+        self.assertTrue(arch["median"][0] < arch["ends"][0] < arch["ends"][1] < arch["median"][1])
+        self.assertTrue(arch["crown"][0][0] < arch["ends"][0] < arch["ends"][1] < arch["crown"][-1][0])
+        self.assertTrue(all(p[0] < q[0] for p, q in zip(arch["crown"], arch["crown"][1:])))
+        self.assertTrue(all(2 < half < arch["lateral"] and abs(z1 - z2) < 0.3
+                            for _, half, z1, z2 in arch["crown"]))
         self.assertFalse(any(run[0][0] < 150 < run[-1][0] for run in by["most-legii"]["left"]))
 
     def test_an_areas_move_changes_the_keys_of_the_tiles_it_reaches_alone(self):

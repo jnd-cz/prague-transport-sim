@@ -33,7 +33,12 @@ export const DIM = {
 export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light: 0xc3c8c9 };
 export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
 // the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
-const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffc850, size: 0.7 }, figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 } };
+const KINDS = {
+  lamp: { colour: GLOW, size: 3.2, power: 1.25 },
+  led: { colour: 0xe7eeff, size: 2.4, power: 1.1 },
+  rope: { colour: 0xffc850, size: 0.7 },
+  figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 },
+};
 export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;

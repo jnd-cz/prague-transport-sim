@@ -131,7 +131,7 @@ function ground() {
 // Two tiles, one shared post on the seam, one quay light below. The lamp field draws only
 // the bridge head by day with generic lamps off, both at night and neither after unload.
 export async function bridgeCheck() {
-  const { bridgeModels } = await import('/src/bridgeModels.js');
+  const { bridgeModels, replacesShaft } = await import('/src/bridgeModels.js');
   const { NearBatches } = await import('/src/nearbatch.js');
   const r = { id: 'test', profile: 'iron', pitch: 2, axis: [0, 0, 12, 0], level: [[0, 201], [12, 201]], shellTrim: [[7, 9, 6.8, 7.1]],
     left: [[[0, 7], [12, 7]]], right: [[[0, -7], [4, -7]], [[8, -7], [12, -7]]], head: 'pendants' };
@@ -158,6 +158,52 @@ export async function bridgeCheck() {
     for (const mesh of d.meshes) for (let i = 0; i < mesh.count; i++) xs.push(mesh.instanceMatrix.array[16 * i + 12]);
     return xs.sort((a, b) => a - b);
   };
+  // Keep the wire support and all its coordinates. Only the matching blade replaces a
+  // stock shaft. An interior support and a lower light must still survive unchanged.
+  const { buildOverhead } = await import('/src/tileOverhead.js');
+  const white = { ...r, profile: 'white', head: 'flat', path: [135, 74, 63], pathInfill: [[4.7, 7]] };
+  const supports = [6, 0].map((y) => ({ kind: 'catenary_pole', x: 6, y, gz: 200.35, rope: 207.55 }));
+  const overhead = (replace) => buildOverhead([], supports, null, null, null, [], true, replace);
+  const a = overhead(null), b = overhead(replacesShaft([white]));
+  const count = (o) => o.meshes.reduce((n, m) => n + (m.isInstancedMesh ? m.count : 0), 0);
+  if (count(a) !== 2 || count(b) !== 1 || JSON.stringify([...a.masts]) !== JSON.stringify([...b.masts])) {
+    throw new Error('tailored bridge shaft lost or duplicated a wire attachment');
+  }
+  const whole = (crossing, anchors, points) => bridgeModels([crossing], deck, [0, -10, 12, 10],
+    new THREE.MeshLambertMaterial(), new NearBatches(), points, anchors);
+  const cross = { kind: 'catenary_pole', style: 'span', x: 0.3, y: 6, gz: 200.35, hz: 207.55 };
+  supports.push(cross, { ...cross, x: 2, gz: 190 }, { ...cross, x: 3, hz: null });
+  const ends = overhead(replacesShaft([white]));
+  if (ends.masts.size !== 3 || ends.masts.get('0.3,6')?.top !== cross.hz + 0.4) {
+    throw new Error('an anchor with its track on the neighbouring tile needs its own foot and tie');
+  }
+  const flat = whole(white, b.masts, lamps), painted = (l, z) => flat.surface(6, l, z, 'deck');
+  if (flat.lamps.length !== 2 || flat.lamps[1].lamp !== 'flat' || flat.lamps[1].heading !== 180 ||
+      painted(6, 201) !== white.path || painted(6, 190) || painted(3, 201) ||
+      !flat.meshes.some((m) => m.name === 'bridge:blade/near' && m.userData.total === 1) ||
+      whole(white, new Map(), []).meshes.some((m) => m.name.includes('blade'))) {
+    throw new Error('bridge paint, lamp tip or shaft escaped its surveyed edge');
+  }
+  const steel = { ...r, profile: 'steel', head: 'short',
+    hangers: { ends: [1, 11], pairs: 5, lateral: 5.3, origin: 0, drift: 0, crown: [[0, 3, 210, 210], [12, 3, 211, 211]] } };
+  const rods = whole(steel, ends.masts, [{ x: 6, y: 1.8, gz: 201 }]);
+  const beam = rods.meshes.find((m) => m.name === 'bridge:hanger/near');
+  if (rods.lamps.length !== 1 || rods.lamps[0].heading !== 0 || !beam || beam.userData.total !== 10) {
+    throw new Error('extra pole in the track bed, wrong lamp direction or missing hanger');
+  }
+  const pins = new Set(), matrix = new THREE.Matrix4();
+  for (let i = 0; i < beam.userData.total; i++) {
+    beam.getMatrixAt(i, matrix);
+    const pin = new THREE.Vector3(0, 0.5, 0).applyMatrix4(matrix);
+    pins.add([pin.x.toFixed(2), Math.sign(pin.z)].join());
+  }
+  if (pins.size !== 10) throw new Error('more than one hanger on a crown pin');
+  for (const part of ['flat', 'short']) for (const level of ['near', 'far']) {
+    const g = lampPart(part, level);
+    if (g.userData.lights.length !== 1 || !g.attributes.position.array.every(Number.isFinite)) {
+      throw new Error('missing bridge lamp or invalid head geometry');
+    }
+  }
   const east = tile(6, 12), west = tile(0, 6);
   field.update(cam, 950);
   const day = field.drawn.near;
