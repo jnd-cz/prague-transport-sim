@@ -115,26 +115,36 @@ A file's entry in `files`:
 | `fallback` | an `.ogg`'s: its MP3, which a browser that cannot decode Opus plays instead |
 | `master` | an encoded file's: the recording it was encoded from (`tools/sound_encode.py` reads it; the game does not) |
 
-An author lists the masters and names them in `events` and `loops`; `tools/sound_encode.py` (below) writes the rest.
-A pack for the hybrid with a bell, two takes of the line contactor closing and a motor loop, after the encoder (the
-entries of `start-1`, `start-2` and `motor-30kmh` left out here):
+An author lists the masters by `path` and names them in `events` and `loops`; `tools/sound_encode.py` (below) writes
+the rest, and `tools/pack_package.py` (*Packages*, below) every size and hash. The template's `package.json`
+(`tools/templates/sounds/`), a pack for the hybrid with a bell, two takes of the line contactor closing and a motor loop:
 
 ```json
 {
-  "schema": 1, "kind": "sounds", "id": "author.t3-sounds", "version": "1.0.0", "game": ">=1.3 <2",
-  "requires": { "t3h": ">=1" },
-  "names": { "cs": "T3 – nahrávky", "en": "T3 recordings" },
-  "licence": { "spdx": "CC-BY-4.0", "authors": ["Author"], "sources": ["own recordings, 2026-11"],
-               "credit": "T3 recordings: Author (CC BY 4.0)", "commercial": true },
-  "events": { "bell": "bell.ogg", "lineContactor.close": ["start-1.ogg", "start-2.ogg"] },
-  "loops": { "motor": { "file": "motor-30kmh.ogg", "refSpeed": 8.3 } },
+  "schema": 1,
+  "kind": "sounds",
+  "id": "author.t3-sounds",
+  "version": "1.0.0",
+  "game": ">=1.3 <2",
+  "requires": {"t3h": ">=1"},
+  "names": {"cs": "T3 – moje zvuky", "en": "T3, my sounds"},
+  "description": {"cs": "Zvonek, stykač a motor. Šablona balíčku.", "en": "A bell, the line contactor and the motor. A package template."},
+  "licence": {"spdx": "CC0-1.0", "authors": ["Author"], "sources": ["own work"], "credit": "T3, my sounds: Author (CC0)", "commercial": true},
+  "events": {"bell": "bell.wav", "lineContactor.close": ["start-1.wav", "start-2.wav"]},
+  "loops": {"motor": {"file": "motor-30kmh.wav", "refSpeed": 8.3}},
   "files": [
-    { "path": "bell.wav", "bytes": 101472, "sha256": "2547a2ed…" },
-    { "path": "bell.ogg", "bytes": 9779, "sha256": "38747804…", "fallback": "bell.mp3", "master": "bell.wav" },
-    { "path": "bell.mp3", "bytes": 17052, "sha256": "59f8bebb…", "master": "bell.wav" }
+    {"path": "bell.wav"},
+    {"path": "start-1.wav"},
+    {"path": "start-2.wav"},
+    {"path": "motor-30kmh.wav"},
+    {"path": "README.txt"},
+    {"path": "LICENSE.txt"}
   ]
 }
 ```
+
+After the encoder `events` names `bell.ogg`, and the bell has three entries: `bell.wav`, `bell.ogg` (with `fallback`
+`bell.mp3` and `master` `bell.wav`) and `bell.mp3` (with `master` `bell.wav`).
 
 `lineContactor.close` and `lineContactor.open` replace the generic `lineContactor` for their respective edge.
 Each edge plays once: directional recording, else generic recording, else synthesis. Opening carries traction
@@ -259,6 +269,22 @@ above; its `loader` `gltf` or `gltf-rigged`), a `livery` `livery.json`'s (*Liver
 `sounds.json`'s (*Sound packs*). A `fleet` has a vehicle's `fleet` fields (`operator`, `types`, `sets`,
 `liveries`), and while it is switched on it replaces that vehicle's fleet in the dealing and the menu.
 
+**Making one** (#726). Start from a template and replace its files with yours: a
+[vehicle](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`, also under that path at the game's address), a
+[livery](../assets/templates/livery.zip) (`assets/templates/livery.zip`), a [sound pack](../assets/templates/sounds.zip)
+(`assets/templates/sounds.zip`) or a [fleet](../assets/templates/fleet.zip) (`assets/templates/fleet.zip`). Each installs
+as it is, is CC0, and says in its `README.txt` what to change. Then pack the folder:
+
+```sh
+python -P -E tools/pack_package.py FOLDER                    # <id>-<version>.zip
+python -P -E tools/pack_package.py FOLDER --with OTHER.zip   # for a vehicle that is a package itself
+```
+
+It writes each file's `bytes` and `sha256` into the archive's `package.json`; the folder stays as it is. Without a `files`
+list every file of the folder goes in, with one those it lists. A folder with several packages makes one archive of them.
+The archive is checked as the game checks it at an install, and what the game would refuse is not packed: the tool says
+why. The templates are made by `tools/package_templates.py` from `tools/templates/`.
+
 **The check** (the record's section 7), at install and at every start, from `src/packageRules.json`, which
 `tools/test_vehicles.py` reads too:
 - the manifest's fields above, `game` and `requires` met, the vehicle installed and switched on;
@@ -314,6 +340,7 @@ only as a hash with its own salt, #713; 64 MB each, 2 GB kept until a pull; only
 A GitHub issue with the same facts stays a way in.
 
 `tools/test_packages.py` installs a sample bundle and broken packages in headless Chromium (docs at its top);
+`tools/test_pack_package_game.py` installs the templates and what the tool packs;
 `tools/test_submission_check.py` submits one, checks it, accepts it and installs it from the list.
 
 ## The rig

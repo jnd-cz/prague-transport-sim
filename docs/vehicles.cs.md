@@ -111,6 +111,21 @@ Balíček, který neprojde, odmítne s důvody. Instalované leží v úložišt
 kontroluje znovu. Pole, kontrola a jak balíček přihlásit do seznamu `assets/catalogue.json`: anglická verze,
 [Packages](vehicles.md#packages).
 
+**Jak balíček vyrobit** (#726). Začněte šablonou a její soubory nahraďte svými:
+[vozidlo](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`, stejná cesta platí i na adrese hry),
+[nátěr](../assets/templates/livery.zip) (`assets/templates/livery.zip`), [zvuky](../assets/templates/sounds.zip)
+(`assets/templates/sounds.zip`) nebo [vozový park](../assets/templates/fleet.zip) (`assets/templates/fleet.zip`). Každá se
+dá rovnou nainstalovat, je pod CC0 a v jejím `README.txt` stojí, co změnit. Složku pak zabalte:
+
+```sh
+python -P -E tools/pack_package.py SLOŽKA                    # <id>-<version>.zip
+python -P -E tools/pack_package.py SLOŽKA --with JINÝ.zip    # pro vozidlo, které je samo balíčkem
+```
+
+Nástroj doplní do `package.json` v archivu velikost a otisk každého souboru; složku nemění. Bez seznamu `files` zabalí
+všechny soubory složky, jinak jen ty uvedené. Ze složky s několika balíčky udělá jeden archiv. Hotový archiv zkontroluje
+stejně jako hra při instalaci. Co by hra odmítla, nezabalí a napíše proč.
+
 Autor balíček přihlásí v *Vozidla…*, oddíl *Přihlásit balíček do projektu* (#580): soubor .zip nebo jeho adresu,
 nepovinný kontakt pro výsledek (e-mail nebo jméno na Discordu) a poznámku. Zaškrtnutím dovolí projektu soubory umístit
 na jeho server a nabídnout je všem z menu; jinak zůstanou na autorově serveru a seznam na ně odkazuje (správce,
