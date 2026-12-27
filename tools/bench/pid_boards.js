@@ -108,6 +108,7 @@ export async function mounted() {
   const things = boardThings(signs, { sites, day, game }, null);
   let faces = 0, rows = 0, freed = 0;
   for (const board of things.filter((o) => o.isLOD)) {
+    board.traverse((node) => check(!node.matrixAutoUpdate, 'fixed platform sign transforms'));
     const [a, b] = board.levels[0].object.children, fire = () => a.onBeforeRender(null, { userData: { lamps: 1 } });
     for (const mesh of [a, b]) mesh.material.map.addEventListener('dispose', () => freed++);
     game.clock = 31680;

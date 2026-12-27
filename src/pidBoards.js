@@ -49,6 +49,9 @@ function faces(g, site, state, centre, turn) {
     };
     pair.add(mesh);
   }
+  // Level selection changes visibility, and departure updates change texels.
+  // The pole, faces and empty far level keep their transforms for the whole tile.
+  lod.traverse((node) => { node.updateMatrix(); node.matrixAutoUpdate = false; });
   lod.dispose = () => { for (const mesh of pair.children) mesh.userData.releaseMatrix(); };
   return lod;
 }
