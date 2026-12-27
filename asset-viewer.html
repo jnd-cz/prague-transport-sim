@@ -28,6 +28,10 @@
   #warnings { margin: 0; padding-left: 18px; } #warnings li { margin: 5px 0; } #warnings li.bad { color: #ffcf70; }
   #summaryText { width: 100%; box-sizing: border-box; font: 12.5px/1.4 ui-monospace, Consolas, monospace; color: #eee; background: #14171c; border: 1px solid #4a505c; border-radius: 6px; padding: 6px 8px; resize: vertical; }
   button:disabled { opacity: .5; cursor: default; }
+  .verdict { font-weight: 600; border-left: 4px solid #6fcf7f; padding-left: 10px; } .verdict.look { border-color: #ffcf70; } .verdict.stop { border-color: #ff8a7a; }
+  #pack ul { margin: 0; padding-left: 18px; } #pack li { margin: 4px 0; overflow-wrap: anywhere; } #pack li[data-level=stop] { color: #ffb0a4; } #pack li[data-level=look] { color: #ffcf70; }
+  #pack h3 { opacity: 1; margin-top: 14px; overflow-wrap: anywhere; } #pack h4 { font-size: 12.5px; margin: 6px 0 0; opacity: .8; } #pack h3 button { font-weight: 400; padding: 1px 8px; }
+  #pack .model { border-top: 1px solid #30353f; } #pack details { margin: 12px 0; } #packBox hr { border: 0; border-top: 2px solid #4a505c; margin: 16px 0; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -38,9 +42,13 @@
   <p data-say="lead"></p>
   <div class="row"><button id="pick" class="main" type="button" data-say="pick"></button><span class="dim" data-say="drop"></span></div>
   <input id="file" type="file" multiple accept=".glb,.gltf,.bin,image/*" class="hidden">
+  <div class="row"><button id="folder" type="button" data-say="folder"></button><span class="dim" data-say="folderHelp"></span></div>
+  <input id="files" type="file" webkitdirectory multiple class="hidden">
+  <div id="packBox" class="hidden"><div id="pack"></div><hr></div>
   <p id="status" role="status"></p>
   <label for="ours" data-say="beside"></label>
   <select id="ours"></select>
+  <div class="row" id="sizeRow"><label for="size" data-say="sizes"></label><select id="size"><option value="game"></option><option value="real"></option></select><span class="dim" id="sizeHelp"></span></div>
   <div class="row" id="aspectRow"><label for="aspect" data-say="shows"></label><select id="aspect"></select></div>
   <label for="time" data-say="time"></label>
   <input id="time" type="range" min="0" max="1435" step="5" value="720">

@@ -9,6 +9,7 @@ const STANDS = 0.05, BESIDE = 0.1;              // m a foot may be off the origi
 // compressions the game has no loader for (src/rigged.js and src/models.js give GLTFLoader none)
 const DRACO = 'KHR_draco_mesh_compression', KTX2 = 'KHR_texture_basisu';
 const PACKED = { [DRACO]: 'Draco', EXT_meshopt_compression: 'meshopt', KHR_meshopt_compression: 'meshopt', [KTX2]: 'KTX2' };
+const TYPICAL = [1, 15]; // m, the largest side of most of ours
 const UNITS = [[100, 'cm'], [1000, 'mm'], [39.37, 'in'], [3.281, 'ft']];
 
 export class Unreadable extends Error {
@@ -36,9 +37,9 @@ export function baseName(uri) {
   const name = uri.split(/[?#]/)[0].split(/[\\/]/).pop();
   try { return decodeURIComponent(name); } catch { return name; }
 }
-// the files a .gltf keeps beside it: { buffers, images }
+// the addresses of what a .gltf keeps beside it, as it writes them: { buffers, images }
 export function beside(json) {
-  const of = (list) => [...new Set((list ?? []).map((o) => o.uri).filter((u) => u && !/^data:/i.test(u)).map(baseName))];
+  const of = (list) => [...new Set((list ?? []).map((o) => o.uri).filter((u) => typeof u === 'string' && u && !/^data:/i.test(u)))];
   return { buffers: of(json.buffers), images: of(json.images) };
 }
 
@@ -79,6 +80,7 @@ function texturesOf(def, out = new Set()) {
   return out;
 }
 
+// (`sizes`: the bytes of the files given beside a .gltf, by its addresses)
 async function pictures(parser, json, materials, sizes) {
   const by = new Map();
   for (const i of new Set(materials.flatMap((m) => [...texturesOf(json.materials?.[m])]))) {
@@ -86,8 +88,8 @@ async function pictures(parser, json, materials, sizes) {
     if (!image || by.has(source)) continue;
     const t = await parser.getDependency('texture', i), uri = image.uri ?? '', inline = /^data:([^;,]*)/i.exec(uri);
     by.set(source, { name: t?.name || image.name || (uri && !inline ? baseName(uri) : `#${source}`), width: t?.image?.width ?? null, height: t?.image?.height ?? null,
-      type: (image.mimeType ?? inline?.[1] ?? /\.(\w+)$/.exec(baseName(uri))?.[1] ?? '').replace('image/', ''), file: uri && !inline ? baseName(uri) : null,
-      bytes: json.bufferViews?.[image.bufferView]?.byteLength ?? (inline ? Math.floor((uri.length - uri.indexOf(',') - 1) * 0.75) : sizes.get(baseName(uri)) ?? null) });
+      type: (image.mimeType ?? inline?.[1] ?? /\.(\w+)$/.exec(baseName(uri))?.[1] ?? '').replace('image/', ''), uri: uri && !inline ? uri : null,
+      bytes: json.bufferViews?.[image.bufferView]?.byteLength ?? (inline ? Math.floor((uri.length - uri.indexOf(',') - 1) * 0.75) : sizes.get(uri) ?? null) });
   }
   return [...by.values()];
 }
@@ -114,8 +116,7 @@ export function bounds(root) {
   return box;
 }
 
-// The model of a loaded file, at its own origin: its numbers, and its parts for the list. `sizes`: the bytes of the files
-// given beside a .gltf, by name
+// The model of a loaded file, at its own origin: its numbers, and its parts for the list
 export async function measure(gltf, json, sizes = new Map()) {
   const { parser, scene } = gltf, of = (o) => parser.associations.get(o), meshes = [], nodes = [], materials = new Map(), seen = new Map(), lights = [];
   const walk = (o, depth) => {
@@ -144,13 +145,15 @@ export async function measure(gltf, json, sizes = new Map()) {
 }
 
 // What an author would want to know of a measured model `r`; `largest`: the largest side of ours beside it, m, which tells
-// what a file in other units was meant to be
-export function oddities(r, largest) {
+// what a file in other units was meant to be; null where none stands beside it: then centimetres or millimetres alone are
+// guessed, by what comes out as large as a street object (TYPICAL)
+export function oddities(r, largest = null) {
   if (r.empty) return [{ code: 'empty' }];
   const out = [], [x, y, z] = r.size, { min, max } = r.box, L = Math.max(x, y, z), big = L > SCALE.most, odd = big || L < SCALE.least;
   if (odd) {
-    const tries = (big ? UNITS : [[10], [100], [1000]]).map(([by, unit]) => ({ by, unit, then: big ? L / by : L * by })).sort((a, b) => Math.abs(Math.log(a.then / largest)) - Math.abs(Math.log(b.then / largest)));
-    const best = Math.abs(Math.log(tries[0].then / largest)) < Math.log(3) ? tries[0] : null;
+    const tries = (big ? UNITS : [[10], [100], [1000]]).map(([by, unit]) => ({ by, unit, then: big ? L / by : L * by })), far = (t) => Math.abs(Math.log(t.then / largest));
+    const best = (largest ? tries.sort((a, b) => far(a) - far(b)).slice(0, 1).filter((t) => far(t) < Math.log(3))
+      : tries.filter((t) => t.by % 100 === 0 && t.then >= TYPICAL[0] && t.then <= TYPICAL[1]))[0] ?? null;
     out.push({ code: big ? (best ? 'largeUnits' : 'large') : best ? 'smallUnits' : 'small', m: L, ...best });
   }
   // Lying: longer than high, its body round the height of the origin instead of over it, and the origin at its end, where a

@@ -475,13 +475,18 @@ Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v 
   vašem prohlížeči, nic se neodesílá.
 - **Srovnání:** model stojí na ulici vedle našeho, který vyberete ze seznamu (lampy, návěstidla a semafory, podpěry
   trolejového vedení), ve stejném měřítku, s latí 1,8 m a na přání i s vozem T3. Posuvník mění denní dobu ve světle
-  hry; po setmění svítí pouliční lampy.
+  hry; po setmění svítí pouliční lampy. Návěstidlo tu stojí tak, jak ho hra kreslí, tedy jednodušší a většinou větší;
+  volbou **Velikost** ho přepnete na skutečnou velikost.
 - **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
   metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
 - **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
   samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
 - **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho
   vloží do schránky, třeba pro AI pomocníka, se kterým model děláte.
+- **Celá složka:** než modely pošlete, zkontrolujte celou složku najednou. Patří do ní modely, soubor `LICENSE.txt` s názvem
+  licence (třeba CC BY 4.0), `CREDITS.txt` s řádkem „Autor: Vaše jméno“ a případně poznámky. Stránka řekne, co opravit a co
+  stojí za pohled, stejnými slovy jako u jednoho modelu, a **Uložit zprávu** to uloží česky i anglicky. Nic ze složky
+  se nespouští.
 
 ## Testování
 
