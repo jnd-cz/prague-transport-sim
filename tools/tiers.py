@@ -54,6 +54,9 @@ KINDS = [
      "tools/test_review.py, tools/test_review_view.py, tools/test_review_city.py and tools/test_overview_page.py (phone and desktop sizes); "
      "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py; "
      "the first screen and its rides: tools/test_welcome.py (#1450)", "the lines' headless runs"),
+    # (a page of its own: the game loads none of these, and it loads no city, #726)
+    ("asset viewer", ("asset-viewer.html", "src/assetViewer.js", "src/assetReport.js", "src/assetOurs.js", "src/assetText.js", "tools/test_asset_viewer.py"),
+     "tools/test_asset_viewer.py", "the lines' headless runs, the drives"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js", "src/timetablePack.js",
                    "tools/test_gtfs_runs_js.py", "tools/vehicle_runs.py", "tools/test_vehicle_runs.py",
                    "tools/runs_answer_key.py", "tools/test_runs_answer_key.py",  # (a day's own feed as the key, #1299)
@@ -442,7 +445,7 @@ FOCUS = [
     (("tools/INDEX.md", "AGENTS.md", "DEVELOPING.md", "DATA.md", "docs/*.md"), ("tools_index",)),
     (("docs/heavy-jobs.md",), ("heavy",)),
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
-    (("tools/deploy.py", "tools/data_release.py"), ("deploy", "data_release")),
+    (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
     (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
@@ -457,6 +460,9 @@ FOCUS = [
     (("src/cityStep.js", "src/cabCommands.js", "src/skipRules.js", "src/cityDrive.js"), ("city_step", "city_replay", "skip_wait", "run_end", "off_route")),
     (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
+    # (the asset viewer, and what it takes from the game: the models it shows and their light, #726)
+    (("asset-viewer.html", "src/asset*.js", "src/lampModels.js", "src/signalModels.js", "src/supportModels.js", "src/solids.js", "src/sun.js",
+      "src/daylight.js", "src/nightLight.js", "src/litMaterials.js", "src/standardLight.js", "src/weather.js"), ("asset_viewer",)),
     (TRAM, ("traction", "electric", "drives")),
 ]
 
