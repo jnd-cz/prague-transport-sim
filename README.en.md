@@ -479,6 +479,23 @@ menu; O hands back to the autopilot.
 The interface and this help are in Czech or English (Language at the top of the menu; remembered in the
 browser).
 
+## Your own street model
+
+Drawing a lamp, a signal or a mast for the game? Look at it yourself in the asset viewer: add `asset-viewer.html` to the
+game's address (on your own computer `http://localhost:8742/asset-viewer.html`). The city is not loaded for it.
+
+- **The file:** drop a `.glb` on the page, or a `.gltf` together with its files, or choose it from the disk. It stays in
+  your browser, nothing is sent.
+- **Side by side:** the model stands on a street beside one of ours that you choose from the list (lamps, signals, the
+  overhead line's supports), at one scale, with a 1.8 m staff and, if you like, a T3. The slider changes the time of day
+  in the game's own light; after dusk the street lamps burn.
+- **To check:** the page says what is wrong with the model: its origin off the foot, lying on its side, units other than
+  metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
+- **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and
+  the bulb are parts of their own. **Save picture** keeps the view, to go with the model.
+- **Summary to hand on:** the findings and the numbers stand under the table once more as plain text. **Copy the
+  summary** puts it on the clipboard, for instance for the AI assistant you make the model with.
+
 ## Testing
 
 The game is in alpha: it can be driven end to end, but the world and the driving are still being built. What
