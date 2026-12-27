@@ -15,6 +15,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves tools/ out)
+import overhead_webs  # noqa: E402
 import sign_facts as SF  # noqa: E402
 import track_plates as TP  # noqa: E402
 from test_edge_limits import graph  # noqa: E402
@@ -64,10 +65,11 @@ class Rules(unittest.TestCase):
 
     def test_a_diamond_hangs_between_two_tracks_and_beside_a_single_one(self):
         G = graph([[(0, 0), (60, 0)], [(60, 3), (0, 3)], [(20, -30), (20, -5)]])
-        e, m, x, y, twin = TP.diamond_at(G, [(0, 30.0, 4.0), (1, 30.0, 7.0), (2, 20.0, 12.0)])
-        self.assertEqual((e, m, x, y, twin), (0, 30.0, 30.0, 1.5, [1, 30.0]))
-        e, m, x, y, twin = TP.diamond_at(G, [(0, 30.0, 4.0)])
-        self.assertEqual((e, x, y, twin), (0, 30.0, -TP.BESIDE, None))
+        near, far = TP.Carried(0, 30.0, 4.0, "a"), TP.Carried(1, 30.0, 7.0, "a")
+        self.assertEqual(TP.diamond_at(G, [near, far, TP.Carried(2, 20.0, 12.0, "a")]), (near, 30.0, 1.5, [1, 30.0]))
+        self.assertEqual(TP.diamond_at(G, [near]), (near, 30.0, -TP.BESIDE, None))
+        # (a track only another rope or support carries is no twin: no span runs between the two)
+        self.assertEqual(TP.diamond_at(G, [near, far._replace(on="b")]), (near, 30.0, -TP.BESIDE, None))
 
     def test_an_insulator_photographed_with_a_sign_each_way_has_one_right_of_each_track(self):
         G = graph([[(0, 0), (60, 0)], [(60, 3), (0, 3)]])
@@ -96,11 +98,44 @@ class Rules(unittest.TestCase):
         recs = [pole("a", 32, 9, "ÚD 36", web="web@30,5"), pole("b", 30, -4, None, web="web@30,5"),
                 rope(0, (30, 1.5), (32, 9), [None, "catenary_pole:a"], [[1, 29.6, 1.55, 1], [2, 31.2, 4.66, 1]]),
                 rope(1, (30, -4), (30, 1), ["catenary_pole:b", 3], [[0, 30.0, 4.0, 1]]), rope(2, (32, 9), (33, 12), ["catenary_pole:a", 4], None)]
-        on, by = TP.insulators(G, {"groups": groups_of(recs)})["ÚD 36"]
-        self.assertEqual(([(e, m) for e, m, _ in on], by), ([(1, 29.6), (2, 31.2)], "web"))
-        self.assertAlmostEqual(on[1][2], 3.10, places=2)      # (m along the rope from this pole, not from the rope's first end)
+        on = TP.insulators(G, {"groups": groups_of(recs)})["ÚD 36"]
+        self.assertEqual([(q.edge, q.m, q.on, q.by) for q in on], [(1, 29.6, "catenary_rope:web@30,5:0", "web"), (2, 31.2, "catenary_rope:web@30,5:0", "web")])
+        self.assertAlmostEqual(on[1].off, 3.10, places=2)      # (m along the rope from this pole, not from the rope's first end)
         (p,), counts = TP.build(G, {"groups": groups_of(recs)}, {"switches": []}, {}, None, self.fail)
-        self.assertEqual((p["edge"], p["m"], p["at"], p["twin"], p["by"]), (2, 31.2, [31.2, 4.5], [1, 28.8], "web"))
+        self.assertEqual((p["edge"], p["m"], p["at"], p["twin"], p["by"], p["on"]), (2, 31.2, [31.2, 4.5], [1, 28.8], "web", "catenary_rope:web@30,5:0"))
+
+    def webbed(self, knots, ropes, *more):
+        """The plates and the log of a pole ÚD 1 at (20, 0) by the web tools/overhead_webs.py makes of `knots` and `ropes`,
+        with tracks 2 m behind the pole, 10 and 13 m before it; `more`: labelled supports (x, y, {sid, source, label})."""
+        tracks = [[(0, -2), (60, -2)], [(0, 10), (60, 10)], [(0, 13), (60, 13)]]
+        known = [(20.0, 0.0, False, {"sid": "ti:1", "source": "dtm-ti-wms", "label": "ÚD 1"}), *more,
+                 *((x, 15.0, False, {"sid": f"ti:{x:g}", "source": "dtm-ti-wms"}) for x in (10.0, 20.0, 30.0))]
+        web = {"id": "web@20,6", "name": "t", "source": "r", "knots": knots, "ropes": ropes, "posts": {}, "none": []}
+        said = []
+        recs = overhead_webs.apply([], [web], tracks, known)
+        plates, _ = TP.build(graph(tracks), {"groups": groups_of(recs)}, {"switches": []}, {}, None, said.append)
+        return plates, said
+
+    def test_a_pole_tied_through_a_knot_has_the_wires_past_it(self):
+        # (the pole's own rope holds nothing; the nearest track, behind the pole, is one neither rope reaches: #1577's review)
+        for knots, ropes in (([[20, 6]], [["ti:1", 0], [0, "ti:20"]]), ([[20, 6]], [["ti:20", 0], [0, "ti:1"]]),
+                             ([[20, 4], [20, 7]], [["ti:1", 0], [1, 0], [1, "ti:20"]])):
+            with self.subTest(ropes=ropes):
+                (p,), said = self.webbed(knots, ropes)
+                self.assertEqual((p["edge"], p["m"], p["at"], p["twin"], p["by"], said), (1, 20.0, [20.0, 11.5], [2, 20.0], "web", []))
+        # (how far the wire is counts from the pole, over both ropes)
+        recs = overhead_webs.apply([], [{"id": "w", "knots": [[20, 6]], "ropes": [["ti:1", 0], [0, "ti:20"]]}], [[(0, 10), (60, 10)]],
+                                   [(20.0, y, False, {"sid": sid, "source": "s"}) for y, sid in ((0.0, "ti:1"), (15.0, "ti:20"))])
+        self.assertEqual([round(q.off, 2) for q in TP.held(recs)["catenary_pole:ti:1"]], [10.0])
+
+    def test_a_pole_whose_ropes_lead_to_no_certain_wire_is_reported_and_not_guessed(self):
+        # a knot two ropes go on from, a rope that ends at a pole over no wire, and one that does so past two knots
+        for knots, ropes in (([[20, 6]], [["ti:1", 0], [0, "ti:10"], [0, "ti:30"]]), ([], [["ti:1", "ti:5"]]),
+                             ([[20, 4], [25, 6]], [["ti:1", 0], [0, 1], [1, "ti:5"]])):
+            with self.subTest(ropes=ropes):
+                plates, said = self.webbed(knots, ropes, (25.0, 2.0, False, {"sid": "ti:5", "source": "dtm-ti-wms"}))
+                self.assertEqual((plates, len(said)), ([], 1))
+                self.assertIn("ÚD 1:", said[0])
 
     def test_a_webs_pole_with_no_rope_read_has_the_nearest_track(self):
         G = graph([[(0, 0), (60, 0)], [(60, 3), (0, 3)]])
