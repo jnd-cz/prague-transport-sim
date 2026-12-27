@@ -5,9 +5,9 @@ src/stopModels.js, loaded in the bare page of tools/street_models.py through too
 the table of docs/research/stop-furniture.md, key by key; every part's size by those figures; its triangles within a
 budget, the far level fewer than the near; no face without area, none turned inside out, none whose back is seen from
 outside, by pictures of every part; the glass within its part; the glyphs for every stop's name, letter and line of
-data/city.stops.json, no name narrowed past reading; a shelter's
-name as large as the one src/shelters.js letters; the records of a made-up tile drawn at
-the same places as without the switch, with what is written on them; three materials and no more; a pair of near and far
+data/city.stops.json, no name narrowed past reading; a shelter's name by DIM.shelterName, and while that is the size
+src/shelters.js letters, as large as there; the records of a made-up tile drawn at the same places as without the switch,
+with what is written on them; three materials and no more; a pair of near and far
 levels drawing each thing once, the glass with the near one alone.
 """
 import faulthandler
@@ -29,6 +29,7 @@ BUDGET = {"post": (270, 80, 0), "shelter": (430, 170, 20), "shelter:long": (700,
           "bin": (260, 30, 0), "cycle-stand": (90, 20, 0), "bollard": (20, 12, 0), "board": (60, 26, 0), "clock": (520, 175, 0), "machine": (32, 14, 0)}
 LONG = {"P.5", "P.6", "P.7"}
 COLUMNS = {"P.2": (-0.61, 1.83), "P.3": (-1.83, 1.83), "P.7": (-3.35, 0), "P.12": (-1.83, 1.83)}  # m along the shelter: those its name stands between
+TODAYS_NAME, CAPITAL = 0.1875, 0.716  # the em of a shelter's name in src/shelters.js, m, and a capital's share of an em
 SEEN = 45       # pixels of a part's pictures (16 or more of 240 x 240) that may show a face's back: the seams' own
 NARROWEST = 0.55  # of its width: a stop's name narrowed further is not read
 
@@ -110,10 +111,14 @@ def main():
     for name, rows, k in names:
         if " ".join(rows).split() != name.split() or k < NARROWEST:
             fails.append(f"{name}: set as {rows}, narrowed to {k:.2f}")
-    # a shelter's name: as high and as long as src/shelters.js letters it (#889), between the columns
+    # a shelter's name (#889): between the columns, a capital by DIM.shelterName; while that is the size src/shelters.js
+    # letters, each name as high and as long as there (another size is the document's to say)
+    as_today = dims["shelterName"] == TODAYS_NAME
     for kind, name, high, long, model_high, model_long, left, right in lettered:
-        if abs(model_high - high) > 0.008 or abs(model_long - long) > 0.03 * long + 0.01 or left < COLUMNS[kind][0] or right > COLUMNS[kind][1]:
-            fails.append(f"{kind} {name}: {model_high:.3f} x {model_long:.3f} m from {left:.2f} to {right:.2f}, today's shelter {high:.3f} x {long:.3f}")
+        if left < COLUMNS[kind][0] or right > COLUMNS[kind][1] or name == "H" and abs(model_high - CAPITAL * dims["shelterName"]) > 0.008:
+            fails.append(f"{kind} {name}: {model_high:.3f} m high, from {left:.2f} to {right:.2f}; the em is {dims['shelterName']}")
+        if as_today and (abs(model_high - high) > 0.008 or abs(model_long - long) > 0.03 * long + 0.01):
+            fails.append(f"{kind} {name}: {model_high:.3f} x {model_long:.3f} m, today's shelter {high:.3f} x {long:.3f}")
     capital = next(r for r in lettered if r[1] == "H")
     # the made-up tile: the same things at the same places; and only the clocks more, one of them round its mast
     models = dict(made["models"])

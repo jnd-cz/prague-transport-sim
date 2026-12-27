@@ -78,7 +78,9 @@ bench (1.80 m); ±10 %.
 
 So the real capitals are 67 to 78 mm on five of the six, and the models' first size was nearer them. The larger one is
 deliberate, the maintainer's decision of 26 December 2026: it is more readable in the game, and may be adjusted after further
-testing. `shelterName` is the one value to change: an em of 0.10 gives capitals of 72 mm, the real ones' middle.
+testing. `shelterName`, in the module and in the table below, is the one value to change: an em of 0.10 gives capitals of
+72 mm, the real ones' middle. While it is the size of `src/shelters.js`, `tools/test_stop_models.py` also holds each name to
+that shelter's lettering.
 
 ## Dimensions the models use
 
