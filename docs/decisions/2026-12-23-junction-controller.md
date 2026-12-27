@@ -7,7 +7,7 @@ waits for good), #1195 (the city's heads) and the distant signals. A prototype i
 Two of the maintainer's points came with the task on 2026-12-22 and are written nowhere else: a distant signal belongs to
 its junction and is solved here, and a timetable's tram must never wait for good.
 
-Where a number comes from, on the data of main `c16514fc`:
+Where a number comes from, on the data of main `be15c5a9`:
 
 - the waits, limits, conflicting greens, stages and garbage: `python -P -E tools/bench/junction_core.py` (3 min, through
   the queue; `--lefts own` for the last row of §7);
@@ -25,10 +25,11 @@ Where a number comes from, on the data of main `c16514fc`:
   records and showed two phases ([#33](https://github.com/jnd-cz/prague-transport-sim/issues/33#issuecomment-8005984394)).
   The build joins such crossings since #1569.
 - **So conflicting greens show together.** In an hour of the timetable's trams, 342 of the 746 areas have two groups open
-  at once whose movements meet. In 221 they meet within 25 m of both stop lines.
-- **Today's program can starve a group.** Trams that call in turn for two stages always come before the turn. In that hour
-  7 areas leave a group at red for over 5 minutes, two of them for the whole hour (`walk@r1304975699` at `j12416353896`,
-  `walk@r1239715118` at `j26424623`).
+  at once whose movements meet. In 222 they meet within 25 m of both stop lines.
+- **Today's program can starve a group.** Trams that call in turn for two stages always come before the turn, and nothing limits
+  how long. At a weekday's busiest hour it is seldom: 3 areas have a wait over 3 minutes, the longest 336 s
+  (`walk@r1304975699` at `j12416353896`). With about twice those trams, that group and `walk@r1239715118` at `j26424623` had
+  13.75 s of green and then none for the rest of the hour, 3,565 and 3,538 s.
 - **The build and the page work out the same thing twice.** The build finds where movements meet. The page then makes
   the stages, shares and intergreens from it at every start.
 
@@ -116,7 +117,7 @@ The maintainer's rule of 2026-12-06 applies: what can be worked out ahead withou
 **Size.** The plans are 129 kB compressed. The contacts and shared sections of today's file stay beside them, 20 kB more.
 That is 149 kB together, 12 kB more than today's file.
 
-**Cost.** Running all 746 areas at 60 updates a second allocates 192 kB and takes 1.4 ms for each second of the game. For
+**Cost.** Running all 746 areas at 60 updates a second allocates 186 kB and takes 1.4 ms for each second of the game. For
 comparison, the road traffic allocates 12 MB a second (#1481). The forecast works in
 arrays kept for it. A change of stage still makes a few small objects: a line of the log, the calls kept after a tram's go.
 `test_junction_core.py` fails above 1 MB.
@@ -216,7 +217,7 @@ the number of car lanes, because no flows are known.
 |---|---|---|---|---|---|---|---|---|
 | today's program, per record | 337 | 419 | 236 | 151 | 95 | 12 | 3 | 4 |
 | the new stages, per record | 337 | 421 | 235 | 150 | 96 | 11 | 6 | 1 |
-| the new stages, per area | 184 | 289 | 178 | 70 | 23 | 1 | 0 | 0 |
+| the new stages, per area | 184 | 289 | 178 | 71 | 23 | 1 | 0 | 0 |
 
 **Checked against a plan that really ran.** SSZ 5.068's documentation of 11 December 2015
 ([PDF](https://www.praha5.cz/app/uploads/2017/01/Studie-cykloopatreni-ke-krizovatce-Lidicka-a-Zborovska-3.pdf), p. 4–11)
@@ -363,29 +364,42 @@ order of calls: it is what about 3 million decisions of the review and the runs 
 
 ## 7. Measured beside today's
 
-An hour of the timetable's trams (7 % of the day's), each calling 20 s ahead, on all 746 areas, with the city's data of
-26 December (#1569). Seconds:
+An hour of the timetable's trams, each calling 20 s ahead, on all 746 areas, with the city's data of 26 December (#1569).
+It is a weekday's busiest hour: 3 % of the feed's trips, since 2.93 % of all its stop calls fall between 16 and 17 h on
+Tuesday 27 October 2026. (An earlier version took 7 %. The feed holds the variants of two weeks, so that was over twice the real
+trams.) Every row but the second meets the same trams and the same presses of buttons, at the same times. Seconds:
 
 | | tram waits, mean | 90 % under | longest | walkers' longest | cars' longest | conflicting greens together |
 |---|---|---|---|---|---|---|
-| today | 4.3 | 14 | 233 | 3,565 | 1,608 | 342 areas |
-| the core on today's records | 2.5 | 10 | 67 | 90 | 120 | not counted |
-| **the core, one per area** | **6.4** | **22** | **92** | **106** | **120** | **none** |
-| the same, in turn only | 9.2 | 30 | 73 | 96 | 120 | none |
-| the same, no preference | 18.4 | 49 | 88 | 90 | 120 | none |
-| every left turn on its own green (`--lefts own`) | 7.4 | 24 | 92 | 109 | 122 | none |
+| today | 3.1 | 12 | 53 | 336 | 258 | 342 areas |
+| the core on today's records | 1.9 | 9 | 62 | 90 | 120 | not counted |
+| **the core, one per area, 13 places without preference** | **4.4** | **16** | **83** | **102** | **120** | **none** |
+| the same, preference everywhere | 3.2 | 14 | 83 | 102 | 120 | none |
+| the same, in turn only everywhere | 6.5 | 22 | 72 | 105 | 120 | none |
+| the same, no preference anywhere | 17.3 | 46 | 86 | 90 | 108 | none |
+| every left turn on its own green (`--lefts own`), 13 places without preference | 5.4 | 18 | 83 | 105 | 120 | none |
 
-- **Trams wait 2.1 s longer on average than today, and that is the cost of the conflicts now kept.** Today's shorter wait
-  comes from greens that meet somebody else's.
-- **On the same records the core is better than today's program** for trams and for everybody's longest wait. The price is
-  in the walkers' ordinary waits: nine in ten are under 79 s, 60 s today.
-- **Cars' green** in the areas with trams is 39 % of the time, 35 % today.
-- **An own green for every left turn** would cost trams 1.0 s on average and leave cars 32 % of green. In exchange no tram
-  would meet a turning car. As planned, 33 % of the trams go while cars may turn left over their way, in 139 areas.
-- **Preference is worth 12 s a tram.** For comparison, line 17 at Štefánikův most waited 7 s with and 66 s without in
+- **Trams wait 1.3 s longer on average than today. 1.2 s of it comes from the 13 places without preference** (§5). With
+  preference everywhere the mean is today's, within 0.1 s, and no greens conflict. Fewer trams go at once, though, and an area's
+  longest wait is longer: 36 s or less in nine areas of ten, 22 today.
+- **On today's records the core serves trams and everybody's longest wait better than today's program**, but for one tram
+  (62 s, 53 today). The price is in the walkers' ordinary waits: nine in ten are under 78 s, 60 s today. This row draws its
+  trams anew, so it compares only roughly.
+- **Cars' green** in the areas with trams is 41 % of the time, 37 % today.
+- **An own green for every left turn** would cost trams 1.0 s on average and leave cars 34 % of green. In exchange no tram
+  would meet a turning car. As planned, 32 % of the trams go while cars may turn left over their way, in 136 areas.
+- **Preference is worth 14 s a tram.** For comparison, line 17 at Štefánikův most waited 7 s with and 66 s without in
   2004, on a 100 s program ([source](https://preference.prazsketramvaje.cz/showpage.php?name=antipreference)).
 
-The waits count signals only. No queue of cars and no stopping distance is in them. The full tables and the ten worst
+**I. P. Pavlova**, 49 trams an hour each way, ten runs of an hour:
+
+| | passed both in one go | of those that started early | wait at the first, mean | at the second | cars' green |
+|---|---|---|---|---|---|
+| preference | 78 % | 79 % | 3.6 | 2.2 | 42 % |
+| no preference, not linked | 15 % | 16 % | 29.3 | 19.7 | 43 % |
+| **no preference, linked (the plan)** | **68 %** | **87 %** | **24.9** | **7.1** | **43 %** |
+
+These are single runs, one seed for the city. The waits count signals only. No queue of cars and no stopping distance is in them. The full tables and the ten worst
 areas are in the PR.
 
 ## 8. Distant signals
@@ -432,7 +446,7 @@ Each is one PR that can be tried on its own. The thresholds are this document's;
 |---|---|---|---|
 | 1 | **The core runs today's records** on the city's page behind `?core=1`, its neighbours linked (`link`) | #33 | below |
 | 2 | **It becomes the default** and the traffic reads it. Cars give way on the pairs that may go together (`soft`, and `givesWay` for each car), to trams too; a turning driver hears the bell; the autopilot covers the brake for one who waits to turn (`watch`) | #1160, #1195, #1311 | the city's drives, seeds 1–5, against main: no run stuck at a signal, no new collision, no mean outside the seeds' spread. No car stands in a permitted pair for good (`test_city_give_way`). A scene for each: a bold driver turns before the tram, the bell stops one who has not started, the autopilot hits neither. The frame's p50 within 0.2 ms of main's, back to back |
-| 3 | **The build writes areas.** `tools/junctions.py` takes in `tools/junction_plan.py`. The file holds one plan per area with its contacts and sections | #33 | the city file rebuilt by the rebuild owner. `test_junction_core.py` on the published file: 0 broken guarantees, all of #33's 50 pairs, Kubánské náměstí and Otakarova one junction each. Trams wait 6.4 s ± 0.5 on average in the measurement. The maintainer looks at ten areas in F8 |
+| 3 | **The build writes areas.** `tools/junctions.py` takes in `tools/junction_plan.py`. The file holds one plan per area with its contacts and sections | #33 | the city file rebuilt by the rebuild owner. `test_junction_core.py` on the published file: 0 broken guarantees, all of #33's 50 pairs, Kubánské náměstí and Otakarova one junction each. Trams wait 4.4 s ± 0.5 on average in the measurement. The maintainer looks at ten areas in F8 |
 | 4 | **Distant signals** as placed records lit by their group | #1057, #1195 | all 74 of today have a record within 5 m of where they are drawn now. On drives of the lines that have them, at least 95 % of "expect go" end in go for a tram that keeps to its speed |
 | 5 | **F8 and the time axis** | #1338 | every group's aspect on the axis is the head's own at each step of a recorded hour; a picture of one area |
 | 6 | **The line games change over** and `src/junction.js` goes | #33 | the full browser matrix passes. The five lines' seeded comparison: no mean outside the seeds' spread, no new stuck, unfinished or penalty run |
@@ -442,7 +456,7 @@ the `simulation` row. Every step keeps the garbage test.
 
 ### Step 1 in detail
 
-It ends the starvation without waiting for the areas, and is measured against the same records. It needs no new source,
+It limits every wait without waiting for the areas, and is measured against the same records. It needs no new source,
 but it does need **a new built file**: the core takes stages, intergreens and least greens, and only the build makes them.
 
 **The build** writes `data/city.plans.json`, one plan per record of today (`from_record`), 102 kB compressed. Only
@@ -469,14 +483,14 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 - `tools/bench/city_signals.py` on the five lines, seeds 1–3: seconds held at signals no longer on any line's mean, no
   head passed at stop, no more hand calls;
 - `tools/bench/junction_core.py`: nobody past their limit, trams' mean wait at most today's on the same
-  data (4.3 s on that of 26 December);
+  data (3.1 s on that of 26 December);
 - `test_city_give_way.py` and `test_city_queue.py` pass;
 - all cores together: at most 1 MB allocated and 5 ms taken for each second of the game.
 
 **To settle on the way:** the call bar. DPP's D 1/2 (§42.5) has it flash at go when the go is about to end. The game blinks
 the go head instead.
 
-**Known gap:** 153 areas have walkers' heads only. Their cars have no head in the data, so the walkers are always at
+**Known gap:** 154 areas have walkers' heads only. Their cars have no head in the data, so the walkers are always at
 green, as today (#732).
 
 ## 12. Sources

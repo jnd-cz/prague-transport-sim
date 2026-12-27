@@ -88,7 +88,9 @@ DRIVE = """async ([plans, opts, broken]) => {
   const out = { bad: [], n: 0, over: 0, held: 0, puts: 0, waits: { car: 0, walk: 0, tram: 0 }, worst: {} };
   try {
     for (const p of plans) {
-      const trams = Object.fromEntries(p.groups.filter((g) => g.kind === 'tram').map((g) => [g.id, (p.trips?.[g.id] ?? NaN) * PEAK]));
+      const none = opts.flood ? [] : p.groups.filter((g) => g.kind === 'tram' && !(p.trips?.[g.id] >= 0));
+      if (none.length) throw new Error(`no count of trips for ${none.map((g) => g.id)} of ${p.ctl}`);
+      const trams = Object.fromEntries(p.groups.filter((g) => g.kind === 'tram').map((g) => [g.id, (p.trips?.[g.id] ?? 0) * PEAK]));
       const r = drive(p, { ...opts, trams });
       out.n++;
       out.bad.push(...r.bad.slice(0, 2));
