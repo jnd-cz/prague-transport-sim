@@ -1756,7 +1756,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     (38 m, 8.7 m); 5 have a deck over 91-100 % of them and the ground's floor under: Těšnov and Hlavní nádraží under
     Wilsonova, Seifertova under the railway, Na Veselí under 5. května, Nádraží Zahradní Město. Those are underpasses,
     a bridge's to roof (#449).
-  - *A street over them is untagged* (#449, measured 2026-12-24, extract of 2026-12-18). OSM gives the ways over a
+  - *A street over them is untagged* (#449, measured 2026-12-24, extract of 2026-11-04). OSM gives the ways over a
     track's tunnel no bridge, tunnel or layer, so each was a level crossing with the track below: 26 records of 13 road
     ways and 38 of footways (Barrandov 28, Třebenická 14, Zahradní Město 10, Těšnov, Hlavní nádraží and Na Veselí 4
     each). Read on the leaf-off orthophoto every one passes on top; none runs in the tunnel, none shares a node with
@@ -1764,7 +1764,9 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     the railway, on the deck. `tools/street_graph.py` `track_crossings` records none of them and `deck_stretches` lifts
     the roads on a survey's deck; the roads file's `over` lists every place (F8). One more street ends 0.5 m from the
     track over Barrandov's tunnel (way 1484635509) and is no `touch` of it: one decision, `OverTunnels`, for both. An
-    exception is a fact at its place (`tunnelRoads`), or OSM's node shared with a tram way of the tunnel. `streets_diff.py
+    exception is a fact at its place (`tunnelRoads`), or OSM's node shared with a tram way of the tunnel: 12 ways have
+    one, the busways and the service road in the underpasses, tagged tunnels or meeting them at a portal, along the
+    track. `streets_diff.py
     OLD NEW --over` holds the count: 64 went at 64 places, none came (2026-12-27).
   - *A break in a tunnel is false where OSM's nearest tram way is still the tunnel's* (`graph_structures.py` `whole`,
     measured 2026-12-27): along all 7 false breaks (six of 2-3 m, one of 103 m) the nearest way lies 0.4-4.9 m off and
