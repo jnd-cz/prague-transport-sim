@@ -1,7 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
-  "pidBoards": "src/pidBoards.js and src/pidDepartures.js (#1572): verified LED boards by GTFS platform ID. Estimated mast offsets in metres back from and right of the stop post in travel direction. Arrows keyed by next stop where observed.",
+  "pidBoards": "src/pidBoards.js and src/pidDepartures.js (#1572): verified LED boards by GTFS platform ID. Estimated mast offsets in metres back from and right of the stop post in travel direction. Arrows keyed by next stop, optionally restricted to an observed destination.",
   "roadLanes": "tools/carriageway.py lane_facts: a way's lanes in OSM's own keys over the way's tags; turn_counts there (the lanes each way, the division's) and tools/city_lanes.py turn_tags (each lane's turns) read it (#1188)",
   "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
   "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059). tools/tile_objects.py not_crossed: a place's `notOver` tracks, which the cut model does not stand over (tools/tile_bridges.py 3a, #1145)",
@@ -366,7 +366,7 @@
   "U921Z3P": {"back": 8, "right": 0.92, "source": "Želivského C, maintainer observation 2026-09-19 (#1572)"},
   "U997Z2P": {"back": 8, "right": 1.71, "source": "Lazarská B, maintainer observation 2026-02-22 (#1572)"},
   "U1040Z2P": {"back": 8, "right": 1.24, "source": "Anděl B, maintainer observation 2026-07-02 (#1572)"},
-  "U1040Z4P": {"back": 15, "right": 1.69, "arrows": {"Na Knížecí": "right"}, "source": "Anděl D, maintainer observation 2025-07-21 (#1572)"}
+  "U1040Z4P": {"back": 15, "right": 1.69, "arrows": {"Na Knížecí": {"destination": "Na Knížecí", "arrow": "right"}}, "source": "Anděl D, maintainer observation 2025-07-21 (#1572)"}
  },
  "announcementPlatforms": {
   "Nákladové nádraží Žižkov": [

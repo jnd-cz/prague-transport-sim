@@ -62,7 +62,10 @@ The worker indexes departures by exact platform, with the player and nearby
 trams overriding the timetable. The selected service day includes calls
 after 24:00. A full multimode pack or ZIP can supply connecting services.
 Tram-only inputs, including the reduced Data import, cannot. Only a positive
-low-floor flag lights the wheelchair. Arrows need a confirmed onward stop.
+low-floor flag lights the wheelchair. Arrows follow the onward stop at each platform.
+Where the observation covers only a particular destination, both must
+match. At Anděl D the right arrow was seen on 12 and 20 displaying Na
+Knížecí. Leave the arrow blank for services continuing via that stop.
 Cooling equipment has no reliable field. Site offsets are estimates.
 
 ## Rendering and checks

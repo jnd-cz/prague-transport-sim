@@ -101,6 +101,15 @@ export async function mounted() {
     get('truth.json'), get('city.stops.json'), fetch('/data/tram.gtfs.zip').then((r) => r.arrayBuffer()),
   ]);
   const ids = Object.keys(sites);
+  const andel = 'U1040Z4P', next = 'Na Knížecí';
+  const hints = nextDepartures([
+    ['short', 100, '12', next, 1, next],
+    ['through', 120, '12', 'Sídliště Barrandov', 1, next],
+    ['night', 140, '907', 'Baně', 1, next],
+    ['diverted', 160, '12', next, 1, 'Křížová'],
+  ], andel, sites[andel], { clock: 90 });
+  check(hints.length === 4 && hints[0].arrow === 'right' && hints.slice(1).every((r) => !r.arrow),
+    'Anděl D arrow requires the observed next stop and destination');
   const day = await readRuns(zip, vehicleRuns, null, { calls: true, ids: true, boardStops: ids });
   const game = { clock: 31680, stops: [] };
   const signs = stops.stops.filter((s) => sites[s.id]).map((s) => ({ ...s, x: s.q[0], y: s.q[1], h: 0, z: 0 }));

@@ -28,7 +28,10 @@ export function nextDepartures(calls, id, site, game, lineTrip = null) {
     }
     const seconds = at - now;
     if (seconds < 0 || seconds >= LIMIT) continue;
-    rows.push({ trip, line, destination, low, seconds, arrow: site.arrows?.[toward], source: ours ? 'player' : ai ? 'simulated' : 'timetable' });
+    // A turn seen on a short working need not apply to services continuing through the same next stop.
+    const hint = site.arrows?.[toward];
+    const arrow = typeof hint === 'string' ? hint : hint && hint.destination === destination ? hint.arrow : undefined;
+    rows.push({ trip, line, destination, low, seconds, arrow, source: ours ? 'player' : ai ? 'simulated' : 'timetable' });
   }
   rows.sort((a, b) => a.seconds - b.seconds);
   return rows.slice(0, 6);
