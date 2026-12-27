@@ -193,6 +193,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
   23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
   held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
+- **What carries the signal heads** (#1035, `tools/signal_carriers.py`, main's data, 2026-12-27): of 6,305 heads 778 had
+  their pole in a roadway or on a track (tram 295 of 598, car 265 of 1,921, walkers' 218 of 3,786). On the orthophoto of
+  April 2026 the survey's own signal points in a "road" are real poles on refuges its areas leave out (15 of 16 looked
+  at, one gone), and the rule's tram spots over a lane have a real pole at the kerb 5-9 m away, its arm square to the
+  track (16 looked at). The survey's 2,629 signal points beside a road stand a median 0.96 m behind its edge (p10 0.73,
+  p90 1.41; TSK's rule 0.90-1.25). The maintainer's heads on arms hang up to 7.3 m from their pole. A new pole never
+  goes on a paved tram bed: five of nine looked at stood where cars or buses drive. The heads with nothing in reach
+  (132) are mostly those whose stop line lies in the junction's mouth, past the island their real pole stands on.
 - **The car and walkers' heads from OSM and the survey** (#1035, `tools/street_heads.py`, 2026-12-06, #16's graphs
   built locally): 866 of #16's 21,595 junctions are signalled (an approach's stop line is OSM's traffic signal, or a
   tram head guards it); their 2,478 car approaches have OSM's signal at the stop line for 1,500, a zebra before it for
