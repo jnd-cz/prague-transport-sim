@@ -1762,7 +1762,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     each). Read on the leaf-off orthophoto every one passes on top; none runs in the tunnel, none shares a node with
     the tram way. `covered=yes` is no sign of the lower level: Zahradní Město's covered footways are the platforms of
     the railway, on the deck. `tools/street_graph.py` `track_crossings` records none of them and `deck_stretches` lifts
-    the roads on a survey's deck; the roads file's `over` lists every place (F8).
+    the roads on a survey's deck; the roads file's `over` lists every place (F8). One more street ends 0.5 m from the
+    track over Barrandov's tunnel (way 1484635509) and is no `touch` of it: one decision, `OverTunnels`, for both. An
+    exception is a fact at its place (`tunnelRoads`), or OSM's node shared with a tram way of the tunnel. `streets_diff.py
+    OLD NEW --over` holds the count: 64 went at 64 places, none came (2026-12-27).
+  - *A break in a tunnel is false where OSM's nearest tram way is still the tunnel's* (`graph_structures.py` `whole`,
+    measured 2026-12-27): along all 7 false breaks (six of 2-3 m, one of 103 m) the nearest way lies 0.4-4.9 m off and
+    is a tunnel's at every metre; along the 4 true ones (83-219 m) it is open track within 0.9 m. Every tunnel way
+    says `tunnel=yes`; none is one by its layer alone.
   - *A deck's edge in the tiles' ground is a slope*: the cutting's wall is spread over 1-5 m past the survey's deck, so
     a span whose ends stand on the ground there hung up to 5 m under its deck (Zahradní Město). `ABUT` puts them 5 m out.
     A footway's stations took their deck by the ground next to it (`onto_decks`), which is that slope: over the

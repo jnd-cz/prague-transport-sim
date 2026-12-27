@@ -76,21 +76,27 @@ class Structures(unittest.TestCase):
         self.assertEqual(end["bridges"][0], [[96.0, 100.0]])
 
     def test_a_tubes_false_breaks_are_closed(self):
-        # (#449: Barrandov's west tunnel, OSM's ways 3-5 m off the tracks: 2 m breaks, and 103 m of one track with no
-        # tunnel beside the other's; a hall's break and two tunnels one after the other stay)
+        # (#449: Barrandov's west tunnel, OSM's ways up to 5 m off the tracks underground: breaks of 2 and 103 m)
         from shapely.geometry import LineString
-        lines = [LineString([(0, 0), (300, 0)]), LineString([(0, 4), (300, 4)])]
-        runs = [[[20.0, 60.0], [62.0, 120.0]], [[22.0, 50.0], [100.0, 118.0], [200.0, 230.0]]]
-        kinds = [["tube", "tube"], ["tube", "tube", "tube"]]
-        self.assertEqual(G.whole(lines, runs, kinds), ([[[20.0, 120.0]], [[22.0, 118.0], [200.0, 230.0]]], [["tube"], ["tube", "tube"]]))
-        self.assertEqual(runs[0], [[20.0, 60.0], [62.0, 120.0]])
-        halls = [["hall", "hall"], ["tube", "tube", "tube"]]
-        self.assertEqual(G.whole(lines, runs, halls), (runs, halls))
-        # (a track too far off, and one whose tunnel ends before the break does)
-        far = [lines[0], LineString([(0, 9), (300, 9)])]
-        self.assertEqual(G.whole(far, runs, kinds)[0][1], runs[1])
-        short = [[[20.0, 80.0]], [[22.0, 50.0], [100.0, 118.0]]]
-        self.assertEqual(G.whole(lines, short, [["tube"], ["tube", "tube"]])[0], short)
+        lines, runs, kinds = [LineString([(0, 0), (300, 0)])], [[[20.0, 60.0], [62.0, 120.0], [200.0, 230.0]]], [["tube"] * 3]
+        whole = lambda ways, ks=kinds: G.whole(lines, runs, ks, ways, xy)[0][0]  # noqa: E731
+        tube = lambda wid, *pts, **t: way(wid, list(pts), **{"tunnel": "yes", "layer": "-1", **t})  # noqa: E731
+        off = tube(1, (20, 4.9), (120, 4.9))
+        open_ = way(2, [(120, 0), (200, 0)])
+        self.assertEqual(whole([off, open_]), [[20.0, 120.0], [200.0, 230.0]])
+        self.assertEqual(runs[0][0], [20.0, 60.0])    # (new lists)
+        self.assertEqual(whole([tube(1, (20, 4.9), (230, 4.9))]), [[20.0, 230.0]])    # (an 80 m break the way passes too)
+        # (a short open stretch stays, beside the other track's tunnel too: the track's own way there is open)
+        own = [tube(3, (20, 0), (60, 0)), way(4, [(60, 0), (62, 0)]), tube(5, (62, 0), (120, 0))]
+        self.assertEqual(whole([*own, off, open_]), runs[0])
+        # (one that ends in the 80 m break closes only the first; no way there, one too far off and a tunnel across the
+        # track say nothing)
+        self.assertEqual(whole([tube(1, (20, 4.9), (160, 4.9))]), [[20.0, 120.0], [200.0, 230.0]])
+        for ways in ([], [tube(1, (20, 9), (120, 9))], [tube(1, (61, -40), (61, 40))]):
+            self.assertEqual(whole(ways), runs[0])
+        # (a hall's is its building's, on either side of the rule)
+        self.assertEqual(whole([off, open_], [["hall"] * 3]), runs[0])
+        self.assertEqual(whole([tube(1, (20, 4.9), (120, 4.9), tunnel="covered")]), runs[0])
 
 
 if __name__ == "__main__":
