@@ -39,6 +39,42 @@ const WORDS = {
     'w.transmission': 'Materials that let light through by transmission: {what}. With one in sight three.js draws the whole street a second time. Use plain transparency (alpha blend) for glass.',
     'w.lights': 'Lights in the file: {n}. They are off here: the game lights the street by itself.',
     'w.unknown': 'The file requires {what}, which is not supported: what it describes is missing here.',
+    more: 'and {n} more', folder: 'Check a folder…', folderHelp: 'or drop your whole folder: the models, their licence and credit, and notes are checked together.', checking: 'Checking {file} ({i} of {n})…',
+    pack: 'The folder {name}', 'pack.ready': 'It can be sent.', 'pack.look': 'It can be sent. Worth a look first: {looks}.', 'pack.stop': 'Not yet. To put right: {stops}. Worth a look: {looks}.',
+    'level.stop': 'To put right', 'level.look': 'Worth a look', 'level.note': 'Good to know', 'pack.licence': 'Licence', 'pack.credit': 'Credit', 'pack.none': 'not found', 'pack.models': 'Models',
+    'pack.show': 'Show', 'pack.save': 'Save the report', 'pack.fine': 'Nothing odd found.', 'pack.says': 'The file says of itself: {who}', 'pack.in': '{what} (in {file})',
+    'pack.numbers': 'triangles: {triangles}, draw calls: {calls}, materials: {materials}, textures: {textures}, {bytes}', 'pack.size': '{size} m (width × height × depth)', 'pack.sum': 'Files: {n}, {bytes} together',
+    'pack.head': 'Check of the folder {name}', 'pack.foot': 'Made by the asset viewer of the Prague tram game. The files were only read, nothing in the folder was run.',
+    'kind.model': 'model', 'kind.image': 'picture', 'kind.sound': 'sound', 'kind.data': 'data', 'kind.text': 'text', 'kind.none': 'not for the game',
+    'w.noFiles': 'The folder is empty.',
+    'w.tooMany': 'The folder holds {n} files, more than the {most} that are looked through. Send the finished models alone.',
+    'w.folderBig': 'The folder has {bytes}, more than the {most} one package may have. Make the textures smaller, or split it.',
+    'w.program': 'Programs, scripts and web pages are not taken: {files}. Leave them out.',
+    'w.hiddenProgram': 'This is a program under another name: {files}. Leave it out, and check your computer if you did not put it there.',
+    'w.archive': 'Packed archives are not looked into: {files}. Unpack them and send the files themselves.',
+    'w.source': 'Files of a drawing program: {files}. The game reads .glb and .gltf. Keep these for yourself and send the exported models.',
+    'w.otherKind': 'The game has no use for files of this kind: {files}. It takes {known}.',
+    'w.nothingIn': 'Files with nothing in them: {files}. The copy may have failed.',
+    'w.tooBig': '{files} has {bytes}. A file of its kind may have {most} at most.',
+    'w.oddName': 'Names with accents or special characters can break on another system: {files}. Use letters without accents, digits, dots, hyphens and underscores.',
+    'w.sameName': 'These names differ only in capital letters, which some systems take for one file: {files}.',
+    'w.notWhat': '{files} is not what its name says: its content is not a {kind} file. Save it again in that format.',
+    'w.oldText': '{files} is saved in an old text encoding. Save it as UTF-8, so that accents stay right everywhere.',
+    'w.system': 'Files your system left there, not counted: {files}.',
+    'w.sounds': 'Sounds are not used with street models: {files}.',
+    'w.unused': 'No model uses these: {files}. Pictures for us are welcome; leave out what is left over.',
+    'w.bigPicture': 'Large textures: {files}. {most} pixels a side are enough for a street object.',
+    'w.elsewhere': 'A file of that name is there, in another place: {files}. The .gltf looks for it by its own path: keep the folders as they were exported.',
+    'w.noLicence': 'There is no licence. Add a file LICENSE.txt that names the licence you give the models under, for example CC BY 4.0. Without it nobody may use them.',
+    'w.licenceUnread': 'No licence we know was found in {files}. Name one of these: {known}.',
+    'w.reserved': '{files} keeps all rights reserved, so the game may not use the models. Name one of the free licences, for example CC BY 4.0.',
+    'w.noDerivatives': 'The licence {id} forbids changes. The game has to change a model to use it: choose one without ND, for example CC BY 4.0.',
+    'w.licenceOther': 'The licence {id} is not one the game takes. It takes {known}.',
+    'w.licenceVersion': 'The licence is named {id}, without its version. Write {known} if that is the one you mean.',
+    'w.licences': 'Several licences are named: {ids}. Write beside each which files it covers.',
+    'w.nonCommercial': 'The licence {id} forbids commercial use. The free game may use the models, a commercial release could not.',
+    'w.blank': 'The template is not filled in: {files}. Put the year and your name in place of the brackets.',
+    'w.noCredit': 'It is not said who made the models. Add a line such as "Author: Your Name" to CREDITS.txt or to the licence file: the game shows it.',
     'unit.cm': 'centimetres', 'unit.mm': 'millimetres', 'unit.in': 'inches', 'unit.ft': 'feet',
     'lamp.crook': 'swan-neck lamp on its own column', 'lamp.level': 'lamp with a level arm', 'lamp.lantern': 'historic lantern on a stepped mast', 'lamp.park': 'park and platform lamp',
     'lamp.head': 'one luminaire on an overhead mast', 'lamp.twin': 'two luminaires on an overhead mast', 'lamp.quad': 'four luminaires on an overhead mast', 'lamp.lantern-head': 'the lantern on an overhead mast',
@@ -85,6 +121,42 @@ const WORDS = {
     'w.transmission': 'Materiály, které propouštějí světlo přes transmission: {what}. Dokud je takový v záběru, kreslí three.js celou ulici ještě jednou. Pro sklo použijte obyčejnou průhlednost (alpha blend).',
     'w.lights': 'Světla v souboru: {n}. Tady jsou vypnutá: ulici osvětluje hra sama.',
     'w.unknown': 'Soubor vyžaduje {what}, což neumíme: co popisuje, tu chybí.',
+    more: 'a další ({n})', folder: 'Zkontrolovat složku…', folderHelp: 'nebo přetáhněte celou složku: zkontrolují se najednou modely, licence, autorství i poznámky.', checking: 'Kontroluje se {file} ({i} z {n})…',
+    pack: 'Složka {name}', 'pack.ready': 'Můžete ji poslat.', 'pack.look': 'Můžete ji poslat. Nejdřív se ale podívejte na tyto věci: {looks}.', 'pack.stop': 'Ještě ne. Je potřeba opravit: {stops}. Stojí za pohled: {looks}.',
+    'level.stop': 'Opravte', 'level.look': 'Stojí za pohled', 'level.note': 'Pro informaci', 'pack.licence': 'Licence', 'pack.credit': 'Autor', 'pack.none': 'nenalezeno', 'pack.models': 'Modely',
+    'pack.show': 'Ukázat', 'pack.save': 'Uložit zprávu', 'pack.fine': 'Nic zvláštního jsme nenašli.', 'pack.says': 'Soubor o sobě říká: {who}', 'pack.in': '{what} (v souboru {file})',
+    'pack.numbers': 'trojúhelníky: {triangles}, vykreslovací volání: {calls}, materiály: {materials}, textury: {textures}, {bytes}', 'pack.size': '{size} m (šířka × výška × hloubka)', 'pack.sum': 'Souborů: {n}, celkem {bytes}',
+    'pack.head': 'Kontrola složky {name}', 'pack.foot': 'Zprávu vytvořil prohlížeč modelů pražské tramvajové hry. Soubory se jen četly, nic ze složky se nespouštělo.',
+    'kind.model': 'model', 'kind.image': 'obrázek', 'kind.sound': 'zvuk', 'kind.data': 'data', 'kind.text': 'text', 'kind.none': 'není pro hru',
+    'w.noFiles': 'Složka je prázdná.',
+    'w.tooMany': 'Počet souborů ve složce je {n}, prohlédneme jich nejvýš {most}. Pošlete jen hotové modely.',
+    'w.folderBig': 'Složka má {bytes}, jeden balíček smí mít nejvýš {most}. Zmenšete textury, nebo ji rozdělte.',
+    'w.program': 'Programy, skripty a webové stránky nebereme: {files}. Vynechte je.',
+    'w.hiddenProgram': 'Tohle je program pod jiným jménem: {files}. Vynechte ho, a pokud jste ho tam nedali vy, zkontrolujte si počítač.',
+    'w.archive': 'Do zabalených archivů se nedíváme: {files}. Rozbalte je a pošlete samotné soubory.',
+    'w.source': 'Soubory kreslicího programu: {files}. Hra čte .glb a .gltf. Tyhle si nechte a pošlete vyexportované modely.',
+    'w.otherKind': 'Soubory tohoto druhu hra nevyužije: {files}. Bere {known}.',
+    'w.nothingIn': 'Prázdné soubory: {files}. Možná se nepovedlo kopírování.',
+    'w.tooBig': '{files} má {bytes}. Soubor tohoto druhu smí mít nejvýš {most}.',
+    'w.oddName': 'Názvy s diakritikou nebo zvláštními znaky nemusí na jiném systému fungovat: {files}. Použijte písmena bez diakritiky, číslice, tečky, spojovníky a podtržítka.',
+    'w.sameName': 'Tyto názvy se liší jen velikostí písmen a některé systémy je berou jako jeden soubor: {files}.',
+    'w.notWhat': '{files} není to, co říká název: obsah není soubor {kind}. Uložte ho v tomto formátu znovu.',
+    'w.oldText': '{files} je uložený ve starém kódování. Uložte ho jako UTF-8, ať diakritika všude sedí.',
+    'w.system': 'Soubory, které tam nechal systém a nepočítáme je: {files}.',
+    'w.sounds': 'Zvuky se u modelů do ulice nepoužívají: {files}.',
+    'w.unused': 'Žádný model nepoužívá: {files}. Obrázky pro nás jsou vítané, zbytky vynechte.',
+    'w.bigPicture': 'Velké textury: {files}. Pro předmět v ulici stačí {most} bodů na stranu.',
+    'w.elsewhere': 'Soubor toho jména tu je, ale na jiném místě: {files}. Soubor .gltf ho hledá podle své cesty: nechte složky tak, jak vznikly při exportu.',
+    'w.noLicence': 'Chybí licence. Přidejte soubor LICENSE.txt s názvem licence, pod kterou modely dáváte, třeba CC BY 4.0. Bez ní je nikdo nesmí použít.',
+    'w.licenceUnread': 'V souboru {files} jsme nenašli licenci, kterou známe. Uveďte jednu z těchto: {known}.',
+    'w.reserved': '{files} si vyhrazuje všechna práva, takže hra modely použít nesmí. Uveďte některou ze svobodných licencí, třeba CC BY 4.0.',
+    'w.noDerivatives': 'Licence {id} zakazuje úpravy. Hra model před použitím upravit musí: zvolte licenci bez ND, třeba CC BY 4.0.',
+    'w.licenceOther': 'Licenci {id} hra nebere. Bere tyto: {known}.',
+    'w.licenceVersion': 'Licence je uvedená jako {id}, bez verze. Napište {known}, pokud myslíte tuhle.',
+    'w.licences': 'Je uvedeno víc licencí: {ids}. Napište ke každé, kterých souborů se týká.',
+    'w.nonCommercial': 'Licence {id} zakazuje komerční použití. Hra zdarma modely použít smí, placené vydání by nemohlo.',
+    'w.blank': 'Šablona není vyplněná: {files}. Místo závorek doplňte rok a své jméno.',
+    'w.noCredit': 'Není uvedeno, kdo modely vytvořil. Přidejte do CREDITS.txt nebo k licenci řádek „Autor: Vaše jméno“: hra ho ukazuje.',
     'unit.cm': 'cm', 'unit.mm': 'mm', 'unit.in': 'palce', 'unit.ft': 'stopy',
     'lamp.crook': 'lampa s labutím krkem na vlastním sloupu', 'lamp.level': 'lampa s vodorovným výložníkem', 'lamp.lantern': 'historická lucerna na odstupňovaném stožáru', 'lamp.park': 'parková a nástupištní lampa',
     'lamp.head': 'jedno svítidlo na trakčním stožáru', 'lamp.twin': 'dvě svítidla na trakčním stožáru', 'lamp.quad': 'čtyři svítidla na trakčním stožáru', 'lamp.lantern-head': 'lucerna na trakčním stožáru',
@@ -99,16 +171,24 @@ const WORDS = {
 };
 export const LANGS = WORDS; // (tools/test_asset_viewer.py: the same words in both)
 
+// what a file says of itself, for a page, a report or a terminal: no line breaks, no control or direction characters
+export const clean = (s, most = 120) => { const t = String(s).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim(); return t.length > most ? `${t.slice(0, most - 1)}…` : t; };
+
 // the words for `key`, {placeholders} filled; a key without words (a new type of ours) stands for itself
-export function say(key, facts = {}) {
-  const s = WORDS[getLang()]?.[key] ?? WORDS.en[key] ?? key.replace(/^(lamp|signal|support)\./, '');
+export function say(key, facts = {}, lang = getLang()) {
+  const s = WORDS[lang]?.[key] ?? WORDS.en[key] ?? key.replace(/^(lamp|signal|support)\./, '');
   return s.replace(/\{(\w+)\}/g, (_, k) => facts[k] ?? '');
 }
-export const number = (v, digits = 0) => v.toLocaleString(getLang(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-export const metres = (v) => { const a = Math.abs(v); return number(v, a >= 100 ? 0 : a >= 0.1 || a < 0.0005 ? 2 : 3); };
+export const number = (v, digits = 0, lang = getLang()) => v.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const metres = (v, lang = getLang()) => { const a = Math.abs(v); return number(v, a >= 100 ? 0 : a >= 0.1 || a < 0.0005 ? 2 : 3, lang); };
+export const size = (n, lang = getLang()) => (n >= 1e6 ? `${number(n / 1e6, 1, lang)} MB` : n >= 1e3 ? `${number(n / 1e3, n < 1e4 ? 1 : 0, lang)} kB` : `${n} B`);
+const SHOWN = 8; // names of a list; the rest are counted
+const listed = (v, lang) => [...v.slice(0, SHOWN).map((s) => clean(s)), ...(v.length > SHOWN ? [say('more', { n: v.length - SHOWN }, lang)] : [])].join(', ');
 
 // a finding of src/assetReport.js as a sentence
-export function sentence({ code, unit, ...facts }) {
-  const shown = Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : typeof v !== 'number' ? v : Number.isInteger(v) && k !== 'm' ? number(v) : k === 'by' ? number(v, 2) : metres(v)]));
-  return say(`w.${code}`, { ...shown, unit: unit && say(`unit.${unit}`) });
+export function sentence({ code, unit, level, ...facts }, lang = getLang()) {
+  const value = (k, v) => (Array.isArray(v) ? (k === 'known' ? v.join(', ') : listed(v, lang)) : typeof v !== 'number' ? clean(v, 300) : k === 'bytes' || k === 'most' && 'bytes' in facts ? size(v, lang)
+    : Number.isInteger(v) && k !== 'm' ? number(v, 0, lang) : k === 'by' ? number(v, 2, lang) : metres(v, lang));
+  const shown = Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, value(k, v)]));
+  return say(`w.${code}`, { ...shown, unit: unit && say(`unit.${unit}`, {}, lang) }, lang);
 }

@@ -26,6 +26,10 @@
   table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid #30353f; vertical-align: top; overflow-wrap: anywhere; } th { font-weight: 600; }
   #parts th:nth-child(-n+2), #parts td:nth-child(-n+2) { width: 58px; text-align: center; }
   #warnings { margin: 0; padding-left: 18px; } #warnings li { margin: 5px 0; } #warnings li.bad { color: #ffcf70; }
+  .verdict { font-weight: 600; border-left: 4px solid #6fcf7f; padding-left: 10px; } .verdict.look { border-color: #ffcf70; } .verdict.stop { border-color: #ff8a7a; }
+  #pack ul { margin: 0; padding-left: 18px; } #pack li { margin: 4px 0; overflow-wrap: anywhere; } #pack li[data-level=stop] { color: #ffb0a4; } #pack li[data-level=look] { color: #ffcf70; }
+  #pack h3 { opacity: 1; margin-top: 14px; overflow-wrap: anywhere; } #pack h4 { font-size: 12.5px; margin: 6px 0 0; opacity: .8; } #pack h3 button { font-weight: 400; padding: 1px 8px; }
+  #pack .model { border-top: 1px solid #30353f; } #pack details { margin: 12px 0; } #packBox hr { border: 0; border-top: 2px solid #4a505c; margin: 16px 0; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -36,6 +40,9 @@
   <p data-say="lead"></p>
   <div class="row"><button id="pick" class="main" type="button" data-say="pick"></button><span class="dim" data-say="drop"></span></div>
   <input id="file" type="file" multiple accept=".glb,.gltf,.bin,image/*" class="hidden">
+  <div class="row"><button id="folder" type="button" data-say="folder"></button><span class="dim" data-say="folderHelp"></span></div>
+  <input id="files" type="file" webkitdirectory multiple class="hidden">
+  <div id="packBox" class="hidden"><div id="pack"></div><hr></div>
   <p id="status" role="status"></p>
   <label for="ours" data-say="beside"></label>
   <select id="ours"></select>

@@ -480,6 +480,9 @@ Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v 
   metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
 - **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
   samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
+- **Celá složka:** než modely pošlete, zkontrolujte celou složku najednou. Patří do ní modely, soubor `LICENSE.txt` s názvem
+  licence (třeba CC BY 4.0), `CREDITS.txt` s řádkem „Autor: Vaše jméno“ a případně poznámky. Stránka řekne, co opravit a co
+  stojí za pohled, a **Uložit zprávu** to uloží česky i anglicky. Nic ze složky se nespouští.
 
 ## Testování
 

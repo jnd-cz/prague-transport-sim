@@ -2,20 +2,23 @@
 // The asset viewer's page (asset-viewer.html, #726): a contributor's .glb or .gltf on a flat street beside one of the game's
 // own models at one scale, with a 1.8 m staff and a T3, in the game's light of any hour. What the file holds and what is odd
 // about it is src/assetReport.js's, ours are src/assetOurs.js's, the words src/assetText.js's. No city, no line and no data
-// is loaded, and the file never leaves the browser.
+// is loaded, and the file never leaves the browser. A whole folder is checked by src/packageCheck.js, and each of its models
+// shown the same way.
 //
 // The light is the game's own: src/weather.js Sky in dry weather, src/daylight.js Daylight by the clock with src/sun.js,
 // and after dusk src/nightLight.js with the lamps of src/lampModels.js. `window.assetViewer` is for the tests.
 import * as THREE from 'three';
 import './standardLight.js'; // (before anything compiles)
 import './litMaterials.js'; // (before any material is made)
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from './weather.js';
 import { Daylight } from './daylight.js';
 import { LampField } from './lampModels.js';
 import { OURS, aspectsOf, build } from './assetOurs.js';
-import { Unreadable, baseName, beside, count, header, measure, oddities, packing } from './assetReport.js';
-import { metres, number, say, sentence } from './assetText.js';
+import { Unreadable, count, oddities } from './assetReport.js';
+import { freeModel, readModel } from './assetFile.js';
+import { checkFolder } from './packageCheck.js';
+import { bothTexts, creditOf, licenceOf, numbersOf, reportText, sizeOf, verdict } from './packageText.js';
+import { clean, metres, number, say, sentence, size as bytesOf } from './assetText.js';
 import { getLang, onLangChange, setLang } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -65,6 +68,7 @@ scene.add(paving(), staff(), lampGroup, left, right, track);
 // ------------------------------------------------------------------ what is shown
 let ours = null, model = null, failure = null, given = null, reading = false; // (given: the last file's name; model: { file, bytes, root, report, notes })
 let quarter = 0, opening = 0, choosing = 0;
+let pack = null; // the folder checked: { name, given: [{ path, file }], result (null while it is read), now: what is being read }
 
 const box = () => new THREE.Box3().copy(model.report.box).applyMatrix4(new THREE.Matrix4().makeRotationY(quarter * Math.PI / 2));
 const has = () => model && !model.report.empty;
@@ -178,52 +182,24 @@ function dress() {
 function forget() {
   if (!model) return;
   right.clear();
-  const gone = new Set(), drop = (o) => { if (o && !gone.has(o)) { gone.add(o); o.dispose(); } };
-  for (const m of model.report.meshes) {
-    drop(m.geometry); drop(twins.get(m.material)); drop(m.material);
-    for (const t of Object.values(m.material)) if (t?.isTexture) { drop(t); t.image?.close?.(); }
-  }
+  freeModel(model, twins);
   twins.clear();
   model = null;
 }
 
-async function read(file, files) {
-  const buffer = await file.arrayBuffer(), json = header(buffer), pack = packing(json), by = new Map(files.map((f) => [f.name, f])), needs = beside(json);
-  if (pack.stop.length) throw new Unreadable('packed', { what: pack.stop });
-  const lost = (names) => names.filter((n) => !by.has(n));
-  if (lost(needs.buffers).length) throw new Unreadable('missing', { files: lost([...needs.buffers, ...needs.images]) });
-  // (what a .gltf names is taken from the files given with it, never from an address)
-  const urls = new Map([...needs.buffers, ...needs.images].filter((n) => by.has(n)).map((n) => [n, URL.createObjectURL(by.get(n))])), manager = new THREE.LoadingManager();
-  manager.setURLModifier((u) => (/^(blob|data):/i.test(u) ? u : urls.get(baseName(u)) ?? 'data:,'));
-  try {
-    const gltf = await new GLTFLoader(manager).parseAsync(buffer, '').catch((e) => { throw new Unreadable('broken', { why: e.message }); });
-    const report = await measure(gltf, json, new Map(files.map((f) => [f.name, f.size])));
-    for (const l of report.lights) l.removeFromParent();
-    for (const p of [...report.nodes, ...report.materials]) Object.assign(p, { shown: true, lit: p.lit ?? true });
-    for (const m of report.meshes) m.material.userData = {}; // (a file's own notes are nothing for the game's programs: src/nightLight.js)
-    const notes = [], broken = report.textures.filter((t) => t.width === null), away = new Set(lost(needs.images));
-    if (pack.copy.length) notes.push({ code: 'packedCopy', what: pack.copy });
-    if (away.size) notes.push({ code: 'pictureMissing', files: [...away] });
-    if (broken.some((t) => !away.has(t.file))) notes.push({ code: 'pictureBroken', files: broken.filter((t) => !away.has(t.file)).map((t) => t.name) });
-    if (report.scenes > 1) notes.push({ code: 'scenes', n: report.scenes });
-    const through = report.materials.filter((m) => m.through).map((m) => m.name ?? `#${m.index}`);
-    if (through.length) notes.push({ code: 'transmission', what: through });
-    if (report.lights.length) notes.push({ code: 'lights', n: report.lights.length });
-    if (report.unknown.length) notes.push({ code: 'unknown', what: report.unknown });
-    return { file: file.name, bytes: files.reduce((n, f) => n + (f === file || urls.has(f.name) ? f.size : 0), 0), root: gltf.scene, report, notes };
-  } finally { for (const u of urls.values()) URL.revokeObjectURL(u); }
-}
-
-// the files chosen or dropped: the first model among them, with what it names
-async function open(files) {
-  const n = ++opening, file = files.find((f) => /\.(glb|gltf)$/i.test(f.name));
+// the files chosen or dropped, [{ path, file }]: the first model among them, or the one asked for, with what it names
+async function open(files, path = null) {
+  const n = ++opening, main = files.find((f) => (path ? f.path === path : /\.(glb|gltf)$/i.test(f.path)));
   let got = null, bad = null;
-  given = file?.name ?? null; reading = !!file;
+  given = main?.path ?? null; reading = !!main;
+  if (!path) pack = null;
   words();
   await ready;
   try {
-    if (!file) throw new Unreadable('noModel');
-    got = await read(file, files);
+    if (!main) throw new Unreadable('noModel');
+    got = await readModel(main, files, !path);
+    for (const p of [...got.report.nodes, ...got.report.materials]) Object.assign(p, { shown: true, lit: p.lit ?? true });
+    got.file = main.path;
   } catch (e) { bad = e.finding ?? { code: 'broken', why: e.message }; }
   if (n !== opening) return; // (another came meanwhile)
   forget();
@@ -231,6 +207,22 @@ async function open(files) {
   if (got) { model = got; if (got.root) { right.add(got.root); dress(); } }
   $('file').value = '';
   arrange(); whole(); words();
+}
+
+let rules = null; // src/packageRules.json, asked for with the first folder
+const theRules = () => (rules ??= fetch('src/packageRules.json').then((r) => r.json()));
+
+// a folder: all of it checked, then its first readable model shown beside ours
+async function openFolder(name, files) {
+  const mine = pack = { name, given: files, result: null, now: null };
+  words();
+  await ready;
+  const result = await checkFolder(files, await theRules(), (file, i, n) => { if (pack === mine) { mine.now = { file: clean(file), i: i + 1, n }; words(); } });
+  if (pack !== mine) return result; // (another came meanwhile)
+  mine.result = result;
+  const first = result.models.find((m) => m.numbers?.size) ?? result.models[0];
+  if (first) await open(files, first.path); else { opening++; forget(); given = null; failure = null; reading = false; arrange(); whole(); words(); }
+  return result;
 }
 
 async function choose(kind, key) {
@@ -276,16 +268,15 @@ function hour() {
 
 // ------------------------------------------------------------------ the words: every one from the file set as text
 const el = (tag, text, ...inside) => { const e = document.createElement(tag); if (text !== null) e.textContent = text; e.append(...inside); return e; };
-const kb = (n) => (n >= 1e6 ? `${number(n / 1e6, 1)} MB` : `${number(n / 1e3, n < 1e4 ? 1 : 0)} kB`);
 const findings = () => (failure ? [failure] : model ? [...model.notes, ...oddities(model.report, Math.max(...ours.box.getSize(new THREE.Vector3()).toArray()))] : []);
 const sides = (b) => b.getSize(new THREE.Vector3()).toArray().map(metres).join(' × ') + ' m';
 
 function numbers() {
   const r = model?.report, b = ours.box, row = (key, a, c) => el('tr', null, el('th', say(`r.${key}`)), el('td', a), el('td', failure ? say('r.unread') : r ? c(r) : '–'));
   const range = (b) => `${metres(b.min.y)} … ${metres(b.max.y)} m`;
-  const picture = (t) => `${t.name}: ${t.width ? `${t.width} × ${t.height}` : '?'}${t.type ? `, ${t.type}` : ''}${t.bytes ? `, ${kb(t.bytes)}` : ''}`;
+  const picture = (t) => `${t.name}: ${t.width ? `${t.width} × ${t.height}` : '?'}${t.type ? `, ${t.type}` : ''}${t.bytes ? `, ${bytesOf(t.bytes)}` : ''}`;
   $('report').replaceChildren(el('tr', null, el('th', ''), el('th', say('ours')), el('th', say('yours'))),
-    row('file', '–', () => `${model.file}, ${kb(model.bytes)}`),
+    row('file', '–', () => `${model.file}, ${bytesOf(model.bytes)}`),
     ...['triangles', 'vertices', 'calls'].map((k) => row(k, number(ours[k]), (r) => number(r[k]))),
     row('materials', number(new Set(ours.counted.map((m) => m.material)).size), (r) => number(r.materials.length)),
     row('textures', '0', (r) => [number(r.textures.length), ...r.textures.map(picture)].join('\n')),
@@ -307,6 +298,32 @@ function parts() {
     el('h3', say('materials')), table(model.report.materials, (p) => p.name ?? (p.index < 0 ? say('noMaterial') : say('noName', { n: p.index })), () => ''));
 }
 
+const items = (list) => el('ul', null, ...list.map((f) => { const li = el('li', sentence(f)); li.dataset.code = f.code; li.dataset.level = f.level; return li; }));
+function folder() {
+  $('packBox').classList.toggle('hidden', !pack);
+  if (!pack) { $('pack').replaceChildren(); return; }
+  const r = pack.result, title = el('h2', say('pack', { name: clean(pack.name) }));
+  if (!r) { $('pack').replaceChildren(title, el('p', pack.now ? say('checking', pack.now) : say('loading', { file: clean(pack.name) }))); return; }
+  const levels = (findings, tag) => ['stop', 'look', 'note'].flatMap((l) => { const f = findings.filter((x) => x.level === l); return f.length ? [el(tag, say(`level.${l}`)), items(f)] : []; });
+  const word = el('p', verdict(r)), row = (key, text) => el('tr', null, el('th', say(key)), el('td', text));
+  word.className = r.stops ? 'verdict stop' : r.looks ? 'verdict look' : 'verdict'; word.id = 'verdict';
+  const model = (m) => {
+    const show = el('button', say('pack.show')), head = el('h3', `${clean(m.path)} `, show);
+    show.type = 'button'; show.setAttribute('aria-label', `${say('pack.show')}: ${clean(m.path)}`); show.onclick = () => open(pack.given, m.path);
+    const facts = m.numbers ? [`${m.numbers.size ? `${sizeOf(m.numbers.size)}; ` : ''}${numbersOf(m.numbers)}`] : [];
+    if (m.says) facts.push(say('pack.says', { who: clean(m.says) }));
+    const box = el('div', null, head, ...facts.map((t) => { const p = el('p', t); p.className = 'dim'; return p; }), ...(m.findings.length ? levels(m.findings, 'h4') : [el('p', say('pack.fine'))]));
+    box.className = 'model';
+    return box;
+  };
+  const files = el('details', null, el('summary', say('pack.sum', { n: number(r.files.length), bytes: bytesOf(r.bytes) })),
+    el('table', null, ...r.files.map((f) => el('tr', null, el('td', clean(f.path)), el('td', say(`kind.${f.kind ?? 'none'}`)), el('td', bytesOf(f.bytes))))));
+  const save = el('button', say('pack.save'));
+  save.type = 'button'; save.id = 'savePack'; save.onclick = () => download(new Blob([bothTexts(r, pack.name)], { type: 'text/plain;charset=utf-8' }), `${tidy(pack.name)}-report.txt`);
+  $('pack').replaceChildren(title, word, el('table', null, row('pack.licence', licenceOf(r)), row('pack.credit', creditOf(r))), ...levels(r.findings, 'h3'),
+    ...(r.models.length ? [el('h2', say('pack.models')), ...r.models.map(model)] : []), files, el('div', null, save));
+}
+
 function plain() {
   document.documentElement.lang = getLang();
   document.title = say('title');
@@ -315,6 +332,7 @@ function plain() {
 }
 function words() {
   plain();
+  folder();
   $('status').textContent = reading ? say('loading', { file: given }) : given ?? say('none');
   for (const o of $('ours').querySelectorAll('option')) o.textContent = say(o.value);
   for (const g of $('ours').querySelectorAll('optgroup')) g.label = say(`kind.${g.dataset.kind}`);
@@ -337,12 +355,14 @@ function picture() {
   g.fillText(line.join('   |   '), 10 * k, canvas.height + strip / 2, c.width - 20 * k);
   return new Promise((done) => c.toBlob(done, 'image/png'));
 }
-async function save() {
-  const url = URL.createObjectURL(await picture()), a = el('a', null);
-  a.href = url; a.download = `${(model?.file ?? ours.key).replace(/\.\w+$/, '').replace(/[^\w-]+/g, '-')}-${clock().replace(':', '')}.png`;
+const tidy = (name) => name.replace(/\.\w+$/, '').replace(/[^\w-]+/g, '-');
+function download(blob, name) {
+  const url = URL.createObjectURL(blob), a = el('a', null);
+  a.href = url; a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+const save = async () => download(await picture(), `${tidy(model?.file ?? ours.key)}-${clock().replace(':', '')}.png`);
 
 // ------------------------------------------------------------------ the page
 for (const [kind, keys] of Object.entries(OURS)) {
@@ -359,7 +379,13 @@ $('turn').onclick = () => { quarter = (quarter + 1) % 4; arrange(); };
 $('reset').onclick = whole;
 $('save').onclick = save;
 $('pick').onclick = () => $('file').click();
-$('file').onchange = () => { if ($('file').files.length) open([...$('file').files]); };
+$('file').onchange = () => { if ($('file').files.length) open(named($('file').files)); };
+$('folder').onclick = () => $('files').click();
+$('files').onchange = () => { // (each file's path, the folder's own name first)
+  const files = [...$('files').files], name = files[0]?.webkitRelativePath.split('/')[0];
+  if (files.length) openFolder(name, files.map((file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), file })));
+  $('files').value = '';
+};
 $('language').onclick = () => setLang(getLang() === 'cs' ? 'en' : 'cs');
 onLangChange(words);
 let over = 0; // (a drag passes from element to element: in and out counted)
@@ -367,7 +393,20 @@ const dragged = (d) => { over = Math.max(0, d ? over + d : 0); $('drop').classLi
 addEventListener('dragenter', (e) => { e.preventDefault(); if (e.dataTransfer.types.includes('Files')) dragged(1); });
 addEventListener('dragleave', () => dragged(-1));
 addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', (e) => { e.preventDefault(); dragged(0); if (e.dataTransfer.files.length) open([...e.dataTransfer.files]); });
+addEventListener('drop', (e) => {
+  e.preventDefault(); dragged(0);
+  const inside = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean), dir = inside.find((x) => x.isDirectory);
+  if (dir) walk(dir).then((files) => openFolder(dir.name, files)); else if (e.dataTransfer.files.length) open(named(e.dataTransfer.files));
+});
+const named = (files) => [...files].map((file) => ({ path: file.name, file }));
+// a dropped folder's files, those of every folder under it too; no more than a check looks through, and one over
+async function walk(dir, at = '', out = []) {
+  const reader = dir.createReader(), ask = () => new Promise((ok, no) => reader.readEntries(ok, no)), most = (await theRules()).caps.entries;
+  for (let some = await ask(); some.length && out.length <= most; some = await ask()) for (const x of some) {
+    if (x.isDirectory) await walk(x, `${at}${x.name}/`, out); else out.push({ path: at + x.name, file: await new Promise((ok, no) => x.file(ok, no)) });
+  }
+  return out;
+}
 
 track.visible = false;
 words();
@@ -375,8 +414,8 @@ words();
 const ready = daylight.start(23 * 3600).then(() => $('ours').onchange());
 await ready;
 
-window.assetViewer = { THREE, open, draw, picture, renderer, scene, camera, eye, left, right, field,
+window.assetViewer = { THREE, open: (files) => open(named(files)), openFolder, reportText, draw, picture, renderer, scene, camera, eye, left, right, field,
   facts: () => ({ ours: { kind: ours.kind, key: ours.key, triangles: ours.triangles, vertices: ours.vertices, calls: ours.calls, size: ours.box.getSize(new THREE.Vector3()).toArray() },
     model: model && { file: model.file, bytes: model.bytes, triangles: model.report.triangles, vertices: model.report.vertices, calls: model.report.calls, materials: model.report.materials.map((m) => m.name), nodes: model.report.nodes.map((n) => n.name),
       textures: model.report.textures, min: model.report.box.min.toArray(), max: model.report.box.max.toArray() },
-    findings: findings(), light: daylight.facts() }) };
+    findings: findings(), light: daylight.facts(), pack: pack && { name: pack.name, result: pack.result } }) };
