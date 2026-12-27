@@ -184,10 +184,10 @@ def offsets(x, y, hx, hy, px, py):
 
 
 def crosses(rec):
-    """The junction's middles a head's routes pass: its `cross`, and for heads joined into one (tools/city_placement.py
-    one_head, #1234) each of its ways' by the leg it stood on: [[edge, m], ...]."""
+    """The junction's middles a head's routes pass: its `cross`, and for heads joined into one or moved before their
+    switch (tools/city_placement.py one_head, #1234, #1399) each of its ways' by the leg it stood on: [[edge, m], ...]."""
     out = [rec["cross"]] if rec.get("cross") else []
-    if rec.get("merged"):
+    if rec.get("merged") or rec.get("rule") == "beforeSwitch":
         out += [w["cross"] for w in rec.get("ways", ()) if "leg" in w and w.get("cross") and w["cross"] not in out]
     return out
 
@@ -319,7 +319,8 @@ def build(root=ROOT, log=print):
                 h.update(poleId=str(S_ids[i][1]), poleKind=S_ids[i][0])
         side, off = offsets(x, y, hx, hy, *pole)
         h.update(pole=pole, poleSrc=src, side=side, off=off)
-        for k in ("merged", "ids"):    # (the heads joined into it, one_head; its group's OSM signals)
+        for k in ("merged", "ids", "shownBy"):    # (the heads joined into it, one_head; its group's OSM signals; the
+            #                                  head drawn for it: city_placement mark_approaches, one_place)
             if rec.get(k):
                 h[k] = rec[k]
         heads.append(h)
@@ -360,6 +361,11 @@ def build(root=ROOT, log=print):
     areas, atree = sh.survey_areas(dtm)    # (the survey's street areas: a walk's segments, #1035)
     walkers, no_ends = sh.walker_heads(R, F, roads["crossings"], of, signalled, ctl, tram_ctl, S, S_tree,
                                        buttons(), net, areas, atree)
+    # (the controllers one walk crosses: one, the walk's own, sh.joined_ctls)
+    into = sh.joined_ctls(walkers)
+    for h in heads + cars + walkers:
+        h["ctl"] = into.get(h["ctl"], h["ctl"])
+    log(f"{len(into)} controllers made part of another by a walk across both")
     sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
     kept = []
     for h in cars + walkers:    # (the maintainer's word first: a pole placed, a stop line placed, or no head there)
@@ -368,7 +374,8 @@ def build(root=ROOT, log=print):
             h["_stop"] = [round(v, 2) for v in R.point(h["stop"][0], h["stop"][1] / 1000.0)[:2]]
         if "poleId" in h:    # (the survey's own id, as the tram heads': its index is this build's)
             h["poleKind"], h["poleId"] = S_ids[h["poleId"]][0], str(S_ids[h["poleId"]][1])
-        f = sfacts.get(h["id"])
+        # (a walk made of two keeps the answers on the heads they had apart: street_heads.joined_walks)
+        f = next((sfacts[i] for i in (h["id"], *h.get("_was", ())) if i in sfacts), None)
         if f and f.get("head") is False:
             continue
         if h["cls"] == "inner" and not (f and f.get("head")):
@@ -658,7 +665,9 @@ STREET_NOTE = ("The maintainer's word on the car and walkers' heads (tools/city_
                "where, placed on the map or the mark the answer confirmed; a car head's `stop` [x, y] its stop line, "
                "placed (`stopKept` whether within 3 m of the rule's), `arm` [x, y] where it hangs on a signal arm over "
                "the lane (its `pole` the card's mark within 8 m, else the survey's point the build finds on the "
-               "right); tools/city_heads.py places them there.")
+               "right); tools/city_heads.py places them there."
+               " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer."
+               " `lineWas`: where the build had the stop line a fact moved; `poleWas`: the pole a later answer replaced (tools/route_review.py, #1487).")
 STREET_READER = ("tools/city_heads.py: a car or walkers' head's pole, a car head's stop line, or no head there; "
                  "city_heads.py --street-import "
                  "writes it (#1035)")

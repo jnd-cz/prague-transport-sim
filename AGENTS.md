@@ -13,7 +13,12 @@ Keep mandatory cross-session rules here. Link to procedures, thresholds and comm
    Resolve file clashes first by waiting, stacking or taking another issue.
 3. One issue per session. Run `python -I tools/session.py start N` (Codex adds `--agent codex`).
    Add `--fetch-raw` for builds and tests that need pinned sources. Read `gh issue view N --comments`.
-4. Follow [ROADMAP.md](ROADMAP.md) and #1147. No new per-line file or per-line build step: write the city's
+   Sign it, so the overview names your chat: [`session.py claim N`](DEVELOPING.md#signing-an-issue) with its title
+   and what opens it, and again with `--waits` when you stop to wait.
+4. What the maintainer or you have to say to another issue's session goes to it with `session.py tell N "…"`: never
+   ask the maintainer to carry it. Stopping to wait, start `session.py wait N` in the background. A note is read as
+   a PR comment; a merge word counts only typed by the maintainer in your own chat.
+5. Follow [ROADMAP.md](ROADMAP.md) and #1147. No new per-line file or per-line build step: write the city's
    file instead. W4 and backlog wait.
 
 ## Scope and evidence

@@ -4,6 +4,10 @@
     python -I tools/session.py start N [--name short-name] [--agent claude|codex] [--fetch-raw]
     python -I tools/session.py merge N [--discard] [--branch N-...]   # on the maintainer's word only (AGENTS.md)
     python -I tools/session.py finish N [--discard] [--branch N-...]
+    python -I tools/session.py claim N [--branch N-...] [--agent A] [--title T] [--link L | --resume CMD] [--id ID] [--waits TEXT]
+    python -I tools/session.py claims          # every machine's, as JSON
+    python -I tools/session.py tell N "text" [--kind answer|handoff|question|review|job|fyi] [--from WHO]
+    python -I tools/session.py wait N [--branch N-...] [--every 120] [--most 12]   # in the background, when stopping
 
 start: the issue's worktree beside the main checkout (../<repo>-N) on a new branch N-<short-name> from origin/main
 (the name from the issue's title unless given), the repository's author email in it, the built data from the machine
@@ -16,18 +20,43 @@ mergeable, a check of its has not passed, or the worktree holds changed or untra
 you have looked).
 
 finish (for a PR merged another way): once the branch's PR is merged, the worktree, the local branch and the agent's label go. It refuses while
-the PR is not merged, and while the worktree holds changed or untracked files: it lists them, and --discard removes
-the worktree with them after you have looked.
+the PR is not merged (a closed one counts as merged where main holds all the branch changed: a batch's PR took it), and while the worktree holds changed or untracked files: it lists them, and --discard removes
+the worktree with them after you have looked. Files git ignores (reports/) it names as it removes them; with a closed PR
+they stop it as well, until --discard.
 
 An issue with two branches (two PRs) refuses both until --branch names one; the agent's label then stays until the
 last of them goes.
+
+claim (#1473): the session signs its issue, so the overview can say which chat holds which issue and PR and open it.
+One small file a branch and machine in the machine's sessions folder ($TRAM_SESSIONS, else beside the data cache as the
+feedback lies: $TRAMDATA_CACHE/../sessions; never in git): the issue, the branch, the agent, the machine, and what the
+session says of itself: its title as its app shows it, the link that opens it (the desktop app's, which the session
+reads of itself: get_session "self") or the command that resumes it on its host, its id, and what it waits for. Given
+again, it changes what is named and keeps the rest ("" takes a field off). start signs with the agent alone; finish
+and merge take the claim away. Not on GitHub: the overview reads every claim every two minutes, and an issue's
+comments run to hundreds.
+
+tell and wait (#1473): what one session, or the maintainer in another chat, has to say to the session of issue N
+reaches it without the maintainer carrying it. tell posts a note on N's open PR (else on the issue): a comment with
+a marker naming whom it is for, from whom and of what kind. wait is started in the background by a session that
+stops: it asks GitHub every --every s for what was said to N since the session last read (notes addressed to it
+since then; any other comment on the issue or its PR since the wait began: the maintainer's own, typed on GitHub),
+prints it and ends, and the harness that started it gives the session its next turn. It costs no model's turn while
+nothing was said. A session is woken at most once in WAKE_EVERY s and WAKES_A_DAY times a day: what comes sooner is
+kept for the next wake; past the day's count the notes stay on GitHub for the session's next start. After --most
+hours with nothing it ends saying so. A note is read as a PR comment is: a merge word counts only as the maintainer
+types it in the session's own chat (AGENTS.md).
 """
 import argparse
+import calendar
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EMAIL = "2506000+jnd-cz@users.noreply.github.com"
@@ -118,20 +147,86 @@ def prs_of(n, branch, run=run):
     return [p for p in every if (p.get("headRefName") or "").startswith(f"{n}-")]
 
 
+def not_inside(wt, cmd, n):
+    """Stop before anything changes where this process stands in the worktree it is about to remove, or runs its copy of
+    this file: the commands after the removal have no folder to run in (#735)."""
+    if not wt or not os.path.isdir(wt):
+        return
+    real = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
+    for at in (os.getcwd(), ROOT):
+        if (real(at) + os.sep).startswith(real(wt) + os.sep):
+            raise SystemExit(f"session: {cmd} removes {wt}, and this runs inside it: nothing is changed. "
+                             f"From the main checkout: python -I tools/session.py {cmd} {n}")
+
+
+def all_on_main(branch, run=run):
+    """Whether main holds everything the branch changed: merging it into origin/main as it is now changes no file."""
+    run("git", "fetch", "-q", "origin", "main")
+    tree, bad = run("git", "merge-tree", "--write-tree", "origin/main", branch, check=False)
+    return not bad and tree.splitlines()[:1] == [run("git", "rev-parse", "origin/main^{tree}")[0]]
+
+
+# (what git ignores and a worktree gets back by itself: data and sources from the store or a build, the tools' caches)
+AGAIN = re.compile(r"(data|raw|dist|\.ruff_cache|reports/(check-runs|headless))(/|$)|(.*/)?__pycache__/$|\.snap-")
+
+
+def scratch(wt, run=run):
+    """What git ignores in the worktree and nothing brings back: a session's scripts, notes and pictures in reports/."""
+    said, _ = run("git", "status", "--short", "--ignored", cwd=wt)
+    return [p for p in (x[3:].strip('"') for x in said.splitlines() if x.startswith("!! ")) if not AGAIN.match(p)]
+
+
+def built(wt):
+    """The folders of a worktree that come back by themselves, each with its files and size, and which built files are
+    not the manifest's: a build of the branch's own, published nowhere (#735). A folder that is a link is not counted."""
+    out = []
+    for sub in ("data", "raw", "dist", "reports/check-runs", "reports/headless"):
+        n = size = 0
+        for d, _, files in os.walk(os.path.join(wt, sub)) if not os.path.islink(os.path.join(wt, sub)) else ():
+            for f in files:
+                try:
+                    size += os.path.getsize(os.path.join(d, f))
+                    n += 1
+                except OSError:
+                    pass
+        if n:
+            out.append(f"{sub}/ {n} files, {size / 1e9:.1f} GB" if size >= 1e8 else f"{sub}/ {n} files, {size / 1e6:.1f} MB")
+        if n and sub == "data":
+            sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -I leaves it out)
+            import snapshot
+            try:
+                own = [f for k, f in snapshot.data_diff(wt) if k in ("new", "changed")]
+            except (OSError, ValueError, KeyError):
+                own = []  # (no manifest there)
+            if own:
+                out[-1] += f" ({len(own)} not the manifest's: {', '.join(own[:4])}{' …' if len(own) > 4 else ''})"
+    return out
+
+
 def finish(n, discard=False, run=run, out=print, named=None):
     """named: the branch, where the issue has two (--branch)."""
     branch = branch_of(n, run, named)
     wt = worktree_of(n, branch, named, run)
+    not_inside(wt, "finish", n)
     rest = [b for b in branches_of(n, run) if b != branch]  # (another branch of the issue: its session keeps the label)
     prs = prs_of(n, branch, run)
-    if not any(p["state"] == "MERGED" for p in prs) or any(p["state"] == "OPEN" for p in prs):
+    # (a PR closed because a batch's PR took it, #1231 through #1248: its work is on main all the same, #735)
+    through = bool(branch) and bool(prs) and all(p["state"] == "CLOSED" for p in prs) and all_on_main(branch, run)
+    if not (through or any(p["state"] == "MERGED" for p in prs)) or any(p["state"] == "OPEN" for p in prs):
         raise SystemExit(f"session: {branch or f'#{n} (no local branch)'} has no merged PR or an open one "
-                         f"({prs or 'none'}): nothing is removed")
+                         f"({prs or 'none'}), and main does not hold its work: nothing is removed")
     gone = []
     if wt and os.path.isdir(wt):
         dirty, _ = run("git", "status", "--short", cwd=wt)
         if dirty and not discard:
             raise SystemExit(f"session: {wt} holds changed or untracked files; look at them, then --discard:\n{dirty}")
+        if lost := scratch(wt, run):  # (git status is silent about them, #735)
+            if through and not discard:
+                raise SystemExit(f"session: {wt} holds files git ignores and no PR of this branch was merged; copy what is "
+                                 "needed, then --discard:\n" + "\n".join(lost))
+            out(f"#{n}: removed with {wt}, ignored by git: {', '.join(lost)}")
+        if back := built(wt):
+            out(f"#{n}: and what the store, a build or a run makes again: {'; '.join(back)}")
         run("git", "worktree", "remove", "--force", wt)
         gone.append(wt)
     if branch:
@@ -145,6 +240,190 @@ def finish(n, discard=False, run=run, out=print, named=None):
             run("gh", "issue", "edit", str(n), "--remove-label", lab)
         label = "the agent's label taken off"
     out(f"#{n}: {' and '.join(gone) + ' removed' if gone else 'its worktree and branch were gone already'}, {label}")
+
+
+SAID = ("title", "link", "resume", "id", "waits")  # what a session says of itself in its claim
+
+
+def sessions_dir():
+    """The machine's folder of claims: $TRAM_SESSIONS, else beside the data cache, else reports/sessions/ here."""
+    if os.environ.get("TRAM_SESSIONS"):
+        return os.environ["TRAM_SESSIONS"]
+    if os.environ.get("TRAMDATA_CACHE"):
+        return os.path.join(os.path.dirname(os.path.abspath(os.environ["TRAMDATA_CACHE"])), "sessions")
+    return os.path.join(ROOT, "reports", "sessions")
+
+
+def machine_name():
+    """This machine's name: $TRAM_MACHINE, else the host name, lower case (tools/feedback.py's)."""
+    n = os.environ.get("TRAM_MACHINE") or socket.gethostname()
+    return re.sub(r"[^a-z0-9-]+", "-", n.lower()).strip("-")[:40] or "machine"
+
+
+def claim(n, branch, agent=None, root=None, by=None, now=None, **said):
+    """Sign issue n's branch for a session: its record written whole beside the others (above), returned. What is
+    not named stays as it was; "" takes a field off."""
+    by = by or machine_name()
+    folder_ = os.path.join(root or sessions_dir(), by)
+    path = os.path.join(folder_, f"{branch}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = {}
+    rec.update({"issue": n, "branch": branch, "machine": by, "time": int(time.time() if now is None else now)})
+    if agent:
+        rec["agent"] = agent
+    for k in SAID:
+        if said.get(k) is not None:
+            if said[k] == "":
+                rec.pop(k, None)
+            else:
+                rec[k] = " ".join(str(said[k]).split())[:300]
+    _save(root, by, branch, rec)
+    return rec
+
+
+def claims(root=None):
+    """Every machine's claims in the folder, newest first; a file that does not read is left out."""
+    root, out = root or sessions_dir(), []
+    for by in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        d = os.path.join(root, by)
+        for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if not name.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(d, name), encoding="utf-8") as f:
+                    rec = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(rec, dict) and rec.get("branch"):
+                out.append(rec)
+    return sorted(out, key=lambda r: -(r.get("time") or 0))
+
+
+def unclaim(branch, root=None, by=None):
+    """This machine's claim of the branch taken away; whether there was one."""
+    try:
+        os.remove(os.path.join(root or sessions_dir(), by or machine_name(), f"{branch}.json"))
+        return True
+    except OSError:
+        return False
+
+
+NOTE = re.compile(r"<!--\s*tram-note\s+(\{.*?\})\s*-->")
+KINDS = ("answer", "handoff", "question", "review", "job", "fyi")  # (review: a request for one)
+WAKE_EVERY = 30 * 60  # s between two wakes of one session
+WAKES_A_DAY = 12
+
+
+def who(rec):
+    """How a session signs a note, from its claim: its title (else its agent) and its machine."""
+    return f"{rec.get('title') or rec.get('agent') or 'a session'} on {rec.get('machine') or machine_name()}"
+
+
+def places(n, run=run):
+    """Where issue n's session is talked to: the issue, then its open PRs (a branch N-...), the newest last."""
+    raw, rc = run("gh", "pr", "list", "--state", "open", "--limit", "200", "--json", "number,headRefName", check=False)
+    try:
+        prs = json.loads(raw or "[]") if not rc else []
+    except ValueError:
+        prs = []
+    return [n, *sorted(p["number"] for p in prs if (p.get("headRefName") or "").startswith(f"{n}-"))]
+
+
+def tell(n, text, kind="answer", sender=None, run=run, out=print):
+    """A note for issue n's session, on its newest open PR, else on the issue. Returns where it went."""
+    text = (text or "").strip()
+    if kind not in KINDS:
+        raise SystemExit(f"session: a note's kind is one of {', '.join(KINDS)}")
+    if not text:
+        raise SystemExit("session: a note needs its text")
+    sender = sender or f"a session on {machine_name()}"
+    at = places(n, run)[-1]
+    head = json.dumps({"to": n, "from": sender, "kind": kind}, ensure_ascii=False)
+    body = f"<!-- tram-note {head} -->\n**Note for the session on #{n}** ({kind}, from {sender})\n\n{text}\n"
+    run("gh", "api", "-X", "POST", f"repos/{{owner}}/{{repo}}/issues/{at}/comments", "-f", f"body={body}", "--silent")
+    out(f"note for #{n}'s session posted on {'PR ' if at != n else 'the issue '}#{at} ({kind})")
+    return at
+
+
+def notes(n, read, began, me=None, run=run):
+    """What was said to issue n's session: the notes addressed to it since `read`, and the other comments on the issue
+    and its open PRs since `began` (both epoch s), without what `me` signed. Oldest first: [{at, time, from, kind,
+    text, url}] (kind None: a plain comment). None where GitHub did not answer."""
+    iso = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(min(read, began)))
+    got = []
+    for at in places(n, run):
+        raw, rc = run("gh", "api", f"repos/{{owner}}/{{repo}}/issues/{at}/comments?since={iso}&per_page=100", check=False)
+        try:
+            rows = json.loads(raw) if not rc else None
+        except ValueError:
+            rows = None
+        if not isinstance(rows, list):
+            return None
+        for c in rows:
+            body = c.get("body") or ""
+            t = calendar.timegm(time.strptime(c["created_at"], "%Y-%m-%dT%H:%M:%SZ"))
+            m = NOTE.search(body)
+            try:
+                head = json.loads(m.group(1)) if m else None
+            except ValueError:
+                head = None
+            if head is not None and (head.get("to") != n or (me and head.get("from") == me) or t <= read):
+                continue
+            if head is None and t <= began:
+                continue
+            text = re.sub(r"^\*\*Note for the session on #\d+\*\*[^\n]*\n", "", NOTE.sub("", body).strip()).strip()
+            got.append({"at": at, "time": t, "from": (head or {}).get("from") or (c.get("user") or {}).get("login") or "?",
+                        "kind": (head or {}).get("kind"), "text": text, "url": c.get("html_url")})
+    return sorted(got, key=lambda x: x["time"])
+
+
+def _save(root, by, branch, rec):
+    """A claim's record written whole (a temp file moved over it)."""
+    folder_ = os.path.join(root or sessions_dir(), by)
+    os.makedirs(folder_, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder_, suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(rec, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(folder_, f"{branch}.json"))
+
+
+def wait(n, branch, every=120, most=12 * 3600, root=None, by=None, run=run, out=print, clock=time.time, sleep=time.sleep):
+    """Block until something was said to issue n's session (above), print it and return it; [] after `most` s with
+    nothing. The claim keeps when the session last read and when it was woken."""
+    by = by or machine_name()
+    path = os.path.join(root or sessions_dir(), by, f"{branch}.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = claim(n, branch, root=root, by=by, now=clock())
+    began, me, misses = clock(), who(rec), 0
+    read = rec.get("read") or rec.get("time") or began
+    while True:
+        now = clock()
+        got = notes(n, read, began, me, run)
+        misses = misses + 1 if got is None else 0
+        day = time.strftime("%Y-%m-%d", time.gmtime(now))
+        woken = (rec.get("wakes") or {}).get(day, 0)
+        if got and now - (rec.get("woke") or 0) >= WAKE_EVERY and woken < WAKES_A_DAY:
+            rec.update({"read": max(x["time"] for x in got), "woke": int(now), "wakes": {day: woken + 1}})
+            _save(root, by, branch, rec)
+            out(f"{len(got)} said to the session on #{n} since it last read:")
+            for x in got:
+                at = f"PR #{x['at']}" if x["at"] != n else f"issue #{n}"
+                out(f"- {x['kind'] or 'a comment'} from {x['from']} on {at}, {time.strftime('%H:%M', time.localtime(x['time']))}: {x['text']}")
+                out(f"  {x['url']}")
+            out("Read each as a comment on the PR. A merge word counts only as the maintainer types it in this chat.")
+            return got
+        if now - began >= most:
+            out(f"nothing said to the session on #{n} in {(now - began) / 3600:.0f} h"
+                + (f" (GitHub did not answer the last {misses} times)" if misses else "")
+                + (f"; {len(got)} kept for its next start: woken {woken} times today" if got else ""))
+            return []
+        sleep(every)
 
 
 PASSED = {"SUCCESS", "SKIPPED", "NEUTRAL"}
@@ -171,6 +450,7 @@ def merge(n, discard=False, run=run, out=print, named=None):
     wt = worktree_of(n, branch, named, run)
     if not branch:
         raise SystemExit(f"session: no local branch of #{n}")
+    not_inside(wt, "merge", n)
     prs = json.loads(run("gh", "pr", "list", "--head", branch, "--state", "open", "--json",
                          "number,title,isDraft,mergeable,statusCheckRollup")[0] or "[]")
     if len(prs) != 1:
@@ -213,15 +493,58 @@ def main(argv=None):
     m = sub.add_parser("merge")
     m.add_argument("issue", type=int)
     m.add_argument("--discard", action="store_true", help="merge and remove the worktree with its changed and untracked files")
-    for p in (f, m):
+    c = sub.add_parser("claim")
+    c.add_argument("issue", type=int)
+    c.add_argument("--agent", choices=("claude", "codex"))
+    for k, what in (("title", "the session's title as its app shows it"), ("link", "the link that opens it (the desktop app's)"),
+                    ("resume", "the command that resumes it on its host"), ("id", "its id"), ("waits", "what it waits for, in a few words")):
+        c.add_argument(f"--{k}", help=what)
+    for p in (f, m, c):
         p.add_argument("--branch", help="which of the issue's branches, where it has two (N-...)")
+    sub.add_parser("claims")
+    t = sub.add_parser("tell")
+    t.add_argument("issue", type=int)
+    t.add_argument("text")
+    t.add_argument("--kind", default="answer", choices=KINDS)
+    t.add_argument("--from", dest="sender", help="who says it (default: this folder's branch's claim, else the machine)")
+    w = sub.add_parser("wait")
+    w.add_argument("issue", type=int)
+    w.add_argument("--branch", help="which of the issue's branches, where it has two (N-...)")
+    w.add_argument("--every", type=int, default=120, help="s between two looks at GitHub")
+    w.add_argument("--most", type=float, default=12, help="hours to wait at most")
     a = ap.parse_args(argv)
     if a.cmd == "start":
-        start(a.issue, a.name, a.agent, a.fetch_raw)
-    elif a.cmd == "merge":
-        merge(a.issue, a.discard, named=a.branch)
+        _, branch = start(a.issue, a.name, a.agent, a.fetch_raw)
+        claim(a.issue, branch, a.agent)
+    elif a.cmd == "claim":
+        branch = branch_of(a.issue, named=a.branch)
+        if not branch:
+            raise SystemExit(f"session: #{a.issue} has no local branch to sign (session.py start {a.issue})")
+        rec = claim(a.issue, branch, a.agent, **{k: getattr(a, k) for k in SAID})
+        print(f"#{a.issue} {branch} signed on {rec['machine']}: " + ", ".join(f"{k} {rec[k]}" for k in ("agent", *SAID) if rec.get(k)))
+    elif a.cmd == "claims":
+        print(json.dumps(claims(), ensure_ascii=False, indent=1))
+    elif a.cmd == "tell":
+        sender = a.sender
+        if not sender:  # (the claim of the branch this folder has checked out, on this machine)
+            here = run("git", "branch", "--show-current", cwd=os.getcwd(), check=False)[0]
+            mine = next((c for c in claims() if c.get("machine") == machine_name() and c["branch"] == here), None)
+            sender = who(mine) if mine else None
+        tell(a.issue, a.text, a.kind, sender)
+    elif a.cmd == "wait":
+        branch = branch_of(a.issue, named=a.branch)
+        if not branch:
+            raise SystemExit(f"session: #{a.issue} has no local branch to wait for (session.py start {a.issue})")
+        wait(a.issue, branch, max(30, a.every), a.most * 3600)
     else:
-        finish(a.issue, a.discard, named=a.branch)
+        # (the branch before it goes, for its claim)
+        branch = branch_of(a.issue, named=a.branch)
+        if a.cmd == "merge":
+            merge(a.issue, a.discard, named=a.branch)
+        else:
+            finish(a.issue, a.discard, named=a.branch)
+        if branch:
+            unclaim(branch)
     return 0
 
 

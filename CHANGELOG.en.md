@@ -5,40 +5,69 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
+## alpha-9 (2026-12-26)
+
+- **Performance:** about twice the frames on a slow computer (the test Intel N100: from 12 to 24 a second) and no
+  long stalls; the other trams, signs, signals and lamps are drawn together (#908, #1006, #1481, #1495).
+- **First start:** a first screen with three choices: First drive with a short lesson, Take a ride (the tram drives
+  itself, take over whenever you like) and Drive a shift. Both rides stay in the menu (#1450).
+- **The screen while driving** is clearer: fewer messages at once, the controls on request with F1 (#1469).
+- **Bridges:** decks with their roadway, sidewalks and tracks like a street, the track's surface from aerial photos;
+  the hump in Nádražní street is gone (#733, #1510, #1114).
+- **Christmas:** until 6 January a few trams wear strings of lights, and the greasing car 5572 drives its real
+  route (#1547, #1554).
+- **Day and night:** the light follows the game's clock and today's date: dusk, and after dark street lamps,
+  windows and our headlights. New and on trial: if the game is slow after dark, choose Light → day in the menu. The
+  state of the rail is now chosen apart from the weather (#1557).
+- **Derailing:** a tram within the speed limit no longer derails just past a curve (#1475).
+- **Overhead line:** masts on a slope or behind a wall show only what stands out of the ground (#1234).
+- **Updates:** the game says when the server has a new version or is being updated (#1459).
+- **To try, by a switch in the address** (`&gfx=` and names separated by commas): `lamps` street lamps, `stops` stop
+  furniture, `signs` the driver's signs, `supports` overhead line supports, `tramtypes` low-floor tram types;
+  `&historic=1` historic cars (#1089, #889, #1521, #1234, #1520, #1519).
+
+## alpha-8 (2026-12-20)
+
+- **Trips** run their own route in the right direction with a newer timetable too (#1017).
+- **Performance:** traffic is "automatic": a slower computer lowers it by itself after 20 seconds; the mirror in
+  every other frame on a slow machine, less computing for cars and pedestrians (#705, #908).
+- **The view** from the cab no longer sways on straight track (#705).
+- **Pedals:** the Logitech G29 works by itself; calibrate others under Controls → Physical pedals (#592).
+- **A wrong turn at a terminus:** serve the other platform for 30 points, not 150 (#1261).
+- **Map:** F2 or a tap on the minimap shows the whole trip; the minimap shows 1.2 km ahead (#1261).
+- **Signals and switches:** switch lamps agree with the signals and no longer hide each other; at five places
+  trams no longer stop short of the stop sign (#1252, #1399, #733).
+- **Pedestrians and cars:** people on the pavements, not the rails; cars in tunnels and people in underpasses
+  below ground; people walk to the doors along the platform (#1189, #1244, #556, #1203).
+- **Announcements:** changes to the metro and trains, exits into the roadway; pronunciation corrected (#894).
+- **Rails** no longer sink under their bed and have a groove (#1407); **the desk** is continuous on a wide
+  screen (#734).
+
 ## alpha-7 (2026-12-17)
 
-- **Free ride across Prague.** Choose any stop and direction. Set a destination to see the route and let the game
-  set the switches for you. The original five lines are still in the menu (#1111, #1146, #1125, #1126, #1183).
-- **Drive a scheduled run.** Find a trip by line, time or stop. You can drive the whole duty from leaving the depot
-  to returning there, skip the wait before departure and resume a ride from the menu. Only trips that end at Libuš
-  show the warning about finishing there (#985, #1184, #1185, #1257, #1261, #1263, #1382).
-- **Traffic around your tram.** Other trams follow the timetable and yield to one another at junctions. Cars follow
-  lanes and pedestrians use pavements and crossings. Traffic defaults to Medium. High is experimental and can cause
-  traffic jams (#35, #1190, #1191, #1192, #1193, #1284, #1285).
-- **Pedestrians and passengers** have new textured, animated models. They keep the same appearance and clothes from
-  the pavement to the tram, choose available doors and turn towards the exit before getting off. You can also watch
-  them boarding in the mirror (#944, #945, #1203, #1342, #1382).
-- **Signals and switches.** Trams obey the junction signals. At Palackého náměstí the signal beyond the platform
-  lets you go straight or turn right. More switches have numbers, and each lamp in a P and L pair has its own plate
-  (#33, #1057, #1068, #1195, #1252, #1382).
-- **Weather and heating.** Allow more braking distance in rain, on fallen leaves and on ice across the network.
-  Heating affects the temperature in the cab and saloon. You can lose points if passengers get too cold or too hot
+- **Free ride across Prague** from any stop, with a destination and the way to it; the five original lines stay
+  (#1111, #1146, #1125, #1126, #1183).
+- **Drive a scheduled run:** a trip by line, time or stop, a whole duty from the depot and back, a ride resumed
+  from the menu (#985, #1184, #1185, #1257, #1261, #1263, #1382).
+- **Traffic:** other trams by the timetable, cars in lanes, pedestrians on pavements and crossings; High traffic
+  is experimental (#35, #1190, #1191, #1192, #1193, #1284, #1285).
+- **Pedestrians and passengers:** new animated figures that keep their look on the way into the tram; boarding
+  shows in the mirror (#944, #945, #1203, #1342, #1382).
+- **Signals and switches:** trams obey the junction signals; switch numbers and signal plates (#33, #1057, #1068,
+  #1195, #1252, #1382).
+- **Weather and heating:** longer braking in rain, on leaves and on ice; points lost for a cold or hot saloon
   (#1310).
-- **Driving the T3.** All three models have working brake lights and a reverser. After stopping you can back up along
-  the route you just travelled at up to 10 km/h (#640).
-- **On a phone or tablet**, brake on the left and drive on the right. Tap a step or slide along the pedal to select
-  it. Hold STOP for emergency braking. Tap the mirror to enlarge it (#661, #1288).
-- **Tram sounds and liveries.** All three T3s default to the T2R 6004 Saloon pack with recorded doors and contactors.
-  The bell comes from car 6003. The built-in T3 gains an Advent tram and 4K liveries (#50, #956).
-- **The city** loads as you drive. Look for bridges with pavements, surveyed overhead poles and the tunnels at
-  Barrandov, in Třebenická and under Vyšehrad. Plain walls no longer flicker over building façades. The mirror now
-  follows your antialiasing setting (#715, #1018, #1078, #1152, #1174, #1378).
-- **Stops** have names in capitals and a platform letter on the stop sign. Czech announcements cover the whole
-  network (#674, #894).
-- **Timetables** from the nightly archive cover the past month and upcoming days. They include weekend run numbers
-  and flag days with incomplete data (#1201, #1204, #1210, #1299).
-- **The tabbed menu** opens anywhere in the city. Send a performance report with a breakdown of frame time from
-  the menu, while paused or at the end of a ride (#896, #1202, #1225).
+- **Driving the T3:** brake lights, the reverser and backing up at up to 10 km/h (#640).
+- **Phone and tablet:** brake on the left, drive on the right, hold STOP, tap the mirror to enlarge it (#661,
+  #1288).
+- **Sound and look:** the T2R 6004 saloon sound, the bell of car 6003, an Advent tram and 4K liveries (#50, #956).
+- **The city** loads as you drive; bridges with pavements, surveyed poles, three tunnels (#715, #1018, #1078,
+  #1152, #1174, #1378).
+- **Stops:** the name and the platform's letter on the stop sign, Czech announcements on the whole network (#674,
+  #894).
+- **Timetables** from the nightly archive: the past month and the days ahead (#1201, #1204, #1210, #1299).
+- **The menu** has tabs and opens anywhere in the city; a performance report can be sent from it (#896, #1202,
+  #1225).
 
 ## alpha-6 (2026-11-29)
 

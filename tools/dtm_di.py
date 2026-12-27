@@ -74,13 +74,11 @@ def districts(lines=LINES, buffer=0.0, network=False, paths=None, extra=None):
     Slivenec's line, a spur in Zličín were missing with the five lines', #715). `paths` ({name: geometry in the
     city frame}) stands in for the lines' files: the city's steps give the graph's tracks, and read no line's file
     (one a rebuild writes after them, so that a second rebuild ran them again, #1208)."""
-    import osmium
     from shapely.geometry import LineString
-    from shapely.ops import polygonize, unary_union
-    from osm_local import PRAHA, relations
+    from shapely.ops import unary_union
 
-    frame = Frame()
     if paths is None:
+        frame = Frame()
         paths = {}
         for line in lines:
             data = load_line(line)
@@ -88,10 +86,52 @@ def districts(lines=LINES, buffer=0.0, network=False, paths=None, extra=None):
                 raise ValueError(f'line {line}: rebuild in the city frame first')
             paths[line] = unary_union([LineString([p[:2] for p in data[key]])
                                        for key in ('path', 'pathBack') if data.get(key)])
+        rows = _rail_districts(paths, buffer, network)
+    else:
+        rows = _city_districts(paths, buffer, network)
+    # A boundary tile can straddle Prague. Only actual rail paths must be wholly covered.
+    found = []
+    for district, needed, poly in rows:
+        if extra is not None and poly.intersects(extra):
+            district = dict(district, lines=[*district["lines"], "extra tiles"])
+        if needed or district["lines"]:
+            found.append(district)
+    return sorted(found, key=lambda d: d['code'])
+
+
+def _city_districts(paths, buffer, network):
+    """Keep all 57 polygons, including ones no track touches, for later PID expansions."""
+    import city_cache
+    import geo
+    import osm_local
+    import shapely
+    import stepcache
+
+    folder = city_cache.directory("survey-districts")
+    if not folder:
+        return _rail_districts(paths, buffer, network)
+    packages = stepcache.versions(["osmium"])
+    store = city_cache.Store(folder, ("dtm_di", "geo", "osm_local"),
+                             [geo.pyproj.__version__, geo.pyproj.proj_version_str, packages])
+    key = store.key(city_cache.file_hash(osm_local.PRAHA), sha(Path(geo.GRID_DIR) / geo.GRID),
+                    buffer, network, [(name, hashlib.sha256(path.wkb).hexdigest()) for name, path in paths.items()])
+    body = store.get(key)
+    if body is not None:
+        stepcache.reused_reads({"packages": packages}, ROOT)
+        return [(d, needed, shapely.from_wkb(bytes.fromhex(poly))) for d, needed, poly in json.loads(body)]
+    rows = _rail_districts(paths, buffer, network)
+    store.put(key, json.dumps([(d, needed, poly.wkb_hex) for d, needed, poly in rows]).encode())
+    return rows
+
+
+def _rail_districts(paths, buffer, network):
+    import osmium
+    from shapely.geometry import LineString
+    from shapely.ops import polygonize, unary_union
+    from osm_local import PRAHA, relations
+
+    frame = Frame()
     areas = {line: path.buffer(buffer) if buffer else path for line, path in paths.items()}
-    if extra is not None:
-        # A boundary tile can straddle Prague. Only actual rail paths must be wholly covered below.
-        areas["extra tiles"] = extra
     tram = None
     if network:
         from osm_local import ways as osm_ways
@@ -112,8 +152,7 @@ def districts(lines=LINES, buffer=0.0, network=False, paths=None, extra=None):
             ways[way.id] = LineString(zip(x, y))
     if ids - ways.keys():
         raise ValueError('district boundary ways missing from the pinned extract')
-    found = []
-    polygons = []
+    rows = []
     for rel in rels:
         members = rel['members']
         outer = [ways[m['ref']] for m in members if m['type'] == 'way' and m['role'] == 'outer']
@@ -121,17 +160,17 @@ def districts(lines=LINES, buffer=0.0, network=False, paths=None, extra=None):
         poly = unary_union(list(polygonize(outer))).difference(unary_union(list(polygonize(inner))))
         if poly.is_empty or not poly.is_valid:
             raise ValueError(f"invalid district boundary: {rel['tags']['name']}")
-        polygons.append(poly)
         hits = [line for line, area in areas.items() if poly.intersects(area)]
-        if hits or (tram is not None and poly.intersection(tram).length > 1.0):
-            found.append({'code': rel['tags']['ref:cobe'], 'name': rel['tags']['name'],
-                          'lines': hits, 'osm_relation': rel['id']})
-    coverage = unary_union(polygons)
+        district = {'code': rel['tags']['ref:cobe'], 'name': rel['tags']['name'],
+                    'lines': hits, 'osm_relation': rel['id']}
+        needed = not hits and tram is not None and poly.intersection(tram).length > 1.0
+        rows.append((district, needed, poly))
+    coverage = unary_union([poly for _, _, poly in rows])
     for line, path in paths.items():
         missing = path.difference(coverage).length
         if missing > 0.01:
             raise ValueError(f'line {line}: {missing:.2f} m outside district coverage')
-    return sorted(found, key=lambda d: d['code'])
+    return rows
 
 
 def get(url, body=None):

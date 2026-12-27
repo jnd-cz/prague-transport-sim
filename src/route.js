@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Route geometry along the line: arc-length parameterised polyline in local metres
 // (x = east, y = north). Three.js world uses (x, height, -y).
+import { hyp } from './hypot.js';
 
 // Resample a polyline every `step` metres of its arc length and smooth it with a Gaussian
 // window (the window shrinks symmetrically at the ends, so end points stay put). OSM draws
@@ -93,7 +94,7 @@ export class Route {
     const t = Math.max(0, Math.min(1, (s - this.s[i]) / seg));
     out.x = a[0] + (b[0] - a[0]) * t;
     out.y = a[1] + (b[1] - a[1]) * t;
-    const dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9;
+    const dl = hyp(b[0] - a[0], b[1] - a[1]) || 1e-9;
     out.hx = (b[0] - a[0]) / dl;
     out.hy = (b[1] - a[1]) / dl;
     return out;
@@ -162,7 +163,7 @@ export class Route {
       const ex = r[0] - best[0], ey = r[1] - best[1], l2 = ex * ex + ey * ey;
       if (l2 < 1e-9) continue;
       const t = Math.max(0, Math.min(1, ((x - best[0]) * ex + (y - best[1]) * ey) / l2));
-      const d = Math.hypot(best[0] + ex * t - x, best[1] + ey * t - y);
+      const d = hyp(best[0] + ex * t - x, best[1] + ey * t - y);
       if (d < od) { od = d; os = best[2] + (r[2] - best[2]) * t; }
     }
     if (!out) return { d: od, s: os };

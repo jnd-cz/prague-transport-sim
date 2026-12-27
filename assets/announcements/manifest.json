@@ -304,7 +304,8 @@
       ]
     },
     "timetable": "https://pid.cz/en/opendata/",
-    "roadway": "data/truth.json stops (maintainer, 2026-10-23 and 2026-11-28)",
+    "transfers": "stop_times stop_icons of the snapshot's feed, their span of the day",
+    "roadway": "data/city.placement.json vienna, data/truth.json stopPlatforms over it (#894)",
     "pronunciations": "data/truth.json announcementPronunciations and announcementPlatforms (#894)"
   },
   "synthesis": "Google Cloud Czech Chirp 3 HD",
@@ -314,1812 +315,880 @@
       {
         "id": "U612Z3P",
         "name": "Sídliště Řepy",
-        "request": false,
-        "segments": [
-          "stop-84a71f467937bd31",
-          "next",
-          "stop-1ad0324a4aec74d9"
-        ]
+        "request": false
       },
       {
         "id": "U47Z1P",
         "name": "Blatiny",
-        "request": false,
-        "segments": [
-          "stop-1ad0324a4aec74d9",
-          "next",
-          "stop-67db543003617f66"
-        ]
+        "request": false
       },
       {
         "id": "U236Z1P",
         "name": "Slánská",
-        "request": false,
-        "segments": [
-          "stop-67db543003617f66",
-          "next",
-          "stop-b10d45d9aee06a95"
-        ]
+        "request": false
       },
       {
         "id": "U113Z1P",
         "name": "Hlušičkova",
-        "request": false,
-        "segments": [
-          "stop-b10d45d9aee06a95",
-          "next",
-          "stop-d32bc8debbc0054a",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U395Z1P",
         "name": "Krematorium Motol",
-        "request": true,
-        "segments": [
-          "stop-d32bc8debbc0054a",
-          "request",
-          "next",
-          "stop-2ea5c964a2461ec2"
-        ]
+        "request": true
       },
       {
         "id": "U394Z1P",
         "name": "Motol",
-        "request": false,
-        "segments": [
-          "stop-2ea5c964a2461ec2",
-          "next",
-          "stop-c69a0a01f34dda3d"
-        ]
+        "request": false
       },
       {
         "id": "U865Z1P",
         "name": "Vozovna Motol",
-        "request": false,
-        "segments": [
-          "stop-c69a0a01f34dda3d",
-          "next",
-          "stop-1df00704d8294903",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U567Z1P",
         "name": "Hotel Golf",
-        "request": true,
-        "segments": [
-          "stop-1df00704d8294903",
-          "request",
-          "next",
-          "stop-0ea905639e0076df",
-          "next-request"
-        ]
+        "request": true
       },
       {
         "id": "U580Z1P",
         "name": "Poštovka",
-        "request": true,
-        "segments": [
-          "stop-0ea905639e0076df",
-          "request",
-          "next",
-          "stop-94c6a7e8c792f5df"
-        ]
+        "request": true
       },
       {
         "id": "U289Z1P",
         "name": "Kotlářka",
-        "request": false,
-        "segments": [
-          "stop-94c6a7e8c792f5df",
-          "next",
-          "stop-b4063d3e4dd74007"
-        ]
+        "request": false
       },
       {
         "id": "U240Z1P",
         "name": "Kavalírka",
-        "request": false,
-        "segments": [
-          "stop-b4063d3e4dd74007",
-          "next",
-          "stop-a0e80952f6335558"
-        ]
+        "request": false
       },
       {
         "id": "U254Z1P",
         "name": "Klamovka",
-        "request": false,
-        "segments": [
-          "stop-a0e80952f6335558",
-          "next",
-          "stop-67e7b9a334deb372"
-        ]
+        "request": false
       },
       {
         "id": "U805Z1P",
         "name": "U Zvonu",
-        "request": false,
-        "segments": [
-          "stop-67e7b9a334deb372",
-          "next",
-          "stop-1c220e819c5479ad"
-        ]
+        "request": false
       },
       {
         "id": "U25Z1P",
         "name": "Bertramka",
-        "request": false,
-        "segments": [
-          "stop-1c220e819c5479ad",
-          "next",
-          "stop-ce50dbcb95f8c047"
-        ]
+        "request": false
       },
       {
         "id": "U1040Z1P",
         "name": "Anděl",
-        "request": false,
-        "segments": [
-          "stop-ce50dbcb95f8c047",
-          "metro",
-          "next",
-          "stop-5165be7be38bf241"
-        ]
+        "request": false
       },
       {
         "id": "U4Z1P",
         "name": "Arbesovo náměstí",
-        "request": false,
-        "segments": [
-          "stop-5165be7be38bf241",
-          "next",
-          "stop-e414e18a1db2e252"
-        ]
+        "request": false
       },
       {
         "id": "U481Z1P",
         "name": "Švandovo divadlo",
-        "request": false,
-        "segments": [
-          "stop-e414e18a1db2e252",
-          "next",
-          "stop-62c11de16821e412"
-        ]
+        "request": false
       },
       {
         "id": "U809Z2P",
         "name": "Újezd",
-        "request": false,
-        "segments": [
-          "stop-62c11de16821e412",
-          "next",
-          "stop-76798cdc572111b9"
-        ]
+        "request": false
       },
       {
         "id": "U483Z1P",
         "name": "Národní divadlo",
-        "request": false,
-        "segments": [
-          "stop-76798cdc572111b9",
-          "next",
-          "stop-b771f02044011c43"
-        ]
+        "request": false
       },
       {
         "id": "U539Z1P",
         "name": "Národní třída",
-        "request": false,
-        "segments": [
-          "stop-b771f02044011c43",
-          "metro",
-          "next",
-          "stop-486d384facfb36c2"
-        ]
+        "request": false
       },
       {
         "id": "U997Z2P",
         "name": "Lazarská",
-        "request": false,
-        "segments": [
-          "stop-486d384facfb36c2",
-          "next",
-          "stop-282cce5ec8b759f1"
-        ]
+        "request": false
       },
       {
         "id": "U484Z2P",
         "name": "Vodičkova",
-        "request": false,
-        "segments": [
-          "stop-282cce5ec8b759f1",
-          "next",
-          "stop-8d2eac4cac2cd16a"
-        ]
+        "request": false
       },
       {
         "id": "U1072Z2P",
         "name": "Václavské náměstí",
-        "request": false,
-        "segments": [
-          "stop-8d2eac4cac2cd16a",
-          "metro",
-          "next",
-          "stop-073615c19474f638"
-        ]
+        "request": false
       },
       {
         "id": "U203Z2P",
         "name": "Jindřišská",
-        "request": false,
-        "segments": [
-          "stop-073615c19474f638",
-          "next",
-          "stop-6c90f1664d4081d8"
-        ]
+        "request": false
       },
       {
         "id": "U142Z2P",
         "name": "Hlavní nádraží",
-        "request": false,
-        "segments": [
-          "stop-6c90f1664d4081d8",
-          "metro",
-          "train",
-          "next",
-          "stop-e2544d24006b1258"
-        ]
+        "request": false
       },
       {
         "id": "U172Z2P",
         "name": "Viktoria Žižkov",
-        "request": false,
-        "segments": [
-          "stop-e2544d24006b1258",
-          "next",
-          "stop-ed269d1e57599cf2"
-        ]
+        "request": false
       },
       {
         "id": "U339Z2P",
         "name": "Lipanská",
-        "request": false,
-        "segments": [
-          "stop-ed269d1e57599cf2",
-          "next",
-          "stop-ded0c8bb6ec1fc77"
-        ]
+        "request": false
       },
       {
         "id": "U516Z2P",
         "name": "Olšanské náměstí",
-        "request": false,
-        "segments": [
-          "stop-ded0c8bb6ec1fc77",
-          "next",
-          "stop-c0389b25aba564d2"
-        ]
+        "request": false
       },
       {
         "id": "U586Z2P",
         "name": "Olšanská",
-        "request": false,
-        "segments": [
-          "stop-c0389b25aba564d2",
-          "next",
-          "stop-0de115a5362a4ef9"
-        ]
+        "request": false
       },
       {
         "id": "U469Z4P",
         "name": "Nákladové nádraží Žižkov",
-        "request": false,
-        "segments": [
-          "stop-0de115a5362a4ef9",
-          "next",
-          "stop-62786d8df6adb732"
-        ]
+        "request": false
       },
       {
         "id": "U373Z1P",
         "name": "Mezi Hřbitovy",
-        "request": false,
-        "segments": [
-          "stop-62786d8df6adb732",
-          "next",
-          "stop-308bbcc601fd00b1"
-        ]
+        "request": false
       },
       {
         "id": "U921Z3P",
         "name": "Želivského",
-        "request": false,
-        "segments": [
-          "stop-308bbcc601fd00b1",
-          "metro",
-          "next",
-          "stop-562b61cfb56e4d4c"
-        ]
+        "request": false
       },
       {
         "id": "U515Z1P",
         "name": "Olšanské hřbitovy",
-        "request": false,
-        "segments": [
-          "stop-562b61cfb56e4d4c",
-          "next",
-          "stop-69bd9530f6bfa3fe"
-        ]
+        "request": false
       },
       {
         "id": "U118Z1P",
         "name": "Flora",
-        "request": false,
-        "segments": [
-          "stop-69bd9530f6bfa3fe",
-          "next",
-          "stop-952f82e10fb5a5f4"
-        ]
+        "request": false
       },
       {
         "id": "U518Z1P",
         "name": "Orionka",
-        "request": false,
-        "segments": [
-          "stop-952f82e10fb5a5f4",
-          "road",
-          "next",
-          "stop-c8a89dc5e524dc5b"
-        ]
+        "request": false
       },
       {
         "id": "U540Z1P",
         "name": "Perunova",
-        "request": false,
-        "segments": [
-          "stop-c8a89dc5e524dc5b",
-          "next",
-          "stop-274824a0ceac83c1"
-        ]
+        "request": false
       },
       {
         "id": "U851Z1P",
         "name": "Vinohradská vodárna",
-        "request": false,
-        "segments": [
-          "stop-274824a0ceac83c1",
-          "road",
-          "next",
-          "stop-38eafe8f107a5c63"
-        ]
+        "request": false
       },
       {
         "id": "U744Z1P",
         "name": "Šumavská",
-        "request": false,
-        "segments": [
-          "stop-38eafe8f107a5c63",
-          "next",
-          "stop-bc2b6428375822a8"
-        ]
+        "request": false
       },
       {
         "id": "U476Z1P",
         "name": "Náměstí Míru",
-        "request": false,
-        "segments": [
-          "stop-bc2b6428375822a8",
-          "metro",
-          "next",
-          "stop-f98a249b73d5ca2a"
-        ]
+        "request": false
       },
       {
         "id": "U190Z1P",
         "name": "I. P. Pavlova",
-        "request": false,
-        "segments": [
-          "stop-f98a249b73d5ca2a",
-          "next",
-          "stop-a8c8dcfb8e8c4d57"
-        ]
+        "request": false
       },
       {
         "id": "U739Z1P",
         "name": "Štěpánská",
-        "request": false,
-        "segments": [
-          "stop-a8c8dcfb8e8c4d57",
-          "next",
-          "stop-bc91db9ea9d28999"
-        ]
+        "request": false
       },
       {
         "id": "U237Z3P",
         "name": "Karlovo náměstí",
-        "request": false,
-        "segments": [
-          "stop-bc91db9ea9d28999",
-          "next",
-          "stop-582bd09748165129"
-        ]
+        "request": false
       },
       {
         "id": "U237Z4P",
         "name": "Moráň",
-        "request": false,
-        "segments": [
-          "stop-582bd09748165129",
-          "next",
-          "stop-212a2fa901a024ca"
-        ]
+        "request": false
       },
       {
         "id": "U237Z6P",
         "name": "Palackého náměstí",
-        "request": false,
-        "segments": [
-          "stop-212a2fa901a024ca",
-          "next",
-          "stop-f4d501e80be07ca6"
-        ]
+        "request": false
       },
       {
         "id": "U901Z2P",
         "name": "Zborovská",
-        "request": false,
-        "segments": [
-          "stop-f4d501e80be07ca6",
-          "next",
-          "stop-ce50dbcb95f8c047"
-        ]
+        "request": false
       },
       {
         "id": "U1040Z2P",
         "name": "Anděl",
-        "request": false,
-        "segments": [
-          "stop-ce50dbcb95f8c047",
-          "next",
-          "stop-1c220e819c5479ad"
-        ]
+        "request": false
       },
       {
         "id": "U25Z2P",
         "name": "Bertramka",
-        "request": false,
-        "segments": [
-          "stop-1c220e819c5479ad",
-          "next",
-          "stop-67e7b9a334deb372"
-        ]
+        "request": false
       },
       {
         "id": "U805Z2P",
         "name": "U Zvonu",
-        "request": false,
-        "segments": [
-          "stop-67e7b9a334deb372",
-          "next",
-          "stop-a0e80952f6335558"
-        ]
+        "request": false
       },
       {
         "id": "U254Z2P",
         "name": "Klamovka",
-        "request": false,
-        "segments": [
-          "stop-a0e80952f6335558",
-          "next",
-          "stop-b4063d3e4dd74007"
-        ]
+        "request": false
       },
       {
         "id": "U240Z2P",
         "name": "Kavalírka",
-        "request": false,
-        "segments": [
-          "stop-b4063d3e4dd74007",
-          "next",
-          "stop-94c6a7e8c792f5df"
-        ]
+        "request": false
       },
       {
         "id": "U289Z2P",
         "name": "Kotlářka",
-        "request": false,
-        "segments": [
-          "stop-94c6a7e8c792f5df",
-          "next",
-          "stop-0ea905639e0076df",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U580Z2P",
         "name": "Poštovka",
-        "request": true,
-        "segments": [
-          "stop-0ea905639e0076df",
-          "request",
-          "next",
-          "stop-1df00704d8294903",
-          "next-request"
-        ]
+        "request": true
       },
       {
         "id": "U567Z2P",
         "name": "Hotel Golf",
-        "request": true,
-        "segments": [
-          "stop-1df00704d8294903",
-          "request",
-          "next",
-          "stop-c69a0a01f34dda3d"
-        ]
+        "request": true
       },
       {
         "id": "U865Z2P",
         "name": "Vozovna Motol",
-        "request": false,
-        "segments": [
-          "stop-c69a0a01f34dda3d",
-          "next",
-          "stop-2ea5c964a2461ec2"
-        ]
+        "request": false
       },
       {
         "id": "U394Z2P",
         "name": "Motol",
-        "request": false,
-        "segments": [
-          "stop-2ea5c964a2461ec2",
-          "next",
-          "stop-d32bc8debbc0054a",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U395Z2P",
         "name": "Krematorium Motol",
-        "request": true,
-        "segments": [
-          "stop-d32bc8debbc0054a",
-          "request",
-          "next",
-          "stop-b10d45d9aee06a95"
-        ]
+        "request": true
       },
       {
         "id": "U113Z2P",
         "name": "Hlušičkova",
-        "request": false,
-        "segments": [
-          "stop-b10d45d9aee06a95",
-          "next",
-          "stop-67db543003617f66"
-        ]
+        "request": false
       },
       {
         "id": "U236Z2P",
         "name": "Slánská",
-        "request": false,
-        "segments": [
-          "stop-67db543003617f66",
-          "next",
-          "stop-1ad0324a4aec74d9"
-        ]
+        "request": false
       },
       {
         "id": "U47Z2P",
         "name": "Blatiny",
-        "request": false,
-        "segments": [
-          "stop-1ad0324a4aec74d9",
-          "next",
-          "stop-84a71f467937bd31"
-        ]
+        "request": false
       },
       {
         "id": "U612Z2P",
         "name": "Sídliště Řepy",
-        "request": false,
-        "segments": [
-          "stop-84a71f467937bd31",
-          "terminus"
-        ]
+        "request": false
       }
     ],
     "17": [
       {
         "id": "U945Z1P",
         "name": "Levského",
-        "request": false,
-        "segments": [
-          "stop-d96c3881ffd8e868",
-          "next",
-          "stop-c191bcb265acf7ec"
-        ]
+        "request": false
       },
       {
         "id": "U946Z1P",
         "name": "Sídliště Modřany",
-        "request": false,
-        "segments": [
-          "stop-c191bcb265acf7ec",
-          "next",
-          "stop-9b774b9fb237f67f"
-        ]
+        "request": false
       },
       {
         "id": "U947Z1P",
         "name": "Modřanská rokle",
-        "request": false,
-        "segments": [
-          "stop-9b774b9fb237f67f",
-          "next",
-          "stop-d81734c62e896322",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U948Z1P",
         "name": "U Libušského potoka",
-        "request": true,
-        "segments": [
-          "stop-d81734c62e896322",
-          "request",
-          "next",
-          "stop-fe59c25310cf42ad"
-        ]
+        "request": true
       },
       {
         "id": "U929Z1P",
         "name": "Poliklinika Modřany",
-        "request": false,
-        "segments": [
-          "stop-fe59c25310cf42ad",
-          "next",
-          "stop-2fd784769054bac3",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U1006Z1P",
         "name": "Čechova čtvrť",
-        "request": true,
-        "segments": [
-          "stop-2fd784769054bac3",
-          "request",
-          "next",
-          "stop-372f74fd49b4adb4"
-        ]
+        "request": true
       },
       {
         "id": "U388Z1P",
         "name": "Nádraží Modřany",
-        "request": false,
-        "segments": [
-          "stop-372f74fd49b4adb4",
-          "train",
-          "next",
-          "stop-e2bdbc90d44b594e",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U76Z1P",
         "name": "Modřanská škola",
-        "request": true,
-        "segments": [
-          "stop-e2bdbc90d44b594e",
-          "request",
-          "next",
-          "stop-c0bd4e94d770a557",
-          "next-request"
-        ]
+        "request": true
       },
       {
         "id": "U19Z1P",
         "name": "Belárie",
-        "request": true,
-        "segments": [
-          "stop-c0bd4e94d770a557",
-          "request",
-          "next",
-          "stop-c0b92e46f3c1e40b",
-          "next-request"
-        ]
+        "request": true
       },
       {
         "id": "U2731Z1P",
         "name": "Hodkovičky",
-        "request": true,
-        "segments": [
-          "stop-c0b92e46f3c1e40b",
-          "request",
-          "next",
-          "stop-03532adebf77a937",
-          "next-request"
-        ]
+        "request": true
       },
       {
         "id": "U71Z1P",
         "name": "Černý kůň",
-        "request": true,
-        "segments": [
-          "stop-03532adebf77a937",
-          "request",
-          "next",
-          "stop-f79501d5662a6b8c"
-        ]
+        "request": true
       },
       {
         "id": "U449Z1P",
         "name": "Nádraží Braník",
-        "request": false,
-        "segments": [
-          "stop-f79501d5662a6b8c",
-          "train",
-          "next",
-          "stop-6cb64c9af5d50127",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U387Z1P",
         "name": "Pobřežní cesta",
-        "request": true,
-        "segments": [
-          "stop-6cb64c9af5d50127",
-          "request",
-          "next",
-          "stop-ec75ac2ff9d3c99e"
-        ]
+        "request": true
       },
       {
         "id": "U614Z1P",
         "name": "Přístaviště",
-        "request": false,
-        "segments": [
-          "stop-ec75ac2ff9d3c99e",
-          "next",
-          "stop-3fba04d7c09d8140"
-        ]
+        "request": false
       },
       {
         "id": "U110Z1P",
         "name": "Dvorce",
-        "request": false,
-        "segments": [
-          "stop-3fba04d7c09d8140",
-          "next",
-          "stop-3ada33977ad970f7"
-        ]
+        "request": false
       },
       {
         "id": "U303Z1P",
         "name": "Kublov",
-        "request": false,
-        "segments": [
-          "stop-3ada33977ad970f7",
-          "next",
-          "stop-bc4e2751504fa913"
-        ]
+        "request": false
       },
       {
         "id": "U583Z1P",
         "name": "Podolská vodárna",
-        "request": false,
-        "segments": [
-          "stop-bc4e2751504fa913",
-          "next",
-          "stop-3b182e37a9f5bc62"
-        ]
+        "request": false
       },
       {
         "id": "U878Z1P",
         "name": "Výtoň",
-        "request": false,
-        "segments": [
-          "stop-3b182e37a9f5bc62",
-          "next",
-          "stop-212a2fa901a024ca"
-        ]
+        "request": false
       },
       {
         "id": "U237Z7P",
         "name": "Palackého náměstí",
-        "request": false,
-        "segments": [
-          "stop-212a2fa901a024ca",
-          "metro",
-          "next",
-          "stop-a86bcbb1dcbfd663"
-        ]
+        "request": false
       },
       {
         "id": "U208Z1P",
         "name": "Jiráskovo náměstí",
-        "request": false,
-        "segments": [
-          "stop-a86bcbb1dcbfd663",
-          "next",
-          "stop-76798cdc572111b9"
-        ]
+        "request": false
       },
       {
         "id": "U483Z5P",
         "name": "Národní divadlo",
-        "request": false,
-        "segments": [
-          "stop-76798cdc572111b9",
-          "next",
-          "stop-f3cd9a79a5522006"
-        ]
+        "request": false
       },
       {
         "id": "U221Z2P",
         "name": "Karlovy lázně",
-        "request": false,
-        "segments": [
-          "stop-f3cd9a79a5522006",
-          "next",
-          "stop-7652c51cda3ac7be"
-        ]
+        "request": false
       },
       {
         "id": "U703Z2P",
         "name": "Staroměstská",
-        "request": false,
-        "segments": [
-          "stop-7652c51cda3ac7be",
-          "metro",
-          "next",
-          "stop-ec9f4dec31fa313a"
-        ]
+        "request": false
       },
       {
         "id": "U593Z2P",
         "name": "Právnická fakulta",
-        "request": false,
-        "segments": [
-          "stop-ec9f4dec31fa313a",
-          "next",
-          "stop-6d758c841564f0d3"
-        ]
+        "request": false
       },
       {
         "id": "U68Z2P",
         "name": "Čechův most",
-        "request": false,
-        "segments": [
-          "stop-6d758c841564f0d3",
-          "next",
-          "stop-80aed900b37f125e"
-        ]
+        "request": false
       },
       {
         "id": "U717Z4P",
         "name": "Strossmayerovo náměstí",
-        "request": false,
-        "segments": [
-          "stop-80aed900b37f125e",
-          "next",
-          "stop-a33400e21ac97490"
-        ]
+        "request": false
       },
       {
         "id": "U841Z2P",
         "name": "Veletržní palác",
-        "request": false,
-        "segments": [
-          "stop-a33400e21ac97490",
-          "next",
-          "stop-45903d08b9238164"
-        ]
+        "request": false
       },
       {
         "id": "U532Z2P",
         "name": "Výstaviště",
-        "request": false,
-        "segments": [
-          "stop-45903d08b9238164",
-          "train",
-          "next",
-          "stop-01423a1352131d14"
-        ]
+        "request": false
       },
       {
         "id": "U115Z2P",
         "name": "Nádraží Holešovice",
-        "request": false,
-        "segments": [
-          "stop-01423a1352131d14",
-          "metro",
-          "train",
-          "next",
-          "stop-1aad0990b6a25fc2"
-        ]
+        "request": false
       },
       {
         "id": "U765Z2P",
         "name": "Trojská",
-        "request": false,
-        "segments": [
-          "stop-1aad0990b6a25fc2",
-          "next",
-          "stop-7d2e4b08f1905461"
-        ]
+        "request": false
       },
       {
         "id": "U447Z2P",
         "name": "Nad Trojou",
-        "request": false,
-        "segments": [
-          "stop-7d2e4b08f1905461",
-          "next",
-          "stop-0df24afe3859cb27"
-        ]
+        "request": false
       },
       {
         "id": "U139Z2P",
         "name": "Hercovka",
-        "request": false,
-        "segments": [
-          "stop-0df24afe3859cb27",
-          "next",
-          "stop-fb53dd60d2ac07f0"
-        ]
+        "request": false
       },
       {
         "id": "U249Z2P",
         "name": "Ke Stírce",
-        "request": false,
-        "segments": [
-          "stop-fb53dd60d2ac07f0",
-          "next",
-          "stop-f42f19268bf0d341"
-        ]
+        "request": false
       },
       {
         "id": "U675Z2P",
         "name": "Kobylisy",
-        "request": false,
-        "segments": [
-          "stop-f42f19268bf0d341",
-          "metro",
-          "next",
-          "stop-38944465f83fcfb0"
-        ]
+        "request": false
       },
       {
         "id": "U718Z2P",
         "name": "Březiněveská",
-        "request": false,
-        "segments": [
-          "stop-38944465f83fcfb0",
-          "next",
-          "stop-d39421da176c48aa",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U333Z2P",
         "name": "Líbeznická",
-        "request": true,
-        "segments": [
-          "stop-d39421da176c48aa",
-          "request",
-          "next",
-          "stop-38864b775c6a7422"
-        ]
+        "request": true
       },
       {
         "id": "U864Z2P",
         "name": "Vozovna Kobylisy",
-        "request": false,
-        "segments": [
-          "stop-38864b775c6a7422",
-          "terminus"
-        ]
+        "request": false
       }
     ],
     "22": [
       {
         "id": "U31Z1P",
         "name": "Bílá Hora",
-        "request": false,
-        "segments": [
-          "stop-77a62417dc52b70a",
-          "next",
-          "stop-a8a3da496f48fbd6"
-        ]
+        "request": false
       },
       {
         "id": "U364Z1P",
         "name": "Malý Břevnov",
-        "request": false,
-        "segments": [
-          "stop-a8a3da496f48fbd6",
-          "next",
-          "stop-a372eda03a517b76"
-        ]
+        "request": false
       },
       {
         "id": "U610Z1P",
         "name": "Obora Hvězda",
-        "request": false,
-        "segments": [
-          "stop-a372eda03a517b76",
-          "next",
-          "stop-35a36130319798bd"
-        ]
+        "request": false
       },
       {
         "id": "U872Z1P",
         "name": "Vypich",
-        "request": false,
-        "segments": [
-          "stop-35a36130319798bd",
-          "next",
-          "stop-1ac94886a591010c",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U636Z1P",
         "name": "Říčanova",
-        "request": true,
-        "segments": [
-          "stop-1ac94886a591010c",
-          "request",
-          "next",
-          "stop-68bbd51de24e9c9f"
-        ]
+        "request": true
       },
       {
         "id": "U994Z1P",
         "name": "Břevnovský klášter",
-        "request": false,
-        "segments": [
-          "stop-68bbd51de24e9c9f",
-          "next",
-          "stop-d5ff0b667020ee5d"
-        ]
+        "request": false
       },
       {
         "id": "U778Z1P",
         "name": "U Kaštanu",
-        "request": false,
-        "segments": [
-          "stop-d5ff0b667020ee5d",
-          "next",
-          "stop-7a420027559b2bc9"
-        ]
+        "request": false
       },
       {
         "id": "U103Z1P",
         "name": "Drinopol",
-        "request": false,
-        "segments": [
-          "stop-7a420027559b2bc9",
-          "next",
-          "stop-9bcf756b54b08b34"
-        ]
+        "request": false
       },
       {
         "id": "U366Z1P",
         "name": "Marjánka",
-        "request": false,
-        "segments": [
-          "stop-9bcf756b54b08b34",
-          "next",
-          "stop-68c098542e8ac1f1"
-        ]
+        "request": false
       },
       {
         "id": "U362Z1P",
         "name": "Malovanka",
-        "request": false,
-        "segments": [
-          "stop-68c098542e8ac1f1",
-          "next",
-          "stop-f9e44fbf0a53c8f3"
-        ]
+        "request": false
       },
       {
         "id": "U531Z1P",
         "name": "Pohořelec",
-        "request": false,
-        "segments": [
-          "stop-f9e44fbf0a53c8f3",
-          "next",
-          "stop-220b321f95bfc085"
-        ]
+        "request": false
       },
       {
         "id": "U46Z1P",
         "name": "Brusnice",
-        "request": false,
-        "segments": [
-          "stop-220b321f95bfc085",
-          "next",
-          "stop-a3da26a9363ff738"
-        ]
+        "request": false
       },
       {
         "id": "U598Z1P",
         "name": "Pražský hrad",
-        "request": false,
-        "segments": [
-          "stop-a3da26a9363ff738",
-          "next",
-          "stop-8880185638fba769"
-        ]
+        "request": false
       },
       {
         "id": "U20Z1P",
         "name": "Královský letohrádek",
-        "request": false,
-        "segments": [
-          "stop-8880185638fba769",
-          "next",
-          "stop-ba62bb8b8cb9ea1b"
-        ]
+        "request": false
       },
       {
         "id": "U360Z1P",
         "name": "Malostranská",
-        "request": false,
-        "segments": [
-          "stop-ba62bb8b8cb9ea1b",
-          "metro",
-          "next",
-          "stop-63eab88d8c2b54c5"
-        ]
+        "request": false
       },
       {
         "id": "U361Z1P",
         "name": "Malostranské náměstí",
-        "request": false,
-        "segments": [
-          "stop-63eab88d8c2b54c5",
-          "next",
-          "stop-b5b6af06bcc48298"
-        ]
+        "request": false
       },
       {
         "id": "U138Z1P",
         "name": "Pražské Jezulátko",
-        "request": false,
-        "segments": [
-          "stop-b5b6af06bcc48298",
-          "next",
-          "stop-62c11de16821e412"
-        ]
+        "request": false
       },
       {
         "id": "U809Z1P",
         "name": "Újezd",
-        "request": false,
-        "segments": [
-          "stop-62c11de16821e412",
-          "next",
-          "stop-76798cdc572111b9"
-        ]
+        "request": false
       },
       {
         "id": "U483Z1P",
         "name": "Národní divadlo",
-        "request": false,
-        "segments": [
-          "stop-76798cdc572111b9",
-          "next",
-          "stop-b771f02044011c43"
-        ]
+        "request": false
       },
       {
         "id": "U539Z1P",
         "name": "Národní třída",
-        "request": false,
-        "segments": [
-          "stop-b771f02044011c43",
-          "metro",
-          "next",
-          "stop-bc91db9ea9d28999"
-        ]
+        "request": false
       },
       {
         "id": "U237Z2P",
         "name": "Karlovo náměstí",
-        "request": false,
-        "segments": [
-          "stop-bc91db9ea9d28999",
-          "metro",
-          "next",
-          "stop-a8c8dcfb8e8c4d57"
-        ]
+        "request": false
       },
       {
         "id": "U739Z2P",
         "name": "Štěpánská",
-        "request": false,
-        "segments": [
-          "stop-a8c8dcfb8e8c4d57",
-          "next",
-          "stop-f98a249b73d5ca2a"
-        ]
+        "request": false
       },
       {
         "id": "U190Z2P",
         "name": "I. P. Pavlova",
-        "request": false,
-        "segments": [
-          "stop-f98a249b73d5ca2a",
-          "metro",
-          "next",
-          "stop-bc2b6428375822a8"
-        ]
+        "request": false
       },
       {
         "id": "U476Z2P",
         "name": "Náměstí Míru",
-        "request": false,
-        "segments": [
-          "stop-bc2b6428375822a8",
-          "metro",
-          "next",
-          "stop-439e86e569d54cf4"
-        ]
+        "request": false
       },
       {
         "id": "U354Z2P",
         "name": "Jana Masaryka",
-        "request": false,
-        "segments": [
-          "stop-439e86e569d54cf4",
-          "next",
-          "stop-c60b5bef375bfa97"
-        ]
+        "request": false
       },
       {
         "id": "U301Z2P",
         "name": "Krymská",
-        "request": false,
-        "segments": [
-          "stop-c60b5bef375bfa97",
-          "next",
-          "stop-27cb9b7a0c0336c0"
-        ]
+        "request": false
       },
       {
         "id": "U627Z2P",
         "name": "Ruská",
-        "request": false,
-        "segments": [
-          "stop-27cb9b7a0c0336c0",
-          "next",
-          "stop-15ea28a4e8780de6"
-        ]
+        "request": false
       },
       {
         "id": "U391Z2P",
         "name": "Vršovické náměstí",
-        "request": false,
-        "segments": [
-          "stop-15ea28a4e8780de6",
-          "next",
-          "stop-e5a9bdf7639b88a9"
-        ]
+        "request": false
       },
       {
         "id": "U67Z2P",
         "name": "Čechovo náměstí",
-        "request": false,
-        "segments": [
-          "stop-e5a9bdf7639b88a9",
-          "next",
-          "stop-7d010e1ce1f23584"
-        ]
+        "request": false
       },
       {
         "id": "U269Z2P",
         "name": "Koh-i-noor",
-        "request": false,
-        "segments": [
-          "stop-7d010e1ce1f23584",
-          "next",
-          "stop-b351af3fe6427d47"
-        ]
+        "request": false
       },
       {
         "id": "U680Z2P",
         "name": "Slavia - Nádraží Eden",
-        "request": false,
-        "segments": [
-          "stop-b351af3fe6427d47",
-          "train",
-          "next",
-          "stop-af1f44a59b76774f"
-        ]
+        "request": false
       },
       {
         "id": "U473Z2P",
         "name": "Kubánské náměstí",
-        "request": false,
-        "segments": [
-          "stop-af1f44a59b76774f",
-          "next",
-          "stop-271f23bee12d8bc9"
-        ]
+        "request": false
       },
       {
         "id": "U605Z2P",
         "name": "Průběžná",
-        "request": false,
-        "segments": [
-          "stop-271f23bee12d8bc9",
-          "next",
-          "stop-744765b8d00abe9b"
-        ]
+        "request": false
       },
       {
         "id": "U599Z2P",
         "name": "Na Hroudě",
-        "request": false,
-        "segments": [
-          "stop-744765b8d00abe9b",
-          "next",
-          "stop-5a3179cde594440d"
-        ]
+        "request": false
       },
       {
         "id": "U459Z2P",
         "name": "Staré Strašnice",
-        "request": false,
-        "segments": [
-          "stop-5a3179cde594440d",
-          "next",
-          "stop-d3cb7fd59ea46e14"
-        ]
+        "request": false
       },
       {
         "id": "U618Z2P",
         "name": "Radošovická",
-        "request": false,
-        "segments": [
-          "stop-d3cb7fd59ea46e14",
-          "next",
-          "stop-eb9a38c9351c7c9a",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U584Z2P",
         "name": "Dubečská",
-        "request": true,
-        "segments": [
-          "stop-eb9a38c9351c7c9a",
-          "request",
-          "next",
-          "stop-2e0d5b4f8dcdb9be"
-        ]
+        "request": true
       },
       {
         "id": "U2781Z2P",
         "name": "Nádraží Zahradní Město",
-        "request": false,
-        "segments": [
-          "stop-2e0d5b4f8dcdb9be",
-          "train",
-          "next",
-          "stop-75ba2da385d34d75"
-        ]
+        "request": false
       },
       {
         "id": "U889Z2P",
         "name": "Zahradní Město",
-        "request": false,
-        "segments": [
-          "stop-75ba2da385d34d75",
-          "terminus"
-        ]
+        "request": false
       }
     ],
     "23": [
       {
         "id": "U362Z7P",
         "name": "Královka",
-        "request": false,
-        "segments": [
-          "stop-c9dfb3badedf7804",
-          "next",
-          "stop-68c098542e8ac1f1"
-        ]
+        "request": false
       },
       {
         "id": "U362Z1P",
         "name": "Malovanka",
-        "request": false,
-        "segments": [
-          "stop-68c098542e8ac1f1",
-          "next",
-          "stop-157a3fa219253d13"
-        ]
+        "request": false
       },
       {
         "id": "U140Z3P",
         "name": "Hládkov",
-        "request": false,
-        "segments": [
-          "stop-157a3fa219253d13",
-          "next",
-          "stop-220b321f95bfc085"
-        ]
+        "request": false
       },
       {
         "id": "U46Z1P",
         "name": "Brusnice",
-        "request": false,
-        "segments": [
-          "stop-220b321f95bfc085",
-          "next",
-          "stop-a3da26a9363ff738"
-        ]
+        "request": false
       },
       {
         "id": "U598Z1P",
         "name": "Pražský hrad",
-        "request": false,
-        "segments": [
-          "stop-a3da26a9363ff738",
-          "next",
-          "stop-8880185638fba769"
-        ]
+        "request": false
       },
       {
         "id": "U20Z1P",
         "name": "Královský letohrádek",
-        "request": false,
-        "segments": [
-          "stop-8880185638fba769",
-          "next",
-          "stop-ba62bb8b8cb9ea1b"
-        ]
+        "request": false
       },
       {
         "id": "U360Z1P",
         "name": "Malostranská",
-        "request": false,
-        "segments": [
-          "stop-ba62bb8b8cb9ea1b",
-          "metro",
-          "next",
-          "stop-63eab88d8c2b54c5"
-        ]
+        "request": false
       },
       {
         "id": "U361Z1P",
         "name": "Malostranské náměstí",
-        "request": false,
-        "segments": [
-          "stop-63eab88d8c2b54c5",
-          "next",
-          "stop-b5b6af06bcc48298"
-        ]
+        "request": false
       },
       {
         "id": "U138Z1P",
         "name": "Pražské Jezulátko",
-        "request": false,
-        "segments": [
-          "stop-b5b6af06bcc48298",
-          "next",
-          "stop-62c11de16821e412"
-        ]
+        "request": false
       },
       {
         "id": "U809Z1P",
         "name": "Újezd",
-        "request": false,
-        "segments": [
-          "stop-62c11de16821e412",
-          "next",
-          "stop-76798cdc572111b9"
-        ]
+        "request": false
       },
       {
         "id": "U483Z1P",
         "name": "Národní divadlo",
-        "request": false,
-        "segments": [
-          "stop-76798cdc572111b9",
-          "next",
-          "stop-b771f02044011c43"
-        ]
+        "request": false
       },
       {
         "id": "U539Z1P",
         "name": "Národní třída",
-        "request": false,
-        "segments": [
-          "stop-b771f02044011c43",
-          "metro",
-          "next",
-          "stop-486d384facfb36c2"
-        ]
+        "request": false
       },
       {
         "id": "U997Z2P",
         "name": "Lazarská",
-        "request": false,
-        "segments": [
-          "stop-486d384facfb36c2",
-          "next",
-          "stop-282cce5ec8b759f1"
-        ]
+        "request": false
       },
       {
         "id": "U484Z2P",
         "name": "Vodičkova",
-        "request": false,
-        "segments": [
-          "stop-282cce5ec8b759f1",
-          "next",
-          "stop-8d2eac4cac2cd16a"
-        ]
+        "request": false
       },
       {
         "id": "U1072Z2P",
         "name": "Václavské náměstí",
-        "request": false,
-        "segments": [
-          "stop-8d2eac4cac2cd16a",
-          "metro",
-          "next",
-          "stop-073615c19474f638"
-        ]
+        "request": false
       },
       {
         "id": "U203Z2P",
         "name": "Jindřišská",
-        "request": false,
-        "segments": [
-          "stop-073615c19474f638",
-          "next",
-          "stop-05990bcf5095b071"
-        ]
+        "request": false
       },
       {
         "id": "U480Z4P",
         "name": "Masarykovo nádraží",
-        "request": false,
-        "segments": [
-          "stop-05990bcf5095b071",
-          "metro",
-          "train",
-          "next",
-          "stop-27e9d031702bc26c"
-        ]
+        "request": false
       },
       {
         "id": "U32Z2P",
         "name": "Bílá labuť",
-        "request": false,
-        "segments": [
-          "stop-27e9d031702bc26c",
-          "terminus"
-        ]
+        "request": false
       }
     ],
     "37": [
       {
         "id": "U694Z1P",
         "name": "Spojovací",
-        "request": false,
-        "segments": [
-          "stop-7c77671bd41ad3fd",
-          "next",
-          "stop-ae9dd3ee71e09c06"
-        ]
+        "request": false
       },
       {
         "id": "U266Z1P",
         "name": "Kněžská luka",
-        "request": false,
-        "segments": [
-          "stop-ae9dd3ee71e09c06",
-          "next",
-          "stop-0f412be51f54bbba"
-        ]
+        "request": false
       },
       {
         "id": "U180Z1P",
         "name": "Chmelnice",
-        "request": false,
-        "segments": [
-          "stop-0f412be51f54bbba",
-          "next",
-          "stop-d44218d55720aab5"
-        ]
+        "request": false
       },
       {
         "id": "U714Z1P",
         "name": "Strážní",
-        "request": false,
-        "segments": [
-          "stop-d44218d55720aab5",
-          "next",
-          "stop-a700cbf11c355c6d"
-        ]
+        "request": false
       },
       {
         "id": "U837Z1P",
         "name": "Vozovna Žižkov",
-        "request": false,
-        "segments": [
-          "stop-a700cbf11c355c6d",
-          "next",
-          "stop-1a17bbddbaaabd0b"
-        ]
+        "request": false
       },
       {
         "id": "U512Z1P",
         "name": "Ohrada",
-        "request": false,
-        "segments": [
-          "stop-1a17bbddbaaabd0b",
-          "next",
-          "stop-c5beac9b64522752",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U1074Z1P",
         "name": "Krejcárek",
-        "request": true,
-        "segments": [
-          "stop-c5beac9b64522752",
-          "request",
-          "next",
-          "stop-849dd3a0ccdbe40c"
-        ]
+        "request": true
       },
       {
         "id": "U529Z2P",
         "name": "Palmovka",
-        "request": false,
-        "segments": [
-          "stop-849dd3a0ccdbe40c",
-          "next",
-          "stop-c164b6cba7bd9104"
-        ]
+        "request": false
       },
       {
         "id": "U12Z2P",
         "name": "Balabenka",
-        "request": false,
-        "segments": [
-          "stop-c164b6cba7bd9104",
-          "next",
-          "stop-1b2e4475fd2ce4d7"
-        ]
+        "request": false
       },
       {
         "id": "U1075Z2P",
         "name": "Ocelářská",
-        "request": false,
-        "segments": [
-          "stop-1b2e4475fd2ce4d7",
-          "next",
-          "stop-11564dcca561254c"
-        ]
+        "request": false
       },
       {
         "id": "U348Z2P",
         "name": "Arena Libeň jih",
-        "request": false,
-        "segments": [
-          "stop-11564dcca561254c",
-          "next",
-          "stop-22a4df6f8dd189b3"
-        ]
+        "request": false
       },
       {
         "id": "U134Z2P",
         "name": "Nádraží Libeň",
-        "request": false,
-        "segments": [
-          "stop-22a4df6f8dd189b3",
-          "next",
-          "stop-4dbc44ed1bae7ed4"
-        ]
+        "request": false
       },
       {
         "id": "U1401Z2P",
         "name": "Kabešova",
-        "request": false,
-        "segments": [
-          "stop-4dbc44ed1bae7ed4",
-          "next",
-          "stop-eac7f92ca3c2a672"
-        ]
+        "request": false
       },
       {
         "id": "U691Z2P",
         "name": "Podkovářská",
-        "request": false,
-        "segments": [
-          "stop-eac7f92ca3c2a672",
-          "next",
-          "stop-a7aba674bd0e399a",
-          "next-request"
-        ]
+        "request": false
       },
       {
         "id": "U775Z2P",
         "name": "U Elektry",
-        "request": true,
-        "segments": [
-          "stop-a7aba674bd0e399a",
-          "request",
-          "next",
-          "stop-42269d3651fe9196",
-          "next-request"
-        ]
+        "request": true
       },
       {
         "id": "U755Z2P",
         "name": "Nademlejnská",
-        "request": true,
-        "segments": [
-          "stop-42269d3651fe9196",
-          "request",
-          "next",
-          "stop-ab2066d75f5f3231"
-        ]
+        "request": true
       },
       {
         "id": "U144Z2P",
         "name": "Starý Hloubětín",
-        "request": false,
-        "segments": [
-          "stop-ab2066d75f5f3231",
-          "next",
-          "stop-f21c5a11e0d76b30"
-        ]
+        "request": false
       },
       {
         "id": "U135Z2P",
         "name": "Hloubětín",
-        "request": false,
-        "segments": [
-          "stop-f21c5a11e0d76b30",
-          "next",
-          "stop-8177f9d546d5b70a"
-        ]
+        "request": false
       },
       {
         "id": "U652Z2P",
         "name": "Sídliště Hloubětín",
-        "request": false,
-        "segments": [
-          "stop-8177f9d546d5b70a",
-          "next",
-          "stop-e8b8d3541ac7990f"
-        ]
+        "request": false
       },
       {
         "id": "U72Z2P",
         "name": "Lehovec",
-        "request": false,
-        "segments": [
-          "stop-e8b8d3541ac7990f",
-          "terminus"
-        ]
+        "request": false
       }
     ]
   },
@@ -2420,6 +1489,958 @@
   "platformClips": {
     "U469Z3P": "stop-0de115a5362a4ef9",
     "U469Z4P": "stop-0de115a5362a4ef9"
+  },
+  "notices": {
+    "U100Z1P": {
+      "metro": [
+        17520,
+        86520
+      ],
+      "train": [
+        17520,
+        86520
+      ]
+    },
+    "U100Z2P": {
+      "metro": [
+        18060,
+        86460
+      ],
+      "train": [
+        18060,
+        86460
+      ]
+    },
+    "U100Z3P": {
+      "metro": [
+        17460,
+        86700
+      ],
+      "train": [
+        17460,
+        86700
+      ]
+    },
+    "U100Z4P": {
+      "metro": [
+        17280,
+        86400
+      ],
+      "train": [
+        17280,
+        86400
+      ]
+    },
+    "U1040Z1P": {
+      "metro": [
+        16620,
+        86400
+      ]
+    },
+    "U1040Z2P": {
+      "metro": [
+        16860,
+        86820
+      ]
+    },
+    "U1040Z3P": {
+      "metro": [
+        17580,
+        86880
+      ]
+    },
+    "U1040Z4P": {
+      "metro": [
+        16800,
+        86700
+      ]
+    },
+    "U1040Z5P": {
+      "metro": [
+        17460,
+        86760
+      ],
+      "road": true
+    },
+    "U1040Z6P": {
+      "metro": [
+        16860,
+        86760
+      ]
+    },
+    "U1071Z10P": {
+      "metro": [
+        17700,
+        85260
+      ]
+    },
+    "U1071Z8P": {
+      "metro": [
+        17100,
+        85500
+      ]
+    },
+    "U1071Z9P": {
+      "metro": [
+        17280,
+        85680
+      ]
+    },
+    "U1072Z1P": {
+      "metro": [
+        16680,
+        86880
+      ]
+    },
+    "U1072Z2P": {
+      "metro": [
+        17280,
+        86640
+      ]
+    },
+    "U1122Z1P": {
+      "road": true
+    },
+    "U115Z1P": {
+      "metro": [
+        16680,
+        86820
+      ],
+      "train": [
+        16680,
+        86820
+      ]
+    },
+    "U115Z2P": {
+      "metro": [
+        16320,
+        86940
+      ],
+      "train": [
+        16320,
+        86940
+      ]
+    },
+    "U115Z3P": {
+      "metro": [
+        18480,
+        86880
+      ],
+      "train": [
+        18480,
+        86880
+      ]
+    },
+    "U115Z4P": {
+      "metro": [
+        17100,
+        86700
+      ],
+      "train": [
+        17100,
+        86700
+      ]
+    },
+    "U126Z2P": {
+      "train": [
+        17160,
+        88620
+      ]
+    },
+    "U126Z3P": {
+      "train": [
+        16680,
+        88140
+      ]
+    },
+    "U134Z1P": {
+      "train": [
+        15420,
+        87420
+      ]
+    },
+    "U134Z2P": {
+      "train": [
+        15840,
+        87480
+      ]
+    },
+    "U135Z1P": {
+      "metro": [
+        16860,
+        87060
+      ]
+    },
+    "U135Z2P": {
+      "metro": [
+        16980,
+        86940
+      ]
+    },
+    "U140Z3P": {
+      "road": true
+    },
+    "U142Z1P": {
+      "metro": [
+        16560,
+        86580
+      ],
+      "train": [
+        16560,
+        86580
+      ]
+    },
+    "U142Z2P": {
+      "metro": [
+        16560,
+        86520
+      ],
+      "train": [
+        16560,
+        86520
+      ]
+    },
+    "U157Z1P": {
+      "metro": [
+        16620,
+        86160
+      ]
+    },
+    "U157Z2P": {
+      "metro": [
+        16980,
+        87420
+      ]
+    },
+    "U163Z1P": {
+      "metro": [
+        17040,
+        86700
+      ],
+      "train": [
+        17040,
+        86700
+      ]
+    },
+    "U163Z2P": {
+      "metro": [
+        16500,
+        87120
+      ],
+      "train": [
+        16500,
+        87120
+      ]
+    },
+    "U190Z1P": {
+      "metro": [
+        16500,
+        86280
+      ]
+    },
+    "U190Z2P": {
+      "metro": [
+        16500,
+        86460
+      ]
+    },
+    "U190Z3P": {
+      "metro": [
+        16380,
+        86160
+      ]
+    },
+    "U190Z4P": {
+      "metro": [
+        17940,
+        86340
+      ]
+    },
+    "U209Z1P": {
+      "metro": [
+        17640,
+        86520
+      ]
+    },
+    "U209Z2P": {
+      "metro": [
+        17100,
+        86940
+      ]
+    },
+    "U237Z1P": {
+      "metro": [
+        16740,
+        86580
+      ]
+    },
+    "U237Z2P": {
+      "metro": [
+        17160,
+        86760
+      ]
+    },
+    "U237Z3P": {
+      "metro": [
+        17220,
+        86820
+      ]
+    },
+    "U237Z5P": {
+      "metro": [
+        16740,
+        86460
+      ]
+    },
+    "U237Z6P": {
+      "metro": [
+        17400,
+        86580
+      ]
+    },
+    "U237Z7P": {
+      "metro": [
+        17760,
+        86820
+      ]
+    },
+    "U237Z8P": {
+      "metro": [
+        16800,
+        86580
+      ]
+    },
+    "U249Z1P": {
+      "road": true
+    },
+    "U2781Z1P": {
+      "train": [
+        16020,
+        88140
+      ]
+    },
+    "U2781Z2P": {
+      "train": [
+        15840,
+        88560
+      ]
+    },
+    "U301Z1P": {
+      "road": true
+    },
+    "U321Z1P": {
+      "metro": [
+        16440,
+        86460
+      ]
+    },
+    "U321Z2P": {
+      "metro": [
+        16740,
+        87240
+      ]
+    },
+    "U321Z3P": {
+      "metro": [
+        16620,
+        86520
+      ]
+    },
+    "U321Z4P": {
+      "metro": [
+        16620,
+        87240
+      ]
+    },
+    "U324Z1P": {
+      "road": true
+    },
+    "U339Z1P": {
+      "road": true
+    },
+    "U360Z1P": {
+      "metro": [
+        17280,
+        87060
+      ]
+    },
+    "U360Z2P": {
+      "metro": [
+        16800,
+        86880
+      ]
+    },
+    "U360Z3P": {
+      "metro": [
+        34440,
+        78000
+      ],
+      "road": true
+    },
+    "U360Z4P": {
+      "metro": [
+        22680,
+        83100
+      ],
+      "road": true
+    },
+    "U385Z11P": {
+      "metro": [
+        18960,
+        86160
+      ]
+    },
+    "U385Z12P": {
+      "metro": [
+        18480,
+        86880
+      ]
+    },
+    "U388Z1P": {
+      "train": [
+        16920,
+        89280
+      ]
+    },
+    "U388Z2P": {
+      "train": [
+        16800,
+        88140
+      ]
+    },
+    "U400Z1P": {
+      "metro": [
+        17820,
+        86700
+      ]
+    },
+    "U400Z2P": {
+      "metro": [
+        16440,
+        86760
+      ]
+    },
+    "U449Z1P": {
+      "train": [
+        17220,
+        88740
+      ]
+    },
+    "U449Z2P": {
+      "train": [
+        17220,
+        87840
+      ]
+    },
+    "U449Z4P": {
+      "train": [
+        16740,
+        87720
+      ]
+    },
+    "U449Z5P": {
+      "train": [
+        17100,
+        88080
+      ]
+    },
+    "U453Z1P": {
+      "train": [
+        17280,
+        84480
+      ]
+    },
+    "U453Z2P": {
+      "train": [
+        16920,
+        87480
+      ]
+    },
+    "U453Z3P": {
+      "train": [
+        16260,
+        87720
+      ]
+    },
+    "U453Z4P": {
+      "train": [
+        16620,
+        88980
+      ]
+    },
+    "U458Z1P": {
+      "metro": [
+        17340,
+        87060
+      ],
+      "train": [
+        17340,
+        87060
+      ]
+    },
+    "U458Z2P": {
+      "metro": [
+        17040,
+        86940
+      ],
+      "train": [
+        17040,
+        86940
+      ]
+    },
+    "U462Z1P": {
+      "metro": [
+        16500,
+        86040
+      ],
+      "train": [
+        16500,
+        86040
+      ]
+    },
+    "U462Z2P": {
+      "metro": [
+        17160,
+        87420
+      ],
+      "train": [
+        17160,
+        87420
+      ]
+    },
+    "U463Z1P": {
+      "train": [
+        16140,
+        88380
+      ]
+    },
+    "U463Z2P": {
+      "train": [
+        16080,
+        88200
+      ]
+    },
+    "U474Z1P": {
+      "metro": [
+        19860,
+        84660
+      ],
+      "road": true
+    },
+    "U474Z2P": {
+      "metro": [
+        18240,
+        87180
+      ]
+    },
+    "U474Z3P": {
+      "metro": [
+        16980,
+        86520
+      ],
+      "train": [
+        16980,
+        86520
+      ]
+    },
+    "U474Z8P": {
+      "metro": [
+        18180,
+        87120
+      ],
+      "train": [
+        18180,
+        87120
+      ],
+      "road": true
+    },
+    "U476Z1P": {
+      "metro": [
+        16800,
+        86640
+      ]
+    },
+    "U476Z2P": {
+      "metro": [
+        17520,
+        86880
+      ]
+    },
+    "U480Z1P": {
+      "metro": [
+        17220,
+        86460
+      ]
+    },
+    "U480Z2P": {
+      "metro": [
+        17640,
+        86580
+      ]
+    },
+    "U480Z3P": {
+      "metro": [
+        16980,
+        86640
+      ],
+      "train": [
+        16980,
+        86640
+      ]
+    },
+    "U480Z4P": {
+      "metro": [
+        16980,
+        86460
+      ],
+      "train": [
+        16980,
+        86460
+      ]
+    },
+    "U482Z4P": {
+      "road": true
+    },
+    "U503Z2P": {
+      "road": true
+    },
+    "U507Z1P": {
+      "metro": [
+        16800,
+        87660
+      ]
+    },
+    "U507Z2P": {
+      "metro": [
+        17640,
+        87660
+      ]
+    },
+    "U518Z1P": {
+      "road": true
+    },
+    "U521Z2P": {
+      "road": true
+    },
+    "U529Z1P": {
+      "metro": [
+        16620,
+        86880
+      ]
+    },
+    "U529Z2P": {
+      "metro": [
+        17280,
+        86820
+      ]
+    },
+    "U529Z4P": {
+      "metro": [
+        17460,
+        86580
+      ]
+    },
+    "U529Z5P": {
+      "metro": [
+        16560,
+        86940
+      ]
+    },
+    "U529Z6P": {
+      "metro": [
+        16560,
+        86880
+      ]
+    },
+    "U532Z1P": {
+      "train": [
+        16800,
+        88740
+      ]
+    },
+    "U532Z2P": {
+      "train": [
+        17940,
+        88260
+      ]
+    },
+    "U532Z3P": {
+      "train": [
+        19980,
+        88740
+      ]
+    },
+    "U532Z4P": {
+      "train": [
+        18720,
+        88320
+      ]
+    },
+    "U539Z1P": {
+      "metro": [
+        17580,
+        86580
+      ]
+    },
+    "U539Z2P": {
+      "metro": [
+        17160,
+        86520
+      ]
+    },
+    "U550Z2P": {
+      "road": true
+    },
+    "U595Z1P": {
+      "road": true
+    },
+    "U597Z1P": {
+      "metro": [
+        15960,
+        87960
+      ]
+    },
+    "U597Z2P": {
+      "metro": [
+        17040,
+        87900
+      ]
+    },
+    "U612Z12P": {
+      "train": [
+        17100,
+        81060
+      ]
+    },
+    "U612Z1P": {
+      "train": [
+        17160,
+        81360
+      ]
+    },
+    "U612Z2P": {
+      "train": [
+        17400,
+        81300
+      ]
+    },
+    "U612Z3P": {
+      "train": [
+        17460,
+        81420
+      ]
+    },
+    "U655Z1P": {
+      "metro": [
+        16740,
+        86520
+      ]
+    },
+    "U655Z2P": {
+      "metro": [
+        16740,
+        86820
+      ]
+    },
+    "U675Z1P": {
+      "metro": [
+        16500,
+        86820
+      ]
+    },
+    "U675Z2P": {
+      "metro": [
+        16500,
+        86880
+      ]
+    },
+    "U680Z1P": {
+      "train": [
+        15900,
+        88620
+      ]
+    },
+    "U680Z2P": {
+      "train": [
+        16200,
+        88440
+      ]
+    },
+    "U689Z1P": {
+      "metro": [
+        16200,
+        86400
+      ]
+    },
+    "U689Z2P": {
+      "metro": [
+        16140,
+        86520
+      ]
+    },
+    "U68Z1P": {
+      "road": true
+    },
+    "U68Z2P": {
+      "road": true
+    },
+    "U703Z1P": {
+      "metro": [
+        17760,
+        86760
+      ]
+    },
+    "U703Z2P": {
+      "metro": [
+        17400,
+        86700
+      ]
+    },
+    "U703Z7P": {
+      "metro": [
+        17760,
+        75240
+      ],
+      "road": true
+    },
+    "U703Z8P": {
+      "metro": [
+        17640,
+        75840
+      ]
+    },
+    "U713Z1P": {
+      "metro": [
+        16860,
+        86700
+      ]
+    },
+    "U713Z2P": {
+      "metro": [
+        16980,
+        87360
+      ]
+    },
+    "U718Z1P": {
+      "road": true
+    },
+    "U758Z1P": {
+      "metro": [
+        16860,
+        86640
+      ]
+    },
+    "U758Z2P": {
+      "metro": [
+        16920,
+        86640
+      ]
+    },
+    "U75Z1P": {
+      "metro": [
+        17040,
+        86280
+      ]
+    },
+    "U75Z2P": {
+      "metro": [
+        16920,
+        87300
+      ]
+    },
+    "U78Z1P": {
+      "metro": [
+        17400,
+        86160
+      ]
+    },
+    "U78Z2P": {
+      "metro": [
+        16500,
+        86100
+      ]
+    },
+    "U807Z7P": {
+      "road": true
+    },
+    "U809Z4P": {
+      "road": true
+    },
+    "U81Z1P": {
+      "road": true
+    },
+    "U81Z2P": {
+      "road": true
+    },
+    "U81Z3P": {
+      "road": true
+    },
+    "U837Z3P": {
+      "road": true
+    },
+    "U851Z1P": {
+      "road": true
+    },
+    "U876Z2P": {
+      "road": true
+    },
+    "U878Z3P": {
+      "road": true
+    },
+    "U878Z4P": {
+      "road": true
+    },
+    "U901Z1P": {
+      "road": true
+    },
+    "U901Z2P": {
+      "road": true
+    },
+    "U921Z12P": {
+      "metro": [
+        17580,
+        87180
+      ]
+    },
+    "U921Z1P": {
+      "metro": [
+        16920,
+        86760
+      ]
+    },
+    "U921Z2P": {
+      "metro": [
+        16800,
+        87240
+      ]
+    },
+    "U921Z3P": {
+      "metro": [
+        16980,
+        86820
+      ]
+    },
+    "U921Z4P": {
+      "metro": [
+        16980,
+        87180
+      ]
+    },
+    "U957Z3P": {
+      "metro": [
+        17460,
+        85860
+      ]
+    },
+    "U957Z4P": {
+      "metro": [
+        18900,
+        86100
+      ]
+    },
+    "U997Z3P": {
+      "road": true
+    }
   },
   "segments": {
     "metro": {

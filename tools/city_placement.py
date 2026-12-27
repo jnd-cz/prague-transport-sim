@@ -64,7 +64,7 @@ contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BAC
 it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps; `lampShows` how it shows
 its ways; `number` on its plate and, where one graph fork represents two numbered switches, `secondNumber` on
 the second lamp's plate (`secondLamp` [x, y, mount]): number_switches), and for a speed switch
-of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
+of data/truth.json `speed-switches` (at its OSM node or its number's fork: speed_switches) (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
 src/indicators.js junctionTurns, the side its trams blink to where it turns over IND_TURN within IND_RUN m past the
@@ -75,7 +75,8 @@ is null.
 
 **The overhead line's supports** (`supports`, #1145): the feature layer's (data/city.features.json, tools/catenary.py
 city_records) as the game reads them along a route, each [x, y, 1 on a wall, [[edge, span, side, lat], ...]] (`span` m
-along the edge, `side` +1 left the edge's way, `lat` m off the track): the signs and signals hang from the spans
+along the edge, `side` +1 left the edge's way, `lat` m off the track; the two ends of a rope in a junction's web, 2 where
+one is in the air, tools/overhead_webs.py): the signs and signals hang from the spans
 (src/gameView.js), the catenary check reads them. The tiles draw them (tools/tile_features.py). **Shelters**
 (`shelters`): the surveyed ones' [x, y] (the feature layer's `shelter` records that src/platforms.js shelterOf takes:
 1 m long or more, over a metre wide): a rule's shelter gives way to one near it (src/platforms.js), and the tiles draw
@@ -133,10 +134,13 @@ AHEAD = 12       # pieces after a signal's where a route's way out is looked for
 SIG_KEYS = ("s0", "at", "rule", "cross", "edge", "farEdge", "demand", "drop", "hang", "head", "goDir", "distant", "backCross")
 # one head an approach (`one_head`, #1234)
 SWITCH_PAST = 18.0   # m past a facing switch's fork: heads on two of its legs this near are the approach's one head
+HEAD_PAST = 2.0  # m past a stop's sign the signal at its platform's end stops a tram (tools/placement.py platform_rule)
 SWITCH_BEFORE = 1.7  # m before the fork that head's stop line stands: the median of the maintainer's 13 placed heads
                      # standing within 4 m before a facing switch (0.2-3.7 m, 2026-12-12)
 TRUNK_NEAR = 15.0    # m before a fork: a head on the switch's trunk this near is its approach's head
 SAME_AT = 1.0        # m: two heads on one edge and way this near stand at one stop line
+DRAWN_RIGHT = 2.4    # m right of its stop line the city page draws a tram head with no pole (src/cityDrive.js lookHeads)
+ONE_PLACE = 1.0      # m: heads the page draws this near, facing within 45°, are drawn once (one_place)
 # the maintainer's heads of an approach (data/truth.json tramHeadPlaces, tools/city_heads.py --approach-review, #1234)
 PLACED_REACH = 8.0   # m from the track a head the maintainer clicked stands, on its right
 POLE_TRACKS = 4.0    # m past the track nearest a kept head's pole the tracks it stands for lie (fact_here): a double
@@ -637,7 +641,7 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops, levels=None):
         if cos < ALONG and not any(lo <= s <= hi for lo, hi in spans):
             r = roads[ri]
             out.append({"s": s, "start": s - (r.get("w") or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
-                        "car": bool(not r.get("f") and r.get("c"))})
+                        "car": bool(not r.get("f") and r.get("c")), "yard": bool(not r.get("f") and not r.get("c"))})
     return sorted(out + pl.point_conflicts(w.R, crossings, tram, stops), key=lambda c: c["s"])
 
 
@@ -763,6 +767,12 @@ def platform_of(st, plat):
     if plat is None:
         return stop_platform.gtfs_platform(st["s"], st["off"], st["side"])
     return stop_platform.platform_along(st.get("plat"))
+
+
+def no_lane(given, said):
+    """Whether the maintainer's facts say a platform stands at the stop: `given` the type of a platform given
+    (data/truth.json cityPlatforms), `said` the kind of its fact in `stopPlatforms` (#894)."""
+    return "platform" in (given, said)
 
 
 def vienna_of(w, srv, target, P):
@@ -1284,7 +1294,9 @@ def one_head(signals, g, net, lamps=None):
     The one kept: the trunk's, where it has one; else the one of the most walks, its stop line moved SWITCH_BEFORE m
     before the fork (`rule` beforeSwitch). Each other becomes one of its `ways` by the leg it stood on (its fields that
     differ: its junction, the way its GO aspect shows; the stop line is the one kept), its own `leg` ways after it with
-    it; `merged` lists the heads it was. Heads further past (Ohrada from Krejcárek: 21.6 and 23.3 m, the branch to
+    it; `merged` lists the heads it was. A signal alone on the legs whose own ways leave by another leg of the fork
+    (its routes go both ways) moves before the fork the same way, its ways as they were but for a stop line of their own
+    past the fork, which becomes the moved one (#1399). Heads further past (Ohrada from Krejcárek: 21.6 and 23.3 m, the branch to
     Ohrada crossing the opposite track early, the straight one standing at the junction's edge: the maintainer,
     2026-12-12) stay. Returns (signals, counts)."""
     passes, L, n = passes_of(g), net.length, Counter()
@@ -1343,6 +1355,26 @@ def one_head(signals, g, net, lamps=None):
     for t, ls in sorted(legs.items()):
         tr = sorted(trunks.get(t, ()), key=lambda q: q[1])
         if len({leg for _, leg, _ in ls}) < 2 and not tr:
+            # (a signal alone on the fork's legs whose own routes leave by another of them: one head before the fork,
+            # its way by the other leg kept, as the joined heads' (Olšanské náměstí toward Flora: 0.3 m past the fork on
+            # the straight leg, its right turn's way on the trunk; the maintainer, #1399: the head shows straight and
+            # right); none to join
+            for i, leg, _ in ls:
+                r = signals[i]
+                if any(w.get("leg") in passes.get(t, ()) and w["leg"] != leg for w in r.get("ways", ())):
+                    te = t // 2
+                    r["at"] = [te, r2(max(0.0, L[te] - SWITCH_BEFORE) if t % 2 else min(L[te], SWITCH_BEFORE))]
+                    r["dir"], r["rule"] = (1 if t % 2 else -1), "beforeSwitch"
+                    for w in r.get("ways", ()):    # (a way's own stop line past the fork is the moved one's)
+                        if "at" in w and w["at"][0] != te:
+                            del w["at"]
+                    if lamps and (sh := answered_lamp(lamps, net, t)):    # (its legs as their lamp, #1415: as below)
+                        names = lamp_names(net, t, passes[t], sh)[0]
+                        r["goDir"] = names[leg]
+                        for w in r.get("ways", ()):
+                            if w.get("leg") in names:
+                                w["goDir"] = names[w["leg"]]
+                    n["heads past a switch moved before it, their routes by its other leg"] += 1
             continue
         # A head on each outgoing leg can become one before the fork only here, after signal_ways.
         # Set each leg before join computes its differences from the default movement (#1415).
@@ -1385,6 +1417,62 @@ def one_head(signals, g, net, lamps=None):
             n["heads at one stop line joined"] += 1
             v.remove(other)
     return [r for i, r in enumerate(signals) if i not in gone], n
+
+
+def one_place(signals, net):
+    """Tram heads the city page draws within ONE_PLACE m of each other, facing within 45°, are drawn once (#1399, "never
+    two models in one place": OSM node 4415534262 at Flora from Olšanské náměstí, its records on the two legs of a fork
+    43.5 m past it, where they cross, drawn 0.13 m apart; and near Flora the other way, OSM's 12200022794 moved before
+    its switch by one_head onto the head the maintainer placed for both tracks side by side). The record of the most
+    walks is drawn, the others `shownBy` its key; each still stops its own route's trams, and the drawn one shows them
+    its aspect (src/cityJunctions.js face). Where: DRAWN_RIGHT m right of the stop line, or the pole the maintainer
+    clicked. How many."""
+    n, spots = 0, []
+    for r in sorted((r for r in signals if not r.get("drop") and not r.get("shownBy")),
+                    key=lambda r: (-(r.get("walks") or 0), head_key(r))):
+        x, y = net.at(*r["at"])
+        hx, hy = (v * r["dir"] for v in net.heading(*r["at"]))
+        p = r["pole"] if r.get("approach") and r.get("pole") else (x + hy * DRAWN_RIGHT, y - hx * DRAWN_RIGHT)
+        keep = next((k for k, q, kx, ky in spots if math.dist(p, q) <= ONE_PLACE and hx * kx + hy * ky > 0.7), None)
+        if keep is None:
+            spots.append((r, p, hx, hy))
+        else:
+            r["shownBy"] = head_key(keep)
+            n += 1
+    return n
+
+
+def past_signs(signals, stops, net):
+    """No stop line along a platform, short of its stop sign (the maintainer, 2026-12-19, #733: a signal stands past the
+    sign, often at the crossing behind it). tools/placement.py platform_rule sees to it on the walks, HEAD_PAST m past
+    the sign, but one_head moves a joined head back before its fork, and a head the maintainer clicked is not its to move:
+    at Palackého náměstí the fork lies 0.1 m past the sign, so the line came 1.6 m before it, its surveyed pole 4.3 m past
+    it, and a tram at red stood 5 m short of its stop. Such a line moves to HEAD_PAST m past the sign, no further than the
+    route's crossing or its edge's end (the fork: still one head before it). A way's own line too. Only on the sign's own
+    edge. [(head key, stop id, m moved)]."""
+    by = defaultdict(list)
+    for st in stops:
+        if st.get("sign") and st.get("p0"):
+            by[(st["sign"][0], st["dir"])].append(st)
+    out = []
+    for r in signals:
+        if r.get("drop"):
+            continue
+        for q in (r, *(w for w in r.get("ways", ()) if "at" in w)):
+            (e, m), d = q["at"], r["dir"]
+            for st in by.get((e, d), ()):
+                sign, p0 = st["sign"][1], st["p0"]
+                start = p0[1] if p0[0] == e else (0.0 if d > 0 else net.length[e])
+                if not (m - start) * d >= 0 < (sign - m) * d:
+                    continue
+                room = [HEAD_PAST, (net.length[e] - sign) if d > 0 else sign]
+                cross = q.get("cross") or r["cross"]
+                if cross[0] == e and (cross[1] - sign) * d > 0:
+                    room.append((cross[1] - sign) * d)
+                q["at"] = [e, r2(sign + d * min(room))]
+                out.append((head_key(r), st["id"], r2((q["at"][1] - m) * d)))
+                break
+    return out
 
 
 def stop_before(net, passes, e, m, d, back, depth=0):
@@ -1807,14 +1895,28 @@ def walk_switches(w, net, passes, targets, placed, speed_switches=()):
                "indicator": at(s - INDICATOR_BACK)}
         tr = turn_at(w, s)
         rec["turn"] = {"side": tr[0], "to": at(tr[1])} if tr else None
-        x, y = net.at(e, t)
-        sp = next((q for q in speed_switches if math.hypot(q["x"] - x, q["y"] - y) < SPEED_SWITCH_NEAR), None)
+        sp = speed_switch_at(speed_switches, net.at(e, t), heading_on(w, s - 1, 1))
         if sp:
             alt = next(z for z in passes[trunk] if z != leg)
             rec["speed"] = {"number": sp["number"], "straight": sp.get("straight"), "diverging": sp.get("diverging"),
                             "plate": at(s - PLATE), "call": at(s - CALL), "entry": at(s - ENTRY), "frog": frog_on(w, net, s, alt)}
         out.append(((trunk, d), rec))
     return out
+
+
+def speed_switch_at(speed_switches, at, h):
+    """The speed switch (speed_switches) whose fork is at `at`, the way in heading `h`: within its own `near` m, and
+    within TURN degrees of its `heading` where it has one; or None."""
+    import switch_lamps_review as slr
+    for q in speed_switches:
+        if math.hypot(q["x"] - at[0], q["y"] - at[1]) >= q.get("near", SPEED_SWITCH_NEAR):
+            continue
+        if q.get("heading") is not None:
+            a = math.radians(q["heading"])
+            if (math.cos(a) * h[0] + math.sin(a) * h[1]) / (math.hypot(*h) or 1.0) < math.cos(math.radians(slr.TURN)):
+                continue
+        return q
+    return None
 
 
 def turn_at(w, s):
@@ -1843,6 +1945,11 @@ def osm_switches():
         x, y = F.xy(n["lat"], n["lon"])
         out.append((float(x), float(y), (n.get("tags") or {}).get("ref")))
     return out
+
+
+def plate_number(ref):
+    """An OSM ref as the plate reads it: "647.L" is the register's and the plate's 647L, "U 17" U17."""
+    return str(ref or "").replace(".", "").replace(" ", "").strip()
 
 
 def number_switches(switches, net, nodes, log=None, facts=()):
@@ -1887,8 +1994,7 @@ def number_switches(switches, net, nodes, log=None, facts=()):
         if not ref:
             n["its OSM node without a ref"] += 1
             continue
-        # (as its plate reads it: OSM's "647.L" is the register's and the plate's 647L, "U 17" U17)
-        rec["number"] = str(ref).replace(".", "").replace(" ", "").strip()
+        rec["number"] = plate_number(ref)
         n["numbered"] += 1
     return n
 
@@ -2363,19 +2469,30 @@ def merge_switches(walks, found, net):
     return out, n
 
 
-def speed_switches(truth):
-    """data/truth.json's speed switches with an OSM node, in the city's frame: [{number, straight, diverging, x, y}]."""
+def speed_switches(truth, nodes=()):
+    """data/truth.json's speed switches in the city's frame: [{number, straight, diverging, x, y, near?, heading?}]. Each
+    lies at its own OSM node where the list gives one (R07, R09), else where its number stands: the fork of the same
+    number in `switchNumbers` (with its way in), else OSM's switch node of that `ref` (`nodes`: osm_switches). Before,
+    the seven with no node of their own had a plate with their number and no switch signal, speed or registration (a
+    player's note fb-20261219-083546 at R03, #733, #380)."""
     import geo
     lists = (truth.get("operation") or {}).get("lists") or []
     entries = next((x["entries"] for x in lists if x.get("id") == "speed-switches"), [])
     F, out = geo.Frame(), []
     for q in entries:
-        o = q.get("osm") or {}
-        if o.get("lat") is None or o.get("lon") is None:
+        o, rec = q.get("osm") or {}, {"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging")}
+        fact = next((f for f in (truth.get("switchNumbers") or {}).get("places", ()) if f["number"] == q["number"]), None)
+        refs = [(x, y) for x, y, ref in nodes if plate_number(ref) == q["number"]]
+        if o.get("lat") is not None and o.get("lon") is not None:
+            x, y = F.xy(o["lat"], o["lon"])
+        elif fact:
+            x, y = F.xy(*fact["at"])
+            rec.update(near=NUMBER_NEAR, heading=fact["heading"])
+        elif len(refs) == 1:
+            (x, y), rec["near"] = refs[0], NUMBER_NEAR
+        else:
             continue
-        x, y = F.xy(o["lat"], o["lon"])
-        out.append({"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging"),
-                    "x": float(x), "y": float(y)})
+        out.append({**rec, "x": float(x), "y": float(y)})
     return out
 
 
@@ -2507,7 +2624,7 @@ def load(root=ROOT):
     rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
     return {"graph": rd("city.graph.json"), "routes": rd("city.routes.json"), "stops": rd("city.stops.json"),
             "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json"),
-            "speedSwitches": speed_switches(rd("truth.json")),
+            "speedSwitches": speed_switches(rd("truth.json"), osm_switches()),
             # (the maintainer's word on a platform OSM draws and the survey does not, #1058)
             "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])},
             # (the maintainer's heads of an approach, #1234)
@@ -2613,7 +2730,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         # stop has no platform strip of its own (maintainer, PR #1301: "sidewalk level"), so its kind stays the
         # survey's: Líbeznická and Pražské Jezulátko board from the sidewalk 1.4 m right of the track)
         given = plats[bound].get("type") if bound is not None and plats[bound].get("given") else None
-        if given == "platform" and vienna is not None:
+        # (and where the maintainer's facts say a platform stands, whatever the survey has: Trojská's, rebuilt since, #894)
+        if no_lane(given, said) and vienna is not None:
             vienna, n_given = None, n_given + 1
         if said == "street" and vienna is None and stop_platform.own(P, t):
             vienna = stop_platform.kerb(w.R, srv, P["s0"], P["s1"])
@@ -2621,6 +2739,9 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         out_stops[-1].update(stop_things(w, srv, s, t, out_stops[-1], P, plats[bound] if bound is not None else {},
                                          d.get("shelters") or (), said))
     log(f"stops whose walk begins at them, measured on the track continued behind: {n_behind}")
+    log("stop lines along a platform moved past its stop sign (past_signs): "
+        + (", ".join(f"{k} at {sid} {m} m" for k, sid, m in past_signs(signals, out_stops, net)) or "none"))
+    log(f"tram heads drawn in one place, drawn once (one_place): {one_place(signals, net)}")
     log(f"the maintainer's platforms of type platform that read as Vienna-type and are none: {n_given}")
     # (the switches once the stops are known: a contact keeps clear of every stop point a walk passes, its own or not)
     points = stop_points_by_edge(out_stops)
@@ -2650,11 +2771,22 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags, apps, passes, net)}
 
 
+IN_AIR = 2   # a support's third value: the end of a rope in a junction's web that is a knot or lies at a wire (#1234)
+
+
 def overhead(feats):
     """(supports, shelters, the supports' count per source) from the feature layer's file: the module's text."""
     import features
     supports, shelters, by = [], [], Counter()
-    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter")]):
+    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter", "catenary_rope")]):
+        if o["kind"] == "catenary_rope":
+            # (a rope of a junction's web, tools/overhead_webs.py: a span over each wire it holds, its ends the two anchors)
+            x0, y0, x1, y1 = o["line"]
+            length = math.dist((x0, y0), (x1, y1))
+            for x, y, way, at, tied in ((x0, y0, 1, 0.0, o["tied"][0]), (x1, y1, -1, length, o["tied"][1])) if o["holds"] else ():
+                supports.append([r2(x), r2(y), {"pole": 0, "wall": 1}.get(tied, IN_AIR), [[e, r2(m), sd * way, r2(abs(d - at))] for e, m, d, sd in o["holds"]]])
+            by[o["source"]] += bool(o["holds"])
+            continue
         if o["kind"] == "shelter":
             if o.get("length", 0) >= 1 and o.get("width", 0) > 1:
                 shelters.append([r2(o["x"]), r2(o["y"])])

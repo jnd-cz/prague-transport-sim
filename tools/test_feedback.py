@@ -102,6 +102,24 @@ class NoteTest(unittest.TestCase):
         self.assertIn(f"{b['id']} [alpha] ? line 9, ?, 1 errors seen", out.getvalue())
         self.assertRegex(feedback.new_id(), feedback.ID)
 
+    def test_webgpu_lines(self):
+        ff, cr = "Mozilla/5.0 (X11; Linux) Gecko/20100101 Firefox/159.0", "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/156.0.0.0 Safari/537.36"
+        yes = {"state": "yes", "level": "core", "vendor": "intel", "architecture": "xe-hpg", "software": False, "features": ["timestamp-query"]}
+        note = lambda gpu, ua, w: ("alpha", {"kind": "perf", "ua": ua, "machine": {"gpu": gpu, **({"webgpu": w} if w else {})}})  # noqa: E731
+        # (newest first: a machine's latest answer counts, one still asked for only where no older note has it)
+        got = [note("Arc", cr, {"state": "asked"}), note("Arc", cr, yes), note("Arc", cr, {"state": "failed", "why": "lost"}),
+               note("Arc", ff, {"state": "none", "secure": True}), note("UHD", ff, {"state": "none", "secure": False}),
+               note("Mali", cr, {**yes, "level": "compatibility", "vendor": "arm", "architecture": "", "features": []}),
+               note("Old", cr, {"state": "no adapter", "ms": 12}), note("Box", cr, {**yes, "vendor": "google", "architecture": "swiftshader", "software": True}),
+               note("New", cr, {"state": "later"}), note("Before", cr, None), ("alpha", {"kind": "driving"})]
+        rows = feedback.webgpu_lines(got)
+        self.assertEqual(rows[0], "WebGPU, by machine and browser (7): yes 2, software 1, no adapter 1, none 1, not on this address 1, asked 1")
+        self.assertEqual([re.sub(r" +", " ", r).strip() for r in rows[1:]], [
+            "Arc Chrome yes: intel xe-hpg, timestamp-query", "Mali Chrome yes: arm, the level for older chips",
+            "Box Chrome software: google swiftshader, timestamp-query", "Old Chrome no adapter", "Arc Firefox none",
+            "UHD Firefox not on this address", "New Chrome asked"])
+        self.assertEqual(feedback.webgpu_lines([note("Before", cr, None)]), [])
+
     def test_perf_table(self):
         run = lambda fps, o20, o33, g=None: {"frames": 100, "fps": fps, "over": {"20": o20, "33": o33}, "gpuMs": g}  # noqa: E731
         arc, ff, cr = {"gpu": "Intel Arc A770"}, "Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/159.0", \
@@ -159,11 +177,33 @@ class NoteTest(unittest.TestCase):
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+city ref\s+alpha-7\s+1\s+30\s", "\n".join(rows))
         self.assertRegex(rows[2], r"^Intel Arc A770\s+Firefox\s+reference\s+alpha-7\s+1\s+40\s", "\n".join(rows))
         measured = {**city, "pacing": {"frames": 500, "over33": 4, "gaps250": 1, "maxMs": 300, "fps": 29.5, "gameRate": 0.98},
+                    "renderPeak": {"geometries": 804, "textures": 187},
                     "mirror": {"fresh": 250, "freshMs": 4, "cached": 250, "cachedMs": 0.2}}
         rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
                                                "perftest": {**measured, "traffic": level}}) for level in ("low", "high")])
         self.assertIn("    traffic high", rows)
         self.assertIn("    traffic low", rows)
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures", rows)
+        peaks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                               "perftest": {**measured, "heapPeakMB": 975}})])
+        self.assertIn("    peaks in latest run  804 geometries, 187 textures, sampled JS heap 975 MB", peaks)
+        clocks = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"),
+                                                   "perftest": {**measured, "traffic": "medium", **extra}})
+                                      for extra in ({}, {"carHz": 30, "walkHz": 15})])
+        sample = {"level": "medium", "fps": 16, "cars": 100, "walkers": 500, "gameRate": 1}
+        pair = {"baseline": sample, "low": {**sample, "level": "low", "fps": 28, "cars": 30, "walkers": 90}}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficComparison": pair}})])
+        self.assertIn("departure medium: 16 fps, pace 1, 100 cars, 500 walkers", "\n".join(report))
+        self.assertIn("departure low: 28 fps, pace 1, 30 cars, 90 walkers", "\n".join(report))
+        # (the automatic traffic level's record: a ride lowered as it drove, a test's sample kept)
+        lowered = {"from": "medium", "at": 21, "level": "low", "fps": 9.4, "share": 0.46}
+        report = feedback.perf_table([("alpha", {"kind": "perf", "perf": {**measured, "traffic": "low", "trafficAuto": lowered}})])
+        self.assertIn("    automatic traffic: low, 9.4 fps with the steps 46 % of the time, 21 s into the ride", report)
+        kept = {"epoch": 1, "level": "low", "fps": 14.5, "share": 0.45, "at": "2026-12-20", "by": "test"}
+        report = feedback.perf_table([("alpha", {"kind": "perftest", "perftest": {**measured, "trafficAuto": kept}})])
+        self.assertIn("    automatic traffic: low, 14.5 fps with the steps 45 % of the time, by the test's sample at Medium", report)
+        self.assertIn("    traffic medium", clocks)
+        self.assertIn("    traffic medium (cars 30 Hz, walkers 15 Hz)", clocks)
         self.assertIn("    driving with stalls: 29.5 fps, pace 0.98, over 33.4 ms 4/500, at least 250 ms 1, max 300 ms", rows)
         self.assertIn("    mirror ms: fresh 4 (250), cached 0.2 (250)", rows)
         clock = {"navigation": "back_forward", "discarded": False, "hiddenMs": 4000, "count": 1,
@@ -335,6 +375,22 @@ class StateTest(unittest.TestCase):
         feedback.refresh_citations(self.tmp, gh=gh, out=io.StringIO())
         self.assertEqual(len(calls), 2)
         self.assertEqual(feedback.citations(self.tmp)[b][0]["number"], 11)
+
+
+class FilesTest(unittest.TestCase):
+    """How the page's files came (src/perf.js Outside.filesNow, #339): a note's line and the line over the notes."""
+
+    def test_a_notes_line_and_the_summary(self):
+        p = {"files": {"code": {"cache": 0, "same": 163, "new": 2, "mb": 0.1, "sameMs": 3200, "newMs": 400},
+                       "tiles": {"cache": 5, "same": 33, "new": 2, "mb": 0.4, "sameMs": 0, "newMs": 700}, "partial": True}}
+        self.assertEqual(feedback.files(p), "files (partial): code 165 (0 cache, 163 unchanged, 2 new, 0.1 MB) · tiles 40 (5, 33, 2, 0.4 MB); "
+                                            "unchanged 3.2 s, new 1.1 s")
+        self.assertIn(feedback.files(p), feedback.outside(p))
+        fresh = {"files": {"code": {"cache": 0, "same": 0, "new": 165, "mb": 2.0}, "tiles": {"cache": 0, "same": 0, "new": 40, "mb": 9.0}}}
+        got = [("alpha", {"perf": p}), ("alpha", {"perftest": fresh}), ("alpha", {"perf": {}}), ("alpha", {})]
+        self.assertEqual(feedback.files_summary(got), "files in the browser (#339): 1 of 2 loads had nine in ten of the site's files already; "
+                                                      "in all 5 from the cache, 196 answered unchanged, 209 downloaded, 11.5 MB over the wire")
+        self.assertEqual(feedback.files_summary([("alpha", {})]), "")
 
 
 class SyncTest(unittest.TestCase):

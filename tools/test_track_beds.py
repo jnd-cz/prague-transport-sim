@@ -5,6 +5,9 @@ from pathlib import Path
 import sys
 import unittest
 
+import numpy as np
+import shapely
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import track_beds as B  # noqa: E402
 
@@ -22,6 +25,19 @@ def data(tracks, styles=()):
 
 
 class Widths(unittest.TestCase):
+    def test_batch_keeps_multiple_crossings_and_skips_own_track(self):
+        tree = shapely.STRtree([shapely.LineString([(-5, 1), (5, 1)]),
+                               shapely.LineString([(-5, 4), (5, 4), (5, 2), (-5, 2)])])
+        hits = B.neighbours(tree, 0, np.array([[0, 0], [20, 0]]), np.array([[0, 1], [0, 1]]), 6)
+        self.assertEqual(hits, [[(2.0, True), (4.0, True)], []])
+
+    def test_bed_probes_exclude_boundaries_and_holes(self):
+        area = rect(0, 10, 0, 10, "tram")
+        area["h"] = [rect(2, 6, 2, 6, "tram")["r"]]
+        ground = B.Areas({"areas": [area, rect(0, 10, 0, 10, "road")]})
+        probes = np.array([[0, 1], [2, 4], [4, 4], [7, 7]])
+        self.assertEqual(ground.classes(probes), [set(), {"road"}, {"road"}, {"tram", "road"}])
+
     def test_out_to_the_edge_of_the_surveys_tram_area(self):
         d = data([track([[0, 0], [100, 0]])])
         bs = B.beds(d, {"areas": [rect(-10, 110, -1.5, 2.6, "tram")]})

@@ -2,55 +2,48 @@
 """Check announcement wording, route coverage and the shared recordings."""
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from announcements import CODECS, OUTPUT, PHRASES, ROOT, VOICES, announcement_plan, platform_clips, stop_key  # noqa: E402
+from announcements import (CODECS, ICONS, OUTPUT, PHRASES, ROOT, VOICES, gtfs_rows, line_calls, pinned_gtfs, platform_clips,  # noqa: E402
+                           platform_notices, roadway, seconds, service_second, stop_key)
 
 
 class AnnouncementPack(unittest.TestCase):
-    def test_sentence_order_and_terminus(self):
-        names = ["First", "Transfer", "Last"]
-        facts = [{"name": "Transfer", "type": "street", "from": "First"}]
-        pattern = [("s1", set(), False), ("s2", {"metro", "train"}, True), ("s3", set(), False)]
-        pronunciations = {"Transfer": {"spoken": "Spoken"}}
-        (first, transfer, last), clips = announcement_plan(names, pattern, facts, pronunciations)
-        a, b, c = (s["segments"][0] for s in (first, transfer, last))
-        self.assertEqual(first["segments"], [a, "next", b, "next-request"])
-        self.assertEqual(transfer["segments"], [b, "request", "metro", "train", "road", "next", c])
-        self.assertEqual(last["segments"], [c, "terminus"])
-        self.assertEqual(clips[b]["text"], "Transfer.")
-        self.assertEqual(clips[b]["spoken"], "Spoken.")
-        self.assertEqual(clips["next"]["text"], "Příští zastávka...")
-        self.assertEqual(clips["next"]["androidSpoken"], "Příští zastávka:")
-        self.assertEqual(clips["terminus"]["text"], "Konečná zastávka, prosíme, vystupte.")
-        self.assertEqual(clips["next-request"]["text"], "Příští zastávka je na znamení.")
-        self.assertEqual(clips["request"]["text"], "Zastávka na znamení.")
+    def test_phrases(self):
+        self.assertEqual(PHRASES["road"], "Výstup do vozovky.")
+        self.assertEqual(PHRASES["next"], "Příští zastávka...")
+        self.assertEqual(PHRASES["terminus"], "Konečná zastávka, prosíme, vystupte.")
+        self.assertEqual(PHRASES["next-request"], "Příští zastávka je na znamení.")
+        self.assertEqual(PHRASES["request"], "Zastávka na znamení.")
 
-    def test_reverse_stop_fact_does_not_apply(self):
-        pattern = [("s1", set(), False), ("s2", set(), False), ("s3", set(), False)]
-        truth = json.loads((ROOT / "data/truth.json").read_text(encoding="utf-8"))
-        names = ["Kobylisy", "Březiněveská", "Líbeznická"]
-        entries, clips = announcement_plan(names, pattern, truth["stops"], {})
-        self.assertNotIn("road", entries[1]["segments"])
-        self.assertNotIn("road", clips)
-        entries, clips = announcement_plan(names[::-1], pattern[::-1], truth["stops"], {})
-        self.assertIn("road", entries[1]["segments"])
-        self.assertEqual(clips["road"]["text"], "Výstup do vozovky.")
+    def test_roadway_follows_the_facts_over_the_survey(self):
+        placement = {"stops": [{"id": "road", "vienna": 4.2}, {"id": "island", "vienna": 6.0},
+                               {"id": "rebuilt", "vienna": None}, {"id": "kerb", "vienna": None}]}
+        facts = [{"id": "island", "kind": "platform"}, {"id": "rebuilt", "kind": "street"}, {"id": "kerb", "kind": "ground"}]
+        self.assertEqual(roadway(placement, facts), {"road", "rebuilt"})
+
+    def test_platform_notices(self):
+        self.assertEqual(platform_notices({"a": {"train": [1, 2], "metro": [3, 4]}}, {"a", "b"}),
+                         {"a": {"metro": [3, 4], "train": [1, 2], "road": True}, "b": {"road": True}})
+        self.assertEqual(service_second(24 * 3600 + 600), 24 * 3600 + 600)
+        self.assertEqual(service_second(600), 24 * 3600 + 600)
+        self.assertEqual(service_second(5 * 3600), 5 * 3600)
 
     def test_platform_variant_keeps_the_default(self):
-        pattern = [("a", set(), False), ("b", set(), True), ("c", set(), False)]
-        calls, clips = announcement_plan(["Stop"] * 3, pattern, [], {})
-        base = stop_key("Stop")
+        base, names = stop_key("Stop"), {"Stop": stop_key("Stop")}
         facts = {"Stop": [{"ids": ["b", "d"], "spoken": "Stop on Main Street"}]}
-        overrides = platform_clips({"test": calls}, clips, {"Stop": base}, facts)
-        key = overrides["b"]
-        self.assertEqual(overrides["d"], key)
-        self.assertEqual(calls[0]["segments"], [base, "next", key, "next-request"])
-        self.assertEqual(calls[1]["segments"], [key, "request", "next", base])
-        self.assertEqual(calls[2]["segments"], [base, "terminus"])
+        calls = line_calls(["Stop"] * 3, [("a", False), ("b", True), ("c", False)])
+        self.assertEqual(calls[1], {"id": "b", "name": "Stop", "request": True})
+        clips = {base: {"text": "Stop."}}
+        overrides = platform_clips({"test": calls}, clips, names, facts)
+        self.assertEqual(overrides, {"b": stop_key("Stop on Main Street"), "d": stop_key("Stop on Main Street")})
         self.assertEqual(clips[base], {"text": "Stop."})
+        with self.assertRaises(ValueError):
+            platform_clips({"test": [{"id": "b", "name": "Other"}]}, {base: {"text": "Stop."}}, names, facts)
 
     def test_compiled_assets(self):
         pack = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
@@ -64,41 +57,31 @@ class AnnouncementPack(unittest.TestCase):
         terminus = pack["segments"]["terminus"]
         self.assertEqual(terminus["text"], "Konečná zastávka, prosíme, vystupte.")
         by_name = {s["name"]: s for s in lines["17"]}
-        self.assertEqual(by_name["Nádraží Holešovice"]["segments"][1:3], ["metro", "train"])
-        self.assertNotIn("road", by_name["Březiněveská"]["segments"])
-        key = by_name["Strossmayerovo náměstí"]["segments"][0]
+        self.assertEqual(list(pack["notices"][by_name["Nádraží Holešovice"]["id"]]), ["metro", "train"])
+        self.assertNotIn(by_name["Březiněveská"]["id"], pack["notices"])   # (away from the centre: a platform)
+        key = pack["names"]["Strossmayerovo náměstí"]
         self.assertEqual(pack["segments"][key]["text"], "Strossmayerovo náměstí.")
         self.assertEqual(pack["segments"][key]["spoken"], "Štrosmajerovo náměstí.")
-        self.assertEqual(by_name["Modřanská rokle"]["segments"][-1], "next-request")
-        self.assertEqual(by_name["U Libušského potoka"]["segments"][1], "request")
-        self.assertEqual(lines["9"][29]["name"], "Nákladové nádraží Žižkov")
-        self.assertIn("next", lines["9"][29]["segments"])
+        self.assertTrue(by_name["U Libušského potoka"]["request"])
+        self.assertEqual((lines["9"][29]["name"], lines["9"][29]["id"]), ("Nákladové nádraží Žižkov", "U469Z4P"))
         variant = pack["platformClips"]["U469Z4P"]
         self.assertEqual(pack["platformClips"], {"U469Z3P": variant, "U469Z4P": variant})
         self.assertEqual(pack["segments"][variant]["spoken"], "Nákladové nádraží Žižkov v Olšanské ulici.")
-        self.assertEqual(lines["9"][28]["segments"][-1], variant)
-        self.assertEqual(lines["9"][29]["segments"][0], variant)
         truth = json.loads((ROOT / "data/truth.json").read_text(encoding="utf-8"))
         for name, fact in truth["announcementPronunciations"].items():
             self.assertEqual(pack["segments"][pack["names"][name]]["spoken"], fact["spoken"] + ".")
-        used, names = set(), set()
+        names = set()
         for number, stops in lines.items():
-            self.assertEqual(stops[-1]["segments"][-1], "terminus")
             path = ROOT / f"data/line{number}.json"
             if path.exists():
                 line = json.loads(path.read_text(encoding="utf-8"))
                 self.assertEqual([(s["name"], s["request"]) for s in stops],
                                  [(s["name"], s["request"]) for s in line["stops"]])
-            for stop in stops:
-                key = stop["segments"][0]
-                names.add(stop["name"])
-                self.assertEqual(pack["platformClips"].get(stop["id"], pack["names"][stop["name"]]), key)
-                used.update(stop["segments"])
+            names.update(stop["name"] for stop in stops)
         inventory = pack["source"]["inventory"]
         self.assertTrue(set(inventory["names"]) <= pack["names"].keys())
         self.assertTrue(names <= pack["names"].keys())
         self.assertEqual(pack["names"], {name: stop_key(name) for name in pack["names"]})
-        self.assertTrue(used <= set(pack["segments"]))
         self.assertEqual(set(pack["segments"]), set(pack["names"].values()) | PHRASES.keys() | {variant})
         platforms = dict(pack["platformNames"])
         for kind in ("stops", "placement"):
@@ -114,6 +97,11 @@ class AnnouncementPack(unittest.TestCase):
             routes = json.loads(path.read_text(encoding="utf-8"))["routes"]
             for route in routes:
                 self.assertTrue({platforms[stop[0]] for stop in route["stops"]} <= pack["names"].keys())
+        path = ROOT / "data/city.placement.json"
+        if path.exists():
+            road = roadway(json.loads(path.read_text(encoding="utf-8")), truth["stopPlatforms"]["stops"])
+            self.assertEqual({i for i, n in pack["notices"].items() if n.get("road")}, road,
+                             "the roadway stops moved: tools/announcements.py --notices-only")
         paths = set()
         for voice in VOICES:
             for codec in CODECS:
@@ -135,6 +123,31 @@ class AnnouncementPack(unittest.TestCase):
                     end = offset + length
                 self.assertEqual(end, len(audio))
         self.assertEqual(paths, {p.name for p in OUTPUT.glob("*.pack")})
+
+    def test_notices_say_what_the_timetable_marks(self):
+        """The platform's transfers within their span of the day against every tram call's own marks in the pinned feed."""
+        pack = json.loads((OUTPUT / "manifest.json").read_text(encoding="utf-8"))
+        try:
+            archive, _ = pinned_gtfs(pack["source"]["snapshot"])
+        except FileNotFoundError:
+            self.skipTest("needs the pinned timetable (session.py start --fetch-raw)")
+        calls, wrong = dict.fromkeys(("metro", "train"), 0), dict.fromkeys(("metro", "train"), 0)
+        with zipfile.ZipFile(archive) as z:
+            trams = {r["route_id"] for r in gtfs_rows(z, "routes") if r["route_type"] == "0"}
+            trips = {r["trip_id"] for r in gtfs_rows(z, "trips") if r["route_id"] in trams}
+            for row in gtfs_rows(z, "stop_times"):
+                if row["trip_id"] not in trips:
+                    continue
+                marks = {ICONS[i] for i in re.findall(r"[A-Z][a-z]", row["stop_icons"]) if i in ICONS}
+                spans, t = pack["notices"].get(row["stop_id"], {}), service_second(seconds(row["departure_time"]))
+                for mode in calls:
+                    said = mode in spans and spans[mode][0] <= t <= spans[mode][1]
+                    if mode in spans or mode in marks:
+                        calls[mode] += 1
+                        wrong[mode] += said != (mode in marks)
+        for mode, n in calls.items():   # (measured 0.27 % and 0.20 %: weekend night trams about 5:00)
+            self.assertGreater(n, 30000)
+            self.assertLess(wrong[mode] / n, 0.005, f"{mode}: {wrong[mode]} of {n} calls")
 
 
 if __name__ == "__main__":

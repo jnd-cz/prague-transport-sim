@@ -18,7 +18,7 @@ python -P -E tools/test_free_menu.py
 - The ride's "Back to menu": the menu over the ride with the free ride and its stops picked, no page loaded (#1202).
 - The radio, the menu's default since #1202 (the rides above ask for Tab and the contacts, `&radio=0`): driven along
   the way with no Tab, each switch lies so as the tram reaches it, the one against the way thrown by radio, the desk's
-  chip saying "IRC auto", no contact worked.
+  chip saying "IRC", no contact worked.
 """
 import faulthandler
 import os
@@ -410,7 +410,7 @@ def main():
         r = page.evaluate(RADIO)
         check(r["irc"] and len(r["seen"]) >= 2 and all(s["lies"] and s["auto"] and not s["contact"] for s in r["seen"]),
               f"the radio: each switch on the way lies so as the tram reaches it, by radio, no contact to work: {r['seen']}")
-        check(r["radio"] >= 1 and r["chip"] and "IRC auto" in r["chip"], f"the radio threw the one lying against the way ({r['radio']}), the chip says so: {r['chip']!r}")
+        check(r["radio"] >= 1 and r["chip"] and "IRC" in r["chip"], f"the radio threw the one lying against the way ({r['radio']}), the chip says so: {r['chip']!r}")
         check(r["worked"] == 0 and r["arrived"], f"no contact worked ({r['worked']}), arrived at {JUNCTION[1]}: {r['arrived']}")
         check(not page.errors, f"the radio's page errors {page.errors[:3]}")
         ctx.close()

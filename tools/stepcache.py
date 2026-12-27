@@ -65,6 +65,8 @@ PUBLISHED = ("data/MANIFEST.json",)
 # extract's size and date, so it differs in each checkout that fetched the extract anew, while the extract itself, which
 # base_id probes, is in the same records. No input of a step, a ground tile or a street square, #1208)
 DERIVED = ("raw/osm/praha.osm.pbf.sha256",)
+CURRENT = "snapshots/CURRENT"
+GROUPS = "groups:"  # like sections, a miss for older checkouts sharing the cache
 SECTIONS = "sections:"  # (an input's value keyed by its sections: never a file's hash, so a checkout from before #816
                         # sharing the cache sees it changed and runs the step)
 
@@ -336,6 +338,14 @@ class _Tracer:
         self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), _BUSY, True, False, []
         # (each sectioned file read: how often opened for reading and parsed, its texts as opened, the keys read, read whole)
         self.sec = {}
+        self.snapshot_reads = 0
+        self.groups = {}
+
+    def note_groups(self, groups):
+        """One process reading a group in two different states cannot vouch for a narrower key."""
+        for name, digest in groups.items():
+            if self.groups.setdefault(name, digest) != digest:
+                self.groups[name] = None
 
     def opened(self, p):
         """A sectioned file opened for reading: counted, and its text kept to know its parse (parsed())."""
@@ -412,6 +422,9 @@ class _Tracer:
             if r is None:
                 return
             with self.lock:
+                # Count probes and repeated reads too, even when the file is already in inputs.
+                if kind == "read" and r.startswith("snapshots/"):
+                    self.snapshot_reads += 1
                 if kind == "write":
                     self.written.add(r)
                 elif kind == "remove":
@@ -427,7 +440,13 @@ class _Tracer:
             self.busy.v = False
 
     def hook(self, event, a):
-        if event == "open":
+        if event == "tram.snapshot_group" and self.on and not getattr(self.busy, "v", False):
+            root, group, selected = a
+            if root == self.root:
+                with self.lock:
+                    self.note_groups({group: section_hash(selected)})
+                    self.snapshot_reads -= 2  # sources.snapshot_files opened CURRENT and its manifest
+        elif event == "open":
             if isinstance(a[0], int):
                 return
             mode, flags = a[1], a[2] or 0
@@ -535,6 +554,7 @@ class _Tracer:
                 pkgs.add(name)  # (imported by the tool; osmium, imported here first, only when it read with it)
         cpu, missing = time.process_time(), 0
         self.found_sections = secs = self.sections()
+        self.whole_snapshot = self.snapshot_reads != 0
         for part in self.parts:
             try:
                 with open(part, encoding="utf-8") as f:
@@ -558,6 +578,8 @@ class _Tracer:
             self.hashes.merge(c["hashes"])
             cpu += c["cpu"]
             missing += c["missing"]
+            self.whole_snapshot |= c["whole_snapshot"]
+            self.note_groups(c["groups"])
             for r, s in c.get("sections", {}).items():
                 m = secs.setdefault(r, {"opens": 0, "parses": 0, "all": False, "keys": {}})
                 m["opens"] += s["opens"]
@@ -576,7 +598,8 @@ class _Tracer:
             json.dump({"inputs": self.inputs, "lists": {r: None if n is None else sorted(n) for r, n in self.lists.items()},
                        "written": sorted(self.written), "removed": sorted(self.removed), "moved": sorted(self.moved),
                        "modules": sorted(modules), "packages": sorted(pkgs), "cpu": cpu, "missing": missing,
-                       "hashes": self.hashes.new, "sections": self.found_sections}, f)
+                       "hashes": self.hashes.new, "sections": self.found_sections,
+                       "groups": self.groups, "whole_snapshot": self.whole_snapshot}, f)
         replace(tmp, path)
 
 
@@ -667,9 +690,22 @@ def trace(root, record, tool, args):
                 and s["keys"] and s["opens"] and s["opens"] == s["parses"]:
             secs[r] = s["keys"]
             inputs[r] = sections_key(s["keys"])
+    # Keep ordinary inputs until every process has reported. A direct read of either file,
+    # including a probe or a read by another worker, keeps both whole. Nested tile and
+    # street tracers still use their original full-file inputs.
+    groups = {}
+    snapshots = {r for r in inputs if r.startswith("snapshots/")}
+    if (t.groups and all(t.groups.values()) and not t.whole_snapshot and not missing
+            and CURRENT in snapshots and len(snapshots) == 2 and snapshots.isdisjoint(outputs)
+            and all(inputs[r] not in (None, "dir", "?") for r in snapshots)):
+        groups = t.groups
+        manifest, = snapshots - {CURRENT}
+        del inputs[manifest]
+        inputs[CURRENT] = GROUPS + section_hash(groups)
     rec = {"format": FORMAT, "listed": LISTED, "tool": tools, "args": args, "python": sys.version.split()[0],
            "env": env, "packages": versions(sorted(pkgs)), "modules": modules,
            "inputs": inputs, **({"sections": secs} if secs else {}),
+           **({"source_groups": groups} if groups else {}),
            "listings": {r: (None if names is None else
                             hashlib.sha256("\n".join(sorted(names - {o.rsplit("/", 1)[-1] for o in outputs if o.rsplit("/", 1)[0] == r})).encode("utf-8")).hexdigest())
                         for r, names in sorted(t.lists.items())},
@@ -719,6 +755,31 @@ class Cache:
         self.dir = cache_dir(self.root)
         self.hashes = Hashes(self.root, os.path.join(self.dir, "hashes.json"))
         self.lock, self.pkgs, self.secs = threading.Lock(), {}, {}
+        self.snapshot = None
+
+    def snapshot_groups(self):
+        """Group hashes for the pinned manifest, parsed once per pair of file hashes."""
+        marker = self.hashes.state(CURRENT)
+        try:
+            with open(os.path.join(self.root, CURRENT), encoding="utf-8") as f:
+                path = f"snapshots/{f.read().strip()}.json"
+            state = marker, self.hashes.state(path)
+            if any(h in (None, "dir", "?") for h in state):
+                return None
+            with self.lock:
+                if self.snapshot and self.snapshot[0] == state:
+                    return self.snapshot[1]
+            with open(os.path.join(self.root, path), encoding="utf-8") as f:
+                groups = _loads(f.read())["groups"]
+            by_name = {}
+            for g in groups:
+                by_name.setdefault(g["name"], []).append(g)
+            hashes = {k: section_hash(v) for k, v in by_name.items()}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        with self.lock:
+            self.snapshot = state, hashes
+        return hashes
 
     def sections(self, r):
         """{name: hash} of a sectioned file's top-level sections now ({} when it is not a JSON object), None when it
@@ -795,6 +856,14 @@ class Cache:
         survey = None
         for r, h in rec["inputs"].items():
             if r in QUEUE or r in PUBLISHED or r in DERIVED:
+                continue
+            if r == CURRENT and isinstance(h, str) and h.startswith(GROUPS):
+                was, now = rec.get("source_groups"), self.snapshot_groups()
+                if not was or now is None or h != GROUPS + section_hash(was):
+                    return "snapshot groups unavailable"
+                for name, digest in was.items():
+                    if now.get(name, section_hash([])) != digest:
+                        return f"snapshot group {name} changed"
                 continue
             if isinstance(h, str) and h.startswith(SECTIONS):  # (keyed by the sections the step read, #816)
                 was, now = rec.get("sections", {}).get(r), self.sections(r)

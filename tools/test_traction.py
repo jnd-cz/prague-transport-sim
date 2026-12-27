@@ -130,12 +130,13 @@ RUN = """async () => {
     for (let j = 0; j < 16 * hz; j++) t.update(1 / hz, ctx);
     const start = t.s;
     t.eq.setStep(-5);
-    let shoe = null;
+    let shoe = null, handover = null;
     for (let j = 0; j < 30 * hz && t.v > 0; j++) {
       t.update(1 / hz, ctx);
+      if (j + 1 === Math.round(.7 * hz)) handover = { lo: t.eq.lo, ib: t.eq.Ib, timer: t.eq.loT };
       if (shoe === null && t.eq.shoe === 2) shoe = (j + 1) / hz;
     }
-    return { hz, shoe, distance: t.s - start, speed: t.v };
+    return { hz, shoe, handover, distance: t.s - start, speed: t.v };
   });
   // An independent voltage balance at and beyond the TE 022 chart end, both field settings.
   out.balance = [1, loopField(S.pMin, true)].map(phi => {
@@ -224,6 +225,12 @@ def main():
     if r["maxError"] is None or r["maxError"] > 1e-6:
         fails.append(f"TE 022 chart inversion error {r['maxError']} A")
     line, city, fine = r["handover"]
+    # At .700 s a single 33 ms step gave 123.8 A and reset the timer at exactly
+    # .100 s. Both callers must instead see the same LO drop as the fine reference.
+    if not (line["handover"] == city["handover"] and all(
+            not x["handover"]["lo"] and x["handover"]["ib"] < 120 and x["handover"]["timer"] > .100
+            and abs(x["shoe"] - fine["shoe"]) <= 1 / 60 for x in r["handover"])):
+        fails.append(f"brake current and LO timer at .700 s: {r['handover']}")
     if not (59 < fine["distance"] < 61 and abs(line["distance"] - city["distance"]) < .001
             and all(x["speed"] == 0 and x["shoe"] and x["shoe"] < 2 and abs(x["distance"] - fine["distance"]) < 1
                     for x in r["handover"])):

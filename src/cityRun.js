@@ -140,7 +140,8 @@ export function runRoute(day, byShape, ways, id, max = Infinity, plan = null, { 
     // call's place in its trip: the menu's start stop, #1202)
     const calls = new Map(callsOn(day, index.get(tid), r.stops).map(([q, d, c]) => [q, [d, c]]));
     r.stops.forEach(([sid, s, aside = null], q) => stops.push([sid, s0 + s, aside, calls.get(q)?.[0] ?? null, trips.length, calls.get(q)?.[1] ?? null]));
-    trips.push({ id: tid, line: t[1], from: t[2], dep: t[3], to: t[4], arr: t[5], head: t[6], shape: t[7], s0, s1: length });
+    trips.push({ id: tid, line: t[1], from: t[2], dep: t[3], to: t[4], arr: t[5], head: t[6], shape: t[7], s0, s1: length,
+      byStops: r.by === 'stops' ? r.why : null }); // (why its route is made of its stops' order alone, src/routeMatch.js wayOf)
   }
   let pullIn = null;
   if (!why && at) {

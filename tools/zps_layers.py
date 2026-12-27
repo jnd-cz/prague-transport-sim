@@ -5,7 +5,7 @@ build and names it: the survey's JVF 1.5.0.2 export appears from 2026-11-18 (#63
 class from the world without a word (dtm.py skipped any code it did not know).
 
 The layers of the 17 district packages of the five lines' snapshot (2026-11-18), counted 2026-11-21: 24 codes are
-classes, 37 are left out."""
+classes, 37 are left out. November's packages of our 20 districts add one, the land under construction (#63)."""
 
 CLASSES = {
     "010000000503": "road", "010000001703": "road", "010000001103": "parking", "010000000903": "cycle",
@@ -57,6 +57,8 @@ LEFT_OUT = {
     "010000031403": "Ostatní zastřešená stavba: a roofed structure",
     "010000033003": "Nádrž bez vzdouvacího objektu: a pond",
     "010000033103": "Hráz: a dam",
+    "010000038103": "Rozestavěná plocha: land under construction, new with JVF 1.5.0.2 (#63); no finished surface to draw, "
+                    "the terrain from the lidar",
     "010000033803": "Vegetační mísa: a tree pit; pits in a sidewalk lie flush with it from the sidewalk's own area (#696)",
 }
 

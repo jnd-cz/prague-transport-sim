@@ -362,6 +362,89 @@ class Fetch(unittest.TestCase):
         self.assertEqual(self.downloads, [f'VS_CZ010_MOMC_{DISTRICT}_{NEW}_ZPS_KR.gpkg.zip'])
         self.assertEqual(self.provenance(), self.names())
 
+    def jvf(self, date):
+        """The district's pair of `date` as JVF, alone in raw/dtm/."""
+        for p in list(self.folder.iterdir()):
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+        names = [f'VS_CZ010_MOMC_{DISTRICT}_{date}_ZPS_{k}.jvf.zip' for k in ('KR', 'OPL')]
+        for n in names:
+            (self.folder / n).write_bytes(zipped(n))
+        (self.folder / 'provenance.json').write_text(json.dumps({'packages': {n: {'state': date} for n in names}}), encoding='utf-8')
+        return names
+
+    def test_a_newer_geopackage_pair_replaces_a_jvf_one(self):
+        self.jvf(OLD)   # (two months of one district stop the next snapshot, snapshot_months)
+        self.fetch({'OPL': [NEW], 'KR': [NEW]}, refresh=True)
+        self.assertEqual(self.names(), [f'VS_CZ010_MOMC_{DISTRICT}_{NEW}_ZPS_{k}.gpkg.zip' for k in ('KR', 'OPL')])
+        self.assertEqual(self.provenance(), self.names())
+
+    def test_a_jvf_pair_of_the_index_month_or_without_refresh_stays(self):
+        for month, refresh in ((NEW, True), (OLD, False)):
+            names = self.jvf(month)
+            self.fetch({'OPL': [NEW], 'KR': [NEW]}, refresh=refresh)
+            self.assertEqual((self.downloads, self.names(), self.provenance()), ([], names, names))
+
+    def test_refresh_takes_every_district_held_not_only_the_tables(self):
+        with patch.object(packages, 'DTM', {'17': []}):
+            self.fetch({'OPL': [NEW], 'KR': [NEW]}, refresh=False)
+            self.assertEqual(self.downloads, [])
+            self.fetch({'OPL': [NEW], 'KR': [NEW]}, refresh=True)
+        self.assertEqual(self.names(), [f'VS_CZ010_MOMC_{DISTRICT}_{NEW}_ZPS_{k}.gpkg.zip' for k in ('KR', 'OPL')])
+
+    def test_a_month_listed_without_a_download_code_stops_with_its_name(self):
+        good = self.opener({'OPL': [NEW], 'KR': [NEW]})
+
+        def uncoded(url, timeout=None):  # (every GeoPackage on 2026-12-07)
+            import io
+            r = good(url, timeout)
+            if 'get-dtm' not in url:
+                return r
+            rows = json.load(r)
+            rows[0]['formats'][0]['kod_stazeni'] = None
+            return io.BytesIO(json.dumps(rows).encode())
+        with self.assertRaisesRegex(ValueError, f'{NEW}_ZPS_OPL.gpkg.zip: listed without a download code'):
+            packages.fetch(self.root, refresh=True, opener=uncoded)
+        self.assertTrue(all(OLD in n for n in self.names()))
+
+    def both(self, index, dmvs):
+        """The index with its GeoPackages of `index`, and DMVS with JVF of `dmvs`."""
+        import io
+        listed = self.opener({'OPL': [index], 'KR': [index]})
+
+        def open_(req, timeout=None):
+            if isinstance(req, str):
+                return listed(req, timeout)
+            url, day = req.full_url, f'{dmvs[:4]}-{dmvs[4:6]}-{dmvs[6:]}'
+            if url.endswith('info'):
+                return io.BytesIO(json.dumps({'isDtmk': [{'isDtmk': {'kod': 'CZ010'}, 'datoveSady': [{'vyhotoveno': day}]}]}).encode())
+            if url.endswith('seznam-url'):
+                return io.BytesIO('\n'.join(f'https://x/uuid/VS_CZ010_MOMC_{DISTRICT}_{dmvs}_ZPS_{k}.jvf.zip'
+                                            for k in ('OPL', 'KR')).encode())
+            self.downloads.append(url.rsplit('/', 1)[1])
+            return io.BytesIO(zipped(url))
+        return open_
+
+    def test_the_dates_say_which_source_to_take_and_download_nothing(self):
+        for index, dmvs, words in ((NEW, NEW, 'take them (--fetch --refresh)'), (OLD, NEW, 'DMVS is ahead'),
+                                   (OLD, OLD, 'raw/dtm/ has the newest month')):
+            with patch('builtins.print') as said:
+                found = packages.dates(self.root, opener=self.both(index, dmvs))
+            self.assertEqual(found, {'raw/dtm/': {OLD: 1}, 'Geoportál GPKG': {index: 1}, 'Geoportál JVF': {'none': 1},
+                                     'DMVS JVF': {dmvs: 1}})
+            self.assertIn(words, said.call_args[0][0])
+        self.assertEqual(self.downloads, [])
+
+    def test_dmvs_refreshes_an_older_pair_and_leaves_one_as_new(self):
+        with patch('builtins.print'):
+            packages.fetch_dmvs(self.root, opener=self.both(OLD, NEW))
+            self.assertEqual(self.downloads, [])   # (without refresh a pair stays)
+            packages.fetch_dmvs(self.root, refresh=True, opener=self.both(OLD, NEW))
+            names = [f'VS_CZ010_MOMC_{DISTRICT}_{NEW}_ZPS_{k}.jvf.zip' for k in ('KR', 'OPL')]
+            self.assertEqual((self.names(), self.provenance()), (names, names))
+            self.downloads.clear()
+            packages.fetch_dmvs(self.root, refresh=True, opener=self.both(OLD, NEW))
+        self.assertEqual(self.downloads, [])
+
     def test_refresh_never_goes_back_to_an_older_month(self):
         for kind in ('OPL', 'KR'):
             self.local(NEW, kind)

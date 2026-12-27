@@ -2,6 +2,7 @@
 """All-line parity between the game's rules and built placement. Needs the pinned line and city data."""
 import faulthandler
 import json
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -51,7 +52,17 @@ class BuildAgrees(unittest.TestCase):
     """What the build places of the page's rules (tools/city_placement.py, #1057): the facing switches' contacts and
     speed switches (`switches`), the signals' way out, distant signals and the opposite track's crossing (`goDir`,
     `distant`, `backCross`), are the game's own rules' on each line's own direction, within 1 m (a turn's end within
-    2 m, the step the rule looks in; src/game.js switchDiffs, wayDiffs, on the city's lists: src/cityLists.js)."""
+    2 m, the step the rule looks in; src/game.js switchDiffs, wayDiffs, on the city's lists: src/cityLists.js). A way out
+    the maintainer's answer on the switch's lamp names (data/truth.json switchLamps, tools/city_placement.py signal_ways,
+    #1415) is the build's alone: the game's rule knows the track's bend only."""
+
+    @staticmethod
+    def lamp_names(points, facts):
+        """Whether one of the answered lamps stands at a fork of the route's points (x, y, heading) at a signal."""
+        import switch_lamps_review as slr
+        turn = math.cos(math.radians(slr.TURN))
+        return any(math.hypot(x - fx, y - fy) <= slr.NEAR and hx * fhx + hy * fhy >= turn
+                   for x, y, hx, hy in points for fx, fy, fhx, fhy, _ in facts)
 
     def test_no_line_differs(self):
         path = ROOT / 'data' / 'city.placement.json'
@@ -59,8 +70,11 @@ class BuildAgrees(unittest.TestCase):
             self.skipTest('no switches in data/city.placement.json (python -P -E tools/city_placement.py)')
         lines = [p.stem[4:] for p in sorted((ROOT / 'data').glob('line*.json')) if p.stem[4:].isdigit()]
         faulthandler.dump_traceback_later(900, exit=True)
+        import city_placement
         import headless
         from playwright.sync_api import sync_playwright
+        truth = json.loads((ROOT / 'data' / 'truth.json').read_text(encoding='utf-8'))
+        facts = city_placement.lamp_facts(truth['switchLamps']['places'])
         server, url = headless.serve(0)
         try:
             with sync_playwright() as pw:
@@ -69,16 +83,24 @@ class BuildAgrees(unittest.TestCase):
                     page = b.new_page()
                     page.goto(f"{url}/?line={line}", wait_until='load')
                     page.wait_for_function("() => document.getElementById('loading')?.classList.contains('hidden')", timeout=180000)
-                    r = page.evaluate("""async () => { window.headless = true;
+                    r = page.evaluate("""async (past) => { window.headless = true;
                         const { startShift } = await import('/tools/bench/shift.js'); const g = await startShift();
-                        return { diffs: g.switchDiffs, ways: g.wayDiffs, n: g.switches.length, city: g.data.citySwitches?.length ?? null,
+                        // (a differing way out with the route's points where signal_ways looks for its switch)
+                        const at = (t) => { const x = g.signals.find((q) => t.startsWith(`s ${q.s.toFixed(0)}: goDir `)), out = [];
+                          for (let s = x ? Math.min(x.s0 ?? x.s, x.s) : 1; x && s <= x.cross + past; s += 1) {
+                            const p = g.route.at(s); out.push([p.x, p.y, p.hx, p.hy]); }
+                          return out; };
+                        return { diffs: g.switchDiffs, ways: g.wayDiffs.map((t) => [t, at(t)]), n: g.switches.length, city: g.data.citySwitches?.length ?? null,
                           signals: g.signals.length, theirs: g.signals.filter((x) => x.goDir !== undefined && 'distant' in x).length,
-                          distants: g.distants.length }; }""")
+                          distants: g.distants.length }; }""", city_placement.LAMP_SIGNAL)
                     page.close()
+                    named = [t for t, points in r['ways'] if self.lamp_names(points, facts)]
+                    r['ways'] = [t for t, _ in r['ways'] if t not in named]
                     print(f"line {line}: {r['n']} facing switches, {r['city']} of the city's along the route, "
                           f"{len(r['diffs'])} differ{': ' + '; '.join(r['diffs']) if r['diffs'] else ''}; {r['signals']} signals, "
                           f"{r['theirs']} with the build's ways, {r['distants']} distant signals, {len(r['ways'])} differ"
-                          f"{': ' + '; '.join(r['ways']) if r['ways'] else ''}")
+                          f"{': ' + '; '.join(r['ways']) if r['ways'] else ''}"
+                          f"{'; by an answered lamp: ' + '; '.join(named) if named else ''}")
                     with self.subTest(line=line):
                         self.assertIsNotNone(r['city'])
                         self.assertEqual(r['diffs'], [])

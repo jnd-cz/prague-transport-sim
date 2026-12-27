@@ -222,6 +222,31 @@ class Rails(unittest.TestCase):
 
 
 class CoversAsUnion(unittest.TestCase):
+    def test_batch_keeps_mixed_order_geometry_and_cache_hits(self):
+        from unittest.mock import Mock
+
+        frame = Mock()
+        frame.xy.side_effect = lambda lat, lon: (np.asarray(lon) * 2, np.asarray(lat) * 3)
+
+        def way(i, coords, **tags):
+            return {"id": i, "tags": tags, "geometry": [{"lat": y, "lon": x + i} for x, y in coords]}
+
+        triangle = [(0, 0), (1, 1), (2, 0), (0, 0)]
+        crossed = [(0, 0), (1, 1), (1, 0), (0, 1), (0, 0)]
+        ways = [way(i, triangle if i % 2 else crossed, building="yes") for i in range(13)]
+        ways.insert(6, way(15, [(0, 1), (2, 1)], highway="service", bridge="yes", width="4"))
+        ways.insert(8, way(16, triangle[:-1], building="yes"))
+        ways += [ways[5]]
+        expected = [p.wkb for w in ways for p in zg.osm_covers([w], frame)]
+        cache = {}
+        first = zg.osm_covers(ways[:1], frame, cache)[0]
+        frame.xy.reset_mock()
+        got = zg.osm_covers(iter(ways), frame, cache)
+        self.assertEqual(frame.xy.call_count, 3)  # closed buildings, a bridge, an open building
+        self.assertEqual([p.wkb for p in got], expected)
+        self.assertIs(got[0], first)
+        self.assertIs(got[-1], got[5])
+
     def test_buildings_in_two_searches_keep_order_and_share_geometry(self):
         from unittest import mock
         frame = mock.Mock()

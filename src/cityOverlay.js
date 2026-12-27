@@ -10,10 +10,13 @@
 //       pink line          orthophoto (data/city.graph.json `src`), 0.4 m up
 //     cyan / blue /        heights not measured on the track (data/city.heights.json `src`): the curve across a short
 //       yellow / red line  hold / the maintainer's reviewed span / the lidar / the game's surface profile, 0.6 m up
+//     red ball             a supplied height that is not used, where it would have the rail (`rejected`,
+//                          tools/height_vertices.py, #1510)
 //   on each tile the ground holds (the city's junction heads fetched with the first toggle):
 //     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
 //       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
 //     yellow ball          a car's signal head (its pole)
+//     red line             a span's rope drawn to a wire it does not cross (src/tileOverhead.js `bent`, #1234)
 //     posts, boxes         the feature kinds no model draws yet (src/features.js PLACEHOLDER), as the line's overlay
 //     outlined strips      the carriageway's division (data/city.carriageway.json, tools/carriageway.py, #556; where the
 //                          file is there): at each station of a road edge every strip's outline, half a station either
@@ -35,9 +38,14 @@ const MM = 1000;
 const TRACK_SRC = { osm: 0xff8c00, dtmp: 0x9acd32, ortho: 0xff66cc };
 const HEIGHT_SRC = { curve: 0x22e5e5, review: 0x3a6cff, lidar: 0xe0c020, surface: 0xff3030 };
 const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff };
+// a street lamp's colour by the rule that chose its type (tools/lamp_types.py `lampBy`, #1089): known from a
+// photo magenta, the archive's decorative code orange, a street's yellow, the inner city's green, a park's cyan, a second
+// record of one lamp, not drawn, dark grey
+const LAMP_BY = { fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040 };
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;
+const BENT = 0xff3030; // (a rope to a wire it does not cross)
 const CONNECTOR = 0x22e5e5, JOIN = 0x1f8f8f;
 
 // a road edge's points (m) from data/city.roads.json (flat mm, each point after the first the difference from the one
@@ -177,7 +185,9 @@ export function createCityOverlay(scene, ctx) {
   const geo = { ball: new THREE.SphereGeometry(0.9, 10, 8), bar: new THREE.BoxGeometry(3, 0.2, 0.6), wide: new THREE.BoxGeometry(5, 0.25, 0.6) };
   const { ride, graph, tiles } = ctx;
   let root = null, route = null, routeMade = -1, junctions = null, asked = false;
-  const perTile = new Map(); // ground tile key -> { group, feats: whether its features were drawn }
+  // ground tile key -> { group, feats: whether its features were drawn, short: the file's tiles not held when it was drawn
+  // under a marker of its own that reaches over the seam, left out for want of a height there }
+  const perTile = new Map();
   // (what is drawn, by layer: the route's and the edges' as last made, the tiles' summed over the tiles drawn)
   let routeN = {}, edgeN = {};
 
@@ -256,6 +266,7 @@ export function createCityOverlay(scene, ctx) {
         if (stretch(e, from, Math.min(to, graph.length[e]), 0.6, c)) n.height++;
       }
     }
+    for (const [x, y, z] of H?.rejected || []) { add(g, 'ball', HEIGHT_SRC.surface, x, z, -y); n.rejected = (n.rejected || 0) + 1; }
     segments(g, byColor);
     edgeN = n;
     return g;
@@ -350,7 +361,13 @@ export function createCityOverlay(scene, ctx) {
 
   // a ground tile's markers: its car heads and stop lines, and its placeholders where the tile's objects are read
   function buildTile(key) {
-    const g = new THREE.Group(), ground = (x, y) => tiles.lookup.height(x, y), n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0 };
+    const g = new THREE.Group(), short = new Set();
+    const ground = (x, y) => {
+      const z = tiles.lookup.height(x, y);
+      if (z === null || z === undefined) { const k = tiles.keyAt(x, y); if (tiles.tiles.has(k) && !tiles.lookups.has(k)) short.add(k); }
+      return z;
+    };
+    const n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, rope: 0 };
     const outlines = new Map();
     for (const j of junctions?.get(key) || []) {
       if (j.strips) { // (a station's strips: each one's outline on the ground, 0.1 m in from its edges)
@@ -385,6 +402,12 @@ export function createCityOverlay(scene, ctx) {
         n.carStop++;
       }
     }
+    for (const { P, bent } of ctx.objects?.ropes?.get(key) || []) {
+      if (!bent) continue;
+      const arr = outlines.get(BENT) || outlines.set(BENT, []).get(BENT);
+      for (let i = 1; i < P.length; i++) arr.push(...P[i - 1].toArray(), ...P[i].toArray());
+      n.rope++;
+    }
     segments(g, outlines);
     const feats = ctx.objects?.feats?.get(key);
     const m = new THREE.Matrix4(), rot = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -394,12 +417,14 @@ export function createCityOverlay(scene, ctx) {
       const box = ph.r === undefined; // (a footprint or a box: its length across its front, its width along it)
       const shape = (box ? new THREE.BoxGeometry(1, 1, 1) : new THREE.CylinderGeometry(1, 1, 1, 6)).translate(0, 0.5, 0);
       const byShelter = kind === 'shelter'; // (src/platforms.js shelterOf: drawn cyan, rejected red)
-      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
+      const byLamp = list[0].lampBy !== undefined; // (a street lamp in its rule's colour: LAMP_BY above)
+      const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter || byLamp ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
       list.forEach((o, i) => {
         rot.setFromAxisAngle(up, o.heading === undefined ? 0 : yaw(o.heading));
         const z = o.gz ?? ground(o.x, o.y) ?? 0;
         m.compose(new THREE.Vector3(o.x, z, -o.y), rot, box ? new THREE.Vector3(o.length ?? ph.l, ph.h, o.width ?? ph.w) : new THREE.Vector3(ph.r, ph.h, ph.r));
         mesh.setMatrixAt(i, m);
+        if (byLamp) mesh.setColorAt(i, new THREE.Color(LAMP_BY[o.lampBy] ?? ph.color));
         if (byShelter) { const k = shelterOf(o); mesh.setColorAt(i, new THREE.Color(k.reject ? 0xff3030 : ph.color)); }
       });
       mesh.name = `placeholder:${kind}`;
@@ -408,8 +433,12 @@ export function createCityOverlay(scene, ctx) {
       g.add(mesh);
       n.placeholder += list.length;
     }
-    return { group: g, feats: !!feats, n };
+    return { group: g, feats: !!feats, short: [...short], n };
   }
+
+  // whether a tile's markers stand as the tiles held now give them: its features drawn where they are read, no marker
+  // left out for ground that has come since (its count then hung on the order the tiles came in, #735)
+  const whole = (t, key) => (t.feats || !ctx.objects?.feats?.has(key)) && !t.short.some((k) => tiles.lookups.has(k));
 
   // each frame while on: the route's markers where the route was made again, a tile's where it came or went
   function update() {
@@ -424,7 +453,7 @@ export function createCityOverlay(scene, ctx) {
     if (!junctions) return; // (until the heads are read: the tiles' markers come with them)
     for (const key of tiles.drawn.keys()) {
       const t = perTile.get(key);
-      if (t && (t.feats || !ctx.objects?.feats?.has(key))) continue;
+      if (t && whole(t, key)) continue;
       if (t) { dispose(t.group); root.remove(t.group); }
       const n = buildTile(key);
       root.add(n.group);
@@ -438,9 +467,13 @@ export function createCityOverlay(scene, ctx) {
     // what is drawn, by layer (for the page's test and the console: window.ride.overlay.counts)
     get counts() {
       if (!root) return {};
-      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, tiles: perTile.size };
+      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, rope: 0, tiles: perTile.size };
       for (const t of perTile.values()) for (const [k, v] of Object.entries(t.n)) out[k] += v;
       return out;
+    },
+    // whether every drawn tile has its markers, whole: the counts then move no more until a tile comes or goes
+    get settled() {
+      return !!root && !!junctions && [...tiles.drawn.keys()].every((k) => perTile.has(k) && whole(perTile.get(k), k));
     },
     toggle() {
       if (root) {

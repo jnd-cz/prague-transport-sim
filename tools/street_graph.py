@@ -64,6 +64,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import time
 import zlib
@@ -141,10 +142,25 @@ def control(tags):
     return "unknown"
 
 
+def below(tags):
+    """Whether OSM puts a way under the street by its floor alone (`level`, no tunnel or layer; #1244): the metro's
+    vestibules and the passages under a square, whose walkers stood on the street over them. A walkers' way with a floor
+    -1 or lower, a stair up from it too (`-1;0`); not a sidewalk (a sunken street's). A road only as a garage's aisle or
+    indoors: a street's `level` (Angolská's -1) is the building's beside it."""
+    floors = [float(v) for part in tags.get("level", "").split(";")
+              if (m := re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)(?:-(-?\d+(?:\.\d+)?))?\s*", part)) for v in m.groups() if v]
+    if not floors or min(floors) > -1:
+        return False
+    if tags.get("highway") in FOOT | {"cycleway"}:
+        return tags.get("footway") != "sidewalk"
+    return max(floors) <= -1 and (tags.get("service") == "parking_aisle" or tags.get("indoor") not in (None, "no")
+                                  or tags.get("covered") not in (None, "no") or tags.get("tunnel") not in (None, "no"))
+
+
 def level(tags):
-    """1 on a bridge, -1 in a tunnel or below, 0 at the street's level (placement.separated)."""
+    """1 on a bridge, -1 in a tunnel or below, 0 at the street's level (placement.separated, else `below`)."""
     if not pl.separated(tags):
-        return 0
+        return -1 if below(tags) else 0
     if tags.get("bridge") not in (None, "no"):
         return 1
     if tags.get("tunnel") not in (None, "no"):

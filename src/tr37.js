@@ -338,6 +338,12 @@ export class TR37 {
     else if (n < 0) { P.drive = 0; P.brake = n <= -6 ? C.pedalMax : C.brakeAngles[-n - 1] + 0.5; }
     else { P.drive = 0; P.brake = 0; }
   }
+  // A physical pedal's fraction of full stroke goes directly to the HG 14 angles.
+  pressPedals(drive, brake) {
+    this.goal = null;
+    this.pedal.brake = brake * C.pedalMax;
+    this.pedal.drive = this.parked || this.pedal.brake >= C.brakeOff ? 0 : drive * C.pedalMax;
+  }
   _foot(dt) {
     const g = this.goal, P = this.pedal;
     if (!g) return;
@@ -562,6 +568,14 @@ export class TR37 {
       A.railTrack = w.fixed && w.railA != null && (need > Math.max(0.3, 1.1 * w.railA) || (A.railTrack && now === -6 && need > 0.2 && need > 0.8 * w.railA));
       if (w.trackOk !== false && ((v > 2 && (need > Math.max(1.15, 0.95 * (w.aService ?? 0)) || (now === -6 && need > 0.6))) || A.slideTrack || A.railTrack)) s = -6;
     }
+    // held at a walking pace by the electric brake: with a car over about half full down 60 ‰ and more, step 5 balances the
+    // descent at 4.1 km/h on just over LO's 120 A, so the full shoes never come in: the autopilot rolled through Pod
+    // Karlovem's stop (runs 13/7 and 11/6, 18 December 2026, #1017). The pedal to the floor for the last half metre then
+    if (now <= -3 && v < 1.6 && v > 0.3 && w.stopDist != null) {
+      A.creepT = (A.creepT ?? 0) + w.dt;
+      if (A.creepT >= 1) { A.creep = v > (A.creepV ?? 0) - 0.05; A.creepT = 0; A.creepV = v; }
+      if (A.creep && (now === -6 || w.stopDist < (v * v) / 3 + 0.5 * v)) s = -6;
+    } else { A.creep = false; A.creepT = 0; A.creepV = v; }
     const contact = w.power != null;
     if (!w.urgent && !contact && s !== -6) {
       // from the lever's "nothing" a careful foot: brake and drive one step at a time; off a high drive step through a lower one

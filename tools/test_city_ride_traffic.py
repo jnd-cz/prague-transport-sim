@@ -4,8 +4,9 @@
 timetable). A free ride on a street whose car lanes run on the rails, at 08:00 at Medium, stepped a minute: cars drive the city's lanes and
 walkers walk the tiles' footways round our tram, the lanes' lights are the city's controllers' (those with no tram
 group made round the player too, src/cityJunctions.js `traffic`), and nothing throws. Then a car stands on the track of
-a timetable tram ahead of it, going its way (held there by the test): the tram stands behind it, its hold `car`
-(src/cityTrams.js _drive, Traffic.inWay), and the traffic's cars see that tram's body (Traffic.others)."""
+a timetable tram ahead of it, going its way (held there by the test): the tram stands behind it, or behind one of the
+traffic's queued on its track before it, its hold `car` (src/cityTrams.js _drive, Traffic.inWay), and the traffic's cars
+see that tram's body (Traffic.others)."""
 import faulthandler
 import json
 import os
@@ -32,6 +33,8 @@ RUN = """async () => {
   const wait = async (f) => { for (let i = 0; i < 600 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return f(); };
   await wait(() => window.ride && window.ride.traffic && window.ride.trams);
   const A = window.ride, X = A.traffic, T = X.traffic, C = A.trams, J = A.junctions;
+  // (the kept searches are the page's default since 2026-12-20; gfx=notrafficscan asks for the full ones)
+  if (!T.trafficScan) throw Error('the kept traffic searches are off by default');
   A.paused = true;
   const out = { lanes: T.laneList.length, lightLanes: T.lightLanes.length, carHeads: T.heads.length, walkHeads: T.pedHeads.length, samples: [] };
   {
@@ -47,6 +50,38 @@ RUN = """async () => {
     out.nearest.push(scene.inWay(rt, 0, 40, boxes).kind, scene.inWay(rt, 0, 40, scene.tramCars()).kind);
     scene.laneGrid = new Map([[-100004, [[-4, -4]]]]);
     out.lane = [-5.59, -5.61, -2.41, -2.39].map(x => scene.inLane(x, -4));
+    // At 15 Hz a pair can approach by two margins. Keep the two original
+    // candidates in order, then catch a jump and a new entrant immediately.
+    const agents = [{}], tick = 1 / 60;
+    const a = { x: 53.9, y: 0 }, b = { x: 54.1, y: 0 }, ego = { x: 0, y: 0 };
+    const scan = (all) => {
+      scene._scanObstacles(agents, all, tick);
+      return scene._carLists[0].map(o => all.indexOf(o));
+    };
+    const all = [a, b, ego];
+    out.candidates = [scan(all)];
+    a.x -= 2; ego.x += 2;
+    out.candidates.push(scan(all));
+    b.x = 50;
+    out.candidates.push(scan(all), scan([a, b, { x: 20, y: 2 }, ego]));
+    // Clear pavement, then a short move, a longer step onto a lane and
+    // a fresh scan beside the track. Geometry never suppresses a kerb decision.
+    const w = {};
+    scene.game = { walkerTrackDist: x => Math.abs(x - 10) };
+    scene._walkTime = 0; scene.trafficScan = false;
+    const clear = x => scene._clearWalk(w, { x, y: -4 });
+    if (clear(-6) || w.scanAt !== undefined) throw Error('walker scans enabled without the switch');
+    scene.trafficScan = true;
+    out.clear = [clear(-6), clear(-5.9), clear(-5.5)];
+    scene._walkTime = .10;
+    out.clear.push(clear(10));
+    const { trafficClock } = await import('/src/perfTest.js');
+    const clock = trafficClock(new URLSearchParams('carHz=30&walkHz=15'));
+    out.rates = [clock.cars, clock.walkers].map(step => {
+      const updates = Array.from({ length: 60 }, () => step(tick)).filter(dt => dt !== null);
+      return [updates.length, Math.round(1000 * updates.reduce((a, b) => a + b, 0))];
+    });
+    out.invalid = trafficClock(new URLSearchParams('carHz=constructor&walkHz=0')) === null;
   }
   // The actual city frame must give both views to the near-car selector (#908).
   const { Cars } = await import('/src/cars.js'), sync = Cars.prototype.sync, mirrorOn = A.view.mirrorOn;
@@ -62,7 +97,8 @@ RUN = """async () => {
     }
   } finally { Cars.prototype.sync = sync; A.view.mirrorOn = mirrorOn; }
   // A ground lane into a tunnel: the last 3 m station reads the rock over the portal, or the
-  // layer ends at the mouth and an axle past it reads the rock. An unrelated road stays above.
+  // layer ends at the mouth and an axle past it reads the rock. The tunnel's road has its own
+  // stored height under the rock (tools/road_tunnels.py, #1244). An unrelated road stays above.
   const { Path, carPose } = await import('/src/traffic.js');
   const R = { build: 'p', edges: { a: [0, 1, 2, 4], b: [1, 2, 3, 5], level: [0, -1, 0, 0],
     xy: [[-10000, 0, 10000, 0], [0, 0, 20000, 0], [20000, 0, 10000, 0], [0, -4000, 0, 8000]] } };
@@ -72,7 +108,7 @@ RUN = """async () => {
   const level = (x) => x >= -2 && x <= 22 ? 107 : 100;
   const portal = Object.create(T);
   portal.ground = { surface: level, way: () => () => 99.88, roadHeights: { roads: 'p', step: 3, reads: { layer: 0, ground: 0 },
-    height: (e, p, x) => e === 0 ? (x > 0 ? NaN : 100) : level(x) } };
+    height: (e, p, x) => e === 0 ? (x > 0 ? NaN : 100) : e === 1 ? 100 : level(x) } };
   portal.roads = [];
   portal._loadCityLanes(R, C0, () => {});
   const z = (e, x) => carPose(portal.roadOf.get(e).hf, x, 0, 1, 0).z;
@@ -248,9 +284,16 @@ RUN = """async () => {
     A.step(1 / 30);
     whys.add(n.why);
     if (T._obstacles?.some((o) => o.what === 'tram' && o.tram?.run === run)) seen++;
-    const gap = pick.at - c.half - n.place.s;
-    // (behind the car placed: one of the traffic's on its track before it holds it on the way, as it should)
-    if (n.v < 0.05 && n.why === 'car' && n.by === c) { stoodBehind = { gap, by: true }; break; }
+    // (behind the car placed: one of the traffic's on its track before it holds it on the way, as it should; or behind one
+    // of the traffic's queued on the track between them, the gap to that one: the car placed holds its lane, and a tram
+    // that comes slowly finds the cars behind it there first, tram 23/2 16.4 m short of the car placed, held at a switch
+    // and a crossing on its way, the batch of 25 December, #733)
+    const b = n.v < 0.05 && n.why === 'car' ? n.by : null;
+    if (b === c) { stoodBehind = { gap: pick.at - c.half - n.place.s, by: true }; break; }
+    if (b?.path) {
+      const p = b.path.at(b.s), m = X.viewOf(n.R).nearestOnHeading(p.x, p.y, p.hx, p.hy, 0.7);
+      if (m && m.d < 1.6 && m.s > n.place.s && m.s < pick.at) { stoodBehind = { gap: m.s - b.half - n.place.s, by: 'queued' }; break; }
+    }
   }
   T.update = update;
   c.active = false;
@@ -294,6 +337,9 @@ def main():
         check(r["circle"] == [True, True, True, False, 1], f"city tram wait circle: {r['circle']}")
         check(r["nearest"] == ["walker", "walker", "car"], f"tram obstacle order: {r['nearest']}")
         check(r["lane"] == [True, False, True, False], f"lane cell boundaries: {r['lane']}")
+        check(r["candidates"] == [[0, 2], [0, 2], [0, 1, 2], [0, 1, 2, 3]], f"obstacle refresh: {r['candidates']}")
+        check(r["clear"] == [True, True, False, False], f"clear footway: {r['clear']}")
+        check(r["rates"] == [[30, 1000], [15, 1000]] and r["invalid"], f"test clocks: {r['rates']}, {r['invalid']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")

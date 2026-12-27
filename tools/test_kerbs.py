@@ -25,6 +25,24 @@ def terrain(inside, road, y0=0.0):
 
 
 class CrossingOrder(unittest.TestCase):
+    def test_batched_terrain_keeps_the_order_of_sides_and_lowered_edges(self):
+        import numpy as np
+
+        original, batched = street(), street()
+        crossing = [LineString([(8, -3), (8, 2)])]
+        expected = kerbs.apply(original, terrain(0.1, 0), crossings=crossing)
+        samples = []
+
+        def heights(x, y):
+            samples.append(len(x))
+            return np.where(y > 0, Z + 0.1, Z)
+
+        result = kerbs.apply(batched, self.fail, crossings=crossing, terrain_many=heights)
+        self.assertEqual(batched, original)
+        self.assertEqual(expected, result)
+        self.assertEqual(len(samples), 1)
+        self.assertGreater(samples[0], 10)
+
     def test_remote_additions_preserve_close_meeting_and_get_their_own_ramps(self):
         from unittest.mock import patch
 

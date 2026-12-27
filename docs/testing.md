@@ -21,19 +21,36 @@ Start with the [command guide](../DEVELOPING.md#page-checks-and-tests). The sele
 
 - For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
   `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
-  selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
+  selection. It includes the smoke drives for game changes: a line game's drive, the city's free ride and the city's
+  ride among cars and walkers (#1512). Without `data/line37.json` the line game's is reported as skipped and the
+  city's still run. The quick people and ground mesh checks use synthetic
   fixtures. Quick page checks cover a boarding transfer, signal controllers and reference heads, and a phone
   drive. The full rides, device matrix and all-line ground audit have separate result keys. The printed
   follow-up commands include every affected full page test.
   Unknown changes require the full matrix. Retain the five-seed comparisons for simulation changes. For a release, verify one unchanged candidate on pinned inputs, then rehearse the
   deploy, restore and live checks. A partial selection cannot sign off a release.
-- For a short edit loop with large pinned inputs, `python -I tools/test_all.py --quick --no-cache` runs the
-  same selection without reading every input byte first. It checks file metadata for changes while running.
+- For a short edit loop with large pinned inputs, use `python -I tools/test_all.py --quick --no-cache`
+  or target files with `python -I tools/test_all.py -k test_test_all.py --no-cache`. Add `--browser` for
+  page tests. These runs check file metadata for changes without reading every input byte first.
   The results cannot be reused and supersede earlier passes of the same tests. Use ordinary verified runs
   for integration. Reports separate selection, input checks, queue wait and overall elapsed time.
-- `python -I tools/test_all.py --jobs 2` overlaps only the independent Python files in `test_all.INDEPENDENT`.
-  It keeps one worker by default, inside another job, or without two cores and 6 GB beyond the reserve.
-  Queue tests, page tests and timings stay serial. The report records the worker count for each group.
+- The default is one worker. `python -I tools/test_all.py --jobs 2` can overlap the Python files in
+  `test_all.INDEPENDENT` with two cores and 6 GB beyond the reserve. In the #1441 pilot, `--browser --jobs 2`
+  also pairs files in `test_all.PAGE_PAIRS` within the same exclusive turn. Each has its own process,
+  Chromium and context. This needs four cores, 20 GB available and 16 GB beyond the reserve. Nested jobs,
+  queue checks, real-time checks and unlisted files stay serial. Reports record the worker limit per group.
+- The functional estimate is 102 minutes on the development PC (101 and 103 minutes on #1441), plus
+  about five minutes for the separate timing turn. Each browser file has a **120 second budget**.
+  The summary names files over budget, including passes. The timeout remains 900 seconds by default.
+  On the eight-core Linux host with SwiftShader and snapshot `2026-12-14a`, the complete serial baseline
+  took 220 minutes. The profiled pilot took 169 minutes including timing checks. Both runs had failures.
+  The 61 paired files matched the serial verdicts three times, with peak process-tree RSS below 10 GiB.
+  The [pilot measurements](https://github.com/jnd-cz/prague-transport-sim/pull/1449) cover that host only.
+- For a fresh measurement use `python -I tools/test_all.py --pages --profile-pages -k test_run_depot.py`.
+  The report's `page_profile` gives seconds in Chromium launch, navigation, explicit waits, driving
+  (evaluations containing a direct `.step()` call), other evaluations and the slowest call sites.
+  Waits include page readiness. Imported drives appear under evaluations, and Python work outside those
+  calls contributes only to the file total. The separate timing turn runs without probes.
 - `python -I tools/test_all.py --pages` takes just the functional page tests. Repeated filters take a union,
   e.g. `--browser -k test_people.py -k test_consist.py`. A test without a browser runs in the default Python
   suite and again in a fresh `--functional` or `--browser`. Use `--pages` after Python when the timings are separate.
@@ -87,6 +104,11 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks canted
 python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
 ```
 
+**Which page a change belongs to** (#1512) is read by `tools/tiers.py` from the pages' imports: what the city's ride
+steps asks for the city's routes (`--lines city`, seeds 1-5), what a line's page loads for the five lines, what both
+load for both, each with the checks its page has. A script the city's ride imports counts as stepped until a row of
+`tools/tiers.py` or its `CITY_SHOWN` says it is only drawn. By day run one route (`--lines city17`), the five at night.
+
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
@@ -106,6 +128,34 @@ place a run reports (m along its route) is replayed on the page by the run's add
 `?line=city&trip=…&day=…&seed=N&traffic=low&temp=autumn&at=S` (or `&at=HH:MM:SS` of the game's clock), paused there in inspect
 mode (`tools/bench/city_run.js`).
 
+**A run named by its trip** (#1308): `--lines city@TRIP` drives that trip of the pinned feed on its first day (the line
+game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, keyed `linecity@TRIP…`. `city17` is not the
+line game's trip: it takes the 07:57 from Levského on shape L17V18, where the line game's drive (trip 40) is the 12:49 on
+L17V13, `city@17_39061_261007` (`lineGameTrip('17', 40)` in `tools/bench/city_run.js` finds it for any line; line 9's
+file is a round trip, and its trip is the way out alone, as far as a run on the city's page drives). Asked
+together, the line game's line and the city's run of it are set side by side seed by seed, each count both keep with
+the same meaning (`reports/headless/beside.md`):
+
+```bash
+python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops --seeds 1-3
+```
+
+**A player's trip on its day** (#1471): the trip and date of a note's `run` with `--timetables alpha`, this machine's copy of
+the public host's nightly archive ([where it comes from](deployment.md#timetable-archive)). It is for such runs alone, with
+no baseline. Every run without the option reads the pinned feed.
+
+```bash
+python -P -E tools/headless.py --lines city@9_26298_261219@2026-12-20 --timetables alpha --checks u3,redruns,stops
+```
+
+**Whole shifts** (#1017): `tools/city_shifts.py --runs 31/10,26/18 --date …` drives vehicles' whole days of the
+timetable on the city's page, depot to depot, by the autopilot among the timetable's trams alone, and lists what went
+wrong in each (trips not driven, collisions, heads passed, trams waiting for each other in a circle, our stands over a
+minute) with its clock and place. It is for changes to the timetable's trams (`src/cityRuns.js`, `src/cityTrams.js`),
+the run's chain or the autopilot, which a single trip does not show: a fault at a terminus follows a vehicle all day. A
+shift takes about 10 min; `--runs 9/30:1-6` drives the trips around a fault alone. It is seeded (`--seed`), and one
+shift among many: a fault that depends on where the other trams stand can be gone from a part of the day alone.
+
 `--jobs N` runs N pages at once, each in its own browser process (default: half the cores, at most 8, and
 ~4 GB a page for line 17). The runs are seeded per page, so the counts are the same as one after another.
 The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the same counts. `--draw` draws
@@ -119,6 +169,15 @@ The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline
 evaluated with `eval` once it has to poll, and the page refuses it (true at its first check it passes, so a slow load
 fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A new inline script in
 a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
+
+Another three.js version (#1006): change it in `index.html`'s importmap and policy and in the pages of `tools/` that
+name it (`git grep "three@0"`), with the importmap's `integrity` addresses. `test_csp` then names each file the game
+loads without a hash, with the sha384 of what jsDelivr served, and the importmap's new sha256 is the policy's; compare
+the files with npm's package before trusting them. The shaders the game changes (`onBeforeCompile`) name pieces of
+three.js's own: `tools/test_standard_light.py` holds `src/standardLight.js`, the pictures hold the rest.
+That file keeps r160's light only until the colours are tuned for three.js's own (#734). If they are by then, delete it
+and its test and do not mend it. A bench page that judges a standard material imports the file first: it holds for the
+game's page alone, and three.js's own light is another.
 
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
 or stopping the existing listener; use `--port 0` to allocate a free port atomically. `--url` explicitly
@@ -150,7 +209,8 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,redruns,traffic
   (`tools/baseline_store.py` `MEASURED`: `src/`, `index.html`, the in-page checks, `data/MANIFEST.json`,
   `data/truth.json`), in the data store.
 - **Who measures main:** the deploy PC, at night, after a merge that changes one of those (`tools/autodeploy.py`,
-  2 pages at once, not while a heavy job runs). A PR does not refresh the baseline. `--baseline` stores a run as
+  2 pages at once, not while a heavy job runs): the city's routes, then the line games, each half published as it
+  ends (#1512). A half that fails leaves the other published, and is measured again the next night. A PR does not refresh the baseline. `--baseline` stores a run as
   one (it needs the game, the checks and `data/MANIFEST.json` committed and `data/` matching the manifest) and
   keeps a local copy in `reports/baseline/`.
 - **`--compare`** takes the baseline of the branch's merge base and prints baseline → now per run (also in

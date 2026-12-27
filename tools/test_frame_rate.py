@@ -31,6 +31,19 @@ CLOCK = """(() => {
   window.requestAnimationFrame = (cb) => { if (!manual) return realRaf(cb); q.push(cb); return q.length; };
   window.__manual = () => { now = realNow(); manual = true; };
   window.__frame = (ms) => { now += ms; for (const cb of q.splice(0)) cb(now); };
+  // The state comparison and the lead-in to GLIDE need every game, camera and traffic
+  // update. Draw pixels once a simulated second, updating world matrices on intervening
+  // frames as in main.js (#411). GLIDE samples only after the actual renderer is back.
+  window.__advance = (fps, done) => {
+    const renderer = window.renderer, render = renderer.render;
+    const matrices = (scene, camera) => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); };
+    try {
+      for (let k = 0; k < 100000 && !done(); k++) {
+        renderer.render = k % fps === 0 ? render : matrices;
+        window.__frame(1000 / fps);
+      }
+    } finally { renderer.render = render; }
+  };
 })();"""
 
 RUN = """async ({ seed, fps, chase, steps }) => {
@@ -61,8 +74,7 @@ RUN = """async ({ seed, fps, chase, steps }) => {
   await new Promise((res) => setTimeout(res, 100)); // (a frame the real clock asked for runs, and asks the made-up one)
   window.__frame(0);
   window.headless = false;
-  const ms = 1000 / fps;
-  for (let k = 0; k < 100000 && !snap; k++) window.__frame(ms);
+  window.__advance(fps, () => snap);
   return { snap, steps: n, chase: document.body.classList.contains('chase') };
 }"""
 
@@ -91,7 +103,7 @@ GLIDE = """async ({ seed, steps, frames }) => {
   window.__frame(0);
   window.headless = false;
   const ms = 1000 / 60;
-  for (let k = 0; k < 100000 && n < steps; k++) window.__frame(ms);
+  window.__advance(60, () => n >= steps);
   const drawn = [], left = [], show = b.show.bind(b);
   b.show = (u) => {
     show(u);
@@ -173,6 +185,7 @@ class FrameRate(unittest.TestCase):
         finally:
             page.close()
         print(f"\n  {out['frames']} frames at 60 fps: drawn {out['drawn']}, where the steps left them {out['left']}")
+        self.assertEqual(out["frames"], 120)
         self.assertGreaterEqual(out["drawn"]["cars"], 3, "too few moving cars to judge")
         self.assertGreater(out["left"]["ratio"], 1.5)  # (a step every other frame: the measure sees it)
         self.assertLess(out["drawn"]["ratio"], 0.3)

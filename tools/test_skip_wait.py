@@ -11,7 +11,7 @@ departure, the player's again: the tram stands at its stop with the doors open, 
 track its vehicle's plan moves it on from now, told to pull up to the stop.
 
 Then on a terminus's resting track (#1247): line 1's run 1/5 (test_run_turns' TRIP), with the timetable's trams, is
-driven on the autopilot from its third trip into Výstaviště's loop until it stands on the track its vehicle's plan rests
+driven from two calls before its third trip ends into Výstaviště's loop until it stands on the track its vehicle's plan rests
 it on (src/rideGame.js restHold). The skip is offered there, T runs it under the autopilot, and it ends a minute before
 the next trip's departure, the plan's time to move it on (data/city.rests.json `approach`): the tram on the track, no
 hold left, told to pull up, the player's. The player then pulls up: the stop's doors open before the departure."""
@@ -108,7 +108,7 @@ def main_test(base):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{base}/index.html?line=city&trams=0")
         page.wait_for_function("() => window.ride")
-        pick = page.evaluate(PICK)
+        pick = page.evaluate(PICK, REST_TRIP)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
 
@@ -158,7 +158,11 @@ def main_test(base):
               f"T again: ended {d['left']:.1f} s before the departure after {time.monotonic() - t1:.0f} s, at {d['stop']} ({d['gap']:+.1f} m), doors {d['doors']}, the player's")
 
         # on a terminus's resting track (#1247)
-        begin_paused(page, REST_TRIP, pick["date"])
+        # test_run_turns covers the approach from the beginning of this trip. Still drive
+        # through the loop here, including its first turn and the actual restHold transition.
+        assert pick["restCall"] is not None and pick["restCall"] > 0, pick
+        begin_paused(page, REST_TRIP, pick["date"], stop=pick["restCall"])
+        assert page.evaluate("() => window.ride.opened.run.stop.call") == pick["restCall"], pick
         r = page.evaluate(REST, 200000)
         print(json.dumps(r, ensure_ascii=True))
         check(r.get("offered"), f"standing on the plan's resting track before {r.get('stop')}, {r.get('gap', 0):.0f} m from it, {r.get('wait', 0):.0f} s to its departure: offered")

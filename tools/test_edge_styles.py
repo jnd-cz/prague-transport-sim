@@ -2,8 +2,10 @@
 """The track styles on every edge (tools/edge_styles.py, #715): python -P -E tools/test_edge_styles.py"""
 import os
 import sys
+import tempfile
 import types
 import unittest
+from unittest.mock import patch
 
 import shapely
 
@@ -29,6 +31,35 @@ def city(roads=(), nodes=(), platforms=(), points=(), bridges=None, truth=None):
 
 
 class AsLine(unittest.TestCase):
+    def test_styles_recheck_negative_and_boundary_probes_and_the_path_description(self):
+        import city_cache
+        c = city()
+        c.survey = E.TS.Survey({"areas": []})
+
+        def sections(data, truth, survey, *args, **kwargs):
+            style = "grass" if survey.class_at(5, 0) == "green" else "ballast"
+            if survey.carriageway(15, 0):
+                style = "panels"
+            return [{"s0": 0, "s1": 100, "style": style, "source": "test"}]
+
+        with tempfile.TemporaryDirectory() as folder, patch("open_track.found", return_value=()) as find, \
+                patch.object(E.TS, "sections", side_effect=sections):
+            lay = E.CachedStyles(city_cache.Store(folder, (), []))
+            first, hit = lay(c, [0])
+            self.assertFalse(hit)
+            self.assertEqual(lay(c, [0]), (first, True))
+            green = {"c": "green", "l": 0, "r": [[5, 0], [8, 0], [8, 2]]}
+            c.survey = E.TS.Survey({"areas": [green]})
+            changed, hit = lay(c, [0])
+            self.assertFalse(hit)
+            self.assertNotEqual(first, changed)
+            road = dict(green, c="road", r=[[10, -5], [20, -5], [15, 5]])
+            c.survey = E.TS.Survey({"areas": [green, road]})
+            self.assertFalse(lay(c, [0])[1])
+            c.bridges[0] = [[0, 20]]
+            self.assertFalse(lay(c, [0])[1])
+            self.assertEqual(find.call_count, 4)
+
     def test_shared_directed_path_is_laid_once_even_for_reversed_edges(self):
         import time
         from unittest import mock
@@ -74,6 +105,13 @@ class AsLine(unittest.TestCase):
                          [(0, 3, "embedded", "junction"), (46, 54, "embedded", "junction")])
         back = E.edge_sections(c, 2, opens=False)     # (drawn the other way: its 150 m from its first node is x 450)
         self.assertTrue(any(a < 150 < b and style == "embedded" for a, b, style, _ in back))
+
+    def test_the_photos_readings_are_laid_beside_what_lies_there(self):
+        import style_reading as R
+        styles = [[[40.0, 60.0, "grass", "survey"]], [], [], [], []]
+        with patch.object(R, "settled", return_value=["a piece"]), patch.object(R, "on_edges", return_value={0: [[0.0, 40.0, "setts", "photo"]]}):
+            self.assertEqual(E.lay_photo(city(), styles), ["a piece"])
+        self.assertEqual(styles[0], [[0.0, 40.0, "setts", "photo"], [40.0, 60.0, "grass", "survey"]])
 
     def test_a_lines_sections_against_the_edges(self):
         styles = [[[40.0, 60.0, "grass", "survey"]], [], [], [], []]

@@ -457,6 +457,27 @@ def feedback_line(counts=None):
     return "Feedback (this machine's copy; feedback.py --sync, --open): " + ", ".join(f"{n} {t}" for n, t in shown if n)
 
 
+def backup_line(now=None):
+    """One line when this machine's nightly backup (#1504) failed, did not end or is over 36 h old: what
+    `backup.py --status` says. '' when the last run was clean, and where the machine has no backup config."""
+    try:
+        import io
+        import backup  # (here, not at the top: a rebuild imports board.py, and its step keys follow its imports)
+        path = backup.default_config()
+        if not path or not os.path.exists(path):
+            return ""
+        out = io.StringIO()
+        try:
+            if not backup.status(backup.Config(path), out, now):
+                return ""
+        except backup.Usage as e:
+            return f"Backup: {e}"
+        said = out.getvalue().strip().splitlines()[-1].removeprefix("backup: ")
+        return f"Backup: {said}" + (" (python -I tools/backup.py --status)" if said.startswith("no run") else "")
+    except OSError:
+        return ""
+
+
 def show(rs, issues, jobs, now):
     head = git("log", "-1", "--format=%h %s", "origin/main") or "?"
     print(f"origin/main {head[:90]}")
@@ -474,6 +495,8 @@ def show(rs, issues, jobs, now):
           + ("  (more than one: only one branch may publish)" if len(holders) > 1 else ""))
     if fb := feedback_line():
         print(fb)
+    if bk := backup_line():
+        print(bk)
     print()
     print(f"{'':6} {'branch':28} {'PR':12} {'lane':8} {'agent':7} {'worktree':22} {'touched':>7} {'+/-main':>8}  files / flags")
     for r in sorted(rs, key=lambda r: ("gone" in r["flags"] or "missing" in r["flags"], -r["touched"])):

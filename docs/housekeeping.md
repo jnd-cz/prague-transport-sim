@@ -22,7 +22,9 @@ starts from the new baseline anyway.
    - dated issues;
    - CI times;
    - the data/truth.json facts over a source that a source now matches, that changed or moved, or that are retired
-     but still stated (`tools/fact_status.py`, #670).
+     but still stated (`tools/fact_status.py`, #670);
+   - the tram trips of the newest day copied from a host that the built world has no route or stop for, and whether the
+     world's pin is behind the network (`tools/timetable_archive.py --unplaced`, #1471).
 2. Turn what it shows into proposals, one line each, which someone can act on:
    - a draft idle over 48 h: close it, or label it `parked` with what is left (AGENTS.md, Branches and review);
    - ready PRs: the list for the merge window;

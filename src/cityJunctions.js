@@ -41,7 +41,7 @@ import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
 import { PANTO_FROM_FRONT, T3 } from './tram.js';
 import { rng } from './random.js';
 import { endKey } from './trackGraph.js';
-import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE } from './lineJunctions.js';
+import { CALL, CLEAR, BUTTON, LOCK, EXCHANGE, FLUSH_REACH } from './lineJunctions.js';
 
 export const REACH = 1100;  // m round the player a controller runs (past src/cityTrams.js LEAVE: every tram driven is in it)
 const AWAY = 1300;          // m at which it is forgotten
@@ -90,8 +90,8 @@ export class CityJunctions {
         if (d.demand) this.demand.add(rec.ctl);
         const p = graph.pointAlong(d.at[0], 0, d.at[1]);
         x += p[0]; y += p[1]; n++;
-        // (one head for two tracks side by side is drawn once, by the record it is shownBy: tools/city_placement.py
-        // mark_approaches, the maintainer's answers, #1234)
+        // (one head for two tracks side by side, or one signal's two records drawn in one place, is drawn once, by the
+        // record it is shownBy: tools/city_placement.py mark_approaches, the maintainer's answers, #1234; one_place, #1399)
         if (!d.drop && !d.shownBy) this.heads.push({ key: h, ctl: rec.ctl, g: g.id, goDir: d.goDir || 'straight', edge: d.at[0], off: d.at[1], dir: d.dir, x: p[0], y: p[1] });
       }
       if (n) this.recs.push({ rec, x: x / n, y: y / n });
@@ -353,15 +353,15 @@ export class CityJunctions {
       if (p0 === null) return;
     }
     if (p <= p0) return;
-    const done = new Set();
+    let done = null; // (made at the first point passed: most steps pass none)
     for (const x of b.points) {
       if (x.s <= p0) continue;
       if (x.s > p) break;
       const c = this.ctl.get(x.sig.ctl);
       if (!c) continue;
       const key = x.cid ? `${x.sig.ctl}|${x.cid}` : `${x.sig.ctl}|${x.sig.g}|${x.kind}`;
-      if (done.has(key)) continue;   // (one contact, several groups' point: one pulse)
-      done.add(key);
+      if (done?.has(key)) continue;   // (one contact, several groups' point: one pulse)
+      (done ||= new Set()).add(key);
       this._pulse(c, x, who, ready);
     }
   }
@@ -387,6 +387,21 @@ export class CityJunctions {
     if (J.called(sig.g) || J.open(sig.g) || J.starting.has(sig.g)) { delete m[k]; return; }
     m[k] = (m[k] ?? 0) + dt;
     if (m[k] >= LOCK) { J.request(sig.g, J.clock, who); delete m[k]; }
+  }
+
+  // A tram at `from` before its signal (s along one route): the first of `cars` ([{ s, car }] on its track) standing
+  // between them at a light of the signal's controller has that light served first (src/junction.js flush, one queue,
+  // the cars first), as the line game's do (src/lineJunctions.js queue, #1190). Before, the tram's own call held the
+  // program in the stage where those cars stand at red: the tram at go behind a car at stop (a player's note
+  // fb-20261219-083834 at Strossmayerovo náměstí, #733)
+  queue(sig, from, cars) {
+    const c = this.ctl.get(sig.ctl);
+    if (!c || sig.s - from <= 0 || sig.s - from > FLUSH_REACH) return;
+    for (const o of cars || []) {
+      if (o.s <= from || o.s >= sig.s || o.car.conn) continue;
+      const L = o.car.lane?.light || o.car.next?.light;
+      if (L && L.J?.ctl === sig.ctl) { c.J.flush(sig.g, L.group); return; }
+    }
   }
 
   // a tram committed to the junction holds the signal's group

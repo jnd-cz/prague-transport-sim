@@ -43,7 +43,7 @@ export class Inspect {
     });
     document.body.appendChild(this.panel);
     const css = document.createElement('style');
-    css.textContent = 'body.inspect #cab, body.inspect #mirror, body.inspect #dash, body.inspect #help, body.inspect #action, body.inspect #pausePanel, body.inspect #assist, '
+    css.textContent = 'body.inspect #cab, body.inspect #mirror, body.inspect #dash, body.inspect #helpHint, body.inspect #action, body.inspect #pausePanel, body.inspect #assist, '
       + 'body.inspect #tripCard, body.inspect #skipWait { display: none !important }'; // (the last two the city's page's)
     document.head.appendChild(css);
 

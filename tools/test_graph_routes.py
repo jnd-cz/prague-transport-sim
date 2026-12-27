@@ -370,5 +370,63 @@ class Repair(unittest.TestCase):
         self.assertEqual((n, mended), (0, edges))
 
 
+class Frame(unittest.TestCase):
+    """The page's lat/lon to the city frame (#1017, frame_fit): a cubic and its residuals' grid within its `error` of the
+    frame it was fitted to, read as src/routeMatch.js frameXY reads it."""
+
+    class Bent:
+        """A frame bent as a projection is, and rippled as a grid shift: metres from lat, lon."""
+        K = (111320.0 * 0.643, 111190.0)
+
+        def xy(self, la, lo):
+            import numpy as np
+            la, lo = np.asarray(la, float), np.asarray(lo, float)
+            u, v = (lo - 14.43) * self.K[0], (la - 50.07) * self.K[1]
+            return u + 2e-6 * v * v + 0.05 * np.sin(la * 60), v - 1e-6 * u * u + 0.03 * np.cos(lo * 40)
+
+        def ll(self, x, y):
+            import numpy as np
+            x, y = np.asarray(x, float), np.asarray(y, float)
+            la, lo = 50.07 + y / self.K[1], 14.43 + x / self.K[0]
+            for _ in range(30):   # (the inverse by fixed point)
+                ex, ey = self.xy(la, lo)
+                la, lo = la - (ey - y) / self.K[1], lo - (ex - x) / self.K[0]
+            return la, lo
+
+        def bbox(self, pts, margin=0.0):
+            la, lo = self.ll([p[0] for p in pts], [p[1] for p in pts])
+            return min(la), min(lo), max(la), max(lo)
+
+    @staticmethod
+    def frame_xy(f, la, lo):
+        """src/routeMatch.js frameXY"""
+        u, v = (lo - f["lon0"]) * 100, (la - f["lat0"]) * 100
+        terms = [(i, j) for i in range(f["deg"] + 1) for j in range(f["deg"] + 1 - i)]
+        x = sum(c * u ** i * v ** j for c, (i, j) in zip(f["cx"], terms))
+        y = sum(c * u ** i * v ** j for c, (i, j) in zip(f["cy"], terms))
+        fi, fj = (la - f["lat"]) / f["step"], (lo - f["lon"]) / f["lstep"]
+        i, j = min(f["rows"] - 2, max(0, int(fi // 1))), min(f["cols"] - 2, max(0, int(fj // 1)))
+        a, b = fi - i, fj - j
+        at = lambda R: (R[i * f["cols"] + j] * (1 - a) * (1 - b) + R[(i + 1) * f["cols"] + j] * a * (1 - b)  # noqa: E731
+                        + R[i * f["cols"] + j + 1] * (1 - a) * b + R[(i + 1) * f["cols"] + j + 1] * a * b) / 1000
+        return x + at(f["rx"]), y + at(f["ry"])
+
+    def test_the_fit_lies_within_its_error_of_the_frame(self):
+        import random
+        F = self.Bent()
+        g = {"nodes": {"xy": [-9000000, -7000000, 11000000, 9000000]}}   # (two nodes, mm: the box)
+        f = R.frame_fit(g, F)
+        self.assertLess(f["error"], 0.005)   # (the real one: 13 mm off tools/geo.py, whose grid shift is not smooth)
+        self.assertEqual(len(f["rx"]), f["rows"] * f["cols"])
+        rnd = random.Random(1017)
+        worst = 0.0
+        for _ in range(300):
+            x, y = rnd.uniform(-9000, 11000), rnd.uniform(-7000, 9000)
+            la, lo = (float(v) for v in F.ll(x, y))
+            px, py = self.frame_xy(f, la, lo)
+            worst = max(worst, ((px - x) ** 2 + (py - y) ** 2) ** 0.5)
+        self.assertLessEqual(worst, f["error"] + 0.002)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -26,6 +26,7 @@ release of the graphics on leaving (src/main.js pagehide) left out, to compare.
 """
 import argparse
 import faulthandler
+import http.server
 import json
 import os
 from pathlib import Path
@@ -246,6 +247,9 @@ def check_shift_note(report, note, local, fails):
         fails.append("the feedback form did not show the stored ID")
     if not (note.get("machine") or {}).get("gpu"):
         fails.append("the note names no GPU")
+    # (whether the browser could draw with WebGPU, #1539: asked as the note goes; tools/test_webgpu.py has the cases)
+    if ((note.get("machine") or {}).get("webgpu") or {}).get("state") not in ("yes", "none", "no adapter"):
+        fails.append(f"the note does not say whether there is WebGPU: {(note.get('machine') or {}).get('webgpu')}")
     if not (note.get("load") or {}).get("total"):
         fails.append("the note has no load times")
     if (note.get("perf") or {}).get("frames", 0) <= 10:
@@ -340,6 +344,39 @@ COST_JS = """async () => {
   for (let i = 0; i < 120 && g.pending.length; i++) { await new Promise((r) => requestAnimationFrame(r)); g.poll(); }
   return { costMs, timer: !!g.ext, answered: c.gpu.passes.get('main')?.n ?? 0, left: g.pending.length };
 }"""
+
+
+class Kept(http.server.BaseHTTPRequestHandler):
+    """Two files as a host may answer them (#339): /same.bin is asked for every time and answered 304 while its tag
+    holds (the site's `no-cache`), /kept.bin may be kept an hour with no request. / is an empty page that reads them:
+    the game's page may not connect to another port (its policy: connect-src 'self' https:). HTTP/1.1, as a host
+    answers: Chromium asks again with a 1.0 answer's tag never (the second /same.bin came whole, 200)."""
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        if self.path == "/":
+            body = b"<!doctype html><title>kept</title>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        same = self.path.startswith("/same.bin")
+        hit = same and self.headers.get("If-None-Match") == '"v1"'
+        self.send_response(304 if hit else 200)
+        self.send_header("Cache-Control", "no-cache" if same else "max-age=3600")
+        if same:
+            self.send_header("ETag", '"v1"')
+        body = b"" if hit else bytes(5000)
+        if not hit:
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
 
 
 def main():
@@ -448,7 +485,10 @@ def main():
             # frames held to 68 ms each (the maintainer's N100 nettop): the game still keeps real time (#609)
             page.click("#ptMenu")
             page.evaluate(SLOW.replace("MS", "68"))
+            page.select_option("#optTraffic", "low", force=True)
             slow = perf_test(page, 120000)
+            if "trafficComparison" in slow or slow.get("traffic") != "low":
+                fails.append("a test already on Low replayed the same traffic")
             page.evaluate("window.slowFrameMs = 0")
             # the reference run from another line: the city's, line 17 with the detailed model, then back to the line left (#1308)
             page.click("#ptMenu")
@@ -546,8 +586,9 @@ def main():
             # (#1225 step 3: the browser's records as the log reads them: a long task, a long frame with two scripts, a
             # ground tile's file from the cache and an objects file over the wire, another file left out)
             beyond = page.evaluate("""async () => {
-              const { Outside } = await import('/src/perf.js'), o = new Outside(), s0 = o.snap();
+              const { Outside, cameBy, fileKind } = await import('/src/perf.js'), o = new Outside(), s0 = o.snap();
               o.types = ['longtask', 'long-animation-frame', 'resource'];
+              o.origin = 'http://h';
               o.task({ startTime: 1000, duration: 80 });
               o.frame({ startTime: 990, duration: 120, renderStart: 1090, blockingDuration: 70, scripts: [
                 { invoker: 'FrameRequestCallback', sourceURL: 'http://h/src/main.js', sourceFunctionName: 'frame', duration: 90 },
@@ -555,8 +596,48 @@ def main():
               o.fetched({ name: 'http://h/data/tiles/1_2.ground.bin?d=ab', transferSize: 0, decodedBodySize: 1000, duration: 30 });
               o.fetched({ name: 'http://h/data/tiles/1_2.objects.bin?d=ab', transferSize: 250000, decodedBodySize: 250000, duration: 120 });
               o.fetched({ name: 'http://h/data/city.graph.json', transferSize: 9, decodedBodySize: 9, duration: 5 });
-              return { since: o.since(s0), during: o.during(1050, 1100), none: o.during(2000, 2100) };
+              // (#339: every file by how it came: answered unchanged with the status, and without it by its sizes; a
+              // tile's file from before the watch started counts as a file and as no ride's tile; another origin's)
+              o.fetched({ name: 'http://h/src/main.js', transferSize: 300, encodedBodySize: 40000, decodedBodySize: 90000, responseStatus: 304, duration: 40 });
+              o.fetched({ name: 'http://h/src/game.js', transferSize: 300, encodedBodySize: 40000, decodedBodySize: 90000, duration: 60 });
+              o.t0 = 500;
+              o.fetched({ name: 'http://h/data/tiles/1_3.ground.bin', startTime: 100, transferSize: 300, encodedBodySize: 5000, decodedBodySize: 9000, responseStatus: 304, duration: 20 });
+              o.fetched({ name: 'https://cdn.example/three.module.js', transferSize: 0, decodedBodySize: 0, duration: 10 });
+              const kinds = ['http://h/', 'http://h/index.html', 'http://h/data/tram.gtfs.zip', 'http://h/timetables/index.json', 'http://h/assets/t3/body.glb',
+                'http://h/favicon.png', 'http://other/src/a.js'].map((n) => fileKind(n, 'http://h'));
+              const by = [{ transferSize: 0, decodedBodySize: 5 }, { transferSize: 0, decodedBodySize: 0 }, { transferSize: 900, encodedBodySize: 600, responseStatus: 200 },
+                { transferSize: 300, encodedBodySize: 600, responseStatus: 200 }, { transferSize: 300, encodedBodySize: 600 }].map(cameBy);
+              return { since: o.since(s0), during: o.during(1050, 1100), none: o.during(2000, 2100), kinds, by };
             }""")
+            # (#339: how a file came, as this browser's own records say it: downloaded, then answered unchanged; kept
+            # by the cache, then read from it with no request)
+            kept = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kept)
+            threading.Thread(target=kept.serve_forever, daemon=True).start()
+            side = browser.new_page()  # (a context of its own: its cache holds only these two files)
+            side.goto(f"http://127.0.0.1:{kept.server_port}/")
+            records = side.evaluate("""async () => {
+              const out = {};
+              for (const f of ['same.bin', 'kept.bin']) {
+                out[f] = [];
+                for (let k = 0; k < 2; k++) {
+                  const url = `${location.origin}/${f}`, n0 = performance.getEntriesByName(url).length;
+                  await (await fetch(url)).arrayBuffer();
+                  let e = null;
+                  for (let i = 0; i < 50 && !e; i++) { e = performance.getEntriesByName(url)[n0] ?? null; if (!e) await new Promise((ok) => setTimeout(ok, 20)); }
+                  const rec = e && { transferSize: e.transferSize, encodedBodySize: e.encodedBodySize, decodedBodySize: e.decodedBodySize };
+                  if (rec && e.responseStatus !== undefined) rec.responseStatus = e.responseStatus;
+                  out[f].push(rec);
+                }
+              }
+              return out;
+            }""")
+            side.close()
+            kept.shutdown()
+            came = page.evaluate("""async (records) => {
+              const { cameBy } = await import('/src/perf.js'), out = {};
+              for (const f in records) out[f] = records[f].map((e) => e ? [cameBy(e), e.responseStatus ?? null, e.transferSize, e.encodedBodySize] : null);
+              return out;
+            }""", records)
             # (#1225 step 4: the tiles' ways as the log folds them: a ground tile made before the first frame (the start's
             # window), another and a tile's objects after it; the queue's depth read each counted frame)
             ways = page.evaluate("""async () => {
@@ -619,11 +700,10 @@ def main():
         fails.append(f"the page's own time a frame {res.get('cpuMs')} ms is not within the interval of {res.get('fps')} fps")
     if not (0 < (slow.get("cpuMs") or 0) < 500 / max(slow.get("fps", 0), 1e-9)):  # (under half their interval)
         fails.append(f"68 ms frames: the page's own time {slow.get('cpuMs')} ms of {slow.get('fps')} fps counts the wait outside it")
-    # (of it the game's steps and the draws' calls; after the minute, the draw waited for and the windows at half
-    # the resolution with the full-resolution ones between them; the canvas is back at its size after)
-    half = res.get("half") or {}
+    pair = res.get("trafficComparison", {})
+    original, low = pair.get("baseline", {}), pair.get("low", {})
     print(f"of it the steps {res.get('cpuSim')} ms, the draws' calls {res.get('cpuDraw')} ms; a draw waited for {res.get('drawWaitMs')} ms; "
-          f"at half the resolution {half.get('fps')} fps on {half.get('size')}, at the full one there {(half.get('full') or {}).get('fps')}; the canvas {size} -> {size_after}")
+          f"traffic comparison {pair}; the canvas {size} -> {size_after}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):
         fails.append(f"the page's own time {res.get('cpuMs')} ms does not hold its steps {res.get('cpuSim')} and draws {res.get('cpuDraw')}")
     if not (res.get("drawWaitMs") or 0) >= (res.get("cpuDraw") or 1e9) * 0.5:
@@ -632,8 +712,9 @@ def main():
     print(f"frames left black over the test: {black[0]} of {black[1]} drawn")
     if black[0] or black[1] < 100:
         fails.append(f"{black[0]} of {black[1]} drawn frames were left black (a canvas resized after its draw)")
-    if not (half.get("fps", 0) > 0 and (half.get("full") or {}).get("fps", 0) > 0 and half.get("size") == [size[0] // 2, size[1] // 2]):
-        fails.append(f"no windows at half the resolution of {size}: {half}")
+    if not (original.get("fps") and low.get("fps") and original.get("level") == "medium" and low.get("level") == "low"
+            and original.get("size") == low.get("size") == size and "half" not in res):
+        fails.append(f"no departure replay with low traffic at {size}: {pair}")
     if size_after != size:
         fails.append(f"the canvas is {size_after} after the test, {size} before")
     pa, pb = (parts.get("parts") or {}).get("a") or {}, (parts.get("parts") or {}).get("b") or {}
@@ -658,13 +739,23 @@ def main():
     want = {"longTasks": {"n": 1, "ms": 80, "max": 80},
             "longFrames": {"n": 1, "ms": 120, "blocking": 70, "render": 20, "max": 120,
                            "scripts": {"FrameRequestCallback frame (main.js)": {"ms": 90, "n": 1}, "Response.arrayBuffer.then (tileObjects.js)": {"ms": 12, "n": 1}}},
-            "tileFetch": {"n": 2, "ground": 1, "objects": 1, "cached": 1, "mb": 0.3, "ms": 75, "p90": 120, "max": 120}}
+            "tileFetch": {"n": 2, "ground": 1, "objects": 1, "cached": 1, "mb": 0.3, "ms": 75, "p90": 120, "max": 120},
+            "files": {"tiles": {"cache": 1, "same": 1, "new": 1, "mb": 0.3, "sameMs": 20, "newMs": 120},
+                      "data": {"cache": 0, "same": 0, "new": 1, "mb": 0, "sameMs": 0, "newMs": 5},
+                      "code": {"cache": 0, "same": 2, "new": 0, "mb": 0, "sameMs": 100, "newMs": 0},
+                      "other": {"cache": 0, "same": 0, "new": 0, "unknown": 1, "mb": 0, "sameMs": 0, "newMs": 0}}}
     during = {"longTask": 80, "longFrame": {"ms": 120, "blocking": 70, "render": 20,
                                             "scripts": {"FrameRequestCallback frame (main.js)": 90, "Response.arrayBuffer.then (tileObjects.js)": 12}}}
     print(f"the browser's records as read (#1225 step 3): {beyond}; the test's: outside {res.get('outsideMs')} ms, gc {res.get('gc')}, "
           f"long frames {res.get('longFrames')}, tile files {res.get('tileFetch')}")
     if beyond.get("since") != want or beyond.get("during") != during or beyond.get("none") != {}:
         fails.append(f"the browser's records as read: {beyond}")
+    if (beyond.get("kinds") != ["code", "code", "timetable", "timetable", "assets", "other", "other"]
+            or beyond.get("by") != ["cache", None, "new", "same", "same"]):
+        fails.append(f"a file's kind and how it came, from its record (#339): {beyond.get('kinds')}, {beyond.get('by')}")
+    print(f"how a file came, by this browser's records (#339; how, status, over the wire, body): {came}")
+    if [[x and x[0] for x in came.get(f) or []] for f in ("same.bin", "kept.bin")] != [["new", "same"], ["new", "cache"]]:
+        fails.append(f"a file downloaded, then answered unchanged; one kept, then read from the cache: {came}")
     # (a player's Chromium rounds its heap and keeps it still: no collections counted, said as gc null)
     if "outsideMs" not in res or res.get("gc", "absent") is not None or "longFrames" not in res:
         fails.append(f"the test's result: outside {res.get('outsideMs')}, gc {res.get('gc', 'absent')}, long frames {res.get('longFrames')}")
@@ -704,10 +795,10 @@ def main():
     if not (pc.get("n") == 1 and 20 <= pc.get("ms", 0) < 60 and (pc.get("log") or {}).get("n") == 1 and (ph.get("compile") or 0) >= 20):
         fails.append(f"a program compiled: {pc}, its hitch {ph}")
     rg, ng = res.get("gpu") or {}, ((note or {}).get("perf") or {}).get("gpu") or {}
-    print(f"the test's GPU per pass: {rg}, gpuMs {res.get('gpuMs')}, half {(res.get('half') or {}).get('gpuMs')}; the reference's {ref.get('gpu')}; "
+    print(f"the test's GPU per pass: {rg}, gpuMs {res.get('gpuMs')}, low traffic {low.get('gpuMs')}; the reference's {ref.get('gpu')}; "
           f"the note's {ng}; compiled {res.get('compiles')}")
     if not (rg.get("timer") and (rg.get("main") or {}).get("n", 0) > 0 and (rg.get("draw") or {}).get("n", 0) > 0
-            and res.get("gpuMs") == rg["draw"]["p50"] and (res.get("half") or {}).get("gpuMs") is not None
+            and res.get("gpuMs") == rg["draw"]["p50"] and low.get("gpuMs") is not None and original.get("gpuMs") is not None
             and ((ref.get("gpu") or {}).get("main") or {}).get("n", 0) > 0 and (ng.get("main") or {}).get("n", 0) > 0):
         fails.append(f"the GPU per pass: the test's {rg} (gpuMs {res.get('gpuMs')}), the reference's {ref.get('gpu')}, the note's {ng}")
     if not ((res.get("compiles") or {}).get("page") or {}).get("n", 0) > 0:

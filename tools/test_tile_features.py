@@ -47,10 +47,31 @@ class Hangs(unittest.TestCase):
         got, n = self.hz([g])
         self.assertEqual(got[0][0], [206.74, 206.74])
         got, _ = self.hz([g], [[210.0, 200.0]])
-        self.assertEqual(got[0][0], [211.5, 206.74])          # (the slope's pole: 1.5 m over its foot; the other the span's)
+        self.assertEqual(got[0][0], [211.0, 206.74])          # (the slope's pole: 1 m over its foot; the other the span's)
+        # (a wall's top just under the span: the rope at its own height, not lifted)
+        got, _ = self.hz([g], [[206.3, 200.0]])
+        self.assertEqual(got[0][0], [206.74, 206.74])
+        got, _ = self.hz([g], [[206.5, 200.0]])
+        self.assertEqual(got[0][0], [207.5, 206.74])
         # (a wall rosette and an air node hold the span at its height, whatever the ground under them)
         got, _ = self.hz([poles((6, 5, 7, 6, 1, 5), kind="wall_rosette"), poles((6, -5, 7, 6, -1, 5), kind="catenary_node")], [[210.0], [210.0]])
         self.assertEqual((got[0][0], got[1][0]), ([206.74], [206.74]))
+
+    def test_a_gates_span_hangs_between_its_legs(self):
+        # (#1234: at a span's 6.74 m it ran over a portal's beam)
+        for style, want in (("gate:portal", 205.9), ("gate:arch", 206.05), ("gate:twin", 206.05), ("span", 206.74)):
+            g = {**poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5)), "style": [style, style]}
+            self.assertEqual(self.hz([g])[0][0][0], [want, want])
+
+    def test_an_arch_names_the_next_one_its_feeder_lines_run_to(self):
+        def gate(x, style="gate:arch"):
+            return [((x, y, 7, x, 1 if y > 0 else -1, 5), [[x, -y]], style) for y in (5, -5)]
+        every = gate(6) + gate(46) + gate(130) + gate(150, "gate:portal") + gate(170)
+        g = {**poles(*(p for p, _, _ in every)), "ties": [t for _, t, _ in every], "style": [s for _, _, s in every]}
+        got = tf.gate_lines([g], {0: [206.05] * 10})[0]
+        self.assertEqual([len(t) for t in got], [2, 2, 1, 1, 2, 2, 1, 1, 1, 1])   # (84 m is too far; a portal carries none)
+        self.assertEqual(got[0][1], [46.0, -5.0, 46.0, 5.0, 206.05])
+        self.assertEqual(got[4][1][0], 170.0)
 
     def test_no_span_under_a_structure_off_the_track_or_from_a_lone_anchor_too_far_for_an_arm(self):
         g = poles((6, 5, 7, 6, 1, 5), (6, -5, 7, 6, -1, 5), (30, 5, 7, 30, 1, 5), (30, -5, 7, 30, -1, 5))
@@ -89,6 +110,35 @@ class Hangs(unittest.TestCase):
         # the span over track 7, whichever tile each pole lies in)
         self.assertEqual((north["hz"], north["also"]), ([206.74], [None]))
         self.assertEqual((south["hz"], south["also"]), ([206.74], [[[8, 6, -1, 2, 206.79]]]))
+
+    def test_a_junctions_web_goes_to_the_page_with_its_heights(self):
+        import overhead_webs
+        import features
+        track = [[(0.0, 0.0), (40.0, 0.0)]]
+        known = [(6.0, 5.0, False, {"sid": "ti:1", "source": "dtm-ti-wms"}), (6.0, -5.0, False, {"sid": "ti:2", "source": "dtm-ti-wms"})]
+        web = {"id": "web@6,0", "name": "t", "source": "", "knots": [], "ropes": [["ti:1", "ti:2"]], "posts": {}, "none": []}
+        recs = features.records(features.pack(overhead_webs.apply([], [web], track, known)))   # (as through the city's file)
+        over = tf.wire_over({"edges": {"xy": [[0, 0, 40000, 0]]}}, {"h": {}, "step": 2.0, "unit": 0.001, "normal": 5.34})
+        out = tf.cut({"version": 1, "groups": features.pack(recs)}, ground, T, E0, N0, rail=lambda e, m: 200.0, over=over)
+        got = {g["kind"]: g for groups in out.values() for g in groups}
+        rope = got["catenary_rope"]
+        self.assertEqual(rope["p"], [[6.0, 5.0, 206.74, 6.0, 0.0, 205.64, 6.0, -5.0, 206.74]])
+        self.assertEqual(rope["hung"], [[[1, 0, 6.0, 205.34, 1.0, 0.0]]])
+        self.assertEqual((rope["tied"], got["catenary_pole"]["rope"]), ([["pole", "pole"]], [206.74]))
+        self.assertFalse({"line", "ends", "holds", "web"} & (set(rope) | set(got["catenary_pole"])))   # (the build's own)
+
+    def test_a_pole_that_only_a_web_hangs_from_stands_on_the_structure_of_the_wire_nearest_it(self):
+        # (two tracks, edge 0 on a bridge 12 m over the ground, edge 1 on the ground: a pole by each, neither with a track of
+        # its own; the poles of nábřeží Kapitána Jaroše stood 10 m under the deck, #1234)
+        rope = {"kind": "catenary_rope", "source": "truth", "mount": "air", "id": ["r"], "xy": [30.0, 20.0], "web": ["w"],
+                "line": [[10.0, 20.0, 50.0, 20.0]], "ends": [["a", "b"]], "tied": [["pole", "pole"]], "holds": [[[0, 5.0, 6.0, 1], [1, 5.0, 34.0, 1]]]}
+        poles = {"kind": "catenary_pole", "source": "truth", "mount": "ground", "id": ["a", "b", "c"], "xy": [10.0, 20.0, 50.0, 20.0, 12.0, 20.0],
+                 "edge": [None, None, None], "span": [None, None, None], "also": [None, None, None], "web": ["w", "w", None]}
+        over = tf.wire_over({"edges": {"xy": [[16000, 0, 0, 40000], [44000, 0, 0, 40000]]}}, {"h": {}, "step": 2.0, "unit": 0.001, "normal": 5.34})
+        out = tf.cut({"version": 1, "groups": [rope, poles]}, ground, T, E0, N0, rail=lambda e, m: {0: 212.0, 1: 200.1}.get(e), over=over)
+        got = next(g for groups in out.values() for g in groups if g["kind"] == "catenary_pole")
+        self.assertEqual((got["gz"], got["on"]), ([212.0 - tf.FOOT, 200.0, 200.0], ["track", "ground", "ground"]))   # (`c` is in no web)
+        self.assertEqual(got["rope"], [218.74, 206.84, None])
 
 
 class Cut(unittest.TestCase):

@@ -27,7 +27,7 @@ SIZES = {"phone": ((390, 844), True), "desktop": ((1280, 720), False)}
 TABS = ["drive", "gameplay", "graphics", "audio", "vehicles", "controls", "data", "about"]
 # where the old card's controls went (the issue's table), and the buttons
 WHERE = {"drive": ["selLine", "selStop", "selTrip"],
-         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optTraffic", "optWeather", "optTemp"],
+         "gameplay": ["optAssist", "optAuto", "optDeadman", "optAutoSwitch", "optObst", "optTraffic", "optWeather", "optRail", "optTemp"],
          "graphics": ["optScale", "optAA", "optPerf", "btnPerfTest", "btnPerfRef"],
          "audio": ["optVolume", "optMute", "optAnnouncementVoice", "optAnnouncementDistance", "optAnnouncementVolume"],
          "vehicles": ["optModel", "optFleet", "optLivery", "optSounds", "optCars", "optWiring", "pkgBody"],
@@ -139,6 +139,37 @@ class Menu(unittest.TestCase):
         page.wait_for_function(MENU, timeout=240000)
         self.assertEqual((page.input_value("#optWeather"), page.is_checked("#optAuto")), ("dry", False), "the defaults after Reset")
         self.assertIsNone(page.evaluate("localStorage.getItem('tram.fleet')"), "Reset clears the old keys too")
+        self.assertEqual(page.errors, [])
+
+    def test_a_medium_kept_before_automatic_existed_is_automatic(self):
+        # (#705: Medium was the default until 2026-12-20, kept by whoever tried another level and came back)
+        page = self.open()
+
+        def kept(values):
+            page.evaluate("v => localStorage.setItem('tram.settings', JSON.stringify(v))", values)
+            page.reload()
+            page.wait_for_function(MENU, timeout=240000)
+            return page.input_value("#optTraffic"), page.input_value("#optWeather")
+
+        self.assertEqual(kept({"values": {"optTraffic": "medium", "optWeather": "snow"}}), ("auto", "snow"),
+                         "an old kept Medium is automatic, the rest as kept")
+        self.assertEqual(kept({"values": {"optTraffic": "low"}}), ("low", "dry"), "an old kept Low was a choice")
+        self.assertEqual(kept({"values": {"optTraffic": "medium"}}), ("auto", "dry"))
+        page.click("#tabGameplay")
+        page.select_option("#optTraffic", "medium")
+        store = page.evaluate("JSON.parse(localStorage.getItem('tram.settings'))")
+        self.assertEqual((store["values"]["optTraffic"], store["trafficAuto"]), ("medium", 1), store)
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        self.assertEqual(page.input_value("#optTraffic"), "medium", "a Medium picked since holds")
+        page.evaluate("localStorage.setItem('tram.settings', '{broken')")
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        page.click("#tabGameplay")
+        page.select_option("#optTraffic", "medium")
+        page.reload()
+        page.wait_for_function(MENU, timeout=240000)
+        self.assertEqual(page.input_value("#optTraffic"), "medium", "and after a store that could not be read")
         self.assertEqual(page.errors, [])
 
     def test_the_key_table_drives_the_list_and_the_game(self):
@@ -273,7 +304,7 @@ class Menu(unittest.TestCase):
         page.wait_for_selector("#btnSettings:visible", timeout=5000)
         page.click("#btnSettings")
         r = page.evaluate("""() => ({ midshift: document.getElementById('menu').classList.contains('midshift'), tab: menu.tab,
-            weather: document.getElementById('optWeather').disabled, line: document.getElementById('selLine').disabled,
+            weather: document.getElementById('optWeather').disabled && document.getElementById('optRail').disabled, line: document.getElementById('selLine').disabled,
             scale: document.getElementById('optScale').disabled, start: getComputedStyle(document.getElementById('btnStart')).display,
             back: getComputedStyle(document.getElementById('btnBack')).display === 'none' ? 'hidden' : 'shown' })""")
         self.assertEqual(r, {"midshift": True, "tab": "graphics", "weather": True, "line": True, "scale": False, "start": "none", "back": "shown"})
