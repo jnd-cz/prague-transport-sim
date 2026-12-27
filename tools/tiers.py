@@ -465,6 +465,7 @@ FOCUS = [
     # (the asset viewer, and what it takes from the game: the models it shows and their light, #726)
     (("asset-viewer.html", "src/asset*.js", "src/lampModels.js", "src/signalModels.js", "src/supportModels.js", "src/solids.js", "src/sun.js",
       "src/daylight.js", "src/nightLight.js", "src/litMaterials.js", "src/standardLight.js", "src/weather.js"), ("asset_viewer",)),
+    (("tools/bench/driveSteps.js",), ("first_difference",)),
     (TRAM, ("traction", "electric", "drives")),
 ]
 

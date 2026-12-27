@@ -9,7 +9,7 @@ Check `python -I tools/board.py` for current owners, start estimates, warnings a
 Keep a running job's checkout pinned. Use another worktree for other work.
 
 <!-- self-queuing tools -->
-- `headless.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py` and `city_ground.py`
+- `headless.py`, `first_difference.py`, `rebuild.py`, `frametime.py`, `city_terrain.py`, `ground_mesh.py` and `city_ground.py`
 - `build_line.py`, `dtm.py`, `line_heights.py`, `deck_fit.py`, `import_track_heights.py`,
   `street_profile.py` and `ground_partition.py` when run alone
 - `ground_place.py` for several places or `--rings`
