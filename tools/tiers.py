@@ -105,6 +105,8 @@ KINDS = [
                  "src/trafficView.js", "src/streetLights.js", "tools/test_street_lights.py", "src/cars.js",
                  "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/drawcost.py", "tools/bench/drawcost.js", "tools/shot.py",
                  # (the timetable's trams' types: tools/test_tram_models.py, tools/test_city_tram_types.py, #1520)
+                 "src/passengerSigns.js", "src/matrixSurface.js", "src/tramMatrix.js", "src/tramGlyphs.js", "tools/test_tram_matrix.py",
+                 "src/pidBoards.js", "src/pidDisplay.js", "src/pidFont.js", "src/pidDepartures.js", "tools/bench/pid_boards.js", "tools/test_pid_boards.py",
                  "src/tramShapes.js", "src/tramTypes.js", "src/cityTramTypes.js"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "
      "with main's", "seeded checks"),

@@ -16,7 +16,9 @@
 // a 3 x 4 matrix for each of its sections, bogies and the collector's arms; the vertex takes its bone's.
 import * as THREE from 'three';
 import { SHAPES } from './tramShapes.js';
-import { buildSteps, bonesOf, collectorPose, digitBits, CODE } from './tramTypes.js';
+import { matrixTexture, OPTICS } from './matrixSurface.js';
+import { hardware, writeSigns, STRIDE, LAYER, BAND, nextCall } from './passengerSigns.js';
+import { buildSteps, bonesOf, collectorPose, CODE } from './tramTypes.js';
 import { placeUnit, gearOf } from './articulated.js';
 import { signalsAt } from './lamps.js';
 
@@ -60,24 +62,34 @@ export function assignTypes(vehicles, service) {
 const PREFIX = /* glsl */ `
   attribute vec4 aCol; attribute vec4 aBone; attribute vec4 aOpen; attribute float aRow;
   uniform highp sampler2D uRows; uniform float uNight;
-  varying vec3 vTint; varying vec3 vGlow;
+  varying vec3 vTint; varying vec3 vGlow; varying vec4 vMatrix;
   mat4 boneAt(float b) { int x = 1 + 3 * int(b + 0.5), y = int(aRow + 0.5);
     vec4 r0 = texelFetch(uRows, ivec2(x, y), 0), r1 = texelFetch(uRows, ivec2(x + 1, y), 0), r2 = texelFetch(uRows, ivec2(x + 2, y), 0);
     return mat4(r0.x, r1.x, r2.x, 0.0, r0.y, r1.y, r2.y, 0.0, r0.z, r1.z, r2.z, 0.0, r0.w, r1.w, r2.w, 1.0); }
   bool bitOf(float v, float b) { return mod(floor(v / b), 2.0) > 0.5; }`;
 // (what a vertex shows by its code: a lamp lit at twice its colour or dimmed to 0.2 of it, as src/lamps.js; the windows and
-// the saloon lit by night, and a little by day, as photos of dull days have them; a digit's segment off folded away)
+// the saloon lit by night, and a little by day, as photos of dull days have them; a sign shares the vehicle's row)
 const VERTEX = /* glsl */ `
   mat4 aBoneM = boneAt(aBone.x);
   vec4 aState = texelFetch(uRows, ivec2(0, int(aRow + 0.5)), 0);
   int aCode = int(aCol.a * 255.0 + 0.5);
   vec3 aLin = aCol.rgb * (aCol.rgb * (aCol.rgb * 0.305306011 + 0.682171111) + 0.012522878);
   vTint = aLin; vGlow = vec3(0.0);
-  bool aHide = false;
+  vMatrix = vec4(0., 0., -1., 0.);
   if (aCode == ${CODE.glass}) { vTint = aLin * (1.0 - 0.6 * uNight); vGlow = vec3(1.0, 0.89, 0.70) * (0.012 + 0.75 * uNight); }
   else if (aCode == ${CODE.cab}) { vTint = aLin * (1.0 - 0.6 * uNight); vGlow = vec3(1.0, 0.89, 0.70) * 0.05 * uNight; }
   else if (aCode == ${CODE.saloon}) vGlow = aLin * (0.35 + 0.6 * uNight);
-  else if (aCode == ${CODE.digit}) { vTint = vec3(0.0); vGlow = aLin * 1.3; aHide = !bitOf(aState.z, exp2(aOpen.w)); }
+  else if (aCode == ${CODE.digit}) {
+    // Surface coordinates are in dots. Each sign occupies its own padded band.
+    float mode = aState.w, band = aOpen.w;
+    // A negative front width selects the short 52T mask beside its number.
+    bool stacked = band == 3.0 && aState.z < 0.;
+    if (band == 3.0) band = stacked ? 2.0 : 1.0;
+    float width = stacked ? 108. : band == 0.0 ? abs(aState.z) : band == 1.0 ? (mode == 1.0 ? 112. : 120.) : (mode == 1.0 ? 28. : 32.);
+    vec2 grid = vec2(width, mode == 2.0 ? 20.0 : 19.0);
+    vMatrix = vec4(aOpen.xy * 0.001 * grid + vec2(stacked ? 48. : 8., 6. + ${BAND}. * band), aRow, mode);
+    vTint = vec3(0.);
+  }
   else if (aCode >= ${CODE.head}) {
     float aBit = aCode <= ${CODE.pos} ? ${LIT.head}.0 : aCode == ${CODE.tail} ? ${LIT.tail}.0 : aCode == ${CODE.brake} ? ${LIT.brake}.0 : aCode == ${CODE.left} ? ${LIT.left}.0 : ${LIT.right}.0;
     if (bitOf(aState.x, aBit)) { vTint = vec3(0.0); vGlow = aLin * (aCode == ${CODE.pos} ? 1.0 : aCode == ${CODE.tail} ? 1.2 : 2.0); } else vTint = aLin * (aCode <= ${CODE.pos} ? 0.45 : 0.35);
@@ -99,12 +111,21 @@ function material(uniforms) {
   } else {
     if (aOpen.w < -0.5) transformed += aOpen.xyz * 0.001 * aState.y;
     transformed = (aBoneM * vec4(transformed, 1.0)).xyz;
-  }
-  if (aHide) transformed = vec3(0.0);`);
+  }`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n  varying vec3 vTint; varying vec3 vGlow;')
+      .replace('#include <common>', '#include <common>\n  varying vec3 vTint; varying vec3 vGlow; varying vec4 vMatrix; uniform highp sampler2DArray uSigns; uniform float uNight;\n' + OPTICS)
       .replace('#include <color_fragment>', 'diffuseColor.rgb *= vTint;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vGlow;');
+      .replace('#include <emissivemap_fragment>', /* glsl */ `
+        totalEmissiveRadiance += vGlow;
+        if (vMatrix.z >= 0.) {
+          vec2 pos = vMatrix.xy;
+          float fp = max(length(dFdx(pos)), length(dFdy(pos)));
+          vec3 coord = vec3(pos / vec2(textureSize(uSigns, 0).xy), vMatrix.z);
+          float exactDot = texelFetch(uSigns, ivec3(floor(vMatrix.xyz + vec3(0., 0., 0.5))), 0).r;
+          float meanDot = textureLod(uSigns, coord, clamp(log2(max(fp, 1.)), 0., 3.)).r;
+          totalEmissiveRadiance = diode(pos, fp, exactDot, meanDot, floor(vMatrix.w + 0.5), uNight);
+        }`);
+
   };
   return m;
 }
@@ -118,7 +139,9 @@ export class TramTypes {
     world.add(this.group);
     this.data = new Float32Array(W * MAX * 4);
     this.tex = new THREE.DataTexture(this.data, W, MAX, THREE.RGBAFormat, THREE.FloatType);
-    this.uniforms = { uRows: { value: this.tex }, uNight: { value: 0 } };
+    this.signs = matrixTexture(new THREE.DataArrayTexture(new Uint8Array(MAX * LAYER), STRIDE, BAND * 3, MAX));
+    this.signUploads = 0;
+    this.uniforms = { uSigns: { value: this.signs }, uRows: { value: this.tex }, uNight: { value: 0 } };
     this.mat = material(this.uniforms);
     this.meshes = new Map();   // type -> [near, far]
     this.kinds = new Map();    // vehicle -> { type, why }
@@ -191,7 +214,7 @@ export class TramTypes {
     const kind = this.kinds.get(v);
     if (!kind?.type || !this.meshes.has(kind.type) || !this.free.length) return null;
     const node = new THREE.Group(), T = SHAPES[kind.type], b = bonesOf(T);
-    const rec = { v, T, b, node, row: this.free.pop(), on: false, far: false, key: null, digits: 0, line: null };
+    const rec = { v, T, b, node, row: this.free.pop(), on: false, far: false, key: null, line: null, profile: hardware(T.id, v.fleetNumber, v.displayFamily) };
     node.name = `${kind.type} ${v.line}/${v.run}`;
     node.userData = { kind: 'type', tramType: kind.type, why: kind.why, rec, vehicle: v, cars: [node], run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}` };
     this.rows.set(rec.row, rec);
@@ -207,10 +230,32 @@ export class TramTypes {
     this.free.push(row);
   }
 
-  sign(node, line, dest) {
+  sign(node, line, dest, calls = []) {
     const r = node.userData.rec;
-    if (r.line !== line) { r.line = line; r.digits = digitBits(line); r.key = null; }
-    Object.assign(node.userData, { line, dest });
+    r.line = line; r.dest = dest; r.calls = calls; r.stop = -1; r.full = true;
+    Object.assign(node.userData, { line, dest, panel: r.profile });
+  }
+
+  _display(r) {
+    if (r.line == null) return;
+    const i = nextCall(r.calls, r.distance ?? 0);
+    const changed = i !== r.stop;
+    if (changed) {
+      r.stop = i;
+      r.next = r.calls[i]?.name ?? '';
+      // 15T keeps the next stop. Other equipment cycles the main interchange
+      // stops in the remaining trip, excluding both the next stop and terminus.
+      r.via = r.T.id === '15T' ? [] : [...new Set(r.calls.slice(i + 1, -1)
+        .map((q) => q.name).filter((name) => name !== r.next && /(?:nádraží|\[[ABCDMR]+\])/iu.test(name)))];
+    }
+    const phase = r.via.length ? r.phase % (2 + r.via.length) : 0;
+    if (!r.full && !changed && r.shown === phase) return;
+    const state = { line: r.line, dest: r.dest || '', next: r.next, via: r.via, phase,
+      special: r.v.workingSign || '', inverse: !!r.v.inverseSign };
+    writeSigns(this.signs.image.data, LAYER * r.row, r.profile, state, !r.full);
+    r.shown = phase; r.full = false;
+    this.signs.addLayerUpdate(r.row); this.signs.needsUpdate = true;
+    this.signUploads++;
   }
 
   // before a frame's poses: the rows' origin near the camera (a float has 0.5 mm at 8 km), every row then written anew
@@ -233,13 +278,15 @@ export class TramTypes {
       this._place(r, s, n.typeAt ||= along(n, at), n.collector ?? 5.34);
       this.fresh = true;
     }
+    r.distance = s - (n.off || 0);
+    r.phase = Math.floor(clock / 2);
     const sig = signalsAt(looks.indicate, clock), door = n.doorU ?? 0;
     n.indicating = !!looks.indicate;
     const bits = LIT.head + LIT.tail + (looks.braking ? LIT.brake : 0) + (sig.left ? LIT.left : 0) + (sig.right ? LIT.right : 0), key = bits + 32 * Math.round(door * 1000);
     if (key === r.key) return;
     r.key = key;
     const o = r.row * W * 4;
-    this.data[o] = bits; this.data[o + 1] = door; this.data[o + 2] = r.digits;
+    this.data[o] = bits; this.data[o + 1] = door; this.data[o + 2] = r.profile.stacked ? -r.profile.front : r.profile.front; this.data[o + 3] = r.profile.kind;
     this.fresh = true;
   }
 
@@ -286,6 +333,7 @@ export class TramTypes {
       for (const p of [a, m, b]) { const dx = p[0] - c.x, dz = -p[1] - c.z; d2 = Math.min(d2, dx * dx + dz * dz); }
       const px = k / Math.max(1, Math.sqrt(d2) - 5);
       r.far = px < (r.far ? NEAR_PX : FAR_PX);
+      if (!r.far) this._display(r);
       lists.get(r.T.id)[r.far ? 1 : 0].push(r.row);
     }
     for (const [id, L] of lists) L.forEach((rows, i) => {
@@ -300,12 +348,12 @@ export class TramTypes {
     if (this.fresh) { this.fresh = false; this.tex.needsUpdate = true; }
   }
 
-  // by night (0 day .. 1 night) the windows are lit; the game has no night yet, so its page leaves it at 0
+  // The windows light up and the panels dim as street lights turn on.
   night(x) { this.uniforms.uNight.value = x; }
 
   // what is drawn now, and the day's vehicles by type
   stats() {
-    const out = { draws: 0, triangles: 0, near: 0, far: 0, types: {}, day: {} };
+    const out = { signUploads: this.signUploads, signBytes: this.signs.image.data.byteLength, draws: 0, triangles: 0, near: 0, far: 0, types: {}, day: {} };
     for (const [id, L] of this.meshes) L.forEach((m, i) => {
       const n = m.geometry.instanceCount;
       if (!n) return;
@@ -330,6 +378,7 @@ export class TramTypes {
     for (const L of this.meshes.values()) for (const m of L) m.geometry.dispose();
     this.mat.dispose();
     this.tex.dispose();
+    this.signs.dispose();
     this.meshes.clear();
     this.rows.clear();
   }

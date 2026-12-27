@@ -3,6 +3,7 @@
 // fixed cameras by day and by night, the geometries' measures, their pose on a curve. Nothing of the game loads but the
 // modules shown (src/tramTypes.js, src/cityTramTypes.js), on a track made here.
 import * as THREE from 'three';
+import { hardware, signCalls, LAYER, BAND, STRIDE } from '/src/passengerSigns.js';
 import { SHAPES } from '/src/tramShapes.js';
 import { build, buildSteps, bonesOf, collectorPose, digitBits, halfWidth, noseAt } from '/src/tramTypes.js';
 import { TramTypes, assignTypes, OVER } from '/src/cityTramTypes.js';
@@ -188,4 +189,50 @@ export function poseCost(n = 40, steps = 300) {
     for (const x of L) T.forget(x.model);
   }
   return out;
+}
+
+// Exercise the live texture, not just the glyph compositor. Reuse the same row
+// between types to catch stale pixels when a wide panel gives way to a narrow one.
+export async function displays() {
+  const st = await stage(640, 200), T = st.T, result = [];
+  const [, g] = canvas(640, 200);
+  const day = { names: ['Not served', 'Ohrada', 'Flora'], stopIds: ['X', 'A', 'B'],
+    calls: [[0, 0, 1, 1, 2, 2]], callStops: [[0, 1, 2]], signIcons: new Map([['B', 'Ma']]) };
+  const calls = signCalls(day, { i: 0 }, [['A', 7], ['B', 99]]);
+  for (const id of ['52T', 'KT8', '14T', '15T']) {
+    const n = put(st, id, 0, straight), node = n.model, r = node.userData.rec;
+    T.sign(node, '12', 'Lehovec', calls);
+    const y = r.T.ends.f.board.y;
+    const move = (s) => {
+      T.pose(n, s, straight, { braking: false, indicate: null }, 0.1);
+      shot(st, g, [V(0, y, -3.2 - s), V(0, y, -s), 10], 0, 0, 640, 200);
+    };
+    move(0);
+    const pixels = g.getImageData(190, 60, 260, 80).data;
+    let lit = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 1] > 110 && pixels[i] > 125 && pixels[i + 2] < 105) lit++;
+    }
+    const bytes = T.signs.image.data, off = r.row * LAYER, first = bytes.slice(off, off + LAYER);
+    const sent = T.signUploads;
+    move(0); move(8);
+    const stable = T.signUploads === sent;
+    move(16);
+    const diff = [0, 1, 2].map((k) => {
+      const base = k * BAND * STRIDE;
+      return first.subarray(base, base + BAND * STRIDE).some((v, j) => bytes[off + base + j] !== v);
+    });
+    const stacked = (ys) => ys.some(y => {
+      const a = (2 * BAND + 6 + y) * STRIDE + 70;
+      return first.subarray(a, a + 64).some(Boolean);
+    });
+    const short = stacked([3, 5, 7]) && stacked([12, 14, 16]);
+    result.push({ id, lit, stable, diff, short, next: r.next, row: r.row, draws: T.stats().draws });
+    T.forget(node);
+  }
+  const profiles = [['KT8', 9071], ['KT8', 9109], ['15T', null, 'em'], ['52T']].map(args => {
+    const p = hardware(...args); return [p.front, p.side, p.number, p.height];
+  });
+  T.dispose(); st.r.dispose();
+  return { result, profiles, calls, long: !hardware('52T', 9506).stacked && hardware('52T', 9518).stacked };
 }

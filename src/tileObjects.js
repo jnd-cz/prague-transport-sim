@@ -249,6 +249,7 @@ export class TileObjects {
     this.trackRoofs = !!index.layers.tracks?.roofs; // (the pieces' stretches under a structure: src/tileOverhead.js)
     // (the stops' signs and rule's shelters in the platforms layer, tools/tile_platforms.py FURNITURE: the games stand none)
     this.hasStopFurniture = index.layers.platforms?.furniture === 1 && this._wants('platforms');
+    this.pid = {}; // PID boards share the current ride's clock, timetable and installation facts (#1572)
     this.signs = new Map(); // a stop's id -> its sign's model, of the tiles held
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: their strip's profile from src/railStrip.js; glossy when wet, roughness set by the weather: src/world.js railMat)
@@ -472,6 +473,8 @@ export class TileObjects {
     // (the furniture's models come with the first tile that has any)
     // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
     const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
+    const sites = pf?.header.signs?.filter((g) => this.pid.sites?.[g.id]);
+    const boards = sites?.length ? await import('./pidBoards.js') : null;
     const placed = ft ? await this._features(ft.header, !stops) : [];
     const feats = ft ? new Features(ft.header) : null;
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
@@ -504,6 +507,7 @@ export class TileObjects {
     if (dk) out.push(...this._decks(dk));
     if (pf) out.push(...this._platforms(pf, !stops));
     if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
+    if (boards) out.push(...boards.boardThings(sites, this.pid, this.near ?? (this.levels ??= new NearBatches()), this.lookup));
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
