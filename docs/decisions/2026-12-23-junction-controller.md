@@ -420,7 +420,8 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 - `test_junction.py`'s scenes pass on both, but for those that state today's stage order;
 - `tools/bench/city_signals.py` on the five lines, seeds 1–3: seconds held at signals no longer on any line's mean, no
   head passed at stop, no more hand calls;
-- `tools/bench/junction_core.py`: nobody past their limit, trams' mean wait at most 3.9 s (today's);
+- `tools/bench/junction_core.py`: nobody past their limit, trams' mean wait at most today's on the same
+  data (4.3 s on that of 26 December);
 - `test_city_give_way.py` and `test_city_queue.py` pass;
 - all cores together: at most 1 MB allocated and 5 ms taken for each second of the game.
 
