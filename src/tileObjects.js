@@ -484,7 +484,7 @@ export class TileObjects {
     const t = this.at.get(key), out = [], ask = performance.now();
     const file = await this._file(t), read = performance.now();
     if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
-    const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
+    const [buildings, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
     const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
@@ -524,6 +524,7 @@ export class TileObjects {
       this.bridgeLamps.set(key, detail.lamps);
       out.push(...detail.meshes);
     }
+    const b = buildings && detail?.trim ? { ...buildings, trim: detail.trim } : buildings;
     if (this.lamps) this._lampsOf(key);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
@@ -708,8 +709,9 @@ export class TileObjects {
     return out;
   }
 
-  _buildings({ header, at, end, buf }) {
-    const xyz = new Int16Array(buf, at, (end - at) >> 1), [ox, oy, oz] = header.o;
+  _buildings({ header, at, end, buf, trim }) {
+    const raw = new Int16Array(buf, at, (end - at) >> 1), [ox, oy, oz] = header.o;
+    const xyz = this.bridgesCut && trim ? trim(header, raw) : raw;
     const A = buildingArrays(header, xyz, this.classes, this.sizes, this.bridgesCut, this.landmarkCorners), out = [];
     const mk = (a, mat) => {
       if (!a.pos.length) return;

@@ -247,6 +247,7 @@ export function lampPart(key, lv = 'near') {
 
 // one material for all: a shining face keeps its own colour whatever the paint, and gives light by uLit (0 day, 1 night)
 const uLit = { value: 0 };
+export { uLit as lampLevel }; // The bridge trusses follow the same dusk transition.
 let material = null;
 export function lampMaterial() {
   if (material) return material;

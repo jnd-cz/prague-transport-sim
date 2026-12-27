@@ -8,13 +8,18 @@ Station increases along the recorded axis in both driving directions.
 
 ## What to check in the two pilots
 
-* Čechův most has three arch runs, 122 iron bays and six pairs of masts carrying
-  two hanging globes each. The two outer pier intervals follow the measured
-  soffit. The cross braces and circular bosses dress the simplified solid shell.
-  Its underside remains solid. Check the globes in daylight and against the cool
-  strips at night.
-* Most Legií has 295 stone bays. Four pairs of lookout projections take three
-  domed posts each. Keep the left opening at stations 149–151 m and both
+* Čechův most has 114 iron bays with medallions, eight short returns and six
+  pairs of masts carrying two hanging globes each. The three arch runs follow
+  the two measured pier intervals. The flanged web, paired roundels and braces
+  dress the simplified solid shell. Its underside remains solid. Check the warm
+  globes against the cool wash at each springing and the white centres of the
+  roundels at night. The shared lamp level drives the wash on the weathered
+  truss material. Its intensity and the pier facing are visual estimates.
+* Most Legií has 295 stone bays. Each of the eight lookout projections has three
+  domed posts and two curved returns with four balusters each. The fourth value
+  on a post gives the outward bow to the next post. It ranges from 0.44 to
+  0.70 m on these paving outlines. Check the gilded crest facing an approaching
+  tram. Keep the left opening at stations 149–151 m and both
   pavilion clearances at 319–324 m. There are 18 lantern heads on existing
   masts and two independent lamp points at the east end in these tiles.
 
@@ -22,7 +27,7 @@ Station increases along the recorded axis in both driving directions.
 
 `tools/tile_decks.py` stores the complete repeat origin in each affected deck
 header. The local key includes the profile and the lamp type it reads from
-`streetLamps`. Repacking the 18 existing deck headers in memory added 14,224
+`streetLamps`. Repacking the 18 existing deck headers in memory added 14,896
 bytes across the city. The triangle payload is unchanged. Before the next
 rebuild, the same profiles come from the facts on the line page or one read of
 them on the city page. After rebuilding, check for `layers.decks.edges` in the
@@ -32,16 +37,25 @@ the mast coordinates and IDs behind each head.
 
 A bay belongs to its centre’s tile and a separate post to its foot’s tile.
 The fitted footway supplies the height, tied at tile seams to the measured
-grade. Krejcárek follows the existing wall tops instead. The mesh levels
-switch together at 42 m. The bridge heads stay on by day even with the
+grade. Krejcárek follows the existing wall tops instead. The detailed ironwork
+switches to a simpler silhouette at 70 m, the balusters at 42 m. The bridge
+heads stay on by day even with the
 optional street detail off. The archive’s matched light points give way to
 one head on the mast that actually stands there. Turn on `?gfx=lamps` and
 repeat after dark to spot duplicates. Check in both directions and reload
 on each side of the Čechův boundary at city x = −194 m.
 
+Three strips of the Čechův Mosty 3D shell protruded through the outer paving
+by up to 49 cm. The measured `shellTrim` bands affect only the bridge class in
+the cut buildings layer. They lower 102 distinct corners just below the pavement
+before face normals are calculated. The source buffer and deck remain intact.
+Check the left edge at stations 63–67 m and the right edge at 11–61 m and
+172–182 m after a rebuild. A survey update may retire these adjustments.
+
 The synthetic tile tests check local invalidation, retained deck coordinates,
 fascia clearance and shared supports. The street-lamp bench checks the seam,
-an opening, an unrelated light below the deck, both lighting states and unload.
+an opening, the shell correction, an unrelated light below the deck, both
+lighting states and unload.
 Before and after the batch, compare the same cab views and confirm the rail
 and wire samples, camera timing, triangle counts and retained meshes.
 

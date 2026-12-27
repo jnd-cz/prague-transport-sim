@@ -133,7 +133,7 @@ function ground() {
 export async function bridgeCheck() {
   const { bridgeModels } = await import('/src/bridgeModels.js');
   const { NearBatches } = await import('/src/nearbatch.js');
-  const r = { id: 'test', profile: 'iron', pitch: 2, axis: [0, 0, 12, 0], level: [[0, 201], [12, 201]],
+  const r = { id: 'test', profile: 'iron', pitch: 2, axis: [0, 0, 12, 0], level: [[0, 201], [12, 201]], shellTrim: [[7, 9, 6.8, 7.1]],
     left: [[[0, 7], [12, 7]]], right: [[[0, -7], [4, -7]], [[8, -7], [12, -7]]], head: 'pendants' };
   const top = new Float32Array([0, 7, 201, 12, 7, 201, 12, 5, 201, 0, -7, 201, 12, -7, 201, 12, -5, 201]);
   const deck = { header: { o: [0, 0, 0], classes: ['sidewalk'], runs: [[6]] }, at: 0, end: top.byteLength, buf: top.buffer };
@@ -143,6 +143,15 @@ export async function bridgeCheck() {
   const tile = (a, b) => {
     const near = new NearBatches();
     const d = bridgeModels([r], deck, [a, -10, b, 10], new THREE.MeshLambertMaterial(), near, b > 6 ? lamps : [], b > 6 ? masts : new Map());
+    if (b > 6) {
+      // Only a shell corner just above paving in the measured band. Same spot on another
+      // building, low fascia, higher structure, other edge and the tile buffer all survive.
+      const raw = new Int16Array([0, 0, 24, 0, 0, 18, 0, 0, 36, 0, -280, 24, 40, 0, 24, 0, 0, 24,
+        0, 0, 24, 0, 0, 24, 0, 0, 24]);
+      const cut = d.trim({ o: [8, 7, 200], q: 0.05, b: [6, 3], k: [1, 0] }, raw);
+      if (cut[2] !== 19 || cut[17] !== 19 || raw[2] !== 24 || cut.some((x, i) => i !== 2 && i !== 17 && x !== raw[i]) ||
+          top[2] !== 201) throw new Error('bridge shell trim escaped its edge');
+    }
     field.set(a, d.lamps, masts);
     near.update(cam, 900, 950);
     const xs = [];

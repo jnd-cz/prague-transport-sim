@@ -451,7 +451,11 @@ class Keyed(unittest.TestCase):
         self.assertNotIn("libensky-most", by)
         for side in ("left", "right"):
             runs = by["most-legii"][side]
-            self.assertEqual(sum(p[2:] == ["cap"] for run in runs for p in run), 12)
+            self.assertEqual(sum(p[2:3] == ["cap"] for run in runs for p in run), 12)
+            returns = [(p, q) for run in runs for p, q in zip(run, run[1:]) if len(p) > 3]
+            self.assertEqual(len(returns), 8)
+            self.assertTrue(all(p[2] == q[2] == "cap" and 0 < p[3] < 1 for p, q in returns))
+        self.assertEqual(len(by["cechuv-most"]["shellTrim"]), 3)
         self.assertFalse(any(run[0][0] < 150 < run[-1][0] for run in by["most-legii"]["left"]))
 
     def test_an_areas_move_changes_the_keys_of_the_tiles_it_reaches_alone(self):
