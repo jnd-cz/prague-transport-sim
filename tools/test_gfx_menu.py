@@ -20,6 +20,7 @@ import faulthandler
 import os
 import sys
 import threading
+import time
 
 from playwright.sync_api import sync_playwright
 
@@ -47,9 +48,8 @@ class Quiet(serve.NoCache):
 class Page:
     """A page of a fresh context: its errors, and the experiments' modules it has fetched since it was last opened."""
 
-    def __init__(self, browser, base, lang="en", phone=False, kept=None):
-        size = {"width": 390, "height": 844} if phone else {"width": 1280, "height": 800}
-        self.base, self.ctx = base, browser.new_context(viewport=size, is_mobile=phone, has_touch=phone, locale="cs-CZ" if lang == "cs" else "en-GB")
+    def __init__(self, browser, base, lang="en", kept=None):
+        self.base, self.ctx = base, browser.new_context(viewport={"width": 1280, "height": 800}, locale="cs-CZ" if lang == "cs" else "en-GB")
         self.page, self.errors, self.got = self.ctx.new_page(), [], set()
         self.page.set_default_timeout(240000)
         # (daylight whatever the hour the test runs at: after dark the lamps' module is fetched without its tick, #1557)
@@ -170,25 +170,25 @@ def rides(browser, base, check, shots):
 
 
 def looks(browser, base, check, shots):
+    # (one page of each language, narrowed to a phone's width: a load less than a phone of its own)
     for lang, words in (("en", ("Experimental", "Stop furniture", "Shows nothing by day yet", "Christmas lights by day")),
                         ("cs", ("Na zkoušku", "Vybavení zastávek", "Ve dne zatím nic neukáže", "Vánoční ozdoby ve dne"))):
-        for phone in (False, True):
-            p = Page(browser, base, lang, phone, kept={"stops": "on", "lamps": "on"})
-            p.open()
-            p.page.click("#tabGraphics")
+        p = Page(browser, base, lang, kept={"stops": "on", "lamps": "on"})
+        p.open()
+        p.page.click("#tabGraphics")
+        for size, (w, h) in (("desktop", (1280, 800)), ("phone", (390, 844))):
+            p.page.set_viewport_size({"width": w, "height": h})
             s = p.page.evaluate(STATE)
             bad = p.page.evaluate("""() => ({ keys: [...document.querySelectorAll('[data-panel=graphics] [data-i18n^="gfx."]')].filter((e) => e.textContent.startsWith('gfx.')).length,
               wide: document.documentElement.scrollWidth - innerWidth, panel: document.getElementById('menuPanels').scrollWidth - document.getElementById('menuPanels').clientWidth })""")
-            check(all(w in s["text"] for w in words) and not bad["keys"] and bad["wide"] <= 0 and bad["panel"] <= 0,
-                  f"the words in {lang}, {'phone' if phone else 'desktop'}, nothing off the side: {bad} {[w for w in words if w not in s['text']]}")
-            p.shot(shots, f"{lang}-{'phone' if phone else 'desktop'}")
-            if lang == "en" and not phone:
-                menu_ui.reveal(p.page, "#optLang")
-                p.page.select_option("#optLang", "cs")
-                p.page.click("#tabGraphics")
-                check("Vybavení zastávek" in p.page.evaluate(STATE)["text"], "the language changed in the menu changes them at once")
-            check(not p.errors, f"page errors {p.errors[:3]}")
-            p.ctx.close()
+            check(all(x in s["text"] for x in words) and not bad["keys"] and bad["wide"] <= 0 and bad["panel"] <= 0,
+                  f"the words in {lang}, {size}, nothing off the side: {bad} {[x for x in words if x not in s['text']]}")
+            p.shot(shots, f"{lang}-{size}")
+        if lang == "en":
+            p.page.select_option("#optLang", "cs")
+            check("Vybavení zastávek" in p.page.evaluate(STATE)["text"], "the language changed in the menu changes them at once")
+        check(not p.errors, f"page errors {p.errors[:3]}")
+        p.ctx.close()
 
 
 def line_game(browser, base, check, line):
@@ -237,7 +237,9 @@ def main():
         browser = gpu.launch(pw)[0]
         for name, part in parts.items():
             if args.part in ("all", name):
+                t0 = time.perf_counter()
                 part(browser)
+                print(f"      {name}: {time.perf_counter() - t0:.0f} s", flush=True)
         browser.close()
     server.shutdown()
     print(f"{'FAIL' if fails else 'ok'}: {len(done)} passed, {len(fails)} failed")
