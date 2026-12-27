@@ -2,7 +2,8 @@
 """The wires that hold the air nodes, as the tiles' page draws them (src/tileOverhead.js, #1234): each once, from the
 height its node is tied at to the height of the pole or node it is tied to, on a made-up bridge that climbs and on every
 tile of data/ that has a node. Run with python -P -E tools/test_air_wires.py. The city's part is skipped without
-data/tiles.json; where a wire's far end stands in another tile the wire runs level, and their number is printed.
+data/tiles.json; where a wire's far end stands in another tile the wire goes on at the slope of the node's
+other one, and how near that comes to the pole there is held too.
 """
 import faulthandler
 import json
@@ -125,26 +126,30 @@ class AirWires(unittest.TestCase):
 
     def test_what_a_wire_is_tied_to(self):
         # (a pole that carries a second span higher up; one tied by a web's rope alone; a tie rounded on its own; one whose
-        # support stands in another tile: level, as it has no height here)
+        # support stands in another tile: on at the slope of the node's other wire; both in others: level)
         for on in (False, True):
             wires = self.drawn(MADE, [pole(10, 5, also=[[9, 3, 1, 4, 207.9]]), {"kind": "catenary_pole", "x": 40, "y": 5, "gz": 201, "rope": 207.2},
-                                      node(24, 5, (10.007, 4.995), (40, 5)), pole(24, -5), pole(50, -5), node(50, 5, (40, 5), (70, 5))], on)
+                                      node(24, 5, (10.007, 4.995), (40, 5)), pole(24, -5), pole(50, -5), node(50, 5, (40, 5), (70, 5)),
+                                      pole(58, -5), node(58, 5, (75, 5), (80, 5))], on)
             with self.subTest(models=on):
                 z24, z50 = rail(24) + 6.74, rail(50) + 6.74
                 self.held(wires, (24, 5), z24, (10, 5), 207.9)
                 self.held(wires, (24, 5), z24, (40, 5), 207.2)
                 self.held(wires, (50, 5), z50, (40, 5), 207.2)
-                self.held(wires, (50, 5), z50, (70, 5), z50)
+                self.held(wires, (50, 5), z50, (70, 5), z50 + 2 * (z50 - 207.2))
+                self.held(wires, (58, 5), rail(58) + 6.74, (75, 5), rail(58) + 6.74)
+                self.held(wires, (58, 5), rail(58) + 6.74, (80, 5), rail(58) + 6.74)
 
     @unittest.skipUnless(os.path.exists(os.path.join(ROOT, "data", "tiles.json")), "no data/tiles.json")
     def test_every_node_of_the_city(self):
         index = json.loads(Path(ROOT, "data", "tiles.json").read_text(encoding="utf-8"))
         held = {t["name"]: supports(t["name"]) for t in index["tiles"] if "features" in t}
+        every = [o for s in held.values() for o in s]
         held = {name: s for name, s in held.items() if any(o.get("ties") and o["kind"] == "catenary_node" for o in s)}
         tracks = index["layers"]["tracks"]
         for on in (False, True):
             drawn = self.drawn(TILES, list(held), tracks["fields"], bool(tracks.get("roofs")), on)
-            count, bad = {"wires": 0, "level, no height in this tile for the far end": 0, "nodes whose track lies in the next tile": 0}, []
+            count, bad, miss = {"wires": 0, "on at the other's slope": 0, "level": 0, "nodes whose track lies in the next tile": 0}, [], []
             for name, wires in drawn.items():
                 seen = set()
                 for o in held[name]:
@@ -156,20 +161,27 @@ class AirWires(unittest.TestCase):
                     if not any(got):      # (that tile draws its span)
                         count["nodes whose track lies in the next tile"] += 1
                         continue
-                    for (at, q), g in zip(ends, got):
-                        zf = height(q) if q else None
-                        want = [height(o), height(o) if zf is None else zf]
+                    z, high = height(o), [height(q) if q else None for _, q in ends]
+                    slope = next(((h - z) / math.dist((o["x"], o["y"]), at) for (at, _), h in zip(ends, high) if h is not None), None)
+                    for (at, _), zf, g in zip(ends, high, got):
+                        want = [z, zf if zf is not None else z - (slope or 0) * math.dist((o["x"], o["y"]), at)]
                         if len(g) != 1 or max(abs(a - b) for a, b in zip(g[0], want)) > OFF:
                             bad.append((o["id"], at, "drawn", g, "tied at", want))
                         key = frozenset(((o["x"], o["y"]), at))
                         if key not in seen:
                             seen.add(key)
                             count["wires"] += 1
-                            count["level, no height in this tile for the far end"] += zf is None
-            print(f"models {'on' if on else 'off'}: {len(drawn)} tiles, {count}", flush=True)
+                            if zf is None:
+                                count["level" if slope is None else "on at the other's slope"] += 1
+                                there = next((height(p) for p in every if math.dist((p["x"], p["y"]), at) < NEAR), None)
+                                if slope is not None and there is not None and g:
+                                    miss.append(round(abs(g[0][1] - there), 2))
+            print(f"models {'on' if on else 'off'}: {len(drawn)} tiles, {count}, off the pole in the next tile {sorted(miss)} m", flush=True)
             with self.subTest(models=on):
                 self.assertFalse(bad, f"{len(bad)} wires not drawn once between the heights they are tied at")
                 self.assertTrue(count["wires"] or not held, "no node's wire drawn")
+                # (0.03 m at most in the published data, 0.10 m in the batch's after it; level they are 1.3 and 0.9 m off)
+                self.assertLess(max(miss, default=0), 0.25, "a wire that goes on at the other's slope misses its pole")
 
 
 if __name__ == "__main__":

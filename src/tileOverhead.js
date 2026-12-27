@@ -187,14 +187,18 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
   const tied = new Set(), rosed = new Set(), lone = new Map();
   // the wires that hold an air node, to the pole or node on either side: each once, though two nodes tied to each other both
   // record it, straight from the height the one is tied at to the other's (#1234; it was level at each node's own height,
-  // two wires between two nodes of a bridge that climbs). An end in another tile has no height here: its wire runs level
+  // two wires between two nodes of a bridge that climbs). An end in another tile has no height here: its wire goes on at the
+  // slope of the node's other one (within 3 cm of its pole at 6 of the 8 such ends), level where that has none either
   const tiedAt = (o) => Math.max(...[o?.hz, o?.rope, ...(o?.also || []).map((s) => s[4])].filter(Number.isFinite));
   const hold = (a) => {
-    const z = tiedAt(a.rec);
-    for (const [x, y] of a.ties) {
-      const o = supports.find((s) => Math.abs(s.x - x) < TIE_NEAR && Math.abs(s.y - y) < TIE_NEAR), zo = tiedAt(o);
-      const to = Number.isFinite(zo) ? V(o.x, zo, o.y) : V(x, z, y), k = [`${a.x},${a.y}`, `${o?.x ?? x},${o?.y ?? y}`].sort().join('|');
-      if (!tied.has(k)) { tied.add(k); wire.push(V(a.x, z, a.y), to); }
+    const z = tiedAt(a.rec), ends = a.ties.map(([x, y]) => {
+      const o = supports.find((s) => Math.abs(s.x - x) < TIE_NEAR && Math.abs(s.y - y) < TIE_NEAR) ?? { x, y }, zo = tiedAt(o), d = Math.hypot(o.x - a.x, o.y - a.y);
+      return { o, d, zo, rise: Number.isFinite(zo) && d > 0 ? (zo - z) / d : null };
+    });
+    const on = -(ends.find((e) => e.rise !== null)?.rise ?? 0);
+    for (const { o, d, zo } of ends) {
+      const k = [`${a.x},${a.y}`, `${o.x},${o.y}`].sort().join('|');
+      if (!tied.has(k)) { tied.add(k); wire.push(V(a.x, z, a.y), V(o.x, Number.isFinite(zo) ? zo : z + on * d, o.y)); }
     }
   };
   for (const sp of spans(supports).values()) {
