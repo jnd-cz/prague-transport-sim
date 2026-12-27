@@ -416,6 +416,14 @@ def main():
         page.select_option("#ours", "signal.walk")
         page.wait_for_function("() => window.assetViewer.facts().ours.key === 'walk'")
         check("the size chosen stays for the next signal", page.evaluate("() => window.assetViewer.facts().ours.shown") == "real" and page.input_value("#size") == "real")
+        # (both changed before the first of them stands: the last asked for is what is shown, whichever came first)
+        both = """async ([key, size, first]) => { const $ = (id) => document.getElementById(id), v = window.assetViewer, set = { ours: `signal.${key}`, size }, done = [];
+          for (const id of first === 'ours' ? ['ours', 'size'] : ['size', 'ours']) { $(id).value = set[id]; done.push($(id).onchange()); }
+          await Promise.all(done); const o = v.facts().ours; return [o.key, o.shown, $('ours').value, $('size').value, v.left.children.length, o.widths && Math.abs(o.size[0] - o.widths[size]) < 0.001, $('aspect').value]; }"""
+        page.select_option("#aspect", "1")
+        for key, size, first in (("car", "game", "ours"), ("tram-new", "real", "ours"), ("walk", "game", "size"), ("distant", "real", "size"), ("car", "game", "ours")):
+            got = page.evaluate(both, [key, size, first])
+            check(f"{key} and {size} chosen at once, the {'list' if first == 'ours' else 'size'} first", got == [key, size, f"signal.{key}", size, 1, True, "0"], got)
         page.select_option("#ours", "signal.tram-new")
         page.select_option("#size", "game")
         page.wait_for_function("() => window.assetViewer.facts().ours.key === 'tram-new' && window.assetViewer.facts().ours.shown === 'game'")

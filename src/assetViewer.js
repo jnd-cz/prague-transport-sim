@@ -394,9 +394,10 @@ for (const [kind, keys] of Object.entries(OURS)) {
   g.append(...keys.map((k) => new Option('', `${kind}.${k}`)));
   $('ours').append(g);
 }
-$('ours').onchange = () => { const [kind, ...key] = $('ours').value.split('.'); return choose(kind, key.join('.')); };
+const picked = () => { const [kind, ...key] = $('ours').value.split('.'); return [kind, key.join('.')]; }; // (by the list: `ours` is the one before while the next is built)
+$('ours').onchange = () => choose(...picked());
 $('aspect').onchange = shine;
-$('size').onchange = () => { wanted = $('size').value; return choose(ours.kind, ours.key, +$('aspect').value || 0); };
+$('size').onchange = () => { const [kind, key] = picked(); wanted = $('size').value; return choose(kind, key, kind === ours?.kind && key === ours.key ? +$('aspect').value || 0 : 0); };
 $('time').oninput = hour;
 $('tram').onchange = showTram;
 $('turn').onclick = () => { quarter = (quarter + 1) % 4; arrange(); };
