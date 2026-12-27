@@ -161,6 +161,8 @@ BESIDE = 10.0   # degrees: a track running alongside the walk's (within BESIDE o
 #                double track's other track, 3.0-3.4 m off, nearer than FOUL (Náměstí Míru's 3.33 m), and an interlaced one
 #                (Flora in Jičínská, its stop line before the zebra), whose trams the right of way keeps apart (the
 #                maintainer, 2026-12-12, #1234)
+AT_FORK = 1.0       # m past a facing fork a clicked head's stop line may come out and still be the one before it: PLACED_AHEAD
+                    # is a median (of 42 lines three come out 0.1-0.7 m past, each its approach's only head there, then none to 1.9)
 MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a stop line moved back clear included)
 OWN_BACK = 30.0    # m a placed head's stop line may lie before the line its clicked head gave (clear_stop moves it back)
 OWN_SIDE = 1.0     # m off the record's way that line may lie: on its track
@@ -1499,7 +1501,10 @@ def approach_heads(facts, net, xy, run=None, passes=None):
     the tracks: Sokolovská's 3.0 m from a track no route runs, 3.3 m from its card's), then one it stands on the right
     of, then the nearest; its stop
     line PLACED_AHEAD m before it, on
-    the track before where its own starts sooner (stop_before: a head by a fork stands for every branch). Not
+    the track before where its own starts sooner (stop_before: a head by a fork stands for every branch); a line that
+    comes out within AT_FORK m past the fork stands SWITCH_BEFORE m before it (Výtoň under the bridge, 0.6 m past on the
+    turning track: the straight trams passed a head at stop for good; the maintainer's street picture of 2026-12-27
+    shows it at go straight on). Not
     both tracks' where it stands between two: at Ohrada the straight track's head stands 1.2 m from the turning one,
     which leaves it at 7 degrees. [{id, nodes, heads: [(edge, m, dir, [x, y]), ...], old: the stop lines and ways of
     the heads its card showed (`stops`)}]; an answer that says the heads are as drawn (`asDrawn`) changes nothing."""
@@ -1531,6 +1536,9 @@ def approach_heads(facts, net, xy, run=None, passes=None):
                 near.append((end, e not in card, lat <= 0, abs(lat), e, m, d))
             for *_, e, m, d in sorted(near)[:1]:
                 for se, sm, sd in stop_before(net, passes, e, m, d, PLACED_AHEAD):
+                    if passes and (b := facing_behind(passes, net.length, se, sm, sd, AT_FORK)):
+                        se, sd = b[0] // 2, (1 if b[0] % 2 else -1)
+                        sm = max(0.0, net.length[se] - SWITCH_BEFORE) if sd > 0 else min(net.length[se], SWITCH_BEFORE)
                     heads.append((se, r2(sm), sd, [r2(px), r2(py)]))
         old = []
         for la, lo, hx, hy in f.get("stops", ()):

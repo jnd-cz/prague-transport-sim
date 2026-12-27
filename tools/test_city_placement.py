@@ -696,6 +696,21 @@ class OneHead(unittest.TestCase):
         self.assertEqual(cp.stop_before(net, passes, 1, 2.0, 1, 5.5), [(0, 496.5, 1)])
         self.assertEqual(cp.stop_before(net, passes, 1, 20.0, 1, 5.5), [(1, 14.5, 1)])
 
+    def test_a_stop_line_just_past_the_fork_stands_before_it(self):
+        # (Výtoň under the railway bridge, #1487: the head 6.1 m past the fork put its line 0.6 m past, on one branch, and
+        # the other branch's trams passed a head at stop for good: it is before the fork, for both. A line 2 m past is its
+        # branch's own, as before)
+        net, passes = cp.Net(self.G), cp.passes_of(self.G)
+        ways = {"straight": [(0, 1, 0, 500), (1, 1, 0, 500)], "turn": [(0, 1, 0, 500), (2, 1, 0, 100 * 2 ** 0.5)]}
+        def lines(past):
+            fact = {"id": "approach-z", "near": [500.0, 0.0], "toward": [1.0, 0.0], "nodes": [99],
+                    "poles": [[500.0 + past + cp.PLACED_AHEAD, -3.0]], "stops": []}
+            (a,) = cp.approach_heads([fact], net, lambda xs, ys: (xs, ys), None, passes)
+            return {k: [round(s, 2) for s, *_ in cp.placed_approaches(cp.Walk(net, w), [], set(), [a], passes)[0]] for k, w in ways.items()}
+        before = [500 - cp.SWITCH_BEFORE]
+        self.assertEqual(lines(0.6), {"straight": before, "turn": before})
+        self.assertEqual(lines(2.0), {"straight": [502.0], "turn": []})
+
     def test_one_signal_drawn_in_one_place_is_drawn_once(self):
         # (Flora from Olšanské náměstí, #1399: one OSM node's records on two tracks that meet where its stop lines stand;
         # another signal's there too)
