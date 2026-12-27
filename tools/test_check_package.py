@@ -132,7 +132,7 @@ def main():
             given += [(f.name, *g) for g in check_package.files_of(f)[0]]
         browser, _ = gpu.launch(p, quiet=True)
         with check_package.site([(path, file) for _, path, file in given]) as origin:
-            page = browser.new_context(viewport={"width": 1280, "height": 900}, locale="en-GB", accept_downloads=True).new_page()
+            page = browser.new_context(viewport={"width": 1280, "height": 900}, locale="en-GB", accept_downloads=True, device_scale_factor=2 if shots else 1).new_page()
             page.set_default_timeout(120_000)
             errors, asked = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
