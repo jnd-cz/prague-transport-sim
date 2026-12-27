@@ -10,7 +10,9 @@ switches' plates stand at the places of data/city.placement.json `switches`. Her
 - `insulator`: the section insulator's diamond (D 1/2 § 45.23) at each of the overhead line's section insulators, the
   supports DPP labels ÚD and a number (data/city.features.json `label`, #277). One a number, between its two tracks, read
   from both sides as the photos have most of them; beside the wire (BESIDE m right of it) where one track is near. Its
-  kind is `section` unless a fact says `diode`: no source has it.
+  kind is `section` unless a fact says `diode`: no source has it. A support's tracks are those its spans cross, and in a
+  junction's web (tools/overhead_webs.py), where it has no span of its own, the wires the ropes tied to it hold (`by`
+  `web`); one with no rope read and no span left takes the tracks round it (`by` `near`, within NEAREST m).
 - `receiver`: the radio receiver's sign (§ 45.1) where the simulation's receiver stands, RECEIVER m before each facing
   switch a tram may set (src/switchRadio.js), on every track that leads there: the regulation has it right of the track 25
   to 35 m before (data/truth.json `radio-switch-distances`), so 5 m or more nearer here. None for a speed switch, which its
@@ -20,7 +22,7 @@ switches' plates stand at the places of data/city.placement.json `switches`. Her
 The file: `plates` [{id, kind, edge, m, dir, at, rule, ...}] in the placement record's words
 (docs/decisions/2026-12-09-placement-record.md): `kind` a face of assets/signs/atlas.json, `edge`, `m`, `dir` the track and
 the way the sign is read (0: both ways), `at` [x, y] where a sign does not hang right of its track's clearance (the
-diamonds), `twin` the other track [edge, m] a diamond hangs beside, `mount` what a photo shows it on, `fact` its id in data/truth.json, `fixed` what the fact set over the rule.
+diamonds), `twin` the other track [edge, m] a diamond hangs beside, `by` what gave a diamond its tracks where no span did, `mount` what a photo shows it on, `fact` its id in data/truth.json, `fixed` what the fact set over the rule.
 `counts` by rule and kind. Built after the placement and the features (tools/rebuild.py); the page reads it with the
 signs' switch on only (src/signPlates.js, `?gfx=signs`).
 """
@@ -29,10 +31,12 @@ import json
 import math
 import os
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import edge_limits  # noqa: E402
+import features as layer  # noqa: E402
+import overhead_webs  # noqa: E402
 import sign_facts  # noqa: E402
 import sources  # noqa: E402
 from atomic import replacing  # noqa: E402
@@ -44,6 +48,7 @@ RECEIVER = 20.0        # m before the switch's tip (src/switchRadio.js RECEIVER:
 TWIN = (2.0, 6.0)      # m between the axes of two tracks one diamond hangs between
 ALONG = 20.0           # degrees between two such tracks
 BESIDE = 0.9           # m right of a single track's axis its diamond hangs
+NEAREST = 25.0         # m from a support with neither span nor rope to its tracks (16.1 at the one there is, ÚD 102; the farthest of the 254 stands over 20)
 SAME = 3.0             # m along an edge within which two receivers' signs are one
 LINES = ("9", "17", "22", "23", "37")
 
@@ -52,17 +57,37 @@ def r2(v):
     return float(round(v, 2))
 
 
-def insulators(features):
-    """{ÚD number: [(edge, m, lateral)]} of the supports so labelled, with every track their spans cross."""
+def held(records):
+    """{support's id: [(edge, m, m along the rope from it)]}: the wires the ropes tied to it hold (tools/overhead_webs.py)."""
+    out = defaultdict(list)
+    for o in records:
+        if o["kind"] != overhead_webs.KIND:
+            continue
+        x0, y0, x1, y1 = o["line"]
+        long = math.hypot(x1 - x0, y1 - y0)
+        for k, end in enumerate(o["ends"]):
+            if isinstance(end, str):
+                out[end] += [(e, m, long - d if k else d) for e, m, d, _ in o.get("holds") or ()]
+    return out
+
+
+def insulators(G, features):
+    """{ÚD number: ([(edge, m, m off)], by)} of the supports so labelled, with every track they carry: those their spans
+    cross and their ropes hold (`by` None, `web` where ropes alone), else those within NEAREST m (`near`)."""
+    records = layer.records(features["groups"])
+    ropes, by_label = held(records), defaultdict(list)
+    for o in records:
+        if o.get("label", "").startswith("ÚD"):
+            by_label[o["label"]].append(o)
     out = {}
-    for g in features["groups"]:
-        for i, label in enumerate(g.get("label") or ()):
-            if not label or not label.startswith("ÚD"):
-                continue
-            on = out.setdefault(label, [])
-            on.append((g["edge"][i], g["span"][i], g["lat"][i]))
-            also = (g.get("also") or [None] * (i + 1))[i]
-            on += [(e, m, lat) for e, m, _, lat in also or ()]
+    for label, poles in by_label.items():
+        spans = [(o["edge"], o["span"], o["lat"]) for o in poles if o.get("edge") is not None]
+        spans += [(e, m, lat) for o in poles for e, m, _, lat in o.get("also") or ()]
+        webs = [q for o in poles for q in ropes.get(o["id"], ())]
+        if spans or webs:
+            out[label] = spans + webs, None if spans else "web"
+        else:
+            out[label] = [(e, m, d) for o in poles for d, e, m in sign_facts.near_edges(G, o["x"], o["y"], NEAREST)], "near"
     return out
 
 
@@ -129,11 +154,17 @@ def build(G, features, placement, truth, xy, log=print):
     known = [f for f in sign_facts.facts(truth) if f["kind"] not in sign_facts.SPEED]
     by_label = {f["label"]: f for f in known if f.get("label")}
     plates = []
-    for label, on in sorted(insulators(features).items(), key=lambda q: (len(q[0]), q[0])):
+    for label, (on, by) in sorted(insulators(G, features).items(), key=lambda q: (len(q[0]), q[0])):
+        if not on:
+            log(f"{label}: no track within {NEAREST:g} m of its support, no diamond")
+            by_label.pop(label, None)
+            continue
         e, m, x, y, twin = diamond_at(G, on)
         rec = {"id": label, "kind": "section", "edge": e, "m": r2(m), "dir": 0, "at": [r2(x), r2(y)], "rule": "insulator"}
         if twin:
             rec["twin"] = twin
+        if by:
+            rec["by"] = by
         f = by_label.pop(label, None)
         if f:
             rec.update(kind=f["kind"], fact=f["id"], fixed=["kind"])

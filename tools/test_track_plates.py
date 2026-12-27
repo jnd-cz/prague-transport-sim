@@ -24,6 +24,27 @@ def quiet(*_):
     pass
 
 
+def pole(sid, x, y, label, span=None, web=None):
+    """A labelled support as tools/features.py writes it: `span` (edge, m, lateral), None on a junction web's own."""
+    e, m, lat = span or (None, None, None)
+    return {"id": "catenary_pole:" + sid, "kind": "catenary_pole", "x": x, "y": y, "label": label, "edge": e, "span": m, "lat": lat, "web": web}
+
+
+def rope(i, a, b, ends, holds):
+    return {"id": f"catenary_rope:web@30,5:{i}", "kind": "catenary_rope", "x": 0, "y": 0, "web": "web@30,5", "line": [*a, *b], "ends": ends, "holds": holds}
+
+
+def groups_of(recs):
+    """The records as the feature file's groups, one a kind, column by column with None for what a record has not."""
+    out = []
+    for kind in sorted({o["kind"] for o in recs}):
+        some = [o for o in recs if o["kind"] == kind]
+        g = {"kind": kind, "mount": "ground", "source": "dtm-ti-wms", "xy": [v for o in some for v in (o["x"], o["y"])]}
+        g.update({c: [o.get(c) for o in some] for c in sorted({c for o in some for c in o} - {"kind", "x", "y"})})
+        out.append(g)
+    return out
+
+
 class Rules(unittest.TestCase):
     def test_a_receiver_stands_before_the_switch_on_every_track_that_leads_there(self):
         # two tracks (0 and 1) joining into 2, 8 m before a switch; the sign 20 m before it is 12 m back on both
@@ -57,8 +78,8 @@ class Rules(unittest.TestCase):
 
     def test_a_supports_label_makes_the_insulator_and_a_fact_its_kind(self):
         G = graph([[(0, 0), (60, 0)]])
-        groups = [{"kind": "catenary_pole", "label": ["ÚD 7", "12 3", None], "edge": [0, 0, 0], "span": [10.0, 20.0, 30.0], "lat": [3.0] * 3, "also": [None] * 3},
-                  {"kind": "catenary_pole", "label": ["ÚD 12"], "edge": [0], "span": [40.0], "lat": [3.0]}]
+        groups = groups_of([pole("a", 10, 3, "ÚD 7", (0, 10.0, 3.0)), pole("b", 20, 3, "12 3", (0, 20.0, 3.0)), pole("c", 30, 3, None, (0, 30.0, 3.0))]) \
+            + groups_of([pole("d", 40, 3, "ÚD 12", (0, 40.0, 3.0))])
         truth = {"trackSigns": {"facts": [{"id": "f", "kind": "diode", "label": "ÚD 12"}, {"id": "lost", "kind": "diode", "label": "ÚD 99"},
                                           {"id": "p", "kind": "restriction", "v": 10, "at": [5, 0], "heading": 0}]}}
         said = []
@@ -67,6 +88,34 @@ class Rules(unittest.TestCase):
         self.assertEqual(counts["insulator"], {"diode": 1, "section": 1})
         self.assertEqual(len(said), 1)
         self.assertIn("ÚD 99", said[0])
+
+    def test_a_webs_pole_has_the_tracks_its_ropes_hold(self):
+        # three tracks along x, 3 m apart; the pole's own rope crosses the farther two from its other end, a second one of the
+        # web the nearest one, which this pole holds not (#1534 took the pole's edge, span and lat away)
+        G = graph([[(0, 0), (60, 0)], [(60, 3), (0, 3)], [(0, 6), (60, 6)]])
+        recs = [pole("a", 32, 9, "ÚD 36", web="web@30,5"), pole("b", 30, -4, None, web="web@30,5"),
+                rope(0, (30, 1.5), (32, 9), [None, "catenary_pole:a"], [[1, 29.6, 1.55, 1], [2, 31.2, 4.66, 1]]),
+                rope(1, (30, -4), (30, 1), ["catenary_pole:b", 3], [[0, 30.0, 4.0, 1]]), rope(2, (32, 9), (33, 12), ["catenary_pole:a", 4], None)]
+        on, by = TP.insulators(G, {"groups": groups_of(recs)})["ÚD 36"]
+        self.assertEqual(([(e, m) for e, m, _ in on], by), ([(1, 29.6), (2, 31.2)], "web"))
+        self.assertAlmostEqual(on[1][2], 3.10, places=2)      # (m along the rope from this pole, not from the rope's first end)
+        (p,), counts = TP.build(G, {"groups": groups_of(recs)}, {"switches": []}, {}, None, self.fail)
+        self.assertEqual((p["edge"], p["m"], p["at"], p["twin"], p["by"]), (2, 31.2, [31.2, 4.5], [1, 28.8], "web"))
+
+    def test_a_webs_pole_with_no_rope_read_has_the_nearest_track(self):
+        G = graph([[(0, 0), (60, 0)], [(60, 3), (0, 3)]])
+        said = []
+        recs = [pole("a", 20, -16, "ÚD 102", web="web@30,5"), pole("b", 20, -40, "ÚD 103", web="web@30,5"),
+                rope(0, (30, 1.5), (32, 9), [None, "catenary_pole:c"], [[1, 29.6, 1.55, 1]])]
+        plates, counts = TP.build(G, {"groups": groups_of(recs)}, {"switches": []}, {}, None, said.append)
+        self.assertEqual([(p["id"], p["edge"], p["m"], p["at"], p["twin"], p["by"]) for p in plates], [("ÚD 102", 0, 20.0, [20.0, 1.5], [1, 40.0], "near")])
+        self.assertEqual((len(said), counts["insulator"]), (1, {"section": 1}))
+        self.assertIn("ÚD 103", said[0])
+
+    def test_a_support_with_a_span_left_keeps_it_unmarked(self):
+        G = graph([[(0, 0), (60, 0)]])
+        (p,), _ = TP.build(G, {"groups": groups_of([pole("a", 10, 3, "ÚD 7", (0, 10.0, 3.0))])}, {"switches": []}, {}, None, self.fail)
+        self.assertNotIn("by", p)
 
     def test_a_fact_stands_on_the_track_that_runs_its_way(self):
         G = graph([[(0, 0), (60, 0)], [(60, 3), (0, 3)]])
