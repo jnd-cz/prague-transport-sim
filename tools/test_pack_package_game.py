@@ -88,7 +88,7 @@ def main():
         edit(tmp / "own" / "livery" / "package.json", id="author.tram-livery", requires={"author.tram": ">=1"}, textures=None, colours=None, types=["T3"])
         alone = tool(tmp / "own" / "livery", "--out", tmp / "own.zip")
         beside = tool(tmp / "own" / "livery", "--out", tmp / "own.zip", "--with", T.OUT / "vehicle.zip")
-        check("for another package: refused alone, packed beside it", alone[0] == 1 and "author.tram is not installed" in alone[1] and beside[0] == 0 and "1 package," in beside[1], (alone, beside))
+        check("for another package: refused alone, packed beside it", alone[0] == 1 and "author.tram is not installed" in alone[1] and beside[0] == 0 and "1 package," in beside[1] and "author.tram\n" not in beside[1], (alone, beside))
         T.folders(tmp / "private")
         edit(tmp / "private" / "livery" / "package.json", licence={**lic, "spdx": "LicenseRef-Private", "commercial": False})
         code, said = tool(tmp / "private" / "livery", "--out", tmp / "private.zip")

@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import struct
 import sys
 import tempfile
 import unittest
@@ -125,6 +126,26 @@ class Templates(unittest.TestCase):
         for kind, data in made.items():
             self.assertTrue((T.OUT / f"{kind}.zip").read_bytes() == data, f"{kind}.zip is old: python -I tools/package_templates.py")
             self.assertLess(len(data), 150_000, kind)
+
+    def test_the_trams_faces_look_out(self):
+        glb = T.tram()
+        n = struct.unpack_from("<I", glb, 12)[0]
+        doc, data = json.loads(glb[20:20 + n]), glb[28 + n:]
+
+        def read(k):
+            a = doc["accessors"][k]
+            fmt = {"VEC3": "<3f", "SCALAR": "<H"}[a["type"]]
+            return [struct.unpack_from(fmt, data, doc["bufferViews"][a["bufferView"]]["byteOffset"] + i * struct.calcsize(fmt)) for i in range(a["count"])]
+        for mesh in doc["meshes"]:
+            q = mesh["primitives"][0]
+            at, normals, corners = read(q["attributes"]["POSITION"]), read(q["attributes"]["NORMAL"]), [i for (i,) in read(q["indices"])]
+            for a, b, c in zip(*[iter(corners)] * 3):
+                u, v = [[at[k][m] - at[a][m] for m in range(3)] for k in (b, c)]
+                cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+                self.assertGreater(sum(x * y for x, y in zip(cross, normals[a])), 0, mesh["name"])  # (three.js draws the front alone)
+            for p, m in zip(at, normals):  # (each normal away from its box)
+                box = next(b for b in T.TRAM[mesh["name"]][1] if all(b[0][k] - 1e-5 <= p[k] <= b[1][k] + 1e-5 for k in range(3)))
+                self.assertGreater(sum((p[k] - (box[0][k] + box[1][k]) / 2) * m[k] for k in range(3)), 0, mesh["name"])
 
     def test_an_author_writes_no_size_and_no_hash(self):
         for kind in T.KINDS:
