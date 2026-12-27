@@ -3,6 +3,7 @@
 python -P -E tools/test_style_second.py."""
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -75,8 +76,43 @@ class Settled(unittest.TestCase):
 
     def test_the_other_track_must_be_seen_laid_the_same(self):
         self.assertEqual(settled("embedded", ALL("setts"), ALL("setts"), two=True), ("read", ""))
-        apart = reading((0, 100, "setts", "sure"), other="differs")
-        self.assertEqual(settled("embedded", ALL("setts"), apart, two=True), (None, "twin"))
+        for word in ("differs", "unseen"):     # (seen the same by one alone: one observation lays nothing on a track)
+            apart = reading((0, 100, "setts", "sure"), other=word)
+            self.assertEqual(settled("embedded", ALL("setts"), apart, two=True), (None, "twin"), word)
+
+    def test_the_other_track_read_itself_is_the_second_who_saw_it(self):
+        p, one = piece("embedded", two=True), ALL("setts")
+        c = R.compared([p], Z.Agreed(one, one))[0]
+        dark = reading((0, 100, "setts", "sure"), other="unseen")
+        its = lambda *runs: Z.Own([p["tracks"][1]], {0: [[*r, ""] for r in runs]}, {0: [[0.0, 100.0, "same"]]})  # noqa: E731
+        said = lambda *r, beside=None: Z.other_track(p, c, c["runs"][0], r, beside)  # noqa: E731
+        self.assertEqual((said(one, dark), said(one, one), said(one, None)), ("unseen", "same", "unseen"))
+        self.assertEqual(said(one, dark, beside=its((0, 100, "setts", "sure"))), "same")
+        self.assertEqual(said(dark, dark, beside=its((0, 100, "setts", "sure"))), "unseen")
+        self.assertEqual(said(one, one, beside=its((0, 70, "setts", "sure"), (70, 100, "grass", "sure"))), "differs")
+        self.assertEqual(said(one, dark, beside=its((0, 100, "unreadable", "sure"))), "unseen")
+        # (and a reading of the one track is none of the other, though the strip shows both)
+        on_one = Z.Own([LINE], {0: [[0, 100, "setts", "sure", ""]]}, {})
+        self.assertEqual(said(one, dark, beside=on_one), "unseen")
+
+    def test_a_gap_filled_is_no_agreement(self):
+        gaps = [(0, 14, "ballast", "sure"), (14, 25, "unreadable", "sure"), (25, 39, "ballast", "sure"), (39, 50, "unreadable", "sure"),
+                (50, 64, "ballast", "sure"), (64, 75, "unreadable", "sure"), (75, 89, "ballast", "sure"), (89, 100, "unreadable", "sure")]
+        p = piece("panels")
+        c = R.compared([p], Z.Agreed(ALL("ballast"), reading(*gaps)))[0]
+        self.assertGreater(c["runs"][0][1], 85)     # (one run, its gaps filled: 56 m of it read by both)
+        self.assertEqual(Z.settle(p, c), (None, "differ"))
+        self.assertEqual(settled("ballast", ALL("ballast"), reading(*gaps)), (None, "differ"))
+
+    def test_a_run_the_two_contradict_each_other_on_is_not_laid(self):
+        # (81 of 100 m alike, and one of them saw paving across the rest)
+        crossing = reading((0, 40, "ballast", "sure"), (40, 51, "setts", "sure"), (51, 60, "ballast", "sure"), (60, 68, "setts", "sure"),
+                           (68, 100, "ballast", "sure"))
+        self.assertEqual(settled("panels", ALL("ballast"), crossing), (None, "differ"))
+        paving = reading((0, 40, "ballast", "sure"), (40, 48, "paved", "sure"), (48, 60, "ballast", "sure"), (60, 68, "paved", "sure"),
+                         (68, 100, "ballast", "sure"))
+        self.assertEqual(settled("panels", ALL("ballast"), paving), (None, "differ"))     # (paved is no ballast)
+        self.assertEqual(settled("panels", ALL("setts"), reading((0, 80, "setts", "sure"), (80, 100, "paved", "sure"))), ("read", ""))
 
     def test_a_third_reader_puts_a_card_back_and_one_who_saw_nothing_does_not(self):
         two = ALL("setts"), ALL("setts")
@@ -84,6 +120,8 @@ class Settled(unittest.TestCase):
         self.assertEqual(settled("embedded", *two, third=ALL("setts", "likely")), ("read", ""))
         a_little = reading((0, 90, "setts", "sure"), (90, 100, "panels", "sure"))
         self.assertEqual(settled("embedded", *two, third=a_little), ("read", ""))
+        part = reading((0, 85, "grass", "sure"), (85, 100, "setts", "sure"))    # (a short stretch, all of it something else to the third)
+        self.assertEqual(settled("grass", part, part, third=reading((0, 85, "grass", "sure"), (85, 100, "other", "sure"))), (None, "third"))
 
     def test_two_against_two_say_nothing(self):
         A, S, G = ALL("embedded"), ALL("setts"), ALL("grass")
@@ -99,6 +137,12 @@ class Settled(unittest.TestCase):
         self.assertFalse(Z.confirmed(p, c, None))
         self.assertFalse(Z.confirmed(p, c, old(ALL("paved"))))
         self.assertFalse(Z.confirmed(p, c, old(reading((0, 80, "embedded", "sure"), (80, 100, "setts", "sure")))))
+        # each stretch by itself: a long one borne out says nothing of a short one that was seen to be something else (an open pit)
+        two = reading((0, 50, "embedded", "sure"), (50, 85, "setts", "sure"), (85, 100, "embedded", "sure"))
+        c2, pit = R.compared([p], Z.Agreed(two, two))[0], (85, 100, "other", "sure")
+        self.assertTrue(Z.confirmed(p, c2, old(two)))
+        self.assertFalse(Z.confirmed(p, c2, old(reading((0, 85, "embedded", "sure"), pit))))
+        self.assertFalse(Z.confirmed(p, c2, old(reading((0, 85, "embedded", "sure"), (85, 100, "unreadable", "sure")))))
         self.assertTrue(Z.confirmed(p, R.compared([p], Z.Agreed(ALL("grass"), ALL("grass")))[0], None))
 
     def test_two_of_three_settle_what_the_first_two_did_not_agree_on(self):
@@ -155,7 +199,8 @@ class Committed(unittest.TestCase):
             self.assertNotIn("maintainer", a["source"], a["id"])
 
     def test_no_card_has_an_answer_of_the_maintainer_and_a_fact_of_the_photos(self):
-        theirs = {a.get("card", a["id"]) for a in self.facts} - {a["card"] for a in self.read}
+        theirs = {a.get("card", a["id"]) for a in self.facts if not a["source"].startswith(SP.PHOTO)}
+        self.assertGreater(len(theirs), 10)
         self.assertEqual({a["card"] for a in self.read} & theirs, set())
         self.assertEqual(len({a["id"] for a in self.facts}), len(self.facts))
 
@@ -179,7 +224,11 @@ class Committed(unittest.TestCase):
                 asked |= {c["id"] for c in body["findings"]}
                 gone.update({c["id"]: c for c in body.get("settled", ())})
         self.assertEqual(asked & set(gone), set())
-        self.assertEqual([i for i, c in gone.items() if not (c["v"] and c["by"] == "photo" and c["look"])], [])
+        self.assertGreater(len(gone), 100)
+        seen = re.compile(r".+; April 2026: [^;\s].*; August 2026: [^;\s]")
+        once = re.compile(r".+: read once, on the flight of April 2026; ")
+        self.assertEqual([(i, c["look"]) for i, c in gone.items()
+                          if not c["v"] or not {"photo": seen, "ruling": once}[c["by"]].match(c["look"])], [])
 
 
 if __name__ == "__main__":

@@ -338,7 +338,7 @@ class Sets(unittest.TestCase):
             self.assertFalse(writes and c.get("counter"), c["id"])
             for q in writes:
                 self.assertTrue(q["sure"] == "sure" and R.trusted(self.table, q["style"], q["sure"]) and q["style"] != c["style"], c["id"])
-        self.assertGreater(n, 3)      # (9 since two readings settled most of them, #1545)
+        self.assertGreater(n, 10)     # (15 since two readings settled most of them, #1545)
 
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")

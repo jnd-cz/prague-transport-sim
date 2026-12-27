@@ -644,7 +644,8 @@ def compared(ps, reading):
     "sure"}]: `runs` (`cores`) in metres along its track number `track`, of a double track the one nearer a strip's axis (the
     readers were asked about that one); `twin` how the other track looks along what was read otherwise than built, None
     of a single track (`Reading.twin`); `paved` the share read as flat paving, its kind seen or not; `taken` the
-    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`)."""
+    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`);
+    `raw` what was read before any of that (`Reading.along`)."""
     out = []
     for p in ps:
         best = None
@@ -662,7 +663,7 @@ def compared(ps, reading):
         twin = said and ("differs" if "differs" in said else "unseen" if "unseen" in said else "same")
         taken = [[round(a, 1), round(b, 1), "paved" if st == "paved" else ""] for a, b, st, _ in raw if st in ("paved", "unreadable", None) and b - a >= 0.5
                  and any(r[2] and r[0] - 0.05 <= a and b <= r[1] + 0.05 for r in cores(raw))]
-        out.append({"track": best[1], "runs": cores(raw), "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
+        out.append({"track": best[1], "runs": cores(raw), "raw": raw, "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
     return out
 
 

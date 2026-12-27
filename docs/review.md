@@ -204,10 +204,15 @@ it wins over the reading. A later look at one track goes into the readings with 
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 **Read twice** (#1545, `tools/style_second.py`): the pieces with a card were read again, apart from the first reading, on both
 flights of 2026. Where both say alike over two thirds of a piece, its card goes: read as built, it stays; read as something else
-in setts, panels, grass, ballast or asphalt (the maintainer, 2026-12-24, #1545), a fact is written (`--facts`); setts that read
-as asphalt stay setts (the maintainer, 2026-12-24, #1114). What goes against an answer of the maintainer and what the two read
-differently stay cards, which say so. A third blind reading (`--third`) checks a fifth of what was settled.
-Read and write in this order: `--third`, `--facts`, then `tools/style_pieces.py --cards`.
+in setts, panels, grass, ballast or asphalt (the maintainer, 2026-12-24, #1545), a fact is written (`--facts`). Each stretch to be
+laid is judged by itself, on what was read before gaps were filled: two thirds of it alike, and something else on no more than 3 m
+and a tenth of it; asphalt also on the older flights (`--older`). A change goes to both tracks only where two readings saw them
+alike (`--beside` reads the other track itself); else asphalt is laid on the track that was read, and anything else stays a card.
+Setts that read as asphalt stay setts (the maintainer, 2026-12-24, #1114): where one reading alone says asphalt the set names the
+ruling as the reason (`"by": "ruling"`), and no such piece counts toward its class's sample.
+What goes against an answer of the maintainer and what the two read
+differently stay cards, which say so, whatever the sample of their class holds: a card in the sets stays until it is settled or answered. A third blind reading (`--third`) checks a fifth of what was settled.
+Read and write in this order: `--third`, `--older`, `--beside` (each with `--pictures`, then `--keep`), `--facts`, then `tools/style_pieces.py --cards`.
 
 `?line=city&review=reports/review/track-pieces-unseen.json&todo` (#1545) holds what neither flight shows (crowns, shade, roofs),
 line by line in the order a tram passes it, then the city's others each beside the last. The first answer writes nothing.

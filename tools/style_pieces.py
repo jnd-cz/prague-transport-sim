@@ -581,9 +581,10 @@ def write_set(path, body):
 
 def withdrawn(i, p, c, how, evidence):
     """A card settled on the photos as its set keeps it: what it was, what it is settled as, what was seen (#1545)."""
-    v = {"built": f"stays as built: {NAME[p['style']]}", "ruled": "setts stay, which read as asphalt (the maintainer, 2026-12-24, #1114)",
+    v = {"ruling": "setts stay by the ruling alone (the maintainer, 2026-12-24, #1114): asphalt was read once",
+         "built": f"stays as built: {NAME[p['style']]}", "ruled": "setts stay, which read as asphalt (the maintainer, 2026-12-24, #1114)",
          "read": "as read on the photos (data/truth.json trackPieces)"}[how]
-    return {"id": i, "title": c["title"], "x": c["x"], "y": c["y"], "class": c["class"], "v": v, "by": "photo", "look": evidence}
+    return {"id": i, "title": c["title"], "x": c["x"], "y": c["y"], "class": c["class"], "v": v, "by": "ruling" if how == "ruling" else "photo", "look": evidence}
 
 
 def in_a_row(cs, at=None):
@@ -612,6 +613,16 @@ def write_unseen(path, dark, graph, log=print):
                               "The first answer writes nothing",
                      "findings": out})
     log(f"{len(out)} cards of track neither flight shows, {sum(1 for ln, *_ in dark if ln)} of them along the lines")
+
+
+def standing_in(review):
+    """The ids of the pieces that have a card in the sets as they lie there."""
+    out = set()
+    for n in os.listdir(review):
+        if n.startswith("track-pieces-") or n == "city-track-pieces.json":
+            with open(os.path.join(review, n), encoding="utf-8") as f:
+                out |= {c["id"] for c in json.load(f)["findings"]}
+    return out
 
 
 def cards(lines, root=ROOT, log=print):
@@ -643,10 +654,11 @@ def cards(lines, root=ROOT, log=print):
         i = c["id"]
         made[i], how[i], saw[i] = (p, c), h, was
         if settled and h:
-            gone[i] = withdrawn(i, p, c, settled, style_second.look(two, rows))
+            gone[i] = withdrawn(i, p, c, settled, style_second.look(two, rows) if settled != "ruling" else style_second.once(two, rows))
         elif why:
             c["info"] += " " + style_second.WHY[why][0].upper() + style_second.WHY[why][1:] + "."
     asked, review = set(), os.path.join(root, "reports", "review")
+    standing = standing_in(review)
     unseen, dark = {i for i, q in zip(made, seen_twice) if not q[0] and q[1] == "unseen"}, []    # (asked in a set of their own, UNSEEN)
     for ln in sorted({*lines, *LINES.split(",")}, key=int):    # (every line, whichever are written: a piece is asked in one set)
         along = {}
@@ -684,7 +696,11 @@ def cards(lines, root=ROOT, log=print):
         log(f"line {ln}: {len(out)} cards (" + ", ".join(
             f"{h} {len(mine[h])}" for h in RANK if h in mine) + f"), {len(off)} settled on the photos")
     # the city's set by rule and sample: a class is a built style with the one read there
+    # Two readings alike count as an answer that keeps the class's rule: no other card in its place. The maintainer's ruling on setts is
+    # none, it says nothing of the readings; and a card that stands in the sets now stays one until it is settled or answered.
     members, rules, verdicts = {}, {}, {}
+    ruled = {i for i, q in zip(made, seen_twice) if q[0] in ("ruled", "ruling")}
+    must = {i for i, q in zip(made, seen_twice) if i in standing and not q[0] and q[1]}
 
     def put(i, k, rule):
         members.setdefault(k, []).append(i)
@@ -694,11 +710,9 @@ def cards(lines, root=ROOT, log=print):
     for i, (p, c) in made.items():
         if i in asked:
             continue
-        if i in gone:     # (two readings alike count as an answer that keeps the class's rule: no other card in its place)
+        if (i in gone or photo(i)) and i not in ruled:
             verdicts[i] = True
-        elif photo(i):
-            verdicts[i] = True
-        elif i in done:
+        elif i in done and not photo(i):
             verdicts[i] = how[i] == "offered" if done[i].get("asRead") else verdict(
                 saw[i] if how[i] == "offered" else p["style"], done[i].get("style"))
         if how[i] in ("offered", "doubtful"):
@@ -718,8 +732,11 @@ def cards(lines, root=ROOT, log=print):
                 if h == "offered" else f"the photo reads something else, but not for sure or in a way that is too often wrong: {ours(i)} stays")
     size = lambda i: "short" if made[i][0]["length"] < SPLIT[0] else "middle" if made[i][0]["length"] < SPLIT[1] else "long"  # noqa: E731
     source = lambda i: laid_by(made[i][0])  # noqa: E731
-    classes, ask, _ = review_rule.plan(members, rules, verdicts, {c: [("laid by", source), ("length", size)] for c in rules}, n=SAMPLE)
+    classes, ask, _ = review_rule.plan(members, rules, verdicts, {c: [("laid by", source), ("length", size)] for c in rules}, n=SAMPLE,
+                                       must=must, ruled=ruled)
     out = [{**made[i][1], "class": k, "mag": RANK[how[i]] * 1e4 + made[i][0]["length"]} for i, k in ask.items() if how[i]]
+    if lost := sorted(i for i in must if how[i] and i not in done and i not in asked and i not in ask):
+        raise SystemExit(f"{len(lost)} pieces asked before and not settled would lose their card: {', '.join(lost[:5])}")
     path = os.path.join(review, "city-track-pieces.json")
     if sorted(lines, key=int) == sorted(LINES.split(","), key=int):
         dark += [(None, None, c) for c in out if c["id"] in unseen]
@@ -736,7 +753,7 @@ def cards(lines, root=ROOT, log=print):
                         "one read on the orthophoto. The sample says how far the readings can be trusted; by themselves they enter "
                         "the build only where the default panels alone lay.",
                 "classes": classes, "findings": sorted(out, key=lambda c: (c["class"], -c["mag"])),
-                "settled": [gone[i] for i in made if i in gone and i not in asked]}
+                "settled": [gone[i] for i, q in zip(made, seen_twice) if i in gone and i not in asked and (i in standing or q[3])]}   # (else never a card)
         write_set(path, body)
     elif os.path.exists(path):
         os.remove(path)
