@@ -17,7 +17,8 @@ into such a stop, and the addresses that replay the moment. It goes to reports/f
 
 A side is a checkout's directory (with its data) or a git revision (exported, with its published data). Where the two sides'
 built data differ every place moves a little: they are then compared once a second with a tolerance (--tol, m), places and
-speeds only. The first difference is not always what causes a later fault: the five seeds of the compare judge a change.
+speeds only (not the autopilot, the passengers, the signals' states or the draws). The first difference is not always what
+causes a later fault: the five seeds of the compare judge a change.
 It takes its turn in the heavy-job queue beside counts and builds (two pages).
 """
 import argparse
@@ -55,6 +56,8 @@ FIELDS = {"draws": ("traffic's draws so far", "game's draws so far"),
           "pilot": ("stops for", "stops at", "target speed", "braking asked", "sand"),
           "tram": ("s", "speed", "pedal")}
 PLACES = {"x", "y", "s", "speed"}
+# the kinds without one, which a tolerance leaves out (of the signals it sees one that stands on one side only)
+UNSEEN = tuple(k for k in ORDER if not PLACES & set(FIELDS[k]))
 ONE = {"walkers": "walker", "cars": "car", "trams": "tram", "signals": "signal at s"}
 
 
@@ -258,9 +261,11 @@ def report(o, a, b, firsts, judged, tol=0):
         if kind == "draws" and p and q and (d := first_draw(p["drawn"], q["drawn"])):
             what = said_draw(d)
         L.append(f"| {LABEL[kind]} | {(s - k) / HZ:.1f} s | {at[1]:.0f} | {what} |" if at else f"| {LABEL[kind]} | {(s - k) / HZ:.1f} s | – | {what} |")
-    same = [LABEL[n] for n in ORDER if n not in firsts and not (tol and n == "draws")]
+    same = [LABEL[n] for n in ORDER if n not in firsts and not (tol and n in UNSEEN)]
     if same:
         L += ["", f"The same to the end: {', '.join(same)}."]
+    if tol:
+        L += ["", f"Not compared where the data differ: {', '.join(LABEL[n] + ("' states" if n == 'signals' else '') for n in UNSEEN)}."]
     spread = []
     for s in AFTER:
         p, q = a["windows"].get(str(k + s * HZ)), b["windows"].get(str(k + s * HZ))
@@ -416,7 +421,7 @@ def main(argv=None):
                 sides[ref] = str(stack.enter_context(data_reference.checkout(root, ref, line=int(o.line))))
         names = [f"{ref} ({data_reference.git(root if not os.path.isdir(ref) else ref, 'log', '-1', '--format=%h %s', 'HEAD' if os.path.isdir(ref) else ref)})"
                  for ref in (a, o.b)]
-        stack.enter_context(HeavyJob("first_difference", share={"gb": 8, "cores": 4}, expect=expected(root, o.line, o.seed, o.check, o.to)))
+        stack.enter_context(HeavyJob("first_difference", share={"gb": 14, "cores": 4}, expect=expected(root, o.line, o.seed, o.check, o.to)))
         text, rec = compare([sides[a], sides[o.b]], {"line": o.line, "seed": o.seed, "check": o.check, "params": o.params, "names": names},
                             o.to, o.tol, o.poke)
     os.makedirs(o.out, exist_ok=True)

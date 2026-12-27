@@ -308,7 +308,8 @@ more on one side of the same version: how far one draw spreads.
 - Use it when a change moves drives it should not, or a check fails on one seed and passes on main.
 - It explains a difference and does not judge it: the first one is not always what causes a later fault. The five-seed
   compare decides whether a change is good.
-- Where the built data differ, every place moves a little. Places and speeds are then compared once a second to 5 cm.
+- Where the built data differ, every place moves a little. Places and speeds are then compared once a second to 5 cm,
+  the autopilot, the passengers, the signals' states and the random draws not at all.
 
 Mirror rendering cost (#79): `python -P -E tools/mirror_bench.py --line 17 --s 5064 --headed`.
 Keep its game window in front until it closes: the report records the graphics backend, focus,

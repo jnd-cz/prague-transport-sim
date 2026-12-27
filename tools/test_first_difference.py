@@ -113,6 +113,16 @@ class Records(unittest.TestCase):
         self.assertIn("replay=drive&seed=3", text)
         self.assertIn("No difference", fd.report(OPTS, a, a, {}, {}))
 
+    def test_a_tolerance_does_not_call_the_same_what_it_leaves_out(self):
+        """On different data only places and speeds are compared: the report may not say that the autopilot stayed the same."""
+        def drive(x, why):
+            now = rows(cars=[[31, x, 60.0, 12.0, 8.0, 5, None, None, False]], pilot=[["pilot", why, 900.0, 8.0, 0.4, False]])
+            return side({"cars": [0]}, {"0": now, "300": now}, samples=[[0, now]])
+        a, b = drive(50.0, "stop"), drive(50.2, "signal")
+        text = fd.report(OPTS, a, b, fd.first_samples(a, b, 0.05), {}, 0.05)
+        self.assertIn("The same to the end: our tram, the walkers, the other trams.", text)
+        self.assertIn("Not compared where the data differ: the autopilot, the passengers, the signals' states, the random draws.", text)
+
     def test_fields_as_the_watcher_writes_them(self):
         for kind in KINDS:
             for r in rows()[kind]:
