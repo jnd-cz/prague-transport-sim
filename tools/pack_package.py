@@ -138,6 +138,8 @@ def with_others(data, others):
         for i, other in enumerate(others):
             try:
                 with zipfile.ZipFile(other) as o:
+                    if sum(f.file_size for f in o.infolist()) > RULES["caps"]["archive"]:  # (before anything is unpacked, as the game)
+                        raise NoPackage(f"--with {other}: it unpacks to more than an archive may")
                     for name in o.namelist():
                         z.writestr(f"with-{i}/{name}", o.read(name))
             except (OSError, zipfile.BadZipFile) as e:

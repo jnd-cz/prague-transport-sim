@@ -116,6 +116,12 @@ class Packing(unittest.TestCase):
         self.assertIs(P.with_others(mine, []), mine)
         with self.assertRaises(P.NoPackage):
             P.with_others(mine, [self.tmp / "none.zip"])
+        bomb = bytearray(other.read_bytes())
+        at = bomb.rindex(b"PK\x01\x02")
+        struct.pack_into("<I", bomb, at + 24, 2**30)  # (its directory: that much, unpacked)
+        other.write_bytes(bomb)
+        with self.assertRaisesRegex(P.NoPackage, "more than an archive may"):
+            P.with_others(mine, [other])
 
 
 class Templates(unittest.TestCase):
