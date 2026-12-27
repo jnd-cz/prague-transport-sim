@@ -4299,6 +4299,9 @@ Review these when realism matters; most move into the build in M2.
   residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
   905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
   a lamp on a span wire between two facing hooks (#734).
+- **The archive's one point a wire says how many lamps hang on it** (#1089, 2026-12-27): in the middle for one (Lidická, 5 of 5 wires), at
+  about a third for two (Ječná 20 of 20, Spálená 5 of 5, Vodičkova 15 of 17), as the maintainer's photos have them. How a lamp in a
+  roadway is told from a column: [street lamps](research/street-lamps.md#lamps-on-wires-over-the-street-and-none-in-the-roadway).
 - **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
   lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
   of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;

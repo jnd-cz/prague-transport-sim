@@ -58,7 +58,7 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 learns to draw needs no build.
 
 **A street lamp's type** (#1089): `lamp`, `lampBy`, `mast` and `heading`, by tools/lamp_types.py; `xmas`, its Christmas
-figure, only in a tile that has one.
+figure, only in a tile that has one; `wire`, the wire over the street a lamp hangs on (tools/lamp_wires.py), as `xmas`.
 
 **A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
 y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
@@ -511,8 +511,9 @@ def cut(features, ground, T, E0, N0, names=None, rail=None, log=None, decks=None
             part["xy"] = [v for i in idx for v in g["xy"][2 * i:2 * i + 2]]
             for c in cols:
                 part[c] = [g[c][i] for i in idx]
-            if not any(part.get("xmas") or ()):
-                part.pop("xmas", None)
+            for k in ("xmas", "wire", *(("lamp", "lampBy") if part["kind"] == "light_on_building" else ())):
+                if not any(part.get(k) or ()):
+                    part.pop(k, None)
             part["gz"] = [round(float(z[i]), 2) if math.isfinite(z[i]) else None for i in idx]
             if on is not None and any(on[i] != "ground" for i in idx):   # (`on` where something stands off the ground)
                 part["on"] = [on[i] for i in idx]
@@ -583,11 +584,12 @@ def main():
     if heights.get("graph") not in (None, index.get("graph")):
         sys.exit(f"data/city.heights.json is of graph {heights.get('graph')}, data/tiles.json of {index.get('graph')}: python -P -E tools/rebuild.py")
     with open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8") as f:
-        decks = Decks(json.load(f)["areas"])
+        areas = json.load(f)["areas"]
+    decks = Decks(areas)
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
         facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
     import lamp_types
-    lamps = lamp_types.of_city(features)   # (each street lamp's type, mast and way: #1089)
+    lamps = lamp_types.of_city(features, areas=areas)   # (each street lamp's type, mast, way and wire: #1089)
     log = Counter()
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
