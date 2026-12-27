@@ -51,7 +51,7 @@ stops, which can be facts of `data/truth.json` once `tools/features.py` reads on
 
 ## After dark, and the roof's glass by day (#1557)
 
-Read off the maintainer's photos of ten evenings and nights, 20 July to 24 December 2026 (**M** where a figure stands). In
+Read off the maintainer's photos of eleven evenings and nights, 18 August 2025 to 24 December 2026 (**M** where a figure stands). In
 the model everything here comes up with the street lamps, from civil dusk (`src/daylight.js`), but the board's writing.
 
 | Thing | On the photos | In the model |
