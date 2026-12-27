@@ -6,6 +6,10 @@ import { getLang } from './i18n.js';
 const WORDS = {
   en: {
     title: 'Asset viewer', lead: 'Your model beside the game\'s own, at one scale.',
+    summary: 'Summary to hand on', summaryHelp: 'Copy the text below to your AI assistant or into a message: it says what to fix and how the model stands beside ours.',
+    copy: 'Copy the summary', copied: 'Copied.', copyFailed: 'Copying failed: select the text and copy it by hand.',
+    's.head': 'Prague tram simulator, asset viewer: report on {file} ({size})', 's.beside': 'Compared with the game\'s own model: {ours}', 's.fix': 'To fix:', 's.numbers': 'Numbers (the game\'s own model → yours):',
+    's.expects': 'What the game expects of a model: glTF 2.0 (.glb) in metres, Y up, the origin at the foot where the model stands on the ground (a part that hangs on a mast has it where it is fixed), no Draco, meshopt or KTX2 compression, glass by plain transparency (alpha blend) and not by transmission, no lights in the file, one scene. Every material is drawn by itself: few materials help more than few triangles.',
     pick: 'Choose a file…', drop: 'or drop a .glb here; a .gltf together with its files. It stays in this browser, nothing is sent.', dropNow: 'Drop the model here',
     loading: 'Reading {file}…', none: 'No model yet.', noGl: 'This browser gives the page no WebGL: nothing can be drawn.', language: 'Česky',
     ours: 'Ours (left)', yours: 'Yours (right)', beside: 'Beside it', shows: 'Shows', 'kind.lamp': 'Street lamps', 'kind.signal': 'Signals', 'kind.support': 'Overhead line supports',
@@ -52,6 +56,10 @@ const WORDS = {
   },
   cs: {
     title: 'Prohlížeč modelů', lead: 'Váš model vedle modelu ze hry, ve stejném měřítku.',
+    summary: 'Shrnutí k předání', summaryHelp: 'Text níže zkopírujte svému AI pomocníkovi nebo do zprávy: říká, co opravit a jak si model stojí vedle našeho.',
+    copy: 'Zkopírovat shrnutí', copied: 'Zkopírováno.', copyFailed: 'Zkopírovat se nepodařilo: označte text a zkopírujte ho ručně.',
+    's.head': 'Simulátor pražských tramvají, prohlížeč modelů: zpráva o souboru {file} ({size})', 's.beside': 'Porovnáno s modelem ze hry: {ours}', 's.fix': 'Opravit:', 's.numbers': 'Čísla (model ze hry → váš):',
+    's.expects': 'Co hra od modelu čeká: glTF 2.0 (.glb) v metrech, osa Y nahoru, počátek v patě, kde model stojí na zemi (díl zavěšený na stožáru ho má v místě uchycení), bez komprese Draco, meshopt a KTX2, sklo obyčejnou průhledností (alpha blend), ne přes transmission, žádná světla v souboru, jedna scéna. Každý materiál se kreslí zvlášť: málo materiálů pomůže víc než málo trojúhelníků.',
     pick: 'Vybrat soubor…', drop: 'nebo sem přetáhněte .glb; .gltf i s jeho soubory. Zůstane v tomto prohlížeči, nic se neodesílá.', dropNow: 'Pusťte model sem',
     loading: 'Čte se {file}…', none: 'Zatím žádný model.', noGl: 'Prohlížeč stránce neposkytl WebGL: nejde nic vykreslit.', language: 'English',
     ours: 'Náš (vlevo)', yours: 'Váš (vpravo)', beside: 'Vedle něj', shows: 'Svítí', 'kind.lamp': 'Pouliční lampy', 'kind.signal': 'Návěstidla a semafory', 'kind.support': 'Podpěry trolejového vedení',

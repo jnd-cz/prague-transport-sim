@@ -480,6 +480,8 @@ Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v 
   metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
 - **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
   samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
+- **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho
+  vloží do schránky, třeba pro AI pomocníka, se kterým model děláte.
 
 ## Testování
 

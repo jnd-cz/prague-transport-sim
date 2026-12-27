@@ -493,6 +493,8 @@ game's address (on your own computer `http://localhost:8742/asset-viewer.html`).
   metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
 - **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and
   the bulb are parts of their own. **Save picture** keeps the view, to go with the model.
+- **Summary to hand on:** the findings and the numbers stand under the table once more as plain text. **Copy the
+  summary** puts it on the clipboard, for instance for the AI assistant you make the model with.
 
 ## Testing
 

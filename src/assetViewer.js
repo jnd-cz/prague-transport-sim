@@ -322,7 +322,22 @@ function words() {
   aspectsOf(ours.kind, ours.key).forEach(([a, more = {}], i) => { $('aspect').options[i].textContent = [a, ...Object.keys(more)].map((k) => say(`a.${k}`)).join(' + '); });
   const found = findings();
   $('warnings').replaceChildren(...found.map((f) => { const li = el('li', sentence(f)); li.className = 'bad'; li.dataset.code = f.code; return li; }), ...(model && !found.length ? [el('li', say('fine'))] : []));
-  numbers(); parts(); hour();
+  numbers(); parts(); hour(); summary();
+}
+
+// the same findings and numbers as plain text, for a contributor to hand to whoever (or whatever) makes the model
+function summary() {
+  const any = !!(model || failure), found = findings();
+  const rows = [...$('report').querySelectorAll('tr')].slice(1).map((tr) => { const [a, b] = [...tr.querySelectorAll('td')].map((td) => td.textContent.replace(/\n/g, '; ')); return `- ${tr.querySelector('th').textContent}: ${a} → ${b}`; });
+  $('summaryText').value = !any ? '' : [say('s.head', { file: model?.file ?? given ?? '?', size: model ? kb(model.bytes) : say('r.unread') }), say('s.beside', { ours: say(`${ours.kind}.${ours.key}`) }), '',
+    say('s.fix'), ...(found.length ? found.map((f) => `- ${sentence(f)}`) : [`- ${say('fine')}`]), '', say('s.numbers'), ...rows, '', say('s.expects')].join('\n');
+  $('summaryText').setAttribute('aria-label', say('summary'));
+  $('copy').disabled = !any;
+  $('copied').textContent = '';
+}
+async function copy() {
+  const t = $('summaryText');
+  try { await navigator.clipboard.writeText(t.value); $('copied').textContent = say('copied'); } catch { t.focus(); t.select(); $('copied').textContent = say('copyFailed'); }
 }
 
 // ------------------------------------------------------------------ the picture: the view and a line that says what it shows
@@ -358,6 +373,7 @@ $('tram').onchange = showTram;
 $('turn').onclick = () => { quarter = (quarter + 1) % 4; arrange(); };
 $('reset').onclick = whole;
 $('save').onclick = save;
+$('copy').onclick = copy;
 $('pick').onclick = () => $('file').click();
 $('file').onchange = () => { if ($('file').files.length) open([...$('file').files]); };
 $('language').onclick = () => setLang(getLang() === 'cs' ? 'en' : 'cs');
