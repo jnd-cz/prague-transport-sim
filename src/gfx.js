@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How the page draws (#705): the menu's two settings, kept in the browser, and the address's switches for measuring.
+// How the page draws (#705): the menu's settings, kept in the browser, and the address's switches for measuring.
 //
 // A weak GPU is short of fragments, not of triangles. Two things made every fragment dear, each about half of the
 // fill cost where it was measured (DEVELOPING.md, "What the fragments cost"), and the page now draws without both:
@@ -11,7 +11,14 @@
 //          the driving frames are slow), 1, 0.75 or 0.5
 //   aa     antialiasing (the canvas's multisampling): on or off. The canvas gets it when the page loads, so a
 //          change loads the page again
+//   the experiments (TICKS, #1583): stops, supports, signs, lamps, xmas, tramtypes, as described below, each off or on; a
+//          change loads the page again. A line game's page has those that change it, stops and supports: the signs and
+//          the tram types are the city's page's own, and the lamps need a dark hour, which only that page has.
+//          Review mode ignores them: a reviewer judges the page as it is
 // The address's switches, each alone or several together: ?gfx=log,pr1
+// An address with `gfx=` draws exactly what it names and ignores the menu's experiments, whatever it names: ?gfx=pr1 has
+// none of them, nor has a bare ?gfx=, so a result is always its link's. The scale and the antialiasing stay the menu's
+// unless named (pr<n>, noaa): a result carries them apart.
 //   log      the logarithmic depth buffer, as before
 //   snowall  the snow's noise in every weather, as before
 //   front    front faces only on the ground and the buildings (src/groundDraw.js, src/buildings.js). For timing
@@ -36,18 +43,21 @@
 //   xmas      with lamps: the Christmas lights on their masts (src/xmasModels.js), of tiles whose records name them (#1089)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
-// A performance test's result and a note carry the list, the scale and what the canvas got (src/perf.js machine),
+// A performance test's result and a note carry the list (the menu's experiments in it as if named), the scale and what the canvas got (src/perf.js machine),
 // so a number says what it ran with.
 import * as THREE from 'three';
 
 const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas'];
-const asked = (new URLSearchParams(location.search).get('gfx') || '').split(',').map((s) => s.trim()).filter(Boolean);
-const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
-const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
-for (const s of asked) if (!list.includes(s)) console.warn(`gfx: unknown switch "${s}" (${KNOWN.join(', ')}, pr<n>)`);
+const params = new URLSearchParams(location.search);
+// Whether this is the city's page (src/main.js then starts src/cityMain.js): `?line=city`, or no line named, but for a line's
+// review mode, its street bot and the performance test's reference run, which take the last line played
+export const CITY_PAGE = params.get('line') === 'city' || (!params.has('line') && !['review', 'bot', 'reftest'].some((k) => params.has(k)));
 
 // the menu's settings: their values (the first is the default) and where the browser keeps them
-export const SETTINGS = { scale: ['1', '0.75', '0.5', 'auto'], aa: ['on', 'off'] };
+const OFF = ['off', 'on'];
+export const SETTINGS = { scale: ['1', '0.75', '0.5', 'auto'], aa: ['on', 'off'], stops: OFF, supports: OFF, signs: OFF, lamps: OFF, xmas: OFF, tramtypes: OFF };
+// the experiments this page's menu offers (src/menu.js), in its order
+export const TICKS = CITY_PAGE ? ['stops', 'supports', 'signs', 'tramtypes', 'lamps', 'xmas'] : ['stops', 'supports'];
 const STORE = 'tram.gfx';
 function stored() {
   try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
@@ -61,8 +71,15 @@ export function setSetting(name, value) {
   try { localStorage.setItem(STORE, JSON.stringify({ ...stored(), [name]: value })); } catch { /* storage unavailable */ }
 }
 
+export const BY_ADDRESS = params.has('gfx'); // (the address decides: the menu's experiments ignored)
+const ticked = () => (params.has('review') ? [] : TICKS.filter((s) => setting(s) === 'on' && (s !== 'xmas' || setting('lamps') === 'on')));
+const asked = BY_ADDRESS ? params.get('gfx').split(',').map((s) => s.trim()).filter(Boolean) : ticked();
+const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
+const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
+for (const s of asked) if (!list.includes(s)) console.warn(`gfx: unknown switch "${s}" (${KNOWN.join(', ')}, pr<n>)`);
+
 export const GFX = {
-  key: list.join(','),                         // as asked, for the results and to carry to another page
+  key: list.join(','),                         // what is drawn with, by the address or the menu's experiments, for the results
   logDepth: list.includes('log'),
   antialias: !list.includes('noaa') && setting('aa') === 'on',
   snowAlways: list.includes('snowall'),
@@ -83,5 +100,6 @@ export const GFX = {
   scale: 1,                                    // the render scale now drawn with (src/main.js applyScale)
   auto: null,                                  // what the automatic scale decided, in order (src/autoscale.js log)
 };
-// "&gfx=…" for an address that opens another line with the same switches (the reference test)
-export const gfxQuery = GFX.key ? `&gfx=${encodeURIComponent(GFX.key)}` : '';
+// "&gfx=…" for an address that opens another line with the same switches (the reference test): the address's only. The menu's
+// experiments are kept, so the other page reads its own, and its menu can still change them
+export const gfxQuery = BY_ADDRESS ? `&gfx=${encodeURIComponent(GFX.key)}` : '';

@@ -463,6 +463,7 @@ FOCUS = [
     (("src/cityStep.js", "src/cabCommands.js", "src/skipRules.js", "src/cityDrive.js"), ("city_step", "city_replay", "skip_wait", "run_end", "off_route")),
     (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
+    (("src/gfx.js", "src/menu.js", "src/cityMenu.js"), ("gfx", "gfx_menu", "menu", "city_menu")),
     # (the asset viewer, and what it takes from the game: the models it shows and their light, #726)
     (("asset-viewer.html", "src/asset*.js", "src/lampModels.js", "src/signalModels.js", "src/streetLights.js", "src/models.js", "src/supportModels.js", "src/solids.js", "src/sun.js",
       "src/daylight.js", "src/nightLight.js", "src/litMaterials.js", "src/standardLight.js", "src/weather.js"), ("asset_viewer",)),
