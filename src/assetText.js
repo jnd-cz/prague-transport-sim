@@ -100,7 +100,7 @@ const WORDS = {
     pick: 'Vybrat soubor…', drop: 'nebo sem přetáhněte .glb; .gltf i s jeho soubory. Zůstane v tomto prohlížeči, nic se neodesílá.', dropNow: 'Pusťte model sem',
     loading: 'Čte se {file}…', none: 'Zatím žádný model.', noGl: 'Prohlížeč stránce neposkytl WebGL: nejde nic vykreslit.', language: 'English',
     ours: 'Náš (vlevo)', yours: 'Váš (vpravo)', beside: 'Vedle něj', shows: 'Svítí',
-    sizes: 'Velikost', 'size.game': 'jako ve hře', 'size.real': 'skutečná', sizeHelp: 'Hra kreslí jednodušší hlavu, širokou {game} m. Skutečná je široká {real} m.', sizeOnly: 'Takové návěstidlo hra zatím nekreslí: stojí tu ve skutečné velikosti.',
+    sizes: 'Velikost', 'size.game': 'jako ve hře', 'size.real': 'skutečná velikost', sizeHelp: 'Hra kreslí jednodušší hlavu, širokou {game} m. Skutečná je široká {real} m.', sizeOnly: 'Takové návěstidlo hra zatím nekreslí: stojí tu ve skutečné velikosti.',
     'kind.lamp': 'Pouliční lampy', 'kind.signal': 'Návěstidla a semafory', 'kind.support': 'Podpěry trolejového vedení',
     tram: 'Vedle i T3', turn: 'Otočit váš o 90°', reset: 'Celý pohled', save: 'Uložit obrázek', time: 'Denní doba',
     light: '{clock}, slunce {height}°, pouliční lampy {lamps}', on: 'svítí', off: 'nesvítí',
