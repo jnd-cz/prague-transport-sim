@@ -26,7 +26,7 @@
 // that gives way (`givesWay`, for the traffic) and says where it is (`watch`, for the bell and the tram's driver).
 //
 // It decides every STEP s of its own clock and hears what was asked since the last decision then. Asked the same between the
-// same two decisions, it does the same, however the time between came in updates. It makes next to no garbage.
+// same two decisions, it does the same, however the time between came in updates.
 
 export const STEP = 0.5;        // s between two decisions
 export const AMBER = 3;         // s of amber after a car's green, of warning after a tram's go
@@ -36,11 +36,13 @@ export const HOLD = 10;         // s the warning of a tram still in the junction
 export const CUT = 8;           // s of its green a stage with cars keeps from a tram that would cut it
 export const STAY = 20;         // s the most a stage stays past its green for a tram on its way through
 export const LATE = 20;         // s a tram may put off the time it said it is ready before its wait counts all the same
+export const EARLY = 5;         // s into its go a tram may start and still find the next junction's go (`link`)
 export const RETRIES = 2;       // goes offered again to a tram that did not check out
 export const TARGET = { car: 120, walk: 90, tram: 0 };   // s of waiting a group may be asked for though the turn is shorter
 
 // What the forecast (`_project`) works on: for each group whether it goes, since when it does or does not, and when it
-// would start. One set for every core, since each forecast is read before the next is made: a step makes no garbage.
+// would start. One set for every core, since each forecast is read before the next is made: these arrays are no garbage. (A
+// change of stage still makes some: a line of the log with its reason, the calls kept when a tram's go ends.)
 let ON, SINCE, START, ENDS, most = 0;
 function room(n) {
   if (n <= most) return;
@@ -51,14 +53,15 @@ function room(n) {
 
 export class JunctionCore {
   // plan: tools/junction_plan.py `plan`. prefer: 2 a tram's stage may be put in out of turn, 1 trams only shorten and
-  // stretch the stages in their turn, 0 nothing for trams.
-  constructor(plan, { prefer = 2, target = TARGET } = {}) {
+  // stretch the stages in their turn, 0 nothing for trams. None said: the place's own (`plan.prefer`), else 2.
+  constructor(plan, { prefer = null, target = TARGET } = {}) {
     this.id = plan.ctl;
     this.of = plan.of ?? [plan.ctl];
-    this.prefer = prefer;
-    this.groups = plan.groups.map((g, i) => ({ id: g.id, i, kind: g.kind, min: g.min, button: !!g.button, assumed: !!g.assumed,
+    this.prefer = prefer ?? plan.prefer ?? 2;
+    this.leads = plan.leads ?? [];
+    this.groups = plan.groups.map((g, i) => ({ id: g.id, i, kind: g.kind, min: g.min, button: !!g.button, assumed: !!g.assumed, blind: !!g.blind,
       on: false, at: -1e6, starting: false, from: 0, since: null, due: Infinity, bound: 0, calls: [], blocked: false,
-      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [], lefts: g.left ?? null, why: g.why ?? null, watch: [], yields: [] }));
+      held: -1e6, said: false, stretched: 0, foes: [], under: [], over: [], lefts: g.left ?? null, why: g.why ?? null, watch: [], yields: [], next: [] }));
     this.byId = new Map(this.groups.map((g) => [g.id, g]));
     for (const g of plan.groups) for (const id of g.also ?? []) this.byId.set(id, this.byId.get(g.id));   // (a crossing two records had: one group)
     for (const [a, b, ab, ba] of plan.ig) {
@@ -116,15 +119,15 @@ export class JunctionCore {
   // ------------------------------------------------------------ what is asked of it
 
   // a tram's call (ready: the clock it can go from) or a walkers' button. The same tram again moves its ready time; calls
-  // with no name are one tram's.
-  request(id, ready = this.now, who = null) {
+  // with no name are one tram's. led: a neighbour's word that one is coming (`lead`), no tram's own call.
+  request(id, ready = this.now, who = null, led = false) {
     const g = this.byId.get(id);
     if (!g || g.always) return;
     if (g.kind !== 'tram') { if (g.since === null && !g.on) this._wait(g, this.now); return; }
     if (!Number.isFinite(ready)) { this.refused++; return; }
     const c = g.calls.find((x) => x.who === who);
     const at = Math.max(ready, this.now);
-    if (!c) g.calls.push({ who, ready, first: at, from: at, given: false, offered: 0 });
+    if (!c) g.calls.push({ who, ready, first: at, from: at, given: false, offered: 0, led });
     else if (!c.given && (ready > this.now || c.ready > this.now)) {   // (one ready already that asks again waits on)
       c.ready = ready;
       c.first = Math.min(c.first, at);
@@ -142,10 +145,17 @@ export class JunctionCore {
   leave(id, who = null) {
     const g = this.byId.get(id);
     if (g?.kind !== 'tram') return;
-    const k = who === null ? 0 : g.calls.findIndex((x) => x.who === who);
+    const k = g.calls.findIndex((x) => (who === null ? !x.led : x.who === who));
     if (k >= 0) g.calls.splice(k, 1);
     this._asks(g);
   }
+
+  // the junction before gave a tram its go: it is at this group's stop line in `s` s. The group is opened for it then, whatever
+  // preference the place has, and kept open EARLY s for it, as far as everyone's limit allows. A tram that started later into
+  // that go may find it gone, and waits for the turn as any other
+  lead(id, s, from) { this.request(id, this.now + this.rest + s, `lead ${from}`, true); }
+
+  _led(g) { const { calls } = g; for (let i = 0; i < calls.length; i++) if (calls[i].led) return true; return false; }
 
   // a tram of the group is committed to the junction or still in it: said before each update() while it is, however long
   // that is. Its go runs on HOLD s past its stage's green while the others can wait; ended, its warning lasts HOLD s more
@@ -182,7 +192,7 @@ export class JunctionCore {
   _soon(c) { return c.starting && this.eta(c) - this.now <= REDAMBER + 1e-9; }
 
   open(id) { const a = this.aspect(id); return a !== null && a !== 'stop' && a !== 'red' && a !== 'redamber'; }
-  called(id) { return (this.byId.get(id)?.calls.length ?? 0) > 0; }
+  called(id) { return this.byId.get(id)?.calls.some((c) => !c.led) ?? false; }
 
   // s until the group goes: 0 while it does, null before it is decided (a tram's call bar flashes the last 3)
   toGo(id) {
@@ -219,7 +229,7 @@ export class JunctionCore {
   // for F8 and window.game: every group's aspect, wait and limit, the stage and the last decisions
   report() {
     return { id: this.id, of: this.of, now: this.now, stage: this.stage, put: this.put, ran: this.now - this.since, log: this.log, refused: this.refused, strange: this.strange,
-      groups: this.groups.map((g) => ({ id: g.id, kind: g.kind, aspect: this.aspect(g.id), assumed: g.assumed, blocked: g.blocked, calls: g.calls.length,
+      groups: this.groups.map((g) => ({ id: g.id, kind: g.kind, aspect: this.aspect(g.id), assumed: g.assumed, blind: g.blind, blocked: g.blocked, calls: g.calls.length,
         waits: g.since === null ? null : Math.max(0, this.now - g.since), left: g.since === null ? null : g.due - this.now, bound: g.bound,
         lefts: g.lefts, why: g.why, watch: g.watch.length ? this.watch(g.id) : null })) };
   }
@@ -348,7 +358,7 @@ export class JunctionCore {
       if (c.given) { c.given = false; c.ready = this.now; }
       c.first = c.from = Math.max(c.ready, this.now);
     }
-    g.calls = g.calls.filter((c) => c.offered <= RETRIES);
+    g.calls = g.calls.filter((c) => c.offered <= (c.led ? 0 : RETRIES));
     this._asks(g);
   }
 
@@ -366,7 +376,15 @@ export class JunctionCore {
     return busy;
   }
 
-  _give(g) { const { calls } = g; for (let i = 0; i < calls.length; i++) { const c = calls[i]; if (!c.given && c.ready <= this.now + 1e-9) { c.given = true; c.offered++; } } }
+  _give(g) {
+    const { calls, next } = g;
+    for (let i = 0; i < calls.length; i++) {
+      const c = calls[i];
+      if (c.given || c.ready > this.now + 1e-9) continue;
+      c.given = true; c.offered++;
+      if (!c.led && this.now - g.at <= EARLY + 1e-9) for (let j = 0; j < next.length; j++) next[j].core.lead(next[j].id, next[j].s, g.id);
+    }
+  }
 
   // the stage k has somebody waiting for it that does not go now
   _wanted(k) {
@@ -499,6 +517,11 @@ export class JunctionCore {
       g.at += STEP;
       if (this._fits(-1, now, this.turn, HOLD)) g.stretched += STEP; else g.at -= STEP;
     }
+    // (a neighbour's word holds EARLY s past the time it named, or past the go where that comes later: LATE s at most)
+    for (let i = 0; i < trams.length; i++) {
+      const g = trams[i], { calls } = g;
+      for (let k = calls.length - 1; k >= 0; k--) if (calls[k].led && now > (g.on ? Math.max(calls[k].ready, g.at) + EARLY : calls[k].ready + LATE)) { calls.splice(k, 1); this._asks(g); }
+    }
     this._light();
     for (let i = 0; i < trams.length; i++) if (trams[i].on && trams[i].calls.length) this._give(trams[i]);
     const st = this.stages[this.stage], { gs } = st;
@@ -514,12 +537,14 @@ export class JunctionCore {
     if (this._light()) return;
     const next = this._next(), ran = now - this.since;
     // (trams that wait for another stage, the first come first: put in, where everyone still keeps their limit)
-    if (this.prefer) for (let g = this._caller(null); g; g = this._caller(g)) {
+    for (let g = this._caller(null); g; g = this._caller(g)) {
+      const prefer = this._led(g) ? 2 : this.prefer;
+      if (!prefer) continue;
       const best = this._stageFor(g, next);
       if (best < 0) continue;     // (too soon: it is not ready)
       if (!this._ripe(best, true)) break;
       if (best === next) { this._turn(best, 'for a tram', g.id); return; }
-      if (this.prefer > 1 && this._fits(best, now)) { this._go(best, 'put in', g.id); return; }
+      if (prefer > 1 && this._fits(best, now)) { this._go(best, 'put in', g.id); return; }
       if (next >= 0 && this._ripe(next, true) && g.since <= now) { this._turn(next, 'towards a tram', g.id); return; }
       break;
     }
@@ -534,9 +559,21 @@ export class JunctionCore {
     let more = 0;    // (s for a tram on its way through)
     for (let i = 0; i < trams.length; i++) {
       const g = trams[i];
-      if (g.on && !this.stages[next].has[g.i]) more = Math.max(more, this.prefer && g.calls.length ? STAY : now <= g.held + 1e-6 ? HOLD : 0);
+      if (g.on && !this.stages[next].has[g.i]) more = Math.max(more, g.calls.length && (this.prefer || this._led(g)) ? STAY : now <= g.held + 1e-6 ? HOLD : 0);
     }
     if (ran < wants + more && this._fits(-1, now + STEP)) return;
     this._turn(next, ran < wants ? 'the limit' : 'turn');
   }
+}
+
+// Neighbours timed for one go (the plans' `leads`: [[tram group, the next junction, its tram group, s from go to its stop line]]):
+// a go of the first with a tram tells the second. Once for all the cores of a page. Returns how many it linked.
+export function link(cores) {
+  const by = new Map(cores.map((c) => [c.id, c]));
+  let n = 0;
+  for (const c of cores) for (const [a, ctl, b, s] of c.leads) {
+    const g = c.byId.get(a), core = by.get(ctl);
+    if (g && core?.byId.has(b)) { g.next.push({ core, id: b, s }); n++; }
+  }
+  return n;
 }

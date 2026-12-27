@@ -34,7 +34,7 @@ TP81 = [(28.3, 46.8, 7.0, 9.7, 1.93), (32.8, 14.1, 9.7, 7.0, 3.88), (20.4, 42.3,
         (32.8, 14.6, 9.7, 9.7, 4.39), (22.3, 24.8, 9.7, 7.0, 1.27), (28.9, 24.8, 9.7, 7.0, 1.95), (37.2, 18.9, 7.0, 9.7, 6.08)]
 
 # The 50 pairs of tram signals onto routes that cross or join with no conflict written (#33, 2026-12-20). The one at Jana
-# Masaryka is one signal recorded on two tracks that join.
+# Masaryka is one signal recorded on two tracks that join: held apart all the same. (Malostranská's 382300100 is 5654374418 now.)
 MISSING = """
 1825290979@499+/8480993913@512- 1825970637@1984+/5265912611@2050- 2133569214@363+/6324749485@475-
 2133569214@363+/6324749485@461- 8549671618@2150+/8549671618@2197- 8549671617@2192-/8549671618@2197-
@@ -43,7 +43,7 @@ MISSING = """
 5654378322@712-/2110440367@705- 8227580865@1350+/8227580865@1378+ 7804333303@905+/1272589345@926-
 1272589345@926-/9724856155@943- 4701335516@914-/1272589345@921- 5380246830@223+/5380246827@280-
 5380246832@283-/5380246827@280- 13156958022@601+/10020262699@622- 13156958022@601+/8062959382@608-
-10020262699@622-/8062959382@608- 382300103@810-/5654374420@738+ 382300100@645+/5654374420@738+
+10020262699@622-/8062959382@608- 382300103@810-/5654374420@738+ 5654374418@645+/5654374420@738+
 8398007326@985+/12287495439@1004- 12287495439@1004-/246516030@996- 9891913689@833-/9891950235@657+
 12151905637@1298-/3655243260@1318- 12151905635@936+/3655243260@1318- 12151905635@936+/1304975701@1070+
 6657441838@789+/6657441838@720+ 6657441838@720+/12877844146@818- 12877844146@818-/12877844146@791-
@@ -56,7 +56,6 @@ MISSING = """
 """.split()
 KUBANSKE = {"j25972472", "j25972473"}     # one controller (the maintainer, 2026-12-23); today's file has these two
 OTAKAROVA = {"r10204964367", "r8610878147"}    # one crossing on two of OSM's nodes: two phases on its heads (the maintainer, the same day)
-ONE_SIGNAL = "8227580865@1350+/8227580865@1378+"
 
 # SSZ 5.068 Lidická - Zborovská as documented on 11 December 2015 (ELTODO; the PDF's address is in the decision, its
 # section 4): the table of intergreens (p. 4), from the row's group to the column's, s. V cars, T trams, P walkers; and
@@ -66,6 +65,7 @@ SSZ = {"VA": "VB4 VC4 VD5 TB4 TD4 PA4 PC6", "VB": "VA6 VD5 TB4 TD4 PB4 PC7 PD8",
 OURS = {"VA": "car@345621908+>25532540", "VB": "car@4053743+>25532540 car@476017591+>4696829359", "VC": "car@476017588->4696829354",
         "VD": "car@1198928573+>4696829354 car@464921454+>4696829360", "TB": "1863236937@605-", "TD": "1863236936@606+", "PA": "walk@r1550989798",
         "PB": "walk@r1550989794+r4696829353", "PC": "walk@r1550989789", "PD": "walk@r1550989793+r4696829358"}
+STAGES = [["PA", "PC", "TB", "TD", "VD"], ["PA", "VB", "VC"], ["PB", "PD", "VA", "VC"]]    # ours, each with all of its groups
 
 DRIVE = """async ([plans, opts, broken]) => {
   const { drive } = await import('/tools/bench/junction_core.js');
@@ -77,6 +77,9 @@ DRIVE = """async ([plans, opts, broken]) => {
     blind: { _end: cars, eta: () => function (b) { return Math.max(b.from, this.now); } },
     rude: { _breaks: () => () => false, eta: (o) => function (b) { return o.call(this, { ...b, under: [] }); } },
     // (as if a tram stood in the junction all the time: 8 s past every limit with nobody held)
+    // (the seconds between two that conflict left out: one starts as the other ends; the cars' second after the walkers left out)
+    handoff: { eta: () => function (b) { return b.foes.some((f) => f.g.on) ? Infinity : Math.max(b.from, this.now); } },
+    together: { eta: (o) => function (b) { return o.call(this, { ...b, over: [] }); } },
     late: { _fits: (o) => function (first, leave, turn = this.turn, past = 0) { return o.call(this, first, leave, turn, past + 8); } },
     dark: { aspect: (o) => function (id) { const a = o.call(this, id); return a === 'redamber' ? 'red' : a; } },
     patient: { _step: (o) => function () { const h = this.trams.map((g) => (g.on || this.now > g.held + 1e-6 || this.now - g.at > 3 || g.stretched >= 10 ? 0 : 0.5)), n = this.trams.map((g) => g.stretched);
@@ -85,7 +88,7 @@ DRIVE = """async ([plans, opts, broken]) => {
   const out = { bad: [], n: 0, over: 0, held: 0, puts: 0, waits: { car: 0, walk: 0, tram: 0 }, worst: {} };
   try {
     for (const p of plans) {
-      const trams = Object.fromEntries(p.groups.filter((g) => g.kind === 'tram').map((g) => [g.id, (p.trips?.[g.id] ?? 200) * 0.07]));
+      const trams = Object.fromEntries(p.groups.filter((g) => g.kind === 'tram').map((g) => [g.id, (p.trips?.[g.id] ?? NaN) * PEAK]));
       const r = drive(p, { ...opts, trams });
       out.n++;
       out.bad.push(...r.bad.slice(0, 2));
@@ -97,7 +100,7 @@ DRIVE = """async ([plans, opts, broken]) => {
     }
   } finally { Object.assign(P, was); }
   return out;
-}"""
+}""".replace("PEAK", str(jp.PEAK))
 
 # One plan stepped by hand: `asks` [[t, id, ready, who]], `leaves` [[t, id, who]], `blocks` [[t, id, on]], `holds`
 # [[from, to, id]]; `putsOff` [id, t]: from t on, a tram says before every update that it is ready in a second; every change of a group's aspect, the log, the aspects at `probes`.
@@ -146,8 +149,15 @@ class Plan(unittest.TestCase):
 
     def test_the_norm_s_own_example(self):
         for clear, enter, vc, ve, want in TP81:
-            v = (clear + jp.LENGTH["car"]) / vc + jp.CAR_SAFE - enter / ve
-            self.assertAlmostEqual(v, want, delta=0.02)
+            # (two streets of our own that meet where the example has it, by the code that plans the city: `times`)
+            def way(m, v):
+                pts = [(0, 0), (60, 0)] if v == jp.CAR[0] else [(0, 0), (m, 0), (m, 20)]
+                q = jp.sampled(pts)
+                G = {"kind": "car", "paths": [q]}
+                return G, int(np.argmin(np.abs(q[:, 2] - m)))
+            (A, i), (B, j) = way(clear, vc), way(enter, ve)
+            v = jp.times(A, 0)[1][i] - jp.times(B, 0)[0][j]
+            self.assertAlmostEqual(v, want, delta=0.02 + jp.STEP / 2 / vc + jp.STEP / 2 / ve)
         # (J.1.4: up from 0.3 s over, negative ones none)
         self.assertEqual([jp.seconds(x) for x in (-1.4, 0.0, 0.3, 0.31, 1.93, 5.84)], [0, 0, 0, 1, 2, 6])
 
@@ -164,6 +174,21 @@ class Plan(unittest.TestCase):
         tram["limits"] = [np.full(len(path), 15 / 3.6)]
         slow = jp.pairs({"c": car, "t": tram}, log=lambda *a: None)[("c", "t")]["ig"]
         self.assertAlmostEqual(slow[1], (22 + 15) / (15 / 3.6) - 18 / 9.7, delta=1)
+
+    def test_a_pair_that_conflicts_on_one_way_clears_for_all(self):
+        # (#1492's third independent review: a street with a way straight over the crossing, a conflict, and a turn over its far
+        # end, permitted alone and longer to clear: the turn's seconds count too)
+        ahead, turn = jp.sampled([(0, 0), (0, 60)]), jp.sampled([(0, 0), (0, 22), (-3, 25), (-30, 25)])
+        walk = {"id": "w", "kind": "walk", "ctl": "x", "paths": [jp.sampled([(4, 12), (-4, 12), (-14, 21), (-14, 29)])]}
+        def ig(*ways):
+            c = {"id": "c", "kind": "car", "ctl": "x", "lanes": 1, "lane": [0] * len(ways), "paths": list(ways)}
+            return jp.pairs({"c": c, "w": walk}, log=lambda *a: None)[("c", "w")]
+        one, both = ig(ahead)["ig"], ig(ahead, turn)
+        far = jp.sampled([(-14, 21), (-14, 29)])
+        alone = jp.pairs({"c": {"id": "c", "kind": "car", "ctl": "x", "lanes": 1, "lane": [0], "paths": [turn]}, "w": {**walk, "paths": [far]}}, log=lambda *a: None)[("c", "w")]
+        self.assertIsNone(alone["ig"])    # (the turn over the far end: permitted)
+        self.assertIsNotNone(both["ig"])
+        self.assertTrue(all(b >= a for a, b in zip(one, both["ig"])) and both["ig"] != one, (one, both["ig"]))
 
     def test_what_goes_together_giving_way(self):
         def way(kind, *pts):
@@ -256,6 +281,35 @@ class Plan(unittest.TestCase):
         self.assertEqual(of(together=[["j3", "j4"]]), [["j1", "j2", "j3", "j4"]])
         with self.assertRaises(ValueError):    # (j2, not named, joins them all the same)
             of(apart=[[["j1"], ["j3"]]])
+
+    def test_what_facts_say_of_whole_junctions(self):
+        q = jp.sampled([(0, 0), (40, 0)])
+        G = {"a": {"kind": "tram", "ctl": "j1", "paths": [q]}, "b": {"kind": "tram", "ctl": "j2", "paths": [q + [90, 0, 0, 0, 0]]}, "c": {"kind": "tram", "ctl": "j1", "paths": [q]}}
+        ars = jp.areas(G, {})
+        prefer, leads = jp.told([{"id": "p", "prefer": 0, "controllers": ["j2"]}, {"id": "l", "lead": [["a", "b"]]}], ars, G)
+        self.assertEqual((prefer, dict(leads)), ({"j2": 0}, {"j1": [["a", "j2", "b", 18]]}))    # (2 s, 7 s up to 7 m/s over 24.5 m, 65.5 m at it)
+        for bad in ({"prefer": 0, "controllers": ["gone"]}, {"lead": [["a", "gone"]]}, {"lead": [["a", "c"]]}):
+            self.assertRaises(ValueError, jp.told, [{"id": "x", **bad}], ars, G)
+        # (no preference: a go long enough for the trams of the busiest hour)
+        gs, prs = [{"id": "t", "kind": "tram"}, {"id": "c", "kind": "car", "lanes": 3}], {("c", "t"): {"ig": (5, 5)}}
+        go = lambda **k: next(s["green"] for s in jp.plan("j", gs, prs, **k)["stages"] if "t" in s["groups"])  # noqa: E731
+        self.assertEqual(go(), go(busy={"t": 5}))
+        p = jp.plan("j", gs, prs, busy={"t": 90})
+        self.assertGreaterEqual(go(busy={"t": 90}) * jp.USED, 90 * p["cycle"] / 3600 * jp.HEADWAY - 1)
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_the_places_the_maintainer_settled(self):
+        plans = jp.city(log=lambda *a: None)[0]
+        at = {c: p for p in plans for c in p["of"]}
+        # (Výtoň two, the square and the embankment stop's crossing two, Resslova and Ječná two, Otakarova's in one test above)
+        for a, b in (("j1818205207", "j8778889313"), ("j2101678550", "j2101678545"), ("j2742509030", "j1272593674")):
+            self.assertIsNot(at[a], at[b], (a, b))
+        self.assertIs(at["j1818205207"], at["ct4973696758"])
+        self.assertIs(at["ct5158803084"], at["j2101678545"])
+        # (what still meets over a line drawn by a fact is far past a stop line)
+        self.assertGreater(min(max(r[2:4]) for p in plans for r in p.get("across", ())), 45)
+        self.assertEqual({p["ctl"] for p in plans if "leads" in p}, {"j10703830", "j300712775"})
+        self.assertEqual(sum(p.get("prefer") == 0 for p in plans), 13)
 
     def test_one_crossing_has_one_group(self):
         def walk(i, ctl, a, b, **k):
@@ -727,7 +781,8 @@ class Core(unittest.TestCase):
     def test_every_junction_of_the_file(self):
         with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
             recs = json.load(f)["junctions"]
-        plans = [jp.from_record(r) for r in recs]
+        trips = {i: n for p in self.plans for i, n in p["trips"].items()}    # (the same trams as on the areas)
+        plans = [{**p, "trips": {g["id"]: trips[g["id"]] for g in p["groups"] if g["kind"] == "tram"}} for p in map(jp.from_record, recs)]
         self.assertGreater(len(plans), 1000)
         for flood in (False, True):
             self.clean(self.drive(plans, flood=flood), f"today's records{', flooded' if flood else ''}", len(plans), flood)
@@ -748,10 +803,41 @@ class Core(unittest.TestCase):
         self.assertGreater(r["held"], 5)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
+    def test_two_crossings_in_one_go(self):
+        # (I. P. Pavlova: the magistrála's two streets, no preference at either, the busiest hour's trams both ways)
+        two = [p for p in self.plans if p.get("leads")]
+        self.assertEqual([p["prefer"] for p in two], [0, 0])
+        with_, without = ([self.page.evaluate(bench.PAIR, [two, {"n": 53, "seed": s, "linked": k}]) for s in range(1, 6)] for k in (True, False))
+        early = lambda rs: sum(r["early"][0] for r in rs) / sum(r["early"][1] for r in rs)  # noqa: E731
+        self.assertEqual(with_[0]["legs"], 2)
+        self.assertGreater(early(with_), 0.75)
+        self.assertLess(early(without), 0.4)
+        self.assertLess(abs(sum(r["cars"] for r in with_) - sum(r["cars"] for r in without)) / 5, 0.03)    # (no street pays for it)
+
+    def test_a_neighbour_s_word(self):
+        # (it opens the group though the place has no preference, holds EARLY s past its time, and is no tram's own call)
+        r = self.page.evaluate("""async (plan) => {
+          const { JunctionCore } = await import('/src/junctionCore.js');
+          const J = new JunctionCore({ ...plan, prefer: 0 }), out = { on: [], called: false };
+          for (let t = 0; t < 200; t += 0.5) {
+            if (t === 60) J.lead('t', 15, 'x');
+            J.update(0.5);
+            if (J.byId.get('t').on) out.on.push(J.now);
+            out.called ||= J.called('t');
+          }
+          return { ...out, left: J.byId.get('t').calls.length };
+        }""", crossing())
+        self.assertFalse(r["called"])
+        self.assertEqual(r["left"], 0)
+        self.assertTrue(70 <= r["on"][0] <= 90, r["on"][0])    # (named for 75 s)
+        self.assertTrue(4 <= r["on"][-1] - max(75, r["on"][0]) <= 15, (r["on"][0], r["on"][-1]))
+
+    @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_a_broken_core_is_caught(self):
         some = [p for p in self.plans if len(p["stages"]) > 2 and p["trips"]][:40]
         for broken, said in (("early", "started too soon"), ("greedy", "waited past its limit"), ("short", "green too short"),
                              ("blind", "conflicting groups open together"), ("rude", "walkers start under turning cars"), ("dark", "green without its red and amber"),
+                             ("handoff", "started as the other ended"), ("together", "cars start with the walkers they turn over"),
                              ("patient", "waited past its limit"), ("late", "waited past its limit")):
             r = self.drive(some, broken, flood=True, t=1800, holdAll=broken == "patient")
             self.assertIn(said, {b[3] for b in r["bad"]}, broken)
@@ -767,9 +853,9 @@ class Core(unittest.TestCase):
     def test_the_missing_pairs_are_held_apart(self):
         ig = {frozenset(x[:2]) for p in self.plans for x in p["ig"]}
         there = {g["id"] for p in self.plans for g in p["groups"]}
-        pairs = [m for m in MISSING if set(m.split("/")) <= there]
-        self.assertGreater(len(pairs), 40, "the heads have other ids now: name the pairs again")
-        self.assertEqual([m for m in pairs if frozenset(m.split("/")) not in ig and m != ONE_SIGNAL], [])
+        self.assertEqual(len(set(MISSING)), 50)
+        self.assertEqual({i for m in MISSING for i in m.split("/")} - there, set(), "these heads have other ids now: name them again (MISSING)")
+        self.assertEqual([m for m in MISSING if frozenset(m.split("/")) not in ig], [])
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_lidicka_zborovska_s_intergreens(self):
@@ -808,7 +894,11 @@ class Core(unittest.TestCase):
         # (who goes with whom, p. 5 and 9: Zborovská F1, the trams with VD F3, VB, Lidická from the east with its left turn, F5,
         # alone of the two streets: a fact holds it from the trams. Ours are these three, the last two the other way round)
         of = {n: {i for i in v.split()} for n, v in OURS.items()}
-        self.assertEqual(sorted(sorted(n for n in ("VA", "VB", "VD", "TB", "TD") if of[n] & set(s["groups"])) for s in p["stages"]), [["TB", "TD", "VD"], ["VA"], ["VB"]])
+        whole = [{i for g in p["groups"] if g["id"] in s["groups"] for i in (g["id"], *g.get("also", ()))} for s in p["stages"]]
+        for ids in whole:    # (all of a group of theirs or none of it, and nobody else)
+            self.assertEqual([n for n in of if of[n] & ids and not of[n] <= ids], [])
+            self.assertEqual(ids - set().union(*of.values()), set())
+        self.assertEqual(sorted(sorted(n for n in of if of[n] <= ids) for ids in whole), STAGES)
         # (the table of intergreens, p. 4: from tram to car 3-7, car to tram 3-4, each here within 2 s of that range)
         kind = {g["id"]: g["kind"] for g in p["groups"]}
         for a, b, ab, ba in p["ig"]:

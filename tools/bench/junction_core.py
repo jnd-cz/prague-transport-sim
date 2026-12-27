@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """One controller per junction area (#33) measured beside today's: every area of the city for an hour of its timetable's
-trams (PEAK of a day's trips), walkers at the buttons every minute, on src/junctionCore.js with tools/junction_plan.py's
+trams (junction_plan.PEAK of the feed's trips), walkers at the buttons every minute, on src/junctionCore.js with tools/junction_plan.py's
 plans and on src/junction.js with data/city.junctions.json's records, all by tools/bench/junction_core.js in a page.
 
     python -I tools/heavy.py --expect 5m "#33 junction core" -- python -P -E tools/bench/junction_core.py [--json OUT]
@@ -19,8 +19,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-PEAK = 0.07     # of a day's trips in its busiest hour
 KINDS = ("tram", "walk", "car")
+PAIR = """async ([plans, opts]) => (await import('/tools/bench/junction_core.js')).pair(plans, opts)"""
 RUN = """async ([jobs, opts]) => {
   const { drive } = await import('/tools/bench/junction_core.js');
   return jobs.map(([plan, trams, today]) => {
@@ -70,10 +70,10 @@ def main():
     with open(ROOT / "data" / "city.junctions.json", encoding="utf-8") as f:
         recs = {r["ctl"]: r for r in json.load(f)["junctions"]}
     own = {c: jp.from_record(r) for c, r in recs.items()}
-    calls = lambda p: {i: n * PEAK for i, n in p.get("trips", {}).items()}  # noqa: E731
+    calls = lambda p: {i: n * jp.PEAK for i, n in p.get("trips", {}).items()}  # noqa: E731
     trips = {i: n for p in plans for i, n in p["trips"].items()}
     single = [{**p, "trips": {g["id"]: trips.get(g["id"], 0) for g in p["groups"] if g["kind"] == "tram"}} for p in own.values()]
-    runs = {"today": (plans, True, {}), "the core on today's records": (single, False, {}), "one per area": (plans, False, {}),
+    runs = {"today": (plans, True, {}), "the core on today's records": (single, False, {}), "one per area": (plans, False, {}), "one per area, preference everywhere": (plans, False, {"prefer": 2}),
             "one per area, in turn only": (plans, False, {"prefer": 1}), "one per area, no preference": (plans, False, {"prefer": 0})}
     server, url = serve(0)
     res = {}
@@ -91,12 +91,19 @@ def main():
                 res[name] = out
                 print(f"{name}: done", file=sys.stderr)
             cost = {name: garbage(page, ps) for name, ps in ((f"all {len(plans)}", plans), ("those with trams", [p for p in plans if p["trips"]]))}
+            two, pairs = [p for p in plans if p.get("leads")], {}
+            for name, o in (("preference, no link", {"prefer": 2, "linked": False}), ("no preference, no link", {"linked": False}), ("no preference, linked", {})):
+                n = max(g_trips * jp.PEAK for p in two for g_trips in p["trips"].values()) if two else 0
+                pairs[name] = [page.evaluate(PAIR, [two, {"t": a.secs, "n": n, "ahead": a.ahead, "seed": a.seed + s, **o}]) for s in range(10)] if two else []
             browser.close()
     finally:
         stop_server(server)
     hours = a.secs / 3600
+    asked = {name: [round(sum(r["asked"][k] for r in rs), 3) for k in (0, 1)] for name, rs in res.items()}
+    if len({tuple(v) for name, v in asked.items() if name not in ("today", "the core on today's records")} | {tuple(asked["today"])}) > 1:
+        raise SystemExit(f"the programs did not meet the same trams and walkers: {asked}")
     many = [p for p in plans if len(p["stages"]) > 1]
-    print(f"{len(plans)} areas of {len(recs)} records, {sum(1 for p in plans if p['trips'])} with trams; {a.secs} s, seed {a.seed}, trams call {a.ahead:g} s ahead\n")
+    print(f"{len(plans)} areas of {len(recs)} records, {sum(1 for p in plans if p['trips'])} with trams; {a.secs} s, seed {a.seed}, trams call {a.ahead:g} s ahead; every program on the areas meets the same {asked['today'][0]} trams and presses of a button\n")
     print("| stages | " + " | ".join(str(n) for n in range(1, 9)) + " |\n|---|" + "---|" * 8)
     for name, v in (("today's program, a record", [n for r in res["today"] for n in r["stages"]]),
                     ("the new stages on today's records", [n for r in res["the core on today's records"] for n in r["stages"]]),
@@ -132,6 +139,13 @@ def main():
         lim = " / ".join(str(max([r["bounds"][g["id"]] for g in p["groups"] if g["kind"] == k], default="-")) for k in KINDS)
         print(f"| {p['ctl']} | {len(p['of'])} | {len(p['groups'])} | {len(p['stages'])} | {p['cycle']} | {lim} | "
               + " | ".join(f0(r, k) for k in KINDS) + " | " + " | ".join(f0(now[p["ctl"]], k) for k in KINDS) + " |")
+    if two:
+        print(f"\nI. P. Pavlova, {' and '.join(p['ctl'] for p in two)}, {n:.0f} trams an hour each way, ten hours:\n\n"
+              "| | passed both in one go | of those that started early | wait at the first, mean / most | at the second | cars' green |\n|" + "---|" * 6)
+        for name, rs in pairs.items():
+            f, s = ([x for r in rs for x in r[k]] for k in ("first", "second"))
+            print(f"| {name} | {sum(r['went'] for r in rs) / len(s):.0%} | {sum(r['early'][0] for r in rs) / sum(r['early'][1] for r in rs):.0%} | "
+                  f"{np.mean(f):.1f} / {max(f):.0f} | {np.mean(s):.1f} / {max(s):.0f} | {np.mean([r['cars'] for r in rs]):.0%} |")
     lim = {k: [r["bounds"][g["id"]] for p, r in zip(plans, res["one per area"]) if len(p["stages"]) > 1 for g in p["groups"] if g["kind"] == k] for k in KINDS}
     print("\nLimits, s, p50 / p90 / most: " + ", ".join(f"{k} {pc(v, 50, 90, 100)}" for k, v in lim.items()))
     bad = [b for n, rs in res.items() if n != "today" for r in rs for b in r["bad"]]

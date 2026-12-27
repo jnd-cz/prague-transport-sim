@@ -2,7 +2,7 @@
 // Runs junction plans (tools/junction_plan.py) through an hour of trams and walkers, on src/junctionCore.js or on
 // today's src/junction.js, and checks each step against the plan, not against the controller's word (#33).
 // For tools/junction_core.py and tools/test_junction_core.py, which open it in a page.
-import { JunctionCore, STEP, HOLD, LATE, REDAMBER } from '/src/junctionCore.js';
+import { JunctionCore, STEP, HOLD, LATE, REDAMBER, LEAD, link } from '/src/junctionCore.js';
 import { Junction } from '/src/junction.js';
 import { alone } from '/src/cityJunctions.js';
 import { rng } from '/src/random.js';
@@ -41,15 +41,15 @@ class Core extends JunctionCore {
 // again that they are ready in a second, walkers always at their buttons and ways on blocked now and then; `holdAll`: every
 // tram group is said to have a tram in the junction all the time. Returns { bad: [what broke], waits: { kind: [s] }, worst: { kind: [s, id] },
 // both: s two groups that conflict were open together, by kinds (near: those of the plan's `close` pairs), clears: starts too soon after another's end, puts,
-// passes: trams that went, watched: those with cars that may turn left over their way then }.
-export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, flood = false, holdAll = false, ahead: lead = 20, today = null, prefer = 2, target } = {}) {
+// asked: how many trams and walkers came, and the sum of their times (the same for every program), passes: trams that went, watched: those with cars that may turn left over their way then }.
+export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, flood = false, holdAll = false, ahead: lead = 20, today = null, prefer = null, target } = {}) {
   const rand = rng(seed), kind = new Map(plan.groups.map((g) => [g.id, g.kind]));
-  const C = today ? new Today(today, rand) : new Core(plan, { prefer, ...(target ? { target } : {}) });
+  const C = today ? new Today(today, rng(seed + 7919)) : new Core(plan, { prefer, ...(target ? { target } : {}) });
   // (a crossing two of today's records have is one group of the plan: its button is that of the record measured)
   const pressed = today && new Map(today.flatMap((r) => r.groups.map((g) => [g.id, !!g.button])));
   const G = plan.groups.filter((g) => C.has(g.id)).map((g) => (today && g.kind === 'walk' ? { ...g, button: pressed.get(g.id) } : g)).map((g) => ({ ...g, was: C.on(g.id), at: C.on(g.id) ? 0 : -1e6, since: C.on(g.id) || g.kind === 'tram' || g.button ? null : 0,
     next: Infinity, queue: [], freed: 0, blocked: false, shown: null, ready: null, held: 0 }));
-  const by = new Map(G.map((g) => [g.id, g])), out = { bad: [], waits: { car: [], walk: [], tram: [] }, worst: {}, both: {}, near: {}, clears: {}, puts: 0, green: {}, over: 0, held: 0, passes: 0, watched: 0 };
+  const by = new Map(G.map((g) => [g.id, g])), out = { bad: [], waits: { car: [], walk: [], tram: [] }, worst: {}, both: {}, near: {}, clears: {}, puts: 0, green: {}, over: 0, held: 0, passes: 0, watched: 0, asked: [0, 0] };
   const bad = (...x) => { if (out.bad.length < 20) out.bad.push([plan.ctl, seed, +now.toFixed(2), ...x]); };
   const pairs = plan.ig.map(([a, b, ab, ba]) => [by.get(a), by.get(b), ab, ba]).filter(([a, b]) => a && b);
   const soft = (plan.soft ?? []).map(([a, b]) => [by.get(a), by.get(b)]).filter(([a, b]) => a && b);
@@ -57,10 +57,14 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
   for (const [a, b, ab, ba] of pairs) { foes.get(b.id).push([a, ab]); foes.get(a.id).push([b, ba]); }
   const close = new Set(plan.close ?? []);
   const key = (a, b) => [a.kind, b.kind].sort().join('-');
-  const gap = (g) => { const n = trams[g.id] ?? 0; return flood ? 5 * rand() : n > 0 ? -Math.log(1 - rand()) * 3600 / n : Infinity; };
+  // (who comes and when is drawn from each group's own numbers, by its place in the plan, and not from what the signals did: the
+  // same trams and walkers for every program)
+  plan.groups.forEach((g, i) => { if (by.has(g.id)) by.get(g.id).rand = rng(seed * 1009 + i); });
+  const gap = (g) => { const n = trams[g.id] ?? 0; return flood ? 5 * g.rand() : n > 0 ? -Math.log(1 - g.rand()) * 3600 / n : Infinity; };
+  const press = (g) => -Math.log(1 - g.rand()) * walkers;
   let now = 0, n = 0, puts = -1;
   let held = 0;      // s so far that trams still in the junction took from everybody (the same second, however many are held)
-  for (const g of G) if (g.kind === 'tram') g.next = gap(g); else if (g.button) g.next = flood ? 0 : -Math.log(1 - rand()) * walkers;
+  for (const g of G) if (g.kind === 'tram') g.next = gap(g); else if (plan.groups.find((x) => x.id === g.id).button || g.button) g.next = flood ? 0 : press(g);
   const waited = (g, s, since, id = g.id) => {   // (since: `held` as the wait began)
     out.waits[g.kind].push(s);
     if (s > (out.worst[g.kind]?.[0] ?? -1)) out.worst[g.kind] = [s, id];
@@ -74,18 +78,21 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
   while (now < t - 1e-9) {
     // the trams and the walkers
     for (const g of G) {
-      if (g.next <= now) {
+      while (g.next <= now) {
+        const came = g.next;
+        if (!flood) { out.asked[0]++; out.asked[1] += came; }
         if (g.kind === 'tram') {
           const ahead = flood ? 20 * rand() : lead, who = `${g.id}#${n++}`;
           g.queue.push({ who, ready: now + ahead, from: now + ahead, first: now + ahead, late: flood && rand() < 0.2 ? now + 60 * rand() : 0, lame: flood && rand() < 0.5, line: null, out: Infinity });
           C.call(g.id, ahead, who);
-          g.next = now + gap(g) + (flood ? 10 * rand() : 0);
-          if (g.queue.length > 3) g.next = now + 30;
-        } else if (!C.on(g.id)) {
+          g.next = flood ? now + gap(g) + 10 * rand() : came + gap(g);
+          if (flood && g.queue.length > 3) g.next = now + 30;
+        } else if (!g.button) g.next = came + press(g);    // (today's record has no button there)
+        else if (!C.on(g.id)) {
           C.call(g.id, 0, null);
           if (g.since === null) { g.since = now; g.held = held; }
-          g.next = now + (flood ? 1 : -Math.log(1 - rand()) * walkers);
-        } else g.next = now + 1;
+          g.next = flood ? now + 1 : came + press(g);
+        } else g.next = flood ? now + 1 : came + press(g);
       }
       for (const q of g.queue) if (q.late > now && !q.met && q.line === null && q.ready > now) {   // (its stop takes longer)
         q.ready = now + 1; q.from = Math.min(q.ready, q.first + LATE);
@@ -122,12 +129,14 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
     for (const g of G) {
       const on = C.on(g.id);
       if (on && !g.was) {
-        for (const [f, s] of foes.get(g.id)) if (!f.was && !C.on(f.id) && now - f.at < s - 1e-6) {
+        // (one that was green till now ended this very moment: no second has run)
+        for (const [f, s] of foes.get(g.id)) if (!C.on(f.id) && (f.was ? 0 : now - f.at) < s - 1e-6) {
           const k = `${f.kind}-${g.kind}`;
           out.clears[k] = (out.clears[k] || 0) + 1;
-          if (!today) bad('started too soon', f.id, g.id, now - f.at, s);
+          if (!today) bad(f.was ? 'started as the other ended' : 'started too soon', f.id, g.id, f.was ? 0 : now - f.at, s);
         }
         if (!today) for (const [c, w] of soft) if (w === g && c.was && C.on(c.id)) bad('walkers start under turning cars', c.id, w.id);
+        if (!today) for (const [c, w] of soft) if (c === g && C.on(w.id) && (w.was ? now - w.at : 0) < LEAD - 1e-6) bad('cars start with the walkers they turn over', c.id, w.id);
         g.at = now;
       }
       if (!on && g.was) {
@@ -178,11 +187,65 @@ export function drive(plan, { t = 3600, seed = 1, trams = {}, walkers = 60, floo
   return out;
 }
 
+// Two junctions a tram passes one after the other (`leads` of their plans): `n` trams an hour each way, each calling `ahead` s
+// before it is at the first line, the way between taking the lead's own seconds. linked: whether a go of the first tells the
+// second. Returns, over `t` s: { first, second: [s each tram waited there], went: trams that found go at the second line as they
+// came, early: those of them, and of all, that started within EARLY s of the first's go, cars: the share of the time its streets had green }.
+export function pair(plans, { t = 3600, seed = 1, n = 30, ahead = 20, linked = true, prefer = null } = {}) {
+  const rand = rng(seed), C = plans.map((p) => new JunctionCore(p, { prefer })), by = new Map(C.map((c) => [c.id, c]));
+  if (linked) link(C);
+  const legs = plans.flatMap((p) => (p.leads ?? []).map(([a, ctl, b, s]) => ({ A: by.get(p.ctl), a, B: by.get(ctl), b, s, next: 0, q: [], last: 0, was: false, at: 0 })));
+  const out = { first: [], second: [], went: 0, early: [0, 0], cars: 0, legs: legs.length }, cars = C.flatMap((c) => c.groups.filter((g) => g.kind === 'car'));
+  const gap = () => -Math.log(1 - rand()) * 3600 / n;
+  let now = 0, k = 0, steps = 0;
+  for (const l of legs) l.next = gap();
+  for (const c of C) for (let x = 90 * rand(); x > 0; x -= DT) c.update(DT);    // (started a random while apart)
+  while (now < t - 1e-9) {
+    for (const l of legs) {
+      if (l.next <= now) {
+        const who = `${l.a}#${k++}`;
+        l.q.push({ who, ready: now + ahead, start: null, there: Infinity, out: Infinity, called: false });
+        l.A.request(l.a, l.A.now + l.A.rest + ahead, who);
+        l.next = now + Math.max(8, gap());
+      }
+      const on = l.A.byId.get(l.a).on;
+      if (on && !l.was) l.at = now;
+      l.was = on;
+      const w = l.q.find((x) => x.start === null);
+      if (w && w.ready <= now && now >= l.last + 8) {    // (one tram behind another: 8 s)
+        if (on) {
+          w.start = l.last = now; w.early = now - l.at <= 5; w.there = now + l.s; w.out = now + WAY;
+          out.first.push(now - w.ready);
+        } else if (!l.A.called(l.a)) l.A.request(l.a, l.A.now, w.who);
+      }
+      for (const x of l.q) {
+        if (x.out <= now) { l.A.leave(l.a, x.who); x.out = Infinity; }
+        if (!x.called && x.there - ahead <= now) { x.called = true; l.B.request(l.b, l.B.now + l.B.rest + Math.max(0, x.there - now), x.who); }
+      }
+      const h = l.q[0];
+      if (h && h.there <= now) {
+        if (h.done === undefined && l.B.byId.get(l.b).on) {
+          const s = now - h.there;
+          out.second.push(s); h.done = now + WAY;
+          if (s < 1) out.went++;
+          if (h.early) { out.early[1]++; if (s < 1) out.early[0]++; }
+        }
+        if (h.done <= now) { l.B.leave(l.b, h.who); l.q.shift(); }
+      }
+    }
+    for (const c of C) c.update(DT);
+    now += DT; steps++;
+    for (const g of cars) if (g.on) out.cars++;
+  }
+  out.cars /= steps * cars.length;
+  return out;
+}
+
 // Every plan's core at 60 updates a second, its trams calling 20 s ahead and out 25 s after: what a page would run, for the
 // profilers. Returns { step(s): runs s seconds of the game }.
 export function city(plans, seed = 5) {
   const rand = rng(seed), C = plans.map((p) => new JunctionCore(p)), trams = [];
-  plans.forEach((p, i) => { for (const g of p.groups) if (g.kind === 'tram' && p.trips?.[g.id]) trams.push({ C: C[i], id: g.id, rate: p.trips[g.id] * 0.07 / 3600, next: 0, out: Infinity, who: 0 }); });
+  plans.forEach((p, i) => { for (const g of p.groups) if (g.kind === 'tram' && p.trips?.[g.id]) trams.push({ C: C[i], id: g.id, rate: p.trips[g.id] * 0.03 / 3600, next: 0, out: Infinity, who: 0 }); });
   for (const t of trams) t.next = -Math.log(1 - rand()) / t.rate;
   let now = 0, n = 0;
   return { step(s) {

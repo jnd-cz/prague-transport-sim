@@ -25,7 +25,9 @@ turn over walkers, `left` the cars that turn left before the street opposite or 
 each with the metres to where they meet. Of two streets opposite each may turn left before the other: the group's `turns`
 are the connectors its cars turn left on, so one car of every two that meet gives way, and two that both turn pass clear.
 A car on the rails is behind the tram or before it, but where a left turn takes it over the tram's way again it gives way
-too. Every other meeting is a **conflict**.
+too. Every other meeting is a **conflict**, and a pair with one has the longest
+clearance of all its meetings, the permitted ones too. A group with no way past its stop line in the data meets nobody: it
+is marked `blind`.
 
 **A left turn has one of three kinds** (the maintainer, #1492, 2026-12-23: it depends on the place). On the **full** green it
 goes with the street opposite and the trams beside it, and gives way to them (TP 81 3.3.1.2, the way to prefer). On a green
@@ -81,6 +83,7 @@ ANGLE, PAST = math.cos(math.radians(20)), 8.0    # two ways cross: at over 20 de
 WALK = 1.4                          # m/s (J3)
 CAR = (9.7, 7.0)                    # m/s straight on, turning (J3)
 TRAM_IN, TRAM_OUT = 7.0, 9.7        # m/s entering and clearing on straight track (J3)
+START_UP, PULL = 2.0, 1.0            # s from a tram's go to its start, m/s2 it starts with (ours)
 LENGTH = {"tram": 15.0, "car": 5.0}    # m (J3; 15 m for every tram, p. 162)
 CAR_SAFE = 2.0                      # s (J3)
 AMBER = 3                           # s after a car's green (3.3.8); the tram's end-of-go warning lasts as long
@@ -93,6 +96,8 @@ ORDER = 7                           # stages up to which every order is tried
 ALONE = (AMBER + 1, 5)              # s from a lone tram head's go to the cross street's green and back (`plan`)
 TRACK = 1.5                         # m across: two tram stop lines within it are on one track
 TWIN = 2.5                          # m: two crossings whose ends are this near are one
+PEAK = 0.03                         # of the feed's trips in a weekday's busiest hour (16,252 in it, 7,302 on Tuesday 2026-10-27, 16-17 h)
+HEADWAY, USED = 8.0, 0.65           # s between two trams over a stop line; of a go that trams with no preference may need (ours)
 CLOSE = 25.0                        # m from both stop lines: a meeting in the junction itself (for the measurements)
 COVERS = 300                        # least covers compared
 
@@ -263,7 +268,8 @@ def tram_limit(limits, pieces, n):
 def programs(root=ROOT):
     """What is known of single junctions' programs (data/truth.json `junctionPrograms`): [{id, group, left: own | full | held}] a
     street's left turns, by today's car group; [{id, apart: [[controller]]}] the junctions a square is; [{id, together:
-    [controller]}] what is one junction."""
+    [controller]}] what is one junction; [{id, prefer: 0, controllers}] where trams have no preference; [{id, lead: [[tram group,
+    the next junction's]]}] neighbours timed so that a tram passes both in one go."""
     with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
         return json.load(f).get("junctionPrograms", {}).get("facts", [])
 
@@ -307,6 +313,33 @@ def left_turns(groups, facts=(), lefts=None):
         if got:
             G["left"], G["why"] = got
     return groups
+
+
+def after_go(m):
+    """s from a tram's go to its front at the next stop line, m on: it starts from a stand, START_UP s after the go."""
+    v = TRAM_IN
+    return START_UP + (math.sqrt(2 * m / PULL) if m < v * v / 2 / PULL else v / PULL + (m - v * v / 2 / PULL) / v)
+
+
+def told(facts, ars, groups):
+    """What facts say of whole junctions, for their plans: ({area: prefer}, {area: [[tram group, the next area, its tram group,
+    s]]}). A name no area has is an error: the facts are of another build."""
+    at = {c: a for a, v in ars.items() for c in v["of"]}
+    prefer, leads = {}, defaultdict(list)
+    for f in facts:
+        if "prefer" in f:
+            for c in f["controllers"]:
+                if c not in at:
+                    raise ValueError(f"junction_plan: {f['id']}: no controller {c}")
+                prefer[at[c]] = f["prefer"]
+        for a, b in f.get("lead", ()):
+            if not {a, b} <= set(groups):
+                raise ValueError(f"junction_plan: {f['id']}: no such group in {[a, b]}")
+            A, B = groups[a], groups[b]
+            if at[A["ctl"]] == at[B["ctl"]]:
+                raise ValueError(f"junction_plan: {f['id']}: {a} and {b} are one junction's")
+            leads[at[A["ctl"]]].append([a, at[B["ctl"]], b, round(after_go(math.dist(A["paths"][0][0, :2], B["paths"][0][0, :2])))])
+    return prefer, leads
 
 
 def one_place(groups):
@@ -374,8 +407,9 @@ def movements(far=None, log=print, lefts=None, facts=None):
             if not ways:    # (no route of the timetable: its exits)
                 for (x, dx), p in track.path((e, mm / 1000.0, d), [tuple(x) for x in h.get("exits", ())]).items():
                     q = sampled(p)
-                    if q is not None:
-                        G["paths"].append(q), G["limits"].append(np.full(len(q), 99.0)), G["ways"].append(((e, d), (x, dx)))
+                    if q is not None:    # (the lowest limit of the two edges, all the way)
+                        low = min(k for i, di in ((e, d), (x, dx)) for kind in ("base", "fine") for *_, k in [(99.0,), *V[kind][i][0 if di > 0 else 1]])
+                        G["paths"].append(q), G["limits"].append(np.full(len(q), low / 3.6)), G["ways"].append(((e, d), (x, dx)))
             src["tram: routes" if ways else "tram: exits"] += 1
         elif h["kind"] == "car":
             ps = [(ln, *p) for ln in lanes.of.get(gid, ()) for p in lanes.paths(ln, far["car"])]
@@ -598,6 +632,8 @@ def pairs(groups, log=print):
                 ig = [max(ig[0] or 0, s[0]), max(ig[1] or 0, s[1])]
         if best is None and soft is None:
             continue
+        if best:    # (never green together, so whoever clears the longest counts, also on the ways that alone would be permitted)
+            ig = [max(x, y) for x, y in zip(ig, give)]
         if best is None and open_ and not left:    # (they cross, and nobody would have to give way)
             best, ig = soft, give
         how[tuple(sorted((ka, kb))) + ("conflict" if best else "permitted",)] += 1
@@ -724,13 +760,14 @@ def ordered(stages, ig, soft):
     return [stages[i] for i in best], cost(best)
 
 
-def plan(name, groups, prs, **more):
+def plan(name, groups, prs, busy=None, **more):
     """A controller's plan for src/junctionCore.js: {ctl, groups: [{id, kind, min, button?}], ig: [[a, b, s a then b, s b
     then a]], soft: [[cars, walkers, s]], left: [[cars that turn, the cars or the tram they give way to, m to where they
     meet, the other's, and of two lanes side by side the connectors that give way (else the group's `turns`)]], stages:
     [{groups, min, green}], cycle, lost}. A car group in `left` has its `turns` (turns). No least green is under a second:
     the core never shows such a go.
 
+    `busy`, where trams have no preference: {tram group: trams an hour}. Their stage's green is long enough for them.
     `groups`: [{id, kind, walk (m of its crossing), lanes, left?: own | full, why?, button?}]; `prs`: {(a, b): {ig}} among
     them (pairs)."""
     # (trams alone, nothing they give way to: a head at a crossing or a junction whose cars and walkers no data has. A cross
@@ -744,7 +781,7 @@ def plan(name, groups, prs, **more):
         r = {"id": g["id"], "kind": g["kind"], "min": MIN_GREEN}
         if g["kind"] == "walk":
             r["min"] = max(MIN_GREEN, math.ceil(ACROSS * g.get("walk", 0) / WALK))
-        for k in ("button", "yields", "assumed", "also", "turns"):
+        for k in ("button", "yields", "assumed", "also", "turns", "blind"):
             if g.get(k):
                 r[k] = g[k]
         if g.get("left"):    # (its left turns' kind, and where that comes from)
@@ -782,6 +819,10 @@ def plan(name, groups, prs, **more):
     w = [x or (0.5 if any(by[i]["kind"] != "tram" for i in h) else 0) for x, h in zip(w, held)]
     w = w if sum(w) else [1] * n
     stages = [{"groups": sorted(s), "min": need(s), "green": need(s) + round(spare * x / sum(w))} for s, x in zip(order, w)]
+    for _ in range(4 if busy else 0):    # (a longer go makes a longer cycle, with more trams in it)
+        cycle = lost + sum(s["green"] for s in stages)
+        for s in stages:
+            s["green"] = max(s["green"], *(math.ceil(busy.get(i, 0) * cycle / 3600 * HEADWAY / USED) for i in s["groups"]))
     return {"ctl": name, **more, "groups": gs, "ig": [[a, b, s, ig[(b, a)]] for (a, b), s in sorted(ig.items()) if a < b],
             "soft": [[a, b, s] for (a, b), s in sorted(soft.items())],
             "left": sorted(([k[x], k[1 - x], v["m"][x], v["m"][1 - x], *([on] if on is not None else [])] for k, v in prs.items() if v["ig"] is None for x, on in v.get("left", {}).items()), key=lambda r: r[:2]),
@@ -813,6 +854,7 @@ def city(lefts=None, far=None, log=print, facts=None):
     groups = movements(far, log, lefts, facts)
     prs = pairs(groups, log)
     ars = areas(groups, prs, *([f[k] for f in facts if f.get(k)] for k in ("apart", "together")))
+    prefer, leads = told(facts, ars, groups)
     at = {i: a for a, v in ars.items() for i in v["groups"]}
     mine, across = defaultdict(dict), defaultdict(list)
     for (a, b), v in prs.items():
@@ -824,10 +866,12 @@ def city(lefts=None, far=None, log=print, facts=None):
     named = {i for k, v in prs.items() if v["left"] for i in k if groups[i]["kind"] == "car"}
     for a, v in sorted(ars.items()):
         gs = [{**({"turns": turns(groups[i])} if i in named else {}), **{k: groups[i].get(k) for k in ("id", "kind", "lanes", "trips", "button", "left", "why", "also")},
-               "walk": float(groups[i]["paths"][0][-1, 2]) if groups[i]["kind"] == "walk" and groups[i]["paths"] else 0} for i in v["groups"]]
+               "walk": float(groups[i]["paths"][0][-1, 2]) if groups[i]["kind"] == "walk" and groups[i]["paths"] else 0, "blind": not groups[i]["paths"]} for i in v["groups"]]
         out.append(plan(a, gs, mine[a], of=v["of"], trips={g["id"]: g["trips"] for g in gs if g["kind"] == "tram"},
                         close=[f"{x}|{y}" for (x, y), k in sorted(mine[a].items()) if k["ig"] and max(k["m"]) <= CLOSE],
-                        **({"across": sorted(across[a])} if across[a] else {})))
+                        **({"across": sorted(across[a])} if across[a] else {}), **({"prefer": prefer[a]} if a in prefer else {}),
+                        **({"busy": {g["id"]: g["trips"] * PEAK for g in gs if g["kind"] == "tram"}} if prefer.get(a) == 0 else {}),
+                        **({"leads": leads[a]} if a in leads else {})))
     return out, groups, prs
 
 
@@ -870,6 +914,9 @@ def main():
           f"crossings two groups had: {sum(len(g['also']) for g in groups.values() if g.get('also'))}")
     print(f"controllers an area: {sorted(Counter(len(p['of']) for p in plans).items())}")
     print(f"trams alone, with a cross street assumed: {sum(any(g.get('assumed') for g in p['groups']) for p in plans)}")
+    blind = [g for g in groups.values() if not g["paths"]]
+    print(f"groups with no way past their stop line in the data, which no conflict can be worked out for (`blind`): {dict(Counter(g['kind'] for g in blind))}, "
+          f"with {sum(g['trips'] for g in blind)} trips of the timetable")
     print(f"stages: {sorted(Counter(len(p['stages']) for p in plans).items())}")
     cars = [v for (x, y), v in prs.items() if v["ig"] is None and groups[x]["kind"] == groups[y]["kind"] == "car"]
     print(f"car pairs that go together: {len(cars)}, a turn gives way in {sum(bool(v['left']) for v in cars)}")

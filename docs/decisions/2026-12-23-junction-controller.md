@@ -20,11 +20,11 @@ Where a number comes from, on the data of main `c16514fc`:
 
 - **One junction is several controllers.** `data/city.junctions.json` has 1,257, each with the heads of one road node. The
   city has 682 controllers, 258 on the tram network (TSK yearbook 2025, `raw/reference/tsk/rocenka-dopravy-2025.md`). The
-  1,257 are 745 junction areas (§1). 308 of those are in two pieces or more today, and in 195 the pieces conflict within
+  1,257 are 746 junction areas (§1). 309 of those are in two pieces or more today, and in 195 the pieces conflict within
   25 m of both stop lines. The maintainer met it at Kubánské náměstí, and at Otakarova, where one crossing was in two
   records and showed two phases ([#33](https://github.com/jnd-cz/prague-transport-sim/issues/33#issuecomment-8005984394)).
   The build joins such crossings since #1569.
-- **So conflicting greens show together.** In an hour of the timetable's trams, 342 of the 745 areas have two groups open
+- **So conflicting greens show together.** In an hour of the timetable's trams, 342 of the 746 areas have two groups open
   at once whose movements meet. In 221 they meet within 25 m of both stop lines.
 - **Today's program can starve a group.** Trams that call in turn for two stages always come before the turn. In that hour
   7 areas leave a group at red for over 5 minutes, two of them for the whole hour (`walk@r1304975699` at `j12416353896`,
@@ -39,7 +39,8 @@ Where a number comes from, on the data of main `c16514fc`:
 3. Every group has a **limit**, the most seconds it may wait. Whatever costs others time is done only while everyone is
    still reached by their limit.
 4. A distant signal is a face of its junction's tram group and nothing of its own.
-5. **Trams are preferred everywhere by default** (the maintainer, 2026-12-23), until a source says how a place runs (§5).
+5. **Trams are preferred everywhere by default** (the maintainer, 2026-12-23), but where a source says they are not (§5).
+   Two junctions close together can be timed for one go.
 6. **A left turn over the tracks is protected or not, by place.** Where it is not, the car gives way to the tram, and that
    conflict stays in the game for the drivers to handle (§3).
 
@@ -63,10 +64,11 @@ The 60 m is measured against the city's real count:
 | of them with trams | 470 | 380 | 329 | 313 | 301 | **290** | 256 | 258 |
 | groups in the largest | 14 | 20 | 20 | 20 | 23 | **24** | 38 | |
 
-The largest at 60 m is Výtoň. 100 m comes as near the city's count, but joins junctions into areas of 38 groups.
+The largest at 60 m is Výtoň. 100 m comes as near the city's count, but joins junctions into areas of 38 groups. This is
+the rule alone: with the facts below there are 746 areas, 292 with trams.
 
-It finds 49 of the 50 tram pairs in #33's list that no controller holds apart. The 50th, at Jana Masaryka, is one signal
-recorded on two tracks that join.
+It holds apart all 50 tram pairs in #33's list that no controller holds apart today. One of them, at Jana Masaryka, is one
+signal recorded on two tracks that join.
 
 **A large square is several junctions, as a rule** (the maintainer, 2026-12-23), each run on its own. How far one
 controller reaches depends on the place. A [list of the 260 signals on the tram network](https://preference.prazsketramvaje.cz/ostatni/ssz.pdf)
@@ -79,12 +81,22 @@ a controller of its own, since one can run several.
 | Karlovo náměstí, south side | Resslova, Ječná | the same two |
 | I. P. Pavlova | Sokolská, Legerova | the same two |
 | Palackého náměstí | the square; a crossing south of it | the same two |
-| Výtoň | Svobodova, Vnislavova, Libušina | **one** |
+| Výtoň | Svobodova (2.021a), Vnislavova (2.021b), Libušina (2.020) | **one** |
 
 So the rule finds what belongs together, and at Výtoň goes on along the embankment. A fact can hold such a place apart
 (`apart`: today's controllers, by junction). What still conflicts over that line is in the plan (`across`), guarded by
-nobody. With Výtoň as three, the nearest such conflict is 38 m past a stop line. No fact holds a place apart yet:
-`tools/junction_picture.py` draws a place's records on the orthophoto, and the maintainer decides on model places first.
+nobody. `tools/junction_picture.py` draws a place's records on the orthophoto. The maintainer decided the model places on
+2026-12-27:
+
+- **Výtoň is two**, to be tried: Svobodova with Vnislavova, and Libušina. The first two share a number and differ by its
+  letter. No source says what the letter means for the controller. The map in §5 has nine such pairs, 31 to
+  138 m apart. Our data has both places of seven, and the rule makes one junction of four.
+- **Palackého náměstí is two, but not where the rule had it.** The tram signals at the embankment stop belong to the zebra
+  crossing alone: go straight, or stop. The junction begins at the next signal, where the tracks part. The crossing has a
+  number of its own (2.017).
+- **Karlovo náměstí's south side is two, Otakarova one**, as the rule has them.
+
+Every conflict that is left over these lines is at least 49 m past one of the two stop lines.
 
 ## 2. The build supplies, the page decides
 
@@ -104,8 +116,9 @@ The maintainer's rule of 2026-12-06 applies: what can be worked out ahead withou
 **Size.** The plans are 129 kB compressed. The contacts and shared sections of today's file stay beside them, 20 kB more.
 That is 149 kB together, 12 kB more than today's file.
 
-**Cost.** Running all 745 areas at 60 updates a second allocates 192 kB and takes 1.4 ms for each second of the game. For
-comparison, the road traffic allocates 12 MB a second (#1481). The step is written in place, and
+**Cost.** Running all 746 areas at 60 updates a second allocates 192 kB and takes 1.4 ms for each second of the game. For
+comparison, the road traffic allocates 12 MB a second (#1481). The forecast works in
+arrays kept for it. A change of stage still makes a few small objects: a line of the log, the calls kept after a tram's go.
 `test_junction_core.py` fails above 1 MB.
 
 ## 3. Conflicts and intergreens
@@ -151,15 +164,21 @@ It depends on the place (the maintainer, 2026-12-23): not every such turn has a 
 
 **Which one a place has** is read in this order, and the plan says where it came from (`why`):
 
-1. `fact`: `data/truth.json`, `junctionPrograms`, by the street's car group. There are three, for the two places above.
+1. `fact`: `data/truth.json`, `junctionPrograms`, by the street's car group. There are seven: three for the two places
+   above, and four from Street View and the maintainer (2026-12-27). Hradčanská from the east has an arrow of its own.
+   Olšanské náměstí from Olšanská, Národní divadlo from Národní and Anděl from Plzeňská have the full green.
 2. `two lanes`: two lanes or more only turn left. TP 81 calls an own green necessary there (p. 24). 26 streets.
-3. `assumed`: everything else is `full`. 1,169 streets, most of them without tracks. A turn right round counts as a left
+3. `assumed`: everything else is `full`. 1,165 streets, most of them without tracks. A turn right round counts as a left
    turn. A sharp right one ends the same way and does not: the way it went tells them apart.
+
+**A head for each lane is no proof of an own green.** Anděl has three heads over three lanes, all green at once, and the left
+one reads as a full green. At Hradčanská the left head shows a red arrow while the others have green. So the next places are
+read on Street View first, by the lens and by what shows together (the maintainer, 2026-12-27).
 
 With an own green, the lanes that only turn left get a group of their own (`{group}:left`). Where the turn shares its lane
 with another way, the whole street waits for the arrow.
 
-**The unprotected turn stays a conflict, for the drivers.** 303 pairs of a street and a tram, in 146 areas, have it. It is
+**The unprotected turn stays a conflict, for the drivers.** 301 pairs of a street and a tram, in 145 areas, have it. It is
 one of the most common situations for accidents (the maintainer, 2026-12-23). In Brno it is the most common: over a third
 of the 715 accidents of 2021 came from not giving way, most often in a left turn before a tram coming from behind
 ([DPMB](https://www.dpmb.cz/sites/default/files/inline-files/tz_20220120-1.pdf)). No such count was found for Prague. The
@@ -210,7 +229,8 @@ and walkers' groups:
 - 38 are in ours too, 1.1 s apart on average. Ours are 1.0 s shorter on average, from 4 s shorter (cars from Lidická before
   the walkers over Zborovská) to 1 s longer. Why is not known: the real stop lines and crossings may lie further apart.
 - 8 have none in ours. Six are turns that the real plan protects against walkers or the opposite street and ours lets
-  give way. Two are a turn and the tram beside it (VC and TD), whose ways do not meet in our lanes.
+  give way. Two are a turn and the tram beside it (VC and TD), whose ways do not meet in our lanes. So the cars of VC go in two of our
+  stages, with VA and with VB. The other groups of the real plan go with whom it has them.
 - Ours has no conflict that the real one lacks.
 
 ## 5. What the core does
@@ -247,9 +267,24 @@ A time that is not a number is refused and counted (`refused` in F8). It cannot 
 
 **Preference** has three settings per junction: put in out of turn, only shorten and stretch in turn, or none. The first is
 the default everywhere (the maintainer, 2026-12-23), until better sources tell how a place runs. Prague has all three: of
-258 junctions on the tram network 64 have absolute preference and 179 conditional (TSK yearbook 2025). The list in §1 names
-them one by one: 245 of its 260 have preference. The other 15 include I. P. Pavlova and all three at Karlovo náměstí.
-Whether the game follows it there is question 2 in the PR.
+258 junctions on the tram network 64 have absolute preference and 179 conditional (TSK yearbook 2025).
+
+**Where there is none.** PID publishes a [map of every signal](https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef) with its preference,
+last edited on 1 December 2026. 15 have none. The enthusiasts' list in §1 names the same 15, and the two agree on every
+installation both have. PID says why for one: at I. P. Pavlova the signals keep the magistrála's traffic in step
+([PID](https://pid.cz/o-systemu/preference/)). 13 of the 15 are facts in `data/truth.json` (`prefer`), and their plans say 0. The other
+two, Ječná–Melounova and the crossing by Palmovka, have no controller in our data near them. Seven more are switched off on the map. They
+keep the default.
+
+A tram without preference waits for its stage in the turn, so that stage has to be long enough. Its green is made for the
+trams of a weekday's busiest hour, 8 s each, using 65 % of it.
+
+**Two crossings in one go.** At I. P. Pavlova the trams cross Sokolská and Legerova, 86 m apart, with no stop between. A
+tram that starts early in the go of the first should pass both (the maintainer, 2026-12-27). A fact names the two tram
+groups each way (`lead`). A tram's go at the first then tells the second controller when that tram arrives, 18 s later. The second
+opens in time and stays open 5 s for it, as far as everyone's limit allows. A tram that starts over 5 s into the go
+gets no such word, and may have to wait between. It needs no common cycle, and the guarantees of §6 hold as they are.
+§7 has what it gives. The magistrála's own green wave, from crossing to crossing for the cars, is not modelled.
 
 ## 6. The guarantees
 
@@ -285,12 +320,19 @@ transport once somebody has waited 90 s ([Amstelveen](https://www.tenderned.nl/p
 - a way on that is taken (a shared section, a stop past the junction that is full). The tram's wait counts from when it
   is free.
 
-**The guarantee ends at the signal.** A tram can still stand behind a car or another tram that does not move. That is
+**It holds for the plan, and the plan knows only what the data has:**
+
+- 301 pairs of a car and a tram go together on purpose, the car giving way (§3).
+- 99 car groups and 26 tram groups have no way past their stop line in the data, so no conflict of theirs can be worked out.
+  No tram of the timetable passes those 26. The plan marks all 125 (`blind`), and F8 can show them.
+- What meets over a line that a fact draws between two junctions is listed (`across`), and nobody guards it.
+
+**The guarantee ends at the signal.** It is a go within the limit, heard at most 0.5 s late. A tram can still stand behind a car or another tram that does not move. That is
 #1160's other half and #1483's.
 
 ### How it was tested
 
-`tools/test_junction_core.py` runs every one of the 1,257 records on its own and all 745 areas, at the timetable's trams
+`tools/test_junction_core.py` runs every one of the 1,257 records on its own and all 746 areas, at the timetable's trams
 and flooded. Flooded means:
 
 - every tram group always has a tram calling, and half of them cannot use their go;
@@ -302,7 +344,8 @@ that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, 
 limit only by the seconds trams were really held during it. One more run says of every tram group, all the time, that a
 tram stands in the junction.
 
-Eight cores broken on purpose fail the check, each on another point: one that starts a second early, one that ignores the
+Ten cores broken on purpose fail the check, each on another point: one that starts a second early, one that starts a group
+in the moment another ends, one that starts turning cars together with the walkers they turn over, one that ignores the
 limit, one that ignores least greens, one that leaves cars at green across a change, one that starts walkers under turning
 cars, one that shows no red and amber, one that holds for a tram without looking at the
 others, and one that is 8 s late with no tram held.
@@ -313,9 +356,14 @@ stage that can be left as it starts still takes a decision of its own, 0.5 s, an
 may also wait for cars that clear another crossing first. Each has a test of its own in `test_junction_core.py` now. A
 tram's call can be heard 0.5 s late on top of any limit, and no more than that.
 
+An independent review of 27 December found that a pair lost its longest clearance where only one of its ways conflicts and
+another alone would be permitted. 123 pairs have up to 8 s more now. It also found that the check itself did not see a group
+start in the very moment another ended. It does now, and no core of the city's plans does that. None of this proves every possible
+order of calls: it is what about 3 million decisions of the review and the runs here did not break.
+
 ## 7. Measured beside today's
 
-An hour of the timetable's trams (7 % of the day's), each calling 20 s ahead, on all 745 areas, with the city's data of
+An hour of the timetable's trams (7 % of the day's), each calling 20 s ahead, on all 746 areas, with the city's data of
 26 December (#1569). Seconds:
 
 | | tram waits, mean | 90 % under | longest | walkers' longest | cars' longest | conflicting greens together |
@@ -382,9 +430,9 @@ Each is one PR that can be tried on its own. The thresholds are this document's;
 
 | | step | issue | proof |
 |---|---|---|---|
-| 1 | **The core runs today's records** on the city's page behind `?core=1` | #33 | below |
+| 1 | **The core runs today's records** on the city's page behind `?core=1`, its neighbours linked (`link`) | #33 | below |
 | 2 | **It becomes the default** and the traffic reads it. Cars give way on the pairs that may go together (`soft`, and `givesWay` for each car), to trams too; a turning driver hears the bell; the autopilot covers the brake for one who waits to turn (`watch`) | #1160, #1195, #1311 | the city's drives, seeds 1–5, against main: no run stuck at a signal, no new collision, no mean outside the seeds' spread. No car stands in a permitted pair for good (`test_city_give_way`). A scene for each: a bold driver turns before the tram, the bell stops one who has not started, the autopilot hits neither. The frame's p50 within 0.2 ms of main's, back to back |
-| 3 | **The build writes areas.** `tools/junctions.py` takes in `tools/junction_plan.py`. The file holds one plan per area with its contacts and sections | #33 | the city file rebuilt by the rebuild owner. `test_junction_core.py` on the published file: 0 broken guarantees, 49 of #33's 50 pairs, Kubánské náměstí and Otakarova one junction each. Trams wait 6.4 s ± 0.5 on average in the measurement. The maintainer looks at ten areas in F8 |
+| 3 | **The build writes areas.** `tools/junctions.py` takes in `tools/junction_plan.py`. The file holds one plan per area with its contacts and sections | #33 | the city file rebuilt by the rebuild owner. `test_junction_core.py` on the published file: 0 broken guarantees, all of #33's 50 pairs, Kubánské náměstí and Otakarova one junction each. Trams wait 6.4 s ± 0.5 on average in the measurement. The maintainer looks at ten areas in F8 |
 | 4 | **Distant signals** as placed records lit by their group | #1057, #1195 | all 74 of today have a record within 5 m of where they are drawn now. On drives of the lines that have them, at least 95 % of "expect go" end in go for a tram that keeps to its speed |
 | 5 | **F8 and the time axis** | #1338 | every group's aspect on the axis is the head's own at each step of a recorded hour; a picture of one area |
 | 6 | **The line games change over** and `src/junction.js` goes | #33 | the full browser matrix passes. The five lines' seeded comparison: no mean outside the seeds' spread, no new stuck, unfinished or penalty run |
@@ -442,14 +490,16 @@ Read for this document in December 2026. None is in `raw/`: they were read, and 
   table of intergreens is in `tools/test_junction_core.py`.
 - **TSK Praha**: rules for the call signals, 21 May 2018
   ([PDF](https://cdn.tsk-praha.cz/portal/2025/05/Zasady-vyzvovych-navestidel-tramvaji.pdf)), and for flashing yellow (§10).
+- **PID's map of preference at signals**, layer *Preference TRAM*, edited 1 December 2026 (§5), read through its public service.
+- **Street View**, for the heads at Anděl (June 2026) and Hradčanská (a contributor's panorama, August 2019) (§3).
 - **DP kontakt** 2/2023 and 2/2025, DPP's yearly articles on tram preference (§3, §4), and the list of signals (§1).
 - **DPP D 1/2**, in force from 1 September 2025: `raw/reference/dpp/predpis_d1-2_20260201.pdf`.
 - **TSK yearbook 2025**: `raw/reference/tsk/rocenka-dopravy-2025.md`.
 
 ## What was not chosen
 
-- **Keep the controllers and make neighbours keep time.** That is how the largest squares work. It needs an offset for each
-  pair of neighbours, which nothing in the data gives, and a guard across controllers anyway.
+- **Keep the controllers and make neighbours keep time**, everywhere. It needs an offset for each pair of neighbours, which
+  nothing in the data gives, and a guard across controllers anyway. Where a place is known to run so, a fact links two (§5).
 - **Stages made on the page, as today.** Trying every choice and order costs time at each start, and what comes out cannot
   be checked before the data is published.
 - **A free choice of groups each second, without stages** (the Dutch way). It gives shorter waits. A limit for everyone is
