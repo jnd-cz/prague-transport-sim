@@ -6,7 +6,7 @@ vertices, materials, texture and bounds are known. Checks: the reported numbers,
 draws; no finding for a sound model, and the right one for each fault put into it (the origin off the foot, Z up, other
 units, a compression without a loader, a file cut short, a .gltf without its files); the same rules tried on every one of
 the game's own models, as they are, laid down and in other units; parts hidden and unlit, by the pixels; the light of day
-and night; every model of ours in the list; the T3, the staff, the mouse, the drop, the saved picture, both languages, a
+and night; every model of ours in the list; a signal as the game draws it, against the game's own code, and in its real size; the T3, the staff, the mouse, the drop, the saved picture, both languages, a
 phone's width. A node's name with markup stays text, and nothing leaves the page: no request but for the site's own code
 and three.js's. Function only: nothing here is timed (a server without a GPU draws on SwiftShader, tools/gpu.py).
 --shots keeps pictures of the page.
@@ -159,22 +159,46 @@ FAULTS = [
 # The rules on every one of the game's own models: as it is, laid down (Z up), in centimetres, millimetres and at a
 # hundredth. A lamp's part is taken alone; what stands on a mast (HEADS) or hangs on a wall has no foot of its own
 RULES = """async () => {
-  const THREE = window.assetViewer.THREE, { OURS, build } = await import('/src/assetOurs.js'), { measure, oddities } = await import('/src/assetReport.js');
+  const THREE = window.assetViewer.THREE, { OURS, build, sizesOf } = await import('/src/assetOurs.js'), { measure, oddities } = await import('/src/assetReport.js');
   const { HEADS, lampPart, lampMaterial } = await import('/src/lampModels.js'), out = [];
-  for (const [kind, keys] of Object.entries(OURS)) for (const key of keys) {
+  for (const [kind, keys] of Object.entries(OURS)) for (const key of keys) for (const size of sizesOf(kind, key).length ? sizesOf(kind, key) : ['']) {
     if (HEADS.includes(key) || key === 'rosette') continue;
-    const make = async () => (kind === 'lamp' ? new THREE.Mesh(lampPart(key), lampMaterial()) : (await build(kind, key, window.assetViewer.field)).group);
+    const make = async () => (kind === 'lamp' ? new THREE.Mesh(lampPart(key), lampMaterial()) : (await build(kind, key, window.assetViewer.field, size)).group);
     const codes = async (change) => {
       const o = await make(), scene = new THREE.Group(), g = new THREE.Group(); g.add(o); scene.add(g); change(g);
       const r = await measure({ scene, parser: { associations: new Map(), extensions: {}, plugins: {} } }, {}), plain = new THREE.Box3().setFromObject(o);
       return oddities(r, Math.max(...plain.getSize(new THREE.Vector3()).toArray()) / (g.scale.x || 1)).map((f) => (f.by ? `${f.code} ${f.by}` : f.code)).join();
     };
-    out.push([`${kind}.${key}`, await codes(() => {}), await codes((g) => { g.rotation.x = Math.PI / 2; }), await codes((g) => { g.rotation.x = -Math.PI / 2; }),
+    out.push([`${kind}.${key} ${size}`.trim(), await codes(() => {}), await codes((g) => { g.rotation.x = Math.PI / 2; }), await codes((g) => { g.rotation.x = -Math.PI / 2; }),
       await codes((g) => g.scale.setScalar(100)), await codes((g) => g.scale.setScalar(1000)), await codes((g) => g.scale.setScalar(0.01))]);
   }
   return out;
 }"""
 RULES_WANT = ["", "lying", "lying", "largeUnits 100", "largeUnits 1000", "smallUnits 100"]
+# our signals in the sizes they have: how wide, and whether each of a signal's aspects gives a picture of its own
+SIZES = """async () => {
+  const v = window.assetViewer, $ = (id) => document.getElementById(id), out = {}, W = 1000, px = new Uint8Array(4 * W * W), words = new Uint32Array(px.buffer), target = new v.THREE.WebGLRenderTarget(W, W);
+  const picture = () => { const eye = v.camera.clone(), b = new v.THREE.Box3().setFromObject(v.left), m = b.getCenter(new v.THREE.Vector3()), far = 12; eye.aspect = 1; eye.fov = 2 * Math.atan((b.max.y - b.min.y) / 2 / far) * 180 / Math.PI; eye.position.set(m.x, m.y, far); eye.lookAt(m.x, m.y, 0); eye.updateProjectionMatrix(); eye.updateMatrixWorld();
+    v.renderer.setRenderTarget(target); v.renderer.render(v.scene, eye); v.renderer.readRenderTargetPixels(target, 0, 0, W, W, px); v.renderer.setRenderTarget(null); return words.reduce((h, x) => Math.imul(h ^ x, 16777619), 0); }; // (fine enough for the call signal's LEDs on a mast)
+  for (const o of $('ours').querySelectorAll('[data-kind=signal] option')) {
+    $('ours').value = o.value; await $('ours').onchange();
+    const one = out[o.value.slice(7)] = { fixed: $('size').disabled, first: v.facts().ours.shown };
+    for (const size of $('size').disabled ? ['real'] : ['game', 'real']) {
+      if (!$('size').disabled) { $('size').value = size; await $('size').onchange(); }
+      const f = v.facts().ours, seen = new Set(), n = $('aspect').options.length;
+      for (let i = 0; i < n; i++) { $('aspect').value = i; $('aspect').onchange(); seen.add(picture()); }
+      one[size] = { shown: f.shown, wide: f.size[0], widths: f.widths, aspects: n, pictures: seen.size, help: $('sizeHelp').textContent, head: $('report').rows[0].cells[1].textContent, beside: $('summaryText').value.split('\\n')[1] };
+    }
+    if (!$('size').disabled) { $('size').value = 'game'; await $('size').onchange(); }
+  }
+  return out;
+}"""
+# the heads the city stands, by the game's own code: how wide each is (its boards and boxes, and its own scale)
+CITY = """async () => {
+  const { THREE } = window.assetViewer, { makeTramSignal } = await import('/src/models.js'), { StreetLights } = await import('/src/streetLights.js'), { DIM } = await import('/src/signalModels.js');
+  const wide = (o) => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()).x, street = (kind) => { const L = new StreetLights([{ x: 0, z: 0, h: 0, face: 0 }], kind); L.near(0, 0); L.solid.computeBoundingBox(); return L.solid.boundingBox.getSize(new THREE.Vector3()).x; };
+  return { game: { tram: wide(makeTramSignal({ whole: true })), distant: wide(makeTramSignal({ distant: true, whole: true })), car: street('car'), walk: street('walk') }, real: { new: DIM.boardNew[0], old: DIM.boardOld[0], car: DIM.car200.w } };
+}"""
 
 OPEN = """async ([files]) => { const v = window.assetViewer;
   await v.open(files.map(([name, b64]) => new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name))); return v.facts(); }"""
@@ -258,10 +282,10 @@ def main():
         check("its texture: 8 x 4 px, a PNG, its bytes", [(t["name"], t["width"], t["height"], t["type"], t["bytes"]) for t in m["textures"]] == [("steel", 8, 4, "png", len(png(8, 4)))], m["textures"])
         check("its bounds in metres", all(near(a, b) for a, b in zip(m["min"] + m["max"], [-0.08, 0, -0.15, 0.75, 9.15, 0.15])), (m["min"], m["max"]))
         check("the file's size", m["bytes"] == len(good), m["bytes"])
-        check("nothing odd", f["findings"] == [] and page.inner_text("#warnings") == "Nothing odd found.", f["findings"])
+        check("nothing odd", f["findings"] == [] and page.inner_text("#warnings") == "The model is in order: nothing odd was found.", f["findings"])
         told = page.evaluate(text)
         check("the summary to hand on: the file, what to fix, the numbers of both, what the game expects",
-              all(w in told for w in ("my lamp.glb", "To fix:\n- Nothing odd found.", "- Triangles: ", " → ", "the origin at the foot")) and "{" not in told and "undefined" not in told and not page.is_disabled("#copy"), told)
+              all(w in told for w in ("my lamp.glb", "\n\nThe model is in order: nothing odd was found.\n\n", "- Triangles: ", " → ", "the origin at the foot")) and "To fix" not in told and "{" not in told and "undefined" not in told and not page.is_disabled("#copy"), told)
         page.click("#copy")
         page.wait_for_function("() => document.getElementById('copied').textContent")
         check("the copy says how it went", page.inner_text("#copied") in ("Copied.", "Copying failed: select the text and copy it by hand."), page.inner_text("#copied"))
@@ -332,7 +356,8 @@ def main():
             check(f"{name}: {', '.join(c for c, _ in want) or 'nothing'}", ok, got)
             said = page.inner_text("#warnings")
             check("  in words", bool(said) and "{" not in said and "undefined" not in said and not re.search(r"\bw\.\w", said), said)
-            check("  and in the summary", all(f"- {line}" in page.evaluate(text) for line in said.splitlines()), page.evaluate(text))
+            told = page.evaluate(text)
+            check("  and in the summary", "\n\n" + "\n".join(["To fix:", *(f"- {line}" for line in said.splitlines())] if want else [said]) + "\n\n" in told and ("To fix" in told) == bool(want), told)
         give(("a light.glb", glb(change=light)))
         lit = page.evaluate("() => { let n = 0; window.assetViewer.scene.traverse((o) => { n += !!o.isLight; }); return n; }")
         check("a file's light does not light the street", lit == 2, lit)
@@ -368,6 +393,40 @@ def main():
         page.wait_for_function("() => window.assetViewer.facts().ours.key === 'car'")
         aspects = page.locator("#aspect option").all_inner_texts()
         check("a signal shows its aspects", aspects == ["red", "red and amber", "amber", "green", "dark"], aspects)
+
+        # ---- our signals: as the game draws them first, or in their real size
+        sizes, city = page.evaluate(SIZES), page.evaluate(CITY)
+        for key, like, real in (("tram-new", "tram", "new"), ("tram-old", "tram", "old"), ("distant", "distant", "new"), ("car", "car", "car"), ("walk", "walk", "car")):
+            s, widths = sizes[key], {"game": city["game"][like], "real": city["real"][real]}
+            check(f"{key}: {widths['game']:.2f} m wide in the game, {widths['real']:.2f} m real", not s["fixed"] and all(near(s[k]["wide"], widths[k]) and near(s[k]["widths"][k], widths[k]) and s[k]["shown"] == k for k in widths), (s, widths))
+            check("  each aspect lights something else, in both", all(s[k]["pictures"] == s[k]["aspects"] > 1 for k in widths), s)
+            check("  the numbers and the summary say which it is", all(w in s[k]["head"] and w in s[k]["beside"] for k, w in (("game", "as in the game"), ("real", "real size"))) and f"{widths['game']:.2f} m wide" in s["game"]["help"], s)
+        check("as the game draws them before anything is chosen", all(s["first"] == ("real" if s["fixed"] else "game") for s in sizes.values()), {k: s["first"] for k, s in sizes.items()})
+        only = {k: v for k, v in sizes.items() if v["fixed"]}
+        check(f"what the game does not draw stands in its real size and says so: {', '.join(only)}", len(only) == len(sizes) - 5 and all(v["real"]["shown"] == "real" and "does not draw" in v["real"]["help"] and v["real"]["pictures"] == v["real"]["aspects"] for v in only.values()), only)
+        page.select_option("#ours", "lamp.crook")
+        page.wait_for_function("() => window.assetViewer.facts().ours.key === 'crook'")
+        check("a lamp has no such choice", page.locator("#sizeRow.hidden").count() == 1 and "size" not in page.inner_text("#report tr").split("\n")[0])
+        page.select_option("#ours", "signal.car")
+        page.wait_for_function("() => window.assetViewer.facts().ours.key === 'car'")
+        page.select_option("#aspect", "3")
+        page.select_option("#size", "real")
+        page.wait_for_function("() => window.assetViewer.facts().ours.shown === 'real'")
+        check("another size keeps the aspect", page.input_value("#aspect") == "3")
+        page.select_option("#ours", "signal.walk")
+        page.wait_for_function("() => window.assetViewer.facts().ours.key === 'walk'")
+        check("the size chosen stays for the next signal", page.evaluate("() => window.assetViewer.facts().ours.shown") == "real" and page.input_value("#size") == "real")
+        # (both changed before the first of them stands: the last asked for is what is shown, whichever came first)
+        both = """async ([key, size, first]) => { const $ = (id) => document.getElementById(id), v = window.assetViewer, set = { ours: `signal.${key}`, size }, done = [];
+          for (const id of first === 'ours' ? ['ours', 'size'] : ['size', 'ours']) { $(id).value = set[id]; done.push($(id).onchange()); }
+          await Promise.all(done); const o = v.facts().ours; return [o.key, o.shown, $('ours').value, $('size').value, v.left.children.length, o.widths && Math.abs(o.size[0] - o.widths[size]) < 0.001, $('aspect').value]; }"""
+        page.select_option("#aspect", "1")
+        for key, size, first in (("car", "game", "ours"), ("tram-new", "real", "ours"), ("walk", "game", "size"), ("distant", "real", "size"), ("car", "game", "ours")):
+            got = page.evaluate(both, [key, size, first])
+            check(f"{key} and {size} chosen at once, the {'list' if first == 'ours' else 'size'} first", got == [key, size, f"signal.{key}", size, 1, True, "0"], got)
+        page.select_option("#ours", "signal.tram-new")
+        page.select_option("#size", "game")
+        page.wait_for_function("() => window.assetViewer.facts().ours.key === 'tram-new' && window.assetViewer.facts().ours.shown === 'game'")
 
         # ---- the T3, the mouse, the turn, the drop
         page.check("#tram")
@@ -409,7 +468,7 @@ def main():
         check("the same words in both languages", same == [], same)
         page.click("#language")
         check("in Czech", page.inner_text("h1") == "Prohlížeč modelů" and "Trojúhelníky" in page.inner_text("#report") and page.title() == "Prohlížeč modelů")
-        check("the summary in Czech too", "Opravit:" in page.evaluate(text) and "Co hra od modelu čeká" in page.evaluate(text), page.evaluate(text))
+        check("the summary in Czech too", "Model je v pořádku, nic zvláštního jsme nenašli." in page.evaluate(text) and "Opravit:" not in page.evaluate(text) and "jako ve hře" in page.evaluate(text) and "Co hra od modelu čeká" in page.evaluate(text), page.evaluate(text))
         shot("czech")
         page.set_viewport_size({"width": 390, "height": 844})
         check("no sideways scroll on a phone", page.evaluate("() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('side').scrollWidth <= innerWidth"))
