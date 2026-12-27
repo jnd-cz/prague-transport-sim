@@ -10,6 +10,7 @@ every stop of its sheet in the sheet's minute by its plan, stands at none it pas
 time to LATE s, with its model in the world, and F8 says so. A seeded one after it has the timetable's own vehicles again
 and no greasing car; an ordinary one after that has the greasing car's fleet back, not planned anew; one on 25 December the
 weekend's sheet; one on a day picked on purpose, 23 October, none.
+Whom it follows is the same from the trams' kept places as by the full search (#1438).
 Those are a player's rides (PLAYER); a page a program drives has none on 23 December either."""
 import faulthandler
 import json
@@ -104,9 +105,50 @@ CITY = '''async ([TIME0, FOR]) => {
   // there now: driven by the page's own steps
   const near = () => { const n = C.near.get(v), w = F.where(v, A.time); return n && w ? { kind: n.move.kind, late: n.late, why: n.why, v: n.v, s: n.place.s - n.off, planned: w.s, wrong: n.place.log.wrong, inWorld: !!n.model?.parent, model: n.model?.userData.works ?? null, name: n.model?.userData.fleet?.[0] ?? null,
     behind: Math.max(0, w.s - (n.place.s - n.off)) } : null; };
+  // whom it follows where its trips pass a track more than once (#1438): a tram put with its tail 45 m ahead of it, every
+  // 50 m of each trip, by the full search and from the kept places. `other`: another answer were the pass not said, as at
+  // its first pass of a track
+  const P = out.passed = { asked: 0, wrong: 0, differ: 0, other: 0, ex: null }, near0 = C.near, held0 = C._held, kept0 = C.tramDecisions;
+  const second = F.vehicles.find((x) => x !== v);
+  for (const m of p) if (m.kind === 'trip') {
+    const R = m.segs[0], reader = C._along(R);
+    const at = (s) => { const n = { R, place: { s, length: 15 }, v: 0, pts: null }; C._setBody(n); return n; };
+    for (let s = 20; s + 60 < R.length; s += 50) {
+      const n = at(s);
+      C.near = new Map([[v, n], [second, at(s + 60)]]);
+      const ask = (kept, near) => {
+        const H = C._held = { room: Infinity, why: null, by: null, lead: Infinity, cap: Infinity, capBy: null }, W = C._wayD;
+        W.R = R; W.s0 = s; W.n = 0;
+        C.tramDecisions = kept;
+        C._leaders(reader, n, 60, W, C._key(v), near);
+        return [H.room, H.why, H.by === second, H.lead, H.cap, H.capBy === second];
+      };
+      const full = ask(false, s), kept = ask(true, s), first = ask(true, null);
+      P.asked++;
+      if (Math.abs(full[3] - 45) > 0.5) { P.wrong++; P.ex ??= [m.trip.id, s, ...full]; }
+      if (full.some((x, k) => x !== kept[k])) P.differ++;
+      if (full.some((x, k) => x !== first[k])) P.other++;
+    }
+  }
+  C.near = near0; C._held = held0; C.tramDecisions = kept0;
+  // (as it drives: read on the pass it is on, from the trams' kept places as from the full search, #1438)
+  const L = out.ahead = { asked: 0, differ: 0 }, leaders = C._leaders.bind(C), on0 = C.tramDecisions;
+  C._leaders = (reader, n, look, W, key, near) => {
+    if (n !== C.near.get(v)) return leaders(reader, n, look, W, key, near);
+    const H = C._held, full = C._held = { ...H };
+    if (near !== n.place.s) L.pass = near;
+    C.tramDecisions = false;
+    leaders(reader, n, look, W, key, near);
+    C._held = H; C.tramDecisions = true; W.n = 0;
+    leaders(reader, n, look, W, key, near);
+    C.tramDecisions = on0;
+    L.asked++;
+    if (Object.keys(full).some((k) => full[k] !== H[k])) L.differ++;
+  };
   A.time = TIME0;
   out.seen = [];
   for (let i = 0; i < FOR; i++) { A.step(0.05, 20); const n = near(); if (n) out.seen.push([n.late, n.v, n.s]); }
+  C._leaders = leaders;
   out.near = near(); out.text = { ...A.greasing };
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   out.panel = document.getElementById('rideBox').textContent;
@@ -222,6 +264,10 @@ def main():
                         check(n["kind"] == "trip" and n["inWorld"] and n["model"] == 5572 and n["name"] == "5572" and n["wrong"] == 0, f"drawn on its route: {n}")
                         check(-1 <= n["late"] <= LATE, f"{n['late']:.0f} s behind its sheet")
                         check(on["seen"][-1][2] - on["seen"][0][2] > 100, "it hardly moved")
+                    a, passed = on["ahead"], on["passed"]
+                    check(passed["asked"] >= 1000 and passed["other"] >= 1 and passed["wrong"] == 0 and passed["differ"] == 0,
+                          f"a tram 45 m ahead of it, on the pass it is on (#1438): {passed}")
+                    check(a["asked"] >= 1000 and a["differ"] == 0 and "pass" not in a, f"whom it follows from the trams' kept places against the full search (#1438): {a}")
                     check(on["redRuns"] == 0, f"{on['redRuns']} heads passed at stop")
                     check(on["text"]["out"] and "Christmas greasing car 5572: drives, next " in on["text"]["text"] and "Christmas greasing car 5572: " in on["panel"], f"what F8 says: {on['text']}, {on['panel']!r}")
             browser.close()
