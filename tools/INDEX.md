@@ -37,7 +37,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `city_lanes.py` (-P -E): The city's lanes (#1188; step 2 of docs/decisions/2026-12-10-city-traffic.md §8): data/city.lane… · docs/review.md › Loops and lanes
 - `city_names.py` (-P -E): The names of the streets along the city's tracks and of the city's quarters, for a place's name on the page (#1107).
 - `city_osm.py` (-P -E): OSM's layers round the city's tracks (#715 step 4): what tools/build_line.py reads round one… · docs/world-build.md › Tiles and survey
-- `city_placement.py` (-P -E): What stands on the track, placed per edge of the city's graph and direction (#10… · docs/known-failures.md › docs/known-failures
+- `city_placement.py` (-P -E): What stands on the track, placed per edge of the city's graph and direction (#1025; #715 step 4, for #34): the
 - `city_placement_check.py` (-P -E): The check of tools/city_placement.py (#1025, point 5): the five lines' own direction against their line files, and
 - `city_platforms.py` (-P -E): The city's tram platforms, and the timetable's stops bound to them (#715 step 4; · docs/world-build.md › Tiles and survey
 - `city_points.py` (-P -E): The archive survey's points round every track of the city (#973): what tools/dtm_points.py fetches along one
