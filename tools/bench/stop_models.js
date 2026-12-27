@@ -97,6 +97,31 @@ export function glyphs(texts) {
 // how a name is set on a post: its rows, and how much the longer is narrowed
 export const nameRows = (names) => names.map(([name, code]) => { const max = code ? 0.385 : 0.47, r = stops.rowsOf(name, 0.072, max); return [name, r, Math.min(1, max / Math.max(...r.map((t) => stops.textWidth(t, 0.072))))]; });
 
+// a shelter's name as it is drawn, by its ink, m: [the kind, the name, today's height and length, the model's, the model's
+// ends along the shelter]
+export function shelterNames(kinds, names) {
+  const inkOf = (c, x0, y0, w, h) => {
+    const a = c.getContext('2d').getImageData(x0, y0, w, h).data, r = [w, h, -1, -1];
+    // (white: opaque on today's clear canvas, bright on the sheet's black one)
+    for (let i = 0; i < w * h; i++) if (a[i * 4] > 128 && a[i * 4 + 3] > 128) { const x = i % w, y = Math.floor(i / w); r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x + 1); r[3] = Math.max(r[3], y + 1); }
+    return r;
+  };
+  const sheet = stops.glyphSheet().map.image, inks = new Map();
+  return kinds.flatMap((kind) => names.map((name) => {
+    const c = makeIprShelter(kind, 'near', name).getObjectByName('stop-name').material.map.image, a = inkOf(c, 0, 0, c.width, c.height);
+    const kit = new stops.StopKit(); kit.put(`shelter:${kind}`, V(0, 0, 0), 0, { stop: 'a', name });
+    const lod = kit.meshes().find((m) => m.isLOD), { position: p, uv } = lod.levels[0].object.geometry.attributes, box = new THREE.Box2();
+    for (let i = 0; i < p.count / 2; i += 4) { // (the front's quads: the first half)
+      const x = Math.round(uv.getX(i) * sheet.width), y = Math.round((1 - uv.getY(i + 2)) * sheet.height), w = Math.round((uv.getX(i + 1) - uv.getX(i)) * sheet.width), h = Math.round((uv.getY(i + 2) - uv.getY(i)) * sheet.height), k = `${x},${y}`;
+      if (!inks.has(k)) inks.set(k, inkOf(sheet, x, y, w, h));
+      const r = inks.get(k), left = p.getX(i), top = p.getY(i + 2), sx = (p.getX(i + 1) - left) / w, sy = (top - p.getY(i)) / h;
+      box.expandByPoint(new THREE.Vector2(left + r[0] * sx, top - r[3] * sy)).expandByPoint(new THREE.Vector2(left + r[2] * sx, top - r[1] * sy));
+    }
+    const size = box.getSize(new THREE.Vector2());
+    return [kind, name, (a[3] - a[1]) / 512, (a[2] - a[0]) / 512, size.y, size.x, box.min.x + lod.position.x, box.max.x + lod.position.x];
+  }));
+}
+
 // ---- a made-up tile: what src/tileObjects.js draws of the same records without the switch, and stopThings with it
 const RECORDS = {
   bench: [{ id: 'b1', x: 3, y: 4, gz: 200, heading: 30 }, { id: 'b2', x: 5, y: 4, gz: 201, heading: 120, variant: 'backless' }],
