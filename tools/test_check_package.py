@@ -188,6 +188,7 @@ def main():
             fix = own[own.index("To fix:"):own.index("\n\n", own.index("To fix:"))]
             check("the report tells of a model in the words of the viewer's summary", fix.count("\n") == 1 and f"sunk.glb\n--------\n{fix}\n" in saved and own[own.index("What the game expects"):] in saved, fix)
             check(f"the report saved in both languages: {d.value.suggested_filename}", saved.index("Kontrola složky Lampy Žižkov") < saved.index("Check of the folder Lampy Žižkov") and "Chybí licence" in saved and "There is no licence" in saved)
+            check("a model without a fault is said to be in order, under no heading, in both languages", all(f"lamps/lamp.gltf\n---------------\n{w}\n" in saved for w in ("The model is in order: nothing odd was found.", "Model je v pořádku, nic zvláštního jsme nenašli.")), saved)
             page.click("#language")
             check("and in Czech on the page", "Ještě ne." in page.inner_text("#pack"))
             if shots:

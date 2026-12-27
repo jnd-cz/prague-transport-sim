@@ -13,7 +13,7 @@ import './litMaterials.js'; // (before any material is made)
 import { Sky } from './weather.js';
 import { Daylight } from './daylight.js';
 import { LampField } from './lampModels.js';
-import { OURS, aspectsOf, build } from './assetOurs.js';
+import { OURS, aspectsOf, build, sizesOf } from './assetOurs.js';
 import { Unreadable, count, oddities } from './assetReport.js';
 import { freeModel, readModel } from './assetFile.js';
 import { checkFolder } from './packageCheck.js';
@@ -67,7 +67,7 @@ scene.add(paving(), staff(), lampGroup, left, right, track);
 
 // ------------------------------------------------------------------ what is shown
 let ours = null, model = null, failure = null, given = null, reading = false; // (given: the last file's name; model: { file, bytes, root, report, notes })
-let quarter = 0, opening = 0, choosing = 0;
+let quarter = 0, opening = 0, choosing = 0, wanted = 'game'; // (wanted: the size asked for of ours that have two)
 let pack = null; // the folder checked: { name, given: [{ path, file }], result (null while it is read), now: what is being read }
 
 const box = () => new THREE.Box3().copy(model.report.box).applyMatrix4(new THREE.Matrix4().makeRotationY(quarter * Math.PI / 2));
@@ -225,14 +225,19 @@ async function openFolder(name, files) {
   return result;
 }
 
-async function choose(kind, key) {
-  const n = ++choosing, got = await build(kind, key, field);
+async function choose(kind, key, aspect = 0) {
+  const n = ++choosing, got = await build(kind, key, field, wanted);
   if (n !== choosing) return;
   left.clear();
   ours = { ...got, kind, key, ...count(got.counted) };
   left.add(ours.group);
   $('aspect').replaceChildren(...aspectsOf(kind, key).map((_, i) => new Option('', i)));
+  $('aspect').value = aspect;
   $('aspectRow').classList.toggle('hidden', !aspectsOf(kind, key).length);
+  const sizes = sizesOf(kind, key);
+  $('sizeRow').classList.toggle('hidden', !sizes.length);
+  $('size').disabled = sizes.length < 2;
+  if (ours.size) $('size').value = ours.size;
   shine();
   arrange(); whole(); words();
 }
@@ -269,17 +274,18 @@ function hour() {
 // ------------------------------------------------------------------ the words: every one from the file set as text
 const el = (tag, text, ...inside) => { const e = document.createElement(tag); if (text !== null) e.textContent = text; e.append(...inside); return e; };
 const findings = () => (failure ? [failure] : model ? [...model.notes, ...oddities(model.report, Math.max(...ours.box.getSize(new THREE.Vector3()).toArray()))] : []);
+const oursName = () => [`${ours.kind}.${ours.key}`, ...(ours.size ? [`size.${ours.size}`] : [])].map((k) => say(k)).join(', '); // (and which size of it is shown)
 const sides = (b) => b.getSize(new THREE.Vector3()).toArray().map(metres).join(' × ') + ' m';
 
 function numbers() {
   const r = model?.report, b = ours.box, row = (key, a, c) => el('tr', null, el('th', say(`r.${key}`)), el('td', a), el('td', failure ? say('r.unread') : r ? c(r) : '–'));
   const range = (b) => `${metres(b.min.y)} … ${metres(b.max.y)} m`;
   const picture = (t) => `${t.name}: ${t.width ? `${t.width} × ${t.height}` : '?'}${t.type ? `, ${t.type}` : ''}${t.bytes ? `, ${bytesOf(t.bytes)}` : ''}`;
-  $('report').replaceChildren(el('tr', null, el('th', ''), el('th', say('ours')), el('th', say('yours'))),
+  $('report').replaceChildren(el('tr', null, el('th', ''), el('th', [say('ours'), ...(ours.size ? [say(`size.${ours.size}`)] : [])].join(', ')), el('th', say('yours'))),
     row('file', '–', () => `${model.file}, ${bytesOf(model.bytes)}`),
     ...['triangles', 'vertices', 'calls'].map((k) => row(k, number(ours[k]), (r) => number(r[k]))),
     row('materials', number(new Set(ours.counted.map((m) => m.material)).size), (r) => number(r.materials.length)),
-    row('textures', '0', (r) => [number(r.textures.length), ...r.textures.map(picture)].join('\n')),
+    row('textures', number(new Set(ours.counted.map((m) => m.material.map).filter(Boolean)).size), (r) => [number(r.textures.length), ...r.textures.map(picture)].join('\n')),
     row('size', sides(b), (r) => (r.empty ? '–' : sides(r.box))), row('y', range(b), (r) => (r.empty ? '–' : range(r.box))));
   for (const td of $('report').querySelectorAll('td')) td.style.whiteSpace = 'pre-line';
 }
@@ -312,7 +318,7 @@ function folder() {
     show.type = 'button'; show.setAttribute('aria-label', `${say('pack.show')}: ${clean(m.path)}`); show.onclick = () => open(pack.given, m.path);
     const facts = m.numbers ? [numbersOf(m.numbers).join('; ')] : [];
     if (m.says) facts.push(say('pack.says', { who: clean(m.says) }));
-    const box = el('div', null, head, ...facts.map((t) => { const p = el('p', t); p.className = 'dim'; return p; }), ...(m.findings.length ? levels(m.findings, 'h4', true) : [el('p', say('fine'))]));
+    const box = el('div', null, head, ...facts.map((t) => { const p = el('p', t); p.className = 'dim'; return p; }), ...(m.findings.some((f) => f.level !== 'note') ? [] : [el('p', say('fine'))]), ...levels(m.findings, 'h4', true));
     box.className = 'model';
     return box;
   };
@@ -338,6 +344,8 @@ function words() {
   for (const g of $('ours').querySelectorAll('optgroup')) g.label = say(`kind.${g.dataset.kind}`);
   if (!ours) return;
   aspectsOf(ours.kind, ours.key).forEach(([a, more = {}], i) => { $('aspect').options[i].textContent = [a, ...Object.keys(more)].map((k) => say(`a.${k}`)).join(' + '); });
+  for (const o of $('size').options) o.textContent = say(`size.${o.value}`);
+  $('sizeHelp').textContent = !ours.size ? '' : ours.widths ? say('sizeHelp', { game: metres(ours.widths.game), real: metres(ours.widths.real) }) : say('sizeOnly');
   const found = findings();
   $('warnings').replaceChildren(...found.map((f) => { const li = el('li', sentence(f)); li.className = 'bad'; li.dataset.code = f.code; return li; }), ...(model && !found.length ? [el('li', say('fine'))] : []));
   numbers(); parts(); hour(); summary();
@@ -347,7 +355,7 @@ function words() {
 function summary() {
   const any = !!(model || failure), found = findings();
   const rows = [...$('report').querySelectorAll('tr')].slice(1).map((tr) => { const [a, b] = [...tr.querySelectorAll('td')].map((td) => td.textContent.replace(/\n/g, '; ')); return `- ${tr.querySelector('th').textContent}: ${a} → ${b}`; });
-  $('summaryText').value = !any ? '' : [say('s.head', { file: model?.file ?? given ?? '?', size: model ? bytesOf(model.bytes) : say('r.unread') }), say('s.beside', { ours: say(`${ours.kind}.${ours.key}`) }), '',
+  $('summaryText').value = !any ? '' : [say('s.head', { file: model?.file ?? given ?? '?', size: model ? bytesOf(model.bytes) : say('r.unread') }), say('s.beside', { ours: oursName() }), '',
     ...toFix(found), '', say('s.numbers'), ...rows, '', say('s.expects')].join('\n');
   $('summaryText').setAttribute('aria-label', say('summary'));
   $('copy').disabled = !any;
@@ -366,7 +374,7 @@ function picture() {
   g.drawImage(canvas, 0, 0); // (in the same task as the draw: the canvas keeps nothing after it)
   g.fillStyle = '#1d2026'; g.fillRect(0, canvas.height, c.width, strip);
   g.fillStyle = '#eee'; g.font = `${13 * k}px system-ui, sans-serif`; g.textBaseline = 'middle';
-  const line = [`${say('ours')}: ${say(`${ours.kind}.${ours.key}`)}, ${sides(ours.box)}`, ...(has() ? [`${say('yours')}: ${model.file}, ${sides(model.report.box)}`] : []), clock()];
+  const line = [`${say('ours')}: ${oursName()}, ${sides(ours.box)}`, ...(has() ? [`${say('yours')}: ${model.file}, ${sides(model.report.box)}`] : []), clock()];
   g.fillText(line.join('   |   '), 10 * k, canvas.height + strip / 2, c.width - 20 * k);
   return new Promise((done) => c.toBlob(done, 'image/png'));
 }
@@ -388,6 +396,7 @@ for (const [kind, keys] of Object.entries(OURS)) {
 }
 $('ours').onchange = () => { const [kind, ...key] = $('ours').value.split('.'); return choose(kind, key.join('.')); };
 $('aspect').onchange = shine;
+$('size').onchange = () => { wanted = $('size').value; return choose(ours.kind, ours.key, +$('aspect').value || 0); };
 $('time').oninput = hour;
 $('tram').onchange = showTram;
 $('turn').onclick = () => { quarter = (quarter + 1) % 4; arrange(); };
@@ -431,7 +440,7 @@ const ready = daylight.start(23 * 3600).then(() => $('ours').onchange());
 await ready;
 
 window.assetViewer = { THREE, open: (files) => open(named(files)), openFolder, reportText, draw, picture, renderer, scene, camera, eye, left, right, field,
-  facts: () => ({ ours: { kind: ours.kind, key: ours.key, triangles: ours.triangles, vertices: ours.vertices, calls: ours.calls, size: ours.box.getSize(new THREE.Vector3()).toArray() },
+  facts: () => ({ ours: { kind: ours.kind, key: ours.key, shown: ours.size, widths: ours.widths, triangles: ours.triangles, vertices: ours.vertices, calls: ours.calls, size: ours.box.getSize(new THREE.Vector3()).toArray() },
     model: model && { file: model.file, bytes: model.bytes, triangles: model.report.triangles, vertices: model.report.vertices, calls: model.report.calls, materials: model.report.materials.map((m) => m.name), nodes: model.report.nodes.map((n) => n.name),
       textures: model.report.textures, min: model.report.box.min.toArray(), max: model.report.box.max.toArray() },
     findings: findings(), light: daylight.facts(), pack: pack && { name: pack.name, result: pack.result } }) };

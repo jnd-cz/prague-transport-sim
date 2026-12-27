@@ -475,7 +475,8 @@ Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v 
   vašem prohlížeči, nic se neodesílá.
 - **Srovnání:** model stojí na ulici vedle našeho, který vyberete ze seznamu (lampy, návěstidla a semafory, podpěry
   trolejového vedení), ve stejném měřítku, s latí 1,8 m a na přání i s vozem T3. Posuvník mění denní dobu ve světle
-  hry; po setmění svítí pouliční lampy.
+  hry; po setmění svítí pouliční lampy. Návěstidlo tu stojí tak, jak ho hra kreslí, tedy jednodušší a většinou větší;
+  volbou **Velikost** ho přepnete na skutečnou velikost.
 - **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
   metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
 - **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka

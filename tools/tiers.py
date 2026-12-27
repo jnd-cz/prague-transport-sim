@@ -464,7 +464,7 @@ FOCUS = [
     (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
     # (the asset viewer, and what it takes from the game: the models it shows and their light, #726)
-    (("asset-viewer.html", "src/asset*.js", "src/lampModels.js", "src/signalModels.js", "src/supportModels.js", "src/solids.js", "src/sun.js",
+    (("asset-viewer.html", "src/asset*.js", "src/lampModels.js", "src/signalModels.js", "src/streetLights.js", "src/models.js", "src/supportModels.js", "src/solids.js", "src/sun.js",
       "src/daylight.js", "src/nightLight.js", "src/litMaterials.js", "src/standardLight.js", "src/weather.js"), ("asset_viewer",)),
     # (the folder's check: its rules, the caps and licences it shares with the vehicles' packages, the page it runs in)
     (("asset-viewer.html", "src/asset*.js", "src/packageCheck.js", "src/packageText.js", "src/packageRules.json"), ("check_package",)),

@@ -488,7 +488,8 @@ game's address (on your own computer `http://localhost:8742/asset-viewer.html`).
   your browser, nothing is sent.
 - **Side by side:** the model stands on a street beside one of ours that you choose from the list (lamps, signals, the
   overhead line's supports), at one scale, with a 1.8 m staff and, if you like, a T3. The slider changes the time of day
-  in the game's own light; after dusk the street lamps burn.
+  in the game's own light; after dusk the street lamps burn. A signal stands there as the game draws it, simpler and
+  mostly larger; under **Size** you can switch it to the real size.
 - **To check:** the page says what is wrong with the model: its origin off the foot, lying on its side, units other than
   metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
 - **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and

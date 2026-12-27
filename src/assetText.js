@@ -12,11 +12,12 @@ const WORDS = {
     's.expects': 'What the game expects of a model: glTF 2.0 (.glb) in metres, Y up, the origin at the foot where the model stands on the ground (a part that hangs on a mast has it where it is fixed), no Draco, meshopt or KTX2 compression, glass by plain transparency (alpha blend) and not by transmission, no lights in the file, one scene. Every material is drawn by itself: few materials help more than few triangles.',
     pick: 'Choose a file…', drop: 'or drop a .glb here; a .gltf together with its files. It stays in this browser, nothing is sent.', dropNow: 'Drop the model here',
     loading: 'Reading {file}…', none: 'No model yet.', noGl: 'This browser gives the page no WebGL: nothing can be drawn.', language: 'Česky',
-    ours: 'Ours (left)', yours: 'Yours (right)', beside: 'Beside it', shows: 'Shows', 'kind.lamp': 'Street lamps', 'kind.signal': 'Signals', 'kind.support': 'Overhead line supports',
+    ours: 'Ours (left)', yours: 'Yours (right)', beside: 'Beside it', shows: 'Shows',
+    sizes: 'Size', 'size.game': 'as in the game', 'size.real': 'real size', sizeHelp: 'The game draws a simpler head, {game} m wide. A real one is {real} m wide.', sizeOnly: 'The game does not draw a signal of this kind yet: it stands here in its real size.', 'kind.lamp': 'Street lamps', 'kind.signal': 'Signals', 'kind.support': 'Overhead line supports',
     tram: 'T3 beside it', turn: 'Turn yours by 90°', reset: 'Whole view', save: 'Save picture', time: 'Time of day',
     light: '{clock}, sun {height}°, street lamps {lamps}', on: 'on', off: 'off',
     help: 'Drag: turn. Wheel or two fingers: closer. Right button, or Shift and drag: move. The staff is 1.8 m in bands of 0.5 m, the paving in squares of 1 m. The light is of 21 March.',
-    report: 'Numbers', warnings: 'To check', fine: 'Nothing odd found.', parts: 'Parts', nodes: 'Nodes', materials: 'Materials', shown: 'Shown', lit: 'Lit',
+    report: 'Numbers', warnings: 'To check', fine: 'The model is in order: nothing odd was found.', parts: 'Parts', nodes: 'Nodes', materials: 'Materials', shown: 'Shown', lit: 'Lit',
     partsHelp: 'Untick Shown to hide a part. Untick Lit to draw it in its own colour whatever the light, as the game draws a burning lamp: a lens or a bulb that is a part of its own can then shine alone.',
     'r.file': 'File', 'r.triangles': 'Triangles', 'r.vertices': 'Vertices', 'r.calls': 'Draw calls', 'r.materials': 'Materials', 'r.textures': 'Textures',
     'r.size': 'Width × height × depth', 'r.y': 'Lowest, highest point', 'r.unread': 'not read', noName: '(no name, {n})', noMaterial: '(no material)',
@@ -98,11 +99,13 @@ const WORDS = {
     's.expects': 'Co hra od modelu čeká: glTF 2.0 (.glb) v metrech, osa Y nahoru, počátek v patě, kde model stojí na zemi (díl zavěšený na stožáru ho má v místě uchycení), bez komprese Draco, meshopt a KTX2, sklo obyčejnou průhledností (alpha blend), ne přes transmission, žádná světla v souboru, jedna scéna. Každý materiál se kreslí zvlášť: málo materiálů pomůže víc než málo trojúhelníků.',
     pick: 'Vybrat soubor…', drop: 'nebo sem přetáhněte .glb; .gltf i s jeho soubory. Zůstane v tomto prohlížeči, nic se neodesílá.', dropNow: 'Pusťte model sem',
     loading: 'Čte se {file}…', none: 'Zatím žádný model.', noGl: 'Prohlížeč stránce neposkytl WebGL: nejde nic vykreslit.', language: 'English',
-    ours: 'Náš (vlevo)', yours: 'Váš (vpravo)', beside: 'Vedle něj', shows: 'Svítí', 'kind.lamp': 'Pouliční lampy', 'kind.signal': 'Návěstidla a semafory', 'kind.support': 'Podpěry trolejového vedení',
+    ours: 'Náš (vlevo)', yours: 'Váš (vpravo)', beside: 'Vedle něj', shows: 'Svítí',
+    sizes: 'Velikost', 'size.game': 'jako ve hře', 'size.real': 'skutečná', sizeHelp: 'Hra kreslí jednodušší hlavu, širokou {game} m. Skutečná je široká {real} m.', sizeOnly: 'Takové návěstidlo hra zatím nekreslí: stojí tu ve skutečné velikosti.',
+    'kind.lamp': 'Pouliční lampy', 'kind.signal': 'Návěstidla a semafory', 'kind.support': 'Podpěry trolejového vedení',
     tram: 'Vedle i T3', turn: 'Otočit váš o 90°', reset: 'Celý pohled', save: 'Uložit obrázek', time: 'Denní doba',
     light: '{clock}, slunce {height}°, pouliční lampy {lamps}', on: 'svítí', off: 'nesvítí',
     help: 'Tažení: otáčení. Kolečko nebo dva prsty: přiblížení. Pravé tlačítko nebo Shift a tažení: posun. Lať má 1,8 m v pruzích po 0,5 m, dlažba čtverce po 1 m. Světlo je z 21. března.',
-    report: 'Čísla', warnings: 'Ke kontrole', fine: 'Nic zvláštního jsme nenašli.', parts: 'Díly', nodes: 'Uzly', materials: 'Materiály', shown: 'Vidět', lit: 'Osvětlit',
+    report: 'Čísla', warnings: 'Ke kontrole', fine: 'Model je v pořádku, nic zvláštního jsme nenašli.', parts: 'Díly', nodes: 'Uzly', materials: 'Materiály', shown: 'Vidět', lit: 'Osvětlit',
     partsHelp: 'Bez zaškrtnutí Vidět se díl skryje. Bez zaškrtnutí Osvětlit se kreslí vlastní barvou při každém světle, jako ve hře rozsvícená lampa: sklo nebo žárovka, které jsou samostatným dílem, pak můžou svítit samy.',
     'r.file': 'Soubor', 'r.triangles': 'Trojúhelníky', 'r.vertices': 'Vrcholy', 'r.calls': 'Vykreslovací volání', 'r.materials': 'Materiály', 'r.textures': 'Textury',
     'r.size': 'Šířka × výška × hloubka', 'r.y': 'Nejnižší, nejvyšší bod', 'r.unread': 'nepřečteno', noName: '(beze jména, {n})', noMaterial: '(bez materiálu)',
@@ -201,5 +204,5 @@ export function sentence({ code, unit, level, ...facts }, lang = getLang()) {
   return say(`w.${code}`, { ...shown, unit: unit && say(`unit.${unit}`, {}, lang) }, lang);
 }
 
-// what is to fix in a model, line by line: in the viewer's summary and in a folder's report alike
-export const toFix = (findings, lang = getLang()) => [say('s.fix', {}, lang), ...(findings.length ? findings.map((f) => `- ${sentence(f, lang)}`) : [`- ${say('fine', {}, lang)}`])];
+// what is to fix in a model, line by line, or that it is in order: in the viewer's summary and in a folder's report alike
+export const toFix = (findings, lang = getLang()) => (findings.length ? [say('s.fix', {}, lang), ...findings.map((f) => `- ${sentence(f, lang)}`)] : [say('fine', {}, lang)]);
