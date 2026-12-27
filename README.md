@@ -466,6 +466,23 @@ autopilotu.
 
 Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; prohlížeč si volbu pamatuje).
 
+## Vlastní model do ulice
+
+Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů: za adresu hry připište
+`asset-viewer.html` (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
+
+- **Soubor:** přetáhněte na stránku `.glb`, nebo `.gltf` i s jeho soubory, případně ho vyberte z disku. Zůstane ve
+  vašem prohlížeči, nic se neodesílá.
+- **Srovnání:** model stojí na ulici vedle našeho, který vyberete ze seznamu (lampy, návěstidla a semafory, podpěry
+  trolejového vedení), ve stejném měřítku, s latí 1,8 m a na přání i s vozem T3. Posuvník mění denní dobu ve světle
+  hry; po setmění svítí pouliční lampy.
+- **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
+  metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
+- **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
+  samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
+- **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho
+  vloží do schránky, třeba pro AI pomocníka, se kterým model děláte.
+
 ## Testování
 
 Hra je v alfa verzi: celá jde projet, ale svět i jízda se teprve dodělávají. Nejvíc nám pomůže, jak na vás

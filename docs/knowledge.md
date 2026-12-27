@@ -392,7 +392,25 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   `src/gtfsRuns.js` `chooseLayout`; the orders kept by `tools/timetable.php`): Tue 12-08 and Wed 12-09 from the Sunday
   feed with Wednesday 12-02's order, every day-run trip numbered as the realtime reports (6540, 4019) and 1 join wrong;
   Monday 12-07, 6267 of 6560 (Monday's own 46 trips and its file in pieces even in Wednesday's feed: 560). A weekend
-  order holds 12 % of a weekday's trips, so it is never borrowed for one.
+  order holds 12 % of a weekday's trips, so it is never borrowed for one. An order is borrowed only where it holds four
+  fifths of the day (#1299): ordinary days find one of 97–100 %, the holiday days of 2026-12 only ones of 16–50 %, which
+  gave more wrong joins than the feed's own pieces on each day measured (Sun 12-20: 891 against 214).
+- **A night's every-day trips are filed apart from a holiday's own** (#1299): on 2026-12-24 the day trams went over to
+  night lines at 17–19:30, and the feed files the night trips of 23:39–05:20 that run every day as 25 pieces of their own, leaving
+  holes of 3.5–6.5 h in the runs that drive them. On tram.mobilnitabla.cz 58 trams ran all night; all 58 changeovers
+  kept the car and the run number, and 18 of the 25 pieces were seen under the run whose hole they fit (7 not seen, none
+  under another). So rule 2b fills the holes first (`tools/vehicle_runs.py` `fill_holes`): 298 runs become 268, a feed's
+  ordinary release day has none to fill. One piece of line 99 is split between two runs, which the rule leaves apart. No car
+  went from its last night trip straight on to a run of the next service day (55 of 58 not out again by 08:30).
+- **How long trams wait at a terminus** (#1299; 72 h of GTFS realtime, Sun 2026-12-06 to Wed 12-09, 19,629 waits of the same
+  car and run at one terminus with no depot trip between): median 14 min by the timetable, 90 % within 28, 99 % within 45;
+  122 last 45–60 min and 24 longer, most of these beginning after 19:00 (two over 2 h, the next 99 and 94 min).
+  So rule 2 joins waits up to 45 min first and only what is left up to 60: 811 inferred joins right and 350 wrong on
+  those days, against 800 and 367 with one limit of 60 and 804 and 346 with 45 alone. Beyond 60, runs that end on an
+  ordinary weekday begin to be joined.
+- **The run numbers of tram.mobilnitabla.cz at another time** (#1299): its `poradi_id` is the depot, the run number
+  and the home line (`85125`: digit 8, run 51, line 25), one car each through a day. Its operating day turns at about 04:00:
+  asked in the morning for 00:00–03:59 it gives the coming night, and past night readings after 04:00 carry no car numbers.
 - **A two-line run's `pathBack` holds both directions** of the streets the run covers twice (9 → 10
   leaves Řepy and returns to it over the same tracks: s 0–8 km and 20–28 km): the closest piece of it can be our own track. Matching
   onto another route takes the heading into account (`Route.nearestOnHeading`); plain `nearest` there
