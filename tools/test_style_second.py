@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from shapely.geometry import LineString
 
@@ -59,7 +60,8 @@ class Settled(unittest.TestCase):
             p, r = piece("panels", two=True), reading((0, 100, "embedded", "sure"), other=other)
             c = R.compared([p], Z.Agreed(r, r))[0]
             self.assertEqual(Z.settle(p, c), ("read", ""), other)
-            self.assertEqual([len(f["ends"]) for f in Z.facts(p, c, "piece-x", "2026-12-24")], [tracks], other)
+            with mock.patch("geo.Frame", lambda: mock.Mock(ll=lambda x, y: (50 + y / 1e5, 14 + x / 1e5))):    # (CI has no shift grid)
+                self.assertEqual([len(f["ends"]) for f in Z.facts(p, c, "piece-x", "2026-12-24")], [tracks], other)
 
     def test_two_who_differ_or_did_not_see_it_settle_nothing(self):
         self.assertEqual(settled("panels", ALL("grass"), ALL("ballast"))[0], None)
