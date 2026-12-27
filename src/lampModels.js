@@ -299,7 +299,8 @@ const paintOf = (r, part) => r.paint ?? PAINTS[r.mast ? PAINT[part] : r.lamp.spl
 // 5 to 9 draw calls a tile): refilled when a tile comes or goes and when the camera has moved a tenth of SWITCH.
 export class LampField {
   // `days`: drawn by day too, not after dark only
-  constructor(group, { days = true } = {}) {
+  constructor(group, { days = true, bridgeDays = true } = {}) {
+    this.bridgeDays = bridgeDays;
     Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
     this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = 0;
@@ -340,7 +341,7 @@ export class LampField {
       const add = (key, hex) => {
         if (!by.has(key)) by.set(key, { m: [], c: [], g: [], day: [] });
         const b = by.get(key);
-        if (r.day && key === part) b.day.push(b.g.length);
+        if (this.bridgeDays && r.day && key === part) b.day.push(b.g.length);
         b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
       };
       add(part, part === 'post' ? PAINTS.grey : paintOf(r, part));

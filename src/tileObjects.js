@@ -225,6 +225,7 @@ export class TileObjects {
     this.lamps = null; // (the street lamps of the tiles held, src/lampModels.js: ?gfx=lamps, and once a ride is dark: standLamps, #1089, #1557)
     this.bridgeEdges = new Map(); // F8/console: held profiles, runs without paving and the masts in use
     this.bridgeLamps = new Map();
+    this.bridgeHeads = null;
     this.legacyFacts = index.layers.decks?.edges ? null : legacyFacts;
     this.masts = new Map(); // key -> the tile's overhead masts by their place, for the lamps on them
     this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
@@ -301,10 +302,11 @@ export class TileObjects {
 
   // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
   // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
-  samples() {
+  async samples() {
+    const { bridgeSamples } = await import('./bridgeModels.js');
     const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
     crown.setColorAt(0, new THREE.Color());
-    return [crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
+    return [...bridgeSamples(this.potGeo, this.deckMats.other), crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
       ...[this.tunnelIn, this.tunnelOut, ...Object.values(this.deckMats), this.platformMat, this.paint].map((m) => new THREE.Mesh(this.potGeo, m))];
   }
 
@@ -388,7 +390,17 @@ export class TileObjects {
 
   // before a draw, from the pages that have no near batches: the supports near `camera` at the near level (`px` the
   // picture's height, `fog` its end, m), the others at the far one (#1234)
-  eye(camera, px, fog, renderer) { this.levels?.update(camera, px, fog); this.lamps?.update(camera, fog, renderer); }
+  eye(camera, px, fog, renderer) {
+    this.levels?.update(camera, px, fog);
+    this.lamps?.update(camera, fog, renderer);
+    // At dusk the ordinary lamp batches take over the same heads and add
+    // the light they cast. Never show both versions of a fitting.
+    if (this.bridgeHeads) {
+      const on = !this.lamps?.standing && !this.lamps?.level;
+      this.bridgeHeads.group.visible = on;
+      if (on) this.bridgeHeads.update(camera, fog);
+    }
+  }
 
   // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
   // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
@@ -439,6 +451,7 @@ export class TileObjects {
   // what is kept by a tile's key beside its meshes, gone with it
   _forget(key) {
     this.lamps?.set(key, null);
+    this.bridgeHeads?.set(key, null);
     for (const kept of [this.feats, this.ropes, this.wires, this.lmDrawn, this.masts, this.bridgeEdges, this.bridgeLamps]) kept.delete(key);
     this.network?.set(key, null);
   }
@@ -449,7 +462,7 @@ export class TileObjects {
     const L = await import('./lampModels.js');
     if (figures) await import('./xmasModels.js');
     if (this.lamps) return this.lamps;
-    this.lamps = new L.LampField(this.group, { days: GFX.lamps });
+    this.lamps = new L.LampField(this.group, { days: GFX.lamps, bridgeDays: false });
     for (const key of this.feats.keys()) this._lampsOf(key);
     return this.lamps;
   }
@@ -493,7 +506,8 @@ export class TileObjects {
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
     const edges = dk && (dk.header.edges ?? (this.legacyFacts && await this._oldEdges(t.box)));
     const bridge = edges?.length ? await import('./bridgeModels.js') : null;
-    if ((GFX.lamps || bridge) && feats) await this.standLamps();
+    if (GFX.lamps && feats) await this.standLamps();
+    if (bridge && !GFX.lamps) this.bridgeHeads ??= bridge.daylightHeads(this.group);
     if (feats) this.feats.set(key, feats);
     const lamps = feats && (GFX.lamps || bridge) ? LAMPS.flatMap((k) => feats.of(k)) : null;
     const t0 = performance.now();
@@ -508,7 +522,7 @@ export class TileObjects {
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
       const painted = lamps && bridge ? bridge.paintRecords(edges, lamps, supports) : lamps;
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && this.lamps.paints(painted), webs, !!bridge, bridge?.replacesShaft(edges));
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && (this.bridgeHeads ?? this.lamps).paints(painted), webs, !!bridge, bridge?.replacesShaft(edges));
       out.push(...oh.meshes);
       this.masts.set(key, oh.masts);
       this.ropes.set(key, oh.ropes);
@@ -522,6 +536,7 @@ export class TileObjects {
       detail = bridge.bridgeModels(edges, dk, t.box, this.deckMats.other, this.near ?? (this.levels ??= new NearBatches()), lamps || [], this.masts.get(key) ?? new Map());
       this.bridgeEdges.set(key, detail.review);
       this.bridgeLamps.set(key, detail.lamps);
+      this.bridgeHeads?.set(key, detail.lamps.filter((r) => r.day), this.masts.get(key));
       out.push(...detail.meshes);
     }
     const b = buildings && detail?.trim ? { ...buildings, trim: detail.trim } : buildings;

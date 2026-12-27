@@ -4,7 +4,7 @@
 // need not be held. Local x follows the path, y is up. Dimensions in metres, estimated from photos.
 import * as THREE from 'three';
 import { Solid } from './solids.js';
-import { LampSolid, register, ROPE, COLD, lampLevel, headAt } from './lampModels.js';
+import { LampSolid, register, ROPE, COLD, lampLevel, headAt, lampMaterial, lampPart, LampField } from './lampModels.js';
 import { weatherize } from './weather.js';
 
 const UP = [0, 1, 0], Z = [0, 0, 1], O = [0, 0, 0];
@@ -582,6 +582,24 @@ const distance = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 // One material for all tiles. The lamp field already tracks dusk. The fourth vertex byte here
 // represents reflected light on each surface, so there is no renderer light per bay or roundel.
+// City startup samples both render targets, even when the first tile has
+// no bridge. The lamp body uses per-instance colours, the railings do not.
+export function bridgeSamples(geometry, deck) {
+  const lamp = new THREE.InstancedMesh(lampPart('post', 'far'), lampMaterial(), 1);
+  lamp.setColorAt(0, new THREE.Color());
+  return [lamp, new THREE.InstancedMesh(geometry, deck, 1), new THREE.Mesh(geometry, trussMaterial())];
+}
+
+// Only structural heads belong in the daytime scene. A first bridge can
+// also be reached at night, while the street field owns the current level.
+export function daylightHeads(parent) {
+  const group = new THREE.Group(), level = lampLevel.value;
+  const heads = new LampField(group, { days: false });
+  lampLevel.value = level;
+  parent.add(group);
+  return heads;
+}
+
 let truss = null;
 function trussMaterial() {
   if (truss) return truss;
