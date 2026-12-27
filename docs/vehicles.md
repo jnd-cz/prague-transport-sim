@@ -269,8 +269,8 @@ above; its `loader` `gltf` or `gltf-rigged`), a `livery` `livery.json`'s (*Liver
 `sounds.json`'s (*Sound packs*). A `fleet` has a vehicle's `fleet` fields (`operator`, `types`, `sets`,
 `liveries`), and while it is switched on it replaces that vehicle's fleet in the dealing and the menu.
 
-**Making one** (#726). Start from a template and replace its files with yours: a
-[vehicle](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`, also under that path at the game's address), a
+**Making one** (#726). Start from a template and replace its files with yours. The menu's *Vehicles and add-ons* page
+links the four, under *Submit a package to the project*: a [vehicle](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`), a
 [livery](../assets/templates/livery.zip) (`assets/templates/livery.zip`), a [sound pack](../assets/templates/sounds.zip)
 (`assets/templates/sounds.zip`) or a [fleet](../assets/templates/fleet.zip) (`assets/templates/fleet.zip`). Each installs
 as it is, is CC0, and says in its `README.txt` what to change. Then pack the folder:

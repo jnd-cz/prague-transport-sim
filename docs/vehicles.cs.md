@@ -111,8 +111,9 @@ Balíček, který neprojde, odmítne s důvody. Instalované leží v úložišt
 kontroluje znovu. Pole, kontrola a jak balíček přihlásit do seznamu `assets/catalogue.json`: anglická verze,
 [Packages](vehicles.md#packages).
 
-**Jak balíček vyrobit** (#726). Začněte šablonou a její soubory nahraďte svými:
-[vozidlo](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`, stejná cesta platí i na adrese hry),
+**Jak balíček vyrobit** (#726). Začněte šablonou a její soubory nahraďte svými. Odkazy na všechny čtyři jsou i v menu na
+kartě *Vozidla a doplňky*, v oddílu *Přihlásit balíček do projektu*:
+[vozidlo](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`),
 [nátěr](../assets/templates/livery.zip) (`assets/templates/livery.zip`), [zvuky](../assets/templates/sounds.zip)
 (`assets/templates/sounds.zip`) nebo [vozový park](../assets/templates/fleet.zip) (`assets/templates/fleet.zip`). Každá se
 dá rovnou nainstalovat, je pod CC0 a v jejím `README.txt` stojí, co změnit. Složku pak zabalte:
