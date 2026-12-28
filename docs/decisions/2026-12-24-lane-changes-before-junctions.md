@@ -147,3 +147,11 @@ more, so few seeds say nothing about the walkers.
    under 12 m.
 3. **Streets of one lane.** Recommended: deal their turns by the same shares too, as a change of its own with its own
    seeded comparison. It moves far more cars than the lane changes do.
+
+### 28 December 2026
+
+The [maintainer's answer on PR #1549](https://github.com/jnd-cz/prague-transport-sim/pull/1549)
+confirms the prototype values. The front may be up to 150 m from the stop line. A tram behind
+must have at least six seconds at its speed for a calm driver, three for a bold driver, with
+12 m from tram front to car rear as the floor for both. Keep turn selection on one-lane
+streets for a separate change and comparison.

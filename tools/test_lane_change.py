@@ -75,6 +75,16 @@ class LaneChange(unittest.TestCase):
     def clean(self, r):
         self.assertEqual((r["hits"], r["overlaps"]), ([], []))
 
+    def test_december_28_limits(self):
+        actual = self.page().evaluate("""async () => {
+          const { EARLY, tramLeavesRoom } = await import('/src/laneChange.js');
+          return [EARLY, ...[false, true].flatMap(bold => [1, 10].flatMap(speed => {
+            const m = speed === 1 ? 12 : bold ? 30 : 60;
+            return [m - 0.01, m].map(d => tramLeavesRoom(d, speed, bold));
+          }))];
+        }""")
+        self.assertEqual(actual, [150] + [False, True] * 4)
+
     def test_a_car_goes_over_and_makes_its_turn_after_signalling(self):
         r = self.play("free")
         self.clean(r)
