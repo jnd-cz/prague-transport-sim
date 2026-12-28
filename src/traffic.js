@@ -344,6 +344,11 @@ function closes(c, start, next) {
   return false;
 }
 
+// &compactqueue=1 (#1508). Krbálek, Prague red signals, mean 1.49 m (docs/testing.md).
+// The normal speed behind a stopped leader reaches zero at 8 m. Allow a crawl to close
+// that last distance, using the lane's bumper gap instead of the box scan's 2 m steps.
+const QUEUE_GAP = 1.5, CRAWL = 1.5; // m, m/s
+
 // speed a car may drive at behind a leader `gap` m ahead (bumper to bumper) going `vLead`
 function following(gap, vLead) {
   if (gap === null) return Infinity;
@@ -624,6 +629,7 @@ export class Traffic {
     this._loadDoors(N);
     this._loadSignals(N, data.cityHeads);
     // cars that change lane to reach their turn (#1508, src/laneChange.js), where the page asks for them: off, null
+    this.compactQueue = !!game.opts?.compactQueue;
     this.turns = data.cityLanes && game.opts?.laneChange ? new LaneTurns(this, boxesApart) : null;
     game.laneTurns = this.turns?.counts ?? null; // (window.game's and the city ride's, F8)
 
@@ -1906,7 +1912,14 @@ export class Traffic {
         }
         // (behind a tram entering a stop with no platform, on a lane beside it: _stopGap, #1191)
         const sHold = this._stopGap(c), tStop = sHold ? following(sHold[0], 0) : Infinity;
-        const tLead = following(gap, vLead), tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = Math.min(following(xGap, 0), tStop), tLight = following(lGap, 0);
+        let tLead = following(gap, vLead);
+        // Only close up to our own leader on this lane. Keep every other stop distance,
+        // including the conservative room required beyond a crossing (_queueRoom).
+        if (this.compactQueue && tLead < CRAWL && lead && gapFor === lead && lead.path === c.path
+            && !c.conn && !c.change && !lead.change && (!ob || ob.car === lead)) {
+          tLead = Math.max(tLead, Math.min(CRAWL, (gap0 - QUEUE_GAP) * 0.4));
+        }
+        const tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = Math.min(following(xGap, 0), tStop), tLight = following(lGap, 0);
         const vt = Math.min(c.v, tLead, tJunction, tTram, tLight, vCurve, this.turns ? this.turns.cap(c) : Infinity);
         // (what holds the car, for the stuck scene: the first of these that sets vt)
         const why = vt < 0.3 ? (tLead === vt ? 'lead' : tJunction === vt ? 'junction' : tTram === vt ? 'tram' : tLight === vt ? 'light' : vCurve === vt ? 'curve' : 'speed') : null;

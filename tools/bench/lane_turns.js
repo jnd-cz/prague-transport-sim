@@ -4,6 +4,56 @@
 // car has gone onto. It only reads.
 import { open, run } from './city_run.js';
 import { boxesApart } from '../../src/traffic.js';
+import { STAND_V } from '../../src/waits.js';
+
+// One sample per simulated second. Only adjacent, stopped pairs on the same lane
+// contribute to spacing. Charge each follower its length and its own gap ahead.
+// A queue ends at the lane boundary. Count occupied junctions once per node,
+// even when several cars stand there. Exclude joins between sections of a road.
+export function queueWatch(T) {
+  const result = { byType: {}, lengths: [], blocked: 0, blockedSeconds: 0, fullSeconds: 0 };
+  let elapsed = 0, previous = new Set();
+  function sample(dt) {
+    elapsed += dt;
+    if (elapsed < 1 - 1e-8) return;
+    elapsed -= 1;
+    const blocked = new Set(), full = new Set(), lanes = new Map();
+    for (const c of T.cars) {
+      if (!c.active || c.vNow == null || c.vNow >= STAND_V || c.change) continue;
+      if (c.conn) {
+        const { from, to, at } = c.conn;
+        if (from.outs.some(o => o.to === to && o.list === T.city.connectors)) blocked.add(at);
+        continue;
+      }
+      if (c.jBlock === 'exit full') full.add(c.lane.to);
+      if (!lanes.has(c.lane)) lanes.set(c.lane, []);
+      lanes.get(c.lane).push(c);
+    }
+    for (const at of blocked) if (!previous.has(at)) result.blocked++;
+    result.blockedSeconds += blocked.size;
+    result.fullSeconds += full.size;
+    previous = blocked;
+    for (const [lane, cars] of lanes) {
+      cars.sort((a, b) => b.s - a.s);
+      const first = cars[0], front = first.s + first.half;
+      const distance = lane.path.length - (lane.light?.back || 0) - front;
+      const junction = distance >= -1 && distance <= 15 && (lane.light || lane.outs.some(o => o.list === T.city.connectors));
+      let tail = first;
+      for (let i = 1; i < cars.length; i++) {
+        const c = cars[i], ahead = cars[i - 1];
+        if (c.lead !== ahead || c.waitFor !== ahead || c.why !== 'lead') continue;
+        const gap = ahead.s - ahead.half - c.s - c.half;
+        const row = result.byType[c.type.id] ||= { n: 0, gap: 0, metres: 0 };
+        row.n++;
+        row.gap += gap;
+        row.metres += 2 * c.half + gap;
+        if (tail === ahead) tail = c;
+      }
+      if (junction) result.lengths.push(Math.round((front - tail.s + tail.half) * 100) / 100);
+    }
+  }
+  return { sample, result };
+}
 
 const AFTER = 10; // s after a car's change of lane that what befalls it is put to the change
 
@@ -18,6 +68,7 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
   const opened = await open(route, seed);
   const T = window.ride.traffic.traffic, update = T.update, turns = {}, red = [], was = new WeakMap(), lit = new Map(), walked = new Set();
   const last = new Map(), touch = [], open2 = new Map(), walkedBy = {}; // last: car id -> [why, clock of its change's last step]
+  const queues = queueWatch(T);
   let stood = 0, steps = 0, ms = 0;
   const agoOf = (T, c) => { const l = last.get(c.id), ago = l ? T.game.clock - l[1] : Infinity; return ago <= AFTER ? Math.round(ago * 10) / 10 : null; };
   const whyOf = (T, c) => (agoOf(T, c) === null ? null : last.get(c.id)[0]);
@@ -28,6 +79,7 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
     const t0 = performance.now(), out = update.call(this, dt, ...rest);
     ms += performance.now() - t0;
     steps++;
+    queues.sample(dt);
     for (const c of this.cars) if (c.active && c.change) last.set(c.id, [c.change.why, this.game.clock]);
     const shown = this.cars.filter((c) => c.alpha >= 0.5 && c.pose), now = new Set();
     for (let i = 0; i < shown.length; i++) {
@@ -67,5 +119,5 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
     return out;
   };
   const r = await run({ seed, checks, secs });
-  return { route: opened, drive: r, turns, red, stood: Math.round(stood), walked: walked.size, walkedBy, touch, counts: T.turns ? T.turns.counts : null, missedAt: T.turns ? T.turns.missedAt : [], changes: T.laneChanges || 0, perStep: ms / steps };
+  return { route: opened, drive: r, turns, red, queues: queues.result, compact: T.compactQueue, stood: +stood.toFixed(3), walked: walked.size, walkedBy, touch, counts: T.turns ? T.turns.counts : null, missedAt: T.turns ? T.turns.missedAt : [], changes: T.laneChanges || 0, perStep: ms / steps };
 }

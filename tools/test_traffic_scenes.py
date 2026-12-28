@@ -140,6 +140,50 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(r['hits'], [], 'a collision the rules reported')
         self.assertEqual(r['overlaps'], [], 'cars, walkers or the tram inside each other')
 
+    def test_only_cars_in_the_same_queue_close_up(self):
+        for compact in (False, True):
+            got = self.page.evaluate("""async compactQueue => {
+              const { build, run, addCar, laneOf } = window.S;
+              const { queueWatch } = await import('/tools/bench/lane_turns.js');
+              const T = build({ roads: [{ p: [[0, 0], [200, 0]], o: 1 }], format: 'city', compactQueue });
+              const lane = laneOf(T, 0);
+              lane.light = { J: { aspect: () => 'red' }, group: 'main', back: 10, head: -1 };
+              const cars = [1, 2, 3].map(id => addCar(T, { road: 0, s: lane.path.length - 30 * id, vNow: 6, id }));
+              const r = run(T, { t: 60 });
+              const q = queueWatch(T);
+              q.sample(1);
+              return { ...q.result, overlaps: r.overlaps, hits: r.hits,
+                head: lane.path.length - cars[0].s - cars[0].half,
+                span: cars[0].s + cars[0].half - cars[2].s + cars[2].half,
+                gaps: cars.slice(1).map((c, i) => cars[i].s - cars[i].half - c.s - c.half) };
+            }""", compact)
+            self.clean(got)
+            self.assertAlmostEqual(got["head"], 11, places=2)
+            self.assertEqual(len(got["lengths"]), 1)
+            self.assertAlmostEqual(got["lengths"][0], got["span"], delta=0.006)
+            self.assertEqual(sum(r["n"] for r in got["byType"].values()), 2)
+            for gap in got["gaps"]:
+                if compact:
+                    self.assertAlmostEqual(gap, 1.5, places=2)
+                else:
+                    self.assertGreaterEqual(gap, 8)
+
+    def test_junction_obstruction_episodes_exclude_joins(self):
+        got = self.page.evaluate("""async () => {
+          const { queueWatch } = await import('/tools/bench/lane_turns.js');
+          const city = { connectors: {}, joins: {} }, to = {};
+          const conn = list => ({ at: 7, from: { outs: [{ list, to }] }, to });
+          const cars = [city.connectors, city.connectors, city.joins].map(list => ({ active: true, vNow: 0, conn: conn(list) }));
+          const q = queueWatch({ cars, city });
+          q.sample(0.5); q.sample(0.5); q.sample(1);
+          cars[0].vNow = cars[1].vNow = 2;
+          q.sample(1);
+          cars[0].vNow = 0;
+          q.sample(1);
+          return q.result;
+        }""")
+        self.assertEqual((got["blocked"], got["blockedSeconds"]), (2, 3))
+
     def test_every_scene_runs_on_the_citys_lanes_as_on_the_lines_network_step_for_step(self):
         # (#1190, docs/decisions/2026-12-10-city-traffic.md §7: the scenes' roads written in the city's format, every car
         # in its lane's middle, give the same run as on the build's own format of a line, step for step)

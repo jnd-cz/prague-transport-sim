@@ -3,6 +3,7 @@
 of the city's page, each in a fresh page, and which of the turns no car could make before got cars.
 
     python -I tools/heavy.py --expect 10m "#1508 city17" -- python -P -E tools/lane_turns.py --route 17 --seeds 1
+    # Add --queues for a third drive with just compactqueue=1. Use --route city for all five routes in sequence.
     python -P -E tools/lane_turns.py --read reports/lane_turns/17.json        # the table again from a kept result
 
 A drive is tools/headless.py's of `city17` (tools/bench/city_run.js) with its checks u3, redruns, stops and traffic, once as the
@@ -25,29 +26,38 @@ import headless  # noqa: E402
 import lane_reach  # noqa: E402
 
 SIDES = (("off", ""), ("on", "lanechange=1"))
-JS = "async (o) => (await import('/tools/bench/lane_turns.js')).drive(o)"
+JS = """o => {
+    import('/tools/bench/lane_turns.js').then(m => m.drive(o)).then(
+        r => { window.laneResult = r; }, e => { window.laneError = String(e.stack || e); });
+}"""
 
 
-def drives(route, seeds, secs, keep):
+def drives(route, seeds, secs, keep, sides=SIDES):
     """{side: {seed: tools/bench/lane_turns.js drive()}}, each in a page of its own; `keep` is given them after each."""
     server, url = headless.serve(0)
-    out = {side: {} for side, _ in SIDES}
+    out = {side: {} for side, _ in sides}
     try:
         with sync_playwright() as pw:
             browser = gpu.launch(pw)[0]
             for seed in seeds:
-                for side, params in SIDES:
+                for side, params in sides:
                     page, errors, load = headless.load_page(browser, url, f"{headless.CITY}{route}", 1800, {"params": params})
                     if isinstance(load, dict):
                         raise SystemExit(f"the page did not load: {load}")
                     page.set_default_timeout(1_800_000)
                     t0 = time.monotonic()
-                    r = page.evaluate(JS, {"route": str(route), "seed": seed, **({"secs": secs} if secs else {})})
+                    page.evaluate(JS, {"route": str(route), "seed": seed, **({"secs": secs} if secs else {})})
+                    page.wait_for_function("() => !!(window.laneResult || window.laneError)", polling=250)
+                    if error := page.evaluate("window.laneError"):
+                        raise RuntimeError(error)
+                    r = page.evaluate("window.laneResult")
+                    if (r["counts"] is not None) != (side == "on") or r["compact"] != (side == "compact"):
+                        raise RuntimeError(f"Wrong traffic switches on {route} seed {seed} side {side}")
                     r["errors"] = list(errors)
                     out[side][str(seed)] = r
                     page.close()
                     keep(out)
-                    print(f"seed {seed} {side}: {time.monotonic() - t0:.0f} s, {sum(r['turns'].values())} paths, page errors {len(errors)}", flush=True)
+                    print(f"city{route} seed {seed} {side}: {time.monotonic() - t0:.0f} s, {sum(r['turns'].values())} paths, page errors {len(errors)}", flush=True)
             browser.close()
     finally:
         headless.stop_server(server)
@@ -94,6 +104,9 @@ def table(got, route, folder, arrows=None):
         for k in rows["off"]:
             lines.append(f"{k:>34}{seed:>7}{str(rows['off'][k]):>14}{str(rows['on'].get(k)):>14}")
         lines.append(f"{'lane changes for a turn':>34}{seed:>7}  {json.dumps(got['on'][seed]['counts'])}")
+    if "compact" in got:
+        for seed, r in got["compact"].items():
+            lines.append(f"seed {seed} compact queue only: {json.dumps(numbers(r))}")
     return lines
 
 
@@ -110,6 +123,15 @@ def numbers(r):
     out |= {k: t.get(k) for k in ("overlap", "slide", "jump", "walkerHit", "laneGap", "cyclesBroken", "givenUp")}
     out |= {"cars past a red head": len(r["red"]), "  after a change of lane": by([x[3] for x in r["red"] if len(x) > 3]), "cars into each other": len(r.get("touch", [])),
             "  in or after a change of lane": by([x["why"] for x in r.get("touch", [])]), "s standing changing lane": r["stood"], "cars with a walker in": r.get("walked"), "  after a change": " ".join(f"{k} {n}" for k, n in sorted(r.get("walkedBy", {}).items()) if k != "null") or "0", "lane changes": r["changes"], "ms a traffic step": round(r["perStep"], 3), "page errors": len(r["errors"])}
+    if "queues" in r:
+        q = r["queues"]
+        lengths = sorted(q["lengths"])
+        out |= {"junction queue samples": len(lengths), "junction mean m": round(sum(lengths) / len(lengths), 2) if lengths else None,
+                "junction p95 m": lengths[(95 * len(lengths) - 1) // 100] if lengths else None,
+                "blocked junctions (episodes)": q["blocked"], "blocked junction s": q["blockedSeconds"],
+                "exit full s": q["fullSeconds"], "across tram path": d["u3"]["inPath"]}
+        for kind, row in sorted(q["byType"].items()):
+            out[f"{kind} per 100 m"] = round(100 * row["n"] / row["metres"], 2)
     return out
 
 
@@ -117,23 +139,32 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--route", default="17")
     ap.add_argument("--seeds", default="1")
+    ap.add_argument("--queues", action="store_true", help="also drive with just the compact standing gap")
     ap.add_argument("--secs", type=float, help="of the game's time at most")
     ap.add_argument("--arrows", help="the paths by their lane's arrow, {\"lane>lane\": forbidden}")
     ap.add_argument("--out", help="the result kept there (reports/lane_turns/ROUTE.json)")
     ap.add_argument("--read", help="no drive: the table of a kept result")
     a = ap.parse_args()
+    if a.route == "city" and (a.read or a.out):
+        ap.error("use one route with --read or --out")
+    for route in headless.CITY_ROUTES if a.route == "city" else [a.route]:
+        compare(a, route)
+
+
+def compare(a, route):
+    sides = SIDES + (("compact", "compactqueue=1"),) if a.queues else SIDES
     if a.read:
         with open(a.read, encoding="utf-8") as f:
             kept = json.load(f)
     else:
-        out = a.out or os.path.join(lane_reach.ROOT, "reports", "lane_turns", f"{a.route}.json")
-        os.makedirs(os.path.dirname(out), exist_ok=True)
+        out = a.out or os.path.join(lane_reach.ROOT, "reports", "lane_turns", f"{route}.json")
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
 
         def keep(got):
             with open(out + ".part", "w", encoding="utf-8", newline="\n") as f:
-                json.dump({"route": a.route, "got": got}, f)
+                json.dump({"route": route, "got": got}, f)
             os.replace(out + ".part", out)
-        kept = {"route": a.route, "got": drives(a.route, [int(s) for s in a.seeds.split(",")], a.secs, keep)}
+        kept = {"route": route, "got": drives(route, [int(s) for s in a.seeds.split(",")], a.secs, keep, sides)}
     arrows = None
     if a.arrows:
         with open(a.arrows, encoding="utf-8") as f:
