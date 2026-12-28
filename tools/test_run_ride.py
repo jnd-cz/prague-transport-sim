@@ -141,7 +141,7 @@ def main_test(base):
         page = browser.new_page(viewport={"width": 960, "height": 600}, locale="en-US")
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&obstacles=off&trams=0")
         page.wait_for_function("() => window.ride")
         got = page.evaluate(CHAIN)
         print(json.dumps({k: v for k, v in got.items() if k != "errors"}, ensure_ascii=True, indent=1))
@@ -160,7 +160,7 @@ def main_test(base):
             assert opened["run"]["trip"] == trip and opened["run"]["endAt"] == "Libuš", opened
             assert opened["warned"] == (trip == got["stub"][-1]), opened
         b = got["best"]
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}")
+        page.goto(f"{base}/index.html?line=city&radio=0&obstacles=off&trip={b['trip']}&day={b['date']}")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         out = page.evaluate(DRIVE, 300)
         print(json.dumps({k: v for k, v in out.items() if k != "panel"}, ensure_ascii=True, indent=1))
@@ -187,7 +187,7 @@ def main_test(base):
         # the run again, on the autopilot through two turns (#1184), the timetable kept on a free track: without the
         # timetable's trams and the cars (#1193: on Smíchov a car on our rails queued at a red held it 69 s, the trip's stops
         # 121-198 s late; what the traffic costs a run is the seeded checks', tools/bench/city_run.js)
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={b['trip']}&day={b['date']}&trams=0&cars=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&obstacles=off&trip={b['trip']}&day={b['date']}&trams=0&cars=0")
         page.wait_for_function("() => window.ride && window.ride.ride.line")
         a = page.evaluate(AUTO, 2)
         print(json.dumps({k: v for k, v in a.items() if k != "log"}, ensure_ascii=True))

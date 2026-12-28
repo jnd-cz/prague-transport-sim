@@ -94,7 +94,7 @@ CITY = r"""async () => {
   const ref = cityReference(ctx.day, covered, '17', 'Palackého náměstí', 8 * 3600);
   document.getElementById('optModel').value = 't3h';
   window.runSeed = 1;
-  await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=medium`);
+  await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=medium&obstacles=off`);
   window.menu.back?.();
   const A = window.ride, frame = () => new Promise((ok) => requestAnimationFrame(ok));
   A.paused = true;

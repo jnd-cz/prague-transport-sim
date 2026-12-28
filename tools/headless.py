@@ -1242,7 +1242,7 @@ def resume_identity(a, page_opts):
             if not render:
                 raise SystemExit("--resume needs an identifiable WebGL renderer")
             options = [page_opts, a.headed, a.separate, a.player, a.batch, a.checks]
-            if page_opts["timetables"]:  # (what the pages are given, by the files' names, which hold their checksums)
+            if page_opts.get("timetables"):  # (what the pages are given, by the files' names, which hold their checksums)
                 options.append([timetable_archive.merged(page_opts["timetables"], city_trip(x.strip())[1]) for x in a.lines.split(",") if x.strip()])
             return [key, options, browser.version, render], info["stamp"]
         finally:

@@ -11,7 +11,7 @@ sand, the lever held and let go, a brake step, a switch thrown, a pause, the aut
 from it. Its tape (each command with the step it came before) goes through JSON, as a file would, to a fresh page with the same run
 and seed, where the steps are made without keys or frames. At each look (every 400 steps) and at the end both are in the
 same state: our tram, its equipment, the points, the messages, the timetable's trams, the controllers, the cars and
-walkers. A tape with one command left out ends elsewhere."""
+walkers, the obstacles. A tape with one command left out ends elsewhere."""
 import faulthandler
 import json
 import os
@@ -42,7 +42,7 @@ SETUP = """async ([url]) => {
     return JSON.stringify([A.core.ticks, A.time, G.clock, A.ride.s, A.ride.place.edge, T.v, T.a, T.current, q.lever, q.pedal, q.direction, G.doorState, G.score, G.penalties, G.log,
       G.messages, G.paused, G.autopilot, !!A.pilot, !!A.fast, T.passengers, G.signals.map((x) => x.state), A.ride.nextSwitch(400)?.set ?? null,
       [...A.trams.near.values()].map((n) => [n.place.s, n.v]), [...(A.junctions?.ctl.values() ?? [])].map((c) => [c.J.clock, [...c.J.groups.keys()].map((i) => c.J.open(c.J.groups[i].id))]),
-      X.cars.map((c) => [c.s, c.v]), X.walkers.map((w) => [w.x, w.y])]);
+      X.cars.map((c) => [c.s, c.v]), X.walkers.map((w) => [w.x, w.y]), G.hazards.counts, G.obstacles.map((o) => [o.type, o.s, o.lat, o.state])]);
   };
   await window.settled();
 }"""
@@ -110,7 +110,7 @@ def main_test(base):
 
         page = page_with()
         pick = page.evaluate(PICK)
-        url = f"?trams=1&traffic=low&temp=autumn&weather=dry&radio=0&controls=arcade&day={pick['date']}&trip={pick['first']}&stop=0"
+        url = f"?trams=1&traffic=low&obstacles=normal&temp=autumn&weather=dry&radio=0&controls=arcade&day={pick['date']}&trip={pick['first']}&stop=0"
         dep = page.evaluate(DEPARTS, [url])
         page.close()
         url += time_before(dep)

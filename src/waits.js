@@ -18,6 +18,7 @@ export function kindOf(a, ours) {
   if (a === ours) return 'our tram';
   if (a.kind === 'road') return 'car';
   if (a.walk !== undefined) return 'walker';
+  if (a.type === 'parked') return 'parked car'; // (the menu's, src/cityObstacles.js, #1311)
   return 'tram';
 }
 

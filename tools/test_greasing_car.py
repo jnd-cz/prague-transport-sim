@@ -68,7 +68,7 @@ UNIT = '''async () => {
 
 # (a page a program drives keeps the timetable's day, src/cityDrive.js `dayFixed`: a player's browser has no such flag)
 PLAYER = "Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })"
-URL = f"?line=city&at={AT[0]},{AT[1]}&time={TIME}"
+URL = f"?line=city&at={AT[0]},{AT[1]}&time={TIME}&obstacles=off"
 RIDES = [("july", "2026-07-01", ""), ("working", "2026-12-23", ""), ("seeded", "2026-12-23", "&seed=1"), ("again", "2026-12-23", ""), ("weekend", "2026-12-25", ""), ("picked", "2026-12-23", "&day=2026-10-23")]
 BRIEF = '''() => { const A = window.ride, F = A.trams.fleet, kept = F === window.fleet0; window.fleet0 ??= F.vehicles.some((x) => x.works) ? F : undefined;
   return { vehicles: F.vehicles.length, works: F.vehicles.filter((x) => x.works).length, status: A.greasing && { ...A.greasing }, look: cityPage.ride.facts().lookDay, kept }; }'''

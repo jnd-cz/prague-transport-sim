@@ -90,7 +90,7 @@ def main():
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}/?line=city"
-    fails, ride = [], f"?line=city&from={FROM}&day=2026-12-24&trams=0&cars=0"
+    fails, ride = [], f"?line=city&from={FROM}&day=2026-12-24&trams=0&cars=0&obstacles=off"
 
     def check(ok, what):
         if not ok:
@@ -163,7 +163,7 @@ def main():
             now = "async () => (await import('/src/runCards.js')).pragueToday()"
             for more in ("", "&day=2026-10-21"):
                 was = page.evaluate(now)
-                begin(f"?line=city&from={FROM}&trams=1&cars=0&time=12:00{more}", None, 200)
+                begin(f"?line=city&from={FROM}&trams=1&cars=0&obstacles=off&time=12:00{more}", None, 200)
                 got = page.evaluate("() => ({ look: window.ride.lookDay, light: window.ride.daylight?.facts().date, trams: !!window.ride.trams })")
                 print(f"the look's day{more}: {got}", flush=True)
                 check(got["trams"] and got["look"] == got["light"] and got["light"] in (was, page.evaluate(now)), f"the timetable's trams{more}: {got}")

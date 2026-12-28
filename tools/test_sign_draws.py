@@ -109,7 +109,7 @@ CITY = r"""async () => {
   const covered = new Set(ctx.routes.routes.filter((r) => r.status === 'covered').map((r) => r.shape));
   const ref = cityReference(ctx.day, covered, '17', 'Palackého náměstí', 8 * 3600);
   window.runSeed = 1;
-  await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=off`);
+  await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=off&obstacles=off`);
   window.menu.back?.();
   if (window.gfx) window.gfx.fixed = true;
   const A = window.ride, frame = () => new Promise((ok) => requestAnimationFrame(ok));

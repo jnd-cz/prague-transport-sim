@@ -45,7 +45,8 @@ const inBox = (b, x, y) => {
 const head = (ry) => [Math.sin(ry), -Math.cos(ry)];
 
 // everything visible now, as drawn (view: the traffic's models, src/trafficView.js): vehicles as rectangles, walkers as points;
-// `more()`: vehicles the traffic does not drive, as the same rectangles (the city's timetable trams, tools/bench/city_run.js)
+// `more()`: vehicles the traffic does not drive, as the same rectangles, and people it does not walk, `what` they are (the city's
+// timetable trams and obstacles, tools/bench/city_run.js)
 function snapshot(g, tr, view, more) {
   const out = { veh: [], walk: [] };
   for (const [i, c] of tr.cars.entries()) {
@@ -65,7 +66,7 @@ function snapshot(g, tr, view, more) {
       });
     }
   }
-  if (more) out.veh.push(...more());
+  if (more) for (const o of more()) (o.walk ? out.walk : out.veh).push(o);
   // our own set: car centres along the route behind the front
   const cars = g.tram.cars || 1;
   for (let k = 0; k < cars; k++) {
@@ -160,7 +161,7 @@ export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.r
         const key = `${w.id}|${v.id}`;
         live.add(key);
         if (!open.has(key)) {
-          const rec = { kind: v.kind, x: w.x, y: w.y, mag: 1, s: Math.round(g.tram.s), info: `walker inside ${v.kind}` };
+          const rec = { kind: w.what ? `${w.what} / ${v.kind}` : v.kind, x: w.x, y: w.y, mag: 1, s: Math.round(g.tram.s), info: `${w.what || 'walker'} inside ${v.kind}` };
           open.set(key, rec);
           hits.push(rec);
         }

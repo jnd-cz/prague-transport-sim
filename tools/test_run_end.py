@@ -95,7 +95,7 @@ def begin_paused(page, trip, date, *, stop=0, radio=False):
 
 
 def run_page(page, base, trip, date, call):
-    page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={trip}&day={date}&stop={call}")
+    page.goto(f"{base}/index.html?line=city&radio=0&trams=0&obstacles=off&trip={trip}&day={date}&stop={call}")
     page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
 
 
@@ -112,7 +112,7 @@ def main_test(base):
             notes.append(json.loads(route.request.post_data))
             route.fulfill(status=200, content_type="application/json", body='{"id": "test-note"}')
         page.route("**/feedback.php", note)
-        page.goto(f"{base}/index.html?line=city&radio=0&trams=0")
+        page.goto(f"{base}/index.html?line=city&radio=0&trams=0&obstacles=off")
         page.wait_for_function("() => window.ride")
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
