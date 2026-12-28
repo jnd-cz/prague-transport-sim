@@ -102,7 +102,7 @@ const CSS = `.srvNote { display: flex; align-items: center; justify-content: spa
   border: 1px solid #c9a227; border-radius: 6px; background: rgba(201,162,39,.14); color: #f3e6b5; font-size: 14px; }
 .srvNote[hidden] { display: none; }
 .srvNote button { cursor: pointer; flex: 0 0 auto; }
-#pausePanel .srvNote { flex-basis: 100%; margin: 0; justify-content: center; }
+#pausePanel .srvNote { flex-basis: 100%; margin: 0; justify-content: center; background: rgba(24,22,12,.88); }
 #resultsCard .srvNote { margin: 8px 0; }`;
 const lines = new Map(); // id: { fill(el), at: Map(where: its element) }, a line of its own in each of the three places
 
