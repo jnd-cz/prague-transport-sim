@@ -3,7 +3,7 @@
 of the city's page, each in a fresh page, and which of the turns no car could make before got cars.
 
     python -I tools/heavy.py --expect 10m "#1508 city17" -- python -P -E tools/lane_turns.py --route 17 --seeds 1
-    # Add --queues for a third drive with just compactqueue=1. Use --route city for all five routes in sequence.
+    # Add --queues for a third drive with just compactqueue=1. Use --route city for the five routes, up to two at once.
     python -P -E tools/lane_turns.py --read reports/lane_turns/17.json        # the table again from a kept result
 
 A drive is tools/headless.py's of `city17` (tools/bench/city_run.js) with its checks u3, redruns, stops and traffic, once as the
@@ -12,6 +12,7 @@ against the lane graph's turns that no car could reach (tools/lane_reach.py: `de
 against the lanes' arrows where a file of them is given (--arrows: {"lane>lane": true} of the paths their lane's arrow
 forbids). One route, one seed a side by day; more is the night's (docs/heavy-jobs.md)."""
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import json
 import os
 import sys
@@ -24,6 +25,8 @@ sys.path.insert(0, HERE)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import headless  # noqa: E402
 import lane_reach  # noqa: E402
+import sysinfo  # noqa: E402
+from baseline_store import HeavyJob  # noqa: E402
 
 SIDES = (("off", ""), ("on", "lanechange=1"))
 JS = """o => {
@@ -138,9 +141,20 @@ def numbers(r):
     return out
 
 
+def route_workers(jobs):
+    """Size the pool once inside the turn. Leave the queue's reserve free.
+    A city page peaked at 5.4 GB on 28 December. Budget 6 GB per route.
+    """
+    free = sysinfo.available_gb()
+    if jobs == 1 or free is None or free < HeavyJob.KEEP + 2 * 6 or (os.cpu_count() or 1) < 4:
+        return 1
+    return 2
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--route", default="17")
+    ap.add_argument("--jobs", type=int, choices=(1, 2), default=2, help="maximum routes at once for --route city")
     ap.add_argument("--seeds", default="1")
     ap.add_argument("--queues", action="store_true", help="also drive with just the compact standing gap")
     ap.add_argument("--secs", type=float, help="of the game's time at most")
@@ -150,8 +164,18 @@ def main():
     a = ap.parse_args()
     if a.route == "city" and (a.read or a.out):
         ap.error("use one route with --read or --out")
-    for route in headless.CITY_ROUTES if a.route == "city" else [a.route]:
-        compare(a, route)
+    routes = headless.CITY_ROUTES if a.route == "city" else [a.route]
+    jobs = route_workers(a.jobs) if len(routes) > 1 else 1
+    print(f"{len(routes)} route(s), {jobs} at once", flush=True)
+    if jobs == 1:
+        for route in routes:
+            compare(a, route)
+    else:
+        # Each worker owns its Playwright session, free port and route file.
+        with ProcessPoolExecutor(jobs) as pool:
+            runs = [pool.submit(compare, a, route) for route in routes]
+            for run in runs:
+                run.result()
 
 
 def compare(a, route):
