@@ -836,7 +836,14 @@ def serve(port, startup_timeout=10):
 ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
         "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows"]
-GPU_ARGS = [*gpu.HARDWARE, *ARGS[3:]]  # (WebGL on the machine's GPU, tools/gpu.py)
+
+
+def gpu_args(headless=True):
+    """ARGS with WebGL on the machine's GPU: this system's first backend, with what a window needs where one is shown
+    (tools/gpu.py)."""
+    return [*gpu.args(headless), *ARGS[3:]]
+
+
 PAGES = 8  # pages at once by default (sysinfo.workers caps it by cores and free memory)
 PAGE_GB, PAGE_CORES = 4.0, 2  # a page's memory and cores, as the queue counts them (HeavyJob's share, #728)
 PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True, "params": "", "timetables": None}  # (how the pages draw: --draw, --viewport, --gpu,
@@ -951,7 +958,7 @@ def worker(jobs, url, headed, timeout, done=None, page_opts=None):
     opts = {**PAGE, **(page_opts or {})}
     out = []
     with sync_playwright() as pw:
-        browser = gpu.in_english(pw.chromium.launch(headless=not headed, args=GPU_ARGS if opts["gpu"] else ARGS))
+        browser = gpu.in_english(pw.chromium.launch(headless=not headed, args=gpu_args(not headed) if opts["gpu"] else ARGS))
         try:
             page = None
             for line, check, seed in jobs:
@@ -1252,7 +1259,7 @@ def resume_identity(a, page_opts):
     if not key:
         raise SystemExit("--resume needs verifiable local inputs")
     with sync_playwright() as pw:
-        browser = gpu.in_english(pw.chromium.launch(headless=not a.headed, args=GPU_ARGS if a.gpu else ARGS))
+        browser = gpu.in_english(pw.chromium.launch(headless=not a.headed, args=gpu_args(not a.headed) if a.gpu else ARGS))
         try:
             render = gpu.renderer(browser)
             if not render:
@@ -1326,7 +1333,7 @@ def main():
     ap.add_argument("--draw", action="store_true",
                     help="draw the pages once a second (default: no drawing, the same counts; the software draw took 5-12 cores a page, #411)")
     ap.add_argument("--viewport", default="960x540", help="the pages' size, WxH (the software draw costs by the pixel)")
-    ap.add_argument("--gpu", action="store_true", help="WebGL on the machine's GPU (tools/gpu.py HARDWARE) instead of SwiftShader")
+    ap.add_argument("--gpu", action="store_true", help="WebGL on the machine's GPU (tools/gpu.py) instead of SwiftShader")
     ap.add_argument("--out", default=os.path.join(ROOT, "reports", "headless"))
     ap.add_argument("--resume", action="store_true",
                     help="write recovery metadata and reuse matching successful runs in --out (local server only)")

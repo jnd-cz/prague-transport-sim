@@ -58,13 +58,47 @@ class Launch(unittest.TestCase):
             self.assertFalse(gpu.software(name), name)
 
     def test_each_system_has_its_backends_and_a_window_its_own(self):
+        linux, windows, mac = (unittest.mock.patch.object(gpu.sys, "platform", p) for p in ("linux", "win32", "darwin"))
+        with unittest.mock.patch.dict(os.environ, {"DISPLAY": ":1"}):
+            os.environ.pop("TRAM_GPU", None)
+            with windows:
+                self.assertEqual((gpu.backends(), gpu.backends(headless=False)), (("d3d11",), ("d3d11",)))
+                self.assertEqual(gpu.hardware("d3d11", headless=False), gpu.hardware("d3d11"))  # (a window's as before)
+                self.assertEqual(gpu.args(headless=False), ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"])
+            with linux:
+                self.assertEqual((gpu.backends(), gpu.backends(headless=False)), (("vulkan", "gl-egl"), ("vulkan", "gl-egl")))
+                self.assertEqual(gpu.hardware("vulkan")[0], "--use-angle=vulkan")
+                self.assertNotIn("--ozone-platform=x11", gpu.hardware("vulkan"))
+                # (a window on Vulkan: the compositor on Vulkan too and X11's surface, or its context is lost)
+                self.assertEqual(gpu.hardware("vulkan", headless=False)[3:], gpu.WINDOW["vulkan"])
+                self.assertEqual(gpu.hardware("gl-egl", headless=False), gpu.hardware("gl-egl"))
+                self.assertEqual(gpu.args(headless=False)[0], "--use-angle=vulkan")
+                del os.environ["DISPLAY"]  # (Wayland alone: no X11 to show Vulkan's window)
+                self.assertEqual((gpu.backends(), gpu.backends(headless=False)), (("vulkan", "gl-egl"), ("gl-egl",)))
+            with mac:
+                self.assertEqual((gpu.backends(), gpu.args()), ((), gpu.SOFTWARE))
+
+    def test_tram_gpu_names_the_backends_to_try(self):
+        for asked, names in (("gl-egl", ("gl-egl",)), ("Vulkan, gl", ("vulkan", "gl")), ("software", ()), ("gl-egl,software", ("gl-egl",))):
+            with unittest.mock.patch.dict(os.environ, {"TRAM_GPU": asked}):
+                self.assertEqual((gpu.backends(), gpu.backends(headless=False)), (names, names), asked)
+        with unittest.mock.patch.dict(os.environ, {"TRAM_GPU": "software"}):
+            self.assertEqual(gpu.args(), gpu.SOFTWARE)
+        with unittest.mock.patch.dict(os.environ, {"TRAM_GPU": "nvidia"}), self.assertRaises(SystemExit) as e:
+            gpu.backends()
+        self.assertIn("unknown nvidia", str(e.exception))
+
+    def test_a_window_is_as_it_was_on_windows_and_on_the_gpu_found_elsewhere(self):
+        pw = unittest.mock.MagicMock()
         with unittest.mock.patch.object(gpu.sys, "platform", "win32"):
-            self.assertEqual((gpu.backends(), gpu.backends(headless=False)), (("d3d11",), ("d3d11",)))
-        with unittest.mock.patch.object(gpu.sys, "platform", "linux"):
-            self.assertEqual((gpu.backends(), gpu.backends(headless=False)), (("vulkan", "gl-egl"), ("gl-egl",)))
-        with unittest.mock.patch.object(gpu.sys, "platform", "darwin"):
-            self.assertEqual(gpu.backends(), ())
-        self.assertEqual(gpu.hardware("vulkan")[0], "--use-angle=vulkan")
+            gpu.window(pw, args=["--disable-gpu-vsync"])
+        self.assertEqual(pw.chromium.launch.call_args.kwargs, {"headless": False, "args": ["--disable-gpu-vsync"]})
+        pw = unittest.mock.MagicMock()
+        with unittest.mock.patch.object(gpu.sys, "platform", "linux"), unittest.mock.patch.dict(os.environ, {"TRAM_GPU": "vulkan"}), \
+                unittest.mock.patch.object(gpu, "renderer", return_value="ANGLE (NVIDIA, Vulkan 1.4 (NVIDIA GeForce RTX 4070), NVIDIA)"):
+            gpu.window(pw, args=["--disable-gpu-vsync"], slow_mo=5)
+        self.assertEqual(pw.chromium.launch.call_args.kwargs,
+                         {"headless": False, "args": [*gpu.hardware("vulkan"), *gpu.WINDOW["vulkan"], "--disable-gpu-vsync"], "slow_mo": 5})
 
     def test_the_next_backend_is_tried_then_software(self):
         names = iter([None, "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)", "SwiftShader"])

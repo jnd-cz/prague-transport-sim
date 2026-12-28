@@ -34,7 +34,7 @@ def main():
     if a.seconds <= 0 or a.rounds < 1:
         ap.error('seconds and rounds must be positive')
     with site(ROOT) as url, sync_playwright() as pw:
-        browser = gpu.in_english(pw.chromium.launch(headless=False)) if a.headed else gpu.launch(pw)[0]
+        browser = gpu.window(pw) if a.headed else gpu.launch(pw)[0]
         try:
             page = browser.new_page(viewport={'width':1280,'height':720}, device_scale_factor=1)
             page.add_init_script('window.headless = true')
