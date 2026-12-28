@@ -261,6 +261,8 @@ class Bus(unittest.TestCase):
         for more in ({"by": "summer"}, {"changed": "maybe"}, {"changed": "yes"}, {"stand": "pocket"}):
             self.assertTrue(T.problems(bus(**more), p), more)
         self.assertEqual(T.problems(bus(changed="yes", by="august", note="bay built by August"), p), [])
+        self.assertEqual(T.problems(bus(changed="works", note="August: the platform fenced"), p), [])
+        self.assertTrue(T.problems(bus(changed="works"), p))
         self.assertTrue(T.problems(stop(), plan()["pictures"][3]) == [] and T.problems(bus(), plan()["pictures"][3]))      # (a trolleybus's stop still says the wire)
 
     def test_batches_and_progress(self):
@@ -373,6 +375,27 @@ class Bus(unittest.TestCase):
             rows = T.by_place(more, d, log=lambda *_: None)["stops"]
             self.assertEqual([(r["picture"], r.get("again")) for r in rows], [(ns[0], None), (ns[2], None), (ns[3], None), (ns[4], None), (ns[1] + T.BUS_AGAIN, ns[1])])
             self.assertEqual(rows[-1]["sign"][:2], [108.0, -12.0])
+
+    def test_changed_looked_at_again(self):
+        """A picture said to differ between the flights is read anew by BUS_OVER, but one with a second picture; that record counts, the first
+        reader's letter stays with it, and the second reader is held against the first."""
+        plan = bus_plan(4)
+        ns = [p["n"] for p in plan["pictures"]]
+        plan["pictures"].append({**plan["pictures"][2], "n": ns[2] + T.BUS_AGAIN, "again": ns[2], "added": True})
+        with tempfile.TemporaryDirectory() as d:
+            SR.save(os.path.join(d, "read", "C-H001.json"), {"reader": "C", "batch": "H001", "pictures": [
+                bus(ns[0], changed="yes", by="august", note="post moved", sign=[30.0, -6.0, "high"]), bus(ns[1]),
+                bus(ns[2], changed="yes", by="august", note="bay built"), bus(ns[3])]})
+            SR.save(os.path.join(d, "read", "D-S001.json"), {"reader": "D", "batch": "S001", "pictures": [bus(ns[0], sign=[30.5, -6.0, "high"]), bus(ns[3], changed="yes", by="august", note="shelter gone", shelters=[])]})
+            got = T.changed_again(plan, d, log=lambda *_: None)
+            self.assertEqual(got, {"V001": {"reader": "E", "pictures": [ns[0], ns[3]]}})
+            SR.save(os.path.join(d, "read", "E-V001.json"), {"reader": "E", "batch": "V001", "pictures": [
+                bus(ns[0], changed="works", note="August: the platform fenced, a temporary post at u 30", sign=[52.0, -6.0, "high"])]})
+            self.assertEqual(T.changed_again(plan, d, log=lambda *_: None), got)
+            rows = {r["picture"]: r for r in T.by_place(plan, d, log=lambda *_: None)["stops"]}
+        self.assertEqual([(r["reader"], r.get("first"), r["changed"], r["by"]) for r in (rows[ns[0]], rows[ns[1]], rows[ns[3]])],
+                         [("E", "C", "works", "april"), ("C", None, "no", "april"), ("C", None, "no", "april")])
+        self.assertEqual((rows[ns[0]]["sign"][:2], rows[ns[0]]["read"], rows[ns[0]]["agree"]["sign"]), ([10.0, -6.0], "CD", 0.5))
 
     def test_one_place_once(self):
         """From batch BUS_ONCE on a stop point at an earlier one's place is not read, but where the second reader has it; it takes the other's record, the

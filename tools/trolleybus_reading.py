@@ -23,6 +23,7 @@ method. Records only: no build reads them.
     python -P -E tools/trolleybus_reading.py --bus --progress             # ... what is fetched, drawn and read; the batches to read next
     python -P -E tools/trolleybus_reading.py --bus --ran H001 A 81234     # ... a reader's run and its tokens, into the journal
     python -P -E tools/trolleybus_reading.py --bus --again                # ... the stops to read once more round the timetable's point
+    python -P -E tools/trolleybus_reading.py --bus --changed              # ... the stops said to differ between the flights, to look at again for works
     python -P -E tools/trolleybus_reading.py --bus --same FILE            # ... a pack unpacked gives the same readings by place
 (--bus: every other step as above, in reports/bus-stop-reading and raw/bus-stop-reading.)
 
@@ -54,7 +55,9 @@ April's shows the building site (`late`).
 at too, which #1543 read (`held` in the plan). Numbers from BUS_FIRST; a second picture round the timetable's point has BUS_AGAIN more. April above,
 August below; the record says which of the two it goes by (`by`) and whether they differ (`changed`). No trolley wire is asked for.
 The pictures are read in batches of BATCH (batches.json): K the calibration's, read by every reader; H the rest, read by A or C; S the second
-reader's tenth, read by B or D; R the second pictures, read by C. A reader's letter says its model (BUS_READERS), and so does each record. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
+reader's tenth, read by B or D; R the second pictures, read by C; V the pictures a reader said to differ between the flights before `works` was a
+word for it, read anew by BUS_OVER, whose record then counts before the first reader's (#1604: August showed works at one such stop, and its
+temporary post was taken for the stop's). A reader's letter says its model (BUS_READERS), and so does each record. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
 Fetches take turns with any other session's on the machine: one lock file in the tiles' cache, held for each request and its pause (`turn`).
 """
 import argparse
@@ -109,8 +112,9 @@ BUS_ACROSS = 10.0       # m below a picture's middle line the timetable's point 
 #                         lies a metre behind the kerb in the middle, so past this the shelter's place falls off the frame's lower edge at 15 m)
 BUS_MOVED_FROM = 10470  # the first picture moved so: those before it were with their readers when the first 272 records showed the need
 BATCH = 12              # pictures a reader's batch
-BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6"}   # a letter is one model's: A and C read
+BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6", "E": "claude-opus-5-6"}   # a letter is one model's: A and C read
 #                         first, B and D second (the maintainer, 28 December 2026: every reader started from that evening on is Opus 5.6)
+BUS_OVER = "E"          # the reader of batches V: its record of a picture counts before any other's
 BUS_ONCE = 50           # the first batch H from which a stop point at the very place of an earlier one is not read again (the feed has many posts twice, under
 #                         a number with P at its end and one without): it takes the other's reading (`same`), but where the second reader has it
 BUS_LATER = {"H": 40, "S": 4}   # the first batches read by C and D; those before them were read by A and B, or were with them, when that was said
@@ -126,7 +130,7 @@ FORMS = ("loop", "stands", "street", "roundabout", "block", "yard", "?")
 STANDS = ("lane", "bay", "island", "buslane", "road", "?")
 BUSLANE = ("yes", "no", "?")
 BY = ("april", "august")
-CHANGED = ("no", "yes", "?")
+CHANGED = ("no", "yes", "works", "?")   # (works: one flight shows works under way at the stop, and `by` is the other)
 YES = ("yes", "part", "no", "?")
 ENDS = ("start", "end", "gap", "branch")
 WIRES = ("both", "along", "against", "none", "?")
@@ -671,6 +675,16 @@ def with_again(plan, why, held=None):
     return plan, {f"R{i // BATCH + 1:03d}": {"reader": "C", "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
 
 
+def changed_again(plan, out=BUS_OUT, log=print):
+    """The batches V for reader BUS_OVER: every picture a reader of batches K, H or S said to differ between the flights (`changed` `yes`), but one
+    with a second picture, which stands for it and whose reader had the word `works` already."""
+    read = SR.everyone(out)
+    twice = {p["again"] for p in plan["pictures"] if "again" in p} | {p["n"] for p in plan["pictures"] if "again" in p}
+    ns = sorted({n for k, rs in read.items() if k != BUS_OVER for n, r in rs.items() if r.get("changed") == "yes"} - twice)
+    log(f"{len(ns)} pictures said to differ between the flights, to look at again for works")
+    return {f"V{i // BATCH + 1:03d}": {"reader": BUS_OVER, "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the photo's tiles and the pictures
 
@@ -927,8 +941,8 @@ def stop_problems(r, bus=False):
             out.append(f"by is one of {BY}")
         if r.get("changed") not in CHANGED:
             out.append(f"changed is one of {CHANGED}")
-        if r.get("changed") == "yes" and not r.get("note"):
-            out.append("changed: say in the note what differs between the two flights")
+        if r.get("changed") in ("yes", "works") and not r.get("note"):
+            out.append("changed: say in the note what differs between the two flights, or which of them shows works")
     elif r.get("wire") not in YES:
         out.append(f"wire is one of {YES}")
     return out
@@ -1243,7 +1257,9 @@ def by_place(plan, out=OUT, log=print):
         if not records:
             n[p["set"], "not read"] += 1
             continue
-        r, v, lines = records[0][1], view_of(p), {"lines": p["lines"], "picture": p["n"]}
+        over = [x for x in records if x[0] == BUS_OVER] if p.get("bus") and len(records) > 1 else []     # (a picture looked at again for works)
+        records = [x for x in records if x not in over]
+        r, v, lines = (over or records)[0][1], view_of(p), {"lines": p["lines"], "picture": p["n"]}
         n[p["set"], "read"] += 1
         if p["set"] == "wire":
             for s, who, of in SR.settled(records)[0]:
@@ -1276,7 +1292,8 @@ def by_place(plan, out=OUT, log=print):
                                  "buslane": r["buslane"], "note": r.get("note", ""),
                                  **({"wire": r["wire"]} if "wire" in r else {}), **{k: r[k] for k in ("by", "changed") if k in r},
                                  **{k: p[k] for k in ("point", "tram", "passing", "again") if k in p}, **second(records),
-                                 **({"reader": records[0][0], "model": BUS_READERS.get(records[0][0], "?")} if p.get("bus") else {})})
+                                 **({"reader": (over or records)[0][0], "model": BUS_READERS.get((over or records)[0][0], "?")} if p.get("bus") else {}),
+                                 **({"first": records[0][0]} if over else {})})
         else:
             doc["loops"].append({**lines, "name": p["name"], "q": r["q"], "why": r.get("why", ""), "form": r["form"], "wire": r["wire"], "way": [located(v, q) for q in r["way"]],
                                  **{k: r[k] and located(v, r[k]) for k in ("in", "out")}, "masts": [[*located(v, q), q[2]] for q in r.get("masts", ())],
@@ -1399,7 +1416,7 @@ def unpack(path, out=OUT, log=print, blind=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather", "bus", "batches", "progress", "again"):
+    for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather", "bus", "batches", "progress", "again", "changed"):
         ap.add_argument(f"--{name}", action="store_true")
     ap.add_argument("--step", type=int, help="--tiles: so many pictures at a time, both flights of them before the next")
     ap.add_argument("--await", dest="wait", type=int, metavar="N", help="--bus: draw as tiles come, until N batches are ready to read")
@@ -1451,6 +1468,9 @@ def main(argv=None):
         plan, more = with_again(plan, why)
         SR.save(path, plan)
         SR.save(os.path.join(a.out, "batches.json"), {**{k: v for k, v in SR.load(os.path.join(a.out, "batches.json")).items() if k[0] != "R"}, **more})
+    if a.changed:
+        path = os.path.join(a.out, "batches.json")
+        SR.save(path, {**{k: v for k, v in SR.load(path).items() if k[0] != "V"}, **changed_again(plan, a.out)})
     if a.ran:
         journal(a.out, what="run", batch=a.ran[0], reader=a.ran[1], tokens=int(a.ran[2]), model=BUS_READERS.get(a.ran[1], "?"))
     if a.wait is not None:

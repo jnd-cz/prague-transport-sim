@@ -15,8 +15,9 @@ pixels; do not look into the repository, nor for other sources. Open only the pi
 middle (15 at the top, -15 at the bottom). The front end of the stop is usually somewhere between u 30 and u 70; its place is not marked, and the stop of the other way across the street (above the middle) is not asked for.
 `NNNNN.lift.jpg`, where there is one, is April with the shade taken out (bluish, grainy): open it where April lies in shade.
 
-**Which of the two photos.** Go by April. Use August to see what April hides (a parked bus, shade) and to tell a standing thing from a passing one. Where the stop itself differs between the two (April shows road works or no
-stop yet; the kerb, the bay, the shelter, the paint or the post was built, moved or taken away by August), go by **August**: it is the later one. `by` says which photo your numbers are read from, `changed` whether the stop differs between them.
+**Which of the two photos.** Go by April. Use August to see what April hides (a parked bus, shade) and to tell a standing thing from a passing one. Where the stop itself differs between the two, look first whether one of them shows **works under way** at the stop: a fence, dug or bare ground, a pad without its shelter, machines, cones, the road closed, a post or a stop
+set up beside for the time being. Then go by the **other** photo, which shows the stop whole, and write `changed` `works`: a post or a shelter moved aside for the works is not the stop's. Where both show a whole stop and August's is another
+(the kerb, the bay, the shelter, the paint or the post was built, moved or taken away, or April has no stop yet), go by **August**: it is the later one, `changed` `yes`. `by` says which photo your numbers are read from.
 
 At the right of each photo a cyan line shows which way shadows fall there and how long the shadow of a mast 8.5 m tall is (drawn half as long as it lies on the picture; the ring is its foot). Where the picture says the
 shadows' way is not measured, take it from the lamp posts and trees on the photo itself.
@@ -32,7 +33,8 @@ Where you find no stop for buses that drive to the right at all, write `stand` `
 {"n": 10012, "q": "clear", "why": "", "by": "april", "changed": "no", "stand": "bay", "bay": [6, 18, 44, 55, "high"], "kerb": [-5.2, "high"], "paint": [16, 48, "high"], "shelters": [[30.5, -9.6, 34.6, -8.0, "high"]], "sign": [46.2, -6.0, "low"], "buslane": ["no", "no"], "note": ""}
 
 - `by`: `april` or `august`, the photo your numbers are read from.
-- `changed`: `no` the stop is the same in both; `yes` it differs (say in the note what: "bay built by August", "shelter gone", "April: road works"); `?` one of the two does not show it.
+- `changed`: `no` the stop is the same in both; `yes` both show a whole stop and it differs (say in the note what: "bay built by August", "shelter gone"); `works` one of them shows works under way at the stop and `by` is the other
+  (say in the note which and what: "August: the platform fenced, a post set aside at u 47"); `?` one of the two does not show it.
 - `stand`, where the bus stands: `lane` in the running lane at the kerb; `bay` in a pocket beside the running lane; `buslane` at the kerb in a bus lane; `island` at a platform between lanes or beside tram tracks; `road` on a loop, terminal or station of its own for buses, off the street; `?`.
   - A **pocket** is there where the kerb at the stop is set back by a metre or more from its line before or after the stop, however shallow beyond that, or where the bus stands in a strip of its own beside the running lane that a line marks off (the kerb may then be straight). It is often paved in setts or concrete, paler than the lane's asphalt: such a pale strip between the lane and the pavement, as long as a bus or two, is the pocket and not the pavement.
   - In a street say `lane`, `bay`, `buslane` or `island` by where the bus stands, also where the whole street is for buses; `road` is for a turning loop, a terminal or a station.
