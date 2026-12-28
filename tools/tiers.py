@@ -71,6 +71,10 @@ KINDS = [
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_runs_answer_key.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
      "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
      "driven on the city's page); the day's routes by shape: tools/test_day_routes.py and the page's matcher against tools/graph_routes.py: tools/test_route_match.py; the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "the lines' headless runs"),
+    # (what a package's author packs with and starts from: the game reads none of these, #726)
+    ("package tools", ("tools/pack_package.py", "tools/test_pack_package.py", "tools/test_pack_package_game.py", "tools/package_templates.py", "tools/templates/*/*",
+                       "assets/templates/*"),
+     "tools/test_pack_package.py and tools/test_pack_package_game.py (packed, and installed by the game's own code)", "the lines' headless runs, the drives"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -450,6 +454,10 @@ FOCUS = [
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    # (packages: the game's check, its rules and a package's author's tools, #530, #726)
+    (("src/packages.js", "src/packageRules.json", "src/vehicles.js", "tools/pack_package.py", "tools/package_templates.py", "tools/templates/*", "assets/templates/*",
+      "docs/vehicles*.md"), ("pack_package", "pack_package_game")),
+    (("src/packages.js", "src/packageRules.json"), ("packages", "submission_check")),
     (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
      ("people", "consist", "run_walkers")),
     (("src/passengers/*", "src/stopCrowd.js", "src/crowdWalk.js", "src/runCrowd.js"), ("run_passengers",)),

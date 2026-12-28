@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kind": "livery",
+  "id": "author.t3-livery",
+  "version": "1.0.0",
+  "game": ">=1.0 <2",
+  "requires": {"t3h": ">=1"},
+  "names": {"cs": "Můj nátěr", "en": "My livery"},
+  "description": {"cs": "Zelený nátěr podrobné T3. Šablona balíčku.", "en": "A green livery for the detailed T3. A package template."},
+  "licence": {"spdx": "CC0-1.0", "authors": ["Author"], "sources": ["own work"], "credit": "My livery: Author (CC0)", "commercial": true},
+  "textures": {"body": "body.png"},
+  "colours": {"band": "#e6e4d8"},
+  "numbers": {"colour": "#ffffff"},
+  "types": ["T3SUCS"],
+  "share": 0.1
+}

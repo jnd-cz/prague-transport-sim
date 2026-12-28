@@ -1,0 +1,4 @@
+This template is from the Prague tram simulator (tools/package_templates.py) and is given under CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Put your own licence here.
