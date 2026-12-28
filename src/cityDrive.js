@@ -1251,7 +1251,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // Cars beside the doors and people on the steps need the same two views for detail and culling.
     const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
     P.end();
-    if (traffic) { P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView, rear); P.end(); }
+    if (traffic) { P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView, rear, renderer.domElement.height, mirror.target.height, daylight?.dusk); P.end(); }
     // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
     if (trams) {
       P.begin('trams pose');

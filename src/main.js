@@ -941,7 +941,7 @@ function frame(now) {
     if (people && game) people.sync(camera, run.trafficView, run.gameView, mirrorCam,
       paxView.sync(game, tramModel, run.gameView, !!pickVehicle(tramModel.userData.vehicle)?.passengers));
     P.end();
-    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam); P.end();
+    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam, renderer.domElement.height, mirror.target.height); P.end();
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
     placeLive?.tick(); // (F8's place watch, Alt+click: tools/bench/placeWatch.js, #1338)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its

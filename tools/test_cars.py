@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The street vehicles as drawn (#250, #723): python -P -E tools/test_cars.py [--line 17] [--synthetic]
 (its own server on a free port). Part 1, without world data: the ten types' models (src/cars.js, assets/cars/) load;
-on synthetic box cars (src/models.js makeCar, sized by fitCar) every one in the camera's view within 65 m (out beyond
-73 m) is drawn as the near model, the nearest 64 at most, and the rest as the far one, in at most 41 draw calls; a
+on synthetic box cars (src/models.js makeCar, sized by fitCar) the main and mirror cameras select the level by
+projected width, with hysteresis and 64 plate cells. One draw per nonempty batch. A
 queue of 40 ahead all near, 6 behind the camera far; turned around the other way, and back with the same plate cells,
 no plate drawn again; with the right mirror's camera looking back, the 6 behind near too; the box cars are on the hidden
 layer; each car's paint is its box car's colour, near and far; its lamps by its state (the indicator it shows, the brake
@@ -12,7 +12,6 @@ distance; its fade one value on all its parts; a plate cell of its own while nea
 data/lineN.json; skipped without): after a short autopilot drive the traffic's cars are drawn as models and their boxes
 hidden, and ?boxcars leaves the box cars."""
 import argparse
-import base64
 import hashlib
 import faulthandler
 import functools
@@ -67,15 +66,17 @@ SYNTHETIC = """async () => {
   out.at0 = { ...cars.stats, hidden: made[0].layers.mask, hiddenPart: made[0].children[3].layers.mask };
   const r = new THREE.WebGLRenderer(); r.setSize(320, 180);
   r.info.reset(); r.render(scene, cam); out.calls = r.info.render.calls;
-  out.typeTris = Object.fromEntries([...cars.types].map(([t, k]) => [t.id, [k.body, k.lamps, k.plates, k.far].map((m) => m.geometry.index.count / 3)]));
-  out.wheelTris = cars.wheels.geometry.index.count / 3;
+  const occupied = () => cars.group.children.filter(m => m.visible && m.count).length;
+  out.occupied = occupied();
+  out.typeTris = Object.fromEntries([...cars.types].map(([t, k]) => [t.id, [k.body, k.street, k.lamps, k.plates, k.far].map((m) => m.geometry.index.count / 3)]));
+  out.wheelTris = cars.rims.get('six').close.geometry.index.count / 3;
   // the paint: each type's one near car and its far ones in their box cars' colours
   const hex = (m, i) => { const c = new THREE.Color(); m.getColorAt(i, c); return c.getHexString(); };
-  out.paint = [...cars.types].map(([t, k], i) => [hex(k.body, 0) === made[i].children[0].material.color.getHexString(),
+  out.paint = [...cars.types].map(([t, k], i) => [hex(k.body.count ? k.body : k.street, 0) === made[i].children[0].material.color.getHexString(),
     hex(k.far, 0) === made[CAR_TYPES.length + i].children[0].material.color.getHexString()]);
   out.farPaintVertices = [...cars.types.values()].map((k) => k.far.geometry.attributes.paint.array.reduce((s, v) => s + v, 0));
   out.cells = [cars.cell.size, new Set(cars.cell.values()).size];
-  // near until 73 m, in again within 65 m (the hatchback at x -6.8, z 0)
+  // At 940 px and 50 degrees, leave street at 72 m and return at 64.4 m (the hatchback at x -6.8, z 0)
   const near = () => cars.near.has('t1');
   look(0, 10); sync(); const a = near();
   look(0, 69); sync(); const b = near();
@@ -83,6 +84,20 @@ SYNTHETIC = """async () => {
   look(0, 67); sync(); const d = near();
   look(0, 64); sync(); const e = near();
   out.hysteresis = [a, b, c, d, e];
+  // At fixed distance, render height changes the level. Preserve the same ID and signal in all three.
+  const only = { cars: new Map([[{ id: 1 }, made[0]]]) };
+  made[0].userData.blink('right', true);
+  look(0, 15);
+  out.steps = [1080, 780, 720, 790, 890, 200, 235, 400].map(height => {
+    cars.sync(cam, only, gview, null, height, 0, 1);
+    const k = cars.types.get(CAR_TYPES[0]), l = k.far.count ? k.far : k.lamps;
+    const attr = l.geometry.attributes.instanceLamps;
+    return [k.body.count, k.street.count, k.far.count, attr.getX(0), attr.getW(0)];
+  });
+  out.farSignals = [...cars.types.values()].every(k => {
+    const codes = new Set(k.far.geometry.attributes.lamp.array);
+    return [0,1,2,3].every(c => codes.has(c));
+  });
   // lamps: the hatchback indicating left; the sedan braking to a stop, then driving on at 5 m/s; a parked car
   const parked = box(40, CAR_TYPES[0], 8, 4);
   const ob = { type: 'parked', state: 'idle' };
@@ -104,7 +119,7 @@ SYNTHETIC = """async () => {
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   const yaw = h.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), left = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   out.wheels = [0, 1, 2, 3].map((i) => {
-    cars.wheels.getMatrixAt(i, m); m.decompose(p, q, s);
+    cars.rims.get('six').close.getMatrixAt(i, m); m.decompose(p, q, s);
     const x = new THREE.Vector3(1, 0, 0).applyQuaternion(q); // (the wheel's +X: where it rolls; the roll turns it about its axle)
     const axle = new THREE.Vector3(0, 0, 1).applyQuaternion(q); // (its axle: the car's right, turned by the steering)
     // (the axle's turn from the car's right towards its front: a left steer turns the right-hand axle forwards)
@@ -117,7 +132,8 @@ SYNTHETIC = """async () => {
   made[1].userData.alpha = 0.4; look(0, 12); sync();
   const sedan = cars.types.get(CAR_TYPES[1]);
   out.fade = [sedan.body, sedan.lamps, sedan.plates].map((k) => +k.geometry.attributes.instanceFade.getX(0).toFixed(3));
-  out.wheelFades = Array.from(cars.wheels.geometry.attributes.instanceFade.array.slice(0, cars.wheels.count)).filter((f) => Math.abs(f - 0.4) < 1e-6).length;
+  out.wheelFades = [...cars.rims.values()].flatMap(pair => Object.values(pair)).flatMap(mesh =>
+    Array.from(mesh.geometry.attributes.instanceFade.array.slice(0, mesh.count))).filter(f => Math.abs(f - 0.4) < 1e-6).length;
   const before = cars.stats.cars;
   made[1].userData.alpha = 0; sync(); out.gone = [sedan.body.count, before - cars.stats.cars];
   // Two SUV lengths share the same batch. Check the actual hub positions and round tyres,
@@ -137,7 +153,7 @@ SYNTHETIC = """async () => {
   out.sizes = chosen.map((t, i) => {
     batch.body.getMatrixAt(i, m); m.decompose(p, q, s);
     const length = s.x * t.base.length;
-    cars.wheels.getMatrixAt(i * 4, m); m.decompose(p, q, s);
+    batch.rims.close.getMatrixAt(i * 4, m); m.decompose(p, q, s);
     return Math.abs(length - t.length) < 1e-5 && Math.abs(p.z - t.wheelbase / 2) < 1e-5
       && Math.abs(s.x - s.y) < 1e-5 && Math.abs(p.y - t.wheelRadius) < 1e-5;
   });
@@ -146,11 +162,11 @@ SYNTHETIC = """async () => {
   out.visible = cars.group.children.filter(m => m.visible).length;
   pair.cars.clear(); cars.sync(cam, pair, gview);
   out.empty = cars.group.children.every(m => !m.visible);
-  // a queue (another traffic: the cars above gone, their cells freed): 40 in four lanes 10 to 64 m ahead of the camera,
+  // a queue (another traffic: the cars above gone, their cells freed): 40 in four lanes 10 to 61.3 m ahead of the camera,
   // 6 behind it 8 and 14 m away
   const view2 = { cars: new Map() };
   const put = (i, x, z) => view2.cars.set({ id: 1000 + i }, box(100 + i, CAR_TYPES[i % 5], x, z));
-  for (let k = 0; k < 40; k++) put(k, (k % 4 - 1.5) * 3.5, -10 - 6 * Math.floor(k / 4));
+  for (let k = 0; k < 40; k++) put(k, (k % 4 - 1.5) * 3.5, -10 - 5.7 * Math.floor(k / 4));
   for (let k = 0; k < 6; k++) put(40 + k, (k % 3 - 1) * 3.5, 8 + 6 * Math.floor(k / 3));
   const key = (i) => `t${1000 + i}`, ids = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
   let plates = 0;
@@ -174,11 +190,11 @@ SYNTHETIC = """async () => {
   had = plates; game.clock += 1 / 30; cars.sync(cam, view2, gview, mirror);
   out.mirror = { ...cars.stats, behindNear: ids(40, 46).filter((i) => cars.near.has(key(i))).length, plates: plates - had };
   // the bound: 30 more in two outer lanes 14 to 62 m ahead, 70 in view: the nearest 64 near, a cell each (the cells of
-  // the 6 behind taken back), still 21 draw calls for these five types
+  // the 6 behind taken back), calls bounded by occupied batches
   for (let k = 0; k < 30; k++) put(46 + k, (k % 2 ? 1 : -1) * 8.75, -14 - 3.4 * Math.floor(k / 2));
   turn(0);
   out.bound = { ...cars.stats, cells: cars.cell.size, distinct: new Set([...cars.near].map((k) => cars.cell.get(k))).size };
-  r.info.reset(); r.render(scene, cam); out.bound.calls = r.info.render.calls; out.bound.triangles = r.info.render.triangles;
+  r.info.reset(); r.render(scene, cam); out.bound.calls = r.info.render.calls; out.bound.occupied = occupied(); out.bound.triangles = r.info.render.triangles;
   return out;
 }"""
 
@@ -207,17 +223,24 @@ def importmap():
     return re.search(r'<script type="importmap">.*?</script>', html, re.S).group(0)
 
 
-def bake(page):
-    """Regenerate the project's own models offline. No exporter or recipe is loaded by the game."""
-    files = page.evaluate("async () => (await import('/tools/car_models.js')).bake()")
+def bake():
+    """Offline mesh generation. No page, network, model download or graphics context required."""
+    from car_models import LEVELS, model
+    from test_cartypes import car_types
     folder = Path(ROOT) / "assets" / "cars"
     licence = folder / "LICENSE.txt"
     rows = []
-    for name, blob in files.items():
-        data = base64.b64decode(blob, validate=True)
-        (folder / name).write_bytes(data)
-        rows.append(f"{name:20} {len(data):7,} B  sha256 {hashlib.sha256(data).hexdigest()}")
-    header = re.split(r"\n\n\w+-near\.glb", licence.read_text(encoding="utf-8"), maxsplit=1)[0]
+    for t in car_types():
+        for level in LEVELS:
+            name = f"{t['id']}-{level}.glb"
+            data = model(t, level)
+            (folder / name).write_bytes(data)
+            rows.append(f"{name:20} {len(data):7,} B  sha256 {hashlib.sha256(data).hexdigest()}")
+    header = """Prague road traffic (#864), ten classes at three levels of detail.
+Original surfaces and materials generated by tools/car_models.py from the dimensions in src/carTypes.js.
+Licence: GNU AGPL v3 or later, like the code. No third-party meshes or textures.
+The optional reference study in tools/rtr is separately licensed and excluded from distribution.
+Regenerate with python -P -E tools/test_cars.py --bake. These are class centres before SUV scaling."""
     licence.write_text(header + "\n\n" + "\n".join(rows) + "\n", encoding="utf-8", newline="\n")
     print(f"Wrote {len(rows)} models. Check them with python -I tools/test_cartypes.py")
 
@@ -228,6 +251,8 @@ def main():
     ap.add_argument("--synthetic", action="store_true", help="part 1 only (no world data needed)")
     ap.add_argument("--bake", action="store_true", help="regenerate assets/cars and their hashes, then exit")
     args = ap.parse_args()
+    if args.bake:
+        return bake()
     faulthandler.dump_traceback_later(900, exit=True)  # the whole test: page.evaluate has no time limit
     server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -240,13 +265,10 @@ def main():
             page = browser.new_page(viewport={"width": 960, "height": 540})
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("console", lambda m: errors.append(m.text) if "Shader Error" in m.text else None)
             page.route(base + "/__cars.html", lambda route: route.fulfill(
                 content_type="text/html", body=f"<!doctype html><html><head>{importmap()}</head><body></body></html>"))
             page.goto(base + "/__cars.html")
-            if args.bake:
-                bake(page)
-                browser.close()
-                return
             r["synthetic"] = s = page.evaluate(SYNTHETIC)
             steer = math.atan(2.64 * 0.012 / 0.2)
             w = s["wheels"]
@@ -257,7 +279,10 @@ def main():
                 "five SUV sizes, round wheels and correct axle positions": s["variants"] == 5 and all(s["sizes"]),
                 "only occupied slots uploaded": s["ranges"] == [[0, 32]],
                 "only occupied batches visible": s["visible"] == 4 and s["empty"],
-                "41 draw calls with every batch occupied": s["calls"] == 41,
+                "one draw per occupied batch": s["calls"] == s["occupied"] and s["calls"] <= 46,
+                "three levels and night lights, hysteresis at fixed distance": s["steps"] == [
+                    [int(q == 0), int(q == 1), int(q == 2), 1, 1] for q in (0, 0, 1, 1, 0, 2, 2, 1)],
+                "all distant meshes keep the four signals": s["farSignals"],
                 "the box cars hidden (layer 1)": (s["at0"]["hidden"], s["at0"]["hiddenPart"]) == (2, 2),
                 "the paint: the box cars' colours, near and far": all(a and b for a, b in s["paint"]),
                 "the far models' paint found": all(n > 100 for n in s["farPaintVertices"]),
@@ -270,10 +295,10 @@ def main():
                     s["back"]["sameCells"]) == (40, 0, True),
                 "the mirror looking back: the 6 behind near too, in their cells": (s["mirror"]["near"], s["mirror"]["mirror"],
                     s["mirror"]["behindNear"], s["mirror"]["plates"]) == (46, 6, 6, 0),
-                f"70 in view: the nearest {s['nearMax']} near, a cell each, 21 draw calls": s["nearMax"] == 64
+                f"70 in view: the nearest {s['nearMax']} near, a cell each, calls bounded by batches": s["nearMax"] == 64
                 and (s["bound"]["near"], s["bound"]["far"], s["bound"]["cells"], s["bound"]["distinct"], s["bound"]["calls"])
-                == (64, 12, 64, 64, 21),
-                "near at 12 m, kept to 73 m, far beyond, near again within 65 m": s["hysteresis"] == [True, True, False, False, True],
+                == (64, 12, 64, 64, s["bound"]["occupied"]) and s["bound"]["calls"] <= 29,
+                "street at 69 m, far at 74 m, animated again at 64 m": s["hysteresis"] == [True, True, False, False, True],
                 # (the hatchback's lamps, then the parked one's: [head, brake, left, right])
                 "indicating left, daytime headlamps; a parked car unlit": sorted(round(x, 3) for x in s["lampsIndicating"])
                 == sorted([0.45, 1, 1, 0, 0, 0, 0, 0]) and [0, 0, 0, 0] in (s["lampsIndicating"][:4], s["lampsIndicating"][4:])
@@ -320,7 +345,7 @@ def main():
     print(json.dumps(r))
     if fails:
         sys.exit("; ".join(fails))
-    print("street vehicles: ten types near (in view within 65 / 73 m, 64 at most) and far in up to 41 draw calls, paint, "
+    print("street vehicles: ten types, close, street and far, batched by occupied role, paint, "
           "lamps, steering, roll, fade, plates kept, box cars hidden: pass")
 
 

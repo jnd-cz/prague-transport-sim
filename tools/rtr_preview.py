@@ -2,11 +2,15 @@
 """Serve the local vehicle study and opt-in line 17 traffic. See tools/rtr/README.md."""
 import argparse
 from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import serve  # noqa: E402
+
 OVERLAY = {"/src/carTypes.js": "/tools/rtr/types.js", "/src/cars.js": "/tools/rtr/traffic.js"}
 
 
@@ -26,7 +30,7 @@ class Preview(SimpleHTTPRequestHandler):
 
 
 def server(port):
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(Preview, directory=str(ROOT)))
+    return serve.Server(("127.0.0.1", port), partial(Preview, directory=str(ROOT)))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Class centres in metres (#864, docs/research/prague-traffic-2025.md §§1–3). Length bumper to bumper, body
 // width without mirrors (tyres inside), height to the roof, wheelbase and track between wheel centres. Ground
-// origin midway between axles. tools/test_cartypes.py measures the near and far models against this table.
+// origin midway between axles. tools/test_cartypes.py measures the near, street and far models against this table.
 // TSK Ročenka 2025 §2.3 counts trucks above 3.5 t at 1.4% on the central cordon. The car/van split is an
 // estimate. Divide the unmodelled motorcycles and coaches (2.6 points in #864) among the five passenger classes.
 export const CAR_TYPES = [
@@ -17,7 +17,7 @@ export const CAR_TYPES = [
   { id: 'truck', weight: 1.4, length: 8.50, width: 2.55, mirrors: 2.90, height: 3.60, wheelbase: 4.50, track: 2.00, wheelRadius: 0.45 },
 ];
 
-export const carFiles = (t) => ({ near: `assets/cars/${t.id}-near.glb`, far: `assets/cars/${t.id}-far.glb` });
+export const carFiles = (t) => ({ near: `assets/cars/${t.id}-near.glb`, street: `assets/cars/${t.id}-street.glb`, far: `assets/cars/${t.id}-far.glb` });
 
 // A crossover to a family SUV on the same chassis width. Five equally likely sizes, cached so that
 // traffic's clearance tables see a finite set. The same scale along X and Y keeps even the far wheels round.

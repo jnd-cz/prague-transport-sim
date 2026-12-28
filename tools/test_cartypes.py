@@ -3,7 +3,7 @@
 
     python -I tools/test_cartypes.py
 
-For every type CAR_TYPES lists: its near and far GLB present with the size and SHA-256 assets/cars/LICENSE.txt
+For every type CAR_TYPES lists: its near, street and far GLBs present with the size and SHA-256 assets/cars/LICENSE.txt
 states and a row in ASSETS.md; the near model's sizes as the table gives them (length, body width, tyres inside,
 over the mirrors, height, wheelbase, track, wheel radius; within 3 mm), standing on the ground, centred between
 its axles; its steering (steer_FL/FR at the front wheels' centres with the wheels under them, each wheel's
@@ -237,7 +237,7 @@ def main():
                 fails.append(f"{t['id']}: {what}")
         need(t["weight"] > 0, "no weight")
         near = None
-        for level in ("near", "far"):
+        for level in ("near", "street", "far"):
             name = f"{t['id']}-{level}.glb"
             path = os.path.join(CARS, name)
             if not os.path.exists(path):
@@ -252,8 +252,10 @@ def main():
             tris = sum(m.j["accessors"][p["indices"]]["count"] // 3
                        for node in m.j["nodes"] if "mesh" in node for p in m.j["meshes"][node["mesh"]]["primitives"])
             stats.append((name, len(m.prims), tris))
-            if level == "near":
-                near = check_near(t, m, need)
+            if level != "far":
+                measured = check_near(t, m, need)
+                if level == "near":
+                    near = measured
             else:
                 (x0, y0, z0), (x1, y1, z1) = box(m.all())
                 need(abs(z1 - z0 - t["width"]) <= TOL, f"far: width {z1 - z0:.3f}, the table {t['width']}")
@@ -261,7 +263,7 @@ def main():
                 if near:
                     need(abs(x1 - x0 - near["length"]) <= 0.03 and abs(y1 - y0 - near["height"]) <= 0.03,
                          f"far: {x1 - x0:.3f} long, {y1 - y0:.3f} high, the near {near['length']:.3f}, {near['height']:.3f}")
-    extra = {n for n in os.listdir(CARS) if n.endswith(".glb")} - {f"{t['id']}-{lv}.glb" for t in types for lv in ("near", "far")}
+    extra = {n for n in os.listdir(CARS) if n.endswith(".glb")} - {f"{t['id']}-{lv}.glb" for t in types for lv in ("near", "street", "far")}
     if extra:
         fails.append(f"assets/cars: files no type names: {sorted(extra)}")
     # the sample lamp check finds a lamp out of place
