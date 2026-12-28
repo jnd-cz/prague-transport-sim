@@ -255,6 +255,7 @@ export class TileObjects {
     this.railMat = railStripMaterial();
     this.held = new Map();  // key -> the tile's meshes
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
+    this.roofs = new Map(); // key -> the lights under its shelters' roofs (src/stopModels.js roofLights), for the lamps' light on the street
     this.ropes = new Map(); // key -> the tile's span ropes and bracket arms as drawn (src/tileOverhead.js)
     this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
     this.busy = new Set();
@@ -436,7 +437,8 @@ export class TileObjects {
   // what is kept by a tile's key beside its meshes, gone with it
   _forget(key) {
     this.lamps?.set(key, null);
-    for (const kept of [this.feats, this.ropes, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
+    this.lamps?.cast(key, null);
+    for (const kept of [this.feats, this.roofs, this.ropes, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
     this.network?.set(key, null);
   }
 
@@ -448,6 +450,7 @@ export class TileObjects {
     if (this.lamps) return this.lamps;
     this.lamps = new L.LampField(this.group, { days: GFX.lamps });
     for (const key of this.feats.keys()) this._lampsOf(key);
+    for (const [key, lights] of this.roofs) this.lamps.cast(key, lights);
     return this.lamps;
   }
 
@@ -503,7 +506,12 @@ export class TileObjects {
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._decks(dk));
     if (pf) out.push(...this._platforms(pf, !stops));
-    if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
+    if (stops) {
+      const things = stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches()));
+      out.push(...things.drawn);
+      this.roofs.set(key, things.lights);
+      this.lamps?.cast(key, things.lights);
+    }
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);

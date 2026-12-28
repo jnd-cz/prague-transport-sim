@@ -322,7 +322,8 @@ class Menu(unittest.TestCase):
         self.assertEqual(page.errors, [])
 
     def test_submit_links_to_the_guide(self):
-        for lang, guide in (("en", "docs/vehicles.md"), ("cs", "docs/vehicles.cs.md")):
+        for lang, guide, templates in (("en", "docs/vehicles.md", "Templates to start from, each ready to install: vehicle, livery, sound pack, fleet"),
+                                       ("cs", "docs/vehicles.cs.md", "Šablony pro začátek, každou jde rovnou nainstalovat: vozidlo, nátěr, zvuky, vozový park")):
             with self.subTest(lang=lang):
                 page = self.open(lang=lang)
                 page.click("#btnVehicles")
@@ -330,6 +331,13 @@ class Menu(unittest.TestCase):
                 self.assertTrue(any(x.endswith(guide) for x in links), links)
                 self.assertTrue(any(x.endswith("/AGENTS.md") for x in links), links)
                 self.assertTrue(page.is_visible("#subStart"))
+                # (the templates, #726: named in the player's language, and each address gives its archive)
+                self.assertEqual(page.inner_text("#subTemplates"), templates)
+                got = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#subTemplates a')].map(async (a) => {
+                  const r = await fetch(a.href), b = new Uint8Array(await r.arrayBuffer());
+                  return [new URL(a.href).pathname, a.download, r.status, String.fromCharCode(b[0], b[1])]; }))""")
+                self.assertEqual(got, [[f"/assets/templates/{k}.zip", f"{k}-template.zip", 200, "PK"] for k in ("vehicle", "livery", "sounds", "fleet")])
+                page.context.close()  # (two of the game's pages at once are too much for a machine without a GPU)
 
 
 if __name__ == "__main__":

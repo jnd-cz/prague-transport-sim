@@ -33,6 +33,7 @@ const ONE_LINE = 3 * Math.PI / 180;  // a pole's arms leaving within this of eac
 const SPAN_OVER = 6.74;   // m over the rail a span is tied to its supports (tools/tile_features.py)
 const POLE_H = 7.4;       // m: the pole's mesh
 const SUNK = 4.7;         // m: a pole whose rope is tied lower than this over its foot stands on ground 2 m or more over its track
+const TIE_NEAR = 0.1;     // m: a node's tie lies this near the support it names (rounded apart: 0.7 cm at most, the next one 6 m off, #1234)
 const POLE_LEAST = 0.9;   // m out of the ground, a mast sunk in ground as high as its rope: on a wall's top, by its shadow (#1234)
 // a support's style (tools/catenary.py styles, #1234): a pole that carries a span wire is the heavier one, a bracket's
 // pole (arm, centre) the lighter; a bracket arm a tube from the pole past its track, held by a stay from STAY_UP m higher
@@ -184,6 +185,22 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
   const deltas = [], ropes = new Map(), lines = kit ? kit.lines : [];
   let bent = 0;
   const tied = new Set(), rosed = new Set(), lone = new Map();
+  // the wires that hold an air node, to the pole or node on either side: each once, though two nodes tied to each other both
+  // record it, straight from the height the one is tied at to the other's (#1234; it was level at each node's own height,
+  // two wires between two nodes of a bridge that climbs). An end in another tile has no height here: its wire goes on at the
+  // slope of the node's other one (within 3 cm of its pole at 6 of the 8 such ends), level where that has none either
+  const tiedAt = (o) => Math.max(...[o?.hz, o?.rope, ...(o?.also || []).map((s) => s[4])].filter(Number.isFinite));
+  const hold = (a) => {
+    const z = tiedAt(a.rec), ends = a.ties.map(([x, y]) => {
+      const o = supports.find((s) => Math.abs(s.x - x) < TIE_NEAR && Math.abs(s.y - y) < TIE_NEAR) ?? { x, y }, zo = tiedAt(o), d = Math.hypot(o.x - a.x, o.y - a.y);
+      return { o, d, zo, rise: Number.isFinite(zo) && d > 0 ? (zo - z) / d : null };
+    });
+    const on = -(ends.find((e) => e.rise !== null)?.rise ?? 0);
+    for (const { o, d, zo } of ends) {
+      const k = [`${a.x},${a.y}`, `${o.x},${o.y}`].sort().join('|');
+      if (!tied.has(k)) { tied.add(k); wire.push(V(a.x, z, a.y), V(o.x, Number.isFinite(zo) ? zo : z + on * d, o.y)); }
+    }
+  };
   for (const sp of spans(supports).values()) {
     const t = trackAt(byEdge, sp.edge, sp.span);
     if (!t) {
@@ -213,13 +230,7 @@ export function buildOverhead(tracks, supports, models = null, near = null, pain
         }
         continue;
       }
-      if (a.air) {
-        // (an air node: the wire that holds it, from the pole or node before it to the one after it, at the span's
-        // height; once a node, however many spans it carries)
-        const k = `${a.x},${a.y}`;
-        if (!tied.has(k)) { tied.add(k); for (const [x, y] of a.ties) wire.push(V(a.x, a.hz, a.y), V(x, a.hz, y)); }
-        continue;
-      }
+      if (a.air) { hold(a); continue; }
       if (gate(a)) continue;
       // (a pole from its foot to 0.4 m over the span, however low it stands; one pole a place, the tallest asked of it)
       const k = `${a.x},${a.y}`, zg = a.gz ?? t.z;
