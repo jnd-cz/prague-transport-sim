@@ -263,6 +263,9 @@ have without it. With a phone's and Windows' tables in hand it can be decided on
   box, which had been made up for by 0.04 of the size for Arial alone.
 - **The meters** leave room for a box of 1.4 of the size at the top figure (`TALL`), so a system's font fits there too.
 - **The start's message on a touch screen** is the doors and the departure.
+- **Measured after it** on the same machine (Chromium 161, 2026-12-28; [pictures](../reviews/1600/)): the meters' figures
+  are inside their plates; on a phone on its side the overlays cover 17.01 % at the busiest moment (22.37 before, bound
+  20), the messages 4.88 (10.23), and 17.71 % with the letters 0.04 of their size apart, about 8 % wider.
 - **What each stack may be drawn in** is `decided` in `tools/text_fonts.py`; `tools/test_game_fonts.py` fails where a
   page of the game draws one in another. Every stack names a family and ends in a generic one.
 
