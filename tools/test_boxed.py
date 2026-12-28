@@ -42,6 +42,14 @@ class Boxed(unittest.TestCase):
         self.assertEqual([i for i, _ in boxed.read(self.path, "areas", boxed.ring_box)[1]], [0, 1, 2])
         self.assertEqual(boxed.load(self.path, "areas", boxed.ring_box, (105, 105, 106, 106)), {"graph": "g1", "areas": [AREAS[1]]})
 
+    def test_index_from_loaded_data_preserves_the_original_survey(self):
+        data = {"areas": AREAS, "graph": "g1"}
+        dst = os.path.join(self.dir.name, "private")
+        boxed.cut(self.path, "areas", boxed.ring_box, dst, data=data)
+        self.assertIs(data["areas"], AREAS)
+        self.assertEqual(boxed.read(self.path, "areas", boxed.ring_box, (5, 5, 15, 15), dst),
+                         ({"graph": "g1"}, [(0, AREAS[0]), (2, AREAS[2])]))
+
     def test_the_file_is_parsed_once_and_again_when_it_is_written_again(self):
         boxed.read(self.path, "areas", boxed.ring_box, (0, 0, 1, 1))
         boxed._KEPT.clear()                                 # (another process)

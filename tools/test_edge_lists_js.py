@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import edge_lists as E  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINES = ("9", "17", "22", "23", "37")
@@ -58,7 +59,7 @@ def main():
     lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
     sp, cv, st = read("city.speeds.json"), read("city.curvature.json"), read("city.structures.json")
     faulthandler.dump_traceback_later(600, exit=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fails, rows = [], []
     try:

@@ -49,7 +49,7 @@ SCENE = r"""async () => {
 LOOP = r"""async () => {
   const { Route } = await import('/src/route.js');
   const { Traffic } = await import('/src/traffic.js');
-  const traffic = (route, back) => Object.assign(Object.create(Traffic.prototype), { route, back, ground: { profile: { overBridge: () => false } } });
+  const traffic = (route, back) => Object.assign(Object.create(Traffic.prototype), { route, back, _othersNow: [], ground: { profile: { overBridge: () => false } } });
   const ours = new Route(Array.from({ length: 201 }, (_, i) => [i, 0]));
   const back = new Route(Array.from({ length: 201 }, (_, i) => [200 - i, 3.5]));
   const round = Array.from({ length: 9 }, (_, i) => [200 + 1.75 * Math.sin(Math.PI * (i + 1) / 10), 1.75 - 1.75 * Math.cos(Math.PI * (i + 1) / 10)]);

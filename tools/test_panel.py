@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The driver's panel and the cab's frame (#246): python -P -E tools/test_panel.py [--line 17] (its own server on a free
 port, 1600 x 900). Checks:
+- the lower limit on all speedometers, its fade with distance and the arc down to it, with assistance on and off;
 - the lamp strip's V (výstup): dark before a passenger's stop request, lit from it until the doors open, dark at a
   request stop nobody gets off at (src/panel.js requested);
 - the heaters' knobs point at their position labels in every position (src/panel.js POS), the control switch's
   handle at its mark 1 (CAM);
 - the cab frame leaves the mirror's picture out while it is shown, and covers it when the mirror is off (src/cabframe.js);
+- the eye stays still relative to a steadily moving car, and its window frame is repainted only on change (#705);
+- in windows from 1600 x 900 to 5120 x 1305, the head ahead: the band's sections meet with no gap and no rounded corner, and no group
+  of a side's controls is cut by the window's edge or the game's block; on the wide ones the sides show some (src/panel.js sidePlaces);
 - with the head turned all the way left, the cab's rear wall stands at the screen's left edge (src/cabframe.js REAR);
 - every figure of every meter, the panel's and the compact strips', lies inside its plate and off its unit letter, in the
   page's font and in Arial, as wide as a phone's Roboto (src/panel.js meter(), #691);
@@ -25,6 +29,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -53,6 +58,71 @@ REQUEST = """async () => {
   [g.nextStop, g.tram.s] = was; g.paused = false;
   return out;
 }"""
+# Render known approaches synchronously through the HUD. Leave the shift's position and speed alone.
+LIMITS = """() => {
+  const {game, hud} = window, g = Object.create(game), bad = [];
+  g.tram = Object.create(game.tram);
+  const dials = [...document.querySelectorAll('#dash .speedo')];
+  if (dials.length !== 3) bad.push('missing full, folded or touch dial');
+  // The white ticks end at radius 88. Both marks taper towards them from the rim.
+  for (const dial of dials.filter(d => d.offsetWidth)) { // hidden SVGs have no hit-test geometry
+    for (const mark of dial.querySelectorAll('.lim, .limAhead path')) {
+      const box = mark.getBBox();
+      if (box.y + box.height > -88 || !mark.isPointInFill(new DOMPoint(5, -97)) || mark.isPointInFill(new DOMPoint(5, -89)))
+        bad.push('limit mark reversed or covering ticks');
+    }
+    const arc = dial.querySelector('.limAhead circle');
+    if (arc.r.baseVal.value - Number(arc.getAttribute('stroke-width')) / 2 <= 88) bad.push('arc covers ticks');
+  }
+  const shown = hud.panel.speedShown;
+  for (const [limit, v, d, speed, assist, opacity, arc] of [
+    [50, 20, 150, 40, true, 0, 0], [50, 20, 105, 40, true, .5, 67.5],
+    [50, 20, 60, 40, true, 1, 67.5], [50, 30, 25, 30, true, 1, 0],
+    [50, 30, 5, 25, true, 1, 0], [30, 30, 0, 25, true, 0, 0],
+    [30, 50, 20, 25, true, 0, 0], [50, 20, 10, 40, false, 0, 0],
+    [50, 20, 10, 40, true, 1, 67.5], [50, null, 0, 40, true, 0, 0],
+  ]) {
+    Object.defineProperty(g, 'currentLimit', {value: limit, configurable: true});
+    g.nextLimitChange = () => v === null ? null : {v, d};
+    g.tram.v = speed / 3.6;
+    hud.panel.speedShown = speed;
+    hud.update(g, {...game.opts, assist});
+    const turn = s => 'rotate(' + (s * 3.375 - 135) + ')';
+    for (const dial of dials) {
+      const red = dial.querySelector('.lim'), yellow = dial.querySelector('.limAhead');
+      if (red.getAttribute('visibility') !== (assist ? 'visible' : 'hidden') ||
+          (assist && red.getAttribute('transform') !== turn(limit)) ||
+          Number(yellow.getAttribute('opacity')) !== opacity ||
+          (opacity && (yellow.getAttribute('transform') !== turn(v) ||
+            parseFloat(yellow.querySelector('circle').getAttribute('stroke-dasharray')) !== arc))) {
+        bad.push({limit, v, d, speed, assist});
+      }
+    }
+  }
+  hud.panel.speedShown = shown;
+  hud.update(game, game.opts);
+  return bad;
+}"""
+
+
+# Click the real marks, including the momentary 2 and the crank at the left wall.
+SWITCHES = """() => {
+  const eq = window.game.tram.eq, out = [];
+  const press = (selector, index, hold = false) => {
+    const target = document.querySelectorAll('#dash .full ' + selector)[index];
+    const rect = target.getBoundingClientRect();
+    const event = type => target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7,
+      clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    event('pointerdown');
+    out.push([eq.mainSwitch, eq.control, eq.direction, window.game.lamps.night]);
+    event('pointerup');
+    if (hold) out.push([eq.mainSwitch, eq.control, eq.direction, window.game.lamps.night]);
+  };
+  for (const i of [0, 1, 2]) press('[data-c="vypinac"] .marks b', i, i === 2);
+  for (const i of [1, 2, 0]) press('.crank text', i);
+  for (let i = 0; i < 2; i++) press('[data-c="osvetl"]', 0);
+  return out;
+}"""
 # each heater position: the knob's angle against the direction from its middle to the position's label; the control
 # switch: its handle against its mark 1
 KNOBS = """async () => {
@@ -77,7 +147,7 @@ KNOBS = """async () => {
 # each meter's figures: how far past the plate (in the meter's own units) and whether on the unit letter; the compact
 # strips shown for it, the label font given or the page's
 METERS = """async (font) => {
-  const st = document.createElement('style'), cmp = [...document.querySelectorAll('#dash .cmp')], out = [];
+  const st = document.createElement('style'), cmp = [...document.querySelectorAll('#dash .cmp, #touchDesk')], out = [];
   if (font) st.textContent = `#dash, #pSheet, #pTip { --f-label: ${font} !important; }`;
   document.head.appendChild(st);
   for (const c of cmp) c.style.display = 'block';
@@ -85,7 +155,7 @@ METERS = """async (font) => {
   const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   for (const m of document.querySelectorAll('#dash .meter')) {
     const pl = m.querySelector('.pl'), p = pl.getBoundingClientRect(), u = m.querySelector('.unit').getBoundingClientRect();
-    const k = p.width / pl.getBBox().width, where = m.closest('.cl') ? 'landscape' : m.closest('.cp') ? 'portrait' : 'panel';
+    const k = p.width / pl.getBBox().width, where = m.closest('.cl') ? 'folded' : m.closest('#touchDesk') ? 'touch' : 'panel';
     for (const t of m.querySelectorAll('.fig')) {
       const r = t.getBoundingClientRect(), off = Math.max(p.left - r.left, r.right - p.right, p.top - r.top, r.bottom - p.bottom, 0) / k;
       out.push({ m: `${m.dataset.c} ${where}`, fig: t.textContent, off: +off.toFixed(2), onUnit: overlap(r, u) });
@@ -95,6 +165,43 @@ METERS = """async (font) => {
   st.remove();
   return out;
 }"""
+# Use the shared camera and cab frame with a moving T3 on straight track. The clock used to move the
+# window even with the controls untouched. Check the eye as well as the drawing, so a stale canvas can't hide it.
+STEADY = """async () => {
+  const T = await import('three'), { CabFrame } = await import('/src/cabframe.js');
+  const { makeView, poseCamera, leadFront } = await import('/src/cameras.js');
+  const { hangConsist } = await import('/src/consist.js');
+  const model = new T.Group(), car = new T.Group(), view = makeView(), tram = { v: 8, a: 0 };
+  car.rotation.order = 'YXZ'; model.add(car); model.userData.cars = [car];
+  const camera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.05, 800);
+  const frame = new CabFrame(document.createElement('canvas')), g = frame.g, clear = g.clearRect.bind(g);
+  let paints = 0, roll = 0, drift = 0, turn = 0, start, orientation;
+  g.clearRect = (...args) => { if (args[2] === frame.w) paints++; clear(...args); };
+  const route = { rollAt: () => roll }, profile = { height: () => 0 };
+  const draw = (t, open = 0, hole = null) => {
+    const s = tram.v * t;
+    hangConsist(model, s, q => [0, q, 0, roll]);
+    poseCamera(camera, view, { model, s, tram, route, profile, dt: 1/60, t });
+    frame.draw(camera, car, leadFront(model), open, hole);
+  };
+  for (let i = 0; i <= 120; i++) {
+    draw(i/60);
+    const eye = car.worldToLocal(camera.position.clone());
+    if (!i) { start = eye; orientation = camera.quaternion.clone(); }
+    drift = Math.max(drift, eye.distanceTo(start));
+    turn = Math.max(turn, camera.quaternion.angleTo(orientation));
+  }
+  const counts = [paints];
+  draw(2, 1); counts.push(paints);
+  draw(2, 1, document.getElementById('mirror')); counts.push(paints);
+  draw(2, 1); counts.push(paints);
+  view.zoomTarget = 3; draw(2, 1); counts.push(paints);
+  view.zoomTarget = view.zoom; view.tiltTarget = 0.2; draw(2, 1); counts.push(paints);
+  roll = 0.04; draw(2, 1);
+  return { drift, turn, counts, roll: camera.rotation.z, tilt: camera.rotation.x + 0.035 };
+}"""
+
+
 # the cab frame's canvas at the middle of the mirror's picture and at the screen's left edge
 PIXELS = """(rect) => {
   const cv = document.getElementById('cabFrame'), g = cv.getContext('2d'), k = cv.width / innerWidth;
@@ -141,6 +248,23 @@ def labels_in_firefox(p, base, line):
     return out
 
 
+# the desktop band with the head ahead: where its sections meet, px, and the side groups cut or shown whole
+SIDES = """async () => {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  for (let k = 0; k < 8; k++) await frame();
+  const W = innerWidth, dash = document.getElementById('dash'), rect = (q) => dash.querySelector(q).getBoundingClientRect();
+  const secs = ['wall', 'console', 'panel', 'wing'].map((k) => rect(`.band .sec.${k}`)), block = rect('.gm.desk').left;
+  const round = [...dash.querySelectorAll('.band .surface')].filter((e) => getComputedStyle(e).borderRadius !== '0px').length;
+  const cut = [], whole = [];
+  for (const g of dash.querySelectorAll('.band [data-grp]')) {
+    const r = g.getBoundingClientRect(), tilt = 8; // (px: the timetable lies 1.2 degrees askew)
+    const out = r.right <= tilt || r.left >= W - tilt, all = r.left >= -tilt && r.right <= block + tilt;
+    if (all) whole.push(g.dataset.grp); else if (!out) cut.push([g.dataset.grp, Math.round(r.left), Math.round(r.right)]);
+  }
+  return { w: W, h: innerHeight, gaps: secs.slice(1).map((s, i) => +(s.left - secs[i].right).toFixed(1)), ends: [secs[0].left <= 0, secs[3].right >= W], round, cut, whole };
+}"""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--line", default="17")
@@ -149,7 +273,7 @@ def main():
         print(f"skip: data/line{args.line}.json missing (python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(600, exit=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fails, r = [], {}
     try:
@@ -165,9 +289,19 @@ def main():
             page.click("#btnStart")
             page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=60000)
             page.mouse.move(8, 200)
+            r["steady"] = page.evaluate(STEADY)
+            r["limits"] = page.evaluate(LIMITS)
             r["request"] = page.evaluate(REQUEST)
             r["knobs"] = page.evaluate(KNOBS)
+            r["switches"] = page.evaluate(SWITCHES)
             r["meters"] = {font or "page": page.evaluate(METERS, font) for font in ("", "Arial, sans-serif")}
+            r["sides"] = []
+            for w, h in ((1600, 900), (2560, 1080), (3440, 1305), (3440, 1440), (5120, 1305)):
+                page.set_viewport_size({"width": w, "height": h})
+                page.wait_for_timeout(400)
+                r["sides"].append(page.evaluate(SIDES))
+            page.set_viewport_size({"width": 1600, "height": 900})
+            page.wait_for_timeout(400)
             page.keyboard.down("q")
             page.wait_for_timeout(2500)
             r["left"] = page.evaluate(PIXELS)
@@ -181,6 +315,8 @@ def main():
     finally:
         server.shutdown()
     print(json.dumps(r))
+    if r["limits"]:
+        fails.append(f"speedometer limit marks or arc: {r['limits']}")
     q = r["request"]
     if "skip" not in q:
         if "on" in q["before"]:
@@ -189,6 +325,9 @@ def main():
             fails.append(f"V dark after the stop request: {q}")
         if "on" in q["served"] or "on" in q["nobody"]:
             fails.append(f"V lit once the doors opened or with nobody getting off: {q}")
+    if r["switches"] != [[0, False, 1, True], [1, False, 1, True], [2, True, 1, True], [1, True, 1, True],
+                         [1, True, 0, True], [1, True, -1, True], [1, True, 1, True], [1, True, 1, False], [1, True, 1, True]]:
+        fails.append(f"main switch, crank or lights: {r['switches']}")
     for k in r["knobs"]:
         d = (k["knob"] - k["toLabel"] + 180) % 360 - 180
         if abs(d) > 6:
@@ -197,6 +336,16 @@ def main():
         for g in figs:
             if g["off"] > 0.05 or g["onUnit"]:
                 fails.append(f"{g['m']} meter, {font} font: {g['fig']} {g['off']} past its plate{' and on its unit' if g['onUnit'] else ''}")
+    for x in r["sides"]:
+        if any(abs(g) > 1 for g in x["gaps"]) or not all(x["ends"]) or x["round"]:
+            fails.append(f"{x['w']} x {x['h']}: the band's sections part by {x['gaps']} px, its ends {x['ends']}, {x['round']} with rounded corners")
+        if x["cut"] or (x["w"] > 2000 and not {"sand", "tt", "term"} & set(x["whole"])):
+            fails.append(f"{x['w']} x {x['h']}: side groups cut {x['cut']}, whole {x['whole']}")
+    steady = r["steady"]
+    if steady["drift"] > 1e-8 or steady["turn"] > 1e-7 or steady["counts"] != [1, 2, 3, 4, 5, 6]:
+        fails.append(f"cab movement or missed repaint on door, mirror, zoom or tilt change: {steady}")
+    if abs(steady["roll"] - 0.04) > 1e-8 or steady["tilt"] <= 0:
+        fails.append(f"cab lost track cant or touch tilt: {steady}")
     m, n = r["left"], r["noMirror"]
     if r["left"]["z"] != "6":
         fails.append(f"the mirror's frame is not over the HUD (z-index {m['z']})")

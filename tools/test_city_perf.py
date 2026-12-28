@@ -9,7 +9,7 @@ tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on
   and Send stores a perftest note naming the city, its trip and day;
 - its result names the frame's parts (the steps of our tram, the timetable's trams and the junctions, the poses, the
   camera, the tiles and their objects, the matrices, the draw), and they hold the page's own time a frame;
-- Back to the menu opens the menu over the ride; a note from the ride (F9) carries the machine, the load times and the
+- Back to the menu releases the test; a note from a normal ride (F9) carries the machine, the load times and the
   frame log with its parts;
 - the player's performance report (src/perfReport.js): the pause panel's button once 10 s are logged opens it, the ride
   paused, showing the numbers that go; Send stores a perf note with the player's note; the menu's Graphics tab opens it
@@ -17,6 +17,7 @@ tools/serve.py's handler on a free port, the notes in a temp folder, Chromium on
 --runs N: N full one-minute reference runs instead, each in a fresh page (headed, vsync off: the interval is what a
 frame costs, as tools/cityframe.py; --vsync as a player's), and the spread of their numbers: how comparable two runs
 on one machine are. --cpu slows the page's processor (Chromium's throttle). --headless runs them headless on the GPU.
+For #1438 compare --runs 2 --traffic low with the same command plus --full-search on the same machine.
 """
 import argparse
 import faulthandler
@@ -41,7 +42,7 @@ NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.js
 # the parts a city frame names (src/cityDrive.js, src/cityMain.js); 'mirror' and 'desk' are not in every frame, nor
 # 'landmarks' (data without the city's landmarks file)
 PARTS = {"ride", "game", "trams", "junctions", "pose", "trams pose", "camera", "cab", "sound", "weather", "tiles", "objects", "matrices", "draw",
-         "other"}
+         "traffic", "traffic pose", "cars", "people", "other"}
 
 
 class Quiet(serve.NoCache):
@@ -58,10 +59,46 @@ def open_menu(page, url, short):
 
 
 def city_test(page, timeout=300000):
-    page.evaluate("delete window.perfTestResult")
+    # Include boarding before departure, which the frame timer deliberately excludes.
+    # Sample the live batches in the page, without adding work to players' frames.
+    page.evaluate("""() => {
+      delete window.perfTestResult;
+      const rows = window.riderSamples = [];
+      window.testRides = new Map();
+      let frame = 0;
+      function sample() {
+        if (window.perfTestResult) return;
+        requestAnimationFrame(sample);
+        const ride = window.ride, p = ride?.people;
+        if (ride && window.perfTest.test && !testRides.has(cityPage.ride.id)) {
+          const a = cityPage.ride, t = ride.traffic?.traffic;
+          testRides.set(a.id, { url: a.url, model: a.model.userData.vehicle, tramDecisions: ride.trams?.tramDecisions,
+            refs: [a.game, a.model, t, ride.trams].filter(Boolean).map(x => new WeakRef(x)) });
+        }
+        const t = ride?.traffic?.traffic;
+        if (t?.trafficScan && t._carLists && t._walkTime > 0) window.scanSeen = true;
+        if (++frame % 12 || !p || !ride.game.onRun || !window.perfTest.test) return;
+        const { mint, detailed, simplified, mirror, near, far } = p.stats;
+        let steps = 0, missing = 0;
+        for (const r of p.recs) {
+          if (!r.pax?.legPose || !r.mirror) continue;
+          steps++;
+          const f = p.near.get(r.key);
+          if (!f?.mint || !f.batch.material.map || !f.batch.geometry.attributes.poseRow) missing++;
+        }
+        rows.push({ mint, detailed, simplified, mirror, steps, missing, legacy: near + far - (mint || 0) });
+      }
+      sample();
+    }""")
     menu_ui.click(page, "#btnPerfTest")
     page.wait_for_function("() => window.perfTestResult", timeout=timeout)
-    return page.evaluate("window.perfTestResult")
+    result, rows = page.evaluate("[window.perfTestResult, window.riderSamples]")
+    result["tramDecisions"] = page.evaluate("[...testRides.values()][0]?.tramDecisions")
+    if rows:
+        result["riders"] = {key: [round(statistics.mean(row[key] for row in rows), 1), max(row[key] for row in rows)]
+                            for key in rows[0]}
+    return result
+
 
 
 def line(r):
@@ -91,8 +128,9 @@ def runs(p, url, n, cpu, headless, vsync, out):
         r = city_test(page, 600000)
         r["errors"] = errors[:3]
         got.append(r)
-        print(f"run {i + 1}: {line(r)}", flush=True)
+        print(f"run {i + 1} ({r.get('traffic')}, tramDecisions={r['tramDecisions']}): {line(r)}", flush=True)
         print(f"  parts ms (p90): {parts_line(r)}", flush=True)
+        print(f"  riders mean/peak including boarding: {r.get('riders')}", flush=True)
         page.close()
     browser.close()
     for k in ("fps", "cpuMs", "cpuScore"):
@@ -112,7 +150,11 @@ def main():
     ap.add_argument("--headless", action="store_true", help="--runs headless on the GPU")
     ap.add_argument("--vsync", action="store_true", help="--runs with vsync on, as a player's browser")
     ap.add_argument("--json", default="", help="--runs: write the results here")
+    ap.add_argument("--traffic", choices=("low", "medium", "high"), help="--runs: select the city's traffic level")
+    ap.add_argument("--full-search", action="store_true", help="--runs: the timetable trams' full search ahead, as before #1438")
     args = ap.parse_args()
+    if (args.traffic or args.full_search) and not args.runs:
+        ap.error("--traffic and --full-search require --runs")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     missing = [f for f in NEEDS if not os.path.exists(os.path.join(ROOT, "data", f))]
     if missing:
@@ -129,6 +171,10 @@ def main():
     try:
         with sync_playwright() as p:
             if args.runs:
+                if args.traffic:
+                    url += f"&traffic={args.traffic}"
+                if args.full_search:
+                    url += "&tramDecisions=0"
                 runs(p, url, args.runs, args.cpu, args.headless, args.vsync, args.json)
                 return
             # (the heap read as it moves: a player's Chromium rounds it and keeps it still, #1225 step 3)
@@ -140,15 +186,29 @@ def main():
             open_menu(page, url, 8000)
             label = page.text_content("#btnPerfTest")
             res = city_test(page)
+            if res["tramDecisions"] is not True:
+                fails.append("the timetable trams' kept places (#1438) must be on by default")
+            if res.get("traffic") != "off" and not page.evaluate("""() => {
+              return window.scanSeen && document.getElementById('optTraffic').value === 'auto'
+                && document.getElementById('optScale').value === '1';
+            }"""):
+                fails.append("the kept traffic searches did not run, or the comparison changed the menu")
+            riders = res.get("riders", {})
+            if not (riders and riders["steps"][1] > 0 and riders["missing"][1] == riders["legacy"][1] == 0):
+                fails.append(f"textured passengers on the steps in the mirror: {riders}")
             card = page.text_content("#resultsCard")
             page.click("#ptSend")
             page.wait_for_function("() => document.getElementById('ptSend').textContent.includes('Sent')", timeout=20000)
             page.click("#ptMenu")
             page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=20000)
-            after = page.evaluate("({ paused: window.cityPage.ride.game.paused, results: !document.getElementById('results').classList.contains('hidden'),"
-                                  " model: window.cityPage.ride.model.userData.vehicle })")
-            # (the ride on again, the menu closed: a note from it, F9)
-            page.evaluate("() => { window.menu.back(); window.cityPage.ride.game.paused = false; }")
+            cdp = page.context.new_cdp_session(page)
+            for _ in range(2):
+                cdp.send("HeapProfiler.collectGarbage")
+            after = page.evaluate("""() => ({ released: !cityPage.ride && !window.ride && !cityPage.kept(),
+              results: !document.getElementById('results').classList.contains('hidden'),
+              rides: [...testRides.values()].map(a => [a.model, a.refs.map(x => !!x.deref())]) })""")
+            # Start a normal ride for the F9 note and reports.
+            page.evaluate("async () => { await cityPage.begin([...testRides.values()][0].url); }")
             page.wait_for_function("() => window.perfLog.n > 30", timeout=60000)
             page.keyboard.press("F9")
             page.wait_for_selector("#rpBox.show")
@@ -207,6 +267,10 @@ def main():
             report["end"] = page.evaluate("document.getElementById('prBox').classList.contains('show')")
             # (#1225 step 4: a ride begun far west, at Dědina, streams its start's tiles in; each tile's way is in its log)
             page.click("#prBox button:not(.go)")
+            page.click("#resultsCard .row button:last-child")
+            page.wait_for_selector("#menu:not(.hidden)")
+            if not page.evaluate("!cityPage.ride && !window.ride && !!cityPage.kept()"):
+                fails.append("finished run still live or its free ride save lost")
             page.evaluate("() => { window.cityPage.begin('?from=U554Z1P&trams=0'); }")
             page.wait_for_function("() => window.cityPage.ride?.url?.includes('U554Z1P') && window.perfLog.n > 60", timeout=120000)
             ways = page.evaluate("window.perfLog.summary().tiles")
@@ -216,10 +280,17 @@ def main():
     notes = [n for _, n in feedback.notes(tmp)]
     shutil.rmtree(tmp, ignore_errors=True)
     test = next((n for n in notes if n.get("kind") == "perftest"), None)
+    clock = ((test or {}).get("machine") or {}).get("pageTiming") or {}
+    phases = [e["event"] for e in clock.get("events", [])]
+    timing = ((test or {}).get("perftest") or {}).get("timing") or {}
+    expected = ["warm", "run", "wait"] + (["restart", "lowWarm", "lowRun"] if res.get("traffic") != "off" else []) + ["done"]
+    if not (clock.get("navigation") and phases[-len(expected):] == expected
+            and timing.get("elapsedMs", 0) > 0 and timing.get("wallMs", 0) > 0):
+        fails.append(f"missing test and page timing: {timing}, {clock}")
     note = next((n for n in notes if n.get("note") == "city lag here"), None)
     sent = next((n for n in notes if n.get("kind") == "perf" and n.get("note") == "stutters at the bridge"), None)
     print(f"the report shown: {' '.join(report['shown'].split())[:400]}")
-    if not ("Frames per second" in report["shown"] and "Where a frame's time went" in report["shown"] and report["paused"]):
+    if not ("Frames per second" in report["shown"] and "WebGPU" in report["shown"] and "Where a frame's time went" in report["shown"] and report["paused"]):
         fails.append(f"the report dialog shows {report['shown']!r}, the ride paused {report['paused']}")
     if not sent or sent.get("line") != "city" or not sent.get("report") or (sent.get("perf") or {}).get("seconds", 0) < 10 \
             or not (sent.get("machine") or {}).get("gpu") or "draw" not in ((sent.get("perf") or {}).get("parts") or {}):
@@ -280,16 +351,35 @@ def main():
     if not (res.get("frames", 0) > 10 and res.get("driven", 0) > 5 and 0.97 <= (res.get("gameRate") or 0) <= 1.01):
         fails.append(f"the test measured no drive: {res.get('frames')} frames, {res.get('driven')} m, game rate {res.get('gameRate')}")
     rp = res.get("parts") or {}
+    pacing, rear = res.get("pacing") or {}, res.get("mirror") or {}
+    if not (pacing.get("frames", 0) > 10 and pacing.get("fps", 0) > 0 and pacing.get("maxMs", 0) > 0
+            and pacing["frames"] >= pacing.get("over33", -1) >= pacing.get("gaps250", -1) >= 0):
+        fails.append(f"the reference drive has no continuous intervals: {pacing}")
+    if "mirror" in rp and not (rear.get("fresh", 0) > 0 and rear.get("freshMs") is not None):
+        fails.append(f"no refreshed mirror measured: {rear}")
     held = sum(v["ms"] for v in rp.values())
-    if not (PARTS - {"cab", "sound"} <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
-        fails.append(f"the result's parts {sorted(rp)} (wants {sorted(PARTS)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
+    # The reference ride uses the menu's traffic level. Only a build without road data has no cars (#1193).
+    needed = PARTS - {"cab", "sound"}
+    if not all(os.path.isfile(os.path.join(ROOT, "data", f"city.{name}.json")) for name in ("roads", "lanes")):
+        needed -= {"traffic", "traffic pose", "cars"}
+    if res.get("traffic") not in (("low", "medium", "high") if "traffic" in needed else ("off",)):
+        fails.append(f"the reference drive's traffic level: {res.get('traffic')}")
+    if not (needed <= set(rp) and abs(held - (res.get("cpuMs") or 0)) <= 0.3):
+        fails.append(f"the result's parts {sorted(rp)} (wants {sorted(needed)}) hold {held:.2f} ms of its {res.get('cpuMs')} ms")
     if set(rp) - PARTS - {"mirror", "desk", "landmarks"}:
         fails.append(f"parts no one named: {sorted(set(rp) - PARTS - {'mirror', 'desk', 'landmarks'})}")
     if not (0 < (res.get("cpuSim") or 0) and 0 < (res.get("cpuDraw") or 0) and res["cpuSim"] + res["cpuDraw"] <= res.get("cpuMs", 0) + 0.2):
         fails.append(f"the page's own time {res.get('cpuMs')} ms does not hold its steps {res.get('cpuSim')} and draws {res.get('cpuDraw')}")
-    half = res.get("half") or {}
-    if not (res.get("drawWaitMs") and half.get("fps") and (half.get("full") or {}).get("fps")):
-        fails.append(f"no draw waited for or windows at half the resolution: {res.get('drawWaitMs')}, {half}")
+    pair = res.get("trafficComparison", {})
+    original, low = pair.get("baseline", {}), pair.get("low", {})
+    print(f"traffic at departure: {pair}")
+    if not res.get("drawWaitMs") or "half" in res or res.get("gfx"):
+        fails.append("missing draw wait, an unasked switch, or unexpected resolution comparison")
+    if "traffic" in needed and not (original.get("level") == res.get("traffic") == "medium" and low.get("level") == "low"
+            and original.get("size") == low.get("size") == [1280, 720] and original.get("fps") and low.get("fps")
+            and original.get("cars", 0) > low.get("cars", 0) > 0 and original.get("walkers", 0) > low.get("walkers", 0) > 0
+            and (test or {}).get("perftest", {}).get("trafficComparison") == pair):
+        fails.append(f"missing matched traffic runs: {pair}")
     g = res.get("gpu") or {}
     print(f"  GPU per pass {g}, gpuMs {res.get('gpuMs')}; compiled {res.get('compiles')}, "
           f"{sum(1 for r in h.get('worst') or [] if r.get('compile'))} of the longest hitches compiled")
@@ -302,7 +392,10 @@ def main():
         fails.append(f"the result card: {card!r}")
     if not test or test.get("line") != "city" or (test.get("perftest") or {}).get("trip") != res.get("trip"):
         fails.append(f"Send stored no perftest note of the city's run: {test and {k: test.get(k) for k in ('kind', 'line')} }")
-    if after["results"] or not after["paused"] or after["model"] != "t3h":
+    if not (res.get("heapPeakMB", 0) >= res.get("heapMB", 1) and res.get("renderPeak", {}).get("textures", 0) > 0):
+        fails.append("missing peak JS heap or renderer counts")
+    if (after["results"] or not after["released"] or len(after["rides"]) != (2 if pair else 1)
+            or any(model != "t3h" or any(alive) for model, alive in after["rides"])):
         fails.append(f"after Back to the menu: {after}")
     if not note:
         fails.append("no note from the ride")

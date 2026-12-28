@@ -2,6 +2,7 @@
 """Headless checks from the command line (issue #2): the in-page benches and lints in headless Chromium.
 
     python -P -E tools/headless.py --lines 17,23 --checks u3,redruns --seeds 1-3
+    python -P -E tools/headless.py --lines city17 --checks u3,stops --seeds 1-5 --out reports/city17 --resume
     python -P -E tools/headless.py --lines 23 --checks traffic --seeds 22,7,1234
     python -P -E tools/headless.py --lines 17 --checks lint            # static lints (no seed)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,lint --jobs 4   # 4 pages at once
@@ -13,14 +14,29 @@
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks lanes    # the cars' lanes on the drawn street: steps, tilts (#1018)
     python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3 --seeds 1 --player --gpu   # as a player loads (#710)
     python -P -E tools/headless.py --lines city --checks u3,redruns,stops   # the five routes as runs on the city's page (#1308)
+    python -P -E tools/headless.py --lines 17,city17 --checks u3,stops   # line 17's drive on both pages, side by side
+    python -P -E tools/headless.py --lines city@9_26298_261219@2026-12-20 --timetables alpha   # a player's trip on its day (#1471)
 
-The city's page (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph (the trip
-from the line game's first stop to its last leaving nearest 08:00, tools/bench/city_run.js open), `--lines city` the
-five lines' routes. Its checks (CITY_CHECKS) are the drive's as the city's page has them: u3 (our collisions with the
-timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together, the
-switches ours passed), redruns (the timetable's trams' heads passed at stop), stops and load10/load90 (the line game's
-watcher on the ride's game). Its page has no cars, walkers or weather yet, so no traffic, giveway, weathers or lints;
-its runs are keyed `linecity17-…` in the baselines, a matrix of their own beside the line game's.
+The city's page (#1308): `--lines city17` is line 17's drive in the line game as a run of the timetable over the
+city's graph (its trip 40, 12:49 from Levského, as the pinned feed has it, tools/bench/city_run.js open; on line 9 the
+run's first two trips, out as 9 and back as 10, its line file's round trip), `--lines city` the five lines'. Its
+checks (CITY_CHECKS) are the drive's as the city's page has them: u3 (our collisions with the timetable's trams, our
+heads passed at stop, two trams one inside another, conflicting groups open together, the switches ours passed, and
+where the ride has cars the line game's car counts on our track), redruns (the timetable's trams' heads passed at
+stop), stops and load10/load90 (the line game's watcher on the ride's game), traffic (the line game's watcher on the
+ride's cars and walkers, #1193, at Low; the timetable's trams among the vehicles), giveway (the line game's bench on
+the city's lanes against the run's route), autumn, rain and winter (the stops' watcher in that weather; temperature
+held at autumn) and lint (the line game's lints that read the track, tools/bench/city_lint.js). Its runs are keyed
+`linecity17-…` in the baselines, a matrix of their own beside the line game's. A run named by its trip of the pinned
+feed, `city@TRIP` (on the feed's first day, the line game's service date) or `city@TRIP@YYYY-MM-DD`, drives that trip
+(tools/bench/city_run.js openTrip), keyed `linecity@TRIP…`: `city@17_39061_261007` is the same trip as `city17`. Asked
+with the line game's line (`--lines 17,city17`), the counts both keep are set side by side seed by seed (beside_rows,
+reports/headless/beside.md). Before 2026-12-21 `cityN` took the trip from the line's first stop to its last leaving
+nearest 08:00 (line 17's 07:57, another shape): a baseline of `linecity…` from before is of other trips.
+--timetables SITE|DIR (#1471): the pages get a copy of a host's timetable archive (alpha: this machine's copy of that
+site's, tools/timetable_archive.py), as players had it on the run's day, so `city@TRIP@YYYY-MM-DD` drives a trip of a
+player's note on the day it was driven. Only for such runs and never against a baseline: every other run, and every run
+without the option, has no archive and reads the pinned feed.
 
 Each run gets a fresh page (`/?line=N&keepgeo`), waits for the loading screen to finish, imports the
 check and awaits it, exactly like tools/bench/batch.html. Results: one JSON per run in reports/headless/
@@ -75,11 +91,15 @@ it, the move is listed as noise. Problems that must stay at zero (stuck, collisi
 signal penalties, a traffic run that does not finish) are compared per seed as before.
 """
 import argparse
+import collections
+import hashlib
 import json
 import multiprocessing
 import os
 import queue
+import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,12 +114,16 @@ from sysinfo import workers  # noqa: E402
 import gpu  # noqa: E402
 import baseline_store  # noqa: E402
 import snapshot  # noqa: E402
+import timetable_archive  # noqa: E402
+from atomic import replacing  # noqa: E402
 from baseline_store import MEASURED, HeavyJob  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding="utf-8")
 
 # the page-side call per check; `seed` is substituted (static lints take none)
+# (a static check starts a shift and reads its world 2 s after it is there: 2 s after the click alone, 8 pages loading at once
+# had none yet, 'start a shift first', #735. Each text whole: tools/tiers.py reads them without running this file)
 CALLS = {
     "u3": "const { run } = await import('/tools/bench/u3.js'); return await run(SEED);",
     "redruns": "const { run } = await import('/tools/bench/redruns.js'); return await run(SEED);",
@@ -118,50 +142,89 @@ CALLS = {
     "load10": "const { run } = await import('/tools/bench/stops.js'); return await run(SEED, { load: 0.1 });",
     "load90": "const { run } = await import('/tools/bench/stops.js'); return await run(SEED, { load: 0.9 });",
     "traffic": "const { trafficRun } = await import('/tools/traffic_lint.js'); return await trafficRun({ seed: SEED });",
-    "lint": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "lint": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
             "const { lint } = await import('/tools/lint.js'); return await lint({ save: false });",
-    "canted": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "canted": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
               "const { cantedRailVisibility, buriedRails } = await import('/tools/lint.js'); "
               "const b = buriedRails(window.game, window.world); "
               "return { checks: { cantedRailVisibility: cantedRailVisibility(window.game, window.world), buriedRails: b, "
               "sunkenBesideBed: b.sunken } };",
-    "crossing": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "crossing": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                 "const { run } = await import('/tools/bench/crossingSlab.js'); return run();",
-    "surfaces": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "surfaces": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                 "const { run } = await import('/tools/bench/surfaces.js'); return await run();",
-    "spacing": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "spacing": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                "const { run } = await import('/tools/bench/spacing.js'); return run();",
-    "heights": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "heights": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
                "const { run } = await import('/tools/bench/heights.js'); return run();",
-    "limits": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "limits": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
               "const { run } = await import('/tools/bench/speedLimits.js'); return run();",
     # (the cars' ways against the tracks and the trams' bodies, as the give-way places the cars: static, #602)
     "giveway": "await window.startRun({ seed: 1, startStop: 0, autopilot: true });"
                "const { run } = await import('/tools/bench/giveway.js'); return run();",
     # (the cars' lanes driven on the drawn street, steps, grades, tilts and kinks: static, #1018)
-    "lanes": "document.getElementById('btnStart').click(); await new Promise((r) => setTimeout(r, 2000));"
+    "lanes": "await (await import('/tools/bench/shift.js')).startShift({ timeout: 120 }); await new Promise((r) => setTimeout(r, 2000));"
              "const { run } = await import('/tools/bench/lanes.js'); return await run();",
 }
-# The city's page (#1308): a line `cityN` is line N's route as a run over the city's graph (tools/bench/city_run.js
-# open, in a page loaded at `?line=city`); the checks its page has (no cars, walkers or weather there yet)
+# The city's page (#1308): a line `cityN` is line N's drive in the line game as a run over the city's graph
+# (tools/bench/city_run.js open, in a page loaded at `?line=city`), its cars and walkers at Low as the line game's
+# benches; the checks its page has (the lints of the line game's own build, of its world and its line file, are not the
+# city's)
 CITY = "city"
-CITY_ROUTES = ("9", "17", "22", "23", "37")  # `--lines city`: the line games' routes
-CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90")
+CITY_ROUTES = ("9", "17", "22", "23", "37")  # `--lines city`: the line games' drives (the nightly's, tools/autodeploy.py)
+CITY_CHECKS = ("u3", "redruns", "stops", "load10", "load90", "traffic", "giveway", "autumn", "rain", "winter", "lint")
+CITY_WEATHER = {"autumn": "leaves", "rain": "rain", "winter": "snow"}  # (city_run.js WEATHERS: the ride's weather)
+
+
+# A run named by its trip (#1308): `city@TRIP` the pinned feed's trip by its trip_id on the feed's first day (the line
+# game's service date, as `cityN` takes it), `city@TRIP@YYYY-MM-DD` on another day of the feed (tools/bench/city_run.js
+# openTrip), its first trip alone. Line 17's trip 40, the line game's drive (tools/bench/u3.js) and `city17`'s, is
+# city@17_39061_261007. Its keys are `linecity@TRIP…`; a trip id holds nothing a file name or the page's call could take
+# otherwise.
+CITY_TRIP = re.compile(r"city@([A-Za-z0-9_.+-]+)(?:@(\d{4}-\d{2}-\d{2}))?$")
 
 
 def is_city(line):
     return str(line).startswith(CITY)
 
 
+def city_trip(line):
+    """(trip, day or None) of a run named by its trip, `city@TRIP[@DAY]`; None for anything else."""
+    m = CITY_TRIP.match(str(line))
+    return (m.group(1), m.group(2)) if m else None
+
+
+def city_line(line):
+    """The line game's line a city run is of: N of `cityN`, the trip's line by its id (PID's `17_…`) of `city@TRIP`;
+    None for the line game's lines and a trip id without one. (The page names the trip's line in its result: `route`.)"""
+    if not is_city(line):
+        return None
+    trip = city_trip(line)
+    s = trip[0].split("_")[0] if trip else str(line)[len(CITY):]
+    return s if s.isdigit() else None
+
+
 def city_call(check, line):
     """The page-side call of a check on the city's page; `SEED` substituted as CALLS's."""
-    opts = {"drive": "checks: ['u3', 'redruns', 'stops']", "stops": "checks: ['stops']", "load10": "checks: ['stops'], load: 0.1",
-            "load90": "checks: ['stops'], load: 0.9"}.get(check, f"checks: ['{check}']")
+    route, weather = line[len(CITY):], CITY_WEATHER.get(check, "dry")
+    trip = city_trip(line)
+    opened = ("const B = await import('/tools/bench/city_run.js'); const o = await "
+              + (f"B.openTrip({json.dumps(trip[0])}, SEED, {{ day: {json.dumps(trip[1])}, weather: '{weather}' }});" if trip else
+                 f"B.open('{route}', SEED, {{ weather: '{weather}' }});"))
+    if check == "giveway":  # (seedless: the lanes against the run's route, no drive)
+        return opened.replace("SEED", "1") + "const x = await B.giveway(); x.route = o; return x;"
+    if check == "lint":
+        return opened.replace("SEED", "1") + ("const { lint } = await import('/tools/bench/city_lint.js');"
+                                              "const x = await lint(); x.route = o; return x;")
+    # (the line game's drive watches the traffic too: here where the ride has it, a page without cars or walkers drives
+    # the rest)
+    opts = {"drive": "checks: ['u3', 'redruns', 'stops', ...(window.ride.traffic ? ['traffic'] : [])]", "stops": "checks: ['stops']",
+            "load10": "checks: ['stops'], load: 0.1", "load90": "checks: ['stops'], load: 0.9"}.get(check, f"checks: ['{check}']")
     take = {"drive": "r", "load10": "r.stops", "load90": "r.stops"}.get(check, f"r.{check}")
     # (each result with the run it drove: its trip, line, whether the whole route, its departure and day)
     each = "for (const v of Object.values(x)) v.route = o;" if check == "drive" else "x.route = o;"
-    return (f"const B = await import('/tools/bench/city_run.js'); const o = await B.open('{line[len(CITY):]}', SEED);"
-            f"const r = await B.run({{ seed: SEED, {opts} }}); const x = {take}; {each} return x;")
+    # (a line game's drive takes the trips open() names: two on line 9's round trip)
+    return opened + f"const r = await B.run({{ seed: SEED, trips: o.trips ?? 1, {opts} }}); const x = {take}; {each} return x;"
 
 
 SEEDLESS = {"lint", "surfaces", "canted", "crossing", "spacing", "heights", "limits", "giveway", "lanes"}
@@ -186,6 +249,8 @@ def judge(check, r):
     if "error" in r:
         return False, r["error"][:300]
     bad = []
+    if r.get("done") is False and r.get("stuck") is None and check in ("u3", "redruns", *STOPS_LIKE):
+        bad.append(f"not done at {r.get('s')} m")
     if check == "u3":
         if (r.get("carsIntoJunctions") or {}).get("red"):
             bad.append(f"{r['carsIntoJunctions']['red']} red entries")
@@ -202,13 +267,13 @@ def judge(check, r):
             bad.append(f"{r['overlaps']} s of two trams one inside another at {', '.join(str(o['s']) for o in r.get('overlapAt') or [])}")
         if r.get("conflictsOpen"):
             bad.append(f"{r['conflictsOpen']} s of conflicting groups open together")
-        if r.get("done") is False and r.get("stuck") is None:
-            bad.append(f"not done at {r.get('s')} m")
         if (sw.get("theirs") or {}).get("wrong"):
             bad.append(f"{sw['theirs']['wrong']} switches against an AI tram's route")
-        if "overlaps" in r:  # (the city's page: no cars yet)
+        if "overlaps" in r:  # (the city's page)
             more = (f"{r.get('km')} km in {r.get('minutes')} min, collision penalty {r.get('collisionPenalty')}"
-                    + (f", switches {sw['ours']['passed']}, wrong {sw['ours']['wrong']}" if sw else ""))
+                    + (f", switches {sw['ours']['passed']}, wrong {sw['ours']['wrong']}" if sw else "")
+                    + (f"; yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}, "
+                       f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}" if "yielded" in r else ""))
         else:
             more = (f"yielded {r.get('yielded')}, cut-ins {r.get('closeCuts')}, junctions {r.get('carsIntoJunctions')}, "
                 f"inside the tram {r.get('bodyHits')}, in its path {r.get('inPath')}/{r.get('inPathBack')}"
@@ -225,12 +290,16 @@ def judge(check, r):
         more = f"warn passes {r.get('warnPasses')}, holds {r.get('holds')}" if "overlaps" not in r and r.get("warnPasses") is not None else \
             f"{r.get('km')} km in {r.get('minutes')} min"
     elif check in STOPS_LIKE:
+        if check in WEATHER and r.get("requestedWeather") and r.get("weather") != r["requestedWeather"]:
+            bad.append(f"weather {r.get('weather')} instead of {r['requestedWeather']}")
         # (#351: once braking for a stop the autopilot does not go back to the drive pedal, unless what is in
         # front of it changed, such as a tram it follows)
         if r.get("stuck") is not None:
             bad.append(f"stuck at {round(r['stuck'])}")
         if r.get("flipsFree"):
             bad.append(f"{r['flipsFree']} brake-to-drive flips with nothing in front")
+        if r.get("missedStops"):
+            bad.append(f"missed {len(r['missedStops'])} required stops (first: {r['missedStops'][0]})")
         if r.get("paxProblems"):  # (#249: the passengers' counts or places gone wrong at a stop, src/passengers/consist.js check)
             bad.append(f"passengers wrong at {r['paxProblems']} stops (first: {r.get('paxProblem')})")
         if r.get("over"):
@@ -348,48 +417,62 @@ BAD = {"u3": {"stuck", "hits", "red", "signalPenalty", "bodyHits", "inPath", "in
        "winter": {"stuck", "hits", "signalPenalty", "flipsFree", "short", "over", "late", "lateStops", "slideSecs", "emergencies", "overspeed", "paxProblems"},
        "redruns": {"stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"}}
 # per seed: problems that must not appear on any seed (the rest are judged against the seed spread)
-HARD = {"u3": {"stuck", "hits", "red", "signalPenalty", "aiSwitchesWrong", "overlaps", "conflictsOpen"},
-        "stops": {"stuck", "flipsFree", "paxProblems"},
-        "load10": {"stuck", "flipsFree", "paxProblems"},
-        "load90": {"stuck", "flipsFree", "paxProblems"},
-        "autumn": {"stuck", "hits", "signalPenalty", "paxProblems"},
-        "rain": {"stuck", "hits", "signalPenalty", "paxProblems"},
-        "winter": {"stuck", "hits", "signalPenalty", "paxProblems"},
-        "redruns": {"stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"},
+HARD = {"u3": {"done", "stuck", "hits", "red", "signalPenalty", "aiSwitchesWrong", "overlaps", "conflictsOpen"},
+        "stops": {"done", "stuck", "flipsFree", "paxProblems"},
+        "load10": {"done", "stuck", "flipsFree", "paxProblems"},
+        "load90": {"done", "stuck", "flipsFree", "paxProblems"},
+        "autumn": {"done", "stuck", "hits", "signalPenalty", "paxProblems"},
+        "rain": {"done", "stuck", "hits", "signalPenalty", "paxProblems"},
+        "winter": {"done", "stuck", "hits", "signalPenalty", "paxProblems"},
+        "redruns": {"done", "stuck", "redRuns", "aheadRedRuns", "ourSignalPenalty"},
         "traffic": {"finished"}}
 SPREAD_SEEDS = "1-5"
 WEATHER = ("autumn", "rain", "winter")  # the stops bench in another weather, with what the drive itself found
 STOPS_LIKE = ("stops", *WEATHER, "load10", "load90")  # the stops bench and its variants
+for _check in STOPS_LIKE:
+    HARD[_check].add("missedStops")
+
+
+def car_counts(r):
+    """u3's car counts of a drive (tools/bench/u3.js carsWatch), as the line game's baseline keeps them; the city's
+    page's drive gives the same where its ride has cars (#1308)."""
+    j = r.get("carsIntoJunctions") or {}
+    w = r.get("waits") or {}  # (#560: chain heads by kind, circles let go by class, through a tram broken, given up)
+    return {"red": j.get("red", 0), "yielded": r.get("yielded"), "closeCuts": r.get("closeCuts"), "green": j.get("green"), "amber": j.get("amber"),
+            **{"heads " + k: (w.get("chainHeads") or {}).get(k, 0) for k in ("car", "light", "tram", "our tram", "walker")},
+            **{"let go " + k: (w.get("circlesLetGo") or {}).get(k, 0) for k in ("rules", "followers", "tangled")},
+            "cyclesBroken": w.get("cyclesBroken", 0), "givenUp": w.get("givenUp", 0)}
 
 
 def counts(check, r):
     """The key numbers of one run (what the baseline keeps)."""
     if "error" in r:
         return {"error": 1}
-    if check == "u3" and "overlaps" in r:  # (the city's page, #1308: no cars or walkers yet)
+    if check == "u3" and "overlaps" in r:  # (the city's page, #1308)
         sw = r.get("switches") or {"ours": {}}
         return {"stuck": None if r.get("stuck") is None else round(r["stuck"]), "hits": r.get("hits") or 0,
                 "signalPenalty": r.get("signalPenalty") or 0, "overlaps": r.get("overlaps") or 0,
                 "conflictsOpen": r.get("conflictsOpen") or 0, "done": int(bool(r.get("done"))),
-                "switches": sw["ours"].get("passed"), "switchesWrong": sw["ours"].get("wrong")}
+                "switches": sw["ours"].get("passed"), "switchesWrong": sw["ours"].get("wrong"),
+                # (the line game's car counts where the ride has cars, tools/bench/u3.js carsWatch: the same keys)
+                **(car_counts(r) if "yielded" in r else {})}
     if check == "u3":
-        j = r.get("carsIntoJunctions") or {}
-        w = r.get("waits") or {}  # (#560: chain heads by kind, circles let go by class, through a tram broken, given up)
+        sw = r.get("switches")
         return {"stuck": None if r.get("stuck") is None else round(r["stuck"]), "hits": r.get("hits") or 0,
-                "red": j.get("red", 0), "signalPenalty": r.get("signalPenalty") or 0, "yielded": r.get("yielded"),
-                "closeCuts": r.get("closeCuts"), "green": j.get("green"), "amber": j.get("amber"),
-                **{"heads " + k: (w.get("chainHeads") or {}).get(k, 0) for k in ("car", "light", "tram", "our tram", "walker")},
-                **{"let go " + k: (w.get("circlesLetGo") or {}).get(k, 0) for k in ("rules", "followers", "tangled")},
-                "cyclesBroken": w.get("cyclesBroken", 0), "givenUp": w.get("givenUp", 0),
+                "signalPenalty": r.get("signalPenalty") or 0, **car_counts(r),
                 # (#32: the facing switches driven over on the graph by our tram and the AI trams, each in the leg its
                 # request set; ours stood at against the route, the driver's contact passed the wrong way; the AI trams')
                 **({"switches": sw["ours"]["passed"] + sw["theirs"]["passed"], "switchesWrong": sw["ours"]["wrong"],
-                    "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if (sw := r.get("switches")) else {})}
+                    "aiSwitchesWrong": sw["theirs"]["wrong"], "aiSwitchWaits": sw["theirs"].get("waits", 0)} if sw else {})}
+    # Only the city drive reports done here. A run that lost its route must not enter the seed spread.
+    completion = {"done": int(bool(r["done"]))} if "done" in r else {}
     if check == "redruns":
-        return {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
+        return completion | {k: r.get(k) for k in ("stuck", "redRuns", "avoidable", "aheadRedRuns", "ourSignalPenalty", "warnPasses", "holds")}
     if check in STOPS_LIKE:
+        if "missedStops" in r:
+            completion["missedStops"] = len(r["missedStops"])
         keep = ("hits", "signalPenalty", "slipSecs", "slideSecs", "slips", "slides", "slidesAtStops", "sandSecs", "sandLeft", "emergencies") if check in WEATHER else ("simSeconds",) if check.startswith("load") else ()
-        return {k: r.get(k) for k in keep + ("stuck", "flipsFree", "flipsShort", "flipsAhead", "flipsSignal", "flipsCar", "flipsContact", "restarts", "pulses", "shoesAtSpeed", "short", "over", "maxDecel", "maxJerk", "errP90", "comfort", "overspeed", "late", "devMean", "lateStops", "depOnTime", "paxProblems", "exchangeMean", "exchangeMax", "cameAboard", "cameLeft", "cameRan", "cameWaited", "presses", "pressesPerKm", "pressesPerStop", "pressesRolling", "brakeApplies", "coastStretches", "coastM", "driveM", "brakeM", "pedalChangesPerKm", "lineKWh", "wasteKWh", "brakeKWh")}
+        return completion | {k: r.get(k) for k in keep + ("stuck", "flipsFree", "flipsShort", "flipsAhead", "flipsSignal", "flipsCar", "flipsContact", "restarts", "pulses", "shoesAtSpeed", "short", "over", "maxDecel", "maxJerk", "errP90", "comfort", "overspeed", "late", "devMean", "lateStops", "depOnTime", "paxProblems", "exchangeMean", "exchangeMax", "cameAboard", "cameLeft", "cameRan", "cameWaited", "presses", "pressesPerKm", "pressesPerStop", "pressesRolling", "brakeApplies", "coastStretches", "coastM", "driveM", "brakeM", "pedalChangesPerKm", "lineKWh", "wasteKWh", "brakeKWh")}
     out = {k: v.get("count") if isinstance(v, dict) else v for k, v in (r.get("checks") or {}).items()
            if not isinstance(v, dict) or "count" in v}
     if check == "traffic":
@@ -427,7 +510,7 @@ def places(check, r):
 def line_order(line):
     """Lines in their order in a table: the line game's by number, then the city's routes by theirs."""
     s = str(line)
-    return (1, int(s[len(CITY):]) if s[len(CITY):].isdigit() else 0, s) if is_city(s) else (0, int(s) if s.isdigit() else 0, s)
+    return (1, int(city_line(s) or 0), s) if is_city(s) else (0, int(s) if s.isdigit() else 0, s)
 
 
 NEAR = 15  # m: a place counts as the same within this (route metres when there is no x, y)
@@ -439,13 +522,15 @@ def near(a, b):
     return a[2] is not None and b[2] is not None and abs(a[2] - b[2]) <= NEAR
 
 
-def place_rows(stored_places, found, limit=6):
+def place_rows(stored_places, found, limit=6, replays=None):
     """Markdown rows: per line, check and count, the places new on the branch (none of main's stored
     runs of any seed had one within NEAR) and the places gone (main had them, no branch run has),
-    most repeated first: 'x,y (s S) ×runs'."""
-    groups = {}
-    for (line, check, seed), p in found.items():
+    most repeated first: 'x,y (s S) ×runs'. replays, a list: the new places listed, each with the first seed that had
+    it, as (line, check, seed, s, what) for replay_rows."""
+    groups, seeds = {}, {}
+    for (line, check, seed), p in sorted(found.items(), key=lambda kv: kv[0][2]):
         groups.setdefault((line, check), []).append(p)
+        seeds.setdefault((line, check), []).append(seed)
     rows = []
     for (line, check), runs in sorted(groups.items(), key=lambda kv: (line_order(kv[0][0]), kv[0][1])):
         prefix = f"line{line}-{check}" + ("" if check in SEEDLESS else "-seed")
@@ -456,10 +541,10 @@ def place_rows(stored_places, found, limit=6):
             mine = [p.get(k, []) for p in runs]
             main = [p.get(k, []) for p in stored]
 
-            def lonely(lists, others):
-                out = []  # [place, how many runs]
+            def lonely(lists, others, tags=None):
+                out = []  # [place, how many runs, the first list's tag]
                 flat = [q for o in others for q in o]
-                for lst in lists:
+                for i, lst in enumerate(lists):
                     for q in lst:
                         if any(near(q, o) for o in flat):
                             continue
@@ -467,7 +552,7 @@ def place_rows(stored_places, found, limit=6):
                         if hit:
                             hit[1] += 1
                         else:
-                            out.append([q, 1])
+                            out.append([q, 1, tags[i] if tags else None])
                 return sorted(out, key=lambda x: -x[1])
 
             def fmt_places(ps):
@@ -475,16 +560,59 @@ def place_rows(stored_places, found, limit=6):
                 # listed; seedless checks list every place)
                 many = ps if check in SEEDLESS else [x for x in ps if x[1] > 1]
                 parts = [((f"{q[0]},{q[1]}" if q[0] is not None else "") + (f" (s {q[2]})" if q[2] is not None else "")
-                          + (f" ×{n}" if n > 1 else "")).strip() for q, n in many[:limit]]
+                          + (f" ×{n}" if n > 1 else "")).strip() for q, n, _ in many[:limit]]
                 if len(many) > limit:
                     parts.append(f"+{len(many) - limit}")
                 if len(ps) > len(many):
                     parts.append(f"{len(ps) - len(many)} once")
                 return f"{len(ps)}: " + "; ".join(parts) if parts else "0"
-            new, gone = lonely(mine, main), lonely(main, mine)
+            new, gone = lonely(mine, main, seeds[(line, check)]), lonely(main, mine)
             if new or gone:
                 rows.append(f"| {line} | {check} | {k} | {fmt_places(new)} | {fmt_places(gone)} |")
+            if replays is not None and check not in SEEDLESS:
+                for q, n, seed in new[:REPLAY_PLACES]:
+                    if q[2] is not None and (n > 1 or len(new) == 1):
+                        replays.append((line, check, seed, q[2], f"{k} at " + (f"{q[0]},{q[1]} " if q[0] is not None else "")
+                                        + f"(s {q[2]})" + (f" ×{n}" if n > 1 else "")))
     return rows
+
+
+REPLAY_PLACES = 3  # the new places a row's replays list, most repeated first
+REPLAY_BEFORE = 50  # m before a stuck run's place or a problem's the replay stops: the scene as it comes about
+# the check whose run a replay reruns (src/main.js replayTo): u3, redruns, stops and traffic are one drive
+REPLAY_CHECK = {"u3": "drive", "redruns": "drive", "stops": "drive", "traffic": "drive", "drive": "drive",
+                "autumn": "autumn", "rain": "rain", "winter": "winter", "load10": "load10", "load90": "load90"}
+
+
+def replay_address(line, check, seed, s, params=""):
+    """The line page's address that reruns a check's run of a seed to REPLAY_BEFORE m before s and hands it over paused
+    (src/main.js replayTo, #1338), with the run's page options (--params: its traffic level among them); None for a
+    check that has no such run (the seedless ones, the city's routes)."""
+    rc = REPLAY_CHECK.get(check)
+    if rc is None or is_city(line):
+        return None
+    extra = "&" + params.lstrip("&?") if params else ""
+    return f"index.html?line={line}&replay={rc}&seed={seed}&at={max(0, round(s) - REPLAY_BEFORE)}{extra}"
+
+
+def replay_rows(base, results, places, params=""):
+    """Markdown list: a replay address for each run newly stuck (main's run of the seed was not, or elsewhere) and for
+    the most repeated new places (place_rows' replays), to open in the page served from this checkout."""
+    out, seen = [], set()
+    for (line, check, seed), c in sorted(results.items(), key=lambda kv: (line_order(kv[0][0]), kv[0][1], kv[0][2])):
+        st = c.get("stuck") if isinstance(c, dict) else None
+        if st is None or ((base.get(key_of(line, check, seed)) or {}).get("counts") or {}).get("stuck") == st:
+            continue
+        url = replay_address(line, check, seed, st, params)
+        if url and url not in seen:
+            seen.add(url)
+            out.append(f"- line {line} {check} seed {seed}, stuck at s {st}: `{url}`")
+    for line, check, seed, s, what in places:
+        url = replay_address(line, check, seed, s, params)
+        if url and url not in seen:
+            seen.add(url)
+            out.append(f"- line {line} {check} seed {seed}, {what}: `{url}`")
+    return out
 
 
 git, trees = baseline_store.git, baseline_store.trees
@@ -492,11 +620,10 @@ git, trees = baseline_store.git, baseline_store.trees
 
 def data_matches(lines):
     """Whether data/ holds the manifest's files for these lines (a hand-copied file would mix builds)."""
-    import hashlib
     man = json.load(open(os.path.join(ROOT, "data", "MANIFEST.json"), encoding="utf-8"))["files"]
     bad = []
-    # (the city's routes read the city's files and their line's, for its stops)
-    want = [f"line{ln[len(CITY):]}." if is_city(ln) else f"line{ln}." for ln in lines] + (["city.", "tram.gtfs"] if any(map(is_city, lines)) else [])
+    # (the city's routes read the city's files and their line's, for its stops; a run named by its trip the city's alone)
+    want = [f"line{ln[len(CITY):]}." if is_city(ln) else f"line{ln}." for ln in lines if not city_trip(ln)] + (["city.", "tram.gtfs"] if any(map(is_city, lines)) else [])
     for name, f in man.items():
         if not any(name.startswith(w) for w in want):
             continue
@@ -550,19 +677,37 @@ def jammed(c):
     """A run that did not get through (stuck, unfinished, an error): its counts measure the jam, not the
     traffic (line 17 traffic seed 4 in #151's check: walkerHit 133 against 11-39 on the other seeds);
     it is reported per seed and left out of the spread."""
-    return bool(c.get("error")) or c.get("stuck") is not None or c.get("finished") == 0
+    return bool(c.get("error")) or c.get("stuck") is not None or c.get("finished") == 0 or c.get("done") == 0
 
 
-def compare_rows(base, results):
+def origin(entries, want):
+    """Where one line's stored runs of a check come from: 'main: 2', and those of other trees by their commit, a
+    checkpoint's or an older main's: 'main: 1; seed 2 of c0ffee1' (#735). entries: {seed: stored run}; want: the merge
+    base's trees (None: all are main's)."""
+    other = {}
+    for s, v in sorted(entries.items()):
+        if want is not None and v.get("measured_on") != want:
+            other.setdefault(v.get("commit") or "an unnamed commit", []).append(str(s))
+    n = len(entries) - sum(map(len, other.values()))
+    return "; ".join(([f"main: {n}"] if n else []) + [f"seed{'s' * (len(s) > 1)} {','.join(s)} of {c}" for c, s in other.items()])
+
+
+def unmatched(base, results):
+    """The runs of a comparison that had nothing to compare with."""
+    return sorted(key_of(*job) for job in results if key_of(*job) not in base)
+
+
+def compare_rows(base, results, want=None):
     """Markdown rows per line and check: counts whose mean left main's seed spread (marked when a problem
-    rose or fell), the counts that moved inside it, and per-seed changes of the hard problems."""
+    rose or fell), the counts that moved inside it, and per-seed changes of the hard problems. want: origin()'s."""
     groups = {}
     for (line, check, seed), c in results.items():
         groups.setdefault((line, check), {})[seed] = c
     rows = []
     for (line, check), runs in sorted(groups.items(), key=lambda kv: (line_order(kv[0][0]), kv[0][1])):
         if check in SEEDLESS:
-            b = (base.get(key_of(line, check, 0)) or {}).get("counts")
+            entry = base.get(key_of(line, check, 0)) or {}
+            b = entry.get("counts")
             if b is None:
                 rows.append(f"| {line} | {check} | | no baseline | | |")
                 continue
@@ -570,10 +715,12 @@ def compare_rows(base, results):
             moved = [f"{k} {b.get(k)} → {c.get(k)}" + (" **worse**" if num(c.get(k)) and c[k] > (b.get(k) or 0)
                                                  and k not in CONTEXT.get(check, ()) else "")
                      for k in sorted(set(b) | set(c)) if b.get(k) != c.get(k)]
-            rows.append(f"| {line} | {check} | | {'; '.join(moved) or 'same'} | | |")
+            of = "" if want is None or entry.get("measured_on") == want else f"(of {entry.get('commit') or 'an unnamed commit'}) "
+            rows.append(f"| {line} | {check} | {of}| {'; '.join(moved) or 'same'} | | |")
             continue
         prefix = f"line{line}-{check}-seed"
-        stored = {int(k[len(prefix):]): v["counts"] for k, v in base.items() if k.startswith(prefix)}
+        entries = {int(k[len(prefix):]): v for k, v in base.items() if k.startswith(prefix)}
+        stored = {s: v["counts"] for s, v in entries.items()}
         if not stored:
             rows.append(f"| {line} | {check} | {','.join(map(str, sorted(runs)))} | no baseline | | |")
             continue
@@ -587,7 +734,11 @@ def compare_rows(base, results):
                 bv, cv = b.get(k), c.get(k)
                 if bv == cv:
                     continue
-                if k == "finished":
+                if k == "missedStops" and bv is None and cv == 0:  # older baselines did not count missed calls
+                    continue
+                if k == "done" and bv is None and cv == 1:  # (earlier baselines did not count it)
+                    continue
+                if k in ("finished", "done"):
                     worse = not cv
                 elif k == "stuck":  # (a position: newly stuck is worse, stuck elsewhere is context)
                     worse = bv is None
@@ -603,7 +754,7 @@ def compare_rows(base, results):
                 continue
             cell = spread_cell(k, before, after, check)
             (out.append(cell) if cell else inside.append(k))
-        seeds = ",".join(map(str, sorted(runs))) + f" (main: {len(stored)})"
+        seeds = ",".join(map(str, sorted(runs))) + f" ({origin(entries, want)})"
         rows.append(f"| {line} | {check} | {seeds} | {'; '.join(out) or ('same' if not inside else '–')} | "
                     f"{', '.join(inside)} | {'; '.join(hard)} |")
     return rows
@@ -688,7 +839,7 @@ ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-
 GPU_ARGS = [*gpu.HARDWARE, *ARGS[3:]]  # (WebGL on the machine's GPU, tools/gpu.py)
 PAGES = 8  # pages at once by default (sysinfo.workers caps it by cores and free memory)
 PAGE_GB, PAGE_CORES = 4.0, 2  # a page's memory and cores, as the queue counts them (HeavyJob's share, #728)
-PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True, "params": ""}  # (how the pages draw: --draw, --viewport, --gpu,
+PAGE = {"draw": False, "viewport": (960, 540), "gpu": False, "keepgeo": True, "params": "", "timetables": None}  # (how the pages draw: --draw, --viewport, --gpu,
 # #411; keepgeo: every ground tile held and the geometry kept, as the checks read it; False: as a player loads it, #30)
 
 
@@ -827,8 +978,22 @@ def load_page(browser, url, line, timeout, opts=None):
     page = browser.new_page(viewport={"width": opts["viewport"][0], "height": opts["viewport"][1]})
     if not opts["draw"]:
         page.add_init_script("window.headlessDraw = false")
-    errors = []
+    if opts["timetables"]:  # (a host's archive, as players had it on the run's day, #1471)
+        timetable_archive.give(page, opts["timetables"], city_trip(line)[1])
+    errors, said = [], collections.deque(maxlen=8)  # (what the page said on its way, for a load that does not end, #735)
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: said.append(f"{m.type}: {m.text[:200]}") if m.type in ("error", "warning") else None)
+    page.on("requestfailed", lambda q: said.append(f"no answer: {q.url.split('?')[0]} ({q.failure})"))
+    page.on("response", lambda a: said.append(f"HTTP {a.status}: {a.url.split('?')[0]}") if a.status >= 400 else None)
+
+    def stopped(why):
+        """The load's error with the loading screen's text and what the page said last."""
+        try:  # (with a limit: a page busy for good answers nothing)
+            at = " ".join((page.text_content(f"#{k}", timeout=2000) or "").strip() for k in ("loadPct", "loadStep"))
+        except Exception:  # noqa: BLE001 (no page to ask, or no loading screen on it)
+            at = "not read"
+        return {"error": f"{why}; the loading screen: {at}" + (f"; last: {' | '.join(list(said)[-3:])}" if said else ""),
+                "said": list(said)}
     t0 = time.monotonic()
     try:
         extra = "".join("&" + q for q in opts["params"].split("&") if q)
@@ -838,13 +1003,17 @@ def load_page(browser, url, line, timeout, opts=None):
         # loaded: the loading screen is hidden and the title names the line (as batch.html waits); the city's page, its
         # menu open over the first ride
         done = "window.cityPage?.ride" if is_city(line) else f"document.title.includes('{line}')"
-        page.wait_for_function(
-            f"() => document.getElementById('loading')?.classList.contains('hidden') && {done}",
-            timeout=max(1, min(600_000, (timeout - (time.monotonic() - t0)) * 1000)), polling=1000)
+        # (or it says that it cannot start, src/loading.js and src/boot.js: no reason to wait the limit out)
+        got = page.wait_for_function(
+            f"() => (document.getElementById('loading')?.classList.contains('hidden') && {done} && 'loaded')"
+            " || (['Cannot start', 'Nelze spustit'].includes(document.getElementById('loadPct')?.textContent) && 'cannot')",
+            timeout=max(1, min(600_000, (timeout - (time.monotonic() - t0)) * 1000)), polling=1000).json_value()
+        if got == "cannot":
+            return page, errors, stopped("the page cannot start")
     except PlaywrightTimeoutError:
-        return page, errors, {"error": "timeout"}
+        return page, errors, stopped("timeout")
     except Exception as e:  # noqa: BLE001 (a failed load is a result)
-        return page, errors, {"error": f"{type(e).__name__}: {e}"}
+        return page, errors, stopped(f"{type(e).__name__}: {e}")
     return page, errors, round(time.monotonic() - t0)
 
 
@@ -958,19 +1127,71 @@ def player_rows(kept, streamed):
     return rows, bad
 
 
-def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store):
+# counts both pages keep under one name with another meaning, left out of the beside table: the line game's u3 adds the
+# AI trams' facing switches to ours (counts), the city's counts ours alone
+NOT_BESIDE = {"u3": {"switches"}}
+
+
+def beside_rows(results, runs=None):
+    """The line game's runs beside the city's of the same line (#1308), seed by seed, per check each count both keep
+    with the same meaning: what the city's page gives where the line game's drive gave its numbers, before the line
+    game goes (gate 3, #1461). `runs`: per city job the run its page drove (the result's `route`: trip, line, departure,
+    day); a city run pairs with line N when it is of line N (the page's word, else `cityN`, else the trip id's). Like for
+    like only where the city's run is the line game's trip (`city@TRIP`: line 17's trip 40 is city@17_39061_261007).
+    Returns the rows (none without a pair)."""
+    runs = runs or {}
+
+    def of(job):
+        r = runs.get(job) or {}
+        return str(r["line"]) if r.get("line") is not None else city_line(job[0])
+
+    def fmt(v):
+        return "–" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
+
+    games = {j[0] for j in results if not is_city(j[0])}
+    pairs = sorted({(of(j), j[0]) for j in results if is_city(j[0]) and of(j) in games},
+                   key=lambda p: (line_order(p[0]), line_order(p[1])))
+    rows = []
+    for game, city in pairs:
+        took = sorted({(r.get("trip"), r.get("date"), r.get("dep"), r.get("trips") or 1) for j, r in runs.items() if j[0] == city and r},
+                      key=str)
+        trip = "; ".join(f"trip {t} of {d}" + (f", {int(s) // 3600:02d}:{int(s) // 60 % 60:02d}" if num(s) else "")
+                         + ((", and the run's next trip" if n == 2 else f", and the run's next {n - 1} trips") if num(n) and n > 1 else "")
+                         for t, d, s, n in took) or "its trip not reported"
+        checks = sorted({j[1] for j in results if j[0] == game} & {j[1] for j in results if j[0] == city})
+        if not checks:
+            continue
+        rows += ([""] if rows else []) + [f"Line {game} in the line game beside {city} on the city's page ({trip}):", "",
+                                          "| check | count | seeds | line game | city's page |", "|---|---|---|---|---|"]
+        for check in checks:
+            seeds = sorted({j[2] for j in results if j[0] in (game, city) and j[1] == check})
+            a, b = ([results.get((ln, check, s)) or {} for s in seeds] for ln in (game, city))
+            have_a, have_b = set().union(*a), set().union(*b)
+            for k in sorted((have_a & have_b) - NOT_BESIDE.get(check, set())):
+                va, vb = (" / ".join(fmt(c.get(k)) for c in side) for side in (a, b))
+                rows.append(f"| {check} | {k} | {'/'.join(map(str, seeds))} | {va} | {vb} |")
+            for who, only in (("line game", have_a - have_b), ("city's page", have_b - have_a)):
+                if only - {"error"}:
+                    rows.append(f"| {check} | only the {who}'s: {', '.join(sorted(only - {'error'}))} | | | |")
+    return rows
+
+
+def choose_baseline(base, stored_places, results, main_rev, want, measure=True, store=baseline_store, pages=None):
     """What each run compares with, when no checkpoint is named (#282, #709): main's own at the merge base, this
     machine's or published; for a run without one, what this machine measured there, or a measurement now (a seeded
     check with the seeds asked); only where that is left out or gives nothing, a seeded run takes the latest world
-    checkpoint's. Returns (base, places, the runs left on an older baseline)."""
+    checkpoint's. pages: how many at once a measurement opens (--jobs), None by its own reckoning.
+    Returns (base, places, the runs left on an older baseline)."""
     jobs = {key_of(*job): job for job in results}
+    # (a run of main's that ended in an error is none, wherever it was stored: measured again, #735)
+    base, stored_places = baseline_store.sound(base, stored_places)
     missing = lambda b: {j for j in jobs if (b.get(j) or {}).get("measured_on") != want}  # noqa: E731
     if missing(base):
         # (main's nightly baseline, measured on exactly the merge base's code and data)
         nightly, nightly_places = store.fetch(store.key(want))
         if nightly is not None:
             print(f"note: comparing with main's published baseline of {main_rev[:7]} (the local one is older)")
-            base, stored_places = nightly, nightly_places or {}
+            base, stored_places = baseline_store.sound(nightly, nightly_places)
     base, stored_places = dict(base), dict(stored_places)
 
     def take(counts, places, only):
@@ -988,7 +1209,7 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         take(*store.kept(store.key(want)), seedless())
     if seedless() and measure:
         lines, checks = sorted({jobs[j][0] for j in seedless()}), sorted({jobs[j][1] for j in seedless()})
-        counts, places = store.measure_at(main_rev, lines, checks, want)
+        counts, places = store.measure_at(main_rev, lines, checks, want, pages=pages)
         store.keep(store.key(want), counts, places)
         take(counts, places, seedless())
     def seeded():
@@ -1002,27 +1223,92 @@ def choose_baseline(base, stored_places, results, main_rev, want, measure=True, 
         need = [jobs[j] for j in seeded()]
         lines, checks, seeds = (sorted({j[k] for j in need}, key=str) for k in range(3))
         print(f"note: main has no baseline of {len(need)} seeded runs at {main_rev[:7]}: measuring them there, kept on this machine")
-        counts, places = store.measure_at(main_rev, lines, checks, want, seeds=seeds)
+        counts, places = store.measure_at(main_rev, lines, checks, want, seeds=seeds, pages=pages)
         store.keep(store.key(want), counts, places)
         take(counts, places, seeded())
     # (what is still without one, measuring left out or failed: the latest checkpoint's, said loudly)
     left = seeded()
     named = store.latest_checkpoint(store.checkpoints()) if left else None
     if named:
-        counts, places = store.fetch_checkpoint(named)
-        left &= set(counts or {})
-        take(counts or {}, places or {}, left)
-        print(f"note: {len(left)} seeded runs compare with checkpoint {named}, not with main: main has no baseline at "
-              f"{main_rev[:7]}. Read no move from them before the same seeds are run on main at the merge base")
+        counts, places = baseline_store.sound(*store.fetch_checkpoint(named))
+        left &= set(counts)
+        take(counts, places, left)
+        if left:
+            print(f"note: {len(left)} seeded runs compare with checkpoint {named}, not with main: main has no baseline at "
+                  f"{main_rev[:7]}. Read no move from them before the same seeds are run on main at the merge base")
     else:
         left = set()
+    # (compare_rows spreads over every stored seed of a line's check: one not asked for now and measured on an older main,
+    # a night's five in the local file beside the two just measured, is no spread of this main's, #735)
+    base = {j: v for j, v in base.items() if j in jobs or v.get("measured_on") == want}
+    stored_places = {j: v for j, v in stored_places.items() if j in base}
     return base, stored_places, sorted(j for j in missing(base) - left if j in base)
+
+
+def resume_identity(a, page_opts):
+    """Fingerprint the local game and the actual headless browser, inside the job's queue turn."""
+    import check_runs
+    key, info = check_runs.inputs(timeout=a.timeout)
+    if not key:
+        raise SystemExit("--resume needs verifiable local inputs")
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(headless=not a.headed, args=GPU_ARGS if a.gpu else ARGS)
+        try:
+            render = gpu.renderer(browser)
+            if not render:
+                raise SystemExit("--resume needs an identifiable WebGL renderer")
+            options = [page_opts, a.headed, a.separate, a.player, a.batch, a.checks]
+            if page_opts["timetables"]:  # (what the pages are given, by the files' names, which hold their checksums)
+                options.append([timetable_archive.merged(page_opts["timetables"], city_trip(x.strip())[1]) for x in a.lines.split(",") if x.strip()])
+            return [key, options, browser.version, render], info["stamp"]
+        finally:
+            browser.close()
+
+
+def receipt(identity, record):
+    """The result and the exact invocation it came from. A partial write or edited file misses."""
+    payload = json.dumps([identity, record], ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def read_pass(folder, job, tag, identity):
+    path = os.path.join(folder, key_of(*job) + tag + ".json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        stamp = saved.pop("resume")
+        if stamp != receipt([identity, tag], saved) or (saved["line"], saved["check"], saved["seed"]) != job:
+            return None
+        r = saved["result"]
+        if not saved["ok"] or r.get("error") or r.get("pageErrors") or not judge(job[1], r)[0]:
+            return None
+        return saved["run"], r
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+
+
+def recover(jobs, folder, identity, player, separate):
+    """Keep the original drive together, including its streamed counterpart in a player comparison."""
+    units = {}
+    for job in jobs:
+        line, check, seed = job
+        unit = (line, "drive", seed) if not separate and check in DRIVE else job
+        units.setdefault(unit, []).append(job)
+    saved = {}
+    for group in units.values():
+        hits = {(job, tag): read_pass(folder, job, tag, identity)
+                for job in group for tag in (("", "-player") if player else ("",))}
+        # An interrupted rewrite can leave two individually valid halves from different attempts.
+        if all(hits.values()) and len({hit[0] for hit in hits.values()}) == 1:
+            saved.update({key: hit[1] for key, hit in hits.items()})
+    return [j for j in jobs if (j, "") not in saved], saved
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--lines", default="17", help="the line games' (17), or a route as a run on the city's page (city17; "
-                    "city: the five lines' routes, #1308)")
+    ap.add_argument("--lines", default="17", help="the line games' (17), or a line game's drive as a run on the city's page "
+                    "(city17; city: the five lines', #1308), or a run by its trip of the pinned feed (city@17_39061_261007; "
+                    "city@TRIP@YYYY-MM-DD on another day of the feed)")
     ap.add_argument("--checks", default="u3,redruns", help="u3, redruns, stops, autumn, rain, winter, load10, load90, traffic, lint, canted, crossing, surfaces, spacing, heights, lanes")
     ap.add_argument("--seeds", help=f"default 1-3; {SPREAD_SEEDS} with --baseline or --compare (the seed spread)")
     # (a free port by default: a run beside another, or queued behind one, found the fixed 8745 taken and ended, #728)
@@ -1042,6 +1328,8 @@ def main():
     ap.add_argument("--viewport", default="960x540", help="the pages' size, WxH (the software draw costs by the pixel)")
     ap.add_argument("--gpu", action="store_true", help="WebGL on the machine's GPU (ANGLE D3D11) instead of SwiftShader")
     ap.add_argument("--out", default=os.path.join(ROOT, "reports", "headless"))
+    ap.add_argument("--resume", action="store_true",
+                    help="write recovery metadata and reuse matching successful runs in --out (local server only)")
     ap.add_argument("--baseline", action="store_true",
                     help="store these runs' counts as the baseline (reports/baseline/headless.json)")
     ap.add_argument("--compare", action="store_true", help="compare these runs with the baseline (main's published one when the local one is older)")
@@ -1053,9 +1341,13 @@ def main():
                          "tiles streamed round the tram, drawn), the counts side by side (#710)")
     ap.add_argument("--params", default="", help="added to each page's address, e.g. ground=tiles (the ground from the "
                     "city's tile files, #715); the baselines compared with are the plain pages'")
+    ap.add_argument("--timetables", metavar="SITE|DIR", help="give the pages this copy of a host's timetable archive "
+                    "(alpha, or a folder; tools/timetable_archive.py), for city@TRIP@YYYY-MM-DD runs of a player's day (#1471)")
     ap.add_argument("--no-measure-base", action="store_true",
                     help="with --compare: do not measure seedless runs at the merge base when it has no baseline")
     a = ap.parse_args()
+    if a.resume and a.url:
+        ap.error("--resume requires the checkout's own server")
     a.seeds = a.seeds or (SPREAD_SEEDS if a.baseline or a.compare else "1-3")
     if a.checkpoint and not (a.baseline and a.publish):
         ap.error("--checkpoint needs --baseline --publish")
@@ -1083,11 +1375,19 @@ def main():
     names = [x.strip() for x in a.lines.split(",") if x.strip()]
     names = [n for x in names for n in ([CITY + r for r in CITY_ROUTES] if x == CITY else [x])]
     for x in names:
-        if is_city(x) and not x[len(CITY):].isdigit():
-            raise SystemExit(f"not a route on the city's page: {x!r} (city17: line 17's route, city: the five)")
+        if is_city(x) and not x[len(CITY):].isdigit() and not city_trip(x):
+            raise SystemExit(f"not a route or a run on the city's page: {x!r} (city17: line 17's route, city: the five, "
+                             "city@17_39061_261007: a trip of the pinned feed, city@TRIP@YYYY-MM-DD: on that day)")
         if is_city(x) and (no := [c for c in checks if c not in CITY_CHECKS]):
-            raise SystemExit(f"{', '.join(no)}: not on the city's page yet, it has no cars, walkers or weather; "
+            raise SystemExit(f"{', '.join(no)}: not on the city's page: they read the line game's own build; "
                              f"its checks are {', '.join(CITY_CHECKS)} (#1308)")
+    if a.timetables:
+        if a.baseline or a.compare:
+            ap.error("--timetables drives a player's day: there is no baseline of it (no --baseline or --compare)")
+        if no := [x for x in names if not (city_trip(x) and city_trip(x)[1])]:
+            ap.error(f"--timetables is for runs named by their trip and day (city@TRIP@YYYY-MM-DD), not {', '.join(no)}: "
+                     "the others are of the pinned feed, whose run orders an archive would change")
+        page_opts["timetables"] = timetable_archive.folder_of(a.timetables)
     jobs = [(line, c, s) for line in names for c in checks
             for s in ([0] if c in SEEDLESS else seeds_of(a.seeds))]
     lines = sorted({j[0] for j in jobs})
@@ -1100,11 +1400,13 @@ def main():
                              f"{dirty or 'data differs: ' + ', '.join(bad)}")
     if a.compare and (bad := data_matches(lines)):
         print(f"note: data/ differs from data/MANIFEST.json ({', '.join(bad)}): comparing unpublished data")
-    results, found, streamed = {}, {}, {}
+    results, found, streamed, drove = {}, {}, {}, {}
     server, url = (None, a.url) if a.url else serve(a.port)
     failed, t0 = 0, time.time()
 
     timed, loads = {}, {}
+    identity = None
+    run = time.time_ns()
 
     def report(i, job, r, secs, load=0, tag=""):
         nonlocal failed
@@ -1116,10 +1418,21 @@ def main():
         else:
             results[job] = counts(check, r)
             found[job] = places(check, r)
-        name = f"line{line}-{check}" + ("" if check in SEEDLESS else f"-seed{seed}") + tag + ".json"
-        with open(os.path.join(a.out, name), "w", encoding="utf-8") as f:
-            json.dump({"line": line, "check": check, "seed": seed, "seconds": secs, "load": load, "ok": ok,
-                       "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "result": r}, f, ensure_ascii=False, indent=1)
+            if isinstance(r.get("route"), dict):  # (the run a city page drove, for the beside table)
+                drove[job] = r["route"]
+        name = key_of(*job) + tag + ".json"
+        record = {"line": line, "check": check, "seed": seed, "seconds": secs, "load": load, "ok": ok,
+                  "time": time.strftime("%Y-%m-%dT%H:%M:%S"), "result": r}
+        path = os.path.join(a.out, name)
+        if identity:
+            record["run"] = run
+            record["resume"] = receipt([identity, tag], record)
+            if os.path.isfile(path):  # Keep the original evidence when a drive has to run again.
+                previous = os.path.join(a.out, "previous", str(run))
+                os.makedirs(previous, exist_ok=True)
+                shutil.copyfile(path, os.path.join(previous, name))
+        with replacing(path, "w", encoding="utf-8") as f:
+            json.dump(record, f, ensure_ascii=False, indent=1)
         print(f"[{i}/{total}] line {line} {check}" + ("" if check in SEEDLESS else f" seed {seed}") + (" as a player" if tag else "")
               + f" … {'pass' if ok else 'FAIL'} ({secs} s) {text}", flush=True)
 
@@ -1145,6 +1458,7 @@ def main():
     heavy = HeavyJob("headless", share={"gb": PAGE_GB * (a.jobs or 1), "cores": PAGE_CORES * (a.jobs or 1)})
     # (its expected time before its turn: by day a run over 20 min waits for the night, #851; on the pages it would
     # open now, sized again once its turn comes)
+    asked_pages = a.jobs  # (as asked, for main's side of a comparison: below it is this run's own)
     pj = a.jobs or workers(PAGE_GB, most=PAGES)
     heavy.expect(run_time(list(jobs) if a.separate else merge_drives(jobs), pj,
                           load_timings() if TIMINGS else {"runs": {}, "loads": {}}, a.batch and max(1, a.batch), a.player)[2])
@@ -1158,16 +1472,33 @@ def main():
             room = heavy.room()
             a.jobs = max(1, min(workers(PAGE_GB, most=PAGES), int(room["gb"] // PAGE_GB), room["cores"] // PAGE_CORES))
         os.makedirs(a.out, exist_ok=True)
+        reused = 0
+        if a.resume:
+            import check_runs
+            identity, stamp = resume_identity(a, page_opts)
+            jobs, saved = recover(jobs, a.out, identity, a.player, a.separate)
+            for (job, tag), r in saved.items():
+                if tag:
+                    streamed[job] = r
+                else:
+                    results[job] = counts(job[1], r)
+                    found[job] = places(job[1], r)
+                    if isinstance(r.get("route"), dict):
+                        drove[job] = r["route"]
+                print("reuse", key_of(*job) + tag, flush=True)
+            reused = len(saved)
+            print(f"{reused}/{total} verified results reused", flush=True)
         # (u3, redruns and stops of a line and seed: one drive; then batches of one line's runs, each in one page)
         runs = list(jobs) if a.separate else merge_drives(jobs)
         t = load_timings() if TIMINGS else {"runs": {}, "loads": {}}
         batches, dur, secs = run_time(runs, a.jobs, t, a.batch and max(1, a.batch), a.player)
         pages = min(a.jobs, len(batches))  # (what the queue keeps for this run: the pages it opens, #728)
-        heavy.claim(gb=PAGE_GB * pages, cores=PAGE_CORES * pages)
-        heavy.expect(secs)  # (its watch's time, #815)
+        if pages:
+            heavy.claim(gb=PAGE_GB * pages, cores=PAGE_CORES * pages)
+            heavy.expect(secs)  # (its watch's time, #815)
         print(f"{len(runs)} runs in {len(batches)} batches on {min(a.jobs, len(batches))} pages, longest first; "
               f"expected {finish(dur, a.jobs):.0f} s from {len(t['runs'])} timed runs", flush=True)
-        i = 0
+        i = reused
 
         def go(opts, tag=""):
             """Every batch in pages of these options; each result reported as it comes."""
@@ -1201,6 +1532,10 @@ def main():
             # (as a player's page: the tiles held round the camera and the route ahead only, the geometry dropped once on
             # the GPU, drawn once a second, #710)
             go({**page_opts, "keepgeo": False, "draw": True}, "-player")
+        if set(results) != asked or (a.player and set(streamed) != asked):
+            raise SystemExit("INCOMPLETE: missing headless results, no comparison or baseline written")
+        if a.resume and check_runs.inventory(check_runs.ROOT)[1] != stamp:
+            raise SystemExit("INCOMPLETE: checkout changed during headless run, verify inputs before resuming")
     finally:
         heavy.__exit__()
         if server:
@@ -1212,6 +1547,11 @@ def main():
                 print(f"note: run times not kept ({e})")
     print(f"{total - failed}/{total} passed in {time.time() - t0:.0f} s ({a.jobs} at once); "
           f"results in {os.path.relpath(a.out, ROOT)}")
+    # (the line game's runs beside the city's of the same line, where both were asked, #1308)
+    if rows := beside_rows(results, drove):
+        print("\n" + "\n".join(rows))
+        with open(os.path.join(a.out, "beside.md"), "w", encoding="utf-8") as f:
+            f.write("\n".join(rows) + "\n")
     if a.player:
         rows, unexplained = player_rows(results, streamed)
         failed += unexplained
@@ -1225,46 +1565,69 @@ def main():
         want = trees(main_rev)
         if a.against:
             base, stored_places = baseline_store.fetch_checkpoint(a.against)
-            stored_places = stored_places or {}
+            base, stored_places = baseline_store.sound(base, stored_places)
             print(f"note: comparing with checkpoint {a.against} (measured at {sorted({v.get('commit') for v in base.values()})})")
             stale = []
         else:
-            base, stored_places, stale = choose_baseline(base, stored_places, results, main_rev, want, not a.no_measure_base)
+            base, stored_places, stale = choose_baseline(base, stored_places, results, main_rev, want, not a.no_measure_base,
+                                                         pages=asked_pages)
         if stale:
             print(f"\nWARNING: the baseline of {', '.join(stale)} was not measured on main ({main_rev[:7]}): "
                   "run --baseline on main first, or read the differences as main's changes plus yours")
         rows = ["| line | check | seeds | outside main's seed spread: mean [min–max] → now | moved inside it | per seed |",
-                "|---|---|---|---|---|---|", *compare_rows(base, results)]
-        prow = place_rows(stored_places, found)
+                "|---|---|---|---|---|---|", *compare_rows(base, results, want)]
+        if none := unmatched(base, results):
+            # (main's run ended in an error, was not measured, or main has no such check: no "same", and with none at
+            # all no pass either, #735)
+            alone = len(none) == len(results)
+            failed += alone
+            rows += ["", f"WARNING: {'NOTHING WAS COMPARED' if alone else 'not compared'}: no usable run of main's for {', '.join(none)}"
+                     + (" (exit 1)" if alone else "")]
+        if a.resume:
+            target = a.against or f"main {main_rev[:7]}"
+            rows[:0] = [f"Compared with {target} ({receipt(base, stored_places)[:16]}). "
+                        f"{reused}/{total} verified results reused. Inputs {receipt(identity, None)[:16]}.", ""]
+        replays = []
+        prow = place_rows(stored_places, found, replays=replays)
         if prow:
             rows += ["", f"Places new on the branch and gone from it (none of main's stored runs, or none of the branch's, within {NEAR} m):",
                      "", "| line | check | count | new | gone |", "|---|---|---|---|---|", *prow]
+        rrow = replay_rows(base, results, replays, a.params)
+        if rrow:
+            rows += ["", f"Replays: each address reruns the run to {REPLAY_BEFORE} m before the place and hands it over paused "
+                     "(the page served from this checkout, `python tools/serve.py 8742`, then http://localhost:8742/ and the address):",
+                     "", *rrow]
         print("\n" + "\n".join(rows))
         with open(os.path.join(a.out, "compare.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(rows) + "\n")
     if a.baseline:
         rev = git("rev-parse", "HEAD")
+        measured = trees(rev)
+        bad = sorted(key_of(*job) for job, c in results.items() if c.get("error"))
+        if bad:  # (what an older run stored for them stays, dated by its own trees)
+            print(f"note: {', '.join(bad)} ended in an error: not stored as a baseline")
         for job, c in results.items():
-            base[key_of(*job)] = {"counts": c, "measured_on": trees(rev), "commit": rev[:7],
+            if key_of(*job) in bad:
+                continue
+            base[key_of(*job)] = {"counts": c, "measured_on": measured, "commit": rev[:7],
                                   "time": time.strftime("%Y-%m-%d %H:%M")}
         os.makedirs(os.path.dirname(BASELINE), exist_ok=True)
         with open(BASELINE, "w", encoding="utf-8") as f:
             json.dump(dict(sorted(base.items())), f, ensure_ascii=False, indent=1)
         stored = load_places()
-        stored.update({key_of(*job): p for job, p in found.items()})
+        stored.update({key_of(*job): p for job, p in found.items() if key_of(*job) not in bad})
         with open(PLACES, "w", encoding="utf-8") as f:  # (one run per line: diffs stay readable)
             rows = (f"{json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in sorted(stored.items()))
             f.write("{\n" + ",\n".join(rows) + "\n}\n")
-        print(f"baseline: {len(results)} runs stored in {os.path.relpath(BASELINE, ROOT)}")
+        print(f"baseline: {len(results) - len(bad)} runs stored in {os.path.relpath(BASELINE, ROOT)}")
         if a.publish:
-            t = trees(rev)
-            mine = {k: v for k, v in base.items() if v.get("measured_on") == t}
+            mine = {k: v for k, v in base.items() if v.get("measured_on") == measured and not baseline_store.errored(v)}
             where = {k: v for k, v in stored.items() if k in mine}
             if not a.checkpoint or baseline_store.WORLD.match(a.checkpoint):
-                baseline_store.publish(baseline_store.key(t), mine, where)
-                print(f"published as baselines/{baseline_store.key(t)}.json ({len(mine)} runs of {rev[:7]})")
+                baseline_store.publish(baseline_store.key(measured), mine, where)
+                print(f"published as baselines/{baseline_store.key(measured)}.json ({len(mine)} runs of {rev[:7]})")
             if a.checkpoint:
-                baseline_store.publish_checkpoint(a.checkpoint, baseline_store.key(t), mine, where, rev[:7])
+                baseline_store.publish_checkpoint(a.checkpoint, baseline_store.key(measured), mine, where, rev[:7])
                 print(f"published as checkpoint {a.checkpoint} ({len(mine)} runs of {rev[:7]})")
     sys.exit(1 if failed else 0)
 

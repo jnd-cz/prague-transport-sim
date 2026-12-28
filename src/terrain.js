@@ -56,7 +56,7 @@ export class Terrain extends Grid {
 // Surfaces of the IPR "Mosty 3D" bridges right above/below the track centre, every 2 m along
 // the route: Map 2 m bin -> list of z where a bridge triangle is crossed by the vertical line.
 // The decks the tiles' bridge models carry the ways on bridges at, as the build found them (data/city.bridgeways.json,
-// tools/bridge_ways.py, #1145): bridgeModel's deckAt where a line reads no model. The points lie every 2 m along the ways
+// tools/bridge_ways.py, #1145): the decks a way on a bridge stands on. The points lie every 2 m along the ways
 // where a model carries them, each with the models' level faces there. `along(line)` keeps a chain's own, those within
 // ON m of its line, and its deckAt answers the lowest face in the window of them within NEAR m. (Any point near took
 // another way's: a footbridge a metre beside a deck 7 m over it took the deck's where its own points end, line 17 at
@@ -106,66 +106,6 @@ export function builtWays(file) {
         }
       }
       return lookup(index(own));
-    },
-  };
-}
-
-// The Mosty 3D bridge models as a surface lookup anywhere (not only along the route): topAt(x, y, ref,
-// tol) is the highest up-facing model surface at (x, y) within ref ± tol, or null.
-export function bridgeModel(geo) {
-  const grid = new Map(), cell = 10;
-  if (geo?.buildings?.arr) {
-    const { arr, q, chunks } = geo.buildings;
-    for (const ch of chunks) {
-      if (!ch.k) continue;
-      const [ox, oy, oz] = ch.o;
-      let v = ch.v;
-      for (const [bi, count] of ch.b.entries()) {
-        if (ch.k[bi] !== 1) { v += count; continue; }
-        for (let t = 0; t < count; t += 3, v += 3) {
-          const P = [0, 1, 2].map((k) => [ox + arr[(v + k) * 3] * q, oy + arr[(v + k) * 3 + 1] * q, oz + arr[(v + k) * 3 + 2] * q]);
-          // (up-facing only: a deck's top, not its soffit or sides)
-          const ux = P[1][0] - P[0][0], uy = P[1][1] - P[0][1], uz = P[1][2] - P[0][2], wx = P[2][0] - P[0][0], wy = P[2][1] - P[0][1], wz = P[2][2] - P[0][2];
-          const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
-          if (Math.abs(nz) < 0.8 * Math.hypot(nx, ny, nz)) continue;
-          const x0 = Math.min(P[0][0], P[1][0], P[2][0]), x1 = Math.max(P[0][0], P[1][0], P[2][0]);
-          const y0 = Math.min(P[0][1], P[1][1], P[2][1]), y1 = Math.max(P[0][1], P[1][1], P[2][1]);
-          for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(y0 / cell); j <= Math.floor(y1 / cell); j++) {
-            const k = i * 100003 + j;
-            if (!grid.has(k)) grid.set(k, []);
-            grid.get(k).push(P);
-          }
-        }
-      }
-    }
-  }
-  return {
-    size: grid.size,
-    topAt(x, y, ref, tol = 4) {
-      const zs = this.surfaces(x, y).filter((z) => Math.abs(z - ref) <= tol);
-      return zs.length ? Math.max(...zs) : null;
-    },
-    // the deck over a way spanning at `span`: the lowest model surface from 3 m under it to 15 m over
-    // it and above `floor` (a high bridge's deck stood 14 m over the span between the ground at its
-    // OSM ends; railings and arches over the deck are higher, piers' tops near the water lower)
-    deckAt(x, y, span, floor = -Infinity) {
-      const zs = this.surfaces(x, y).filter((z) => z > Math.max(span - 3, floor) && z < span + 15);
-      return zs.length ? Math.min(...zs) : null;
-    },
-    surfaces(x, y) {
-      const tris = grid.get(Math.floor(x / cell) * 100003 + Math.floor(y / cell));
-      if (!tris) return [];
-      const out = [];
-      for (const [a, b, c] of tris) {
-        const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-        if (Math.abs(d) < 1e-9) continue;
-        const w1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d;
-        const w2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d;
-        const w3 = 1 - w1 - w2;
-        if (w1 < -1e-6 || w2 < -1e-6 || w3 < -1e-6) continue;
-        out.push(w1 * a[2] + w2 * b[2] + w3 * c[2]);
-      }
-      return out;
     },
   };
 }

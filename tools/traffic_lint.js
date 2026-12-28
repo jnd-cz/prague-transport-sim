@@ -44,8 +44,9 @@ const inBox = (b, x, y) => {
 // heading of an object whose rotation.y = atan2(hx, -hy) (cars, tram cars, walkers)
 const head = (ry) => [Math.sin(ry), -Math.cos(ry)];
 
-// everything visible now, as drawn (view: the traffic's models, src/trafficView.js): vehicles as rectangles, walkers as points
-function snapshot(g, tr, view) {
+// everything visible now, as drawn (view: the traffic's models, src/trafficView.js): vehicles as rectangles, walkers as points;
+// `more()`: vehicles the traffic does not drive, as the same rectangles (the city's timetable trams, tools/bench/city_run.js)
+function snapshot(g, tr, view, more) {
   const out = { veh: [], walk: [] };
   for (const [i, c] of tr.cars.entries()) {
     const m = view.meshOf(c);
@@ -64,6 +65,7 @@ function snapshot(g, tr, view) {
       });
     }
   }
+  if (more) out.veh.push(...more());
   // our own set: car centres along the route behind the front
   const cars = g.tram.cars || 1;
   for (let k = 0; k < cars; k++) {
@@ -83,8 +85,8 @@ function snapshot(g, tr, view) {
 // The traffic check as a watcher on a whole-line drive (tools/bench/u3.js run, opts.also; #722, agreed by the maintainer
 // on #708): it rides on the one drive of a line and seed that u3, redruns and stops share, so the tier drives each line
 // and seed once. It only reads. Every `sample` s of game time it records what the player would see (snapshot).
-// (view: the run's traffic as drawn, src/trafficView.js)
-export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.run?.trafficView } = {}) {
+// (view: the run's traffic as drawn, src/trafficView.js; more: the snapshot's other vehicles, as snapshot's)
+export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.run?.trafficView, more = null } = {}) {
   const slides = [], jumps = [], overlaps = [], hits = [], knobs = [], redRuns = [], stuckWalkers = [];
   const still = new Map(); // walker -> { x, y, t: since when within STILL_R of (x, y), flips, walks, dir, walk, rec }
   const lastS = new Map(); // oncoming tram -> its position at the previous step
@@ -116,7 +118,7 @@ export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.r
       if (T < nextSample) return;
       nextSample = T + step;
       samples++;
-      const snap = snapshot(g, tr, view);
+      const snap = snapshot(g, tr, view, more);
       seenVeh += snap.veh.length; seenWalk += snap.walk.length;
       const now = new Map();
       // slide / jump: motion between two samples of the same visible object

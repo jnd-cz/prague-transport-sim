@@ -12,7 +12,11 @@ The checks (tools/headless.py) draw nothing at all. Where the GPU path gives no 
 GPU, a session without one), it falls back to SwiftShader and says so: pictures from either are compared only with
 pictures taken the same way.
 """
+import os
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import page_start  # noqa: E402
 
 SOFTWARE = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 HARDWARE = ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu-rasterization"]
@@ -39,7 +43,9 @@ def software(name):
 
 
 def launch(pw, headless=True, gpu=True, args=(), quiet=False):
-    """(browser, its WebGL renderer): on the GPU when asked and WebGL names a real adapter there, else SwiftShader."""
+    """(browser, its WebGL renderer): on the GPU when asked and WebGL names a real adapter there, else SwiftShader. The waits
+    of its pages end when a page says it cannot start (tools/page_start.py, #1590)."""
+    page_start.watch()
     if gpu and sys.platform == "win32":
         browser = pw.chromium.launch(headless=headless, args=[*HARDWARE, *args])
         name = renderer(browser)
@@ -50,3 +56,15 @@ def launch(pw, headless=True, gpu=True, args=(), quiet=False):
             print(f"note: no GPU for WebGL ({name or 'no WebGL'}): drawing in software (SwiftShader)", flush=True)
     browser = pw.chromium.launch(headless=headless, args=[*SOFTWARE, *args])
     return browser, renderer(browser)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--identity"]:
+    # A test_all child inside the page tests' exclusive turn (#1385). Its parent runs with -I.
+    import json
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as pw:
+        browser, name = launch(pw, quiet=True)
+        try:
+            print(json.dumps([browser.version, name] if name else None))
+        finally:
+            browser.close()

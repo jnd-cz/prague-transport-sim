@@ -24,7 +24,7 @@
 // - the overhead line's spans along the route (data.citySupports, #1145).
 // - the platforms of both directions (data.cityPlatforms: the stops the route and the back route pass, #1058;
 //   src/platformRules.js platformsOf).
-// ?lists=line keeps the line file's lists (to compare: the seeded runs of both).
+// ?lists=line keeps the line file's lists for comparison. Only the city has the overhead supports (#1145).
 import { GraphRoute } from './graphRoute.js';
 import { PlacementAlong } from './placementAlong.js';
 
@@ -40,10 +40,13 @@ export const ANSWERED = 60;
 const STOP_NEAR = 30;
 const FIELDS = ['s0', 's', 'cross', 'edge', 'farEdge', 'demand', 'drop', 'hang', 'rule', 'goDir', 'distant', 'backCross', 'key'];
 
-export function applyCityLists(data, placement) {
+export function applyCityLists(data, placement, { supportsOnly = false } = {}) {
   if (placement.format !== 1) throw new Error(`data/city.placement.json is of format ${placement.format}, the page reads 1`);
   if (placement.graph !== data.trackGraph.build) throw new Error(`data/city.placement.json is of graph build ${placement.graph}, data/city.graph.json is ${data.trackGraph.build}: tools/rebuild.py's city phase`);
   const along = new PlacementAlong(new GraphRoute(data.trackGraph, data.trackRoutes.path.pieces));
+  // Signs hang from the city's overhead spans even on the line file's lists (src/catenary.js).
+  if (placement.supports) data.citySupports = along.supports(placement.supports);
+  if (supportsOnly) return null;
   const out = { signals: { matched: 0, moved: [], lineOnly: [], cityOnly: [], answered: [] }, stops: { matched: 0, lineOnly: [] }, crossings: {} };
   // stops first: the signals' heads point to them
   const cityStops = along.stops(placement.stops);
@@ -124,9 +127,6 @@ export function applyCityLists(data, placement) {
   if (placement.switches) data.citySwitches = along.switches(placement.switches);
   data.cityStopPoints = cityStops.map((c) => c.s);
   out.switches = data.citySwitches?.length ?? null;
-  // the overhead line's spans along the route (#1145): the game hangs its signs from the spans (src/catenary.js); data
-  // built before them: none
-  if (placement.supports) data.citySupports = along.supports(placement.supports);
   data.cityPlatforms = { route: cityStops, back: back ? back.stops(placement.stops) : [] };
   // crossings
   const before = data.crossings.length;

@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The player's guide in two languages stays in step (#330): python -I tools/test_readme.py
-Same headings by level and count, the same help markers, the same key table, and every file a link in
-README.md, README.en.md or DEVELOPING.md names exists, with the heading its #anchor names. It cannot see a
-changed sentence: AGENTS.md's rule asks a change to change both."""
+Check heading, help marker and key table parity. Verify local links, anchors and developer guide examples.
+Reviewers still need to compare translated text."""
 import os
 import re
+import sys
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tools_index import REFERENCES  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = ["README.md", "README.en.md", "DEVELOPING.md"]
+GUIDES = ("AGENTS.md", "DEVELOPING.md", *REFERENCES)
+DOCS = ("README.md", "README.en.md", *GUIDES)
 
 
 def read(name):
@@ -28,6 +32,13 @@ def anchor(title):
     """GitHub's id of a heading."""
     title = re.sub(r"[`*]", "", title.strip().lower())
     return re.sub(r"[^\w\- ]", "", title).replace(" ", "-")
+
+
+def source_paths(text):
+    """Literal repository paths, including examples in code. Ignore generated output and templates."""
+    pattern = (r"(?<![\w./-])((?:tools|src)/(?:[\w.-]+/)*[\w.-]+\.(?:py|js|php|json|html|md))\b"
+               r"|[?&]review=(reports/review/[\w-]+\.json)\b")
+    return {source or card for source, card in re.findall(pattern, text)}
 
 
 class Guide(unittest.TestCase):
@@ -56,10 +67,21 @@ class Guide(unittest.TestCase):
                 if target.startswith("http"):
                     continue
                 path, _, frag = target.partition("#")
-                full = os.path.join(ROOT, path) if path else os.path.join(ROOT, name)
+                full = os.path.join(ROOT, os.path.dirname(name), path) if path else os.path.join(ROOT, name)
                 self.assertTrue(os.path.exists(full), f"{name}: {target}")
                 if frag:
-                    self.assertIn(frag, [anchor(h[1]) for h in headings(read(path or name))], f"{name}: {target}")
+                    self.assertIn(frag, [anchor(h[1]) for h in headings(read(full))], f"{name}: {target}")
+
+    def test_guide_sources_and_review_examples(self):
+        for name in GUIDES:
+            for path in sorted(source_paths(read(name))):
+                self.assertTrue(os.path.isfile(os.path.join(ROOT, path)), f"{name}: {path}")
+
+    def test_generated_paths_are_not_required_in_a_clone(self):
+        text = ("python -I tools/helper.py src/ui/page.js reports/tmp.json data/line17.json "
+                "?review=reports/review/one-17.json tools/<step>.py tools/test_*.py "
+                "reports/review/generated.json raw/private.json")
+        self.assertEqual(source_paths(text), {"tools/helper.py", "src/ui/page.js", "reports/review/one-17.json"})
 
 
 class Knowledge(unittest.TestCase):

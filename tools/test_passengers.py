@@ -25,6 +25,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -38,12 +39,12 @@ LAB = {"aligned": {"full": {"boardingDoorClear": 35.325, "boardingSettled": 43.5
 PAGE = """async () => {
   const bytes = async (u) => (await fetch(u)).arrayBuffer();
   const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const { input } = await import('/tools/saloon/body-footprint.js');
+  const { input, labPerson } = await import('/tools/saloon/body-footprint.js');
   const { prepareLayout } = await import('/tools/saloon/prepare-layout.js');
   const { prepareFloor } = await import('/tools/saloon/prepare-floor.js');
   const { passengerTiming } = await import('/tools/saloon/passenger-timing.js');
   const { convexOverlap } = await import('/src/passengers/packing-geometry.js');
-  const m = await bytes('/assets/t3h/tatra-t3-hybrid-nc.glb'), p = await bytes('/assets/people/person-near.glb'), sha = await hex(m);
+  const m = await bytes('/assets/t3h/tatra-t3-hybrid-nc.glb'), p = await labPerson(), sha = await hex(m);
   input.person = p; input.personSha = await hex(p);
   const { layout } = await prepareLayout(m, sha, 't3h');
   const out = { sha, layoutSha: layout.assetSha256, seats: layout.seats.length, doors: layout.doors.map((d) => [d.id, d.entryLevels.length]),
@@ -105,7 +106,7 @@ def main():
     faulthandler.dump_traceback_later(900, exit=True)  # (page.evaluate has no time limit of its own)
     import hashlib
     sha = hashlib.sha256(open(os.path.join(ROOT, "assets", "t3h", "tatra-t3-hybrid-nc.glb"), "rb").read()).hexdigest()
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     fails = []

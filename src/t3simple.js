@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T3 } from './tram.js';
-import { beamsMesh } from './lamps.js';
+import { beamsMesh, lightsForCar, updateLights, carLamps, setLamps, mergeLamps } from './lamps.js';
 
 // --- the drawings' numbers: metres above the rail top and from the car's centre
 const HW = 1.25;                                    // half width (2 500 mm)
@@ -138,6 +138,7 @@ function ring(h) {
   for (let i = n - 2; i >= 1; i--) left.push(new THREE.Vector2(-r[i].x, r[i].y));
   return [...r.slice(SEAM), ...left, ...r.slice(0, SEAM + 1)];
 }
+export { ring as outline }; // (src/greasingCarModel.js, a T3's body cut down)
 
 // the texture's layout: the sides in the top 512 rows (u along the outline at REF_H, v by height), the
 // roof's top in the 128 below (u along the car, v across)
@@ -219,7 +220,7 @@ function atU(u) {
 const LIVERIES = new Map();
 const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function livery(paint = {}) {
-  const key = JSON.stringify([paint.body, paint.band, paint.roof]);
+  const key = JSON.stringify([paint.body, paint.band, paint.roof, paint.wrap?.name]);
   if (LIVERIES.has(key)) return LIVERIES.get(key);
   const red = paint.body || COL.red, own = !paint.body;
   const C = { ...COL, red, cream: paint.band || COL.cream, roof: paint.roof || COL.roof,
@@ -264,16 +265,19 @@ function livery(paint = {}) {
       if (az > 3.3 && az < 5.9) col(LIV.gutter - 0.012, LIV.gutter + 0.004, '#3a3c3e');
     }
   }
+  // (a car wrapped in a picture: `paint.wrap` paints it, under the windows and doors; those behind `paint.closed` it has not)
+  paint.wrap?.(g, { X, Y, L, uAt, sideU });
+  const open = ([, z]) => !(z < paint.closed);
   const along =(sign, z0, z1) => { const a = sideU(sign, z0), b = sideU(sign, z1); return [Math.min(a, b), Math.max(a, b)]; };
   // windows: a thin rubber edge, glass, the transom and the upper pair of hoppers
-  for (const [sign, list] of [[-1, WIN_R], [1, WIN_L]]) for (const [z0, z1] of list) {
+  for (const [sign, list] of [[-1, WIN_R], [1, WIN_L]]) for (const [z0, z1] of list.filter(open)) {
     const [a, b] = along(sign, z0, z1), m = (a + b) / 2;
     rrect(a, b, LIV.glass[0], LIV.glass[1], 8, glass(...LIV.glass), COL.rubber, 2);
     span(a, b, LIV.transom[0], LIV.transom[1], '#c9c3b2');
     span(m - du(0.009), m + du(0.009), LIV.transom[1], LIV.glass[1], '#c9c3b2');
   }
   // the doors (right side): four cream leaves, each with a tall pane over a lower one, a dark gap in the middle
-  for (const [z0, z1] of DOORS) {
+  for (const [z0, z1] of DOORS.filter(open)) {
     const [a, b] = along(-1, z0, z1), w = (b - a) / 4;
     span(a, b, BOT_H, 2.6, C.cream);
     for (let k = 0; k < 4; k++) {
@@ -348,7 +352,7 @@ function livery(paint = {}) {
   g.restore();
   // the louvres of the motor-generator's air intake, left side
   for (let k = 0; k < 3; k++) {
-    const [a, b] = along(1, -1.37 + k * 0.41, -1.37 + k * 0.41 + 0.38);
+    const z = (paint.louvre ?? -1.37) + k * 0.41, [a, b] = along(1, z, z + 0.38);
     for (let h = 0.87; h < 1.29; h += 0.035) span(a, b, h, h + 0.016, C.louvre);
   }
   // the roof's top: grey, the caps cream at the ends
@@ -649,8 +653,8 @@ function coupler() {
 // The lamps: the round headlights; rectangular units by the corners, an orange indicator over a clear
 // lamp at the front and over a red one at the rear (maintainer, 2026-11-09); on the rear face two red lamps and the white one between them, the round red reflectors under
 // the bumper (the photos of 6892 and 6921). By function (#436): the front corners' clear
-// lamps are the position lamps, the rear corners' red ones the brake lamps (as on the hybrid), the rear face's
-// red pair the tail lamps, the white one between them the reversing lamp. Each part is tagged with its function
+// lamps are the position lamps. Rear corners share tail and stop, the inner reds are supplementary stops.
+// The white one between them is the reversing lamp. Each part is tagged with its function
 // (geometry.userData.lamps: vertex ranges in merge order); a car lights them by its colours (setLamps).
 function lampsGeometry() {
   const L = [], fns = [];
@@ -659,7 +663,7 @@ function lampsGeometry() {
   for (const x of [-HEADLIGHT.x, HEADLIGHT.x]) {
     add('head', part(new THREE.CircleGeometry(0.085, 18), COL.lamp, { at: [x, HEADLIGHT.h, onFace(1, x, HEADLIGHT.h).z + 0.038] }));
   }
-  for (const [end, low, fn] of [[1, '#f2efe4', 'pos'], [-1, '#d8261a', 'brake']]) for (const sign of [-1, 1]) {
+  for (const [end, low, fn] of [[1, '#f2efe4', 'pos'], [-1, '#d8261a', 'corner']]) for (const sign of [-1, 1]) {
     const c = atCorner(end, sign, CORNER_LAMP.x), at = (h) => [c.x + c.n[0] * 0.02, h, c.z + c.n[1] * 0.02], { high: [a0, a1], low: [c0, c1] } = CORNER_LAMP;
     add(side(sign), part(box(0.012, a1 - a0, 0.075), '#ff9a22', { at: at((a0 + a1) / 2), rot: [0, c.yaw, 0] }));
     add(fn, part(box(0.012, c1 - c0, 0.075), low, { at: at((c0 + c1) / 2), rot: [0, c.yaw, 0] }));
@@ -671,49 +675,13 @@ function lampsGeometry() {
   // the side indicators: on the pillar between the first and second windows on the right, the second and third on
   // the left (both 3.05 m ahead of the centre), at the window band's foot (the maintainer's photos of 8015 and 8080)
   for (const sign of [-1, 1]) add(side(sign), part(box(0.012, 0.11, 0.06), '#ff9a22', { at: [sign * (HW + 0.016), SIDE_INDICATOR.h, SIDE_INDICATOR.z] }));
-  for (const x of [-0.47, 0.47]) onRear('tail', x, 0.95, 0.2, 0.07, '#d8261a');
+  for (const x of [-0.47, 0.47]) onRear('extra', x, 0.95, 0.2, 0.07, '#d8261a');
   onRear('rev', 0, 0.95, 0.16, 0.055, '#f4f4ee');
   for (const x of [-0.66, 0.66]) {
     const f = onFace(-1, x, 0.6);
     add('refl', part(new THREE.CircleGeometry(0.045, 14), '#c41e14', { at: [x + 0.008 * Math.sin(f.yaw), 0.6, f.z + 0.008 * Math.cos(f.yaw)], rot: [0, f.yaw, 0] }));
   }
-  const g = mergeGeometries(L);
-  let at = 0;
-  g.userData.lamps = L.map((p, i) => { const n = p.attributes.position.count, r = { fn: fns[i], start: at, count: n }; at += n; return r; });
-  return g;
-}
-
-// A car's lamps: its own copy of the lamps' colours, each function lit or dimmed to LAMP_DIM of its colour when
-// its state changes. A lamp off shows its lens, darker; the reflectors are not lamps and stay as they are.
-const LAMP_DIM = 0.2;
-// a lamp lit at twice its colour, not tone mapped: as bright as the hybrid's glows (maintainer,
-// 2026-11-10)
-const LAMP_LIT = 2;
-function carLamps(shared) {
-  const geo = shared.clone(), lit = shared.attributes.color.array, byFn = {};
-  geo.userData = {}; // (its own: disposeModel frees it; clone shares the userData)
-  for (const r of shared.userData.lamps) (byFn[r.fn] ||= []).push(r);
-  delete byFn.refl;
-  return { geo, lit, byFn, on: {} };
-}
-function setLamps(lp, want) {
-  const C = lp.geo.attributes.color;
-  let dirty = false;
-  for (const [fn, ranges] of Object.entries(lp.byFn)) {
-    const on = !!want[fn];
-    if (lp.on[fn] === on) continue;
-    lp.on[fn] = on;
-    dirty = true;
-    const k = on ? LAMP_LIT : LAMP_DIM;
-    for (const { start, count } of ranges) for (let i = start * 3; i < (start + count) * 3; i++) C.array[i] = lp.lit[i] * k;
-  }
-  if (dirty) C.needsUpdate = true;
-}
-// the lamps of car k wanted for the set's state: the front end lit on the leading car only, the rear end's red lamps
-// on every car (maintainer, 2026-11-10, with a photo of 8088 coupled behind another), the indicators on every car
-function lampsWanted(k, { braking = false, signals = {} } = {}) {
-  const lead = k === 0;
-  return { head: lead, pos: lead, tail: true, brake: braking, rev: false, indL: !!signals.left, indR: !!signals.right };
+  return mergeLamps(L, fns, mergeGeometries);
 }
 
 // A plate or card on the body: an upright quad 5 mm proud where a ray from outside the end meets it.
@@ -888,14 +856,13 @@ function posePanto(mesh, h) {
 // The built-in car's state (src/models.js poseT3), each only when it changes: the collector's contact height
 // over the rail (below its working range it lies lowered); the lamps: the brake lamps while braking, the
 // indicators' sides lit now (`signals`: { left, right }), the high beams' glow on the leading car
-export function poseSimple(model, { collector, braking, signals, highBeam } = {}) {
-  const { cars } = model.userData, st = model.userData.lampState;
-  if (braking !== undefined) st.braking = braking;
-  if (signals !== undefined) st.signals = signals;
+export function poseSimple(model, state = {}) {
+  const { collector, highBeam } = state, { cars, lampState: st } = model.userData;
+  updateLights(st, state);
   cars.forEach((car, k) => {
     const p = car.userData.panto;
     if (collector !== undefined && Math.abs(collector - p.h) > 1e-3) { p.h = collector; posePanto(p.mesh, collector); }
-    setLamps(car.userData.lamps, lampsWanted(k, st));
+    setLamps(car.userData.lamps, lightsForCar(k, st));
     if (highBeam !== undefined && car.userData.beams) car.userData.beams.visible = !!highBeam;
   });
 }
@@ -947,7 +914,7 @@ export function makeSimpleSet(root, cars, dest, mats, wire, { variant = 'T3SUCS'
     mesh(P.parts, mats.parts, 'parts');
     const lamps = carLamps(P.lamps);
     mesh(lamps.geo, mats.lamps, 'lamps');
-    setLamps(lamps, lampsWanted(k, root.userData.lampState)); // (in service: the ends' lamps lit)
+    setLamps(lamps, lightsForCar(k, root.userData.lampState)); // (in service: the ends' lamps lit)
     car.userData.lamps = lamps;
     // the high beams' glow over the leading car's headlights (drawn only while they are on)
     if (k === 0) {

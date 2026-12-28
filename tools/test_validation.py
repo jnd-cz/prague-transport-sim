@@ -62,7 +62,8 @@ class Build(unittest.TestCase):
             # found them, #22, and placement reads the survey dtm.py writes beside them, #701)
             self.assertEqual([st[0] for st in rebuild.after(line)][0], "placement.py")
             self.assertEqual("osm_signals.py" in names, line == "17")
-            self.assertEqual([st[0] for st in rebuild.after(line)][-1], "features.py")  # (after the survey: its shelters, #14)
+            # (no furniture step of a line's own since #1145: the city's features.py --city, the page reads its tiles)
+            self.assertNotIn("features.py", [st[0] for st in rebuild.after(line)])
 
 
 if __name__ == "__main__":

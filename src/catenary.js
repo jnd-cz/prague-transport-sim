@@ -33,9 +33,8 @@ export function buildCatenary(group, data, route, ground, trackDist, { supports 
   const roads = new SegmentIndex(12);
   for (const r of data.roads) if (!r.f && !r.b) roads.addLine(r.p, r.w - 0.6);
   const houses = new FootprintIndex(data.buildings.map((b) => b.p));
-  // retaining walls (Geoportál's lines)
+  // retaining walls (Geoportál's lines: the line's own world read them, #1145; the city's supports stand by them in the build)
   const walls = new SegmentIndex(10);
-  for (const w of data.geo?.walls || []) walls.addLine(w.p, 0.8);
 
   // find the anchor on one side (+1 left, -1 right) of route position s
   const pole = (s, side, lat) => { const p = route.offset(s, side * lat); return { wall: false, lat, sl: side * lat, x: p.x, y: p.y }; };
@@ -65,15 +64,6 @@ export function buildCatenary(group, data, route, ground, trackDist, { supports 
   for (const o of supports || []) {
     if (!built.has(o.s)) built.set(o.s, { L: null, R: null });
     built.get(o.s)[o.side > 0 ? 'L' : 'R'] = { wall: o.wall, lat: o.lat, sl: Math.sign(o.side) * o.lat, x: o.x, y: o.y };
-  }
-  for (const kind of supports ? [] : ['catenary_pole', 'wall_rosette']) {
-    for (const o of data.features?.of(kind) || []) {
-      // (a support carrying further spans lists them in `also`, [[span, side, lat], ...]: one support at one place)
-      for (const [span, side, lat] of [[o.span, o.side, o.lat], ...(o.also || [])]) {
-        if (!built.has(span)) built.set(span, { L: null, R: null });
-        built.get(span)[side > 0 ? 'L' : 'R'] = { wall: kind === 'wall_rosette', lat, sl: side * lat, x: o.x, y: o.y };
-      }
-    }
   }
   const stations = [];
   if (built.size) stations.push(...[...built.keys()].sort((a, b) => a - b));

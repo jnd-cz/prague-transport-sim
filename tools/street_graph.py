@@ -64,6 +64,7 @@ import argparse
 import json
 import math
 import os
+import re
 import sys
 import time
 import zlib
@@ -141,10 +142,25 @@ def control(tags):
     return "unknown"
 
 
+def below(tags):
+    """Whether OSM puts a way under the street by its floor alone (`level`, no tunnel or layer; #1244): the metro's
+    vestibules and the passages under a square, whose walkers stood on the street over them. A walkers' way with a floor
+    -1 or lower, a stair up from it too (`-1;0`); not a sidewalk (a sunken street's). A road only as a garage's aisle or
+    indoors: a street's `level` (Angolská's -1) is the building's beside it."""
+    floors = [float(v) for part in tags.get("level", "").split(";")
+              if (m := re.fullmatch(r"\s*(-?\d+(?:\.\d+)?)(?:-(-?\d+(?:\.\d+)?))?\s*", part)) for v in m.groups() if v]
+    if not floors or min(floors) > -1:
+        return False
+    if tags.get("highway") in FOOT | {"cycleway"}:
+        return tags.get("footway") != "sidewalk"
+    return max(floors) <= -1 and (tags.get("service") == "parking_aisle" or tags.get("indoor") not in (None, "no")
+                                  or tags.get("covered") not in (None, "no") or tags.get("tunnel") not in (None, "no"))
+
+
 def level(tags):
-    """1 on a bridge, -1 in a tunnel or below, 0 at the street's level (placement.separated)."""
+    """1 on a bridge, -1 in a tunnel or below, 0 at the street's level (placement.separated, else `below`)."""
     if not pl.separated(tags):
-        return 0
+        return -1 if below(tags) else 0
     if tags.get("bridge") not in (None, "no"):
         return 1
     if tags.get("tunnel") not in (None, "no"):
@@ -192,10 +208,17 @@ def psv(tags):
     return 0 if any(tags.get(k) in ("no", "private") for k in ("access", "vehicle", "motor_vehicle")) else 1
 
 
-def sidewalk(tags):
-    """Whether walkers have the street's side: a sidewalk tagged on it (not `separate`, mapped as its own way)."""
-    keys = [tags.get(k) for k in ("sidewalk", "sidewalk:both", "sidewalk:left", "sidewalk:right")]
-    return any(v in ("both", "left", "right", "yes") for v in keys)
+def side_tags(tags):
+    """OSM's word on each side's sidewalk [left, right] along the way: 1 tagged on the street, 0 separate or none, None
+    not said."""
+    out = [None, None]
+    for k, i in (("left", 0), ("right", 1)):
+        for v in (tags.get("sidewalk"), tags.get("sidewalk:both"), tags.get(f"sidewalk:{k}")):
+            if v in ("both", k, "yes"):
+                out[i] = 1
+            elif v in ("separate", "no", "none") or (v in ("left", "right") and v != k and out[i] is None):
+                out[i] = 0
+    return out
 
 
 YES = ("yes", "designated", "permissive")
@@ -271,9 +294,12 @@ def walked(tags):
         return 0
     if hw not in ROAD or hw in NO_WALK:
         return None
-    if sidewalk(tags):
+    # Both sides can be answered separately. On Dukelských hrdinů (left no, right separate) the
+    # residential fallback put walkers on the rails beside the mapped sidewalk (#1376).
+    sides = side_tags(tags)
+    if 1 in sides:
         return 1
-    if any(tags.get(k) in ("separate", "no", "none") for k in ("sidewalk", "sidewalk:both")):
+    if sides == [0, 0]:
         return None
     return 2 if hw in WALKED_ON or tags.get("foot") in ("yes", "designated") else None
 
@@ -663,20 +689,7 @@ def survey_street(tags):
         return False
     if tags.get("access") in ("no", "private") and tags.get("foot") not in YES:
         return False
-    return not any(tags.get(k) in ("separate", "no", "none") for k in ("sidewalk", "sidewalk:both"))
-
-
-def side_tags(tags):
-    """OSM's word on each side's sidewalk [left, right] along the way: 1 tagged on the street, 0 separate or none, None
-    not said."""
-    out = [None, None]
-    for k, i in (("left", 0), ("right", 1)):
-        for v in (tags.get("sidewalk"), tags.get("sidewalk:both"), tags.get(f"sidewalk:{k}")):
-            if v in ("both", k, "yes"):
-                out[i] = 1
-            elif v in ("separate", "no", "none") or (v in ("left", "right") and v != k and out[i] is None):
-                out[i] = 0
-    return out
+    return side_tags(tags) != [0, 0]
 
 
 def survey_sidewalks(lines, polys, footways=()):
@@ -819,7 +832,7 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
     for li, (s_, sides) in found.items():
         wid, _, t = cand[li]
         st = side_tags(t)
-        tagged_street = sidewalk(t)
+        tagged_street = 1 in st
         sides = [v if (st[i] == 1 if tagged_street else st[i] != 0) else v * float("nan")
                  for i, v in enumerate(sides)]
         side_of[wid] = (s_, sides)

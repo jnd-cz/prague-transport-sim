@@ -11,6 +11,7 @@
 // spawn index is emptied, so the only cars and walkers are the scene's. A car's type and size come from its id
 // (Traffic._identify, src/carTypes.js, #250), as in the game. Ideas from openOMSI's traffic tests (AGPL-3.0-only),
 // written anew.
+import { lineGraph } from '../../src/trackView.js';
 import { Traffic, boxesApart, tramBoxes, MAX_WALKERS } from '../../src/traffic.js';
 import { Route } from '../../src/route.js';
 import { T3 } from '../../src/tram.js';
@@ -140,16 +141,21 @@ export const useFormat = (f) => { FORMAT = f; };
 // T.game (T.game.hits: the collisions the rules report).
 export function build({ roads = [], walks = [], track = null, back = null, tram = null, seed = 1, surface = () => 0, local = [], shut = [], format = FORMAT } = {}) {
   const N = network(roads, walks), city = format === 'city' ? cityNetwork(roads, N, local, shut) : null;
-  const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1));
+  const route = new Route(dense(track || [[-500, 9000], [500, 9000]], 1)), backRoute = back ? new Route(dense(back, 1)) : null;
+  // (the track as a graph of one edge a route, its graph route over it: the rules find what lies by the track on its
+  // edges, src/trackView.js, as on the city's graph, #1193)
+  const TG = lineGraph([route.pts, ...(backRoute ? [backRoute.pts] : [])]);
+  route.graphRoute = TG.routes[0];
+  if (backRoute) backRoute.graphRoute = TG.routes[1];
   const hits = [];
   const game = {
     tram: { s: tram?.s ?? 0, v: tram?.v ?? 0, cars: 1, length: T3.length },
-    backRoute: back ? new Route(dense(back, 1)) : null, platforms: [], stops: [], signals: [], segments: [], gauntlets: [], limits: [],
+    backRoute, platforms: [], stops: [], signals: [], segments: [], gauntlets: [], limits: [],
     data: { line: 'scene', stops: [], switches: [] }, opts: { speedFacts: { past: [] } }, clock: 0, nextStop: 0, hits,
     _collision(what) { hits.push({ clock: this.clock, what }); },
   };
   const ground = { surface, way: () => () => 0, trackAt: () => 0, profile: { height: () => 0, overBridge: () => false } };
-  const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [], ...(city && { cityRoads: city.R, cityLanes: city.C, cityArea: null }) },
+  const T = new Traffic({ line: 'scene', network: N, roads: N.roads, stops: [], trackGraph: TG.graph, ...(city && { cityRoads: city.R, cityLanes: city.C, cityArea: null }) },
     route, ground, game, rng(seed));
   T.index = new Map(); // (no spawning: the scene's cars and walkers only)
   T.spawnTimer = Infinity;

@@ -18,12 +18,14 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 RUN = """async (only) => {
   const { Tram } = await import('/src/tram.js');
   const { Autopilot } = await import('/src/autopilot.js');
+  const { lowerAhead } = await import('/src/edgeLimits.js');
   const h = 1 / 30;
   // a line: stops [s], limit (km/h) or limits [[s, km/h]], grade(s), signals [{ s, states: [[t, state]] }], ahead { s, length, moves: [[t, v]] }, crossing { s, from, to } (a car crossing the track there, from t to t), contact (s of an overhead contact for a turn), mild (the time in hand, 0-1), mu (the rail's adhesion, 0.15 on autumn's wet leaves), patches [[s, s]] (leaf patches, 0.06), sand (what is left in the box, 0-1)
   const drive = (o) => {
@@ -39,7 +41,7 @@ RUN = """async (only) => {
     const stops = (o.stops || []).map((s, i) => ({ name: 'S' + i, target: s, served: false, waiting: 0, alight: 0, alightFrac: 0, request: false, sched: 0, zone: [s - 2.5, s + 3] }));
     const ahead = o.ahead ? { ...o.ahead, v: 0 } : null;
     const g = {
-      tram: tr, clock: 0, stops, nextStop: 0, doorState: 'closed', muBase: o.mu ?? 0.3, muAt, obstacles: [], carsOnTrack: [], carsCrossing: [], switches: [], opts: { autoIrc: true },
+      tram: tr, onRun: !!o.onRun, clock: 0, stops, nextStop: 0, doorState: 'closed', muBase: o.mu ?? 0.3, muAt, obstacles: [], carsOnTrack: [], carsCrossing: [], switches: [], opts: { autoIrc: true },
       climate: { tout: 15, tin: 20, tcab: 20, saloon: 0, cab: 0, flap: false },
       profile: { grade: (s) => (o.grade ? o.grade(s) : 0) },
       signals: (o.signals || []).map((x) => ({ s: x.s, cross: x.s + 15, state: 'go', states: x.states })),
@@ -50,7 +52,7 @@ RUN = """async (only) => {
       },
       _atStop(st) { return tr.s >= st.zone[0] && tr.s <= st.zone[1]; },
       get currentLimit() { return limitAt(tr.s); },
-      nextLimitChange() { if (!o.limits) return null; const here = limitAt(tr.s); for (const [a, v] of o.limits) if (a > tr.s && v < here && a - tr.s < 300) return { v, d: a - tr.s }; return null; },
+      limitsAhead() { return lowerAhead(limitAt, limitAt(tr.s), tr.s); },
       tramAheadGap() { return ahead ? ahead.s - ahead.length - tr.s : null; },
       keepClear() { return null; }, ringBell() {}, irc() {}, heatingDraws() { return false; },
       nextContact() { return o.contact && !R.contact ? { contact: o.contact, required: 'diverging' } : null; },
@@ -63,10 +65,15 @@ RUN = """async (only) => {
     while (T < end) {
       T += h; g.clock = T; step++;
       for (const x of g.signals) for (const [t, state] of x.states) if (T >= t) x.state = state;
-      if (ahead) { for (const [t, v] of ahead.moves) if (T >= t) ahead.v = v; ahead.s += ahead.v * h; }
+      if (ahead) {
+        for (const [t, v] of ahead.moves) if (T >= t) ahead.v = v;
+        ahead.s += ahead.v * h;
+        R.minGap = Math.min(R.minGap ?? Infinity, ahead.s - ahead.length - tr.s);
+      }
       if (o.crossing) g.carsCrossing = T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) ? [o.crossing] : [];
+      if (o.crossing?.near != null && g.carsCrossing.length) R.clearance = o.crossing.near - tr.s;
       const plan = pilot.step(g, h) || {};
-      tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, weather: o.weather ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
+      tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, rail: o.rail ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
       if (tr.slip) R.slipSecs += h;
       if (tr.electric > 0) { R.lineJ += tr.electric * h; R.mechJ += Math.max(0, tr.drive * tr.v) * h; } else R.brakeJ -= tr.electric * h;
       if (tr.slide) R.slideSecs += h;
@@ -115,6 +122,8 @@ RUN = """async (only) => {
     { name: 'limit just before the stop', stops: [20, 600], limits: [[0, 50], [480, 15]], pax: 60 },
     // (a slow stretch that ends 90 m before a stop: coast on into it, as the real rides did, not drive up between two brakings)
     { name: 'limit ends 90 m before the stop', stops: [20, 700], limits: [[0, 50], [300, 20], [610, 50]], pax: 60 },
+    // (a slower limit past a lower one hides it no more: 45-50 km/h with a 10 km/h switch 100-120 m on, it came in up to 8 km/h too fast, #733)
+    ...[[45, 100], [48, 100], [48, 120], [50, 120]].map(([v, d]) => ({ name: `limit 65 to ${v}, 10 after ${d} m`, stops: [20, 900], limits: [[0, 65], [500, v], [500 + d, 10], [530 + d, 45]], pax: 60 })),
     { name: 'weak wire', stops: [20, 900], limit: 60, pax: 100, supply: { u0: 650, r: 0.25, floor: 400 } },
     { name: 'stiff wire', stops: [20, 900], limit: 60, pax: 100, supply: { u0: 650, r: 0.03 } },
     { name: 'red at a signal, in good time', stops: [20, 900], limit: 50, pax: 60, signals: [{ s: 500, states: [[0, 'stop'], [75, 'go']] }] },
@@ -124,6 +133,12 @@ RUN = """async (only) => {
     // the edge of service braking and crossed on red, line 9 seed 1 on #22's data, #408; at 30 km/h towards a junction)
     ...[60, 61, 62, 63, 64, 65, 66, 67].map((t) => ({ name: `green blinks held 13 s, at ${t} s`, stops: [20, 900], limits: [[0, 50], [420, 30]], pax: 60, signals: [{ s: 500, states: [[0, 'go'], [t, 'warn'], [t + 13, 'stop'], [t + 60, 'go']] }] })),
     { name: 'tram ahead stands at the stop, then leaves', stops: [20, 700], limit: 50, pax: 60, ahead: { s: 700, length: 30.24, moves: [[0, 0], [62, 6]] } },
+    // (down to Pod Karlovem, 45 to 67 ‰, behind a tram standing at the stop: step 5 makes 0.5-0.6 m/s² there, and planned at 0.65,
+    // or without the time the brake takes to come in, the autopilot ran into it, #1017)
+    ...[[1, 25], [1, 90], [2, 60], [2, 220]].map(([cars, pax]) => ({ name: `tram ahead stands at the stop, down 67 per mille, ${cars} car, ${pax} aboard`, cars, pax, stops: [20, 500], limit: 50,
+      grade: (s) => (s < 150 ? 0 : s < 380 ? -0.056 : s < 420 ? -0.046 : -0.067), ahead: { s: 500, length: 30.24, moves: [[0, 0], [110, 6]] } })),
+    // (a full car: step 5 holds it at 4 km/h there and the full shoes never come in, so the last half metre takes the track brakes)
+    { name: 'down 64 per mille, full car', cars: 1, pax: 110, stops: [20, 500], limit: 50, grade: (s) => (s < 150 ? 0 : -0.064) },
     { name: 'tram ahead creeps on', stops: [20, 900], limit: 50, pax: 60, ahead: { s: 400, length: 30.24, moves: [[0, 2]] } },
     // (the bell rings for it, and the stop does not change: it took the last-metres rule away and stood 3.6 m short, line 17 seed 5, Nádraží Modřany)
     { name: 'car crossing past the stop', stops: [20, 600], limit: 50, pax: 60, crossing: { s: 640 } },
@@ -132,6 +147,10 @@ RUN = """async (only) => {
     ...[62, 64, 66, 68, 70, 72].map((t) => ({ name: `car crossing just past the stop, uphill, at ${t} s`, stops: [20, 600], limit: 50, pax: 60, grade: uphill(0.02), crossing: { s: 603, from: t, to: t + 2 } })),
     // (the car gone, the brake it took comes off soon enough to reach the point: it rolled out 5 m short up 40 per mille, line 17 at Palackého náměstí)
     ...[58, 60, 62, 64, 66].map((t) => ({ name: `car crossing just past the stop, up 40 per mille, at ${t} s`, stops: [20, 600], limit: 50, pax: 60, grade: uphill(0.04), crossing: { s: 603, from: t, to: t + 1.5 } })),
+    // (on either page, hold the live switch button until the pantograph is past the contact even if
+    // the drive pedal is requested again: at 19.7 km/h it was still braking on step 3 there, #1203)
+    { name: 'city turn at a falling limit', onRun: true, stops: [20, 272], limits: [[0, 50], [195, 20]], grade: uphill(0.01), pax: 10, contact: 180 },
+    { name: 'line turn at a falling limit', onRun: false, stops: [20, 272], limits: [[0, 50], [195, 20]], grade: uphill(0.01), pax: 10, contact: 180 },
     // (a turn: current through the pantograph under the contact, without the drive pedal once braking for the stop)
     ...[[600, 25], [600, 40], [600, 55], [600, 150], [600, 400]].map(([s, d]) => ({ name: `turn under a contact ${d} m before the stop`, stops: [20, s], limit: 50, pax: 60, contact: s - d })),
     // (still at speed there, already braking: nothing but the drive pedal can draw the current)
@@ -150,10 +169,16 @@ RUN = """async (only) => {
     // on every slip; with it empty a patch on 50 per mille can never be left (three runs stuck for good on lines 9 and 17)
     { name: 'leaves, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.15, leaves: true },
     // snow: the rail at 0.12, packed snow and ice at the pedestrian crossings 0.08 (src/game.js; #265)
-    { name: 'snow, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', patches: [[300, 308], [690, 698]], patchMu: 0.08, leaves: true },
-    { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, weather: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
-    { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, weather: 'snow', grade: uphill(0.04), leaves: true },
+    // Pohořelec, line 22: a car commits at the far end while we pull away. Wait clear until it has crossed.
+    { name: 'snow, car crossing towards us', stops: [20, 200], mu: 0.12, rail: 'snow', leaves: true, crossing: { s: 56, near: 40, to: 40 } },
+    { name: 'snow, level', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, rail: 'snow', patches: [[300, 308], [690, 698]], patchMu: 0.08, leaves: true },
+    { name: 'snow, down 40 per mille', stops: [20, 700], limit: 50, pax: 60, mu: 0.12, rail: 'snow', grade: uphill(-0.04), patches: [[690, 698]], patchMu: 0.08, leaves: true },
+    { name: 'snow, up 40 per mille', stops: [20, 500], limit: 30, pax: 100, mu: 0.12, rail: 'snow', grade: uphill(0.04), leaves: true },
     { name: 'leaves, up 50 per mille', stops: [20, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), leaves: true },
+    // Krymská, autumn seeds 2 and 5: on a descent the shoes locked the wheels on
+    // unsanded rail at 3 km/h. The patch can end before the sign while the rear car is still on it.
+    ...[[38, 350, 403], [46, 333, 391]].map(([pax, a, b]) => ({ name: `leaves, down 50 per mille, patch to ${b} m`,
+      stops: [20, 400], grade: (s) => s < 290 ? 0 : s < 330 ? -0.067 : -0.05, limit: 50, pax, mu: 0.15, patches: [[a, b]], leaves: true })),
     { name: 'leaves, a patch before the stop', stops: [20, 600], limit: 50, pax: 60, mu: 0.15, patches: [[520, 590]], leaves: true },
     { name: 'leaves, a patch at a red signal', stops: [20, 900], limit: 50, pax: 60, mu: 0.15, patches: [[440, 500]], signals: [{ s: 500, states: [[0, 'stop'], [100, 'go']] }], leaves: true },
     { name: 'leaves, standing on a patch up 50 per mille', stops: [20, 60, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), patches: [[40, 90]], leaves: true },
@@ -163,6 +188,34 @@ RUN = """async (only) => {
     { name: 'leaves, pulling away up 50 per mille, no sand', stops: [20, 500], limit: 30, pax: 60, mu: 0.15, grade: uphill(0.05), sand: 0, leaves: true },
   ].filter((x) => !only || x.name.includes(only));
   return S.map((o) => ({ ...drive(o), leaves: !!o.leaves }));
+}"""
+
+
+# src/edgeLimits.js lowerAhead on made-up limits: every metre ahead with a limit under the one here is held by an entry no farther and
+# no faster (or the same limit's first metre), and bindsFirst picks what the metre by metre search picked until #733
+AHEAD = """async () => {
+  const { lowerAhead, bindsFirst } = await import('/src/edgeLimits.js');
+  const fails = [];
+  let x = 7;
+  const r = () => ((x = (x * 48271) % 2147483647) / 2147483647);
+  for (let n = 0; n < 400; n++) {
+    const at = [], V = [10, 15, 20, 30, 45, 48, 50, 65];
+    while (at.length < 420) { const v = V[Math.floor(r() * V.length)], k = 1 + Math.floor(r() * 90); for (let i = 0; i < k; i++) at.push(v); }
+    const s = r() * 40, cur = at[Math.floor(s)], lim = (m) => at[Math.floor(m)], points = r() < 0.3 ? [{ s: s + r() * 200, v: 20 }] : [];
+    const list = lowerAhead(lim, cur, s, points);
+    let best = null, need = Infinity;
+    const take = (v, d) => { const q = Math.sqrt((v / 3.6) ** 2 + 1.4 * d); if (q < need) { need = q; best = { v, d }; } };
+    for (let d = 1; d < 300; d++) {
+      const v = lim(s + d);
+      if (v >= cur) continue;
+      take(v, d);
+      if (!list.some((l) => l.v === v && l.d <= d)) fails.push(`${n}: ${v} km/h ${d} m ahead not listed`);
+    }
+    for (const p of points) if (p.v < cur) take(p.v, p.s - s);
+    const got = bindsFirst(list);
+    if ((got && `${got.v} ${got.d}`) !== (best && `${best.v} ${best.d}`)) fails.push(`${n}: binds first ${JSON.stringify(got)}, not ${JSON.stringify(best)}`);
+  }
+  return fails.slice(0, 5);
 }"""
 
 
@@ -186,6 +239,7 @@ def checks(r):
     if "turns green" not in name and "red at a signal" not in name and "green turns red" not in name and "stops 60" not in name and "at speed" not in name:
         want(not free, f"drive pedal after the brake with nothing ahead: {free[:3]}")
     want(r["shoes"] == 0 or "green turns red" in name, f"shoes fully in at speed {r['shoes']} steps")
+    want(r.get("minGap", 9) >= 0.5, f"{r.get('minGap', 9):.1f} m left to the tram ahead")
     want(r["overrun"] == 0, f"over a signal at stop {r['overrun']} times")
     # (the game's penalty starts 3 km/h over, src/game.js; the plan may lean on the limit, not past that. Into a lower limit it counts from the point itself, and the whole tram's length does not apply here: 1 km/h more)
     want(r["overLimit"] <= (2.5 if "limit" not in name else 3.5), f"{r['overLimit']} km/h over the limit")
@@ -202,7 +256,9 @@ def checks(r):
         # (a car that comes into the way close by is a hard stop, as it should be)
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
         # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second)
-        want(r["maxDecel"] <= (2.5 if "green turns red" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+        want(r["maxDecel"] <= (2.6 if "green turns red" in name or "down 67" in name or "full car" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+    if name == "snow, car crossing towards us":
+        want(r["clearance"] > 3, f"entered the crossing before the car had cleared it: {r['clearance']:.2f} m left")
     if "contact" in r:
         want(r["contact"]["drawn"], f"no current under the contact: {r['contact']}")
     if name in TIMES:
@@ -210,13 +266,13 @@ def checks(r):
     km = r["lastS"] / 1000
     # (following a slower tram is a pulse every few seconds, as a driver's)
     # (and a spin's own: off and back on a step lower, two changes for each 0.5 s of it, #265)
-    want(r["changes"] <= 25 * max(1, len(r["stands"])) + 60 * km + (r["secs"] / 3 if r["flips"] or "creeps" in name else 0) + 4 * r["slipSecs"], f"{r['changes']} pedal changes in {km:.2f} km and {len(r['stands'])} stops")
+    want(r["changes"] <= (30 if "down 67" in name else 25) * max(1, len(r["stands"])) + 60 * km + (r["secs"] / 3 if r["flips"] or "creeps" in name else 0) + 4 * r["slipSecs"], f"{r['changes']} pedal changes in {km:.2f} km and {len(r['stands'])} stops")
     return fails
 
 
 def main():
     faulthandler.dump_traceback_later(300, exit=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     only = sys.argv[sys.argv.index("-k") + 1] if "-k" in sys.argv else None
     try:
@@ -226,6 +282,7 @@ def main():
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
+            ahead = page.evaluate(AHEAD)
             drives = page.evaluate(RUN, only)
             browser.close()
     finally:
@@ -238,7 +295,7 @@ def main():
     if "--report" in sys.argv:
         with open(sys.argv[sys.argv.index("--report") + 1], "w", encoding="utf-8") as fh:
             json.dump(drives, fh, ensure_ascii=False)
-    fails = [f for r in drives for f in checks(r)]
+    fails = [f"the limits ahead: {f}" for f in ahead] + [f for r in drives for f in checks(r)]
     if errors:
         fails.append(f"page errors: {errors[:3]}")
     if fails:

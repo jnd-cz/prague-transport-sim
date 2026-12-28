@@ -154,6 +154,15 @@ def taken(tracer):
         return set(tracer.inputs) | set(tracer.lists)
 
 
+def layer_inputs(record):
+    """pack_objects lists the output directory to clean it. New tiles there must not invalidate
+    every layer key. Ground and dependencies are already keyed by place. Also handles older records."""
+    listings = record.get("listings", {})
+    if "data/tiles" not in listings:
+        return record
+    return {**record, "listings": {k: v for k, v in listings.items() if k != "data/tiles"}}
+
+
 def reads(tracer, modules, packages, root=ROOT, taken=()):
     """tile_keys.reads_of without what is keyed by place here, the files `taken` and the keys' own code."""
     r = tile_keys.reads_of(tracer, {m for m in modules if m not in BOOKKEEPING}, packages,
@@ -161,7 +170,7 @@ def reads(tracer, modules, packages, root=ROOT, taken=()):
     out = lambda k: k in NOT_READS or k.startswith(NOT_READS_UNDER) or k in taken  # noqa: E731
     r["inputs"] = {k: v for k, v in r["inputs"].items() if not out(k)}
     r["listings"] = {k: v for k, v in r["listings"].items() if not out(k)}
-    return r
+    return layer_inputs(r)
 
 
 # ---------------------------------------------------------------- a key from what the step computed
@@ -215,6 +224,12 @@ class Keys:
         except (OSError, ValueError):
             k = {}
         self.k = k if k.get("format") == FORMAT else {"format": FORMAT, "tiles": {}, "reads": {}}
+        # keys.json sorts fields. Restore the packers' entry order so a cache hit writes the same
+        # index bytes and does not invalidate all subsequent layers (#1381).
+        for tile in self.k["tiles"].values():
+            entries = tile.get("entries") or {}
+            for name, entry in entries.items():
+                entries[name] = {k: entry[k] for k in ("bytes", "digest", "count") if k in entry} | entry
 
     def blob_path(self, d):
         return os.path.join(self.dir, "blobs", d[:2], f"{d}.bin")
@@ -256,7 +271,8 @@ class Keys:
                 why.append("places of " + ", ".join(moved[:4]) + (f" and {len(moved) - 4} more" if len(moved) > 4 else ""))
             r = k["reads"]
             if r not in seen:
-                seen[r] = tile_keys.changed_reads(self.k["reads"][r], root or self.root) if r in self.k["reads"] else ["no reads"]
+                rec = self.k["reads"].get(r)
+                seen[r] = tile_keys.changed_reads(layer_inputs(rec), root or self.root) if rec else ["no reads"]
             why += seen[r]
             if any(self.blob(e["digest"]) is None for e in (k.get("entries") or {}).values()):
                 why.append("its files not kept")

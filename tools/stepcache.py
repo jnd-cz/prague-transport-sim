@@ -65,6 +65,8 @@ PUBLISHED = ("data/MANIFEST.json",)
 # extract's size and date, so it differs in each checkout that fetched the extract anew, while the extract itself, which
 # base_id probes, is in the same records. No input of a step, a ground tile or a street square, #1208)
 DERIVED = ("raw/osm/praha.osm.pbf.sha256",)
+CURRENT = "snapshots/CURRENT"
+GROUPS = "groups:"  # like sections, a miss for older checkouts sharing the cache
 SECTIONS = "sections:"  # (an input's value keyed by its sections: never a file's hash, so a checkout from before #816
                         # sharing the cache sees it changed and runs the step)
 
@@ -309,6 +311,18 @@ _BUSY = threading.local()
 # (the tracers installed in this process, in order: one installed later takes over what the earlier ones saw of the
 # sectioned files, _Tracer.install)
 _TRACERS = []
+HEIGHT_SURVEY = "data/city.dtm.json"
+
+
+def reused_reads(reads, root):
+    """Keep inputs of reused street squares in the enclosing step even when no worker reads them this time."""
+    for t in _TRACERS:
+        if t.on and t.root == os.path.abspath(root):
+            t.reused_packages.update(reads.get("packages", {}))
+            for name in (*reads.get("modules", {}), *reads.get("inputs", {})):
+                t.seen(os.path.join(root, name))
+            for name in reads.get("listings", {}):
+                t.seen(os.path.join(root, name), "list")
 
 
 class _Tracer:
@@ -319,15 +333,27 @@ class _Tracer:
         self.root, self.record = os.path.abspath(root), record
         self.hashes = Hashes(self.root, os.path.join(cache_dir(self.root), "hashes.json"))
         self.inputs, self.lists, self.written, self.removed, self.moved = {}, {}, set(), set(), set()
+        self.reused_packages = set()
+        self.survey_opens, self.height_window = 0, None
         self.lock, self.busy, self.on, self.osmium, self.parts = threading.RLock(), _BUSY, True, False, []
         # (each sectioned file read: how often opened for reading and parsed, its texts as opened, the keys read, read whole)
         self.sec = {}
+        self.snapshot_reads = 0
+        self.groups = {}
+
+    def note_groups(self, groups):
+        """One process reading a group in two different states cannot vouch for a narrower key."""
+        for name, digest in groups.items():
+            if self.groups.setdefault(name, digest) != digest:
+                self.groups[name] = None
 
     def opened(self, p):
         """A sectioned file opened for reading: counted, and its text kept to know its parse (parsed())."""
         if not self.on or getattr(self.busy, "v", False):
             return
         r = relpath(self.root, p)
+        if r == HEIGHT_SURVEY:
+            self.survey_opens += 1
         if r not in SECTIONED:
             return
         self.busy.v = True
@@ -396,6 +422,9 @@ class _Tracer:
             if r is None:
                 return
             with self.lock:
+                # Count probes and repeated reads too, even when the file is already in inputs.
+                if kind == "read" and r.startswith("snapshots/"):
+                    self.snapshot_reads += 1
                 if kind == "write":
                     self.written.add(r)
                 elif kind == "remove":
@@ -411,7 +440,13 @@ class _Tracer:
             self.busy.v = False
 
     def hook(self, event, a):
-        if event == "open":
+        if event == "tram.snapshot_group" and self.on and not getattr(self.busy, "v", False):
+            root, group, selected = a
+            if root == self.root:
+                with self.lock:
+                    self.note_groups({group: section_hash(selected)})
+                    self.snapshot_reads -= 2  # sources.snapshot_files opened CURRENT and its manifest
+        elif event == "open":
             if isinstance(a[0], int):
                 return
             mode, flags = a[1], a[2] or 0
@@ -505,7 +540,7 @@ class _Tracer:
     def found(self):
         """What this process read and wrote, its children's merged in: (modules, packages, the merged sets)."""
         self.on = False
-        modules, pkgs = set(), set()
+        modules, pkgs = set(), self.reused_packages.copy()
         me = os.path.normcase(os.path.abspath(__file__))
         for name, m in list(sys.modules.items()):
             f = getattr(m, "__file__", None)
@@ -519,6 +554,7 @@ class _Tracer:
                 pkgs.add(name)  # (imported by the tool; osmium, imported here first, only when it read with it)
         cpu, missing = time.process_time(), 0
         self.found_sections = secs = self.sections()
+        self.whole_snapshot = self.snapshot_reads != 0
         for part in self.parts:
             try:
                 with open(part, encoding="utf-8") as f:
@@ -528,6 +564,8 @@ class _Tracer:
                 missing += 1  # (a child that was killed: what it did is not known)
                 continue
             for r, s in c["inputs"].items():
+                if r == HEIGHT_SURVEY:
+                    self.height_window = None  # a worker read the survey outside the bin selection
                 if r not in self.inputs and r not in self.written:
                     self.inputs[r] = s
             for r, names in c["lists"].items():
@@ -540,6 +578,8 @@ class _Tracer:
             self.hashes.merge(c["hashes"])
             cpu += c["cpu"]
             missing += c["missing"]
+            self.whole_snapshot |= c["whole_snapshot"]
+            self.note_groups(c["groups"])
             for r, s in c.get("sections", {}).items():
                 m = secs.setdefault(r, {"opens": 0, "parses": 0, "all": False, "keys": {}})
                 m["opens"] += s["opens"]
@@ -558,7 +598,8 @@ class _Tracer:
             json.dump({"inputs": self.inputs, "lists": {r: None if n is None else sorted(n) for r, n in self.lists.items()},
                        "written": sorted(self.written), "removed": sorted(self.removed), "moved": sorted(self.moved),
                        "modules": sorted(modules), "packages": sorted(pkgs), "cpu": cpu, "missing": missing,
-                       "hashes": self.hashes.new, "sections": self.found_sections}, f)
+                       "hashes": self.hashes.new, "sections": self.found_sections,
+                       "groups": self.groups, "whole_snapshot": self.whole_snapshot}, f)
         replace(tmp, path)
 
 
@@ -649,15 +690,31 @@ def trace(root, record, tool, args):
                 and s["keys"] and s["opens"] and s["opens"] == s["parses"]:
             secs[r] = s["keys"]
             inputs[r] = sections_key(s["keys"])
+    # Keep ordinary inputs until every process has reported. A direct read of either file,
+    # including a probe or a read by another worker, keeps both whole. Nested tile and
+    # street tracers still use their original full-file inputs.
+    groups = {}
+    snapshots = {r for r in inputs if r.startswith("snapshots/")}
+    if (t.groups and all(t.groups.values()) and not t.whole_snapshot and not missing
+            and CURRENT in snapshots and len(snapshots) == 2 and snapshots.isdisjoint(outputs)
+            and all(inputs[r] not in (None, "dir", "?") for r in snapshots)):
+        groups = t.groups
+        manifest, = snapshots - {CURRENT}
+        del inputs[manifest]
+        inputs[CURRENT] = GROUPS + section_hash(groups)
     rec = {"format": FORMAT, "listed": LISTED, "tool": tools, "args": args, "python": sys.version.split()[0],
            "env": env, "packages": versions(sorted(pkgs)), "modules": modules,
            "inputs": inputs, **({"sections": secs} if secs else {}),
+           **({"source_groups": groups} if groups else {}),
            "listings": {r: (None if names is None else
                             hashlib.sha256("\n".join(sorted(names - {o.rsplit("/", 1)[-1] for o in outputs if o.rsplit("/", 1)[0] == r})).encode("utf-8")).hexdigest())
                         for r, names in sorted(t.lists.items())},
            "outputs": dict(sorted(outputs.items())), "secs": round(time.time() - t0, 1),
            "cpu": round(cpu, 1),  # (all the process's threads and its children's, imports too: the cores it kept busy)
            "when": time.strftime("%Y-%m-%d %H:%M"), "hashes": hashes.new}
+    if (tools == "tools/line_heights.py" and t.height_window and t.survey_opens == 1
+            and HEIGHT_SURVEY in inputs and HEIGHT_SURVEY not in outputs and not missing):
+        rec["height_window"] = t.height_window
     peak = peak_gb(job)
     if peak is not None:
         rec["peak_gb"] = round(peak, 2)   # (the most it held at once: #1041)
@@ -698,6 +755,31 @@ class Cache:
         self.dir = cache_dir(self.root)
         self.hashes = Hashes(self.root, os.path.join(self.dir, "hashes.json"))
         self.lock, self.pkgs, self.secs = threading.Lock(), {}, {}
+        self.snapshot = None
+
+    def snapshot_groups(self):
+        """Group hashes for the pinned manifest, parsed once per pair of file hashes."""
+        marker = self.hashes.state(CURRENT)
+        try:
+            with open(os.path.join(self.root, CURRENT), encoding="utf-8") as f:
+                path = f"snapshots/{f.read().strip()}.json"
+            state = marker, self.hashes.state(path)
+            if any(h in (None, "dir", "?") for h in state):
+                return None
+            with self.lock:
+                if self.snapshot and self.snapshot[0] == state:
+                    return self.snapshot[1]
+            with open(os.path.join(self.root, path), encoding="utf-8") as f:
+                groups = _loads(f.read())["groups"]
+            by_name = {}
+            for g in groups:
+                by_name.setdefault(g["name"], []).append(g)
+            hashes = {k: section_hash(v) for k, v in by_name.items()}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        with self.lock:
+            self.snapshot = state, hashes
+        return hashes
 
     def sections(self, r):
         """{name: hash} of a sectioned file's top-level sections now ({} when it is not a JSON object), None when it
@@ -771,8 +853,17 @@ class Cache:
             if r not in QUEUE and st(r) != h:
                 return f"{r} changed"
         out = rec["outputs"]
+        survey = None
         for r, h in rec["inputs"].items():
             if r in QUEUE or r in PUBLISHED or r in DERIVED:
+                continue
+            if r == CURRENT and isinstance(h, str) and h.startswith(GROUPS):
+                was, now = rec.get("source_groups"), self.snapshot_groups()
+                if not was or now is None or h != GROUPS + section_hash(was):
+                    return "snapshot groups unavailable"
+                for name, digest in was.items():
+                    if now.get(name, section_hash([])) != digest:
+                        return f"snapshot group {name} changed"
                 continue
             if isinstance(h, str) and h.startswith(SECTIONS):  # (keyed by the sections the step read, #816)
                 was, now = rec.get("sections", {}).get(r), self.sections(r)
@@ -784,6 +875,10 @@ class Cache:
                 continue
             cur = phase0[r] if phase0 is not None and r in rec.get("phase", ()) and r in phase0 else st(r)
             if cur != h and not (r in out and cur == out[r]):
+                if (r == HEIGHT_SURVEY and rec.get("tool") == "tools/line_heights.py"
+                        and rec.get("height_window") and cur not in (None, "dir", "?")):
+                    survey = rec["height_window"]
+                    continue
                 return f"{r} {'not there' if cur is None else 'there' if h is None else 'changed'}"
         for r, h in rec["listings"].items():
             if rec.get("listed", 1) < 2 and r == str(rec.get("tool")).rsplit("/", 1)[0]:
@@ -796,6 +891,10 @@ class Cache:
                 return f"{r}: not in the store"
         if rec.get("log") and not os.path.exists(self.blob(rec["log"])):
             return "the log: not in the store"
+        if survey:
+            import height_survey
+            if not height_survey.matches(os.path.join(self.root, HEIGHT_SURVEY), survey):
+                return f"{HEIGHT_SURVEY} changed around the track"
         return None
 
     def match(self, name, phase0=None, env=None, declared=None):
@@ -807,6 +906,13 @@ class Cache:
         for rec in recs:
             w = self.why(rec, phase0, env, declared)
             if w is None:
+                # Remember an equivalent survey too. Repeating this same expansion
+                # should go back to a file hash lookup, without reading the areas.
+                if rec.get("height_window") and rec.get("tool") == "tools/line_heights.py" and phase0 is None:
+                    h = self.hashes.state(HEIGHT_SURVEY)
+                    if rec["inputs"].get(HEIGHT_SURVEY) != h:
+                        rec = {**rec, "inputs": {**rec["inputs"], HEIGHT_SURVEY: h}}
+                        self.keep(name, rec)
                 return rec, None
             first = first or w
         return None, first

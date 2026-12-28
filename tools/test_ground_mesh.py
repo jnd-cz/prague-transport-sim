@@ -4,6 +4,7 @@ on every line with data/lineN.ground.*: no T-junction and no crack (every edge u
 border) (#508).
 
     python -P -E tools/test_ground_mesh.py
+    python -P -E tools/test_ground_mesh.py --synthetic   # short edit loop, without the built-line audit
 """
 import json
 import os
@@ -224,6 +225,28 @@ class TileBorders(unittest.TestCase):
 
 
 class Lattice(unittest.TestCase):
+    def test_rail_candidates_match_whole_lines_at_vertices_and_close_parallel_tracks(self):
+        rails = np.array([shapely.LineString([(0, 0, 1), (10, 10, 2), (20, 0, 3), (0, 0, 4)]),
+                          shapely.LineString([(0, 0.001, 3), (20, 0.001, 4)])])
+        points = shapely.points([(10, 10), (10, 0.0005), (10, -gm.RAIL_NEAR), (10, -gm.RAIL_NEAR - 1e-9),
+                                 (0, 0), (1, 8), (20, 0), (1, 1), (2, 1.999)])
+        expected = shapely.STRtree(rails).query(points, predicate="dwithin", distance=gm.RAIL_NEAR)
+        self.assertEqual(sorted(zip(*gm.rail_hits(rails, points))), sorted(zip(*expected)))
+
+    def test_chunks_preserve_line_order_shared_endpoints_and_precision(self):
+        ring = shapely.set_precision(shapely.box(0, 0, 4, 3), 0.001)
+        long = shapely.LineString([(i, i * i) for i in range(8)])
+        short = shapely.LineString([(3, 5), (4, 6)])
+        lines = [shapely.Point(2, 1), ring, shapely.MultiLineString([short, long]), short]
+        expected = []
+        for line in (ring.boundary, short, long, short):
+            c = shapely.get_coordinates(line)
+            expected.extend(shapely.LineString(c[i:i + 4]) for i in range(0, len(c) - 1, 3))
+        got = gm.chunks(lines, most=4)
+        self.assertEqual(list(got), expected)
+        self.assertTrue(np.all(shapely.get_precision(got) == 0))
+        self.assertEqual(len(gm.chunks([])), 0)
+
     def test_lines_on_the_tiles_grid_clipped_to_the_area(self):
         # (two pieces side by side get lines at the same x: their faces' corners meet on the shared edge; the grid is
         # S-JTSK's, as the tiles' (#30): x = 1 is E -742,805, y = 4 is N -1,043,020)
@@ -769,6 +792,15 @@ class Walls(unittest.TestCase):
         zf, steps, _ = gm.weld(cx, cy, zc, prio, kind)
         self.assertEqual(np.round(zf, 3).tolist(), [184.68, 189.97, 189.97])
         self.assertEqual(steps["ties"]["pool corners yielded"]["over 20 cm"], 1)
+
+    def test_survey_water_keeps_its_level_under_a_bank_of_a_higher_rank(self):
+        # (#733: the Botic's water under Pod Jezerkou's bridge, 202.55 m, shares a corner with the sidewalk at the bridge's
+        # end, 205.96 m: outside OSM's water it took the sidewalk's height)
+        prio, kind = gm.survey_ranks(np.array(["water", "sidewalk", "paved"]), np.array([False, False, True]))
+        self.assertEqual(kind.tolist(), ["pool", "raised", "survey"])
+        self.assertGreater(prio[0], prio[1])
+        zf, _, _ = gm.weld(np.zeros(2), np.zeros(2), np.array([202.55, 205.96]), prio[:2], kind[:2])
+        self.assertEqual(np.round(zf, 2).tolist(), [202.55, 205.96])
 
     def test_equal_rank_survey_heights_apart_are_a_step(self):
         # (#664: line 37's parking areas #3121 and #3130 share (6459.6, 827.4) at 203.19 and 202.06 m: each keeps its own,
@@ -1419,6 +1451,35 @@ class UnderADeck(unittest.TestCase):
         D["areas"][-1]["r"] = [[29, 2, 1.0], [34, 2, 1.0], [34, 8, 1.0], [29, 8, 1.0]]
         self.assertTrue(gm.under_decks(D, shapely.box(-10, -10, 80, 20), np.array([29.0]), np.array([5.0])).all())
 
+    def test_a_street_that_comes_to_a_deck_at_its_height_stays_up(self):
+        # (#733: Pod Jezerkou's bridge over a brook, the deck north of y = 0 at 206 m; the raster falls into the brook
+        # within 1 m of it, the street south of it at 206. A corner of the street's triangle stays, one of the bank's
+        # triangle under the deck does not)
+        deck = shapely.box(-20, 0, 20, 12)
+        brook = lambda x, y: np.where(np.asarray(y) > -1.0, 202.5, 205.9)  # noqa: E731
+        x, y = np.array([0.0, 5.0, 0.0]), np.array([0.0, -0.5, 0.0])
+        got = gm.lands(deck, x, y, np.array([1.0, 5.0, 1.0]), np.array([-4.0, -6.0, 3.0]), np.full(3, 206.0), brook)
+        self.assertEqual(got.tolist(), [True, True, False])
+        # (a street passing under the deck, its surface at the deck's level by its edge, Slánská's: the raster out there
+        # is the low street's; and no deck, no end)
+        low = gm.lands(deck, x, y, np.array([1.0, 5.0, 1.0]), np.array([-4.0, -6.0, -3.0]), np.full(3, 206.0),
+                       lambda x, y: np.full(len(x), 202.0))
+        self.assertFalse(low.any())
+        self.assertFalse(gm.lands(None, x, y, x, y, np.full(3, 206.0), brook).any())
+
+    def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
+        # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)
+        D = {"areas": [{"c": "paved", "l": 1, "r": [[-20, 0, 186.8], [20, 0, 186.8], [20, 12, 186.8], [-20, 12, 186.8]]}]}
+        deck = gm.deck_area(D, shapely.box(-30, -30, 30, 30))
+        raster = lambda x, y: np.where(np.asarray(y) > -1.0, 184.7, 186.7)  # noqa: E731
+        x, y = np.array([0.0, 0.0, 5.0]), np.array([0.0, 0.0, -9.0])
+        tx, ty = np.array([1.0, 1.0, 6.0]), np.array([-2.0, 3.0, -10.0])
+        z, up = gm.yard_at_deck(D, deck, x, y, tx, ty, np.array([184.7, 184.7, 186.7]), raster)
+        self.assertEqual((z.tolist(), up.tolist()), ([186.7, 184.7, 186.7], [True, False, False]))
+        # (a yard under the deck's level stays on the raster, a step down from the deck)
+        z, up = gm.yard_at_deck(D, deck, x, y, tx, ty, np.full(3, 183.0), lambda x, y: np.full(len(x), 185.6))
+        self.assertFalse(up.any())
+
     def test_the_trams_area_under_a_cover_lies_at_the_rails(self):
         # (#788: in a tunnel of the route, off the rock: a corner of the tram's area 4 m over the rails beside it at
         # the rails' level; one at the rails, and one outside the tunnel, left)
@@ -2012,12 +2073,56 @@ class Tubes(unittest.TestCase):
         self.assertEqual(gm.off_tubes(L, runs, [self.p]), [(0.0, 40.0, 1)])
         self.assertEqual(gm.off_tubes(L, runs, []), runs)
 
-    def test_the_ground_agrees_with_the_square_ones(self):
+    def test_the_ground_agrees_with_the_square_ones_and_the_round(self):
         self.assertEqual(self.plan.shape, "square")
         self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [self.plan])
         self.tt.shaped(self.plan, lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
-        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [])          # (round: the rock tunnel's rules)
+        self.assertEqual(self.plan.shape, "round")
+        self.assertEqual(gm.tubes_of({"tubes": [self.plan]}), [self.plan])
         self.assertEqual(gm.tubes_of({}), [])
+
+    def test_a_round_tubes_runs_keep_the_rock_tunnels_rules_round_it(self):
+        L = {"tracks": [{"p": [[0, 0], [40, 0]], "tunnels": [[0, 40]]}]}
+        runs = gm.runs_of(L, "tunnels")
+        rock = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                              lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        self.assertEqual(gm.off_tubes(L, runs, [rock]), runs)
+
+    def test_beside_a_round_tube_between_its_mouths_is_the_hills(self):
+        p = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                           lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        g = gm.beside_tubes([p])
+        # (beside it between the mouths; not in it, not before a mouth, not past the reach)
+        side = float(p.hi[0]) + 1.0
+        self.assertEqual(shapely.contains_xy(g, [20.0, 20.0, -2.0, 20.0], [side, 0.0, side, side + gm.BESIDE_REACH + 1.0]).tolist(),
+                         [True, False, False, False])
+        self.assertIsNone(gm.beside_tubes([self.p]))                    # (a square tube's sides are the cutting's)
+
+    def test_over_and_beside_a_round_tube_the_ground_is_no_lower_than_the_hill(self):
+        # (a grass strip reaching 2 m into the hill beside the vault, at 201 m; one over the vault at 201 m; one before
+        # the mouth: the hill's 220 m over and beside, the rails' before)
+        p = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                           lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        y = float(p.hi[0]) + 2.0
+        cx = np.array([1.0, 2.0, 1.5, 1.0, 2.0, 1.5, -2.0, -3.0, -2.5])
+        cy = np.array([y, y, y + 1.0, 0.0, 0.5, -0.5, 0.0, 0.5, -0.5])
+        hill = lambda xs, ys: np.full(len(np.asarray(xs)), 220.0)
+        z = gm.tube_ground([p], cx, cy, np.full(9, 201.0), hill)[0]
+        self.assertEqual(z.tolist(), [220.0] * 6 + [200.0] * 3)
+        self.assertEqual(gm.tube_ground([p], cx, cy, np.full(9, 201.0))[0][:3].tolist(), [201.0] * 3)   # (no hill given: as it was)
+
+    def test_before_a_round_tubes_mouth_the_cuts_sides_stand_apart(self):
+        # (a hill 20 m over the rails: before the start's mouth a face of the cut on its side line, one in the middle of
+        # it, and one over the vault on the mouth's line)
+        p = self.tt.shaped(self.tt.plan([(1, 0.0, 40.0, [(0.0, 0.0), (40.0, 0.0)], [200.0, 200.0])]),
+                           lambda xs, ys: np.full(len(np.asarray(xs)), 220.0))
+        side = float(p.hi[0]) + self.tt.WING_PAD
+        cx = np.array([-2.0, -3.0, -2.5, -4.0, -5.0, -4.5, 0.0, 2.0, 1.0], float)
+        cy = np.array([side, side - 1.0, side - 0.5, -0.5, 0.5, 0.0, 0.0, 0.5, -0.5], float)
+        z, up, down, apart = gm.tube_ground([p], cx, cy, np.full(9, 220.0))
+        self.assertEqual(z[:6].tolist(), [200.0] * 6)                    # (the cut lies at the rails')
+        self.assertEqual(z[6:].tolist(), [220.0] * 3)                    # (the hill over the vault stays)
+        self.assertEqual(apart.tolist(), [True, False, False, False, False, False, True, False, False])
 
     def test_a_mouth_stands_open_in_the_steps_walls(self):
         # (a step along x = 0 from y = -10 to 10, the tube's mouth -2.2..2.2 of it: its wall's faces there are left out)
@@ -2046,4 +2151,11 @@ class Tubes(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    # Keep every fixture in the edit loop. The ordinary suite still checks every built line (#1385).
+    if "--synthetic" in sys.argv:
+        sys.argv.remove("--synthetic")
+        fixtures = [name for name, cls in globals().items()
+                    if isinstance(cls, type) and issubclass(cls, unittest.TestCase) and cls is not Built]
+        unittest.main(defaultTest=fixtures)
+    else:
+        unittest.main()

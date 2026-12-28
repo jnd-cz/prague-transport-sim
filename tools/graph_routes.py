@@ -25,6 +25,9 @@ metres); "depot", a pull-in (pull-out) run on into (out of) a depot near it, whi
 backing into the starting stop and driving off forward (Zvonařka: a single-direction tram, with
 reversing); "single", a single track's end left driving the other way (Libuš, Pankrác: a bidirectional tram only); null
 where no route meets it there.
+The file's `frame`, `depots`, `signs` and `loops` are what the page's matcher reads (#1017, src/routeMatch.js: another
+timetable's shapes matched in the page as here): lat/lon to the city frame (frame_fit), the depots' tracks' edges
+(depot_edges), each stop's sign {stop ID: [edge, m, x, y]} (stop_signs) and the loop tracks (loop_tracks, city frame).
 Its `status`: "covered"; "no track for N m at (x, y)" for its longest piece off the network of GAP m or more; or
 "no connection at (x, y)" where its next edge does not continue the last through one of the graph's passes (DI's network
 has no switch where the trams turn: 7 places on 2026-11-29). #715: a route the graph does not cover is listed with its
@@ -897,9 +900,76 @@ def cut_edges(edges, lo, hi):
     return out
 
 
+FRAME_DEG = 3          # the page's lat/lon to the city frame (#1017, src/routeMatch.js frameXY): a cubic in them,
+FRAME_STEP = 0.01      # its residuals on a grid this many degrees of latitude apart (of longitude 1.5 times), bilinear
+FRAME_MARGIN = 3000.0  # m round the graph's nodes: 13 mm at most off tools/geo.py's (2026-12-18; degree 6 alone: 25 mm)
+
+
+def frame_fit(g, F):
+    """data/city.routes.json `frame`: lat/lon to the city frame for the page's matcher (#1017), which matches a timetable's
+    shapes in the page as main() does here (geo.Frame: the ČÚZK grid's transformation, which the page has not). `xy`
+    = the cubic's `cx`, `cy` in u = (lon - lon0) * 100, v = (lat - lat0) * 100 (terms u^i v^j, i = 0..deg, j = 0..deg - i)
+    plus the residual grid's `rx`, `ry` (mm, rows by latitude from `lat`, `cols` a row from `lon`) between its nodes;
+    `error` the most it lies off geo.Frame over the box (m)."""
+    import numpy as np
+    nodes = np.array(g["nodes"]["xy"], float).reshape(-1, 2) / 1000
+    (x0, y0), (x1, y1) = nodes.min(0) - FRAME_MARGIN, nodes.max(0) + FRAME_MARGIN
+    terms = [(i, j) for i in range(FRAME_DEG + 1) for j in range(FRAME_DEG + 1 - i)]
+    gx, gy = (a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 61), np.linspace(y0, y1, 61)))
+    lat, lon = (np.asarray(a) for a in F.ll(gx, gy))
+    la0, lo0 = round(float(lat.mean()), 3), round(float(lon.mean()), 3)
+    A = lambda la, lo: np.stack([((lo - lo0) * 100) ** i * ((la - la0) * 100) ** j for i, j in terms], 1)  # noqa: E731
+    cx, cy = (np.linalg.lstsq(A(lat, lon), v, rcond=None)[0] for v in (gx, gy))
+    s, w, n, e = F.bbox([(x0, y0), (x1, y1)])
+    step, lstep = FRAME_STEP, FRAME_STEP * 1.5
+    la, lo = np.arange(s - step, n + 2 * step, step), np.arange(w - lstep, e + 2 * lstep, lstep)
+    GL, GO = np.meshgrid(la, lo, indexing="ij")
+    tx, ty = (np.asarray(a) for a in F.xy(GL.ravel(), GO.ravel()))
+    rx = np.round((tx - A(GL.ravel(), GO.ravel()) @ cx) * 1000).astype(int).reshape(GL.shape)
+    ry = np.round((ty - A(GL.ravel(), GO.ravel()) @ cy) * 1000).astype(int).reshape(GL.shape)
+
+    def at(R, qa, qo):
+        fi, fj = (qa - la[0]) / step, (qo - lo[0]) / lstep
+        i, j = np.floor(fi).astype(int), np.floor(fj).astype(int)
+        a, b = fi - i, fj - j
+        return (R[i, j] * (1 - a) * (1 - b) + R[i + 1, j] * a * (1 - b) + R[i, j + 1] * (1 - a) * b + R[i + 1, j + 1] * a * b) / 1000
+    vx, vy = (a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 157), np.linspace(y0, y1, 157)))
+    vla, vlo = (np.asarray(a) for a in F.ll(vx, vy))
+    err = np.hypot(A(vla, vlo) @ cx + at(rx, vla, vlo) - vx, A(vla, vlo) @ cy + at(ry, vla, vlo) - vy).max()
+    return {"lat0": la0, "lon0": lo0, "deg": FRAME_DEG, "cx": [float(v) for v in cx], "cy": [float(v) for v in cy],
+            "lat": round(float(la[0]), 6), "lon": round(float(lo[0]), 6), "step": step, "lstep": lstep, "rows": len(la),
+            "cols": len(lo), "rx": rx.ravel().tolist(), "ry": ry.ravel().tolist(), "error": round(float(err), 4)}
+
+
+def _route_init(g, directions):
+    global _network, _to_graph, _matcher
+    _network, _to_graph = network_on_graph(g)
+    _matcher = one_way_match({e: (-directions[i] if flip else directions[i]) for e, (i, flip) in _to_graph.items()})
+
+
+def _match_shape(xy):
+    start = time.monotonic()
+    result = route_of(_network, _to_graph, xy, _matcher)
+    return result, time.monotonic() - start
+
+
+def match_shapes(g, directions, shapes, jobs):
+    """Match independent shapes in timetable order. Repairs and terminal decisions stay in the parent."""
+    import sysinfo
+    from concurrent.futures import ProcessPoolExecutor
+    n = min(len(shapes), sysinfo.workers(1.0, most=jobs))
+    if n <= 1:
+        _route_init(g, directions)
+        yield from map(_match_shape, shapes)
+    else:
+        with ProcessPoolExecutor(n, initializer=_route_init, initargs=(g, directions)) as pool:
+            yield from pool.map(_match_shape, shapes)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--jobs", type=int, default=os.environ.get("TRAM_CITY_JOBS", "1"), help="maximum workers matching shapes")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     from shapely.geometry import LineString, Point
@@ -911,12 +981,10 @@ def main():
     g = json.load(open(graph, encoding="utf-8"))
     t0 = time.time()
     shapes, pts, stops = gtfs()
-    net, to_graph = network_on_graph(g)
     # (the way trams run on each edge, data/city.speeds.json, in the network's own direction of each edge)
     sp = json.load(open(os.path.join(ROOT, "data", "city.speeds.json"), encoding="utf-8"))
     if sp["graph"] != g["build"]:
         sys.exit("data/city.speeds.json is of another graph: tools/osm_speeds.py --graph first")
-    matcher = one_way_match({e: (-sp["dir"][i] if flip else sp["dir"][i]) for e, (i, flip) in to_graph.items()})
     print(f"{len(shapes)} shapes of {len({s['route_id'] for s in shapes.values()})} tram routes; the network on the graph "
           f"{g['build']} ({time.time() - t0:.0f} s)", flush=True)
     passes = passes_of(g)
@@ -957,13 +1025,16 @@ def main():
     if args.limit:
         order = order[:args.limit]
     out = []
-    for k, sid in enumerate(order):
-        sh = shapes[sid]
+    paths = []
+    for sid in order:
         xs, ys = F.xy([p[0] for p in pts[sid]], [p[1] for p in pts[sid]])
         xy = [(float(x), float(y)) for x, y in zip(xs, ys)]
-        xy = [p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5]
+        paths.append([p for i, p in enumerate(xy) if not i or math.dist(p, xy[i - 1]) > 0.5])
+    matched = match_shapes(g, sp["dir"], paths, args.jobs)
+    for k, (sid, xy, (result, elapsed)) in enumerate(zip(order, paths, matched, strict=True)):
+        sh = shapes[sid]
         t1 = time.time()
-        edges, off, line, length = route_of(net, to_graph, xy, matcher)
+        edges, off, line, length = result
         edges, mended = repair(edges, LineString(xy), glines, lengths, passes, sp["dir"])
         ends_at = [F.xy(*stops[sh["stops"][k]]) if sh["stops"] and sh["stops"][k] in stops else None for k in (0, -1)]
         moved = anchor_ends(edges, *[(float(q[0]), float(q[1])) if q is not None else None for q in ends_at], glines, lengths,
@@ -1004,11 +1075,12 @@ def main():
                     "status": (f"no track for {gap[2]:.0f} m at ({gap[0]:.0f}, {gap[1]:.0f})" if gap and gap[2] >= GAP
                                else f"no connection at ({q.x:.0f}, {q.y:.0f})" if cut else "covered")})
         print(f"[{k + 1}/{len(order)}] {sh['route']} dir {sh['direction']} {sid} ({sh['trips']} trips): {len(edges)} edges, "
-              f"{length / 1000:.2f} km, off {off_m:.0f} m, {time.time() - t1:.1f} s", flush=True)
+              f"{length / 1000:.2f} km, off {off_m:.0f} m, {elapsed + time.time() - t1:.1f} s", flush=True)
     names = stop_names()
     xs = {k: F.xy(*v) for k, v in stops.items()}
-    ends(out, names, lengths, passes, sp["dir"], depots=depot_edges(g, osm_yards()),
-         places={k: (float(x), float(y)) for k, (x, y) in xs.items()}, rests=loop_tracks(), lines=glines)
+    depots, rests = depot_edges(g, osm_yards()), loop_tracks()
+    ends(out, names, lengths, passes, sp["dir"], depots=depots,
+         places={k: (float(x), float(y)) for k, (x, y) in xs.items()}, rests=rests, lines=glines)
     moved = [r for r in out if r.pop("left", None) is not None]
     for r in moved:   # (an end moved onto the leg its loop takes: its line, length and stops again)
         line = [p for piece in r["edges"] for p in _piece_points(glines, piece)]
@@ -1020,6 +1092,14 @@ def main():
                      if r["turn"][k] == kind})
         print(f"route ends turning by {kind or 'no way'}: {len(at)} stops{': ' + ', '.join(at[:30]) if kind else ''}")
     res = {"format": 1, "graph": g["build"], "routes": out}
+    # (what the page's matcher reads, #1017: src/routeMatch.js matches another timetable's shapes as main() does)
+    res["frame"] = frame_fit(g, F)
+    res["depots"] = sorted(depots)
+    res["signs"] = {k: [e, round(m, 4), q[0], q[1]] for k, (e, m, q) in sorted(signs.items())}  # (as the tool reads them)
+    res["loops"] = [{"terminus": f["terminus"], "arrive": f["arrive"], "lines": sorted(f["lines"]),
+                     "points": [[round(x, 3), round(y, 3)] for x, y in f["points"]]} for f in rests]
+    print(f"the page's matcher: lat/lon to the frame within {res['frame']['error'] * 1000:.0f} mm, {len(depots)} depot "
+          f"tracks, {len(signs)} stop signs, {len(rests)} loop tracks")
     res["provenance"] = sources.stamp("graph_routes.py", {"routes": sources.single("timetable", "gtfs", len(out), "shapes")})
     res["attribution"] = sources.attribution(res["provenance"])
     with replacing(OUT, "w", encoding="utf-8") as fh:

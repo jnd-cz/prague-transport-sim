@@ -717,6 +717,11 @@ class Fit(unittest.TestCase):
         self.assertEqual((bad[1], names[1]), (0, set()))
         self.assertGreater(bad[0], 15)
         self.assertEqual(names[0], {"an oncoming lane"})
+        many = [along, None, own, along[:-4], along]
+        batch, labels = T.faults(many, [(0, 0)] * len(many), L, st)
+        for i, curve in enumerate(many):
+            single, label = T.faults([curve], [(0, 0)], L, st)
+            self.assertEqual((batch[i], labels[i]), (single[0], label[0]))
         # (on another level the lane is none: a bridge over the path)
         _, st_up = self.lanes(level=(0, 1))
         self.assertEqual(T.faults([along], [(0, 0)], L, st_up)[1][0], set())

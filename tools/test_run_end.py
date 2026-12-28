@@ -34,7 +34,7 @@ class Quiet(serve.NoCache):
 
 
 # a vehicle of two trips or more whose run chains them, the first trip's and the last trip's call two before its end
-PICK = """async () => {
+PICK = """async (restTrip) => {
   const { runRoute, forward } = await import('/src/cityRun.js');
   const { readRuns } = await import('/src/runCards.js');
   const { Ways } = await import('/src/cityRuns.js');
@@ -45,6 +45,9 @@ PICK = """async () => {
   const byShape = new Map(routes.routes.map((r) => [r.shape, r]));
   // (a trip's call two before its last, in the record's stops of its trip k)
   const near = (rec, k) => { const c = rec.stops.filter((x) => x[4] === k && x[5] != null).map((x) => x[5]); return c.length >= 3 ? c[c.length - 3] : null; };
+  // test_skip_wait also needs the approach to a specific resting track on this same day.
+  const rest = restTrip && runRoute(day, byShape, ways, restTrip);
+  if (rest?.error) throw Error(rest.error);
   for (const r of day.runs) for (const v of r.vehicles) {
     if (v.trips.length < 2) continue;
     const a = runRoute(day, byShape, ways, v.trips[0]);
@@ -53,7 +56,8 @@ PICK = """async () => {
     if (b.error || b.trips.length !== 1) continue;
     const ca = near(a.rec, 0), cb = near(b.rec, 0);
     if (ca === null || cb === null) continue;
-    return { date: day.date, first: v.trips[0], firstCall: ca, trips: a.trips.length, last, lastCall: cb, run: `${r.group}/${r.number}` };
+    return { date: day.date, first: v.trips[0], firstCall: ca, trips: a.trips.length, last, lastCall: cb, run: `${r.group}/${r.number}`,
+      ...(rest ? { restCall: near(rest.rec, 0) } : {}) };
   }
   return null;
 }"""
@@ -77,6 +81,17 @@ STATE = """() => {
     card: card && !card.hidden, cardText: card ? card.innerText : '', pause: q('pausePanel').classList.contains('show'),
     menu: !q('menu').classList.contains('hidden'), feedback: !!q('rpBtn'), log: G.log.length, pilot: !!A.pilot };
 }"""
+
+
+def begin_paused(page, trip, date, *, stop=0, radio=False):
+    """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385)."""
+    page.evaluate("""async url => {
+      window.runSeed = 1;
+      if (!await window.cityPage.begin(url)) throw Error('test trip did not start');
+      const A = window.ride;
+      A.paused = true;
+      if (!A.game.onRun || !A.trams) throw Error('missing run or timetable trams');
+    }""", f"?trams=1&temp=autumn&weather=dry&day={date}&trip={trip}&stop={stop}&radio={int(radio)}")
 
 
 def run_page(page, base, trip, date, call):

@@ -1,0 +1,25 @@
+# Sources and license boundaries
+
+## Model assets
+
+These original Mint downloads were checked on 15–16 December 2026. Each publisher page marks the model as [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The adapted Mint models here are also offered under CC0. The 21 GLBs are stored together in mint.bin (ZIP). Member checksums, source pages, clip names, anchors, sizes and counts are in [the manifest](manifest.json).
+
+- [Baby Stroller](https://mint.gg/free-3d-models/baby-stroller)
+- [Man In Winter Jacket](https://mint.gg/free-3d-models/man-in-winter-jacket)
+- [Woman In Casual Clothes](https://mint.gg/free-3d-models/woman-in-casual-clothes)
+- [Middle Aged Man](https://mint.gg/free-3d-models/middle-aged-man)
+- [Realistic Man](https://mint.gg/free-3d-models/realistic-man)
+- [Young Woman In White T Shirt](https://mint.gg/free-3d-models/young-woman-in-white-t-shirt)
+- [Man In Shirt And Tie](https://mint.gg/free-3d-models/man-in-shirt-and-tie)
+- [Realistic Woman](https://mint.gg/free-3d-models/realistic-woman)
+- [Realistic Young Indian Woman](https://mint.gg/free-3d-models/realistic-young-indian-woman)
+- [Realistic Female Character](https://mint.gg/free-3d-models/realistic-female-character)
+- [Man In Raincoat](https://mint.gg/free-3d-models/man-in-raincoat)
+- [Man In Winter Coat](https://mint.gg/free-3d-models/man-in-winter-coat)
+- [Elderly Man Character](https://mint.gg/free-3d-models/elderly-man-character)
+- [Woman Wearing Glasses](https://mint.gg/free-3d-models/woman-wearing-glasses)
+- [Baby In Onesie](https://mint.gg/free-3d-models/baby-in-onesie)
+- [Person In Wheelchair](https://mint.gg/free-3d-models/person-in-wheelchair)
+- [Realistic Boy](https://mint.gg/free-3d-models/realistic-boy)
+
+Changes include grounding, inferred scale, a 19-joint rig on walking people, skin weights, generated loops and grips including a cane, fixed poses, simplification preserving faces and hands, a replacement texture atlas on the simplified stroller, WebP texture compression, positioning the baby in its seat and rebuilding the rear wheels of the wheelchair. No rights to logos, trade marks or third-party likenesses are conveyed by CC0.

@@ -22,6 +22,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -33,6 +34,21 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 PROBE = r"""async () => {
   const lm = await import('/src/landmarks.js');
+  // The left and right apartment blocks share two corners. Both roofs and foundations
+  // repeat those plan positions. A lower annex shares them too, but must hide neither tower.
+  const { landmarkCorners } = await import('/src/cityLandmarks.js');
+  const { buildingArrays } = await import('/src/tileObjects.js');
+  const block = [0,0,0, 0,10,0, 0,0,30, 0,0,30, 0,10,0, 0,10,30,
+                 0,0,30, 0,10,30, 10,0,30, 10,0,30, 0,10,30, 10,10,30];
+  const corner = [0,0,0, 0,10,0, 0,0,30, 0,10,30, 10,0,30, 10,10,30];
+  const index = landmarkCorners({head:{q:1, ids:['b3d:left','b3d:right'], nv:[6,6], o:[-10,0,0,0,0,0]},
+    v:[...corner,...corner]});
+  const match = (x, z) => buildingArrays({q:1, o:[x,0,z], b:[12], c:[0]}, block, ['panel'],
+    {panel:{w:3.6,h:2.8}}, false, index);
+  const left = match(-10, 0), right = match(0, 0), lower = match(0, -10);
+  if (left.found.join() !== '0' || right.found.join() !== '1' || lower.found.length ||
+      right.lm.walls.panel?.pos.length !== 18 || right.lm.roof.pos.length !== 18 || lower.roof.pos.length !== 18)
+    throw Error('shared corners must hide only the matching plain copy and keep both roofs and textured walls');
   const L = window.landmarks, meshes = [];
   window.world.traverse((o) => { if (o.isMesh && o.userData.landmark) meshes.push({ part: o.userData.part, building: !!o.userData.building }); });
   // (the rule's buildings only: a structure the review made a landmark, dsm@E,N, is no building of the rule)
@@ -63,7 +79,7 @@ def main():
         print(f"(skipped: no data/line{args.line}.json; python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(600, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:

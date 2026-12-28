@@ -11,7 +11,7 @@
 // - where the graph's edges meet: an end on a point (the footway build's mm) where other runs end, to each of them;
 // - along one edge across a tile's edge: a run's end on a point of the same edge's run in the neighbour tile, to that run
 //   at that point (the walker goes on along it).
-// Every list is kept in one order (edge, first point, s), whichever tile came first, so that a seeded run draws alike.
+// Every list is kept in one order (edge, first point, s, tile), whichever tile came first, so that a seeded run draws alike.
 //
 // A walk's place across: `offAt(s, side)` m right of its line. A street's sidewalk (the layer's `sides`, cm left and
 // right of the street's line per station, every `step` m from the edge's `a`): on the walker's side (its `side`'s
@@ -34,7 +34,9 @@ const KERB_LANE = 3.2, KERB_EDGE = 0.8; // m: a lane's width, and the room from 
 const TRK_NEAR = 1.5;     // m: a walk whose line passes this near a crossing over the tracks is on it
 
 const key = (x, y) => `${Math.round(x * 1000)},${Math.round(y * 1000)}`;
-const order = (a, b) => a.edge - b.edge || a.p0 - b.p0;
+// Two runs can both start at point 0. Break ties in the feed's tile order even after a return
+// to the same terminus, when one of the tiles may have stayed loaded (#1188, line 9).
+const order = (a, b, ds = 0) => a.edge - b.edge || a.p0 - b.p0 || ds || (a.tile < b.tile ? -1 : a.tile > b.tile ? 1 : 0);
 
 export class Footways {
   // `layer`: data/tiles.json's layers.network (its `step`, its kinds and controls)
@@ -91,7 +93,7 @@ export class Footways {
       if (!this.doorIdx.has(k)) this.doorIdx.set(k, []);
       // (a metro entrance stands for many doors, as on the line's network: src/traffic.js METRO_DOORS; a cell's doors in
       // one order whichever of two tiles came first)
-      for (let m = metro ? 8 : 1; m > 0; m--) insert(this.doorIdx.get(k), door, (u, v) => order(u.walk, v.walk) || u.s - v.s);
+      for (let m = metro ? 8 : 1; m > 0; m--) insert(this.doorIdx.get(k), door, (u, v) => order(u.walk, v.walk, u.s - v.s));
     }
     for (const w of walks) w.doors.sort((a, b) => a.s - b.s);
     // the crossings: on the walks ending at the crossing's place
@@ -114,12 +116,15 @@ export class Footways {
       for (const g of rec.groups) { if (!this.groups.has(g)) this.groups.set(g, []); this.groups.get(g).push(rec); }
       crossings.push(rec);
     }
-    // on a platform: a walk of an edge the platform's outline holds (its access at distance 0)
-    for (const [, , edge, , d] of net.accesses || []) {
+    // on a platform: a walk of an edge the platform's outline holds (its access at distance 0); every access kept, the
+    // ways onto the platforms for a run's stops (#1203: src/stopAccess.js)
+    const accesses = [];
+    for (const [platform, , edge, mm, d] of net.accesses || []) {
+      accesses.push({ platform, edge, m: mm / 1000, d: d / 100, tile: tileKey });
       if (d !== 0) continue;
       for (const w of this.byEdge.get(edge) || []) if (w.tile === tileKey && !w.plat) { w.plat = true; this.counts.plat++; }
     }
-    this.byTile.set(tileKey, { walks, doors, crossings });
+    this.byTile.set(tileKey, { walks, doors, crossings, accesses });
     this.counts.tiles++;
     this.counts.walks += walks.length;
     this.counts.doors += doors.length;
@@ -129,6 +134,28 @@ export class Footways {
 
   // the walks of a cell's index ([walk, s]), for the traffic's spawning and counts
   cellAt(i, j) { return this.index.get(`${i},${j}`); }
+
+  // (#1203) the platforms' accesses held, where a walk of their edge holding them is held too: { platform (data/
+  // city.platforms.json's index), edge, m (along it), d (m from the platform's outline), tile, walk, s (on the walk), x, y }.
+  // A run starts at its first point's edge vertex, its m along the edge `at0` within half a station (src/footways.js set):
+  // the access's place on it within that
+  accesses() {
+    const out = [];
+    for (const T of this.byTile.values()) {
+      for (const a of T.accesses || []) {
+        let walk = null;
+        for (const w of this.byEdge.get(a.edge) || []) {
+          const s = a.m - w.at0;
+          if (s < -0.5 || s > w.path.length + 0.5) continue;
+          if (!walk || w.tile === a.tile) walk = w;
+        }
+        if (!walk || walk.under) continue;
+        const s = Math.max(0, Math.min(walk.path.length, a.m - walk.at0)), q = walk.path.at(s);
+        out.push({ ...a, walk, s, x: q.x, y: q.y });
+      }
+    }
+    return out;
+  }
 
   // the walks a crossing is on: those ending at its place, and over the tracks those passing within TRK_NEAR of it
   _walksAt(rec) {
@@ -175,7 +202,7 @@ export class Footways {
     for (let s = 0; s < w.path.length; s += EVERY) {
       const p = w.path.at(s), k = `${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)}`;
       if (!this.index.has(k)) this.index.set(k, []);
-      insert(this.index.get(k), [w, s], (u, v) => order(u[0], v[0]) || u[1] - v[1]);
+      insert(this.index.get(k), [w, s], (u, v) => order(u[0], v[0], u[1] - v[1]));
     }
     // where the graph's edges meet (an end of an edge: its point is another run's end)
     for (const [end, p] of [[0, a], [1, b]]) {
@@ -206,7 +233,7 @@ export class Footways {
   }
 
   _link(w, end, o, s) {
-    insert(w.links[end], { walk: o, s }, (u, v) => order(u.walk, v.walk) || u.s - v.s);
+    insert(w.links[end], { walk: o, s }, (u, v) => order(u.walk, v.walk, u.s - v.s));
     this.counts.links++;
   }
 
@@ -218,8 +245,12 @@ export class Footways {
     const gone = new Set(T.walks);
     for (const w of T.walks) {
       w.gone = true;
-      for (const list of w.links) for (const { walk: o } of list) if (!gone.has(o)) for (let e = 0; e < 2; e++) o.links[e] = o.links[e].filter((x) => x.walk !== w);
       const same = (this.byEdge.get(w.edge) || []).filter((o) => o !== w);
+      // A shorter run sharing one end with a longer one links into it at the other end, with no
+      // link back. Check the edge's other runs too, or a later drive can pick a gone walk (#1188).
+      const neighbours = new Set(same);
+      for (const list of w.links) for (const { walk } of list) neighbours.add(walk);
+      for (const o of neighbours) if (!gone.has(o)) for (let e = 0; e < 2; e++) o.links[e] = o.links[e].filter((x) => x.walk !== w);
       if (same.length) this.byEdge.set(w.edge, same); else this.byEdge.delete(w.edge);
       for (const p of [w.path.p[0], w.path.p[w.path.p.length - 1]]) {
         const k = key(p[0], p[1]), list = (this.ends.get(k) || []).filter(([o]) => o !== w);

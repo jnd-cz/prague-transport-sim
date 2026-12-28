@@ -19,6 +19,7 @@ import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
 import { TileObjects } from './tileObjects.js';
+import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
 import { frameParts as P, watchCompiles } from './perf.js';
@@ -67,8 +68,9 @@ export async function startCity(load, params, lines = []) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
   resize();
-  const world = new THREE.Group();
-  scene.add(world);
+  // (neither ever moves: nothing below them is multiplied again for their sake, src/settle.js)
+  const world = still(new THREE.Group());
+  still(scene).add(world);
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
@@ -102,6 +104,11 @@ export async function startCity(load, params, lines = []) {
   }
   if (bridged) console.log(`city review: ${bridged} samples without a height drawn on the line between their neighbours`);
   for (const t of tracks) if (t.zs) t.zStep = heights.step; // (m between the samples: the review's track sources lie on them, #1168)
+  // (?bed=: the beds' surface and the rails' shine, a prototype, #1407; before the first tile is made)
+  if (params.has('bed')) {
+    const { dressTracks, BED_LOOK } = await import('./trackSurface.js');
+    if (BED_LOOK) console.log('track surface (ms)', JSON.stringify(await dressTracks(tiles, tracks, graph, objects, sky)));
+  }
   // (the rails: the tiles' own where the build has them, tools/tile_tracks.py; else every edge's made here)
   if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
@@ -115,6 +122,10 @@ export async function startCity(load, params, lines = []) {
       if (objects) objects.landmarkCorners = landmarkCorners(lm.file);
     }
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
+  // (the historic trams standing and running by the Castle, a prototype: loaded only when asked for, #1519)
+  const trackGraph = new TrackGraph(graph);
+  if (params.has('historic')) import('./historicShow.js').then((m) => m.startHistoric({ load, params, scene, camera, renderer, graph: trackGraph, tracks, step: heights.step, objects }))
+    .then((show) => { window.historic = show; }, (e) => console.warn('the historic trams not shown', e));
   if (!params.has('review')) {
     window.world = world;
     // the weather (#1312): the sky, the light, the fog, the far plane (the line game's: the fog's end, src/weather.js
@@ -129,10 +140,10 @@ export async function startCity(load, params, lines = []) {
     };
     const weather = window.weather = new Sky({ scene, camera, sky, sun, hemi });
     // (the ride the address asks for, or the menu: src/cityDrive.js reads the address)
-    await driveCity({ load, scene, camera, renderer, world, tiles, graph: new TrackGraph(graph), tracks, step: heights.step, objects, files: { graph, heights }, weather,
-      lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin,
+    await driveCity({ load, scene, camera, renderer, world, tiles, graph: trackGraph, tracks, step: heights.step, objects, files: { graph, heights }, weather,
+      lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, index: file.index,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
-      draw: () => { P.begin('objects'); objects?.tick(); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
+      draw: () => { P.begin('objects'); objects?.tick(); objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
       sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
     return;
   }
@@ -143,7 +154,7 @@ export async function startCity(load, params, lines = []) {
     if (r.ok) called = await r.json();
   } catch (e) { console.warn('the city\'s names not read', e); }
   const data = { line: CITY, frame: { origin: file.layout.origin }, roads: called.streets, allRoads: [], places: called.places, tracks, stops: [],
-    trackGraph: new TrackGraph(graph), city: true };
+    trackGraph, city: true };
   window.world = world;
   const review = new Review({ scene, camera, canvas, data, route: null, ground, world, url: params.get('review'), at: parseAt(params.get('at')), renderer });
   window.review = review;
@@ -165,6 +176,7 @@ export async function startCity(load, params, lines = []) {
     review.update(dt);
     tiles.tick(now, camera, null, 0, scene.fog.far);
     objects?.tick(now);
+    objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer);
     copies?.update(objects?.landmarksDrawn() ?? NONE, camera);
     const ortho = review.views?.ortho;
     if (!landmarks || ortho) { renderer.render(scene, ortho || camera); return; }

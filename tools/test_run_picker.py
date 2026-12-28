@@ -21,6 +21,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 import tram_feed  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,7 +44,7 @@ class Picker(unittest.TestCase):
         if not os.path.exists(package):
             package = os.path.join(tmp.name, "tram.gtfs.zip")
             tram_feed.cut(tram_feed.GTFS_ZIP, package)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -80,11 +81,13 @@ class Picker(unittest.TestCase):
             # (line 37's trips, its timetable's and the pull-outs: on the city's page wherever the graph covers them)
             self.assertGreaterEqual(len(city), 110, note)
             self.assertTrue(all(o in city or o[2] for o in options), [o for o in options if o not in city][:3])
-            # line 17's runs that end at Libuš for a one-ended car say so, the warning in their title
+            # Only the trip into Libuš carries the warning, even when the same tram leaves Libuš and returns (#1382).
             page.select_option("#pickLine", "17")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text, o.disabled, o.title])")
             ends = [o for o in options if "⚠" in o[1]]
-            self.assertTrue(ends and all("Libuš" in o[1] and "two-way" in o[3] for o in ends), ends[:3])
+            departures = [o for o in options if "Libuš →" in o[1]]
+            self.assertTrue(departures and not any("⚠" in o[1] or "two-way" in o[3] for o in departures), departures[:3])
+            self.assertTrue(ends and all("→ Libuš" in o[1] and "two-way" in o[3] for o in ends), ends[:3])
             # a trip of line 37 opens the city's page on its run, at its first stop and time
             page.select_option("#pickLine", "37")
             options = page.evaluate("[...document.getElementById('pickList').options].map((o) => [o.value, o.text])")

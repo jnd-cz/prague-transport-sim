@@ -133,20 +133,23 @@ export class LandmarkCopies {
   }
 }
 
-// The plan places of every corner of the landmarks of the 3D buildings (b3d), a metre cell each (cellKey), to the
-// landmark's index: a tile's building whose corners all but a few lie in one landmark's is that landmark's
-// (src/tileObjects.js buildingArrays). By plan: the tiles sink a building's foot 2.5 m, the landmarks' file does not
-// (tools/tile_objects.py SINK)
+// A party wall belongs to both buildings. Keep each landmark once per plan cell, even where
+// the foot and roof project to the same corner. Giving the cell only to the first block left
+// its neighbour's plain copy drawn over the tile's windows (#1378).
 export const cellKey = (x, y) => Math.round(x) * 131072 + Math.round(y);
 export function landmarkCorners(f) {
   const { head, v } = f, q = head.q, out = new Map();
   let vo = 0;
   for (let i = 0; i < head.ids.length; i++) {
     if (head.ids[i].startsWith('b3d:')) {
-      const ox = head.o[3 * i], oy = head.o[3 * i + 1];
+      const ox = head.o[3 * i], oy = head.o[3 * i + 1], oz = head.o[3 * i + 2];
+      const building = { index: i, top: -Infinity };
       for (let k = 0; k < head.nv[i]; k++) {
-        const c = cellKey(ox + v[3 * (vo + k)] * q, oy + v[3 * (vo + k) + 1] * q);
-        if (!out.has(c)) out.set(c, i);
+        const j = 3 * (vo + k), c = cellKey(ox + v[j] * q, oy + v[j + 1] * q);
+        building.top = Math.max(building.top, oz + v[j + 2] * q);
+        const owners = out.get(c);
+        if (!owners) out.set(c, [building]);
+        else if (owners[owners.length - 1] !== building) owners.push(building);
       }
     }
     vo += head.nv[i];

@@ -20,7 +20,8 @@ From the partition (tools/ground_partition.py partition(): survey, bed, plot and
      the survey area's own surface (its outline's heights, triangulated);
    - plot: the city mesh's (#632);
    - water (OSM's, and the survey's in it; the file's terrain class drawn as water): the level its banks give past its
-     weirs (ground_partition.WaterLevels, #632), its faces cut to WATER_LATTICE;
+     weirs (ground_partition.WaterLevels, #632), its faces cut to WATER_LATTICE; the survey's outside OSM's: one level,
+     its outline's WATER_LEVEL quantile (a stream OSM has as a line only, #733);
    - terrain: the city mesh triangle's plane.
 4. **The weld.** At a vertex the faces share, one height by priority, not averaged: the bed, then the survey (by rank),
    then the water, then the terrain. A face keeps its own height (a step: two vertices at one point) where it differs
@@ -1074,12 +1075,14 @@ class SurveySurface:
                                 [[tuple(q) for q in h] for h in a.get("h", []) if len(h) >= 3 and all(p[2] is not None for p in h)])
             if not g.is_valid:
                 g = shapely.make_valid(g)
-            for t in shapely.get_parts(shapely.constrained_delaunay_triangles(g)):
-                c = shapely.get_coordinates(t, include_z=True)[:3]
-                if np.isfinite(c).all():
-                    self.tris.append(c)
-                    self.area.append(i)
-        self.tris = np.asarray(self.tris, float).reshape(-1, 3, 3)
+            # Each triangle is a closed four-point ring. Keep its three corners in GEOS order.
+            xyz = shapely.get_coordinates(shapely.constrained_delaunay_triangles(g), include_z=True)
+            tris = xyz.reshape(-1, 4, 3)[:, :3]
+            tris = tris[np.isfinite(tris).all(axis=(1, 2))]
+            if len(tris):
+                self.tris.append(tris)
+                self.area.extend([i] * len(tris))
+        self.tris = np.concatenate(self.tris) if self.tris else np.empty((0, 3, 3))
         self.area = np.asarray(self.area, int)
         self.polys = shapely.polygons(self.tris[:, [0, 1, 2, 0], :2]) if len(self.tris) else None
         self.tree = shapely.STRtree(self.polys) if len(self.tris) else None
@@ -1104,7 +1107,8 @@ class SurveySurface:
             # Bělohorská's tracks (line 22, area 3968: 2.7 m across, its north edge 44 m between two points at 300.35
             # and 298.20 m) had the edge's lattice points at 300.35, 299.50, 299.25, 297.95 and 297.95 m, the first
             # 1.2 m over the street and the last two 0.6-0.8 m under it, #548)
-            k = np.flatnonzero(self.area == area)
+            # Triangles were appended in area order. Avoid scanning the whole block for each outline.
+            k = np.arange(self.area.searchsorted(area), self.area.searchsorted(area, side="right"))
             if len(k):
                 pts = shapely.points(x[miss], y[miss])
                 qi, j = ties.nearest(shapely.STRtree(self.polys[k]), ties.by_place(self.polys[k]), pts)
@@ -1195,7 +1199,7 @@ def lattice(g, step=None):
     segs = [((x, y0 - 1), (x, y1 + 1)) for x in xs.tolist()] + [((x0 - 1, y), (x1 + 1, y)) for y in ys.tolist()]
     if not segs:
         return None
-    return on_um(shapely.intersection(shapely.MultiLineString(segs), g))
+    return on_um(shapely.intersection(shapely.multilinestrings(segs), g))
 
 
 LATTICE_FINE = 1.0  # m: a lattice cell its surface bends in is cut to this
@@ -1243,7 +1247,7 @@ def bends(g, at, step=None, fine=LATTICE_FINE, tol=LATTICE_BEND):
             segs.append(((cx, cy + k * fine), (cx + step, cy + k * fine)))
     if not segs:
         return None
-    return on_um(shapely.intersection(shapely.MultiLineString(segs), g))
+    return on_um(shapely.intersection(shapely.multilinestrings(segs), g))
 
 
 BED_OVER = 2.0  # m: a survey area this far under the bed over it in plan is under a structure, not on the bed (#761; the
@@ -1410,12 +1414,14 @@ def off_the_hill(z, rail):
 
 def tubes_of(L):
     """A slice's tunnels the ground agrees with (its `tubes`: tools/city_tile.py tubes, tools/tile_tunnels.py, #1152):
-    those built in a cut and covered, a `square` tube under the street. The ground over one is the street's, the lidar's,
-    never its floor's nor a track's bed (ground_partition.bed_pieces); before each mouth it lies at the rails'; and the
-    mouth stands open in the step between the two (tube_ground, the mouths' faces left out of the steps' walls). A
-    `round` one, driven through a hill, keeps the rock tunnel's rules (rock_tunnels, off_the_hill: the Vysehrad tunnel),
-    which read a corridor and not a tube."""
-    return [p for p in L.get("tubes") or [] if p.shape == "square"]
+    a `square` tube built in a cut and covered under the street, and a `round` one driven through a hill (the Vysehrad
+    tunnel). The ground over one is the street's or the hill's, never its floor's nor a track's bed
+    (ground_partition.bed_pieces); before each mouth it lies at the rails'; and the mouth stands open in the step between
+    the two (tube_ground, the mouths' faces left out of the steps' walls). Before, a round one kept only the rock
+    tunnel's rules, which read a corridor and not a tube, and the hill's raster closed its mouths: 3.8 m of the Vysehrad
+    tunnel's track had ground under its vault (tile_tunnels.measure). Its survey corners round it keep those rules too
+    (off_tubes)."""
+    return list(L.get("tubes") or [])
 
 
 TUBE_NEAR = 3.0  # m: a tunnel run whose middle lies this near a tube's outline is that tube's
@@ -1425,7 +1431,10 @@ def off_tubes(L, runs, tubes):
     """The tunnel runs (runs_of) that are no tube's: a tube's ground is tube_ground's, not the rock tunnel's nor the
     covered tram area's. Under Barrandov's roundabout (the city's edges 229, 230, 94 m with the lidar 8.5-11 m over the
     rails) the rock tunnel's rule laid the street's corners at the rails' level 8.5 m either side: a trench where the
-    roundabout is (4,573 corners of tile e-1493_n-2097)."""
+    roundabout is (4,573 corners of tile e-1493_n-2097). A `round` tube's runs stay the rock tunnel's: its corridor's
+    survey corners at the rails' level (the road up to the mouths, the north gate's strip: portal_masonry), and
+    tube_ground then sets the ground over the tube and before its mouths."""
+    tubes = [p for p in tubes if p.shape == "square"]
     if not tubes or not runs:
         return runs
     paths = paths_of(L)
@@ -1439,10 +1448,32 @@ def off_tubes(L, runs, tubes):
     return out
 
 
+BESIDE_REACH = 10.0  # m either side of a round tube: beside it, between its mouths, the ground is the hill's
+
+
+def beside_tubes(tubes):
+    """The ground beside the `round` tubes between their two mouths' planes, BESIDE_REACH m either side, less the tubes'
+    outlines: inside the hill (one polygon, or None). A survey area there is no street at the rails' level, whatever the
+    rock tunnel's corridor says: the grass strip by the Vysehrad tunnel's south mouth (area 6894) reaches 2 m past it into
+    the hill, and laid at the rails' level its step to the hill over the vault stood in the vault's east wall, a green
+    band inside the mouth. Its faces keep the heights they had (in_rock leaves them, by their middles)."""
+    out = []
+    for p in tubes:
+        if p.shape != "round":
+            continue
+        n = len(p.A.p)
+        ring = [p.A.at(i, float(p.hi[i]) + BESIDE_REACH, 0)[:2] for i in range(n)] + \
+               [p.A.at(i, float(p.lo[i]) - BESIDE_REACH, 0)[:2] for i in reversed(range(n))]
+        q = shapely.Polygon(ring)
+        q = q if q.is_valid else q.buffer(0)
+        out.append(q.difference(p.outline()))
+    return shapely.union_all(out) if out else None
+
+
 MOUTH_ON = 0.005  # m: a corner this near a tube's mouth line is on it
 
 
-def tube_ground(tubes, cx, cy, zc):
+def tube_ground(tubes, cx, cy, zc, hill=None):
     """(The corners' heights with the tubes' ground, the corners raised, the corners lowered, which corners over a tube
     lie on a mouth's line.) Those stand apart from the ground before the mouth in the weld, as a wall's top from its foot
     (weld's `apart`): welded with it, a corner shared by the tram's area either side of the line took one side's height,
@@ -1454,7 +1485,13 @@ def tube_ground(tubes, cx, cy, zc):
     in the ground before a mouth (Plan.approaches: the tube's width, tile_tunnels.APPROACH m out) lies at the rails'
     level where it stood TUNNEL_OVER or more over them: OSM's portal, which the orthophoto bears out within 2 m at both
     ends of that tunnel, is not the survey's step (s 797.8 against 803.5 at its east end), and the rails ran 6 m under the
-    ground between them. Corners in threes, a face's."""
+    ground between them. Before a `round` tube's mouth (a cut into the hill, its sides held by the portal's wing walls,
+    tile_tunnels.wing_lines) the corners of the ground before it on its sides and beside the mouth stand apart too: the
+    hill beside steps at the wall, and does not slope down across it to the rails. Over a round tube and beside it
+    between its mouths (beside_tubes) the ground is no lower than the hill's (hill(xs, ys): IPR's raster): a survey area
+    that reaches past a mouth into the hill keeps its own low heights, and by the Vysehrad tunnel's south mouth the grass
+    strip's (area 6894, 2 m in) stood in a slot 13 m deep in the hill, its step painted green inside the vault. Corners in
+    threes, a face's."""
     import tile_tunnels
     mx, my = cx.reshape(-1, 3).mean(1), cy.reshape(-1, 3).mean(1)
     z = np.array(zc, float)
@@ -1467,11 +1504,15 @@ def tube_ground(tubes, cx, cy, zc):
         if len(k):
             rail, i = p.rail(cx[k], cy[k])
             need = rail + p.top[i] + tile_tunnels.ROOF_UNDER
+            if p.shape == "round" and hill is not None:
+                h = np.asarray(hill(cx[k], cy[k]), float)
+                need = np.where(np.isfinite(h), np.maximum(need, h), need)
             low = ~(z[k] >= need)
             z[k[low]] = need[low]
             n_up += int(low.sum())
             mouths = shapely.union_all([shapely.LineString(q) for q in p.mouths()])
             apart[k] = shapely.distance(mouths, shapely.points(cx[k], cy[k])) <= MOUTH_ON
+        sides = shapely.union_all([shapely.LineString(q) for q in tile_tunnels.wing_lines(p)]) if p.shape == "round" else None
         for ap in p.approaches():
             k = np.flatnonzero(np.repeat(shapely.contains_xy(ap, mx, my), 3) & ~in_any)
             if len(k):
@@ -1479,6 +1520,16 @@ def tube_ground(tubes, cx, cy, zc):
                 high = z[k] - rail >= TUNNEL_OVER
                 z[k[high]] = rail[high]
                 n_down += int(high.sum())
+                if sides is not None:
+                    apart[k] |= shapely.distance(sides, shapely.points(cx[k], cy[k])) <= MOUTH_ON
+    side = beside_tubes(tubes) if hill is not None else None
+    if side is not None:
+        k = np.flatnonzero(np.repeat(shapely.contains_xy(side, mx, my), 3) & ~in_any)
+        if len(k):
+            h = np.asarray(hill(cx[k], cy[k]), float)
+            low = np.isfinite(h) & ~(z[k] >= h)
+            z[k[low]] = h[low]
+            n_up += int(low.sum())
     return z, n_up, n_down, apart
 
 
@@ -1645,7 +1696,88 @@ def off_the_deck(z, zl):
     return np.where(low, zl, z), low
 
 
+DECK_MEETS = 0.5  # m: the ground this near a deck's level comes to it (yard_at_deck)
 DECK_EDGE = 1.5  # m round a deck that is not ours: still under its edge (under_decks; a wall's hold, wall_lines.HOLD)
+
+
+def deck_area(D, box):
+    """Survey D's areas of level 1 and above but a roof that reach a box (shapely) and DECK_EDGE round it, as one
+    prepared geometry; None without one."""
+    up = []
+    for a in D["areas"]:
+        if a.get("l", 0) >= 1 and a.get("c") != "roof" and len(a.get("r") or []) >= 3:
+            g = shapely.Polygon([q[:2] for q in a["r"]])
+            g = g if g.is_valid else shapely.make_valid(g)
+            if g.intersects(box.buffer(DECK_EDGE)):
+                up.append(g)
+    if not up:
+        return None
+    g = shapely.union_all(up)
+    shapely.prepare(g)
+    return g
+
+
+def out_from(deck, x, y, tx, ty):
+    """Of corners (x, y) of triangles centred at (tx, ty), those whose triangle lies off a deck (a geometry or None):
+    (which, the unit vector out from the deck at each, the deck's nearest point to it)."""
+    x, y, tx, ty = (np.asarray(v, float) for v in (x, y, tx, ty))
+    if deck is None or not len(x):
+        return np.zeros(0, int), np.zeros((0, 2)), np.zeros((0, 2))
+    shapely.prepare(deck)
+    k = np.flatnonzero(~shapely.contains_xy(deck, tx, ty))
+    d = np.maximum(np.hypot(tx[k] - x[k], ty[k] - y[k]), 1e-9)
+    qx, qy = x[k] + (tx[k] - x[k]) / d * np.minimum(d, 0.1), y[k] + (ty[k] - y[k]) / d * np.minimum(d, 0.1)
+    at = shapely.get_coordinates(shapely.shortest_line(deck, shapely.points(qx, qy))).reshape(-1, 2, 2)[:, 0]
+    n = np.column_stack([qx, qy]) - at
+    size = np.hypot(n[:, 0], n[:, 1])
+    ok = size > 1e-6
+    return k[ok], n[ok] / size[ok][:, None], at[ok]
+
+
+def yard_at_deck(D, deck, x, y, tx, ty, z, lidar):
+    """Heights z of a paved area's corners (x, y) on the lidar, of triangles centred at (tx, ty), with those at the edge
+    of a deck the area comes to at the raster's height DECK_EDGE further out: (z, which ones). Right at the edge the
+    raster's cells are half the brook's under the deck, and the square by Divadlo pod Palmovkou, (3871, 1656), came to
+    its deck 2 m down (#733). Only where the raster out there is within DECK_MEETS of the deck's own level."""
+    z = np.array(z, float)
+    up = np.zeros(len(z), bool)
+    if deck is None or not len(z):
+        return z, up
+    s = np.flatnonzero(shapely.dwithin(deck, shapely.points(x, y), DECK_EDGE))
+    k, n, at = out_from(deck, x[s], y[s], tx[s], ty[s])
+    if not len(k):
+        return z, up
+    s = s[k]
+    sides = [(p, q) for a in D["areas"] if a.get("l", 0) >= 1 and a.get("c") != "roof"
+             for p, q in zip(a["r"], [*a["r"][1:], a["r"][0]])
+             if p[2] is not None and q[2] is not None and p[:2] != q[:2]]
+    lines = shapely.linestrings([[p[:2], q[:2]] for p, q in sides])
+    i = shapely.STRtree(lines).nearest(shapely.points(at))
+    t = shapely.line_locate_point(lines[i], shapely.points(at), normalized=True)
+    ends = np.array([[sides[j][0][2], sides[j][1][2]] for j in i.tolist()], float)
+    level = ends[:, 0] + (ends[:, 1] - ends[:, 0]) * t
+    zl = np.asarray(lidar(x[s] + DECK_EDGE * n[:, 0], y[s] + DECK_EDGE * n[:, 1]), float)
+    with np.errstate(invalid="ignore"):
+        ok = (zl > z[s]) & (np.abs(zl - level) <= DECK_MEETS)
+    z[s[ok]], up[s[ok]] = zl[ok], True
+    return z, up
+
+
+def lands(deck, x, y, tx, ty, z, lidar):
+    """Which corners (x, y) at a deck's edge, of triangles centred at (tx, ty), belong to a street that comes to the
+    deck at its height z: the triangle lies off the deck, and the lidar DECK_EDGE further out from the deck than the
+    corner, or twice that, is less than BED_OVER under z. The street is solid ground up to the deck there, its
+    abutment's face upright under the deck's end, as photographs of the bridge by Pod Jezerkou show it (2025-09): laid
+    on the lidar, whose raster falls into the brook the deck spans, the road and its sidewalks dipped 3.6 m before it
+    (#733). Where the street passes under the deck, at Slánská's, the lidar out there is the low street's too."""
+    x, y, z = (np.asarray(v, float) for v in (x, y, z))
+    out = np.zeros(len(x), bool)
+    k, n, _ = out_from(deck, x, y, tx, ty)
+    for far in (DECK_EDGE, 2 * DECK_EDGE):
+        zl = np.asarray(lidar(x[k] + far * n[:, 0], y[k] + far * n[:, 1]), float)
+        with np.errstate(invalid="ignore"):
+            out[k] |= z[k] - zl < BED_OVER
+    return out
 
 
 def under_decks(D, box, x, y):
@@ -1661,17 +1793,9 @@ def under_decks(D, box, x, y):
     A point on a level-0 stairs' outline is under the edge of none: the raster there reads the stairs' well, and the
     edge took the rim of the stairs down to the underpass beside a cover, line 37 (9264.8, 957.8), the sidewalk at
     239.4 m, down to the well, 236.0 m: a notch 3.4 m deep (#653). The stairs' rules hold such a corner."""
-    up = []
-    for a in D["areas"]:
-        if a.get("l", 0) >= 1 and a.get("c") != "roof" and len(a.get("r") or []) >= 3:
-            g = shapely.Polygon([q[:2] for q in a["r"]])
-            g = g if g.is_valid else shapely.make_valid(g)
-            if g.intersects(box.buffer(DECK_EDGE)):
-                up.append(g)
-    if not up:
+    g = deck_area(D, box)
+    if g is None:
         return np.zeros(np.shape(x), bool)
-    g = shapely.union_all(up)
-    shapely.prepare(g)
     edge = g.buffer(DECK_EDGE)
     shapely.prepare(edge)
     out = shapely.contains_xy(g, x, y)
@@ -2767,17 +2891,28 @@ def cut_back(line, others):
 def chunks(lines, most=64):
     """The lines as LineStrings of at most `most` vertices: a ring around a big piece (the beds' outline, a survey area)
     has a box as big as the piece, and every square's query found it."""
-    out = []
-    for g in shapely.get_parts(np.asarray(lines, dtype=object)):
-        if g.geom_type == "Polygon":
-            g = g.boundary
-        for q in shapely.get_parts(g):
-            c = shapely.get_coordinates(q)
-            if len(c) < 2:
-                continue
-            for i in range(0, len(c) - 1, most - 1):
-                out.append(shapely.LineString(c[i:i + most]))
-    return np.asarray(out, dtype=object)
+    parts = shapely.get_parts(np.asarray(lines, dtype=object))
+    polygons = shapely.get_type_id(parts) == shapely.GeometryType.POLYGON
+    parts[polygons] = shapely.boundary(parts[polygons])
+    parts = shapely.get_parts(parts)
+    parts = parts[shapely.get_num_coordinates(parts) >= 2]
+    if not len(parts):
+        return parts
+    # Most parts are short lattice lines. Rebuild them together from xy to drop any precision model,
+    # keeping the original order for noding. Only long lines need overlapping slices.
+    size = shapely.get_num_coordinates(parts)
+    count = 1 + (size - 2) // (most - 1)
+    start = np.cumsum(count) - count
+    out = np.empty(count.sum(), object)
+    short = size <= most
+    if short.any():
+        xy, index = shapely.get_coordinates(parts[short], return_index=True)
+        out[start[short]] = shapely.linestrings(xy, indices=index)
+    for k in np.flatnonzero(~short):
+        c = shapely.get_coordinates(parts[k])
+        for j, i in enumerate(range(0, len(c) - 1, most - 1)):
+            out[start[k] + j] = shapely.LineString(c[i:i + most])
+    return out
 
 
 def tile_faces(rect, lines_tree, lines, kept_tree, kept_tris):
@@ -2880,6 +3015,17 @@ def belt_kerbs(x, y, tx, ty, z, road, tram, surface, step):
 
 
 # ---------------------------------------------------------------- the build
+def survey_ranks(sc, on_lidar):
+    """The survey's corners' weld priority and kind, by their area's class (RANK). Its water is level, in OSM's water or
+    outside it, so it is the weld's "pool": it keeps its level and a wall stands up to the bank. Outside OSM's it was
+    "survey" and took its bank's height at a shared corner: the Botic under Pod Jezerkou's bridge, 202.5 m, climbed 3.5 m
+    to the sidewalks' corners at the bridge's ends as soon as those stood at the deck (tools/dtm.py deck_ends, #733)."""
+    from track_styles import RANK
+    wet = sc == "water"
+    prio = 2.0 + np.array([(10 - RANK.get(c, 1)) / 100 for c in sc]) + np.where(on_lidar | wet, YIELD, 0.0)
+    return prio, np.where(np.isin(sc, list(RAISED)), "raised", np.where(wet, "pool", "survey"))
+
+
 def weld(cx, cy, zc, prio, kind, label=None, zown=None, held=None, apart=None, kerbs=None):
     """The corners' heights welded at each point: (each corner's height, the steps kept by pair, the points). A point takes
     its top-priority corners' height, whatever their order (#664: it took the first top corner's, the order of the
@@ -3143,6 +3289,10 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             g = g.boundary.intersection(box)
             if not g.is_empty:
                 lines.append(on_um(g))
+    # (and the ground beside a round tube between its mouths, the hill's: a survey face ends on the mouth's plane)
+    g = beside_tubes(tubes)
+    if g is not None and not (g := g.boundary.intersection(box)).is_empty:
+        lines.append(on_um(g))
     # (a raised area beside a track or a plot that reaches a rail: within RAIL_CLEAR of it at the bed's height, its kerb
     # or wall RAIL_CLEAR past the rail; its edge in the lines. Anything crossing the track stands at most level with
     # the rail head: maintainer, 2026-11-16, data/truth.json groundRules)
@@ -3162,16 +3312,16 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     ti_, _ = lines_tree.query(polys, predicate="dwithin", distance=1e-6)
     touch[ti_] = True
     kept_whole = cand[~touch]
-    more = []  # (one concatenation: an append per triangle copies the whole array each time)
-    for t in cand[touch].tolist():
-        g = shapely.Polygon(tri_xy[t])
-        more.append(g.boundary)
-        owners.append(("terrain", t, g))
-    lines = np.concatenate([lines, np.array(more, dtype=object)]) if more else lines
+    # The query already built every candidate polygon. Keep the same triangle and owner order.
+    if touch.any():
+        more = polys[touch]
+        lines = np.concatenate([lines, shapely.boundary(more)])
+        owners.extend(("terrain", t, g) for t, g in zip(cand[touch].tolist(), more))
+        del more
     lines_tree = shapely.STRtree(lines)
     own_geoms = np.asarray([o[2] for o in owners], dtype=object)
     own_tree = shapely.STRtree(own_geoms)
-    kept_polys = shapely.polygons(np.concatenate([tri_xy[kept_whole], tri_xy[kept_whole][:, :1]], 1)) if len(kept_whole) else None
+    kept_polys = polys[~touch] if len(kept_whole) else None
     kept_tree = shapely.STRtree(kept_polys) if kept_polys is not None else None
 
     log(f"  {len(lines):,} lines, {int(touch.sum()):,} whole triangles noded with them, {n_bent} street and lidar pieces "
@@ -3222,7 +3372,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # Held to the build's end they were what grew a block's memory past its corners', #715)
     n_faces = len(faces)
     owners = [o[:2] for o in owners]
-    del tris, faces, inner, lines, lines_tree, own_tree, own_geoms, kept_polys, kept_tree, polys, tri_xy, more
+    del tris, faces, inner, lines, lines_tree, own_tree, own_geoms, kept_polys, kept_tree, polys, tri_xy
 
     # per triangle corner: its class, its own height, its weld priority
     fcls = np.array([owners[o][0] for o in owner])
@@ -3234,7 +3384,6 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     zc = np.full(len(cx), np.nan)
     prio = np.full(len(cx), 9.0)
     kind = np.full(len(cx), "", dtype=object)
-    from track_styles import RANK
     surface = SurveySurface(D, [pieces["survey"][owners[o][1]]["area"] for o in owner if owners[o][0] == "survey"], stairs, lidar_raw)
     log(f"  stairs: {stairs.areas} on their own heights ({stairs.points} outline points moved, StairsHeights), "
         f"{stairs.levels} at one level on the lidar's flight (level_flight), {stairs.stepped_areas} on the survey's "
@@ -3269,7 +3418,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # the model's buildings carry their own walls down to their own base, #632); the pad's height where the mesh has none
     m = corner_cls == "plot"
     zp = np.array([pieces["plot"][owners[o][1]]["z"] for o in owner[corner_face[m]]], float)
-    zg = city_at(G, cx[m], cy[m])
+    zg = under_at(cx[m], cy[m])
     zc[m] = np.fmax(np.where(np.isfinite(zg), zg, zp), cover.at(cx[m], cy[m]))
     prio[m], kind[m] = 4.0, "plot"
     # survey
@@ -3335,7 +3484,15 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         zs[in_pit] = streets.at("sidewalk", cx[m][in_pit], cy[m][in_pit])
     # (such an area's part under the deck lies on the lidar, not on the deck's level the street surface has there:
     # off_the_deck, #761)
-    n_under = 0
+    # (but not a street that comes to the deck at its height: lands, #733)
+    deck_up = deck_area(D, box)
+    n_under = n_lands = 0
+    k = np.flatnonzero(under_deck & ~under_span & np.isfinite(zs))
+    if len(k):
+        c3 = fc[m[k] // 3].mean(1)
+        up = lands(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
+        under_deck[k[up]] = False
+        n_lands = int(up.sum())
     if (under_span | under_deck).any():
         k = np.flatnonzero((under_span | under_deck) & np.isfinite(zs))
         zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]))
@@ -3349,11 +3506,16 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     on_lidar &= ~on_terrace
     n_cover = 0
     if on_lidar.any():
-        zg = city_at(G, cx[m][on_lidar], cy[m][on_lidar])
+        zg = under_at(cx[m][on_lidar], cy[m][on_lidar])
         zo = cover.at(cx[m][on_lidar], cy[m][on_lidar])
         with np.errstate(invalid="ignore"):
             n_cover = int((zo > zg).sum())
         zs[on_lidar] = np.fmax(zg, zo)
+        k = np.flatnonzero(on_lidar & (sc == "paved") & np.isfinite(zs))   # (a square at a deck's end, #733)
+        if len(k):
+            c3 = fc[m[k] // 3].mean(1)
+            zs[k], up = yard_at_deck(D, deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
+            n_lands += int(up.sum())
     need = np.isnan(zs)
     lifted = np.zeros(len(m), bool)
     is_wall = np.zeros(len(m), bool)
@@ -3420,6 +3582,10 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     rock = off_tubes(L, rock_tunnels(L, lidar_), tubes)
     in_rock, rail_z = in_the_rock(L, rock, cx[m], cy[m])
     in_rock, rail_z = portal_masonry(L, rock, in_rock, rail_z, cx[m], cy[m], zs, sa, lambda a: wall_like(D["areas"][a]))
+    hill_side = beside_tubes(tubes)  # (beside a round tube, between its mouths: the hill's, #1152)
+    if hill_side is not None:
+        mid3 = fc[m // 3].mean(1)
+        in_rock &= ~shapely.contains_xy(hill_side, mid3[:, 0], mid3[:, 1])
     zs, on_hill = off_the_hill(zs, np.where(in_rock, rail_z, np.nan))
     lifted &= ~on_hill  # (no face stands there: it welds with the ground beside it)
     # (a level-0 area under a level-1 street's cover over a passage (covers.py, #824) is the passage: its corners lie on
@@ -3440,6 +3606,8 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # raster at the rails, #788)
     in_tun, rail_t = in_the_rock(L, off_tubes(L, runs_of(L, "tunnels"), tubes), cx[m], cy[m])
     in_tun &= (sc == "tram") & ~in_rock
+    if hill_side is not None:
+        in_tun &= ~shapely.contains_xy(hill_side, mid3[:, 0], mid3[:, 1])
     zs, on_floor = off_the_hill(zs, np.where(in_tun, rail_t, np.nan))
     zc[m] = zs
     # (a shelter's footprint in a sidewalk, a hole no area fills, is the sidewalk's own ground: bare_holes, #776)
@@ -3472,7 +3640,19 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     on_deck[m] = on_span
     is_street = np.zeros(len(cx), bool)
     is_street[m] = np.isin(sc, list(STREETS_ROAD | STREETS_WALK))
+    z_own = zc
     zc, at_wall = hold_at_walls(cx, cy, np.repeat(cen[:, 0], 3), np.repeat(cen[:, 1], 3), zc, elig, walls, on_deck, is_street)
+    # (nor does a wall under a deck's end pull down the street that comes to the deck at its height, lands: past the
+    # corner of Pod Jezerkou's deck, (1601.6, -3557.8), its sidewalk took the brook's 202.0 m, a hole 2 m deep, #733)
+    if deck_up is not None:
+        k = np.flatnonzero(at_wall & is_street & (z_own - zc >= BED_OVER))
+        if len(k):
+            k = k[shapely.dwithin(deck_up, shapely.points(cx[k], cy[k]), DECK_EDGE + WALL_HOLD)]
+        if len(k):
+            k = k[lands(deck_up, cx[k], cy[k], cen[k // 3, 0], cen[k // 3, 1], z_own[k], lidar_)]
+            zc = zc.copy()
+            zc[k], at_wall[k] = z_own[k], False
+            n_lands += len(k)
     # (a road's corner at a raised tram belt's edge keeps the road's level: belt_kerbs, #606)
     import street_profile
     c_road, c_tram = np.zeros(len(cx), bool), np.zeros(len(cx), bool)
@@ -3480,8 +3660,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     c_road[m], c_tram[m] = (sc == "road") & on_street, (sc == "tram") & on_street
     zc, belt = belt_kerbs(cx, cy, np.repeat(cen[:, 0], 3), np.repeat(cen[:, 1], 3), zc, c_road, c_tram,
                           lambda px, py: streets.at("road", px, py), street_profile.RAISED_BED)
-    prio[m] = 2.0 + np.array([(10 - RANK.get(c, 1)) / 100 for c in sc]) + np.where(on_lidar | in_osm, YIELD, 0.0)
-    kind[m] = np.where(np.isin(sc, list(RAISED)), "raised", np.where(in_osm, "pool", "survey"))
+    prio[m], kind[m] = survey_ranks(sc, on_lidar)
     # (the weld's report: what gave a survey corner its height)
     sv_m = m
     sv_label = np.where(on_lidar, "lidar", np.where(np.isin(sc, list(STREETS_ROAD | STREETS_WALK)) & ~on_span, "street",
@@ -3529,14 +3708,14 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     nan = np.isnan(zc)
     no_height = {str(c): int(n) for c, n in zip(*np.unique(np.where(kind[nan] == "", corner_cls[nan], kind[nan]), return_counts=True))}
     log(f"  heights: {int(nan.sum())} corners without one {no_height}, {len(walls)} wall stretches hold "
-        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_up:,} under a street's cover over a passage on it, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
+        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_lands:,} at a deck's end at its height, {n_up:,} under a street's cover over a passage on it, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
     if nan.any():  # (a survey area without heights: the lidar's)
         zc[nan] = lidar_w(cx[nan], cy[nan])
 
     # (the ground over a tube and before its mouths, #1152)
     tube_apart = np.zeros(len(cx), bool)
     if tubes:
-        zc, n_up, n_down, tube_apart = tube_ground(tubes, cx, cy, zc)
+        zc, n_up, n_down, tube_apart = tube_ground(tubes, cx, cy, zc, lidar_w)
         log(f"  {len(tubes)} tunnels: {n_up:,} corners over a tube raised to its roof's slab, {n_down:,} before a mouth "
             f"laid at the rails' level, {int(tube_apart.sum()):,} over a tube on a mouth's line")
 
@@ -3867,6 +4046,22 @@ def axes(beds):
             if len(rows) > 1 and not beds.tracks[k].get("b")]
 
 
+def rail_hits(lines, pts):
+    """Point and rail indexes within RAIL_NEAR. Index short segments so a long diagonal track's box
+    doesn't send every ground corner in a block through a distance test against the entire track."""
+    xy, parent = shapely.get_coordinates(lines, return_index=True)
+    starts = np.flatnonzero(parent[:-1] == parent[1:])
+    a, b = xy[starts], xy[starts + 1]
+    pad = RAIL_NEAR + 1e-8   # round the candidate boxes outwards, then apply the original distance test
+    boxes = shapely.box(*(np.minimum(a, b) - pad).T, *(np.maximum(a, b) + pad).T)
+    pi, segment = shapely.STRtree(boxes).query(pts)
+    # A vertex can hit both adjacent segments. Project once against the original 3D rail, including
+    # its original choice of foot at bends and on tracks that come back beside themselves.
+    pi, li = np.divmod(np.unique(pi * len(lines) + parent[starts[segment]]), len(lines))
+    near = shapely.dwithin(pts[pi], lines[li], RAIL_NEAR)
+    return pi[near], li[near]
+
+
 def on_rails(cx, cy, beds, outline):
     """Per point on a rail of a track on the ground (within RAIL_NEAR, off bridges): (the rail's height there, between
     its rows as the page draws the bed's edge, the lowest where rails meet; the lowest bed's surface at that rail point),
@@ -3882,7 +4077,7 @@ def on_rails(cx, cy, beds, outline):
         return zr, zl
     ux, uy, inv = mm_points(cx, cy)
     pts = shapely.points(ux, uy)
-    pi, li = shapely.STRtree(lines).query(pts, predicate="dwithin", distance=RAIL_NEAR)
+    pi, li = rail_hits(lines, pts)
     if not len(pi):
         return zr, zl
     foot = shapely.line_interpolate_point(lines[li], shapely.line_locate_point(lines[li], pts[pi]))

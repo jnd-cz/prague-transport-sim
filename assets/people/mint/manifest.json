@@ -1,0 +1,715 @@
+{
+  "license": "CC0-1.0",
+  "units": "metres",
+  "up": "+Y",
+  "forward": "+Z",
+  "sources": [
+    {
+      "file": "baby-stroller.glb",
+      "source": "https://mint.gg/free-3d-models/baby-stroller",
+      "sha256": "a88f21dd42adf0c89b307a0e7194682a940321f6fce3c7aa06ee94a352617766",
+      "bytes": 1744520
+    },
+    {
+      "file": "man-in-winter-jacket.glb",
+      "source": "https://mint.gg/free-3d-models/man-in-winter-jacket",
+      "sha256": "0e70c02ddb9348d66639ef95b6d1bea4ec3df3f3afa2c112210f0b4aee354c5e",
+      "bytes": 1516728
+    },
+    {
+      "file": "woman-in-casual-clothes.glb",
+      "source": "https://mint.gg/free-3d-models/woman-in-casual-clothes",
+      "sha256": "81aadb23e9488b11f45644697c95b09cccfad418be7b507cc12ce645f6212457",
+      "bytes": 1565460
+    },
+    {
+      "file": "middle-aged-man.glb",
+      "source": "https://mint.gg/free-3d-models/middle-aged-man",
+      "sha256": "15dabe5726d2a44f91f85c8f759bedc01a3130548470e0bab95ce6a217f3125b",
+      "bytes": 1590708
+    },
+    {
+      "file": "realistic-man.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-man",
+      "sha256": "a5e57c33f8f0347a049c4a62cb50afa330f6b2b7f7a6adece90824422b8ed2ae",
+      "bytes": 1170180
+    },
+    {
+      "file": "young-woman-in-white-t-shirt.glb",
+      "source": "https://mint.gg/free-3d-models/young-woman-in-white-t-shirt",
+      "sha256": "38f9eba852142fad4e4e294368addef6e400ccfd75cfe9d56e94a475c4fe2ea5",
+      "bytes": 1516404
+    },
+    {
+      "file": "man-in-shirt-and-tie.glb",
+      "source": "https://mint.gg/free-3d-models/man-in-shirt-and-tie",
+      "sha256": "7d4c164184b101e132c2a0ae1d539cb471f414b73f635eef235b33a037add4e4",
+      "bytes": 1613200
+    },
+    {
+      "file": "realistic-woman.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-woman",
+      "sha256": "5a6f8dd25f101129cd9354af381a032fde781f83c8ba0cbb7a7ecb07f4783e0e",
+      "bytes": 1284692
+    },
+    {
+      "file": "realistic-young-indian-woman.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-young-indian-woman",
+      "sha256": "81ffd14852ba5aa9b86ed8e12b11929e2cf5c99b02be6c99a3df9363e5cb5e66",
+      "bytes": 1613684
+    },
+    {
+      "file": "realistic-female-character.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-female-character",
+      "sha256": "cbafb617fb020e15bad0335db5e1479900d2fe783e0d16297d579f6dc15917ad",
+      "bytes": 1510708
+    },
+    {
+      "file": "man-in-raincoat.glb",
+      "source": "https://mint.gg/free-3d-models/man-in-raincoat",
+      "sha256": "543c8f6468d471997eade34f0ec83ac9f058d3d0a0a032d7bfbc1aba67344f1e",
+      "bytes": 1219548
+    },
+    {
+      "file": "man-in-winter-coat.glb",
+      "source": "https://mint.gg/free-3d-models/man-in-winter-coat",
+      "sha256": "6d3e383f2e9b4a0f3cf538c654e40c8256933bf616b0bba48b0d874200a82a3b",
+      "bytes": 2320316
+    },
+    {
+      "file": "elderly-man-character.glb",
+      "source": "https://mint.gg/free-3d-models/elderly-man-character",
+      "sha256": "f292ccc5880e750e1bc927eb23fb309c5ba8e4971d3f86e861e2ad12c5f1735c",
+      "bytes": 1660216
+    },
+    {
+      "file": "woman-wearing-glasses.glb",
+      "source": "https://mint.gg/free-3d-models/woman-wearing-glasses",
+      "sha256": "70338c6d9811a410481e826b04c30bf41bcf27774f4ecd7877d3fe44874e7634",
+      "bytes": 1215468
+    },
+    {
+      "file": "baby-in-onesie.glb",
+      "source": "https://mint.gg/free-3d-models/baby-in-onesie",
+      "sha256": "31ac84c9b9825b2fb9c1cf977755e9ebc827baa6e1a014ad02ebc419eb1bbe41",
+      "bytes": 2030976
+    },
+    {
+      "file": "person-in-wheelchair.glb",
+      "source": "https://mint.gg/free-3d-models/person-in-wheelchair",
+      "sha256": "c20436b1e814c65e5c880c5dc79aa0e5452de09874a324d7f4bcd4dbe542ab45",
+      "bytes": 1728808
+    },
+    {
+      "file": "realistic-boy.glb",
+      "source": "https://mint.gg/free-3d-models/realistic-boy",
+      "sha256": "13cfadfcd88c36b3fee8b9b7a631f76b14c269a19c28f21b782c4a3ea7187b39",
+      "bytes": 1468884
+    }
+  ],
+  "assets": [
+    {
+      "file": "auburn-street.glb",
+      "sources": [
+        "realistic-woman.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "776f7b9c8f3271c3ecf505b69111809d6fd35776a192b1b2411416190c98f4e6",
+      "bytes": 418380,
+      "triangles": 5800,
+      "vertices": 5088,
+      "anchors": {
+        "pole": [
+          -0.227,
+          1.363,
+          0.405
+        ],
+        "seatTop": [
+          0,
+          0.4401,
+          0.035
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "baby-street.glb",
+      "sources": [
+        "baby-in-onesie.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "sha256": "daa4a8f74b08ae4a80e1c6e43fe5cf76bef9a078401c4e464e8dff091a476b11",
+      "bytes": 139644,
+      "triangles": 1800,
+      "vertices": 2417,
+      "simpleTriangles": 500
+    },
+    {
+      "file": "bomber-street.glb",
+      "sources": [
+        "realistic-female-character.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "966a939977d5206f66644a47ceb519b37e1419435633a0450064be1d5a689e2a",
+      "bytes": 506568,
+      "triangles": 5800,
+      "vertices": 6387,
+      "anchors": {
+        "pole": [
+          -0.241,
+          1.363,
+          0.393
+        ],
+        "seatTop": [
+          0,
+          0.4262,
+          0.035
+        ]
+      },
+      "simpleTriangles": 2230
+    },
+    {
+      "file": "boy-street.glb",
+      "sources": [
+        "realistic-boy.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "508f4c115282a4e49ac9fa367fffab30a06be9a20840fae1808dcd467455a8b8",
+      "bytes": 485460,
+      "triangles": 5800,
+      "vertices": 6011,
+      "anchors": {
+        "pole": [
+          -0.183,
+          1.022,
+          0.325
+        ],
+        "seatTop": [
+          0,
+          0.3348,
+          0.035
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "braid-street.glb",
+      "sources": [
+        "realistic-young-indian-woman.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "6287f086142defe0cf7aa221526262680955d1a981b59e2bfc0bb97f06419d89",
+      "bytes": 476976,
+      "triangles": 5800,
+      "vertices": 5706,
+      "anchors": {
+        "pole": [
+          -0.223,
+          1.363,
+          0.409
+        ],
+        "seatTop": [
+          0,
+          0.3631,
+          0.035
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "cane-street.glb",
+      "sources": [
+        "elderly-man-character.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "e4b5cf124afed0f4520ab26a0033c7dc41025570edca8ee71a0c00a3e5d89304",
+      "bytes": 468548,
+      "triangles": 5800,
+      "vertices": 5266,
+      "anchors": {
+        "pole": [
+          0.207,
+          1.449,
+          0.437
+        ],
+        "seatTop": [
+          0,
+          0.3785,
+          0.035
+        ],
+        "tip": [
+          0.009180801510282721,
+          -0.8496,
+          0.02498061885890142
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "coat-street.glb",
+      "sources": [
+        "man-in-winter-coat.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Hold Rail": 1.0
+      },
+      "sha256": "674985af33e0c5a11bf42221b2e0255c3b884a9ac69c86b49c521b5ca149f69b",
+      "bytes": 645532,
+      "triangles": 5800,
+      "vertices": 6107,
+      "anchors": {
+        "pole": [
+          -0.251,
+          1.449,
+          0.425
+        ],
+        "seatTop": [
+          0,
+          0.3793,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.191
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "glasses-street.glb",
+      "sources": [
+        "woman-wearing-glasses.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "a9c375c3a06efb59014bb1c9040b0252c292e8afd6be3cbbb52fa25c7498be91",
+      "bytes": 422400,
+      "triangles": 5800,
+      "vertices": 5278,
+      "anchors": {
+        "pole": [
+          -0.239,
+          1.363,
+          0.399
+        ],
+        "seatTop": [
+          0,
+          0.4185,
+          0.035
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "grey-street.glb",
+      "sources": [
+        "middle-aged-man.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Hold Rail": 1.0
+      },
+      "sha256": "0746bf869782fb94c36437df22bc9e81f0a342204dd9ec60bf910f72d0b884c3",
+      "bytes": 459696,
+      "triangles": 5800,
+      "vertices": 5112,
+      "anchors": {
+        "pole": [
+          -0.239,
+          1.449,
+          0.423
+        ],
+        "seatTop": [
+          0,
+          0.4107,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.181
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "knit-street.glb",
+      "sources": [
+        "realistic-man.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Hold Rail": 1.0
+      },
+      "sha256": "fed69035e26a21f849f450bdb6c9e831f80b8283ea55bd845302193b1e6b2abe",
+      "bytes": 401868,
+      "triangles": 5800,
+      "vertices": 5085,
+      "anchors": {
+        "pole": [
+          -0.233,
+          1.449,
+          0.417
+        ],
+        "seatTop": [
+          0,
+          0.4026,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.191
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "man-pole.glb",
+      "sha256": "ed5b31d6ebf3ec42536bf276e55aa800242c3f5ee14d3526702e08bf4b25b9f2",
+      "bytes": 204048,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 5600,
+      "vertices": 5290,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "man-street.glb",
+      "poseClip": "Hold Pole"
+    },
+    {
+      "file": "man-seated.glb",
+      "sha256": "71248e8a73b5bc7f3ca512f23adde1346bfb543548fe03c1ba1f216ec6df553e",
+      "bytes": 204044,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 5600,
+      "vertices": 5290,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "man-street.glb",
+      "poseClip": "Sit"
+    },
+    {
+      "file": "man-street.glb",
+      "sha256": "412fb95880c8cb13e8b67a11e4bce187b90b297d1cc47084926a91074204a154",
+      "bytes": 527124,
+      "sources": [
+        "man-in-winter-jacket.glb"
+      ],
+      "triangles": 5600,
+      "vertices": 5290,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Hold Rail": 1.0
+      },
+      "anchors": {
+        "pole": [
+          -0.235,
+          1.449,
+          0.413
+        ],
+        "seatTop": [
+          0,
+          0.4188,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.211
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "rain-street.glb",
+      "sources": [
+        "man-in-raincoat.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Hold Rail": 1.0
+      },
+      "sha256": "93ad5af7f9d4e9ced55fffa766fbef67049794823a6b52914fa46c9caab52899",
+      "bytes": 426224,
+      "triangles": 5800,
+      "vertices": 5378,
+      "anchors": {
+        "pole": [
+          -0.241,
+          1.449,
+          0.415
+        ],
+        "seatTop": [
+          0,
+          0.3622,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.191
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "stroller-street.glb",
+      "sha256": "1b4172433304972fec39f26053347e496398f4854c8168f37e3ab0924c32235f",
+      "bytes": 353108,
+      "sources": [
+        "baby-stroller.glb"
+      ],
+      "triangles": 2998,
+      "vertices": 8994,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {}
+    },
+    {
+      "file": "tie-street.glb",
+      "sources": [
+        "man-in-shirt-and-tie.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Hold Rail": 1.0
+      },
+      "sha256": "49bbfca80029c78f7a696433e8680eaeeb3496cede4318745cfb2fa046c1e394",
+      "bytes": 463480,
+      "triangles": 5800,
+      "vertices": 5395,
+      "anchors": {
+        "pole": [
+          -0.239,
+          1.449,
+          0.421
+        ],
+        "seatTop": [
+          0,
+          0.4226,
+          0.035
+        ],
+        "rail": [
+          -0.235,
+          1.902,
+          0.189
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "wheelchair-street.glb",
+      "sources": [
+        "person-in-wheelchair.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "sha256": "1ac2def887f031c0ec5c6ab5b223e426fd56ee197b437d363a1d4fd5114e7354",
+      "bytes": 452448,
+      "triangles": 6507,
+      "vertices": 7609,
+      "simpleTriangles": 1811
+    },
+    {
+      "file": "white-street.glb",
+      "sources": [
+        "young-woman-in-white-t-shirt.glb"
+      ],
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0
+      },
+      "sha256": "779af90e80fcbfa6734ce5348b966e5dc9314b62f691c043f45c64c8ba6b1e57",
+      "bytes": 418640,
+      "triangles": 5800,
+      "vertices": 4780,
+      "anchors": {
+        "pole": [
+          -0.221,
+          1.363,
+          0.407
+        ],
+        "seatTop": [
+          0,
+          0.4229,
+          0.035
+        ]
+      },
+      "simpleTriangles": 2200
+    },
+    {
+      "file": "woman-pole.glb",
+      "sha256": "1b13c8f07772c15d85546cc98c94cfe490182f1184d4a0a0ed1b5282789cf7be",
+      "bytes": 204064,
+      "sources": [
+        "woman-in-casual-clothes.glb"
+      ],
+      "triangles": 5800,
+      "vertices": 5253,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "woman-street.glb",
+      "poseClip": "Hold Pole"
+    },
+    {
+      "file": "woman-seated.glb",
+      "sha256": "f6abc0f6a38f46ec3a6a358c200b73e88ec2d6eb08b275805c8268c7096cc8dd",
+      "bytes": 204064,
+      "sources": [
+        "woman-in-casual-clothes.glb"
+      ],
+      "triangles": 5800,
+      "vertices": 5253,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 0,
+      "seconds": {},
+      "poseSource": "woman-street.glb",
+      "poseClip": "Sit"
+    },
+    {
+      "file": "woman-street.glb",
+      "sha256": "d116ef888ba7ea0ce94d1976942e5c4dcbc32c9383cbc8ca3f381a856b8b990d",
+      "bytes": 462336,
+      "sources": [
+        "woman-in-casual-clothes.glb"
+      ],
+      "triangles": 5800,
+      "vertices": 5253,
+      "primitives": 1,
+      "materials": 1,
+      "joints": 19,
+      "seconds": {
+        "Idle": 3.5,
+        "Walk": 1.0,
+        "Sit": 1.0,
+        "Hold Pole": 1.0,
+        "Push": 1.06
+      },
+      "anchors": {
+        "pole": [
+          -0.257,
+          1.363,
+          0.409
+        ],
+        "seatTop": [
+          0,
+          0.4298,
+          0.035
+        ],
+        "strollerOrigin": [
+          0,
+          0,
+          0.865
+        ]
+      },
+      "simpleTriangles": 2200
+    }
+  ]
+}

@@ -7,6 +7,7 @@ import os
 import sys
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -135,6 +136,9 @@ class Check(unittest.TestCase):
         import shapely
         crown = shapely.Point(31.0, 1.0).buffer(zd.CROWN)
         surface = zd.Surface(Dsm(), Id(), cover=crown, ground=ground)
+        import zps_ground
+        indexed = zd.Surface(Dsm(), Id(), cover=zps_ground.Covers([crown]), ground=ground)
+        np.testing.assert_array_equal(indexed.mask([31., 50.], [1., 1.]), surface.mask([31., 50.], [1., 1.]))
         ramp = square(0, 0, 10, [DECK - 0.2, DECK - 0.2, DECK - 0.2, GROUND])
         treed = square(30, 0, 10, [GROUND, DECK - 0.2, DECK - 0.2, DECK - 0.2])  # (its first corner under the crown)
         roofed = square(60, 0, 10, GROUND + 3.0)  # (a paved yard under a roof: no corner on the surface)
@@ -463,6 +467,16 @@ class Invent(unittest.TestCase):
         self.assertTrue(np.allclose(new[mid, 2], 200.167, atol=0.04))
         self.assertLess(new[np.argmax(new[:, 0]), 2], 200.05)  # (the street there: the terrain, the surface's)
         self.assertAlmostEqual(new[:, 1].max() - new[:, 1].min(), 8, delta=0.1)
+
+    def test_a_road_at_terrain_height_needs_no_survey_interpolation(self):
+        street = area([(0, -4, 200), (100, -4, 200), (100, 4, 200), (0, 4, 200)], level=0)
+
+        def flat(x, y):
+            return np.full(np.shape(x), 200.0)
+
+        with patch.object(zd, "_deck_z", side_effect=AssertionError):
+            out = zd.invent([street], [self.ROAD], self.surface(flat), flat)
+        self.assertEqual(out["areas"], 0)
 
     def test_a_bridge_the_survey_draws_whole_is_left_to_it(self):
         deck = area([(38, -4, 200.4), (62, -4, 200.4), (62, 4, 200.4), (38, 4, 200.4)])

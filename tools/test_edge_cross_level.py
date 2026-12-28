@@ -2,6 +2,7 @@
 """The cross level of every edge (tools/edge_cross_level.py, #715): python -P -E tools/test_edge_cross_level.py"""
 import os
 import sys
+import tempfile
 import types
 import unittest
 
@@ -25,7 +26,30 @@ def city():
     return c
 
 
+class LocalPaths(unittest.TestCase):
+    def test_only_the_path_reaching_a_survey_edit_changes_key(self):
+        c = city()
+        c.nodes, c.roads, c.node_tree, c.road_tree = [], [], None, None
+        c.areas = [{"l": 0, "r": [[0, -29, 1], [1, -29, 1], [0, -28, 1]]}]
+        c.area_tree = X.shapely.STRtree([X.shapely.Polygon(c.areas[0]["r"])])
+        with tempfile.TemporaryDirectory() as d:
+            store = X.city_cache.Store(d, (), [])
+            before = list(X.path_keys(c, [[0], [3]], store))
+            c.areas[0]["r"][0][2] = 2
+            after = list(X.path_keys(c, [[0], [3]], store))
+            self.assertNotEqual(before[0], after[0])
+            self.assertEqual(before[1], after[1])
+
+
 class Beside(unittest.TestCase):
+    def test_batch_keeps_gaps_and_orders_ties_by_edge_at_each_station(self):
+        c = city()
+        stations = [(x, 0., 1., 0.) for x in (350., 1000., 200., 100., 350.)]
+        got = X.beside_many(c, {0}, stations)
+        self.assertEqual([[o for o, _, _ in row] for row in got], [[4., 2.5], [], [4., 4.], [4.], [4., 2.5]])
+        self.assertEqual(got, [X.beside(c, {0}, *s) for s in stations])
+        self.assertEqual(X.beside_many(c, set(), []), [])
+
     def test_the_opposite_track_with_its_offset_and_height(self):
         self.assertEqual(X.beside(city(), {0}, 100.0, 0.0, 1.0, 0.0), [(4.0, 101.0, 1.0)])
         # heading the other way it lies to the right
@@ -98,11 +122,14 @@ class Paths(unittest.TestCase):
             T, sample, truth = None, None, None
         try:
             built = {}
-            first, second = X.edge_cross_level(Town, 0, built), X.edge_cross_level(Town, 1, built)
+            first, second = X.path_levels(Town, [0, 1])
+            self.assertEqual(len(calls), 1)
+            X.edge_cross_level(Town, 0, built)
+            X.edge_cross_level(Town, 1, built)
             alone = X.edge_cross_level(Town, 1)
         finally:
             X.edge_styles.chain, X.as_line, X.CL.survey_tris, X.CL.build = saved
-        self.assertEqual(len(calls), 2)          # (once for the two edges, once for the call without the store)
+        self.assertEqual(len(calls), 3)
         self.assertEqual(len(built), 1)
         self.assertEqual(first[:3], [0, 100, 200])
         self.assertEqual(second[:2], [-1000, -900])   # (from its own first node, the path's end: the other sign)

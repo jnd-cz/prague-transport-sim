@@ -19,6 +19,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ground_at as ga  # noqa: E402
+import network  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMIT = 0.001  # m
@@ -43,6 +44,26 @@ class Chains(unittest.TestCase):
         out = ga.chain_ways(roads, "b")
         self.assertEqual(out[0][2], [0])  # (two ways go on from its end: it stops there, and the other two join)
         self.assertEqual(sorted(out[1][2]), [1, 2])
+
+
+class TrackAt(unittest.TestCase):
+    def ground(self, tracks):
+        line = {"path": [[0, 0], [10, 0], [20, 0]], "heights": {"step": 2, "path": [17] * 11},
+                "tracks": tracks}
+        return ga.Ground("synthetic", line, survey=object())
+
+    def test_segment_end_and_strict_reach(self):
+        g = self.ground([{"p": [[0, 0], [1.5, 0]], "zs": [100, 102]}])
+        self.assertAlmostEqual(g.track_at(0.75, 0), 100.75)
+        self.assertAlmostEqual(g.track_at(7.49, 0), 101.5)
+        self.assertEqual(g.track_at(7.5, 0), 17)
+        self.assertEqual(self.ground([]).track_at(10, 0), 17)
+
+    def test_first_drawn_track_wins_a_tie(self):
+        a = {"p": [[0, 1], [20, 1]], "zs": [25] * 11}
+        b = {"p": [[0, -1], [20, -1]], "zs": [50] * 11}
+        self.assertEqual(self.ground([a, b]).track_at(10, 0), 25)
+        self.assertEqual(self.ground([b, a]).track_at(10, 0), 50)
 
 
 class ProfileAcross(unittest.TestCase):
@@ -93,6 +114,21 @@ def lines():
         return []
 
 
+def page_ground(ln):
+    """The line selects the tiles, the city supplies their meshes (src/groundFile.js fetchGroundTiles)."""
+    import tile_file
+    with open(os.path.join(ROOT, "data", f"line{ln}.ground.json"), encoding="utf-8") as f:
+        line = json.load(f)
+    with open(os.path.join(ROOT, "data", "tiles.json"), encoding="utf-8") as f:
+        index = json.load(f)
+    tiles, blob = [], bytearray()
+    for t in line["tiles"]:
+        header, payload = tile_file.read(t["name"], "ground")
+        tiles.append(dict(t, offset=len(blob), bytes=len(payload), layout=header["layout"]))
+        blob.extend(payload)
+    return {"tile": index["tile"], "origin": index["origin"], "tiles": tiles}, blob
+
+
 def probes(g):
     """The points the browser test reads: along the route, round the ways' ends and the mouths."""
     pts = []
@@ -114,8 +150,13 @@ def probes(g):
     return pts
 
 
-READ = """async (pts) => {
+INPUTS = """async () => {
   if (!window.game) { const { startShift } = await import('/tools/bench/shift.js'); await startShift({ timeout: 300 }); }
+  const { tracks, crossLevel } = window.game.data;
+  return { tracks: tracks.map(({ p, zs }) => ({ p, zs })), crossLevel };
+}"""
+
+READ = """(pts) => {
   const G = window.game.route.ground;
   return pts.map(([x, y]) => [G.at(x, y), G.at(x, y, true), G.surface(x, y), G.trackAt(x, y)]);
 }"""
@@ -148,12 +189,18 @@ class Page(unittest.TestCase):
             self.skipTest("no line data: python -I tools/snapshot.py data-fetch")
         for ln in names:
             with self.subTest(line=ln):
-                g = ga.Ground(ln)
-                pts = probes(g)
                 page, errors, load = load_page(self.browser, self.url, ln, 600, {"keepgeo": True})
                 self.assertNotIsInstance(load, dict, f"line {ln}: {load} {errors[:3]}")
-                got = np.asarray(page.evaluate(READ, [list(p) for p in pts]), float)
-                page.close()
+                try:
+                    # lineFiles.js replaces the line's tracks and cross level with the city's. Take only the
+                    # input samples, leaving the profile, nearest track and every height calculation independent.
+                    line = network.load_line(ln)
+                    line.update(page.evaluate(INPUTS))
+                    g = ga.Ground(ln, line, file=page_ground(ln))
+                    pts = probes(g)
+                    got = np.asarray(page.evaluate(READ, [list(p) for p in pts]), float)
+                finally:
+                    page.close()
                 xs, ys = [p[0] for p in pts], [p[1] for p in pts]
                 ours = np.column_stack([g.at_many(xs, ys), g.at_many(xs, ys, True), g.surface_many(xs, ys),
                                         [g.track_at(x, y) for x, y in pts]])

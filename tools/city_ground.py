@@ -64,6 +64,7 @@ with --margins, and a few lines) adds the reports up: the steps' times, the memo
 margins' verdicts.
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -96,12 +97,24 @@ def build_step(msg):
     return next((name for key, name in BUILD_STEPS if key in msg), None)
 
 
+def worker_peak_gb():
+    """Peak of this worker since exec. Linux ru_maxrss can include the parent's memory before exec."""
+    if sys.platform == "linux":
+        try:
+            with open("/proc/self/status", encoding="ascii", errors="replace") as f:
+                for line in f:
+                    if line.startswith("VmHWM:"):
+                        return int(line.split()[1]) / 2**20
+        except (OSError, ValueError, IndexError):
+            pass
+    from city_terrain import peak_gb
+    return peak_gb()
+
+
 class Steps:
     """What a run took step by step: rows of {what, s, peak GB}, each counted from the end of the one before."""
 
-    def __init__(self, clock=time.time, peak=None):
-        if peak is None:
-            from city_terrain import peak_gb as peak
+    def __init__(self, clock=time.time, peak=worker_peak_gb):
         self.clock, self.peak, self.rows = clock, peak, []
         self.t = clock()
 
@@ -306,7 +319,7 @@ def city_tiles_all():
     """The names of the city's tiles: those within the network's reach (tools/city_tiles.py), sorted."""
     import city_tile
     import city_tiles
-    return [tile_name(e, n) for e, n in sorted(city_tiles.tiles(city_tile.City(ROOT).lines))]
+    return [tile_name(e, n) for e, n in city_tiles.footprint(city_tile.City(ROOT).lines, ROOT)]
 
 
 def blocks_of(tiles, n=BLOCK):
@@ -472,23 +485,72 @@ def one_block(job):
     return f"{key[0]}_{key[1]}", ok, buf.buffer.getvalue().decode("utf-8", "replace")
 
 
+def cost_file(block):
+    cache = os.environ.get("TRAMDATA_CACHE")
+    if cache:
+        return os.path.join(cache, "city-ground", f"costs-{block}.json")
+
+
+def previous_costs(path, block):
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            return {tuple(r["block"]): r for r in json.load(f) if r["run"][0] == block
+                    and 0 < r["seconds"] < float("inf") and 0 < r["peak GB"] < float("inf")
+                    and isinstance(r.get("asked", []), list)}
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return {}
+
+
+def remember_costs(reports, block):
+    """Share estimates only. A partial rebuild of a dense block must not shrink its full-build reservation."""
+    from atomic import replacing
+    path = cost_file(block)
+    if not path:
+        return
+    costs = previous_costs(path, block)
+    for r in reports:
+        key = tuple(r["block"])
+        if r.get("asked") and r["run"][0] == block and len(r["asked"]) >= len(costs.get(key, {}).get("asked", ())):
+            costs[key] = {k: r[k] for k in ("block", "run", "asked", "seconds", "peak GB")}
+    if costs:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with replacing(path, "w", encoding="utf-8") as f:
+                json.dump(list(costs.values()), f)
+        except OSError as e:
+            print(f"city block estimates could not be saved: {e}", file=sys.stderr)
+
+
 def block_costs(todo, block, gdir, gb=None):
     """Each block's expected (seconds, peak GB): its own from the last run that built it at this size (blocks.json in
     gdir), else by its tiles (BLOCK_S; GB 1.5 + 0.33 a tile: a dense 3 x 3 held 4.6 GB, a dense 6 x 6 12.1, 2026-12-04);
     `gb` given: every block at that."""
-    last = {}
-    try:
-        with open(os.path.join(gdir, "blocks.json"), encoding="utf-8") as f:
-            last = {tuple(r["block"]): r for r in json.load(f) if (r.get("run") or [None])[0] == block}
-    except (OSError, ValueError):
-        pass
+    last = previous_costs(os.path.join(gdir, "blocks.json"), block)
+    shared = previous_costs(cost_file(block), block)
     out = {}
     for key, ts in todo:
-        r = last.get(key)
+        names = {tile_name(*t) for t in ts}
+        r = next((rec for rec in (last.get(key), shared.get(key)) if rec and
+                  ("asked" not in rec or names.issubset(rec["asked"]))), None)
         s = r["seconds"] if r else BLOCK_S[0] + BLOCK_S[1] * len(ts)
         g = gb or (r["peak GB"] * 1.15 + 0.3 if r else 1.5 + 0.33 * len(ts))
         out[key] = (s, g)
     return out
+
+
+def block_limits(room, jobs, peaks, reserve=0.0):
+    """Worker count and GB for descending block peaks. Even the largest block can run alone."""
+    n = max(1, min(jobs, int(room["cores"]) - int(reserve > 0)))
+    return n, max(peaks[0], min(float(room["gb"]) - reserve, sum(peaks[:n])))
+
+
+def released_limits(initial, current, jobs, peaks, held):
+    """Reclaim at most the initial turn. Free memory now excludes the running blocks' measured footprint."""
+    room = {"cores": min(initial["cores"], current["cores"]),
+            "gb": min(initial["gb"], current["gb"] + max(0, held))}
+    return block_limits(room, jobs, peaks)
 
 
 def build_blocks(tiles, a, out=None):
@@ -500,7 +562,7 @@ def build_blocks(tiles, a, out=None):
     import city_tile
     import stepcache
     import tile_keys
-    from baseline_store import HeavyJob
+    from baseline_store import HeavyJob, usage
     out = out or sys.stdout
     gdir = a.out or GROUND_DIR
     now, why = plan(tiles, gdir, a.mesh)
@@ -512,6 +574,8 @@ def build_blocks(tiles, a, out=None):
     print(f"{len(tiles)} tiles, {len(tiles) - len(todo_tiles)} with their key unchanged left out; {len(todo_tiles)} in "
           f"{len(todo)} blocks of {a.block} x {a.block}", file=out, flush=True)
     if not todo:
+        if not a.out:
+            remember_costs(previous_costs(os.path.join(gdir, "blocks.json"), a.block).values(), a.block)
         return [], []
     keys = tile_keys.load_keys(gdir)
     hashes = stepcache.Hashes(ROOT, os.path.join(stepcache.cache_dir(ROOT), "hashes.json"))
@@ -523,17 +587,28 @@ def build_blocks(tiles, a, out=None):
     reps, failed = [], []
     with heavy:
         room = heavy.room()
-        n = max(1, min(n, int(room["cores"])))
         gbs = sorted((c[1] for c in cost.values()), reverse=True)
-        budget = max(most, min(float(room["gb"]), sum(gbs[:n])))
+        release = a.release_file if a.reserve_gb else None
+        reserve = 0 if release and os.path.isfile(release) else a.reserve_gb
+        capacity = block_limits(room, n, gbs)[0] if release and reserve else None
+        n, budget = block_limits(room, n, gbs, reserve)
+        before = usage(os.getpid()) if capacity else None
         heavy.claim(gb=budget, cores=n)
         heavy.expect(total / n + max(c[0] for c in cost.values()))
         print(f"{len(todo)} blocks, up to {n} at once within {budget:.0f} GB", file=out, flush=True)
         t0, done = time.time(), 0
         import queue
         got_q, running, left = queue.Queue(), {}, list(todo)
-        with multiprocessing.get_context("spawn").Pool(n, maxtasksperchild=1) as pool:
+        with multiprocessing.get_context("spawn").Pool(capacity or n, maxtasksperchild=1) as pool:
             while left or running:
+                # A block can take several minutes. Fill the freed slots even if none has finished.
+                if capacity and left and os.path.isfile(release):
+                    used = usage(os.getpid())
+                    held = used[1] - before[1] if before and used else 0
+                    n, budget = released_limits(room, heavy.room(), capacity, gbs, held)
+                    heavy.claim(gb=budget, cores=n)
+                    print(f"lanes done, up to {n} blocks at once within {budget:.1f} GB", file=out, flush=True)
+                    capacity = None
                 for item in list(left):   # (the longest that fits; one alone whatever it holds)
                     g = cost[item[0]][1]
                     if len(running) >= n:
@@ -544,7 +619,10 @@ def build_blocks(tiles, a, out=None):
                     running[f"{item[0][0]}_{item[0][1]}"] = g
                     pool.apply_async(one_block, ((item[0], item[1], kw),), callback=got_q.put,
                                      error_callback=lambda e, k=item[0]: got_q.put((f"{k[0]}_{k[1]}", False, repr(e))))
-                name, ok, text = got_q.get()
+                try:
+                    name, ok, text = got_q.get(timeout=1 if capacity and left else None)
+                except queue.Empty:
+                    continue
                 running.pop(name, None)
                 done += 1
                 lines = text.strip().splitlines()
@@ -562,6 +640,8 @@ def build_blocks(tiles, a, out=None):
                     last = f"city block {name} failed"
                 print(f"[{done}/{len(todo)}, {(time.time() - t0) / 60:.0f} min] {last}", file=out, flush=True)
     hashes.save()
+    if not a.out and a.block_margin == BLOCK_MARGIN:
+        remember_costs(reps, a.block)
     return reps, failed
 
 
@@ -569,16 +649,52 @@ KEYS_GB, KEYS_S = 4.0, 60.0   # the tiles' keys: the city's files, its mesh and 
                               # 28 s, 3.3 GB, 2026-12-04)
 
 
+def cached_places(tiles, gdir, mesh):
+    """Reuse the spatial digests only for identical source files and grid. Block reads are checked separately."""
+    import city_terrain
+    import city_tile
+    import stepcache
+    import tile_keys
+    from atomic import replacing
+    city = city_tile.City(ROOT)
+    terrain = mesh or city_terrain.cached()[0]
+    osm = city_tile.osm_cache(city)
+    paths = [*tile_keys.PLACED, os.path.join(terrain, "mesh.npz"), osm]
+    paths.extend(os.path.join("tools", name + ".py") for name in
+                 ("tile_keys", "city_tile", "city_tiles", "geo", "track_paths", "track_graph", "city_ground", "osm_local", "boxed"))
+    os.makedirs(gdir, exist_ok=True)
+    hashes = stepcache.Hashes(ROOT, os.path.join(gdir, "place-hashes.json"))
+    inputs = {path: hashes.state(path) for path in paths}
+    inputs.update(stepcache.versions(["numpy", "shapely"]))
+    inputs["python"] = sys.version.split()[0]
+    path = os.path.join(gdir, "places.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        if (inputs[osm] and "?" not in inputs.values() and saved["inputs"] == inputs and set(saved["places"]) == set(tiles)
+                and saved["digest"] == tile_keys.reads_hash(saved["places"])):
+            hashes.save()
+            return saved["places"]
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    places = tile_keys.places([city_tile.cell(t) for t in tiles], mesh=terrain)
+    if inputs[osm] is None:   # the first load may have written the extract's layers
+        inputs[osm] = hashes.state(osm)
+    hashes.save()
+    with replacing(path, "w", encoding="utf-8") as f:
+        json.dump({"inputs": inputs, "places": places, "digest": tile_keys.reads_hash(places)}, f)
+    return places
+
+
 def plan(tiles, gdir=None, mesh=None):
     """The tiles' keys now (tools/tile_keys.py places; `mesh` a city mesh's folder, else the current inputs') and
     {tile: [why]} of those whose key differs from the one written when they were built (keys.json in gdir), in a
     shared turn of the heavy jobs."""
-    import city_tile
     import tile_keys
     from baseline_store import HeavyJob
     with HeavyJob("city keys", share={"gb": KEYS_GB, "cores": 1}, expect=KEYS_S):
         t0 = time.time()
-        now = tile_keys.places([city_tile.cell(t) for t in tiles], mesh=mesh)
+        now = cached_places(tiles, gdir or GROUND_DIR, mesh)
         why = tile_keys.stale(tiles, now, tile_keys.load_keys(gdir or GROUND_DIR))
     print(f"the keys of {len(tiles)} tiles in {time.time() - t0:.0f} s", flush=True)
     return now, why
@@ -754,6 +870,34 @@ def far_file(rows, out, root, graph):
     return {"file": "tiles/far.bin", "bytes": len(blob), "digest": tile_file.digest(blob), "step": FAR_STEP, "n": n}
 
 
+def published_far(rows, out, root, graph):
+    """Reuse the distant terrain only when its source tiles, encoding and output still agree."""
+    import ground_mesh
+    import tile_file
+    import geo
+    from atomic import replacing
+    key = hashlib.sha256(json.dumps([graph, FAR_STEP, rows, np.__version__, sys.version], sort_keys=True).encode())
+    for source in (__file__, ground_mesh.__file__, tile_file.__file__, geo.__file__):
+        with open(source, "rb") as f:
+            key.update(f.read())
+    path = os.path.join(out, "far-cache.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = json.load(f)
+        if saved["key"] == key.hexdigest():
+            with open(os.path.join(root, "data", "tiles", "far.bin"), "rb") as f:
+                blob = f.read()
+            if tile_file.digest(blob) == saved["digest"]:
+                return {"file": "tiles/far.bin", "bytes": len(blob), "digest": saved["digest"],
+                        "step": FAR_STEP, "n": int(round(ground_mesh.TILE / FAR_STEP)) + 1}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    entry = far_file(rows, out, root, graph)
+    with replacing(path, "w", encoding="utf-8") as f:
+        json.dump({"key": key.hexdigest(), "digest": entry["digest"]}, f)
+    return entry
+
+
 def publish(tiles, out=None, root=ROOT):
     """The built tiles among `tiles` (names) as the page fetches them (#715 stage D, tools/tile_file.py): each tile's
     ground in data/tiles/TILE.ground.bin (its layout and the graph build in the header), the files of tiles with no
@@ -777,8 +921,10 @@ def publish(tiles, out=None, root=ROOT):
             continue
         with open(os.path.join(out, f"{name}.bin"), "rb") as f:
             blob = tile_file.pack({"tile": name, "layer": "ground", "graph": graph, "layout": rec["layout"]}, f.read())
-        with replacing(tile_file.path(name, "ground", root), "wb") as fh:
-            fh.write(blob)
+        path = tile_file.path(name, "ground", root)
+        if tile_file._bytes(path) != blob:
+            with replacing(path, "wb") as fh:
+                fh.write(blob)
         size += len(blob)
         lay = rec["layout"]
         for c, k in lay["classes"].items():
@@ -794,13 +940,13 @@ def publish(tiles, out=None, root=ROOT):
             os.remove(os.path.join(root, "data", "tiles", f))
     index = tile_file.load_index(root) or {}
     index.update({"version": tile_file.VERSION, "tile": gm.TILE, "origin": list(ORIGIN), "unit": 1 / gm.Q, "graph": graph})
-    index["far"] = far_file(rows, out, root, graph)   # (the far ground of them all, one file)
+    index["far"] = published_far(rows, out, root, graph)
     index.setdefault("layers", {})["ground"] = {"classes": classes} | {layer: {c: sorted(v) for c, v in by.items()}
                                                                        for layer, by in names.items()}
     # (each tile's entry: its box and one key per layer it has a file of; the other layers' entries kept as they were)
     entries = {t["name"]: t for t in index.get("tiles") or []}
-    for t in entries.values():
-        t.pop("ground", None)
+    for name in entries.keys() - {r["name"] for r in rows}:
+        entries[name].pop("ground", None)
     for r in rows:
         entries[r["name"]] = entries.get(r["name"], {}) | r
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
@@ -808,8 +954,11 @@ def publish(tiles, out=None, root=ROOT):
         "ground": sources.single("terrain", "ipr-dtm", sum(r["ground"]["triangles"] for r in rows),
                                  "triangles: the city mesh (IPR), the survey, the beds, the building plots, welded; built in blocks of tiles")})
     index["attribution"] = sources.attribution(index["provenance"])
-    with replacing(os.path.join(root, "data", "tiles.json"), "w", encoding="utf-8") as fh:
-        json.dump(index, fh, separators=(",", ":"), ensure_ascii=False)
+    path = os.path.join(root, "data", "tiles.json")
+    encoded = json.dumps(index, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if tile_file._bytes(path) != encoded:
+        with replacing(path, "wb") as fh:
+            fh.write(encoded)
     return len(rows), missing, size
 
 
@@ -1118,6 +1267,8 @@ def main(argv=None):
     ap.add_argument("--against", action="store_true", help="--build: build nothing; each built tile against its report alone")
     ap.add_argument("--out", help="--build: the folder of the built tiles (reports/city-ground)")
     ap.add_argument("--block-gb", type=float, help="--build: every block's process counted at this GB (else its own peak of the last run, block_costs)")
+    ap.add_argument("--reserve-gb", type=float, default=0.0, help="leave this memory and one core for concurrent lane generation")
+    ap.add_argument("--release-file", help="return the reservation to the block pool once this file exists")
     ap.add_argument("--plan", action="store_true", help="build nothing: the tiles whose key differs from the one written "
                     "when they were built (tools/tile_keys.py), why, and their blocks")
     ap.add_argument("--changed", action="store_true", help="--build: only the tiles whose key differs (--plan); "
@@ -1131,6 +1282,8 @@ def main(argv=None):
         _, why = plan(tiles, a.out, a.mesh)
         print("\n".join(plan_lines(tiles, why, a.block or BLOCK, a.out)), flush=True)
         return 0
+    if not 0 <= a.reserve_gb < float("inf"):
+        ap.error("--reserve-gb must be finite and nonnegative")
     if a.build:
         a.block, a.block_margin = a.block or BLOCK, BLOCK_MARGIN if a.margin is None else a.margin
         a.changed = a.changed or a.resume

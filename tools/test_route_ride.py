@@ -80,7 +80,7 @@ DRIVE = """async (driven) => {
 # every route of the file ridden to its end in the page, 5 m a step, without drawing
 EVERY = """async () => {
   const { FreeRide } = await import('/src/freeRide.js');
-  const { PlacementAlong } = await import('/src/placementAlong.js');
+  const { PlacementAlong, PASS_NEAR } = await import('/src/placementAlong.js');
   const g = window.ride.ride.graph;
   const routes = (await (await fetch('/data/city.routes.json')).json()).routes;
   const placement = await (await fetch('/data/city.placement.json')).json();
@@ -98,6 +98,12 @@ EVERY = """async () => {
     const st = R.lineStops({ stops: placed }, -1e9);
     out.stops += st.length;
     out.unplaced += st.filter((x) => !x.placed).length;
+    // A platform extending to metre zero (null start) or onto another pass admits unrelated walkers.
+    for (const x of st) {
+      if (x.p0 === undefined && x.p1 === undefined) continue;
+      if (![x.p0, x.p1].every((v) => Number.isFinite(v) && Math.abs(v - x.target) <= PASS_NEAR))
+        out.faults.push([rec.shape, { stop: x.id, target: x.target, start: x.p0, end: x.p1 }]);
+    }
     for (let i = 1; i < st.length; i++) if (st[i].target < st[i - 1].target - 1) { out.faults.push([rec.shape, `stop ${st[i].id} before ${st[i - 1].id}`]); break; }
     const from = R.s;
     // (the switches faced up to the route's end, where it leaves it; on free 30 m past it)

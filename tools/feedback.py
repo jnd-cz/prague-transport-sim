@@ -13,7 +13,8 @@ A note becomes an issue when someone decides so. --all also lists the resolved, 
 is the work list: every report not resolved, dismissed or a duplicate, oldest first.
 --perf: how the game runs per machine, from the shifts' summaries (kind perf) and the performance tests
 (perftest): a row per machine, browser, kind and game version, with that row's run count and the latest run's
-frames per second, shares of frames over 20 and 33 ms and GPU time (one run's figures, never mixed).
+frames per second, shares of frames over 20 and 33 ms and GPU time (one run's figures, never mixed); then which
+machines and browsers could draw with WebGPU (#1539).
 save() is the one writer of a note: the screenshot goes beside it as <id>.jpg.
 
 States (#911): new (nothing yet), seen, filed (an issue or PR cites the note's id), fixed (every issue citing it closed
@@ -326,15 +327,17 @@ def _tmp():
 
 
 class StoreRemote:
-    """store/feedback/ in the data store, over the system's sftp (snapshot.Store)."""
+    """store/<folder>/<site>/ in the data store, over the system's sftp (snapshot.Store): feedback/ here, timetables/ for
+    tools/timetable_archive.py (#1471). `synced`: the names it holds; anything else there is left alone."""
 
     CHUNK = 200  # (files a session: one of 1117 was reset by the server, snapshot.py)
 
-    def __init__(self, spec=None):
+    def __init__(self, spec=None, folder="feedback", synced=SYNCED):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        from snapshot import Store
-        self.st = Store(spec or os.environ.get("TRAMDATA_STORE", "tramdata:store"))
-        self.base = f"{self.st.dir}/feedback"
+        import snapshot
+        self.st = snapshot.Store(spec or os.environ.get("TRAMDATA_STORE", "tramdata:store"))
+        self.base, self.synced = f"{self.st.dir}/{folder}", synced
+        self.limit = lambda size: snapshot.BASE + size / snapshot.RATE  # (s a session's upload may take: one hung, #1212)
 
     def listing(self):
         """{site: {file names}}."""
@@ -348,7 +351,7 @@ class StoreRemote:
             ln = ln.strip()
             if ln.startswith(self.base + "/"):
                 s, _, f = ln[len(self.base) + 1:].partition("/")
-                if s in out and SYNCED.fullmatch(f):
+                if s in out and self.synced.fullmatch(f):
                     out[s].add(f)
         return out
 
@@ -364,7 +367,7 @@ class StoreRemote:
                     r = os.path.relpath(loc, ROOT).replace("\\", "/")
                     to = f"{self.base}/{s}/{f}"
                     cmds += [f'-rm "{to}.part"', f'put "{r}" "{to}.part"', f'rename "{to}.part" "{to}"']
-                self.st.run(cmds)
+                self.st.run(cmds, limit=self.limit(sum(os.path.getsize(p) for p, _, _ in items[i:i + self.CHUNK])))
             finally:
                 shutil.rmtree(d, ignore_errors=True)
 
@@ -376,17 +379,17 @@ class StoreRemote:
                 os.makedirs(os.path.join(into, s), exist_ok=True)
                 r = os.path.relpath(os.path.join(into, s, f), ROOT).replace("\\", "/")
                 cmds.append(f'-get "{self.base}/{s}/{f}" "{r}"')
-            self.st.run(cmds, check=False)
+            self.st.run(cmds, check=False, watch=into)
 
 
 class FolderRemote:
     """A folder as the store (the tests; or TRAM_FEEDBACK_STORE=<folder> for a shared drive)."""
 
-    def __init__(self, root):
-        self.root = root
+    def __init__(self, root, synced=SYNCED):
+        self.root, self.synced = root, synced
 
     def listing(self):
-        return {s: {f for f in os.listdir(d) if SYNCED.fullmatch(f)} for s, d in sites(self.root).items()}
+        return {s: {f for f in os.listdir(d) if self.synced.fullmatch(f)} for s, d in sites(self.root).items()}
 
     def put(self, items):
         for path, s, f in items:
@@ -436,12 +439,19 @@ def sync(dest=None, store=None, out=sys.stdout):
     """What the store has and this machine lacks comes here, and the reverse goes there; nothing is deleted.
     Returns (uploaded, downloaded)."""
     dest = dest or DEST
-    store = store or remote()
     done_to_events(dest)
-    here = {s: {f for f in os.listdir(d) if SYNCED.fullmatch(f)} for s, d in sites(dest).items()}
+    return exchange(dest, store or remote(), SYNCED, lambda path, site, name: fetched_ok(path, name), out=out)
+
+
+def exchange(dest, store, synced, whole, key=None, out=sys.stdout, what="store"):
+    """The files named `synced` that one side of dest/<site>/ and the store lacks, copied both ways in the order `key`
+    gives their names (as they sort without one); a file either side has is never written again, nothing is deleted.
+    `whole(path, site, name)`: whether a fetched file is what its name says (one that is not stays in the store, and
+    comes with a later sync). Returns (uploaded, downloaded)."""
+    here = {s: {f for f in os.listdir(d) if synced.fullmatch(f)} for s, d in sites(dest).items()}
     there = store.listing()
-    up = [(os.path.join(dest, s, f), s, f) for s in sorted(here) for f in sorted(here[s] - there.get(s, set()))]
-    down = [(s, f) for s in sorted(there) for f in sorted(there[s] - here.get(s, set()))]
+    up = [(os.path.join(dest, s, f), s, f) for s in sorted(here) for f in sorted(here[s] - there.get(s, set()), key=key)]
+    down = [(s, f) for s in sorted(there) for f in sorted(there[s] - here.get(s, set()), key=key)]
     if up:
         store.put(up)
     got, bad = 0, []
@@ -451,7 +461,7 @@ def sync(dest=None, store=None, out=sys.stdout):
             store.get(down, d)
             for s, f in down:
                 p = os.path.join(d, s, f)
-                if not (os.path.exists(p) and fetched_ok(p, f)):
+                if not (os.path.exists(p) and whole(p, s, f)):
                     bad.append(f"{s}/{f}")
                     continue
                 os.makedirs(os.path.join(dest, s), exist_ok=True)
@@ -460,8 +470,8 @@ def sync(dest=None, store=None, out=sys.stdout):
                 got += 1
         finally:
             shutil.rmtree(d, ignore_errors=True)
-    print(f"store: {len(up)} files up, {got} down" + (f", {len(bad)} not whole (left there): {', '.join(bad[:5])}"
-                                                       if bad else ""), file=out)
+    print(f"{what}: {len(up)} files up, {got} down" + (f", {len(bad)} not whole (left there): {', '.join(bad[:5])}"
+                                                        if bad else ""), file=out)
     return len(up), got
 
 
@@ -501,26 +511,31 @@ def perf_table(got):
     """Lines of the per-machine table: the performance tests and the shifts' summaries apart.
 
     A row per machine, browser, kind, game version and the address's drawing switches (src/gfx.js: runs with
-    different switches are different measurements, #705); its figures are the latest run's, whole (a median per
+    different switches are different measurements, #705), in one order: the menu's ticks and an address name the same
+    set in their own (#1583); its figures are the latest run's, whole (a median per
     column took fps from one run and the slow frames from another, #350). got is newest first, as notes() gives.
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
-    draw ms is a frame's draw waited for, and half / full the frames a second of a performance test's windows at half
-    the resolution and of the full-resolution windows between them (src/perfTest.js, PT_WAIT and PT_WIN). A run that
+    draw ms is a frame's draw waited for. Older tests report half / full resolution windows.
+    Current tests compare the same departure with the selected traffic and Low. A run that
     names its frame's parts (src/perf.js FrameParts, #1225) gets a line under its row: parts(p); one with hitches,
     their count and its three longest records: hitches(p). The city's page's reference run (src/perfTest.js
     CityPerfTest) is the kind "city ref"."""
     rows = {}
     for _, n in got:
         p = n.get("perftest") if n.get("kind") == "perftest" else n.get("perf") if n.get("kind") == "perf" else None
-        if p and p.get("frames"):
+        if p and (p.get("frames") or p.get("pacing")):
             # (the reference run apart: line 17, the detailed model, the one result every machine has; the city's page's
             # reference run apart from the line game's, #1225)
             kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
-            gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
-            rows.setdefault((machine(n), browser(n), kind, version(n), gfx), []).append(p)
+            gfx = ",".join(sorted(filter(None, str(p.get("gfx") or (n.get("machine") or {}).get("gfx") or "").split(","))))
+            traffic = str(p.get("traffic") or "")
+            if p.get("carHz") and p.get("walkHz"):
+                traffic += f" (cars {p['carHz']} Hz, walkers {p['walkHz']} Hz)"
+            rows.setdefault((machine(n), browser(n), kind, version(n), gfx, traffic), []).append(
+                {**p, "pageTiming": (n.get("machine") or {}).get("pageTiming")})
     pct = lambda p, k: f"{p['over'][k]}%" if p.get("over", {}).get(k) is not None else "-"  # noqa: E731
     out = [f"{'machine':48} {'browser':8} {'kind':12} {'version':8} {'runs':>4} {'fps':>6} {'>20 ms':>7} {'>33 ms':>7} {'CPU ms':>7} {'draw ms':>7} {'half / full':>11} {'GPU ms':>7} {'score':>11}  gfx"]
-    for (m, b, k, v, x), ps in sorted(rows.items()):
+    for (m, b, k, v, x, traffic), ps in sorted(rows.items()):
         p = ps[0]  # (the latest)
         cpu, gpu, wait, half = p.get("cpuMs"), p.get("gpuMs"), p.get("drawWaitMs"), p.get("half")
         halves = f"{half['fps']} / {half['full']['fps']}" if half and half.get("full") else "-"
@@ -528,9 +543,40 @@ def perf_table(got):
         out.append(f"{m[:48]:48} {b:8} {k:12} {v:8} {len(ps):>4} {p['fps']:>6} {pct(p, '20'):>7} {pct(p, '33'):>7} "
                    f"{cpu if cpu is not None else '-':>7} {wait if wait is not None else '-':>7} {halves:>11} "
                    f"{gpu if gpu is not None else '-':>7} {score:>11}  {x}".rstrip())
+        if traffic:
+            out.append(f"    traffic {traffic}")
+        # (the automatic traffic level, src/trafficAuto.js: a ride lowered as it drove, or the test's sample kept)
+        if isinstance(a := p.get("trafficAuto"), dict) and isinstance(a.get("share"), (int, float)):
+            when = f"{a['at']} s into the ride" if a.get("from") else "by the test's sample at Medium"
+            out.append(f"    automatic traffic: {a.get('level')}, {a.get('fps')} fps with the steps "
+                       f"{round(100 * a['share'])} % of the time, {when}")
+        if isinstance(peak := p.get("renderPeak"), dict):
+            heap = f", sampled JS heap {p['heapPeakMB']} MB" if p.get("heapPeakMB") is not None else ""
+            out.append(f"    peaks in latest run  {peak.get('geometries')} geometries, {peak.get('textures')} textures{heap}")
+        if isinstance(pair := p.get("trafficComparison"), dict):
+            for key in ("baseline", "low"):
+                if isinstance(s := pair.get(key), dict):
+                    out.append(f"    departure {s.get('level')}: {s.get('fps')} fps, pace {s.get('gameRate')}, "
+                               f"{s.get('cars')} cars, {s.get('walkers')} walkers, {s.get('simMs')} ms simulation, "
+                               f"{s.get('trafficMs')} ms traffic, {s.get('driven')} m in {s.get('elapsedMs')} ms")
+        if isinstance(t := p.get("timing"), dict):
+            out.append(f"    test minute: wall {t.get('wallMs')} ms, animation {t.get('elapsedMs')} ms")
+        if isinstance(page := p.get("pageTiming"), dict):
+            out.append(f"    page: {page.get('navigation')}, discarded {page.get('discarded')}, monitor from {page.get('start')} ms, "
+                       f"wall {page.get('wallMs')} ms, elapsed {page.get('elapsedMs')} ms, hidden {page.get('hiddenMs')} ms, "
+                       f"visible timer gaps >=1 s: {page.get('count')}")
+            for gap in (page.get("gaps") or [])[:3]:
+                out.append(f"      {gap.get('phase')} at {gap.get('at')} ms: wall {gap.get('wallMs')} ms, elapsed {gap.get('ms')} ms")
+            if events := page.get("events"):
+                out.append("      " + ", ".join(f"{e.get('event')} {e.get('at')} ms" for e in events))
+        if isinstance(q := p.get("pacing"), dict):
+            out.append(f"    driving with stalls: {q.get('fps')} fps, pace {q.get('gameRate')}, over 33.4 ms {q.get('over33')}/{q.get('frames')}, "
+                       f"at least 250 ms {q.get('gaps250')}, max {q.get('maxMs')} ms")
+        if isinstance(r := p.get("mirror"), dict):
+            out.append(f"    mirror ms: fresh {r.get('freshMs')} ({r.get('fresh')}), cached {r.get('cachedMs')} ({r.get('cached')})")
         if p.get("parts"):
             out.append(f"{'':4}{parts(p)}")
-        if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch")):
+        if any(k in p for k in ("outsideMs", "longFrames", "longTasks", "tileFetch", "files")):
             out.append(f"{'':4}{outside(p)}")
         if p.get("tiles"):
             out.append(f"{'':4}{tiles(p)}")
@@ -539,6 +585,32 @@ def perf_table(got):
         if (p.get("hitches") or {}).get("n"):
             out.extend(f"{'':4}{h}" for h in hitches(p))
     return out
+
+
+def webgpu_lines(got):
+    """Which machines and browsers could draw with WebGPU (src/webgpu.js, #1539), from any note that says so: a line with
+    the counts, then one per machine and browser, by its latest note with an answer ("asked": sent before it came)."""
+    said, order = {}, ("yes", "software", "no adapter", "none", "not on this address", "failed", "asked")
+    for _, n in got:
+        w = (n.get("machine") or {}).get("webgpu")
+        if not isinstance(w, dict) or not w.get("state"):
+            continue
+        state = "asked" if w["state"] == "later" else w["state"]
+        if state == "yes" and w.get("software"):
+            state = "software"
+        if state == "none" and w.get("secure") is False:
+            state = "not on this address"
+        chip = " ".join(str(v) for v in (w.get("vendor"), w.get("architecture")) if v)
+        more = [chip, "the level for older chips" if w.get("level") == "compatibility" else "", *(w.get("features") or [])] if w["state"] == "yes" else [w.get("why")]
+        key = (machine(n), browser(n))
+        if key not in said or said[key][0] == "asked" != state:
+            said[key] = (state, ", ".join(str(m) for m in more if m))
+    if not said:
+        return []
+    states_ = [s for s, _ in said.values()]
+    rank = lambda s: order.index(s) if s in order else len(order)  # noqa: E731
+    return [f"WebGPU, by machine and browser ({len(said)}): " + ", ".join(f"{s} {states_.count(s)}" for s in sorted(set(states_), key=lambda s: (rank(s), s))),
+            *(f"    {m[:48]:48} {b:8} {s}" + (f": {x}" if x else "") for (m, b), (s, x) in sorted(said.items(), key=lambda i: (rank(i[1][0]), i[0])))]
 
 
 def score_of(p):
@@ -630,9 +702,59 @@ def outside(p):
     tf = p.get("tileFetch")
     if tf:
         out.append(f"tile files {tf.get('n')} ({tf.get('cached')} cached), {tf.get('mb')} MB, {tf.get('ms')} ms (p90 {tf.get('p90')})")
+    if p.get("files"):
+        out.append(files(p))
     if "gc" in p:
         out.append("gc " + (f"{p['gc'].get('n')}, {p['gc'].get('mb')} MB" if p["gc"] else "?"))
     return " · ".join(out)
+
+
+FILE_KINDS = ("code", "data", "timetable", "tiles", "assets", "other")
+
+
+def files(p):
+    """How the page's files came since it loaded (src/perf.js Outside.filesNow, #339), on one part of the line:
+    "files: code 165 (0 cache, 163 unchanged, 2 new, 0.1 MB) · tiles 40 (0, 38, 2, 0.4 MB); unchanged 3.2 s, new 1.1 s"
+    (cache: from the browser's cache with no request; unchanged: asked and answered 304; new: downloaded; the times
+    are the requests' added up, which overlap). "(partial)" where the browser's record was full before it was read."""
+    f = p.get("files") or {}
+    parts, same, new = [], 0, 0
+    for i, k in enumerate(k for k in FILE_KINDS if isinstance(f.get(k), dict)):
+        v = f[k]
+        n = sum(v.get(x) or 0 for x in ("cache", "same", "new", "unknown"))
+        inner = f"{v.get('cache')} cache, {v.get('same')} unchanged, {v.get('new')} new" if i == 0 else f"{v.get('cache')}, {v.get('same')}, {v.get('new')}"
+        parts.append(f"{k} {n} ({inner}, {v.get('mb')} MB)")
+        same += v.get("sameMs") or 0
+        new += v.get("newMs") or 0
+    return (f"files{' (partial)' if f.get('partial') else ''}: " + " · ".join(parts)
+            + f"; unchanged {round(same / 1000, 1)} s, new {round(new / 1000, 1)} s")
+
+
+def files_summary(got):
+    """One line over the notes that count their files (#339): how many loads found the site's files in the browser
+    (nine in ten of its code, data and tiles from the cache or answered unchanged), and the files of all of them.
+    got: [(site, note)] as notes() gives; "" where no note counts them."""
+    loads, held, tot = 0, 0, {"cache": 0, "same": 0, "new": 0, "mb": 0.0}
+    for _, n in got:
+        p = n.get("perf") or n.get("perftest") or {}
+        f = p.get("files") if isinstance(p, dict) else None
+        if not isinstance(f, dict):
+            continue
+        own = [f[k] for k in ("code", "data", "tiles") if isinstance(f.get(k), dict)]
+        have = sum((v.get("cache") or 0) + (v.get("same") or 0) for v in own)
+        every = have + sum(v.get("new") or 0 for v in own)
+        if not every:
+            continue
+        loads += 1
+        held += have >= 0.9 * every
+        for v in own:
+            for k in ("cache", "same", "new"):
+                tot[k] += v.get(k) or 0
+            tot["mb"] += v.get("mb") or 0
+    if not loads:
+        return ""
+    return (f"files in the browser (#339): {held} of {loads} loads had nine in ten of the site's files already; in all "
+            f"{tot['cache']} from the cache, {tot['same']} answered unchanged, {tot['new']} downloaded, {round(tot['mb'], 1)} MB over the wire")
 
 
 def hitches(p, most=3):
@@ -719,6 +841,10 @@ def main(argv=None):
         return
     if args.perf:
         print("\n".join(perf_table(got)))
+        if line := files_summary(got):
+            print(line)
+        for line in webgpu_lines(got):
+            print(line)
         return
     st = states(got)
     if args.open:

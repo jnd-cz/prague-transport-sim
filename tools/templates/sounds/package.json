@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "kind": "sounds",
+  "id": "author.t3-sounds",
+  "version": "1.0.0",
+  "game": ">=1.3 <2",
+  "requires": {"t3h": ">=1"},
+  "names": {"cs": "T3 – moje zvuky", "en": "T3, my sounds"},
+  "description": {"cs": "Zvonek, stykač a motor. Šablona balíčku.", "en": "A bell, the line contactor and the motor. A package template."},
+  "licence": {"spdx": "CC0-1.0", "authors": ["Author"], "sources": ["own work"], "credit": "T3, my sounds: Author (CC0)", "commercial": true},
+  "events": {"bell": "bell.wav", "lineContactor.close": ["start-1.wav", "start-2.wav"]},
+  "loops": {"motor": {"file": "motor-30kmh.wav", "refSpeed": 8.3}},
+  "files": [
+    {"path": "bell.wav"},
+    {"path": "start-1.wav"},
+    {"path": "start-2.wav"},
+    {"path": "motor-30kmh.wav"},
+    {"path": "README.txt"},
+    {"path": "LICENSE.txt"}
+  ]
+}

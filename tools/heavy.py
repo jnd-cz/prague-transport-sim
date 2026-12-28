@@ -18,7 +18,7 @@ is for a command whose result does not depend on what runs beside it (pictures, 
 the cores it keeps busy, by which it runs beside the other shared jobs while they fit (HeavyJob has the rule).
 What the command starts (rebuild.py, headless.py, a heavy step) runs in its turn and does not wait again. On Windows a
 plain `bash` or `sh` runs Git Bash's, next to git (Windows finds WSL's bash.exe in System32 before it reads PATH, #645).
-A tool that is a heavy job when run alone calls turn(what) at its start (DEVELOPING.md, Heavy jobs, lists them). tools/board.py shows the
+A tool that is a heavy job when run alone calls turn(what) at its start (docs/heavy-jobs.md lists them). tools/board.py shows the
 queue; TRAM_HEAVY_NOWAIT=1 runs a job at once beside the others (it slows both).
 
 The job watches itself (#815, HeavyJob.verdict has the rules): past 2× its expected time it warns, past 4× and 30 min
@@ -35,8 +35,8 @@ warned, is ended by its watch, or is gone: its end wakes the session, which read
 
 By day (07:00-23:00) a job expected over 30 min, or whose time is not known, waits for the night (#851): it
 stands ahead of no other job meanwhile, and the board shows it held. --day (or TRAM_HEAVY_DAY=1 for a tool that takes
-its own turn) runs it by day, on the maintainer's word only. A waiting job of 10 min or less goes before longer ones
-queued earlier, but not before one that has waited 2 h. --night starts the night now, on the maintainer's word
+its own turn) runs it by day, on the maintainer's word only. A waiting job of 10 min or less goes before a longer one
+queued up to 2 h earlier, a held one counted from the first night's start (#735); long ones go by their queue time. --night starts the night now, on the maintainer's word
 only (a machine left free by day): the held jobs take their turns as at 23:00, after the jobs running now, until 07:00
 or --night off.
 """

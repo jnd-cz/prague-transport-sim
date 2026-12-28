@@ -35,18 +35,18 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL = os.path.join(ROOT, "assets", "t3h", "tatra-t3-hybrid-nc.glb")
-PERSON = os.path.join(ROOT, "assets", "people", "person-near.glb")
 
-RUN = """async ([model, person, assetId, opts]) => {
+RUN = """async ([model, assetId, opts]) => {
   const bytes = async (u) => (await fetch(u)).arrayBuffer();
   const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
-  const { input } = await import('/tools/saloon/body-footprint.js');
+  const { input, labPerson } = await import('/tools/saloon/body-footprint.js');
   const { prepareLayout } = await import('/tools/saloon/prepare-layout.js');
   const { prepareFloor } = await import('/tools/saloon/prepare-floor.js');
-  const m = await bytes(model), p = await bytes(person), sha = await hex(m);
+  const m = await bytes(model), p = await labPerson(), sha = await hex(m);
   input.person = p; input.personSha = await hex(p);
   const { layout, summary } = await prepareLayout(m, sha, assetId);
   const floor = await prepareFloor(layout, m, sha, opts);
@@ -66,7 +66,7 @@ def importmap():
 
 def prepare(model, opts):
     """The lab's files for this model, as {name: object or text}, and the summary."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     glb = open(model, "rb").read()
@@ -82,7 +82,7 @@ def prepare(model, opts):
             page.goto(base + "/__saloon.html")
             page.set_default_timeout(1800000)
             asset = os.path.splitext(os.path.basename(model))[0] + "-" + hashlib.sha256(glb).hexdigest()[:8]
-            out = page.evaluate(RUN, [base + "/__model.glb", base + "/assets/people/person-near.glb", asset, opts])
+            out = page.evaluate(RUN, [base + "/__model.glb", asset, opts])
             browser.close()
             if errors:
                 sys.exit(f"page errors: {errors[:3]}")
@@ -105,7 +105,7 @@ TIMING = """async ([layout, v7]) => {
 
 def timing(layout, v7):
     """The lab's timing scenarios on this layout (its result, the flow frames, the CPU seconds they took)."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     try:
@@ -146,7 +146,7 @@ ALIGHT = """async ([layout, pace]) => {
 
 def alight(layout, pace):
     """Each packing filled and emptied with the game's alighting pace (or this one): {packing: timings}"""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     try:

@@ -24,6 +24,47 @@ def terrain(inside, road, y0=0.0):
     return lambda x, y: Z + (inside if y > y0 else road)
 
 
+class CrossingOrder(unittest.TestCase):
+    def test_batched_terrain_keeps_the_order_of_sides_and_lowered_edges(self):
+        import numpy as np
+
+        original, batched = street(), street()
+        crossing = [LineString([(8, -3), (8, 2)])]
+        expected = kerbs.apply(original, terrain(0.1, 0), crossings=crossing)
+        samples = []
+
+        def heights(x, y):
+            samples.append(len(x))
+            return np.where(y > 0, Z + 0.1, Z)
+
+        result = kerbs.apply(batched, self.fail, crossings=crossing, terrain_many=heights)
+        self.assertEqual(batched, original)
+        self.assertEqual(expected, result)
+        self.assertEqual(len(samples), 1)
+        self.assertGreater(samples[0], 10)
+
+    def test_remote_additions_preserve_close_meeting_and_get_their_own_ramps(self):
+        from unittest.mock import patch
+
+        class Repacked(kerbs.STRtree):
+            def query(self, *args, **kwargs):
+                hits = super().query(*args, **kwargs)
+                return hits[::-1] if len(self.geometries) > 10 else hits
+
+        def way(y):
+            return LineString([(7.5, y - 4), (7.5, y + 1), (8.5, y + 1), (8.5, y - 4)])
+
+        expected = street()
+        kerbs.apply(expected, terrain(0.1, 0), crossings=[way(0)])
+        self.assertGreater(len(expected[1]["r"]), 13)
+        areas = street() + street(300)
+        with patch.object(kerbs, "STRtree", Repacked):
+            kerbs.apply(areas, lambda x, y: terrain(0.1, 0, 300 if y > 150 else 0)(x, y),
+                        crossings=[way(0), way(300)], added_areas={2, 3})
+        self.assertEqual(areas[:2], expected)
+        self.assertGreater(len(areas[3]["r"]), 13)
+
+
 class Decks(unittest.TestCase):
     """#979: kerbs off level 0, where the lidar is the ground under the deck."""
 

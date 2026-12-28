@@ -9,8 +9,9 @@ as before, up to FAR m; a standing one held up itself only for GIVE_UP s of its 
 first (later on its timetable; the line order between equals, #1274); one merely standing never; one in the
 way always. Ours (#1285 point 8), first in the order: moving, within GIVE_NEAR, or where it could not stop for the other
 at its planned braking; not where it stops first (its run's next stop, a head at stop: its sigRoom), nor standing.
-Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min: none gives way to a
-standing one longer than GIVE_UP s (and the step between two looks, YIELD_EVERY). With the resting tracks' fronts 15 m
+Then on the page with the checkout's data, the trams at Spojovací from 7:00 for 40 min (the traffic's seed 5): none gives way to a
+standing one longer than GIVE_UP s (and the step between two looks, YIELD_EVERY). Two that met on one track the one had left long ago are not one behind the other (`_sameTrack`), and one
+that waits does not stand across a third one's way meanwhile (`_crossings`' box, #1017). With the resting tracks' fronts 15 m
 from their switch (main's data before #1274) line 30's 30/2 and line 31's 31/11 stand there each with its body in the
 other's way, which no right of way undoes; line 37's 37/1 gave way to 30/2 at the merge for 19 min, nothing near it."""
 import argparse
@@ -69,6 +70,29 @@ CASES = """async () => {
       const anew = look(a50, b({ D: 30, v: 5, late: 60 }));
       return { orderBefore: before, orderKept: kept, orderAnew: anew };
     })(),
+    // (#1017, Karlovo náměstí: a, 15 m long, waits for b, which crosses its way at 40 m; a third, c, held at a head at
+    // stop, crosses it at `x`. Where a stands, the front at 35 m, its body lies across a c at 30 m, not across one at
+    // 10 m. `v`: a's speed)
+    ...(() => {
+      T._order = new Map(); T._sameTrack = () => false;
+      const look = (x, v) => {
+        const cross = (q, o) => ({ length: 15, n: {}, late: 100, stood: 5, held: false, sigRoom: Infinity, v: 5, way: line((k) => [q, -20 + 2 * k], 25), pts: line((k) => [q, -20 - 2.5 * k], 7), ...o });
+        const A = { ...a, length: 15, s: 0, v, n: {}, late: 0 }, all = [A, cross(40, { id: { line: '21', run: 4 } }), cross(x, { id: { line: '24', run: 12 }, sigRoom: 5 })];
+        T._orderSeen = new Set(); T._crossings(all, T._hits(all)); T._orderSeen = null;
+        return A.n.yieldAt;
+      };
+      const r = { boxAcross: look(30, 0), boxClear: look(10, 0), boxTooFast: look(30, 8) };
+      delete T._sameTrack;
+      return r;
+    })(),
+    // (one track or not: x's route passes y's tail where `at` says, x's own tail being at 85)
+    ...(() => {
+      T._along = (R) => R; T._sOn = (A, R) => A[R.name] ?? null;
+      const tram = (R) => ({ R, s: 100, length: 15 }), same = (p, q) => T._sameTrack(tram({ name: 'a', b: p }), tram({ name: 'b', a: q }));
+      const r = { trackAhead: same(150, null), trackBehind: same(40, 90), trackLeft: same(12, null), trackNone: same(null, null) };
+      delete T._along; delete T._sOn;
+      return r;
+    })(),
   };
 }"""
 
@@ -124,11 +148,18 @@ def main_test(base):
         check(not yes("oursStopsFirst") and not yes("oursStanding"), "ours stopping at its next stop 20 m short of the crossing, or standing: not waited for")
         check(yes("movingDue") and not yes("movingNotDue"), "a moving one in the same order as a standing one: due first waited for, after the line order's"
               " 12/5; due after it not, before it in the line order (#1274)")
+        check(c["boxAcross"] == 30 and c["boxClear"] == 40 and c["boxTooFast"] == 40, "one waiting for another: not across a third one's way but before it, where its body"
+              f" would lie in it and it can still stop there: {c['boxAcross']}, {c['boxClear']}, {c['boxTooFast']} m (30, 40, 40) (#1017)")
+        check(c["trackAhead"] and c["trackBehind"] and not c["trackLeft"] and not c["trackNone"],
+              "one track: the other's tail ahead on it, or its own ahead on the other's; not a tail on the track it left long ago (#1017)")
         w = page.evaluate("""async () => {
           const r = await (await fetch('/data/city.rests.json')).json(), p = r.places.find((x) => x.name === 'Spojovací');
           const q = window.ride.ride.graph.pointAlong(p.tracks[0].edge, 0, p.tracks[0].front);
           return { x: q[0], y: q[1] }; }""")
-        page.goto(f"{base}/index.html?line=city&radio=0&at={w['x']:.1f},{w['y']:.1f}")
+        # (the page's traffic seeded, #1193: unseeded, its cars differed each load; at seed 5 a car crossing in front of 31/9
+        # and 37/5, each held by it, stood for a body 0.6 m into its way, the trams behind both for good, 31/1 giving way
+        # to 37/4 for 638 s, until the circles through a tram took in the timetable's trams)
+        page.goto(f"{base}/index.html?line=city&radio=0&seed=5&at={w['x']:.1f},{w['y']:.1f}")
         page.wait_for_function("() => window.ride && window.ride.trams")
         ys = page.evaluate(YIELDS, [7 * 3600, 2400, 0.2])
         print(json.dumps(ys))

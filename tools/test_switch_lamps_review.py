@@ -59,6 +59,18 @@ class Cards(unittest.TestCase):
         (c,) = cards((45, -45), [{"at": [0.5, 0.0], "heading": 0.0, "shows": "rule"}])
         self.assertEqual(c["recorded"]["v"], S.RULE)
 
+    def test_signal_disagreement_includes_a_straight_fork_and_marks_the_leg(self):
+        g = graph((0, -12))
+        row = {"leg": 4, "lamp": "right", "signal": "straight", "lines": ["9"]}
+        switches = [{"id": "switch:1", "trunk": 1, "number": "609"}]
+        sets = (switches, cp.Net(g), g, Frame())
+        self.assertEqual(S.cards(*sets, signals={}), [])
+        (c,) = S.cards(*sets, signals={1: [row]})
+        self.assertIn("609", c["title"])
+        self.assertIn("Lamp right, signal straight", c["info"])
+        self.assertLess(c["marks"][1]["y"], 0)
+        self.assertEqual(c["id"], cards((5, -12))[0]["id"])
+
     def test_an_answer_is_a_fact_the_card_shows_and_the_placement_reads(self):
         (c,) = cards((5, -12))
         section = S.apply({}, c, S.SIDES, "a branch both ways", "2026-12-12")
@@ -81,6 +93,18 @@ class Cards(unittest.TestCase):
         finally:
             geo.Frame = real
         self.assertEqual((recs[0]["lampShows"], n["answered"]), ("other", 1))
+
+    def test_import_of_signal_card_credits_its_set(self):
+        (c,) = cards((5, -12))
+        with tempfile.TemporaryDirectory() as tmp:
+            t = Path(tmp)
+            (t / "reviews").mkdir()
+            (t / S.SIGNALS).write_text(json.dumps({"findings": [c]}), encoding="utf-8")
+            (t / "reviews" / "city.json").write_text(json.dumps([{"id": c["id"], "kind": S.KIND, "v": S.RULE}]), encoding="utf-8")
+            (t / "truth.json").write_text(json.dumps({"readers": {}}, indent=1) + "\n", encoding="utf-8")
+            S.do_import(t / "reviews", t / "truth.json", t)
+            (f,) = json.loads((t / "truth.json").read_text(encoding="utf-8"))["switchLamps"]["places"]
+            self.assertIn(S.SIGNALS, f["source"])
 
     def test_the_import_takes_the_newest_answer_of_each_card(self):
         (c,) = cards((5, -12))

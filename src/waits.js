@@ -41,12 +41,45 @@ export function whyOf(a, ours) {
 const NONE = [];
 const waitsFor = (a) => (a.waitFor ? [a.waitFor] : NONE);
 
+// Whether the waits from any of `as` come round in a circle, with nothing made (#1481: circles() and what is made for it
+// only where there is one). edge(a, k), k from 0 to n - 1: whom a waits for, or null; also one not of `as`, so where
+// circles() finds one this is true, not always the other way round. Each agent's mark is its look's number: `path` on
+// the way being followed, `path` + 1 once all behind it are followed. The trail lets go of each agent it leaves: one kept
+// here holds its whole ride in memory.
+const MARK = new WeakMap(), TRAIL = [], NEXT = [];
+let look = 0;
+export function anyCircle(as, edge, n = 1) {
+  const path = (look += 2);
+  for (let i = 0; i < as.length; i++) {
+    const root = as[i];
+    let any = false;
+    for (let k = 0; k < n && !any; k++) any = !!edge(root, k);
+    if (!any || MARK.get(root) >= path) continue;
+    let d = 0;
+    TRAIL[0] = root; NEXT[0] = 0; MARK.set(root, path);
+    while (d >= 0) {
+      const a = TRAIL[d];
+      if (NEXT[d] >= n) { MARK.set(a, path + 1); TRAIL[d--] = null; continue; }
+      const o = edge(a, NEXT[d]++);
+      if (!o) continue;
+      const m = MARK.get(o);
+      if (m === path) { for (; d >= 0; d--) TRAIL[d] = null; return true; }
+      if (m === path + 1) continue;
+      MARK.set(o, path);
+      TRAIL[++d] = o; NEXT[d] = 0;
+    }
+  }
+  return false;
+}
+const waited = (a) => a.waitFor;
+
 // The graph of agents `as`, an edge from each to every agent next(a) lists (by default its .waitFor): its circles of two
 // or more, by Tarjan's algorithm (iterative: a chain may be long). A circle of one wait each is listed in the order of
 // its waits from the agent with the lowest id; one where an agent waits for two of it, by id (the same circle reads the
 // same way each step). An agent that waits for none is in no circle and is no root here: one that another's waits reach is
 // visited from there, a part of one as before (the same circles; most of the agents, the walkers, wait for none, #723).
 export function circles(as, next = waitsFor) {
+  if (next === waitsFor && !anyCircle(as, waited)) return [];
   const index = new Map(), low = new Map(), on = new Set(), stack = [], out = [];
   let n = 0;
   const inGraph = new Set(as);

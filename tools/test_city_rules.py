@@ -13,6 +13,8 @@ tiles, data/city.routes.json, data/city.junctions.json and data/tram.gtfs.zip).
   - a collision with the tram ahead: 400 points, the tram held 10 s to recover, nothing added to its departures'
     deviations; set back on the rails after a derailment, held 10 s too (the user, 2026-12-14);
   - the sand box refilled at a trip's end;
+  - passenger comfort as the line game scores it: a harsh pull and a curve taken fast with passengers aboard cost
+    points, the curve said once; nothing with nobody aboard, nor on a ride that scores nothing (#1308);
   - driven by the autopilot: the junction turns and the kerb stops along its route, and its indicators on at them.
 - 31/1's run begun in its depot's yard (test_run_depot's): the shift's start in the depot said."""
 import faulthandler
@@ -27,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 from test_run_depot import TRIP as DEPOT_TRIP  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
+from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
 
 STEP = 0.05
 
@@ -108,6 +110,25 @@ RULES = """async () => {
   G._finishStop({ name: 'x', trip: 0, served: true, sched: G.clock, departClock: G.clock, last: false });
   out.dev = G.log[k]?.dev ?? null;
   G.log.length = k;
+  // (passenger comfort, the line game's: 60 aboard, pulling at 2 m/s² in a curve at 1.5 m/s² sideways, for 1 s; then
+  // the same with nobody aboard)
+  out.onRun = G.onRun;
+  const pax = T.passengers, a = T.a, jerk = T.jerk, lat = G.latAcc, sc = G.score, pc = G.penalties.comfort || 0;
+  T.passengers = 60; T.a = 2.0; T.jerk = 0; G.latAcc = 1.5; G.latWarned = false; G.messages.length = 0;
+  G._comfort(1);
+  G._comfort(1); // (said once)
+  out.comfort = { pts: +(sc - G.score).toFixed(3), pen: +((G.penalties.comfort || 0) - pc).toFixed(3),
+    said: said().filter((x) => /passengers thrown sideways/.test(x)).length };
+  const sc2 = G.score;
+  T.passengers = 0; G._comfort(1);
+  out.comfort.empty = +(sc2 - G.score).toFixed(3);
+  // (the first screen's rides, `scoring` false: no points, the curve said all the same)
+  const sc3 = G.score, pc3 = G.penalties.comfort, scoring = G.scoring;
+  T.passengers = 60; G.scoring = false; G.latWarned = false; G.messages.length = 0;
+  G._comfort(1);
+  out.comfort.unscored = [sc3 - G.score, G.penalties.comfort - pc3, said().filter((x) => /passengers thrown sideways/.test(x)).length];
+  G.scoring = scoring;
+  Object.assign(T, { passengers: pax, a, jerk }); G.latAcc = lat; G.latWarned = false;
   // (the sand at a trip's end)
   T.sand = 0.2;
   G._tripDone({ trip: 0 });
@@ -121,6 +142,11 @@ BLINK = """async (secs) => {
   const { Autopilot } = await import('/src/autopilot.js');
   A.paused = true;
   if (!A.pilot) A.pilot = new Autopilot();
+  // Compare the actual calls to the city's stop records, before the platforms are turned into flags.
+  const street = new Set(G.lists.placement.stops.filter((x) => Number.isFinite(x.vienna)).map((x) => x.id));
+  const expected = G.stops.filter((st) => street.has(st.id)).map((st) => st.target);
+  const exact = L.kerb.length === expected.length && expected.every((s, i) => L.kerb[i] === s);
+  const calls = { street: expected.length, platform: G.stops.length - expected.length, exact };
   const shown = { left: 0, right: 0 }, at = [];
   let last = null;
   for (let t = 0; t < secs && G.onRun; t += %s) {
@@ -130,7 +156,7 @@ BLINK = """async (secs) => {
     if (v && v !== last) at.push({ side: v, s: +R.s.toFixed(0), turn: L.turns.some((x) => R.s >= x.s0 && R.s <= x.s1), kerb: L.kerb.some((k) => Math.abs(k - R.s) < 70) });
     last = v;
   }
-  return { turns: L.turns.length, kerb: L.kerb.length, shown, at: at.slice(0, 8), s: R.s };
+  return { turns: L.turns.length, kerb: L.kerb.length, calls, shown, at, s: R.s };
 }""" % (STEP, STEP, STEP)
 
 
@@ -154,7 +180,8 @@ def main_test(base):
 
         a = page.evaluate(ALONE)
         print(json.dumps(a))
-        check(a["crossed"] == 141 and a["buttons"] == 1, f"the controllers of trams alone given a cross group: {a['crossed']}, the on-demand crossing's a walkers' button: {a['buttons']}")
+        # (140 since #733: the head at Chmelnice, its stop line past the stop sign, is of the junction there)
+        check(a["crossed"] == 140 and a["buttons"] == 1, f"the controllers of trams alone given a cross group: {a['crossed']}, the on-demand crossing's a walkers' button: {a['buttons']}")
         check(a["stop"] > 100 and a["go"] is not None and a["go"] <= 20, f"one of trams alone: at stop {a['stop']} s of 120 with nobody calling, at go {a['go']} s after its call")
         check(a["dstop"] == 0 and a["pressed"] is not None and a["back"] is not None,
               f"the on-demand one: at stop {a['dstop']} s of 120 untouched; a press stopped it after {a['pressed']} s, go again {a['back']} s after the press")
@@ -178,12 +205,21 @@ def main_test(base):
         check(r["dev"] is not None and abs(r["dev"]) < 0.01, f"a departure on time after it: {r['dev']} s late (no time added)")
         check(9.9 <= r["rerailed"] <= 10.2, f"set back on the rails after a derailment: held {r['rerailed']} s to recover")
         check(r["sand"] == 1, f"the sand box after a trip's end: {r['sand']} (was 0.2)")
+        # ((2.0 - 1.5) × 4 + (1.5 - 1.0) × 5 = 4.5 a second, × (0.5 + 60 / 60): 6.75 points a second, twice)
+        c = r["comfort"]
+        check(r["onRun"] and c["pts"] == 13.5 and c["pen"] == 13.5 and c["said"] == 1 and c["empty"] == 0,
+              f"passenger comfort as the line game's: {c['pts']} points and {c['pen']} of the comfort penalty for 2 s "
+              f"of 2 m/s² in a 1.5 m/s² curve with 60 aboard, the curve said {c['said']} times, {c['empty']} with nobody aboard")
+        check(c["unscored"] == [0, 0, 1], f"on a ride that scores nothing no comfort points, the curve said: {c['unscored']}")
 
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}")
-        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        begin_paused(page, pick["first"], pick["date"])
         b = page.evaluate(BLINK, 900)
-        print(json.dumps(b, ensure_ascii=True))
+        calls = b["calls"]
+        check(calls["street"] > 0 and calls["platform"] > 0 and calls["exact"],
+              f"kerb indicators only at the street stops: {b['kerb']} targets for {calls}")
+        # Repeated braking at a kerb can fill the first eight events before the first turn.
         turned = [x for x in b["at"] if x["turn"]]
+        print(json.dumps(dict(b, events=len(b["at"]), at=b["at"][:8]), ensure_ascii=True))
         check(b["turns"] > 0 and b["shown"]["left"] + b["shown"]["right"] > 0 and turned,
               f"the autopilot's indicators: {b['turns']} turns and {b['kerb']} kerb stops on the route, shown {b['shown']} s, at turns {turned[:3]}")
 

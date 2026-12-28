@@ -33,6 +33,13 @@ class Incomplete(unittest.TestCase):
             self.write(d, "line17.geo.json", path=[1])
             self.assertEqual(snapshot.incomplete_lines(d), {})
 
+    def test_the_retired_files_are_not_built_files(self):
+        # (the line's Geoportál and feature files, no build writes them since #1145: not published from an old data/)
+        with tempfile.TemporaryDirectory() as d:
+            for f in ("line17.json", "line17.geo.json", "line17.bld.bin", "line17.features.json", "line17.dtm.json", "city.geo.json"):
+                self.write(d, f)
+            self.assertEqual(snapshot.data_names(d), ["city.geo.json", "line17.dtm.json", "line17.json"])
+
 
 if __name__ == "__main__":
     unittest.main()

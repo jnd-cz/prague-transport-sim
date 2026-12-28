@@ -10,36 +10,87 @@
 // have kept themselves since before (the language, the line, the drawing's, the fleet, livery and sound picks, the
 // announcements', the performance summary's) stay in their own keys; Reset clears them all (RESET).
 import { t, onLangChange } from './i18n.js';
-import { ROWS, rowKeys, actionOf } from './keys.js';
-import { BUTTONS, LT, RT } from './gamepad.js';
+import { ROWS, BASIC, rowKeys, actionOf } from './keys.js';
+import { BUTTONS, LT, RT, PAD_NAME } from './gamepad.js';
 import { MAIN, SIDE } from './touch.js';
 import { volume } from './audio.js';
+import { initPedalMenu } from './pedalMenu.js';
+import { keepPedalCalibration, PEDAL_KEY } from './pedals.js';
+import { autoLevel, STORE as TRAFFIC_AUTO } from './trafficAuto.js';
+import { GFX, TICKS, BY_ADDRESS, setting, setSetting } from './gfx.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
 const STORE = 'tram.settings';
 export const PERF_KEY = 'tram.perfSend'; // 'always', 'never'; none: ask after a shift (src/perfTest.js offerPerf)
 // what Reset clears: this store and the keys of the settings that keep themselves (the line and the language stay)
-const RESET = [STORE, PERF_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
-  'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume'];
+const RESET = [STORE, PERF_KEY, PEDAL_KEY, 'tram.gfx', 'tram.fleet', 'tram.livery', 'tram.sounds', 'tram.volume',
+  'tram.announcementVoice', 'tram.announcementDistance', 'tram.announcementVolume', TRAFFIC_AUTO,
+  'tram.welcome']; // (the first screen's record, src/welcome.js: after a Reset it greets again, the maintainer, 2026-12-21, #1450)
 
 // a standard-layout pad (src/gamepad.js's button numbers): where each is drawn and its name
-const PAD_AT = { 0: [430, 190], 1: [470, 150], 2: [390, 150], 3: [430, 110], 4: [130, 40], 5: [430, 40], 8: [235, 130],
+export const PAD_AT = { 0: [430, 190], 1: [470, 150], 2: [390, 150], 3: [430, 110], 4: [130, 40], 5: [430, 40], 8: [235, 130],
   9: [325, 130], 10: [200, 215], 12: [130, 115], 13: [130, 185], 14: [95, 150], 15: [165, 150], [LT]: [130, 8], [RT]: [430, 8] };
-const PAD_NAME = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 8: 'Back', 9: 'Start', 10: 'L3', 12: '▲', 13: '▼', 14: '◀', 15: '▶', [LT]: 'LT', [RT]: 'RT' };
 const PAD_ORDER = [RT, LT, 4, 5, 12, 13, 14, 15, 0, 1, 2, 3, 8, 9, 10];
-const PAD_SVG = '<svg viewBox="40 -12 480 255" role="img" aria-hidden="true">'
+export const PAD_SVG = '<svg viewBox="28 -12 504 258" role="img" aria-hidden="true">'
   + '<path d="M150 70 Q280 50 410 70 Q500 80 520 190 Q530 240 470 235 Q420 230 380 180 L180 180 Q140 230 90 235 Q30 240 40 190 Q60 80 150 70Z" fill="#1d2420" stroke="#4a5a50"/>'
   + Object.entries(PAD_AT).map(([i, [x, y]]) => `<circle cx="${x}" cy="${y}" r="${PAD_NAME[i].length > 2 ? 22 : 16}" fill="#2c3631" stroke="#6b7a70"/>`
     + `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#fff">${PAD_NAME[i]}</text>`).join('') + '</svg>';
 
 const $ = (id) => document.getElementById(id);
-const read = () => { try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+// "Automatic" became the Traffic's default on 2026-12-20 (#705). Medium was the default until then, and a player who
+// tried another level and came back has it kept, so a Medium kept from before is no choice against automatic: it is
+// dropped once and the store marked (`trafficAuto`), so a Medium picked since holds. Low, High and Off stay.
+const sinceAuto = (o) => {
+  if (!o.trafficAuto) { if (o.values?.optTraffic === 'medium') delete o.values.optTraffic; o.trafficAuto = 1; }
+  return o;
+};
+const read = () => {
+  let o = {};
+  try { const kept = JSON.parse(localStorage.getItem(STORE) || '{}'); if (kept && typeof kept === 'object') o = kept; } catch { /* none kept */ }
+  return sinceAuto(o);
+};
 const write = (o) => { try { localStorage.setItem(STORE, JSON.stringify(o)); } catch { /* storage unavailable */ } };
 const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
 // a kept control's value by its id, for a page that never opens the menu (the free ride, src/cityDrive.js); undefined: none kept
 export const keptValue = (id) => { const s = read(); return s.keep !== false ? s.values?.[id] : undefined; };
 
-export function initMenu({ audio }) {
+// The page loaded again for a setting only a load can change (src/gfx.js), and the menu back on the tab the player was
+// in: said to the next load alone, not in the address, so a later reload opens on Drive as ever.
+const TAB = 'tram.tab';
+export function reloadMenu() {
+  try { sessionStorage.setItem(TAB, window.menu.tab); } catch { /* storage unavailable: the menu opens on Drive */ }
+  location.reload();
+}
+
+// The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the Christmas
+// lights only with the lamps they hang on. Where the address names the switches it decides: the ticks then show what it
+// drew with and cannot be changed, since a change would do nothing. A browser that keeps nothing (its storage blocked or
+// full) cannot have one ticked: the tick goes back, with a line under it that says why.
+function drawTicks() {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const said = (tag, key, className = '') => { const e = el(tag, { className, textContent: t(key) }); e.dataset.i18n = key; return e; };
+  const on = GFX.key.split(','), notKept = said('p', 'gfx.notKept', 'dim'), list = el('div', { className: 'checks col', id: 'gfxTicks' });
+  notKept.id = 'gfxNotKept';
+  notKept.setAttribute('role', 'alert');
+  for (const name of TICKS) {
+    if (name === 'xmas' && !on.includes('lamps')) continue;
+    const box = el('input', { type: 'checkbox', id: `optGfx-${name}`, checked: on.includes(name), disabled: BY_ADDRESS });
+    if (!BY_ADDRESS) box.dataset.shift = '';
+    box.addEventListener('change', () => {
+      const want = box.checked ? 'on' : 'off';
+      setSetting(name, want);
+      if (setting(name) === want) { reloadMenu(); return; }
+      box.checked = !box.checked;
+      notKept.textContent = t('gfx.notKept'); // (the language may have changed while it was off the page)
+      box.closest('label').after(notKept);
+    });
+    list.append(el('label', {}, box, ' ', said('span', `gfx.${name}`), el('br'), said('span', `gfx.${name}Help`, 'dim')));
+  }
+  document.querySelector('[data-panel=graphics] .btns').before(said('h3', 'gfx.title'), said('p', BY_ADDRESS ? 'gfx.byAddress' : 'gfx.help', 'dim'), list);
+}
+
+export function initMenu({ audio, city = false }) {
+  drawTicks();
   const menu = $('menu'), tabs = [...document.querySelectorAll('#menuTabs [role=tab]')];
   let current = 'drive';
 
@@ -55,6 +106,7 @@ export function initMenu({ audio }) {
     for (const p of document.querySelectorAll('#menuPanels [role=tabpanel]')) p.hidden = p.dataset.panel !== name;
     $('menuPanels').scrollTop = 0;
     if (name === 'controls') drawControls();
+    if (name === 'gameplay') showAuto();
     if (name === 'data') $('optPerfSend').value = perfSend();
     if (name === 'audio') { $('optMute').checked = audio.muted; showVolume(); }
     tabs.find((b) => b.dataset.tab === name).dispatchEvent(new Event('open')); // (the Vehicles tab draws itself)
@@ -80,13 +132,21 @@ export function initMenu({ audio }) {
   };
   window.addEventListener('hashchange', fromHash);
 
+  // (the traffic's "automatic" names the level it means on this device now: src/trafficAuto.js)
+  function showAuto() {
+    $('optTraffic').querySelector('option[value=auto]').textContent = t('traffic.auto', { level: t(`traffic.${autoLevel({ city }).level}`) });
+  }
+  showAuto();
+
   // ---------------------------------------------------------------- kept settings
   const kept = [...document.querySelectorAll('#menu [data-keep]')];
   const store = read();
   const keep = () => store.keep !== false;
+  initPedalMenu(keep);
   $('optKeep').checked = keep();
   $('optKeep').addEventListener('change', () => {
     store.keep = $('optKeep').checked;
+    keepPedalCalibration(store.keep);
     store.values = store.keep ? Object.fromEntries(kept.map((el) => [el.id, valueOf(el)])) : {};
     write(store);
   });
@@ -139,13 +199,18 @@ export function initMenu({ audio }) {
   fetch('reviews.html', { method: 'HEAD' }).then((r) => { $('reviewsRow').hidden = !r.ok; }).catch(() => {});
 
   // ---------------------------------------------------------------- Controls: drawn from the tables the input reads
+  let moreKeys = false;
   function drawControls() {
     const space = t('kbd.space');
-    $('keyList').replaceChildren(...ROWS.flatMap((row) => {
-      const kbd = Object.assign(document.createElement('kbd'), { textContent: rowKeys(row, space) });
-      const what = Object.assign(document.createElement('span'), { textContent: t(row[0]) });
-      return [kbd, what];
-    }));
+    const pair = (row) => [Object.assign(document.createElement('kbd'), { textContent: rowKeys(row, space) }), Object.assign(document.createElement('span'), { textContent: t(row[0]) })];
+    // (the basic keys first; the rest folded away under them, open once the player opened it: #1450)
+    const more = Object.assign(document.createElement('details'), { id: 'keyMore', open: moreKeys });
+    more.style.gridColumn = '1 / -1';
+    more.addEventListener('toggle', () => { moreKeys = more.open; });
+    const rest = Object.assign(document.createElement('div'), { className: 'keys' });
+    rest.append(...ROWS.filter((row) => !BASIC.includes(row[0])).flatMap(pair));
+    more.append(Object.assign(document.createElement('summary'), { textContent: t('keys.more') }), rest);
+    $('keyList').replaceChildren(...ROWS.filter((row) => BASIC.includes(row[0])).flatMap(pair), more);
     // the pad drawn with its buttons' names, and below it each button with what it does (from src/gamepad.js's table
     // and the keys' actions, so a change there shows here)
     const what = { ...Object.fromEntries(Object.entries(BUTTONS).map(([i, [key]]) => [i, t(`pad.${actionOf(key) ?? 'none'}`)])),
@@ -185,9 +250,10 @@ export function initMenu({ audio }) {
         && $('helpPanel').classList.contains('hidden')) { e.preventDefault(); back(); }
   });
 
-  onLangChange(() => { if (current === 'controls') drawControls(); showVolume(); });
+  onLangChange(() => { if (current === 'controls') drawControls(); showVolume(); showAuto(); });
   show('drive');
   fromHash();
+  try { const tab = sessionStorage.getItem(TAB); sessionStorage.removeItem(TAB); if (tab) show(tab); } catch { /* storage unavailable */ }
   // (for tests and tools: open the tab a control is in before a click on it, tools/menu_ui.py)
   const reveal = (sel) => { const p = document.querySelector(sel)?.closest('[role=tabpanel]'); if (p) show(p.dataset.panel); return !!p; };
   window.menu = { show, open, back, reveal, get tab() { return current; } };

@@ -10,7 +10,7 @@ Opus: Chromium's WebCodecs AudioEncoder (headless, Playwright, as the tests), th
 Opus's 48 kHz by the browser, encoded at a variable bitrate (64 kbit/s mono, 96 stereo) in 20 ms frames at
 complexity 10, and written here into Ogg pages (RFC 7845) with the encoder's pre-skip and an end granule that trims
 its padding. MP3: LAME 3.100 (the lameenc module: pip install --user lameenc) at -V2, its variable-bitrate setting
-for transparent quality (the shipped pack's: 97 to 119 kbit/s mono, 200 to 207 stereo), at the master's rate
+for transparent quality, at the master's rate
 (48 kHz where MPEG-1 has no such rate), from the master decoded by the browser to 16 bits; before its audio a LAME
 info frame holds the encoder's delay and padding, which decoders trim (the file plays as long as its master, from its
 first sample).

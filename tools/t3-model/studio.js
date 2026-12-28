@@ -9,7 +9,7 @@ const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9e8e3');
 const camera = new THREE.PerspectiveCamera(37, innerWidth / innerHeight, .05, 120);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 document.querySelector('#stage').append(renderer.domElement);
 const env = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
@@ -44,15 +44,17 @@ const geometryCount = stats.triangles.toLocaleString() + ' model triangles';
 let previousDraws = -1;
 const $ = id => document.getElementById(id), value = id => +$(id).value;
 const state = () => ({ doors: [value('door1'), value('door2'), value('door3')], pantograph: value('pantograph'),
+  tail: $('rearLights').value !== 'day', braking: ['brake', 'rear', 'both'].includes($('rearLights').value),
+  track: ({ rear: 1, both: 2 })[$('rearLights').value] || 0, reverse: $('rearLights').value === 'reverse',
   bogies: [value('bogies'), -value('bogies')], wipers: value('wipers'), wheelAngle });
 let wheelAngle = 0, viewName = 'hero';
 const mobileDistance = name => name === 'interior' ? 1 : ['entry', 'bogie', 'collector', 'coupler'].includes(name) ? 1.6 : 2.8;
 function pose() { posePhotoT3(model, state()); }
-for (const id of ['door1', 'door2', 'door3', 'pantograph', 'bogies', 'wipers']) $(id).addEventListener('input', pose);
+for (const id of ['door1', 'door2', 'door3', 'pantograph', 'bogies', 'wipers', 'rearLights']) $(id).addEventListener('input', pose);
 $('wireframe').addEventListener('change', () => model.traverse(o => { if (o.isMesh) o.material.wireframe = $('wireframe').checked; }));
 function reset() {
   for (const id of ['door1', 'door2', 'door3', 'bogies', 'wipers']) $(id).value = 0;
-  $('pantograph').value = .68; $('wheels').checked = false; wheelAngle = 0; pose();
+  $('rearLights').value = 'tail'; $('pantograph').value = .68; $('wheels').checked = false; wheelAngle = 0; pose();
 }
 $('reset').addEventListener('click', reset);
 function view(name) {

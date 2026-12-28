@@ -335,6 +335,16 @@ def main():
             two.update(v=rec.get("v"), pts=[rec.get(k) for k in ("px", "py", "px2", "py2")],
                        marks=page.evaluate("window.review.hl.children.length"))
             r["two"] = two
+            # (#1114: a card that says "flat" opens on the flat photo, as one of many points does)
+            r["flat"] = page.evaluate("""async () => {
+              const { fileFindings } = await import('/src/reviewFindings.js');
+              const [says, not] = fileFindings({ findings: [{ x: 1, y: 0, flat: true }, { x: 2, y: 0, flat: 'no' }] }, '');
+              const R = window.review, i = R.list.findIndex((f) => f.info === '90 m east'), f = R.list[i], was = R.layers.flat;
+              R.select(i); const plain = R.layers.flat;
+              f.flat = says.flat; R.select(i); const on = R.layers.flat;
+              delete f.flat; document.querySelector('#rvLayers [data-layer="flat"]').click();
+              return { was, plain, on, off: R.layers.flat, not: 'flat' in not };
+            }""")
             # many points for one answer (#277): the answer's button, three clicks, the button again
             many = page.evaluate("""() => {
               const R = window.review, i = R.list.findIndex((f) => f.info === '150 m east'), f = R.list[i];
@@ -372,6 +382,17 @@ def main():
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "150 m east"), {})
             many["taken"] = rec.get("pts")
             r["many"] = many
+            # (#1114: an answer being placed ends with its card and with another answer: later clicks are not its points)
+            armed = """(how) => {
+              const R = window.review, i = R.list.findIndex((f) => f.info === '120 m east'), f = R.list[i];
+              R.select(i); R.$('rvCard').querySelector("button[data-v='0']").click(); const was = !!R.placing;
+              R.select(i); const same = !!R.placing;
+              if (how === 'card') R.select(R.list.findIndex((f) => f.info === '90 m east')); else R.verdict('another');
+              const now = !!R.placing, rec = R._answer(f);
+              return { was, same, now, v: rec?.v, px: rec?.px };
+            }"""
+            r["left"] = [page.evaluate(armed, how) for how in ("card", "answer")]
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             page.route('**/height-findings.json',lambda q:q.fulfill(status=200,content_type='application/json',body=json.dumps(HEIGHT_COMPACT)))
             page.route('**/test-spans.json',lambda q:q.fulfill(status=200,content_type='application/json',body=HEIGHT_BYTES))
             with open(os.path.join(tmp, 'line22.json'), 'w', encoding='utf-8') as out:
@@ -553,6 +574,10 @@ def main():
     if (w["place"] or not w["between"]["placing"] or "the first at" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
             or abs(pts[0] - 115) > 1.5 or abs(pts[2] - 125) > 1.5 or abs(pts[1]) > 1.5 or abs(pts[3]) > 1.5 or w["marks"] < 4):
         fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
+    if [(q["was"], q["same"], q["now"]) for q in r["left"]] != [(True, True, False)] * 2 or r["left"][0]["v"] != "a platform: place its two ends" or r["left"][1]["v"] != "another":
+        fails.append(f"an answer being placed ends with its card and with another answer (#1114): {r['left']}")
+    if r["flat"] != {"was": False, "plain": False, "on": True, "off": False, "not": False}:
+        fails.append(f"a card that says flat opens on the flat photo, no other (#1114): {r['flat']}")
     m = r["many"]
     xs = [q[0] for q in m["pts"] or []]
     if (not m["between"]["placing"] or "3 placed" not in m["between"]["button"] or m["placing"] or m["v"] != "the poles: place each"

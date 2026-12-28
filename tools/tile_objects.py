@@ -106,8 +106,9 @@ def decode_buildings(geo, blob):
     for ch in geo["chunks"]:
         o = np.asarray(ch["o"], float)
         v = ch["v"]
+        kinds = ch.get("k") or [0] * len(ch["b"])
         for i, count in enumerate(ch["b"]):
-            out.append((arr[v:v + count] + o, (ch.get("k") or [0] * len(ch["b"]))[i]))
+            out.append((arr[v:v + count] + o, kinds[i]))
             v += count
     return out
 
@@ -375,8 +376,9 @@ class CityGround:
     page's ground answers it (tools/network.py Survey.hit on one tile's file); NaN off the tiles. Keeps KEEP tiles."""
     KEEP = 40
 
-    def __init__(self, index, root=ROOT):
+    def __init__(self, index, root=ROOT, samples=None):
         self.root, self.T, (self.E0, self.N0) = root, index["tile"], index["origin"]
+        self.samples = samples
         self.names = {(t["e"], t["n"]): t["name"] for t in index["tiles"] if "ground" in t}
         self.sv = {}
 
@@ -450,6 +452,35 @@ class CityGround:
             return e.astype(np.int64), e, e.astype(str), e.astype(str)
         return np.concatenate(P), np.concatenate(Z), np.concatenate(K), np.concatenate(C)
 
+    def triangles(self, x0, y0, x1, y1):
+        """The ground's triangles that may reach the box x0..x1, y0..y1 (those of its grid cells): ((n, 3, 3) corners
+        x, y, z, their kinds, their survey classes), as `levels` reads them (tools/tile_decks.py cuts a deck's top
+        where the ground lies at it)."""
+        import network
+        (e0, n0), (e1, n1) = tile_of(x0, y0, self.T, self.E0, self.N0), tile_of(x1, y1, self.T, self.E0, self.N0)
+        V, K, C = [], [], []
+        for e in range(min(e0, e1), max(e0, e1) + 1):
+            for n in range(min(n0, n1), max(n0, n1) + 1):
+                if (e, n) not in self.names:
+                    continue
+                s = self._survey((e, n))
+                g = s._tile((e, n))
+                side, G = g["side"], network.GRID
+                i0, i1 = (max(0, min(side - 1, int(math.floor((v - g["x0"]) / G)))) for v in (x0, x1))
+                j0, j1 = (max(0, min(side - 1, int(math.floor((v - g["y0"]) / G)))) for v in (y0, y1))
+                cells = (np.arange(j0, j1 + 1)[:, None] * side + np.arange(i0, i1 + 1)[None, :]).ravel()
+                a, b = g["start"][cells], g["start"][cells + 1]
+                if not (b - a).sum():
+                    continue
+                t = np.unique(np.concatenate([g["tris"][u:w] for u, w in zip(a.tolist(), b.tolist())]))
+                W = g["TV"][t]
+                V.append(np.stack([g["lx"][W] + g["x0"], g["ly"][W] + g["y0"], g["lz"][W]], axis=-1))
+                K.append(np.array(s.kinds + [""], str)[g["TK"][t]])
+                C.append(np.array(s.names, str)[g["TA"][t]])
+        if not V:
+            return np.zeros((0, 3, 3)), np.zeros(0, str), np.zeros(0, str)
+        return np.concatenate(V), np.concatenate(K), np.concatenate(C)
+
     def __call__(self, xs, ys):
         xs, ys = np.asarray(xs, float), np.asarray(ys, float)
         z = np.full(len(xs), np.nan)
@@ -460,8 +491,56 @@ class CityGround:
         for k, idx in by.items():
             if k in self.names:
                 idx = np.asarray(idx)
-                z[idx] = self._survey(k).hit(xs[idx], ys[idx])[1]
+                x, y = xs[idx], ys[idx]
+                if self.samples is None:
+                    z[idx] = self._survey(k).hit(x, y)[1]
+                else:
+                    z[idx] = self.samples(k, tile_file.path(self.names[k], "ground", self.root), x, y,
+                                          lambda k=k, x=x, y=y: self._survey(k).hit(x, y)[1])
         return z
+
+
+def passage_points(tree, xs, ys):
+    """Test a model's bounding box before querying every face. Most buildings are clear of all tracks."""
+    import shapely
+    hit = np.zeros(len(xs), bool)
+    if not len(xs):
+        return hit
+    box = shapely.box(xs.min(), ys.min(), xs.max(), ys.max())
+    if not tree.query(box, predicate="dwithin", distance=PASSAGE_NEAR).size:
+        return hit
+    pts = shapely.points(np.column_stack([xs, ys]))
+    hit[tree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0]] = True
+    return hit
+
+
+def building_kinds(rail, extra=(), log=print):
+    """Keep the original rail footprint index intact. Adding distant ways to an STRtree can reverse the
+    order of hits for overlapping footprints and give an untouched building another class (#1381)."""
+    import shapely
+
+    def index(records):
+        pairs = [(r, shapely.Polygon(r["p"])) for r in records]
+        valid = [(r, p) for r, p in pairs if p.is_valid and not p.is_empty]
+        return [r for r, _ in valid], shapely.STRtree([p for _, p in valid])
+
+    start = time.time()
+    core, tree = index(rail)
+    added, outer = index(extra)
+    log(f"OSM's building footprints: {len(core) + len(added)} ({time.time() - start:.0f} s to index)")
+
+    def kind_at(x, y):
+        point = shapely.Point(x, y)
+        hits = tree.query(point, predicate="within")
+        if len(hits):
+            return core[hits[0]].get("k") or "yes"
+        if added:
+            hits = outer.query(point, predicate="within")
+            if len(hits):
+                # Extra areas can grow in any order. Resolve ties by the stable OSM way id.
+                return min((added[i] for i in hits), key=lambda r: r["id"]).get("k") or "yes"
+        return "yes"
+    return kind_at
 
 
 def city_inputs(root=ROOT, log=print):
@@ -482,21 +561,20 @@ def city_inputs(root=ROOT, log=print):
     ttree = shapely.STRtree(tracks)
 
     def near_track(xs, ys):
-        pts = shapely.points(np.column_stack([xs, ys]))
-        hit = np.zeros(len(pts), bool)
-        hit[np.unique(ttree.query(pts, predicate="dwithin", distance=PASSAGE_NEAR)[0])] = True
-        return hit
-    t0 = time.time()
-    fps = city_osm.city_buildings(root)
-    polys = [shapely.Polygon(b["p"]) for b in fps]
-    ok = [i for i, p in enumerate(polys) if p.is_valid and not p.is_empty]
-    ftree = shapely.STRtree([polys[i] for i in ok])
-    log(f"OSM's building footprints: {len(ok)} ({time.time() - t0:.0f} s)")
-
-    def kind_at(x, y):
-        for j in ftree.query(shapely.Point(x, y), predicate="within").tolist():
-            return fps[ok[j]].get("k") or "yes"
-        return "yes"
+        return passage_points(ttree, xs, ys)
+    import city_tiles
+    rail = city_osm.city_buildings(root)
+    extra = []
+    if city_tiles.extra(root):
+        from geo import Frame
+        import osm_local
+        all_ways = rail
+        reach = city_osm.BUILDING_REACH
+        rail = city_osm.cached_layer("buildings", [g, reach],
+                                     lambda: city_osm.buildings(osm_local.ways(lambda t: "building" in t), Frame().xy, tracks, reach))
+        existing = {r["id"] for r in rail}
+        extra = [r for r in all_ways if r["id"] not in existing]
+    kind_at = building_kinds(rail, extra, log)
     return geo, blob, CityGround(index, root), near_track, kind_at, index, g["build"]
 
 

@@ -1212,21 +1212,31 @@ def faults(curves, own, L, st, surface=None, track=None):
     and its direction against the path's: an oncoming lane, a lane beside, a lane across, a lane both ways, a parking
     strip, a cycle lane. Only the lanes on the path's own level count (a lane on a bridge over it is none), and the
     surface only while the path is on the ground. The points within END m of either end are not looked at."""
-    pts, owner, tang = [], [], []
-    for k, q in enumerate(curves):
-        if q is None:
-            continue
-        cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
-        ok = (cum > END) & (cum < cum[-1] - END)
-        tv = np.gradient(q, axis=0)
-        tv = tv / np.maximum(np.hypot(tv[:, 0], tv[:, 1]), 1e-9)[:, None]
-        pts.append(q[ok])
-        tang.append(tv[ok])
-        owner += [k] * int(ok.sum())
     bad, names = np.zeros(len(curves), dtype=int), [set() for _ in curves]
-    if not owner:
+    # The fit tries many curves of the same length. Compute their gradients in batches, preserving curve
+    # order and keeping each curve's two ends separate, including across gaps in the path list.
+    pts, owner, tang = [], [], []
+    ids = [k for k, q in enumerate(curves) if q is not None]
+    start = 0
+    while start < len(ids):
+        end = start + 1
+        while end < min(start + 4096, len(ids)) and len(curves[ids[end]]) == len(curves[ids[start]]):
+            end += 1
+        group = ids[start:end]
+        q = np.stack([curves[k] for k in group])
+        delta = np.diff(q, axis=1)
+        cum = np.cumsum(np.hypot(delta[:, :, 0], delta[:, :, 1]), axis=1)
+        ok = (cum > END) & (cum < cum[:, -1:] - END)
+        i, j = np.nonzero(ok)
+        j += 1
+        tv = np.gradient(q, axis=1)[i, j]
+        pts.append(q[i, j])
+        tang.append(tv / np.maximum(np.hypot(tv[:, 0], tv[:, 1]), 1e-9)[:, None])
+        owner.append(np.asarray(group)[i])
+        start = end
+    if not owner or not any(len(o) for o in owner):
         return bad, names
-    pts, tang, owner = np.concatenate(pts), np.concatenate(tang), np.asarray(owner)
+    pts, tang, owner = np.concatenate(pts), np.concatenate(tang), np.concatenate(owner)
     hit = np.zeros(len(pts), dtype=bool)
     geo, lane, half, way, tree, lev = st
     la, lb = ((lev[np.asarray([own[k][i] for k in range(len(curves))], dtype=int)] if len(lev) else np.zeros(len(curves), dtype=int))
@@ -1259,12 +1269,13 @@ def faults(curves, own, L, st, surface=None, track=None):
         ia, ib = tree.query(pp, predicate="dwithin", distance=float(half.max()))
         oa = np.asarray([own[k][0] for k in range(len(curves))])[owner[ia]]
         ob = np.asarray([own[k][1] for k in range(len(curves))])[owner[ia]]
+        lv = lev[lane[ib]]
+        other = (lane[ib] != oa) & (lane[ib] != ob) & ((lv == la[owner[ia]]) | (lv == lb[owner[ia]]))
+        ia, ib = ia[other], ib[other]
         g = shapely.get_coordinates(geo[ib]).reshape(-1, 2, 2)
         v = g[:, 1] - g[:, 0]
         t = ((pts[ia] - g[:, 0]) * v).sum(axis=1) / np.maximum((v * v).sum(axis=1), 1e-9)
-        lv = lev[lane[ib]]
-        inside = ((lane[ib] != oa) & (lane[ib] != ob) & (t > 0) & (t < 1) & (shapely.distance(pp[ia], geo[ib]) < half[ib] - INSIDE)
-                  & ((lv == la[owner[ia]]) | (lv == lb[owner[ia]])))
+        inside = (t > 0) & (t < 1) & (shapely.distance(pp[ia], geo[ib]) < half[ib] - INSIDE)
         for i in np.nonzero(inside)[0].tolist():
             p, ln = ia[i], lane[ib[i]]
             kind = KINDS[L["kind"][ln]]
@@ -2020,9 +2031,14 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
             sq = np.asarray([(int(i), int(j)) in surface.sq for i, j in zip(np.floor(ends_[:, 0] / surface.cell), np.floor(ends_[:, 1] / surface.cell))], dtype=bool)
             on = (sq & ((cells & 1) > 0)).reshape(-1, 2).all(axis=1)
             judged = {pt[0]: bool(o) for pt, o in zip(parts, on)}
+    start = time.perf_counter()
     scaled, first, kept = fit(parts, lines, own, L, st, surface, track, judged)
+    fitted = time.perf_counter()
     lefts = apart([pt for pt in parts if pt[0] < len(pairs)], lines, scaled, kept, own, L, st, surface, track)
+    separated = time.perf_counter()
     knots, u_counts = u_turns([pt for pt in parts if pt[0] < len(pairs)], lines, own, L, st, surface, track)
+    log(f"junction paths fitted in {fitted - start:.1f} s, left turns separated in {separated - fitted:.1f} s, "
+        f"U-turns in {time.perf_counter() - separated:.1f} s")
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
         handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),

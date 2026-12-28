@@ -1,39 +1,56 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-run] [--reports]
-    python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions
+    python -P -E tools/deploy.py --target alpha --tag alpha-N [--yes] [--no-data]   # a release in one command (#721)
+    python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions,
+                                                          # and copy the host's timetable archive (#1471)
     python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
+    python -P -E tools/deploy.py --viewer [--target alpha] [--dry-run]   # the asset viewer alone, into viewer/ (#726)
 
 Config (git-ignored, in the checkout's root): deploy.local.json
-    {"host": "<FTP host>", "user": "<FTP user>", "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
+    {"host": "<the FTP server's own name>", "user": "<FTP user>", "netrc": "testing.pipethebytes.com",
+     "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
      "targets": {"alpha": {"user": "<FTP user>", "netrc": "sim.8b.cz", "url": "https://sim.8b.cz/", "public": true}}}
     The top level is the target "test" (the default, which tools/autodeploy.py deploys); a named target takes
-    the top level's keys it does not set. "netrc": the ~/.netrc machine to read instead of the host (two users
-    on one FTP host).
+    the top level's keys it does not set, but "netrc". "host": the name the server's certificate covers, the hosting
+    company's and not the site's; it is checked before the login, and another name stops the run. "netrc": the ~/.netrc
+    machine to read instead of the host (an entry under the site's name; two users on one FTP host).
 Password: TRAM_DEPLOY_PASSWORD, else ~/.netrc (machine <netrc or host> login <user>), else asked; never
 stored by this tool.
 The test site's access protection is the web host's (Plesk: Password-Protected Directories); after a deploy
 the URL is checked to answer 401 without a login.
 A "public" target (the closed alpha, #350) has no login: no review tools go up (review.php, reviews.html, overview.html,
 reports/review/), search engines are asked not to index it, it is deployed only from a tagged commit (the
-version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931), and after a deploy the
-URL is checked to serve the page and none of the review tools.
+version testers name) whose tag has its section in CHANGELOG.md and CHANGELOG.en.md (#931; a section dated
+"(koncept)" or "(draft)" does not count) and whose GitHub check runs all passed (#721: `tools`, the tests workflow's job,
+among them), and after a deploy the URL is checked to serve the page and none of the review tools.
+--tag X is the release in one command (#721, `release`): the tag pushed, its check runs passed, its changelog sections,
+then in a checkout of the tag beside this one (../tg-X): the config copied, the tag's data fetched, its data release
+built (tools/data_release.py), a dry run, a yes asked (--yes: none), the deploy, the data release uploaded onto GitHub's
+release of the tag (--no-data: neither), and the checkout removed.
+Every target gets data/LICENCES.md, the licence and the credits of the data it serves (ODbL 4.2; sources.notice).
 Player feedback (src/report.js): tools/feedback.php goes up as feedback.php on every target and stores notes in
 feedback/ (no direct access); --pull moves them into <feedback>/<target>/ (tools/feedback.py DEST, beside the data cache; it lists them)
-and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911).
+and then syncs that folder with the data store's feedback/, for every machine (feedback.sync, #911). It also copies what
+is new of the host's timetables/ (the nightly archive, never changed there) into the machine's timetables folder and the
+store's timetables/ (tools/timetable_archive.py, #1471).
 The timetable archive (#1201): tools/timetable.php goes up as timetable.php on every target; the host's scheduled task
-runs it each night and it keeps PID's tram timetables in timetables/ (DEVELOPING.md, Timetable archive).
+runs it each night and it keeps PID's tram timetables in timetables/ (docs/deployment.md, Timetable archive).
 Vehicle packages submitted from the Vehicles... page (#580): tools/submit.php goes up as submit.php on every target and
 stores them in submissions/ (no direct access); --pull moves them into <submissions>/<target>/ (tools/submissions.py
 DEST, which reviews them). Accepted packs the project hosts (assets/catalogue.json's urls hosted/<name>) go up from
 <submissions>/hosted/; a deploy refuses when one is missing there.
 
 What goes up: tools/make_dist.py's files, plus version.json (commit, data snapshot, date) and an
-.htaccess (brotli, revalidation). The data heavy packs go up only compressed, as <name>.brotli (#275): the
+.htaccess (brotli, revalidation). The data heavy packs go up as <name>.brotli (#275), with plain copies
+of the two JSON files that timetable_pack.php reads from disk (#1385). The
 .htaccess hands that file to every request for <name>, and the rest stays plain, for the host to compress on the
 fly. The server keeps .deploy-manifest.json (path -> sha256, of what is on the server): only
 changed files are uploaded (each to a .part name, then renamed), files no longer in the site are
 deleted, the manifest is written last, and every 20 files on the way of what is up by then. A connection the host
 drops is opened again and the step tried again (#861); a deploy that stops all the same is resumed by the next run.
+Before the first file a deploy that changes anything puts up the host's own version.json with "updating" (the
+commit going up and since when, #1459): the page then tells its player the game is being updated. The new
+version.json replaces it last; a deploy that stops leaves the mark, and the next one clears it.
 A rollback is a deploy from the older commit.
 --reports also uploads reports/headless/*.json (for ?review=reports/headless/line17-lint.json).
 Review verdicts (#136): tools/review.php goes up as review.php and stores them in reviews/ (no direct
@@ -43,6 +60,11 @@ branch's worktree (the config then from ../tg-deploy when the checkout has none)
 those it changed since origin/main) and adds or replaces only their entries in the host's index, leaving the
 manifest alone; a deploy keeps the host's entries of sets it does not send while their files are on the host and
 their issue is open (tools/review_sets.py kept).
+The asset viewer alone (#726): --viewer sends its page and the modules it loads (make_dist.viewer_files, no data) into a
+folder of their own, viewer/, with a version.json there, and touches nothing else: the game beside it keeps its own
+modules, so the viewer can be newer than the last release. viewer/ has its own manifest, so only changed files go up, a
+file the viewer no longer loads is deleted there, and a deploy of the site leaves the folder alone. On a public target it
+needs no tag, but a commit of origin/main whose check runs passed.
 """
 import argparse
 import base64
@@ -55,6 +77,7 @@ import io
 import json
 import netrc
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -68,14 +91,16 @@ import feedback  # noqa: E402
 import reviews  # noqa: E402
 import review_sets  # noqa: E402
 import submissions  # noqa: E402
-from make_dist import ROOT, files  # noqa: E402
+import timetable_archive  # noqa: E402
+from make_dist import ROOT, VIEWER_PAGE, files, viewer_files  # noqa: E402
 
 CONFIG = os.path.join(ROOT, "deploy.local.json")
 MANIFEST = ".deploy-manifest.json"
-# the data heavy packs, kept on the host only compressed, to the smallest size (#275; docs/knowledge.md, The test host)
+# the data heavy packs, served compressed, to the smallest size (#275; docs/knowledge.md, The test host)
 PACKED_DIRS, PACKED_TYPES = ("data/", "assets/"), (".json", ".bin", ".glb", ".gltf")
 PACKED_SUFFIX = ".brotli"  # (not .br: the host's Apache takes that for the Breton language)
-HTACCESS = """# tools/deploy.py: the data and models exist here only as <name>.brotli, and every request for <name> gets that file;
+TIMETABLE_INPUTS = {"data/truth.json": "vehicleRuns", "data/city.depots.json": "stops"}
+HTACCESS = """# tools/deploy.py: every request for <name> gets <name>.brotli where present, including PHP's two JSON inputs;
 # the files keep their names between deploys, so revalidate; the pages are framed only by the site's own (a page's
 # meta tag cannot say frame-ancestors, #1027; the rest of its Content-Security-Policy is in the page, #713)
 <IfModule mod_mime.c>
@@ -176,18 +201,55 @@ def tag(commit):
 
 
 CHANGELOGS = ("CHANGELOG.md", "CHANGELOG.en.md")  # (what changed in each release, for its testers; the menu shows it, #931)
+DRAFT = ("(koncept)", "(draft)")  # (a section's date while the release is written: not yet one to deploy, #721)
 
 
-def unlisted(tags, root=ROOT):
-    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags."""
+def unlisted(tags, root=ROOT, read=None):
+    """The changelogs with no section (`## <tag> (date)`) for any of the commit's tags, a draft's not counted.
+    `read(name)`: a changelog's text (default: the file in root)."""
     want = {t.strip() for t in tags.split(",") if t.strip()}
     out = []
     for name in CHANGELOGS:
-        path = os.path.join(root, name)
-        text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-        if not want & {line[3:].split(" ")[0] for line in text.splitlines() if line.startswith("## ")}:
+        if read:
+            text = read(name)
+        else:
+            path = os.path.join(root, name)
+            text = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        heads = [line[3:].split(" ", 1) for line in text.splitlines() if line.startswith("## ")]
+        if not want & {h[0] for h in heads if (h[1:] or [""])[0].strip() not in DRAFT}:
             out.append(name)
     return out
+
+
+# GitHub's check runs on a commit (#721): a public target takes a commit whose runs all passed, among them NEEDED: the
+# tests workflow's job (.github/workflows/tests.yml), which every push to main runs
+REPO = "jnd-cz/prague-transport-sim"
+NEEDED = ("tools",)
+PASSED = ("success", "neutral", "skipped")
+
+
+def gh_api(path):
+    """GitHub's answer to an API path, through gh (signed in); stops when it cannot be read."""
+    try:
+        r = subprocess.run(["gh", "api", path], cwd=ROOT, capture_output=True, encoding="utf-8")
+    except FileNotFoundError as e:
+        raise SystemExit("gh is not installed: the commit's check runs cannot be read") from e
+    if r.returncode:
+        raise SystemExit(f"GitHub's check runs not read ({(r.stderr or '').strip()[:300]})")
+    return json.loads(r.stdout)
+
+
+def unchecked(commit, api=gh_api):
+    """What keeps the commit from counting as checked: [] when GitHub's latest check runs on it all passed and NEEDED
+    are among them."""
+    runs = api(f"repos/{REPO}/commits/{commit}/check-runs?per_page=100").get("check_runs", [])
+    bad = [f"no check run {n!r}" for n in NEEDED if n not in {r.get("name") for r in runs}]
+    for r in runs:
+        if r.get("status") != "completed":
+            bad.append(f"{r.get('name')} is {r.get('status')}")
+        elif r.get("conclusion") not in PASSED:
+            bad.append(f"{r.get('name')}: {r.get('conclusion')}")
+    return bad
 
 
 def site(commit, reports=False, github=True, public=False):
@@ -203,6 +265,15 @@ def site(commit, reports=False, github=True, public=False):
             and not (public and r.startswith(REVIEW_TOOLS))]
     out = {rel: os.path.join(ROOT, rel) for rel in rels if not packed(rel)}
     out.update(pack([rel for rel in rels if packed(rel)]))
+    # PHP reads these on disk, outside Apache's rewrite. Derive both copies from the same read.
+    for rel, field in TIMETABLE_INPUTS.items():
+        compressed = out.get(rel + PACKED_SUFFIX)
+        if not compressed:
+            raise SystemExit(f"deploy: missing timetable input {rel}")
+        raw = brotli.decompress(compressed)
+        if not json.loads(raw).get(field):
+            raise SystemExit(f"deploy: {rel} has no {field} for timetable.php")
+        out[rel] = raw
     if reports:
         d = os.path.join(ROOT, "reports", "headless")
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
@@ -224,6 +295,9 @@ def site(commit, reports=False, github=True, public=False):
     out["timetable.php"] = os.path.join(ROOT, "tools", "timetable.php")
     out["timetable_pack.php"] = os.path.join(ROOT, "tools", "timetable_pack.php")  # (its packer, #1210)
     out["timetables/.htaccess"] = TIMETABLES_HTACCESS
+    # the licence and the credits that go with the data the site serves (ODbL 4.2, #721; tools/sources.py notice)
+    import sources
+    out["data/LICENCES.md"] = sources.notice({}, tag(commit) or None, man).encode("utf-8")
     out.update(hosted())
     if public:
         out["robots.txt"] = ROBOTS
@@ -277,6 +351,19 @@ def plan(local, remote):
     return up, gone
 
 
+def updating(served, commit, now=None):
+    """The version.json that goes up before a deploy's first file (#1459): the host's own, so it still names the commit
+    the host serves, with "updating": {"to": the commit going up, "since": when}. A page that reads it (src/deployState.js)
+    tells the player the game is being updated. A mark left by a deploy that stopped keeps its "since": the host has been
+    a mix since then. A first deploy (nothing served) marks an empty version."""
+    v = as_json(served)
+    v = v if isinstance(v, dict) else {}
+    old = v.get("updating") if isinstance(v.get("updating"), dict) else {}
+    when = old.get("since") or now or datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+    v["updating"] = {"to": commit, "since": when}
+    return json.dumps(v, ensure_ascii=False, indent=1).encode()
+
+
 def password(cfg):
     if os.environ.get("TRAM_DEPLOY_PASSWORD"):
         return os.environ["TRAM_DEPLOY_PASSWORD"]
@@ -296,7 +383,7 @@ def password(cfg):
 
 
 INDEX = "reports/review/index.json"
-# a branch's worktree has no deploy.local.json: --review-set reads the deploy checkout's (tools/autodeploy.py's)
+# A worktree without deploy.local.json can use the deploy checkout for --review-set, --viewer and --tag.
 DEPLOY_CHECKOUT_CONFIG = os.path.join(os.path.dirname(ROOT), "tg-deploy", "deploy.local.json")
 
 
@@ -382,12 +469,117 @@ def review_set_up(conf, names, connect, dry_run=False):
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
 
 
+VIEWER = "viewer/"  # (the asset viewer's own folder on a host, --viewer)
+
+
+def viewer_commit(public):
+    """The commit whose viewer goes up alone, and what is against sending it to a public target ([] when nothing is)."""
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise SystemExit("uncommitted changes: commit them")
+    commit, bad = git("rev-parse", "HEAD"), []
+    if public:
+        if git("merge-base", commit, "origin/main") != commit:
+            bad.append(f"{commit[:7]} is not on origin/main as fetched here")
+        try:
+            bad += unchecked(commit)
+        except SystemExit as e:  # (GitHub not reached)
+            bad.append(str(e))
+    return commit, bad
+
+
+def viewer_site(commit):
+    """{path: bytes or a local file path} of the viewer alone: its page as viewer/index.html, the rest under the names it asks for."""
+    out = {VIEWER + ("index.html" if rel == VIEWER_PAGE else rel): os.path.join(ROOT, rel) for rel in viewer_files()}
+    version = {"commit": commit, "alone": True, "deployed": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+               **({"tag": tag(commit)} if tag(commit) else {})}
+    out[VIEWER + "version.json"] = json.dumps(version, ensure_ascii=False, indent=1).encode()
+    return out
+
+
+def viewer_up(cfg, connect, dry_run=False):
+    """--viewer: the asset viewer into its folder on the host, and nothing beside it."""
+    public = bool(cfg.get("public"))
+    commit, bad = viewer_commit(public)
+    if bad:
+        if not dry_run:
+            raise SystemExit(f"not sent to {cfg['name']}: {'; '.join(bad)}")
+        print(f"note: a deploy would stop here: {'; '.join(bad)}")
+    local = viewer_site(commit)
+    hashes = {r: digest(v) for r, v in local.items()}
+    ftp = Host(connect, cfg, password(cfg))
+    try:
+        remote = {r: h for r, h in ftp.again("the viewer's manifest", lambda: remote_manifest(ftp, VIEWER)).items() if r.startswith(VIEWER)}
+        up, gone = plan(hashes, remote)
+        # (its version goes up every time, and the page after all it loads)
+        up = [r for r in up if not r.endswith(("/version.json", "/index.html"))] + [VIEWER + "version.json"] + [r for r in up if r == VIEWER + "index.html"]
+        size = sum(len(local[r]) if isinstance(local[r], bytes) else os.path.getsize(local[r]) for r in up)
+        print(f"{cfg['name']} {commit[:7]}, the asset viewer alone: {len(up)} files to upload into {VIEWER} ({size / 1e3:.0f} kB), {len(gone)} to delete, "
+              f"{len(hashes) - len(up)} unchanged; nothing outside {VIEWER} is touched")
+        if dry_run:
+            for what, rels in (("up ", up), ("del", gone)):
+                for r in rels:
+                    print(f"  {what}", r)
+            return
+        made = set()
+        for i, r in enumerate(up, 1):
+            ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
+            print(f"  [{i}/{len(up)}] {r}", flush=True)
+
+        def delete(r):
+            try:
+                ftp.delete(r)
+            except ftplib.error_perm:
+                pass
+
+        for r in gone:
+            ftp.again(r, lambda r=r: delete(r))
+        body = json.dumps(hashes, indent=0).encode()
+        ftp.again(VIEWER + MANIFEST, lambda: upload(ftp, VIEWER + MANIFEST, body, made))
+    finally:
+        try:
+            ftp.quit()
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
+            pass
+    if cfg.get("url"):
+        got, want = status(cfg["url"], VIEWER), 200 if public else 401  # (the test site asks for a login)
+        print(f"{cfg['url'].rstrip('/')}/{VIEWER} answers {got}{'' if got == want else f', wants {want}'}")
+        if got != want:
+            raise SystemExit(1)
+
+
+def refused(e):
+    """OpenSSL's reason a certificate was refused, in its own words."""
+    return (getattr(e, "verify_message", None) or str(e)).rstrip(".")
+
+
+def untrusted(cfg, e):
+    """What to say when the FTP server's certificate is refused: what to change in the config when it is the name (62 a
+    host name, 64 an address: OpenSSL's codes), else what to look at on this machine."""
+    said = f"the FTP server's certificate was refused, before the login ({refused(e)}). "
+    if getattr(e, "verify_code", None) not in (62, 64):
+        return said + ("The name in the config is not the reason: check this machine's clock and root certificates, "
+                       "then ask the hosting company")
+    said += (f'"host" in {os.path.basename(CONFIG)} must be the server\'s own name, which its certificate covers: the hosting '
+             "company's, not the site's (docs/deployment.md, To a web host). ")
+    if cfg.get("netrc"):
+        return said + f'"netrc": "{cfg["netrc"]}" stays as it is'
+    where = "the top level" if cfg.get("name", "test") == "test" else f"the target {cfg['name']}"
+    return said + (f'To keep the password under machine {cfg["host"]} in ~/.netrc, add "netrc": "{cfg["host"]}" to {where}')
+
+
 def connect(cfg, pw):
-    ftp = ftplib.FTP_TLS(cfg["host"], timeout=60)
+    # (the context checks the certificate and its name here and on every data connection; auth() on its own, so a
+    # refused one stops before the login)
+    ftp = ftplib.FTP_TLS(cfg["host"], timeout=60, context=ssl.create_default_context())
+    try:
+        ftp.auth()
+    except ssl.SSLCertVerificationError as e:
+        ftp.close()
+        raise SystemExit(untrusted(cfg, e)) from e
     ftp.login(cfg["user"], pw)
     ftp.prot_p()  # (the data connection encrypted too, not only the login)
     ftp.cwd(cfg.get("dir", "/"))
@@ -395,7 +587,8 @@ def connect(cfg, pw):
 
 
 # A host that closes the connection mid-deploy (#861: the alpha's, twice after ~130 of 199 files, EOFError from
-# ftplib): the step is tried again on a new connection, a few times with a growing pause.
+# ftplib): the step is tried again on a new connection, a few times with a growing pause. A refused certificate is an
+# OSError too, but no drop: connect() and again() stop on it.
 DROPS = (EOFError, OSError, ftplib.error_temp)
 TRIES, PAUSE = 4, 5
 # the manifest of what is up goes up every so many files, so a deploy that stops is resumed, not started over
@@ -413,10 +606,16 @@ class Host:
         return getattr(self.ftp, name)
 
     def again(self, what, fn):
-        """fn(), tried again on a new connection while the host drops it; stops after TRIES."""
+        """fn(), tried again on a new connection while the host drops it; stops after TRIES (a new connection that fails
+        is one of them)."""
         for k in range(TRIES):
             try:
+                if self.ftp is None:
+                    self.ftp = self.connect(self.cfg, self.pw)
                 return fn()
+            except ssl.SSLCertVerificationError as e:  # (the data connection's: the login's is connect()'s)
+                raise SystemExit(f"{what}: the certificate on the data connection was refused ({refused(e)}); not tried "
+                                 "again") from e
             except DROPS as e:
                 if k == TRIES - 1:
                     raise SystemExit(f"{what}: the host dropped the connection {TRIES} times ({e!r}); run the deploy "
@@ -427,16 +626,13 @@ class Host:
                     self.ftp.close()
                 except Exception:  # (a connection already gone)
                     pass
-                try:
-                    self.ftp = self.connect(self.cfg, self.pw)
-                except DROPS as e2:
-                    print(f"  (connecting failed: {e2!r})", flush=True)  # (the next try reconnects or stops)
+                self.ftp = None
 
 
-def remote_manifest(ftp):
+def remote_manifest(ftp, folder=""):
     buf = io.BytesIO()
     try:
-        ftp.retrbinary(f"RETR {MANIFEST}", buf.write)
+        ftp.retrbinary(f"RETR {folder}{MANIFEST}", buf.write)
     except ftplib.error_perm:
         return {}  # (a first deploy)
     return json.loads(buf.getvalue() or b"{}")
@@ -565,16 +761,33 @@ def pull_submissions(ftp, dest):
     return got
 
 
+def pull_timetables(ftp, dest):
+    """What is new in the host's timetables/ (tools/timetable.php's archive) copied into dest, each file checked by its name
+    (tools/timetable_archive.py pull); the host's stays as it is. Returns the files copied."""
+    there = set(listing(ftp, "timetables"))
+    return timetable_archive.pull(lambda n: fetch(ftp, f"timetables/{n}") if n in there else None, dest)
+
+
 def pull(cfg, connect):
-    """One target's review verdicts (not on a public one), feedback notes and package submissions."""
+    """One target's review verdicts (not on a public one), feedback notes, package submissions and timetable archive."""
     ftp = connect(cfg, password(cfg))
     try:
         if not cfg.get("public"):
             pull_reviews(ftp)
         pull_feedback(ftp, os.path.join(feedback.DEST, cfg["name"]))
         pull_submissions(ftp, os.path.join(submissions.DEST, cfg["name"]))
+        pull_timetables(ftp, os.path.join(timetable_archive.DEST, cfg["name"]))
     finally:
         ftp.quit()
+
+
+def sync_store(parts=(("feedback", feedback.sync), ("the timetable archives", timetable_archive.sync))):
+    """What was pulled to the data store, for every machine (#911, #1471); a part that fails goes with the next pull."""
+    for what, sync in parts:
+        try:
+            sync()
+        except (SystemExit, OSError) as e:
+            print(f"{what} to the data store failed: {e}")
 
 
 def record_deploy(cfg, commit, local, up, size, gone, check=None):
@@ -607,9 +820,9 @@ def status(url, path=""):
 
 
 def public_ok(url, get=status):
-    """A public target's answers without a login: the page and version.json served, every review tool and
+    """A public target's answers without a login: the page, version.json and the asset viewer served, every review tool and
     the stored notes not ([] when all is as it should be, else what is wrong)."""
-    want = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
+    want = {"": 200, "version.json": 200, VIEWER_PAGE: 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
     bad = []
     for p, w in want.items():
         got = get(url, p)
@@ -624,7 +837,84 @@ def protected(url):
     return status(url, "version.json")
 
 
-def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
+def worktree_for(t):
+    """The release's own checkout: ../tg-<tag> beside this one (autodeploy moves ../tg-deploy under a long upload)."""
+    return os.path.join(os.path.dirname(ROOT), f"tg-{t}")
+
+
+def checkout_state(wt):
+    """A checkout's HEAD ('' when it is none) and whether it has changes to tracked files."""
+    def g(*a):
+        return subprocess.run(["git", *a], cwd=wt, capture_output=True, encoding="utf-8").stdout.strip()
+    return g("rev-parse", "HEAD"), bool(g("status", "--porcelain", "--untracked-files=no"))
+
+
+def release(args, conf, run=subprocess.run, api=gh_api, ask=input):
+    """--tag: an alpha released in one command (#721). The tag pushed, GitHub's check runs on its commit passed and its
+    changelog sections written, then in a checkout of the tag beside this one (made, or reused at that commit): the
+    config, `snapshot.py data-fetch`, a dry run, the deploy after a yes, the data release (tools/data_release.py build and
+    upload), and the checkout removed. Each step runs the tag's own tools but the data release, which is this
+    checkout's (a tag older than #721 has none). Stops at the first step that fails; the checkout is then kept."""
+    t, cfg = args.tag, target(conf, args.target)
+    commit = git("rev-parse", "--verify", "--quiet", f"{t}^{{commit}}") if git("tag", "-l", t) else ""
+    if not commit:
+        raise SystemExit(f"no tag {t} here: git fetch --tags, or tag the release's commit (docs/deployment.md, The closed alpha)")
+    try:
+        remote = git("ls-remote", "origin", f"refs/tags/{t}", f"refs/tags/{t}^{{}}").split("\n")
+    except subprocess.CalledProcessError as e:
+        raise SystemExit(f"origin not reached: {(e.stderr or '').strip()[:300]}") from e
+    if commit not in {line.split("\t")[0] for line in remote if line}:
+        raise SystemExit(f"{t} is not on GitHub at {commit[:7]}: git push origin {t}")
+    if bad := unchecked(commit, api):
+        raise SystemExit(f"{t} ({commit[:7]}) has no passed check run: {'; '.join(bad)} "
+                         f"(https://github.com/{REPO}/commit/{commit}/checks)")
+    if cfg.get("public") and (missing := unlisted(t, read=lambda n: git_show(commit, n))):
+        raise SystemExit(f"{t} has no section, or a draft {DRAFT}, in {', '.join(missing)} at {commit[:7]}: write what "
+                         "changed for its testers and tag that commit (#931)")
+    wt = worktree_for(t)
+    if os.path.exists(wt):
+        here, dirty = checkout_state(wt)
+        if here != commit or dirty:
+            raise SystemExit(f"{wt} is there at {here[:7] or '?'}{' with changes' if dirty else ''}, not clean at {t}: "
+                             f"remove it (git worktree remove --force {wt})")
+    else:
+        git("worktree", "add", "--detach", wt, commit)
+    src = CONFIG if os.path.exists(CONFIG) else DEPLOY_CHECKOUT_CONFIG
+    with open(src, "rb") as a, open(os.path.join(wt, os.path.basename(CONFIG)), "wb") as b:
+        b.write(a.read())
+    py, dr = sys.executable, os.path.join(ROOT, "tools", "data_release.py")
+
+    def step(what, *cmd, cwd=wt):
+        print(f"--- {what}", flush=True)
+        if run(list(cmd), cwd=cwd).returncode:
+            raise SystemExit(f"{what} failed; {wt} is kept: run the step again there, or this command again")
+
+    step("the tag's data", py, "-I", "tools/snapshot.py", "data-fetch")
+    if not args.no_data:
+        step("the data release, built", py, "-I", dr, "build", "--root", wt, "--tag", t)
+    step("dry run", py, "-P", "-E", "tools/deploy.py", "--target", cfg["name"], "--dry-run")
+    what = f"{t} to {cfg.get('url') or cfg['name']}" + ("" if args.no_data else f", its data onto GitHub's release {t}")
+    if not args.yes:
+        if not (sys.stdin and sys.stdin.isatty()):
+            raise SystemExit(f"the dry run is above; deploy {what} with --yes")
+        if ask(f"Deploy {what}? [y/N] ").strip().lower() not in ("y", "yes"):
+            raise SystemExit("not deployed")
+    step("deploy", py, "-P", "-E", "tools/deploy.py", "--target", cfg["name"])
+    if not args.no_data:
+        step("the data release, uploaded", py, "-I", dr, "upload", "--root", wt, "--tag", t)
+    if run(["git", "worktree", "remove", "--force", wt], cwd=ROOT).returncode:
+        print(f"note: {wt} not removed (a file in use?): git worktree remove --force {wt}")
+    print(f"{t} released. Open {cfg.get('url') or 'the site'}: the menu's version line names {t}, What's new opens, "
+          "the console shows no errors.")
+
+
+def git_show(commit, path):
+    """A file's text at a commit, '' when it has none."""
+    r = subprocess.run(["git", "show", f"{commit}:{path}"], cwd=ROOT, capture_output=True, encoding="utf-8")
+    return r.stdout if r.returncode == 0 else ""
+
+
+def main(argv=None, connect=connect, sync=sync_store):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -633,15 +923,28 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     ap.add_argument("--dirty", action="store_true", help="deploy with uncommitted changes (a test)")
     ap.add_argument("--target", help="the target in deploy.local.json (default: test, the top level)")
     ap.add_argument("--pull", "--pull-reviews", dest="pull", action="store_true",
-                    help="only fetch the review verdicts and the feedback notes (every target unless --target)")
+                    help="only fetch the review verdicts, the feedback notes, the package submissions and the timetable "
+                         "archive (every target unless --target), then exchange notes and timetables with the data store")
     ap.add_argument("--review-set", nargs="*", metavar="FILE",
                     help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
+    ap.add_argument("--viewer", action="store_true", help="only the asset viewer, into viewer/ on the target; nothing else is touched (#726)")
+    ap.add_argument("--tag", help="release this tag in one command, from a checkout of it beside this one (#721)")
+    ap.add_argument("--yes", action="store_true", help="with --tag: deploy after the dry run without asking")
+    ap.add_argument("--no-data", action="store_true", help="with --tag: no data release on GitHub")
     args = ap.parse_args(argv)
-    config = CONFIG if os.path.exists(CONFIG) or args.review_set is None else DEPLOY_CHECKOUT_CONFIG
+    if (args.yes or args.no_data) and not args.tag:
+        raise SystemExit("--yes and --no-data go with --tag")
+    config = CONFIG
+    if not os.path.exists(config) and (args.viewer or args.review_set is not None or (args.tag and not args.pull)):
+        config = DEPLOY_CHECKOUT_CONFIG
     if not os.path.exists(config):
         raise SystemExit(f"no {os.path.basename(CONFIG)}: see the usage at the top of tools/deploy.py")
     with open(config, encoding="utf-8") as fh:
         conf = json.load(fh)
+    if args.viewer:
+        if args.tag or args.pull or args.dirty or args.reports or args.review_set is not None:
+            raise SystemExit("--viewer goes with --target and --dry-run alone")
+        return viewer_up(target(conf, args.target), connect, args.dry_run)
     if args.review_set is not None:
         if args.target not in (None, "test"):
             raise SystemExit("--review-set goes to the test site only: the review tools are there")
@@ -654,13 +957,14 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
             except (ftplib.Error, OSError, SystemExit) as e:
                 print(f"{name}: pulling failed: {e}")
                 failed.append(name)
-        try:  # (#911: the notes to the data store, for every machine; what fails here goes up with the next pull)
-            sync()
-        except (SystemExit, OSError) as e:
-            print(f"feedback to the data store failed: {e}")
+        sync()
         if failed:
             raise SystemExit(1)
         return
+    if args.tag:
+        if args.dirty or args.reports or args.dry_run:
+            raise SystemExit("--tag deploys the tag's commit as it is: its own dry run comes first, and it asks")
+        return release(args, conf)
     cfg = target(conf, args.target)
     public = bool(cfg.get("public"))
     if public and args.reports:
@@ -670,8 +974,20 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
         raise SystemExit(f"{commit[:7]} has no tag: a public target gets only a tagged commit "
                          "(git tag alpha-N, git push origin alpha-N), the version its testers name")
     if public and tag(commit) and unlisted(tag(commit)) and not args.dry_run:
-        raise SystemExit(f"{tag(commit)} has no section in {', '.join(unlisted(tag(commit)))}: write what changed for "
-                         "its testers first (`## alpha-N (date)`, both languages, #931)")
+        raise SystemExit(f"{tag(commit)} has no section, or a draft {DRAFT}, in {', '.join(unlisted(tag(commit)))}: "
+                         "write what changed for its testers first (`## alpha-N (date)`, both languages, #931)")
+    if public:  # (#721: a commit whose check runs did not all pass is no release)
+        try:
+            bad = unchecked(commit)
+        except SystemExit as e:  # (GitHub not reached: a dry run says so and goes on)
+            if not args.dry_run:
+                raise
+            bad = [str(e)]
+        if bad:
+            if not args.dry_run:
+                raise SystemExit(f"{commit[:7]} has no passed check run: {'; '.join(bad)} "
+                                 f"(https://github.com/{REPO}/commit/{commit}/checks)")
+            print(f"note: {commit[:7]} has no passed check run ({'; '.join(bad)}): a deploy would stop here")
     local = site(commit, args.reports, public=public)
     hashes = {r: digest(v) for r, v in local.items()}
     ftp = Host(connect, cfg, password(cfg))
@@ -701,6 +1017,13 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
             body = json.dumps(m, indent=0).encode()
             ftp.again(MANIFEST, lambda: upload(ftp, MANIFEST, body, made))
 
+        # (the host marked as updating before anything of the new build goes up, #1459: the old version with
+        # "updating"; the new version.json below replaces it. Nothing to change: no mark. A deploy that stops leaves
+        # it, and the next run that ends clears it: every deploy ends with its version.json)
+        if up or gone:
+            mark = updating(ftp.again("version.json", lambda: fetch(ftp, "version.json")), commit)
+            ftp.again("the update mark", lambda: upload(ftp, "version.json", mark, made))
+            print(f"  version.json: marked as updating to {commit[:7]}", flush=True)
         for i, r in enumerate(up + ["version.json"], 1):
             ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
             now[r] = hashes[r]
@@ -720,7 +1043,7 @@ def main(argv=None, connect=connect, sync=lambda: feedback.sync()):
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
     said = None
     if cfg.get("url") and public:

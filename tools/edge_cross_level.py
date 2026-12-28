@@ -63,6 +63,7 @@ from cant import CANT_MAX  # noqa: E402
 import cross_level as CL  # noqa: E402
 import edge_lists  # noqa: E402
 import edge_styles  # noqa: E402
+import city_cache  # noqa: E402
 from line_heights import ACROSS_MAX, ACROSS_MIN, ANGLE  # noqa: E402
 import sources  # noqa: E402
 
@@ -112,26 +113,47 @@ def beside(city, on, x, y, ux, uy):
     """The tracks beside a point of a path heading (ux, uy): [(offset, top of rail, how parallel)] of the other tracks
     (not of `on`) ACROSS_MIN-ACROSS_MAX m to its side and parallel within ANGLE, left > 0 (tools/line_heights.py
     `across`, which has the line's opposite route for it)."""
-    T, out = city.T, []
-    p = shapely.Point(x, y)
-    for e in T.near([(x, y)], ACROSS_MAX):
-        if e in on:
+    return beside_many(city, on, [(x, y, ux, uy)])[0]
+
+
+def chords(lines, ts, lengths, radius=1.0):
+    """Points and chord vectors at many distances, using the same GEOS interpolation as a single station."""
+    def xy(s):
+        return shapely.get_coordinates(shapely.line_interpolate_point(lines, s))
+    return xy(ts), xy(np.minimum(lengths, ts + radius)) - xy(np.maximum(0.0, ts - radius))
+
+
+def beside_many(city, on, stations):
+    """One spatial query per path. Preserve the edge order at each station for opposite()'s tie breaks."""
+    out = [[] for _ in stations]
+    if not stations:
+        return out
+    tree = city.T.tree
+    pts = shapely.points([s[:2] for s in stations])
+    i, edges = tree.query(pts, predicate="dwithin", distance=ACROSS_MAX)
+    keep = np.lexsort((edges, i))
+    keep = keep[~np.isin(edges[keep], list(on))]
+    if not len(keep):
+        return out
+    i, edges = i[keep], edges[keep]
+    lines = tree.geometries[edges]
+    lengths = shapely.length(lines)
+    ts = shapely.line_locate_point(lines, pts[i])
+    qs, tangents = chords(lines, ts, lengths)
+    distances = shapely.distance(pts[i], shapely.points(qs))
+    for j, e, t, length, (qx, qy), (dx, dy), dist in zip(i.tolist(), edges.tolist(), ts.tolist(), lengths.tolist(),
+                                                          qs.tolist(), tangents.tolist(), distances.tolist()):
+        x, y, ux, uy = stations[j]
+        lat = (qy - y) * ux - (qx - x) * uy
+        cos = abs(ux * dx + uy * dy) / (math.hypot(dx, dy) or 1)
+        if not ACROSS_MIN <= abs(lat) <= ACROSS_MAX or dist > ACROSS_MAX or cos < math.cos(math.radians(ANGLE)):
             continue
-        line = T.lines[e]
-        t = line.project(p)
-        q = line.interpolate(t)
-        a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(line.length, t + 1))
-        n = math.hypot(b.x - a.x, b.y - a.y) or 1
-        lat = (q.y - y) * ux - (q.x - x) * uy
+        # A nearby endpoint behind or ahead of us cannot stand in for the next edge's height.
+        if (t <= 1e-6 or t >= length - 1e-6) and abs((qx - x) * ux + (qy - y) * uy) > PAST:
+            continue
         z = city.height(e, t)
-        cos = abs(ux * (b.x - a.x) + uy * (b.y - a.y)) / n
-        if not ACROSS_MIN <= abs(lat) <= ACROSS_MAX or p.distance(q) > ACROSS_MAX or z is None or cos < math.cos(math.radians(ANGLE)):
-            continue
-        # (an edge that ended before this point is not beside it: its end is the nearest of it, behind or ahead, and
-        # its end's height stood in for the next edge's some metres on: 86 mm on a 3.6 % grade, line 23 at s 3,454)
-        if (t <= 1e-6 or t >= line.length - 1e-6) and abs((q.x - x) * ux + (q.y - y) * uy) > PAST:
-            continue
-        out.append((round(lat, 2), round(z, 3), cos))
+        if z is not None:
+            out[j].append((round(lat, 2), round(z, 3), cos))
     return out
 
 
@@ -167,13 +189,13 @@ def as_line(city, e):
     length = pieces[-1][5]
     along = edge_lists.Along(pieces)
     n = math.ceil(length / city.step) + 1
-    zs, cands = [], []
+    zs, stations = [], []
     for k in range(n):
         s = min(k * city.step, length)
         hit = along.at(s)
         zs.append(city.height(hit[0], hit[1]) if hit else None)
-        cands.append(beside(city, on, *rt.at(s)))
-    off, zb = opposite(cands)
+        stations.append(rt.at(s))
+    off, zb = opposite(beside_many(city, on, stations))
     curv = []
     for k in range(int(length) + 1):
         hit = along.at(min(float(k), length))
@@ -216,6 +238,65 @@ def edge_cross_level(city, e, built=None):
     v = np.interp((s0 + t) if dr > 0 else (s1 - t), np.arange(len(c)) * CL.STEP, c) * dr
     out = [int(round(x)) for x in v]
     return out if any(out) else None
+
+
+def path_levels(city, edges):
+    built = {}
+    return [edge_cross_level(city, e, built) for e in edges]
+
+
+def path_store(folder, root=ROOT):
+    """Keep global geometry and height dependencies conservative. Only the survey and the OSM
+    queries depend on optional tile coverage. Key those by the ordered hits on the path."""
+    import geo
+    import ipr_dtm
+    files = [os.path.join(root, "data", "city." + n + ".json") for n in
+             ("graph", "speeds", "structures", "platforms", "heights", "curvature", "styles", "decks")]
+    files.extend([os.path.join(root, "data", "truth.json"), ipr_dtm.TIF, os.path.join(geo.GRID_DIR, geo.GRID)])
+    shared = [city_cache.file_hash(p) for p in files]
+    shared += [city_cache.file_hash(ipr_dtm.FILLS) if os.path.exists(ipr_dtm.FILLS) else None,
+               geo.pyproj.__version__, geo.pyproj.proj_version_str, ipr_dtm.PILLOW_LZW,
+               getattr(getattr(ipr_dtm, "Image", None), "__version__", None)]
+    return city_cache.Store(folder, ("edge_cross_level", "cross_level", "edge_styles", "line_heights",
+                                     "di_network", "di_tracks", "edge_lists", "track_paths", "track_graph", "route",
+                                     "track_profile", "track_beds", "height_answers", "edge_lift", "placement",
+                                     "geo", "ipr_dtm", "ipr_pits", "sources", "cant", "platform_match", "track_curve"), shared)
+
+
+def path_keys(city, groups, store):
+    areas, roads, nodes = ([city_cache.digest(row) for row in rows] for rows in
+                           (city.areas, city.roads, city.nodes))
+
+    def hits(tree, hashes, box):
+        if tree is None:
+            return []
+        return [hashes[int(k)] for k in sorted(tree.query(box, predicate="intersects"))]
+
+    for edges in groups:
+        line = shapely.LineString(edge_styles.chain(city.T, edges[0])[0])
+        box = line.buffer(edge_styles.NEAR)
+        yield store.key(edges, hits(city.area_tree, areas, line.buffer(NEAR)),
+                        hits(city.road_tree, roads, box), hits(city.node_tree, nodes, box))
+
+
+def fill_levels(city, todo, levels, jobs, start, store=None):
+    """Cache only the path values before the common surface and node joins."""
+    if store is None:
+        edge_styles.fill_paths(city, todo, levels, path_levels, jobs, start)
+        return
+    groups = edge_styles.path_groups(city.T, todo)
+    missing = []
+    for edges, key in zip(groups, path_keys(city, groups, store), strict=True):
+        body = store.get(key)
+        if body is None:
+            missing.append((edges, key))
+        else:
+            for e, v in zip(edges, json.loads(body), strict=True):
+                levels[e] = v
+    print(f"  cross level: reused {len(groups) - len(missing)} of {len(groups)} paths", flush=True)
+    edge_styles.fill_paths(city, [e for edges, _ in missing for e in edges], levels, path_levels, jobs, start)
+    for edges, key in missing:
+        store.put(key, json.dumps([levels[e] for e in edges], separators=(",", ":")).encode())
 
 
 def level_at(v, t, step=CL.STEP, length=None):
@@ -328,18 +409,18 @@ def surface(city, levels, step=CL.STEP):
     px, py, pz, pc, pu, pv = [], [], [], [], [], []
     for e, line in enumerate(T.lines):
         L = T.length[e]
-        for t in np.arange(0.0, L + 1e-9, city.step):
-            z = city.height(e, float(t))
+        ts = np.arange(0.0, L + 1e-9, city.step)
+        qs, vectors = chords(line, ts, L)
+        for t, (x, y), (dx, dy) in zip(ts.tolist(), qs.tolist(), vectors.tolist()):
+            z = city.height(e, t)
             if z is not None:
-                q = line.interpolate(float(t))
-                a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(L, t + 1))
-                m = math.hypot(b.x - a.x, b.y - a.y) or 1
-                px.append(q.x)
-                py.append(q.y)
+                m = math.hypot(dx, dy) or 1
+                px.append(x)
+                py.append(y)
                 pz.append(z)
-                pc.append(level_at(levels[e], float(t), step, L))
-                pu.append((b.x - a.x) / m)
-                pv.append((b.y - a.y) / m)
+                pc.append(level_at(levels[e], t, step, L))
+                pu.append(dx / m)
+                pv.append(dy / m)
     if not px:
         return list(levels), 0.0
     px, py, pz, pc, pu, pv = (np.array(x) for x in (px, py, pz, pc, pu, pv))
@@ -353,17 +434,15 @@ def surface(city, levels, step=CL.STEP):
         spans = [(a - CL.NEAR_SPAN, b + CL.NEAR_SPAN) for a, b in (city.spans[e] if city.spans else ())]
         v = np.array([level_at(levels[e], float(t), step, L) for t in ts])
         got = False
-        for k, t in enumerate(ts):
+        qs, vectors = chords(line, ts, L)
+        for k, (t, (x, y), (dx, dy)) in enumerate(zip(ts, qs.tolist(), vectors.tolist())):
             z0 = city.height(e, float(t))
             if z0 is None or any(a <= t <= b for a, b in open_bed + spans):
                 continue
-            q = line.interpolate(float(t))
-            a, b = line.interpolate(max(0.0, t - 1)), line.interpolate(min(L, t + 1))
-            dx, dy = b.x - a.x, b.y - a.y
             m = math.hypot(dx, dy) or 1
             dx, dy = dx / m, dy / m
-            idx = np.array(tree.query_ball_point((q.x, q.y), REACH))
-            ox, oy, oz = px[idx] - q.x, py[idx] - q.y, pz[idx]
+            idx = np.array(tree.query_ball_point((x, y), REACH))
+            ox, oy, oz = px[idx] - x, py[idx] - y, pz[idx]
             d = np.hypot(ox, oy)
             keep = np.abs(oz - z0) <= STEP0 + FALL * d
             ox, oy, oz, d, idx = ox[keep], oy[keep], oz[keep], d[keep], idx[keep]
@@ -461,6 +540,7 @@ def runs(levels, line, key="path", length=None):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--jobs", type=int, default=os.environ.get("TRAM_CITY_JOBS", "1"), help="maximum workers for independent directed paths")
     ap.add_argument("--written", action="store_true", help="the values data/city.crosslevel.json has as read, not worked out again (joined again)")
     ap.add_argument("--list", type=int, default=0, help="with --check: each line's N largest differing stretches")
     ap.add_argument("--check", action="store_true", help="compare with each built line's crossLevel along its route; write nothing")
@@ -492,11 +572,8 @@ def main():
         if doc["graph"] != city.build:
             sys.exit(f"{os.path.relpath(OUT, ROOT)} is of graph {doc['graph']}, the graph is {city.build}: write it first")
         levels, todo = doc.get("asRead") or doc["crossLevel"], ()
-    built = {}
-    for k, e in enumerate(todo):
-        levels[e] = edge_cross_level(city, e, built)
-        if (k + 1) % 200 == 0:
-            print(f"  {k + 1} edges, {time.time() - t0:.0f} s", flush=True)
+    folder = city_cache.directory("cross-level") if not (args.check or args.written) else None
+    fill_levels(city, todo, levels, args.jobs, t0, path_store(folder) if folder else None)
     read, length = levels, city.T.length
     levels, common = surface(city, read)
     print(f"one surface where {TRACKS} and more tracks lie together: {common / 1000:.1f} km of track take its fall; {time.time() - t0:.0f} s", flush=True)

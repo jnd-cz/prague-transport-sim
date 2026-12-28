@@ -6,7 +6,6 @@ block on OSM's apartments (a panel house, its foundation sunk), a church, a brid
 tile's edge; trees and a wall; their files and the index's entries in a temporary data folder."""
 import json
 import os
-import re
 import sys
 import tempfile
 import unittest
@@ -43,13 +42,32 @@ def bld(models, q=0.05):
 
 
 class Rules(unittest.TestCase):
-    def test_the_classes_are_the_pages(self):
-        # (the sets and buildingClass in src/buildings.js, read from it: the two must not part)
+    def test_expanding_the_index_preserves_overlapping_footprints_and_breaks_new_ties_by_way(self):
+        square = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        rail = [{"id": 7, "k": "retail", "p": square}, {"id": 8, "k": "yes", "p": square}]
+        outer = [{"id": 3, "k": "office", "p": square},
+                 {"id": 2, "k": "garage", "p": [(x + 2, y) for x, y in square]},
+                 {"id": 1, "k": "church", "p": [(x + 2, y) for x, y in square]}]
+        original = to.building_kinds(rail, log=lambda _: None)
+        for extra in (outer, outer[::-1]):
+            kind = to.building_kinds(rail, extra, log=lambda _: None)
+            self.assertEqual(original(0.5, 0.5), kind(0.5, 0.5))
+            self.assertEqual(kind(2.5, 0.5), "church")
+            self.assertEqual(kind(4, 4), "yes")
+
+    def test_building_box_culls_only_points_clear_of_every_track(self):
+        import shapely
+        tree = shapely.STRtree([shapely.LineString([(-50, 0), (50, 0)]), shapely.LineString([(0, 0), (0, 5)])])
+        for xy in ([(0, 0)], [(-20, 25), (30, -25)], [(-5, 0), (6, to.PASSAGE_NEAR), (7, 9)], [(99, 99), (100, 100)]):
+            xs, ys = np.asarray(xy).T
+            want = np.zeros(len(xy), bool)
+            want[tree.query(shapely.points(xy), predicate="dwithin", distance=to.PASSAGE_NEAR)[0]] = True
+            np.testing.assert_array_equal(to.passage_points(tree, xs, ys), want)
+
+    def test_the_classes(self):
+        # (the build's alone since #1145: the page draws each building in its tile's class and classifies none)
         with open(os.path.join(to.ROOT, "src", "buildings.js"), encoding="utf-8") as f:
-            js = f.read()
-        for name in ("CHURCH", "INDUSTRIAL", "OFFICE", "RESID"):
-            body = re.search(rf"const {name} = new Set\(\[(.*?)\]\);", js, re.S).group(1)
-            self.assertEqual(set(re.findall(r"'([^']+)'", body)), getattr(to, name), name)
+            self.assertNotIn("buildingClass", f.read())
         self.assertEqual(to.building_class("apartments", 0.9, 20, 300), "panel")
         self.assertEqual(to.building_class("yes", 0.95, 5, 700), "industrial")
         self.assertEqual(to.building_class("chapel", 0, 5, 10), "church")
@@ -209,6 +227,50 @@ class Cut(unittest.TestCase):
             self.assertEqual(h["k"], [0, 0, 0, 1])
             with open(tile_file.path("e0_n0", "buildings", root), "rb") as f:
                 self.assertEqual(tile_file.digest(f.read()), t["e0_n0"]["buildings"]["digest"])
+
+
+class Ground_triangles(unittest.TestCase):
+    """CityGround.triangles: the ground's triangles in a box, as `levels` reads them (tools/tile_decks.py ground_cut)."""
+
+    def ground(self):
+        import network
+        G = network.GRID
+        side = int(T // G) + 1
+        # (a tile at (0, 0) of two triangles in its first cell: a street's and a bed's, sloping; network.Survey._tile's arrays)
+        lx, ly, lz = np.array([0.0, G, G, 0.0]), np.array([0.0, 0.0, G, G]), np.array([200.0, 200.5, 201.0, 200.2])
+        start = np.zeros(side * side + 1, np.int64)
+        start[1:] = 2
+        g = {"x0": 0.0, "y0": 0.0, "side": side, "start": start, "tris": np.array([0, 1]), "TV": np.array([[0, 1, 2], [0, 2, 3]]),
+             "lx": lx, "ly": ly, "lz": lz, "TK": np.array([0, 1], np.int8), "TA": np.array([1, 0])}
+
+        class Survey:
+            kinds, names = ["survey", "bed"], ["", "road"]
+
+            def _tile(self, key):
+                return g
+
+        cg = to.CityGround.__new__(to.CityGround)
+        cg.root, cg.T, cg.E0, cg.N0, cg.samples = "", T, E0, N0, None
+        cg.names, cg.sv = {(0, 0): "e0_n0"}, {(0, 0): Survey()}
+        return cg
+
+    def test_the_triangles_in_a_box_are_those_levels_reads(self):
+        cg = self.ground()
+        V, K, C = cg.triangles(0.2, 0.2, 1.0, 1.0)
+        self.assertEqual(V.shape, (2, 3, 3))
+        self.assertEqual(K.tolist(), ["survey", "bed"])
+        self.assertEqual(C.tolist(), ["road", ""])
+        xs, ys = np.array([1.5, 0.3]), np.array([0.3, 1.5])
+        pt, z, kind, _ = cg.levels(xs, ys)
+        for p, h, k in zip(pt.tolist(), z.tolist(), kind.tolist()):
+            t = V[K.tolist().index(k)]
+            a, b, c = t
+            d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            u = ((xs[p] - a[0]) * (c[1] - a[1]) - (ys[p] - a[1]) * (c[0] - a[0])) / d
+            w = ((b[0] - a[0]) * (ys[p] - a[1]) - (b[1] - a[1]) * (xs[p] - a[0])) / d
+            self.assertAlmostEqual(a[2] + u * (b[2] - a[2]) + w * (c[2] - a[2]), h)
+        # (off the tiles: none)
+        self.assertEqual(len(cg.triangles(900.0, 900.0, 950.0, 950.0)[0]), 0)
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@
 data/truth.json `switchLamps`.
 
     python -P -E tools/switch_lamps_review.py            # reports/review/switch-lamps.json
+    python -P -E tools/switch_lamps_review.py --signals reports/lamp-directions.json   # test_city_lamps.py --audit output
     python -P -E tools/switch_lamps_review.py --import   # the answers (reports/reviews/*.json) into data/truth.json
 
 **Why:** the page names a switch's ways by where they lead LEG_LOOK m on (src/cityLamps.js _names, as the free ride
@@ -39,6 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P lea
 
 ROOT = Path(__file__).resolve().parent.parent
 KIND, ISSUE, LINE, SET = "switch lamp", 1252, "city", "switch-lamps.json"
+SIGNALS = "switch-lamp-signals.json"
 LEG_LOOK = 14.0                 # m along a way for where it leads (src/cityLamps.js LEG_LOOK)
 Y_MIN = 3.0                     # degrees off the way in, each of the two ways, for a card
 DRAW = 30.0                     # m of each way drawn
@@ -105,20 +107,23 @@ def heading(h):
     return round(math.degrees(math.atan2(h[1], h[0])), 1)
 
 
-def cards(switches, net, g, frame, facts=()):
+def cards(switches, net, g, frame, facts=(), signals=None):
     """The cards: each facing switch whose two ways part to both sides where the rule ahead cannot tell, or whose
-    answer it does not give (the module's docstring)."""
+    answer it does not give. With signals, only the forks where a route and its switch disagree."""
     import city_placement as cp
     passes = cp.passes_of(g)
     out = []
     for rec in switches:
+        rows = signals.get(rec["trunk"], []) if signals is not None else []
+        if signals is not None and not rows:
+            continue
         got = ways(net, g, rec)
-        if not got or not parts(got[2]):
+        if not got or (not rows and not parts(got[2])):
             continue
         (x, y), h, w = got
         ahead = cp.sides_ahead(cp.ways_ahead(net, passes, rec["trunk"]))
         f = fact_for(facts, frame, (x, y), h)
-        if ahead and (not f or f["shows"] == "sides"):
+        if not rows and ahead and (not f or f["shows"] == "sides"):
             continue
         la, lo = frame.ll(x, y)
         st = next(v for v in w if v[0] == "straight")
@@ -138,6 +143,19 @@ def cards(switches, net, g, frame, facts=()):
                          f"{LEG_LOOK:.0f} m on. Where a branch goes both left and right, the lamp may show left and right "
                          f"with no straight. A fan before a depot's hall may have no lamp at all."),
                 "heading": heading(h), "at": [round(float(la), 6), round(float(lo), 6)]}
+        if rows:
+            label = f"Switch {rec['number']}" if rec.get("number") else "Unnumbered switch"
+            card["title"] = f"{label} and its signal"
+            detail = []
+            for row in rows:
+                leg = row["leg"]
+                px, py = net.at(leg >> 1, max(0, net.length[leg >> 1] - DRAW) if leg & 1 else min(DRAW, net.length[leg >> 1]))
+                label = f"Lamp {row['lamp']}, signal {row['signal']}"
+                card["marks"].append({"x": round(px, 2), "y": round(py, 2), "label": label, "color": "#ffffff"})
+                detail.append(f"{label} on {', '.join(row['lines'])}.")
+            card["info"] = (" ".join(detail) + " The signal can describe a bend beyond the fork. Which ways does the "
+                            "switch lamp show? Green marks the leg closest to straight at the fork. Add a note if the "
+                            "signal needs separate review. Unsure leaves the placement unchanged.")
         if f:
             card["recorded"] = {"v": next(k for k, v in SHOWS.items() if v == f["shows"]), "t": 0}
         out.append(card)
@@ -154,18 +172,34 @@ def load(root=ROOT):
     return g, p, cp.Net(g), truth.get("switchLamps", {}).get("places", [])
 
 
-def write_set(root=ROOT):
+def write_set(root=ROOT, audit=None):
     from geo import Frame
     g, p, net, facts = load(root)
-    found = cards(p["switches"], net, g, Frame(), facts)
-    path = root / "reports" / "review" / SET
+    signals = None
+    title = "Switch lamps where the ways part to both sides: left and right, or one straight"
+    if audit is not None:
+        import city_placement as cp
+        if audit["graph"] != g["build"]:
+            raise ValueError("lamp audit is of another graph")
+        signals = {}
+        passes = cp.passes_of(g)
+        for row in audit["differences"]:
+            if row["leg"] not in passes.get(row["trunk"], ()):
+                raise ValueError(f"unknown leg of switch {row['trunk']}")
+            signals.setdefault(row["trunk"], []).append(row)
+        title = "Switch lamps that differ from a signal on the same approach"
+    found = cards(p["switches"], net, g, Frame(), facts, signals)
+    path = root / "reports" / "review" / (SET if signals is None else SIGNALS)
+    if signals is not None and len(found) != len(signals):
+        raise ValueError("not all signal differences have two-way forks for review")
     if not found:
-        print("no switch parts to both sides: no set written")
+        path.unlink(missing_ok=True)
+        print("no switch lamps to review")
         return
     from atomic import replacing
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:   # (LF on every system, as the repository keeps it)
         json.dump({"schema": 1, "issue": ISSUE, "line": LINE, "graph": g["build"], "answer_key": "id",
-                   "title": "Switch lamps where the ways part to both sides: left and right, or one straight",
+                   "title": title,
                    "findings": found}, fh, ensure_ascii=False, indent=1)
     print(f"{len(found)} cards ({sum(1 for c in found if c.get('recorded'))} answered) of {len(p['switches'])} facing switches")
 
@@ -192,7 +226,7 @@ def apply(section, card, answer, note, day):
     places = section.setdefault("places", [])
     places[:] = [f for f in places if f["at"] != card["at"] or f["heading"] != card["heading"]]
     places.append({"at": card["at"], "heading": card["heading"], "shows": SHOWS[answer],
-                   "source": f"user, review of switch lamps (reports/review/{SET}), {day}" + (f": {note}" if note else "")})
+                   "source": f"user, review of switch lamps (reports/review/{card.get('source', SET)}), {day}" + (f": {note}" if note else "")})
     return section
 
 
@@ -209,8 +243,12 @@ READER = ("tools/city_placement.py hang_lamps: a switch's record `lampShows` (sr
 def do_import(reviews, truth_p=None, folder=None):
     """The newest answer of each card into data/truth.json switchLamps, those already recorded as they are."""
     truth_p = Path(truth_p or ROOT / "data" / "truth.json")
-    cp = Path(folder or ROOT / "reports" / "review") / SET
-    found = {c["id"]: c for c in json.loads(cp.read_text(encoding="utf-8"))["findings"]} if cp.exists() else {}
+    found = {}
+    for name in (SET, SIGNALS):
+        path = Path(folder or ROOT / "reports" / "review") / name
+        if path.exists():
+            for card in json.loads(path.read_text(encoding="utf-8"))["findings"]:
+                found[card["id"]] = dict(card, source=name)
     reviews = Path(reviews) if Path(reviews).is_absolute() else ROOT / reviews
     truth = json.loads(truth_p.read_text(encoding="utf-8"))
     section = truth.get("switchLamps") or {"note": NOTE, "places": []}
@@ -235,13 +273,14 @@ def do_import(reviews, truth_p=None, folder=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--import", dest="imp", action="store_true", help="the user's answers into data/truth.json")
+    ap.add_argument("--signals", type=Path, help="write the separate set from test_city_lamps.py --audit FILE")
     ap.add_argument("--reviews", default="reports/reviews")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if a.imp:
         do_import(a.reviews)
     else:
-        write_set()
+        write_set(audit=json.loads(a.signals.read_text(encoding="utf-8")) if a.signals else None)
 
 
 if __name__ == "__main__":

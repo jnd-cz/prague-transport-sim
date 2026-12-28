@@ -66,6 +66,15 @@ class Extra(unittest.TestCase):
 
 
 class Store(unittest.TestCase):
+    def test_kept_entry_serializes_in_the_packers_order(self):
+        entry = {"bytes": 1, "digest": "one", "count": 2}
+        with tempfile.TemporaryDirectory() as d:
+            data = {"format": layer_keys.FORMAT, "tiles": {"t": {"entries": {"trees": entry}}}, "reads": {}}
+            with open(os.path.join(d, layer_keys.KEYS), "w", encoding="utf-8") as f:
+                json.dump(data, f, sort_keys=True)
+            kept = layer_keys.Keys("tile_objects", d=d).k["tiles"]["t"]["entries"]["trees"]
+            self.assertEqual(json.dumps(kept), json.dumps(entry))
+
     def test_a_key_changed_and_a_file_not_kept_make_a_tile_stale(self):
         with tempfile.TemporaryDirectory() as d:
             K = layer_keys.Keys("t", d, d)
@@ -102,6 +111,11 @@ class Store(unittest.TestCase):
 
 
 class Reads(unittest.TestCase):
+    def test_existing_keys_ignore_only_the_output_folder_listing(self):
+        record = {"listings": {"data/tiles": "old", "raw/tiles": "survey"}}
+        self.assertEqual(layer_keys.layer_inputs(record), {"listings": {"raw/tiles": "survey"}})
+        self.assertIn("data/tiles", record["listings"])
+
     def test_what_is_keyed_by_place_is_no_read(self):
         class Tracer:   # (a stand-in with what tile_keys.reads_of asks of a tracer)
             import threading
@@ -109,7 +123,7 @@ class Reads(unittest.TestCase):
             found_sections = {}
             inputs = {"data/tiles.json": "a", "data/tiles/e1_n2.ground.bin": "b", "data/city.features.json": "c",
                       "data/city.wire.json": "d", "raw/ipr-dsm/DSM/x.tif": "e", "reports/tile-layers/x.trees.bin": "f"}
-            lists = {}
+            lists = {"data/tiles": [], "raw/tiles": []}
 
             class hashes:
                 @staticmethod
@@ -118,6 +132,7 @@ class Reads(unittest.TestCase):
         r = layer_keys.reads(Tracer(), {"tools/tile_objects.py", "tools/tile_keys.py", "tools/layer_keys.py"}, set())
         self.assertEqual(list(r["inputs"]), ["raw/ipr-dsm/DSM/x.tif"])
         self.assertEqual(list(r["modules"]), ["tools/tile_objects.py"])
+        self.assertEqual(list(r["listings"]), ["raw/tiles"])
 
 
 if __name__ == "__main__":

@@ -299,6 +299,25 @@ class TrafficScenes(unittest.TestCase):
         self.assertLess(r['stood']['clock'], 25)  # (before the queue ahead moves)
         self.assertIsNotNone(r['past'])
 
+    def test_only_a_long_crossing_towards_us_reports_a_nearer_end_for_braking(self):
+        r = self.page.evaluate('''() => {
+          const { build, addCar, STEP } = window.S;
+          return [50, -50, 0].map((dx) => {
+            const p = [[100 + dx, 20], [100 - dx, -20]];
+            const T = build({ roads: [{ p, o: 1 }], track: [[0, 0], [200, 0]], tram: { s: 70, v: 0 }, format: 'city' });
+            addCar(T, { road: 0, s: Math.hypot(dx, 20) - 10, vNow: 9, id: 1 });
+            T.update(STEP, [0, 0]);
+            const { s, near } = T.game.carsCrossing[0];
+            return { s, near };
+          });
+        }''')
+        # The two ends must straddle the centre, with the car itself still at the far end.
+        self.assertGreater(r[0]["s"], 100)
+        self.assertLess(r[0]["near"], 100)
+        self.assertGreater(r[0]["s"] - r[0]["near"], 5.2)
+        self.assertIsNone(r[1]["near"])
+        self.assertIsNone(r[2]["near"])
+
     def test_a_car_turning_across_the_track_waits_for_the_tram(self):
         r = self.play('turnAcrossTrack')
         self.clean(r)
@@ -357,7 +376,7 @@ class TrafficScenes(unittest.TestCase):
             const walker = () => ({ walk: {}, v: 1.2, waitKerb: !walking, why: 'car' });
             const a = car(1), b = car(2), w = walker(), w2 = walker();
             tram.waitFor = a; tram.why = 'car'; a.waitFor = w; w.waitFor = b; w2.waitFor = b; b.waitFor = tram;
-            T.game = { tram, clock: 0 }; T.ahead = []; T.oncoming = []; T.cars = [a, b]; T.slots = [null, w, w2];
+            T.game = { tram, clock: 0 }; T.ahead = []; T.oncoming = []; T._othersNow = []; T.cars = [a, b]; T.slots = [null, w, w2];
             let left = null;
             for (let k = 0; k < 400 && left === null; k++) {
               T.game.clock += 0.1;
@@ -375,6 +394,51 @@ class TrafficScenes(unittest.TestCase):
         self.assertTrue(r['ring']['other'])
         self.assertEqual(sorted(r['ring']['reasons']), ['car', 'car', 'lead', 'lead'])
         self.assertEqual(r['walking'], {'left': None, 'other': True, 'broken': 0, 'reasons': None})
+
+    def test_walkers_avoid_live_tracks_only(self):
+        # A third track at y=10 is drawn in both games. Only on the city page do timetable trams run on it.
+        r = self.page.evaluate("""async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const network = { roads: [], lanes: [], walks: [], doors: [], lights: [], lightSigs: [], heads: [], pedCross: [], pedHeads: [] };
+          const route = { distance: (x, y) => Math.abs(y) }, backRoute = { distance: (x, y) => Math.abs(y - 4) };
+          const trackDist = (x, y) => Math.min(route.distance(x, y), backRoute.distance(x, y), Math.abs(y - 10));
+          return [undefined, trackDist].map((walkerTrackDist) => {
+            const game = { stops: [], signals: [], backRoute, walkerTrackDist };
+            const T = new Traffic({ network, stops: [] }, route, { trackDist }, game, () => 0);
+            return [0, 4, 10].map((y) => T.trackDist(0, y));
+          });
+        }""")
+        self.assertEqual(r, [[0, 0, 6], [0, 0, 0]])
+
+    def test_tram_at_a_crossing_still_holds_the_walker_on_red(self):
+        # City17 s 14968, seed 1. Our tram waited behind a car held by a walker waiting for our tram. Each red
+        # hid the last wait until the next green. No green lasted the 30 s needed to break the circle.
+        r = self.page.evaluate('''() => {
+          const { build, addWalker } = window.S;
+          return ['blocked', 'light only', 'clears'].map(mode => {
+            const T = build({ track: [[-100, 0], [100, 0]], tram: { s: mode === 'light only' ? 70 : 98 },
+              walks: [{ p: [[0, -7], [0, 9]] }] });
+            const w = addWalker(T, { walk: 0, s: 3 }), tram = T.game.tram;
+            const car = { id: 1, active: true, kind: 'road', vNow: 0, why: 'lead', waitFor: w };
+            T.cars = [car]; tram.waitFor = car; tram.why = 'car';
+            T.foot = { cellAt: () => [] };
+            w.walk.cross = { trk: true, groups: [1], button: true };
+            let requests = 0, green = false;
+            T.game.junctions = { walkGroup: () => ({ aspect: () => green ? 'green' : 'red', request: () => requests++ }) };
+            let moved = false, first = null;
+            for (let k = 0; k < 1200; k++) {
+              green = mode !== 'light only' && k >= 300 && k < 600;
+              if (mode === 'clears' && k === 720) tram.s = 150;
+              T.game.clock += 1 / 30;
+              T._updateWalkers(1 / 30, 0, 0);
+              T._tramCircles(1 / 30);
+              if (!car.active && first === null) first = Math.round(k / 30);
+              if (w.s !== 3) moved = true;
+            }
+            return [first, moved, requests, w.why];
+          });
+        }''')
+        self.assertEqual(r, [[30, False, 1, "tram"], [None, False, 1, "light"], [None, False, 1, "light"]])
 
     def test_a_car_on_the_opposite_track_waits_there_for_our_tram(self):
         # (#602: past the group's first band it went on over ours, stopping only for a tram's body there; our tram hit it,
@@ -417,6 +481,141 @@ class TrafficScenes(unittest.TestCase):
         r = self.play('overlapOnLane')
         self.assertGreater(r['a'], 20)
         self.assertGreater(r['b'], 10)
+
+    def test_car_does_not_enter_a_split_single_lane_against_traffic(self):
+        # The other driver is on the far section. The near one has nowhere to pass.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf, run } = window.S;
+          return [true, false].map(shared => {
+            const roads = [[-80,0], [0,30], [30,180]].map(([a,b]) => ({p:[[a,0],[b,0]],off:0}));
+            const T = build({roads, format:'city'});
+            for (const i of shared ? [1,2] : [2]) {
+              const a = laneOf(T,i), b = laneOf(T,i,-1);
+              a.twin = b; b.twin = a;
+            }
+            const c = addCar(T, {road:0, s:46, v:9, vNow:9, id:1});
+            const other = addCar(T, {road:2, dir:-1, s:10, v:0, vNow:0, id:2});
+            run(T, {t:7});
+            const held = [c.lane.k, !!c.conn, c.waitFor === other];
+            other.active = false;
+            run(T, {t:10});
+            return [held,c.lane.k];
+          });
+        }''')
+        self.assertEqual(r[0], [[0, False, True], 2])
+        self.assertEqual(r[1][0][0], 1)
+
+    def test_short_approach_to_a_split_lane_keeps_a_side_exit_open(self):
+        # The far section is occupied. Decide before the short approach and keep that
+        # decision, including for the driver who turns off before the occupied section.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf } = window.S;
+          return [3,4].map(exit => {
+            const roads = [[-80,-10], [-10,0], [0,30], [30,180]].map(([a,b]) => ({p:[[a,0],[b,0]],off:0}));
+            roads.push({p:[[30,0],[30,50]],o:1});
+            const T = build({roads, format:'city'});
+            for (const i of [2,3]) {
+              const a = laneOf(T,i), b = laneOf(T,i,-1);
+              a.twin = b; b.twin = a;
+            }
+            const c = addCar(T, {road:0, s:49, vNow:10, next:1, id:1});
+            const o = addCar(T, {road:3, dir:-1, s:50, vNow:5, id:2});
+            let draws = 0;
+            T._chooseNext = a => { draws++; return laneOf(T,a.k === 1 ? 2 : exit); };
+            T._seq(c);
+            const held = T._singleLaneWait(c) === o;
+            T._singleLaneWait(c);
+            do { c.s = c.path.length + 0.01; T._advance(c); } while (c.conn);
+            T._seq(c);
+            return [held, draws, c.next2.k];
+          });
+        }''')
+        self.assertEqual(r, [[True, 2, 3], [False, 2, 4]])
+
+    def test_car_sees_tram_on_forced_exit_beyond_short_lanes(self):
+        # A tram stands beyond the normal plan. The car would meet it head-on after
+        # crossing the first track. It must still be able to go when that exit clears.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, run } = window.S;
+          const roads = [[-90,-10], [-10,-4], [-4,5], [5,7], [7,85]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1}));
+          const T = build({roads, track:[[100,0],[0,0],[0,80]], back:[[-7,-100],[-7,100]],
+            tram:{s:78,v:0}, format:'city'});
+          const c = addCar(T, {road:0, s:40, v:9, vNow:9, id:1});
+          const a = run(T, {t:10});
+          const held = [c.vNow, c.path.at(c.s).x + c.half, c.waitFor === T.game.tram];
+          T.game.tram.s = 150;
+          const b = run(T, {t:12});
+          return [held,c.lane.k,a.overlaps,b.overlaps];
+        }''')
+        (speed, front, waits), after, first, last = r
+        self.assertLess(speed, 0.3)
+        self.assertLess(front, -7)
+        self.assertTrue(waits)
+        self.assertEqual(after, 4)
+        self.assertEqual(first + last, [])
+
+    def test_car_sees_red_past_short_unlit_lanes(self):
+        # The 4 m pieces together are shorter than braking distance. The red must hold the car
+        # on approach and release it on green, including when its last choice is still a lane away.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf, run } = window.S;
+          const T = build({roads: [[-60, 0], [0, 4], [4, 8], [8, 14], [14, 80]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), format:'city'});
+          const lit = laneOf(T, 3), c = addCar(T, {road:0, s:28, v:12, vNow:12, id:1});
+          let aspect = 'red';
+          lit.light = {back:0, J:{aspect:()=>aspect}};
+          run(T, {t:16});
+          const gap = lit.path.at(lit.path.length).x - c.path.at(c.s).x - c.half;
+          const stopped = [c.vNow, gap, c.lightHold === lit];
+          aspect = 'green';
+          run(T, {t:5});
+          return [stopped,c.lane.k];
+        }''')
+        (speed, gap, held), after = r
+        self.assertLess(speed, 0.1)
+        self.assertGreater(gap, 0)
+        self.assertLess(gap, 1.5)
+        self.assertTrue(held)
+        self.assertEqual(after, 4)
+
+    def test_car_looks_through_both_tracks_and_keeps_its_choice(self):
+        # A fork on the opposite track. The first look must include the turn onto our track.
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf } = window.S;
+          return ['fork', 'forced', 'along'].map(mode => {
+            const roads = [[-60,-10], [-10,-4], [-4,0], [0,30]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1}));
+            if (mode !== 'forced') roads.push({p:[[0,0],[0,35]],o:1});
+            const back = mode === 'along' ? [[-60,0],[30,0]] : [[-1,100],[-1,-100]];
+            const T = build({roads, track:[[4,-100],[4,100]], back, format:'city'});
+            const c = addCar(T, {road:0, s:35, vNow:12, id:1, next:1});
+            c.plan = T.connector(c.lane, c.next);
+            let draws = 0;
+            T._chooseNext = a => { draws++; return laneOf(T,a.k+1); };
+            const seq = T._seq(c), xs = T._wayCrossings(seq,45,c);
+            const ours = xs.find(x => x.rt === T.route);
+            T._seq(c);
+            const early = draws;
+            do { c.s = c.path.length + 0.01; T._advance(c); } while (c.conn);
+            T._seq(c);
+            return [!!ours && ours.g.dC < ours.dC, early, draws, c.next2?.k];
+          });
+        }''')
+        self.assertEqual(r, [[True, 2, 2, 3], [True, 1, 2, 3], [False, 1, 2, 3]])
+
+    def test_walker_does_not_return_from_a_blind_end_to_the_car_it_holds(self):
+        r = self.page.evaluate('''() => {
+          const { build, addWalker } = window.S;
+          return ['held','moving','reused','exit'].map(mode=>{
+            const T=build({walks:[{p:[[0,0],[10,0]]},{p:[[0,0],[-10,0]]}]});
+            const w=addWalker(T,{walk:0,s:9,dir:1}), car={active:true,id:1,kerbTurn:mode!=='moving'};
+            T._turnBack(w,{x:9,y:0},car);
+            if (mode==='reused') car.id=2;
+            if (mode==='exit') w.walk.links[0].push({walk:T.walks[1],s:0});
+            w.s=0; w.walked=9;
+            T._updateWalkers(1/30,0,0);
+            return [!!w.leave,w.walk===T.walks[1]];
+          });
+        }''')
+        self.assertEqual(r, [[True, False], [False, False], [False, False], [False, True]])
 
     def test_walkers_round_a_ring_of_walks_no_longer_hold_a_car(self):
         # (#496: before #608 the walkers circled the ring for good and the car stood behind them)

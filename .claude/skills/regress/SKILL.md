@@ -15,7 +15,8 @@ run). `--against W1` names a checkpoint instead.
 1. **What changed and what it runs:** `python -I tools/tiers.py` reads the branch's files against origin/main
    (uncommitted ones too) and prints each kind of change, the files that make it so, and the commands, the
    lines from the manifest (a world change: the lines whose files the manifest changed; none rebuilt yet: all,
-   rebuilt first). The table is in it, once (#727). A file in no row is listed: choose its row by hand. Lines
+   rebuilt first). The city's routes (`--lines city`) are a matrix of their own, asked for by what the city's page
+   loads (#1512). The table is in it, once (#727). A file in no row is listed: choose its row by hand. Lines
    given ($ARGUMENTS) replace the lines it chose.
    Run the PR checks in [Page checks and tests](../../../DEVELOPING.md#page-checks-and-tests) as well.
 2. **Why each row runs what it does:** the simulation's seeded checks (`stops` rides on the `u3` drive, #708); a
@@ -23,7 +24,7 @@ run). `--against W1` names a checkpoint instead.
    drive only has to reach the last stop unstuck (its counts are not compared). A change of the loaders (the
    `loading` row) loads each line as a player does beside the checks' world (`--player`, #710): its table in
    reports/headless/player.md, every move explained by its heights from the 10 m grid or a failure.
-3. **Run** in the background. Heavy jobs take turns (AGENTS.md): the run waits its turn and says whom it
+3. **Run** in the background. Heavy jobs take turns (docs/heavy-jobs.md): the run waits its turn and says whom it
    waits for, so start it and let it wait rather than starting a second one beside it. Every check on
    every line takes 27 minutes with 4 pages at once (#205), the geometry checks a few minutes a line.
    `python -P -E tools/headless.py --lines <lines> --checks <the tier's checks> --compare`
@@ -34,7 +35,8 @@ run). `--against W1` names a checkpoint instead.
      changes plus the branch's.
    - A note that seeded runs compare with a checkpoint, "not with main" (measuring at the merge base was left out
      or gave nothing): read no move from them; run it again so that it measures there, and say so in the PR.
-   - Known failures in AGENTS.md (its table) are not regressions.
+   - Known failures (the table in docs/known-failures.md) are not regressions: the same check, place, seed and
+     conditions, not a nearby symptom.
    - The table lists, per line and check: counts whose mean left main's seed spread (**worse** /
      better), counts that moved inside it (noise: no reason needed), and per-seed hard failures
      (stuck, unfinished, penalties). Seedless checks (lint, surfaces) list every move.
@@ -43,5 +45,5 @@ run). `--against W1` names a checkpoint instead.
      report it, don't paper over it.
 5. **For the PR:** the table from `reports/headless/compare.md` (counts and places), the reasons, and for
    rebuilt data what changed per line. The baseline is not refreshed in the PR: the deploy PC measures
-   main's after the merge, at night, and publishes it (#157). A stuck run is opened with
-   `?line=N&seed=S&at=<its s>` (the traffic check's run, handed over paused).
+   main's after the merge, at night, and publishes it (#157). A stuck run or a new place is opened with the
+   address `compare.md` lists under *Replays* (`?line=N&replay=CHECK&seed=S&at=…`, handed over paused, #1338).

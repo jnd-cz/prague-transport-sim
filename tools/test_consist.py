@@ -40,6 +40,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import saloon  # noqa: E402
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -72,6 +73,89 @@ PAGE = """async () => {
   };
   const occupied = (p) => p.cars.flatMap((car) => [...car.c.actors.values()].filter((a) => (a.stage === 'seated' || a.stage === 'standing') && !a.counted).map((a) => ({ a, car })));
 
+  // One crowd, from the instances' world positions to the doors and into the saloon.
+  // The people preparing to get off face their door, then walk away in their original clothes (#1382).
+  {
+    const THREE = await import('three');
+    const { Game } = await import('/src/game.js'), { RunCrowd } = await import('/src/runCrowd.js');
+    const { crowdPerson, platformOf } = await import('/src/platformRules.js'), { CrowdWalk } = await import('/src/crowdWalk.js'), { buildOf } = await import('/src/people.js');
+    const p = set(0), n = 8, st = { i: 0, target: 2000, zone: [1990, 2005], waiting: n, ambient: 0, arrived: true };
+    platformOf(st, null);
+    const g = Object.assign(Object.create(Game.prototype), { clock: 0, tram: { cars: 2, length: 30, s: st.target, v: 0 }, pax: p,
+      route: { offset: (s, lat) => ({ x: s, y: lat }), at: (s) => ({ x: s, y: 0 }), heading: () => ({ hx: 1, hy: 0 }), nearest: () => null },
+      stops: [st], nextStop: 0, profile: { height: () => 0 }, runners: [], doorState: 'open' });
+    g.crowdWalk = new CrowdWalk(g);
+    const view = new RunCrowd(new THREE.Scene(), g), model = new THREE.Group(), m = new THREE.Matrix4();
+    model.userData.rigged = true;
+    model.userData.cars = p.cars.map(({ k }) => {
+      const full = new THREE.Group(); full.position.x = st.target - (k + 0.5) * 15; model.add(full);
+      return { userData: { rig: { full } } };
+    });
+    view.sync(model, true);
+    const crowd = new Map(), boarded = new Set(), left = new Set();
+    for (let i = 0; i < view.crowd.count; i++) {
+      view.crowd.getMatrixAt(i, m);
+      const { key, n } = crowdPerson(m.elements[12], m.elements[14]);
+      crowd.set(key, n);
+    }
+    let bad = 0, duplicate = 0, ready = 0;
+    const draw = (open) => {
+      g.clock += H; p.update(H, open); g.crowdWalk.step(H, st);
+      const { recs } = view.sync(model, true);
+      for (const r of recs) {
+        if (crowd.get(r.key) !== r.n) bad++;
+        if (r.parent) boarded.add(r.key);
+        if (r.pax.car < 0 && !g.crowdWalk.of(st).some((q) => q.person.key === r.key && q.state === 'come') && boarded.has(r.key)) {
+          left.add(r.key);
+          if (Math.abs(r.m.elements[5] - buildOf(r.n)[1]) > 1e-6) bad++;
+        }
+      }
+      return recs;
+    };
+    for (let i = 0; i < 20 / H && g.crowdWalk.coming(st).length; i++) draw(false);
+    draw(false);
+    for (let i = 0; i < view.crowd.count; i++) { view.crowd.getMatrixAt(i, m); if (m.elements[5]) duplicate++; }
+    for (let i = 0; i < 40 / H; i++) draw(true);
+    p.ready(n);
+    let recs;
+    for (let i = 0; i < 20 / H; i++) recs = draw(false);
+    const leaving = occupied(p).map(({ a }) => a).filter((a) => a.toAlight && a.doorBufferId);
+    const facingDoor = (a, id) => {
+      const d = L.doors.find((d) => d.id === id);
+      const r = recs.find((r) => r.key === a.person.key);
+      const direction = new THREE.Vector3(d.x - a.x, 0, d.platformEdgeZ - a.z).normalize();
+      const facing = new THREE.Vector3().setFromMatrixColumn(r.local, 0).normalize();
+      return direction.dot(facing) > 0.999 && !r.pax.standing;
+    };
+    for (const a of leaving) { if (facingDoor(a, a.doorBufferId)) ready++; else bad++; }
+    p.alight(n);
+    for (let i = 0; i < 1 / H; i++) recs = draw(false);
+    for (const a of leaving) if (!facingDoor(a, a.doorId)) bad++;
+    for (let i = 0; i < 40 / H; i++) draw(true);
+    out.person = { n, unique: crowd.size, boarded: boarded.size, left: left.size, duplicate, ready, bad };
+    view.dispose();
+  }
+  // the fullest crowds, of 200 stops on a wide and on the narrowest platform: nobody in anybody's place, so each an own person, and
+  // those first there stand where they stood as more come (#1203)
+  {
+    const { CROWD_MAX, crowdPerson, crowdPlaces } = await import('/src/platformRules.js');
+    let near = Infinity, same = 0, moved = 0, off = 0;
+    for (const band of [[1.5, 4.3], [1.5, 3]]) for (let i = 0; i < 200; i++) {
+      const st = { i, target: 2000, band }, all = crowdPlaces(st, CROWD_MAX), few = crowdPlaces(st, 20);
+      all.forEach((q, k) => { for (let j = 0; j < k; j++) near = Math.min(near, Math.hypot(q.along - all[j].along, q.lat - all[j].lat)); });
+      same += all.length - new Set(all.map((q) => crowdPerson(q.along, q.lat).key)).size;
+      moved += few.filter((q, k) => q.along !== all[k].along || q.lat !== all[k].lat).length;
+      off += all.filter((q) => q.along > 1998 || q.along < 1974 || -q.lat < band[0] || -q.lat > band[1]).length;
+    }
+    out.crowd = { near: +near.toFixed(3), same, moved, off };
+  }
+  // Someone who boards above the visible capacity must return at the steps with their own identity too.
+  {
+    const p = set(105, 3, 1), person = { key: 'foot', n: 17 };
+    p.board(1, 7, { person }); run(p);
+    p.alight(1);
+    out.hidden = [...p.cars[0].c.actors.values()].some((a) => a.counted && a.person === person);
+  }
   // the half-empty exchange
   {
     const p = set(50);
@@ -315,7 +399,7 @@ def game_saloon_keeps():
 def main():
     faulthandler.dump_traceback_later(600, exit=True)  # (page.evaluate has no time limit of its own)
     sha = hashlib.sha256(open(os.path.join(ROOT, "assets", "t3h", "tatra-t3-hybrid-nc.glb"), "rb").read()).hexdigest()
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     fails = []
@@ -343,8 +427,15 @@ def main():
     a = r["aside"]
     sh = r["shift"]
     ol = o["lanes"]
+    person = r["person"]
     share = s["standers"] / s["boarders"]
     want = {
+        f"the fullest crowds: nobody in anybody's place, each their own person, where they stood as more come ({r['crowd']})":
+            r["crowd"]["near"] >= 0.29 and not r["crowd"]["same"] and not r["crowd"]["moved"] and not r["crowd"]["off"],
+        f"same people from the crowd through the saloon, facing their exit, and off the platform ({person})":
+            person["unique"] == person["boarded"] == person["left"] == person["n"]
+            and person["ready"] > 0 and not person["bad"] and not person["duplicate"],
+        "same counted rider back on the steps": r["hidden"],
         "the saloon: the model's, 24 seats + 81 standing = 105, no outline overlapping another, none in the cab":
             c["sha"] == sha and (c["seats"], c["standing"], c["shown"], c["pairs"], c["cab"]) == (24, 81, 105, 0, None),
         f"half empty: 15 off and 20 on in {h['t']} s, 55 aboard, the counts right ({h['check'][:1]})":

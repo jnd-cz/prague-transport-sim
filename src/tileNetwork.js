@@ -2,9 +2,9 @@
 // A tile's `network` layer (tools/tile_network.py, #1189): the footway runs with their stations' heights and
 // sidewalks, the road edges' heights and cross slope, the crossings (with the lanes they cross), doors, platforms'
 // accesses and the lanes at Vienna-type stops (stopLanes: [stop, lane, cm from, cm to, cm right of the track's axis]; the lanes are
-// data/city.lanes.json's, of build `header.lanes`). networkOf(buf)
+// data/city.lanes.json's, of build `header.lanes`). networkOf(buf, tile, index.layers.network)
 // reads it from a tile's objects file (tools/tile_file.py) with no three.js, so a Worker's simulation can read it too;
-// readNetwork(layer) takes src/tileObjects.js readObjects(buf).layer('network').
+// readNetwork(layer, tile, index.layers.network) takes src/tileObjects.js readObjects(buf).layer('network').
 //
 // runs: per run { edge, p0, points: [x, y, ...] m in the city frame, k0, z: [m, NaN none], sides: [left, right, ...]
 // cm or null, on (the footway edge's `on`: 0 its own way, 1 a sidewalk tagged on the street, 2 the carriageway, 3 the
@@ -23,13 +23,34 @@ function header(buf, from, bytes) {
 }
 
 // The network layer of a tile's objects file, or null where it has none.
-export function networkOf(buf) {
+export function networkOf(buf, tile, network) {
   const f = header(buf, 0, buf.byteLength), s = f.header.sections.find(([name]) => name === 'network');
-  return s ? readNetwork({ ...header(buf, f.at + s[1], s[2]), buf }) : null;
+  return s ? readNetwork({ ...header(buf, f.at + s[1], s[2]), buf }, tile, network) : null;
 }
 
-export function readNetwork(layer) {
-  const h = layer.header, [nP, nZ, nS, nW] = h.counts;
+// Tile slots are stable when unrelated lanes change numbering. Resolve before handing
+// either sink any records. Older layers already name the city's lanes directly.
+export function laneHeader(h, tile, network) {
+  const map = tile?.network;
+  if (h.laneKey === undefined && map?.laneKey === undefined) return h;
+  if (tile?.name !== h.tile || !network?.lanes || map?.lanes !== network.lanes ||
+      !h.laneKey || map.laneKey !== h.laneKey || network.roads !== h.roads || !Array.isArray(map.laneIds)) {
+    throw new Error(`tile ${h.tile}: mismatched network lane table`);
+  }
+  const lane = (slot) => {
+    const id = map.laneIds[slot];
+    if (!Number.isSafeInteger(slot) || slot < 0 || !Number.isSafeInteger(id) || id < 0) {
+      throw new Error(`tile ${h.tile}: invalid network lane slot ${slot}`);
+    }
+    return id;
+  };
+  const crossings = h.crossings.map((x) => [...x.slice(0, -1), x[x.length - 1].map(lane)]);
+  const stopLanes = (h.stopLanes || []).map(([stop, i, ...rest]) => [stop, lane(i), ...rest]);
+  return { ...h, lanes: map.lanes, crossings, stopLanes };
+}
+
+export function readNetwork(layer, tile, network) {
+  const h = laneHeader(layer.header, tile, network), [nP, nZ, nS, nW] = h.counts;
   const xy = new Int32Array(layer.buf, layer.at, 2 * nP), a = new Int16Array(layer.buf, layer.at + 8 * nP, nZ + 2 * nS + 3 * nW);
   const [ox, oy, oz] = h.o;
   const z = (v) => (v === NO_Z ? NaN : v / 100 + oz);

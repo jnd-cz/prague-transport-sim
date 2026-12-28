@@ -170,7 +170,9 @@ class Fixture(unittest.TestCase):
 
     def snap(self, **kw):
         # (no deploy target read here: the machine's own would be, and a public one asked for its version; Sites holds them)
-        return overview.snapshot(NOW, github=self.github, home=self.home, free=30.0, **{"sites_of": lambda now, state=None: [], **kw})
+        # (no claim of the machine's own: Chats gives them)
+        return overview.snapshot(NOW, github=self.github, home=self.home, free=30.0,
+                                 **{"sites_of": lambda now, state=None: [], "claims": [], **kw})
 
 
 class Snapshot(Fixture):
@@ -198,6 +200,36 @@ class Snapshot(Fixture):
         self.assertEqual((rows["#801"]["worktree"], rows["#801"]["files"], rows["#801"]["dirty"]), ("transport-game-801", "tools 1", 1))
         self.assertEqual([i["number"] for i in s["board"]["ready"]["sim"]["issues"]], [803])
         self.assertEqual(json.loads(json.dumps(s)), s)
+
+    def test_the_chats_that_signed_and_the_chat_to_answer_in(self):
+        """#1473: a claim joined to its branch's row gives who holds the issue and PR, how to open it and its stage; a
+        PR's questions name that chat; a question marked answered is no question."""
+        me = overview.session.machine_name()
+        mine = {"issue": 801, "branch": "801-thing", "machine": me, "agent": "claude", "time": NOW - 4000, "title": "The thing",
+                "link": "claude://claude.ai/epitaxy/local_1", "waits": "its answer"}
+        far = {"issue": 803, "branch": "803-free", "machine": "host-b", "agent": "codex", "time": NOW - 3 * 86400, "resume": "codex resume abc"}
+        s = self.snap(claims=[mine, far])
+        a, b = s["chats"]
+        self.assertEqual((a["title"], a["machine"], a["link"], a["issue"], a["pr"], a["stage"], a["detail"], a["questions"], a["waits"]),
+                         ("The thing", me, "claude://claude.ai/epitaxy/local_1", 801, {"number": 810, "state": "OPEN", "draft": False},
+                          "you", "1 question in PR #810", 1, "its answer"))
+        self.assertEqual(a["last"], NOW - 30)  # (the branch was touched after the claim: its row's, and the logs' here)
+        self.assertEqual((b["agent"], b["machine"], b["resume"], b["issue"], b["pr"], b["stage"]), ("codex", "host-b", "codex resume abc", 803, None, "lapsed"))
+        self.assertEqual(s["waiting"]["questions"][0]["chat"], {"agent": "claude", "machine": me, "title": "The thing",
+                                                                "link": "claude://claude.ai/epitaxy/local_1"})
+        # answered: gone from the queue; the PR then waits for its merge word (it is ready)
+        self.rows[-1]["asks"] = [("Questions for the user", ["Answered (2026-12-21): this way.", "~~Which colour?~~ blue", "**Answered**: yes"])]
+        s = self.snap(claims=[mine])
+        self.assertEqual((s["waiting"]["questions"], s["chats"][0]["stage"], s["chats"][0]["detail"]), ([], "merge", "PR #810 is ready"))
+        # a draft with nothing asked, by what it does: a heavy job in its worktree, working, stopped; then merged: done
+        row = self.rows[-1]
+        row["flags"], row["asks"] = [], []
+        job = {"what": "five lines", "root": "transport-game-801", "state": "waiting"}
+        st = lambda last, jobs=(): overview.stage(row, list(jobs), last, NOW)[:2]  # noqa: E731
+        self.assertEqual([st(NOW - 30, [job]), st(NOW - 30), st(NOW - 3000), st(NOW - 3 * 86400)],
+                         [("job", "five lines (waiting)"), ("working", ""), ("idle", ""), ("lapsed", "")])
+        row["pr"]["state"] = "MERGED"
+        self.assertEqual(st(NOW - 30), ("done", "PR #810 merged"))
 
     def test_no_text_of_a_log_gets_in(self):
         text = json.dumps(self.snap())
@@ -290,6 +322,21 @@ class Upload(Fixture):
         self.github[2].append({"number": 804, "title": "New", "labels": [{"name": "needs-user"}]})
         self.assertEqual(self.run_once(60), 1)  # (changed, but no second try within the hour)
         self.refuse = False
+        self.assertEqual(self.run_once(overview.RETRY), 2)
+        self.assertTrue(os.path.exists(os.path.join(self.server, "overview.json")))
+
+    def test_a_run_stopped_before_the_login_is_logged_and_waits_an_hour(self):
+        # (deploy.connect's refused certificate, deploy.password's missing one: a SystemExit, which main() does not log)
+        def connect(cfg, pw):
+            self.connects += 1
+            raise SystemExit('"host" in deploy.local.json must be the server\'s own name')
+
+        with mock.patch.object(self, "connect", connect):
+            self.assertEqual(self.run_once(0), 1)
+            self.github[2].append({"number": 804, "title": "New", "labels": [{"name": "needs-user"}]})
+            self.assertEqual(self.run_once(60), 1)
+        with open(self.log.name, encoding="utf-8") as f:
+            self.assertEqual(f.read().count("must be the server's own name; next try in 60 min"), 1)
         self.assertEqual(self.run_once(overview.RETRY), 2)
         self.assertTrue(os.path.exists(os.path.join(self.server, "overview.json")))
 
@@ -512,7 +559,7 @@ class Deploy(unittest.TestCase):
     def test_the_page_is_no_public_targets(self):
         for f in ("overview.html", "src/overview.js"):
             self.assertTrue(f.startswith(deploy.REVIEW_TOOLS), f)
-        bad = deploy.public_ok("https://x/", get=lambda url, p: 200 if p in ("", "version.json", "overview.html") else
+        bad = deploy.public_ok("https://x/", get=lambda url, p: 200 if p in ("", "version.json", "asset-viewer.html", "overview.html") else
                                403 if p.endswith("/") else 404)
         self.assertEqual(bad, ["/overview.html answers 200, wants 404"])
 

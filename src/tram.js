@@ -39,10 +39,10 @@ T3.sections = [{ from: 0.6, to: T3.length - 0.6, bogies: [-1, 1].map((d) => ({ a
 T3.joints = [];
 export const VEHICLE_TYPES = { T3 };
 
-// Wheel/rail adhesion (peak, at a standstill) by weather: the game's values, which the checks were set on. The research
+// Wheel/rail adhesion (peak, at a standstill) by what lies on the rail (src/rail.js): the game's values, which the checks were set on. The research
 // (docs/research/rail-adhesion.md, #266) has rain 0.18, autumn rail between the leaf patches 0.22 (an estimate) and light
 // snow 0.10; the maintainer kept these (2026-11-11). game.js: leaf patches and the icy pedestrian crossings.
-export const ADHESION = { dry: 0.30, rain: 0.17, leaves: 0.15, snow: 0.12 };
+export const ADHESION = { dry: 0.30, wet: 0.17, leaves: 0.15, snow: 0.12 };
 
 // Adhesion falls with speed: Curtius–Kniffler, μ = 0.161 + 7.5 / (v + 44) with v in km/h, as a factor of
 // its standstill value: 1.00 at 0, 0.75 at 40, 0.70 at 60 km/h (#266)
@@ -56,7 +56,7 @@ export const sandedMu = (mu) => (mu < 0.07 ? mu * 2.5 : mu < 0.27 ? Math.min(0.2
 // The creep curve, lumped over the axles: the force rises to its peak at CREEP_PEAK and falls towards
 // SPIN_LEFT of it when the wheels spin or lock (dry ≈ 40–50 % of peak, wet nearly flat: #266, Polach);
 // creep is the wheels' speed against the tram's over the tram's speed (at least 1.5 m/s: from a stand)
-const CREEP_PEAK = 0.03, CREEP_FALL = 0.15, SPIN_LEFT = { dry: 0.5, rain: 0.85, leaves: 0.5, snow: 0.6 };
+const CREEP_PEAK = 0.03, CREEP_FALL = 0.15, SPIN_LEFT = { dry: 0.5, wet: 0.85, leaves: 0.5, snow: 0.6 };
 
 // Axles from the front of each car (bogie centres 6.36 m apart, axle base 1.9 m, coupler 0.6 m); the T3SUCS
 // sands in front of the first axle, both wheels (DPP 2009 training textbook, #266). Sand on the rail helps the
@@ -74,13 +74,13 @@ export const PANTO_FROM_FRONT = 4.5; // the (first car's) pantograph, which work
                                      // (coupler 0.6 m + half body 7.0 m - 3.1 m ahead of the centre)
 
 export class Tram {
-  constructor(cars = 1) {
+  constructor(cars = 1, wiring) {
     this.cars = cars;
-    this.eq = new TR37(cars);
+    this.eq = new TR37(cars, wiring);
     this.place = null;     // its place on the track graph (src/trackPlace.js, #32), set by the game: `s` is its view
     this._s = 0;
     this.s = 0;            // front position along route (m)
-    this.v = 0;            // m/s, negative when rolling back
+    this.v = 0;            // m/s, negative when reversing or rolling back
     this.a = 0;            // m/s2
     this.drive = 0;        // tractive force at the rail (N)
     this.brake = 0;        // wheel brake force (N)
@@ -111,7 +111,17 @@ export class Tram {
   // switch: the start, a reset); `_move` drives it on over the graph's switches
   get s() { return this.place ? this.place.s : this._s; }
   set s(v) { if (this.place) this.place.seek(v); else this._s = v; }
-  _move(ds) { if (this.place) this.place.advance(ds); else this._s += ds; }
+  _move(ds) {
+    if (this.place) this.place.advance(ds);
+    else this._s += ds;
+    if (this.s <= 0 && this.v < 0) { // the route has no track behind its origin
+      this.v = this.vw = 0;
+      this.slipping = false;
+    }
+  }
+
+  // Backing moves are limited to 10 km/h (D 1/2, D12-L2). A game limit, not a TR 37 governor.
+  _reverseLimit(v) { return Math.max(this.eq.direction === -1 ? -10 / 3.6 : -3, v); }
 
   get mass() { return T3.emptyMass * this.cars + this.passengers * T3.paxMass; }
   get inertia() { return this.mass + T3.rotMass * this.cars; } // what the forces accelerate
@@ -119,16 +129,16 @@ export class Tram {
   get capacity() { return T3.capacity * this.cars; }
   get crushCapacity() { return T3.crushCapacity * this.cars; }
   get panto() { return this.s - PANTO_FROM_FRONT; }
-  get kmh() { return this.v * 3.6; }
+  get kmh() { return Math.abs(this.v) * 3.6; }
   get notch() { return this.eq.notch; }
   // net applied force for gauges and sounds; drawing: traction current through the pantograph
-  get force() { return this.drive - this.brake; }
+  get force() { return Math.abs(this.drive) - this.brake; }
   set force(f) { this.drive = Math.max(0, f); this.brake = Math.max(0, -f); this.eq.drive = this.drive; }
-  get drawing() { return this.eq.drawing && this.drive > 500; }
+  get drawing() { return this.eq.drawing && Math.abs(this.drive) > 500; }
 
   // the peak adhesion coefficient over the axles: each axle's rail (muAt: leaf patches, ice), sand under
   // the first axle while sanding and under the following ones where sand was laid, then the speed's fall
-  peakMu(muAt, weather) {
+  peakMu(muAt, rail) {
     const now = this.time || 0;
     let sum = 0, n = 0;
     for (let c = 0; c < this.cars; c++) {
@@ -140,12 +150,19 @@ export class Tram {
         sum += mu; n++;
       }
     }
-    this.spinLeft = SPIN_LEFT[weather] ?? 0.5;
+    this.spinLeft = SPIN_LEFT[rail] ?? 0.5;
     return (sum / n) * muSpeed(this.v);
   }
 
-  // mu: a number, or the rail's grip along the route (s → μ); weather: the creep curve's fall
-  update(dt, { deadmanTrip = false, grade = 0, radius = 1e6, mu = ADHESION.dry, weather = 'dry', sandKey = false, doorsOpen = false } = {}) {
+  // A 30 Hz line tick can miss the LO threshold during a direct change to braking.
+  // Advance equipment, wheels and body together on the city's 60 Hz clock or finer.
+  update(dt, ctx = {}) {
+    const steps = Math.max(1, Math.ceil(dt * 60));
+    for (let i = 0; i < steps; i++) this._step(dt / steps, ctx);
+  }
+
+  // mu: a number, or the rail's grip along the route (s → μ); rail: what lies on it (the creep curve's fall)
+  _step(dt, { deadmanTrip = false, grade = 0, radius = 1e6, mu = ADHESION.dry, rail = 'dry', sandKey = false, doorsOpen = false }) {
     const m = this.mass, k = this.cars, speed = Math.abs(this.v);
     this.grade = grade;
     this.time = (this.time || 0) + dt; // (simulation time: the same drive gives the same result)
@@ -163,7 +180,7 @@ export class Tram {
     }
     if (this.sandTrail.length && this.time - this.sandTrail[0][2] >= SAND_LIFE) this.sandTrail = this.sandTrail.filter((x) => this.time - x[2] < SAND_LIFE);
     const muAt = typeof mu === 'function' ? mu : () => mu;
-    this.mu = this.peakMu(muAt, weather);
+    this.mu = this.peakMu(muAt, rail);
     const N = m * G; // all axles are motored and braked
 
     this.drive = out.drive; this.brake = out.brake;
@@ -209,11 +226,11 @@ export class Tram {
     this.v += acc * dt;
     // braking/friction cannot reverse the direction of travel by itself
     if (v0 !== 0 && Math.sign(this.v) !== Math.sign(v0) && Math.abs(fPush) <= fB + fResist) this.v = 0;
-    this.v = Math.max(-3, this.v);
+    this.v = this._reverseLimit(this.v);
     // gripping: the force the rail passes to the body (its share of the acceleration, against gravity and
     // resistance); more than the peak and the wheels break away (spinning under drive, sliding braked)
     const fRail = m * acc - fGrav + (this.v !== 0 ? Math.sign(this.v) * (fResist + fTrack) : 0);
-    if (Math.abs(fRail) > this.mu * N && (fD > 0 || speed > 0.3)) {
+    if (Math.abs(fRail) > this.mu * N && (fD !== 0 || speed > 0.3)) {
       this.v = v0; this.vw = v0; this.slipping = true;
       this._slipStep(dt, { fD, fB, fTrack, fResist, fGrav, N });
       this.a = (this.v - v0) / dt;
@@ -249,7 +266,7 @@ export class Tram {
       vw = vw !== 0 && Math.sign(vw1) !== Math.sign(vw) ? 0 : vw1; // (the brakes lock the wheels, not reverse them)
       v = v !== 0 && Math.sign(v1) !== Math.sign(v) && Math.abs(fD + fGrav) <= fB + fResist ? 0 : v1;
     }
-    this.v = Math.max(-3, v); this.vw = vw;
+    this.v = this._reverseLimit(v); this.vw = vw;
     this._move(Math.max(-this.s, this.v * dt));
     // gripping again: the creep back under the peak, and the force the wheels now need within it
     const dv = vw - v, xi = Math.abs(dv) / Math.max(Math.abs(v), 1.5);

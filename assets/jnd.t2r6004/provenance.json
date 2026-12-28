@@ -1,145 +1,153 @@
 {
-  "issue": 590,
-  "recording": "T2R 6004, TR37, 2026-11-11; microphone near middle of saloon",
-  "release_cut": "Original recording 745.250–745.730 s; earlier -3 dB gain and 2 ms fades retained unchanged.",
-  "start_selection": "User-trimmed attachments, exact original boundaries unknown; no further trimming or normalization.",
-  "synthetic_sources": "Five bell/door-alert WAVs supplied by the user from earlier synthesis work, selected as temporary approximations.",
-  "samples": [
+  "recorded_by": "Jan Tichavský",
+  "sources": [
     {
-      "file": "bell_short.wav",
-      "bytes": 83834,
-      "sha256": "699ce5a31791e70891db7583e8d4acc46139c4adec47ce2b6f10b39a26c8c4bb",
-      "source": "bell_short.wav",
-      "sample_rate_hz": 44100,
-      "frames": 41895,
-      "duration_s": 0.95,
-      "channels": 1,
-      "peak_dbfs": -1.4121828334625561,
-      "rms_dbfs": -21.09990969477432,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
+      "car": "6004",
+      "file": "2026-11-11 18.34.03.wav",
+      "sha256": "eaac89c8d274ba081cf4846bee7a322f03231d554fa5d56a071a2f84a867d9ec"
     },
     {
-      "file": "bell_medium.wav",
-      "bytes": 101472,
-      "sha256": "2547a2ed7082ac9c421afee4413cb1962e128d46a8a28cf2392adaa2ba3a7609",
-      "source": "bell_medium.wav",
-      "sample_rate_hz": 44100,
-      "frames": 50714,
-      "duration_s": 1.1499773242630384,
-      "channels": 1,
-      "peak_dbfs": -1.4121828334625561,
-      "rms_dbfs": -20.83144895878082,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
+      "car": "7290 spectrum only",
+      "file": "2026-11-07 16.36.34.wav",
+      "sha256": "576b2e8685efe621c72923dad2bc1fb6c649d672a5d8d7ee80694eba4922ad02"
     },
     {
-      "file": "bell_long.wav",
-      "bytes": 176444,
-      "sha256": "6873f8102d5433fc6c977a76f3147481a6ffda41037db5f54efe93a415b16fe4",
-      "source": "bell_long.wav",
-      "sample_rate_hz": 44100,
-      "frames": 88200,
-      "duration_s": 2.0,
-      "channels": 1,
-      "peak_dbfs": -1.4121828334625561,
-      "rms_dbfs": -16.940803096471356,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
+      "car": "6003",
+      "file": "2026-11-11 18.08.25.wav",
+      "sha256": "036a95cbf4634b68bab5af7893ff9f94ea2f2abb16fce0d952719c452f5c488e"
     },
     {
-      "file": "door_alert.wav",
-      "bytes": 282284,
-      "sha256": "de9c765c6dbf4d843b938bbf5c07571f550252eeb146da6ff19bab38ef117cc5",
-      "source": "door_alert.wav",
-      "sample_rate_hz": 44100,
-      "frames": 141120,
-      "duration_s": 3.2,
-      "channels": 1,
-      "peak_dbfs": -3.098645100425797,
-      "rms_dbfs": -10.491272039718854,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
-    },
-    {
-      "file": "door_alert_loop.wav",
-      "bytes": 176482,
-      "sha256": "15889ba7cbe1735807e160216d8f49e2bbadb4cbaa47d2342ff6797527e92f53",
-      "source": "door_alert_loop.wav",
-      "sample_rate_hz": 44100,
-      "frames": 88219,
-      "duration_s": 2.0004308390022674,
-      "channels": 1,
-      "peak_dbfs": -3.098645100425797,
-      "rms_dbfs": -10.303245609141829,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
-    },
-    {
-      "file": "start-01.wav",
-      "bytes": 183710,
-      "sha256": "feb1fb60e9e4a0c88107a5bee9f56d97b259777bf4bcc6ee3259b9caac4bcefc",
-      "source": "start-01.wav",
-      "sample_rate_hz": 44100,
-      "frames": 30611,
-      "duration_s": 0.6941269841269841,
-      "channels": 2,
-      "peak_dbfs": -10.453511414087249,
-      "rms_dbfs": -23.0631960427913,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
-    },
-    {
-      "file": "start-02.wav",
-      "bytes": 171542,
-      "sha256": "73c2c9418931fc2008eaf428877e38eaba31ff002e8455658f152dab171b0773",
-      "source": "start-02.wav",
-      "sample_rate_hz": 44100,
-      "frames": 28583,
-      "duration_s": 0.648140589569161,
-      "channels": 2,
-      "peak_dbfs": -7.693320407415234,
-      "rms_dbfs": -21.118799311059135,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
-    },
-    {
-      "file": "release-01.wav",
-      "bytes": 84716,
-      "sha256": "0f0afc4139788c587becaf7d2b6cf6c565881543ba8d7f6285d926690beac647",
-      "source": "release-01.wav",
-      "sample_rate_hz": 44100,
-      "frames": 21168,
-      "duration_s": 0.48,
-      "channels": 2,
-      "peak_dbfs": -5.246602021456612,
-      "rms_dbfs": -20.22340775308527,
-      "samples_at_full_scale": 0,
-      "processing": "none; byte-identical copy"
+      "car": "6004",
+      "file": "2026-11-07 16.16.09.wav",
+      "sha256": "69e929b46c6c979f191ad25859125a062fee3c867ef289c2c268e976567ab4cf"
     }
   ],
-  "initial_licence_decision": {
-    "date": "2026-11-16",
-    "source": "Codex session",
-    "quote": "I would choose free license suitable for assets like sound. Implement the separate triggers too",
-    "choice": "CC0-1.0, selected under this authorization; credit Jenda / jnd-cz"
-  },
-  "licence_decision": {
-    "source": "Codex session, follow-up to #590",
-    "quote": "Can the sound pack have the same license as the built in assets?",
-    "choice": "AGPL-3.0-or-later, matching the built-in assets",
-    "previous_release": "The identical WAVs were made available with the CC0-1.0 notice in package 0.1.0 on PR #625."
-  },
-  "playback": {
-    "issue": 636,
-    "date": "2026-11-17",
-    "quotes": [
-      "The actual files for playback should be compressed and small file size oriented audio codec should be chosen.",
-      "Ok please install mp3 encoder and use mp3 as fallback in some good quality setting."
-    ],
-    "source": "Claude session, the user's answers on shipping the pack",
-    "codec": "Ogg Opus at a variable bitrate, 64 kbit/s mono and 96 kbit/s stereo, 20 ms frames, complexity 10, encoded by Chromium's WebCodecs AudioEncoder (tools/sound_encode.py)",
-    "fallback": "each .ogg names an MP3 of its master as its fallback: LAME 3.100 -V2 (lameenc), with a LAME info frame holding the encoder delay and padding so that decoders trim them",
-    "masters": "the WAVs above, unchanged; each .ogg and .mp3 names its own as master"
+  "times": "Seconds in the original 6004 WAV of 11 November unless marked 6003 or 7 November. Saloon sound, line 23.",
+  "alignment": "GPS at WAV + 15.1 s, motion at WAV + 12.3 s (approximate). Speed-order scan strongest around +14.9 s.",
+  "masters": {
+    "generator.wav": {
+      "source": "1115–1124 s at rest. Median spectral envelope, regenerated fan noise and narrow hum components. RPM is a playback reference.",
+      "sha256": "aaf598a9b01d8221679a244ddc09897d594e8b524a24bd7958077b028137c1bb"
+    },
+    "rail-bed.wav": {
+      "source": "863–869, 1030–1036 and 1166–1172 s. Random phase rolling texture from moving spectra less the stationary floor. Blended at 10 m/s. Trimmed by 2.5 dB in 1.3.",
+      "sha256": "b8b31e85cdf46bac52c202032464c85b289686da8ccb7b4c57c72d3a09d99663"
+    },
+    "flange.wav": {
+      "source": "Synthesized curve squeal. Short chirps near 752.5 and 1146.7 s in the lateral acceleration peaks inform the colour. No sustained isolated squeal confirmed. Trimmed by 8 dB in 1.3.",
+      "sha256": "56fde5b9414e36802a20a95eddf777e24ecf1b6549401d717280989d18df21f9"
+    },
+    "fold-open.wav": {
+      "source": "1006.085–1008.34 s. Opening rattle, squeak and end thump. High-pass, gain envelope and timing fit to two seconds.",
+      "sha256": "1d06b2db7cb77a228172683da9d8397552c38600b8dd8a55091e5e9bd2fe8f3f"
+    },
+    "start-01.wav": {
+      "source": "Approved 6004 TR37 master from jnd.t2r6004 0.2.0, unchanged.",
+      "sha256": "feb1fb60e9e4a0c88107a5bee9f56d97b259777bf4bcc6ee3259b9caac4bcefc"
+    },
+    "start-02.wav": {
+      "source": "Approved 6004 TR37 master from jnd.t2r6004 0.2.0, unchanged.",
+      "sha256": "73c2c9418931fc2008eaf428877e38eaba31ff002e8455658f152dab171b0773"
+    },
+    "release-02.wav": {
+      "source": "1195.61–1196.04 s, local spectral subtraction. Additional release clack.",
+      "sha256": "a9685b21bde8531bd2259f268bd7d1a983237df4b1d727509e09964334cb5865"
+    },
+    "release-03.wav": {
+      "source": "1144.86–1145.29 s, local spectral subtraction. Additional release clack.",
+      "sha256": "05e645ccf339e1a2672b63d50cc73cf37d56d987bac8436da911db7b4d8ed779"
+    },
+    "brake-drop.wav": {
+      "source": "1113.475–1113.85 s, local spectral subtraction. Mechanical proxy. Component identity unverified.",
+      "sha256": "5180c5f8d40c5c0032f91b511b56d005bb06007c6ad8f111c729e7ad205fc3ce"
+    },
+    "brake-lift.wav": {
+      "source": "1180.36–1180.66 s, local spectral subtraction. Mechanical proxy. Component identity unverified.",
+      "sha256": "7e5e46cfb85c1fa5b2d640a42241f545ef463450829187305a5759bf88de6405"
+    },
+    "relay-b.wav": {
+      "source": "1133.715–1133.91 s, local spectral subtraction. Mechanical proxy. Component identity unverified.",
+      "sha256": "ed4da7ed0ceab94a6e4da33f33e1eb3867bc9c0bfdc66adf61b10fbf50021bc9"
+    },
+    "heat.wav": {
+      "source": "Modelled control or switch effect. Shortened and pitched mechanical attack at 1133.263–1133.392 s, double impulse and added resonances.",
+      "sha256": "91d8b4b0919f24a6df551f06656e4fd56bbab59ad55f3234d115e9358d5311aa"
+    },
+    "radio.wav": {
+      "source": "Modelled control or switch effect. Shortened and pitched mechanical attack at 1133.263–1133.392 s, double impulse and added resonances.",
+      "sha256": "a2ec54a74a888d00a2fc28bfb7dd262d1d5fbd175922e29225b65f4c05a7d7c6"
+    },
+    "wire.wav": {
+      "source": "Modelled control or switch effect. Shortened and pitched mechanical attack at 1133.263–1133.392 s, double impulse and added resonances.",
+      "sha256": "cf7675b05a80d0dac2fd6cb14f14082f4fa791d0452486504ef08604a0c55242"
+    },
+    "iron.wav": {
+      "source": "Modelled control or switch effect. Shortened and pitched mechanical attack at 1133.263–1133.392 s, double impulse and added resonances.",
+      "sha256": "dfc897415c30e509c9e0f4d662fe9279441e6b376663438aefeabaceac36d5b2"
+    },
+    "warning.wav": {
+      "source": "Synthesized 880 Hz cab warning following the built-in cue.",
+      "sha256": "6ae242a54ff36b4e67a3bce48e63f131a560836f1c7df2d9c7c9996b44bc8773"
+    },
+    "impact.wav": {
+      "source": "Fictional impact. Stretched thumps from 1007.725–1008.18 and 764.38–764.61 s, synthesized rumble, metal and debris.",
+      "sha256": "d25065cb65f602478136f7cbb677d4bac08c673275306dbaaa8e2dc6f60bbd2c"
+    },
+    "release-01.wav": {
+      "source": "745.284–745.590 s. Short recut of the original release with local background attenuation.",
+      "sha256": "808ac45675dd3bd5ee8fa38d1303ad3bd359ccc31de3c1d6d1bae51fb508a298"
+    },
+    "relay.wav": {
+      "source": "420.634–420.798 s. Short secondary mechanical knock in a start sequence. Field-stage proxy.",
+      "sha256": "c7a8046854ab0560d40de34c19fbc2a7119e035403a12f3f9ba825ff84915a9c"
+    },
+    "fold-close.wav": {
+      "source": "T2R 6004, 7 November, 31.54–33.05 s. One continuous door closure after the buzzer. High-pass, fades and a 1.49 s lead-in for the shared event.",
+      "sha256": "ba94fbebd43f0ed92aaffcf048f964481abc400273ede0ece9df7e7d8276c88f"
+    },
+    "bell.wav": {
+      "source": "T2R 6003, 118.79–119.54 s. Right microphone. Light background reduction from the preceding half-second, broad 270 Hz–7.9 kHz passband and a short fade.",
+      "sha256": "969420b099dd82273f369b1c8748427e37eb37e82b304402ff448aeadb0f40c5"
+    },
+    "bell-b.wav": {
+      "source": "T2R 6003, 10.269–10.994 s. Right microphone. Light background reduction from the preceding half-second, broad 270 Hz–7.9 kHz passband and a short fade.",
+      "sha256": "500748e159f8389221f3a13f4a2e89c2152d98325cbb6252de2820396aadfa5e"
+    },
+    "door-signal.wav": {
+      "source": "804.92–806.52 s. Single 415 Hz warning and its harmonics before the pitch change. Levelled and phase-matched to three seconds.",
+      "sha256": "3c2b7830a76849be11e6e376f1597e3ea10eac2d7d6d4e7815c9d73966b80833"
+    },
+    "traction.wav": {
+      "source": "Synthesized at 36 km/h. The T3 7290 recording on 7 November suggests a gear mesh around 253 Hz and a second band near 1050 Hz. Four slightly different shaft speeds excite a 7-tooth pinion and a 29-slot motor. The source of the higher sound remains a hypothesis. No recorded audio in this loop.",
+      "sha256": "a505ffea27d05c2ee55cb5440e22e1f33441faf4bddbb553b6878a00d3402837"
+    },
+    "joint.wav": {
+      "source": "1030.457–1030.561 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "37c5bc43d540c38db367ba787eea85bb11a40e6c6bd0a99b23a9a5a9fb1bbf07"
+    },
+    "joint-b.wav": {
+      "source": "1030.685–1030.799 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "08c8c8b6bf37b1a5e374af1e3f633dc528cd9529c4fcf9dc5bfa847cc5039c1d"
+    },
+    "joint-c.wav": {
+      "source": "1168.715–1168.842 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "4c1081268cac5e98d193b41e90976116701531e8ccf65e6a37c8497f52bb3e27"
+    },
+    "frog.wav": {
+      "source": "863.191–863.326 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "e44f9f728a9b6cbf0aa94503dbd09f6256f1a206da7f93e427259fb26e909f05"
+    },
+    "frog-b.wav": {
+      "source": "764.478–764.618 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "c0521b62c10549cd331805454f4ec28673da79fe9cc9e2b70f456e0e9c0e1760"
+    },
+    "diamond.wav": {
+      "source": "1033.489–1033.596 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "8ea8ace3aa3a9242d9ee2a831badd5eb16f8655db28a431799d6c08ea8d1358e"
+    },
+    "diamond-b.wav": {
+      "source": "1036.601–1036.698 s. Single moving impact with the rolling background attenuated. No added ringing. Track feature inferred by ear.",
+      "sha256": "0856d22ee950492a751c579d2f8949e8cebf2421d442105a66f79efe1c417b85"
+    }
   }
 }

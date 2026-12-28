@@ -371,9 +371,9 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
             if arm["still"] or arm["marked"]:
                 continue
             others = [p for o in arms if o is not arm for p in throat_line(o, 0.0)]   # (kerb to kerb)
-            hull = shapely.MultiPoint([tuple(p) for p in others]).convex_hull
+            hull = shapely.multipoints(np.asarray(others)).convex_hull
             moved = 0.0
-            while moved < HULL_OUT and hull.contains(shapely.Point(*(arm["origin"] + arm["axis"] * arm["t"]))):
+            while moved < HULL_OUT and shapely.contains_xy(hull, *(arm["origin"] + arm["axis"] * arm["t"])):
                 arm["t"] += 1.0
                 moved += 1.0
             if moved:
@@ -399,6 +399,31 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
                         "len": float(cum[-1]), "t0": t})
         arm["links"] = out
     return arms, inside
+
+
+class Driveways:
+    """Track every driveway a chain passed, including those on links later classified as inside."""
+
+    def __init__(self, minor):
+        self.minor, self.seen = minor, set()
+
+    def __contains__(self, node):
+        if node in self.minor:
+            self.seen.add(node)
+            return True
+        return False
+
+
+def round_arms(cache, ns, minor, *args):
+    """Only junctions merge and only driveways disappear between rounds. For the same ordered members,
+    a chain ends at the same seed unless a driveway it visited has gone. Copy the fields adjusted by fitting."""
+    key = tuple(ns)
+    if key not in cache or not cache[key][0] <= minor:
+        driveways = Driveways(minor)
+        arms, inside = arms_of(ns, *args, minor=driveways)
+        cache[key] = driveways.seen, arms, inside
+    _, arms, inside = cache[key]
+    return [{**a, "links": [dict(link) for link in a["links"]]} for a in arms], inside
 
 
 def throat_line(arm, beyond=SIDE):
@@ -446,11 +471,11 @@ def areas(C, R, P, ring=(), log=None):
 
     def is_service(x):
         return cls is not None and cls[x] in service
-    joined, n = set(), Counter()
+    joined, n, cache = set(), Counter(), {}
+    S, _ = seeds(R, driven)
+    drive = minor_seeds(R, S, P)
     for _ in range(ROUNDS):
-        S, _ = seeds(R, driven)
         # (a driveway's node is in no junction's reach; one found before a throat is that junction's, by `joined`)
-        drive = minor_seeds(R, S, P)
         minor = drive - {n for pair in joined for n in pair}
         node_j, at = clusters(R, driven, half, P, ring, joined, drive)
         members = defaultdict(list)
@@ -459,7 +484,7 @@ def areas(C, R, P, ring=(), log=None):
         inside, cut, node_g, out, again, why, held = set(), {}, dict(node_j), [], set(), {}, 0
         recs, link_at = [], {}
         for j, ns in members.items():
-            arms, ins = arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring, minor)
+            arms, ins = round_arms(cache, ns, minor, node_j, R, at, P, half, M, stops, crossings, ring)
             street = any(not is_service(link["pieces"][0][0]) for arm in arms for link in arm["links"])
             for arm in arms:
                 for link in arm["links"]:

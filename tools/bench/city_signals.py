@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The signals on the city's page, measured on runs over the line games' routes (#1195): for each line a trip of the
-pinned feed's first day from the line game's first stop to its last (the one leaving nearest --time), opened as a run
-(`?line=city&trip=…&day=…&seed=N`) and driven by the autopilot to the trip's end by tools/bench/city_signals.js. A
+pinned feed's first day from the line game's first stop to its last (the one leaving nearest --time), opened on a dry
+autumn day and driven by the autopilot to the trip's end by tools/bench/city_signals.js. A
 line whose route the feed has no such trip of takes the trip of that line from the first stop that runs furthest.
 
     python -I tools/heavy.py --expect 25m "#1195 city signals" -- python -P -E tools/bench/city_signals.py --json OUT
@@ -77,8 +77,17 @@ def open_run(page, url, day, line, seed, at, trams=True):
     trip, whole = pick(day["trips"], name, first, last, at)
     if not trip:
         return None, f"no trip of line {name} from {first} the graph covers"
-    page.goto(f"{url}/?line=city&trip={quote(trip[0])}&day={day['date']}&seed={seed}" + ("" if trams else "&trams=0"))
-    page.wait_for_function("() => window.ride && window.ride.game", timeout=600000)
+    # Pause before the first frame as city_run.js does. Waiting for the trip page to load let
+    # real time advance the ride before the first measured step. Keep the seed in the address.
+    page.goto(f"{url}/?line=city&seed={seed}")
+    page.wait_for_function("() => window.cityPage?.ride && !document.getElementById('menu').classList.contains('hidden')",
+                           timeout=600000)
+    page.evaluate("""async url => {
+      if (!await window.cityPage.begin(url)) throw Error('signal test trip did not start');
+      const A = window.ride;
+      A.paused = true;
+      if (A.traffic?.feed) A.traffic.feed.auto = false;
+    }""", f"?trip={quote(trip[0])}&day={day['date']}&trams={int(trams)}&temp=autumn&weather=dry&traffic=medium")
     return trip, whole
 
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A pull request names its issue (AGENTS.md, Branch, PR, merge; #727): its title ends with `(#N)` and its text says
+"""A pull request names its issue (AGENTS.md, Branches and review; #727): its title ends with `(#N)` and its text says
 `Closes #N` or `Part of #N`, so the squash's title links the issue and a reader sees whether the issue is done. No
 other closing word stands before the number of an issue the text does not say `Closes #N` of (#1027): GitHub would
 close that issue on the merge.
@@ -59,7 +59,7 @@ def main(argv):
         return 2
     bad = problems(title, body)
     for b in bad:
-        print(f"pull request: {b} (AGENTS.md, Branch, PR, merge)")
+        print(f"pull request: {b} (AGENTS.md, Branches and review)")
     return 1 if bad else 0
 
 

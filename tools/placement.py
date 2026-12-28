@@ -72,6 +72,21 @@ class Route:
         """(s, d): the nearest 4 m sample refined onto the chords to its neighbours (src/route.js nearest); (None, inf)
         beyond the game's reach (its 40 m grid, neighbouring cells)."""
         i = int(self.tree.query_nearest(Point(x, y), all_matches=False)[0])
+        return self._refine(x, y, i)
+
+    def nearest_many(self, points, reach):
+        """As nearest in input order for points within reach. More distant points may return (None, inf).
+        A refinement moves at most one 4 m sample interval, even at a bend or a route end."""
+        if not len(points):
+            return []
+        result = [(None, math.inf)] * len(points)
+        pairs = self.tree.query_nearest(shapely.points(points), all_matches=False, max_distance=reach + 4.0)
+        for j, i in zip(*pairs):
+            x, y = points[j]
+            result[j] = self._refine(x, y, int(i))
+        return result
+
+    def _refine(self, x, y, i):
         q = self.samples[i]
         d = math.hypot(q[0] - x, q[1] - y)
         if abs(math.floor(q[0] / 40) - math.floor(x / 40)) > 1 or abs(math.floor(q[1] / 40) - math.floor(y / 40)) > 1:
@@ -141,7 +156,7 @@ def widened(roads, tracks):
 
 
 def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
-    """[{s, start, car}] by s: where streets, crossings and OSM's tram signals cross the route (src/game.js
+    """[{s, start, car, yard}] by s: where streets, crossings and OSM's tram signals cross the route (src/game.js
     _routeConflicts). `osm_tram`: [(x, y)] or None where the line has no OSM signal data."""
     out = []
     for r in roads:
@@ -169,7 +184,7 @@ def route_conflicts(R, roads, crossings, osm_tram, stops, targets):
                 cos = abs(((b[0] - a[0]) * hx + (b[1] - a[1]) * hy) / L)
                 if cos < 0.95:
                     out.append({'s': s, 'start': s - (r.get('w') or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
-                                'car': bool(not r.get('f') and r.get('c'))})
+                                'car': bool(not r.get('f') and r.get('c')), 'yard': bool(not r.get('f') and not r.get('c'))})
                 break
     return sorted(out + point_conflicts(R, crossings, osm_tram, stops), key=lambda c: c['s'])
 
@@ -178,11 +193,7 @@ def point_conflicts(R, crossings, osm_tram, stops):
     """The conflicts of the crossings (s along the route) and of OSM's tram signals ([(x, y)] or None), the tail of
     `route_conflicts` (tools/city_placement.py takes the streets' part from the edges, the rest from here): a
     crossing along a platform is the platform's own walkway where OSM has signals there and no tram signal near it."""
-    tram = []
-    for x, y in osm_tram or ():
-        s, d = R.nearest(x, y)
-        if d < 4:
-            tram.append(s)
+    tram = [s for s, d in R.nearest_many(osm_tram or (), 4) if d < 4]
 
     def in_platform(s):
         return osm_tram is not None and any(st.get('p0') is not None and st['p0'] + 2 < s < st['p1'] - 0.5 for st in stops) \
@@ -507,8 +518,24 @@ def road(t, line):
 def place_signals(signals, C, stops, targets):
     """The signals at their junctions (src/game.js _placeSignals): a list of dicts with s, s0, cross, and as decided
     edge, farEdge, demand, drop and the `rule`; and the moves as the game logs them."""
+    every = C
+
     def edge(lo, hi):
         return min(c['start'] for c in C[lo:hi + 1])
+
+    def conflict_of(d, frm):
+        # (the first conflict from `frm` on, else the one nearest the signal's own crossing: its index, -1 none near)
+        k = next((i for i, c in enumerate(C) if c['s'] > frm - 3), -1)
+        best = C[k]['s'] - frm if k >= 0 else math.inf
+        if best > 40:
+            k, best = -1, math.inf
+            for i, c in enumerate(C):
+                e = abs(c['s'] - d['cross'])
+                if e < best:
+                    best, k = e, i
+            if best > 30:
+                k = -1
+        return k
 
     def junction_end(hi):
         # (the last conflict of the junction a head lets the tram into: on while the next lies within JUNCTION_GAP)
@@ -534,16 +561,15 @@ def place_signals(signals, C, stops, targets):
         frm = max(d['s'], targets[plat]) if plat is not None else d['s']
         if plat is not None:
             plats.add(id(d))
-        k = next((i for i, c in enumerate(C) if c['s'] > frm - 3), -1)
-        best = C[k]['s'] - frm if k >= 0 else math.inf
-        if best > 40:
-            k, best = -1, math.inf
-            for i, c in enumerate(C):
-                e = abs(c['s'] - d['cross'])
-                if e < best:
-                    best, k = e, i
-            if best > 30:
-                k = -1
+        # (a road no through traffic takes, `yard`: a driveway or a closed service road, before the signal's own crossing
+        # is no part of its junction, nor does it join one to what lies before it. Botanicka zahrada's towards Albertov
+        # stood 26 m before its junction, at a walkway beyond a service road, neither of them protected: a player's note
+        # fb-20261219-205017, #733. Where nothing else is near, the driveway is its junction as before)
+        C = [c for c in every if not (c.get('yard') and c['s'] < d['cross'])]
+        k = conflict_of(d, frm)
+        if k < 0:
+            C = every
+            k = conflict_of(d, frm)
         if d.get('own'):
             # (OSM's head on the tram's track, first of its junction's: where it is mapped, #1068)
             d['edge'], d['rule'] = d['s'] + 4, 'placedHead' if d.get('placed') else 'tramHead'

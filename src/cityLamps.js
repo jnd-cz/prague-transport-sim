@@ -14,28 +14,33 @@
 // route request holds it (src/trackGraph.js Switch.lock) from the receiver on, and the tram over it (`over`) to its frog.
 
 import * as THREE from 'three';
-import { makeSwitchIndicator, makeSpeedSwitchSignal } from './models.js';
+import { makeSwitchIndicator, makeSpeedSwitchSignal, disposeModel, onePiece } from './models.js';
+import { settle, still } from './settle.js';
 import { MOVE } from './switchRadio.js';
+import { lampNames } from './freeRide.js';
 
 // m from the tram: a lamp drawn within NEAR, taken away past AWAY (its 0.62 m box is 3 px wide 200 m off at 1080p in
 // the cab's 62 degrees; a depot's throat holds 40 lamps within 300 m)
 const NEAR = 200, AWAY = 240;
-const LEG_LOOK = 14;            // m along a leg for where it leads (src/freeRide.js LEG_LOOK)
 const ON_SUPPORT = 4.5;         // m over the track a lamp beside it hangs (the wire's: 6.15, src/models.js)
+const ON_WIRE = 6.15;           // m over the track one hung from the wire has its box at most (src/models.js), and
+const UNDER_ROPE = 0.45;        // m under the rope it hangs from
 const FACE_FROM = 15;           // m before the switch the point a lamp beside the track faces
 const BLINK = 2.5;              // phases a second of a locked lamp's blink (src/game.js)
 
 // a lamp taken away: its own geometry and materials freed (the faces' textures are shared, src/models.js keptTexture)
-const drop = (mesh) => mesh.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+const drop = disposeModel;
 const unit = (x, y) => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
 
 export class CityLamps {
   // `records`: the placement's switches; `graph`: src/trackGraph.js; `z(edge, off)`: the track's height (NaN where not
-  // known yet: the lamp waits for the next look)
-  constructor(records, graph, { z } = {}) {
+  // known yet: the lamp waits for the next look); `rope(x, y)`: the height of the rope drawn there
+  // (src/tileObjects.js ropeOver)
+  constructor(records, graph, { z, rope = () => null } = {}) {
     this.graph = graph;
     this.z = z;
-    this.group = new THREE.Group();
+    this.rope = rope;
+    this.group = still(new THREE.Group());
     this.drawn = new Map(); // record id -> { rec, sw, mesh, names, leg, moving, shown }
     this.recs = [];
     for (const rec of records || []) {
@@ -46,7 +51,15 @@ export class CityLamps {
       // (mount: 0 a pole, 1 a wall, 2 the wire past the switch, beside the track; -1 the wire over the track before it,
       // a file of before)
       const p = rec.lamp ?? graph.pointAlong(rec.indicator[0], 0, rec.indicator[1]);
-      this.recs.push({ rec, sw, x: p[0], y: p[1], at, mount: rec.lamp ? rec.lamp[2] : -1 });
+      // A three-way fork can represent two switches. They share the route and lock, but
+      // each has its own support, face and single-letter plate (maintainer, #1252).
+      const pair = rec.secondLamp && rec.secondNumber;
+      this.recs.push({ rec, sw, x: p[0], y: p[1], at, mount: rec.lamp ? rec.lamp[2] : -1, turn: pair ? 'right' : null });
+      if (pair) {
+        const [x, y, mount] = rec.secondLamp;
+        const left = { ...rec, id: rec.id + ':L', lamp: rec.secondLamp, number: rec.secondNumber };
+        this.recs.push({ rec: left, sw, x, y, at, mount, turn: 'left' });
+      }
     }
   }
 
@@ -54,21 +67,27 @@ export class CityLamps {
   look(x, y) {
     for (const r of this.recs) {
       const d = Math.hypot(r.x - x, r.y - y), id = r.rec.id, have = this.drawn.get(id);
-      if (have && d > AWAY) { this.group.remove(have.mesh); drop(have.mesh); this.drawn.delete(id); }
-      if (have || d > NEAR) continue;
+      // (one hung before its tile was held: again, from the rope the tile draws)
+      const again = have?.ropeless && this.rope(have.mesh.position.x, -have.mesh.position.z) !== undefined;
+      if (have && (d > AWAY || again)) { this.group.remove(have.mesh); drop(have.mesh); this.drawn.delete(id); }
+      if (have && !again || d > NEAR) continue;
       const made = this._make(r);
-      if (made) { this.group.add(made.mesh); this.drawn.set(id, made); }
+      if (made) { onePiece(made.mesh); this.group.add(settle(made.mesh)); this.drawn.set(id, made); }
     }
   }
 
   _make(r) {
     const g = this.graph, { rec, sw } = r, t = sw.trunk;
-    // the way the trams come to the switch; a lamp beside the track faces a point FACE_FROM m before it
-    const b = g.pointAlong(t >> 1, t & 1, FACE_FROM);
+    // the way the trams come to the switch; a lamp beside the track faces a point FACE_FROM m before it, back over a
+    // short trunk the build's (`lampFaces`: tools/city_placement.py face_point; a lamp hung beside another faces the
+    // first switch's way in, #1252)
+    const b = rec.lampFaces ?? g.pointAlong(t >> 1, t & 1, FACE_FROM);
     let [hx, hy] = unit(r.at[0] - b[0], r.at[1] - b[1]);
     const side = !rec.speed && (r.mount === 0 || r.mount === 1);
     if (!rec.speed && r.mount >= 0) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
     const names = this._names(sw, rec.lampShows);
+    // P diverts right and L diverts left. For the other turn this switch stays straight.
+    if (r.turn) for (const [leg, name] of names) if (name !== r.turn) names.set(leg, 'straight');
     let x = r.x, y = r.y, ze = rec.at[0], zm = rec.at[1], lat = r.mount === -1 ? -0.4 : 0;
     if (r.mount === -1) [ze, zm] = rec.indicator;
     if (rec.speed) {
@@ -81,27 +100,30 @@ export class CityLamps {
     if (!Number.isFinite(z)) return null;
     // (its number on a plate under it, where OSM has one: data/city.placement.json `number`)
     const number = rec.number ?? null;
-    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false, number }) : makeSwitchIndicator({ number });
+    const rope = rec.speed || side ? null : this.rope(x - hy * lat, y + hx * lat);
+    const mesh = rec.speed ? makeSpeedSwitchSignal() : side ? makeSwitchIndicator({ y: ON_SUPPORT, hang: false, number }) : makeSwitchIndicator({ number, ...(rope ? { y: Math.min(ON_WIRE, rope - z - UNDER_ROPE), hang: rope - z } : {}) });
     // (its face to the tram; one of before hung over the track a little right of its middle: src/gameView.js)
     mesh.position.set(x - hy * lat, z, -(y + hx * lat));
     mesh.rotation.y = Math.atan2(-hx, hy);
+    if (side && rec.lampArm) {
+      // (hung beside another lamp off its support's place: an arm over its box to that lamp, `lampArm` where it
+      // meets it, tools/city_placement.py lamps_beside; in the mesh's own frame)
+      const f = mesh.rotation.y, dx = rec.lampArm[0] - x, dy = rec.lampArm[1] - y;
+      const lx = dx * Math.cos(f) + dy * Math.sin(f), lz = dx * Math.sin(f) - dy * Math.cos(f), len = Math.hypot(lx, lz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+      arm.position.set(lx / 2, ON_SUPPORT + 0.27, lz / 2);
+      arm.rotation.y = Math.atan2(-lz, lx);
+      mesh.add(arm);
+    }
     mesh.userData.lamp = rec.id;
-    return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null };
+    return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null, ropeless: rope === undefined };
   }
 
   // each leg's name as the lamp shows it: the leg most in line 'straight', the others 'left' or 'right' of the way in;
   // where the maintainer answered (data/truth.json switchLamps, `shows`): 'sides' left and right with no straight,
   // 'other' the other of two legs straight
   _names(sw, shows) {
-    const g = this.graph, here = [g.nodeX[sw.node], g.nodeY[sw.node]];
-    const t = sw.trunk, back = g.pointAlong(t >> 1, t & 1, 3);
-    const [hx, hy] = unit(here[0] - back[0], here[1] - back[1]);
-    const turn = (leg) => { const p = g.pointAlong(leg >> 1, leg & 1, LEG_LOOK), vx = p[0] - here[0], vy = p[1] - here[1]; return Math.atan2(hx * vy - hy * vx, hx * vx + hy * vy); };
-    const a = sw.legs.map(turn);
-    let k = a.reduce((best, v, i) => (Math.abs(v) < Math.abs(a[best]) ? i : best), 0);
-    if (a.length === 2 && shows === 'sides') return new Map(sw.legs.map((leg, i) => [leg, a[i] > a[1 - i] ? 'left' : 'right']));
-    if (a.length === 2 && shows === 'other') k = 1 - k;
-    return new Map(sw.legs.map((leg, i) => [leg, i === k ? 'straight' : a[i] > a[k] ? 'left' : 'right']));
+    return lampNames(this.graph, sw, shows);
   }
 
   // locked for a tram: one over it, or one whose request holds it (from its receiver on)
@@ -113,7 +135,10 @@ export class CityLamps {
   update(clock, numbers = null) {
     const off = Math.floor(clock * BLINK) % 2 === 1;
     for (const l of this.drawn.values()) {
-      if (l.sw.set !== l.leg) { l.leg = l.sw.set; l.moving = clock + MOVE; }
+      if (l.sw.set !== l.leg) {
+        if (l.names.get(l.sw.set) !== l.names.get(l.leg)) l.moving = clock + MOVE;
+        l.leg = l.sw.set;
+      }
       if (l.moving && clock >= l.moving) l.moving = 0;
       const locked = this._locked(l), dir = l.moving ? 'undetermined' : l.names.get(l.leg) ?? 'straight';
       l.shown = { dir, locked };

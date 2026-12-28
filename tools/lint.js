@@ -657,7 +657,7 @@ export function cantedRailVisibility(g, world) {
 // Vertical curves of the track profile: the radius of every crest and sag over 20 m (change of
 // grade per metre), flagged under 500 m (R_MIN: data/truth.json `vertical-radius-street`, 1000 m preferred), and
 // grades over 9 %.
-function verticalCurves(g, R_MIN) {
+export function verticalCurves(g, R_MIN) {
   const pr = g.route.ground.profile, L = g.route.length, bad = new Map();
   let n = 0, minR = Infinity;
   for (let s = 10; s < L - 10; s += 2) {
@@ -703,7 +703,7 @@ function circleRadius(a, b, c) {
   const area2 = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
   return area2 > 1e-9 ? Math.min(1e6, (ab * bc * ca) / (2 * area2)) : 1e6;
 }
-function trackRadius(g, MIN_RADIUS, EXCEPTION_RADIUS) {
+export function trackRadius(g, MIN_RADIUS, EXCEPTION_RADIUS) {
   const d = g.data, lines = [['our', d.path], ['opposite', d.pathBack], ...(d.tracks || []).map((t) => [t.src || 'osm', t.p])];
   const bad = new Map(), near = new Map(), kinds = {}, nearKinds = {};
   let n = 0, minR = Infinity;
@@ -785,7 +785,7 @@ const JOIN_REACH = 2.0;
 // leaves out 2.5 m at each end and reads a corner over its 5 m window as a gentle bend: a branch held tangent at a switch
 // turned 4.5° in its first metre (line 9 s 15958) and neither saw it.
 const CORNER = 1.5, CORNER_NEXT = 1.0, CORNER_SEG = 1.5;
-function trackCorners(g) {
+export function trackCorners(g) {
   const d = g.data, lines = [['our', d.path], ['opposite', d.pathBack], ...(d.tracks || []).map((t) => [t.src || 'osm', t.smooth || t.p])];
   const bad = [], kinds = {};
   let n = 0;
@@ -813,7 +813,7 @@ function trackCorners(g) {
   return c;
 }
 
-function trackJoins(g) {
+export function trackJoins(g) {
   const ends = [];
   for (const t of g.data.tracks || []) {
     const p = t.smooth || t.p;
@@ -905,8 +905,58 @@ function trackJoins(g) {
 
 // Overhead line: every span (or bracket arm) carries the contact wire from above, at least 0.6 m over
 // it (wire 5.6 m above the rails), and the two ends of a span are level (within 0.5 m).
-function catenarySpans(g) {
-  const bad = [];
+// In a junction's web (#1234, tools/overhead_webs.py) a rope holds the wires between its ends alone and the track beside
+// it hangs from other ropes: there each track past the rope's ends is held by a hold of its own within HELD m along it.
+const HELD = 12.5; // m: half the 25 m the rule leaves between two spans of a straight (tools/catenary.py)
+const IN_AIR = 2;  // a support's third value in data/city.placement.json: a rope's end at a knot or a wire (tools/city_placement.py)
+
+// what holds the wires: `at` { edge: [m, ...] }, `air` the places of the ropes' ends in the air
+export function wireHolds(supports) {
+  const at = new Map(), air = new Set();
+  for (const [x, y, wall, spans] of supports || []) {
+    if (wall === IN_AIR) air.add(`${x},${y}`);
+    for (const [e, m] of spans) { if (!at.has(e)) at.set(e, []); at.get(e).push(m); }
+  }
+  return { at, air };
+}
+
+// whether a hold lies within `reach` m of (x, y) along a track there, over the nodes a tram goes on by; null: no track there
+export function heldAlong(graph, at, x, y, reach = HELD) {
+  const todo = [];
+  for (let e = 0; e < graph.edgeCount; e++) {
+    const p = graph.points(e), c = graph.lengths(e);
+    let best = 0.3, m = null; // (m: the page finds the tracks a span crosses within 0.15 m, src/catenary.js)
+    for (let k = 0; k < p.length - 1; k++) {
+      const [ax, ay] = p[k], ex = p[k + 1][0] - ax, ey = p[k + 1][1] - ay, l2 = ex * ex + ey * ey;
+      if (Math.abs(ax - x) > Math.abs(ex) + 1 || Math.abs(ay - y) > Math.abs(ey) + 1) continue;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / l2)) : 0, d = Math.hypot(ax + ex * t - x, ay + ey * t - y);
+      if (d < best) { best = d; m = c[k] + (c[k + 1] - c[k]) * t; }
+    }
+    if (m !== null) todo.push([e, m, 1, reach], [e, m, -1, reach]);
+  }
+  if (!todo.length) return null;
+  const seen = new Map();
+  while (todo.length) {
+    const [e, m, way, left] = todo.pop(), key = e * 2 + (way > 0 ? 1 : 0);
+    if (seen.has(key) && seen.get(key) >= left) continue;
+    seen.set(key, left);
+    if ((at.get(e) || []).some((h) => (h - m) * way >= -1e-6 && Math.abs(h - m) <= left)) return true;
+    const rest = left - (way > 0 ? graph.length[e] - m : m);
+    if (rest > 0) for (const k of graph.next(key)) todo.push([k >> 1, k & 1 ? graph.length[k >> 1] : 0, k & 1 ? -1 : 1, rest]);
+  }
+  return false;
+}
+
+export async function catenarySpans(g) {
+  const bad = [], graph = g.data?.trackGraph;
+  const holds = graph ? wireHolds((await (await fetch('/data/city.placement.json')).json()).supports) : null;
+  const web = (c) => holds && [c.L, c.R].some((a) => a && holds.air.has(`${a.x},${a.y}`));
+  // (the tracks past a rope's ends with no hold of their own)
+  const bare = (c) => c.tracksLat.filter((lat) => {
+    if (c.L && c.R && (lat - c.L.sl) * (lat - c.R.sl) <= 0) return false;
+    const p = g.route.offset(c.s, lat);
+    return heldAlong(graph, holds.at, p.x, p.y) === false;
+  }).length;
   let n = 0;
   for (const c of g.route.catenary || []) {
     if (!c.attach?.length) continue;
@@ -914,6 +964,7 @@ function catenarySpans(g) {
     const wire = c.z + CONTACT_WIRE, low = Math.min(...c.attach), tilt = Math.max(...c.attach) - low;
     if (low < wire + 0.6) bad.push({ s: Math.round(c.s), mag: wire + 0.6 - low, info: `span ${(low - wire).toFixed(2)} m over the contact wire${low < wire ? ' (holds it from below)' : ''}` });
     else if (tilt > 0.5) bad.push({ s: Math.round(c.s), mag: tilt, info: `span ends ${tilt.toFixed(2)} m apart in height` });
+    else if (web(c)) { const k = bare(c); if (k) bad.push({ s: Math.round(c.s), mag: k, info: `${k} track${k > 1 ? 's' : ''} beside a web's rope with no hold within ${HELD} m` }); }
     // (a track's hanger with no span or arm over it, #1138: a centre pole's arm reached one side only)
     else if (c.loose) bad.push({ s: Math.round(c.s), mag: c.loose, info: `${c.loose} track${c.loose > 1 ? 's' : ''} with no span or arm over the wire` });
   }
@@ -1123,6 +1174,35 @@ function deckClip(g, world) {
   return check('bridge-model-clear-of-deck', n, [...bad.values()]);
 }
 
+// Tile parapets share the survey's wall class. The cap is two triangles (p,q,q' and p,q',p') sharing
+// a diagonal, with a horizontal edge PARAPET_T wide at each end (tools/tile_decks.py parapet_tris).
+// A surveyed wall may have one such edge too. Match the pair in world mm: a tile boundary can split it.
+function parapetCaps(meshes) {
+  const edges = new Map(), caps = new Map();
+  for (const m of meshes) {
+    if (m.userData.part !== 'decks') continue;
+    const pos = m.geometry.attributes.position; // (unindexed, local metres, src/tileObjects.js)
+    const point = (i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+    const key = (v) => v.toArray().map((x) => Math.round(x * 1000)).join(',');
+    const faces = new Set();
+    caps.set(m, faces);
+    for (const [lo, hi, kind] of m.userData.surfaceRanges || []) {
+      if (kind !== 'wall') continue;
+      for (let f = lo; f < hi; f++) {
+        const a = point(3 * f), b = point(3 * f + 1), c = point(3 * f + 2);
+        for (const first of [true, false]) {
+          const end = first ? b : a;
+          if (end.y !== c.y || Math.abs(end.distanceTo(c) - 0.3) > 0.001) continue;
+          const k = key(a) + '/' + key(first ? c : b), other = edges.get(k);
+          if (other && first !== other.first) { faces.add(f); other.faces.add(other.f); }
+          else edges.set(k, { faces, f, first });
+        }
+      }
+    }
+  }
+  return (h) => caps.get(h.object)?.has(h.faceIndex);
+}
+
 // Our bridges' decks as drawn (#549): every 2 m inside each span of our route, every metre across the deck (4 m past
 // both tracks), cast down from over the rails. Two ways the deck is broken: the ground under it (the terrain, the
 // level-0 survey, the OSM roads) above its underside (the bed less UNDER_DECK m) more than 8 m inside the span, and the
@@ -1136,6 +1216,9 @@ export function groundUnderDecks(g, world) {
   const meshes = [];
   world.traverse((m) => { if (m.isMesh && ['ground', 'terrain', 'dtm', 'road'].includes(m.userData.surface)) meshes.push(m); });
   const rays = new DownRays(meshes), levelOf = (h) => (h.object.userData.surface === 'dtm' ? surveyOf(h)?.[1] ?? 0 : 0);
+  // (DownRays has updated the meshes' world matrices. The line's own parapets have no survey area.)
+  const cap = parapetCaps(meshes);
+  const parapet = (h) => h.object.userData.surface === 'dtm' && (!surveyOf(h) || cap(h));
   const bad = new Map(), spans = [], tris = { ground: new Set(), deck: new Set() };
   let n = 0;
   for (const [a, b] of pr.bridges) {
@@ -1160,9 +1243,7 @@ export function groundUnderDecks(g, world) {
         const hits = rays.cast(p.x, zt + 3, -p.y, 60);
         n++; span.samples++;
         const kind = (h) => (h.object.userData.surface === 'dtm' ? `survey ${surveyOf(h)?.[0] ?? '?'}` : h.object.userData.surface);
-        // (faces of the survey's meshes that are no surveyed area, the parapets src/groundDraw.js draws on a flat deck, are neither)
-        const ours = (h) => h.object.userData.surface === 'dtm' && !surveyOf(h);
-        const deck = hits.find((h) => !ours(h) && levelOf(h) > 0), ground = hits.find((h) => !ours(h) && levelOf(h) === 0);
+        const deck = hits.find((h) => !parapet(h) && levelOf(h) > 0), ground = hits.find((h) => !parapet(h) && levelOf(h) === 0);
         if (deck && deck.point.y - zt > OVER_RAILS) count('deck', deck, deck.point.y - zt, s, l, p, kind(deck));
         // (the ground meets the deck at the abutments: counted more than 8 m inside the deck, as Profile.overBridge; a ramp's
         // end on the span is an abutment too, the deck beginning there, #594: line 17 s 4136, 7372, 14730, line 37 s 3036)
@@ -1188,7 +1269,10 @@ export function groundUnderDecks(g, world) {
 // on the structure is the outline and a street of the structure (any other class of it) lies within OUTLINE_BELOW m
 // under it, the street is covered: on Trojský most the outline stood 0.02-0.5 m over the carriageway and the sidewalks
 // in patches (line 17, the maintainer's notes of 2026-11-27). Counted per sample; places per span and 10 m, the highest.
-const OUTLINE_ACROSS = 20, OUTLINE_BELOW = 3;
+// A deck's underside and sides (`slab`, tools/tile_decks.py) are no street: under the concrete of a tram deck's top
+// beside an open track's strip (class deck too) the deck's own underside lay 1.02 m down, 29 places on line 17 and 49
+// on line 37 (#733)
+const OUTLINE_ACROSS = 20, OUTLINE_BELOW = 3, NO_STREET = new Set(['deck', 'slab']);
 export function outlineOverStreets(g, world) {
   const r = g.route, pr = r.ground?.profile;
   if (!pr) return check('deck-outline-under-streets', 0, []);
@@ -1204,7 +1288,7 @@ export function outlineOverStreets(g, world) {
         if (!hits.length) continue;
         n++;
         if (surveyOf(hits[0])[0] !== 'deck') continue;
-        const street = hits.find((h) => surveyOf(h)[0] !== 'deck' && hits[0].point.y - h.point.y < OUTLINE_BELOW);
+        const street = hits.find((h) => !NO_STREET.has(surveyOf(h)[0]) && hits[0].point.y - h.point.y < OUTLINE_BELOW);
         if (!street) continue;
         const mag = hits[0].point.y - street.point.y, key = `${Math.round(a)}:${Math.round(s / 10)}`;
         if (!(bad.get(key)?.mag >= mag)) bad.set(key, { s, x: p.x, y: p.y, mag, n: 0, info: `the outline ${mag.toFixed(2)} m over the ${surveyOf(street)[0]}, ${l} m across` });
@@ -1269,10 +1353,10 @@ function stopFacts(g, truth) {
 }
 
 // data/truth.json, read once by the checks that score against its facts or take their limits from it (#224)
-async function loadTruth() {
+export async function loadTruth() {
   try { return await (await fetch('/data/truth.json', { cache: 'no-store' })).json(); } catch { return null; }
 }
-function geometryFact(truth, id) {
+export function geometryFact(truth, id) {
   const f = truth?.trackGeometry?.facts?.find((x) => x.id === id);
   if (!f) throw new Error(`data/truth.json trackGeometry ${id} is missing`);
   return f.value;
@@ -1310,7 +1394,7 @@ export async function lint({ bot = false, traffic = false, save = true, seeds = 
     cantedRailVisibility: cantedRailVisibility(g, world),
     verticalCurves: verticalCurves(g, geometryFact(truth, 'vertical-radius-street')),
     steppedCurves: steppedCurves(g),
-    catenary: catenarySpans(g),
+    catenary: await catenarySpans(g),
     trackSpacing: trackSpacing(g),
     trackRadius: trackRadius(g, geometryFact(truth, 'min-radius-network'), geometryFact(truth, 'min-radius-passenger')),
     trackJoins: trackJoins(g),

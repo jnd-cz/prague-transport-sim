@@ -94,6 +94,14 @@ class Places(unittest.TestCase):
     def test_the_same_city_the_same_keys(self):
         self.assertEqual(self.digests(), self.digests())
 
+    def test_expansion_invalidates_the_neighbor_but_leaves_the_far_tile_alone(self):
+        a = city(self.edges)
+        cells = [self.cells[0], (E0 + 8, N0)]
+        before = K.places_of(a, cells)
+        a["extra tiles"] = [(E0 + 9, N0)]
+        after = K.places_of(a, cells)
+        self.assertEqual([k for k in before if before[k] != after[k]], [geo.tile_name(*cells[1])])
+
     def test_edges_renumbered_keep_every_key(self):
         e, h, p = renumbered(self.edges, self.heights, self.passes, [2, 0, 1])
         self.assertEqual(self.digests(e, h, p), self.digests())

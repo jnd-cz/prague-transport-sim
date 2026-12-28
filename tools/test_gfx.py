@@ -102,7 +102,7 @@ def pages(context, url, line, fails):
     at = f"{url}/?line={line}"
     menu(page, at)
     s = page.evaluate(STATE)
-    if s["logDepth"] or not s["aa"] or s["buffer"] != [1280, 720] or s["scale"] != 1 or s["select"] != "auto" or not s["check"]:
+    if s["logDepth"] or not s["aa"] or s["buffer"] != [1280, 720] or s["scale"] != 1 or s["select"] != "1" or not s["check"]:
         fails.append(f"the page as it loads: {s}")
     if not s["weathered"] or s["snowless"] != s["weathered"]:
         fails.append(f"dry: the snow's code in {s['weathered'] - s['snowless']} of {s['weathered']} weathered materials")

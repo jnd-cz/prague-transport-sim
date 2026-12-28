@@ -40,6 +40,25 @@ class Points(unittest.TestCase):
         self.assertAlmostEqual(P[0][3], -tt.HALF * tt.LEAN_MAX / tt.RAIL_BASE)
         self.assertAlmostEqual(P[1][4], 0.03)
 
+    def test_a_straight_gets_points_where_its_profile_bends(self):
+        # (#1407, Plzeňská by Bertramka: a straight 26 m between the graph's points over a crest; the rails drawn
+        # straight between them lay under the bed laid on the profile)
+        pts = [(0, 0), (26, 0)]
+        z = [200 - 0.001 * (2 * k - 13) ** 2 for k in range(14)]          # a crest at 13 m, 169 mm down at either end
+        P = tt.edge_points(pts, z, 2.0, [], None)
+        self.assertGreater(len(P), 2)
+        self.assertEqual((P[0][5], P[-1][5]), (0.0, 26.0))
+        for m in [0.5 * k for k in range(53)]:    # (drawn straight between the points: within Z_TOL of the profile)
+            i = max(j for j in range(len(P) - 1) if P[j][5] <= m) if m < 26 else len(P) - 2
+            a, b = P[i], P[i + 1]
+            drawn = a[2] + (b[2] - a[2]) * (m - a[5]) / (b[5] - a[5])
+            f = min(13, m / 2.0)
+            k = min(int(f), 12)
+            self.assertLessEqual(abs(drawn - (z[k] + (z[k + 1] - z[k]) * (f - k))), tt.Z_TOL + 1e-9)
+        self.assertEqual([(p[0], p[1]) for p in P], [(p[5], 0) for p in P])   # (on the line, at their metres)
+        # (a straight profile: no point added)
+        self.assertEqual(len(tt.edge_points(pts, [200 + 0.01 * k for k in range(14)], 2.0, [], None)), 2)
+
     def test_a_sample_without_a_height_lies_between_its_neighbours_and_an_edge_without_any_has_none(self):
         self.assertEqual(tt.heights_of([200000, None, None, 203000]), [200.0, 201.0, 202.0, 203.0])
         self.assertIsNone(tt.heights_of([None, None]))

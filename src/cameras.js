@@ -25,16 +25,15 @@ export const ORBIT_EL = 0.3;
 // right mirror shown; the cab's load transfer, eased; the cab view's magnification, eased towards the target (G held:
 // ZOOM); the outside view's orbit
 export function makeView() {
-  return { chase: false, look: 0, lookTarget: 0, mirrorOn: true, camAcc: 0, zoom: 1, zoomTarget: 1,
+  return { chase: false, look: 0, lookTarget: 0, tilt: 0, tiltTarget: 0, mirrorOn: true, camAcc: 0, zoom: 1, zoomTarget: 1,
     orbit: { yaw: 0, pitch: 0, k: 1, drag: 0 } };
 }
 
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 const EYE_AT = new THREE.Vector3(), FWD = new THREE.Vector3();
 
-// The camera for the frame, from our tram's model (posed at s) and the view (dt: the frame's step, s; t: the page's time,
-// s); tram: the simulation's tram (its speed and acceleration)
-export function poseCamera(camera, view, { model, s, tram, route, profile, dt, t }) {
+// The camera for the frame, from our tram's model (posed at s) and the view (dt: the frame's step, s).
+export function poseCamera(camera, view, { model, s, tram, route, profile, dt }) {
   // the zoom is the cab view's: eased over about 0.2 s, and none outside
   view.zoom += ((view.chase ? 1 : view.zoomTarget) - view.zoom) * Math.min(1, dt * 12);
   if (Math.abs(view.zoom - 1) < 1e-3 && view.zoomTarget === 1) view.zoom = 1;
@@ -62,8 +61,8 @@ export function poseCamera(camera, view, { model, s, tram, route, profile, dt, t
   const eye = EYE_AT.set(EYE.x, EYE.h, leadFront(model) - EYE.back).applyMatrix4(lead.matrixWorld);
   const fwd = FWD.set(0, 0, 1).transformDirection(lead.matrixWorld);
   const yaw = Math.atan2(fwd.x, -fwd.z); // the lead car's heading (route frame: atan2 of east, north)
-  const bob = Math.sin(t * 9) * 0.012 * Math.min(1, Math.abs(tram.v) / 8);
   view.look += (view.lookTarget - view.look) * Math.min(1, dt * 6);
+  view.tilt += (view.tiltTarget - view.tilt) * Math.min(1, dt * 9);
   // the cab pitches with the track (bogie-to-bogie slope) plus a little load transfer
   const slope = Math.atan2(profile.height(s - 3.2) - profile.height(s - 10.8), 7.6);
   // load transfer follows the acceleration smoothly (it drops to 0 in one frame when the tram
@@ -72,13 +71,13 @@ export function poseCamera(camera, view, { model, s, tram, route, profile, dt, t
   const pitch = -0.035 - view.camAcc * 0.006 + slope;
   // turning the head also leans towards that side window
   const lean = leanFor(view.look), lx = -Math.cos(yaw) * lean, ly = Math.sin(yaw) * lean;
-  camera.position.set(eye.x + lx, eye.y + bob, eye.z - ly);
+  // Keep the eye still in the car. A speed-dependent bob and sway moved the window behind the fixed desk (#705).
+  camera.position.set(eye.x + lx, eye.y, eye.z - ly);
   camera.rotation.set(0, 0, 0);
   camera.rotation.order = 'YXZ';
   camera.rotation.y = -yaw + view.look;
-  camera.rotation.x = pitch;
-  // sway, and the lean into a canted curve
-  camera.rotation.z = Math.sin(t * 1.3) * 0.002 * Math.min(1, tram.v / 8) + route.rollAt(s - 3);
+  camera.rotation.x = pitch + view.tilt;
+  camera.rotation.z = route.rollAt(s - 3);
 }
 
 // the lead car's body front in its frame (x left, y up, z forward from its centre between the bogies, src/consist.js):

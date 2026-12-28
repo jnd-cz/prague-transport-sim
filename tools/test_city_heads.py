@@ -76,6 +76,8 @@ class Guards(unittest.TestCase):
         routes_on = {(0, 1): [[(0, 1, 0.0, 200.0), (1, 1, 0.0, 200.0)], [(0, 1, 0.0, 200.0), (2, 1, 0.0, 200.0)]]}
         self.assertEqual(ch.exits_of(rec, Net(), routes_on), [[1, 1], [2, 1]])
         self.assertEqual(ch.exits_of(dict(rec, merged=[]), Net(), routes_on), [[1, 1]])
+        # (#1399: a lone head moved before its switch, its routes by both legs: the same)
+        self.assertEqual(ch.exits_of(dict(rec, merged=[], rule="beforeSwitch"), Net(), routes_on), [[1, 1], [2, 1]])
 
 
 class Answers(unittest.TestCase):

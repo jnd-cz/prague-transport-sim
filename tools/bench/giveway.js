@@ -38,9 +38,9 @@ const PASS_APART = 20;   // m: two points of the route this far apart along it a
 // next to each other along it, each refined onto the chords to its neighbours (the route's nearest() gives the nearest
 // part's only; this check's own reading of the samples, not src/route.js's passes())
 export function partsNear(rt, x, y, reach) {
-  const cx = Math.floor(x / rt.cell), cy = Math.floor(y / rt.cell), idx = [];
+  const S = samplesOf(rt), cx = Math.floor(x / S.cell), cy = Math.floor(y / S.cell), idx = [];
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-    for (const q of rt.grid.get((cx + dx) * 100003 + (cy + dy)) || []) if (Math.hypot(q[0] - x, q[1] - y) < reach + 4) idx.push(q[3]);
+    for (const q of S.grid.get((cx + dx) * 100003 + (cy + dy)) || []) if (Math.hypot(q[0] - x, q[1] - y) < reach + 4) idx.push(q[3]);
   }
   idx.sort((a, b) => a - b);
   const out = [];
@@ -49,7 +49,7 @@ export function partsNear(rt, x, y, reach) {
     while (j + 1 < idx.length && idx[j + 1] - idx[j] <= 2) j++;
     let best = null;
     for (let k = idx[i]; k <= idx[j]; k++) {
-      const a = rt.samples[k], b = rt.samples[k + 1];
+      const a = S.samples[k], b = S.samples[k + 1];
       if (!b) continue;
       const ex = b[0] - a[0], ey = b[1] - a[1], l2 = ex * ex + ey * ey;
       const t = l2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2));
@@ -60,6 +60,24 @@ export function partsNear(rt, x, y, reach) {
     i = j + 1;
   }
   return out;
+}
+
+// a route's 4 m samples and their hash (src/route.js _buildSamples): the line game's route's own; for a route without
+// them (the city's page's, read by the track graph's edges, src/trackView.js) made alike from its at(s), once a route
+const SAMPLED = new WeakMap();
+function samplesOf(rt) {
+  if (rt.grid && rt.samples) return rt;
+  let S = SAMPLED.get(rt);
+  if (S) return S;
+  S = { cell: 40, grid: new Map(), samples: [] };
+  for (let s = 0; s <= rt.length; s += 4) {
+    const p = rt.at(s), q = [p.x, p.y, s, S.samples.length], k = Math.floor(p.x / S.cell) * 100003 + Math.floor(p.y / S.cell);
+    S.samples.push(q);
+    if (!S.grid.has(k)) S.grid.set(k, []);
+    S.grid.get(k).push(q);
+  }
+  SAMPLED.set(rt, S);
+  return S;
 }
 
 // the nearest point of the part of the route stretch w lies by: rt.nearest for the nearest part's, else of the parts near,
@@ -216,7 +234,10 @@ export function reach(seq, w) {
   return { least, where };
 }
 
-export function run(traffic = window.run.traffic, game = window.run.game) {
+// `level(piece, s)`: where the page knows the levels by its files rather than by heights (the city's page, #1308:
+// tools/bench/city_run.js giveway), whether a piece of a way (its `lane`, or its connector `cn`) lies on another level
+// than our track at route position s; without it, by the heights (the line game's)
+export function run(traffic = window.run.traffic, game = window.run.game, { level = null } = {}) {
   const T = traffic, route = T.route, back = T.back, tracks = [route, back].filter(Boolean);
   const prof = T.ground.profile;
   const ourCars = game.tram.cars || 1, aiCars = game.line === '23' ? 1 : 2; // (traffic.js _newTram: two-car sets, 23 one)
@@ -228,23 +249,24 @@ export function run(traffic = window.run.traffic, game = window.run.game) {
   const apart = (piece, q) => {
     const s = ourS(q.x, q.y);
     if (s === null) return false;
+    if (level) return level(piece, s);
     if (prof.overBridge && prof.overBridge(s)) return true;
     return !!piece.hf && Math.abs(piece.hf(q.x, q.y) - prof.height(s)) > LEVEL_APART;
   };
   const lanes = T.roads.flatMap((r) => r.lanes);
   const ways = [];
   for (const a of lanes) {
-    const A = { path: a.path, off: 0, conn: false, hf: a.road.hf };
+    const A = { path: a.path, off: 0, conn: false, hf: a.road.hf, lane: a };
     const nb = T.nextLanes(a);
     if (!nb.length) ways.push({ seq: [A], tag: `lane ${a.id}` });
     for (const b of nb) {
-      const cn = T.connector(a, b), B = { path: b.path, conn: false, hf: b.road.hf };
+      const cn = T.connector(a, b), B = { path: b.path, conn: false, hf: b.road.hf, lane: b };
       const seq = [A];
       let off = a.path.length;
       if (cn) {
-        seq.push({ path: cn.path, off, conn: true, hf: cn.hf });
+        seq.push({ path: cn.path, off, conn: true, hf: cn.hf, cn });
         // (a car already in the junction when the tram comes: its way starts on the connector)
-        ways.push({ seq: [{ path: cn.path, off: 0, conn: true, hf: cn.hf }, { ...B, off: cn.path.length }], tag: `in ${cn.id}`, inJunction: true });
+        ways.push({ seq: [{ path: cn.path, off: 0, conn: true, hf: cn.hf, cn }, { ...B, off: cn.path.length }], tag: `in ${cn.id}`, inJunction: true });
         off += cn.path.length;
       }
       seq.push({ ...B, off });

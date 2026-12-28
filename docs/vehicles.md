@@ -15,7 +15,7 @@ a model that does not load falls back to the first loaded one in that list.
 | model | where | made of | licence | moves |
 |---|---|---|---|---|
 | detailed, animated (the default) | `assets/t3h/`, the rigged loader `src/rigged.js` | a glTF (`.glb`) and `rig.json` naming its moving parts | CC BY-NC 4.0 | doors, collector, bogies, wheels, couplers, track-brake shoes, brake lamps, indicators, high beams; a lighter level for AI trams far away |
-| detailed, classic | `src/models.js` (`loadDetailedT3`), `assets/t3/` | a glTF, one texture; loaded when picked | CC BY-NC 4.0 | none |
+| detailed, classic | `src/models.js` (`loadDetailedT3`), `assets/t3/` | a glTF, one texture; loaded when picked | CC BY-NC 4.0 | headlights, indicators, position, tail, stop and reversing lamps |
 | simple (built in) | `src/t3simple.js` | code: shapes measured on the T3's drawings and the maintainer's photos, the livery painted on a canvas | AGPL-3.0 | bogies, wheels, couplers, collector; the lamps by state (brake lamps, indicators, high beams) |
 
 `makeT3({ line, cars, vehicle, dest, run, variant })` in `src/models.js` builds a set as the vehicle with that id. Our tram is made in `src/main.js`, AI trams in `src/traffic.js`.
@@ -90,10 +90,9 @@ had before the packs). A pack is a vehicle manifest's `sounds` (its files among 
 `assets/<id>/` with a `sounds.json` (`kind` `sounds`, `requires` its vehicle, `names`, `licence`, `files`), listed under
 `sounds` in `assets/vehicles.json`, or a package. The menu's *Sounds* (#636) offers the packs for the chosen vehicle,
 shipped and installed, beside its own sounds (the built-in ones where it has none). The default is a shipped pack
-listed under `defaultSounds` in `assets/vehicles.json` where the vehicle has one (the hybrid's T2R 6004, the user,
-2026-12-11, #1202), else its own sounds; the pick is remembered per vehicle and plays from the next shift's start (on
-the city's page from the next ride's). The game ships one, for the hybrid (below);
-`tools/test_sounds.py` serves a sample pack of its own.
+listed under `defaultSounds` in `assets/vehicles.json` where the vehicle has one. The menu remembers the player's
+choice per vehicle, including an explicit choice of built-in synthesis. It takes effect on the next ride.
+Installing a ZIP with one compatible pack selects it for the current model.
 
 **The format.** A pack is a folder: its manifest (`sounds.json` in the repository, `package.json` as a package), the
 files it plays, their masters, and its notes. The manifest holds the fields every package has (*Packages*, below:
@@ -101,6 +100,7 @@ files it plays, their masters, and its notes. The manifest holds the fields ever
 
 | field | what |
 |---|---|
+| `alsoFor` | Optional list of additional model IDs for a shipped pack. Any listed model or the model in `requires` can use it independently. Installed packages still target only the vehicle in `requires`. |
 | `events` | event → a file, or a list of files (one picked at random each time); WAV, MP3, or Ogg Opus with an MP3 fallback (below) |
 | `loops` | loop → `{ "file", "refSpeed" (m/s, motor and rolling) or "refRpm" (mg), "gain" }`: the recording plays pitched by its parameter over the reference, as loud as the built-in loop's share of its loudest, times `gain` (default 1) |
 | `gain` | the pack's events' loudness (default 1); an event over a joint or a frog plays louder with speed |
@@ -115,26 +115,36 @@ A file's entry in `files`:
 | `fallback` | an `.ogg`'s: its MP3, which a browser that cannot decode Opus plays instead |
 | `master` | an encoded file's: the recording it was encoded from (`tools/sound_encode.py` reads it; the game does not) |
 
-An author lists the masters and names them in `events` and `loops`; `tools/sound_encode.py` (below) writes the rest.
-A pack for the hybrid with a bell, two takes of the line contactor closing and a motor loop, after the encoder (the
-entries of `start-1`, `start-2` and `motor-30kmh` left out here):
+An author lists the masters by `path` and names them in `events` and `loops`; `tools/sound_encode.py` (below) writes
+the rest, and `tools/pack_package.py` (*Packages*, below) every size and hash. The template's `package.json`
+(`tools/templates/sounds/`), a pack for the hybrid with a bell, two takes of the line contactor closing and a motor loop:
 
 ```json
 {
-  "schema": 1, "kind": "sounds", "id": "author.t3-sounds", "version": "1.0.0", "game": ">=1.3 <2",
-  "requires": { "t3h": ">=1" },
-  "names": { "cs": "T3 – nahrávky", "en": "T3 recordings" },
-  "licence": { "spdx": "CC-BY-4.0", "authors": ["Author"], "sources": ["own recordings, 2026-11"],
-               "credit": "T3 recordings: Author (CC BY 4.0)", "commercial": true },
-  "events": { "bell": "bell.ogg", "lineContactor.close": ["start-1.ogg", "start-2.ogg"] },
-  "loops": { "motor": { "file": "motor-30kmh.ogg", "refSpeed": 8.3 } },
+  "schema": 1,
+  "kind": "sounds",
+  "id": "author.t3-sounds",
+  "version": "1.0.0",
+  "game": ">=1.3 <2",
+  "requires": {"t3h": ">=1"},
+  "names": {"cs": "T3 – moje zvuky", "en": "T3, my sounds"},
+  "description": {"cs": "Zvonek, stykač a motor. Šablona balíčku.", "en": "A bell, the line contactor and the motor. A package template."},
+  "licence": {"spdx": "CC0-1.0", "authors": ["Author"], "sources": ["own work"], "credit": "T3, my sounds: Author (CC0)", "commercial": true},
+  "events": {"bell": "bell.wav", "lineContactor.close": ["start-1.wav", "start-2.wav"]},
+  "loops": {"motor": {"file": "motor-30kmh.wav", "refSpeed": 8.3}},
   "files": [
-    { "path": "bell.wav", "bytes": 101472, "sha256": "2547a2ed…" },
-    { "path": "bell.ogg", "bytes": 9779, "sha256": "38747804…", "fallback": "bell.mp3", "master": "bell.wav" },
-    { "path": "bell.mp3", "bytes": 17052, "sha256": "59f8bebb…", "master": "bell.wav" }
+    {"path": "bell.wav"},
+    {"path": "start-1.wav"},
+    {"path": "start-2.wav"},
+    {"path": "motor-30kmh.wav"},
+    {"path": "README.txt"},
+    {"path": "LICENSE.txt"}
   ]
 }
 ```
+
+After the encoder `events` names `bell.ogg`, and the bell has three entries: `bell.wav`, `bell.ogg` (with `fallback`
+`bell.mp3` and `master` `bell.wav`) and `bell.mp3` (with `master` `bell.wav`).
 
 `lineContactor.close` and `lineContactor.open` replace the generic `lineContactor` for their respective edge.
 Each edge plays once: directional recording, else generic recording, else synthesis. Opening carries traction
@@ -157,14 +167,13 @@ pre-skip and end granule, and the MP3's LAME info frame (the encoder's delay and
 `loops`, or as the `.ogg` files' `master` on a later run):
 - Opus by Chromium's WebCodecs encoder (headless), at a variable bitrate of 64 kbit/s mono and 96 stereo (`--kbps`
   sets the mono one), 20 ms frames, complexity 10;
-- MP3 by LAME 3.100 at -V2, its variable-bitrate setting for transparent quality (the shipped pack's: 97 to
-  119 kbit/s mono, 200 to 207 stereo), through the `lameenc` module (`python -m pip install --user lameenc`). A
+- MP3 by LAME 3.100 at -V2, its variable-bitrate setting for transparent quality through the `lameenc` module (`python -m pip install --user lameenc`). A
   master that is an MP3 is its `.ogg`'s fallback itself.
 
 It decodes each file back in the browser and compares it with its master (the length, a shift over 1 ms, the loudness
 envelope, the peak), writes nothing while one fails, then names the `.ogg` files in `events` and `loops` and refreshes
-every file's size and hash; `--check` checks a folder without writing. The shipped pack's five sounds are 823 kB as
-WAV, 60 kB as Ogg Opus and 102 kB as MP3.
+every file's size and hash; `--check` checks a folder without writing. Saloon 1.4 has 31 WAV masters (4.70 MB),
+828 kB of Opus at `--kbps 128` and 502 kB of MP3.
 
 **Shipping it.** In the repository: a folder `assets/<id>/` with `sounds.json`, listed under `sounds` in
 `assets/vehicles.json`, its masters kept beside the files it plays (the game fetches only those), with a `README.txt`,
@@ -172,11 +181,11 @@ a `LICENSE.txt` and a `provenance.json` (where each recording came from, its has
 with the manifest named `package.json`, in a .zip (*Packages*, below). A package installs every file it lists, so it
 may leave its masters out (their entries too; the `master` keys may stay).
 
-The shipped AGPL-3.0-or-later pack `assets/jnd.t2r6004/` (#590, #636), *T2R 6004 – partial sounds* in the menu's
-*Sounds* while the hybrid is the model, supplies both trimmed startup variants, the first release, the medium bell
-and full door alert, in Ogg Opus with MP3 fallbacks. The other bell lengths and door-alert loop are retained as
-alternatives (WAV masters only); the loop awaits a warning start/stop lifecycle. See its `README.txt` for source
-provenance. Other events and loops retain built-in synthesis.
+[T2R 6004 · Saloon 1.4](../assets/jnd.t2r6004/README.txt) is the default for all three T3 models
+(maintainer, 2026-12-16). Its ID `jnd.t2r6004` carries over from the partial pack (#590, #636).
+The pedals and turn indicators use the original synthesized clicks. The game fetches up to six clips at
+once and reuses shared files. It starts the four loops only after all clips have decoded. If neither
+encoding works for a clip, the ride keeps the built-in synthesis.
 
 A pack naming an event or a loop the game does not have, a file it does not list, or a loop without its reference is
 left out with the name (`sound pack x left out: event gong: the game raises no such event`). The frogs: a facing
@@ -260,6 +269,22 @@ above; its `loader` `gltf` or `gltf-rigged`), a `livery` `livery.json`'s (*Liver
 `sounds.json`'s (*Sound packs*). A `fleet` has a vehicle's `fleet` fields (`operator`, `types`, `sets`,
 `liveries`), and while it is switched on it replaces that vehicle's fleet in the dealing and the menu.
 
+**Making one** (#726). Start from a template and replace its files with yours. The menu's *Vehicles and add-ons* page
+links the four, under *Submit a package to the project*: a [vehicle](../assets/templates/vehicle.zip) (`assets/templates/vehicle.zip`), a
+[livery](../assets/templates/livery.zip) (`assets/templates/livery.zip`), a [sound pack](../assets/templates/sounds.zip)
+(`assets/templates/sounds.zip`) or a [fleet](../assets/templates/fleet.zip) (`assets/templates/fleet.zip`). Each installs
+as it is, is CC0, and says in its `README.txt` what to change. Then pack the folder:
+
+```sh
+python -P -E tools/pack_package.py FOLDER                    # <id>-<version>.zip
+python -P -E tools/pack_package.py FOLDER --with OTHER.zip   # for a vehicle that is a package itself
+```
+
+It writes each file's `bytes` and `sha256` into the archive's `package.json`; the folder stays as it is. Without a `files`
+list every file of the folder goes in, with one those it lists. A folder with several packages makes one archive of them.
+The archive is checked as the game checks it at an install, and what the game would refuse is not packed: the tool says
+why. The templates are made by `tools/package_templates.py` from `tools/templates/`.
+
 **The check** (the record's section 7), at install and at every start, from `src/packageRules.json`, which
 `tools/test_vehicles.py` reads too:
 - the manifest's fields above, `game` and `requires` met, the vehicle installed and switched on;
@@ -311,10 +336,11 @@ them (maintainer, 2026-11-15). The page checks the package as an install does, k
 `dryCheck`), and sends only one that passes, with the check's report, to the host's `submit.php`
 (`tools/submit.php`: 10 an hour from everyone together and 3 of them from one sender, whose address the host keeps an hour
 only as a hash with its own salt, #713; 64 MB each, 2 GB kept until a pull; only the file types of
-`src/packageRules.json`; no IP address stored). The review (DEVELOPING.md, Deploy) adds an accepted one to the list.
+`src/packageRules.json`; no IP address stored). The review ([package submissions](deployment.md#package-submissions)) adds an accepted one to the list.
 A GitHub issue with the same facts stays a way in.
 
 `tools/test_packages.py` installs a sample bundle and broken packages in headless Chromium (docs at its top);
+`tools/test_pack_package_game.py` installs the templates and what the tool packs;
 `tools/test_submission_check.py` submits one, checks it, accepts it and installs it from the list.
 
 ## The rig
@@ -376,12 +402,15 @@ python -I tools/export_t3h_rig.py --out assets/t3h/rig.json
   moves its rig's nodes, the built-in car's its instanced meshes.
 - **Its texts:** `setConsistLine(model, line, dest, run)` redraws the route plates, the destination and run
   cards (canvas textures, `src/models.js`), `setNextStop` a T3M's side display.
-- **Its state:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam })` (`src/models.js`):
+- **Its state:** `poseT3(model, { doors, collector, braking, track, indicate, clock, highBeam, tail, head, reverse })` (`src/models.js`):
   the doors 0–1, the collector's contact height over the rail (below its working range it lowers), the brake lamps,
   the track brakes' magnets, the indicators (`'left'`, `'right'`, `'hazard'` or none, blinking by `clock`:
   `src/lamps.js`), the high beams. A rigged vehicle takes all of it its rig names (`poseRigged`), the built-in car all but the doors and
-  the shoes (`poseSimple`). The headlights and tail lamps are lit whenever a tram is in service, a set's front on its
-  leading car only, the rear red lamps (tail and brake) on every car. Our driver works the indicators and high
+  the shoes (`poseSimple`). All three menu models share the circuits in `src/lamps.js`.
+  The classic car uses the existing corner lenses. The loader adds the supplementary red pair
+  and white reversing lamp to its rear panel, following the layout of the built-in T3.
+  On t3h the GLB's `brakes` are the tail and stop corners. Its `tailLamps` are the supplementary
+  stops, with a white reversing lens added between them at load. Our driver works the indicators and high
   beams with keys; the autopilot and AI trams indicate by themselves (`src/indicators.js`), and an AI T3M shows its
   next stop (`setNextStop`).
 - **AI trams** (`src/traffic.js`) fade in and out with `setOpacity`, per material: a material's own
@@ -417,6 +446,86 @@ and an interior (maintainer, 2026-11-25): its doors move (`moves`), its rig name
 maintainer has accepted. `tools/test_vehicles.py`
 checks all four. Today the hybrid shows them; the classic model and the built-in one do not.
 
+The optional `passengers.grabPoles` and `passengers.overheadBars` list upright tubes and longitudinal
+overhead rails. Before merging the interior, the loader measures the tops of the uprights and the height,
+centre and usable span of each overhead bar. Standing Mint riders within 8.5 cm of the upright grip's
+reach turn to grip it with the right hand, or the left for the man carrying a cane. Otherwise a rig with a raised grip can shift up to 5 cm to
+face across the aisle and hold a bar at its hand height. Six tall rigs can reach the overhead bars. Seated riders align the bottom of their
+pelvis with the simulation's cushion.
+
+The stroller and wheelchair use only ambient footway slots. The baby shares the stroller transform.
+Both wheelchair axles turn by distance travelled divided by radius. The chair stays visible beyond
+the animated slots using its simpler mesh. Neither role enters a stop queue. The current fleet has
+steps. A future low-floor vehicle needs a step-free door, a clear path and a space for each wheeled
+passenger before the boarding controller can assign one (maintainer, 2026-12-15).
+
+The [Mint manifest](../assets/people/mint/manifest.json) records the inputs, hashes, joint counts and
+pose anchors. All 14 walking rigs retain the source face and hand regions on their detailed meshes.
+A forearm joint on each side shares the turn with the elbow above the cuff. The wrist bends
+independently, keeping the palm rigid as the fingers curl. The rigid seats
+and pole poses reuse the matching street rig's UVs, vertex order and texture at runtime. Colour masks
+use the standing mesh even on a bent limb. The other twelve bodies use animated batches for every
+pose. A slot keeps the same clothes when boarding. The boy is fitted to 1.38 m with a shorter
+stride and his own seat and upright grip anchors. He cannot reach the overhead bars.
+
+The renderer takes the shorter turn at up to 6 radians per second across the platform and car
+frames. A change of motion interpolates local joint rotations from the displayed pose for about
+0.2 s. The last stride shortens before the steps, where each foot follows the core's own target.
+Sitting and rising use the core's timing and 17 sampled poses with a forward lean midway.
+The pelvis follows the knee bend to keep the feet above the floor. The exit trace reserves the seat
+while the passenger rises. The view moves to the boarding approach during the rise and turns there
+until the trace reaches the aisle. Both directions use the same poses. The seated hands rest on
+the thighs, except for the right hand on the cane. The closed fist follows the forearm. Its unused
+finger joint becomes a pivot for the cane inside the palm. On steps the left foot gives the cane
+its tread and lift, and when seated the tip follows the saloon floor.
+Steady loops read baked matrices and settled rigid poses need no animation row.
+
+At the usual 62° field of view, nearby Mint figures switch to detailed hands and faces within
+5 m and keep them to 6 m. Zoom scales those distances. Beyond that and in mirror-only views,
+the street rigs and rigid poses use a 2,200-triangle index list from the street GLB. The two
+levels share vertices, clothing and pose data. The kit simplifies the standing mesh using
+the seated pose, pole grip and a rail grip, stroller grip or stride to preserve bent limbs.
+A batch that spans the transition takes two draws. The existing switch to animated lab figures
+at 40–46 m and the cap of 64 remain.
+
+Each textured GLB embeds one WebP via `EXT_texture_webp`. The loader already handles it.
+The seated and pole meshes share their street texture. There are 17 distinct images.
+Thirteen walkers use 1536² WebP at quality 85. The winter jacket keeps 2048² at quality 87.
+Including the three smaller roles the maps occupy about 198 MiB as RGBA8 with mipmaps.
+One 4096 × 2048 test atlas saved 90 bytes over eight 1024² WebPs of equal quality
+before adding gutters. Different bodies still need separate batches. Keeping images
+separate lets the smaller roles use different resolutions. WebP decodes to ordinary GPU textures.
+
+The game prefetches two files under `assets/people/` (maintainer, #1342). Each is a stored ZIP of
+named GLBs. The `.bin` extension lets deploy compress the whole archive once. With Brotli quality 11
+the three lab figures in `fallback.bin` take 34,370 bytes and the 21 members of `mint/mint.bin`
+take 4,290,286 bytes. The lab figures also
+draw distant people and work alone if Mint is missing. The saloon tools hash the original
+`person-near.glb` member. To repack either set use Python's `zipfile.ZipFile` with
+`writestr(ZipInfo(path.name), path.read_bytes())` in sorted filename order.
+
+To reproduce the assets, unpack the store's `handoff/Prague-Transit-Handoff.zip` outside the game.
+Place the 14 additional Mint originals listed in the manifest alongside the three kit inputs.
+Check all 17 source hashes against the manifest. In a fresh copy of the kit with
+its own Python requirements and Node, apply [the asset recipe](mint-kit.patch) from the kit root.
+The recipe reuses the kit's baked stroller. Use Pillow with WebP support. The checked-in files
+were made with Pillow 13.0.0 and libwebp 1.6.0. No viewer or kit dependency ships with the game.
+
+```powershell
+git apply --no-index /path/to/transport-game/docs/mint-kit.patch
+Set-Location inputs
+node ../tools/simplify.mjs
+python -P -E -c "import sys; sys.path.insert(0, '../tools'); import make"
+node ../tools/check.cjs models
+```
+
+The simplifier checks every triangle inside the detailed face and hand masks against the input. The validator checks
+the 21 GLBs in `inputs/models/` and compares the four rigid poses with their skinned clips.
+The validator checks for axial twist at the wrist across all clips and measures the hand
+vertices against the hybrid's vertical and overhead tubes at saloon scale. It also checks the
+clearance of each free hand against the posed thigh triangles. Copy only
+`mint.bin` and `manifest.json` from `inputs/models/` to `assets/people/mint/` after review.
+
 How a model comes to show them:
 
 1. **Its saloon, from its model:** `python -P -E tools/saloon.py --model assets/<id>/<model>.glb` runs the passenger lab's
@@ -443,7 +552,7 @@ its own saloon for the simulation.
    A non-commercial model cannot ship in a commercial release; the built-in one can.
 2. **The file:** glTF or GLB in metres, the origin and axes as above or adapted at load. Keep it lean: the
    hybrid is 2.9 MB and 44,000 triangles a car, and several AI sets are in view at once. The deploy compresses
-   `.glb` and `.gltf` (DEVELOPING.md, *Deploy*).
+   `.glb` and `.gltf` ([deployment](deployment.md#to-a-web-host)).
 3. **The moving parts** (tier 2 and 3): separate, named nodes and clips listed in its rig (*The rig*, above). A
    model drawn in code instead gives each car a `gear` for
    `src/consist.js`, as `src/t3simple.js` does with instanced meshes (a car of it draws 8 meshes besides its

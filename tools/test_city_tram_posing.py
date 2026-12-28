@@ -6,7 +6,7 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). A f
 08:00 with the timetable's trams; its steps (no frames) over SECONDS s, each near tram read after each:
 - its doors (the detailed model's rig): open (1) once while it stands at a stop of its trip, shut (0) whenever it moves
   faster than 1 m/s; some tram opened them;
-- its brake lamps lit whenever it stands;
+- both rear corner lamps on each car at stop brightness when standing, at tail brightness when moving without braking;
 - its collector at the wire's height over its pantograph (the tiles' wires, src/tileObjects.js wireAt, less the rail top);
 - some tram blinked its indicators.
 Then the page's WebGL context lost (WEBGL_lose_context): the lost card shown, the ride paused. The automatic render scale
@@ -34,7 +34,15 @@ READY = "() => window.cityPage?.ride && window.ride?.trams && document.getElemen
 WATCH = """async (seconds) => {
   const A = window.ride, C = A.trams, H = 0.1;
   A.paused = true;
-  const out = { steps: 0, trams: 0, opened: 0, openMoving: [], unlitStanding: [], collector: [], blinked: 0, full: 0, dwellShot: null };
+  const out = { steps: 0, trams: 0, opened: 0, openMoving: [], standing: 0, rolling: 0, wrongLamps: [], collector: [], blinked: 0, full: 0, dwellShot: null };
+  // The hybrid's dual-filament lamps use the drawn colours (#640). Only the old rigs
+  // with separate brake meshes still update rig.braking. Read both lenses as in test_t3h.
+  const corners = car => {
+    const lp = car.userData.lamps, mesh = car.children.find(m => m.name === 'R_lamps');
+    if (!lp || !mesh?.visible) return [];
+    const c = mesh.geometry.attributes.color.array;
+    return lp.byFn.corner.map(({ start }) => +(c[start * 3] / lp.lit[start * 3]).toFixed(2));
+  };
   const seen = new Set();
   for (let i = 0; i < seconds / H; i++) {
     A.step(H);
@@ -47,14 +55,21 @@ WATCH = """async (seconds) => {
       const r = d.cars[0].userData.rig, id = `${v.line}/${v.run}`;
       if (r.doors > 0.99 && n.v < 0.05 && n.stopUntil != null) { out.opened++; if (!out.dwellShot) out.dwellShot = id; }
       if (n.v > 1 && r.doors > 0) out.openMoving.push([id, r.doors, n.v]);
-      if (n.v < 0.01 && !r.braking) out.unlitStanding.push(id);
+      if (n.v < 0.01 || (n.v > 1 && !n.braking)) {
+        const standing = n.v < 0.01, want = standing ? 2 : 0.75;
+        out[standing ? 'standing' : 'rolling']++;
+        for (const [k, car] of d.cars.entries()) {
+          const got = corners(car);
+          if ((got.length !== 2 || got.some(x => x !== want)) && out.wrongLamps.length < 5) out.wrongLamps.push({ id, k, want, got });
+        }
+      }
       if (r.lit.left || r.lit.right) out.blinked++;
       const p = n.R.placeAt(Math.max(0, n.place.s - 4.5)), want = p ? C.wire(p.edge, p.off) : null;
       if (want != null && Math.abs(r.collector - want) > 0.01) out.collector.push([id, r.collector, want]);
     }
   }
   out.trams = seen.size;
-  out.openMoving = out.openMoving.slice(0, 5); out.unlitStanding = [...new Set(out.unlitStanding)].slice(0, 5); out.collector = out.collector.slice(0, 5);
+  out.openMoving = out.openMoving.slice(0, 5); out.collector = out.collector.slice(0, 5);
   return out;
 }"""
 
@@ -112,8 +127,8 @@ def main():
                 fails.append(f"no tram opened its doors at a stop ({r['trams']} trams near)")
             if r["openMoving"]:
                 fails.append(f"doors open while moving: {r['openMoving']}")
-            if r["unlitStanding"]:
-                fails.append(f"brake lamps dark while standing: {r['unlitStanding']}")
+            if not r["standing"] or not r["rolling"] or r["wrongLamps"]:
+                fails.append(f"rear corners at stop and tail levels: standing {r['standing']}, rolling {r['rolling']}, wrong {r['wrongLamps']}")
             if r["collector"]:
                 fails.append(f"collectors off the wire's height: {r['collector']}")
             if not r["blinked"]:
@@ -149,7 +164,7 @@ def main():
         server.shutdown()
     if fails:
         sys.exit("; ".join(fails))
-    print("city tram posing: doors at stops, brake lamps standing, indicators, collectors at the wire; the lost "
+    print("city tram posing: doors at stops, stop and tail lamps on every car, indicators, collectors at the wire; the lost "
           "context's card: pass")
 
 

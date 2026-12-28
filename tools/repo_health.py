@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The repository's health, for the weekly housekeeping pass (#290, docs/housekeeping.md): sizes, work in
-flight, review sets, leftovers, known failures, dated issues, CI, and the data/truth.json facts over a source that
-a source now matches or that changed (tools/fact_status.py, #670). Read-only apart from --post.
+flight, review sets, leftovers, known failures, dated issues, CI, the data/truth.json facts over a source that
+a source now matches or that changed (tools/fact_status.py, #670), and the trips of the newest day copied from a host
+that the built world cannot place (tools/timetable_archive.py, #1471). Read-only apart from --post.
 
     python -I tools/repo_health.py              # Markdown to stdout
     python -I tools/repo_health.py --json       # the numbers as JSON
@@ -26,9 +27,11 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import board  # noqa: E402  (gh, git, the rows of the work in flight)
 import fact_status  # noqa: E402
 import review_sets  # noqa: E402
+import timetable_archive  # noqa: E402
 
 MARK = "repo-health"  # the hidden block: <!-- repo-health {...} -->
-IDLE = 48 * 3600  # s: a draft idle this long is closed or parked (AGENTS.md, Merge windows)
+IDLE = 48 * 3600  # s: a draft idle this long is closed or parked (AGENTS.md, Branches and review)
+KNOWN = "docs/known-failures.md"  # the known-failures table (in AGENTS.md before #1404)
 SOON = 7  # days: a dated issue is listed when its date comes within this
 # "before 10 Nov 2026", "after 2026-11-18", "until 18 Nov 2026, 23:59": a date an issue waits for
 MONTHS = {m: i + 1 for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
@@ -76,16 +79,18 @@ def due(text, today):
     return sorted(set(out), key=lambda x: x[1])
 
 
-def known_failures(agents_md):
-    """The issues named in AGENTS.md's known-failures table: [(row text, issue number)]."""
+def known_failures(text):
+    """The issues named in the known-failures table (KNOWN): [(row text, issue number)]. The table stands under a
+    'Known failures' heading of the first or second level, to the next ##; a row's last cell is its issue, plain
+    (#756) or as a link ([#756](https://…))."""
     rows, inside = [], False
-    for line in agents_md.splitlines():
-        if line.startswith("## Known failures"):
+    for line in text.splitlines():
+        if re.match(r"##? Known failures", line):
             inside = True
             continue
         if inside and line.startswith("## "):
             break
-        if inside and line.startswith("|") and (m := re.search(r"#(\d+)\s*\|\s*$", line)):
+        if inside and line.startswith("|") and (m := re.search(r"#(\d+)(?:\]\([^)\s]*\))?\s*\|\s*$", line)):
             rows.append((line.split("|")[1].strip() + " / " + line.split("|")[2].strip(), int(m.group(1))))
     return rows
 
@@ -170,7 +175,7 @@ def collect(root=ROOT, now=None):
     stale_wt = [os.path.basename(r["worktree"]) for r in rs if r["worktree"] and "stale" in r["flags"] and not {"gone", "missing"} & set(r["flags"])]
     finished = {p["headRefName"] for p in prs_all or [] if p.get("state") in ("MERGED", "CLOSED")} - {p["headRefName"] for p in prs_open or []}
     leftover_branches = finished_on_remote(board.git("ls-remote", "--heads", "origin", cwd=root), finished)
-    with open(os.path.join(root, "AGENTS.md"), encoding="utf-8") as f:
+    with open(os.path.join(root, KNOWN), encoding="utf-8") as f:
         kf = known_failures(f.read())
     kf_closed = [(row, n) for row, n in kf if n not in by_n]
     dated = []
@@ -183,6 +188,10 @@ def collect(root=ROOT, now=None):
                  "look": [f"{f['state']}: {fact_status.describe(f)}" for f in fs if f["state"] in fact_status.LOOK + ("retired",)]}
     except FileNotFoundError:  # no data/ in this checkout (python -I tools/snapshot.py data-fetch)
         facts = None
+    try:  # (a report without it, not no report: the copies are another tool's, outside the checkout)
+        timetable = timetable_archive.said(timetable_archive.health(root))
+    except (OSError, ValueError, KeyError) as e:
+        timetable = f"the copies were not read ({type(e).__name__}: {e})"
     return {
         "date": today.isoformat(), "commit": board.git("rev-parse", "--short", "origin/main", cwd=root),
         "sizes": sizes(root),
@@ -191,7 +200,7 @@ def collect(root=ROOT, now=None):
                  "rebuildLabel": [n for n in labels if board.REBUILD in labels[n]]},
         "reviews": {"sets": len(sets), "findings": sum(s["findings"] for s in sets), "issueClosed": closed_sets},
         "leftovers": {"worktreesDone": gone_wt, "worktreesStale": stale_wt, "branches": leftover_branches},
-        "knownFailuresClosed": kf_closed, "dated": dated, "ci": ci_times(), "facts": facts,
+        "knownFailuresClosed": kf_closed, "dated": dated, "ci": ci_times(), "facts": facts, "timetable": timetable,
     }
 
 
@@ -237,6 +246,8 @@ def markdown(h, before=None):
     if h.get("facts"):
         out += ["", f"**Facts over a source** (`tools/fact_status.py`): {h['facts']['summary'] or 'none stated'}."]
         out += [f"- {x}" for x in h["facts"]["look"]]
+    if h.get("timetable"):
+        out += ["", f"**The day's timetable** (`tools/timetable_archive.py --unplaced`): {h['timetable']}."]
     c = h["ci"]
     out += ["", f"**CI:** last {c['runs']} runs, median {c['median_s']} s, longest {c['max_s']} s, {c['failed']} not successful."]
     out += ["", f"<!-- {MARK} {json.dumps({'date': h['date'], 'sizes': h['sizes']}, separators=(',', ':'))} -->"]

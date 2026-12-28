@@ -39,10 +39,16 @@ export function platformsOf({ data, route, backRoute }) {
 // how our passengers walk (#249, stopWalk). A stop with no record (a terminus the route's pieces stop short of,
 // ?lists=line): the line file's stop type, the band BARE.
 export function stopOf({ stop, data }) {
-  const st = data.stops[stop.i], c = st.city;
-  stop.kerb = c ? c.vienna : st.vienna ?? null;
+  const st = data.stops[stop.i];
+  platformOf(stop, st.city ?? null, st.vienna ?? null);
+}
+
+// one stop's platform from the city's record of it (c: { vienna, band }, src/placementAlong.js stops; null: none, the stop's
+// own kerb or none): a run's stops on the city's page take theirs so (src/rideGame.js, #1203)
+export function platformOf(stop, c, kerb = null) {
+  stop.kerb = c ? c.vienna ?? null : kerb;
   stop.vienna = stop.kerb !== null;
-  stop.band = c ? c.band : stop.vienna ? [stop.kerb, stop.kerb + 2] : BARE;
+  stop.band = c?.band ? c.band : stop.vienna ? [stop.kerb, stop.kerb + 2] : BARE;
   stop.walk = stopWalk(stop);
 }
 
@@ -60,15 +66,50 @@ export function stopWalk(stop) {
   return { lane, wait: Math.min(outer - 0.35, lane - 0.45), vienna: false };
 }
 
+// Walking away from a door (#249, #1203): 1.3 m/s, a little either side of the stop's lane, towards it at
+// most this share of a step (nearly straight across the car lane at a street stop). A walker joining the
+// street turns to the access 4 m before it. The city steps these walks even when no frames are drawn.
+const OFF_V = 1.3, OFF_SPREAD = 0.08, OFF_SIDE = 0.8, OFF_CROSS = 0.95, ACCESS_TURN = 4;
+export function walkOff(st, s, lat, n, dir, end, access = null) {
+  const w = st.walk;
+  return { s, lat, dir, end, access, lane: -(w.lane + ((n % 5) - 2) * OFF_SPREAD), side: w.vienna ? OFF_CROSS : OFF_SIDE };
+}
+
+export function walkOffStep(a, dt) {
+  if (a.access && Math.abs(a.end - a.s) < ACCESS_TURN) a.lane = a.access.lat;
+  const step = OFF_V * dt;
+  a.across = Math.max(-step * a.side, Math.min(step * a.side, a.lat - a.lane));
+  a.ds = a.dir * Math.sqrt(step * step - a.across * a.across);
+  a.lat -= a.across; a.s += a.ds;
+  if (a.access) a.walked = (a.walked || 0) + step;
+  return step;
+}
+
+// A crowd instance can change slots when the previous platform falls out of view. Identify the
+// person by their place as drawn (the instance matrix holds single-precision coordinates).
+export function crowdPerson(x, z) {
+  const gx = Math.round(Math.fround(x) * 10), gz = Math.round(Math.fround(z) * 10);
+  return { key: `s${gx},${gz}`, n: (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) >>> 0 };
+}
+
 // The people waiting at one of our stops, each where they stand: the first `count` of the stop's own stream (they stand where
 // they stood), 2-26 m behind the stop point, across its band (#249: 0.9 m in from a platform's inner edge, 0.4 m past a
 // Vienna-type stop's kerb, 1.6 m deep at most and 0.3 m short of the outer edge; it was 2.4-4 m right of the track at every
 // stop, on the road at a Vienna-type one). src/gameView.js draws them; src/game.js sends those boarding to the doors nearest
 // them. Each { along, lat (m, negative: right of the track), height (the box figure's scale), turn (0-1: which way they
-// face, src/gameView.js) }
+// face, src/gameView.js) }. Nobody stands within APART m of one before them: they stand the least further along that is free
+// (two in one place were one person to crowdPerson: the same look, and one gone as the other got on, #1203)
+const CROWD_LONG = 24, APART = 0.3;
 export function crowdPlaces(stop, count) {
   const r = rng(stop.i * 977), [b0, b1] = stop.band || [1.5, 4.3];
   const near = b0 + (stop.vienna ? 0.4 : 0.9), deep = Math.max(0.3, Math.min(1.6, b1 - 0.3 - near)), out = [];
-  for (let k = 0; k < count; k++) out.push({ along: stop.target - 2 - r() * 24, lat: -near - r() * deep, height: 0.85 + r() * 0.3, turn: r() });
+  const free = (back, lat) => back >= 0 && back <= CROWD_LONG && out.every((q) => Math.hypot(q.back - back, q.lat - lat) >= APART);
+  for (let k = 0; k < count; k++) {
+    const at = r() * CROWD_LONG, lat = -near - r() * deep;
+    let back = at;
+    for (let i = 1; !free(back, lat) && i <= 2 * CROWD_LONG / 0.1; i++) back = at + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.1;
+    if (!free(back, lat)) back = at; // (no room left along it)
+    out.push({ back, along: stop.target - 2 - back, lat, height: 0.85 + r() * 0.3, turn: r() });
+  }
   return out;
 }

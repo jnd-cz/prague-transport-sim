@@ -48,7 +48,7 @@ export async function loadRegistry(get = (u) => fetch(u)) {
     try {
       const p = await (await get(`${dir(id)}sounds.json`)).json();
       const bad = [...(p.id !== id ? [`its id ${p.id} is not its folder's ${id}`] : []), ...(p.kind !== 'sounds' ? [`kind ${p.kind} is not sounds`] : []),
-        ...soundProblems(p, byId.get(liveryVehicle(p)))];
+        ...soundProblems(p, vehicles.find((v) => fitsSoundPack(p, v)))];
       if (bad.length) { console.warn(`sound pack ${id} left out:`, bad.join('; ')); return null; }
       return p;
     } catch (e) { console.warn(`sound pack ${id} left out:`, e); return null; }
@@ -97,8 +97,12 @@ export function soundProblems(p, v) {
   }
   return out;
 }
-// the sound packs for vehicle v, shipped and installed: the menu's Sounds (#636)
-export const soundPacksFor = (v) => [...soundPacks.values()].filter((x) => liveryVehicle(x) === v?.id);
+// Shipped models of the same car can share a recording even if one model failed to load.
+// Installed packages still have one vehicle dependency (packages.js checks and tracks it).
+function fitsSoundPack(p, v) {
+  return v && (liveryVehicle(p) === v.id || (!installed.has(p.id) && p.alsoFor?.includes(v.id)));
+}
+export const soundPacksFor = (v) => [...soundPacks.values()].filter((p) => fitsSoundPack(p, v));
 // the sound pack a set of vehicle v sounds with: the pack the player picked for it (pick, its id), else the
 // vehicle's own (its manifest's sounds), else none (the built-in sounds); { id, events, loops, url(path),
 // fallback(path) } (fallback: the file to play where the browser cannot decode this one)

@@ -2,13 +2,18 @@
 """tools/deploy.py against a fake FTP server in a temp folder: python -P -E tools/test_deploy.py"""
 import base64
 import ftplib
+from functools import cache
 import io
 import json
 import os
+from pathlib import Path
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -18,9 +23,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import deploy  # noqa: E402
 import review_sets  # noqa: E402
 import reviews  # noqa: E402
+import snapshot  # noqa: E402  (it sets up sys.stdout: before a test puts a StringIO there)
 
 SOME = ["index.html", "src/main.js", "src/route.js", "data/MANIFEST.json"]
 BUILD_REVIEW_INDEX = review_sets.build
+TIMETABLE_INPUTS = deploy.TIMETABLE_INPUTS
 
 
 class FakeFtp:
@@ -76,7 +83,76 @@ class FakeFtp:
         pass
 
 
+def refusal(code, message):
+    """The error a TLS handshake raises on a certificate OpenSSL refuses, as ssl fills it in."""
+    e = ssl.SSLCertVerificationError(1, f"[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: {message}")
+    e.verify_code, e.verify_message = code, message
+    return e
+
+
+class RefusedHost:
+    """ftplib's own connection to a server whose certificate is refused: a socket pair in place of the network, and the
+    handshake's answer given. `seen`: every command the server got; `hosts`: the name each handshake asked for."""
+
+    def __init__(self, error):
+        self.error, self.seen, self.hosts, self.contexts, self.threads = error, [], [], [], []
+
+    def dial(self, *a, **kw):
+        ours, theirs = socket.socketpair()
+        self.threads.append(threading.Thread(target=self.serve, args=(theirs,), daemon=True))
+        self.threads[-1].start()
+        return ours
+
+    def serve(self, sock):
+        with sock, sock.makefile("rb") as lines:
+            sock.sendall(b"220 ready\r\n")
+            for line in lines:
+                self.seen.append(line.decode().strip())
+                sock.sendall(b"234 go on\r\n")
+
+    def __enter__(self):
+        def handshake(context, sock, *a, server_hostname=None, **kw):
+            self.contexts.append(context)
+            self.hosts.append(server_hostname)
+            raise self.error
+
+        self.patches = [mock.patch.object(ftplib.socket, "create_connection", self.dial),
+                        mock.patch.object(ssl.SSLContext, "wrap_socket", handshake),
+                        mock.patch.object(deploy.time, "sleep", side_effect=AssertionError("tried again"))]
+        for p in self.patches:
+            p.start()
+        return self
+
+    def __exit__(self, *exc):
+        for p in self.patches:
+            p.stop()
+        for t in self.threads:  # (each ends when the tool closes its connection)
+            t.join(10)
+            assert not t.is_alive(), "a connection left open"
+
+
+MISMATCH = 62, "Hostname mismatch, certificate is not valid for 'ftp.example'."
+
+
 class DeployTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # All these uploads read the same checkout (#1385). Share its Git metadata and compressed manifest,
+        # never a fake host, the mutable timetable inputs, or the Git repository of test_git_reads_utf8.
+        root, git, pack = deploy.ROOT, deploy.git, deploy.pack
+        metadata, compressed = cache(git), cache(pack)
+
+        def read_git(*args):
+            return metadata(*args) if deploy.ROOT == root else git(*args)
+
+        def packed(rels):
+            if deploy.ROOT == root and rels == ["data/MANIFEST.json"]:
+                return compressed(tuple(rels)).copy()
+            return pack(rels)
+
+        cls.enterClassContext(mock.patch.object(deploy, "git", read_git))
+        cls.enterClassContext(mock.patch.object(deploy, "pack", packed))
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.server = os.path.join(self.tmp, "httpdocs")
@@ -85,10 +161,14 @@ class DeployTest(unittest.TestCase):
         json.dump({"host": "ftp.example", "user": "u", "dir": "/httpdocs"}, open(cfg, "w"))
         # (the checkout's data as its manifest names it: a branch's unpublished rebuild stopped 9-11 of these, #891;
         # test_data_that_differs_from_its_manifest_stops_a_deploy holds the refusal)
-        self.patches = [mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "files", lambda: iter(SOME)),
+        # The small SOME site omits the timetable inputs. Their tests stage both from local fixtures.
+        # patch.dict on the real Windows environment drops empty GIT_CONFIG_VALUE_n keys on restore.
+        env = dict(os.environ, TRAM_DEPLOY_PASSWORD="x", TRAM_DEPLOYS=os.path.join(self.tmp, "deploys"))
+        self.patches = [mock.patch.object(deploy, "TIMETABLE_INPUTS", {}),
+                        mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "files", lambda: iter(SOME)),
                         mock.patch.object(deploy, "data_matches", lambda: True),
                         # (each target's last deploy is recorded for the overview, #1142: not in the machine's folder)
-                        mock.patch.dict(os.environ, {"TRAM_DEPLOY_PASSWORD": "x", "TRAM_DEPLOYS": os.path.join(self.tmp, "deploys")})]
+                        mock.patch.object(os, "environ", env)]
         for p in self.patches:
             p.start()
         # The index has its own tests. Fake-FTP cases use a stable, local index file.
@@ -99,6 +179,7 @@ class DeployTest(unittest.TestCase):
             p.stop()
         shutil.rmtree(self.tmp)
 
+    @mock.patch.object(deploy, "tag", lambda commit: "")  # the untagged fixture also runs on a release
     def test_a_deploy_records_itself_for_the_overview(self):
         self.run_deploy("--dry-run")
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "deploys")))
@@ -137,6 +218,100 @@ class DeployTest(unittest.TestCase):
             with mock.patch.object(deploy.sys, "stdin", None), self.assertRaises(SystemExit) as e:
                 deploy.password({"host": "ftp.example", "user": "a"})
             self.assertIn("machine ftp.example login a", str(e.exception))
+            # (the test site too: its host the server's own name, its password still under the old machine)
+            conf = {"host": "srv1.hosting.example", "user": "u", "netrc": "ftp.example"}
+            self.assertEqual(deploy.password(deploy.target(conf, None)), "test-site")
+
+    def test_the_login_comes_after_the_certificate_and_its_name_are_checked(self):
+        calls = []
+
+        class Tls:
+            def __init__(s, host, timeout, context):
+                calls.append(host)
+                self.assertEqual((context.verify_mode, context.check_hostname), (ssl.CERT_REQUIRED, True))
+
+            def __getattr__(s, name):
+                return lambda *a: calls.append((name, *a))
+
+        with mock.patch.object(deploy.ftplib, "FTP_TLS", Tls):
+            deploy.connect({"host": "ftp.example", "user": "u", "dir": "/httpdocs"}, "x")
+        self.assertEqual(calls, ["ftp.example", ("auth",), ("login", "u", "x"), ("prot_p",), ("cwd", "/httpdocs")])
+
+    def test_a_refused_certificate_stops_before_the_login_and_says_what_to_change(self):
+        base = {"host": "ftp.example", "user": "u"}
+        name = '"host" in deploy.local.json must be the server\'s own name, which its certificate covers'
+        cases = [("no netrc", base, None, MISMATCH, [name, 'add "netrc": "ftp.example" to the top level'], ["stays"]),
+                 ("netrc", {**base, "netrc": "site.example"}, None, MISMATCH, [name, '"netrc": "site.example" stays'], ["add"]),
+                 ("a named target", {**base, "netrc": "site.example", "targets": {"b": {"user": "b"}}}, "b", MISMATCH,
+                  [name, 'add "netrc": "ftp.example" to the target b'], ["stays"]),
+                 ("an address", base, None, (64, "IP address mismatch, certificate is not valid for '192.0.2.1'."), [name], []),
+                 # (not the name: the config is not what to change)
+                 ("the issuer", base, None, (20, "unable to get local issuer certificate"),
+                  ["unable to get local issuer certificate", "root certificates"], ["must be", "netrc"])]
+        for what, conf, target, error, said, unsaid in cases:
+            with self.subTest(what), RefusedHost(refusal(*error)) as host:
+                with self.assertRaises(SystemExit) as e:
+                    deploy.connect(deploy.target(conf, target), "secret")
+                self.assertEqual((host.seen, host.hosts), (["AUTH TLS"], ["ftp.example"]), "no USER, no PASS")
+                self.assertEqual((host.contexts[0].verify_mode, host.contexts[0].check_hostname), (ssl.CERT_REQUIRED, True))
+                for s in said:
+                    self.assertIn(s, str(e.exception))
+                for s in unsaid:
+                    self.assertNotIn(s, str(e.exception))
+                self.assertNotIn("secret", str(e.exception))
+
+    def test_every_run_of_the_tool_stops_on_a_refused_certificate(self):
+        # each opens one connection per target (RefusedHost: a wait to try again fails the test)
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        name = "reports/review/a.json"
+        ours = {"sets": [{"file": name}], "questions": []}
+        synced = []
+        for args, n in ((["--dirty"], 1), (["--dirty", "--dry-run"], 1), (["--review-set", name], 1), (["--pull"], 2)):
+            with self.subTest(args), RefusedHost(refusal(*MISMATCH)) as host, \
+                    mock.patch.object(review_sets, "build", return_value=ours if "--review-set" in args else {"sets": [], "questions": []}), \
+                    mock.patch.object(deploy, "digest", return_value="0" * 64), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out, self.assertRaises(SystemExit) as e:
+                deploy.main(args, sync=lambda: synced.append(1))
+            self.assertEqual(host.seen, ["AUTH TLS"] * n)
+            said = out.getvalue() if "--pull" in args else str(e.exception)
+            self.assertEqual(said.count("must be the server's own name"), n)
+        self.assertEqual((e.exception.code, synced), (1, [1]), "--pull: each target said, the store still synced")
+
+    def test_a_certificate_refused_on_the_way_is_no_dropped_connection(self):
+        def wait(s):
+            waits.append(s)
+
+        class Lost(FakeFtp):  # (the host drops it; closed, it answers as ftplib's does)
+            closed = False
+
+            def storbinary(s, cmd, fh):
+                raise EOFError()
+
+            def close(s):
+                s.closed = True
+
+            def quit(s):
+                if s.closed:
+                    ftplib.FTP().quit()
+
+        class DataRefused(FakeFtp):
+            def storbinary(s, cmd, fh):
+                raise refusal(*MISMATCH)
+
+        def again(cfg, pw):
+            connects.append(1)
+            if len(connects) > 1:
+                raise SystemExit(deploy.untrusted(cfg, refusal(*MISMATCH)))
+            return first(self.server)
+
+        for first, n, said in ((Lost, 2, "must be the server's own name"), (DataRefused, 1, "on the data connection was refused")):
+            connects, waits = [], []
+            with self.subTest(first.__name__), mock.patch.object(deploy.time, "sleep", wait), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(SystemExit) as e:
+                deploy.main(["--dirty"], connect=again)
+            self.assertIn(said, str(e.exception))
+            self.assertEqual((len(connects), len(waits)), (n, n - 1))
 
     def test_first_then_unchanged_then_changed(self):
         up, _ = self.run_deploy()
@@ -177,6 +352,80 @@ class DeployTest(unittest.TestCase):
         h = open(os.path.join(self.server, ".htaccess")).read()
         self.assertIn(f"AddEncoding br {deploy.PACKED_SUFFIX}", h)
         self.assertIn(f"RewriteRule ^(.*)$ $1{deploy.PACKED_SUFFIX} [L]", h)
+
+    def with_timetable(self):
+        # The test suite also runs in a data-free clone. Replace the packer's input files there.
+        self.enterContext(mock.patch.object(deploy, "TIMETABLE_INPUTS", TIMETABLE_INPUTS))
+        from test_vehicle_runs import FACTS
+        raw = {"data/truth.json": json.dumps({"vehicleRuns": FACTS}).encode(),
+               "data/city.depots.json": b'{"stops":{"U1":"A"}}'}
+        pack = deploy.pack
+
+        def packed(rels):
+            return {**pack(rels), **{p + ".brotli": brotli.compress(b, quality=1) for p, b in raw.items()}}
+
+        self.enterContext(mock.patch.object(deploy, "pack", packed))
+        return raw
+
+    def test_php_inputs_follow_the_browser_copies_and_keep_the_archive(self):
+        raw = self.with_timetable()
+        root = Path(self.server)
+        self.run_deploy()
+        index = root / "timetables/index.json"
+        index.write_bytes(b'{"versions":[]}')
+        for rel, value in raw.items():
+            self.assertEqual((root / rel).read_bytes(), value)
+            self.assertEqual(brotli.decompress((root / (rel + ".brotli")).read_bytes()), value)
+        # Alpha-7 had manual plain copies outside the deployment manifest.
+        manifest = root / deploy.MANIFEST
+        saved = json.loads(manifest.read_bytes())
+        for rel in raw:
+            del saved[rel]
+            (root / rel).write_bytes(b"stale")
+        manifest.write_text(json.dumps(saved), encoding="utf-8")
+        self.run_deploy()
+        for rel, value in raw.items():
+            self.assertEqual((root / rel).read_bytes(), value)
+            self.assertEqual(json.loads(manifest.read_bytes())[rel], deploy.digest(value))
+        up, gone = self.run_deploy()
+        self.assertEqual([p for p in up if p.startswith("data/")], [])
+        self.assertEqual(gone, [])
+        for rel in raw:
+            raw[rel] += b"\n"
+            up, gone = self.run_deploy()
+            self.assertCountEqual([p for p in up if p.startswith("data/")], [rel + ".part", rel + ".brotli.part"])
+            self.assertEqual((root / rel).read_bytes(), raw[rel])
+            self.assertEqual(brotli.decompress((root / (rel + ".brotli")).read_bytes()), raw[rel])
+        self.assertEqual(index.read_bytes(), b'{"versions":[]}')
+
+    def test_missing_or_unusable_php_input_stops_before_upload(self):
+        raw = self.with_timetable()
+        for rel, field in TIMETABLE_INPUTS.items():
+            good = raw.pop(rel)
+            with self.assertRaisesRegex(SystemExit, rel):
+                self.run_deploy()
+            raw[rel] = b"{}"
+            with self.assertRaisesRegex(SystemExit, field):
+                self.run_deploy()
+            raw[rel] = good
+        self.assertEqual(os.listdir(self.server), [])
+
+    @unittest.skipUnless(shutil.which("php"), "PHP required to run the deployed timetable job")
+    def test_staged_timetable_packs_tram_runs(self):
+        import timetable_pack
+        from test_timetable_php import feed
+        self.with_timetable()
+        self.run_deploy()
+        src = Path(self.tmp) / "feed.zip"
+        feed(src, "20260105", "20260111")
+        job = subprocess.run(["php", "timetable.php", "add", str(src), "--today", "2026-01-05"],
+                             cwd=self.server, capture_output=True, text=True, timeout=60)
+        self.assertEqual(job.returncode, 0, job.stdout + job.stderr)
+        archive = Path(self.server) / "timetables"
+        pack = json.loads((archive / "index.json").read_bytes())["pack"]
+        network = timetable_pack.decode_network((archive / pack["network"]).read_bytes())
+        tt = timetable_pack.decode_timetable((archive / pack["timetable"]).read_bytes(), network)
+        self.assertTrue(any(c["runs"] for c in tt["runs"]))
 
     def test_a_site_with_plain_data_loses_it_after_the_compressed_copy_is_up(self):
         self.run_deploy()
@@ -297,8 +546,58 @@ class DeployTest(unittest.TestCase):
         json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
         some = [*SOME, "reviews.html", "reports/review/track-heights.json"]
         with mock.patch.object(deploy, "files", lambda: iter(some)), mock.patch.object(deploy, "tag", lambda c: tags), \
-                mock.patch.object(deploy, "checks", lambda dirty, public=False: deploy.git("rev-parse", "HEAD")):
+                mock.patch.object(deploy, "checks", lambda dirty, public=False: deploy.git("rev-parse", "HEAD")), \
+                mock.patch.object(deploy, "unchecked", lambda commit: list(self.unchecked_says)):
             return self.run_deploy_target("alpha", *args)
+
+    unchecked_says = ()  # (what GitHub's check runs say against the commit: nothing, they passed)
+
+    def test_public_target_only_from_a_commit_whose_check_runs_passed(self):
+        # #721: an alpha whose CI failed or still runs is no release; a dry run says so and goes on
+        self.unchecked_says = ["tools: failure"]
+        with self.assertRaises(SystemExit) as e:
+            self.alpha()
+        self.assertIn("no passed check run: tools: failure", str(e.exception))
+        self.assertFalse(os.path.exists(os.path.join(self.server, "version.json")))
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            self.alpha("--dry-run")
+        self.assertIn("has no passed check run (tools: failure): a deploy would stop here", out.getvalue())
+        self.unchecked_says = []
+        self.alpha()
+        self.assertTrue(os.path.exists(os.path.join(self.server, "version.json")))
+
+    def test_check_runs(self):
+        def api(runs):
+            return lambda path: {"check_runs": runs}
+        ok = {"name": "tools", "status": "completed", "conclusion": "success"}
+        self.assertEqual(deploy.unchecked("abc", api([ok])), [])
+        self.assertEqual(deploy.unchecked("abc", api([ok, {"name": "names-its-issue", "status": "completed", "conclusion": "skipped"}])), [])
+        self.assertEqual(deploy.unchecked("abc", api([])), ["no check run 'tools'"])
+        self.assertEqual(deploy.unchecked("abc", api([{**ok, "conclusion": "failure"}])), ["tools: failure"])
+        self.assertEqual(deploy.unchecked("abc", api([{**ok, "status": "in_progress", "conclusion": None}])), ["tools is in_progress"])
+        self.assertEqual(deploy.unchecked("abc", api([ok, {"name": "other", "status": "completed", "conclusion": "cancelled"}])),
+                         ["other: cancelled"])
+        asked = []
+        deploy.unchecked("f00", lambda path: asked.append(path) or {"check_runs": [ok]})
+        self.assertEqual(asked, ["repos/jnd-cz/prague-transport-sim/commits/f00/check-runs?per_page=100"])
+
+    def test_a_draft_section_is_no_release(self):
+        root = os.path.join(self.tmp, "drafts")
+        os.makedirs(root)
+        for name, head in (("CHANGELOG.md", "## alpha-7 (koncept)"), ("CHANGELOG.en.md", "## alpha-7 (draft)")):
+            open(os.path.join(root, name), "w", encoding="utf-8").write(f"# x\n\n<!-- help -->\n{head}\n\n- y\n\n## alpha-6 (29. 11. 2026)\n")
+        self.assertEqual(deploy.unlisted("alpha-7", root), ["CHANGELOG.md", "CHANGELOG.en.md"])
+        self.assertEqual(deploy.unlisted("alpha-6", root), [])
+        dated = {"CHANGELOG.md": "## alpha-7 (15. 12. 2026)\n", "CHANGELOG.en.md": "## alpha-7 (2026-12-15)\n"}
+        self.assertEqual(deploy.unlisted("alpha-7", read=dated.get), [])
+
+    def test_every_site_has_the_licences_of_its_data(self):
+        site = deploy.site(deploy.git("rev-parse", "HEAD"), github=False)
+        text = site["data/LICENCES.md"].decode("utf-8")
+        self.assertIn("Open Database License (ODbL) 1.0", text)
+        self.assertIn("datový podklad © IPR Praha", text)
+        self.assertIn("data/LICENCES.md", deploy.site(deploy.git("rev-parse", "HEAD"), github=False, public=True))
 
     def run_deploy_target(self, name, *args):
         self.ftp = FakeFtp(self.server)
@@ -312,6 +611,7 @@ class DeployTest(unittest.TestCase):
                          ("ftp.example", "a", "/httpdocs", "sim.8b.cz", "alpha", True))
         t = deploy.target(conf, None)
         self.assertEqual((t["user"], t["name"], t.get("public"), "targets" in t), ("u", "test", None, False))
+        self.assertEqual(t["netrc"], "test-name")
         # (a target without its own netrc name reads the host's entry, not the test site's name)
         self.assertIsNone(deploy.target({**conf, "targets": {"b": {"user": "b"}}}, "b")["netrc"])
         with self.assertRaises(SystemExit):
@@ -362,13 +662,121 @@ class DeployTest(unittest.TestCase):
         self.assertEqual([t for t in ("alpha-1", "alpha-2", "alpha-3", "alpha-4", "alpha-5") if deploy.unlisted(t)], [])
 
     def test_public_ok(self):
-        right = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, "review.php": 404, "reviews.html": 404, "reports/review/index.json": 404,
+        right = {"": 200, "version.json": 200, "asset-viewer.html": 200, "feedback/": 403, "submissions/": 403, "review.php": 404, "reviews.html": 404, "reports/review/index.json": 404,
                  "overview.html": 404, "overview.json": 404}
         self.assertEqual(deploy.public_ok("https://sim", lambda u, p: right[p]), [])
         self.assertEqual(deploy.public_ok("https://sim", lambda u, p: 404 if p == "feedback/" else right[p]), [])
         bad = deploy.public_ok("https://sim", lambda u, p: 200)
         self.assertEqual(len(bad), 7)
         self.assertIn("/review.php answers 200, wants 404", bad)
+        self.assertEqual(deploy.public_ok("https://sim", lambda u, p: 404 if p == "asset-viewer.html" else right[p]), ["/asset-viewer.html answers 404, wants 200"])
+
+    # ------------------------------------------------------------------ the asset viewer alone (--viewer, #726)
+    def viewer(self, *args, against=(), target="alpha"):
+        """What a --viewer run stores and deletes on the host."""
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        self.ftp = FakeFtp(self.server)
+        with mock.patch.object(deploy, "viewer_commit", lambda public: ("f" * 40, list(against))), mock.patch.object(deploy, "tag", lambda c: ""):
+            deploy.main(["--viewer", *(["--target", target] if target else []), *args], connect=lambda cfg, pw: self.ftp)
+        up = [r for op, r in self.ftp.log if op == "STOR"]
+        return up, [r for op, r in self.ftp.log if op == "DELE" and r + ".part" not in up]
+
+    def on_host(self):
+        return {p.relative_to(self.server).as_posix(): p.read_bytes() for p in Path(self.server).rglob("*") if p.is_file()}
+
+    def test_the_viewer_alone_leaves_the_game_as_it_was(self):
+        self.alpha()
+        game = self.on_host()
+        up, gone = self.viewer()
+        now = self.on_host()
+        self.assertEqual({p: b for p, b in now.items() if not p.startswith("viewer/")}, game)
+        self.assertEqual(gone, [])
+        # (just what the page asks for, under the names it asks by, its version and this folder's own manifest)
+        want = {"viewer/index.html" if r == "asset-viewer.html" else f"viewer/{r}" for r in deploy.viewer_files()} | {"viewer/version.json"}
+        self.assertEqual({p for p in now if p.startswith("viewer/")}, want | {"viewer/" + deploy.MANIFEST})
+        self.assertFalse([p for p in want if p.startswith(("viewer/data", "viewer/src/main", "viewer/src/city"))])
+        self.assertEqual(now["viewer/index.html"], Path(deploy.ROOT, "asset-viewer.html").read_bytes())
+        self.assertEqual(up[-2:], ["viewer/index.html.part", f"viewer/{deploy.MANIFEST}.part"])   # (the page after what it loads)
+        v = json.loads(now["viewer/version.json"])
+        self.assertEqual((v["commit"], v["alone"], "tag" in v), ("f" * 40, True, False))
+        # the site's next deploy leaves the folder alone
+        self.alpha()
+        self.assertEqual({p: b for p, b in self.on_host().items() if p.startswith("viewer/")}, {p: b for p, b in now.items() if p.startswith("viewer/")})
+        self.assertFalse([r for r in self.ftp.log if r[1].startswith("viewer/")])
+
+    def test_the_viewer_again_sends_what_changed(self):
+        self.viewer()
+        up, gone = self.viewer()
+        self.assertEqual((up, gone), (["viewer/version.json.part", f"viewer/{deploy.MANIFEST}.part"], []))
+        # (a module the page no longer loads goes; a name outside the folder in its manifest does not)
+        path = os.path.join(self.server, "viewer", deploy.MANIFEST)
+        m = json.load(open(path))
+        json.dump({**m, "viewer/src/gone.js": "0", "index.html": "0", "viewer/src/gfx.js": "0"}, open(path, "w"))
+        for f in ("viewer/src/gone.js", "index.html"):
+            open(os.path.join(self.server, *f.split("/")), "w").write("x")
+        up, gone = self.viewer()
+        self.assertEqual((up[:1], gone), (["viewer/src/gfx.js.part"], ["viewer/src/gone.js"]))
+        self.assertTrue(os.path.exists(os.path.join(self.server, "index.html")))
+        self.assertNotIn("index.html", json.load(open(path)))
+
+    def test_the_viewer_alone_only_from_a_checked_commit_of_main(self):
+        with self.assertRaises(SystemExit) as e:
+            self.viewer(against=["tools: failure"])
+        self.assertIn("not sent to alpha: tools: failure", str(e.exception))
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            self.viewer("--dry-run", against=["tools: failure"])
+        self.assertIn("a deploy would stop here: tools: failure", out.getvalue())
+        self.assertIn("up  viewer/index.html", out.getvalue())
+        self.assertEqual(self.on_host(), {})
+        for more in ("--dirty", "--reports", "--pull", "--review-set"):
+            with self.assertRaises(SystemExit, msg=more):
+                self.viewer(more)
+        self.viewer(target=None)   # (the test site, for a look first)
+        self.assertIn("viewer/index.html", self.on_host())
+
+    def test_the_viewer_is_asked_for_after_it_is_sent(self):
+        asked = []
+        for public, answer, good in ((True, 200, True), (True, 404, False), (False, 401, True), (False, 200, False)):
+            cfg = {"name": "x", "host": "h", "user": "u", "url": "https://sim.example/", "public": public}
+            with mock.patch.object(deploy, "viewer_commit", lambda public: ("f" * 40, [])), mock.patch.object(deploy, "tag", lambda c: ""), \
+                    mock.patch.object(deploy, "status", lambda url, path="", answer=answer: asked.append(path) or answer):
+                if good:
+                    deploy.viewer_up(cfg, lambda cfg, pw: FakeFtp(self.server))
+                else:
+                    with self.assertRaises(SystemExit):
+                        deploy.viewer_up(cfg, lambda cfg, pw: FakeFtp(self.server))
+        self.assertEqual(asked, ["viewer/"] * 4)
+
+    def test_the_viewer_on_a_host_that_stays_away_says_so(self):
+        class Lost(FakeFtp):
+            def storbinary(s, cmd, fh):
+                raise EOFError()
+
+        connects = []
+
+        def connect(cfg, pw):
+            connects.append(1)
+            if len(connects) > 1:
+                raise ConnectionRefusedError("away")
+            return Lost(self.server)
+        with mock.patch.object(deploy, "viewer_commit", lambda public: ("f" * 40, [])), mock.patch.object(deploy, "tag", lambda c: ""), \
+                mock.patch.object(deploy.time, "sleep"), self.assertRaises(SystemExit) as e:
+            deploy.viewer_up({"name": "x", "host": "h", "user": "u"}, connect)
+        self.assertIn("run the deploy again", str(e.exception))
+        self.assertEqual(len(connects), deploy.TRIES)
+
+    def test_whose_viewer_goes_up(self):
+        says = {("status", "--porcelain", "--untracked-files=no"): "", ("rev-parse", "HEAD"): "a" * 40, ("merge-base", "a" * 40, "origin/main"): "a" * 40}
+        with mock.patch.object(deploy, "git", lambda *a: says[a]), mock.patch.object(deploy, "unchecked", lambda c: []):
+            self.assertEqual(deploy.viewer_commit(True), ("a" * 40, []))
+            says["merge-base", "a" * 40, "origin/main"] = "b" * 40
+            self.assertEqual(deploy.viewer_commit(True)[1], ["aaaaaaa is not on origin/main as fetched here"])
+            self.assertEqual(deploy.viewer_commit(False)[1], [])   # (the test site takes a branch's)
+            says["status", "--porcelain", "--untracked-files=no"] = " M src/gfx.js"
+            with self.assertRaises(SystemExit):
+                deploy.viewer_commit(False)
 
     def test_pull_moves_the_notes_off_the_host(self):
         self.run_deploy()
@@ -467,6 +875,44 @@ class DeployTest(unittest.TestCase):
         self.assertEqual({s: sorted(os.listdir(os.path.join(store, s))) for s in sorted(os.listdir(store))},
                          {"alpha": ["fb-20261111-120000-00000002.json"], "test": ["fb-20261111-120000-00000001.json"]})
 
+    def test_pull_copies_the_hosts_timetable_archive_and_leaves_it_there(self):
+        # #1471: the public host's nights go to this machine and the store; the test site has no archive yet
+        import test_timetable_archive
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        os.makedirs(os.path.join(self.tmp, "u"))
+        os.makedirs(os.path.join(self.tmp, "a"))
+        host = test_timetable_archive.Host(os.path.join(self.tmp, "a", "timetables"))
+        host.night("2026-01-05")
+        open(os.path.join(host.folder, ".key"), "w").close()
+        before, logs = test_timetable_archive.files(host.folder), []
+        archive = deploy.timetable_archive
+        dest, store = (os.path.join(self.tmp, n) for n in ("tt", "store"))
+
+        def connect(cfg, pw):
+            logs.append(FakeFtp(os.path.join(self.tmp, cfg["user"])))
+            return logs[-1]
+
+        def fails():
+            raise SystemExit("sftp failed (255)")
+
+        def pull(notes):
+            with mock.patch.object(archive, "DEST", dest), mock.patch.object(deploy.feedback, "DEST", os.path.join(self.tmp, "fb")), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                deploy.main(["--pull"], connect=connect, sync=lambda: deploy.sync_store((("feedback", notes), ("the timetable archives", lambda: archive.sync(
+                    store=deploy.feedback.FolderRemote(store, archive.SYNCED))))))
+            return out.getvalue()
+        said = pull(fails)  # (the notes' exchange failing does not keep the timetables here)
+        self.assertIn("feedback to the data store failed: sftp failed", said)
+        self.assertEqual(test_timetable_archive.files(host.folder), before)
+        self.assertEqual({op for ftp in logs for op, _ in ftp.log}, {"RETR"}, "the host is only read")
+        self.assertEqual(os.listdir(dest), ["alpha"])
+        self.assertEqual(len(os.listdir(os.path.join(dest, "alpha"))), 5)
+        self.assertEqual(sorted(os.listdir(os.path.join(store, "alpha"))), sorted(os.listdir(os.path.join(dest, "alpha"))))
+        logs.clear()
+        pull(lambda: None)
+        self.assertEqual([r for ftp in logs for op, r in ftp.log], ["timetables/index.json"], "nothing new: the index alone")
+
     def on_server(self):
         """{name: sha256} of the files on the fake host, the manifest and .part files left out."""
         out = {}
@@ -512,8 +958,43 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(ftp.connects, 3, "opened, then again after each drop")
         man = json.load(open(os.path.join(self.server, deploy.MANIFEST)))
         self.assertEqual(self.on_server(), man, "every file up, as the manifest says")
-        stors = [r for op, r in ftp.log if op == "STOR" and r != deploy.MANIFEST + ".part"]
+        stors = [r for op, r in ftp.log if op == "STOR" and r not in (deploy.MANIFEST + ".part", "version.json.part")]
         self.assertEqual(len(stors), len(set(stors)) + 1, "only the file whose rename dropped went up twice")
+        self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark replaced (#1459)")
+
+    def test_a_reconnect_that_fails_is_tried_again_too(self):
+        # the host drops the connection and is away for a while: each new connection that fails is one of the TRIES
+        class Lost(FakeFtp):
+            closed = False
+
+            def storbinary(s, cmd, fh):
+                if s.closed:
+                    ftplib.FTP().storbinary(cmd, fh)  # (ftplib's own answer on a closed connection: an AttributeError)
+                raise EOFError()
+
+            def close(s):
+                s.closed = True
+
+        for away, up in ((2, True), (99, False)):
+            connects, waits = [], []
+
+            def connect(cfg, pw, away=away, connects=connects):
+                connects.append(1)
+                if 1 < len(connects) <= 1 + away:
+                    raise ConnectionRefusedError("away")
+                return (Lost if len(connects) == 1 else FakeFtp)(self.server)
+
+            with self.subTest(away=away), mock.patch.object(deploy.time, "sleep", waits.append), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO):
+                if up:
+                    deploy.main(["--dirty"], connect=connect)
+                    self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
+                else:
+                    with self.assertRaises(SystemExit) as e:
+                        deploy.main(["--dirty"], connect=connect)
+                    self.assertIn("run the deploy again", str(e.exception))
+                self.assertEqual(len(connects), deploy.TRIES)
+                self.assertEqual(waits, [deploy.PAUSE * k for k in range(1, deploy.TRIES)])
 
     def test_a_deploy_that_stops_is_resumed(self):
         many = SOME + ["src/" + f for f in sorted(os.listdir(os.path.join(deploy.ROOT, "src"))) if f.endswith(".js")][:8]
@@ -523,7 +1004,7 @@ class DeployTest(unittest.TestCase):
 
             def storbinary(s, cmd, fh):
                 Dead.stors += 1
-                if Dead.stors > 8:  # (the host gone for good)
+                if Dead.stors > 9:  # (the host gone for good; the first is the update mark, #1459)
                     raise EOFError()
                 return super().storbinary(cmd, fh)
 
@@ -538,11 +1019,61 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(len(man), 6, "the record of the first 6 files, written after them")
         have = self.on_server()
         self.assertTrue(all(have.get(r) == h for r, h in man.items()), "the record says what is on the host")
+        # (#1459: the host stays marked as updating, and the next run clears the mark)
+        mark = json.load(open(os.path.join(self.server, "version.json")))
+        self.assertEqual(set(mark), {"updating"}, "a first deploy that stopped: an empty version, marked")
         # the next run sends only the rest
         with mock.patch.object(deploy, "files", lambda: iter(many)):
             up, _ = self.run_deploy()
         self.assertFalse({r + ".part" for r in man} & set(up), "nothing recorded as up goes up again")
         self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
+        self.assertEqual(up[0], "version.json.part", "marked again first, as something was left to send")
+        self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark cleared")
+
+    def test_the_update_mark_names_what_the_host_serves(self):
+        # #1459: before the first file, the host's own version.json with "updating"; the new one last, without it
+        served = {"commit": "a" * 40, "subject": "the old one", "deployed": "2026-12-01T10:00:00+01:00", "by": "Ö"}
+        with open(os.path.join(self.server, "version.json"), "w", encoding="utf-8") as fh:
+            json.dump(served, fh, ensure_ascii=False)
+        stored = []
+
+        class Keeps(FakeFtp):
+            def storbinary(s, cmd, fh):
+                body = fh.read()
+                if cmd.endswith(" version.json.part"):
+                    stored.append(json.loads(body))
+                return super().storbinary(cmd, io.BytesIO(body))
+
+        self.ftp = Keeps(self.server)
+        deploy.main(["--dirty"], connect=lambda cfg, pw: self.ftp)
+        up = [r for op, r in self.ftp.log if op == "STOR"]
+        self.assertEqual(up[0], "version.json.part", "the mark before any file")
+        self.assertEqual(up[-2], "version.json.part", "the new version last, before the manifest")
+        self.assertEqual(len(stored), 2)
+        mark, final = stored
+        commit = final["commit"]
+        self.assertEqual({k: mark[k] for k in served}, served, "the mark still names what the host serves")
+        self.assertEqual(mark["updating"]["to"], commit)
+        self.assertRegex(mark["updating"]["since"], r"^\d{4}-\d\d-\d\dT")
+        self.assertNotIn("updating", final)
+        self.assertEqual(json.load(open(os.path.join(self.server, "version.json"), encoding="utf-8")), final)
+        # nothing to change: no mark, the version alone
+        stored.clear()
+        self.ftp = Keeps(self.server)
+        deploy.main(["--dirty"], connect=lambda cfg, pw: self.ftp)
+        self.assertEqual(len(stored), 1)
+        self.assertNotIn("updating", stored[0])
+
+    def test_a_mark_left_by_a_stopped_deploy_keeps_its_time(self):
+        since = "2026-12-20T21:00:00+01:00"
+        left = json.dumps({"commit": "b" * 40, "updating": {"to": "c" * 40, "since": since}}).encode()
+        mark = json.loads(deploy.updating(left, "d" * 40, now="2026-12-20T22:00:00+01:00"))
+        self.assertEqual(mark, {"commit": "b" * 40, "updating": {"to": "d" * 40, "since": since}})
+        for served in (None, b"", b"not json", b"[1]"):
+            self.assertEqual(json.loads(deploy.updating(served, "d" * 40, now="t")), {"updating": {"to": "d" * 40, "since": "t"}})
+        with mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.run_deploy("--dry-run")
+        self.assertFalse(os.path.exists(os.path.join(self.server, "version.json")), "a dry run marks nothing")
 
     def host_index(self):
         with open(os.path.join(self.server, "reports", "review", "index.json"), encoding="utf-8") as fh:
@@ -604,7 +1135,6 @@ class DeployTest(unittest.TestCase):
 
 class DataMatches(unittest.TestCase):
     def test_data_matches_when_status_finds_no_difference(self):
-        import snapshot
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "data"))
             self.assertFalse(deploy.data_matches(root), "no manifest")
@@ -626,6 +1156,152 @@ class SiteFiles(unittest.TestCase):
             for f in ("line17.json", "line17.streets.bin", "line17.streets.json", "line17.ground.bin", "line17.ground.json"):
                 open(os.path.join(root, "data", f), "w").close()
             self.assertEqual(sorted(make_dist.files(root)), ["data/line17.ground.bin", "data/line17.ground.json", "data/line17.json"])
+
+
+class Done:
+    def __init__(self, code=0):
+        self.returncode = code
+
+
+class TagRelease(unittest.TestCase):
+    """--tag: an alpha released in one command (#721), git, GitHub and the steps faked."""
+    T, C = "alpha-7", "c0ffee" * 6 + "abcd"
+    OK = {"name": "tools", "status": "completed", "conclusion": "success"}
+    LOGS = {"CHANGELOG.md": "## alpha-7 (15. 12. 2026)\n", "CHANGELOG.en.md": "## alpha-7 (2026-12-15)\n"}
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        cfg = os.path.join(self.tmp, "deploy.local.json")
+        json.dump({"host": "ftp.example", "user": "u", "targets": {"alpha": {"user": "a", "url": "https://sim.example/", "public": True}}},
+                  open(cfg, "w"))
+        self.wt = os.path.join(self.tmp, f"tg-{self.T}")
+        self.tags, self.remote, self.runs, self.logs, self.ran = {self.T: self.C}, {self.T: self.C}, [self.OK], dict(self.LOGS), []
+        for p in (mock.patch.object(deploy, "CONFIG", cfg), mock.patch.object(deploy, "git", self.git),
+                  mock.patch.object(deploy, "git_show", lambda c, n: self.logs.get(n, "") if c == self.C else ""),
+                  mock.patch.object(deploy, "worktree_for", lambda t: self.wt),
+                  mock.patch.object(deploy, "checkout_state", lambda wt: self.state)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def git(self, *a):
+        if a[:2] == ("tag", "-l"):
+            return a[2] if a[2] in self.tags else ""
+        if a[:3] == ("rev-parse", "--verify", "--quiet"):
+            return self.tags[a[3].split("^")[0]]
+        if a[0] == "ls-remote":
+            return "\n".join(f"{c}\trefs/tags/{t}" for t, c in self.remote.items())
+        if a[:2] == ("worktree", "add"):
+            os.makedirs(a[3])
+            self.ran.append(["git", *a])
+            return ""
+        raise AssertionError(a)
+
+    def step(self, cmd, cwd=None, **kw):
+        self.ran.append(cmd)
+        if cmd[:3] == ["git", "worktree", "remove"]:
+            shutil.rmtree(cmd[-1])
+        return Done(self.fails if any(self.failing in c for c in cmd) else 0)
+
+    fails, failing, state = 1, "nothing fails", (C, False)   # (a checkout of the tag already there: clean, at it)
+
+    def release(self, *args, answer="y", tty=True):
+        a = deploy.argparse.Namespace(tag=self.T, target="alpha", yes="--yes" in args, no_data="--no-data" in args)
+        stdin = mock.Mock(isatty=lambda: tty)
+        with mock.patch.object(deploy.sys, "stdin", stdin), mock.patch("sys.stdout", io.StringIO()) as out:
+            try:
+                deploy.release(a, json.load(open(deploy.CONFIG)), run=self.step, api=lambda path: {"check_runs": self.runs},
+                               ask=lambda q: answer)
+            finally:
+                self.out = out.getvalue()
+
+    def steps(self):
+        """What ran, by name."""
+        names = []
+        for c in self.ran:
+            s = " ".join(c)
+            names.append("worktree add" if "worktree add" in s else "worktree remove" if "worktree remove" in s else
+                         "data-fetch" if "snapshot.py data-fetch" in s else "release build" if "data_release.py build" in s else
+                         "release upload" if "data_release.py upload" in s else "dry run" if "--dry-run" in s else
+                         "deploy" if "deploy.py" in s else s)
+        return names
+
+    def test_tag_reads_the_deploy_checkouts_config(self):
+        # A release checkout beside tg-deploy has no config of its own.
+        with mock.patch.object(deploy, "DEPLOY_CHECKOUT_CONFIG", deploy.CONFIG), \
+                mock.patch.object(deploy, "CONFIG", os.path.join(self.tmp, "runner", "deploy.local.json")), \
+                mock.patch.object(deploy, "release") as release:
+            deploy.main(["--target", "alpha", "--tag", self.T])
+            args, conf = release.call_args.args
+            self.assertEqual(args.tag, self.T)
+            self.assertEqual(deploy.target(conf, args.target)["url"], "https://sim.example/")
+            with self.assertRaisesRegex(SystemExit, "no deploy.local.json"):
+                deploy.main(["--target", "alpha", "--dry-run"])
+
+    def test_a_release_in_one_command(self):
+        self.release()
+        self.assertEqual(self.steps(), ["worktree add", "data-fetch", "release build", "dry run", "deploy", "release upload",
+                                        "worktree remove"])
+        dep = next(c for c in self.ran if "deploy.py" in " ".join(c) and "--dry-run" not in c)
+        self.assertEqual(dep[-3:], ["tools/deploy.py", "--target", "alpha"])   # (the tag's own deploy.py, the normal deploy)
+        build = next(c for c in self.ran if "build" in c)
+        self.assertEqual(build[-4:], ["--root", self.wt, "--tag", self.T])
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertIn("alpha-7 released", self.out)
+
+    def test_without_the_data_release(self):
+        self.release("--no-data")
+        self.assertEqual(self.steps(), ["worktree add", "data-fetch", "dry run", "deploy", "worktree remove"])
+
+    def test_it_asks_and_a_no_stops_after_the_dry_run(self):
+        with self.assertRaises(SystemExit) as e:
+            self.release(answer="n")
+        self.assertEqual(str(e.exception), "not deployed")
+        self.assertEqual(self.steps()[-1], "dry run")
+        self.ran = []
+        with self.assertRaises(SystemExit) as e:   # (nobody to ask: --yes says it; the checkout at the tag is reused)
+            self.release(tty=False)
+        self.assertIn("with --yes", str(e.exception))
+        self.assertEqual(self.steps(), ["data-fetch", "release build", "dry run"])
+        self.ran = []
+        self.release("--yes", tty=False)
+        self.assertIn("deploy", self.steps())
+
+    def test_a_step_that_fails_stops_it_and_keeps_the_checkout(self):
+        self.failing = "data_release.py"
+        with self.assertRaises(SystemExit) as e:
+            self.release()
+        self.assertIn("the data release, built failed", str(e.exception))
+        self.assertNotIn("deploy", self.steps())
+        self.assertTrue(os.path.exists(self.wt))
+
+    def test_refusals_before_anything_runs(self):
+        cases = [("tags", {}, "no tag alpha-7 here"), ("remote", {}, "is not on GitHub"),
+                 ("remote", {self.T: "beef" * 10}, "is not on GitHub"),
+                 ("runs", [], "no passed check run: no check run 'tools'"),
+                 ("runs", [{**self.OK, "conclusion": "failure"}], "no passed check run: tools: failure"),
+                 ("logs", {"CHANGELOG.md": "## alpha-7 (koncept)\n", "CHANGELOG.en.md": self.LOGS["CHANGELOG.en.md"]},
+                  "or a draft ('(koncept)', '(draft)'), in CHANGELOG.md")]
+        for attr, value, said in cases:
+            with self.subTest(said):
+                saved = getattr(self, attr)
+                setattr(self, attr, value)
+                try:
+                    with self.assertRaises(SystemExit) as e:
+                        self.release()
+                    self.assertIn(said, str(e.exception))
+                    self.assertEqual(self.ran, [])
+                finally:
+                    setattr(self, attr, saved)
+
+    def test_a_checkout_there_at_another_commit_is_not_taken(self):
+        os.makedirs(self.wt)
+        for state in (("deadbeef" * 5, False), (self.C, True)):
+            self.state = state
+            with self.assertRaises(SystemExit) as e:
+                self.release()
+            self.assertIn("not clean at alpha-7", str(e.exception))
+            self.assertEqual(self.ran, [])
 
 
 if __name__ == "__main__":
