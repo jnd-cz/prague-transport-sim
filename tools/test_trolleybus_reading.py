@@ -270,8 +270,11 @@ class Bus(unittest.TestCase):
         self.assertEqual((len(held["stop"]["calibration"]), len(held["stop"]["second"]), list(held)), (20, 4, ["stop"]))
         got = T.batches(plan, held)
         self.assertEqual({k: (v["reader"], len(v["pictures"])) for k, v in got.items()},
-                         {"K01": ("AB", 12), "K02": ("AB", 8), "H001": ("A", 12), "H002": ("A", 12), "H003": ("A", 12), "H004": ("A", 4), "S001": ("B", 4)})
+                         {"K01": ("ABCD", 12), "K02": ("ABCD", 8), "H001": ("A", 12), "H002": ("A", 12), "H003": ("A", 12), "H004": ("A", 4), "S001": ("B", 4)})
         self.assertFalse(set(got["H001"]["pictures"]) & set(held["stop"]["calibration"]))
+        more = T.batches(bus_plan(900), T.draws(bus_plan(900)))      # (another model's readers from a batch on, each with a letter of its own)
+        self.assertEqual([more[k]["reader"] for k in ("H039", "H040", "S003", "S004")], ["A", "C", "B", "D"])
+        self.assertNotEqual(T.BUS_READERS["A"], T.BUS_READERS["C"])
         with tempfile.TemporaryDirectory() as d:
             SR.save(os.path.join(d, "batches.json"), got)
             for n in got["H001"]["pictures"] + got["H002"]["pictures"][:5]:
@@ -282,7 +285,7 @@ class Bus(unittest.TestCase):
             said = []
             state = T.progress(plan, d, log=said.append)
             self.assertEqual((state["done"], state["ready"]), ([("K01", "A")], [("H001", "A")]))
-            self.assertEqual(len(state["waiting"]), 7)
+            self.assertEqual(len(state["waiting"]), 11)
             self.assertIn("tiles asked for: 7, 0.01 GB; readers' runs: 1, 0.08 million tokens", said[2])
             f = os.path.join(d, "read", "A-H001.json")
             SR.save(f, {"reader": "A", "batch": "H001", "pictures": [bus(n) for n in got["H001"]["pictures"][:11]]})
@@ -304,9 +307,9 @@ class Bus(unittest.TestCase):
             def nap(s):
                 naps.append(s)
                 here[0] += 10
-            state = T.awaited(plan, d, 3, log=lambda *_: None, sleep=nap, draw=draw)
-            self.assertEqual((len(naps), len(state["ready"])), (2, 6))      # (the calibration twice, the rest, the tenth)
-            self.assertEqual(len(T.awaited(plan, d, 99, log=lambda *_: None, sleep=nap, draw=draw)["ready"]), 6)
+            state = T.awaited(plan, d, 5, log=lambda *_: None, sleep=nap, draw=draw)
+            self.assertEqual((len(naps), len(state["ready"])), (2, 10))      # (the calibration's two four times, the rest, the tenth)
+            self.assertEqual(len(T.awaited(plan, d, 99, log=lambda *_: None, sleep=nap, draw=draw)["ready"]), 10)
 
     def test_fetch_in_turns(self):
         """Both flights of a step before the next step's; what was asked for is said; a refusal stops everything."""
@@ -363,7 +366,7 @@ class Bus(unittest.TestCase):
                                                                       str(ns[3]): "the stop runs past the right edge"})
             self.assertEqual((why[str(ns[1])]["at"], why[str(ns[3])]["at"]), ([108.0, -6.0], [330.0, 0.0]))
             more, got = T.with_again(plan, why)
-            self.assertEqual(([p["n"] for p in more["pictures"][6:]], got), ([n + T.BUS_AGAIN for n in ns[1:4]], {"R001": {"reader": "A", "pictures": [n + T.BUS_AGAIN for n in ns[1:4]]}}))
+            self.assertEqual(([p["n"] for p in more["pictures"][6:]], got), ([n + T.BUS_AGAIN for n in ns[1:4]], {"R001": {"reader": "C", "pictures": [n + T.BUS_AGAIN for n in ns[1:4]]}}))
             self.assertEqual(T.with_again(more, why)[0], more)
             SR.save(os.path.join(d, "read", "A-R001.json"), {"reader": "A", "batch": "R001", "pictures": [bus(ns[1] + T.BUS_AGAIN, sign=[42.0, -6.0, "high"])]})
             self.assertFalse(T.again(more, d, log=lambda *_: None).keys() - why.keys())
@@ -384,6 +387,7 @@ class Bus(unittest.TestCase):
             doc = T.gather(plan, out, raw, log=lambda *_: None)
             a, b = doc["stops"][0], doc["stops"][1]
             self.assertEqual(("read" in a, a["by"], a["point"], "wire" in a), (False, "april", [8.0, -6.0], False))
+            self.assertEqual((a["reader"], a["model"], b["read"]), ("A", "claude-fable-5-2", "AB"))
             self.assertEqual(b["agree"], {"stand": False, "shelters": True, "buslane": True, "shelter m": 1.2, "sign": 0.4})
             got = T.agree(*(SR.reader(x, out) for x in "AB"), plan, log=lambda *_: None)["stop"]
             self.assertEqual((got["how the bus stands"], got["a shelter or none"], got["... a shelter's length (1 m)"], got["the flight gone by"]), ((0, 1), (1, 1), (0, 1), (0, 1)))

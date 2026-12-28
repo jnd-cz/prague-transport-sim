@@ -53,8 +53,8 @@ April's shows the building site (`late`).
 **The bus routes' stops** (`--bus`, #1603): every stop point of the timetable's zones P, 0 and B (Prague) a bus calls at, but those a trolleybus calls
 at too, which #1543 read (`held` in the plan). Numbers from BUS_FIRST; a second picture round the timetable's point has BUS_AGAIN more. April above,
 August below; the record says which of the two it goes by (`by`) and whether they differ (`changed`). No trolley wire is asked for.
-The pictures are read in batches of BATCH (batches.json): K the calibration's, read by A and B; H the rest, read by A; S the second reader's
-tenth, read by B; R the second pictures. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
+The pictures are read in batches of BATCH (batches.json): K the calibration's, read by every reader; H the rest, read by A or C; S the second
+reader's tenth, read by B or D; R the second pictures, read by C. A reader's letter says its model (BUS_READERS), and so does each record. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
 Fetches take turns with any other session's on the machine: one lock file in the tiles' cache, held for each request and its pause (`turn`).
 """
 import argparse
@@ -109,6 +109,9 @@ BUS_ACROSS = 10.0       # m below a picture's middle line the timetable's point 
 #                         lies a metre behind the kerb in the middle, so past this the shelter's place falls off the frame's lower edge at 15 m)
 BUS_MOVED_FROM = 10470  # the first picture moved so: those before it were with their readers when the first 272 records showed the need
 BATCH = 12              # pictures a reader's batch
+BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6"}   # a letter is one model's: A and C read
+#                         first, B and D second (the maintainer, 28 December 2026: every reader started from that evening on is Opus 5.6)
+BUS_LATER = {"H": 40, "S": 4}   # the first batches read by C and D; those before them were read by A and B, or were with them, when that was said
 SUN_REACH = 2000.0      # m from a pole whose shadow was measured within which its way is drawn beside a picture (two such poles 1.2 to 2.5 km
 #                         apart differ by 8 degrees in the middle and 12 at 90 %, farther ones by 18 and 26: this reading's own sun.json)
 AGAIN_FAR = 25.0        # m from the timetable's point to the read post past which the stop is read once more round the point
@@ -526,26 +529,28 @@ def bus_planned(log=print):
 
 
 def batches(plan, held):
-    """Every reader's batches of BATCH pictures: {name: {"reader": letters, "pictures": [numbers]}}. K: the calibration, read by both; H: the others in
-    the plan's order, read by A; S: the second reader's tenth, read by B. (R, the second pictures, are added by `again`.)"""
+    """Every reader's batches of BATCH pictures: {name: {"reader": letters, "pictures": [numbers]}}. K: the calibration, read by all; H: the others in
+    the plan's order, read by A, from BUS_LATER on by C; S: the second reader's tenth, read by B, from there on by D. (R, the second pictures, are added by `again`.)"""
     out = {}
 
-    def cut(letter, ns, readers, width):
+    def cut(letter, ns, readers, width, later=None):
         for i in range(0, len(ns), BATCH):
-            out[f"{letter}{i // BATCH + 1:0{width}d}"] = {"reader": readers, "pictures": ns[i:i + BATCH]}
+            k = i // BATCH + 1
+            out[f"{letter}{k:0{width}d}"] = {"reader": later if later and k >= BUS_LATER[letter] else readers, "pictures": ns[i:i + BATCH]}
     first = set(held["stop"]["calibration"])
-    cut("K", sorted(first), "AB", 2)
-    cut("H", [p["n"] for p in plan["pictures"] if p["set"] == "stop" and p["n"] not in first and "again" not in p], "A", 3)
-    cut("S", sorted(held["stop"]["second"]), "B", 3)
+    cut("K", sorted(first), "ABCD", 2)
+    cut("H", [p["n"] for p in plan["pictures"] if p["set"] == "stop" and p["n"] not in first and "again" not in p], "A", 3, "C")
+    cut("S", sorted(held["stop"]["second"]), "B", 3, "D")
     return out
 
 
 def journal(out, **entry):
     """One more entry of what was done, with its time: journal.json, a list."""
     path = os.path.join(out, "journal.json")
-    doc = SR.load(path) if os.path.exists(path) else []
-    doc.append({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **entry})
-    SR.save(path, doc)
+    with turn(os.path.join(out, "journal.lock")):      # (a fetch and a reader's run may end at once)
+        doc = SR.load(path) if os.path.exists(path) else []
+        doc.append({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **entry})
+        SR.save(path, doc)
 
 
 def progress(plan, out=BUS_OUT, log=print):
@@ -622,7 +627,7 @@ def again(plan, out=BUS_OUT, log=print):
 
 def with_again(plan, why, held=None):
     """The plan with a second picture, BUS_AGAIN (AGAIN for a trolleybus's) further on, round the timetable's point for each stop of `why`, and the
-    batches R of them for reader A: (plan, batches)."""
+    batches R of them for reader C: (plan, batches)."""
     far = BUS_AGAIN if plan.get("bus") else AGAIN
     have, more = {p["n"] for p in plan["pictures"]}, []
     for k in sorted(why, key=int):
@@ -631,7 +636,7 @@ def with_again(plan, why, held=None):
             more.append({**p, "n": p["n"] + far, "at": why[k]["at"], "again": p["n"], "why": why[k]["why"], "added": True})
     plan = {**plan, "pictures": plan["pictures"] + more}
     ns = sorted(p["n"] for p in plan["pictures"] if "again" in p)
-    return plan, {f"R{i // BATCH + 1:03d}": {"reader": "A", "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
+    return plan, {f"R{i // BATCH + 1:03d}": {"reader": "C", "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1238,7 +1243,8 @@ def by_place(plan, out=OUT, log=print):
                                  "shelters": [box(v, s) for s in r["shelters"]], "sign": r["sign"] and [*located(v, r["sign"]), r["sign"][2]],
                                  "buslane": r["buslane"], "note": r.get("note", ""),
                                  **({"wire": r["wire"]} if "wire" in r else {}), **{k: r[k] for k in ("by", "changed") if k in r},
-                                 **{k: p[k] for k in ("point", "tram", "passing", "again") if k in p}, **second(records)})
+                                 **{k: p[k] for k in ("point", "tram", "passing", "again") if k in p}, **second(records),
+                                 **({"reader": records[0][0], "model": BUS_READERS.get(records[0][0], "?")} if p.get("bus") else {})})
         else:
             doc["loops"].append({**lines, "name": p["name"], "q": r["q"], "why": r.get("why", ""), "form": r["form"], "wire": r["wire"], "way": [located(v, q) for q in r["way"]],
                                  **{k: r[k] and located(v, r[k]) for k in ("in", "out")}, "masts": [[*located(v, q), q[2]] for q in r.get("masts", ())],
@@ -1261,17 +1267,18 @@ def by_place(plan, out=OUT, log=print):
 
 
 def second(records):
-    """What a stop's second reader has against its first, where there is one: {"read": 2, "agree": {field: whether, or m apart}}."""
+    """What a stop's second reader has against its first, where there is one: {"read": the letters of all who read it, "agree": {field: whether, or
+    m apart}} of the first two."""
     if len(records) < 2:
         return {}
-    a, b = records[0][1], records[1][1]
+    a, b, who = records[0][1], records[1][1], "".join(k for k, _ in records)
     if "unreadable" in (a["q"], b["q"]):
-        return {"read": 2, "agree": {"readable": a["q"] == b["q"]}}
+        return {"read": who, "agree": {"readable": a["q"] == b["q"]}}
     got = {"stand": a["stand"] == b["stand"], "shelters": len(a["shelters"]) == len(b["shelters"]), "buslane": a["buslane"] == b["buslane"]}
     if len(a["shelters"]) == len(b["shelters"]) and a["shelters"]:
         got["shelter m"] = round(max(abs((x[2] - x[0]) - (y[2] - y[0])) for x, y in zip(sorted(a["shelters"]), sorted(b["shelters"]))), 1)
     got["sign"] = round(math.dist(a["sign"][:2], b["sign"][:2]), 1) if a["sign"] and b["sign"] else bool(a["sign"]) == bool(b["sign"])
-    return {"read": 2, "agree": got}
+    return {"read": who, "agree": got}
 
 
 def readings(plan, out=OUT, log=print):
@@ -1362,7 +1369,7 @@ def main(argv=None):
     ap.add_argument("--other", nargs="*", default=[], help="--junctions: plans whose junctions are read already")
     ap.add_argument("--only", help="these pictures: 12,20-31")
     ap.add_argument("--check", metavar="FILE")
-    ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
+    ap.add_argument("--agree", nargs=2, metavar=("A", "B"), help="two readers, or two groups of them as AC BD: the first letter that has a picture counts")
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--unpack", metavar="FILE")
     ap.add_argument("--blind", action="store_true", help="--unpack: the plan and the draws alone, nothing a reader wrote")
@@ -1405,7 +1412,7 @@ def main(argv=None):
         SR.save(path, plan)
         SR.save(os.path.join(a.out, "batches.json"), {**{k: v for k, v in SR.load(os.path.join(a.out, "batches.json")).items() if k[0] != "R"}, **more})
     if a.ran:
-        journal(a.out, what="run", batch=a.ran[0], reader=a.ran[1], tokens=int(a.ran[2]))
+        journal(a.out, what="run", batch=a.ran[0], reader=a.ran[1], tokens=int(a.ran[2]), model=BUS_READERS.get(a.ran[1], "?"))
     if a.wait is not None:
         awaited(plan, a.out, a.wait)
     if a.progress:
@@ -1417,7 +1424,7 @@ def main(argv=None):
         batch = SR.load(path).get(os.path.basename(a.check)[2:-5], {}).get("pictures") if os.path.exists(path) else None
         return 1 if checked(a.check, plan, batch=batch) else 0
     if a.agree:
-        agree(*(SR.reader(x, a.out) for x in a.agree), plan, only)
+        agree(*({n: r for letter in reversed(x) for n, r in SR.reader(letter, a.out).items()} for x in a.agree), plan, only)
     if a.judge:
         judge(plan, a.out, only, a.readers)
     if a.gather:
