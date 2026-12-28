@@ -302,6 +302,9 @@ def worker_count(job, rows, group, jobs):
     return 2
 
 
+PAGE_SKIP = "browser test (--browser)"  # why the Python suite leaves a page test out
+
+
 def collect(p, timeout):
     try:
         out, _ = p.communicate(timeout=timeout)
@@ -337,7 +340,7 @@ def run(rows, group, timeout, journal, quick=False, jobs=1, profile=False):
     def start(row):
         t, kind, _ext = row
         if kind == "browser" and group == "python":
-            skipped.append((t, "browser test (--browser)"))
+            skipped.append((t, PAGE_SKIP))
             journal.update(t, "omitted", reason=skipped[-1][1])
             return None
         need = NEEDS.get(t)
@@ -423,6 +426,13 @@ def run(rows, group, timeout, journal, quick=False, jobs=1, profile=False):
 
 def totals(passed, failed, skipped, elapsed):
     return f"{passed} passed, {failed} failed, {skipped} skipped in {elapsed:.0f} s"
+
+
+def left_out_pages(patterns, skipped):
+    """The page tests that -k named and this suite does not run: said in the last line but one, where a `| tail` still
+    shows it. `-k run_depot` without --functional ran nothing and ended with exit 0 (#735)."""
+    pages = [t for t, why in skipped if why == PAGE_SKIP] if patterns else []
+    return f"NOT RUN: {len(pages)} page tests that -k names ({', '.join(pages)}). Add --functional or --browser" if pages else ""
 
 
 def full_browser(timeout, recovery=None, jobs=1, profile=False):
@@ -641,8 +651,12 @@ def main(argv=None):
     if incomplete:
         print("Files containing skipped cases (no reuse): " + ", ".join(incomplete))
     report_slow_pages(journal.data["tests"])
+    pages = left_out_pages(a.patterns, skipped)
+    if pages:
+        print(pages)
     print(totals(passed, len(failed), len(skipped), elapsed))
-    return 1 if failed else 0
+    # (nothing that was asked for ran: no pass)
+    return 1 if failed or (pages and not passed) else 0
 
 
 if __name__ == "__main__":
