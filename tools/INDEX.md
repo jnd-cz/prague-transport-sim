@@ -27,6 +27,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · docs/world-build.md › Tile layers
 - `carriageway.py` (-P -E): The carriageway's division for the city (#556; step 1 of docs/decisions/2026-12-10-city-traffic… · docs/review.md › Loops and lanes
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles… · docs/world-build.md › The city's steps
+- `check_package.py` (-P -E, browser): A contributor's folder of street models checked, with a report in Czech and English (#726).
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
 - `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
@@ -163,7 +164,9 @@ what it says of itself, and the section of the developer guides that tells more.
 - `osm_validate.py` (-P -E)
 - `overhead_webs.py` (-P -E): The wire webs over junctions, read on orthophotos, as the city's supports carry them (#1234, the maintainer,
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy que… · docs/review.md › The project overview
+- `pack_package.py` (-P -E, browser): A package's folder packed into the .zip a player installs (#726; docs/vehicles.md, Packages).
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
+- `package_templates.py` (-P -E): The template packages an author starts from (#726; docs/vehicles.md, Packages): a vehicle, a livery, a sound pack, a fleet.
 - `page_profile.py` (-P -E): Time synchronous Playwright calls in one functional test child (test_all.py --profile-pages, #1441).
 - `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto w… · docs/world-build.md › Which places a ground change runs

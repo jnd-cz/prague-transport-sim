@@ -4171,6 +4171,8 @@ Review these when realism matters; most move into the build in M2.
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
   maintainer, #1138); the lint's `catenary` counts a track with no span or arm over it, 0 on the five lines after.
+  In a junction's web (#1234) the track beside a rope hangs from other ropes, so there the lint asks each such track for
+  a hold of its own within 12.5 m along it, half the rule's spacing on a straight.
   The tiles drew the build's records, which had no such arm: on the line game's default since #1145, Trojský most's
   poles 147 04 to 08 held one track's wire only (the maintainer, 2026-12-10). The build now gives them (#1174,
   `tools/catenary.py` `outer`): a track within 6 m of a pole on its far side from the pole's own track, with no span of
@@ -4228,6 +4230,12 @@ Review these when realism matters; most move into the build in M2.
   track to the poles' line, at least 1 m past the track. Between centre poles (Trojský most's) the wire hangs from their
   arms: no node. The city has 36 nodes, their ties 30–48 m apart; the eight river bridges 34, where the rule's poles fell
   from 115 to 85 (with the 18 poles of those two cards).
+  Two nodes in one bay are tied to each other and both record the wire between them (Štefánikův most, six such). The page
+  draws each wire once, straight from the height its node is tied at to the height of what it is tied to; drawn level at
+  each node's own height they were two wires 23–41 cm apart, and ended up to 1.5 m off a pole's own rope on a slope (the
+  maintainer, 2026-12-27, #1234). A record's `ties` have no height: where the far end stands in another tile (8 wires of
+  the city's in the published data) the wire goes on at the slope of its node's other one, within 3 cm of the pole at 6
+  of the 8; the other 2 belong to a node with both ends in other tiles, level and 12–14 cm off.
   **Air nodes across a street** (#1234, `street_node`, the maintainer, 2026-12-24): where a street has a pole or a
   rosette on one side only, the other end of its span hangs from a node tied to the poles before and after on that
   side. The rule stood its own pole or rosette there. Read on both flights (April 2026, August 2026) at 40 places with
