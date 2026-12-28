@@ -544,7 +544,7 @@ class Deploy(unittest.TestCase):
     def test_the_page_is_no_public_targets(self):
         for f in ("overview.html", "src/overview.js"):
             self.assertTrue(f.startswith(deploy.REVIEW_TOOLS), f)
-        bad = deploy.public_ok("https://x/", get=lambda url, p: 200 if p in ("", "version.json", "overview.html") else
+        bad = deploy.public_ok("https://x/", get=lambda url, p: 200 if p in ("", "version.json", "asset-viewer.html", "overview.html") else
                                403 if p.endswith("/") else 404)
         self.assertEqual(bad, ["/overview.html answers 200, wants 404"])
 
