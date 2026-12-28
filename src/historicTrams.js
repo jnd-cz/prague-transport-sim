@@ -395,11 +395,11 @@ function atlas(id, line, last) {
     g.fillStyle = fill; g.fillText(text, x + w / 2 + dx, y + h / 2 + dy, w - 10);
   };
   const fill = (key, colour, r = 0) => { g.fillStyle = colour; g.beginPath(); g.roundRect(...ATLAS[key], r); g.fill(); };
-  if (c.text) put('text', c.text, 'bold 29px serif', '#8a6a3c', null);
-  put('number', c.number, 'bold 74px serif', '#c9a65a', '#1b1512'); put('small', c.number, 'bold 38px serif', '#c9a65a', '#1b1512');
+  if (c.text) put('text', c.text, 'bold 29px "Times New Roman", serif', '#8a6a3c', null);
+  put('number', c.number, 'bold 74px "Times New Roman", serif', '#c9a65a', '#1b1512'); put('small', c.number, 'bold 38px "Times New Roman", serif', '#c9a65a', '#1b1512');
   fill('plate', '#1a1a1a', 10); g.fillStyle = '#f4f2ea'; g.beginPath(); g.roundRect(283, 47, 194, 78, 8); g.fill();
-  put('plate', line, 'bold 52px sans-serif', '#141414', null, -62); put('plate', last, 'bold 21px sans-serif', '#141414', null, 34, 14); put('plate', 'okružní jízda', '15px sans-serif', '#141414', null, 34, -18);
-  fill('plateBack', '#8b8b88'); fill('box', '#161616'); put('box', line, 'bold 66px sans-serif', '#f4f2ea', null, 0, 4);
+  put('plate', line, 'bold 52px Arial, sans-serif', '#141414', null, -62); put('plate', last, 'bold 21px Arial, sans-serif', '#141414', null, 34, 14); put('plate', 'okružní jízda', '15px Arial, sans-serif', '#141414', null, 34, -18);
+  fill('plateBack', '#8b8b88'); fill('box', '#161616'); put('box', line, 'bold 66px Arial, sans-serif', '#f4f2ea', null, 0, 4);
   fill('spot', '#161616'); g.fillStyle = '#f4f2ea'; g.fillRect(214, 142, 84, 84); g.fillStyle = '#c8281e'; g.beginPath(); g.arc(256, 184, 15, 0, 7); g.fill();
   // (the city's arms as a plain dark shield: the lettering and the crests are not copied)
   const [x, y] = ATLAS.crest; g.fillStyle = '#2a2320'; g.beginPath(); g.moveTo(x + 14, y + 12); g.lineTo(x + 82, y + 12); g.lineTo(x + 82, y + 62); g.quadraticCurveTo(x + 78, y + 90, x + 48, y + 104); g.quadraticCurveTo(x + 18, y + 90, x + 14, y + 62); g.fill();

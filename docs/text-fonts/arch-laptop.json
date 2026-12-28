@@ -3,21 +3,6 @@
   "chromium": {
    "listed": 334,
    "stacks": {
-    "400 | arial narrow, arial, sans-serif": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.474,
-     "winner": "\"Arial\""
-    },
     "400 | arial, sans-serif": {
      "ascent": 0.905,
      "box": 1.117,
@@ -48,6 +33,21 @@
      "text": 0.474,
      "winner": "sans-serif"
     },
+    "400 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
     "400 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
      "ascent": 1.069,
      "box": 1.362,
@@ -71,21 +71,6 @@
      "same": [],
      "text": 0.6,
      "winner": "monospace"
-    },
-    "400 | sans-serif": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.474,
-     "winner": "sans-serif"
     },
     "400 | system-ui": {
      "ascent": 1.069,
@@ -184,21 +169,6 @@
      "text": 0.463,
      "winner": "system-ui"
     },
-    "600 | arial narrow, arial, sans-serif": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans-Bold)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.503,
-     "winner": "\"Arial\""
-    },
     "600 | arial, sans-serif": {
      "ascent": 0.905,
      "box": 1.117,
@@ -237,21 +207,6 @@
      "same": [],
      "text": 0.6,
      "winner": "monospace"
-    },
-    "600 | sans-serif": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans-Bold)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.503,
-     "winner": "sans-serif"
     },
     "600 | system-ui": {
      "ascent": 1.069,
@@ -337,7 +292,7 @@
      "text": 0.6,
      "winner": "monospace"
     },
-    "700 italic | segoe script, brush script mt, snell roundhand, georgia, serif": {
+    "700 italic | segoe script, brush script mt, snell roundhand, georgia, times new roman, serif": {
      "ascent": 0.891,
      "box": 1.107,
      "browser": [
@@ -350,37 +305,7 @@
       "Times New Roman"
      ],
      "text": 0.443,
-     "winner": "serif"
-    },
-    "700 | arial": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans-Bold)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.503,
-     "winner": "\"Arial\""
-    },
-    "700 | arial narrow, arial, sans-serif": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans-Bold)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.503,
-     "winner": "\"Arial\""
+     "winner": "\"Times New Roman\""
     },
     "700 | arial, sans-serif": {
      "ascent": 0.905,
@@ -412,6 +337,21 @@
      "text": 0.503,
      "winner": "sans-serif"
     },
+    "700 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans-Bold)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
     "700 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
      "ascent": 1.069,
      "box": 1.362,
@@ -424,7 +364,7 @@
      "text": 0.519,
      "winner": "system-ui"
     },
-    "700 | georgia": {
+    "700 | georgia, times new roman, serif": {
      "ascent": 0.891,
      "box": 1.107,
      "browser": [
@@ -437,7 +377,7 @@
       "Times New Roman"
      ],
      "text": 0.456,
-     "winner": null
+     "winner": "\"Times New Roman\""
     },
     "700 | helvetica neue, arial, liberation sans, sans-serif": {
      "ascent": 0.905,
@@ -465,36 +405,6 @@
      "same": [],
      "text": 0.6,
      "winner": "monospace"
-    },
-    "700 | sans-serif": {
-     "ascent": 0.905,
-     "box": 1.117,
-     "browser": [
-      "Liberation Sans (LiberationSans-Bold)"
-     ],
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial",
-      "Helvetica"
-     ],
-     "text": 0.503,
-     "winner": "sans-serif"
-    },
-    "700 | serif": {
-     "ascent": 0.891,
-     "box": 1.107,
-     "browser": [
-      "Liberation Serif (LiberationSerif-Bold)"
-     ],
-     "digit": 0.5,
-     "font": "Liberation Serif",
-     "same": [
-      "Times",
-      "Times New Roman"
-     ],
-     "text": 0.456,
-     "winner": "serif"
     },
     "700 | system-ui": {
      "ascent": 1.069,
@@ -543,6 +453,21 @@
      "same": [],
      "text": 0.519,
      "winner": "system-ui"
+    },
+    "700 | times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "browser": [
+      "Liberation Serif (LiberationSerif-Bold)"
+     ],
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times",
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
     },
     "700 | ui-monospace, cascadia mono, consolas, monospace": {
      "ascent": 1.069,
@@ -599,17 +524,6 @@
   "firefox": {
    "listed": null,
    "stacks": {
-    "400 | arial narrow, arial, sans-serif": {
-     "ascent": 0.906,
-     "box": 1.118,
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial"
-     ],
-     "text": 0.474,
-     "winner": "\"Arial\""
-    },
     "400 | arial, sans-serif": {
      "ascent": 0.906,
      "box": 1.118,
@@ -630,6 +544,17 @@
      "text": 0.491,
      "winner": "sans-serif"
     },
+    "400 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
     "400 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
      "ascent": 1.069,
      "box": 1.362,
@@ -647,15 +572,6 @@
      "same": [],
      "text": 0.6,
      "winner": "monospace"
-    },
-    "400 | sans-serif": {
-     "ascent": 1.069,
-     "box": 1.362,
-     "digit": 0.572,
-     "font": "Noto Sans",
-     "same": [],
-     "text": 0.491,
-     "winner": "sans-serif"
     },
     "400 | system-ui": {
      "ascent": 1.069,
@@ -730,17 +646,6 @@
      "text": 0.423,
      "winner": "system-ui"
     },
-    "600 | arial narrow, arial, sans-serif": {
-     "ascent": 0.906,
-     "box": 1.118,
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial"
-     ],
-     "text": 0.503,
-     "winner": "\"Arial\""
-    },
     "600 | arial, sans-serif": {
      "ascent": 0.906,
      "box": 1.118,
@@ -769,15 +674,6 @@
      "same": [],
      "text": 0.6,
      "winner": "monospace"
-    },
-    "600 | sans-serif": {
-     "ascent": 1.069,
-     "box": 1.362,
-     "digit": 0.572,
-     "font": "Noto Sans",
-     "same": [],
-     "text": 0.508,
-     "winner": "sans-serif"
     },
     "600 | system-ui": {
      "ascent": 1.069,
@@ -842,36 +738,16 @@
      "text": 0.6,
      "winner": "monospace"
     },
-    "700 italic | segoe script, brush script mt, snell roundhand, georgia, serif": {
-     "ascent": 1.069,
-     "box": 1.362,
-     "digit": 0.564,
-     "font": "Noto Serif",
-     "same": [],
-     "text": 0.533,
-     "winner": "serif"
-    },
-    "700 | arial": {
-     "ascent": 0.906,
-     "box": 1.118,
-     "digit": 0.556,
-     "font": "Liberation Sans",
+    "700 italic | segoe script, brush script mt, snell roundhand, georgia, times new roman, serif": {
+     "ascent": 0.892,
+     "box": 1.109,
+     "digit": 0.5,
+     "font": "Liberation Serif",
      "same": [
-      "Arial"
+      "Times New Roman"
      ],
-     "text": 0.503,
-     "winner": "\"Arial\""
-    },
-    "700 | arial narrow, arial, sans-serif": {
-     "ascent": 0.906,
-     "box": 1.118,
-     "digit": 0.556,
-     "font": "Liberation Sans",
-     "same": [
-      "Arial"
-     ],
-     "text": 0.503,
-     "winner": "\"Arial\""
+     "text": 0.443,
+     "winner": "\"Times New Roman\""
     },
     "700 | arial, sans-serif": {
      "ascent": 0.906,
@@ -893,6 +769,17 @@
      "text": 0.519,
      "winner": "sans-serif"
     },
+    "700 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
     "700 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
      "ascent": 1.069,
      "box": 1.362,
@@ -902,14 +789,16 @@
      "text": 0.519,
      "winner": "system-ui"
     },
-    "700 | georgia": {
-     "ascent": 1.069,
-     "box": 1.362,
-     "digit": 0.565,
-     "font": "Noto Serif",
-     "same": [],
-     "text": 0.528,
-     "winner": null
+    "700 | georgia, times new roman, serif": {
+     "ascent": 0.892,
+     "box": 1.109,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
     },
     "700 | helvetica neue, arial, liberation sans, sans-serif": {
      "ascent": 0.906,
@@ -930,24 +819,6 @@
      "same": [],
      "text": 0.6,
      "winner": "monospace"
-    },
-    "700 | sans-serif": {
-     "ascent": 1.069,
-     "box": 1.362,
-     "digit": 0.572,
-     "font": "Noto Sans",
-     "same": [],
-     "text": 0.519,
-     "winner": "sans-serif"
-    },
-    "700 | serif": {
-     "ascent": 1.069,
-     "box": 1.362,
-     "digit": 0.565,
-     "font": "Noto Serif",
-     "same": [],
-     "text": 0.528,
-     "winner": "serif"
     },
     "700 | system-ui": {
      "ascent": 1.069,
@@ -984,6 +855,17 @@
      "same": [],
      "text": 0.519,
      "winner": "system-ui"
+    },
+    "700 | times new roman, serif": {
+     "ascent": 0.892,
+     "box": 1.109,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
     },
     "700 | ui-monospace, cascadia mono, consolas, monospace": {
      "ascent": 1.069,

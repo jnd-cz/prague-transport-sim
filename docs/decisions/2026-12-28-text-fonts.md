@@ -5,9 +5,10 @@ Status:
   between systems, browsers themselves. We need to look into that deeper so we can have mostly standardized look
   across devices, check fallback font options and consider loading external ones, or prerender them where it would
   help."
-- **Proposed here (Claude, 2026-12-28), nothing built:** the measurements, the three ways weighed for each kind of
-  text, a recommendation and its first step. No font file is added and no page loads differently until the
-  [questions](#questions-for-the-user) are answered.
+- **Decided by the maintainer (2026-12-28):** "fonts as recommended": [questions](#questions-for-the-user) 1 to 6 as
+  recommended. On 7: he brings WebKit's libraries himself; Playwright's Android is a later way to a phone's table.
+- **Built (#1601):** the first step, [below](#the-first-step-as-built). The measurements before it describe the game
+  without a font of its own.
 
 ## What is there
 
@@ -245,7 +246,30 @@ The page's own text stays the system's in this proposal. A shipped page font is 
 every menu looks on every system and what the first screen shows while it loads, for a gain the overlays' rules can
 have without it. With a phone's and Windows' tables in hand it can be decided on numbers.
 
+## The first step as built
+
+- **The files** (`assets/fonts/`): Barlow Condensed 600 and 700, each in two subsets, 73 908 bytes, and D-DIN Condensed
+  Bold, 21 176. Czech needs both subsets: `latin` has á é í ó ú ý, and Č Ď Ě Ň Ř Š Ť Ů Ž in both cases are only in
+  `latin-ext`. `tools/font_files.py` reads the files: each is the pinned one, every letter of Czech and English, the
+  figures and the marks are in the file the page asks for them, and a label face is as high on every system.
+- **The loader** (`src/fonts.js`) asks for them as the page opens. Whoever draws a texture awaits `fontsReady()`, whose
+  4 s count from there: from the page's opening, as D-DIN's did, a slow line would spend them on the city's files.
+  A face that does not come leaves the text to the next family of its list, and `game.fonts()` names it.
+- **In Barlow Condensed:** the panel, the touch desk's plates and lamp labels, the built-in cars' line numbers, route
+  boxes, destination and run cards, the T3M's displays, the switches' number plates and the cars' number plates. The
+  rigged vehicles' boards are the photos' Arial and stay.
+- **A board's text is centred by its capitals' ink** (`fillMiddle`). A canvas's `middle` is the middle of the font's own
+  box, which had been made up for by 0.04 of the size for Arial alone.
+- **The meters** leave room for a box of 1.4 of the size at the top figure (`TALL`), so a system's font fits there too.
+- **The start's message on a touch screen** is the doors and the departure.
+- **What each stack may be drawn in** is `decided` in `tools/text_fonts.py`; `tools/test_game_fonts.py` fails where a
+  page of the game draws one in another. Every stack names a family and ends in a generic one.
+
 ## Questions for the user
+
+Answered on 2026-12-28: 1 to 6 as recommended. 7 waits for WebKit's libraries on this machine, then
+`python -P -E tools/text_fonts.py --measure --browsers webkit --name arch-laptop`.
+
 
 1. **Which condensed family for the panel and the boards?** Barlow Condensed 600 and 700 (74 kB, static, the
    narrowest: a mean of 0.341 against Roboto Condensed's 0.396) or Roboto's variable file with the width axis

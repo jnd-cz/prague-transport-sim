@@ -813,7 +813,7 @@ export function makePhotoT3({ variant = '6892', fleet = variant, line = '23',
       if (bg) { ctx.fillStyle = bg; ctx.fillRect(x, y, w, h); }
       ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lines = String(text).split('\n'), virtualW = h * size[0] / size[1];
-      ctx.font = `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}`;
+      ctx.font = `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif'}`;
       ctx.save(); ctx.translate(w / 2, y); ctx.scale(w / virtualW, 1);
       lines.forEach((t, i) => {
         ctx.save();

@@ -4,38 +4,35 @@
 
 [Developer guide](../DEVELOPING.md) · [The decision](decisions/2026-12-28-text-fonts.md) · #1600
 
-The game ships no font. Each text is drawn in what the browser finds for the families its rule or its canvas
-names, in their order. This page lists every place the sources ask for a font, in each file's order, and what each
-system measured gives.
+Each text is drawn in the first family of its rule's or its canvas's list that the game brings or the browser finds.
+This page lists every place the sources ask for a font, in each file's order, and what each system measured gives.
 `python -I tools/text_fonts.py --write` writes it again from the sources and `docs/text-fonts/*.json`;
 `python -P -E tools/text_fonts.py --measure` measures the system it runs on, `--serve` a phone's browser.
 
 ## The stacks
 
-123 places in 35 files ask for 18 different lists of families.
+124 places in 36 files ask for 16 different lists of families.
 
 | | Families, in order | Places | Asked in | Where |
 |---|---|---|---|---|
-| S1 | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | 15 | 400, 600, 600 condensed, 700 | panel |
+| S1 | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | 17 | 400, 600, 600 condensed, 700 | panel |
 | S2 | ui-monospace, Cascadia Mono, Consolas, monospace | 6 | 400, 600, 700 | panel |
 | S3 | system-ui, sans-serif | 32 | 400, 600, 700 | panel, page, tool page |
-| S4 | Arial Narrow, Arial, sans-serif | 12 | 400, 600, 700 | panel, world |
-| S5 | system-ui | 8 | 400, 600, 700, 800 | panel, page, tool page |
-| S6 | monospace | 4 | 400, 600, 700 | panel, page |
-| S7 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | 2 | 400, 600, 700 | page |
-| S8 | ui-monospace, monospace | 7 | 400, 600, 700 | page, panel |
-| S9 | ui-monospace, Consolas, monospace | 3 | 400, 600, 700 | page, tool page |
-| S10 | system-ui, -apple-system, Segoe UI, sans-serif | 2 | 400, 600, 700 | tool page |
-| S11 | Arial, sans-serif | 16 | 400, 600, 700 | world |
-| S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, serif | 1 | 700 italic | world |
-| S13 | serif | 2 | 700 | world |
-| S14 | sans-serif | 7 | 400, 600, 700 | world, panel, tool page |
-| S15 | Bahnschrift Condensed, D-DIN Condensed, Bahnschrift SemiCondensed, DIN Condensed, Roboto Condensed, Arial Narrow, sans-serif | 3 | 400, 700 | world |
-| S16 | Helvetica Neue, Arial, Liberation Sans, sans-serif | 1 | 700 | world |
-| S17 | Georgia | 1 | 700 | world |
-| S18 | Arial | 1 | 700 | world |
+| S4 | system-ui | 8 | 400, 600, 700, 800 | panel, page, tool page |
+| S5 | monospace | 4 | 400, 600, 700 | panel, page |
+| S6 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | 2 | 400, 600, 700 | page |
+| S7 | ui-monospace, monospace | 7 | 400, 600, 700 | page, panel |
+| S8 | ui-monospace, Consolas, monospace | 3 | 400, 600, 700 | page, tool page |
+| S9 | system-ui, -apple-system, Segoe UI, sans-serif | 2 | 400, 600, 700 | tool page |
+| S10 | Arial, sans-serif | 24 | 400, 600, 700 | world, panel, tool page |
+| S11 | Barlow Condensed, Arial Narrow, Arial, sans-serif | 11 | 400, 700 | world |
+| S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, Times New Roman, serif | 1 | 700 italic | world |
+| S13 | Times New Roman, serif | 2 | 700 | world |
+| S14 | Bahnschrift Condensed, D-DIN Condensed, Bahnschrift SemiCondensed, DIN Condensed, Roboto Condensed, Arial Narrow, sans-serif | 3 | 400, 700 | world |
+| S15 | Helvetica Neue, Arial, Liberation Sans, sans-serif | 1 | 700 | world |
+| S16 | Georgia, Times New Roman, serif | 1 | 700 | world |
 
-The game brings D-DIN Condensed (`src/speedSigns.js`) itself. The measurements below are of the system alone, on a blank page: where such a face arrives, it draws the stacks that name it.
+The game brings Barlow Condensed (`src/fonts.js`), D-DIN Condensed (`src/fonts.js`) itself. The measurements below are of the system alone, on a blank page: where such a face arrives, it draws the stacks that name it.
 
 ## What each stack gets
 
@@ -52,21 +49,19 @@ The font drawn, and the entry of the stack that brought it. Weights of a stack t
 | S1 (600 condensed) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans SemiCondensed SemiBold (by `system-ui`) | Noto Sans Condensed SemiBold (by `system-ui`) |
 | S2 | ui-monospace, Cascadia Mono, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
 | S3 | system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S4 | Arial Narrow, Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
-| S5 | system-ui | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S6 | monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S7 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S8 | ui-monospace, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S9 | ui-monospace, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S10 | system-ui, -apple-system, Segoe UI, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S11 | Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
-| S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, serif | Liberation Serif (by `serif`) | Noto Serif (by `serif`) |
-| S13 | serif | Liberation Serif (by `serif`) | Noto Serif (by `serif`) |
-| S14 | sans-serif | Liberation Sans (by `sans-serif`) | Noto Sans (by `sans-serif`) |
-| S15 | Bahnschrift Condensed, D-DIN Condensed, Bahnschrift SemiCondensed, DIN Condensed, Roboto Condensed, Arial Narrow, sans-serif | Liberation Sans (by `sans-serif`) | Noto Sans (by `sans-serif`) |
-| S16 | Helvetica Neue, Arial, Liberation Sans, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
-| S17 | Georgia | Liberation Serif (by the default) | Noto Serif (by the default) |
-| S18 | Arial | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S4 | system-ui | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S5 | monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S6 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S7 | ui-monospace, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S8 | ui-monospace, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S9 | system-ui, -apple-system, Segoe UI, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S10 | Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S11 | Barlow Condensed, Arial Narrow, Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
+| S13 | Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
+| S14 | Bahnschrift Condensed, D-DIN Condensed, Bahnschrift SemiCondensed, DIN Condensed, Roboto Condensed, Arial Narrow, sans-serif | Liberation Sans (by `sans-serif`) | Noto Sans (by `sans-serif`) |
+| S15 | Helvetica Neue, Arial, Liberation Sans, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S16 | Georgia, Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
 
 The fonts drawn, as the canvas measures them: the box a line of text takes (ascent and descent), a figure's
 width and the mean width of a character of a Czech sentence, in parts of the font size.
@@ -80,7 +75,9 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | Liberation Sans | 700 | 1.117 | 0.905 | 0.556 | 0.503 | chromium |
 | Liberation Sans | 700 | 1.118 | 0.906 | 0.556 | 0.503 | firefox |
 | Liberation Serif | 700 | 1.107 | 0.891 | 0.500 | 0.456 | chromium |
+| Liberation Serif | 700 | 1.109 | 0.892 | 0.500 | 0.456 | firefox |
 | Liberation Serif | 700 italic | 1.107 | 0.891 | 0.500 | 0.443 | chromium |
+| Liberation Serif | 700 italic | 1.109 | 0.892 | 0.500 | 0.443 | firefox |
 | Noto Sans | 400 | 1.362 | 1.069 | 0.572 | 0.491 | chromium, firefox |
 | Noto Sans | 600 | 1.362 | 1.069 | 0.572 | 0.508 | chromium, firefox |
 | Noto Sans | 700 | 1.362 | 1.069 | 0.572 | 0.519 | chromium, firefox |
@@ -90,8 +87,6 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | Noto Sans Mono | 600 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
 | Noto Sans Mono | 700 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
 | Noto Sans SemiCondensed SemiBold | 600 condensed | 1.362 | 1.069 | 0.527 | 0.463 | chromium |
-| Noto Serif | 700 | 1.362 | 1.069 | 0.565 | 0.528 | firefox |
-| Noto Serif | 700 italic | 1.362 | 1.069 | 0.564 | 0.533 | firefox |
 
 The game's own pages opened in Chromium 161.0.8219.4: a line's ride (607 texts, 21 canvas fonts); a line's ride on a phone (610 texts, 19 canvas fonts); the city's menu (676 texts, 19 canvas fonts); the review cards (7 texts, 0 canvas fonts); the overview (5 texts, 0 canvas fonts); the asset viewer (56 texts, 0 canvas fonts).
 
@@ -113,30 +108,30 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `html, body` | `font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S7 | 400 |
-| `#line` | `font: 800 24px/1.1 system-ui` | S5 | 800 |
-| `#clock` | `font: 700 20px/1.2 ui-monospace, monospace` | S8 | 700 |
-| `#score` | `font: 700 18px/1.2 ui-monospace, monospace` | S8 | 700 |
-| `#pax` | `font: 700 16px/1.2 ui-monospace, monospace` | S8 | 700 |
-| `#pax .sub` | `font: 400 11px/1.2 system-ui` | S5 | 400 |
-| `#perf` | `font: 12px/1.35 ui-monospace, Consolas, monospace` | S9 | 400 |
-| `kbd` | `font: 600 12px ui-monospace, monospace` | S8 | 600 |
-| `table.res td:last-child` | `font-family: ui-monospace, monospace` | S8 |  |
-| `#loadFiles td:not(:first-child)` | `font-family: ui-monospace, monospace` | S8 |  |
+| `html, body` | `font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S6 | 400 |
+| `#line` | `font: 800 24px/1.1 system-ui` | S4 | 800 |
+| `#clock` | `font: 700 20px/1.2 ui-monospace, monospace` | S7 | 700 |
+| `#score` | `font: 700 18px/1.2 ui-monospace, monospace` | S7 | 700 |
+| `#pax` | `font: 700 16px/1.2 ui-monospace, monospace` | S7 | 700 |
+| `#pax .sub` | `font: 400 11px/1.2 system-ui` | S4 | 400 |
+| `#perf` | `font: 12px/1.35 ui-monospace, Consolas, monospace` | S8 | 400 |
+| `kbd` | `font: 600 12px ui-monospace, monospace` | S7 | 600 |
+| `table.res td:last-child` | `font-family: ui-monospace, monospace` | S7 |  |
+| `#loadFiles td:not(:first-child)` | `font-family: ui-monospace, monospace` | S7 |  |
 | `#rideBox` | `font: 12px/1.5 system-ui, sans-serif` | S3 | 400 |
-| `<select id=pickList style>` | `font-family: monospace` | S6 |  |
+| `<select id=pickList style>` | `font-family: monospace` | S5 |  |
 
 `src/chips.js`: the chips' widths, measured as the page draws them.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `widthOf()` | `${touch ? 12 : 13}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S7 | 400 |
+| `widthOf()` | `${touch ? 12 : 13}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S6 | 400 |
 
 `src/hud.js`: the route strip's figures.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `drawStops()` | `600 20px system-ui` | S5 | 600 |
+| `drawStops()` | `600 20px system-ui` | S4 | 600 |
 
 `src/inspect.js`.
 
@@ -155,7 +150,7 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `loadLine()` | `font: 12px monospace` | S6 | 400 |
+| `loadLine()` | `font: 12px monospace` | S5 | 400 |
 
 `src/main.js`.
 
@@ -243,13 +238,13 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 | `#pTip .nm` | `font: 700 15px/1.1 var(--f-label)` | S1 | 700 |
 | `#pTip .meta b` | `font: 600 11px/1.5 var(--f-mono)` | S2 | 600 |
 | `#pTip .pill` | `font: 600 11px/1.5 system-ui, sans-serif` | S3 | 600 |
-| `#touchDesk .plate` | `font: 700 var(--letters)/1 'Arial Narrow',Arial,sans-serif` | S4 | 700 |
-| `#touchDesk .lstrip .lab` | `font: 600 10px/1.2 'Arial Narrow',Arial,sans-serif` | S4 | 600 |
-| `#touchDesk .glass` | `font: 700 12px/1.1 system-ui` | S5 | 700 |
-| `#touchDesk .command b` | `font: 700 18px monospace` | S6 | 700 |
-| `body.touch:not([data-desk=centre]) #touchDesk .digits` | `font: 700 14px/1 monospace` | S6 | 700 |
-| `#touch button` | `font: 700 13px/1 system-ui` | S5 | 700 |
-| `#touch .pedal button` | `font: 700 clamp(16px,2vw,20px)/1 system-ui` | S5 | 700 |
+| `#touchDesk .plate` | `font: 700 var(--letters)/1 var(--f-label)` | S1 | 700 |
+| `#touchDesk .lstrip .lab` | `font: 600 10px/1.2 var(--f-label)` | S1 | 600 |
+| `#touchDesk .glass` | `font: 700 12px/1.1 system-ui` | S4 | 700 |
+| `#touchDesk .command b` | `font: 700 18px monospace` | S5 | 700 |
+| `body.touch:not([data-desk=centre]) #touchDesk .digits` | `font: 700 14px/1 monospace` | S5 | 700 |
+| `#touch button` | `font: 700 13px/1 system-ui` | S4 | 700 |
+| `#touch .pedal button` | `font: 700 clamp(16px,2vw,20px)/1 system-ui` | S4 | 700 |
 | `#helpHint` | `font: 600 13px/1.2 system-ui, sans-serif` | S3 | 600 |
 | `#controlsHelp svg` | `font-family: system-ui, sans-serif` | S3 |  |
 
@@ -257,8 +252,8 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `drawPedals()` | `600 ${Hh > 160 ? 11 : 9}px ui-monospace, monospace` | S8 | 600 |
-| `minFont()` | `font: 100px/1 sans-serif` | S14 | 400 |
+| `drawPedals()` | `600 ${Hh > 160 ? 11 : 9}px ui-monospace, monospace` | S7 | 600 |
+| `minFont()` | `font: 100px/1 Arial,sans-serif` | S10 | 400 |
 
 ### Textures in the world
 
@@ -266,95 +261,101 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `_plate()` | `bold ${PH * 0.28}px Arial, sans-serif` | S11 | 700 |
-| `_plate()` | `bold ${PH * 0.66}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `_plate()` | `bold ${PH * 0.28}px Arial, sans-serif` | S10 | 700 |
+| `_plate()` | `bold ${PH * 0.66}px ${LABEL}` | S11 | 700 |
+
+`src/fonts.js`: the list of the boards and number plates, for the scripts that draw them.
+
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `LABEL =` | `"Barlow Condensed", "Arial Narrow", Arial, sans-serif` (a family list the fonts of this file are built from) | S11 |  |
 
 `src/greasingCarModel.js`: the greasing car's sign.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `sign()` | `bold 112px Arial, sans-serif` | S11 | 700 |
-| `sign()` | `bold 34px Arial, sans-serif` | S11 | 700 |
+| `sign()` | `bold 112px Arial, sans-serif` | S10 | 700 |
+| `sign()` | `bold 34px Arial, sans-serif` | S10 | 700 |
 
 `src/greasingWrap.js`: the greasing tram's painted lettering.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `wrap()` | `italic 700 20px "Segoe Script", "Brush Script MT", "Snell Roundhand", Georgia, serif` | S12 | 700 italic |
+| `wrap()` | `italic 700 20px "Segoe Script", "Brush Script MT", "Snell Roundhand", Georgia, "Times New Roman", serif` | S12 | 700 italic |
 
 `src/historicTrams.js`: the historic trams' numbers, plates and line boxes.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `atlas()` | `bold 29px serif` | S13 | 700 |
-| `atlas()` | `bold 38px serif` | S13 | 700 |
-| `atlas()` | `15px sans-serif` | S14 | 400 |
-| `atlas()` | `bold 66px sans-serif` | S14 | 700 |
+| `atlas()` | `bold 29px "Times New Roman", serif` | S13 | 700 |
+| `atlas()` | `bold 38px "Times New Roman", serif` | S13 | 700 |
+| `atlas()` | `15px Arial, sans-serif` | S10 | 400 |
+| `atlas()` | `bold 66px Arial, sans-serif` | S10 | 700 |
 
 `src/models.js`: the vehicles' line numbers, destination boards and plates, the stop signs' names, the speed signs.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `numberTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `numberTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `routeBoxTexture()` | `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `routeBoxTexture()` | `bold 100px Arial, sans-serif` | S11 | 700 |
-| `fit()` | `${weight} ${px}px "Arial Narrow", Arial, sans-serif` (the weight computed (${weight}, bold unless said)) | S4 | 700 |
-|  | `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `destinationTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `destinationTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `makeTramSignal()` | `bold 96px Arial, sans-serif` | S11 | 700 |
-| `numberPlateTexture()` | `bold 92px Arial Narrow, Arial, sans-serif` | S4 | 700 |
-| `makeSpeedSign()` | `bold 84px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| `NAME_FONT =` | `600 ${size}px Arial, sans-serif` | S11 | 600 |
-| `makeStopSign()` | `bold 20px Arial, sans-serif` | S11 | 700 |
-| `makeStopSign()` | `40px Arial, sans-serif` | S11 | 400 |
+| `numberTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
+| `numberTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
+| `routeBoxTexture()` | `bold ${h * 0.8}px ${LABEL}` | S11 | 700 |
+| `routeBoxTexture()` | `bold 100px Arial, sans-serif` | S10 | 700 |
+| `fit()` | `${weight} ${px}px ${LABEL}` (the weight computed (${weight}, bold unless said)) | S11 | 700 |
+|  | `bold ${h * 0.8}px ${LABEL}` | S11 | 700 |
+| `destinationTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
+| `destinationTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
+| `makeTramSignal()` | `bold 96px Arial, sans-serif` | S10 | 700 |
+| `numberPlateTexture()` | `bold 92px ${LABEL}` | S11 | 700 |
+| `makeSpeedSign()` | `bold 84px ${LABEL}` | S11 | 700 |
+| `NAME_FONT =` | `600 ${size}px Arial, sans-serif` | S10 | 600 |
+| `makeStopSign()` | `bold 20px Arial, sans-serif` | S10 | 700 |
+| `makeStopSign()` | `40px Arial, sans-serif` | S10 | 400 |
 
 `src/rigged.js`: rigged vehicles' line, destination, side, run and fleet numbers.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `routeTexture()` | `bold ${Math.min(h * 0.78, (w * 1.27) / t.length)}px Arial, sans-serif` | S11 | 700 |
-| `destinationTexture()` | `bold ${a.length === 1 ? 200 : 140}px Arial, sans-serif` | S11 | 700 |
-| `sideTexture()` | `bold 520px Arial, sans-serif` | S11 | 700 |
-| `sideTexture()` | `bold ${Math.min(64, (510 / lines.length) * 0.77)}px Arial, sans-serif` | S11 | 700 |
-| `runTexture()` | `bold 390px Arial, sans-serif` | S11 | 700 |
-| `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S11 | 700 |
+| `routeTexture()` | `bold ${Math.min(h * 0.78, (w * 1.27) / t.length)}px Arial, sans-serif` | S10 | 700 |
+| `destinationTexture()` | `bold ${a.length === 1 ? 200 : 140}px Arial, sans-serif` | S10 | 700 |
+| `sideTexture()` | `bold 520px Arial, sans-serif` | S10 | 700 |
+| `sideTexture()` | `bold ${Math.min(64, (510 / lines.length) * 0.77)}px Arial, sans-serif` | S10 | 700 |
+| `runTexture()` | `bold 390px Arial, sans-serif` | S10 | 700 |
+| `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S10 | 700 |
 
 `src/shelters.js`: the shelters' name plates.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `namePlate()` | `600 ${font}px sans-serif` | S14 | 600 |
-| `namePlate()` | `600 ${font}px sans-serif` | S14 | 600 |
+| `namePlate()` | `600 ${font}px Arial, sans-serif` | S10 | 600 |
+| `namePlate()` | `600 ${font}px Arial, sans-serif` | S10 | 600 |
 
 `src/speedSigns.js`: the speed signs' figures and letters.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `FIGURES =` | `"Bahnschrift Condensed", "D-DIN Condensed", "Bahnschrift SemiCondensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif` (a family list the fonts of this file are built from) | S15 |  |
-| `squeezeFor()` | `700 100px ${FIGURES}` | S15 | 700 |
-| `fit()` | `${weight} 100px ${family}` (the weight computed (${weight}, 700 unless said)) | S15 | 700 |
-| `family =` | `Arial, sans-serif` (a family list the fonts of this file are built from) | S11 |  |
+| `FIGURES =` | `"Bahnschrift Condensed", "D-DIN Condensed", "Bahnschrift SemiCondensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif` (a family list the fonts of this file are built from) | S14 |  |
+| `squeezeFor()` | `700 100px ${FIGURES}` | S14 | 700 |
+| `fit()` | `${weight} 100px ${family}` (the weight computed (${weight}, 700 unless said)) | S14 | 700 |
+| `family =` | `Arial, sans-serif` (a family list the fonts of this file are built from) | S10 |  |
 
 `src/stopModels.js`: the stop signs' glyph sheet: names, lines, codes.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `glyphSheet()` | `bold ${EM}px "Helvetica Neue", Arial, "Liberation Sans", sans-serif` | S16 | 700 |
+| `glyphSheet()` | `bold ${EM}px "Helvetica Neue", Arial, "Liberation Sans", sans-serif` | S15 | 700 |
 
 `src/t3photo.js`: the photographed T3's destination blind.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}` | S17 | 700 |
-| `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}` | S18 | 700 |
+| `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif'}` | S16 | 700 |
+| `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia, "Times New Roman", serif' : 'Arial, sans-serif'}` | S10 | 700 |
 
 `src/t3simple.js`: the simple T3's fleet numbers.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S11 | 700 |
+| `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S10 | 700 |
 
 ### The other pages and review mode
 
@@ -362,21 +363,21 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
+| `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S9 | 400 |
 
 `overview.html`: the work overview.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
-| `.tail` | `font: .8rem/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
+| `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S9 | 400 |
+| `.tail` | `font: .8rem/1.4 ui-monospace, Consolas, monospace` | S8 | 400 |
 
 `asset-viewer.html`: the asset viewer; 1 more of its rules takes `font: inherit`.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
 | `html, body` | `font: 14px/1.45 system-ui, sans-serif` | S3 | 400 |
-| `#summaryText` | `font: 12.5px/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
+| `#summaryText` | `font: 12.5px/1.4 ui-monospace, Consolas, monospace` | S8 | 400 |
 
 `pano.html`: the panorama page; 3 more of its rules take `font: inherit`.
 
@@ -394,8 +395,8 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `draw()` | `bold 11px system-ui` | S5 | 700 |
-| `draw()` | `600 13px system-ui` | S5 | 600 |
+| `draw()` | `bold 11px system-ui` | S4 | 700 |
+| `draw()` | `600 13px system-ui` | S4 | 600 |
 
 `src/review.js`: review mode's panel; 2 more of its rules take `font: inherit`.
 
@@ -410,5 +411,5 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 | What | Asks for | Stack | Face |
 |---|---|---|---|
-| `label()` | `600 ${px * 2}px sans-serif` | S14 | 600 |
-| `_legend()` | `font: 12px sans-serif` | S14 | 400 |
+| `label()` | `600 ${px * 2}px Arial, sans-serif` | S10 | 600 |
+| `_legend()` | `font: 12px Arial,sans-serif` | S10 | 400 |

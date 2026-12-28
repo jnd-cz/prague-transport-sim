@@ -146,6 +146,15 @@ class Checkout(unittest.TestCase):
 
     def test_the_faces_the_game_brings_itself(self):
         self.assertEqual(self.found["loads"], [("D-DIN Condensed", "src/plates.js", 21)])
+        one = os.path.join(self.tmp.name, "src", "fonts.js")
+        with open(one, "w", encoding="utf-8", newline="\n") as f:
+            f.write("export const FACES = [\n  { family: 'Barlow Condensed', weight: '600', files: [] },\n  { family: 'Barlow Condensed', weight: '700', files: [] }];\nexport const LABEL = '\"Barlow Condensed\", Arial, sans-serif';\n")
+        try:
+            self.assertEqual(T.loads(self.tmp.name)[0], ("Barlow Condensed", "src/fonts.js", 2))
+            known = T.imported("import { LABEL as L, fillMiddle } from './fonts.js';", os.path.join(self.tmp.name, "src"))
+            self.assertEqual(T.shorthand("bold ${h * 0.8}px ${L}", known)["ways"], [["Barlow Condensed", "Arial", "sans-serif"]])
+        finally:
+            os.remove(one)
         with open(os.path.join(self.tmp.name, "src", "faces.css"), "w", encoding="utf-8", newline="\n") as f:
             f.write('/* ours */\n@font-face { font-display: swap; font-family: "Barlow Condensed"; src: url(a.woff2) format("woff2"); }\n')
         try:
@@ -178,11 +187,22 @@ class Ours(unittest.TestCase):
         self.assertEqual(sorted(drawing - set(T.WHERE)), [], "say in tools/text_fonts.py WHERE what this file's text is")
         self.assertEqual(sorted(f for f in T.WHERE if not os.path.exists(os.path.join(T.ROOT, f))), [])
 
-    def test_no_new_stack_without_a_generic_family(self):
-        # A stack that ends in a name gets the browser's default where the name is missing: Georgia alone drew a serif
-        # of the browser's choice on Linux. These two are src/t3photo.js's blind (#1600); a new one fails here.
-        bare = {r["key"] for r in self.found["rows"] if r["stack"][-1].lower() not in T.GENERIC}
-        self.assertEqual(bare, {"georgia", "arial"})
+    def test_every_stack_names_a_family_and_ends_in_a_generic_one(self):
+        # A stack that ends in a name gets the browser's default where the name is missing; `serif` or `sans-serif` alone
+        # is another font in each browser of one system (docs/decisions/2026-12-28-text-fonts.md)
+        self.assertEqual({r["key"] for r in self.found["rows"] if r["stack"][-1].lower() not in T.GENERIC}, set())
+        self.assertEqual({(r["file"], r["key"]) for r in self.found["rows"] if not T.decided(r["stack"])}, set())
+
+    def test_the_boards_list_is_followed_through_its_import(self):
+        label = "barlow condensed, arial narrow, arial, sans-serif"
+        self.assertEqual({r["file"] for r in self.found["rows"] if r["key"] == label}, {"src/fonts.js", "src/models.js", "src/cars.js"})
+        self.assertEqual({f for f, _, _ in self.found["loads"]}, {"Barlow Condensed", "D-DIN Condensed"})
+
+    def test_what_the_decision_allows(self):
+        self.assertEqual(T.decided(["Barlow Condensed", "Arial Narrow", "Arial", "sans-serif"]), ["barlow condensed"])
+        self.assertEqual(T.decided(["system-ui", "Segoe UI", "sans-serif"]), ["system-ui", "segoe ui"])
+        self.assertEqual(T.decided(["ui-monospace", "monospace"]), ["ui-monospace", "monospace"])
+        self.assertEqual((T.decided(["Arial", "sans-serif"]), T.decided(["sans-serif"])), (["arial"], []))
 
     def test_the_document_is_current(self):
         self.assertEqual(T.main(["--check"]), 0, "python -I tools/text_fonts.py --write")

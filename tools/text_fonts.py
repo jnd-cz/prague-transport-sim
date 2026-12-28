@@ -8,8 +8,10 @@
     python -I tools/text_fonts.py --serve [--bind 0.0.0.0] --name pixel-8-chrome
     python -I tools/heavy.py --expect 6m "#1600 live text" -- python -P -E tools/text_fonts.py --live [--name arch-kde]
 
-The game ships no font: every text is drawn in what the browser finds for the families a rule or a canvas names, and
-that differs between systems and between browsers on one system. Four parts:
+The game brings the panel's and the boards' face and the speed signs' figures (src/fonts.js). Every other text is drawn
+in what the browser finds for the families a rule or a canvas names, and that differs between systems and between
+browsers on one system. `decided` says what each stack may be drawn in: tools/test_game_fonts.py holds the game's pages
+to it. Four parts:
 
 - The scan (no browser): every `font` and `font-family` of the pages' styles, src/*.css and the styles the scripts
   write, every font a script sets on a canvas, and the family lists they are built from. One row a place: the file and
@@ -66,6 +68,7 @@ WHERE = {
     "src/assetViewer.js": ("tool page", "the asset viewer's picture caption"),
     "src/cars.js": ("world", "the cars' number plates"),
     "src/chips.js": ("page", "the chips' widths, measured as the page draws them"),
+    "src/fonts.js": ("world", "the list of the boards and number plates, for the scripts that draw them"),
     "src/greasingCarModel.js": ("world", "the greasing car's sign"),
     "src/greasingWrap.js": ("world", "the greasing tram's painted lettering"),
     "src/historicTrams.js": ("world", "the historic trams' numbers, plates and line boxes"),
@@ -335,9 +338,23 @@ def function_at(lines, n):
     return ""
 
 
-def script_rows(text):
+def imported(text, folder):
+    """The strings of the constants a script imports from its own folder's modules, as lines `resolve` can read."""
+    out = []
+    for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*'\./(\w+\.js)'", text):
+        names = [n.split(" as ") for n in m.group(1).split(",") if re.fullmatch(r"\s*[A-Z][A-Z0-9_]*(?:\s+as\s+\w+)?\s*", n)]
+        path = os.path.join(folder, m.group(2))
+        if names and os.path.exists(path):
+            there = read(path)
+            for n in names:
+                if (got := resolve(there, n[0].strip())) is not None:
+                    out.append(f"const {n[-1].strip()} = `{got}`;")
+    return "\n".join(out)
+
+
+def script_rows(text, known=""):
     """The rows of a script: the styles it writes, the fonts it sets on a canvas and the family lists it keeps:
-    ([(line, row)], the count of `font: inherit`, the lines that set a canvas's font)."""
+    ([(line, row)], the count of `font: inherit`, the lines that set a canvas's font). `known`: `imported` constants."""
     lines, starts = text.split("\n"), [0]
     for line in lines:
         starts.append(starts[-1] + len(line) + 1)
@@ -358,7 +375,7 @@ def script_rows(text):
     styles, inherits = css_rows(text, {}, script=True)
     for m in FONT_START.finditer(text):
         got = literal(text, m.start())
-        parsed = got and len(got[0]) <= 400 and shorthand(got[0], text)
+        parsed = got and len(got[0]) <= 400 and shorthand(got[0], text + "\n" + known)
         if parsed:
             taken.append((m.start(), got[1]))
             n = line_of(m.start())
@@ -417,7 +434,7 @@ def scan(root=ROOT):
         if not name.endswith(".js"):
             continue
         file, text = f"src/{name}", read(os.path.join(src, name))
-        got, k, s = script_rows(text)
+        got, k, s = script_rows(text, imported(text, src))
         for line, row in got:
             add(file, line, row)
         if k:
@@ -432,13 +449,28 @@ def scan(root=ROOT):
 
 
 def loads(root=ROOT):
-    """The faces the game brings itself, a script's `new FontFace` or a style's `@font-face`: [(family, file, line)]."""
+    """The faces the game brings itself: src/fonts.js's FACES, a script's `new FontFace` or a style's `@font-face`:
+    [(family, file, line)], each family of a file once."""
     out, src = [], os.path.join(root, "src")
     for file in [f for f in PAGES if os.path.exists(os.path.join(root, f))] + sorted(f"src/{f}" for f in os.listdir(src) if f.endswith((".js", ".css"))):
         text = read(os.path.join(root, file))
         for m in re.finditer(r"new FontFace\(\s*(['\"`])([^'\"`]+)\1|@font-face\s*\{[^}]*?font-family:\s*[\"']?([^;\"'}]+)", text):
             out.append((m.group(2) or m.group(3).strip(), file, text.count("\n", 0, m.start()) + 1))
-    return out
+        if os.path.basename(file) == "fonts.js":
+            out += [(m.group(1), file, text.count("\n", 0, m.start()) + 1) for m in re.finditer(r"family: '([^']+)', weight:", text)]
+    return [x for i, x in enumerate(out) if x[:2] not in [y[:2] for y in out[:i]]]
+
+
+def decided(names):
+    """The entries of a stack its text may be drawn in, by docs/decisions/2026-12-28-text-fonts.md: the panel's labels and
+    the boards in the game's own face alone, the speed signs in Bahnschrift or ours, a page's text in the system's font, a
+    fixed width in any of its stack, and the rest in a family it names, never in the `serif` or `sans-serif` at its end."""
+    low = [n.lower() for n in names]
+    if "barlow condensed" in low:
+        return ["barlow condensed"]
+    if "d-din condensed" in low:
+        return ["bahnschrift condensed", "d-din condensed"]
+    return low if low[-1] == "monospace" else [n for n in low if n not in ("serif", "sans-serif")]
 
 
 def unexplained(found, root=ROOT):
@@ -898,9 +930,8 @@ def render(found, recs):
     L = ["# Text and its fonts", "",
          "<!-- Generated by tools/text_fonts.py: python -I tools/text_fonts.py --write. Do not edit. -->", "",
          "[Developer guide](../DEVELOPING.md) · [The decision](decisions/2026-12-28-text-fonts.md) · #1600", "",
-         "The game ships no font. Each text is drawn in what the browser finds for the families its rule or its canvas",
-         "names, in their order. This page lists every place the sources ask for a font, in each file's order, and what each",
-         "system measured gives.",
+         "Each text is drawn in the first family of its rule's or its canvas's list that the game brings or the browser finds.",
+         "This page lists every place the sources ask for a font, in each file's order, and what each system measured gives.",
          "`python -I tools/text_fonts.py --write` writes it again from the sources and `docs/text-fonts/*.json`;",
          "`python -P -E tools/text_fonts.py --measure` measures the system it runs on, `--serve` a phone's browser.", "",
          "## The stacks", "",
