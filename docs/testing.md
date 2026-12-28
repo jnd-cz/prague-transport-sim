@@ -176,8 +176,9 @@ SwiftShader, saying so, where there is none.
 The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
 `page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
 evaluated with `eval` once it has to poll, and the page refuses it (true at its first check it passes, so a slow load
-fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A new inline script in
-a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
+fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A page that says "Cannot start" ends any such wait
+after about 5 s, with its reason and the requests that failed, and a wait that reaches its limit names the requests still
+open (`tools/page_start.py`, which `gpu.launch` calls, #1590). A new inline script in a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
 
 Another three.js version (#1006): change it in `index.html`'s importmap and policy and in the pages of `tools/` that
 name it (`git grep "three@0"`), with the importmap's `integrity` addresses. `test_csp` then names each file the game

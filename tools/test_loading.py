@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from headless import serve, stop_server  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+from serve import Server  # noqa: E402
 import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -189,7 +190,7 @@ def messages(pw, check):
 
 def main():
     faulthandler.dump_traceback_later(420, exit=True)  # (page.evaluate has no time limit)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server = Server(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fails = []
 

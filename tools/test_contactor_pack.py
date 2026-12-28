@@ -26,6 +26,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 CHECK = """async () => {
   const V = await import('/src/vehicles.js'), P = await import('/src/packages.js');
@@ -114,7 +115,7 @@ def main():
     if args.against:
         before = subprocess.check_output(['git','show',f'{args.against}:src/tr37.js'],cwd=ROOT).decode('utf-8')
         before = before.replace("'./electric.js'", "'/src/electric.js'")
-    server = http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
+    server = serve.Server(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as pw:
