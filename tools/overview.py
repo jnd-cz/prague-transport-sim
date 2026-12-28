@@ -28,7 +28,7 @@ The snapshot:
 The upload goes to the test target of deploy.local.json only (never a public one), over tools/deploy.py's FTPS
 connection, when the snapshot changed or HEARTBEAT s after the last one (the page turns red after 15 min without
 one). tools/deploy.py never deletes overview.json (KEPT). A failed login is not tried again for RETRY s: the host bans
-repeated failed logins. Its own task, every 2 min (maintainer, #1142; 5 min before), not a step
+repeated failed logins; nor is a server whose certificate deploy.py refuses, or a missing password. Its own task, every 2 min (maintainer, #1142; 5 min before), not a step
 of tools/autodeploy.py's: that one runs every 10 min and waits for a deploy or a data fetch. It never waits for the heavy queue (it is no heavy job). Log and state:
 reports/overview.log, reports/overview-state.json, reports/overview-cache.json (git-ignored).
 """
@@ -592,6 +592,10 @@ def upload(data, key, st, now, log, connect=None, config=None):
     except ftplib.error_perm as e:  # (530: the login refused)
         st["login_failed_at"] = now
         say(log, f"login refused ({e}); next try in {RETRY // 60} min")
+        return False
+    except SystemExit as e:  # (deploy.py stopped before the login: main() logs only an Exception, and pythonw shows nothing)
+        st["login_failed_at"] = now
+        say(log, f"not logged in: {e}; next try in {RETRY // 60} min")
         return False
     try:
         deploy.upload(ftp, NAME, data, set())
