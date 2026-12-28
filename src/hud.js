@@ -172,7 +172,7 @@ export class Hud {
     map.oncancel = (e) => { e.preventDefault(); this.closeMap(); };
     map.append(title, close, canvas);
     document.body.append(map);
-    this.hold = holdGame(game);
+    this.hold = holdGame(game, this.setPause);
     map.showModal();
     this.mapSize = new ResizeObserver(() => this.drawOverview(game, canvas, index));
     this.mapSize.observe(canvas);
@@ -237,7 +237,9 @@ export class Hud {
     }
     put(e.clockText, 'textContent', fmtTime(game.clock));
     const last = [...game.log].reverse().find((l) => l.dev !== undefined);
-    if (st && st.arrived && !st.departClock) {
+    // (a stop with no departure, a ride with no timetable or a call the timetable gives no time: no wait and no
+    // lateness to show; before, the clock itself was shown as the lateness, "late +600:03" at 10:00:03, #1450)
+    if (st && st.arrived && !st.departClock && st.sched != null) {
       const left = st.sched - game.clock;
       put(e.dev, 'textContent', left > 0 ? t('hud.departIn', { t: fmtDev(left).slice(1) }) : t('hud.late', { t: fmtDev(-left) }));
       put(e.dev, 'className', `dev ${left > 0 ? '' : left > -60 ? 'ontime' : 'late'}`);
@@ -268,7 +270,7 @@ export class Hud {
       `${K('info.power')} ${Math.round(tram.voltage)} V${tram.supply.ref ? ` (${tram.supply.ref} ${tram.supply.km.toFixed(1)} km)` : ''} · ${tram.eq.aux.U.toFixed(1)} V · ${Math.round(tram.eq.mg.rpm)} ${t('info.rpm')}`,
       `${K('info.accel')} ${tram.a.toFixed(2)} · ${t('info.lateral')} ${(game.latAcc || 0).toFixed(1)} m/s²`,
       `${K('info.grade')} ${(tram.grade * 1000 >= 0 ? '+' : '') + Math.round(tram.grade * 1000)} ‰ · ${Math.round(game.profile.height(tram.s))} ${t('info.altitude')}`,
-      `${K('info.adhesion')} ${t(`adh.${game.weather}`)} μ ${tram.mu.toFixed(2)} · ${K('info.sand')} ${Math.round(tram.sand * 100)} %`,
+      `${K('info.adhesion')} ${t(`adh.${game.rail.now}`)} μ ${tram.mu.toFixed(2)} · ${K('info.sand')} ${Math.round(tram.sand * 100)} %`,
       `${K('info.switch')} ${sw && sw.s - tram.s < 300 ? `${Math.round(sw.s - tram.s)} m · ${t(`dirShort.${sw.pos === 'straight' ? 'straight' : sw.divSide}`)}` : '—'}`,
     ].filter(Boolean).join('<br>'));
 
@@ -278,10 +280,11 @@ export class Hud {
     this.help.hint(game);
 
     // messages
-    const key = game.messages.map((m) => m.text).join('|');
+    const said = this.said?.() ?? game.messages; // (`said`: the city's page keeps them from its simulation's events)
+    const key = said.map((m) => m.text).join('|');
     if (key !== this.lastMsgKey) {
       this.lastMsgKey = key;
-      e.msgs.innerHTML = game.messages.map((m) => `<div class="${m.kind}">${m.text}</div>`).join('');
+      e.msgs.innerHTML = said.map((m) => `<div class="${m.kind}">${m.text}</div>`).join('');
     }
     if (game.action) {
       put(e.action, 'display', 'block');

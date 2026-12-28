@@ -23,6 +23,11 @@ A fresh clone first needs the game data: [Set up](DEVELOPING.md#set-up).
 
 ### Your shift
 
+- The first time, the game greets you with three choices: **First drive** (a short lesson on line 17 from Podolská
+  vodárna by Výtoň to Palackého náměstí: one prompt at a time, the doors, setting off, coasting, braking, a stop, the first
+  signal, switch, lower speed limit and car in the way; no timetable and no points, on the simple controls, and the lesson can be skipped), **Take a ride** (line 22 from Národní divadlo to Pohořelec: the tram
+  drives itself, you watch from outside, and a strip over the desk offers to change the view and to take over; points
+  count from the takeover) and **Drive a shift** (the menu). Both rides then stay in the menu, on the Drive tab; after a Reset (Data) the game greets you again.
 - The game opens with the menu over the city, where you last drove (the first time at Dědina, a quiet stop whose
   surroundings load quickly). A run of the
   timetable or the free ride from the menu begins right there, with no page load; "Back to menu" pauses the ride and
@@ -152,9 +157,9 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   let go, the lever is on 0, and to brake on, hold S or the brake pedal while letting go: then it is on brake step 5.
 - An empty car accelerates at 0.6–1.8 m/s² by step, a full car more slowly; gravity on gradients (Chotkova
   ~7 %), curve resistance, rolling back when the brake is released on a hill, lateral comfort in curves.
-- Rain and snow reduce wheel–rail adhesion. Watch for patches of crushed leaves in autumn and icy rails at
-  pedestrian crossings in winter. Too much power spins the wheels, too much
-  brake locks them (flats). Hold A to sand; the emergency brake sands automatically and its magnetic track
+- What lies on the rail sets the adhesion: dry, wet, wet with leaves, snow and ice. Rain and snow reduce it. Watch
+  for patches of crushed leaves in autumn and icy rails at pedestrian crossings in winter. Too much power spins the
+  wheels, too much brake locks them (flats). Hold A to sand; the emergency brake sands automatically and its magnetic track
   brakes don't depend on adhesion.
 - Speeds: 50 km/h unless the track's posted speed says otherwise, up to the T3's 65 km/h. Each curve allows
   √(a·R) with 0.8 m/s² unbalanced lateral acceleration, at least 15 km/h unless the track is posted lower. A facing
@@ -252,6 +257,13 @@ tram, dark glass is the game.
 - The other trams are the day's timetable: each drives its own run, from the depot in the morning back to it,
   stops at its stops and at red signals, and falls behind when it is held up. Keep your distance from the one
   ahead.
+- From the first Sunday of Advent to 6 January a few of the city's timetable trams wear strings of lights,
+  like the real Christmas trams; the runs the operator published for the day decide which, otherwise the day
+  does (the same for every player). Unless you pick a run of a particular day they go by today's date, so in
+  December an ordinary free ride has them too, though the timetable shipped with the game is October's.
+- In the same weeks the lit greasing car 5572 goes round the city in the afternoon and evening, on its real route
+  and by the operator's run sheet (not on 24 and 31 December); it passes the stops without stopping.
+  Its day is taken as the Christmas trams' is. F8 says where it is.
 - Cars drive in the lanes beside the tracks, following the real road geometry and one-way streets, and on
   the surrounding road network, continuing across junctions. They give way at junctions, keep their
   distance, queue behind trams on shared track and stop for walkers; trams stop behind cars on their track.
@@ -289,7 +301,7 @@ and the language at its top whatever the tab. Coming back to the game (the page 
 opens the menu over the place you left, and **Continue** at its top begins the last ride again where it was: a run with
 its clock, points and stops, a free ride with its end stop; paused until you go on. The game keeps it on this device as
 the tram leaves each stop, every 10 s of driving and as the page is left. Start over a kept run with points asks
-first. **Drive a run of the timetable** lists every tram trip of the day
+first; First drive and Take a ride leave it kept and ask nothing. **Drive a run of the timetable** lists every tram trip of the day
 (today where a timetable covers it) with its run, by time (the default), by line and run or by stop (every line
 through it), irregular ones too (short turns, pull-outs, pull-ins). In the menu over the city the trip leaving next by
 your device's clock is picked until you pick another, or the free ride; **Start stop** under the list begins it at a
@@ -317,10 +329,16 @@ departure the tram is the driver's again. Any control brings time back to ×1 so
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
-- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather and the
-  outdoor temperature.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (a run of line 17 from
-  Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
+- **Gameplay:** driving hints, autopilot, the dead-man pedal, automatic switches, obstacles, the weather, what is
+  on the rail, the light and the outdoor temperature. **Weather** is what you see; **On the rail** is what you drive on: by the
+  weather (the default), or dry, wet, wet with leaves, snow and ice in any weather. The rail and each change of it are
+  in the run's record, so Continue and a repeated run have the same one. **Light** goes by the game's clock and
+  today's date, or the day you picked a run for (the default): in December dusk falls around four, and at about a
+  quarter to five the street lamps, the windows and the Christmas lights come on; your headlights light the road
+  and the rails too, the high beams (`Shift+L`) farther. To drive in daylight always, or always at night, pick day
+  or night.
+- **Graphics:** render resolution, antialiasing, experimental drawing, the performance overlay, the Performance
+  test (a run of line 17 from Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons** includes the tram model, fleet number, livery, sounds, set and packages.
   **TR 37 wiring in neutral** applies to your whole set. With the default T3SU / SUCS wiring the
@@ -350,6 +368,12 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
+- **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
+  supports, drivers' signs, low-floor trams and street lamps by day, with the Christmas lights on them. By day the
+  lamps and the lights show nothing yet, as the data on the lamps' types are missing; after dark the lamps always
+  stand. A line game has the stops and the supports only. A change reloads the page, and Continue brings back a ride
+  under way. The browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,signs`; an
+  empty `?gfx=` turns on none), and a performance report says what was drawn with.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps
   and track-brake shoes follow the game, the second car of a set hangs on the coupling; detailed classic
@@ -460,6 +484,28 @@ menu; O hands back to the autopilot.
 
 The interface and this help are in Czech or English (Language at the top of the menu; remembered in the
 browser).
+
+## Your own street model
+
+Drawing a lamp, a signal or a mast for the game? Look at it yourself in the asset viewer: add `asset-viewer.html` to the
+game's address (on your own computer `http://localhost:8742/asset-viewer.html`). The city is not loaded for it.
+
+- **The file:** drop a `.glb` on the page, or a `.gltf` together with its files, or choose it from the disk. It stays in
+  your browser, nothing is sent.
+- **Side by side:** the model stands on a street beside one of ours that you choose from the list (lamps, signals, the
+  overhead line's supports), at one scale, with a 1.8 m staff and, if you like, a T3. The slider changes the time of day
+  in the game's own light; after dusk the street lamps burn. A signal stands there as the game draws it, simpler and
+  mostly larger; under **Size** you can switch it to the real size.
+- **To check:** the page says what is wrong with the model: its origin off the foot, lying on its side, units other than
+  metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
+- **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and
+  the bulb are parts of their own. **Save picture** keeps the view, to go with the model.
+- **Summary to hand on:** the findings and the numbers stand under the table once more as plain text. **Copy the
+  summary** puts it on the clipboard, for instance for the AI assistant you make the model with.
+- **A whole folder:** before you send your models, check the folder in one go. It holds the models, a file `LICENSE.txt` that
+  names the licence (CC BY 4.0, for example), `CREDITS.txt` with a line "Author: Your Name", and notes if you like. The page
+  says what to fix and what is worth a look, in the same words as for one model, and **Save the report** keeps it in Czech
+  and English. Nothing in the folder is run.
 
 ## Testing
 

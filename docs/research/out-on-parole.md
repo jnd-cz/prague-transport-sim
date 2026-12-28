@@ -79,7 +79,8 @@ already richer); a fixed 4 m sidewalk ring with a 0.10 m kerb; analytic ground h
     branch. For #705: weather.js's two noise octaves (~83) behind `uSnow > 0`.
 15. **Signal lamps from a state texture.** Each lamp is static geometry flagged with its group; the shader reads the
     group's state from a one-row texture updated each frame, so a change costs no instance update. Ours: models.js
-    `makeTrafficLights` re-uploads its colour buffer per change. Minor now, useful city-wide.
+    `makeTrafficLights` re-uploads its colour buffer per change. Minor now, useful city-wide. (Since #908
+    `src/streetLights.js` sends only the heads near the camera.)
 
 Not for us: one shader and a texture array for all static geometry (fewer draws, but #705 finds draws are not the limit
 on the weak machines); HDR bloom, ACES, FXAA and a 4096² shadow map over 160 m (too much fill for Intel HD and Vega; if we

@@ -72,7 +72,9 @@ READER = ("tools/pole_review.py: a placed pole is a support known, its gap close
 NOTE = ("The overhead line's supports the maintainer placed on the orthophoto where no source has one (#277): `poles` "
         "each by place, `walls` the windows where the wire hangs from the buildings. x, y in the city frame "
         "(tools/geo.py); `id` the review card's window (tools/pole_review.py), `source` the answer; `on` where the pole "
-        "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire."
+        "placed is a support a source has already (within 1.5 m): it confirms that one, which carries the wire. On a "
+        "bridge and at a gate the build moves a placed pole across the track onto its row, by at most 1 m (tools/support_fit.py "
+        "prints which and how far; #1234); farther only on an answer (`supportGates` `placed`)."
         " A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer."
         " `how`: placed on the map, confirmed as marked (the mark's source in brackets) or read on the orthophoto.")
 
@@ -375,6 +377,16 @@ def facts_of(card, r, source):
     return "unsure" if r["v"] == UNSURE else f"an answer this set does not offer: {r['v']}"
 
 
+def corrected(new, old, none=()):
+    """The poles `new` of an answer, each as `old` (the truth's) has it where that was corrected since: a pole whose
+    `poleWas` is the place the answer has (a photo's shift on a raised deck, #1234), or the answer would undo it; those
+    at a place of `none` (a mark confirmed and taken out since) left out."""
+    gone = {(q["id"], round(q["x"], 1), round(q["y"], 1)) for q in none}
+    new = [q for q in new if (q["id"], round(q["x"], 1), round(q["y"], 1)) not in gone]
+    was = {(q["id"], *(round(v, 1) for v in q["poleWas"])): q for q in old if q.get("poleWas")}
+    return [was.get((q["id"], round(q["x"], 1), round(q["y"], 1)), q) for q in new]
+
+
 def dedupe(poles, known_src=None, twice=TWICE, on_known=ON_KNOWN):
     """(kept, dropped) of `poles` ([{id, x, y}], in order): one within `twice` m of a pole another card placed and kept
     before it goes (the neighbours' squares overlap on the page's photo); two poles of one card stay, the answer placed
@@ -412,6 +424,8 @@ def do_import(root=ROOT, reviews=None, known_src=None):
         if isinstance(got, str):
             print(f"  held: {i}: {got}")
             continue
+        if "poles" in got:
+            got["poles"] = corrected(got["poles"], sec.get("poles", []), sec.get("none", ()))
         for k in ("poles", "walls"):
             sec[k] = [q for q in sec.get(k, []) if q["id"] != i] + got.get(k, [])
         gone = [q for q in sec["poles"] if any(np.hypot(q["x"] - x, q["y"] - y) <= TAKEN for x, y in got.get("rm", []))]
@@ -431,7 +445,7 @@ def do_import(root=ROOT, reviews=None, known_src=None):
             on[q["on"]] = on.get(q["on"], 0) + 1
     if on:
         print("  on a support known (kept, marked `on`): " + ", ".join(f"{n} the {k}'s" for k, n in on.items()))
-    write_section(truth_p, "tractionPoles", {"note": sec.get("note", NOTE), "poles": sec["poles"], "walls": sec["walls"]})
+    write_section(truth_p, "tractionPoles", {**sec, "note": sec.get("note", NOTE)})
     with open(truth_p, encoding="utf-8") as f:
         readers = json.load(f)["readers"]
     if "tractionPoles" not in readers:   # (the section's reader, tools/test_truth.py)
