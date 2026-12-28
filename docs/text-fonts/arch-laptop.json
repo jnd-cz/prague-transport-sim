@@ -1102,7 +1102,7 @@
      "a line's ride"
     ],
     "scan": true,
-    "set": 4
+    "set": 3
    },
    "ui-monospace, monospace": {
     "as": "600 11px ui-monospace, monospace",
@@ -1114,7 +1114,7 @@
      "a line's ride"
     ],
     "scan": true,
-    "set": 4
+    "set": 3
    }
   },
   "dom": {
@@ -1444,6 +1444,19 @@
     "scan": true,
     "shown": 10,
     "texts": 101
+   }
+  },
+  "own": {
+   "code | monospace": {
+    "names": [
+     "monospace"
+    ],
+    "pages": [
+     "the review cards"
+    ],
+    "sample": "#status > code",
+    "tag": "code",
+    "texts": 2
    }
   },
   "pages": [

@@ -96,6 +96,12 @@ The game's own pages opened in Chromium 161.0.8219.4: a line's ride (607 texts, 
 
 Every text computes to one of the stacks above.
 
+Text in the browser's own font for its element: not its container's font, and no rule of ours gives it one.
+
+| Element | Computes to | Texts | For example | On |
+|---|---|---|---|---|
+| `code` | monospace | 2 | `#status > code` | the review cards |
+
 Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 ## Where text is drawn
