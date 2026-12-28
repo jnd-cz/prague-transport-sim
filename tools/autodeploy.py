@@ -7,8 +7,9 @@ the data its manifest names (tools/snapshot.py data-fetch) and runs tools/deploy
 pulls the review verdicts from the host into reports/reviews/ (#136) and the feedback notes of every target in
 deploy.local.json into the feedback folder (tools/feedback.py, #350); it never deploys any target but
 the test site. A failed deploy is retried after an hour, not on every run (the host bans
-repeated failed logins). The password comes from ~/.netrc (machine <host> login <user> password …)
-or TRAM_DEPLOY_PASSWORD: there is nobody to ask.
+repeated failed logins). The password comes from ~/.netrc (machine <the config's netrc, else host> login <user>
+password …) or TRAM_DEPLOY_PASSWORD: there is nobody to ask. A config whose host is not the FTP server's own name
+fails every deploy and pull; the log says what to change (tools/deploy.py).
 
 At night (NIGHT, local hours) it measures main's regression baseline once per change of what the
 checks depend on (tools/baseline_store.py: the game, the checks, the data manifest, truth.json), with 2 pages at
