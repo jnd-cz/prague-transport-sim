@@ -108,7 +108,10 @@ that keeps its weather when a source is away. The first two points above need no
    whose type is unknown stands as a plain post, after dark only.
 4. **Prague's weather now**: cloud, direct sun, visibility, rain and snow within the hour, every 30 minutes.
 5. **Other vehicles**: trams' lit saloons and headlights, cars' beams in the same picture; shop windows, stops, signals and
-   signs, some of which today keep a day's brightness at night.
+   signs, some of which today keep a day's brightness at night. The stops' furniture as models (`?gfx=stops`) is lit as on
+   the photos: [what shines](stop-furniture.md#after-dark-and-the-roofs-glass-by-day-1557). A shelter's lights are discs in
+   the street's picture like a lamp's, their ground reckoned 6 m lower, for the picture knows no roof: the light fades out
+   above the shelter instead of climbing the house behind it.
 6. **Wet streets by night**: the lamps' streaks on wet asphalt, much of what makes the photos look as they do. It costs the most
    per pixel.
 7. **The weather server**: past days and the radar's showers by the game's clock, after the licence is answered.
