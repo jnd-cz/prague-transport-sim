@@ -65,6 +65,14 @@ class StreetMeshes(unittest.TestCase):
                                 self.assertTrue((role[idx] == role[idx[:, :1]]).all())
                             elif mesh["name"] in (cars.PLATE, cars.GLASS):
                                 self.assertTrue((np.ptp(attrs["TEXCOORD_0"], axis=0) > .9).all())
+                            if mesh["name"] == cars.PLATE:
+                                # CanvasTexture has its origin at bottom left. Both plates
+                                # must read left to right with the blue band on the left.
+                                u, v = attrs["TEXCOORD_0"].T
+                                self.assertTrue(((u > .5) == (p[:, 0] * p[:, 2] < 0)).all())
+                                for side in (-1, 1):
+                                    mask = p[:, 0] * side > 0
+                                    self.assertTrue((p[mask & (v > .5), 1].min() > p[mask & (v < .5), 1].max()))
                         if previous is not None:
                             self.assertLess(count, previous)
                         previous = count

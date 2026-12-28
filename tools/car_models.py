@@ -635,7 +635,7 @@ class Vehicle(Mesh):
             return
         self.block((sign*(self.L-.048), y, 0), (.09, .132, .506), RUBBER)
         self.grid(PLATE, [[(sign*self.L, y+v*.056, sign*u*.246) for u in SIDES] for v in SIDES],
-                  (sign, 0, 0), uv=[[(.5-.5*u, .5-.5*v) for u in SIDES] for v in SIDES])
+                  (sign, 0, 0), uv=[[(.5-.5*u, .5+.5*v) for u in SIDES] for v in SIDES])
 
     def cargo(self):
         c, w = self.c, self.W
