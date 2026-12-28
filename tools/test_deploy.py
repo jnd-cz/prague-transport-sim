@@ -512,13 +512,103 @@ class DeployTest(unittest.TestCase):
         self.assertEqual([t for t in ("alpha-1", "alpha-2", "alpha-3", "alpha-4", "alpha-5") if deploy.unlisted(t)], [])
 
     def test_public_ok(self):
-        right = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, "review.php": 404, "reviews.html": 404, "reports/review/index.json": 404,
+        right = {"": 200, "version.json": 200, "asset-viewer.html": 200, "feedback/": 403, "submissions/": 403, "review.php": 404, "reviews.html": 404, "reports/review/index.json": 404,
                  "overview.html": 404, "overview.json": 404}
         self.assertEqual(deploy.public_ok("https://sim", lambda u, p: right[p]), [])
         self.assertEqual(deploy.public_ok("https://sim", lambda u, p: 404 if p == "feedback/" else right[p]), [])
         bad = deploy.public_ok("https://sim", lambda u, p: 200)
         self.assertEqual(len(bad), 7)
         self.assertIn("/review.php answers 200, wants 404", bad)
+        self.assertEqual(deploy.public_ok("https://sim", lambda u, p: 404 if p == "asset-viewer.html" else right[p]), ["/asset-viewer.html answers 404, wants 200"])
+
+    # ------------------------------------------------------------------ the asset viewer alone (--viewer, #726)
+    def viewer(self, *args, against=(), target="alpha"):
+        """What a --viewer run stores and deletes on the host."""
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        self.ftp = FakeFtp(self.server)
+        with mock.patch.object(deploy, "viewer_commit", lambda public: ("f" * 40, list(against))), mock.patch.object(deploy, "tag", lambda c: ""):
+            deploy.main(["--viewer", *(["--target", target] if target else []), *args], connect=lambda cfg, pw: self.ftp)
+        up = [r for op, r in self.ftp.log if op == "STOR"]
+        return up, [r for op, r in self.ftp.log if op == "DELE" and r + ".part" not in up]
+
+    def on_host(self):
+        return {p.relative_to(self.server).as_posix(): p.read_bytes() for p in Path(self.server).rglob("*") if p.is_file()}
+
+    def test_the_viewer_alone_leaves_the_game_as_it_was(self):
+        self.alpha()
+        game = self.on_host()
+        up, gone = self.viewer()
+        now = self.on_host()
+        self.assertEqual({p: b for p, b in now.items() if not p.startswith("viewer/")}, game)
+        self.assertEqual(gone, [])
+        # (just what the page asks for, under the names it asks by, its version and this folder's own manifest)
+        want = {"viewer/index.html" if r == "asset-viewer.html" else f"viewer/{r}" for r in deploy.viewer_files()} | {"viewer/version.json"}
+        self.assertEqual({p for p in now if p.startswith("viewer/")}, want | {"viewer/" + deploy.MANIFEST})
+        self.assertFalse([p for p in want if p.startswith(("viewer/data", "viewer/src/main", "viewer/src/city"))])
+        self.assertEqual(now["viewer/index.html"], Path(deploy.ROOT, "asset-viewer.html").read_bytes())
+        self.assertEqual(up[-2:], ["viewer/index.html.part", f"viewer/{deploy.MANIFEST}.part"])   # (the page after what it loads)
+        v = json.loads(now["viewer/version.json"])
+        self.assertEqual((v["commit"], v["alone"], "tag" in v), ("f" * 40, True, False))
+        # the site's next deploy leaves the folder alone
+        self.alpha()
+        self.assertEqual({p: b for p, b in self.on_host().items() if p.startswith("viewer/")}, {p: b for p, b in now.items() if p.startswith("viewer/")})
+        self.assertFalse([r for r in self.ftp.log if r[1].startswith("viewer/")])
+
+    def test_the_viewer_again_sends_what_changed(self):
+        self.viewer()
+        up, gone = self.viewer()
+        self.assertEqual((up, gone), (["viewer/version.json.part", f"viewer/{deploy.MANIFEST}.part"], []))
+        # (a module the page no longer loads goes; a name outside the folder in its manifest does not)
+        path = os.path.join(self.server, "viewer", deploy.MANIFEST)
+        m = json.load(open(path))
+        json.dump({**m, "viewer/src/gone.js": "0", "index.html": "0", "viewer/src/gfx.js": "0"}, open(path, "w"))
+        for f in ("viewer/src/gone.js", "index.html"):
+            open(os.path.join(self.server, *f.split("/")), "w").write("x")
+        up, gone = self.viewer()
+        self.assertEqual((up[:1], gone), (["viewer/src/gfx.js.part"], ["viewer/src/gone.js"]))
+        self.assertTrue(os.path.exists(os.path.join(self.server, "index.html")))
+        self.assertNotIn("index.html", json.load(open(path)))
+
+    def test_the_viewer_alone_only_from_a_checked_commit_of_main(self):
+        with self.assertRaises(SystemExit) as e:
+            self.viewer(against=["tools: failure"])
+        self.assertIn("not sent to alpha: tools: failure", str(e.exception))
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            self.viewer("--dry-run", against=["tools: failure"])
+        self.assertIn("a deploy would stop here: tools: failure", out.getvalue())
+        self.assertIn("up  viewer/index.html", out.getvalue())
+        self.assertEqual(self.on_host(), {})
+        for more in ("--dirty", "--reports", "--pull", "--review-set"):
+            with self.assertRaises(SystemExit, msg=more):
+                self.viewer(more)
+        self.viewer(target=None)   # (the test site, for a look first)
+        self.assertIn("viewer/index.html", self.on_host())
+
+    def test_the_viewer_is_asked_for_after_it_is_sent(self):
+        asked = []
+        for public, answer, good in ((True, 200, True), (True, 404, False), (False, 401, True), (False, 200, False)):
+            cfg = {"name": "x", "host": "h", "user": "u", "url": "https://sim.example/", "public": public}
+            with mock.patch.object(deploy, "viewer_commit", lambda public: ("f" * 40, [])), mock.patch.object(deploy, "tag", lambda c: ""), \
+                    mock.patch.object(deploy, "status", lambda url, path="", answer=answer: asked.append(path) or answer):
+                if good:
+                    deploy.viewer_up(cfg, lambda cfg, pw: FakeFtp(self.server))
+                else:
+                    with self.assertRaises(SystemExit):
+                        deploy.viewer_up(cfg, lambda cfg, pw: FakeFtp(self.server))
+        self.assertEqual(asked, ["viewer/"] * 4)
+
+    def test_whose_viewer_goes_up(self):
+        says = {("status", "--porcelain", "--untracked-files=no"): "", ("rev-parse", "HEAD"): "a" * 40, ("merge-base", "a" * 40, "origin/main"): "a" * 40}
+        with mock.patch.object(deploy, "git", lambda *a: says[a]), mock.patch.object(deploy, "unchecked", lambda c: []):
+            self.assertEqual(deploy.viewer_commit(True), ("a" * 40, []))
+            says["merge-base", "a" * 40, "origin/main"] = "b" * 40
+            self.assertEqual(deploy.viewer_commit(True)[1], ["aaaaaaa is not on origin/main as fetched here"])
+            self.assertEqual(deploy.viewer_commit(False)[1], [])   # (the test site takes a branch's)
+            says["status", "--porcelain", "--untracked-files=no"] = " M src/gfx.js"
+            with self.assertRaises(SystemExit):
+                deploy.viewer_commit(False)
 
     def test_pull_moves_the_notes_off_the_host(self):
         self.run_deploy()

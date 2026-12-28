@@ -338,6 +338,7 @@ function plain() {
 }
 function words() {
   plain();
+  about();
   folder();
   $('status').textContent = reading ? say('loading', { file: given }) : given ?? say('none');
   for (const o of $('ours').querySelectorAll('option')) o.textContent = say(o.value);
@@ -350,6 +351,19 @@ function words() {
   $('warnings').replaceChildren(...found.map((f) => { const li = el('li', sentence(f)); li.className = 'bad'; li.dataset.code = f.code; return li; }), ...(model && !found.length ? [el('li', say('fine'))] : []));
   numbers(); parts(); hour(); summary();
 }
+
+// the page's version, and the licence and the source of just that version: version.json, which a deploy writes beside the page
+// (tools/deploy.py; `alone`: the viewer has a folder of its own, --viewer, and the game lies above it). A checkout has none
+const REPO = 'https://github.com/jnd-cz/prague-transport-sim';
+let version = null;
+function about() {
+  const at = version?.commit, day = new Date(version?.deployed ?? NaN);
+  $('version').textContent = !at ? say('about.none') : say('about.version', { v: [version.tag || at.slice(0, 7), ...(isNaN(day) ? [] : [day.toLocaleDateString(getLang(), { dateStyle: 'medium' })])].join(', ') });
+  $('licence').href = `${REPO}/blob/${at ?? 'main'}/LICENSE`;
+  $('source').href = at ? `${REPO}/tree/${at}` : REPO;
+  $('game').href = version?.alone ? '../' : './';
+}
+fetch('version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((v) => { if (/^[0-9a-f]{40}$/.test(v?.commit)) { version = v; about(); } });
 
 // the same findings and numbers as plain text, for a contributor to hand to whoever (or whatever) makes the model
 function summary() {
