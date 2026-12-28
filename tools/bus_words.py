@@ -10,6 +10,7 @@ only from that picture?
     python -P -E tools/bus_words.py --place 12 340 [3.5]       # lane 12 at 340 m along (3.5 m to its right): x, y, lat, lon
     python -P -E tools/bus_words.py --gather read/A-*.json     # the readers' strips as one draft of the words: words.tsv
     python -P -E tools/bus_words.py --table                    # the words found (WORDS) per lane and in all, as Markdown
+    python -P -E tools/bus_words.py --places                   # every word of WORDS with its place: x, y in the city's frame, lat, lon
     python -P -E tools/bus_words.py --side 12 340 --name N     # a place on both flights side by side, for a review picture (--span m)
 
 Scratch under reports/bus-words/ (--out). Nothing here is read by a build.
@@ -386,6 +387,21 @@ def place(lane, m, x=0.0, frame=None):
     return float(px[0]), float(py[0]), float(np.ravel(lat)[0]), float(np.ravel(lon)[0])
 
 
+def places(lanes, found, frame=None):
+    """Every BUS and TAXI word found with its place: [(lane's No., street, flight, m, x across, up, what, state, x, y, lat, lon)]."""
+    if frame is None:
+        from geo import Frame
+        frame = Frame()
+    out = []
+    for lane in lanes:
+        for r in found.get(lane["id"], []):
+            if r["what"] not in ("hidden", "note", "read"):
+                px, py, lat, lon = place(lane, r["m"], r["x"] or 0.0, frame)
+                out.append((lane["n"], lane["name"], r["flight"], r["m"], r["x"], int(r["up"]), r["what"], r["state"],
+                            round(px, 1), round(py, 1), round(lat, 6), round(lon, 6)))
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the words and the table
 
@@ -593,6 +609,7 @@ def main(argv=None):
     ap.add_argument("--span", type=float, default=36.0, help="with --side: m of lane shown")
     ap.add_argument("--gather", nargs="+", metavar="FILE", help="readers' files ({reader, read: [...]}) as one draft of the words: words.tsv under --out")
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--places", action="store_true", help="every word found with x, y, lat, lon, as TSV")
     ap.add_argument("--words", default=WORDS)
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
@@ -640,6 +657,11 @@ def main(argv=None):
         rows = gathered(reads, load(a.out), index)
         written(rows, os.path.join(a.out, "words.tsv"))
         print(f"{sum('BUS' in r['what'] for r in rows)} BUS words, {sum(r['what'] == 'hidden' for r in rows)} hidden stretches of {len(reads)} readers in {os.path.join(a.out, 'words.tsv')}")
+        return 0
+    if a.places:
+        print("\t".join(("No.", "street", "flight", "m", "across", "up", "what", "state", "x", "y", "lat", "lon")))
+        for t in places(load(a.out), words(a.words)):
+            print("\t".join([str(v) if not isinstance(v, float) else f"{v:g}" for v in t[:8]] + [f"{v:.1f}" for v in t[8:10]] + [f"{v:.6f}" for v in t[10:]]))
         return 0
     if a.table:
         for kind in ("lane", "busway"):

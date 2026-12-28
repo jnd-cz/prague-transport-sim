@@ -103,6 +103,10 @@ class Strips(unittest.TestCase):
         self.assertLess(float(Photo().at(*B.S.frame(line, np.array([60.0]), np.array([-5.0])))[0, 0]), 0)   # left is west
         x, y, *_ = B.place({"line": line}, 60, 5, frame=Flat())
         self.assertEqual((round(x), round(y)), (5, 60))
+        rows = {"w1+": [{"flight": "april", "m": 60.0, "to": None, "x": 5.0, "up": True, "what": "BUS", "state": "clear", "note": ""},
+                        {"flight": "april", "m": 10.0, "to": 30.0, "x": None, "up": False, "what": "hidden", "state": "", "note": "shade"}]}
+        got = B.places([{"n": 3, "id": "w1+", "name": "Dlouhá", "line": line}], rows, frame=Flat())
+        self.assertEqual([t[:10] for t in got], [(3, "Dlouhá", "april", 60.0, 5.0, 1, "BUS", "clear", 5.0, 60.0)])
 
     def test_the_shade_is_lifted_and_the_lit_road_is_not(self):
         img = np.full((200, 200, 3), 30, np.uint8)
