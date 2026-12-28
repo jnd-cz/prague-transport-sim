@@ -9,6 +9,12 @@ data/city.stops.json, no name narrowed past reading; a shelter's name by DIM.she
 src/shelters.js letters, as large as there; the records of a made-up tile drawn at the same places as without the switch,
 with what is written on them; three materials and no more; a pair of near and far
 levels drawing each thing once, the glass with the near one alone.
+data/city.stops.json, no name narrowed past reading; a shelter's
+name as large as the one src/shelters.js letters; the records of a made-up tile drawn at
+the same places as without the switch, with what is written on them; three materials and no more; a pair of near and far
+levels drawing each thing once, the glass with the near one alone; after dark (#1557) the strips under a shelter's ribs, its
+name and poster case, a post's sign and a clock's faces give light with the street lamps and nothing else does, and a
+shelter's lights fall on the ground under its roof.
 """
 import faulthandler
 import json
@@ -24,12 +30,16 @@ import street_models  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 ROW = re.compile(r"^\| `(\w+)` \| `([^`]+)` \|", re.M)
 
-# near, far and glass triangles at most: a part that grows past its budget is a decision, not a slip
-BUDGET = {"post": (270, 80, 0), "shelter": (430, 170, 20), "shelter:long": (700, 170, 34), "rail": (190, 60, 4), "bench": (570, 90, 0),
+# near, far and glass triangles at most: a part that grows past its budget is a decision, not a slip (a shelter's strips of
+# light, 2 triangles each, are its solid's since #1557, where they can be switched off, and stand at the far level too)
+BUDGET = {"post": (270, 80, 0), "shelter": (430, 170, 10), "shelter:long": (722, 192, 12), "rail": (190, 60, 4), "bench": (570, 90, 0),
           "bin": (260, 30, 0), "cycle-stand": (90, 20, 0), "bollard": (20, 12, 0), "board": (60, 26, 0), "clock": (520, 175, 0), "machine": (32, 14, 0)}
 LONG = {"P.5", "P.6", "P.7"}
 COLUMNS = {"P.2": (-0.61, 1.83), "P.3": (-1.83, 1.83), "P.7": (-3.35, 0), "P.12": (-1.83, 1.83)}  # m along the shelter: those its name stands between
 TODAYS_NAME, CAPITAL = 0.1875, 0.716  # the em of a shelter's name in src/shelters.js, m, and a capital's share of an em
+# the faces that give light, by how (src/shine.js): 255 white, 170 in their own colour, 85 warm; a letter's 255 with the lamps, 85 always
+SHINES = {"post": {170}, "shelter": {255}, "clock": {85}}
+ADVERTS = {"shelter:P.1", "shelter:P.2", "shelter:P.5", "shelter:P.6"}  # (a poster case at one end)
 SEEN = 45       # pixels of a part's pictures (16 or more of 240 x 240) that may show a face's back: the seams' own
 NARROWEST = 0.55  # of its width: a stop's name narrowed further is not read
 
@@ -62,6 +72,7 @@ def main():
         longest = sorted({s["name"] for s in stops}, key=len)[-10:]
         lettered = call("shelterNames", list(COLUMNS), ["H", "Kobylisy", "Královský letohrádek", *longest])
         cost = call("stopCost", "P.3")
+        dark = call("afterDark")
     doc, fails = table(), []
     for k in sorted(doc.keys() | dims.keys()):
         if doc.get(k) != dims.get(k):
@@ -137,6 +148,27 @@ def main():
     if sorted(made["signs"]) != ["S1", "S2"] or said.get("stop:text S1", [])[:1] != ["Kobylisy"] or not {"B", "3", "10", "17"} <= set(said["stop:text S1"]) \
             or not {"Těšnov", "8", "na znamení"} <= set(said.get("stop:text S2", [])):
         fails.append(f"what is written: {said}, the stops known {made['signs']}")
+    # after dark
+    for key in m:
+        kind, _, form = key.partition(":")
+        want = set() if key == "shelter:old" else SHINES.get(kind, set()) | ({170} if key in ADVERTS else set())
+        strips = (11 if form in LONG else 5) if 255 in want else 0
+        for lv in ("near", "far"):
+            got = {int(k): n for k, n in dark["parts"].get(key, {}).get(lv, {}).items()}
+            if set(got) != want or got.get(255, 0) != 2 * strips:
+                fails.append(f"{key}/{lv}: gives light by {got} triangles, not by {want}, {strips} strips under the ribs")
+    if dark["text"] != {"shelter": [255], "post": [0], "board": [85, 0]}:  # (the board's 0: its letter, dark on a lit disc)
+        fails.append(f"the letters' light: {dark['text']}")
+    if not 0 < dark["glass"] < 0.2:
+        fails.append(f"the glass under a tenth of the sky's light: {dark['glass']}")
+    for key, (off, on) in dark["seen"].items():
+        if off[1] > 8 or on[0] < 400 or on[1] < 200:
+            fails.append(f"{key} in the dark: {off[0]} pixels to {off[1]} with the lamps off, {on[0]} to {on[1]} with them on")
+    # two lights a 4 m shelter, three a 7 m one, over their own paving and under the roof's middle: the tile's P.12 at (18, 2) and
+    # P.7 at (60, 2), the rule's P.3 at (-36, -5)
+    near = [sum(1 for x, z, *_ in made["cast"] if (x - a) ** 2 + (z - b) ** 2 < 4 ** 2) for a, b in ((18, 2), (60, 2), (-36, -5))]
+    if near != [2, 3, 2] or len(made["cast"]) != 7 or any(not 199.9 < g < 201.1 or not 2 < h < 2.455 for _, _, g, h, *_ in made["cast"]):
+        fails.append(f"the lights under the roofs: {near} by {made['cast']}")
     if len(made["materials"]) != 3:
         fails.append(f"materials: {made['materials']}")
     if cost["models"]["calls"] > 4 or cost["far"]["calls"] > 2:

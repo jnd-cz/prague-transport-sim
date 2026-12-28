@@ -7,16 +7,17 @@ the data its manifest names (tools/snapshot.py data-fetch) and runs tools/deploy
 pulls the review verdicts from the host into reports/reviews/ (#136) and the feedback notes of every target in
 deploy.local.json into the feedback folder (tools/feedback.py, #350); it never deploys any target but
 the test site. A failed deploy is retried after an hour, not on every run (the host bans
-repeated failed logins). The password comes from ~/.netrc (machine <host> login <user> password …)
-or TRAM_DEPLOY_PASSWORD: there is nobody to ask.
+repeated failed logins). The password comes from ~/.netrc (machine <the config's netrc, else host> login <user>
+password …) or TRAM_DEPLOY_PASSWORD: there is nobody to ask. A config whose host is not the FTP server's own name
+fails every deploy and pull; the log says what to change (tools/deploy.py).
 
 At night (NIGHT, local hours) it measures main's regression baseline once per change of what the
 checks depend on (tools/baseline_store.py: the game, the checks, the data manifest, truth.json), with 2 pages at
 once, and publishes it to the data store for `headless.py --compare` (#157). Not while another heavy
 job runs on this computer (headless.py, rebuild.py) or memory is short; a merge of docs or tools only
 costs nothing, and several merges in a day cost one run. Two halves (HALVES), each published as it ends (#1512): the
-routes on the city's page (`--lines city`, #1308: the checks that page has, CITY_CHECKS), then the line games. One that
-fails or is cut off leaves the other published, and the next night measures only what the store does not have.
+five line games' drives on the city's page (`--lines city`, #1308: the checks that page has, CITY_CHECKS), then the
+line games. One that fails or is cut off leaves the other published, and the next night measures only what the store does not have.
 
 --install registers a Windows scheduled task (every MIN minutes, default 10, while you are logged
 on) that runs this with pythonw (no window); --uninstall removes it. Log and state:
@@ -39,7 +40,8 @@ RETRY = 3600  # s after a failed deploy of the same commit
 NIGHT = range(1, 5)  # local hours in which the nightly baseline may start
 # (stops rides on the u3 drive at no extra run, #708: a tram or autopilot change compares it with main's)
 LINES, CHECKS = "9,17,22,23,37", "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
-# (the routes as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same baseline)
+# (the line games' drives as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same
+# baseline; since 2026-12-21 each line game's own trip, before the trip leaving nearest 08:00)
 CITY, CITY_CHECKS = "city", "u3,redruns,stops,traffic,lint,giveway"
 HALVES = {"city": ("the city's routes", CITY, CITY_CHECKS), "lines": ("the line games", LINES, CHECKS)}
 # (under pythonw a console child would open a window of its own on every run)

@@ -337,8 +337,8 @@ their route is not built yet. The other tabs hold the settings, kept on this dev
   quarter to five the street lamps, the windows and the Christmas lights come on; your headlights light the road
   and the rails too, the high beams (`Shift+L`) farther. To drive in daylight always, or always at night, pick day
   or night.
-- **Graphics:** render resolution, antialiasing, the performance overlay, the Performance test (a run of line 17 from
-  Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
+- **Graphics:** render resolution, antialiasing, experimental drawing, the performance overlay, the Performance
+  test (a run of line 17 from Palackého náměstí; in a line game that line's) and, during a ride, a report of how it runs.
 - **Audio:** the volume and mute (also `M`), the stop announcements.
 - **Vehicles and add-ons** includes the tram model, fleet number, livery, sounds, set and packages.
   **TR 37 wiring in neutral** applies to your whole set. With the default T3SU / SUCS wiring the
@@ -368,6 +368,12 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
+- **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
+  supports, drivers' signs, low-floor trams and street lamps by day, with the Christmas lights on them. By day the
+  lamps and the lights show nothing yet, as the data on the lamps' types are missing; after dark the lamps always
+  stand. A line game has the stops and the supports only. A change reloads the page, and Continue brings back a ride
+  under way. The browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,signs`; an
+  empty `?gfx=` turns on none), and a performance report says what was drawn with.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps
   and track-brake shoes follow the game, the second car of a set hangs on the coupling; detailed classic

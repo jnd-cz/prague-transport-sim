@@ -71,6 +71,10 @@ KINDS = [
      "browser's store, the picker's order), tools/test_vehicle_runs.py, tools/test_runs_answer_key.py, tools/test_tram_feed.py, tools/test_stop_depots.py and "
      "tools/test_run_picker.py (the picker in the game) and tools/test_run_ride.py (every vehicle chained over the graph, a run "
      "driven on the city's page); the day's routes by shape: tools/test_day_routes.py and the page's matcher against tools/graph_routes.py: tools/test_route_match.py; the city's signals: tools/test_city_signals.py and tools/test_city_trams.py; its track signs: tools/test_city_track_signs.py", "the lines' headless runs"),
+    # (what a package's author packs with and starts from: the game reads none of these, #726)
+    ("package tools", ("tools/pack_package.py", "tools/test_pack_package.py", "tools/test_pack_package_game.py", "tools/package_templates.py", "tools/templates/*/*",
+                       "assets/templates/*"),
+     "tools/test_pack_package.py and tools/test_pack_package_game.py (packed, and installed by the game's own code)", "the lines' headless runs, the drives"),
     ("ground rule", ground_rules.TOOLS,  # (what a place's build runs, #865)
      "the tool's test; tools/ground_place.py --locality (the fixed set with one ring and two) and --rule on the "
      "changed rules' places (tools/ground_rules.py), before → after (a new case becomes a place in data/truth.json "
@@ -88,7 +92,7 @@ KINDS = [
     ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/farTrams.js", "src/nearTrams.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
-                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js",
+                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js", "src/shine.js",
                  "src/xmasModels.js", "src/nightLight.js", "src/daylight.js", "src/sun.js", "src/litMaterials.js",
                  "tools/test_city_light.py",  # (the light by the clock, #1557)
                  "src/season.js", "src/christmasTram.js", "tools/test_christmas_tram.py", "tools/test_dressed_trams.py",  # (the season's trams, #1547)
@@ -452,6 +456,10 @@ FOCUS = [
     (("tools/make_dist.py",), ("asset_viewer",)),   # (the files --viewer sends, served alone, #726)
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    # (packages: the game's check, its rules and a package's author's tools, #530, #726)
+    (("src/packages.js", "src/packageRules.json", "src/vehicles.js", "tools/pack_package.py", "tools/package_templates.py", "tools/templates/*", "assets/templates/*",
+      "docs/vehicles*.md"), ("pack_package", "pack_package_game")),
+    (("src/packages.js", "src/packageRules.json"), ("packages", "submission_check")),
     (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
      ("people", "consist", "run_walkers")),
     (("src/passengers/*", "src/stopCrowd.js", "src/crowdWalk.js", "src/runCrowd.js"), ("run_passengers",)),
@@ -465,6 +473,7 @@ FOCUS = [
     (("src/cityStep.js", "src/cabCommands.js", "src/skipRules.js", "src/cityDrive.js"), ("city_step", "city_replay", "skip_wait", "run_end", "off_route")),
     (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
+    (("src/gfx.js", "src/menu.js", "src/cityMenu.js"), ("gfx", "gfx_menu", "gfx_menu_rides", "menu", "city_menu")),
     # (the asset viewer, and what it takes from the game: the models it shows and their light, #726)
     (("asset-viewer.html", "src/asset*.js", "src/lampModels.js", "src/signalModels.js", "src/streetLights.js", "src/models.js", "src/supportModels.js", "src/solids.js", "src/sun.js",
       "src/daylight.js", "src/nightLight.js", "src/litMaterials.js", "src/standardLight.js", "src/weather.js"), ("asset_viewer",)),

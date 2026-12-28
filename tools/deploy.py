@@ -7,11 +7,13 @@
     python -P -E tools/deploy.py --viewer [--target alpha] [--dry-run]   # the asset viewer alone, into viewer/ (#726)
 
 Config (git-ignored, in the checkout's root): deploy.local.json
-    {"host": "<FTP host>", "user": "<FTP user>", "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
+    {"host": "<the FTP server's own name>", "user": "<FTP user>", "netrc": "testing.pipethebytes.com",
+     "dir": "/httpdocs", "url": "https://testing.pipethebytes.com/",
      "targets": {"alpha": {"user": "<FTP user>", "netrc": "sim.8b.cz", "url": "https://sim.8b.cz/", "public": true}}}
     The top level is the target "test" (the default, which tools/autodeploy.py deploys); a named target takes
-    the top level's keys it does not set. "netrc": the ~/.netrc machine to read instead of the host (two users
-    on one FTP host).
+    the top level's keys it does not set, but "netrc". "host": the name the server's certificate covers, the hosting
+    company's and not the site's; it is checked before the login, and another name stops the run. "netrc": the ~/.netrc
+    machine to read instead of the host (an entry under the site's name; two users on one FTP host).
 Password: TRAM_DEPLOY_PASSWORD, else ~/.netrc (machine <netrc or host> login <user>), else asked; never
 stored by this tool.
 The test site's access protection is the web host's (Plesk: Password-Protected Directories); after a deploy
@@ -75,6 +77,7 @@ import io
 import json
 import netrc
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -466,7 +469,7 @@ def review_set_up(conf, names, connect, dry_run=False):
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
 
 
@@ -539,7 +542,7 @@ def viewer_up(cfg, connect, dry_run=False):
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
     if cfg.get("url"):
         got, want = status(cfg["url"], VIEWER), 200 if public else 401  # (the test site asks for a login)
@@ -548,8 +551,35 @@ def viewer_up(cfg, connect, dry_run=False):
             raise SystemExit(1)
 
 
+def refused(e):
+    """OpenSSL's reason a certificate was refused, in its own words."""
+    return (getattr(e, "verify_message", None) or str(e)).rstrip(".")
+
+
+def untrusted(cfg, e):
+    """What to say when the FTP server's certificate is refused: what to change in the config when it is the name (62 a
+    host name, 64 an address: OpenSSL's codes), else what to look at on this machine."""
+    said = f"the FTP server's certificate was refused, before the login ({refused(e)}). "
+    if getattr(e, "verify_code", None) not in (62, 64):
+        return said + ("The name in the config is not the reason: check this machine's clock and root certificates, "
+                       "then ask the hosting company")
+    said += (f'"host" in {os.path.basename(CONFIG)} must be the server\'s own name, which its certificate covers: the hosting '
+             "company's, not the site's (docs/deployment.md, To a web host). ")
+    if cfg.get("netrc"):
+        return said + f'"netrc": "{cfg["netrc"]}" stays as it is'
+    where = "the top level" if cfg.get("name", "test") == "test" else f"the target {cfg['name']}"
+    return said + (f'To keep the password under machine {cfg["host"]} in ~/.netrc, add "netrc": "{cfg["host"]}" to {where}')
+
+
 def connect(cfg, pw):
-    ftp = ftplib.FTP_TLS(cfg["host"], timeout=60)
+    # (the context checks the certificate and its name here and on every data connection; auth() on its own, so a
+    # refused one stops before the login)
+    ftp = ftplib.FTP_TLS(cfg["host"], timeout=60, context=ssl.create_default_context())
+    try:
+        ftp.auth()
+    except ssl.SSLCertVerificationError as e:
+        ftp.close()
+        raise SystemExit(untrusted(cfg, e)) from e
     ftp.login(cfg["user"], pw)
     ftp.prot_p()  # (the data connection encrypted too, not only the login)
     ftp.cwd(cfg.get("dir", "/"))
@@ -557,7 +587,8 @@ def connect(cfg, pw):
 
 
 # A host that closes the connection mid-deploy (#861: the alpha's, twice after ~130 of 199 files, EOFError from
-# ftplib): the step is tried again on a new connection, a few times with a growing pause.
+# ftplib): the step is tried again on a new connection, a few times with a growing pause. A refused certificate is an
+# OSError too, but no drop: connect() and again() stop on it.
 DROPS = (EOFError, OSError, ftplib.error_temp)
 TRIES, PAUSE = 4, 5
 # the manifest of what is up goes up every so many files, so a deploy that stops is resumed, not started over
@@ -575,10 +606,16 @@ class Host:
         return getattr(self.ftp, name)
 
     def again(self, what, fn):
-        """fn(), tried again on a new connection while the host drops it; stops after TRIES."""
+        """fn(), tried again on a new connection while the host drops it; stops after TRIES (a new connection that fails
+        is one of them)."""
         for k in range(TRIES):
             try:
+                if self.ftp is None:
+                    self.ftp = self.connect(self.cfg, self.pw)
                 return fn()
+            except ssl.SSLCertVerificationError as e:  # (the data connection's: the login's is connect()'s)
+                raise SystemExit(f"{what}: the certificate on the data connection was refused ({refused(e)}); not tried "
+                                 "again") from e
             except DROPS as e:
                 if k == TRIES - 1:
                     raise SystemExit(f"{what}: the host dropped the connection {TRIES} times ({e!r}); run the deploy "
@@ -589,10 +626,7 @@ class Host:
                     self.ftp.close()
                 except Exception:  # (a connection already gone)
                     pass
-                try:
-                    self.ftp = self.connect(self.cfg, self.pw)
-                except DROPS as e2:
-                    print(f"  (connecting failed: {e2!r})", flush=True)  # (the next try reconnects or stops)
+                self.ftp = None
 
 
 def remote_manifest(ftp, folder=""):
@@ -1009,7 +1043,7 @@ def main(argv=None, connect=connect, sync=sync_store):
     finally:
         try:
             ftp.quit()
-        except (ftplib.Error, OSError):
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
             pass
     said = None
     if cfg.get("url") and public:

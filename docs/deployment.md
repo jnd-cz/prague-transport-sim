@@ -36,14 +36,26 @@ The uploader verifies the listed files and skips older generated files left in t
 - a deploy that sends or deletes anything first puts up the host's own `version.json` with an update mark, `"updating": {"to": "<commit>", "since": "<time>"}`, so it still names the commit the host serves; the new `version.json` replaces it after the last file, before the deletions and the manifest. A deploy with nothing to change puts up no mark. A deploy that stops half-way leaves the mark on the host: run it again (autodeploy does after an hour), and the run that ends clears it (every deploy ends with its `version.json`). The mark keeps the `since` of the first try. Files are still replaced in place, so for the upload's minutes (11 for alpha-8) the host is a mix of two builds (#1459);
 - `--dry-run` lists the changes, `--reports` adds `reports/headless/*.json` for review mode, and a rollback is a deploy from the older commit.
 
-The host, the FTP user and the folder go in `deploy.local.json` (git-ignored; format at the top of the tool). The password is asked for each time, or read from `TRAM_DEPLOY_PASSWORD` or `~/.netrc` (`machine <host>`, or the config's `"netrc"` name when two FTP users share one host, as the test site and the alpha's `sim.8b.cz`, #350). The site's own protection is the host's: in Plesk, Password-Protected Directories on `/`. After each upload the tool checks that `version.json` answers 401 without a login.
+The host, the FTP user and the folder go in `deploy.local.json` (git-ignored; format at the top of the tool). The password is asked for each time, or read from `TRAM_DEPLOY_PASSWORD` or `~/.netrc` (`machine <host>`, or the config's `"netrc"` name when the entry has another name or two FTP users share one host, as the test site and the alpha's `sim.8b.cz`, #350).
+
+`"host"` is the FTP server's own name, the one the hosting company gives, not the site's domain. The tool checks the server's certificate and that name before the login and on every file it sends. When they do not match it stops, tries nothing again and says what to change:
+- set `"host"` to the server's own name. The hosting company's panel shows it, and this lists the names the certificate covers (take one only when it is the hosting company's):
+
+  ```bash
+  openssl s_client -starttls ftp -connect <host>:21 </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName
+  ```
+- where `~/.netrc` has the password under the old name, leave it there and add `"netrc": "<old name>"` beside the host. The top level and each named target have their own; a named target does not take the top level's.
+
+An expired certificate or an issuer this computer does not know stops it too, and then the config is not what to change. Autodeploy, the pulls and the overview's upload read the same config: each writes the reason to its log and tries again after an hour.
+
+The site's own protection is the host's: in Plesk, Password-Protected Directories on `/`. After each upload the tool checks that `version.json` answers 401 without a login.
 
 Automatic (#131): `python -I tools/autodeploy.py` in a checkout kept for deploys (detached HEAD, with
 `deploy.local.json`, as `../tg-deploy`) deploys `origin/main` when it moved since the last deploy:
 checkout, `snapshot.py data-fetch`, `deploy.py`. `--install` registers a Windows scheduled task that runs
 it every 10 minutes while you are logged on (`--uninstall` removes it). It needs the password in
-`~/.netrc` (`machine <host> login <user> password <password>`); a failed deploy is retried after an
-hour. Log: `reports/autodeploy.log`. Every run also pulls the review verdicts and every target's feedback notes
+`~/.netrc` (`machine <host, or the config's "netrc"> login <user> password <password>`); a failed deploy is
+retried after an hour. Log: `reports/autodeploy.log`. Every run also pulls the review verdicts and every target's feedback notes
 (`deploy.py --pull`). It deploys only the test site.
 
 ## An update under open pages
