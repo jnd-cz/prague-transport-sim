@@ -15,6 +15,8 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   as a player's browser has none;
 - a ride that crosses civil dusk: the lamps come up in it; a fresh page's first dusk: the lamps fetched and the night's
   programs made beside its frames;
+- the stops' furniture as models (`gfx=stops`, src/stopModels.js) at night: the lights under the shelters' roofs are in the
+  street's light, and by day none is;
 - the menu's Light: shown for the city, hidden for a line; night picked at noon, then day: the first picture's lights again,
   the lamps gone; the address goes before the menu; a seeded ride keeps the day's light at any hour.
 --shots DIR: a picture of each hour there.
@@ -34,6 +36,7 @@ import serve  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
 FROM = "U237Z7P"  # Palackého náměstí, platform I
+SHELTERS = "U837Z1P"  # Vozovna Žižkov, IPR's shelters on both platforms
 BEGIN = """async (u) => { const t0 = performance.now(), r = await Promise.race([cityPage.begin(u).then(() => 'ok'),
   new Promise((ok) => setTimeout(() => ok('timeout'), 120000))]); return r === 'ok' ? Math.round(performance.now() - t0) : r; }"""
 READY = "() => window.cityPage?.ride && window.tileObjects?.settled && document.getElementById('loading').classList.contains('hidden')"
@@ -199,6 +202,16 @@ def main():
             first = page.evaluate(STATE)
             print(f"the first dusk: {first}", flush=True)
             check(first["code"] and first["facts"]["ahead"]["beside"] and first["facts"]["ahead"]["programs"] > 20 and not first["lamps"], f"a page's first dusk: {first}")
+            # the shelters' lights
+            page.goto(f"{base}&from={SHELTERS}&trams=0&cars=0&time=12:00&gfx=stops", timeout=300000)
+            page.wait_for_function(READY, timeout=300000)
+            roofs = "() => ({ held: [...window.tileObjects.roofs.values()].flat().length, cast: window.tileObjects.lamps?.drawn?.roofs ?? 0 })"
+            under = [page.evaluate(roofs)]
+            for light in ("night", "day"):
+                begin(f"{ride.replace(FROM, SHELTERS)}&time=12:00&light={light}", f"shelters-{light}", 2000)
+                under.append(page.evaluate(roofs))
+            print(f"the lights under the shelters' roofs, noon, night, day: {under}", flush=True)
+            check(all(u["held"] >= 2 for u in under) and [bool(u["cast"]) for u in under] == [False, True, False], f"the lights under the shelters' roofs: {under}")
             check(not errors, f"page errors: {errors[:3]}")
             # a page driven by a program, the flag left as it is
             test = browser.new_page(viewport={"width": 1280, "height": 720})

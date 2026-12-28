@@ -27,6 +27,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · docs/world-build.md › Tile layers
 - `carriageway.py` (-P -E): The carriageway's division for the city (#556; step 1 of docs/decisions/2026-12-10-city-traffic… · docs/review.md › Loops and lanes
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles… · docs/world-build.md › The city's steps
+- `check_package.py` (-P -E, browser): A contributor's folder of street models checked, with a report in Czech and English (#726).
 - `check_runs.py` (-I): Local test_all.py results and exact-input recovery (#1385). One atomic journal per invocation.
 - `city_cache.py` (-P -E): Checked intermediate results for directed track paths and network tiles (#1381).
 - `city_checkpoint.py` (-P -E, browser): Read back a five-route city checkpoint and check each result against stored counts and… · docs/testing.md › Baselines
@@ -132,6 +133,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_areas.py` (-P -E): A junction as the lanes see it (#1188; the plan in that issue, 2026-12-11): an area with arms, not OSM's nodes.
+- `junction_picture.py` (-P -E): A junction area on the orthophoto (#33): which of today's controllers tools/junction_plan.py takes as one junction, and
+- `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreens and stages, worked out from the city's
 - `junction_review.py` (-P -E): Which of OSM's road nodes are one junction, on the orthophoto (#16): the cards that calibrate tools/street_graph.py's
 - `junction_setts.py` (-P -E): The setts of a junction as one area: over its tracks and what lies between them, asphalt that is asphalt left out (#1407).
 - `junctions.py` (-P -E): The city's signalled junctions as their controllers read them (#33): per controller its signal groups and the
@@ -160,7 +163,9 @@ what it says of itself, and the section of the developer guides that tells more.
 - `osm_validate.py` (-P -E)
 - `overhead_webs.py` (-P -E): The wire webs over junctions, read on orthophotos, as the city's supports carry them (#1234, the maintainer,
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy que… · docs/review.md › The project overview
+- `pack_package.py` (-P -E, browser): A package's folder packed into the .zip a player installs (#726; docs/vehicles.md, Packages).
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
+- `package_templates.py` (-P -E): The template packages an author starts from (#726; docs/vehicles.md, Packages): a vehicle, a livery, a sound pack, a fleet.
 - `page_profile.py` (-P -E): Time synchronous Playwright calls in one functional test child (test_all.py --profile-pages, #1441).
 - `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto w… · docs/world-build.md › Which places a ground change runs
@@ -337,6 +342,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `historic_trams.js` (page): Prague's historic trams drawn alone (#1519), for tools/historic_trams.py and its test: contact sheets by day and by
 - `hud.py` (-P -E, browser): The HUD's cost on a slow CPU (#706): what one update writes into the page and how long it… · docs/performance.md › The HUD's cost
 - `ipr_dsm.py` (-P -E): IPR's surface model (tools/ipr_dsm.py, photogrammetric, spring 2026) against what is known, per line (#1052):
+- `junction_core.js` (page): Runs junction plans (tools/junction_plan.py) through an hour of trams and walkers, on src/junctionCore.js or on
+- `junction_core.py` (-P -E, browser): One controller per junction area (#33) measured beside today's: every area of the city for an hour of its timetable's
 - `kerb_causes.py` (-P -E): A checks folder's flat kerb samples sorted by what each source has across the kerb there (#800). · docs/review.md › Survey ground
 - `lanes.js` (page): The cars' lanes as drawn (#1018): every lane of the network (src/traffic.js, tools/network.py) and every connector
 - `load_times.py` (-P -E, browser): A line's load by part and its download, in headless Chromium on the GPU (#509: the load before -> after).

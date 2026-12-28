@@ -61,11 +61,12 @@ CHECK = """async () => {
       return h && near(Math.abs(h.point.x), 1.25 * (1 - .10 * Math.max(0, Math.abs(z) - 4.65)));
     }));
   // Check the actual frame vertices against the panel surface, not just the overall body bounds.
-  const frames = m.getObjectByName('Interior_Aluminium').geometry.attributes.position;
+  const frames = m.getObjectByName(early ? 'Interior_Aluminium' : 'Interior_Handrails').geometry.attributes.position;
+  const frontOfSeats = Math.max(...seats.map(seat => seat.z)) + .35;
   let frameClearance = Infinity;
   for (let i = 0; i < frames.count; i++) {
     const x = frames.getX(i), y = frames.getY(i), z = frames.getZ(i);
-    if (y < 1.15 || y > 1.64 || Math.abs(x) < .4) continue;
+    if (y < 1.15 || y > 1.64 || Math.abs(x) < .67 || z > frontOfSeats) continue;
     const side = Math.sign(x), h = hit([side * 2, y, z], [-side, 0, 0], [redShell]);
     if (h) frameClearance = Math.min(frameClearance, Math.abs(h.point.x) - Math.abs(x));
   }
@@ -98,6 +99,76 @@ CHECK = """async () => {
     return inside?.object.material.name === 'Handrails' && outside?.object.material.name === 'Ivory_enamel';
   }));
   const floors = []; interior.traverse(o => { if (o.isMesh && o.material.name === 'Floor') floors.push(o); });
+  function floorJoints(model) {
+    model.updateMatrixWorld(true);
+    const floor = model.getObjectByName('Interior_Floor');
+    const frame = model.getObjectByName('Interior_Underframe');
+    const sides = model.getObjectByName('Body_Prague_red_enamel');
+    const height = T3_PHOTO.floor;
+    const deckAt = (x, z) => near(hit([x, height + .07, z], [0, -1, 0], [floor])?.point.y, height);
+    const sidesMeet = [-1, 1].every(side => [-5.7, -4.43, -3.2, -1.72, .18, 3.2, 4.43, 5.7].every(z => {
+      if (side < 0 && T3_PHOTO.doors.some(door => Math.abs(z - door) < .76)) return true;
+      const edge = hit([side * 2, height, z], [-side, 0, 0], [sides]);
+      return edge && deckAt(edge.point.x - side * .002, z);
+    }));
+    const endsMeet = [-1, 1].every(end => [-.88, -.7, -.45, 0, .45, .7, .88].every(x => {
+      const edge = hit([x, height, end * 8], [0, 0, -end], [sides]);
+      return edge && deckAt(x, edge.point.z - end * .002);
+    }));
+    const frameMeets = [[0, -5.7], [0, 0], [0, 5.7], [0, -6.08], [0, 6.08],
+      [-.50, -6.5], [.50, 6.5]].every(([x, z]) => {
+      const underside = hit([x, .70, z], [0, 1, 0], [floor])?.point.y;
+      const support = hit([x, height - .01, z], [0, -1, 0], [frame])?.point.y;
+      return near(underside, height - .08) && Math.abs(underside - support) <= .003;
+    });
+    return { sidesMeet, endsMeet, frameMeets };
+  }
+  const { sidesMeet, endsMeet, frameMeets } = floorJoints(m);
+  checks.floorMeetsSideWalls = sidesMeet;
+  checks.floorFollowsEndShells = endsMeet;
+  checks.floorMeetsUnderframe = frameMeets;
+  function frontEntrance(model, rig) {
+    // Both 44 cm streams clear the folded leaves from 91% in the 1% sweep.
+    s.pose(model, { doors: [.92, 0, 0] });
+    model.updateMatrixWorld(true);
+    const cabin = model.getObjectByName('Interior');
+    const floor = model.getObjectByName('Interior_Floor');
+    const at = (x, z) => hit([x, 1, z], [0, -1, 0], [floor])?.point.y;
+    const firstDoor = rig.doors[0].node;
+    const front = pos(firstDoor).z;
+    const passage = [-.477, -.197, .083];
+    const enter = [-.29, .25].every(lane => [-.22, 0, .22].every(offset => {
+      const z = front + lane + offset;
+      return near(at(-1.03, z), T3_PHOTO.entryFloor) && near(at(-.70, z), .632)
+        && near(at(-.46, z), T3_PHOTO.floor)
+        && [1.25, 1.65, 2.10].every(y => {
+          const h = hit([-1.50, y, z], [1, 0, 0], [firstDoor, cabin]);
+          return !h || h.point.x > -.20;
+        });
+    }));
+    // Both streams can reach the same 56 cm wide route aft through the vestibule.
+    const aisle = passage.every(x =>
+      [4.52, 4.77, 4.89, 5.02, 5.30, 5.55].every(z => near(at(x, z), T3_PHOTO.floor))
+      && [1.02, 1.33, 1.63, 2.12].every(y => {
+        const h = hit([x, y, 5.55], [0, 0, -1], [cabin]);
+        return !h || h.point.z < 4.52;
+      }));
+    // Sight forward across the rear panel, the diagonal gate and the stair-head panel.
+    // The upper glazing and the lower wall must follow the same footprint.
+    const cabSeparated = [1.42, 2.10].every(y => [
+      [.87, 5.38], [.59, 5.38], [.12, 5.62], [-.19, 5.85], [-.46, 6.06], [-.85, 6.13]
+    ].every(([x, z]) => {
+      const wall = hit([x, y, 4.80], [0, 0, 1], [cabin]);
+      return wall && Math.abs(wall.point.z - z) < .045;
+    }));
+    s.pose(model, {});
+    model.updateMatrixWorld(true);
+    return { enter, aisle, cabSeparated };
+  }
+  const entrance = frontEntrance(m, r);
+  checks.frontStreamsClearAt92Percent = entrance.enter;
+  checks.frontVestibuleJoinsSaloon = entrance.aisle;
+  checks.driverCabIsSeparated = entrance.cabSeparated;
   checks.closedStairRisers = T3_PHOTO.doors.every(z => [.48, .72].every((y, i) => {
     const h = hit([-2, y, z], [1, 0, 0], floors), expected = (i === 0 ? -.925 : -.56) * (1 - .10 * Math.max(0, Math.abs(z) - 4.65));
     return h && Math.abs(h.point.x - expected) < .025;
@@ -298,6 +369,8 @@ CHECK = """async () => {
   } });
   checks.glbMaterials = materials.has('Prague_red_enamel') && materials.has('Ivory_enamel') && textures.size === 2;
   checks.glbRibbedFloor = floorTexture?.image.width === 64 && floorTexture.wrapS === THREE.RepeatWrapping;
+  checks.glbFloorJoints = Object.values(floorJoints(gltf.scene)).every(Boolean);
+  checks.glbFrontEntrance = Object.values(frontEntrance(gltf.scene, gltf.scene.rig)).every(Boolean);
   checks.meshBudget = s.stats.meshes < 150;
   checks.triangleBudget = s.stats.triangles < 100000;
   s.renderer.render(s.scene, s.camera);
