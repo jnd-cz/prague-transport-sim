@@ -199,6 +199,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `sidewalk_walls_review.py` (-P -E): Sidewalks at a wall where the survey's level and IPR's lidar part: measu… · docs/review.md › Sidewalks and track surfaces
 - `sign_atlas.py` (-P -E): The faces of the signs a tram driver reads, drawn into one atlas (#1521).
 - `sign_facts.py` (-I): The signs photos show (data/truth.json `trackSigns`, #1521), each at its place on the city's… · docs/world-build.md › The city's steps
+- `signal_carriers.py` (-P -E): What carries each signal head (#1035): a post, an arm mast, a shared traction mast or… · docs/world-build.md › The city's steps
 - `signal_review.py` (-P -E): The tram heads a rule change moved, for review by rule and sample (#1068, #729): a card a head, keyed by its OSM
 - `snapshot.py` (-I): Pinned source snapshots and built game data, kept in the data store (not in git). See DATA.md. · DEVELOPING.md › With store access
 - `sound_encode.py` (-P -E, browser): A sound pack's playback files (#636): each event's and loop's master (a WAV) e… · docs/deployment.md › Sound packs' files
