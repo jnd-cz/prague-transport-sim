@@ -11,6 +11,8 @@ no game in it). src/traffic.js `_updateWalkers` stepped on made-up walks and tra
   as one in a lane does, and the walker goes on once it has gone;
 - on a crossing over two tracks whose walk begins inside TRACK_CLEAR, the first step on it looks at both tracks: it waits
   there for a tram coming on the second, not on the first's rails;
+- on a deck over the tracks (#449) it stands at the deck's height, not on the ground under it, and walks on over them; a
+  track at its own level still turns it back;
 - none appears between the tracks."""
 import faulthandler
 from pathlib import Path
@@ -114,6 +116,33 @@ class Walkers(unittest.TestCase):
             return [before.gone, after.gone, hits];
           });''')
         self.assertEqual(r, [[False, True, [[True, 0, 0]]], [False, True, [[True, 10, 0]]]])
+
+    def test_on_a_deck_it_walks_over_the_tracks(self):
+        # the city's track distance (src/cityTraffic.js): a track over 2.5 m under or over the walker is none in its way.
+        # The walk's own height is a deck's 6 m up; with none (the ground, the track's level) the walker turns back
+        r = self.run_js('''
+          return [6, NaN].map((deck) => {
+            const way = walk(0, -10, 0, 1, 20), tr = fixture({ walk: way, w: { s: 1 } });
+            way.zAt = () => deck;
+            tr.foot = { step: 3 }; tr.ground = { surface: () => 0.12 };
+            tr.trackDist = (x, y, z = NaN) => (Math.abs(z - 0) > 2.5 ? Infinity : Math.abs(y));
+            const o = run(tr, 10);
+            return [o.hi > 2, Math.round(tr.slots[0].z * 100) / 100, o.dir];
+          });''')
+        self.assertEqual(r[0], [True, 6.12, 1])
+        self.assertEqual(r[1][:2], [False, 0.12])
+
+    def test_its_first_step_knows_its_height(self):
+        # one that appears right before a track deep under it, not yet drawn, walks on from its first step
+        r = self.run_js('''
+          const way = walk(0, -10, 0, 1, 20), tr = fixture({ walk: way, w: { s: 7.5 } });
+          way.zAt = () => 6;
+          tr.foot = { step: 3 }; tr.ground = { surface: () => 0.12 };
+          tr.trackDist = (x, y, z = NaN) => (Math.abs(z - 0) > 2.5 ? Infinity : Math.abs(y));
+          tr.slots[0].z = undefined;
+          const o = run(tr, 6);
+          return [o.hi > 2, tr.slots[0].dir];''')
+        self.assertEqual(r, [True, 1])
 
     def test_between_two_tracks_it_leaves(self):
         # a crossing over two tracks 3.2 m apart, the walker midway: each way leads onto a track

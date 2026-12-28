@@ -63,7 +63,8 @@
   "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)",
   "supportGates": "tools/support_fit.py: the gates' feet squared, no other support between two gates, the styles `gate:arch`, `gate:twin`, `gate:portal` (#1234)",
   "supportArms": "tools/support_fit.py: these supports carry an arm, no span to anything across (#1234)",
-  "overheadWebs": "tools/overhead_webs.py: the ropes, knots and supports of the junctions read, in the place of the rule's spans there (#1234)"
+  "overheadWebs": "tools/overhead_webs.py: the ropes, knots and supports of the junctions read, in the place of the rule's spans there (#1234)",
+  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks, within 10 m of `at` (OverTunnels, #449)"
  },
  "t3PhotoModel": [
   {
@@ -35179,6 +35180,30 @@
       1712.5
      ]
     ]
+   }
+  ]
+ },
+ "tunnelRoads": {
+  "note": "Roads and footways at a track's tunnel, over the rule (tools/street_graph.py, #449). The rule: a way OSM puts at the street's level that crosses a track inside its tunnel passes over it, on the survey's deck where it has one, else on the ground over the tunnel. Per fact: `id`; `way`, OSM's way; `passes`: `over` (it lies on a deck over the tracks: over the cut a road's edges are a bridge's, level 1, whether the survey has the deck or not) or `through` (it runs through the tunnel at the rails and crosses them there, whatever it is tagged); `osm`, what the way tagged when the fact was recorded; `at`, x, y in the city frame where it crosses or meets the track: the fact holds within 10 m of it, not along the whole way, and there before OSM's nodes and tunnels.",
+  "facts": [
+   {
+    "id": "hlavni-nadrazi-ramp-over-the-tram-cutting",
+    "way": 121249695,
+    "passes": "over",
+    "at": [
+     1088.0,
+     -335.0
+    ],
+    "osm": {
+     "highway": "primary_link",
+     "lanes": "3",
+     "oneway": "yes",
+     "bridge": null,
+     "tunnel": null,
+     "layer": null
+    },
+    "place": "the three-lane ramp beside the Magistrála over the tram cutting east of the stop Hlavní nádraží",
+    "source": "maintainer 2026-12-24 (#449): the road is the three-lane one on top, its cars must not meet the tracks at the lower level; the same on IPR Praha's leaf-off orthophoto of 7-8 April 2026: three lanes and their arrows on the deck, no road in the cutting"
    }
   ]
  }
