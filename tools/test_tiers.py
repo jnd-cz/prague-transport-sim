@@ -45,6 +45,18 @@ class QuickPlan(unittest.TestCase):
         self.assertTrue({"test_landmarks.py", "test_mirror.py", "test_tile_objects.py"} <= set(q["tests"]))
         self.assertIn("--player", " ".join(q["remaining"]))
 
+    def test_the_asset_viewer_is_a_page_of_its_own(self):
+        own = ["asset-viewer.html", "src/assetFile.js", "src/assetOurs.js", "src/assetReport.js", "src/assetText.js", "src/assetViewer.js", "src/packageCheck.js", "src/packageText.js"]
+        q = tiers.quick_plan(own)
+        self.assertEqual((q["tests"], q["full"], q["remaining"]), (["test_asset_viewer.py", "test_check_package.py"], False, ["python -I tools/test_all.py"]))
+        self.assertEqual(tiers.quick_plan(["tools/check_package.py"])["tests"], ["test_check_package.py"])
+        # (the game's pages load none of it, so its row leaves their runs out; what it borrows from the game asks for its test)
+        self.assertFalse(set(own) & set().union(*tiers.page_modules()))
+        borrowed = tiers.modules(["src/assetViewer.js"], under=("src/",))
+        for p in ("src/lampModels.js", "src/signalModels.js", "src/supportModels.js", "src/sun.js", "src/daylight.js", "src/nightLight.js", "src/weather.js"):
+            self.assertIn(p, borrowed)
+            self.assertIn("test_asset_viewer.py", tiers.quick_plan([p])["tests"], p)
+
     def test_ride_and_signal_changes_keep_each_tier_and_seed(self):
         q = tiers.quick_plan(["src/cityJunctions.js", "src/people.js", "src/cityRun.js", "src/mintPeople.js",
                               "src/passengers/boarding-state.js", "src/input.js", "src/tr37.js"])

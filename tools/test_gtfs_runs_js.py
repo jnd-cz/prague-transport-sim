@@ -14,6 +14,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zipfile
 
 from playwright.sync_api import sync_playwright
 
@@ -107,6 +108,8 @@ class Page(unittest.TestCase):
         # its own; the Saturday comes back as one run without a stitch)
         sat = [{"name": "sat.order.json", "pieces": [["t1", "t7", "t8", "t4"]]}]
         cases += [("base", T.TRIPS, T.SATURDAY, T.FACTS, sat), ("base", T.TRIPS, T.MONDAY, T.FACTS, sat)]
+        # (#1299: holes filled, nested pieces and near misses; an order holding 3 of Saturday's 4 trips not borrowed)
+        cases += [("holes", T.HOLES, T.MONDAY), ("holes", T.HOLES, T.SATURDAY), ("waits", T.WAITS, T.SATURDAY)]
         for name, trips, date, *more in cases:
             facts = more[0] if more else T.FACTS
             layouts = more[1] if len(more) > 1 else ()
@@ -364,6 +367,24 @@ class Page(unittest.TestCase):
             self.same_day(pk, gt, ref)
             self.assertTrue(pk["pack"])
         self.assertEqual(len(pk["runs"]), 1)
+
+    def test_both_readings_give_the_same_low_floor_flags(self):
+        # (#1520: 1 named low-floor, 0 named not, None where the feed does not say: a 0, a blank or no column at all)
+        plain, src = (os.path.join(self.tmp.name, n) for n in ("low0.zip", "low1.zip"))
+        T.make_feed(plain)
+        flag = {"t1": "1", "t2": "2", "t3": "0", "t4": "", "t5": "1", "t6": "2"}
+        with zipfile.ZipFile(plain) as z, zipfile.ZipFile(src, "w") as out:
+            for n in z.namelist():
+                text = z.read(n).decode("utf-8")
+                if n == "trips.txt":
+                    head, *rows = text.splitlines()
+                    text = "\n".join([head + ",wheelchair_accessible"] + [f"{r},{flag.get(r.split(',')[2], '')}" for r in rows]) + "\n"
+                out.writestr(n, text)
+        for feed, want in ((plain, dict.fromkeys(flag)),
+                           (src, {"t1": 1, "t2": 0, "t3": None, "t4": None, "t5": 1, "t6": 0})):
+            for pk, gt, ref in self.pack_case(feed, [T.MONDAY], T.FACTS, T.XY):
+                self.same_day(pk, gt, ref)
+                self.assertEqual({t[0]: t[8] for t in pk["trips"]}, want)
 
     def test_the_hosts_pack_comes_first_for_its_days(self):
         # (#1210: index.json names the pack; a day it covers is read from it, marked as the archive's before the newest

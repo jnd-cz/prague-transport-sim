@@ -408,6 +408,10 @@ export class MintPeople {
     });
   }
 
+  // a mesh of each body, for the programs' compile ahead (src/compileAhead.js): the batches are made as their first walker
+  // or passenger comes, and 14 programs were compiled in one frame of the drive, half a second of it (#908)
+  samples() { return this.bodies.map((b) => new THREE.InstancedMesh(b.geometry, b.material, 1)); }
+
   begin(visible = []) {
     // Reserve by body before writing the first row. Growing midway would change
     // the normalized texture coordinates of actors already in the batch.

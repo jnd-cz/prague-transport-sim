@@ -278,7 +278,7 @@ def do_import(root=ROOT, reviews=None, known_src=None):
         if isinstance(got, str):
             print(f"  held: {i}: {got}")
             continue
-        sec["poles"] = [q for q in sec.get("poles", []) if q["id"] != i] + got["poles"]
+        sec["poles"] = [q for q in sec.get("poles", []) if q["id"] != i] + PR.corrected(got["poles"], sec.get("poles", []), sec.get("none", ()))
         gone = [q for q in sec["poles"] if any(np.hypot(q["x"] - x, q["y"] - y) <= PR.TAKEN for x, y in got.get("rm", []))]
         sec["poles"] = [q for q in sec["poles"] if q not in gone]
         n += 1
@@ -286,7 +286,7 @@ def do_import(root=ROOT, reviews=None, known_src=None):
     sec["poles"], dropped = PR.dedupe(sorted(sec["poles"], key=lambda q: (q["id"], q["x"], q["y"])), known_src)
     for q, why in dropped:
         print(f"  left out: {q['id']} ({q['x']}, {q['y']}): {why}")
-    write_section(truth_p, "tractionPoles", {"note": sec.get("note", PR.NOTE), "poles": sec["poles"], "walls": sec.get("walls", [])})
+    write_section(truth_p, "tractionPoles", {**sec, "note": sec.get("note", PR.NOTE), "walls": sec.get("walls", [])})
     print(f"data/truth.json tractionPoles: {n} answers imported, {len(sec['poles'])} poles")
     return n
 

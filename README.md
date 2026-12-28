@@ -23,6 +23,11 @@ Otevřete http://localhost:8742. Nic se nesestavuje: jsou to prosté moduly ES, 
 
 ### Vaše směna
 
+- Poprvé hra přivítá třemi volbami: **První jízda** (krátká lekce na lince 17 z Podolské vodárny přes Výtoň na
+  Palackého náměstí: jedna výzva po druhé, dveře, rozjezd, výběh, brzdění, zastávka, první návěstidlo, výhybka, nižší rychlost a auto v cestě;
+  bez jízdního řádu a bez bodů, s jednoduchým ovládáním, lekci lze přeskočit), **Projížďka** (linka 22 z Národního divadla na Pohořelec: tramvaj jede sama, díváte se zvenku,
+  pruh nad pultem nabízí změnu pohledu a převzetí řízení; body se počítají až od převzetí) a **Jet směnu** (menu).
+  Obě jízdy pak zůstávají v menu na kartě Jízda; po Obnovit výchozí (Data) hra přivítá znovu.
 - Hra se otevře s menu nad městem, tam, kde jste naposledy jeli (poprvé na klidné zastávce Dědina, jejíž okolí se
   načte rychle). Pořadí z jízdního řádu
   nebo volná jízda z menu začne hned na místě, bez načítání stránky; „Zpět do menu“ jízdu pozastaví a menu ukáže
@@ -146,9 +151,9 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   puštěný páka na nule, a kdo chce brzdit dál, drží při puštění S nebo brzdový pedál: pak je na brzdném stupni 5.
 - Prázdný vůz zrychluje podle stupně 0,6–1,8 m/s², plný pomaleji; gravitace na sklonech (Chotkova ~7 %),
   odpor v obloucích, couvání po uvolnění brzdy v kopci, boční pohodlí v obloucích.
-- Za deště a sněhu klesá adheze kola a kolejnice. Zvlášť kluzká jsou místa s rozježděným listím na podzim
-  a namrzlé přechody pro chodce v zimě. Příliš velký proud protočí kola,
-  příliš silná brzda je zablokuje (ploché body). Pískujte držením A; nouzová brzda pískuje sama a její
+- Adhezi určuje, co leží na kolejnici: sucho, mokro, mokro s listím, sníh s ledem. Déšť a sníh ji snižují.
+  Zvlášť kluzká jsou místa s rozježděným listím na podzim a namrzlé přechody pro chodce v zimě. Příliš velký proud
+  protočí kola, příliš silná brzda je zablokuje (ploché body). Pískujte držením A; nouzová brzda pískuje sama a její
   magnetické kolejnicové brzdy na adhezi nezávisí.
 - Rychlosti: 50 km/h, pokud traťová rychlost neříká jinak, nejvýše 65 km/h tramvaje T3. Každý oblouk dovolí √(a·R)
   s nevyrovnaným bočním zrychlením 0,8 m/s², nejméně 15 km/h, není-li trať značena níž. Výhybka proti hrotu je 15 km/h
@@ -241,6 +246,13 @@ tmavé sklo je hra.
 
 - Ostatní tramvaje jezdí podle jízdního řádu dne: každá jede své pořadí, ráno z vozovny a nakonec zase do ní, staví
   na svých zastávkách a před červenou, a když ji něco zdrží, má zpoždění. Od tramvaje před sebou držte odstup.
+- Od první adventní neděle do Tří králů nosí ve městě několik tramvají jízdního řádu světelné řetězy, jako
+  skutečné vánoční tramvaje; které to jsou, určuje seznam pořadí, který dopravce pro ten den zveřejnil, jinak
+  den (stejné pro všechny hráče). Kde si nevyberete pořadí určitého dne, řídí se dnešním datem, takže v prosinci
+  jezdí i v obyčejné volné jízdě, třebaže jízdní řád dodaný se hrou je říjnový.
+- V téže době objíždí odpoledne a večer město i osvětlený mazací vůz 5572, po své skutečné trase a podle vozového
+  jízdního řádu dopravce (ne 24. a 31. prosince); zastávkami jen projíždí. Den se pro něj bere stejně jako pro
+  vánoční tramvaje. Kde právě je, ukáže F8.
 - Auta jezdí v pruzích podél kolejí po skutečném tvaru silnic a v jednosměrkách i po okolní silniční síti, přes
   křižovatky pokračují dál. Na křižovatkách dávají přednost, drží odstup, řadí se za tramvají na společné koleji
   a staví chodcům; tramvaje staví za auty na své koleji.
@@ -277,7 +289,7 @@ zůstávají dole a jazyk nahoře, ať je otevřená kterákoli karta. Při náv
 otevřená karta) se menu otevře nad místem, kde jste skončili, a nahoře v něm **Pokračovat** rozjede poslední jízdu tam,
 kde zůstala: pořadí i s časem, body a zastávkami, volnou jízdu i s cílem; pozastavenou, dokud nepokračujete. Hra si ji
 ukládá v tomto zařízení při odjezdu z každé zastávky, každých 10 s jízdy a při odchodu ze stránky. Zahájit směnu přes
-uložené pořadí s body se nejdřív zeptá. **Jet pořadí z jízdního řádu** ukáže všechny
+uložené pořadí s body se nejdřív zeptá; První jízda a Projížďka ho nechají uložené a neptají se. **Jet pořadí z jízdního řádu** ukáže všechny
 tramvajové spoje dne (dnešního, pokrývá-li ho jízdní řád) s jejich pořadím, podle času (výchozí), podle linky a
 pořadí nebo podle zastávky (všechny linky, které jí projíždějí), i nepravidelné (zkrácené, výjezdy a zátahy). V menu
 nad městem je vybraný spoj, který podle hodin zařízení odjíždí nejdřív, dokud nevyberete jiný nebo volnou jízdu;
@@ -305,8 +317,13 @@ na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrýv
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:
 
-- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí a venkovní
-  teplota.
+- **Hra:** nápověda při jízdě, autopilot, bdělostní pedál, automatické výhybky, překážky, počasí, kolejnice, světlo a venkovní
+  teplota. **Počasí** určuje, co je vidět; **Kolejnice**, po čem se jede: podle počasí (výchozí), nebo suché, mokré,
+  mokré s listím, se sněhem a ledem v jakémkoli počasí. Kolejnice i každá její změna jsou v záznamu jízdy, takže
+  Pokračovat a opakovaná jízda mají stejnou. **Světlo** jde podle hodin hry a dnešního data, u jízdy vybrané na
+  určitý den podle toho dne (výchozí): v prosinci se kolem čtvrté stmívá a asi ve tři čtvrtě na pět se rozsvítí
+  pouliční lampy, okna a vánoční ozdoby; na silnici a kolejnice svítí i vaše světlomety, dálková (`Shift+L`) dál.
+  Kdo chce jezdit pořád za světla nebo pořád v noci, zvolí den nebo noc.
 - **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (jízda linky 17 od Palackého náměstí;
   ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
@@ -448,6 +465,28 @@ autopilotu.
 ## Jazyk
 
 Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; prohlížeč si volbu pamatuje).
+
+## Vlastní model do ulice
+
+Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů: za adresu hry připište
+`asset-viewer.html` (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
+
+- **Soubor:** přetáhněte na stránku `.glb`, nebo `.gltf` i s jeho soubory, případně ho vyberte z disku. Zůstane ve
+  vašem prohlížeči, nic se neodesílá.
+- **Srovnání:** model stojí na ulici vedle našeho, který vyberete ze seznamu (lampy, návěstidla a semafory, podpěry
+  trolejového vedení), ve stejném měřítku, s latí 1,8 m a na přání i s vozem T3. Posuvník mění denní dobu ve světle
+  hry; po setmění svítí pouliční lampy. Návěstidlo tu stojí tak, jak ho hra kreslí, tedy jednodušší a většinou větší;
+  volbou **Velikost** ho přepnete na skutečnou velikost.
+- **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
+  metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
+- **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
+  samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
+- **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho
+  vloží do schránky, třeba pro AI pomocníka, se kterým model děláte.
+- **Celá složka:** než modely pošlete, zkontrolujte celou složku najednou. Patří do ní modely, soubor `LICENSE.txt` s názvem
+  licence (třeba CC BY 4.0), `CREDITS.txt` s řádkem „Autor: Vaše jméno“ a případně poznámky. Stránka řekne, co opravit a co
+  stojí za pohled, stejnými slovy jako u jednoho modelu, a **Uložit zprávu** to uloží česky i anglicky. Nic ze složky
+  se nespouští.
 
 ## Testování
 

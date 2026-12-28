@@ -63,6 +63,7 @@ import { PANTO_FROM_FRONT, CAR_PITCH, T3 } from './tram.js';
 import { createConsist, passengerPerson, READY_DIST } from './passengers/consist.js';
 import { crowdAt, demandAt } from './stopCrowd.js';
 import { rng } from './random.js';
+import { RailRecord } from './rail.js';
 import { stopZone, arrived, missed, departed, needed } from './stopRules.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { fmtDev, Game, JOIN_D, RUN_HOPE, RUN_IF, RUN_V, WAITED_FOR } from './game.js';
@@ -99,7 +100,7 @@ export const OTHER_PLATFORM = 30; // served at the same terminus on another trac
 export class RideGame {
   // ride: FreeRide; lists: RideLists or null (the data has no placement: no stops, the general speed nowhere);
   // tram: Tram; audio: TramAudio; lamps: the page's (src/input.js); tracks: the city's track records (the minimap's);
-  // opts: { assist, weather, toutAt }; junctions: src/cityJunctions.js CityJunctions or null (no signal then)
+  // opts: { assist, rail (src/rail.js), toutAt }; junctions: src/cityJunctions.js CityJunctions or null (no signal then)
   constructor({ ride, lists, tram, audio, lamps, tracks, guide = null, run = null, clock = null, opts = {}, junctions = null, saloon = null, seed = 12345 }) {
     Object.assign(this, { ride, lists, tram, audio, lamps, guide, run, junctions });
     // (a run's passengers, #1203: the consist on the T3's saloon, its own stream as the line game's; none off a run)
@@ -115,6 +116,9 @@ export class RideGame {
     this.signalsPassed = [];   // heads passed at stop: { key, s, clock }
     this.runStops = new Map(); // a run's stop states by their index in the route's stops (kept over the route's remakes)
     this.opts = { assist: true, deadman: false, autoIrc: false, ...opts };
+    // (a run with no points, #1450: the first screen's rides, src/cityDrive.js; "Take a ride" counts from the takeover.
+    // A penalty is then said without its points, a bonus not at all)
+    this.scoring = opts.scoring !== false;
     this.data = { line: 'city', tracks };
     // (what the autopilot reads besides, src/autopilot.js: nothing on the track, no runners)
     this.obstacles = [];
@@ -141,9 +145,7 @@ export class RideGame {
     this._mark = { score: 0, penalties: {}, log: 0 }; // (the score, the penalties and the log's length at the last trip's end)
     this.paused = false;
     this.autopilot = false;
-    const now = new Date();
-    // (the day's time, or the page's: the timetable's clock its trams run by)
-    this.clock = clock ?? now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    this.clock = clock ?? 0; // (the page's: the timetable's clock its trams run by)
     this.doorState = 'closed';
     this.doorTimer = 0;
     this.frontOnly = false;
@@ -151,7 +153,7 @@ export class RideGame {
     this.ironWait = null;
     this.action = null;
     this._initClimate();
-    this.weather = opts.weather || 'dry';
+    this.rail = new RailRecord(opts.rail); // (what lies on the rail, with its changes: the run's record, #1557)
     this.overspeed = false;
     this.overspeedWarned = false;
     this.derailT = 0;          // s on end over a curve's or a switch's margin (src/speedRules.js derailRisk)
@@ -234,7 +236,7 @@ export class RideGame {
     // A longer route or another way at a switch: place the ice anew, and replay the seed so the leaves on
     // the part kept stay put. Its own stream, independent of the passengers and the signals.
     this.data.crossings = L?.crossings ?? [];
-    this._initAdhesion(rng(this.seed ^ 0x1310));
+    this._layRail();
     this._next();
     this._planAnnouncements();
     return true;
@@ -274,6 +276,7 @@ export class RideGame {
       // (by hand after 10 s at red, src/lineJunctions.js LOCK, the doors open or not, as the line game's driver,
       // src/game.js _runJunction: "doors open too", the maintainer on #1296, 2026-12-14)
       if (dist > 0 && dist < STAND && Math.abs(tram.v) < 0.1) J.stand(sig.jn, 'us', dt);
+      J.queue(sig.jn, tram.s, this.carsOnTrack); // (cars on our track before it: one queue, served first)
       sig.show = J.show(sig.jn);
       sig.state = sig.show.aspect;
       sig.timer = sig.state === 'warn' ? J.warnLeft(sig.jn) : sig.state === 'stop' ? J.toGo(sig.jn) : Infinity;
@@ -419,7 +422,7 @@ export class RideGame {
       st.served = true;
       this.serves++;
       // A choice alone earns nothing. Replace the charge once, on actual service, before the trip is scored.
-      if (st.otherPlatform) {
+      if (st.otherPlatform && this.scoring) {
         this.score += OFF_ROUTE;
         this.penalties.offRoute -= OFF_ROUTE;
         if (!this.penalties.offRoute) delete this.penalties.offRoute;
@@ -495,7 +498,7 @@ export class RideGame {
   _end(why, stop) {
     if (this.ended) return;
     this.ended = { why, clock: this.clock, s: this.tram.s, stop: stop ?? null };
-    if (why === 'end') this.msg(t('msg.runEnd', { pts: Math.round(this.score) }), 'good', 8);
+    if (why === 'end') this.msg(this.scoring ? t('msg.runEnd', { pts: Math.round(this.score) }) : t('msg.rideEnd'), 'good', 8);
   }
 
   // A run's state for the page's record of the last ride (src/cityDrive.js, #1261 Continue): its points, penalties and
@@ -505,6 +508,7 @@ export class RideGame {
       departClock: o.departClock, done: o.done, dev: o.dev, skipped: !!o.skipped,
       waiting: o.waiting, alightFrac: o.alightFrac, come: o.come, ambient: o.ambient, alight: o.alight ?? 0 }]);
     return { score: this.score, penalties: { ...this.penalties }, log: this.log.slice(), mark: this._mark, stops, derailed: this.derailed, passengers: this.pax?.aboard ?? null,
+      rail: String(this.rail), railAsked: this.rail.asked,
       doors: this.doorState === 'closed' || this.doorState === 'closing' ? 'closed' : 'open' };
   }
 
@@ -512,6 +516,7 @@ export class RideGame {
   // another graph build: none, the stops before its start passed as a run begun at a later stop passes them)
   restore(o, stops = true) {
     Object.assign(this, { score: o.score, penalties: { ...o.penalties }, log: o.log.slice(), _mark: { ...o.mark }, derailed: !!o.derailed });
+    if (o.rail) this.rail.resume(o.rail, o.railAsked, this.clock); // (laid with the route, below)
     if (stops) {
       this.runStops.clear();
       for (const [n, st] of o.stops) this.runStops.set(n, { ...st });
@@ -575,12 +580,14 @@ export class RideGame {
   }
 
   penalty(key, pts, text) {
+    if (!this.scoring) { if (text) this.msg(text, 'bad', 5); return; }
     this.score -= pts;
     this.penalties[key] = (this.penalties[key] || 0) + pts;
     if (text) this.msg(`${text} (−${Math.round(pts)})`, 'bad', 5);
   }
 
   bonus(pts, text) {
+    if (!this.scoring) return;
     this.score += pts;
     if (text) this.msg(`${text} (+${pts})`, 'good', 3);
   }
@@ -597,6 +604,7 @@ export class RideGame {
   msg(text, kind = 'info', ttl = 4) {
     this.messages.push({ text, kind, ttl, t: 0 });
     if (this.messages.length > 5) this.messages.shift();
+    this.told?.(text, kind, ttl); // (to the page, as an event: src/cityStep.js)
   }
 
   // the limits along the route as the autopilot reads them (src/game.js limits, gentleLimits), the lowest of `lim`
@@ -711,7 +719,7 @@ export class RideGame {
   // the same for the time the tram takes to pass it; a curve or a switch taken over its margin for DERAIL.secs derails
   // the tram on any ride: it stands where it is until the player sets it back (rerail, the page's end screen)
   _speedRules(dt) {
-    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun;
+    const tram = this.tram, lim = this.currentLimit, scoring = this.onRun && this.scoring;
     this.overspeed = tram.kmh > lim + 3;
     if (this.overspeed) {
       if (scoring) { const pts = (tram.kmh - lim) * 0.6 * dt; this.score -= pts; this.penalties.speed = (this.penalties.speed || 0) + pts; }
@@ -959,7 +967,7 @@ export class RideGame {
   _paxStep(dt, st, at) {
     const tram = this.tram, doors = this._paxDoors(at);
     for (const x of this.pax.update(dt, doors.open, doors.opening)) {
-      this.score += 1;
+      if (this.scoring) this.score += 1;
       if (x.dir === 'in') { const o = this.runStops.get(x.tag); if (o) o.waiting--; } else if (st.alight > 0) st.alight--;
     }
     tram.passengers = this.pax.aboard;
@@ -1190,6 +1198,7 @@ export class RideGame {
     if (this.paused) return;
     this.input = input; // (what is held: the contact's current reads it)
     const tram = this.tram, R = this.ride;
+    if (this.rail.tick(this.clock)) this._layRail(); // (a record's change of the rail, come due: src/rail.js)
     this.clock += dt;
     if (this.walkingOff.size) this._walkOffStep(dt);
     R.graph.tick?.(this.clock); // (the switches move by the timetable's clock, #1254)
@@ -1223,7 +1232,7 @@ export class RideGame {
     }
     this.deadmanWarn = this.deadmanTimer > 0.2;
     tram.update(dt, { deadmanTrip, grade: R.grade(tram.s - tram.length / 2), radius,
-      mu: (s) => this.muAt(s), weather: this.weather, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
+      mu: (s) => this.muAt(s), rail: this.rail.now, sandKey: !!input.sand, doorsOpen: this.doorState !== 'closed' });
     this._updateClimate(dt, this.onRun);
     // held at the track's end
     if (tram.s >= R.end - 0.5 && tram.v > 0) {
@@ -1265,4 +1274,4 @@ export class RideGame {
 for (const k of ['doorS', '_nearestDoor', 'platformEnds', '_spawnWalker', '_doorPassable']) RideGame.prototype[k] = Game.prototype[k];
 
 // The rail under each axle, the heating controls and temperatures: the line game's rules on the ride's route.
-for (const k of ['_initAdhesion', 'muAt', '_initClimate', '_updateClimate', 'setHeating', 'heatingDraws']) RideGame.prototype[k] = Game.prototype[k];
+for (const k of ['_initAdhesion', 'setRail', '_layRail', 'muAt', '_initClimate', '_updateClimate', 'setHeating', 'heatingDraws']) RideGame.prototype[k] = Game.prototype[k];

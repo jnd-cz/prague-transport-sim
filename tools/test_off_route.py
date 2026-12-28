@@ -45,6 +45,10 @@ KEEP = """const keep = (A, top = 40) => {
   T.eq.setLever(T.v > ok ? -5 : T.v < ok - 0.8 ? 5 : 0);
 };"""
 
+# A window that loses its focus pauses a ride no autopilot drives (src/cabCommands.js blur), and the steps asked for then
+# stand: not heard here, where another window may take it (#37; the test failed so on 2026-12-24)
+FOCUS = "window.addEventListener('blur', (e) => { if (e.target === window) e.stopImmediatePropagation(); }, true);"
+
 # on the autopilot to a facing switch 60-150 m ahead with another way out from which the next stop is within 4 km
 FIND = """async (skip) => {
   const A = window.ride, R = A.ride, G = A.game;
@@ -54,8 +58,8 @@ FIND = """async (skip) => {
   A.paused = true;
   if (!A.pilot) A.pilot = new Autopilot();
   const tried = new Set();
-  let found = 0;
-  for (let i = 0; i < 80000 && G.onRun; i++) {
+  let found = 0, i = 0;
+  for (; i < 80000 && G.onRun; i++) {
     const n = R.nextSwitch(150);
     if (n && n.dist > 60 && n.paths.length >= 2 && !tried.has(n.sw)) {
       tried.add(n.sw);
@@ -68,7 +72,13 @@ FIND = """async (skip) => {
     }
     A.step(%s);
   }
-  return null;
+  // (none: what the ride stands in, for the failure's text)
+  const n = R.nextSwitch(400);
+  return { none: { steps: i, paused: G.paused, pilot: !!A.pilot, onRun: G.onRun, ended: G.ended, derailed: G.derailed, left: R.left, off: G.off, s: R.s, v: A.tram.v,
+    doors: G.doorState, clock: G.clock, nextStop: G.stops[G.nextStop]?.name ?? null, switchIn: n && n.dist, ways: n && n.paths.length, busy: A.core?.busy ?? null,
+    signals: G.signals.filter((x) => x.s > R.s && x.s < R.s + 100).map((x) => [x.s - R.s, x.state]),
+    cars: (A.traffic?.traffic.cars ?? []).filter((c) => !c.v).length, traffic: A.trafficAuto, focus: document.hasFocus(), seen: document.visibilityState,
+    said: G.messages.map((m) => m.text) } };
 }""" % STEP
 
 # the switch ahead thrown to way `k`; then `n` steps
@@ -330,6 +340,13 @@ def recoveries(page, base, check):
             check(r["same"] and r["out"] == 2184 and r["exited"] and r["charge"] == 150, detail)
 
 
+def find(page):
+    f = page.evaluate(FIND, 0)
+    print(json.dumps(f, ensure_ascii=True))
+    assert "none" not in f, "no facing switch with a way back on the run: see the ride's state above"
+    return f
+
+
 def main_test(base):
     errors, fails = [], []
 
@@ -342,6 +359,7 @@ def main_test(base):
         browser = gpu.launch(p)[0]
         ctx = browser.new_context(viewport={"width": 1100, "height": 700}, locale="en-US")
         ctx.add_init_script("try { localStorage.setItem('tram.lang', 'en'); } catch {}")
+        ctx.add_init_script(FOCUS)
         page = ctx.new_page()
         page.set_default_timeout(600000)
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -351,13 +369,12 @@ def main_test(base):
         pick = page.evaluate(PICK)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
-        run_url = f"{base}/index.html?line=city&trams=0&trip={pick['first']}&day={pick['date']}"
+        # (seeded and at one traffic level: the run is loaded twice, and the second drive is to be the first's)
+        run_url = f"{base}/index.html?line=city&trams=0&traffic=medium&seed=1&trip={pick['first']}&day={pick['date']}"
 
         page.goto(run_url)
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
-        f = page.evaluate(FIND, 0)
-        print(json.dumps(f, ensure_ascii=True))
-        assert f, "no facing switch with a way back on the run"
+        f = find(page)
 
         # thrown against: said, the route left, nothing off yet; thrown back: on the route again
         a = page.evaluate(THROW, [f["k"], 4])
@@ -387,8 +404,8 @@ def main_test(base):
         # back a stop: the run begun anew, the same switch passed, Back to the stop served before it
         page.goto(run_url)
         page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
-        g = page.evaluate(FIND, 0)
-        check(g and abs(g["s"] - f["s"]) < 5, f"the same switch again: {g and g['s']:.1f} ({f['s']:.1f})")
+        g = find(page)
+        check(abs(g["s"] - f["s"]) < 5, f"the same switch again: {g['s']:.1f} ({f['s']:.1f})")
         page.evaluate(THROW, [g["k"], 1])
         h = page.evaluate(DRIVE, ["off", 20000])
         snap = page.evaluate("() => window.ride.game.score + 150")  # (the score before the penalty, at least what back gives back)

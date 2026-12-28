@@ -2,8 +2,8 @@
 // Signal heads as Prague has them (#1234): the trams' four lamps on their board with the call signal, the distant
 // signal's P plate, the cars' heads of 200 and 300 mm, the walkers' and the cyclists', and the posts and arms that carry
 // them, built in code from the dimensions in docs/research/signal-heads.md. Drawn only in tools/street_models.py until the
-// maintainer chooses the styles: the game draws src/models.js makeTrafficLights, makePedLights and makeTramSignal, whose
-// `set` and `place` a unit here answers alike.
+// maintainer chooses the styles: the game draws src/streetLights.js and src/models.js makeTramSignal, whose `set` and
+// `place` a unit here answers alike.
 //
 // A part is one geometry at two levels, near and far, drawn as instances in one material; the lamps are instances too, a
 // colour each, unlit by the sky. A unit stands on y 0 and faces +z, the way its light goes; a mast's arm runs to -x, over
@@ -350,7 +350,7 @@ const local = (x, y, z, turn, scale, tilt = 0) => new THREE.Matrix4().compose(ne
 export class SignalKit {
   constructor() { this.parts = new Map(); this.lamps = new Map(); this.units = []; }
 
-  // a unit at { x, z, h, face } as makeTrafficLights has them (h null: hidden until place()); its number is returned
+  // a unit at { x, z, h, face } as src/streetLights.js has them (h null: hidden until place()); its number is returned
   add(unit, at) {
     const u = { at, lit: unit.lit, parts: [], lamps: [], shown: null, meshes: [] };
     const push = (map, key, own) => { if (!map.has(key)) map.set(key, []); map.get(key).push(own); return map.get(key).length - 1; };
