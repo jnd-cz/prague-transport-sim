@@ -17,6 +17,7 @@ import { volume } from './audio.js';
 import { initPedalMenu } from './pedalMenu.js';
 import { keepPedalCalibration, PEDAL_KEY } from './pedals.js';
 import { autoLevel, STORE as TRAFFIC_AUTO } from './trafficAuto.js';
+import { GFX, TICKS, BY_ADDRESS, setting, setSetting } from './gfx.js';
 
 const TABS = ['drive', 'gameplay', 'graphics', 'audio', 'vehicles', 'controls', 'data', 'about'];
 const STORE = 'tram.settings';
@@ -53,7 +54,43 @@ const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value);
 // a kept control's value by its id, for a page that never opens the menu (the free ride, src/cityDrive.js); undefined: none kept
 export const keptValue = (id) => { const s = read(); return s.keep !== false ? s.values?.[id] : undefined; };
 
+// The page loaded again for a setting only a load can change (src/gfx.js), and the menu back on the tab the player was
+// in: said to the next load alone, not in the address, so a later reload opens on Drive as ever.
+const TAB = 'tram.tab';
+export function reloadMenu() {
+  try { sessionStorage.setItem(TAB, window.menu.tab); } catch { /* storage unavailable: the menu opens on Drive */ }
+  location.reload();
+}
+
+// The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the Christmas
+// lights only with the lamps they hang on. Where the address names the switches it decides: the ticks then show what it
+// drew with and cannot be changed, since a change would do nothing. A browser that keeps nothing (its storage blocked or
+// full) cannot have one ticked: the tick goes back, with a line under it that says why.
+function drawTicks() {
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const said = (tag, key, className = '') => { const e = el(tag, { className, textContent: t(key) }); e.dataset.i18n = key; return e; };
+  const on = GFX.key.split(','), notKept = said('p', 'gfx.notKept', 'dim'), list = el('div', { className: 'checks col', id: 'gfxTicks' });
+  notKept.id = 'gfxNotKept';
+  notKept.setAttribute('role', 'alert');
+  for (const name of TICKS) {
+    if (name === 'xmas' && !on.includes('lamps')) continue;
+    const box = el('input', { type: 'checkbox', id: `optGfx-${name}`, checked: on.includes(name), disabled: BY_ADDRESS });
+    if (!BY_ADDRESS) box.dataset.shift = '';
+    box.addEventListener('change', () => {
+      const want = box.checked ? 'on' : 'off';
+      setSetting(name, want);
+      if (setting(name) === want) { reloadMenu(); return; }
+      box.checked = !box.checked;
+      notKept.textContent = t('gfx.notKept'); // (the language may have changed while it was off the page)
+      box.closest('label').after(notKept);
+    });
+    list.append(el('label', {}, box, ' ', said('span', `gfx.${name}`), el('br'), said('span', `gfx.${name}Help`, 'dim')));
+  }
+  document.querySelector('[data-panel=graphics] .btns').before(said('h3', 'gfx.title'), said('p', BY_ADDRESS ? 'gfx.byAddress' : 'gfx.help', 'dim'), list);
+}
+
 export function initMenu({ audio, city = false }) {
+  drawTicks();
   const menu = $('menu'), tabs = [...document.querySelectorAll('#menuTabs [role=tab]')];
   let current = 'drive';
 
@@ -216,6 +253,7 @@ export function initMenu({ audio, city = false }) {
   onLangChange(() => { if (current === 'controls') drawControls(); showVolume(); showAuto(); });
   show('drive');
   fromHash();
+  try { const tab = sessionStorage.getItem(TAB); sessionStorage.removeItem(TAB); if (tab) show(tab); } catch { /* storage unavailable */ }
   // (for tests and tools: open the tab a control is in before a click on it, tools/menu_ui.py)
   const reveal = (sel) => { const p = document.querySelector(sel)?.closest('[role=tabpanel]'); if (p) show(p.dataset.panel); return !!p; };
   window.menu = { show, open, back, reveal, get tab() { return current; } };
