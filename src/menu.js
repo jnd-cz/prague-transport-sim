@@ -64,11 +64,14 @@ export function reloadMenu() {
 
 // The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the Christmas
 // lights only with the lamps they hang on. Where the address names the switches it decides: the ticks then show what it
-// drew with and cannot be changed, since a change would do nothing.
+// drew with and cannot be changed, since a change would do nothing. A browser that keeps nothing (its storage blocked or
+// full) cannot have one ticked: the tick goes back, with a line under it that says why.
 function drawTicks() {
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const said = (tag, key, className = '') => { const e = el(tag, { className, textContent: t(key) }); e.dataset.i18n = key; return e; };
-  const on = GFX.key.split(','), list = el('div', { className: 'checks col', id: 'gfxTicks' });
+  const on = GFX.key.split(','), notKept = said('p', 'gfx.notKept', 'dim'), list = el('div', { className: 'checks col', id: 'gfxTicks' });
+  notKept.id = 'gfxNotKept';
+  notKept.setAttribute('role', 'alert');
   for (const name of TICKS) {
     if (name === 'xmas' && !on.includes('lamps')) continue;
     const box = el('input', { type: 'checkbox', id: `optGfx-${name}`, checked: on.includes(name), disabled: BY_ADDRESS });
@@ -76,7 +79,10 @@ function drawTicks() {
     box.addEventListener('change', () => {
       const want = box.checked ? 'on' : 'off';
       setSetting(name, want);
-      if (setting(name) === want) reloadMenu(); else box.checked = !box.checked;
+      if (setting(name) === want) { reloadMenu(); return; }
+      box.checked = !box.checked;
+      notKept.textContent = t('gfx.notKept'); // (the language may have changed while it was off the page)
+      box.closest('label').after(notKept);
     });
     list.append(el('label', {}, box, ' ', said('span', `gfx.${name}`), el('br'), said('span', `gfx.${name}Help`, 'dim')));
   }
