@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Warm the lighting programs without loading lamp or bridge geometry.
 import * as THREE from 'three';
+import { uLit } from './shine.js';
 import { weatherize } from './weather.js';
 
 export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
 
 // one material for all: a shining face keeps its own colour whatever the paint, and gives light by uLit (0 day, 1 night)
-const uLit = { value: 0 };
-export { uLit as lampLevel }; // The bridge trusses follow the same dusk transition.
 let material = null;
 export function lampMaterial() {
   if (material) return material;

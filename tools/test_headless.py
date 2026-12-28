@@ -233,6 +233,10 @@ class Calls(unittest.TestCase):
         order = sorted(["city22", "city@17_39061_261007", "17", "city17", "city@x"], key=headless.line_order)
         self.assertEqual(order, ["17", "city@x", "city17", "city@17_39061_261007", "city22"])
 
+    def test_a_line_games_drive_takes_its_trips(self):
+        # (open() names how many of the run's trips are the line game's drive: two on line 9)
+        self.assertIn("B.run({ seed: SEED, trips: o.trips ?? 1, checks: ['stops'] })", headless.city_call("stops", "city9"))
+
     def test_a_drive_splits_as_the_line_games(self):
         # (split() in main takes r[check] of a drive: the bench returns { u3, redruns, stops })
         self.assertEqual(headless.merge_drives([("city17", c, 1) for c in ("u3", "redruns", "stops")]), [("city17", "drive", 1)])
@@ -281,6 +285,34 @@ class Judge(unittest.TestCase):
         self.assertEqual(headless.counts("redruns", r)["redRuns"], 2)
         self.assertIn("2 oncoming red runs", headless.judge("redruns", r)[1])
 
+    # (a drive's car counts as tools/bench/u3.js carsWatch gives them, on either page)
+    CARS = {"carsIntoJunctions": {"green": 250, "amber": 8, "red": 0}, "yielded": 50, "closeCuts": 2, "bodyHits": 1,
+            "inPath": 0, "inPathBack": None, "cuts": [{"s": 900, "d": 12, "v": 30, "bold": False}],
+            "waits": {"chainHeads": {"car": 3, "light": 1}, "circlesLetGo": {"rules": 1}, "cyclesBroken": 0, "givenUp": 2}}
+
+    def test_the_line_games_u3_counts_unchanged(self):
+        line = {"stuck": None, "hits": 0, "signalPenalty": 0, **self.CARS, "switches": {"ours": {"passed": 18, "wrong": 0},
+                "theirs": {"passed": 23, "wrong": 0, "waits": 1}}}
+        self.assertEqual(headless.counts("u3", line), {
+            "stuck": None, "hits": 0, "red": 0, "signalPenalty": 0, "yielded": 50, "closeCuts": 2, "green": 250, "amber": 8,
+            "heads car": 3, "heads light": 1, "heads tram": 0, "heads our tram": 0, "heads walker": 0,
+            "let go rules": 1, "let go followers": 0, "let go tangled": 0, "cyclesBroken": 0, "givenUp": 2,
+            "switches": 41, "switchesWrong": 0, "aiSwitchesWrong": 0, "aiSwitchWaits": 1})
+
+    def test_the_citys_u3_counts_its_cars_as_the_line_game(self):
+        city = headless.counts("u3", {**U3, **self.CARS})
+        line = headless.counts("u3", {"stuck": None, "hits": 0, "signalPenalty": 0, **self.CARS})
+        self.assertEqual(set(line) - set(city), set())  # (every count of the line game's u3 but its AI trams' switches)
+        self.assertEqual({k: city[k] for k in line if k != "hits"}, {k: line[k] for k in line if k != "hits"})
+        self.assertEqual(set(city) - set(line), {"overlaps", "conflictsOpen", "done", "switches", "switchesWrong"})
+        self.assertNotIn("yielded", headless.counts("u3", U3))  # (a ride without cars: none)
+        self.assertEqual(headless.places("u3", {**U3, **self.CARS})["closeCuts"], [[None, None, 900]])
+        ok, text = headless.judge("u3", {**U3, **self.CARS, "hits": 0, "collisions": [], "overlaps": 0, "overlapAt": [],
+                                         "carsIntoJunctions": {"green": 1, "amber": 0, "red": 2}})
+        self.assertFalse(ok)
+        self.assertIn("2 red entries", text)
+        self.assertIn("yielded 50, cut-ins 2", text)
+
     def test_tables_take_the_city_beside_the_lines(self):
         base = {headless.key_of("17", "u3", 1): {"counts": {"hits": 0}}, headless.key_of("city17", "u3", 1): {"counts": {"hits": 0}}}
         self.assertEqual(headless.key_of("city17", "u3", 1), "linecity17-u3-seed1")
@@ -320,6 +352,9 @@ class Beside(unittest.TestCase):
         self.assertTrue(headless.beside_rows({("17", "u3", 1): r, ("city17", "u3", 1): r}))
         self.assertTrue(headless.beside_rows({("17", "u3", 1): r, ("city@x", "u3", 1): r}, {("city@x", "u3", 1): {"line": "17"}}))
         self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city@x", "u3", 1): r}), [])
+        nine = headless.beside_rows({("9", "u3", 1): r, ("city9", "u3", 1): r},
+                                    {("city9", "u3", 1): {"trip": "9_30679_261012", "line": "9", "dep": 32040, "date": "2026-10-21", "trips": 2}})
+        self.assertIn("(trip 9_30679_261012 of 2026-10-21, 08:54, and the run's next trip):", nine[0])
         self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city22", "u3", 1): r}), [])
         self.assertEqual(headless.beside_rows({("17", "u3", 1): r, ("city17", "stops", 1): r}), [])  # (no check in common)
         two = headless.beside_rows({("17", "u3", 1): r, ("city17", "u3", 1): r, (self.TRIP, "u3", 1): r})
@@ -354,7 +389,7 @@ class OnThePage(unittest.TestCase):
                         page, errors, load = headless.load_page(browser, url, "city17", 600)
                         self.assertIsInstance(load, int, load)
                         r = page.evaluate("""async () => {
-                          const B = await import('/tools/bench/city_run.js'), o = await B.open('17', 3);
+                          const B = await import('/tools/bench/city_run.js'), o = await B.open('17', 3), trip40 = await B.lineGameTrip('17', 40);
                           const traffic = window.ride.traffic.traffic;
                           traffic.game.trafficCycles = [{ car: 42, cycle: 'test recovery' }];
                           const r = await B.run({ seed: 3, checks: ['u3', 'redruns', 'stops', 'traffic'], secs: 120 });
@@ -376,13 +411,15 @@ class OnThePage(unittest.TestCase):
                           const { stopsWatch } = await import('/tools/bench/stops.js');
                           A.game.log = [{ name: 'Request', skipped: true }, { name: 'Krymská', missed: true }];
                           const missed = stopsWatch(A.game).result(3, null).missedStops;
-                          return { o, r, missed, rel: A.ride.s - L.s0, paused: A.paused, terminal, crash };
+                          return { o, r, missed, rel: A.ride.s - L.s0, paused: A.paused, terminal, crash, trip40 };
                         }""")
                         self.assertEqual(errors, [])
                         runs.append(r)
                         page.close()
                     a, b = runs
                     self.assertEqual(a["o"]["line"], "17")
+                    self.assertEqual((a["o"]["trip"], a["o"]["trips"], a["o"]["whole"]), (a["trip40"], 1, True))
+                    self.assertTrue(a["r"]["u3"]["cars"] and "yielded" in a["r"]["u3"] and a["r"]["u3"]["inPathBack"] is None, a["r"]["u3"])
                     self.assertTrue(a["paused"])
                     self.assertEqual(a["terminal"], [False, False, True])
                     self.assertEqual(a["missed"], ["Krymská"])
@@ -445,9 +482,11 @@ class OnThePage(unittest.TestCase):
                               try { await B.openTrip(t, 1, { day }); refused.push(null); } catch (e) { refused.push(String(e)); }
                             }
                           }
-                          // (line 9's file is a round trip: its trip is the way out, to another last stop)
+                          // (line 9's file is a round trip: its trip is the way out, to another last stop; its drive
+                          // the run's first two trips, back as line 10)
                           const nine = again ? await B.lineGameTrip('9', 40) : null;
-                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused, nine };
+                          const city9 = again ? await B.open('9', 1) : null;
+                          return { trip, o, on, r, rel, dep: L.timetable[40][0], refused, nine, city9 };
                         }""", k == 1)
                         self.assertEqual(errors, [])
                         runs.append(r)
@@ -465,6 +504,7 @@ class OnThePage(unittest.TestCase):
                     self.assertIn("no trip no_such_trip on", b["refused"][0])
                     self.assertIn("the pinned feed has no day 2031-01-01", b["refused"][1])
                     self.assertRegex(b["nine"] or "", r"^9_")
+                    self.assertEqual((b["city9"]["trip"], b["city9"]["trips"], b["city9"]["whole"]), (b["nine"], 2, True))
                 finally:
                     browser.close()
         finally:

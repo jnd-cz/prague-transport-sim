@@ -8,8 +8,8 @@
 // along +x; a head stands on y 0 at its mast's top. Which type stands where, which way it turns and which mast it hangs
 // on are the records' (tools/lamp_types.py), never decided here.
 import * as THREE from 'three';
-import { Solid } from './solids.js';
-import { GLOW, lampLevel as uLit, lampMaterial } from './lampMaterials.js';
+import { ShineSolid, uLit } from './shine.js';
+import { GLOW, lampMaterial } from './lampMaterials.js';
 export { GLOW, uLit as lampLevel, lampMaterial };
 
 // m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
@@ -40,6 +40,7 @@ const KINDS = {
   rope: { colour: 0xffc850, size: 0.7 },
   figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 },
 };
+const UNDER = 6; // m: a light under a roof is reckoned from ground so much lower (LampField.cast)
 export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;
@@ -47,14 +48,12 @@ const RAD = Math.PI / 180;
 // a hull's section [x, half width, bottom, top]: its corners, the underside's two first
 const corners = ([x, w, a, b]) => [[x, a, -w], [x, a, w], [x, b, w * 0.72], [x, b, -w * 0.72]];
 
-// a solid that also keeps which of its faces shine: the colour's fourth byte (src/solids.js leaves it free)
-export class LampSolid extends Solid {
-  constructor() { super(); this.lit = []; this.shines = 0; this.lights = []; }
-
-  vertex(p, n) { this.lit.push(this.shines); return super.vertex(p, n); }
+// a solid whose faces may shine, with where their lights are
+export class LampSolid extends ShineSolid {
+  constructor() { super(); this.lights = []; }
 
   // faces added by `draw` shine at night, with a glow round `at`: [x, y, z, its kind], or a list of them
-  shining(at, draw, shines = 255) { this.shines = shines; draw(); this.shines = 0; this.lights.push(...(at.length && !Array.isArray(at[0]) ? [at] : at)); return this; }
+  shining(at, draw, shines = 255) { this.shine(shines, draw).lights.push(...(at.length && !Array.isArray(at[0]) ? [at] : at)); return this; }
 
   // another solid's faces, turned `deg` about y and moved
   add(o, deg = 0, at = [0, 0, 0]) {
@@ -92,9 +91,7 @@ export class LampSolid extends Solid {
   }
 
   geometry(name) {
-    const g = super.geometry(name), C = g.attributes.color.data;
-    for (let i = 0; i < this.lit.length; i++) C.array[i * 4 + 3] = this.lit[i];
-    g.setAttribute('lit', new THREE.InterleavedBufferAttribute(C, 1, 3, true));
+    const g = super.geometry(name);
     g.userData.lights = this.lights;
     return g;
   }
@@ -283,8 +280,8 @@ export class LampField {
   // `days`: drawn by day too, not after dark only
   constructor(group, { days = true, bridgeDays = true } = {}) {
     this.bridgeDays = bridgeDays;
-    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
-    this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
+    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), roofs: new Map(), meshes: new Map(), at: null, dirty: false });
+    this.drawn = { near: 0, far: 0, glow: 0, roofs: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = 0;
   }
 
@@ -339,6 +336,15 @@ export class LampField {
     this.dirty = true;
   }
 
+  // other lights of a tile that fall on the street but are drawn elsewhere, a shelter's under its roof (src/stopModels.js
+  // roofLights): [x, z, the ground's height, the light's over it, colour, power] each; null when the tile goes. The
+  // picture of the light knows no roof (src/nightLight.js: a lamp lights what stands 7 m high and fades out by 14), so
+  // their ground is reckoned UNDER lower: people are lit whole, the house front behind the shelter up to its roof or so
+  cast(key, lights) {
+    if (!lights?.length) { if (this.roofs.delete(key)) this.dirty = true; return; }
+    this.roofs.set(key, lights); this.dirty = true;
+  }
+
   // how many lamps of each type the tiles held have, by the rule that chose it (tools/lamp_types.py)
   counts() {
     const out = {};
@@ -382,7 +388,12 @@ export class LampField {
         f.push(b, i);
       }
     }
-    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, triangles: 0, calls: 0 });
+    let roofs = 0;
+    if (lit) for (const list of this.roofs.values()) for (const [lx, lz, g, h, colour, power] of list) {
+      const d2 = (lx - x) ** 2 + (lz - z) ** 2;
+      if (d2 < 250 * 250) { street.push([lx, lz, g - UNDER, h, colour, power, d2]); roofs++; }
+    }
+    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, roofs, triangles: 0, calls: 0 });
     for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
     let fresh = 0;
     for (const [k, f] of fill) {

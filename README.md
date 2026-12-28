@@ -324,8 +324,8 @@ v tomto zařízení:
   určitý den podle toho dne (výchozí): v prosinci se kolem čtvrté stmívá a asi ve tři čtvrtě na pět se rozsvítí
   pouliční lampy, okna a vánoční ozdoby; na silnici a kolejnice svítí i vaše světlomety, dálková (`Shift+L`) dál.
   Kdo chce jezdit pořád za světla nebo pořád v noci, zvolí den nebo noc.
-- **Grafika:** rozlišení obrazu, vyhlazování hran, přehled výkonu, Test výkonu (jízda linky 17 od Palackého náměstí;
-  ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
+- **Grafika:** rozlišení obrazu, vyhlazování hran, kreslení na zkoušku, přehled výkonu, Test výkonu (jízda
+  linky 17 od Palackého náměstí; ve hře na lince té linky) a během jízdy hlášení o tom, jak běží.
 - **Zvuk:** hlasitost a ztlumení (i `M`), hlášení zastávek.
 - **Vozidla a doplňky** zahrnují model tramvaje, evidenční číslo, nátěr, zvuky, soupravu a balíčky.
   Volba **Zapojení TR 37 při reverzu v nule** platí pro celou vaši soupravu. U výchozího T3SU / SUCS
@@ -355,6 +355,12 @@ Podrobně:
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
   při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
+- **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
+  podpěry, návěsti pro řidiče, nízkopodlažní tramvaje a pouliční lampy ve dne, s nimi i vánoční ozdoby. Lampy
+  a ozdoby ve dne zatím nic neukážou, chybějí jim data o typech lamp; po setmění lampy stojí vždy. Hra na lince má jen
+  zastávky a podpěry. Změna znovu načte stránku, rozjetou jízdu pak vrátí Pokračovat. Prohlížeč si volby pamatuje.
+  Adresa s `gfx=` platí místo nich (`?gfx=stops,signs`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede,
+  s čím se kreslilo.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model
@@ -465,6 +471,28 @@ autopilotu.
 ## Jazyk
 
 Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; prohlížeč si volbu pamatuje).
+
+## Vlastní model do ulice
+
+Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů: za adresu hry připište
+`asset-viewer.html` (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
+
+- **Soubor:** přetáhněte na stránku `.glb`, nebo `.gltf` i s jeho soubory, případně ho vyberte z disku. Zůstane ve
+  vašem prohlížeči, nic se neodesílá.
+- **Srovnání:** model stojí na ulici vedle našeho, který vyberete ze seznamu (lampy, návěstidla a semafory, podpěry
+  trolejového vedení), ve stejném měřítku, s latí 1,8 m a na přání i s vozem T3. Posuvník mění denní dobu ve světle
+  hry; po setmění svítí pouliční lampy. Návěstidlo tu stojí tak, jak ho hra kreslí, tedy jednodušší a většinou větší;
+  volbou **Velikost** ho přepnete na skutečnou velikost.
+- **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
+  metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
+- **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
+  samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
+- **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho
+  vloží do schránky, třeba pro AI pomocníka, se kterým model děláte.
+- **Celá složka:** než modely pošlete, zkontrolujte celou složku najednou. Patří do ní modely, soubor `LICENSE.txt` s názvem
+  licence (třeba CC BY 4.0), `CREDITS.txt` s řádkem „Autor: Vaše jméno“ a případně poznámky. Stránka řekne, co opravit a co
+  stojí za pohled, stejnými slovy jako u jednoho modelu, a **Uložit zprávu** to uloží česky i anglicky. Nic ze složky
+  se nespouští.
 
 ## Testování
 

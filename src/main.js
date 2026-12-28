@@ -31,13 +31,13 @@ import { junctionTurns, indicating } from './indicators.js';
 import { signalsAt, tramLights } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
-import { CITY, startCity } from './cityMain.js';
+import { startCity } from './cityMain.js';
 import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
 import { PerfLog, machine, frameParts as P, GpuPasses, watchCompiles } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
 import { PerfStrip } from './perfStrip.js';
-import { GFX, setting, setSetting } from './gfx.js';
+import { GFX, CITY_PAGE, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
 import { levelFor } from './trafficAuto.js';
 import { TouchControls } from './touch.js';
@@ -60,7 +60,7 @@ import { credits, logProvenance, fallbacks } from './provenance.js';
 import { checkBuild } from './buildId.js';
 import { loadedVersion, versionLine } from './deployState.js';
 import { initHelp } from './help.js';
-import { initMenu } from './menu.js';
+import { initMenu, reloadMenu } from './menu.js';
 import { initFreeMenu, FREE } from './freeMenu.js';
 import { initPackages } from './packagesMenu.js';
 import { loadInstalled } from './packages.js';
@@ -86,7 +86,7 @@ const params = new URLSearchParams(location.search);
 // The city's page (src/cityMain.js): `?line=city`, and an address that names no line, the menu then over the city where
 // the player is (#1202); review mode on the city's tiles with `review` (#1107). This module's own start never runs then.
 // (A line's review mode, its street bot and the performance test's reference run name their line, or take the last.)
-if (params.get('line') === CITY || (!params.has('line') && !['review', 'bot', 'reftest'].some((k) => params.has(k)))) {
+if (CITY_PAGE) { // (src/gfx.js)
   await startCity(load, params, lines);
   await new Promise(() => {});
 }
@@ -1109,7 +1109,7 @@ $('optAA').checked = setting('aa') === 'on';
 $('optAA').addEventListener('change', () => {
   const want = $('optAA').checked ? 'on' : 'off';
   setSetting('aa', want);
-  if (setting('aa') === want) location.reload(); else $('optAA').checked = !$('optAA').checked;
+  if (setting('aa') === want) reloadMenu(); else $('optAA').checked = !$('optAA').checked;
 });
 // ------------------------------------------------------------------ the menu's tabs and kept settings (#896)
 // last: a kept setting is put back through its control's own change handler, every one of them set by now
