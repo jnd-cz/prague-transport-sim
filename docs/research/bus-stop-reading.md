@@ -24,6 +24,7 @@ shadows' way is not measured, take it from the lamp posts and trees on the photo
 `q` is `clear`; `partly` (say in `why` what is hidden and where); `unreadable` (you would have to guess; `why` says what hides it: a roof, a bridge, a tunnel's mouth, crowns over everything).
 
 Where there are two stops for buses that drive to the right (one behind the other, at a terminal, or an island beside the pavement), read the one whose front end lies nearest u 50 and say in the note that there is another and where.
+A stop is found by something of its own: its paint, a shelter, a ribbed strip at the kerb, a pocket, or a post that stands where one of these is. A bare kerb with lamp posts is none.
 Where you find no stop for buses that drive to the right at all, write `stand` `?`, everything else null or [], and say so in the note: do not take the stop across the street instead.
 
 ## One record a picture
@@ -39,7 +40,8 @@ Where you find no stop for buses that drive to the right at all, write `stand` `
 - `kerb`: [v, sure] of the edge passengers board from, at the stop; null if not seen. A reddish or pale ribbed strip along an edge, 0.4 m wide and a bus long, lies on the platform right at that edge.
 - `paint`: [from u, to u, sure] of the stop's own marking on the road (yellow zigzag, a yellow or white box, BUS written in it); null if none is seen.
 - `shelters`: each roof you see on the stop's own platform: [u from, v from, u to, v to, sure], the box of its ROOF, smaller number first. From above: a pale, grey, green or glassy rectangle 1.2 to 3 m deep and 3 to 15 m long with a shadow of its own, close to the kerb. Kiosks, cars, house canopies and roofs over stairs or a subway's mouth are none. [] if none is seen.
-- `sign`: [u, v, sure] the FOOT of the stop's post: a thin pole with a shadow of 2.5 to 4 m, by the kerb near the front end of the stop. Often it cannot be told from other posts: then null, or `low`.
+- `sign`: [u, v, sure] the FOOT of the stop's post: a thin pole with a shadow of 2.5 to 4 m, often with a red top, by the kerb near the front end of the stop. Where you see the stop's front end and one or more such thin posts within some 8 m of it
+  but cannot tell which is the stop's, give the likeliest as `low`: a guess with its place is worth more than none. null only where no such post is seen there, or the front end itself is not in the picture or not found.
 - `buslane`: [before the stop, after it]: `yes` a lane with BUS painted or a bus lane's broad line on the way the bus comes from / goes to within the picture; `no` you see the lane and it is an ordinary one; `?`.
 
 ## Your file

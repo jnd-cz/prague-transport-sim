@@ -1264,8 +1264,9 @@ def gather(plan, out=OUT, raw=RAW, log=print):
     doc = readings(plan, out, log)
     a = SR.squeezed(os.path.join(raw, "readings.json.gz"), doc)
     pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}, "readings": doc}
-    # (calibration/: the first round's stops and loops, read by other frames and words than the ones that count)
-    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "read", "*.json")) + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
+    # (calibration/: the first round's stops and loops, read by other frames and words than the ones that count; the bus stops' rounds each in a folder)
+    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "*", "read", "*.json"))
+                       + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
                        + glob.glob(os.path.join(out, "junctions", "[0-9]*.json")) + glob.glob(os.path.join(out, "junctions", "plan.json")) + glob.glob(os.path.join(out, "junctions", "draws.json"))):
         pack["read"][os.path.relpath(path, out).replace(os.sep, "/")] = SR.load(path)
     if glob.glob(os.path.join(out, "junctions", "read", "*.json")):      # (tools/junction_reading.py's own form, first reader before second)
