@@ -121,7 +121,7 @@ async function show(reset = true) {
     }
     if (stock) {
       stock.position.z = -1.83;
-      stock.traverse(m => { if (m.material?.name === 'paint') m.material.color.setHex(colour); });
+      stock.traverse(m => { if (['paint', 'mirror_cap'].includes(m.material?.name)) m.material.color.setHex(colour); });
       models.add(stock);
     }
     $('h1').textContent = label + (trailer ? ' + Bdtax 782' : '');

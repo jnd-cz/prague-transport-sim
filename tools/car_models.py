@@ -181,6 +181,9 @@ class Vehicle(Mesh):
             for sign in SIDES:
                 self.block((.09, .85, sign*.49), (2*self.A+.34, .15, .12), RUBBER)
 
+    def bumper_stations(self):
+        return [0, .48, 1] if self.far else [0, .13, .26, .32, .48, .55, .82, 1]
+
     def flank(self, s):
         out = (0, 0, s)
         angles = [pi*(1-f) for f in steps(2*self.n)]
@@ -213,11 +216,13 @@ class Vehicle(Mesh):
                 border.append((x, self.sill))
         border.sort()
         rows = []
-        for v in ([0, .50, .86, 1] if self.far else [0, .105, .42, .69, .79, .89, .964, 1]):
+        # Match the bumper samples exactly on the outermost edges, avoiding open
+        # seams at grazing angles without flattening the shoulder elsewhere.
+        for j, v in enumerate([0, .68, 1] if self.far else [0, .105, .42, .69, .79, .89, .964, 1]):
             row = []
             for x, y in border:
                 top = self.deck(x)
-                h = mix(y, top, v)
+                h = mix(y, top, self.bumper_stations()[j] if x in (self.start, self.end) else v)
                 point = self.side(s, x, h)
                 if abs(abs(x)-self.A) < self.arc+.016:
                     point = (x, h, mix(s*self.B, point[2], unit(.28+v*1.35) if v else 0))
@@ -423,13 +428,17 @@ class Vehicle(Mesh):
         self.block((x, y-h*.45, s*(self.B+z-.135)*.5), (.071, .036, z-self.B+.155), RUBBER)
         # Rounded housing with a flat reflective back.
         us = [pi*2*f for f in steps(12)]
+        # A tall commercial mirror has a straighter outer edge and a longer arm.
+        def curve(q):
+            return q * (1.42-.42*q*q) if self.tall else q * (1.19-.19*q*q)
         shell = []
         for r, dx in [(.10, .086), (.77, .063), (1, .009), (.94, -.046), (.05, -.047)]:
-            shell.append([(x+dx, y+h*r*sin(q), s*(z+a*r*cos(q))) for q in us])
-        self.grid(TRIM, shell[:4] if s > 0 else shell[:4][::-1], colour=RUBBER)
+            shell.append([(x+dx, y+h*r*curve(sin(q)), s*(z+a*r*curve(cos(q)))) for q in us])
+        cover = "mirror_cap" if not self.tall else TRIM
+        self.grid(cover, shell[:3] if s > 0 else shell[:3][::-1])
+        self.grid(TRIM, shell[2:4] if s > 0 else shell[2:4][::-1], colour=RUBBER)
         self.grid(TRIM, shell[3:], (-1, 0, 0), METAL)
-        if self.near:
-            self.block((x+.08, y, s*z), (.015, h*.26, a*.29), RUBBER)
+        self.block((x+.078, y, s*z), (.016, h*.26, a*.29), None, cover)
 
     def end_panel(self, sign):
         front = sign == 1
@@ -448,7 +457,7 @@ class Vehicle(Mesh):
             crown -= .024*unit((.17-f)/.17) + .022*unit((f-.72)/.28)
             return sign*(abs(x)+curvature*(crown-roll)-recess), y+.024*(1-q*q)*f**7, z
 
-        fs = [0, .13, .26, .32, .48, .55, .82, 1] if not self.far else [0, .48, 1]
+        fs = self.bumper_stations()
         self.grid(PAINT, [[face(q*self.edge(x, f), mix(low, d, f)) for q in self.bands] for f in fs], out)
 
         # Connect the bonnet (or hatch lip) to the top of the bumper. The ends
@@ -479,11 +488,23 @@ class Vehicle(Mesh):
                 band(self.B*.49, d-.306, .018, BRIGHT)
         half = self.B-.169
         height = .20 if panel else .139
+        suv = self.id == 'suv'
+        compact = self.id == 'compact'
+        small = self.id == 'small'
         if front:
-            grille = half*(.76 if self.truck else .505 if self.id == 'small' else .59)
+            # Taller slats for early hatches, a flatter lamp and wide air intake
+            # on the later compact, stacked lighting and a skid plate on the SUV.
+            grille = half*{'truck': .732, 'small': .465, 'compact': .548, 'mpv': .533,
+                           'suv': .624, 'van': .624, 'largeVan': .512, 'box': .512}.get(self.id, .59)
+            if small or self.id == 'mpv':
+                y -= .024
+                height += .021
+            if compact or suv:
+                y += .035
+                height -= .036
             if self.truck:
                 y = .68
-            base = y-(.135 if panel else .062 if self.id == "suv" else .019)
+            base = y-(.18 if panel else .127 if suv else .042 if compact else .019)
             top = y+height if not self.truck else 1.34
             insert(TRIM, DARK, [(q*grille, base+.045*abs(q)**4, top-.031*abs(q)**3) for q in self.bands])
             if panel:
@@ -494,15 +515,32 @@ class Vehicle(Mesh):
                     self.stroke([face(q*grille, y0+(.035*q**4 if y0 == base else -.023*abs(q)**3), -.009)
                                  for q in self.bands], .014, out, BRIGHT)
                 if self.near:
-                    for q in range(-6, 7) if not panel else ():
+                    for q in range(-6, 7, 2 if small or suv else 1) if not panel else ():
                         z = grille*q/7
-                        self.stroke([face(z, base+.028, -.013), face(z, top-.018, -.013)], .011, out, METAL)
+                        self.stroke([face(z, base+.028, -.013), face(z, top-.018, -.013)], .021 if small or suv else .011, out, METAL)
                     self.block(face(0, top-.019, -.017), (.021, .055, .074), BRIGHT)
                     self.block(face(0, top-.019, -.029), (.006, .041, .05), DARK)
-            if not self.truck:
-                band(half*.88, low+.074, .1 if not panel else .135)
+            if compact:
+                insert(TRIM, DARK, [(half*q, low+.061+.021*q*q, low+.154-.061*q**6) for q in self.bands], .012)
+            elif not self.truck:
+                band(half*(.52 if small else .77 if suv else .88), low+.074, .1 if not panel else .135)
+            if not self.far:
+                if suv:
+                    band(half*.98, low+.031, .056)
+                    band(half*.62, low+.023, .044, METAL, .017)
+                if panel:
+                    band(half*.96, low+.014, .173, RUBBER, .012)
+                    band(half*.53, low+.067, .055, DARK, .019)
+                if self.near:
+                    # Parting line of the moulded bumper wraps outside the plate.
+                    for side in SIDES:
+                        line = [face(side*half*q, low+.281+.058*q*q, -.006) for q in (.47, .61, .78, .93)]
+                        self.stroke(line, .009, out, 0x474b53)
         else:
             band(half*.94, low+.054, .068)
+            if suv and not self.far:
+                band(half*.97, low+.018, .147)
+                band(half*.58, low+.021, .055, METAL, .016)
             if self.panel:
                 self.stroke([face(0, mix(low+.18, d, f), -.006) for f in steps(8)], .016, out)
             if not self.far:
@@ -512,11 +550,20 @@ class Vehicle(Mesh):
             tall = not front and (self.tall or self.id == 'small')
             z0 = half*.78 if tall else grille+.013 if front else half*.489
             if self.truck:
-                z0 = half*.771
+                z0 = half*.746
+            if not front and compact:
+                z0 = half*.332
+                height = .105
             outer = half*.973
             bottom = y - (.167 if tall else 0)
             h = height + (.16 if tall else 0)
             delta = (.051 if front else .031) if not tall else .002
+            if front and (small or self.id == 'mpv'):
+                delta = .019
+            if not front and compact:
+                delta = .084
+            if front and suv and not self.far:
+                insert('headlamp', None, [(s*half*f, y-.103, y-.039+.014*f) for f in (.69, .836, .943)], .016)
 
             def lens(f, s=s, z0=z0, outer=outer, bottom=bottom, delta=delta, h=h):
                 return (s*mix(z0, outer, f), bottom+delta*f+.019*(1-f)**4,
@@ -532,9 +579,11 @@ class Vehicle(Mesh):
             insert(turn, None, turn_path, .018)
             if self.near:
                 self.stroke([face(z, a+.025, -.016) for z, a, b in path], .017, out, BRIGHT if front else 0xf58a7d)
-                if front and not self.truck:
-                    insert(TRIM, DARK, [(s*half*f, low+.074, low+.138+.035*f) for f in (.68, .87, .96)])
-                    insert(TRIM, METAL, [(s*half*f, low+.112, low+.143) for f in (.76, .9)], .009)
+                if front:
+                    start = .046 if self.truck else .074
+                    width = .098 if suv or compact else .064
+                    insert(TRIM, DARK, [(s*half*f, low+start, low+start+width+.035*f) for f in (.676, .87, .96)], .015)
+                    insert(TRIM, METAL, [(s*half*f, low+.112, low+.143) for f in (.735, .91)], .021)
             # Wrap each lens onto the wing.
             xx = x-sign*.046
             points = [x, xx, xx-sign*.047, xx-sign*.104, xx-sign*.171]
@@ -558,12 +607,14 @@ class Vehicle(Mesh):
                 for f in (.256, .55):
                     z, a, b = lens(f)
                     self.stroke([face(z, a+.018, -.019), face(z, b-.012, -.018)], .011, out, METAL if front else 0x740912)
-                if front:
+                if front and (compact or suv):
+                    self.stroke([face(z, a+.018, -.023) for z, a, b in path[:5]], .012, out, BRIGHT)
+                elif front:
                     # Reflector bezels follow the rake of the light, with the original
                     # lamp surface left visible through the openings.
-                    for f in (.192, .517):
+                    for f in ((.344,) if small or self.truck else (.192, .517)):
                         z, a, b = lens(f)
-                        radius = min(.044, (outer-z0)*.128)
+                        radius = min(.061, (outer-z0)*.205) if small or self.truck else min(.044, (outer-z0)*.128)
                         centre = (a+b)/2
                         ring = [face(z+radius*cos(q), centre+radius*sin(q), -.022)
                                 for q in [2*pi*k/12 for k in range(13)]]
@@ -591,6 +642,8 @@ class Vehicle(Mesh):
         rear = -self.L+.046
         end = c.tail-.065
         y = 1.185 if self.truck else .985
+        # The cab and its detachable load body age differently. Preserve the
+        # chosen livery on the cab with a pale insulated panel on the van box.
         self.block(((end+rear)/2, (self.H+y)/2, 0), (end-rear, self.H-y, w*2), None, PAINT)
         self.block(((end+rear)/2, y-.069, 0), (end-rear, .138, w*1.95), RUBBER)
         self.block((rear-.012, (self.H+y)*.5, 0), (.027, self.H-y-.105, 2*w-.139), 0xbec5c8)
@@ -598,6 +651,9 @@ class Vehicle(Mesh):
         self.block((rear, y-.27, 0), (.084, .216, w*1.90), RUBBER)
         self.plate(-1, y-.27)
         for s in SIDES:
+            if not self.truck:
+                self.grid(TRIM, [[(xx, yy, s*(w+.0012)) for xx in (rear+.068, end-.069)]
+                                 for yy in (y+.062, self.H-.061)], (0, 0, s), 0xe9ebee)
             self.block((rear-.032, y-.27, s*(w-.359)), (.023, .123, .26), None, 'brake')
             self.block((rear-.032, y-.27, s*(w-.161)), (.023, .123, .116), None, LIGHTS[2+(s > 0)])
             self.block((-self.A, self.R+self.arc+.042, s*(self.t['track']/2)), (2*self.arc+.06, .073, .28), DARK)
@@ -613,6 +669,15 @@ class Vehicle(Mesh):
             self.block((-self.A-self.arc, self.R, s*(self.t['track']/2)), (.045, self.R*1.73, .275), RUBBER)
             self.block((0, .576, s*(w-.225)), (2.12, .407, .338), METAL)
             if self.near:
+                # Reflective edge tape and two locks on each leaf of the tailgate.
+                self.block((rear-.029, y+.105, s*w*.475), (.014, .031, w*.80), 0xbc3021)
+                for yy in (y+.131, self.H-.131):
+                    self.block((rear-.031, yy, s*.462), (.029, .058, .086), DARK)
+                self.block((rear-.033, self.H-.088, s*(w-.12)), (.024, .053, .119), 0xb61c28)
+                if self.truck:
+                    for xx in np.linspace(rear+.57, end-.57, 8):
+                        self.grid(TRIM, [[(xx+u, yy, s*(w+.001)) for u in (-.009, .009)]
+                                         for yy in (y+.062, self.H-.061)], (0, 0, s), METAL)
                 for k in range(3):
                     self.block((rear-.03, y+.245+k*(self.H-y-.49)*.5, s*(w-.121)), (.03, .082, .16), METAL)
                 for k in range(5):
@@ -697,9 +762,9 @@ def model(t, level):
             attrs['_ROLE'] = store(np.concatenate(roles), 'SCALAR')
         elif name == GLASS:
             attrs['TEXCOORD_0'] = store(np.concatenate(uv), 'VEC2')
-        if name not in (PAINT, PLATE, GLASS):
+        if name not in (PAINT, PLATE, GLASS, 'mirror_cap'):
             attrs['COLOR_0'] = store(np.column_stack((np.rint(np.concatenate(rgb)*255), np.full(len(p), 255))), 'VEC4', 5121)
-        colour = linear(COLOURS[name]) if name in (PAINT, GLASS) else (1, 1, 1)
+        colour = linear(COLOURS[PAINT if name == 'mirror_cap' else name]) if name in (PAINT, GLASS, 'mirror_cap') else (1, 1, 1)
         mats.append(dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=[*colour, 1], metallicFactor=0, roughnessFactor=.48)))
         meshes.append(dict(name=name, primitives=[dict(attributes=attrs, material=len(mats)-1, indices=store(idx.ravel(), 'SCALAR', 5123))]))
         return len(meshes)-1

@@ -20,7 +20,7 @@ export const NEAR_MAX = COLS * ROWS;
 const CLOSE = 100, CLOSE_OUT = 88, STREET = 28, STREET_OUT = 25;
 const pixelScale = (cam, height) => height * cam.projectionMatrix.elements[5] / 2;
 const FAR_MAX = 64;
-const BODY = new Set(['paint', 'glass', 'trim', 'alloy', 'cargo_door']);
+const BODY = new Set(['paint', 'glass', 'trim', 'mirror_cap']);
 const LAMPS = ['headlamp', 'brake', 'indicator_left', 'indicator_right'];
 const TURN = new THREE.Matrix4().makeRotationY(-Math.PI / 2); // the models face +X (right +Z), the game's cars +Z (right -X)
 // the lamps as lit (linear): headlamps warm white, brake lamps red, indicators amber; the headlamps by day as daytime
@@ -61,7 +61,7 @@ const meshesOf = (root) => { const out = []; root.traverse((o) => { if (o.isMesh
 
 // the shaders' changes: a dissolve by the instance's fade (a fragment drawn where a fixed per-pixel threshold is under the
 // fade), and `decl` / `vert` in the vertex shader (attributes; the colour, replacing three's color_vertex)
-function patch(mat, name, decl, vert, uv = '', fragment = '') {
+function patch(mat, name, decl, vert, uv = '', fragment = '', surface = '') {
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float instanceFade;\nvarying float vFade;\n${decl}`)
@@ -69,7 +69,8 @@ function patch(mat, name, decl, vert, uv = '', fragment = '') {
       .replace('#include <color_vertex>', vert || '#include <color_vertex>')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n${uv}`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + (fragment ? 'varying vec3 vCarLight;' : ''))
+      .replace('#include <common>', '#include <common>\n' + (fragment ? 'varying vec3 vCarData;' : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + surface)
       .replace('#include <opaque_fragment>', fragment + '\n#include <opaque_fragment>')
       .replace('#include <common>', '#include <common>\nvarying float vFade;')
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n'
@@ -81,8 +82,8 @@ function patch(mat, name, decl, vert, uv = '', fragment = '') {
 // Lit paint takes the traffic colour. Opaque panes give stable sorting even in a dense queue.
 // On a close pass the gradient, seat backs and dash show through a shallow sky reflection.
 const CABIN = `
-  if (glass > 0.5) {
-    vec2 p = uv;
+  if (vCarData.z > 0.5) {
+    vec2 p = vCarData.xy;
     bool screen = p.x > 1.0;
     if (screen) p.x -= 1.0;
     float seatX = screen ? abs(p.x - .5) - .259 : p.x - .48;
@@ -90,7 +91,8 @@ const CABIN = `
     seat = max(seat, (1.0 - smoothstep(.105, .159, abs(seatX))) * (1.0 - smoothstep(.32, .44, p.y)));
     float frame = smoothstep(.0, .13, min(p.x, 1.0-p.x)) * smoothstep(.0, .17, min(p.y, 1.0-p.y));
     vec3 pane = mix(vec3(.029,.044,.058), vec3(.115,.177,.223), smoothstep(.08,.98,p.y));
-    vColor.rgb = pane * (.51+.49*frame) * (1.0-.52*seat);
+    float dash = smoothstep(.08, .15, p.y + .05*abs(p.x-.5));
+    diffuseColor.rgb = pane * (.57+.43*frame) * (.58+.42*dash) * (1.0-.47*seat);
   }
 `;
 const PAINT_VERT = `
@@ -98,7 +100,12 @@ const PAINT_VERT = `
 `;
 const bodyMaterial = () => patch(new THREE.MeshPhongMaterial({
   vertexColors: true, specular: 0x383c41, shininess: 28,
-}), 'body', 'attribute float paint; attribute float glass;', PAINT_VERT + CABIN);
+}), 'body', 'attribute float paint; attribute float glass; varying vec3 vCarData;',
+  PAINT_VERT + 'vCarData = vec3(uv, glass);', '', `
+    if (vCarData.z > 0.5) {
+      float grazing = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
+      outgoingLight *= 1.0 + grazing * grazing * vec3(0.52, 0.66, 0.76);
+    }`, CABIN);
 
 // _ROLE in the far GLB: trim, paint, glazing, then LAMPS in order. Even an unlit lens has its own colour.
 const LIGHT_VERT = `
@@ -106,8 +113,8 @@ const LIGHT_VERT = `
   vec3 lit = lamp < 0.5 ? vec3(1.0, 0.95, 0.8) : lamp < 1.5 ? vec3(1.0, 0.025, 0.01) : vec3(1.0, 0.42, 0.012);
 `;
 const farMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'far',
-  'attribute float paint; attribute float lamp; attribute vec4 instanceLamps; varying vec3 vCarLight;',
-  PAINT_VERT + LIGHT_VERT + 'vCarLight = lamp < -0.5 ? vec3(0.) : lv * lit;', '', 'outgoingLight = max(outgoingLight, vCarLight);');
+  'attribute float paint; attribute float lamp; attribute vec4 instanceLamps; varying vec3 vCarData;',
+  PAINT_VERT + LIGHT_VERT + 'vCarData = lamp < -0.5 ? vec3(0.) : lv * lit;', '', 'outgoingLight = max(outgoingLight, vCarData);');
 
 function instanced(geo, mat, n, colours = false) {
   geo.setAttribute('instanceFade', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
@@ -144,7 +151,7 @@ function bodyFor(parts) {
     const g = baked(m, ['position', 'normal', 'color', 'uv']);
     const n = g.attributes.position.count;
     if (!g.attributes.uv) g.setAttribute('uv', filled(n, 2, 0));
-    g.setAttribute('paint', filled(n, 1, m.material.name === 'paint' ? 1 : 0));
+    g.setAttribute('paint', filled(n, 1, m.material.name === 'paint' || m.material.name === 'mirror_cap' ? 1 : 0));
     g.setAttribute('glass', filled(n, 1, m.material.name === 'glass' ? 1 : 0));
     return g;
   });
