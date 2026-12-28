@@ -12,7 +12,7 @@
 // Under it the first screen's two rides (#1450, src/welcome.js): First drive and Take a ride, begun at once: they
 // leave a kept run with points as it is (src/cityDrive.js keep), so nothing is asked.
 import { t, getLang, setLang, onLangChange } from './i18n.js';
-import { initMenu } from './menu.js';
+import { initMenu, reloadMenu } from './menu.js';
 import { loadedVersion, versionLine } from './deployState.js';
 import { initHelp } from './help.js';
 import { initPackages } from './packagesMenu.js';
@@ -188,7 +188,7 @@ export function initCityMenu({ load, audio, graph, lines = [], attribution = '',
   $('optAA').addEventListener('change', () => {
     const want = $('optAA').checked ? 'on' : 'off';
     setSetting('aa', want);
-    if (setting('aa') === want) location.reload(); else $('optAA').checked = !$('optAA').checked;
+    if (setting('aa') === want) reloadMenu(); else $('optAA').checked = !$('optAA').checked;
   });
   // (the performance test: the city's reference run, its label the city's)
   $('btnPerfTest').hidden = !perfTest;

@@ -49,6 +49,26 @@ stops, which can be facts of `data/truth.json` once `tools/features.py` reads on
 | black tube | Národní divadlo, Starý Hloubětín, Palmovka |
 | glass | Kobylisy, Moráň, Nádraží Libeň, Vozovna Žižkov |
 
+## After dark, and the roof's glass by day (#1557)
+
+Read off the maintainer's photos of eleven evenings and nights, 18 August 2025 to 24 December 2026 (**M** where a figure stands). In
+the model everything here comes up with the street lamps, from civil dusk (`src/daylight.js`), but the board's writing.
+
+| Thing | On the photos | In the model |
+|---|---|---|
+| a shelter's roof | one white strip under every rib (5 and 11), neutral beside the sodium-yellow street, from near the wall to short of the front edge; by day they are off, grey | the same strips, near and far, dull by day; two lights a 4 m shelter and three a 7 m one fall on the platform and the people |
+| its name | white letters lit from inside on a dark plate | the letters shine, the plate does not |
+| its poster case | lit from inside | its faces shine |
+| a post's sign | the white and blue square lit from inside on every post seen at night; the name's case and the timetables are not | the same: the case is read by the street's light |
+| a clock | faces lit a warm white | the same |
+| a departures board | white writing on black, lit by day too | the same |
+| the older shelter | no photo by night | unlit |
+| a shelter's glass | dark after dark | dims with the sky, as the glass of `src/shelters.js` does |
+
+By day the roof's glass is dark: on two photos of 23 December, 14:42, a pane shows the overcast sky at (69-74, 79-86, 78-82)
+of 255 where the open sky beside it is (212-216, 206-211, 216-218), so it lets through 9 to 14 % of the light (**M**, both
+values made linear). The model's roof glass, 80 % of a dark grey over the same sky, comes to (75, 81, 81).
+
 ## What the game draws today, and what replaces it
 
 | Today, without the switch | With `?gfx=stops` |
