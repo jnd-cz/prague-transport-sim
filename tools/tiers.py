@@ -450,6 +450,7 @@ FOCUS = [
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    (("tools/serve.py",), ("page_server", "headless_server")),  # (every tool's page server, #1590)
     (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
      ("people", "consist", "run_walkers")),
     (("src/passengers/*", "src/stopCrowd.js", "src/crowdWalk.js", "src/runCrowd.js"), ("run_passengers",)),

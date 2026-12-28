@@ -27,6 +27,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["index.html", "overview.html", "reviews.html", "pano.html", "asset-viewer.html"]
@@ -135,7 +136,7 @@ class InTheBrowser(unittest.TestCase):
         faulthandler.dump_traceback_later(300, exit=True)
         handler = functools.partial(Quiet, directory=ROOT)
         seen, three, light = {}, {}, {}  # three: the bytes of each three.js file a page loaded, by its address
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+        with serve.Server(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             base = f"http://127.0.0.1:{server.server_port}"
             browser, _ = gpu.launch(p, quiet=True)

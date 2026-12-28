@@ -17,6 +17,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LINES = [9, 17, 22, 23, 37]
@@ -56,7 +57,7 @@ class StopSigns(unittest.TestCase):
     def test_names(self):
         faulthandler.dump_traceback_later(120, exit=True)
         handler = functools.partial(Quiet, directory=ROOT)
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+        with serve.Server(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             url = f"http://127.0.0.1:{server.server_port}/__signs.html"
             browser, _ = gpu.launch(p, quiet=True)
