@@ -772,21 +772,28 @@ HOOK = """(() => { const seen = window.__fontsSet = new Map();
   for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) { if (!C) continue;
     const d = Object.getOwnPropertyDescriptor(C.prototype, 'font');
     Object.defineProperty(C.prototype, 'font', { ...d, set(v) { seen.set(String(v), (seen.get(String(v)) || 0) + 1); d.set.call(this, v); } }); } })();"""
-WALK = """() => {
-  const seen = new Map(), done = new Set();
+WALK = """(selectors) => {
+  const seen = new Map(), done = new Set(), own = new Map();
   const path = (el) => { const parts = []; for (let e = el; e && e.nodeType === 1 && parts.length < 3; e = e.parentElement) {
     parts.unshift(e.id ? '#' + e.id : e.localName + (e.classList?.length ? '.' + [...e.classList].slice(0, 2).join('.') : '')); if (e.id) break; } return parts.join(' > '); };
   const note = (el) => { const cs = getComputedStyle(el), key = [cs.fontFamily, cs.fontWeight, cs.fontStyle].join('|');
     if (!seen.has(key)) seen.set(key, { family: cs.fontFamily, weight: cs.fontWeight, style: cs.fontStyle, texts: 0, shown: 0, samples: [] });
     const e = seen.get(key), shown = el.getClientRects().length > 0;
     e.texts++; e.shown += shown ? 1 : 0;
-    if (e.samples.length < 3 && !e.samples.includes(path(el))) e.samples.push(path(el)); };
+    if (e.samples.length < 3 && !e.samples.includes(path(el))) e.samples.push(path(el));
+    // a font that is not its container's and that no rule of ours gives it: the browser's own for that element
+    const up = el.parentElement;
+    if (!up || getComputedStyle(up).fontFamily === cs.fontFamily || el.style.fontFamily || el.hasAttribute('font-family')) return;
+    for (const sel of selectors) { try { if (el.matches(sel)) return; } catch { /* a function's name, not a selector */ } }
+    const k = el.localName + '|' + cs.fontFamily;
+    if (!own.has(k)) own.set(k, { tag: el.localName, family: cs.fontFamily, texts: 0, sample: path(el) });
+    own.get(k).texts++; };
   const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) { const p = n.parentElement;
     if (!p || done.has(p) || !n.nodeValue.trim() || /^(script|style|title|noscript|template|option)$/.test(p.localName)) continue;
     done.add(p); note(p); }
   for (const el of document.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=hidden]), textarea, select, button')) if (!done.has(el)) { done.add(el); note(el); }
-  return { dom: [...seen.values()], canvas: [...(window.__fontsSet || new Map()).entries()] };
+  return { dom: [...seen.values()], own: [...own.values()], canvas: [...(window.__fontsSet || new Map()).entries()] };
 }"""
 LIVE = (("a line's ride", "/index.html?line=17", "desktop", True), ("a line's ride on a phone", "/index.html?line=17", "phone", True), ("the city's menu", "/index.html?line=city", "desktop", False),
         ("the review cards", "/reviews.html", "desktop", False), ("the overview", "/overview.html", "desktop", False), ("the asset viewer", "/asset-viewer.html", "desktop", False))
@@ -799,7 +806,8 @@ def live(found):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import gpu
     known = {r["key"] for r in found["rows"]}
-    out = {"pages": [], "dom": {}, "canvas": {}}
+    selectors = sorted({r["what"] for r in found["rows"] if not r["canvas"] and r["what"] and not r["what"].startswith(("--", "<")) and not r["what"].endswith(("()", "="))})
+    out = {"pages": [], "dom": {}, "own": {}, "canvas": {}}
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -823,7 +831,7 @@ def live(found):
                         page.click("#btnStart")
                         page.wait_for_function("() => window.game && document.body.classList.contains('shift')", timeout=120000)
                     page.wait_for_timeout(2500)
-                    got = page.evaluate(WALK)
+                    got = page.evaluate(WALK, selectors)
                 except Exception as e:
                     out["pages"].append({"what": what, "error": str(e).splitlines()[0][:200]})
                     print(f"{what}: {str(e).splitlines()[0][:200]}", flush=True)
@@ -837,6 +845,11 @@ def live(found):
                     e["pages"] += [what] if what not in e["pages"] else []
                     e["samples"] += [s for s in d["samples"] if s not in e["samples"]][:max(0, 4 - len(e["samples"]))]
                     e["faces"] += [[d["weight"], d["style"]]] if [d["weight"], d["style"]] not in e["faces"] else []
+                for d in got["own"]:
+                    names = families(d["family"])[0]
+                    e = out["own"].setdefault(f"{d['tag']} | {key_of(names)}", {"tag": d["tag"], "names": names, "texts": 0, "pages": [], "sample": d["sample"]})
+                    e["texts"] += d["texts"]
+                    e["pages"] += [what] if what not in e["pages"] else []
                 for font, n in got["canvas"]:
                     parsed = shorthand(font)
                     names = parsed["ways"][0] if parsed else [font]
@@ -931,12 +944,15 @@ def render(found, recs):
             L += ["", f"The game's own pages opened in Chromium {live_rec.get('version', '')}: "
                   + "; ".join(f"{p['what']} ({p['texts']} texts, {p['canvasFonts']} canvas fonts)" if "error" not in p else f"{p['what']} did not open ({p['error']})" for p in live_rec["pages"]) + ".", ""]
             strays = [e for e in live_rec["dom"].values() if not e["scan"]]
-            L += ["Text whose font no rule of ours names (the browser's own for that element):" if strays else "Every text's font is one of the stacks above.", ""]
-            if strays:
-                L += ["| Computes to | Texts | Shown | For example | On |", "|---|---|---|---|---|"]
-                for e in sorted(strays, key=lambda e: (-e["texts"], e["names"])):
-                    L.append(f"| {cell(', '.join(e['names']))} | {e['texts']} | {e['shown']} | {cell('; '.join('`' + s + '`' for s in e['samples'][:3]))} | {cell(', '.join(e['pages']))} |")
+            L += ["Stacks their texts compute to that the scan does not have: " + "; ".join(f"{cell(', '.join(e['names']))} ({e['texts']} texts, `{e['samples'][0]}`)" for e in strays) + "."
+                  if strays else "Every text computes to one of the stacks above.", ""]
+            if own := sorted(live_rec.get("own", {}).values(), key=lambda e: (-e["texts"], e["tag"])):
+                L += ["Text in the browser's own font for its element: not its container's font, and no rule of ours gives it one.", "",
+                      "| Element | Computes to | Texts | For example | On |", "|---|---|---|---|---|"]
+                L += [f"| `{e['tag']}` | {cell(', '.join(e['names']))} | {e['texts']} | `{cell(e['sample'])}` | {cell(', '.join(e['pages']))} |" for e in own]
                 L.append("")
+            elif "own" in live_rec:
+                L += ["No text is in the browser's own font for its element: each has its container's font or one a rule of ours gives it.", ""]
             cstrays = [e for e in live_rec["canvas"].values() if not e["scan"]]
             L += [f"Canvas fonts set while the pages opened: {len(live_rec['canvas'])} stacks, {len(cstrays)} of them not in the scan"
                   + (": " + "; ".join(f"`{cell(e['as'])}` ({', '.join(e['pages'])})" for e in cstrays) if cstrays else "") + "."]

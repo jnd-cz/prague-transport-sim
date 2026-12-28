@@ -94,7 +94,7 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 
 The game's own pages opened in Chromium 161.0.8219.4: a line's ride (607 texts, 21 canvas fonts); a line's ride on a phone (610 texts, 19 canvas fonts); the city's menu (676 texts, 19 canvas fonts); the review cards (7 texts, 0 canvas fonts); the overview (5 texts, 0 canvas fonts); the asset viewer (56 texts, 0 canvas fonts).
 
-Every text's font is one of the stacks above.
+Every text computes to one of the stacks above.
 
 Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
