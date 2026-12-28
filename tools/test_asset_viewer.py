@@ -234,6 +234,30 @@ class Quiet(serve.NoCache):
         pass
 
 
+# the page as it stands, for a browser that is only to lay it out: no script, so no WebGL is needed
+STILL = """() => { const d = document.documentElement.cloneNode(true), texts = document.querySelectorAll('textarea');
+  d.querySelectorAll('textarea').forEach((t, i) => { t.textContent = texts[i].value; });
+  for (const e of d.querySelectorAll('script, link, meta[http-equiv]')) e.remove();
+  return '<!doctype html>' + d.outerHTML; }"""
+NARROW = "() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('side').scrollWidth <= innerWidth"
+PHONE = {"width": 390, "height": 844}
+
+
+def narrow_in_firefox(p, html):
+    """Whether the page (STILL) stays within a phone's width in Firefox too: it adds the side's padding to what sticks out of
+    its content (a field's margins), Chromium does not. None without a Firefox (python -m playwright install firefox)."""
+    try:
+        browser = p.firefox.launch(headless=True)
+    except Exception as e:
+        print(f"(the phone's width in Firefox skipped: {str(e).splitlines()[0]})")
+        return None
+    page = browser.new_page(viewport=PHONE)
+    page.set_content(html)
+    got = page.evaluate(NARROW)
+    browser.close()
+    return got
+
+
 def b64(data):
     return base64.b64encode(data).decode()
 
@@ -511,8 +535,12 @@ def main():
         check("in Czech", page.inner_text("h1") == "Prohlížeč modelů" and "Trojúhelníky" in page.inner_text("#report") and page.title() == "Prohlížeč modelů")
         check("the summary in Czech too", "Model je v pořádku, nic zvláštního jsme nenašli." in page.evaluate(text) and "Opravit:" not in page.evaluate(text) and "jako ve hře" in page.evaluate(text) and "Co hra od modelu čeká" in page.evaluate(text), page.evaluate(text))
         shot("czech")
-        page.set_viewport_size({"width": 390, "height": 844})
-        check("no sideways scroll on a phone", page.evaluate("() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('side').scrollWidth <= innerWidth"))
+        report = page.inner_text("#report")
+        check("sizes with a decimal comma in Czech", re.search(r"hloubka\s+\d+,\d+ × \d+,\d+ × \d+,\d+ m\s+\d+,\d+ × \d+,\d+ × \d+,\d+ m", report), report)
+        page.set_viewport_size(PHONE)
+        check("no sideways scroll on a phone", page.evaluate(NARROW))
+        firefox = narrow_in_firefox(p, page.evaluate(STILL))
+        check("nor in Firefox", firefox in (None, True), firefox)
         shot("phone")
 
         # ---- the page's version (a checkout has none), its licence and its source

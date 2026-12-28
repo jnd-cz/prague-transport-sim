@@ -275,7 +275,7 @@ function hour() {
 const el = (tag, text, ...inside) => { const e = document.createElement(tag); if (text !== null) e.textContent = text; e.append(...inside); return e; };
 const findings = () => (failure ? [failure] : model ? [...model.notes, ...oddities(model.report, Math.max(...ours.box.getSize(new THREE.Vector3()).toArray()))] : []);
 const oursName = () => [`${ours.kind}.${ours.key}`, ...(ours.size ? [`size.${ours.size}`] : [])].map((k) => say(k)).join(', '); // (and which size of it is shown)
-const sides = (b) => b.getSize(new THREE.Vector3()).toArray().map(metres).join(' × ') + ' m';
+const sides = (b) => b.getSize(new THREE.Vector3()).toArray().map((v) => metres(v)).join(' × ') + ' m';
 
 function numbers() {
   const r = model?.report, b = ours.box, row = (key, a, c) => el('tr', null, el('th', say(`r.${key}`)), el('td', a), el('td', failure ? say('r.unread') : r ? c(r) : '–'));
