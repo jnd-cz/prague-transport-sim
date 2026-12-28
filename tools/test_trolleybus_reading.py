@@ -1,17 +1,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The trolleybus routes read from the orthophoto (tools/trolleybus_reading.py, #1543): each street taken once, the rules a record of
-each set is held to, two readers against each other, the readings by place and the pack. python -P -E tools/test_trolleybus_reading.py."""
+each set is held to, two readers against each other, the readings by place and the pack. And the bus routes' stops (#1603): the set, the
+batches, the fetch in turns, the second pictures, the pack that comes back the same. python -P -E tools/test_trolleybus_reading.py."""
 import copy
 import math
 import os
 import sys
 import tempfile
 import unittest
+import zipfile
 
 import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import lane_marks  # noqa: E402
 import support_reading as SR  # noqa: E402
 import trolleybus_reading as T  # noqa: E402
 
@@ -179,6 +182,185 @@ class Readers(unittest.TestCase):
             f = os.path.join(d, "p.json.gz")
             SR.squeezed(f, {"read": {"../x.json": {}}, "files": {}})
             self.assertRaises(SystemExit, T.unpack, f, os.path.join(d, "out"), lambda *_: None)
+
+
+def bus(n=10001, **more):
+    r = {**stop(n), "by": "april", "changed": "no", **more}
+    del r["wire"]
+    return r
+
+
+def bus_plan(k=30):
+    return {"bus": True, "seed": T.BUS_SEED, "pictures": [
+        {"n": T.BUS_FIRST + i, "set": "stop", "bus": True, "at": [100.0 * i, 0.0], "heading": [1.0, 0.0], "size": [T.STOP_WIDE, T.STOP_HIGH, T.STOP_SCALE], "lines": ["136"],
+         "late": False, "stop": f"U{i}Z1P", "name": "Náměstí", "code": "A", "point": [100.0 * i + 8.0, -6.0], "end": False, "calls": 40} for i in range(k)]}
+
+
+def feed(path):
+    """A timetable of one bus line with three stop points (one outside Prague, one a tram calls at too), a substitute line and a trolleybus."""
+    files = {
+        "routes.txt": "route_id,route_short_name,route_type,is_substitute_transport\nL136,136,3,0\nL9,9,0,0\nLX,X22,3,1\nL58,58,11,0\n",
+        "trips.txt": "route_id,trip_id,shape_id\nL136,a,S1\nL136,b,S1\nL9,t,S9\nLX,x,S2\nL58,w,S3\n",
+        "stop_times.txt": "trip_id,stop_id,stop_sequence\n" + "".join(f"{t},{q},{i}\n" for t, qs in (("a", "P1 P2 OUT"), ("b", "P1 P2 OUT"), ("t", "P2"), ("x", "P3"), ("w", "P4"), ("a", "P4"))
+                                                                  for i, q in enumerate(qs.split())),
+        "stops.txt": "stop_id,stop_name,stop_lat,stop_lon,zone_id,platform_code\nP1,Alfa,50.08,14.42,P,A\nP2,Beta,50.081,14.42,\"B,1\",B\nOUT,Venku,50.2,14.9,3,A\n"
+                     "P3,Gama,50.082,14.42,0,A\nP4,Delta,50.083,14.42,P,A\n",
+        "shapes.txt": "shape_id,shape_pt_sequence,shape_pt_lat,shape_pt_lon\n" + "".join(f"{k},{i},{50.079 + 0.001 * i},14.42\n" for k in ("S1", "S2", "S3", "S9") for i in range(6))}
+    with zipfile.ZipFile(path, "w") as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+
+
+class Bus(unittest.TestCase):
+    def test_the_set(self):
+        """Prague's zones alone, with what else calls there; a stop point with a trolleybus is #1543's."""
+        with tempfile.TemporaryDirectory() as d:
+            feed(os.path.join(d, "f.zip"))
+            shapes, stops = T.timetable(os.path.join(d, "f.zip"), kinds=("3",), zones=T.BUS_ZONES)
+            self.assertEqual(sorted(stops), ["P1", "P2", "P3", "P4"])
+            self.assertEqual(sorted(shapes), ["S1", "S2"])
+            self.assertEqual((stops["P2"]["types"], stops["P2"]["calls"], stops["P2"]["passing"], stops["P3"]["passing"]), (["0", "3"], 2, False, True))
+            self.assertEqual(sorted(T.timetable(os.path.join(d, "f.zip"))[1]), ["P4"])
+            keep, T.timetable = T.timetable, lambda **kw: keep(os.path.join(d, "f.zip"), **kw)
+            try:
+                plan = T.bus_planned(log=lambda *_: None)
+            finally:
+                T.timetable = keep
+            self.assertEqual(plan["held"], {"trolleybus": ["P4"]})
+            self.assertEqual([(p["n"], p["stop"], p.get("tram"), p.get("passing")) for p in plan["pictures"]],
+                             [(10001, "P1", None, None), (10002, "P2", True, None), (10003, "P3", None, True)])
+            p = plan["pictures"][0]
+            u, v = T.view_of(p).uv(*p["point"])
+            self.assertTrue(T.STOP_WIDE / 2 + T.STOP_BACK - T.STOP_ASIDE - 0.1 <= u <= T.STOP_WIDE / 2 + T.STOP_BACK + T.STOP_ASIDE + 0.1 and abs(v) < 1, (u, v))
+        self.assertEqual(sorted(["X22", "136", "58", "9"], key=T.numbered), ["9", "58", "136", "X22"])
+
+    def test_rules(self):
+        p = bus_plan(1)["pictures"][0]
+        self.assertEqual(T.problems(bus(), p), [])
+        for more in ({"by": "summer"}, {"changed": "maybe"}, {"changed": "yes"}, {"stand": "pocket"}):
+            self.assertTrue(T.problems(bus(**more), p), more)
+        self.assertEqual(T.problems(bus(changed="yes", by="august", note="bay built by August"), p), [])
+        self.assertTrue(T.problems(stop(), plan()["pictures"][3]) == [] and T.problems(bus(), plan()["pictures"][3]))      # (a trolleybus's stop still says the wire)
+
+    def test_batches_and_progress(self):
+        """The calibration is read by both, the tenth by B, every other picture once by A; a batch is ready once all its pictures are drawn."""
+        plan = bus_plan(60)
+        held = T.draws(plan)
+        self.assertEqual((len(held["stop"]["calibration"]), len(held["stop"]["second"]), list(held)), (20, 4, ["stop"]))
+        got = T.batches(plan, held)
+        self.assertEqual({k: (v["reader"], len(v["pictures"])) for k, v in got.items()},
+                         {"K01": ("AB", 12), "K02": ("AB", 8), "H001": ("A", 12), "H002": ("A", 12), "H003": ("A", 12), "H004": ("A", 4), "S001": ("B", 4)})
+        self.assertFalse(set(got["H001"]["pictures"]) & set(held["stop"]["calibration"]))
+        with tempfile.TemporaryDirectory() as d:
+            SR.save(os.path.join(d, "batches.json"), got)
+            for n in got["H001"]["pictures"] + got["H002"]["pictures"][:5]:
+                open(os.path.join(d, f"{n:04d}.jpg"), "w").close()
+            SR.save(os.path.join(d, "read", "A-K01.json"), {"reader": "A", "batch": "K01", "pictures": [bus(n) for n in got["K01"]["pictures"]]})
+            T.journal(d, what="tiles", tiles=7, bytes=5000000)
+            T.journal(d, what="run", batch="K01", reader="A", tokens=80000)
+            said = []
+            state = T.progress(plan, d, log=said.append)
+            self.assertEqual((state["done"], state["ready"]), ([("K01", "A")], [("H001", "A")]))
+            self.assertEqual(len(state["waiting"]), 7)
+            self.assertIn("tiles asked for: 7, 0.01 GB; readers' runs: 1, 0.08 million tokens", said[2])
+            f = os.path.join(d, "read", "A-H001.json")
+            SR.save(f, {"reader": "A", "batch": "H001", "pictures": [bus(n) for n in got["H001"]["pictures"][:11]]})
+            self.assertEqual(T.checked(f, plan, log=lambda *_: None, batch=got["H001"]["pictures"]), 1)
+
+    def test_fetch_in_turns(self):
+        """Both flights of a step before the next step's; what was asked for is said; a refusal stops everything."""
+        class Photo:
+            def __init__(self, flight, d, refuse=None):
+                self.flight, self.d, self.refuse, self.got = flight, d, refuse, []
+
+            def path(self, i, j):
+                return os.path.join(self.d, f"{self.flight}-{i}_{j}.jpg")
+
+            def has(self, i, j):
+                return os.path.exists(self.path(i, j))
+
+            def download(self, i, j):
+                if (i, j) == self.refuse:
+                    raise lane_marks.Refused("429")
+                order.append((self.flight, i, j))
+                with open(self.path(i, j), "w") as f:
+                    f.write("x" * 10)
+                return True
+        with tempfile.TemporaryDirectory() as d:
+            order, said, plan = [], [], bus_plan(4)["pictures"]
+            photos = {f: Photo(f, d) for f in ("leafoff", "summer")}
+            self.assertTrue(T.tiles(plan, True, lambda *_, **__: None, step=2, said=lambda **kw: said.append(kw), photos=photos, lock=os.path.join(d, "fetch.lock")))
+            self.assertEqual([f for f, _, _ in order][:1] + [f for f, i, _ in order if i >= 2][:1], ["leafoff", "leafoff"])
+            self.assertLess(max(k for k, q in enumerate(order) if q[1] <= 1), min(k for k, q in enumerate(order) if q[1] >= 2))
+            self.assertEqual(sum(s["tiles"] for s in said), len(order))
+            self.assertTrue(os.path.exists(os.path.join(d, "fetch.lock")))
+            self.assertTrue(T.tiles(plan, True, lambda *_, **__: None, step=2, said=lambda **kw: said.append(kw), photos=photos, lock=os.path.join(d, "fetch.lock")))   # (nothing left)
+        with tempfile.TemporaryDirectory() as d:
+            order, said = [], []
+            photos = {"leafoff": Photo("leafoff", d, refuse=(1, 0)), "summer": Photo("summer", d)}
+            self.assertFalse(T.tiles(plan, True, lambda *_, **__: None, step=4, said=lambda **kw: said.append(kw), photos=photos, lock=os.path.join(d, "fetch.lock")))
+            self.assertEqual((said[-1]["stopped"], {f for f, _, _ in order}), ([1, 0], {"leafoff"}))
+
+    def test_sun_near_alone(self):
+        sun = T.Sun([[0.0, 0.0, 12.0], [100.0, 0.0, 14.0]], reach=500.0)
+        self.assertEqual((sun.way(50.0, 0.0), sun.way(700.0, 0.0)), (13.0, None))
+
+    def test_again(self):
+        """A second picture round the timetable's point where no stop was told or the post lies far from it, further along where the stop runs past
+        the edge; its record stands for the first one's."""
+        plan = bus_plan(6)
+        ns = [p["n"] for p in plan["pictures"]]
+        with tempfile.TemporaryDirectory() as d:
+            SR.save(os.path.join(d, "read", "A-H001.json"), {"reader": "A", "batch": "H001", "pictures": [
+                bus(ns[0]),
+                bus(ns[1], stand="?", bay=None, kerb=None, paint=None, shelters=[], sign=None),
+                bus(ns[2], sign=[5.0, -6.0, "low"]),
+                bus(ns[3], stand="lane", bay=None, paint=[70, 84, "high"], shelters=[], sign=None),
+                bus(ns[4], q="unreadable", why="a roof", stand="?", bay=None, kerb=None, paint=None, shelters=[], sign=None)]})
+            why = T.again(plan, d, log=lambda *_: None)
+            self.assertEqual({k: w["why"] for k, w in why.items()}, {str(ns[1]): "no stop told in the frame", str(ns[2]): "the post read lies far from the timetable's point",
+                                                                      str(ns[3]): "the stop runs past the right edge"})
+            self.assertEqual((why[str(ns[1])]["at"], why[str(ns[3])]["at"]), ([108.0, -6.0], [330.0, 0.0]))
+            more, got = T.with_again(plan, why)
+            self.assertEqual(([p["n"] for p in more["pictures"][6:]], got), ([n + T.BUS_AGAIN for n in ns[1:4]], {"R001": {"reader": "A", "pictures": [n + T.BUS_AGAIN for n in ns[1:4]]}}))
+            self.assertEqual(T.with_again(more, why)[0], more)
+            SR.save(os.path.join(d, "read", "A-R001.json"), {"reader": "A", "batch": "R001", "pictures": [bus(ns[1] + T.BUS_AGAIN, sign=[42.0, -6.0, "high"])]})
+            self.assertFalse(T.again(more, d, log=lambda *_: None).keys() - why.keys())
+            rows = T.by_place(more, d, log=lambda *_: None)["stops"]
+            self.assertEqual([(r["picture"], r.get("again")) for r in rows], [(ns[0], None), (ns[2], None), (ns[3], None), (ns[4], None), (ns[1] + T.BUS_AGAIN, ns[1])])
+            self.assertEqual(rows[-1]["sign"][:2], [108.0, -12.0])
+
+    def test_second_reader_and_pack(self):
+        """A stop two readers had says what they agree on; the pack unpacked gives the same readings, and says so when it does not."""
+        plan = bus_plan(3)
+        ns = [p["n"] for p in plan["pictures"]]
+        with tempfile.TemporaryDirectory() as d:
+            out, raw = os.path.join(d, "out"), os.path.join(d, "raw")
+            SR.save(os.path.join(out, "plan.json"), plan)
+            SR.save(os.path.join(out, "read", "A-H001.json"), {"reader": "A", "batch": "H001", "pictures": [bus(n) for n in ns]})
+            SR.save(os.path.join(out, "read", "B-S001.json"), {"reader": "B", "batch": "S001", "pictures": [bus(ns[1], shelters=[[30.0, -9.6, 35.3, -8.0, "high"]], sign=[46.2, -6.4, "low"],
+                                                                                                                   stand="lane", bay=None, by="august")]})
+            doc = T.gather(plan, out, raw, log=lambda *_: None)
+            a, b = doc["stops"][0], doc["stops"][1]
+            self.assertEqual(("read" in a, a["by"], a["point"], "wire" in a), (False, "april", [8.0, -6.0], False))
+            self.assertEqual(b["agree"], {"stand": False, "shelters": True, "buslane": True, "shelter m": 1.2, "sign": 0.4})
+            got = T.agree(*(SR.reader(x, out) for x in "AB"), plan, log=lambda *_: None)["stop"]
+            self.assertEqual((got["how the bus stands"], got["a shelter or none"], got["... a shelter's length (1 m)"], got["the flight gone by"]), ((0, 1), (1, 1), (0, 1), (0, 1)))
+            pack = os.path.join(raw, "readers.json.gz")
+            self.assertTrue(T.same(pack, log=lambda *_: None))
+            doc = SR.load(pack)
+            doc["read"]["read/A-H001.json"]["pictures"][0]["stand"] = "lane"
+            SR.squeezed(pack, doc)
+            said = []
+            self.assertFalse(T.same(pack, log=said.append))
+            self.assertIn("other readings in ['stops']", said[0])
+
+    def test_sample(self):
+        plan = bus_plan(400)
+        held = T.draws(plan)
+        got = T.sample(plan, held, [], 11)
+        self.assertEqual((list(got), len(got["stop"])), (["stop"], T.BLIND_BUS))
+        self.assertFalse(set(got["stop"]) & (set(held["stop"]["calibration"]) | set(held["stop"]["second"])))
 
 
 if __name__ == "__main__":

@@ -108,6 +108,7 @@ BATCH = 12              # pictures a reader's batch
 SUN_REACH = 2000.0      # m from a pole whose shadow was measured within which its way is drawn beside a picture (two such poles 1.2 to 2.5 km
 #                         apart differ by 8 degrees in the middle and 12 at 90 %, farther ones by 18 and 26: this reading's own sun.json)
 AGAIN_FAR = 25.0        # m from the timetable's point to the read post past which the stop is read once more round the point
+AGAIN_ON = 30.0         # m further along, or back, a second picture lies where the first shows the stop running past its edge
 
 FORMS = ("loop", "stands", "street", "roundabout", "block", "yard", "?")
 STANDS = ("lane", "bay", "island", "buslane", "road", "?")
@@ -559,8 +560,9 @@ def progress(plan, out=BUS_OUT, log=print):
 
 
 def again(plan, out=BUS_OUT, log=print):
-    """The stops to read once more round the timetable's own point, by the first reader's record: {picture: why}. None for a picture under a roof or
-    hidden (unreadable), nor for one read a second time already."""
+    """The stops to read once more, by the first reader's record: {picture: {"why", "at"}}. `at` is the second picture's middle: the timetable's own
+    point, or a place AGAIN_ON m along the first picture where that shows the stop running past its edge with no post read. None for a picture under
+    a roof or hidden (unreadable), nor for one read a second time already."""
     read, why = SR.everyone(out), {}
     first = {}
     for name in sorted(read, reverse=True):
@@ -569,14 +571,22 @@ def again(plan, out=BUS_OUT, log=print):
         r = first.get(p["n"])
         if p["set"] != "stop" or "again" in p or r is None or r["q"] == "unreadable":
             continue
-        v = view_of(p)
+        v, to = view_of(p), None
+        ends = [q for q in (r["paint"] and r["paint"][:2], r["bay"] and [r["bay"][0], r["bay"][3]]) if q]
         if r["stand"] == "?" and not r["sign"] and not r["paint"] and not r["shelters"]:
-            why[str(p["n"])] = "no stop told in the frame"
+            say = "no stop told in the frame"
         elif not r["sign"] and not r["paint"] and not r["shelters"] and not r["bay"]:
-            why[str(p["n"])] = "nothing read that marks a stop"
+            say = "nothing read that marks a stop"
+        elif not r["sign"] and ends and max(q[1] for q in ends) >= STOP_WIDE - 1.0:
+            say, to = "the stop runs past the right edge", v.place(STOP_WIDE / 2 + AGAIN_ON, 0.0)
+        elif not r["sign"] and ends and min(q[0] for q in ends) <= 1.0 and max(q[1] for q in ends) < STOP_WIDE / 2:
+            say, to = "the stop runs past the left edge", v.place(STOP_WIDE / 2 - AGAIN_ON, 0.0)
         elif r["sign"] and "point" in p and math.dist(v.uv(*p["point"]), r["sign"][:2]) > AGAIN_FAR:
-            why[str(p["n"])] = f"the post read lies {math.dist(v.uv(*p['point']), r['sign'][:2]):.0f} m from the timetable's point"
-    log(f"{len(why)} stops to read once more: {dict(Counter(w.split(' lies')[0] for w in why.values()))}")
+            say = "the post read lies far from the timetable's point"
+        else:
+            continue
+        why[str(p["n"])] = {"why": say, "at": [round(c, 2) for c in (to or p["point"])]}
+    log(f"{len(why)} stops to read once more: {dict(Counter(w['why'] for w in why.values()))}")
     return why
 
 
@@ -588,7 +598,7 @@ def with_again(plan, why, held=None):
     for k in sorted(why, key=int):
         p = next(q for q in plan["pictures"] if q["n"] == int(k))
         if p["n"] + far not in have:
-            more.append({**p, "n": p["n"] + far, "at": p["point"], "again": p["n"], "added": True})
+            more.append({**p, "n": p["n"] + far, "at": why[k]["at"], "again": p["n"], "why": why[k]["why"], "added": True})
     plan = {**plan, "pictures": plan["pictures"] + more}
     ns = sorted(p["n"] for p in plan["pictures"] if "again" in p)
     return plan, {f"R{i // BATCH + 1:03d}": {"reader": "A", "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
@@ -631,7 +641,7 @@ def flights_of(p):
     return ("summer", "leafoff") if p["late"] else ("leafoff", "summer")
 
 
-def tiles(pictures, fetch=False, log=print, step=None, said=None, photos=None):
+def tiles(pictures, fetch=False, log=print, step=None, said=None, photos=None, lock=None):
     """What the pictures need of each flight; fetch: asked for one by one, each in its turn (`turn`), until all are here or one is not given.
     step: so many pictures at a time, both flights of them before the next ones'. said: called with what each part asked for."""
     import lane_marks
@@ -645,7 +655,7 @@ def tiles(pictures, fetch=False, log=print, step=None, said=None, photos=None):
                 log(f"{flight}{'' if step is None else f', pictures {part[0]['n']} to {part[-1]['n']}'}: {len(need)} tiles, {len(lack)} to ask for", flush=True)
             for i, q in enumerate(lack if fetch else ()):
                 try:
-                    with turn():
+                    with turn(lock):
                         given = photo.download(*q)
                 except lane_marks.Refused as err:
                     log(f"refused: {err}")
@@ -689,8 +699,11 @@ def frame(v, photo, shadows, title, lift=False):
     way = shadows.way(v.x, v.y)
     im, d = SR.sheet(v, b, title, 0.0 if way is None else way, SR.FLOWN_BY[photo.flight])
     if way is None:
-        x = SR.RULER + v.w + 35
-        d.rectangle((x, SR.RULER, im.width, im.height), fill=(20, 20, 20))
+        x = SR.RULER + v.w + 11
+        d.rectangle((x, SR.RULER - 8, im.width, im.height), fill=(20, 20, 20))
+        for m in range(-int(v.high / 2), int(v.high / 2) + 1, 5):       # (the right ruler's numbers, which the shadow's words ran into)
+            d.text((x + 1, SR.RULER + (v.high / 2 - m) * v.scale), str(m), fill=SR.YELLOW, font=SR.font(15), anchor="lm")
+        x += 24
         d.text(((x + im.width) // 2, SR.RULER + 40), "shadows' way\nnot measured\nhere: see the\nlamp posts'\nand trees' own", fill=SR.CYAN, font=SR.font(13), anchor="ma", align="center")
     return im, shaded
 
