@@ -168,10 +168,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-class Server(http.server.ThreadingHTTPServer):
-    request_queue_size = 128  # (the modules are asked for all at once)
-
-
 @contextlib.contextmanager
 def bare_page():
     """(a page with the game's modules at hand and no city, serve(bytes) -> their address). It reaches this server and
@@ -179,6 +175,7 @@ def bare_page():
     from playwright.sync_api import sync_playwright
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import gpu
+    from serve import Server  # (every tool's page server, #1590)
     handler = type("Pack", (Handler,), {})
 
     def serve(data):
