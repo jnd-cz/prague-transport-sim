@@ -165,6 +165,10 @@ class NoteTest(unittest.TestCase):
                                     ("alpha", {"kind": "perf", "machine": arc, "ua": ff, "version": v("alpha-7"), "line": "9", "perf": {**run(50, 9, 3), "cpuScore": 980}})])
         self.assertRegex(rows[1], r"^Intel Arc A770\s+Firefox\s+perf 9\s.*\s980$", "\n".join(rows))
         self.assertRegex(rows[2], r"\s1250 / 1210$", "\n".join(rows))
+        # (one set of drawing switches is one row, whatever order the menu or an address named them in, #1583)
+        rows = feedback.perf_table([("alpha", {"kind": "perftest", "machine": arc, "ua": ff, "version": v("alpha-7"), "perftest": {**ref(f, 2, 0), "gfx": g}})
+                                    for f, g in ((41, "stops,signs"), (40, "signs,stops"), (39, "signs"))])
+        self.assertEqual(sorted((r.split("alpha-7")[1].split()[0], r.split()[-1]) for r in rows[1:]), [("1", "signs"), ("2", "signs,stops")], "\n".join(rows))
         # (a run that names its frame's parts gets them on a line under its row, the costliest first, #1225)
         named = {**ref(20, 9, 3), "parts": {"game": {"ms": 9.1, "p90": 12.4, "max": 40}, "draw": {"ms": 6.2, "p90": 8, "max": 30},
                                            "other": {"ms": 0.4}}}

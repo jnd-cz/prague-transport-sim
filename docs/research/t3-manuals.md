@@ -59,7 +59,7 @@ disagree or do not give the conditions. **Agrees**.
 | Motor rating | 40 kW, 300 V, 150 A, 1,750 rpm, 4,200 at most, field 55 % (04 p. 2) | the chart's 150 A, 1,775 rpm, 216 N·m, weakest stage 55 % (`src/tr37.js:62`, `:97`) | none | agrees |
 | Accelerator | 99 steps, 3.614 Ω, 480 A at most (17 p. 1); 1 to 99 in 5 ±0.5 s, the same back (17 p. 5) | 99, 3.614 Ω, 20 positions a second (`src/tr37.js:56`, `:58`) | none | agrees |
 | Damping resistors, switch resistor | 1.05 + 3.5 Ω (02 p. 6) | 1.05 Ω (`src/tr37.js:60`), the button's circuit 5.5 Ω in all (`src/game.js:1256`) | 5.5 includes part of the accelerator | agrees |
-| Pedal let up past position 97 | no effect until it is back at 0 (24 p. 12) | the same (`src/tr37.js:640`) | none | agrees |
+| Pedal let up past position 97 | no effect until it is back at 0 (24 p. 12) | the same (`src/tr37.js:654`) | none | agrees |
 | From a high step to a low one | allowed before coasting (03 p. 4); let go fully first, or the fingers spark and burn (Iv p. 95 (186), p. 98 (192)) | the relay turns the accelerator back, no harm done | none to 03 | agrees with ČKD; the documents disagree |
 
 ### Braking
@@ -79,8 +79,8 @@ disagree or do not give the conditions. **Agrees**.
 | Electric brake hands over | below 120 A ±5 %, about 4 km/h (24 p. 16); 5–3 km/h (DPP p. 5) | 120 A (`src/tr37.js:53`), 4.0 km/h (measured) | none | agrees |
 | … from which brake step | the 3rd (24 p. 15) or past the 4th (16 p. 6; schema) | past the 4th, 20.5°, and the first stage from the 3rd (`src/tr37.js:37`, `:38`, `:688`) | none | agrees (settled in #1533: [both are right](vehicles/t3su-tr37.md#from-which-step-the-shoes-finish-a-stop), for two stages) |
 | Shoe brakes, full | must hold the fullest car on 90 ‰ (Iv p. 33 (63)), about 24–27 kN | 27.6 kN a car (`src/tr37.js:78`) | none | agrees |
-| Shoe brakes, first stage | a car on a slope neither starts to move nor rolls back (Iv p. 98 (193)) | 9.2 kN, assumed (`src/tr37.js:78`). With the running resistance an empty car rolls from 63 ‰, a full one from 36 ‰ | a full car on 80 ‰ needs about 20 kN | **wrong**: about 16–17 kN is needed for an empty car on 90 ‰ and a full one on 60. The T5C5's same circuit is set to about half the full brake, here 13.8 kN; the T3's weaker current leaves more |
-| Full release of the shoes | only when the drive pedal closes M1 (24 p. 16; Iv p. 98) | the same (`src/tr37.js:686`) | none | agrees |
+| Shoe brakes, first stage | a car on a slope neither starts to move nor rolls back (Iv p. 98 (193)) | 13 kN (`src/tr37.js:78`), [measured on 7269](t3-ride-2026-12-24.md) while rolling. With the running resistance an empty car rolls from 87 ‰, a full one (160 people) from 50 ‰ | a full car on 80 ‰ needs about 20 kN | **short on the steepest slopes with a load**: an empty car on 90 ‰, the steepest a T3 is built for (03 p. 3), needs about 14 kN, one with 160 people about 16 on 60 ‰ and 24 on 90, before the running resistance (0.5–0.7 kN). Standing friction may be higher than the rolling shoes'. The T5C5's same circuit is set to about half the full brake, here 13.8 kN; the T3's weaker current leaves more |
+| Full release of the shoes | only when the drive pedal closes M1 (24 p. 16; Iv p. 98) | the same (`src/tr37.js:700`) | none | agrees |
 | Coasting current | 30–60 A (Iv p. 70); 40–90 A (zr Q2); about 50 (Kr p. 14) | 50 A (`src/tr37.js:46`) | none | agrees |
 | Coasting deceleration from it | up to 0.137 m/s² (Iv p. 91 (178)) | 0.078 m/s² at 15 km/h, 0.141 at 55, with the running resistance (measured) | – | agrees |
 | Straight from drive to brake | the electric brake drops out, the shoes come in early (DPP p. 4); coast 2–3 s first (03 p. 11) | the shoes come in at 41 km/h, at once (measured, drive to step 5 at 40 km/h). The autopilot coasts 2.5 s (`src/tr37.js:77`) | none | agrees |
@@ -107,7 +107,7 @@ disagree or do not give the conditions. **Agrees**.
 | Opening and closing | 2–3 s (Iv p. 30 (56)) | 2.0 and 3.0 s (`src/game.js:19`, `src/rideGame.js:77`) | none | agrees |
 | Closing all doors | the warning button first, or the doors stay open (24 p. 20) | one press closes them; the buzzer starts with the movement (`src/game.js:1049`, `src/rideGame.js:932`) | no warning before | **wrong** |
 | "Nevystupujte" button | buzzers at all doors as long as it is held (03 p. 10) | a tap that closes the doors (`src/panel.js:556`) | another function | **wrong** |
-| Open door and traction | the door relay holds the line contactor out (24 p. 7) | the same (`src/tr37.js:622`) | none | agrees |
+| Open door and traction | the door relay holds the line contactor out (24 p. 7) | the same (`src/tr37.js:636`) | none | agrees |
 | Lamp for closed doors | red (24 p. 20); green (DPP p. 7) | green (`src/panel.js:789`) | none to DPP | agrees |
 
 ### Protections, fuses, the wire
@@ -117,7 +117,7 @@ disagree or do not give the conditions. **Agrees**.
 | Maximum relay | 750 A ±5 %, back with the drive pedal at 0 (20 pp. 1, 2; 24 p. 9) | 750 A, the same reset (`src/tr37.js:52`, `:620`) | no lamp or message | agrees |
 | Safety button | needs the control on (DPP p. 5); to reset: control off, brake parked, control to 2 (Iv p. 100 (196)) | needs the switch at 1; a turn to 2 resets it (`src/tr37.js:239`, `:247`) | parking is not required | agrees |
 | Dead man | none: the pedal gave way to a button in 1982 (schema, revision a) | an option, off by default (`src/game.js:1229`) | – | agrees |
-| Traction without the motor-generator | none (24 p. 7; Iv p. 100 (197)) | the same (`src/tr37.js:621`), but the wire never fails | – | agrees |
+| Traction without the motor-generator | none (24 p. 7; Iv p. 100 (197)) | the same (`src/tr37.js:635`), but the wire never fails | – | agrees |
 | Section insulator | cross it coasting (03 p. 11); stopped on one: unpark, "Mycí stroj" and drive to free the shoes, and roll off if the slope allows (DPP p. 7) | no insulators; the button is dead (`src/panel.js:28`) | – | not modelled |
 | Dead wire | stop, never go on down a slope (03 p. 11) | the voltage never falls below 400 V (`src/electric.js:19`) | – | not modelled |
 
@@ -160,7 +160,7 @@ disagree or do not give the conditions. **Agrees**.
 Each is a line on [#733](https://github.com/jnd-cz/prague-transport-sim/issues/733).
 
 1. **Brake steps 1–4** hold 160, 211, 262, 306 A for 140, 170, 210, 250 (#1015).
-2. **The first shoe-brake stage** is 9.2 kN and lets a car roll on a slope it should stand on.
+2. **The first shoe-brake stage** was 9.2 kN and let a car roll on a slope it should stand on. Now 13 kN, measured (#1488).
 3. **The track brakes** come in at 37 and 39.5° for 34 and 37°.
 4. **The motor's torque** is about 20 % low at 60–80 A a motor (brake steps 1 and 2 with the right currents) and 7–11 % high at
    250–350 A in the weakened field.
@@ -197,11 +197,11 @@ What the sister types' manuals, the theses, the standards and the papers on adhe
 
 | quantity | document | simulation | verdict |
 |---|---|---|---|
-| Shoe brakes in two stages by brake step | KT8D5: first stage on steps 3–5 of 7, full on 6 and 7 (part 02 p. 9). T5C5: half on 2–4 of 5, full on 5 (BKV notes p. 58). K2: first from step 3, full from 4 (UA 12 p. 157) | first stage on 3–4 of 5, full on 5 (`src/tr37.js:682`–`:688`) | agrees |
+| Shoe brakes in two stages by brake step | KT8D5: first stage on steps 3–5 of 7, full on 6 and 7 (part 02 p. 9). T5C5: half on 2–4 of 5, full on 5 (BKV notes p. 58). K2: first from step 3, full from 4 (UA 12 p. 157) | first stage on 3–4 of 5, full on 5 (`src/tr37.js:696`–`:702`) | agrees |
 | Current in the shoe magnets at the first stage | 14 % of the full one: four coils of 2.7 Ω behind 4–4.5 Ω (02 pp. 6, 12; 05 p. 3) | 30 % (`src/tr37.js` `magnets`: 2.7 × 3.3 Ω a coil, no common resistor) | **wrong**, small: the battery's load only |
-| Shoe brakes let go after | about 1 s (KT8D5 part 02 p. 23, LA20) | about 0.5 s, assumed (`src/tr37.js:693`) | unclear: another actuator |
+| Shoe brakes let go after | about 1 s (KT8D5 part 02 p. 23, LA20) | about 0.5 s, assumed (`src/tr37.js:707`) | unclear: another actuator |
 | Rescue brake at a sister type | 3.1 m/s² emergency, with the electric brake (T5C5K p. 9) | T3 rescue 3.3–3.5, without it | supports the row above: too strong |
-| Wheels locked by the shoes on a slippery rail | the driver frees them with a short press of the drive pedal, or gets flats (KT8D5 part 02 p. 14) | the drive pedal releases the shoes (`src/tr37.js:686`) | agrees; no guide tells the player |
+| Wheels locked by the shoes on a slippery rail | the driver frees them with a short press of the drive pedal, or gets flats (KT8D5 part 02 p. 14) | the drive pedal releases the shoes (`src/tr37.js:700`) | agrees; no guide tells the player |
 | A sanded rail | only from about 7.5 g a metre; a tram's sander gives 13–17 g/s ([rail-adhesion.md § 6](rail-adhesion.md#6-what-the-full-reading-added-2026-12-24-1533)), so at 30 km/h about 2 g/m | the same gain at any speed (`src/tram.js` `sandedMu`) | **wrong** in form |
 | How long sand helps | counted in wheels that pass, no source in seconds | 60 s (`src/tram.js` `SAND_LIFE`) | unclear: assumed |
 | A damp rail (dew, first drops) | 0.05–0.07, lower than real rain's 0.17–0.2; a slide goes on after the torque is off (WILAC) | no such state | not modelled |
@@ -229,6 +229,7 @@ Two forums were read for these on the same day: [k-report](forums/k-report.md) (
 technician there gives 220 A for drive step 1 and 140, 170, 210, 250, 340 A for the brake steps. The rest goes to k-report as a
 [post](forums/post-t3-cs.md).
 A phone's record of [a line 23 ride](t3-ride-2026-12-05.md) gives the coasting, the time from drive to brake and the end of a stop.
+One of [T3SUCS 7269](t3-ride-2026-12-24.md) gives the shoe brakes' force, about 13 kN, and the usual brake levels, 209 and 292 A.
 
 1. **Step 1 at 220 or 240 A: both occur.** 03 says 220, the test sheet 26 recommends 240 at 26 V. The electronic regulator that Prague's cars had by 2010
    is set to 220, 232, 244 or 256 A ([k-report, 2010](https://www.k-report.net/discus/archiv2010/48/24410-archiv-1.html#POST1703354)). Which setting is usual is not known.
@@ -242,4 +243,5 @@ A phone's record of [a line 23 ride](t3-ride-2026-12-05.md) gives the coasting, 
    ([k-report, 2010](https://www.k-report.net/discus/archiv2010/48/4424-archiv-12.html#POST1804235)).
 3. **The first shoe stage in newtons: narrowed.** No document gives it for the T3. Not 9.2 kN: the T5C5's same circuit is set to about half
    the full brake (13.8 kN of our 27.6), and the T3's magnets get a seventh of the voltage where the later T5C5K2's get half, so more force stays. The demand that
-   a car stands on it gives 16 kN or more. **17 kN fits everything that was found.**
+   a car stands on it gives 16 kN or more. The rides give about 13 kN for T3SUCS 7269 and 17 for T2R 6003, with the shoes sliding. **The game has 13**
+   (the maintainer, 25 December 2026): the type it drives.

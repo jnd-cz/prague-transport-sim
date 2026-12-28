@@ -368,6 +368,11 @@ list, the renderer's pixel ratio, the render scale and whether the canvas is ant
 
 `tools/shot.py --params gfx=log,snowall --ref origin/main` shows what a switch changes in a picture.
 
+- **The menu's experiments** (#1583; Graphics, Experimental) are the same switches kept in the browser: `stops`,
+  `supports`, `signs`, `tramtypes`, `lamps`, `xmas`. A result and a note list them as if the address had named them. An
+  address with `gfx=` ignores them, so a measuring link gives the same drawing on every device: `gfx=pr1` alone has
+  none, and for the page as it comes give a bare `?gfx=`.
+
 ## The HUD's cost
 
 **The HUD's cost** (`python -P -E tools/bench/hud.py`, #706): what one update of the HUD changes in the page (0 when
