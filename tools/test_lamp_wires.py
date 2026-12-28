@@ -61,9 +61,12 @@ class Wires(unittest.TestCase):
         self.assertEqual(decide([(50, 0, {"on": True}), (200, 0, {"on": True})], hooks=[(50, 10)]), {})
 
     def test_the_reading_goes_first(self):
-        words = {"l0": "gone", "l1": "stands", "l2": "span", "l3": "gone", "l4": "stands"}
-        got = decide([(50, 0), (200, 0), (400, 8.5), (450, 8.5), (100, 0)], hooks=[(50, 10), (100, 10)], reading=words)
+        words = {"l0": "gone", "l1": "stands", "l2": "span", "l3": "gone", "l4": "stands", "l5": "off", "l6": "off", "l7": "off"}
+        got = decide([(50, 0), (200, 0), (400, 8.5), (450, 8.5), (100, 0), (150, 0), (250, 1, {"wall": True}), (300, 8.5)], hooks=[(50, 10), (100, 10), (150, 10)], reading=words)
         self.assertEqual(got[0], ("none", "gone", None))
+        self.assertEqual(got[5], ("light", "off", None))           # (the lamp stands a few metres off: no wire for all the hook, its light kept)
+        self.assertEqual(got[6], ("light", "off", None))           # (so of one the archive has on a building)
+        self.assertNotIn(7, got)                                   # (off the road: the rules by place)
         self.assertNotIn(1, got)                                   # (a column the photo shows, on a strip the survey has not)
         self.assertEqual(got[2][:2], ("span", "read"))             # (over a pavement's edge)
         self.assertNotIn(3, got)                                   # (off the road: another rule's, #1546)
@@ -158,12 +161,14 @@ class Wires(unittest.TestCase):
             {"kind": "light_on_pole", "id": ["a", "b", "c", "d", "e", "e2"], "xy": [50, 0, 200, 0, 240, 0, 220, 0, 400, 0, 400.5, 0]},
             {"kind": "light_on_building", "id": ["w"], "xy": [900, 0]}]}
         roads = {"classes": ["primary"], "edges": {"xy": [[0, 0, 1000000, 0]], "cls": [0], "car": [1], "psv": [1], "level": [0]}}
-        lt.assign(f, roads, [], [], (), (SURFACES, town([(50, 10)]), {"c": "gone", "d": "gone", "e": "gone"}))
+        f["groups"][0]["id"].append("o")                           # (and one the reading saw stand off its point)
+        f["groups"][0]["xy"] += [600, 0]
+        lt.assign(f, roads, [], [], (), (SURFACES, town([(50, 10)]), {"c": "gone", "d": "gone", "e": "gone", "o": "off"}))
         g, w = f["groups"]
-        self.assertEqual((g["lamp"], g["lampBy"]), (["span", "light", "none", "none", "none", "none"], ["hook", "roadway", "gone", "gone", "gone", "same"]))
+        self.assertEqual((g["lamp"], g["lampBy"]), (["span", "light", "none", "none", "none", "none", "light"], ["hook", "roadway", "gone", "gone", "gone", "same", "off"]))
         self.assertEqual((w["lamp"], w["lampBy"]), (["light"], ["nowire"]))
         lit, dark = lw.lights(f)
-        self.assertEqual(lit, [[50.0, 0.0], [200.0, 0.0], [900.0, 0.0]])
+        self.assertEqual(lit, [[50.0, 0.0], [200.0, 0.0], [600.0, 0.0], [900.0, 0.0]])
         self.assertEqual([i for i, _, _ in dark], ["c", "d", "e"])          # (the second record of a lamp is no place of its own)
         names = {"streets": [{"n": "Dlouhá", "p": [[0, 5], [300, 5]]}], "places": [{"n": "Josefov", "kind": "quarter", "x": 0, "y": 0}, {"n": "Daleko", "kind": "suburb", "x": 5000, "y": 0}]}
         got = lw.dark_places(f, [[(0, 16), (1000, 16)]], names, [{"name": "Dlouhá třída", "q": [250, 16]}, {"name": "Jinde", "q": [900, 16]}])

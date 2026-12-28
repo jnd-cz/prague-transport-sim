@@ -302,8 +302,8 @@ export const SWITCH = 60;  // m from the camera: the near level inside, the far 
 const WIRES = 200;         // m: the lamps' wires over the street are drawn inside, a line a pixel wide
 const POWER = { park: 0.6, twin: 0.7, quad: 0.7, span: 0.8 }; // (a lamp's light on the street, of the common one's)
 // a lamp left out of a roadway whose light is kept (`light`: tools/lamp_wires.py, the maintainer on 28 December 2026): nobody has
-// seen it, so nothing is drawn, no glow either, and the light of a hung lamp falls from over its point, the middle of that
-// lamp's bowl high
+// seen it at its point, so nothing is drawn, no glow either, and the light of a hung lamp falls from over the point, the middle
+// of that lamp's bowl high
 const UNSEEN = DIM.spanHigh - DIM.spanRim[2] - DIM.spanBowl[2] / 2;
 export const REACH = 500;  // m: no lamp's body beyond (its column of 0.16 m is a third of a pixel at 1080p)
 const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green', span: 'grey' };

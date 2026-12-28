@@ -11,7 +11,9 @@ so, else left out and counted, for no column stands in a roadway.
 
 **What tells it.** The archive's point has a code and nothing else, so three other records do, in this order:
 
-- `gone`     the orthophoto's reading (raw/lamp-reading, #1542; checked tiers only) sees no lamp there: none, and no light
+- `gone`     the orthophoto's reading (raw/lamp-reading, #1542; checked tiers only) sees no lamp there, nor one near that is this
+             point's: none, and no light
+- `off`      it sees the lamp stand off its point, 1 to 6 m away (a median 2.8 m): none drawn at the point, its light kept (`light`)
 - `read`     it sees one hung on a wire
 - `wall`     the archive's code "on a building" (606561) more than CLEAR m inside a roadway
 - `hook`     a point more than EDGE m inside a roadway with one of the lighting company's hooks on a house within HOOK m (the map
@@ -23,9 +25,11 @@ so, else left out and counted, for no column stands in a roadway.
 - `nowire`   it hangs, and no two walls drawn within LONGEST m of each other hold a wire over it: the same
 
 **A lamp left out still lights the street**, everywhere but where the reading shows none (the maintainer, 28 December 2026, on PR
-#1588's count: without it 177 of these points had no lit lamp within DARK m). So `roadway` and `nowire` are written as `light`: nothing is
-drawn, and the light of a hung lamp falls from over the point (src/lampModels.js). Nobody has seen these lamps, and 13 % of those read near
-the tracks were gone, so some light a place that is dark today. `gone` and a second record of a lamp (`same`) are `none` and give no light.
+#1588's count: without it 177 of these points had no lit lamp within DARK m). So `roadway`, `nowire` and `off` are written as `light`:
+nothing is drawn, and the light of a hung lamp falls from over the point (src/lampModels.js). Nobody has seen the first two, and 13 % of
+the lamps read near the tracks were gone, so some light a place that is dark today. At `off` the reading shows the lamp, a few metres
+from the archive's point: PR #1588's count took these 70 for gone with the 208 where it shows none, which left 36 places unlit, 19 of them
+beside a lamp that stands. `gone` and a second record of a lamp (`same`) are `none` and give no light.
 `python -P -E tools/lamp_wires.py --dark` lists the places that stay unlit: a point of `gone` with nothing lit within DARK m.
 
 One the reading saw stand keeps the type of the rules by place: a column on a strip the survey does not part from the roadway.
@@ -88,7 +92,7 @@ TIED = 6.0      # m a wire may be longer for each end on a known hook
 LOW = 3.0       # m over the ground: a house drawn there and not at ENDS is too low to hold a wire
 ASLANT = 1.5    # of the least way across from house to house, low ones too: a wire is no longer, or it runs along the street
 TURNS = 24      # ways a wire is tried: every 7.5 degrees
-UNSEEN = "light"   # the type of a lamp left out whose light is kept: no body, no wire (src/lampModels.js)
+UNSEEN = "light"   # the type of a lamp left out whose light is kept: no body, no wire at its point (src/lampModels.js)
 DARK = 25.0     # m: a point left out with no lit lamp nearer is a dark place (a street's lamps stand a median 22 m apart, #1089)
 NEAR = 30.0     # m from a track's middle: a dark place a driver sees
 STREET, QUARTER = 40.0, 1500.0   # m to a named street's line and to a quarter's node: a place's name, as the page gives it (src/review.js)
@@ -123,13 +127,14 @@ def hooks_of(root=ROOT):
 
 
 def reading_of(root=ROOT):
-    """{id of an archive's point: `span`, `stands` or `gone`} of the reading's checked tiers."""
+    """{id of an archive's point: `span`, `stands`, `off` or `gone`} of the reading's checked tiers."""
     out = {}
     for r in load(needed(READING, root))["lamps"]:
         if r.get("unchecked"):
             continue
-        # (one read off its point stands elsewhere: at its own point there is none)
-        word = "span" if r.get("form") == "span" else "stands" if r["stands"] == "there" else None if r["stands"] == "?" else "gone"
+        # (one read off its point, ["off", x, y], stands elsewhere: at its own point there is none, and its light falls there all the same)
+        word = ("span" if r.get("form") == "span" else "stands" if r["stands"] == "there" else None if r["stands"] == "?"
+                else "gone" if r["stands"] == "none" else "off")
         if word:
             for i in [r["id"], *(r.get("also") or [])]:
                 out[i] = word
@@ -390,12 +395,16 @@ def decide(points, inside, town, reading, photographed=()):
         if word == "span":
             hung[i] = "read"
         elif q["wall"]:
-            if over and word != "gone":
+            if over and word == "off":
+                out[i] = (UNSEEN, "off", None)
+            elif over and word != "gone":
                 hung[i] = "wall"
         elif deep <= EDGE:
             continue
         elif word == "gone":
             out[i] = ("none", "gone", None)
+        elif word == "off":
+            out[i] = (UNSEEN, "off", None)
         elif hook[i] <= HOOK:
             hung[i] = "hook"
         elif i in photographed:

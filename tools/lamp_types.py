@@ -9,7 +9,7 @@ tools/tile_features.py calls assign() and cuts its columns into the tiles; src/l
 points that have the field, and its "decorative" code (606570) stands on plain lamps along Bělohorská and not on the
 historic ones of most Legií. So the type is a decision (`lampBy` names the rule, F8 paints it), in this order:
 
-- `gone`, `read`, `wall`, `hook`, `photo`, `roadway`, `nowire`: a lamp over a roadway. It hangs on a wire between the houses, `span`, with its
+- `gone`, `off`, `read`, `wall`, `hook`, `photo`, `roadway`, `nowire`: a lamp over a roadway. It hangs on a wire between the houses, `span`, with its
             `wire`, or is left out: no column stands in a roadway unless the orthophoto's reading saw it (tools/lamp_wires.py). One left
             out is `light`, nothing drawn and its light kept, but where the reading shows no lamp: `none`
 - `fact`    data/truth.json `streetLamps`: the type the maintainer's photo of that street shows
