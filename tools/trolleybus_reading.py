@@ -579,12 +579,18 @@ def progress(plan, out=BUS_OUT, log=print):
     for name, b in got.items():
         for letter in b["reader"]:
             f = os.path.join(out, "read", f"{letter}-{name}.json")
-            have = {r["n"] for r in SR.load(f)["pictures"]} if os.path.exists(f) else set()
+            try:        # (a reader may be writing it this moment)
+                have = {r["n"] for r in SR.load(f)["pictures"]} if os.path.exists(f) else set()
+            except (ValueError, KeyError, TypeError):
+                have = set()
             state["done" if have >= set(b["pictures"]) else "ready" if set(b["pictures"]) <= drawn_ else "waiting"].append((name, letter))
     path = os.path.join(out, "journal.json")
     said = SR.load(path) if os.path.exists(path) else []
     runs = [e for e in said if e.get("what") == "run"]
-    read = SR.everyone(out)
+    try:
+        read = SR.everyone(out)
+    except (ValueError, KeyError, TypeError):
+        read = {}
     log(f"pictures: {len(plan['pictures'])} planned, {len(drawn_)} drawn; read by {', '.join(f'{k} {len(v)}' for k, v in read.items()) or 'none'}")
     log(f"batches: {len(state['done'])} done, {len(state['ready'])} ready, {len(state['waiting'])} waiting for pictures")
     log(f"tiles asked for: {sum(e.get('tiles', 0) for e in said if e.get('what') == 'tiles')}, {sum(e.get('bytes', 0) for e in said if e.get('what') == 'tiles') / 1e9:.2f} GB; "

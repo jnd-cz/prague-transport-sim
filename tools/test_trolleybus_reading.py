@@ -292,6 +292,9 @@ class Bus(unittest.TestCase):
             f = os.path.join(d, "read", "A-H001.json")
             SR.save(f, {"reader": "A", "batch": "H001", "pictures": [bus(n) for n in got["H001"]["pictures"][:11]]})
             self.assertEqual(T.checked(f, plan, log=lambda *_: None, batch=got["H001"]["pictures"]), 1)
+            with open(f, "w") as half:      # (caught while its reader writes it: not done, and no error)
+                half.write('{"reader": "A", "pictures": [{"n": 1')
+            self.assertEqual(T.progress(plan, d, log=lambda *_: None)["ready"], [("H001", "A")])
 
     def test_await(self):
         """Drawing goes on until enough batches are ready, and stops when nothing is left to draw."""
