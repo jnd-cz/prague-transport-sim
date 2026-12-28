@@ -163,7 +163,9 @@ what it says of itself, and the section of the developer guides that tells more.
 - `osm_validate.py` (-P -E)
 - `overhead_webs.py` (-P -E): The wire webs over junctions, read on orthophotos, as the city's supports carry them (#1234, the maintainer,
 - `overview.py` (-P -E): The project's overview for the test site (#826): what waits for the maintainer, the heavy que… · docs/review.md › The project overview
+- `pack_package.py` (-P -E, browser): A package's folder packed into the .zip a player installs (#726; docs/vehicles.md, Packages).
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
+- `package_templates.py` (-P -E): The template packages an author starts from (#726; docs/vehicles.md, Packages): a vehicle, a livery, a sound pack, a fleet.
 - `page_profile.py` (-P -E): Time synchronous Playwright calls in one functional test child (test_all.py --profile-pages, #1441).
 - `page_start.py` (-P -E): A page that cannot start ends the wait for it (#1590). · docs/testing.md › Headless checks
 - `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
