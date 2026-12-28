@@ -7,7 +7,6 @@ every script that draws text said to be what, no new stack without a generic fam
 the tool writes it; a phone's answer checked before it is stored, and the page that takes it.
 """
 import http.client
-import http.server
 import json
 import os
 import sys
@@ -16,6 +15,7 @@ import threading
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import serve  # noqa: E402
 import text_fonts as T  # noqa: E402
 
 PAGE = """<!doctype html><html><head><style>
@@ -225,7 +225,7 @@ class Answers(unittest.TestCase):
         took = []
         T.ProbePage.stacks, T.ProbePage.names = [{"key": k, "stack": "system-ui, sans-serif", "tokens": ["system-ui", "sans-serif"], "weight": "400", "style": "normal"} for k in self.KEYS], ["Roboto"]
         T.ProbePage.took = staticmethod(lambda answer: took.append(answer) or "stored")
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), T.ProbePage)
+        server = serve.Server(("127.0.0.1", 0), T.ProbePage)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             def ask(method, path, body=None):
@@ -243,7 +243,10 @@ class Answers(unittest.TestCase):
             self.assertEqual(ask("POST", "/result", json.dumps(self.GOOD)), (200, "stored"))
             self.assertEqual(took[0]["stacks"]["400 | system-ui, sans-serif"]["same"], ["Roboto", "Google Sans"])
             self.assertEqual(ask("POST", "/result", "{}")[0], 400)
-            self.assertEqual(ask("POST", "/result", "x" * 700_000)[0], 400)
+            try:  # (too long: refused by its length, before it is read; the sender may find the door shut while it writes)
+                self.assertEqual(ask("POST", "/result", "x" * 700_000)[0], 400)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
             self.assertEqual(ask("POST", "/elsewhere", json.dumps(self.GOOD))[0], 400)
             self.assertEqual(len(took), 1)
         finally:
@@ -261,7 +264,7 @@ class Answers(unittest.TestCase):
         self.assertIn("| S1 (600, 700) | system-ui, sans-serif | not measured since it was added |", text)
         self.assertIn("Webkit did not start: not installed.", text)
         self.assertIn("| Roboto | 400 | 1.172 | 0.928 | 0.562 | 0.500 | chromium |", text)
-        self.assertIn("| 3 | `body` | `font: 14px system-ui, sans-serif` | S1 | 400 |", text)
+        self.assertIn("| `body` | `font: 14px system-ui, sans-serif` | S1 | 400 |", text)
         self.assertIn("2 more of its rules take `font: inherit`", text)
 
 

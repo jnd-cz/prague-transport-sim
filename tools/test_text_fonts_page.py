@@ -10,7 +10,6 @@ Its own server on a free port, a blank page: no game is loaded. In Chromium, for
 In Firefox, where Playwright has it: every stack gets a font with a name, and the generic families get the same font as
 when asked alone.
 """
-import http.server
 import os
 import sys
 import threading
@@ -19,6 +18,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import serve  # noqa: E402
 import text_fonts as T  # noqa: E402
 
 
@@ -75,7 +75,7 @@ class Asked(unittest.TestCase):
     def test_a_family_nobody_has_and_one_that_is_there(self):
         T.ProbePage.stacks, T.ProbePage.names, took = T.probes(T.scan()), sorted(T.USUAL), []
         T.ProbePage.took = staticmethod(lambda answer: took.append(answer) or "stored")
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), T.ProbePage)
+        server = serve.Server(("127.0.0.1", 0), T.ProbePage)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:

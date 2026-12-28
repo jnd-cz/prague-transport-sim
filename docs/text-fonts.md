@@ -5,7 +5,8 @@
 [Developer guide](../DEVELOPING.md) · [The decision](decisions/2026-12-28-text-fonts.md) · #1600
 
 The game ships no font. Each text is drawn in what the browser finds for the families its rule or its canvas
-names, in their order. This page lists every place the sources ask for a font and what each system measured gives.
+names, in their order. This page lists every place the sources ask for a font, in each file's order, and what each
+system measured gives.
 `python -I tools/text_fonts.py --write` writes it again from the sources and `docs/text-fonts/*.json`;
 `python -P -E tools/text_fonts.py --measure` measures the system it runs on, `--serve` a phone's browser.
 
@@ -34,7 +35,7 @@ names, in their order. This page lists every place the sources ask for a font an
 | S17 | Georgia | 1 | 700 | world |
 | S18 | Arial | 1 | 700 | world |
 
-The game brings D-DIN Condensed (`src/speedSigns.js:64`) itself. The measurements below are of the system alone, on a blank page: where such a face arrives, it draws the stacks that name it.
+The game brings D-DIN Condensed (`src/speedSigns.js`) itself. The measurements below are of the system alone, on a blank page: where such a face arrives, it draws the stacks that name it.
 
 ## What each stack gets
 
@@ -110,304 +111,304 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 `index.html`: the game's page: the menus, the top bar, the chips, the messages; 4 more of its rules take `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 37 | `html, body` | `font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S7 | 400 |
-| 59 | `#line` | `font: 800 24px/1.1 system-ui` | S5 | 800 |
-| 66 | `#clock` | `font: 700 20px/1.2 ui-monospace, monospace` | S8 | 700 |
-| 68 | `#score` | `font: 700 18px/1.2 ui-monospace, monospace` | S8 | 700 |
-| 69 | `#pax` | `font: 700 16px/1.2 ui-monospace, monospace` | S8 | 700 |
-| 73 | `#pax .sub` | `font: 400 11px/1.2 system-ui` | S5 | 400 |
-| 97 | `#perf` | `font: 12px/1.35 ui-monospace, Consolas, monospace` | S9 | 400 |
-| 122 | `kbd` | `font: 600 12px ui-monospace, monospace` | S8 | 600 |
-| 126 | `table.res td:last-child` | `font-family: ui-monospace, monospace` | S8 |  |
-| 136 | `#loadFiles td:not(:first-child)` | `font-family: ui-monospace, monospace` | S8 |  |
-| 221 | `#rideBox` | `font: 12px/1.5 system-ui, sans-serif` | S3 | 400 |
-| 291 | `<select id=pickList style>` | `font-family: monospace` | S6 |  |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `html, body` | `font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S7 | 400 |
+| `#line` | `font: 800 24px/1.1 system-ui` | S5 | 800 |
+| `#clock` | `font: 700 20px/1.2 ui-monospace, monospace` | S8 | 700 |
+| `#score` | `font: 700 18px/1.2 ui-monospace, monospace` | S8 | 700 |
+| `#pax` | `font: 700 16px/1.2 ui-monospace, monospace` | S8 | 700 |
+| `#pax .sub` | `font: 400 11px/1.2 system-ui` | S5 | 400 |
+| `#perf` | `font: 12px/1.35 ui-monospace, Consolas, monospace` | S9 | 400 |
+| `kbd` | `font: 600 12px ui-monospace, monospace` | S8 | 600 |
+| `table.res td:last-child` | `font-family: ui-monospace, monospace` | S8 |  |
+| `#loadFiles td:not(:first-child)` | `font-family: ui-monospace, monospace` | S8 |  |
+| `#rideBox` | `font: 12px/1.5 system-ui, sans-serif` | S3 | 400 |
+| `<select id=pickList style>` | `font-family: monospace` | S6 |  |
 
 `src/chips.js`: the chips' widths, measured as the page draws them.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 93 | `widthOf()` | `${touch ? 12 : 13}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S7 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `widthOf()` | `${touch ? 12 : 13}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` | S7 | 400 |
 
 `src/hud.js`: the route strip's figures.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 421 | `drawStops()` | `600 20px system-ui` | S5 | 600 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `drawStops()` | `600 20px system-ui` | S5 | 600 |
 
 `src/inspect.js`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 41 | `constructor()` | `font: 12px/1.45 system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `constructor()` | `font: 12px/1.45 system-ui, sans-serif` | S3 | 400 |
 
 `src/lessonPrompt.js`; 1 more of its rules takes `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 13 | `#lessonPrompt` | `font: 600 16px/1.35 system-ui, sans-serif` | S3 | 600 |
-| 18 | `#lessonPrompt kbd` | `font: 700 13px/1 system-ui, sans-serif` | S3 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#lessonPrompt` | `font: 600 16px/1.35 system-ui, sans-serif` | S3 | 600 |
+| `#lessonPrompt kbd` | `font: 700 13px/1 system-ui, sans-serif` | S3 | 700 |
 
 `src/lineFiles.js`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 56 | `loadLine()` | `font: 12px monospace` | S6 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `loadLine()` | `font: 12px monospace` | S6 | 400 |
 
 `src/main.js`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 1070 |  | `font: 12px system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+|  | `font: 12px system-ui, sans-serif` | S3 | 400 |
 
 `src/perfReport.js`; 2 more of its rules take `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 67 | `#prBox .p` | `font: 14px/1.4 system-ui, sans-serif` | S3 | 400 |
-| 77 | `#prRec` | `font: 13px/1.4 system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#prBox .p` | `font: 14px/1.4 system-ui, sans-serif` | S3 | 400 |
+| `#prRec` | `font: 13px/1.4 system-ui, sans-serif` | S3 | 400 |
 
 `src/perfStrip.js`: the frame-time strip.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 42 | `update()` | `11px system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `update()` | `11px system-ui, sans-serif` | S3 | 400 |
 
 `src/report.js`; 2 more of its rules take `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 87 | `#rpBtn` | `font: 600 15px system-ui, sans-serif` | S3 | 600 |
-| 93 | `#rpBox .p` | `font: 14px/1.4 system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#rpBtn` | `font: 600 15px system-ui, sans-serif` | S3 | 600 |
+| `#rpBox .p` | `font: 14px/1.4 system-ui, sans-serif` | S3 | 400 |
 
 `src/rideStrip.js`; 1 more of its rules takes `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 14 | `#rideStrip` | `font: 600 14px/1.2 system-ui, sans-serif` | S3 | 600 |
-| 21 | `#rideStrip kbd` | `font: 700 12px/1 system-ui, sans-serif` | S3 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#rideStrip` | `font: 600 14px/1.2 system-ui, sans-serif` | S3 | 600 |
+| `#rideStrip kbd` | `font: 700 12px/1 system-ui, sans-serif` | S3 | 700 |
 
 `src/skipWait.js`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 13 | `#skipWait` | `font: 600 14px/1.2 system-ui, sans-serif` | S3 | 600 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#skipWait` | `font: 600 14px/1.2 system-ui, sans-serif` | S3 | 600 |
 
 `src/streetbot.js`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 240 | `showBotPanel()` | `font: 12px/1.35 system-ui,sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `showBotPanel()` | `font: 12px/1.35 system-ui,sans-serif` | S3 | 400 |
 
 `src/touch.js`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 166 | `#fsAsk` | `font: 14px system-ui, sans-serif` | S3 | 400 |
-| 169 | `#fsAsk button` | `font: 600 14px system-ui, sans-serif` | S3 | 600 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#fsAsk` | `font: 14px system-ui, sans-serif` | S3 | 400 |
+| `#fsAsk button` | `font: 600 14px system-ui, sans-serif` | S3 | 600 |
 
 ### The driver's panel
 
 `src/panel.css`: the driver's panel: plates, lamps, meters, the touch desk, the controls' help.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 8 | `--f-label` | `"Barlow Condensed", "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif` (a family list the rules take by var()) | S1 |  |
-| 9 | `--f-mono` | `ui-monospace, "Cascadia Mono", Consolas, monospace` (a family list the rules take by var()) | S2 |  |
-| 40 | `.crank svg .fig2` | `font: 700 11px var(--f-label)` | S1 | 700 |
-| 41 | `.ctl .pos` | `font: 600 .87em/1 var(--f-label)` | S1 | 600 |
-| 46 | `.ctl .plate` | `font: 600 .8em/1.12 var(--f-label)` | S1 | 600 condensed |
-| 80 | `.ctl .cam .marks` | `font: 700 .8em/1 var(--f-label)` | S1 | 700 |
-| 89 | `.ctl .q` | `font: 700 .9em/1 var(--f-label)` | S1 | 700 |
-| 91 | `.ctl .kb` | `font: 600 .95em/1 var(--f-mono)` | S2 | 600 |
-| 104 | `.meter .stamp` | `font-family: var(--f-label)` | S1 |  |
-| 106 | `.meter .fig, .meter .unit` | `font-family: var(--f-label)` | S1 | 700 |
-| 116 | `.speedo .fig` | `font: 600 17px var(--f-label)` | S1 | 600 |
-| 117 | `.speedo .kmh` | `font: 11px system-ui, sans-serif` | S3 | 400 |
-| 118 | `.speedo .odo` | `font: 11px var(--f-mono)` | S2 | 400 |
-| 124 | `.lstrip .lab` | `font: 600 .62em/1.15 var(--f-label)` | S1 | 600 condensed |
-| 126 | `.lstrip .ed` | `font: 600 .5em/1 var(--f-label)` | S1 | 600 |
-| 143 | `.gm.desk.aside .spd` | `font: 600 12px/30px var(--f-mono)` | S2 | 600 |
-| 146 | `.alamp` | `font: 700 9px/1.05 system-ui, sans-serif` | S3 | 700 |
-| 156 | `.terminal .scr` | `font: 10.5px/1.38 var(--f-mono)` | S2 | 400 |
-| 158 | `.paper` | `font: 12px/1.3 system-ui, sans-serif` | S3 | 400 |
-| 159 | `.paper h4` | `font: 700 13px/1.1 var(--f-label)` | S1 | 700 |
-| 165 | `.warnplate` | `font: 600 10px/1.15 var(--f-label)` | S1 | 600 |
-| 175 | `#dash .cmp .handle` | `font: 700 12px/1.15 var(--f-label)` | S1 | 700 |
-| 184 | `#pSheet .tabs button` | `font: 600 13px/1 system-ui, sans-serif` | S3 | 600 |
-| 192 | `#pSheet .gamepane button` | `font: 600 14px/1.1 system-ui, sans-serif` | S3 | 600 |
-| 195 | `#pTip` | `font: 13px/1.38 system-ui, sans-serif` | S3 | 400 |
-| 196 | `#pTip .nm` | `font: 700 15px/1.1 var(--f-label)` | S1 | 700 |
-| 199 | `#pTip .meta b` | `font: 600 11px/1.5 var(--f-mono)` | S2 | 600 |
-| 201 | `#pTip .pill` | `font: 600 11px/1.5 system-ui, sans-serif` | S3 | 600 |
-| 235 | `#touchDesk .plate` | `font: 700 var(--letters)/1 'Arial Narrow',Arial,sans-serif` | S4 | 700 |
-| 246 | `#touchDesk .lstrip .lab` | `font: 600 10px/1.2 'Arial Narrow',Arial,sans-serif` | S4 | 600 |
-| 252 | `#touchDesk .glass` | `font: 700 12px/1.1 system-ui` | S5 | 700 |
-| 257 | `#touchDesk .command b` | `font: 700 18px monospace` | S6 | 700 |
-| 265 | `body.touch:not([data-desk=centre]) #touchDesk .digits` | `font: 700 14px/1 monospace` | S6 | 700 |
-| 296 | `#touch button` | `font: 700 13px/1 system-ui` | S5 | 700 |
-| 314 | `#touch .pedal button` | `font: 700 clamp(16px,2vw,20px)/1 system-ui` | S5 | 700 |
-| 373 | `#helpHint` | `font: 600 13px/1.2 system-ui, sans-serif` | S3 | 600 |
-| 393 | `#controlsHelp svg` | `font-family: system-ui, sans-serif` | S3 |  |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `--f-label` | `"Barlow Condensed", "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif` (a family list the rules take by var()) | S1 |  |
+| `--f-mono` | `ui-monospace, "Cascadia Mono", Consolas, monospace` (a family list the rules take by var()) | S2 |  |
+| `.crank svg .fig2` | `font: 700 11px var(--f-label)` | S1 | 700 |
+| `.ctl .pos` | `font: 600 .87em/1 var(--f-label)` | S1 | 600 |
+| `.ctl .plate` | `font: 600 .8em/1.12 var(--f-label)` | S1 | 600 condensed |
+| `.ctl .cam .marks` | `font: 700 .8em/1 var(--f-label)` | S1 | 700 |
+| `.ctl .q` | `font: 700 .9em/1 var(--f-label)` | S1 | 700 |
+| `.ctl .kb` | `font: 600 .95em/1 var(--f-mono)` | S2 | 600 |
+| `.meter .stamp` | `font-family: var(--f-label)` | S1 |  |
+| `.meter .fig, .meter .unit` | `font-family: var(--f-label)` | S1 | 700 |
+| `.speedo .fig` | `font: 600 17px var(--f-label)` | S1 | 600 |
+| `.speedo .kmh` | `font: 11px system-ui, sans-serif` | S3 | 400 |
+| `.speedo .odo` | `font: 11px var(--f-mono)` | S2 | 400 |
+| `.lstrip .lab` | `font: 600 .62em/1.15 var(--f-label)` | S1 | 600 condensed |
+| `.lstrip .ed` | `font: 600 .5em/1 var(--f-label)` | S1 | 600 |
+| `.gm.desk.aside .spd` | `font: 600 12px/30px var(--f-mono)` | S2 | 600 |
+| `.alamp` | `font: 700 9px/1.05 system-ui, sans-serif` | S3 | 700 |
+| `.terminal .scr` | `font: 10.5px/1.38 var(--f-mono)` | S2 | 400 |
+| `.paper` | `font: 12px/1.3 system-ui, sans-serif` | S3 | 400 |
+| `.paper h4` | `font: 700 13px/1.1 var(--f-label)` | S1 | 700 |
+| `.warnplate` | `font: 600 10px/1.15 var(--f-label)` | S1 | 600 |
+| `#dash .cmp .handle` | `font: 700 12px/1.15 var(--f-label)` | S1 | 700 |
+| `#pSheet .tabs button` | `font: 600 13px/1 system-ui, sans-serif` | S3 | 600 |
+| `#pSheet .gamepane button` | `font: 600 14px/1.1 system-ui, sans-serif` | S3 | 600 |
+| `#pTip` | `font: 13px/1.38 system-ui, sans-serif` | S3 | 400 |
+| `#pTip .nm` | `font: 700 15px/1.1 var(--f-label)` | S1 | 700 |
+| `#pTip .meta b` | `font: 600 11px/1.5 var(--f-mono)` | S2 | 600 |
+| `#pTip .pill` | `font: 600 11px/1.5 system-ui, sans-serif` | S3 | 600 |
+| `#touchDesk .plate` | `font: 700 var(--letters)/1 'Arial Narrow',Arial,sans-serif` | S4 | 700 |
+| `#touchDesk .lstrip .lab` | `font: 600 10px/1.2 'Arial Narrow',Arial,sans-serif` | S4 | 600 |
+| `#touchDesk .glass` | `font: 700 12px/1.1 system-ui` | S5 | 700 |
+| `#touchDesk .command b` | `font: 700 18px monospace` | S6 | 700 |
+| `body.touch:not([data-desk=centre]) #touchDesk .digits` | `font: 700 14px/1 monospace` | S6 | 700 |
+| `#touch button` | `font: 700 13px/1 system-ui` | S5 | 700 |
+| `#touch .pedal button` | `font: 700 clamp(16px,2vw,20px)/1 system-ui` | S5 | 700 |
+| `#helpHint` | `font: 600 13px/1.2 system-ui, sans-serif` | S3 | 600 |
+| `#controlsHelp svg` | `font-family: system-ui, sans-serif` | S3 |  |
 
 `src/panel.js`: the pedal bar's step numbers, the labels' fitting; its 10 SVG `<text>` take the font of their class or container.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 397 | `drawPedals()` | `600 ${Hh > 160 ? 11 : 9}px ui-monospace, monospace` | S8 | 600 |
-| 664 | `minFont()` | `font: 100px/1 sans-serif` | S14 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `drawPedals()` | `600 ${Hh > 160 ? 11 : 9}px ui-monospace, monospace` | S8 | 600 |
+| `minFont()` | `font: 100px/1 sans-serif` | S14 | 400 |
 
 ### Textures in the world
 
 `src/cars.js`: the cars' number plates.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 353 | `_plate()` | `bold ${PH * 0.28}px Arial, sans-serif` | S11 | 700 |
-| 355 | `_plate()` | `bold ${PH * 0.66}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `_plate()` | `bold ${PH * 0.28}px Arial, sans-serif` | S11 | 700 |
+| `_plate()` | `bold ${PH * 0.66}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
 
 `src/greasingCarModel.js`: the greasing car's sign.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 206 | `sign()` | `bold 112px Arial, sans-serif` | S11 | 700 |
-| 207 | `sign()` | `bold 34px Arial, sans-serif` | S11 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `sign()` | `bold 112px Arial, sans-serif` | S11 | 700 |
+| `sign()` | `bold 34px Arial, sans-serif` | S11 | 700 |
 
 `src/greasingWrap.js`: the greasing tram's painted lettering.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 184 | `wrap()` | `italic 700 20px "Segoe Script", "Brush Script MT", "Snell Roundhand", Georgia, serif` | S12 | 700 italic |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `wrap()` | `italic 700 20px "Segoe Script", "Brush Script MT", "Snell Roundhand", Georgia, serif` | S12 | 700 italic |
 
 `src/historicTrams.js`: the historic trams' numbers, plates and line boxes.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 398 | `atlas()` | `bold 29px serif` | S13 | 700 |
-| 399 | `atlas()` | `bold 38px serif` | S13 | 700 |
-| 401 | `atlas()` | `15px sans-serif` | S14 | 400 |
-| 402 | `atlas()` | `bold 66px sans-serif` | S14 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `atlas()` | `bold 29px serif` | S13 | 700 |
+| `atlas()` | `bold 38px serif` | S13 | 700 |
+| `atlas()` | `15px sans-serif` | S14 | 400 |
+| `atlas()` | `bold 66px sans-serif` | S14 | 700 |
 
 `src/models.js`: the vehicles' line numbers, destination boards and plates, the stop signs' names, the speed signs.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 114 | `numberTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 115 | `numberTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 154 | `routeBoxTexture()` | `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 158 | `routeBoxTexture()` | `bold 100px Arial, sans-serif` | S11 | 700 |
-| 174 | `fit()` | `${weight} ${px}px "Arial Narrow", Arial, sans-serif` (the weight computed (${weight}, bold unless said)) | S4 | 700 |
-| 188 |  | `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 215 | `destinationTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 216 | `destinationTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 870 | `makeTramSignal()` | `bold 96px Arial, sans-serif` | S11 | 700 |
-| 917 | `numberPlateTexture()` | `bold 92px Arial Narrow, Arial, sans-serif` | S4 | 700 |
-| 990 | `makeSpeedSign()` | `bold 84px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
-| 1130 | `NAME_FONT =` | `600 ${size}px Arial, sans-serif` | S11 | 600 |
-| 1229 | `makeStopSign()` | `bold 20px Arial, sans-serif` | S11 | 700 |
-| 1233 | `makeStopSign()` | `40px Arial, sans-serif` | S11 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `numberTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `numberTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `routeBoxTexture()` | `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `routeBoxTexture()` | `bold 100px Arial, sans-serif` | S11 | 700 |
+| `fit()` | `${weight} ${px}px "Arial Narrow", Arial, sans-serif` (the weight computed (${weight}, bold unless said)) | S4 | 700 |
+|  | `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `destinationTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `destinationTexture()` | `bold ${size}px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `makeTramSignal()` | `bold 96px Arial, sans-serif` | S11 | 700 |
+| `numberPlateTexture()` | `bold 92px Arial Narrow, Arial, sans-serif` | S4 | 700 |
+| `makeSpeedSign()` | `bold 84px "Arial Narrow", Arial, sans-serif` | S4 | 700 |
+| `NAME_FONT =` | `600 ${size}px Arial, sans-serif` | S11 | 600 |
+| `makeStopSign()` | `bold 20px Arial, sans-serif` | S11 | 700 |
+| `makeStopSign()` | `40px Arial, sans-serif` | S11 | 400 |
 
 `src/rigged.js`: rigged vehicles' line, destination, side, run and fleet numbers.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 412 | `routeTexture()` | `bold ${Math.min(h * 0.78, (w * 1.27) / t.length)}px Arial, sans-serif` | S11 | 700 |
-| 433 | `destinationTexture()` | `bold ${a.length === 1 ? 200 : 140}px Arial, sans-serif` | S11 | 700 |
-| 442 | `sideTexture()` | `bold 520px Arial, sans-serif` | S11 | 700 |
-| 444 | `sideTexture()` | `bold ${Math.min(64, (510 / lines.length) * 0.77)}px Arial, sans-serif` | S11 | 700 |
-| 450 | `runTexture()` | `bold 390px Arial, sans-serif` | S11 | 700 |
-| 466 | `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S11 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `routeTexture()` | `bold ${Math.min(h * 0.78, (w * 1.27) / t.length)}px Arial, sans-serif` | S11 | 700 |
+| `destinationTexture()` | `bold ${a.length === 1 ? 200 : 140}px Arial, sans-serif` | S11 | 700 |
+| `sideTexture()` | `bold 520px Arial, sans-serif` | S11 | 700 |
+| `sideTexture()` | `bold ${Math.min(64, (510 / lines.length) * 0.77)}px Arial, sans-serif` | S11 | 700 |
+| `runTexture()` | `bold 390px Arial, sans-serif` | S11 | 700 |
+| `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S11 | 700 |
 
 `src/shelters.js`: the shelters' name plates.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 208 | `namePlate()` | `600 ${font}px sans-serif` | S14 | 600 |
-| 211 | `namePlate()` | `600 ${font}px sans-serif` | S14 | 600 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `namePlate()` | `600 ${font}px sans-serif` | S14 | 600 |
+| `namePlate()` | `600 ${font}px sans-serif` | S14 | 600 |
 
 `src/speedSigns.js`: the speed signs' figures and letters.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 51 | `FIGURES =` | `"Bahnschrift Condensed", "D-DIN Condensed", "Bahnschrift SemiCondensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif` (a family list the fonts of this file are built from) | S15 |  |
-| 80 | `squeezeFor()` | `700 100px ${FIGURES}` | S15 | 700 |
-| 91 | `fit()` | `${weight} 100px ${family}` (the weight computed (${weight}, 700 unless said)) | S15 | 700 |
-| 221 | `family =` | `Arial, sans-serif` (a family list the fonts of this file are built from) | S11 |  |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `FIGURES =` | `"Bahnschrift Condensed", "D-DIN Condensed", "Bahnschrift SemiCondensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif` (a family list the fonts of this file are built from) | S15 |  |
+| `squeezeFor()` | `700 100px ${FIGURES}` | S15 | 700 |
+| `fit()` | `${weight} 100px ${family}` (the weight computed (${weight}, 700 unless said)) | S15 | 700 |
+| `family =` | `Arial, sans-serif` (a family list the fonts of this file are built from) | S11 |  |
 
 `src/stopModels.js`: the stop signs' glyph sheet: names, lines, codes.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 533 | `glyphSheet()` | `bold ${EM}px "Helvetica Neue", Arial, "Liberation Sans", sans-serif` | S16 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `glyphSheet()` | `bold ${EM}px "Helvetica Neue", Arial, "Liberation Sans", sans-serif` | S16 | 700 |
 
 `src/t3photo.js`: the photographed T3's destination blind.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 816 | `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}` | S17 | 700 |
-| 816 | `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}` | S18 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}` | S17 | 700 |
+| `label()` | `bold ${Math.min(80, Math.floor(80 / lines.length))}px ${early && row === 1 ? 'Georgia' : 'Arial'}` | S18 | 700 |
 
 `src/t3simple.js`: the simple T3's fleet numbers.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 739 | `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S11 | 700 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `fleetTexture()` | `bold 100px ${numbers?.font ? '"${numbers.font}", ' : ''}Arial, sans-serif` (first a font the data names, where it names one) | S11 | 700 |
 
 ### The other pages and review mode
 
 `reviews.html`: the review cards' page.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 16 | `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
 
 `overview.html`: the work overview.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 16 | `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
-| 44 | `.tail` | `font: .8rem/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
+| `.tail` | `font: .8rem/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
 
 `asset-viewer.html`: the asset viewer; 1 more of its rules takes `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 13 | `html, body` | `font: 14px/1.45 system-ui, sans-serif` | S3 | 400 |
-| 29 | `#summaryText` | `font: 12.5px/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `html, body` | `font: 14px/1.45 system-ui, sans-serif` | S3 | 400 |
+| `#summaryText` | `font: 12.5px/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
 
 `pano.html`: the panorama page; 3 more of its rules take `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 12 | `html, body` | `font: 13px/1.4 system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `html, body` | `font: 13px/1.4 system-ui, sans-serif` | S3 | 400 |
 
 `src/assetViewer.js`: the asset viewer's picture caption.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 376 | `picture()` | `${13 * k}px system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `picture()` | `${13 * k}px system-ui, sans-serif` | S3 | 400 |
 
 `src/networkReview.js`: the network review's map labels; 1 more of its rules takes `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 429 | `draw()` | `bold 11px system-ui` | S5 | 700 |
-| 453 | `draw()` | `600 13px system-ui` | S5 | 600 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `draw()` | `bold 11px system-ui` | S5 | 700 |
+| `draw()` | `600 13px system-ui` | S5 | 600 |
 
 `src/review.js`: review mode's panel; 2 more of its rules take `font: inherit`.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 346 | `#review` | `font: 13px/1.4 system-ui, sans-serif` | S3 | 400 |
-| 367 | `#rvPano > button` | `font: 16px/1 system-ui, sans-serif` | S3 | 400 |
-| 374 | `.rvTip` | `font: 12px/1.3 system-ui, sans-serif` | S3 | 400 |
-| 381 | `#rvCredit` | `font: 12px/1.3 system-ui, sans-serif` | S3 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `#review` | `font: 13px/1.4 system-ui, sans-serif` | S3 | 400 |
+| `#rvPano > button` | `font: 16px/1 system-ui, sans-serif` | S3 | 400 |
+| `.rvTip` | `font: 12px/1.3 system-ui, sans-serif` | S3 | 400 |
+| `#rvCredit` | `font: 12px/1.3 system-ui, sans-serif` | S3 | 400 |
 
 `src/reviewView.js`: review mode's labels in the scene.
 
-| Line | What | Asks for | Stack | Weight |
-|---|---|---|---|---|
-| 76 | `label()` | `600 ${px * 2}px sans-serif` | S14 | 600 |
-| 315 | `_legend()` | `font: 12px sans-serif` | S14 | 400 |
+| What | Asks for | Stack | Face |
+|---|---|---|---|
+| `label()` | `600 ${px * 2}px sans-serif` | S14 | 600 |
+| `_legend()` | `font: 12px sans-serif` | S14 | 400 |
