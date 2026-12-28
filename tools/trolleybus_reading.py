@@ -19,6 +19,7 @@ method. Records only: no build reads them.
     python -P -E tools/trolleybus_reading.py --bus --plan                 # the bus routes' stops (#1603): reports/bus-stop-reading/plan.json
     python -P -E tools/trolleybus_reading.py --bus --draws --batches      # ... the calibration, the second reader's tenth, every reader's batches
     python -P -E tools/trolleybus_reading.py --bus --tiles --fetch --step 120   # ... tiles of both flights, 120 pictures' at a time
+    python -P -E tools/trolleybus_reading.py --bus --await 24             # ... draws as the tiles come, until 24 batches are ready to read
     python -P -E tools/trolleybus_reading.py --bus --progress             # ... what is fetched, drawn and read; the batches to read next
     python -P -E tools/trolleybus_reading.py --bus --ran H001 A 81234     # ... a reader's run and its tokens, into the journal
     python -P -E tools/trolleybus_reading.py --bus --again                # ... the stops to read once more round the timetable's point
@@ -557,6 +558,20 @@ def progress(plan, out=BUS_OUT, log=print):
         f"readers' runs: {len(runs)}, {sum(e.get('tokens', 0) for e in runs) / 1e6:.2f} million tokens")
     log("ready: " + " ".join(f"{letter}-{name}" for name, letter in state["ready"][:40]) + (" ..." if len(state["ready"]) > 40 else ""))
     return state
+
+
+def awaited(plan, out, n, every=60.0, most=6 * 3600.0, log=print, sleep=None, draw=None):
+    """Draws what the tiles here allow, again and again, until `n` batches are ready to read or every picture is drawn (or `most` s are over):
+    the state as `progress` gives it. So a reader's turn starts when the fetch has come far enough, with no one asking in between."""
+    import time
+    sleep, draw, t0 = sleep or time.sleep, draw or pictures, time.monotonic()
+    while True:
+        missing = draw(plan, None, out, log=lambda *_, **__: None)
+        state = progress(plan, out, log=lambda *_: None)
+        if len(state["ready"]) >= n or not missing or time.monotonic() - t0 > most:
+            progress(plan, out, log)
+            return state
+        sleep(every)
 
 
 def again(plan, out=BUS_OUT, log=print):
@@ -1271,6 +1286,7 @@ def main(argv=None):
     for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather", "bus", "batches", "progress", "again"):
         ap.add_argument(f"--{name}", action="store_true")
     ap.add_argument("--step", type=int, help="--tiles: so many pictures at a time, both flights of them before the next")
+    ap.add_argument("--await", dest="wait", type=int, metavar="N", help="--bus: draw as tiles come, until N batches are ready to read")
     ap.add_argument("--ran", nargs=3, metavar=("BATCH", "READER", "TOKENS"), help="--bus: a reader's run into the journal")
     ap.add_argument("--same", metavar="FILE", help="a pack unpacked gives the same readings by place")
     ap.add_argument("--raw", help="--gather: where to (default raw/trolleybus-reading, raw/bus-stop-reading with --bus)")
@@ -1321,6 +1337,8 @@ def main(argv=None):
         SR.save(os.path.join(a.out, "batches.json"), {**{k: v for k, v in SR.load(os.path.join(a.out, "batches.json")).items() if k[0] != "R"}, **more})
     if a.ran:
         journal(a.out, what="run", batch=a.ran[0], reader=a.ran[1], tokens=int(a.ran[2]))
+    if a.wait is not None:
+        awaited(plan, a.out, a.wait)
     if a.progress:
         progress(plan, a.out)
     if a.pictures and pictures(plan, only, a.out):

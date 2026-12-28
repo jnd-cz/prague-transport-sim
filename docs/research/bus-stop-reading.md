@@ -12,11 +12,11 @@ pixels; do not look into the repository, nor for other sources. Open only the pi
 
 `NNNNN.jpg` shows one stop twice: **April 2026 above** (sharper, trees mostly bare), **August 2026 below** (harder light, trees in leaf, shadows pointing another way, cars and buses elsewhere).
 84 m of the street, 15 m to either side; the bus that calls here drives **to the right**, so its kerb, its bay and its shelter are normally **below** the middle. `u` is metres from the left edge (0 to 84), `v` metres up from the
-middle (15 at the top, -15 at the bottom). The front end of the stop is somewhere between u 35 and u 70; its place is not marked, and the stop of the other way across the street (above the middle) is not asked for.
+middle (15 at the top, -15 at the bottom). The front end of the stop is usually somewhere between u 30 and u 70; its place is not marked, and the stop of the other way across the street (above the middle) is not asked for.
 `NNNNN.lift.jpg`, where there is one, is April with the shade taken out (bluish, grainy): open it where April lies in shade.
 
 **Which of the two photos.** Go by April. Use August to see what April hides (a parked bus, shade) and to tell a standing thing from a passing one. Where the stop itself differs between the two (April shows road works or no
-stop yet; the kerb, the bay, the shelter or the paint was built, moved or taken away by August), go by **August**: it is the later one. `by` says which photo your numbers are read from, `changed` whether the stop differs between them.
+stop yet; the kerb, the bay, the shelter, the paint or the post was built, moved or taken away by August), go by **August**: it is the later one. `by` says which photo your numbers are read from, `changed` whether the stop differs between them.
 
 At the right of each photo a cyan line shows which way shadows fall there and how long the shadow of a mast 8.5 m tall is (drawn half as long as it lies on the picture; the ring is its foot). Where the picture says the
 shadows' way is not measured, take it from the lamp posts and trees on the photo itself.
@@ -32,11 +32,13 @@ Where you find no stop for buses that drive to the right at all, write `stand` `
 
 - `by`: `april` or `august`, the photo your numbers are read from.
 - `changed`: `no` the stop is the same in both; `yes` it differs (say in the note what: "bay built by August", "shelter gone", "April: road works"); `?` one of the two does not show it.
-- `stand`, where the bus stands: `lane` in the running lane at the kerb; `bay` in a pocket set back from the running lane; `buslane` at the kerb in a bus lane; `island` at a platform between lanes or beside tram tracks; `road` on a road, loop or station of its own for buses; `?`.
+- `stand`, where the bus stands: `lane` in the running lane at the kerb; `bay` in a pocket beside the running lane; `buslane` at the kerb in a bus lane; `island` at a platform between lanes or beside tram tracks; `road` on a loop, terminal or station of its own for buses, off the street; `?`.
+  - A **pocket** is there where the kerb at the stop is set back by a metre or more from its line before or after the stop, however shallow beyond that, or where the bus stands in a strip of its own beside the running lane that a line marks off (the kerb may then be straight). It is often paved in setts or concrete, paler than the lane's asphalt: such a pale strip between the lane and the pavement, as long as a bus or two, is the pocket and not the pavement.
+  - In a street say `lane`, `bay`, `buslane` or `island` by where the bus stands, also where the whole street is for buses; `road` is for a turning loop, a terminal or a station.
 - `bay`: with `bay` only, else null: [where the pocket begins to open, where it is full deep, where it stops being full deep, where it has closed, sure], growing u. A pocket that runs on into a junction or past the picture's edge ends at 0 or 84: say so in the note.
-- `kerb`: [v, sure] of the edge passengers board from, at the stop; null if not seen.
+- `kerb`: [v, sure] of the edge passengers board from, at the stop; null if not seen. A reddish or pale ribbed strip along an edge, 0.4 m wide and a bus long, lies on the platform right at that edge.
 - `paint`: [from u, to u, sure] of the stop's own marking on the road (yellow zigzag, a yellow or white box, BUS written in it); null if none is seen.
-- `shelters`: each roof you see on the stop's own platform: [u from, v from, u to, v to, sure], the box of its ROOF, smaller number first. From above: a pale, grey, green or glassy rectangle 1.2 to 3 m deep and 3 to 15 m long with a shadow of its own, close to the kerb. Kiosks, cars and house canopies are none. [] if none is seen.
+- `shelters`: each roof you see on the stop's own platform: [u from, v from, u to, v to, sure], the box of its ROOF, smaller number first. From above: a pale, grey, green or glassy rectangle 1.2 to 3 m deep and 3 to 15 m long with a shadow of its own, close to the kerb. Kiosks, cars, house canopies and roofs over stairs or a subway's mouth are none. [] if none is seen.
 - `sign`: [u, v, sure] the FOOT of the stop's post: a thin pole with a shadow of 2.5 to 4 m, by the kerb near the front end of the stop. Often it cannot be told from other posts: then null, or `low`.
 - `buslane`: [before the stop, after it]: `yes` a lane with BUS painted or a bus lane's broad line on the way the bus comes from / goes to within the picture; `no` you see the lane and it is an ordinary one; `?`.
 

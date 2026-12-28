@@ -267,6 +267,26 @@ class Bus(unittest.TestCase):
             SR.save(f, {"reader": "A", "batch": "H001", "pictures": [bus(n) for n in got["H001"]["pictures"][:11]]})
             self.assertEqual(T.checked(f, plan, log=lambda *_: None, batch=got["H001"]["pictures"]), 1)
 
+    def test_await(self):
+        """Drawing goes on until enough batches are ready, and stops when nothing is left to draw."""
+        plan = bus_plan(30)
+        got = T.batches(plan, T.draws(plan))
+        with tempfile.TemporaryDirectory() as d:
+            SR.save(os.path.join(d, "batches.json"), got)
+            here, naps = [10], []
+
+            def draw(plan, only, out, log):
+                for p in plan["pictures"][:here[0]]:
+                    open(os.path.join(out, f"{p['n']:04d}.jpg"), "w").close()
+                return [p["n"] for p in plan["pictures"][here[0]:]]
+
+            def nap(s):
+                naps.append(s)
+                here[0] += 10
+            state = T.awaited(plan, d, 3, log=lambda *_: None, sleep=nap, draw=draw)
+            self.assertEqual((len(naps), len(state["ready"])), (2, 6))      # (the calibration twice, the rest, the tenth)
+            self.assertEqual(len(T.awaited(plan, d, 99, log=lambda *_: None, sleep=nap, draw=draw)["ready"]), 6)
+
     def test_fetch_in_turns(self):
         """Both flights of a step before the next step's; what was asked for is said; a refusal stops everything."""
         class Photo:
