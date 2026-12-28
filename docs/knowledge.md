@@ -4630,7 +4630,9 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
 - A full listen backlog refuses connections on Windows (Linux queues them). Python's HTTP server
   defaults to 5, which several pages loading their ~20 modules at once overflow: every page hung on
   "Loading the 3D engine" (`ERR_CONNECTION_REFUSED`). `tools/serve.py` sets 128; a `headless.py --jobs N
-  --url` server needs the same.
+  --url` server needs the same. One page is enough by now: a line game asks the server for about 540 files before
+  its menu, 300 of them tiles, and a refused tile stops it with "Cannot start". So every tool takes `serve.Server` with its own
+  handler (#1590, held by `tools/test_page_server.py`).
 - Browser script calls time out at 45 s; a hidden pane throttles `requestAnimationFrame`, so step the
   simulation in JS (`window.headless`) rather than waiting in real time.
 - Memory: the whole line is built at load (no streaming).

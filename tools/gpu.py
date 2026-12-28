@@ -31,6 +31,9 @@ from functools import partial
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import page_start  # noqa: E402
+
 SOFTWARE = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 
 
@@ -111,7 +114,9 @@ def software(name):
 
 def launch(pw, headless=True, gpu=True, args=(), quiet=False, **kw):
     """(browser, its WebGL renderer): on the GPU when asked and WebGL names a real adapter there, else SwiftShader.
-    `kw`: Playwright's other launch options."""
+    `kw`: Playwright's other launch options. The waits of its pages end when a page says it cannot start
+    (tools/page_start.py, #1590)."""
+    page_start.watch()
     tried = backends(headless) if gpu else ()
     name = None
     for backend in tried:

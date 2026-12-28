@@ -60,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atomic import replacing
 import gpu
 import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
+import serve
 import snapshot
 from data_reference import ROOT, checkout, digest, git
 
@@ -86,17 +87,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-class Site(http.server.ThreadingHTTPServer):
-    # (the page asks for its modules all at once: the default backlog of 5 refuses some while the machine is busy with
-    # other jobs, and the page then says its code did not load; tools/serve.py's server has the same 128)
-    request_queue_size = 128
-
-
 @contextmanager
 def site(root, overlay=None):
     # The kernel reserves this ephemeral socket before any browser is started.
     handler = type('Overlaid', (Quiet,), {'overlay': str(overlay)}) if overlay else Quiet
-    server = Site(('127.0.0.1', 0), functools.partial(handler, directory=str(root)))
+    server = serve.Server(('127.0.0.1', 0), functools.partial(handler, directory=str(root)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
