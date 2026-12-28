@@ -211,7 +211,7 @@ read, so the picture is the same on every machine, and the page draws no text fo
 
 | Kind | Shipped font | Adjusted fallback | Prerendered | Recommended |
 |---|---|---|---|---|
-| The panel's labels and figures | the condensed face the stack already names first; 74 kB; the same plates everywhere | cannot be condensed; fixes the meters' box except in Safari | the meters' figures could be; the plates' words in two languages not | **ship**, the first step |
+| The panel's labels and figures | the condensed face the stack already names first; 74 kB; the same plates everywhere, where today Chromium and Firefox on one machine differ by 9 % | cannot be condensed; fixes the meters' box except in Safari | the meters' figures could be; the plates' words in two languages not | **ship**, the first step |
 | The touch desk's plates; line numbers, boards and plates of the vehicles | the same files as the panel, no more bytes; the canvases wait as for D-DIN | scales Arial where there is no Arial Narrow, letters a quarter smaller | not for text put together in the game | **the panel's face**, the second step |
 | The page's text | 76 to 150 kB; the same wrapping and the same chips everywhere; the menu's first paint in the system's font, then a swap | as the stand-in during that swap | no | **the system's font for now**, with the rules that let it overflow fixed; see question 2 |
 | Fixed-width figures | 54 to 61 kB for a face of its own | not needed: widths are 0.55 to 0.60 on every system | no | **leave**; the clock, score and passengers take tabular figures from whatever draws the page |
@@ -223,9 +223,9 @@ read, so the picture is the same on every machine, and the page draws no text fo
 
 1. **Ship Barlow Condensed 600 and 700 from `assets/fonts/` and let the panel wait for it.** It is what `--f-label`
    has named first since #246, and no system has it. The panel's plates then hold the same words at the same size
-   on every system, and the meters' figures stand in a box of 1.2, by the sum above 0.5 px inside their plate: `tools/test_panel.py`
-   passes without a looser bound, on Linux and on a Windows without Office. The touch desk's plates and lamp labels move from Arial Narrow
-   to the same variable (question 4).
+   on every system and in every browser, and the meters' figures stand in a box of 1.2, by the sum above 0.5 px
+   inside their plate: `tools/test_panel.py` passes without a looser bound, on Linux and on a Windows without
+   Office. The touch desk's plates and lamp labels move from Arial Narrow to the same variable (question 4).
 2. **Give every stack a named family and a generic one**: `Arial, sans-serif` where a canvas says `sans-serif`
    alone, a generic after `Georgia` and after `Arial`. The inventory's test (`tools/test_text_fonts.py`)
    already fails on a new stack without a generic end.
@@ -237,8 +237,9 @@ read, so the picture is the same on every machine, and the page draws no text fo
 4. **Then the vehicles' boards and numbers in the same face**, the canvases waiting through one loader that replaces
    `loadFigureFont`.
 5. **A check that holds it** (the issue's last criterion): on the game's page, in Chromium, the DevTools protocol
-   names the font of a plate, a meter's figure and a board's canvas; the test fails where that is not the shipped
-   face. `tools/text_fonts.py --live` already walks the page's texts for it.
+   names the font of a plate and of a meter's figure, and the inventory's drawing names the font a board's canvas
+   is set to; the test fails where either is not the shipped face. `tools/text_fonts.py --live` already walks the
+   page's texts and canvases for it.
 
 The page's own text stays the system's in this proposal. A shipped page font is the larger step: it changes how
 every menu looks on every system and what the first screen shows while it loads, for a gain the overlays' rules can
