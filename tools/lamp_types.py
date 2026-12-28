@@ -215,13 +215,19 @@ def read(name, root=ROOT):
         return json.load(f)
 
 
-def of_city(features, root=ROOT, areas=None):
-    """assign() with the city's own files (tools/tile_features.py main); `areas`: data/city.dtm.json's, if read already."""
+def of_city(features, root=ROOT, areas=None, walls=None, ground=None):
+    """assign() with the city's own files (tools/tile_features.py main); `areas`: data/city.dtm.json's, `walls`: lamp_wires.Walls
+    and `ground`: tile_objects.CityGround, if the caller has them. The hanging lamps' wires are tied to the tiles' buildings, so
+    those are built before."""
     import lamp_wires as W
+    import tile_file
     import track_graph
+    from tile_objects import CityGround
+    index = tile_file.load_index(root)
     truth, names = read("truth.json", root), read("city.names.json", root)["streets"]
     graph = read("city.graph.json", root)
-    town = W.Town(W.houses_of(root), W.hooks_of(root), [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))])
+    town = W.Town(W.houses_of(root), W.hooks_of(root), [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))],
+                  walls or W.Walls(index, root), ground or CityGround(index, root))
     return assign(features, read("city.roads.json", root), names, truth["streetLamps"]["streets"], truth["christmasLights"]["figures"],
                   (W.Surfaces(areas or read("city.dtm.json", root)["areas"]), town, W.reading_of(root)))
 

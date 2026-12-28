@@ -68,9 +68,14 @@ out, since no column stands in a roadway. Its order and figures are in its own t
   reading saw keeps its type, and one nobody has read is left out and counted (`roadway`).
 - **One lamp or two:** the archive has one point a wire. In narrow streets it lies in the wire's middle, in wide ones at a third.
   Second lamps the readers noted beside such a point lie a median 1.6 m from where the rule hangs one (28 of them, 27 on a wire with two).
-  The maintainer confirms both on 27 December. By the points: pairs on 5 of 5 wires in Spálená, 2 of 2 in Lazarská, 15 of 17 in Vodičkova,
-  20 of 20 in Ječná and 6 of 7 in Revoluční, a single lamp on 5 of 5 in Lidická, whose wires are 13 m long.
-  Of 105 wires over tram tracks 97 have two; of the eight with one, five are in Lidická and one each in Štefánikova, Revoluční and Dlážděná.
+  The maintainer confirms both on 27 December. By the points: pairs on 5 of 5 wires in Spálená, 3 of 3 in Lazarská, 16 of 20 in Vodičkova,
+  20 of 20 in Ječná and 7 of 8 in Revoluční, a single lamp on 5 of 5 in Lidická, whose wires are 12 m long.
+  Of 111 wires over tram tracks 101 have two; of the ten with one, five are in Lidická, three in Dlážděná and one each in Štefánikova and Revoluční.
+- **What a wire is tied to** is a wall the page draws, 9.06 m over the street: the tiles' buildings are cut level there. OpenStreetMap's outlines, which
+  the rule took first, miss the houses mapped as relations: of 643 wires tied to them 73 had an end more than 1.5 m from any drawn wall, and
+  some crossed the street aslant to the next outline (the review of PR #1588). By the walls 611 wires hang, each end on one, and 82 lamps
+  have none to hang from: at 64 a side of the street has no house drawn, at the others the only walls lie aslant along the street, behind a
+  lower house, or lower than that. Ten would hold a wire tied 5 to 8.5 m up; all lamps hang at one height, so they are left out too.
 - **Left for a look at each place:** lamps let into a structure. On Trojský most they sit under the arches (the maintainer), and the
   archive has 98 points there. The 67 in a tram's way are left out. The others keep the type of the rules by place: which of them are the
   bridge's leaning poles and which lamps of the arches is for the look there.

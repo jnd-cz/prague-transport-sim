@@ -58,7 +58,8 @@ for the name on its fascia (src/platforms.js buildShelters): a tile has no line'
 learns to draw needs no build.
 
 **A street lamp's type** (#1089): `lamp`, `lampBy`, `mast` and `heading`, by tools/lamp_types.py; `xmas`, its Christmas
-figure, only in a tile that has one; `wire`, the wire over the street a lamp hangs on (tools/lamp_wires.py), as `xmas`.
+figure, only in a tile that has one; `wire`, the wire over the street a lamp hangs on (tools/lamp_wires.py), as `xmas`. A wire is
+tied to the walls of the tiles' buildings (tools/tile_objects.py, before this); one that ends in the air stops the build.
 
 **A bicycle parking's stands** (#720: the page spread them at each start, src/furniture.js): `stands`, each stand's x,
 y and the ground's height under it, [x, y, gz, ...] a record: (capacity + 1) // 2 of them (one without a capacity),
@@ -589,12 +590,17 @@ def main():
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
         facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
     import lamp_types
-    lamps = lamp_types.of_city(features, areas=areas)   # (each street lamp's type, mast, way and wire: #1089)
+    import lamp_wires
+    ground, walls = CityGround(index), lamp_wires.Walls(index)
+    lamps = lamp_types.of_city(features, areas=areas, walls=walls, ground=ground)   # (each street lamp's type, mast, way and wire: #1089)
     log = Counter()
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
-    out = cut(features, CityGround(index), T, E0, N0, names, rails(heights), log, decks, facts, under_of(graph, wire),
+    out = cut(features, ground, T, E0, N0, names, rails(heights), log, decks, facts, under_of(graph, wire),
               drawn_rails(heights, graph) if graph else None, wire_over(graph, wire) if graph and wire else None)
+    air = lamp_wires.faults([r for groups in out.values() for r in lamp_wires.on_wires(groups)], walls)
+    if air:
+        sys.exit("wires of street lamps that hang in the air or run through a house (tools/lamp_wires.py):\n  " + "\n  ".join(air))
     sizes = write(out, index.get("graph"), features["version"], index)
     kinds = Counter()
     off = Counter()

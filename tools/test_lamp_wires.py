@@ -3,8 +3,10 @@
 python -P -E tools/test_lamp_wires.py. No data needed: a street of made-up houses, 20 m from front to front."""
 import os
 import sys
+import tempfile
 import unittest
 
+import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,12 +20,24 @@ AREAS = [{"c": c, "l": n, "r": r} for c, n, r in [
     ("sidewalk", 0, box(0, 7, 1000, 10)), ("sidewalk", 0, box(0, -10, 1000, -7)), ("island", 0, box(300, -1, 310, 1)), ("road", 1, box(0, 30, 1000, 40))]]
 HOUSES = [shapely.Polygon(box(0, 10, 600, 25)), shapely.Polygon(box(0, -25, 600, -10))]   # (from x 600 on the street has none)
 SURFACES = lw.Surfaces(AREAS)
+DRAWN = [(h, 15.0) for h in HOUSES]   # (the houses as the page draws them, m high)
 
 
-def decide(lamps, hooks=(), reading=None, photo=(), tracks=()):
+def drawn(houses):
+    """What lamp_wires.Walls gives of the tiles, of prisms on a ground 200 m high."""
+    V = np.array([t for h, high in houses for (ax, ay), (bx, by) in zip(h.exterior.coords, h.exterior.coords[1:])
+                  for t in (((ax, ay, 200), (bx, by, 200), (bx, by, 200 + high)), ((ax, ay, 200), (bx, by, 200 + high), (ax, ay, 200 + high)))])
+    return lambda p, z, reach: lw.cut_level(V, z)
+
+
+def town(hooks=(), tracks=(), houses=DRAWN):
+    return lw.Town([h for h, _ in houses], hooks, tracks, drawn(houses), lambda xs, ys: np.full(len(xs), 200.0))
+
+
+def decide(lamps, hooks=(), reading=None, photo=(), tracks=(), houses=DRAWN):
     """`lamps`: (x, y) or (x, y, what else its point says)."""
     points = [{"id": f"l{i}", "xy": p[:2], "wall": False, "on": False} | (p[2] if len(p) > 2 else {}) for i, p in enumerate(lamps)]
-    return lw.decide(points, SURFACES.inside([p["xy"] for p in points]), lw.Town(HOUSES, hooks, tracks), reading or {}, set(photo))
+    return lw.decide(points, SURFACES.inside([p["xy"] for p in points]), town(hooks, tracks, houses), reading or {}, set(photo))
 
 
 class Wires(unittest.TestCase):
@@ -83,6 +97,43 @@ class Wires(unittest.TestCase):
 
     def test_no_house_to_tie_it_to(self):
         self.assertEqual(decide([(900, 0, {"wall": True})])[0], ("none", "nowire", None))
+        # (hooks on houses the page does not draw hold none: the wire would end in the air)
+        self.assertEqual(decide([(900, 0)], hooks=[(900, 10), (900, -10)])[0], ("none", "nowire", None))
+
+    def test_a_house_drawn_too_low_holds_none(self):
+        low, tall = shapely.Polygon(box(0, 10, 600, 16)), shapely.Polygon(box(0, 16, 600, 25))
+        for hooks in ([(50, 10)], []):
+            got = decide([(50, 0, {"wall": True})], hooks=hooks, houses=[(low, 6.0), (tall, 15.0), DRAWN[1]])[0]
+            self.assertEqual(got, ("none", "nowire", None))        # (nor does the tall one behind it, over its roof)
+
+    def test_a_wire_does_not_run_along_the_street(self):
+        # (one side has a house from x 90 on only: from there it would slant 43 m to the lamp's hook)
+        got = decide([(50, 0)], hooks=[(50, -10)], houses=[(shapely.Polygon(box(90, 10, 600, 25)), 15.0), (shapely.Polygon(box(40, 10, 60, 25)), 5.0), DRAWN[1]])[0]
+        self.assertEqual(got, ("none", "nowire", None))
+
+    def test_a_hook_by_a_corner_holds_it_at_the_corner(self):
+        houses = [(shapely.Polygon(box(0, 10, 49, 25)), 15.0), DRAWN[1]]   # (the hook 1 m past the house's corner)
+        w = decide([(50, 0)], hooks=[(50, 10)], houses=houses)[0][2]
+        self.assertEqual((w[0], w[1], w[3]), (49.0, 10.0, -10.0))
+        self.assertEqual(lw.faults([("a", w, 200.0)], drawn(houses)), [])
+
+    def test_the_check_finds_an_end_in_the_air(self):
+        walls = drawn(DRAWN)
+        self.assertEqual(lw.faults([("a", [50, -10, 50, 10, 0.5], 200.0)], walls), [])
+        for w, says in (([50, -10, 50, 9.7, 0.5], "0.3 m from a drawn wall"), ([700, -10, 700, 10, 0.5], "over 2.5 and over 2.5"),
+                        ([50, -25, 50, 10, 0.5], "runs through")):
+            self.assertIn(says, lw.faults([("a", w, 200.0)], walls)[0])
+        self.assertIn("over 2.5 and over 2.5", lw.faults([("a", [50, -10, 50, 10, 0.5], 207.0)], walls)[0])   # (the house ends under the wire)
+        self.assertIn("no ground", lw.faults([("a", [50, -10, 50, 10, 0.5], None)], walls)[0])
+
+    def test_a_missing_input_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as d:
+            for call, name in ((lw.reading_of, "raw/lamp-reading/lamps.json.gz"), (lw.hooks_of, "raw/dtm-ti-wms/scan.json")):
+                with self.assertRaises(SystemExit) as e:
+                    call(d)
+                self.assertIn(name, str(e.exception))
+            with self.assertRaises(SystemExit):
+                lw.Walls({"tile": 500.0, "origin": [0, 0], "tiles": [{"e": 0, "n": 0, "name": "a", "ground": {}}]}, d)
 
     def test_the_same_whatever_the_order(self):
         lamps, hooks = [(40 + 25 * i, (-1) ** i * 3) for i in range(12)], [(40 + 25 * i, (-1) ** i * 10) for i in range(12)]
@@ -95,7 +146,7 @@ class Wires(unittest.TestCase):
             {"kind": "light_on_pole", "id": ["a", "b", "c", "d"], "xy": [50, 0, 200, 0, 90, 8.5, 140, 0], "on": [None, None, None, "p"]},
             {"kind": "light_on_building", "id": ["w", "v"], "xy": [50.4, -0.4, 90, 0]}, {"kind": "catenary_pole", "id": ["p"], "xy": [140, 0.2]}]}
         roads = {"classes": ["primary"], "edges": {"xy": [[0, 0, 1000000, 0]], "cls": [0], "car": [1], "psv": [1], "level": [0]}}
-        log = lt.assign(f, roads, [], [], (), (SURFACES, lw.Town(HOUSES, [(50, 10)]), {}))
+        log = lt.assign(f, roads, [], [], (), (SURFACES, town([(50, 10)]), {}))
         g, w, _ = f["groups"]
         self.assertEqual((g["lamp"], g["lampBy"]), (["span", "none", "crook:green", "crook:green"], ["hook", "roadway", "inner", "inner"]))
         self.assertEqual(g["wire"], [[50.0, -10.0, 50.0, 10.0, 0.5], None, None, None])

@@ -2,6 +2,7 @@
 """Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 
     python -P -E tools/lamp_wires.py            # the counts, and the rule held against the orthophoto's reading
+    python -P -E tools/lamp_wires.py --check    # the wires in data/tiles: each end on a drawn wall (exit 1 where one is not)
 
 tools/lamp_types.py asks decide() before its rules by place. The maintainer, 27 December 2026: in Revoluční the lamps stood
 in the middle of the street, where they hang on wires between the houses. The rule agreed the same day: hung where a record says
@@ -18,20 +19,24 @@ so, else left out and counted, for no column stands in a roadway.
 - `photo`    data/truth.json `streetLamps` says `span` for the street, by a photo
 - `roadway`  more than CLEAR m inside a roadway or within RAIL m of a track's middle, on no support, none of the above, and the reading
              has not seen it stand: none, counted
-- `nowire`   it hangs, and no two houses within LONGEST m of each other hold a wire over it: none, counted
+- `nowire`   it hangs, and no two walls drawn within LONGEST m of each other hold a wire over it: none, counted
 
 One the reading saw stand keeps the type of the rules by place: a column on a strip the survey does not part from the roadway.
 None of the 441 such lamps without a hook hangs.
 
 **The wire** is the shortest line from house to house over the point, which is the one square across the street; one from a hook,
-or to one, goes before it. Its ends lie on the fronts of the houses drawn.
+or to one, goes before it. **Its ends lie on walls the page draws**: the tiles' own buildings (tools/tile_objects.py) cut level ENDS m
+over the street, where the wire is tied. A hook holds one where such a wall is within SNAP m of it. A house that is drawn lower, or
+not at all, holds none, and a wire over a lower house's roof or through a corner is none either. `python -P -E tools/lamp_wires.py --check`
+holds the built tiles to it: each end within OFF_WALL m of a drawn wall, or it fails.
 
 **One lamp or two:** the archive has one point a wire. In narrow streets it lies in the wire's middle,
 in wide ones at a third (Vodičkova 0.25, Jindřišská 0.33, Ječná 0.35 of the length), and there the maintainer's photos, the
 reading and the survey's points show the second lamp as far from the other end: of 172 such wires 32 have something seen across, of
 295 with the point in the middle 4. So a point nearer an end than TWO of the length gets its fellow. The maintainer, 27 December
 2026: pairs in Spálená, Lazarská, Vodičkova, Ječná and Revoluční, single ones in the middle in Lidická, both as the points have
-it; of the 105 wires over tram tracks 97 have two. Points of one wire are one record.
+it; of the 111 wires over tram tracks 101 have two. Points of one wire are one record. The share is taken between the houses'
+outlines on the map, which the points follow closer than the walls drawn.
 
 **Not settled here:** lamps let into a structure. On Trojský most they sit under the arches (the maintainer): of the archive's 98 points
 there the 67 in a tram's way are left out, the others go by the rules by place until each such place is looked at.
@@ -67,9 +72,14 @@ REACH = 36.0    # m from a lamp to the house its wire is tied to
 BESIDE = 1.5    # m off a wire: a point of the same one
 APART = 2.5     # m along a wire: two lamps, not one recorded twice
 TWO = 0.40      # of a wire's length: a point nearer an end has a second lamp across
-SNAP = 2.5      # m between a hook and the front of the house it is drawn on
+SNAP = 2.5      # m between a hook and the wall of the house it is drawn on
+ENDS = 9.06     # m over the ground under the lamp a wire is tied (src/lampModels.js DIM: spanHigh + spanBar's axis + spanSag)
+STEEP = 0.3     # of a face's normal, upright: a wall, not a roof
+OFF_WALL = 0.1  # m: an end farther from every drawn wall hangs in the air (--check; a tile's corners are kept to 0.01 m)
 LONGEST = 45.0  # m: a wire from house to house (Revoluční's are 24, Ječná's 25)
 TIED = 6.0      # m a wire may be longer for each end on a known hook
+LOW = 3.0       # m over the ground: a house drawn there and not at ENDS is too low to hold a wire
+ASLANT = 1.5    # of the least way across from house to house, low ones too: a wire is no longer, or it runs along the street
 TURNS = 24      # ways a wire is tried: every 7.5 degrees
 
 
@@ -78,15 +88,22 @@ def load(path):
         return json.load(f)
 
 
+def needed(path, root=ROOT):
+    """The path of a pinned input the rule cannot go without; the build stops where it is missing. Without the reading the rule
+    ran on in silence and left out 762 lamps as `roadway`, not 385 (the review of PR #1588)."""
+    if not os.path.exists(os.path.join(root, path)):
+        sys.exit(f"no {path.replace(os.sep, '/')}: the hanging street lamps are decided by it (tools/lamp_wires.py, #1089). Fetch the pinned "
+                 "inputs: python -I tools/snapshot.py fetch")
+    return os.path.join(root, path)
+
+
 def hooks_of(root=ROOT):
-    """The lighting company's hooks on houses, (x, y) in the city frame; none without the map service's answers."""
+    """The lighting company's hooks on houses, (x, y) in the city frame."""
     import ti_supports as T
     from geo import Frame
     got = []
     for path, part in zip(HOOKS, (lambda d: d["found"], lambda d: d.get("gaps", {}).get("found", {}))):
-        path = os.path.join(root, path)
-        if os.path.exists(path):
-            got += [(r["e"], r["n"]) for r in part(load(path)).values() if T.what(r) == "hook"]
+        got += [(r["e"], r["n"]) for r in part(load(needed(path, root))).values() if T.what(r) == "hook"]
     f, out = Frame(), {}
     for e, n in got:
         x, y = (float(v) for v in f.from_jtsk(e, n))
@@ -95,11 +112,9 @@ def hooks_of(root=ROOT):
 
 
 def reading_of(root=ROOT):
-    """{id of an archive's point: `span`, `stands` or `gone`} of the reading's checked tiers; {} without it."""
-    path, out = os.path.join(root, READING), {}
-    if not os.path.exists(path):
-        return out
-    for r in load(path)["lamps"]:
+    """{id of an archive's point: `span`, `stands` or `gone`} of the reading's checked tiers."""
+    out = {}
+    for r in load(needed(READING, root))["lamps"]:
         if r.get("unchecked"):
             continue
         # (one read off its point stands elsewhere: at its own point there is none)
@@ -146,10 +161,84 @@ class Surfaces:
         return out
 
 
-class Town:
-    """What a wire is tied to, the houses drawn and the hooks on them, and the tram tracks no column may stand on."""
+class Walls:
+    """The walls of the houses as the tiles draw them (tools/tile_objects.py, bridge models left out), cut level at a height."""
 
-    def __init__(self, houses, hooks, tracks=()):
+    def __init__(self, index, root=ROOT):
+        self.root, self.T, (self.E0, self.N0) = root, index["tile"], index["origin"]
+        self.tiles, self.held = {(t["e"], t["n"]): t for t in index["tiles"] if "buildings" in t}, {}
+        if not self.tiles:
+            sys.exit("data/tiles.json has no buildings, which the hanging lamps' wires are tied to: python -P -E tools/tile_objects.py first")
+
+    def _faces(self, key):
+        """A tile's steep triangles: (their corners (n, 3, 3), the least and the most of each)."""
+        import tile_file
+        if key not in self.held:
+            V = np.zeros((0, 3, 3))
+            if key in self.tiles:
+                h, blob = tile_file.unpack(tile_file.layer_blob(self.tiles[key], "buildings", self.root))
+                V = (np.frombuffer(blob, "<i2").reshape(-1, 3) * h["q"] + np.array(h["o"])).reshape(-1, 3, 3)
+                house = np.repeat(np.array(h.get("k") or [0] * len(h["b"])) == 0, np.array(h["b"]) // 3)
+                N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])
+                size = np.linalg.norm(N, axis=1)
+                V = V[house & (size > 1e-6) & (np.abs(N[:, 2]) < STEEP * size)]
+            self.held[key] = (V, V.min(axis=1), V.max(axis=1))
+        return self.held[key]
+
+    def __call__(self, p, z, reach):
+        """The walls' lines at the height `z` within `reach` m of `p`, (n, 2, 2). A house is in the tile of its middle: the
+        eight round the point's are asked too."""
+        e, n = int(math.floor((p[0] + self.E0) / self.T)), int(math.floor((p[1] + self.N0) / self.T))
+        got = []
+        for key in ((e + i, n + j) for i in (-1, 0, 1) for j in (-1, 0, 1)):
+            V, lo, hi = self._faces(key)
+            V = V[(lo[:, 0] < p[0] + reach) & (hi[:, 0] > p[0] - reach) & (lo[:, 1] < p[1] + reach) & (hi[:, 1] > p[1] - reach) & (lo[:, 2] < z) & (hi[:, 2] > z)]
+            if len(V):
+                got.append(cut_level(V, z))
+        return np.concatenate(got) if got else np.zeros((0, 2, 2))
+
+
+def cut_level(V, z):
+    """The lines in which the triangles V (n, 3, 3) cross the height `z`, (m, 2, 2)."""
+    a, b = V, V[:, [1, 2, 0]]
+    over = a[:, :, 2] > z
+    crosses = over != np.roll(over, -1, axis=1)
+    V, a, b, crosses = (q[crosses.sum(axis=1) == 2] for q in (V, a, b, crosses))
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s = (z - a[:, :, 2]) / (b[:, :, 2] - a[:, :, 2])
+        q = a[:, :, :2] + s[:, :, None] * (b[:, :, :2] - a[:, :, :2])
+    return q[crosses].reshape(-1, 2, 2)
+
+
+def nearest_on(p, S):
+    """(m from `p` to the nearest of the lines S, the point there); (inf, None) without one."""
+    if not len(S):
+        return math.inf, None
+    d = S[:, 1] - S[:, 0]
+    s = np.clip(((p - S[:, 0]) * d).sum(axis=1) / np.maximum((d * d).sum(axis=1), 1e-9), 0, 1)
+    at = S[:, 0] + s[:, None] * d
+    far = np.hypot(*(at - p).T)
+    return float(far.min()), at[far.argmin()]
+
+
+def first_on(p, u, S, most=REACH):
+    """m from `p` the way `u` to the first of the lines S, None past `most`."""
+    if not len(S):
+        return None
+    d, v = S[:, 1] - S[:, 0], S[:, 0] - p
+    n = u[0] * d[:, 1] - u[1] * d[:, 0]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t, s = (v[:, 0] * d[:, 1] - v[:, 1] * d[:, 0]) / n, (v[:, 0] * u[1] - v[:, 1] * u[0]) / n
+    t = t[(np.abs(n) > 1e-9) & (s >= -1e-6) & (s <= 1 + 1e-6) & (t > 0.05) & (t <= most)]
+    return float(t.min()) if len(t) else None
+
+
+class Town:
+    """What a wire is tied to, the houses drawn and the hooks on them, and the tram tracks no column may stand on. `walls(p, z,
+    reach)`: the drawn walls' lines at a height (Walls), `ground(xs, ys)`: the height of the ground as the tiles draw it."""
+
+    def __init__(self, houses, hooks, tracks=(), walls=None, ground=None):
+        self.walls, self.ground = walls, ground
         ok = [h if h.is_valid else shapely.make_valid(h) for h in houses]
         self.houses, self.htree = np.array(ok, dtype=object), shapely.STRtree(ok)
         self.hooks = np.asarray(hooks, float).reshape(-1, 2)
@@ -170,59 +259,107 @@ class Town:
         j = self.htree.nearest(shapely.Point(p)) if len(self.houses) else None
         return math.inf if j is None else float(self.houses[j].distance(shapely.Point(p)))
 
-    def front(self, p, u):
-        """m from `p` the way `u` to the first house's front, None past REACH."""
-        s = shapely.LineString([p, np.asarray(p) + u * REACH])
-        d = [shapely.distance(shapely.Point(p), s.intersection(self.houses[j])) for j in self.htree.query(s, predicate="intersects")]
+    def outline(self, p, u):
+        """m from `p` the way `u` to the first house's outline on the map, whatever its height; None past REACH."""
+        line = shapely.LineString([p, np.asarray(p) + u * REACH])
+        d = [shapely.distance(shapely.Point(p), line.intersection(self.houses[j])) for j in self.htree.query(line, predicate="intersects")]
         return float(min(d)) if d else None
 
-    def end(self, p, u):
-        """m from `p` the way `u` to where a wire is tied: a hook within 8 degrees of the way, else the house's front."""
-        wall, best = self.front(p, u), None
-        for k in self.ktree.query_ball_point(p, REACH) if self.ktree is not None else ():
+    def end(self, p, u, S, low):
+        """The end of a wire from `p` the way `u` on one of the walls S: (the point, whether a hook holds it, m from `p` to the
+        house's outline there, else to the wall); None where nothing holds it. `low`: the walls nearer the ground."""
+        best = None
+        for k in self.ktree.query_ball_point(p, REACH) if self.ktree is not None else ():   # (a hook within 8 degrees of the way)
             v = self.hooks[k] - p
             d = float(np.hypot(*v))
             if d > 1 and float(v @ u) / d > 0.990 and (best is None or d < best[0]):
-                best = (d, v / d)
-        if best is None:
-            return (wall, u, False) if wall else None
-        at = self.front(p, best[1])   # (on the wall as drawn, the hook up to SNAP m before or behind it)
-        if at is not None and at < best[0] - SNAP:
-            return wall and (wall, u, False)   # (a hook behind another house)
-        return (at if at is not None and at <= best[0] + SNAP else best[0]), best[1], True
+                best = (d, v / d, self.hooks[k])
+        at = tied = None
+        if best is not None:   # (on the wall as drawn, the hook up to SNAP m before or behind it, or beside its corner)
+            d = first_on(p, best[1], S)
+            if d is not None and abs(d - best[0]) <= SNAP:
+                at, tied = p + best[1] * d, True
+            else:
+                off, q = nearest_on(best[2], S)
+                if off <= SNAP and np.hypot(*(q - p)) > 1:
+                    at, tied = q, True
+        if at is None:
+            d = first_on(p, u, S)
+            if d is None:
+                return None
+            at, tied = p + u * d, False
+        d = float(np.hypot(*(at - p)))
+        out = self.outline(p, (at - p) / d)
+        if not tied and least(out, first_on(p, u, low)) < d - SNAP:
+            return None   # (over a lower house to one behind it)
+        return at, tied, out if out is not None and abs(out - d) <= SNAP else d
 
     def wire(self, p):
-        """[x, y, x, y, share]: the ends of the wire over `p` and where on it `p` hangs; None where nothing holds one."""
+        """[x, y, x, y, share, middle]: the ends of the wire over `p`, where on it `p` hangs and where the middle between the
+        houses' outlines is; None where nothing holds one."""
         p = np.asarray(p, float)
+        z = float(self.ground(p[:1], p[1:])[0]) + ENDS
+        S = self.walls(p, z, REACH + SNAP) if math.isfinite(z) else ()
+        if not len(S):
+            return None
+        low = self.walls(p, z - ENDS + LOW, REACH)
         tries = [np.array([math.cos(a), math.sin(a)]) for a in np.arange(TURNS) * math.pi / TURNS]
+        across = min(sum(least(self.outline(p, v), first_on(p, v, low), first_on(p, v, S)) for v in (-u, u)) for u in tries)
+        most = min(LONGEST, ASLANT * across)
         for k in self.ktree.query_ball_point(p, HOOK) if self.ktree is not None else ():   # (from a hook, over the lamp, across)
             v = p - self.hooks[k]
             if np.hypot(*v) > 1:
                 tries.append(v / np.hypot(*v))
         best = None
         for u in tries:
-            a, b = self.end(p, -u), self.end(p, u)
-            if not a or not b or a[0] + b[0] > LONGEST:
+            a, b = self.end(p, -u, S, low), self.end(p, u, S, low)
+            if not a or not b:
                 continue
-            cost = a[0] + b[0] - TIED * (a[2] + b[2])
-            if best is None or cost < best[0] - 1e-9:
-                best = (cost, p + a[1] * a[0], p + b[1] * b[0])
+            length = float(np.hypot(*(a[0] - p)) + np.hypot(*(b[0] - p)))
+            cost = length - TIED * (a[1] + b[1])
+            if length > (LONGEST if a[1] and b[1] else most) or best is not None and cost >= best[0] - 1e-9:
+                continue
+            straight = between(p, a[0], b[0], S)
+            if straight:
+                best = (cost, (straight[0], a[2]), (straight[1], b[2]))
         if best is None:
             return None
-        a, b = sorted(best[1:], key=lambda q: (round(float(q[0]), 1), float(q[1])))   # (the western end first)
-        length = float(np.hypot(*(b - a)))
-        return [*a.tolist(), *b.tolist(), float((p - a) @ (b - a)) / length ** 2] if length > 3 else None
+        a, b = sorted(best[1:], key=lambda q: (round(float(q[0][0]), 1), float(q[0][1])))   # (the western end first)
+        length = float(np.hypot(*(b[0] - a[0])))
+        own = float((p - a[0]) @ (b[0] - a[0])) / length ** 2
+        return [*a[0].tolist(), *b[0].tolist(), own, own + (b[1] - a[1]) / 2 / length]
 
 
-def shares(own, length):
+def least(*ways):
+    return min((w for w in ways if w is not None), default=math.inf)
+
+
+def between(p, a, b, S):
+    """The ends of the wire from `a` to `b`, straight past `p`, at the first of the walls S it meets on each side; None where that
+    is more than SNAP m before an end: it would run through a house."""
+    n = float(np.hypot(*(b - a)))
+    if n <= 3:
+        return None
+    u = (b - a) / n
+    t = float((p - a) @ u)
+    m, out = a + u * t, []
+    for v, far in ((-u, t), (u, n - t)):
+        d = least(first_on(m, v, S), far)
+        if d < far - SNAP:
+            return None
+        out.append(m + v * d)
+    return out
+
+
+def shares(own, middle, length):
     """Where the lamps of a wire hang, by its points' shares, the wire's own first: one point's fellow across where it lies nearer
-    an end than TWO."""
+    an end than TWO, as far from the `middle` between the houses' outlines."""
     out = []
     for s in own:
         if all(abs(s - q) * length > APART for q in out):
             out.append(s)
-    if len(out) == 1 and min(out[0], 1 - out[0]) < TWO:
-        out.append(1 - out[0])
+    if len(out) == 1 and abs(out[0] - middle) > 0.5 - TWO:
+        out.append(2 * middle - out[0])
     return sorted(out)
 
 
@@ -269,15 +406,53 @@ def decide(points, inside, town, reading, photographed=()):
             if w is None:
                 out[i] = ("none", "nowire", None)
                 continue
-            wires[i], ends[i] = [*w[:4], [w[4]]], (np.array(w[:2]), np.array(w[2:4]))
-    for i, (*e, own) in wires.items():
-        out[i] = ("span", hung[i], [round(v, 2) for v in e] + [round(s, 3) for s in shares(own, math.dist(e[:2], e[2:4]))])
+            wires[i], ends[i] = [*w[:4], [w[4]], w[5]], (np.array(w[:2]), np.array(w[2:4]))
+    for i, (*e, own, middle) in wires.items():
+        out[i] = ("span", hung[i], [round(v, 2) for v in e] + [round(s, 3) for s in shares(own, middle, math.dist(e[:2], e[2:4]))])
     return out
+
+
+def faults(records, walls):
+    """What is wrong with the built wires, a line each: an end in the air or a wire through a house. `records`: (the lamp's id, its
+    `wire`, its `gz`)."""
+    out = []
+    for i, w, gz in records:
+        if gz is None:
+            out.append(f"{i}: a wire and no ground under the lamp")
+            continue
+        a, b = np.array(w[:2]), np.array(w[2:4])
+        middle, z = (a + b) / 2, gz + ENDS
+        S = walls(middle, z, float(np.hypot(*(b - a))) / 2 + SNAP)
+        off = [nearest_on(q, S)[0] for q in (a, b)]
+        if max(off) > OFF_WALL:
+            out.append(f"{i} at {middle.round().tolist()}: its ends {' and '.join('over ' + str(SNAP) if d > SNAP else str(round(d, 2)) for d in off)} m from a drawn wall")
+        elif between(middle, a, b, S) is None or any(np.hypot(*(p - q)) > OFF_WALL for p, q in zip(between(middle, a, b, S), (a, b))):
+            out.append(f"{i} at {middle.round().tolist()}: it runs through a drawn wall")
+    return out
+
+
+def on_wires(groups):
+    """The lamps on a wire of a tile's groups, for faults()."""
+    return [(i, w, gz) for g in groups for i, w, gz in zip(g["id"], g.get("wire") or (), g["gz"]) if w]
+
+
+def check(root=ROOT):
+    """The wires of data/tiles held to the buildings of data/tiles; 1 where one is at fault."""
+    import tile_file
+    index = tile_file.load_index(root)
+    if not index:
+        sys.exit("no data/tiles.json: python -I tools/snapshot.py data-fetch")
+    got = [r for t in index["tiles"] if "features" in t for r in on_wires(tile_file.read(t["name"], "features", root)[0]["groups"])]
+    bad = faults(got, Walls(index, root))
+    print("\n".join([*bad, f"{len(got)} wires over the street, {len(bad)} at fault"]))
+    return 1 if bad else 0
 
 
 def main():
     import lamp_types
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if "--check" in sys.argv[1:]:
+        sys.exit(check())
     features = lamp_types.read("city.features.json")
     log = lamp_types.of_city(features)
     print("\n".join(lamp_types.say(log)))

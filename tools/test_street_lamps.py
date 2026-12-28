@@ -16,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lamp_types  # noqa: E402
+import lamp_wires  # noqa: E402
 import street_models  # noqa: E402
 from test_street_models import table  # noqa: E402
 
@@ -97,6 +98,8 @@ def main():
     if any(not a or b not in ("head", "twin", "quad", "lantern-head") for _, a, b in f["types"]):
         fails.append(f"types without a part: {f['types']}")
     up = 200 + want["spanHigh"] + want["spanBar"][2]
+    if abs(up + want["spanSag"] - 200 - lamp_wires.ENDS) > 0.005:
+        fails.append(f"a wire is drawn tied {up + want['spanSag'] - 200:.2f} m up, and the build looks for a wall at {lamp_wires.ENDS}")
     line = [[1000, up + want["spanSag"], -30], [1000, up, -35], [1000, up, -45], [1000, up + want["spanSag"], -50]]
     if f["hung"] != [[1000, 200, -35], [1000, 200, -45]] or f["loose"] is not None or f["wires"] != 1 or f["unhung"] != [0, False]:
         fails.append(f"two lamps on a wire at {f['hung']}, {f['wires']} wires drawn, {f['unhung']} after their tile; without a wire {f['loose']}")
