@@ -370,7 +370,6 @@ export class Cars {
         wheels.geometry.attributes.instanceFade.setX(wheels.count++, r.alpha);
       }
     }
-    this.wheels.count = wheels;
     let far = 0;
     for (const r of this.recs) {
       if (keep.has(r.key)) continue;
