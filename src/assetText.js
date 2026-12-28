@@ -6,6 +6,7 @@ import { getLang } from './i18n.js';
 const WORDS = {
   en: {
     title: 'Asset viewer', lead: 'Your model beside the game\'s own, at one scale.',
+    stays: 'What you open here stays in your browser; nothing is uploaded.', 'about.version': 'Version {v}', 'about.none': 'A copy without a version', 'about.licence': 'Licence AGPL-3.0-or-later, three.js MIT', 'about.source': 'Source code', 'about.game': 'The game',
     summary: 'Summary to hand on', summaryHelp: 'Copy the text below to your AI assistant or into a message: it says what to fix and how the model stands beside ours.',
     copy: 'Copy the summary', copied: 'Copied.', copyFailed: 'Copying failed: select the text and copy it by hand.',
     's.head': 'Prague tram simulator, asset viewer: report on {file} ({size})', 's.beside': 'Compared with the game\'s own model: {ours}', 's.fix': 'To fix:', 's.numbers': 'Numbers (the game\'s own model → yours):',
@@ -93,6 +94,7 @@ const WORDS = {
   },
   cs: {
     title: 'Prohlížeč modelů', lead: 'Váš model vedle modelu ze hry, ve stejném měřítku.',
+    stays: 'Co tu otevřete, zůstane ve vašem prohlížeči, nikam se nic neposílá.', 'about.version': 'Verze {v}', 'about.none': 'Kopie bez čísla verze', 'about.licence': 'Licence AGPL-3.0-or-later, three.js MIT', 'about.source': 'Zdrojový kód', 'about.game': 'Hra',
     summary: 'Shrnutí k předání', summaryHelp: 'Text níže zkopírujte svému AI pomocníkovi nebo do zprávy: říká, co opravit a jak si model stojí vedle našeho.',
     copy: 'Zkopírovat shrnutí', copied: 'Zkopírováno.', copyFailed: 'Zkopírovat se nepodařilo: označte text a zkopírujte ho ručně.',
     's.head': 'Simulátor pražských tramvají, prohlížeč modelů: zpráva o souboru {file} ({size})', 's.beside': 'Porovnáno s modelem ze hry: {ours}', 's.fix': 'Opravit:', 's.numbers': 'Čísla (model ze hry → váš):',

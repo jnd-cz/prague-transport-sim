@@ -611,7 +611,7 @@ def main():
             }""")
             # (#339: how a file came, as this browser's own records say it: downloaded, then answered unchanged; kept
             # by the cache, then read from it with no request)
-            kept = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kept)
+            kept = serve.Server(("127.0.0.1", 0), Kept)
             threading.Thread(target=kept.serve_forever, daemon=True).start()
             side = browser.new_page()  # (a context of its own: its cache holds only these two files)
             side.goto(f"http://127.0.0.1:{kept.server_port}/")
