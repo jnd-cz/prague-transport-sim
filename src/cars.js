@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_TYPES, carFiles } from './carTypes.js';
+import { gltfLoader } from './later.js';
 
 export const CAR_FILES = CAR_TYPES.flatMap((t) => { const f = carFiles(t); return [f.near, f.far]; });
 const HIDDEN = 1; // (src/people.js: the camera layer of the box figures, which no camera draws)
@@ -40,7 +41,7 @@ const STEER_MAX = 0.55; // rad (the lab's "±30° visual steering")
 
 // responses: the loader's bodies of CAR_FILES, in that order -> { [type id]: { near, far } } (glTF scenes)
 export async function loadCars(responses) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const loader = new GLTFLoader();
   const scenes = await Promise.all(responses.map(async (r, i) => {
     if (!r?.ok) throw new Error(`${CAR_FILES[i]} missing`);
