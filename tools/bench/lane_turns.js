@@ -69,6 +69,7 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
   const T = window.ride.traffic.traffic, update = T.update, turns = {}, red = [], was = new WeakMap(), lit = new Map(), walked = new Set();
   const last = new Map(), touch = [], open2 = new Map(), walkedBy = {}; // last: car id -> [why, clock of its change's last step]
   const queues = queueWatch(T);
+  const across = new Map(); // stopped astride the lane edge, including after the halfway handover
   let stood = 0, steps = 0, ms = 0;
   const agoOf = (T, c) => { const l = last.get(c.id), ago = l ? T.game.clock - l[1] : Infinity; return ago <= AFTER ? Math.round(ago * 10) / 10 : null; };
   const whyOf = (T, c) => (agoOf(T, c) === null ? null : last.get(c.id)[0]);
@@ -108,7 +109,22 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
     }
     for (const c of this.cars) {
       if (!c.active) continue;
-      if (c.change && c.vNow !== null && c.vNow < 0.1) stood += dt;
+      if (c.vNow != null && c.vNow < 0.1) {
+        if (c.change) stood += dt;
+        // The lane changes at halfway. Look for actual encroachment on the
+        // neighbouring strip on both sides of that instant, at the car's centre.
+        const other = c.d < 0 ? c.lane.left : c.lane.right;
+        if (!c.conn && other && (c.change || c.changedAt != null) && Math.abs(c.d) + c.halfW > c.lane.wAt(c.s) / 2) {
+          const m = this._mOf(c.lane, c.s), s = other.sOf(m);
+          if (m >= other.m0 && m <= other.m1) {
+            const p = this.carPoint(c), q = other.path.at(s);
+            if (Math.hypot(p.x - q.x, p.y - q.y) < c.halfW + other.wAt(s) / 2) {
+              if (!across.has(c.id)) across.set(c.id, { id: c.id, edge: c.lane.k, why: last.get(c.id)?.[0], seconds: 0 });
+              across.get(c.id).seconds += dt;
+            }
+          }
+        }
+      }
       if (c.conn && was.get(c) !== c.conn) {
         const k = `${c.conn.from.ln}>${c.conn.to.ln}`, a = lit.get(c), p = c.path.at(c.s);
         turns[k] = (turns[k] || 0) + 1;
@@ -118,6 +134,6 @@ export async function drive({ route, seed, checks = ['u3', 'redruns', 'stops', '
     }
     return out;
   };
-  const r = await run({ seed, checks, secs });
-  return { route: opened, drive: r, turns, red, queues: queues.result, compact: T.compactQueue, stood: +stood.toFixed(3), walked: walked.size, walkedBy, touch, counts: T.turns ? T.turns.counts : null, missedAt: T.turns ? T.turns.missedAt : [], changes: T.laneChanges || 0, perStep: ms / steps };
+  const r = await run({ seed, checks, secs, trips: opened.trips });
+  return { route: opened, across: [...across.values()], drive: r, turns, red, queues: queues.result, compact: T.compactQueue, stood: +stood.toFixed(3), walked: walked.size, walkedBy, touch, counts: T.turns ? T.turns.counts : null, missedAt: T.turns ? T.turns.missedAt : [], changes: T.laneChanges || 0, perStep: ms / steps };
 }

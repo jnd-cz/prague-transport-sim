@@ -123,6 +123,9 @@ def numbers(r):
     out |= {k: t.get(k) for k in ("overlap", "slide", "jump", "walkerHit", "laneGap", "cyclesBroken", "givenUp")}
     out |= {"cars past a red head": len(r["red"]), "  after a change of lane": by([x[3] for x in r["red"] if len(x) > 3]), "cars into each other": len(r.get("touch", [])),
             "  in or after a change of lane": by([x["why"] for x in r.get("touch", [])]), "s standing changing lane": r["stood"], "cars with a walker in": r.get("walked"), "  after a change": " ".join(f"{k} {n}" for k, n in sorted(r.get("walkedBy", {}).items()) if k != "null") or "0", "lane changes": r["changes"], "ms a traffic step": round(r["perStep"], 3), "page errors": len(r["errors"])}
+    if "across" in r:
+        out["cars stopped across lanes"] = len(r["across"])
+        out["s across lanes"] = round(sum(c["seconds"] for c in r["across"]), 3)
     if "queues" in r:
         q = r["queues"]
         lengths = sorted(q["lengths"])
