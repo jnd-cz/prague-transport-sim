@@ -2,7 +2,7 @@
 """Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 
     python -P -E tools/lamp_wires.py            # the counts, and the rule held against the orthophoto's reading
-    python -P -E tools/lamp_wires.py --check    # the wires in data/tiles: each end on a drawn wall (exit 1 where one is not)
+    python -P -E tools/lamp_wires.py --check    # the wires in data/tiles: each end on a drawn wall (exit 1 where one is not, or with no wire at all)
 
 tools/lamp_types.py asks decide() before its rules by place. The maintainer, 27 December 2026: in Revoluční the lamps stood
 in the middle of the street, where they hang on wires between the houses. The rule agreed the same day: hung where a record says
@@ -437,12 +437,15 @@ def on_wires(groups):
 
 
 def check(root=ROOT):
-    """The wires of data/tiles held to the buildings of data/tiles; 1 where one is at fault."""
+    """The wires of data/tiles held to the buildings of data/tiles; 1 where one is at fault, or where there is none."""
     import tile_file
     index = tile_file.load_index(root)
     if not index:
         sys.exit("no data/tiles.json: python -I tools/snapshot.py data-fetch")
     got = [r for t in index["tiles"] if "features" in t for r in on_wires(tile_file.read(t["name"], "features", root)[0]["groups"])]
+    if not got:
+        print("no wire over the street in data/tiles: built without the rule, python -P -E tools/tile_features.py builds them")
+        return 1
     bad = faults(got, Walls(index, root))
     print("\n".join([*bad, f"{len(got)} wires over the street, {len(bad)} at fault"]))
     return 1 if bad else 0

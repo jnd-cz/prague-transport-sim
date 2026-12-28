@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Which lamps hang on a wire over the street and which are left out of the roadway (tools/lamp_wires.py, #1089):
 python -P -E tools/test_lamp_wires.py. No data needed: a street of made-up houses, 20 m from front to front."""
+import contextlib
+import io
 import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import shapely
@@ -125,6 +128,13 @@ class Wires(unittest.TestCase):
             self.assertIn(says, lw.faults([("a", w, 200.0)], walls)[0])
         self.assertIn("over 2.5 and over 2.5", lw.faults([("a", [50, -10, 50, 10, 0.5], 207.0)], walls)[0])   # (the house ends under the wire)
         self.assertIn("no ground", lw.faults([("a", [50, -10, 50, 10, 0.5], None)], walls)[0])
+
+    def test_the_check_fails_on_tiles_without_a_wire(self):
+        groups = [{"kind": "light_on_pole", "id": ["a"], "xy": [50, 0], "gz": [200.0], "lamp": ["crook"]}]
+        with mock.patch("tile_file.load_index", return_value={"tiles": [{"name": "t", "features": {}}]}), \
+                mock.patch("tile_file.read", return_value=({"groups": groups},)), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(lw.check(), 1)
+        self.assertIn("no wire over the street", out.getvalue())
 
     def test_a_missing_input_stops_the_build(self):
         with tempfile.TemporaryDirectory() as d:
