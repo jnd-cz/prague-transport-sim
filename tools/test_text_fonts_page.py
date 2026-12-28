@@ -41,19 +41,21 @@ class Measured(unittest.TestCase):
             # (a weight's own family name, "Noto Sans SemiBold", is the face of "Noto Sans")
             self.assertTrue(v["font"] and (family == v["font"] or family in v["same"] or family.startswith(v["font"] + " ")),
                             f"{key}: drawn {v['font']} {v['same']}, the browser names {v['browser']}")
+            # under a rule's font-stretch the family's own narrow face, by the name the browser gives it
+            self.assertIn(v.get("face"), (None, family), key)
         self.assertEqual(named, len(self.chromium), "the browser named a font for every stack")
 
     def test_the_entry_that_won(self):
         for key, v in self.chromium.items():
-            names = key.split(" | ")[1].split(", ")
+            face, names = key.split(" | ")[0], key.split(" | ")[1].split(", ")
             if v["winner"] is None:
                 self.assertNotIn(names[-1], ("serif", "sans-serif", "monospace"), key)
                 continue
             winner = v["winner"].strip('"').lower()
             self.assertIn(winner, names, key)
             # a generic family alone gets what the stack that it won gets
-            if winner in ("serif", "sans-serif", "monospace") and f"{key.split(' | ')[0]} | {winner}" in self.chromium:
-                self.assertEqual(v["font"], self.chromium[f"{key.split(' | ')[0]} | {winner}"]["font"], key)
+            if winner in ("serif", "sans-serif", "monospace") and f"{face} | {winner}" in self.chromium:
+                self.assertEqual(v["font"], self.chromium[f"{face} | {winner}"]["font"], key)
 
     def test_firefox_names_every_font_too(self):
         firefox = self.record["browsers"]["firefox"]
@@ -66,7 +68,7 @@ class Measured(unittest.TestCase):
 
 class Asked(unittest.TestCase):
     def ask(self, page, *stacks):
-        ask = [{"key": str(i), "tokens": list(s), "weight": "400", "style": "normal"} for i, s in enumerate(stacks)]
+        ask = [{"key": str(i), "tokens": list(s), "weight": "400", "style": "normal", "stretch": "normal"} for i, s in enumerate(stacks)]
         r = page.evaluate(T.PROBE, {"stacks": ask, "names": sorted(set(T.system_families()) | set(T.USUAL))})
         return [r["stacks"][str(i)] for i in range(len(stacks))]
 

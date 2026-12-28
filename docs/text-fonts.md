@@ -13,18 +13,18 @@ names, in their order. This page lists every place the sources ask for a font an
 
 123 places in 35 files ask for 18 different lists of families.
 
-| | Families, in order | Places | Weights | Where |
+| | Families, in order | Places | Asked in | Where |
 |---|---|---|---|---|
-| S1 | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | 15 | 400, 600, 700 | panel |
-| S2 | ui-monospace, Cascadia Mono, Consolas, monospace | 6 | 400, 600 | panel |
+| S1 | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | 15 | 400, 600, 600 condensed, 700 | panel |
+| S2 | ui-monospace, Cascadia Mono, Consolas, monospace | 6 | 400, 600, 700 | panel |
 | S3 | system-ui, sans-serif | 32 | 400, 600, 700 | panel, page, tool page |
-| S4 | Arial Narrow, Arial, sans-serif | 12 | 600, 700 | panel, world |
+| S4 | Arial Narrow, Arial, sans-serif | 12 | 400, 600, 700 | panel, world |
 | S5 | system-ui | 8 | 400, 600, 700, 800 | panel, page, tool page |
-| S6 | monospace | 4 | 400, 700 | panel, page |
-| S7 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | 2 | 400 | page |
+| S6 | monospace | 4 | 400, 600, 700 | panel, page |
+| S7 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | 2 | 400, 600, 700 | page |
 | S8 | ui-monospace, monospace | 7 | 400, 600, 700 | page, panel |
-| S9 | ui-monospace, Consolas, monospace | 3 | 400 | page, tool page |
-| S10 | system-ui, -apple-system, Segoe UI, sans-serif | 2 | 400 | tool page |
+| S9 | ui-monospace, Consolas, monospace | 3 | 400, 600, 700 | page, tool page |
+| S10 | system-ui, -apple-system, Segoe UI, sans-serif | 2 | 400, 600, 700 | tool page |
 | S11 | Arial, sans-serif | 16 | 400, 600, 700 | world |
 | S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, serif | 1 | 700 italic | world |
 | S13 | serif | 2 | 700 | world |
@@ -42,11 +42,13 @@ The game brings D-DIN Condensed (`src/speedSigns.js:64`) itself. The measurement
 
 Measured 2026-12-28. Chromium 161.0.8219.4 (391 families tried by name, 334 of them listed by the browser). Firefox 162.0.1 (391 families tried by name). Webkit did not start: BrowserType.launch: Host system is missing dependencies to run browsers. sudo apt-get install libicu74\ libxml2.
 
-The font drawn, and the entry of the stack that brought it. Weights of a stack that get the same font share a line.
+The font drawn, and the entry of the stack that brought it. Weights of a stack that get the same font share a line;
+`condensed` is a rule's `font-stretch`, which takes a family's own narrow face where it has one.
 
 | | Families asked for | Chromium | Firefox |
 |---|---|---|---|
-| S1 | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S1 (400, 600, 700) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S1 (600 condensed) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans SemiCondensed SemiBold (by `system-ui`) | Noto Sans Condensed SemiBold (by `system-ui`) |
 | S2 | ui-monospace, Cascadia Mono, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
 | S3 | system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
 | S4 | Arial Narrow, Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
@@ -82,11 +84,19 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | Noto Sans | 600 | 1.362 | 1.069 | 0.572 | 0.508 | chromium, firefox |
 | Noto Sans | 700 | 1.362 | 1.069 | 0.572 | 0.519 | chromium, firefox |
 | Noto Sans | 800 | 1.362 | 1.069 | 0.578 | 0.527 | chromium, firefox |
+| Noto Sans Condensed SemiBold | 600 condensed | 1.362 | 1.069 | 0.486 | 0.423 | firefox |
 | Noto Sans Mono | 400 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
 | Noto Sans Mono | 600 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
 | Noto Sans Mono | 700 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
+| Noto Sans SemiCondensed SemiBold | 600 condensed | 1.362 | 1.069 | 0.527 | 0.463 | chromium |
 | Noto Serif | 700 | 1.362 | 1.069 | 0.565 | 0.528 | firefox |
 | Noto Serif | 700 italic | 1.362 | 1.069 | 0.564 | 0.533 | firefox |
+
+The game's own pages opened in Chromium 161.0.8219.4: a line's ride (607 texts, 21 canvas fonts); a line's ride on a phone (610 texts, 19 canvas fonts); the city's menu (676 texts, 19 canvas fonts); the review cards (7 texts, 0 canvas fonts); the overview (5 texts, 0 canvas fonts); the asset viewer (56 texts, 0 canvas fonts).
+
+Every text's font is one of the stacks above.
+
+Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 
 ## Where text is drawn
 
@@ -202,16 +212,16 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | 9 | `--f-mono` | `ui-monospace, "Cascadia Mono", Consolas, monospace` (a family list the rules take by var()) | S2 |  |
 | 40 | `.crank svg .fig2` | `font: 700 11px var(--f-label)` | S1 | 700 |
 | 41 | `.ctl .pos` | `font: 600 .87em/1 var(--f-label)` | S1 | 600 |
-| 46 | `.ctl .plate` | `font: 600 .8em/1.12 var(--f-label)` | S1 | 600 |
+| 46 | `.ctl .plate` | `font: 600 .8em/1.12 var(--f-label)` | S1 | 600 condensed |
 | 80 | `.ctl .cam .marks` | `font: 700 .8em/1 var(--f-label)` | S1 | 700 |
 | 89 | `.ctl .q` | `font: 700 .9em/1 var(--f-label)` | S1 | 700 |
 | 91 | `.ctl .kb` | `font: 600 .95em/1 var(--f-mono)` | S2 | 600 |
 | 104 | `.meter .stamp` | `font-family: var(--f-label)` | S1 |  |
-| 106 | `.meter .fig, .meter .unit` | `font-family: var(--f-label)` | S1 |  |
+| 106 | `.meter .fig, .meter .unit` | `font-family: var(--f-label)` | S1 | 700 |
 | 116 | `.speedo .fig` | `font: 600 17px var(--f-label)` | S1 | 600 |
 | 117 | `.speedo .kmh` | `font: 11px system-ui, sans-serif` | S3 | 400 |
 | 118 | `.speedo .odo` | `font: 11px var(--f-mono)` | S2 | 400 |
-| 124 | `.lstrip .lab` | `font: 600 .62em/1.15 var(--f-label)` | S1 | 600 |
+| 124 | `.lstrip .lab` | `font: 600 .62em/1.15 var(--f-label)` | S1 | 600 condensed |
 | 126 | `.lstrip .ed` | `font: 600 .5em/1 var(--f-label)` | S1 | 600 |
 | 143 | `.gm.desk.aside .spd` | `font: 600 12px/30px var(--f-mono)` | S2 | 600 |
 | 146 | `.alamp` | `font: 700 9px/1.05 system-ui, sans-serif` | S3 | 700 |

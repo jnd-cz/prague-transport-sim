@@ -22,13 +22,14 @@ PAGE = """<!doctype html><html><head><style>
   :root { --f-label: "Barlow Condensed", "Arial Narrow", sans-serif; --gap: 4px; }
   /* font: 99px Comment, serif */
   body { font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .plate { font: 600 .8em/1.12 var(--f-label); border: 1px solid #888; }
+  .plate { font: 600 .8em/1.12 var(--f-label); font-stretch: condensed; border: 1px solid #888; }
   @media (max-width: 900px) { #clock { font-family: ui-monospace, monospace !important; } }
   button { font: inherit; }
 </style></head><body><select id="pick" style="width:100%;font-family:monospace"></select></body></html>
 """
 SHEET = """.meter .fig { font-family: var(--f-label); font-weight: 700; }
 #touch button { font: 700 clamp(16px,2vw,20px)/1 system-ui; }
+.kmh { font-stretch: condensed; font-family: Arial, sans-serif; font-weight: 600; } .odo { font-family: Arial, sans-serif; }
 """
 SCRIPT = """const FIGURES = '"Bahnschrift Condensed", "D-DIN Condensed", sans-serif';
 const NAME_FONT = (size) => `600 ${size}px Arial, sans-serif`;
@@ -113,7 +114,8 @@ class Checkout(unittest.TestCase):
         self.assertEqual(self.row("index.html", 2, label)["what"], "--f-label")
         self.assertEqual(self.row("index.html", 4, "system-ui, -apple-system, segoe ui, sans-serif")["what"], "body")
         r = self.row("index.html", 5, label)  # (through var(), and the border on its line is no font)
-        self.assertEqual((r["what"], r["weight"], r["declared"]), (".plate", "600", "font: 600 .8em/1.12 var(--f-label)"))
+        self.assertEqual((r["what"], r["weight"], r["stretch"], r["declared"]), (".plate", "600", "condensed", "font: 600 .8em/1.12 var(--f-label)"))
+        self.assertEqual(self.row("index.html", 4, "system-ui, -apple-system, segoe ui, sans-serif")["stretch"], "normal")
         self.assertEqual(self.row("index.html", 6, "ui-monospace, monospace")["what"], "#clock")
         self.assertEqual(self.row("index.html", 8, "monospace")["what"], "<select id=pick style>")
         self.assertEqual(self.found["inherits"]["index.html"], 1)
@@ -122,6 +124,9 @@ class Checkout(unittest.TestCase):
     def test_the_sheet_reads_the_pages_property_and_a_script_its_own_strings(self):
         # (the sheet is read first: its var() is the page's only where the sheet defines none)
         self.assertEqual(self.row("src/panel.css", 2, "system-ui")["weight"], "700")
+        # a rule's own width and weight beside its family; the next rule on the line has neither
+        both = [r for r in self.found["rows"] if r["file"] == "src/panel.css" and r["line"] == 3]
+        self.assertEqual([(r["what"], r["weight"], r["stretch"]) for r in both], [(".kmh", "600", "condensed"), (".odo", "", "normal")])
         rows = {(line, key): r for (file, line, key), r in self.rows.items() if file == "src/plates.js"}
         self.assertEqual(rows[(1, "bahnschrift condensed, d-din condensed, sans-serif")]["what"], "FIGURES =")
         self.assertEqual(rows[(2, "arial, sans-serif")]["what"], "NAME_FONT =")
@@ -150,9 +155,13 @@ class Checkout(unittest.TestCase):
 
     def test_what_a_browser_is_asked(self):
         ask = {p["key"]: p for p in T.probes(self.found)}
-        self.assertEqual(ask["600 normal | barlow condensed, arial narrow, sans-serif"]["tokens"], ['"Barlow Condensed"', '"Arial Narrow"', "sans-serif"])
-        self.assertIn("700 normal | georgia", ask)
-        self.assertIn("400 normal | monospace", ask)  # (a family alone is asked in the regular weight)
+        plate = ask["600 condensed | barlow condensed, arial narrow, sans-serif"]
+        self.assertEqual((plate["tokens"], plate["stretch"]), (['"Barlow Condensed"', '"Arial Narrow"', "sans-serif"], "condensed"))
+        self.assertIn("700 | georgia", ask)
+        self.assertNotIn("400 | georgia", ask)  # (a canvas's font is asked as it is set)
+        # a rule's stack in the three weights a rule further in may give it
+        self.assertEqual(sorted(k for k in ask if k.endswith("| monospace")), ["400 | monospace", "600 | monospace", "700 | monospace"])
+        self.assertIn("700 italic | arial, sans-serif", {T.face_name("700", "italic", "normal") + " | arial, sans-serif"})
 
 
 class Ours(unittest.TestCase):
@@ -187,17 +196,17 @@ class Ours(unittest.TestCase):
 
 
 class Answers(unittest.TestCase):
-    KEYS = {"400 normal | system-ui, sans-serif"}
+    KEYS = {"400 | system-ui, sans-serif"}
     GOOD = {"ua": "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36", "listed": None, "tried": 99,
-            "stacks": {"400 normal | system-ui, sans-serif": {"winner": "system-ui", "same": ["Roboto", "Google Sans"], "box": 1.172, "ascent": 0.928, "digit": 0.562, "text": 0.5}}}
+            "stacks": {"400 | system-ui, sans-serif": {"winner": "system-ui", "same": ["Roboto", "Google Sans"], "box": 1.172, "ascent": 0.928, "digit": 0.562, "text": 0.5}}}
 
     def test_an_answer_is_checked(self):
         got = T.checked(json.loads(json.dumps(self.GOOD)), self.KEYS)
-        self.assertEqual(got["stacks"]["400 normal | system-ui, sans-serif"], {"winner": "system-ui", "same": ["Roboto", "Google Sans"], "box": 1.172, "ascent": 0.928, "digit": 0.562, "text": 0.5})
+        self.assertEqual(got["stacks"]["400 | system-ui, sans-serif"], {"winner": "system-ui", "same": ["Roboto", "Google Sans"], "box": 1.172, "ascent": 0.928, "digit": 0.562, "text": 0.5})
         bad = json.loads(json.dumps(self.GOOD))
-        bad["stacks"]["400 normal | system-ui, sans-serif"].update({"winner": "<img src=x onerror=1>", "same": ["a|b\n<script>"] * 40, "box": "1e999", "extra": {"deep": 1}})
-        s = T.checked(bad, self.KEYS)["stacks"]["400 normal | system-ui, sans-serif"]
-        self.assertEqual((s["winner"], s["same"][0], len(s["same"]), s["box"]), ("img srcx onerror1", "abscript", 12, 0))
+        bad["stacks"]["400 | system-ui, sans-serif"].update({"winner": "<img src=x onerror=1>", "same": ["a|b\n<script>"] * 40, "box": "1e999", "extra": {"deep": 1}, "face": "Roboto <b>Condensed</b>"})
+        s = T.checked(bad, self.KEYS)["stacks"]["400 | system-ui, sans-serif"]
+        self.assertEqual((s["winner"], s["same"][0], len(s["same"]), s["box"], s["face"]), ("img srcx onerror1", "abscript", 12, 0, "Roboto bCondensed/b"))
         self.assertNotIn("extra", s)
         with self.assertRaises(KeyError):
             T.checked({**self.GOOD, "stacks": {"another": {}}}, self.KEYS)
@@ -232,7 +241,7 @@ class Answers(unittest.TestCase):
             self.assertEqual(ask("GET", "/blank")[1], T.BLANK)
             self.assertEqual(ask("GET", "/tools/text_fonts.py")[0], 404, "the page serves no file")
             self.assertEqual(ask("POST", "/result", json.dumps(self.GOOD)), (200, "stored"))
-            self.assertEqual(took[0]["stacks"]["400 normal | system-ui, sans-serif"]["same"], ["Roboto", "Google Sans"])
+            self.assertEqual(took[0]["stacks"]["400 | system-ui, sans-serif"]["same"], ["Roboto", "Google Sans"])
             self.assertEqual(ask("POST", "/result", "{}")[0], 400)
             self.assertEqual(ask("POST", "/result", "x" * 700_000)[0], 400)
             self.assertEqual(ask("POST", "/elsewhere", json.dumps(self.GOOD))[0], 400)
@@ -248,7 +257,8 @@ class Answers(unittest.TestCase):
         entry = T.tidy(self.GOOD, set())
         rec = {"system": "a phone", "measured": "2026-12-28", "browsers": {"chromium": {"version": "140", "listed": None, "tried": 99, "stacks": entry}, "webkit": {"error": "not installed"}}}
         text = T.render(found, {"pixel": rec})
-        self.assertIn("| S1 | system-ui, sans-serif | Roboto (by `system-ui`) |", text)
+        self.assertIn("| S1 (400) | system-ui, sans-serif | Roboto (by `system-ui`) |", text)
+        self.assertIn("| S1 (600, 700) | system-ui, sans-serif | not measured since it was added |", text)
         self.assertIn("Webkit did not start: not installed.", text)
         self.assertIn("| Roboto | 400 | 1.172 | 0.928 | 0.562 | 0.500 | chromium |", text)
         self.assertIn("| 3 | `body` | `font: 14px system-ui, sans-serif` | S1 | 400 |", text)

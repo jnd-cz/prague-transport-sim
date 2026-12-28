@@ -47,7 +47,8 @@ PAGES = ("index.html", "reviews.html", "overview.html", "asset-viewer.html", "pa
 GENERIC = ("serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif", "ui-sans-serif",
            "ui-monospace", "ui-rounded", "math", "emoji", "fangsong")
 BARE = (*GENERIC, "-apple-system", "blinkmacsystemfont")  # (written without quotes: quoted they are a family's name)
-STYLE_WORDS = ("normal", "small-caps", "condensed", "semi-condensed", "extra-condensed", "expanded", "semi-expanded")
+STRETCH = ("ultra-condensed", "extra-condensed", "condensed", "semi-condensed", "semi-expanded", "expanded", "extra-expanded", "ultra-expanded")
+STYLE_WORDS = ("normal", "small-caps")
 SIZE = re.compile(r"(?:\d*\.?\d+(?:px|em|rem|pt|%|vh|vw|vmin|vmax)\b|(?:clamp|calc|min|max|var)\(|\$\{)")
 # What a file's text is, for the files that draw on a canvas or style a page: (kind, what). A script that sets a
 # canvas's font and has no line here fails tools/test_text_fonts.py: say what its text is.
@@ -201,11 +202,13 @@ def families(text, source="", notes=None):
 def shorthand(value, source=""):
     """A `font` value, CSS's or a canvas's: {weight, style, size, ways: [[families]], notes}, or None where it is none
     (`inherit`, a system font's keyword, no size, a border's `1px solid #888`)."""
-    toks, notes, weight, style, i = split_top(value, None), [], "400", "normal", 0
+    toks, notes, weight, style, stretch, i = split_top(value, None), [], "400", "normal", "normal", 0
     while i < len(toks):
         t = toks[i].lower()
         if t in ("italic", "oblique"):
             style = "italic"
+        elif t in STRETCH:
+            stretch = t
         elif t in ("bold", "bolder"):
             weight = "700"
         elif re.fullmatch(r"[1-9]00", t):
@@ -229,7 +232,7 @@ def shorthand(value, source=""):
     # (a family is a name: no colour, no unit, no border's style)
     if not ways or any(not re.fullmatch(r"[A-Za-z_.-][\w .-]*", n) or re.match(r"(?:solid|dashed|dotted|double|none)\b|(?:px|em|rem)$", n) for w in ways for n in w):
         return None
-    return {"weight": weight, "style": style, "size": size.split("/")[0], "ways": ways, "notes": notes}
+    return {"weight": weight, "style": style, "stretch": stretch, "size": size.split("/")[0], "ways": ways, "notes": notes}
 
 
 def key_of(names):
@@ -280,14 +283,31 @@ def css_rows(text, custom, script=False):
             inherits += 1
             continue
         full = re.sub(r"var\((--[\w-]+)\)", lambda v: custom.get(v.group(1), v.group(0)), value)
-        got = shorthand(full, text) if prop == "font" else {"weight": "", "style": "", "ways": families(full, text), "notes": []}
+        got = shorthand(full, text) if prop == "font" else {"weight": "", "style": "", "stretch": "normal", "ways": families(full, text), "notes": []}
         if not got or not any(got["ways"]) or any(not re.fullmatch(r"[A-Za-z_.-][\w .-]*", n) for w in got["ways"] for n in w):
             continue
+        # what the same rule sets apart: a width after the shorthand (which resets it), a weight beside a family
+        rule = clean[m.end():rule_end(clean, m.end())] if prop == "font" else clean[rule_start(clean, m.start()):rule_end(clean, m.end())]
+        if wide := re.search(r"(?<![\w-])font-stretch\s*:\s*([a-z-]+)", rule):
+            got["stretch"] = wide.group(1) if wide.group(1) in STRETCH else "normal"
+        if prop == "font-family" and (heavy := re.search(r"(?<![\w-])font-weight\s*:\s*(bold|[1-9]00)", rule)):
+            got["weight"] = "700" if heavy.group(1) == "bold" else heavy.group(1)
         what = selector_at(clean, m.start())
         if script and (not what or re.search(r"[=()+]|=>", what)):
             what = ""  # (an object of styles or a style's text, not a rule: the function it stands in is named instead)
-        out.append((m.start(), {"what": what, "declared": f"{prop}: {value}", **{k: got[k] for k in ("weight", "style", "ways", "notes")}}))
+        out.append((m.start(), {"what": what, "declared": f"{prop}: {value}", **{k: got[k] for k in ("weight", "style", "stretch", "ways", "notes")}}))
     return out, inherits
+
+
+def rule_start(text, pos):
+    """Where the declarations a position stands among begin: past the nearest `{` or `}` before it."""
+    return max(text.rfind("{", 0, pos), text.rfind("}", 0, pos)) + 1
+
+
+def rule_end(text, pos):
+    """Where they end: the nearest `}` or `{` after it (a string's end in a script's style of one line)."""
+    ends = [i for i in (text.find("}", pos), text.find("{", pos), text.find("`", pos)) if i >= 0]
+    return min(ends) if ends else len(text)
 
 
 FUNCTION = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*(\w+)|^\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*=>"
@@ -340,7 +360,8 @@ def script_rows(text):
             taken.append((m.start(), got[1]))
             n = line_of(m.start())
             for way in parsed["ways"]:
-                found[(n, key_of(way))] = (m.start(), {"what": where(n), "declared": got[0], "canvas": True, "weight": parsed["weight"], "style": parsed["style"], "ways": [way], "notes": parsed["notes"]})
+                found[(n, key_of(way))] = (m.start(), {"what": where(n), "declared": got[0], "canvas": True, "weight": parsed["weight"], "style": parsed["style"], "stretch": parsed["stretch"],
+                                                     "ways": [way], "notes": parsed["notes"]})
     for pos, row in styles:  # (a style's `font:` is the page's text, not a canvas's, though its string reads the same)
         n = line_of(pos)
         found[(n, key_of(row["ways"][0]))] = (pos, {**row, "what": row["what"] or where(n), "canvas": False})
@@ -363,7 +384,7 @@ def scan(root=ROOT):
     def add(file, line, row):
         for names in row["ways"]:
             rows.append({"file": file, "line": line, "what": row["what"], "declared": re.sub(r"\s+", " ", row["declared"])[:140], "weight": row["weight"], "style": row["style"],
-                         "stack": names, "key": key_of(names), "canvas": bool(row.get("canvas")), "notes": row["notes"]})
+                         "stretch": row.get("stretch", "normal"), "stack": names, "key": key_of(names), "canvas": bool(row.get("canvas")), "notes": row["notes"]})
 
     src = os.path.join(root, "src")
     for file in sorted(f"src/{f}" for f in os.listdir(src) if f.endswith(".css")):  # (first: the pages' rules read its custom properties)
@@ -437,17 +458,24 @@ def unexplained(found, root=ROOT):
 
 
 def stacks_of(found):
-    """The scan's stacks, each once, in the order first met: {key: {names, faces: [(weight, style)], rows, kinds}}."""
+    """The scan's stacks, each once, in the order first met: {key: {names, faces: [(weight, style, stretch)], rows,
+    kinds}}. A stack of a page's rule is asked in 400, 600 and 700 too: a rule further in sets the weight alone
+    (`#msgs div`, `#nextstop .name`), for whatever family it inherits."""
     out = {}
     for r in found["rows"]:
         s = out.setdefault(r["key"], {"names": r["stack"], "faces": [], "rows": 0, "kinds": []})
         s["rows"] += 1
-        face = (r["weight"] or "400", r["style"] or "normal")
-        if face not in s["faces"]:
-            s["faces"].append(face)
+        faces = [(r["weight"] or "400", r["style"] or "normal", r.get("stretch") or "normal")]
+        if not r["canvas"] and not r["what"].startswith("--"):
+            faces += [(w, "normal", "normal") for w in ("400", "600", "700")]
+        s["faces"] += [f for f in dict.fromkeys(faces) if f not in s["faces"]]
         if r["kind"] not in s["kinds"]:
             s["kinds"].append(r["kind"])
     return out
+
+
+def face_name(weight, style, stretch):
+    return " ".join([weight] + [x for x in (style, stretch) if x != "normal"])
 
 
 def token(name):
@@ -456,14 +484,15 @@ def token(name):
 
 
 def probes(found):
-    """What a browser is asked: [{key, stack, tokens, weight, style}], each stack in each weight and style it is used in."""
-    return [{"key": f"{w} {st} | {key}", "stack": key, "tokens": [token(n) for n in s["names"]], "weight": w, "style": st}
-            for key, s in stacks_of(found).items() for w, st in sorted(s["faces"])]
+    """What a browser is asked: [{key, stack, tokens, weight, style, stretch}], each stack in each weight, style and
+    width it is used in."""
+    return [{"key": f"{face_name(w, st, wide)} | {key}", "stack": key, "tokens": [token(n) for n in s["names"]], "weight": w, "style": st, "stretch": wide}
+            for key, s in stacks_of(found).items() for w, st, wide in sorted(s["faces"])]
 
 
 # ------------------------------------------------------------------------------------------------- measuring in a page
 # Runs in any browser, with nothing but a canvas. `names`: the families tried by name beside what the browser lists.
-PROBE = r"""async ({ stacks, names }) => {
+PROBE = r"""async ({ stacks, names, faces = [] }) => {
   const cv = document.createElement('canvas'); cv.width = 620; cv.height = 150;
   const g = cv.getContext('2d', { willReadFrequently: true });
   const TEXT = 'Zastávka na znamení 0123456789 Příliš žluťoučký kůň úpěl ďábelské ódy', INK = 'Rag 0689 ěšřů';
@@ -476,7 +505,8 @@ PROBE = r"""async ({ stacks, names }) => {
     for (let i = 3; i < d.length; i += 4) { h ^= d[i]; h = Math.imul(h, 16777619); }
     return h >>> 0; };
   let local = null;
-  try { if (window.queryLocalFonts) local = [...new Set((await window.queryLocalFonts()).map((f) => f.family))]; } catch { /* not allowed: the names given */ }
+  try { if (window.queryLocalFonts) { const fonts = await window.queryLocalFonts(); local = [...new Set(fonts.map((f) => f.family))]; faces = [...new Set([...faces, ...fonts.map((f) => f.fullName)])]; } }
+  catch { /* not allowed: the names given */ }
   const all = [...new Set([...(local || []), ...names])], q = (n) => JSON.stringify(n), cache = new Map();
   // every family that is there in this weight and style, by how the text measures in it
   const there = (pre) => {
@@ -492,26 +522,38 @@ PROBE = r"""async ({ stacks, names }) => {
     return c;
   };
   const out = {};
-  for (const { key, tokens, weight, style } of stacks) {
-    const pre = `${style} ${weight} 100px `, c = there(pre), whole = pre + tokens.join(', '), target = sig(whole);
+  for (const { key, tokens, weight, style, stretch = 'normal' } of stacks) {
+    // (a width asked for takes a family's own narrow face where it has one: the families are compared at their own
+    // width first, so "Noto Sans SemiCondensed" is named, and with the width asked only if none of them is it)
+    const wide = stretch === 'normal' ? '' : stretch + ' ', pre = `${style} ${weight} ${wide}100px `, c = there(`${style} ${weight} 100px `);
+    const whole = pre + tokens.join(', '), target = sig(whole);
     if (target === null) { out[key] = { error: 'not a font this canvas takes' }; continue; }
     let winner = null;
+    const mono = wide ? sig(pre + 'monospace') : c.mono, serif = wide ? sig(pre + 'serif') : c.serif, none = wide ? sig(pre + '"No Such Family 1600"') : c.none;
     for (const t of tokens) {
       if (GENERIC.test(t)) { winner = t; break; }
       // (a keyword this browser does not know is a family nobody has: the next entry's turn)
-      if (KEYWORD.test(t) ? sig(pre + t) !== c.none : (sig(pre + t + ', monospace') !== c.mono || sig(pre + t + ', serif') !== c.serif)) { winner = t; break; }
+      if (KEYWORD.test(t) ? sig(pre + t) !== none : (sig(pre + t + ', monospace') !== mono || sig(pre + t + ', serif') !== serif)) { winner = t; break; }
     }
-    const pixels = ink(whole), same = (c.by.get(target) || []).filter((n) => ink(pre + q(n) + ', monospace') === pixels);
+    const pixels = ink(whole);
+    let same = (c.by.get(target) || []).filter((n) => ink(`${style} ${weight} 100px ` + q(n) + ', monospace') === pixels);
+    let face = null;
+    if (!same.length && wide) {
+      same = (there(pre).by.get(target) || []).filter((n) => ink(pre + q(n) + ', monospace') === pixels);
+      // the family's face of that width by its own name ("Noto Sans SemiCondensed SemiBold"), drawn at its own width
+      const own = `${style} ${weight} 100px `;
+      face = faces.filter((f) => same.some((n) => f.startsWith(n + ' '))).find((f) => sig(own + q(f) + ', monospace') === target && ink(own + q(f) + ', monospace') === pixels) ?? null;
+    }
     // (its sizes at 1000 px: a browser may give the box in whole pixels)
-    set(`${style} ${weight} 1000px ` + tokens.join(', '));
+    set(`${style} ${weight} ${wide}1000px ` + tokens.join(', '));
     const m = g.measureText(TEXT), r = (x) => Math.round(x) / 1000;
-    out[key] = { winner, same, box: r((m.fontBoundingBoxAscent ?? 0) + (m.fontBoundingBoxDescent ?? 0)), ascent: r(m.fontBoundingBoxAscent ?? 0),
+    out[key] = { winner, same, face, box: r((m.fontBoundingBoxAscent ?? 0) + (m.fontBoundingBoxDescent ?? 0)), ascent: r(m.fontBoundingBoxAscent ?? 0),
       digit: r(g.measureText('0123456789').width / 10), text: r(m.width / TEXT.length) };
   }
   return { ua: navigator.userAgent, listed: local ? local.length : null, tried: all.length, stacks: out };
 }"""
 NODES = """(stacks) => { for (const [i, s] of stacks.entries()) { const d = document.createElement('div'); d.id = 'probe' + i;
-  d.style.font = `${s.style} ${s.weight} 20px ${s.tokens.join(', ')}`; d.textContent = 'Zastávka 0689 ěšřů'; document.body.append(d); } }"""
+  d.style.font = `${s.style} ${s.weight} ${s.stretch && s.stretch !== 'normal' ? s.stretch + ' ' : ''}20px ${s.tokens.join(', ')}`; d.textContent = 'Zastávka 0689 ěšřů'; document.body.append(d); } }"""
 LISTED = "async () => { try { return [...new Set((await window.queryLocalFonts()).map((f) => f.family))]; } catch { return []; } }"
 BLANK = "<!doctype html><meta charset=\"utf-8\"><title>text fonts</title><body>"
 
@@ -523,6 +565,15 @@ def system_families():
     except (OSError, subprocess.TimeoutExpired):
         return []
     return sorted({line.strip() for line in out.splitlines() if line.strip()})
+
+
+def system_faces():
+    """Every name fontconfig knows a face by ("Noto Sans SemiCondensed SemiBold" beside "Noto Sans")."""
+    try:
+        out = subprocess.run(["fc-list", ":", "family", "fullname"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return sorted({n.strip() for line in out.splitlines() for part in line.split(":") for n in part.replace("fullname=", "").split(",") if n.strip()})
 
 
 def system_name():
@@ -611,7 +662,7 @@ def checked(answer, keys):
         if key not in keys:
             raise KeyError(f"a stack that was not asked: {key[:60]}")
         out["stacks"][key] = {"error": word(v["error"])} if "error" in v else {
-            "winner": word(v["winner"]) if v.get("winner") else None, "same": [word(n) for n in list(v.get("same") or [])[:12]],
+            "winner": word(v["winner"]) if v.get("winner") else None, "same": [word(n) for n in list(v.get("same") or [])[:12]], **({"face": word(v["face"])} if v.get("face") else {}),
             **{k: num(v.get(k)) for k in ("box", "ascent", "digit", "text")}}
     return out
 
@@ -634,6 +685,8 @@ def tidy(result, listed):
             continue
         font = best(v.get("same") or [], listed)
         out[key] = {"winner": v["winner"], "font": font, "same": sorted(set(v.get("same") or []) - {font}), **{k: v[k] for k in ("box", "ascent", "digit", "text")}}
+        if v.get("face"):
+            out[key]["face"] = v["face"]
     return out
 
 
@@ -665,7 +718,7 @@ def measure(found, browsers):
                         pass
                 page = ctx.new_page()
                 page.goto(f"http://127.0.0.1:{server.server_port}/blank")
-                r = page.evaluate(PROBE, {"stacks": ask, "names": names})
+                r = page.evaluate(PROBE, {"stacks": ask, "names": names, "faces": system_faces()})
                 listed = set(fams) | set(page.evaluate(LISTED) if which == "chromium" else [])
                 entry = {"version": browser.version, "listed": r["listed"], "tried": r["tried"], "stacks": tidy(r, listed)}
                 if which == "chromium":  # the browser's own answer beside the drawn one
@@ -816,10 +869,10 @@ def cell(text):
 
 def got_text(v):
     if v is None:
-        return "not asked"
+        return "not measured since it was added"
     if "error" in v:
         return v["error"]
-    font = v.get("font") or "a font no name tried draws"
+    font = v.get("face") or v.get("font") or "a font no name tried draws"
     return f"{font} (by {('`' + v['winner'].strip(chr(34)) + '`') if v.get('winner') else 'the default'})"
 
 
@@ -836,9 +889,9 @@ def render(found, recs):
          "`python -P -E tools/text_fonts.py --measure` measures the system it runs on, `--serve` a phone's browser.", "",
          "## The stacks", "",
          f"{len(rows)} places in {len({r['file'] for r in rows})} files ask for {len(stacks)} different lists of families.", "",
-         "| | Families, in order | Places | Weights | Where |", "|---|---|---|---|---|"]
+         "| | Families, in order | Places | Asked in | Where |", "|---|---|---|---|---|"]
     for key, s in stacks.items():
-        faces = ", ".join(sorted({w + (" italic" if st == "italic" else "") for w, st in s["faces"]}))
+        faces = ", ".join(sorted({face_name(*f) for f in s["faces"]}))
         L.append(f"| {ids[key]} | {cell(', '.join(s['names']))} | {s['rows']} | {faces} | {', '.join(s['kinds'])} |")
     L += ["", ("The game brings " + ", ".join(f"{family} (`{file}:{line}`)" for family, file, line in found["loads"]) + " itself. "
                "The measurements below are of the system alone, on a blank page: where such a face arrives, it draws the stacks that name it."
@@ -853,13 +906,14 @@ def render(found, recs):
               f"Measured {rec['measured']}. " + " ".join(
                   f"{b.capitalize()} {v['version']} ({v['tried']} families tried by name{', ' + str(v['listed']) + ' of them listed by the browser' if v.get('listed') else ''})." if "error" not in v
                   else f"{b.capitalize()} did not start: {v['error']}." for b, v in browsers.items()), "",
-              "The font drawn, and the entry of the stack that brought it. Weights of a stack that get the same font share a line.", "",
+              "The font drawn, and the entry of the stack that brought it. Weights of a stack that get the same font share a line;",
+              "`condensed` is a rule's `font-stretch`, which takes a family's own narrow face where it has one.", "",
               "| | Families asked for | " + " | ".join(b.capitalize() for b in ok) + " |", "|---|---|" + "---|" * len(ok)]
         for key, s in stacks.items():
             lines = {}
-            for w, st in sorted(s["faces"]):
-                answer = tuple(got_text(browsers[b]["stacks"].get(f"{w} {st} | {key}")) for b in ok)
-                lines.setdefault(answer, []).append(w + (" italic" if st == "italic" else ""))
+            for face in sorted(s["faces"]):
+                answer = tuple(got_text(browsers[b]["stacks"].get(f"{face_name(*face)} | {key}")) for b in ok)
+                lines.setdefault(answer, []).append(face_name(*face))
             for answer, faces in lines.items():
                 label = ids[key] + (f" ({', '.join(faces)})" if len(lines) > 1 else "")
                 L.append(f"| {label} | {cell(', '.join(s['names']))} | " + " | ".join(cell(a) for a in answer) + " |")
@@ -870,7 +924,7 @@ def render(found, recs):
         for b in ok:
             for k, v in browsers[b]["stacks"].items():
                 if "error" not in v:
-                    faces.setdefault((v.get("font") or "unnamed", k.split(" | ")[0].replace(" normal", ""), v["box"], v["ascent"], v["digit"], v["text"]), set()).add(b)
+                    faces.setdefault((v.get("face") or v.get("font") or "unnamed", k.split(" | ")[0], v["box"], v["ascent"], v["digit"], v["text"]), set()).add(b)
         for (font, w, box, asc, digit, text), bs in sorted(faces.items()):
             L.append(f"| {cell(font)} | {w} | {box:.3f} | {asc:.3f} | {digit:.3f} | {text:.3f} | {', '.join(sorted(bs))} |")
         if live_rec := rec.get("live"):
@@ -904,7 +958,8 @@ def render(found, recs):
             for r in (r for r in mine if r["file"] == file):
                 note = f" ({'; '.join(r['notes'])})" if r["notes"] else ""
                 asks = "`" + r["declared"].replace("`", "'") + "`"
-                L.append(f"| {r['line']} | {cell('`' + r['what'][:70] + '`') if r['what'] else ''} | {cell(asks + note)} | {ids[r['key']]} | {r['weight']}{' italic' if r['style'] == 'italic' else ''} |")
+                face = face_name(r["weight"], r["style"] or "normal", r.get("stretch") or "normal") if r["weight"] else (r.get("stretch") or "").replace("normal", "")
+                L.append(f"| {r['line']} | {cell('`' + r['what'][:70] + '`') if r['what'] else ''} | {cell(asks + note)} | {ids[r['key']]} | {face} |")
             L.append("")
     return "\n".join(L).rstrip() + "\n"
 
