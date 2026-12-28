@@ -23,6 +23,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `budovy3d.py` (-P -E): IPR Budovy 3D (the 3D buildings, LOD2) for the whole city: the layer's every leaf mesh, for the city's landmarks
 - `build_id.py` (-I): One build ID in every file of a line (#702): data/lineN.json's CRC-32 as its last step wrote it… · docs/world-build.md › The city's steps
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · docs/world-build.md › The single steps
+- `bus_words.py` (-P -E): The painted BUS words along the whole of every bus lane OSM tags on the streets read, on both flights (#556).
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · docs/world-build.md › Tile layers
 - `carriageway.py` (-P -E): The carriageway's division for the city (#556; step 1 of docs/decisions/2026-12-10-city-traffic… · docs/review.md › Loops and lanes
