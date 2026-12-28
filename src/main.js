@@ -142,12 +142,14 @@ built[`line${lineId}.ground.json`] = groundFile.lineLayout || groundFile.layout;
 checkBuild(lineId, lineBuild, built); // (a file of another build stops the load, naming the rebuild, #702)
 // (the city's far ground: a file of another graph build than the line's route is not used, #702; the worker then makes
 // the far ground from each tile as before)
+const farOf = (f) => {
+  if (!f || !data.route?.graph || f.graph === data.route.graph) return f;
+  console.warn(`data/tiles/far.bin: graph build ${f.graph}, the line's route ${data.route.graph}: not used`);
+  return null;
+};
 let far = null;
-try { far = await fetchFar(load); } catch (e) { console.warn('the city\'s far ground not read', e); }
-if (far && data.route?.graph && far.graph !== data.route.graph) {
-  console.warn(`data/tiles/far.bin: graph build ${far.graph}, the line's route ${data.route.graph}: not used`);
-  far = null;
-}
+// (one that comes after the start: the window makes its tiles as it does the others, farUpdate, #1590)
+try { far = farOf(await fetchFar(load, (f) => { groundTiles.far = farOf(f); })); } catch (e) { console.warn('the city\'s far ground not read', e); }
 const groundTiles = new GroundTiles(groundFile, groundStyles(groundFile.layout), params.has('bot') || params.has('keepgeo'), far);
 window.groundTiles = groundTiles; // (what is held: tools/bench/tiles.js)
 groundTiles.onMade = (kind, key, ms) => P.event(kind, key, ms); // (the frame log's events: a hitch names them, #1225)
@@ -307,14 +309,16 @@ async function buildCity() {
   if (params.has('bot') || params.has('keepgeo')) await objects.whole(); // (the checks read the whole line)
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
   // (the city's landmarks and silhouette past the far plane, #715 stage D step 4)
-  let lm = null;
-  try { lm = await fetchLandmarks(load); } catch (e) { console.warn('the city\'s landmarks not read', e); }
-  if (lm) {
+  const stand = (lm) => {
     landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
     landmarks.source = 'city';
     landmarks.base = lm.base; // (the ground the rule's "high" stands over)
     landmarks.ids = lm.ids || null; // (b3d:N a building of the rule, dsm@E,N a structure the review made one)
-  }
+  };
+  try {
+    const lm = await fetchLandmarks(load, stand); // (late ones stand as they come, #1590)
+    if (lm) stand(lm);
+  } catch (e) { console.warn('the city\'s landmarks not read', e); }
   ground.dtm?.seal(); // (the survey's heights are final now: faster lookups for the simulation, #245)
   window.world = world; // read by the lints (tools/lint.js)
 }

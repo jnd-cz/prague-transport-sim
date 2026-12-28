@@ -98,7 +98,7 @@ KINDS = [
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
-                 "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
+                 "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/patient.js", "src/missing.js", "src/hud.js",
                  "src/trackSurface.js",  # (the track bed's look, #1407)
                  "src/chips.js", "src/controlsHelp.js", "src/overlays.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
@@ -114,7 +114,7 @@ KINDS = [
      "with main's", "seeded checks"),
     ("loading", ("src/groundFile.js", "src/cityTracks.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js",
                  "src/world.js",
-                 "src/loading.js", "src/localFiles.js"),
+                 "src/loading.js", "src/localFiles.js", "src/patient.js", "src/missing.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
     ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
@@ -450,6 +450,7 @@ FOCUS = [
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    (("src/patient.js", "src/missing.js", "src/loading.js", "src/groundFile.js", "src/farGround.js", "src/cityLandmarks.js"), ("lost_files",)),  # (#1590)
     (("src/mintPeople.js", "src/passengerView.js", "src/people.js", "src/passengers/*", "assets/*mint*"),
      ("people", "consist", "run_walkers")),
     (("src/passengers/*", "src/stopCrowd.js", "src/crowdWalk.js", "src/runCrowd.js"), ("run_passengers",)),

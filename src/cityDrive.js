@@ -168,7 +168,7 @@ function panel() {
 
 // The page round every ride, made once: the sound, the desk, the controls in both modes with the touch buttons and the
 // gamepad, the cab's frame and the mirror, and the menu (src/cityMenu.js), whose Start begins a ride here. `draw()`: the
-// tiles' objects' frame; `sky()`: the sky and the landmarks past the far plane (src/landmarks.js render), or null;
+// tiles' objects' frame; `sky`: the sky and the landmarks past the far plane (src/landmarks.js render), `on` once they are there, draw();
 // `objects`: the tiles' objects (src/tileObjects.js) or null; `files`:
 // data/city.graph.json and data/city.heights.json as read; `lines`: data/lines.json's (the menu's line games);
 // `attribution`: the city's files' credits; `origin`: the city frame's (data/tiles.json layout), for a note's lat/lon
@@ -177,7 +177,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the world drawn over the sky and the landmarks without clearing its colour, as the line game's (src/main.js
   // drawWorld); the city's page never drew them before: its call named a method Landmarks does not have
   const underSky = (render) => {
-    if (!sky) return render();
+    if (!sky?.on) return render();
     const bg = scene.background;
     scene.background = null;
     renderer.autoClearColor = false;
@@ -218,7 +218,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // ✉ Feedback (F9, #138, #350; on this page #1261): the ride's state as the ride gives it (`facts`), the camera and a
   // picture of the frame
   page.reporter = new Reporter({
-    shot: () => canvasShot(renderer.domElement, () => { draw(); sky?.(); underSky(() => renderer.render(scene, camera)); }),
+    shot: () => canvasShot(renderer.domElement, () => { draw(); if (sky?.on) sky.draw(); underSky(() => renderer.render(scene, camera)); }),
     pause,
     state: () => {
       const d = new THREE.Vector3(), c = camera.position, r = (v, k = 1) => Math.round(v * k) / k;
@@ -1314,7 +1314,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     S.gpu.frame(driving ? test.log(S.perfLog) : null, !test.test);
     P.begin('matrices'); scene.updateMatrixWorld(); P.end();
     scene.matrixWorldAutoUpdate = false;
-    if (sky) { S.gpu.pass('landmarks'); P.begin('landmarks'); sky(); P.end(); }
+    if (sky?.on) { S.gpu.pass('landmarks'); P.begin('landmarks'); sky.draw(); P.end(); }
     S.gpu.pass('main');
     P.begin('draw');
     try { underSky(() => renderer.render(scene, camera)); } finally { scene.matrixWorldAutoUpdate = true; }

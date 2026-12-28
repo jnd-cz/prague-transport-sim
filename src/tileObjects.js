@@ -57,6 +57,7 @@ import { landmarkHaze } from './landmarks.js';
 import { cellKey } from './cityLandmarks.js';
 import { readNetwork } from './tileNetwork.js';
 import { failed } from './deployState.js';
+import { patient } from './patient.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
@@ -428,6 +429,16 @@ export class TileObjects {
     return out.sort((a, b) => a - b);
   }
 
+  // the landmarks that came after tiles were made (#1590): `corners` for the tiles to come, and which of their buildings the
+  // held ones draw, so that no copy stands in one of them
+  async landmarksCame(corners) {
+    this.landmarkCorners = corners;
+    for (const key of [...this.held.keys()]) {
+      const b = (await this._file(this.at.get(key))).layer('buildings');
+      if (b && this.held.has(key)) this.lmDrawn.set(key, buildingArrays(b.header, new Int16Array(b.buf, b.at, (b.end - b.at) >> 1), this.classes, this.sizes, this.bridgesCut, corners).found);
+    }
+  }
+
   // nothing asked for is still on its way (the page's tests wait for it)
   get settled() { return !this.busy.size && [...this.tiles.drawn.keys(), ...(this.want || [])].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
 
@@ -455,9 +466,9 @@ export class TileObjects {
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
-    const r = await fetch(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
+    const r = await patient(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
     if (!r.ok) throw new Error(`${t.name}.objects.bin: HTTP ${r.status}`);
-    const buf = await r.arrayBuffer(), f = readObjects(buf);
+    const buf = r.bytes.buffer, f = readObjects(buf);
     if (this.graph && f.header.graph !== this.graph) throw new Error(`${t.name}.objects.bin is of graph ${f.header.graph}, the index of ${this.graph}`);
     this.fetched.files++;
     this.fetched.bytes += buf.byteLength;

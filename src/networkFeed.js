@@ -11,6 +11,7 @@
 // calls it each frame without waiting (`auto`), its tiles coming as they arrive, which no check reads.
 import { readObjects } from './tileObjects.js';
 import { readNetwork } from './tileNetwork.js';
+import { patient } from './patient.js';
 
 export const REACH = 700; // m round the place: the traffic's reach (420 m) and what a drive's chunk moves the tram (13 s)
 const AHEAD = 450; // m past REACH loaded ahead (prefetch): a chunk of a check's drive, 20 s, at 80 km/h and more
@@ -44,9 +45,9 @@ export class NetworkFeed {
 
   async _load(key) {
     const t = this.tiles.get(key);
-    const r = await fetch(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
+    const r = await patient(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
     if (!r.ok) throw new Error(`${t.name}.objects.bin: HTTP ${r.status}`);
-    const buf = await r.arrayBuffer(), f = readObjects(buf);
+    const buf = r.bytes.buffer, f = readObjects(buf);
     this.counts.files++; this.counts.bytes += buf.byteLength;
     return f.layers.includes('network') ? readNetwork(f.layer('network'), t, this.network) : null;
   }

@@ -34,10 +34,10 @@ export function readFar(buffer) {
   };
 }
 
-export async function fetchFar(load) {
-  const r = await load.get('data/tiles/far.bin');
-  if (!r.ok) return null;
-  return readFar(await r.arrayBuffer());
+// `later(far)`: the file when it comes after the start (src/loading.js early); null till then
+export async function fetchFar(load, later) {
+  const read = async (r) => readFar(await r.arrayBuffer()), r = await load.early('data/tiles/far.bin', 'far', async (b) => later(await read(b)));
+  return r && read(r);
 }
 
 // A tile's far mesh from the file: its grid's heights, its styles' colours and land classes (`styles`: the ground's,

@@ -193,9 +193,12 @@ function silhouetteGeometries(f) {
 
 // The file as the pass past the far plane takes it: { geoms: the landmarks', occluders: the silhouette's, list: [x, y,
 // height, base] a landmark, base: the ground the rule's "high" stands over, ids }, or null where the data has no file
-export async function fetchLandmarks(load) {
-  const r = await load.get('data/tiles/landmarks.bin');
-  if (!r.ok) return null;
+// `later(landmarks)`: they come after the start (src/loading.js early); null till then
+export async function fetchLandmarks(load, later) {
+  const r = await load.early('data/tiles/landmarks.bin', 'landmarks', async (b) => later(await landmarksOf(b)));
+  return r && landmarksOf(r);
+}
+async function landmarksOf(r) {
   const f = readLandmarks(await r.arrayBuffer()), h = f.head;
   return { geoms: landmarkGeometries(f), occluders: silhouetteGeometries(f), base: h.ground, ids: h.ids, file: f,
     list: h.ids.map((_, i) => [Math.round(h.c[2 * i]), Math.round(h.c[2 * i + 1]), Math.round(h.h[i]), Math.round(h.base[i])]) };
