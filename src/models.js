@@ -121,6 +121,8 @@ function numberTexture(line, w, h, fg, bg, fill = 0.85) {
 // A T3M's displays are green dot-matrix LEDs (the maintainer's photos of 8015 and 8080, 2026-11-09: the top number plate
 // and the panel with the destination and the next stop): the text drawn in white on black, then sampled into round
 // diodes on a pitch, lit where the text covers their centre, dim where not.
+// Its letters in Arial, not in the boards' condensed face: that one's stand closer than the diodes, and 17 read as T7 (#1600).
+const LED = 'Arial, sans-serif';
 function ledDots(g, w, h, pitch, draw) {
   const src = document.createElement('canvas');
   src.width = w; src.height = h;
@@ -151,7 +153,7 @@ function routeBoxTexture(line, variant) {
     g.beginPath(); g.roundRect(rim, rim, w, h, Math.max(0, r - rim)); g.clip();
     g.translate(rim, rim);
     if (variant === 'T3M') {
-      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px ${LABEL}`; s.textAlign = 'center'; fillMiddle(s, text, w / 2, h / 2); });
+      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px ${LED}`; s.textAlign = 'center'; fillMiddle(s, text, w / 2, h / 2); });
     } else {
       g.fillStyle = DPP_BLUE; g.fillRect(0, 0, w, h);
       g.fillStyle = '#ffffff';
@@ -171,7 +173,7 @@ function ledPanelTexture(line, dest, next) {
   return ledFace(512, 160, 4, (s, w, h) => {
     const fit = (text, x, y, size, max, weight = 'bold') => {
       let px = size;
-      do { s.font = `${weight} ${px}px ${LABEL}`; px -= 2; } while (s.measureText(text).width > max && px > 12);
+      do { s.font = `${weight} ${px}px ${LED}`; px -= 2; } while (s.measureText(text).width > max && px > 12);
       fillMiddle(s, text, x, y);
     };
     s.textAlign = 'center';
@@ -185,7 +187,7 @@ const mirrorPlateTexture = (line) => numberTexture(line, 104, 128, '#ffffff', DP
 // in the rear window: navy on white, or a T3M's green display as on its front (#600, a tester's note of 2026-11-14:
 // "The end panel with line number on T3M type should be same led dot style as in front")
 const rearPlateTexture = (line, variant) => variant === 'T3M'
-  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px ${LABEL}`; s.textAlign = 'center'; fillMiddle(s, String(line), w / 2, h / 2); })
+  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px ${LED}`; s.textAlign = 'center'; fillMiddle(s, String(line), w / 2, h / 2); })
   : numberTexture(line, 144, 128, '#1d3f86', '#f4f4f0', 1.0);
 const runCardTexture = (run) => numberTexture(run, 112, 72, '#f4f4f0', '#151515', 0.8);
 // the destination in capitals on two lines when it is more than one word (split nearest the middle)

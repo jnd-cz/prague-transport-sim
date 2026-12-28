@@ -42,6 +42,19 @@ BOARDS = r"""async () => { const M = await import('/src/models.js'); await impor
   return c.toDataURL('image/jpeg', 0.9); }"""
 
 
+def ours(fonts):
+    """Whether a text is drawn in our face alone (its 600 calls itself "Barlow Condensed SemiBold")."""
+    return all(own and name.startswith(OURS) for name, own in fonts)
+
+
+# the T3M's dot-matrix number: how many groups of lit columns "17" makes
+DOTS = """async () => { const M = await import('/src/models.js'), out = [];
+  M.makeT3({ line: '17', cars: 1, vehicle: 't3simple', variant: 'T3M', run: '805' }).traverse((m) => { const c = m.material?.map?.image; if (!c?.getContext || c.width !== 144 || c.height !== 128) return;
+    const d = c.getContext('2d').getImageData(0, 0, 144, 128).data; let n = 0, was = false;
+    for (let x = 2; x < 144; x += 5) { let lit = false; for (let y = 2; y < 128; y += 5) lit ||= d[(y * 144 + x) * 4 + 1] > 200; if (lit && !was) n++; was = lit; } out.push(n); });
+  return out; }"""
+
+
 def page_of(browser, url, path, phone, lang, start, block=False, hold=False):
     ctx = browser.new_context(viewport={"width": 844, "height": 390} if phone else {"width": 1600, "height": 900}, is_mobile=phone, has_touch=phone, device_scale_factor=2 if phone else 1)
     ctx.add_init_script(HOOK)
@@ -54,7 +67,7 @@ def page_of(browser, url, path, phone, lang, start, block=False, hold=False):
     page.held = []
     if hold:  # (kept waiting until the test lets them through)
         page.route("**/*.woff2", page.held.append)
-    page.goto(url + path, timeout=300000)
+    page.goto(url + path, timeout=60000, wait_until="commit")  # (a font still on its way holds back the page's load event; nothing in the game waits for that)
     page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
     if start:
         page.click("#btnStart")
@@ -109,12 +122,15 @@ def main():
             bad = astray(page, ask, [OURS])
             check(bad == [], f"{what}: every stack in a font the decision names: {bad}")
             labels = drawn_in(ctx, page)
-            other = [x for x in labels if x[1] != [(OURS, True)]]
+            other = [x for x in labels if not ours(x[1])]
             check(len(labels) > 12 and other == [], f"{what}: {len(labels)} labels in our {OURS}: {other[:4]}")
             early = page.evaluate("() => window.__drawn.filter(([, come]) => !come).map(([f]) => f)")
             check(page.evaluate("() => window.__drawn.length") > 0 and early == [], f"{what}: no board or sign drawn before its face had come: {early[:3]}")
             check(page.evaluate("() => window.game.fonts()") == [], f"{what}: no face missing")
             check(page.asked and all(u.startswith(url) for u in page.asked), f"{what}: {len(page.asked)} font files, all from our own host")
+            if not phone:
+                dots = page.evaluate(DOTS)
+                check(dots and set(dots) == {2}, f"{what}: a T3M's dot-matrix 17 is two figures apart: {dots}")
             if a.pictures:
                 page.screenshot(path=os.path.join(a.pictures, f"panel-{'phone' if phone else 'desk'}.jpg"), type="jpeg", quality=85)
                 if not phone:
@@ -141,7 +157,7 @@ def main():
             r.continue_()
         page.wait_for_function("() => window.game.fonts().length === 0", timeout=60000)
         page.wait_for_timeout(400)
-        other = [x for x in drawn_in(ctx, page) if x[1] != [(OURS, True)]]
+        other = [x for x in drawn_in(ctx, page) if not ours(x[1])]
         check(other == [], f"and the panel takes them when they come: {other[:3]}")
         ctx.close()
         browser.close()

@@ -255,9 +255,10 @@ have without it. With a phone's and Windows' tables in hand it can be decided on
 - **The loader** (`src/fonts.js`) asks for them as the page opens. Whoever draws a texture awaits `fontsReady()`, whose
   4 s count from there: from the page's opening, as D-DIN's did, a slow line would spend them on the city's files.
   A face that does not come leaves the text to the next family of its list, and `game.fonts()` names it.
-- **In Barlow Condensed:** the panel, the touch desk's plates and lamp labels, the built-in cars' line numbers, route
-  boxes, destination and run cards, the T3M's displays, the switches' number plates and the cars' number plates. The
-  rigged vehicles' boards are the photos' Arial and stay.
+- **In Barlow Condensed:** the panel, the touch desk's plates and lamp labels, the built-in cars' line numbers,
+  destination and run cards, the switches' number plates and the cars' number plates. In Arial, as before: the route
+  boxes and the rigged vehicles' boards, after the photos, and the T3M's dot-matrix displays. The condensed letters stand
+  closer than the diodes' pitch: a 17 read as T7.
 - **A board's text is centred by its capitals' ink** (`fillMiddle`). A canvas's `middle` is the middle of the font's own
   box, which had been made up for by 0.04 of the size for Arial alone.
 - **The meters** leave room for a box of 1.4 of the size at the top figure (`TALL`), so a system's font fits there too.
