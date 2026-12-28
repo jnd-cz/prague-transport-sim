@@ -147,7 +147,19 @@ class CarsAndWalkers(unittest.TestCase):
         self.assertNotIn("doubt", c)
         c = carrier(car((4.6, -4.0)), self.CARS, tracks=(), signals=[(6.5, 25.0)])
         self.assertEqual((c["rule"], c["doubt"]), ("kerb", 1))
-        self.assertNotIn("doubt", carrier(car((4.6, -4.0)), self.CARS, tracks=()))
+        c = carrier(car((4.6, -4.0)), self.CARS, tracks=())
+        self.assertEqual((c["kind"], "doubt" in c), ("arm", False))
+
+    def test_a_doubtful_pole_is_a_plain_post_on_its_kerb_and_the_maintainers_head_keeps_its_arm(self):
+        far = [(6.5, 25.0)]
+        c = sc.Carriers(sc.Ground(self.CARS, []), signals=far)
+        got = c.of(car((4.6, -4.0)), WAY)
+        self.assertEqual((got["kind"], got["doubt"], got["h"]), ("post", 1, sc.LOW["car"]))
+        self.assertFalse({"hang", "reach", "dir"} & set(got))
+        self.assertLess(got["pole"][1], -7.0)
+        self.assertEqual(c.hung, [])    # (nothing hangs there: the next head on an arm is not moved for it)
+        got = carrier(car((4.6, -3.5), "fact", arm=[4.6, -3.5]), self.CARS, tracks=(), signals=far)
+        self.assertEqual((got["kind"], got["doubt"], got["hang"]), ("arm", 1, [4.6, -3.5]))
 
     def test_a_verge_the_survey_left_out_carries_a_cars_pole_but_not_far_past_the_kerb(self):
         c = carrier(car((4.6, -4.0)), [box("road", -5, 5)], tracks=())
@@ -196,6 +208,13 @@ class Where(unittest.TestCase):
         g = sc.Ground([box("road", -8, 8), box("sidewalk", -6, -2, 1)], [])
         self.assertEqual((g.blocked((0, -4)), g.blocked((0, 0))), (None, "road"))
 
+    def test_the_review_list_has_the_unused_signals_before_the_line_on_the_right(self):
+        lost, other = {**tram(), "carrier": {"kind": "none"}}, {**tram((-20.0, -3.0)), "carrier": {"kind": "post"}}
+        points = [(-8.0, -3.0), (-15.0, -4.0), (-20.0, -3.0), (-8.0, 3.0), (6.0, -3.0), (-40.0, -3.0)]
+        (h, near), = sc.waiting([lost, other], [WAY, WAY], sc.Points(points))    # (used, left, past the line, too far)
+        self.assertIs(h, lost)
+        self.assertEqual([q for _, _, q in near], points[:2])
+
     def test_the_check_counts_before_and_after_and_fails_on_what_nothing_accounts_for(self):
         g = sc.Ground(STREET, [TRACK])
         good, bad = tram(), {**tram(), "id": "bad"}
@@ -234,6 +253,7 @@ class City(unittest.TestCase):
                 self.assertAlmostEqual(math.dist(sc.pole_at(h), c["hang"]), c["reach"], delta=0.03)
                 self.assertLessEqual(c["reach"], sc.FACT_REACH + sc.MAST_SHARE)
             self.assertFalse("hang" in c and h["kind"] == "walk", h["id"])
+            self.assertFalse("hang" in c and "doubt" in c and h["poleSrc"] != "fact" and not h.get("arm"), h["id"])
             if h["kind"] == "car" and h["poleSrc"] not in ("fact", "survey") and c["kind"] != "none":
                 x, y, hx, hy, lanes = sc.way_of(h, net, R)
                 p = c.get("hang") or sc.pole_at(h)

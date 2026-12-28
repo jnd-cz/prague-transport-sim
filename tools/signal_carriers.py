@@ -5,6 +5,7 @@ calls `assign` last and writes each head's `carrier` into data/city.heads.json; 
     python -P -E tools/signal_carriers.py                    # the counts and the check on data/city.heads.json
     python -P -E tools/signal_carriers.py --heads FILE        # on another build's file
     python -P -E tools/signal_carriers.py --assign [--out FILE]  # the carriers made again from data/ alone (a rule's try)
+    python -P -E tools/signal_carriers.py --review           # the heads with no carrier, the survey's signals near each
     python -P -E tools/signal_carriers.py --draw OUT.jpg ID [ID ...] [--half M]   # heads on the orthophoto, to scale
 
 The check fails (exit 1) on a pole in a roadway or on a track that neither a source nor a mark for review accounts for;
@@ -14,7 +15,8 @@ tools/test_signal_carriers.py runs it on the data that is there.
 house's front) or none (marked for review); `rule` what chose it; `src` where its pole comes from (survey, fact, rule);
 `pole` [x, y] where that is not the head's own `pole`; where the head hangs off its pole `hang` [x, y], `reach` m and
 `dir`, the way the arm runs; `doubt` 1 on a car's pole of the rule's where the survey has a signal within DOUBT m but none
-there (on the photo 5 of 15 such are real, of the others 5 of 6, 2026-12-28); `h` m from the ground to the head's lower
+there (on the photo 5 of 15 such are real, of the others 5 of 6, 2026-12-28): a plain post on its kerb, no arm, until a
+photo settles it (the maintainer, 2026-12-28), but for a head they hung themselves; `h` m from the ground to the head's lower
 edge; `face`, the way its light goes. Both ways are degrees clockwise from north, as the features' headings.
 
 **Where a pole may stand** (`Ground.blocked`): not within TRACK_CLEAR m of a track's centreline and not on the survey's
@@ -42,7 +44,9 @@ stand on a refuge or an island the survey's areas do not show, one is gone (2026
    reach; and where a new pole would stand within MAST_SHARE m of a mast, that mast instead.
 4. A walkers' head never hangs: its pole goes on along the crossing to the first place it may stand (`kerb`), else to a
    survey's signal pole or a mast near by, else on over the next tracks and lanes (`farSide`: no refuge between).
-5. `review`: nothing in reach. The head keeps its place and is counted.
+5. `review`: nothing in reach. The head keeps its place and is counted. Many have their stop line too far on, in the
+   junction's mouth: `--review` lists the survey's signals no head of the kind stands on, on the right of the way, up to
+   LINE_BACK m before the line.
 
 Where a head hangs: a tram's HEAD_OUT m right of its track; a car's over the middle of a one-way street's lanes, else
 CAR_REACH m in from its pole, never left of its first lane's middle (the maintainer's 21 heads on arms: a median 5.7 m
@@ -88,6 +92,7 @@ WALK_OVER = 16.0      # m: and with no place there, on to the far side (tracks a
 WALK_SIDE = 2.5       # m beside the crossing's line a survey's signal pole of the far side stands
 STRIP = 0.5           # m: a strip narrower than this carries no pole of the rule's
 WALK_NEAR = 4.0       # m to a survey's signal pole or a mast for one with nowhere to stand
+LINE_BACK = 30.0      # m before a stop line set too far on its real signal is looked for (`--review`)
 STEP = 0.25           # m
 ISLE = 400.0          # m2: a hole this small in a road's area is an island the survey left without its area
 SURVEYED = 5.0        # m: the survey's areas this near a place speak for it, not OSM's lanes
@@ -445,6 +450,9 @@ class Carriers:
                 c = {"kind": "none", "rule": "review", "src": "rule", "pole": r2(pole)}
         if kind == "car" and c["src"] == "rule" and c["rule"] == "kerb" and self.signals.near(c["pole"], DOUBT):
             c["doubt"] = 1
+            if "hang" in c and h["poleSrc"] != "fact" and not h.get("arm"):    # (a guessed pole carries no arm)
+                self.hung.pop()
+                c = {k: v for k, v in c.items() if k not in ("hang", "reach", "dir")} | {"kind": "post"}
         c["h"] = HIGH if "hang" in c else LOW[kind]
         c["face"] = compass(h["faces"][0] - x, h["faces"][1] - y) if kind == "walk" else compass(-hx, -hy)
         if c["pole"] == r2(pole):
@@ -526,6 +534,20 @@ def check(heads, ground):
                   else "nothing")
             left[by].append(h["id"])
     return before, after, left
+
+
+def waiting(heads, ways, signals):
+    """[(head, [(m along the way from its stop line, m to the right, the point)])] for the heads marked for review: the
+    survey's signals no head of the same kind stands on, within LINE_BACK m before the line to its place and from 1 to
+    CAR_FAR m on the right, the nearest the line first."""
+    used = {(h["kind"], *r2(pole_at(h))) for h in heads if h["carrier"]["kind"] != "none"}
+    got = []
+    for h, (x, y, hx, hy, _) in zip(heads, ways):
+        if h["carrier"]["kind"] == "none":
+            at = [((q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * hy - (q[1] - y) * hx, q)
+                  for q in signals.near((x, y), LINE_BACK + CAR_FAR) if (h["kind"], *r2(q)) not in used]
+            got.append((h, sorted((c for c in at if -LINE_BACK <= c[0] <= 1.0 and 1.0 <= c[1] <= CAR_FAR), reverse=True)))
+    return got
 
 
 def seen(h, way):
@@ -634,6 +656,7 @@ def main():
     ap.add_argument("--heads", default=os.path.join(ROOT, "data", "city.heads.json"), help="the heads' file")
     ap.add_argument("--assign", action="store_true", help="make the carriers again from data/ first")
     ap.add_argument("--out", help="write the file with them there")
+    ap.add_argument("--review", action="store_true", help="list the heads with no carrier and the survey's signals near them")
     ap.add_argument("--draw", nargs="+", metavar="OUT.jpg ID", help="draw these heads on the orthophoto")
     ap.add_argument("--half", type=float, default=10.0, help="m from a cell's middle to its edge")
     a = ap.parse_args()
@@ -657,6 +680,14 @@ def main():
         by = {h["id"]: h for h in heads}
         want = [by[i] for i in a.draw[1:]]
         draw(a.draw[0], want, ground, feat, [way_of(h, net, R) for h in want], a.half)
+        return 0
+    if a.review:
+        signals = Points([p for p in of_kinds(feat, SIGNALS) if ground.track(p) >= TRACK_CLEAR])
+        rows = waiting(heads, [way_of(h, net, R) for h in heads], signals)
+        for h, near in rows:
+            print(f"{h['id']:36} {h['kind']:5}", "; ".join(f"{-m:.1f} m before the line, {d:.1f} m right {r2(q)}" for m, d, q in near) or "-")
+        n, some = Counter(h["kind"] for h, _ in rows), Counter(h["kind"] for h, near in rows if near)
+        print("with a signal of the survey's before the line:", ", ".join(f"{k} {some[k]} of {n[k]}" for k in n))
         return 0
     left = report(heads, ground, net, R)
     for i in left["nothing"][:20]:
