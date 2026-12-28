@@ -728,6 +728,8 @@ def tidy(result, listed):
 def measure(found, browsers):
     """This system's browsers asked for every stack: the stored record."""
     from playwright.sync_api import sync_playwright
+    import gpu
+    in_english = getattr(gpu, "in_english", lambda browser: browser)  # (#1597 brings it; the context below names its language too)
     ask, fams = probes(found), system_families()
     names = sorted(set(fams) | set(USUAL))
     record = {"system": system_name(), "measured": datetime.date.today().isoformat(), "listed": len(fams), "browsers": {}}
@@ -738,7 +740,7 @@ def measure(found, browsers):
         with sync_playwright() as p:
             for which in browsers:
                 try:
-                    browser = getattr(p, which).launch(headless=True)
+                    browser = in_english(getattr(p, which).launch(headless=True))
                 except Exception as e:  # (not installed, or the system lacks what it needs)
                     lines = [x.strip(" ║") for x in str(e).splitlines() if x.strip(" ║╔╗╚╝═")]
                     why = " ".join(lines[:1] + [x for x in lines[1:] if re.match(r"lib|sudo apt|Host system", x)])[:300]
