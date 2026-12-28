@@ -8,9 +8,12 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -77,6 +80,57 @@ class FakeFtp:
 
     def quit(self):
         pass
+
+
+def refusal(code, message):
+    """The error a TLS handshake raises on a certificate OpenSSL refuses, as ssl fills it in."""
+    e = ssl.SSLCertVerificationError(1, f"[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: {message}")
+    e.verify_code, e.verify_message = code, message
+    return e
+
+
+class RefusedHost:
+    """ftplib's own connection to a server whose certificate is refused: a socket pair in place of the network, and the
+    handshake's answer given. `seen`: every command the server got; `hosts`: the name each handshake asked for."""
+
+    def __init__(self, error):
+        self.error, self.seen, self.hosts, self.contexts, self.threads = error, [], [], [], []
+
+    def dial(self, *a, **kw):
+        ours, theirs = socket.socketpair()
+        self.threads.append(threading.Thread(target=self.serve, args=(theirs,), daemon=True))
+        self.threads[-1].start()
+        return ours
+
+    def serve(self, sock):
+        with sock, sock.makefile("rb") as lines:
+            sock.sendall(b"220 ready\r\n")
+            for line in lines:
+                self.seen.append(line.decode().strip())
+                sock.sendall(b"234 go on\r\n")
+
+    def __enter__(self):
+        def handshake(context, sock, *a, server_hostname=None, **kw):
+            self.contexts.append(context)
+            self.hosts.append(server_hostname)
+            raise self.error
+
+        self.patches = [mock.patch.object(ftplib.socket, "create_connection", self.dial),
+                        mock.patch.object(ssl.SSLContext, "wrap_socket", handshake),
+                        mock.patch.object(deploy.time, "sleep", side_effect=AssertionError("tried again"))]
+        for p in self.patches:
+            p.start()
+        return self
+
+    def __exit__(self, *exc):
+        for p in self.patches:
+            p.stop()
+        for t in self.threads:  # (each ends when the tool closes its connection)
+            t.join(10)
+            assert not t.is_alive(), "a connection left open"
+
+
+MISMATCH = 62, "Hostname mismatch, certificate is not valid for 'ftp.example'."
 
 
 class DeployTest(unittest.TestCase):
@@ -163,6 +217,100 @@ class DeployTest(unittest.TestCase):
             with mock.patch.object(deploy.sys, "stdin", None), self.assertRaises(SystemExit) as e:
                 deploy.password({"host": "ftp.example", "user": "a"})
             self.assertIn("machine ftp.example login a", str(e.exception))
+            # (the test site too: its host the server's own name, its password still under the old machine)
+            conf = {"host": "srv1.hosting.example", "user": "u", "netrc": "ftp.example"}
+            self.assertEqual(deploy.password(deploy.target(conf, None)), "test-site")
+
+    def test_the_login_comes_after_the_certificate_and_its_name_are_checked(self):
+        calls = []
+
+        class Tls:
+            def __init__(s, host, timeout, context):
+                calls.append(host)
+                self.assertEqual((context.verify_mode, context.check_hostname), (ssl.CERT_REQUIRED, True))
+
+            def __getattr__(s, name):
+                return lambda *a: calls.append((name, *a))
+
+        with mock.patch.object(deploy.ftplib, "FTP_TLS", Tls):
+            deploy.connect({"host": "ftp.example", "user": "u", "dir": "/httpdocs"}, "x")
+        self.assertEqual(calls, ["ftp.example", ("auth",), ("login", "u", "x"), ("prot_p",), ("cwd", "/httpdocs")])
+
+    def test_a_refused_certificate_stops_before_the_login_and_says_what_to_change(self):
+        base = {"host": "ftp.example", "user": "u"}
+        name = '"host" in deploy.local.json must be the server\'s own name, which its certificate covers'
+        cases = [("no netrc", base, None, MISMATCH, [name, 'add "netrc": "ftp.example" to the top level'], ["stays"]),
+                 ("netrc", {**base, "netrc": "site.example"}, None, MISMATCH, [name, '"netrc": "site.example" stays'], ["add"]),
+                 ("a named target", {**base, "netrc": "site.example", "targets": {"b": {"user": "b"}}}, "b", MISMATCH,
+                  [name, 'add "netrc": "ftp.example" to the target b'], ["stays"]),
+                 ("an address", base, None, (64, "IP address mismatch, certificate is not valid for '192.0.2.1'."), [name], []),
+                 # (not the name: the config is not what to change)
+                 ("the issuer", base, None, (20, "unable to get local issuer certificate"),
+                  ["unable to get local issuer certificate", "root certificates"], ["must be", "netrc"])]
+        for what, conf, target, error, said, unsaid in cases:
+            with self.subTest(what), RefusedHost(refusal(*error)) as host:
+                with self.assertRaises(SystemExit) as e:
+                    deploy.connect(deploy.target(conf, target), "secret")
+                self.assertEqual((host.seen, host.hosts), (["AUTH TLS"], ["ftp.example"]), "no USER, no PASS")
+                self.assertEqual((host.contexts[0].verify_mode, host.contexts[0].check_hostname), (ssl.CERT_REQUIRED, True))
+                for s in said:
+                    self.assertIn(s, str(e.exception))
+                for s in unsaid:
+                    self.assertNotIn(s, str(e.exception))
+                self.assertNotIn("secret", str(e.exception))
+
+    def test_every_run_of_the_tool_stops_on_a_refused_certificate(self):
+        # each opens one connection per target (RefusedHost: a wait to try again fails the test)
+        cfg = json.load(open(deploy.CONFIG))
+        json.dump({**cfg, "targets": {"alpha": self.ALPHA}}, open(deploy.CONFIG, "w"))
+        name = "reports/review/a.json"
+        ours = {"sets": [{"file": name}], "questions": []}
+        synced = []
+        for args, n in ((["--dirty"], 1), (["--dirty", "--dry-run"], 1), (["--review-set", name], 1), (["--pull"], 2)):
+            with self.subTest(args), RefusedHost(refusal(*MISMATCH)) as host, \
+                    mock.patch.object(review_sets, "build", return_value=ours if "--review-set" in args else {"sets": [], "questions": []}), \
+                    mock.patch.object(deploy, "digest", return_value="0" * 64), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO) as out, self.assertRaises(SystemExit) as e:
+                deploy.main(args, sync=lambda: synced.append(1))
+            self.assertEqual(host.seen, ["AUTH TLS"] * n)
+            said = out.getvalue() if "--pull" in args else str(e.exception)
+            self.assertEqual(said.count("must be the server's own name"), n)
+        self.assertEqual((e.exception.code, synced), (1, [1]), "--pull: each target said, the store still synced")
+
+    def test_a_certificate_refused_on_the_way_is_no_dropped_connection(self):
+        def wait(s):
+            waits.append(s)
+
+        class Lost(FakeFtp):  # (the host drops it; closed, it answers as ftplib's does)
+            closed = False
+
+            def storbinary(s, cmd, fh):
+                raise EOFError()
+
+            def close(s):
+                s.closed = True
+
+            def quit(s):
+                if s.closed:
+                    ftplib.FTP().quit()
+
+        class DataRefused(FakeFtp):
+            def storbinary(s, cmd, fh):
+                raise refusal(*MISMATCH)
+
+        def again(cfg, pw):
+            connects.append(1)
+            if len(connects) > 1:
+                raise SystemExit(deploy.untrusted(cfg, refusal(*MISMATCH)))
+            return first(self.server)
+
+        for first, n, said in ((Lost, 2, "must be the server's own name"), (DataRefused, 1, "on the data connection was refused")):
+            connects, waits = [], []
+            with self.subTest(first.__name__), mock.patch.object(deploy.time, "sleep", wait), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO), self.assertRaises(SystemExit) as e:
+                deploy.main(["--dirty"], connect=again)
+            self.assertIn(said, str(e.exception))
+            self.assertEqual((len(connects), len(waits)), (n, n - 1))
 
     def test_first_then_unchanged_then_changed(self):
         up, _ = self.run_deploy()
@@ -462,6 +610,7 @@ class DeployTest(unittest.TestCase):
                          ("ftp.example", "a", "/httpdocs", "sim.8b.cz", "alpha", True))
         t = deploy.target(conf, None)
         self.assertEqual((t["user"], t["name"], t.get("public"), "targets" in t), ("u", "test", None, False))
+        self.assertEqual(t["netrc"], "test-name")
         # (a target without its own netrc name reads the host's entry, not the test site's name)
         self.assertIsNone(deploy.target({**conf, "targets": {"b": {"user": "b"}}}, "b")["netrc"])
         with self.assertRaises(SystemExit):
