@@ -905,8 +905,58 @@ export function trackJoins(g) {
 
 // Overhead line: every span (or bracket arm) carries the contact wire from above, at least 0.6 m over
 // it (wire 5.6 m above the rails), and the two ends of a span are level (within 0.5 m).
-function catenarySpans(g) {
-  const bad = [];
+// In a junction's web (#1234, tools/overhead_webs.py) a rope holds the wires between its ends alone and the track beside
+// it hangs from other ropes: there each track past the rope's ends is held by a hold of its own within HELD m along it.
+const HELD = 12.5; // m: half the 25 m the rule leaves between two spans of a straight (tools/catenary.py)
+const IN_AIR = 2;  // a support's third value in data/city.placement.json: a rope's end at a knot or a wire (tools/city_placement.py)
+
+// what holds the wires: `at` { edge: [m, ...] }, `air` the places of the ropes' ends in the air
+export function wireHolds(supports) {
+  const at = new Map(), air = new Set();
+  for (const [x, y, wall, spans] of supports || []) {
+    if (wall === IN_AIR) air.add(`${x},${y}`);
+    for (const [e, m] of spans) { if (!at.has(e)) at.set(e, []); at.get(e).push(m); }
+  }
+  return { at, air };
+}
+
+// whether a hold lies within `reach` m of (x, y) along a track there, over the nodes a tram goes on by; null: no track there
+export function heldAlong(graph, at, x, y, reach = HELD) {
+  const todo = [];
+  for (let e = 0; e < graph.edgeCount; e++) {
+    const p = graph.points(e), c = graph.lengths(e);
+    let best = 0.3, m = null; // (m: the page finds the tracks a span crosses within 0.15 m, src/catenary.js)
+    for (let k = 0; k < p.length - 1; k++) {
+      const [ax, ay] = p[k], ex = p[k + 1][0] - ax, ey = p[k + 1][1] - ay, l2 = ex * ex + ey * ey;
+      if (Math.abs(ax - x) > Math.abs(ex) + 1 || Math.abs(ay - y) > Math.abs(ey) + 1) continue;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / l2)) : 0, d = Math.hypot(ax + ex * t - x, ay + ey * t - y);
+      if (d < best) { best = d; m = c[k] + (c[k + 1] - c[k]) * t; }
+    }
+    if (m !== null) todo.push([e, m, 1, reach], [e, m, -1, reach]);
+  }
+  if (!todo.length) return null;
+  const seen = new Map();
+  while (todo.length) {
+    const [e, m, way, left] = todo.pop(), key = e * 2 + (way > 0 ? 1 : 0);
+    if (seen.has(key) && seen.get(key) >= left) continue;
+    seen.set(key, left);
+    if ((at.get(e) || []).some((h) => (h - m) * way >= -1e-6 && Math.abs(h - m) <= left)) return true;
+    const rest = left - (way > 0 ? graph.length[e] - m : m);
+    if (rest > 0) for (const k of graph.next(key)) todo.push([k >> 1, k & 1 ? graph.length[k >> 1] : 0, k & 1 ? -1 : 1, rest]);
+  }
+  return false;
+}
+
+export async function catenarySpans(g) {
+  const bad = [], graph = g.data?.trackGraph;
+  const holds = graph ? wireHolds((await (await fetch('/data/city.placement.json')).json()).supports) : null;
+  const web = (c) => holds && [c.L, c.R].some((a) => a && holds.air.has(`${a.x},${a.y}`));
+  // (the tracks past a rope's ends with no hold of their own)
+  const bare = (c) => c.tracksLat.filter((lat) => {
+    if (c.L && c.R && (lat - c.L.sl) * (lat - c.R.sl) <= 0) return false;
+    const p = g.route.offset(c.s, lat);
+    return heldAlong(graph, holds.at, p.x, p.y) === false;
+  }).length;
   let n = 0;
   for (const c of g.route.catenary || []) {
     if (!c.attach?.length) continue;
@@ -914,6 +964,7 @@ function catenarySpans(g) {
     const wire = c.z + CONTACT_WIRE, low = Math.min(...c.attach), tilt = Math.max(...c.attach) - low;
     if (low < wire + 0.6) bad.push({ s: Math.round(c.s), mag: wire + 0.6 - low, info: `span ${(low - wire).toFixed(2)} m over the contact wire${low < wire ? ' (holds it from below)' : ''}` });
     else if (tilt > 0.5) bad.push({ s: Math.round(c.s), mag: tilt, info: `span ends ${tilt.toFixed(2)} m apart in height` });
+    else if (web(c)) { const k = bare(c); if (k) bad.push({ s: Math.round(c.s), mag: k, info: `${k} track${k > 1 ? 's' : ''} beside a web's rope with no hold within ${HELD} m` }); }
     // (a track's hanger with no span or arm over it, #1138: a centre pole's arm reached one side only)
     else if (c.loose) bad.push({ s: Math.round(c.s), mag: c.loose, info: `${c.loose} track${c.loose > 1 ? 's' : ''} with no span or arm over the wire` });
   }
@@ -1343,7 +1394,7 @@ export async function lint({ bot = false, traffic = false, save = true, seeds = 
     cantedRailVisibility: cantedRailVisibility(g, world),
     verticalCurves: verticalCurves(g, geometryFact(truth, 'vertical-radius-street')),
     steppedCurves: steppedCurves(g),
-    catenary: catenarySpans(g),
+    catenary: await catenarySpans(g),
     trackSpacing: trackSpacing(g),
     trackRadius: trackRadius(g, geometryFact(truth, 'min-radius-network'), geometryFact(truth, 'min-radius-passenger')),
     trackJoins: trackJoins(g),

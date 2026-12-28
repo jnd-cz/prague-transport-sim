@@ -4171,6 +4171,8 @@ Review these when realism matters; most move into the build in M2.
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
   maintainer, #1138); the lint's `catenary` counts a track with no span or arm over it, 0 on the five lines after.
+  In a junction's web (#1234) the track beside a rope hangs from other ropes, so there the lint asks each such track for
+  a hold of its own within 12.5 m along it, half the rule's spacing on a straight.
   The tiles drew the build's records, which had no such arm: on the line game's default since #1145, Trojský most's
   poles 147 04 to 08 held one track's wire only (the maintainer, 2026-12-10). The build now gives them (#1174,
   `tools/catenary.py` `outer`): a track within 6 m of a pole on its far side from the pole's own track, with no span of
