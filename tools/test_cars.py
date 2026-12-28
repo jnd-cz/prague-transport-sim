@@ -69,6 +69,7 @@ SYNTHETIC = """async () => {
   const occupied = () => cars.group.children.filter(m => m.visible && m.count).length;
   out.occupied = occupied();
   out.contacts = cars.contact.count;
+  out.highStops = [...cars.types.values()].filter(k => k.lamps.geometry.attributes.lamp.array.includes(4)).map(k => k.t.id);
   out.typeTris = Object.fromEntries([...cars.types].map(([t, k]) => [t.id, [k.body, k.street, k.lamps, k.plates, k.far].map((m) => m.geometry.index.count / 3)]));
   out.wheelTris = cars.rims.get('six').close.geometry.index.count / 3;
   // the paint: each type's one near car and its far ones in their box cars' colours
@@ -289,6 +290,7 @@ def main():
                 "three levels and night lights, hysteresis at fixed distance": s["steps"] == [
                     [int(q == 0), int(q == 1), int(q == 2), 1, 1] for q in (0, 0, 1, 1, 0, 2, 2, 1)],
                 "all distant meshes keep the four signals": s["farSignals"],
+                "eight high-mounted stop lamps": set(s["highStops"]) == {"small", "compact", "sedan", "estate", "suv", "mpv", "van", "largeVan"},
                 "the box cars hidden (layer 1)": (s["at0"]["hidden"], s["at0"]["hiddenPart"]) == (2, 2),
                 "the paint: the box cars' colours, near and far": all(a and b for a, b in s["paint"]),
                 "the far models' paint found": all(n > 100 for n in s["farPaintVertices"]),
