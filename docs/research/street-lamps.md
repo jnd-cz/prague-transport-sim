@@ -76,6 +76,17 @@ out, since no column stands in a roadway. Its order and figures are in its own t
   some crossed the street aslant to the next outline (the review of PR #1588). By the walls 611 wires hang, each end on one, and 82 lamps
   have none to hang from: at 64 a side of the street has no house drawn, at the others the only walls lie aslant along the street, behind a
   lower house, or lower than that. Ten would hold a wire tied 5 to 8.5 m up; all lamps hang at one height, so they are left out too.
+- **A lamp left out still lights the street, but where the reading shows none** (the maintainer, 28 December 2026). The 385 `roadway`
+  and the 82 `nowire` points are written as `light`: nothing is drawn, no glow either, and the light of a hung lamp falls from 8.4 m
+  over the point, at 0.8 of the common lamp's power. The 278 the reading found gone give none. Counted as points left out with no lamp
+  that gives light within 25 m: 177 with no light kept, 79 of them within 30 m of a track; now 36, every one within 30 m of a track.
+  `python -P -E tools/lamp_wires.py --dark` lists them by quarter and street ([map](../reviews/1089/dark-places.jpg),
+  [where in the city](../reviews/1089/dark-overview.jpg)): nine along Poděbradská between U Elektry and Nademlejnská, nine in Na
+  Pankráci (three by Pražského povstání, six on the track north of Pankrác), seven on the yard's tracks south of Ústřední dílny DP,
+  two each in Černokostelecká by Depo Hostivař and at Muzeum, one each at Výstaviště, in Holyně, at Divoká Šárka, in Na Moráni,
+  Střelničná, Radlická and on Podolské nábřeží. The price: nobody has seen these 467 lamps, and of the lamps read near the tracks 13 %
+  were gone, so some light a place that is dark today. On Trojský most the 67 points in a tram's way light the deck, where the lamps
+  under the arches do.
 - **Left for a look at each place:** lamps let into a structure. On Trojský most they sit under the arches (the maintainer), and the
   archive has 98 points there. The 67 in a tram's way are left out. The others keep the type of the rules by place: which of them are the
   bridge's leaning poles and which lamps of the arches is for the look there.

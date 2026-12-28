@@ -166,9 +166,12 @@ class Wires(unittest.TestCase):
         self.assertEqual(lit, [[50.0, 0.0], [200.0, 0.0], [900.0, 0.0]])
         self.assertEqual([i for i, _, _ in dark], ["c", "d", "e"])          # (the second record of a lamp is no place of its own)
         names = {"streets": [{"n": "Dlouhá", "p": [[0, 5], [300, 5]]}], "places": [{"n": "Josefov", "kind": "quarter", "x": 0, "y": 0}, {"n": "Daleko", "kind": "suburb", "x": 5000, "y": 0}]}
-        got = lw.dark_places(f, [[(0, 16), (1000, 16)]], names)
-        self.assertEqual(got, [{"id": "c", "x": 240.0, "y": 0.0, "by": "gone", "light": 40.0, "track": 16.0, "street": "Dlouhá", "quarter": "Josefov"},
-                               {"id": "e", "x": 400.0, "y": 0.0, "by": "gone", "light": 200.0, "track": 16.0, "street": None, "quarter": "Josefov"}])
+        got = lw.dark_places(f, [[(0, 16), (1000, 16)]], names, [{"name": "Dlouhá třída", "q": [250, 16]}, {"name": "Jinde", "q": [900, 16]}])
+        here = {"by": "gone", "track": 16.0, "quarter": "Josefov", "stop": "Dlouhá třída"}
+        self.assertEqual(got, [{"id": "c", "x": 240.0, "y": 0.0, "light": 40.0, "street": "Dlouhá", "stopAway": 19} | here,
+                               {"id": "e", "x": 400.0, "y": 0.0, "light": 200.0, "street": None, "stopAway": 151} | here])
+        bare = lw.dark_places(f)                                   # (no tracks, names or stops: the places all the same)
+        self.assertEqual([(r["id"], r["track"], r["street"], r["quarter"], r["stop"]) for r in bare], [("c", None, None, None, None), ("e", None, None, None, None)])
         self.assertEqual(lw.dark_places({"groups": []}), [])
 
     def test_the_types_ask_first(self):

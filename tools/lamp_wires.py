@@ -444,10 +444,11 @@ def lights(features):
     return lit, dark
 
 
-def dark_places(features, tracks=(), names=None):
+def dark_places(features, tracks=(), names=None, stops=()):
     """The points left out that stay unlit, with no lamp that gives light within DARK m, by quarter and street: [{id, x, y, by,
-    light: m to the nearest one, track: m to the nearest track's middle, street, quarter}]. `tracks`: their lines, `names`:
-    data/city.names.json, whose streets are those within 120 m of a track."""
+    light: m to the nearest one, track: m to the nearest track's middle, street, quarter, stop: the nearest one's name, stopAway: m
+    to it}]. `tracks`: their lines, `names`: data/city.names.json, whose streets are those within 120 m of a track, `stops`:
+    data/city.stops.json's, for a place no street names."""
     lit, dark = lights(features)
     if not dark:
         return []
@@ -463,9 +464,10 @@ def dark_places(features, tracks=(), names=None):
             continue
         near = tree.query_nearest(shapely.Point(p), max_distance=STREET, all_matches=False) if streets else ()
         d, quarter = min(((math.dist(p, (q["x"], q["y"])), q["n"]) for q in (names or {}).get("places", ())), default=(math.inf, None))
+        away, stop = min(((math.dist(p, s["q"]), s["name"]) for s in stops), default=(None, None))
         out.append({"id": i, "x": round(p[0], 1), "y": round(p[1], 1), "by": by, "light": None if math.isinf(far[k]) else round(float(far[k]), 1),
                     "track": None if math.isinf(rail[k]) else round(float(rail[k]), 1), "street": streets[int(near[0])][0] if len(near) else None,
-                    "quarter": quarter if d <= QUARTER else None})
+                    "quarter": quarter if d <= QUARTER else None, "stop": stop, "stopAway": None if away is None else round(away)})
     return sorted(out, key=lambda r: (r["quarter"] or "~", r["street"] or "~", r["x"], r["y"]))
 
 
@@ -515,20 +517,21 @@ def say_dark(features, out=None, root=ROOT):
     from atomic import replacing
     from geo import Frame
     graph = lamp_types.read("city.graph.json", root)
-    got = dark_places(features, [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))], lamp_types.read("city.names.json", root))
+    got = dark_places(features, [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))], lamp_types.read("city.names.json", root),
+                      lamp_types.read("city.stops.json", root)["stops"])
     lat, lon = Frame().ll([r["x"] for r in got], [r["y"] for r in got]) if got else ((), ())
     for r, a, b in zip(got, lat, lon):
         r["lat"], r["lon"] = round(float(a), 6), round(float(b), 6)
     print(f"{len(got)} places stay unlit: no lamp there today by the orthophoto's reading, and nothing lit within {DARK:g} m. "
           f"{sum(1 for r in got if r['track'] is not None and r['track'] <= NEAR)} of them within {NEAR:g} m of a track")
-    quarter = False
+    quarter, m = False, lambda v, what: "" if v is None else f", {v:g} m from {what}"   # noqa: E731
     for r in got:
         if r["quarter"] != quarter:
             quarter = r["quarter"]
             print(quarter or "no quarter's node within 1.5 km")
         light = "no light at all" if r["light"] is None else f"the nearest light {r['light']:g} m"
-        print(f"  {r['street'] or 'no named street within 40 m'}: {r['id']} at {r['x']:g}, {r['y']:g} ({r['lat']:.5f}, {r['lon']:.5f}), "
-              f"{r['track']:g} m from a track, {light}")
+        print(f"  {r['street'] or 'no named street within 40 m'}: {r['id']} at {r['x']:g}, {r['y']:g} ({r['lat']:.5f}, {r['lon']:.5f})"
+              f"{m(r['stopAway'], 'the stop ' + str(r['stop']))}{m(r['track'], 'a track')}, {light}")
     if out:
         with replacing(out, "w", encoding="utf-8", newline="\n") as f:
             json.dump({"dark": DARK, "near": NEAR, "places": got}, f, ensure_ascii=False, indent=1)
