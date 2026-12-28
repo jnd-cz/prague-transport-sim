@@ -88,14 +88,55 @@ materials are this model's own.
 - **Files:** near GLBs are 140–144 kB, far ones 33–35 kB, made by `THREE.GLTFExporter` with no textures.
 - **Near:** wheel and steering nodes, and materials for paint, brake, headlamp, both indicators and the plate. The plate is a 512 × 128 canvas per close car.
 - **Far:** one primitive with the colours baked in, no moving parts.
-- **Detail switch:** in the lab, near → far beyond 55 m and back inside 43 m. In the handoff, at most 8 near cars, within 65 m (out at 73 m); each near car was its own copy (about 14 draw calls), the far cars instanced. The game (#250, `src/cars.js`) takes the handoff's distances from the camera, but every car in its view within them is near (64 at most): near cars are instanced too, so one costs no draw call, about 2,000 triangles more than the far model.
+- **Detail switch:** in the lab, near → far beyond 55 m and back inside 43 m. In the handoff, at most 8 near cars, within 65 m (out at 73 m); each near car was its own copy (about 14 draw calls), the far cars instanced. The first game version (#250) took the handoff's distances from the camera, and instanced up to 64 animated cars.
 - **Spawn weights:** illustrative, not measured.
 - **Status:** A02, appearance accepted by the maintainer 2026-10-26; the final device review is open.
 - **Source:** "original parametric study assets prepared offline for this project". The recipe is `tools/prepare-traffic-assets.mjs` (Node with three r160).
-- **In the repo** (#250, #864): the ten class profiles based on that recipe live in `tools/car_models.js`.
-  `python -P -E tools/test_cars.py --bake` regenerates both levels in `assets/cars/` and their hashes using
-  the game's pinned three.js in Chromium. `python -I tools/test_cartypes.py` measures them against
-  `src/carTypes.js`. [Prague traffic](research/prague-traffic-2025.md) gives the dimensions and mix.
+
+#### Prague fleet (#864)
+
+[Prague traffic](research/prague-traffic-2025.md) gives the dimensions and mix in
+`src/carTypes.js`. The ten profiles in `tools/car_models.py` are original. Karel’s Fabia and
+Octavia were visual references for glass proportions, grilles and wraparound lamps. The
+generator reads no reference models or images.
+
+| Class | Starting point and treatment |
+|---|---|
+| small | Fabia hatchback with a short bonnet, tall rear pillar and upright corner lamps |
+| compact | Fabia stretched to a lower Scala-like five-door hatch, with a steeper belt line |
+| sedan | Octavia liftback with a long raked rear screen and a short boot lip |
+| estate | Octavia nose and screen with a Combi roof, rails and longer rear side glass |
+| suv | Raised estate shoulders, shorter overhangs and taller arches for the crossover sizes |
+| mpv | Czech family passenger van with a higher roof, forward windscreen and long side windows |
+| van | European mid-size panel van with a short nose, sliding load door and corner lamps |
+| largeVan | High-roof delivery van with a taller cab, long panels and split rear doors |
+| box | Light delivery cab with a separate framed box, locking rods and underrun bar |
+| truck | European cab-over, upright grille, high cab and independent load body |
+
+Run `python -P -E tools/test_cars.py --bake` to regenerate the GLBs and hashes offline with
+NumPy. Check dimensions with `python -I tools/test_cartypes.py` and exported surfaces with
+`python -P -E tools/test_car_models.py`. The browser test runs through
+`python -I tools/test_all.py --browser -k test_cars.py`.
+
+`src/cars.js` uses the larger projected body width in the main view and mirror.
+Above 100 pixels the close level adds finer curves, door hardware, wheel and grille detail.
+The street level starts at 28 pixels. Exit thresholds are 88 and 25 pixels to avoid flicker.
+Both share a 64-car plate atlas, steering, roll and active lamps. Remaining vehicles use
+a single rigid mesh per class with per-instance paint, fade and lamp states. The renderer
+batches by occupied geometry and material, sharing the wheels across body types.
+
+Free models considered on 28 December 2026 included the CC BY
+[Fabia Mk2](https://sketchfab.com/3d-models/skoda-fabia-mk2-e2e0be2c52994e3bb6cae225f3e7482d)
+and [2005 Octavia](https://sketchfab.com/3d-models/2005-skoda-octavia-c31169ccfd354b6c9b6f09964c113ae3).
+Their listings give about 628,400 and 353,900 triangles respectively. The
+[European delivery van](https://sketchfab.com/3d-models/european-delivery-van-0b2f1ad95a79419f9a092420024d329c)
+is closer at 21,300. [Kenney’s CC0 kit](https://kenney.nl/assets/car-kit) offers simpler,
+stylised vehicles. Karel’s textured models capture local detail economically, but the
+study uses fixed wheels and lamps and a single level. The new meshes keep the local
+silhouettes and share a wheel, light and registration system across the whole fleet.
+
+#### Local reference study
+
 - **Karel's vehicles, reviewed 2026-12-15** (#864). The [local study](../tools/rtr/README.md)
   compares three Škodas with the generated fleet, puts them and five Karosa liveries in a local
   game and shows ČD 810 + Bdtax 782 in two liveries. The [asset register](../ASSETS.md) records

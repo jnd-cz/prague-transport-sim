@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The street vehicles as drawn (#250, #723): python -P -E tools/test_cars.py [--line 17] [--synthetic]
-(its own server on a free port). Part 1, without world data: the ten types' models (src/cars.js, assets/cars/) load;
+"""The street vehicles as drawn (#250, #723): python -P -E tools/test_cars.py [--line 17] [--synthetic] [--bake]
+--bake regenerates the GLBs offline. For page tests use the heavy queue (own server on a free port). Part 1, without world data: the ten types' models (src/cars.js, assets/cars/) load;
 on synthetic box cars (src/models.js makeCar, sized by fitCar) the main and mirror cameras select the level by
 projected width, with hysteresis and 64 plate cells. One draw per nonempty batch. A
 queue of 40 ahead all near, 6 behind the camera far; turned around the other way, and back with the same plate cells,

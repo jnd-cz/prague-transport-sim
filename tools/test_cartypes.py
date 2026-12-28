@@ -4,7 +4,7 @@
     python -I tools/test_cartypes.py
 
 For every type CAR_TYPES lists: its near, street and far GLBs present with the size and SHA-256 assets/cars/LICENSE.txt
-states and a row in ASSETS.md; the near model's sizes as the table gives them (length, body width, tyres inside,
+states and a row in ASSETS.md; the near and street models’ sizes as the table gives them (length, body width, tyres inside,
 over the mirrors, height, wheelbase, track, wheel radius; within 3 mm), standing on the ground, centred between
 its axles; its steering (steer_FL/FR at the front wheels' centres with the wheels under them, each wheel's
 geometry centred on its node, so a yaw turns it about its own vertical axis and a turn about Z rolls it); its lamps
@@ -16,6 +16,7 @@ Exit code 1 on a failure.
 import hashlib
 import json
 import os
+from pathlib import Path
 import re
 import struct
 import sys
@@ -34,7 +35,7 @@ LICENCE = os.path.join(CARS, "LICENSE.txt")
 
 def car_types(path=CAR_TYPES_JS):
     """CAR_TYPES as written in src/carTypes.js: one { key: value, ... } line per type."""
-    src = open(path, encoding="utf-8").read()
+    src = Path(path).read_text(encoding="utf-8")
     body = re.search(r"export const CAR_TYPES = \[(.*?)\n\];", src, re.S).group(1)
     out = []
     for line in re.findall(r"\{([^}]*)\}", body):
@@ -48,13 +49,13 @@ def car_types(path=CAR_TYPES_JS):
 def listed(path=LICENCE):
     """file name -> (bytes, sha256) as the licence file lists them"""
     out = {}
-    for name, size, sha in re.findall(r"^(\S+\.glb)\s+([\d,]+) B\s+sha256 ([0-9a-f]{64})", open(path, encoding="utf-8").read(), re.M):
+    for name, size, sha in re.findall(r"^(\S+\.glb)\s+([\d,]+) B\s+sha256 ([0-9a-f]{64})", Path(path).read_text(encoding="utf-8"), re.M):
         out[name] = (int(size.replace(",", "")), sha)
     return out
 
 
 def read_glb(path):
-    b = open(path, "rb").read()
+    b = Path(path).read_bytes()
     magic, version, _ = struct.unpack_from("<III", b, 0)
     if magic != 0x46546C67 or version != 2:
         raise ValueError("not a glTF 2.0 binary")
@@ -243,7 +244,7 @@ def main():
             if not os.path.exists(path):
                 need(False, f"{name} missing")
                 continue
-            data = open(path, "rb").read()
+            data = Path(path).read_bytes()
             need(name in files, f"{name} not in assets/cars/LICENSE.txt")
             if name in files:
                 need(files[name] == (len(data), hashlib.sha256(data).hexdigest()), f"{name}: size or SHA-256 not as LICENSE.txt lists")
