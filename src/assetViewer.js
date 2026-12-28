@@ -77,7 +77,7 @@ const has = () => model && !model.report.empty;
 function arrange() {
   const x = -GAP - ours.box.max.x;
   left.position.x = x;
-  field.set('ours', ours.lamp && [{ ...ours.lamp, x, mast: ours.lamp.mast && [x, 0] }]);
+  field.set('ours', ours.lamp && [{ ...ours.lamp, x, mast: ours.lamp.mast && [x, 0], wire: ours.lamp.wire?.map((v, i) => (i === 0 || i === 2 ? v + x : v)) }]);
   right.rotation.y = quarter * Math.PI / 2;
   if (has()) right.position.x = GAP - box().min.x;
   track.position.x = (has() ? right.position.x + box().max.x : 0) + GAP + 1.5;
