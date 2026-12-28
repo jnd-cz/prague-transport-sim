@@ -237,7 +237,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `switch_lamps_review.py` (-P -E): The way a switch's lamp shows where its ways part to both sides (#1252), for the maintainer's review, answered into
 - `switch_numbers_review.py` (-P -E): Which fork a row of the site's switch register is, for the maintainer's review (#1252), answered into data/truth.json
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves b… · docs/world-build.md › The single steps
-- `text_fonts.py` (-P -E, browser): Where the game draws text, the fonts it asks for and the fonts a system's browsers give it (#1600).
+- `text_fonts.py` (-P -E, browser): Where the game draws text, the fonts it asks for and the fonts a system's brows… · docs/testing.md › Writing browser checks
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead

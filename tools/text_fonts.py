@@ -895,10 +895,10 @@ def render(found, recs):
         L += [f"### {title}", ""]
         for file in dict.fromkeys(r["file"] for r in mine):
             what, extra = WHERE.get(file, ("", ""))[1], []
-            if found["inherits"].get(file):
-                extra.append(f"{found['inherits'][file]} more of its rules take `font: inherit`")
-            if found["texts"].get(file):
-                extra.append(f"its {found['texts'][file]} SVG `<text>` take their class's font or their container's")
+            if n := found["inherits"].get(file):
+                extra.append(f"{n} more of its rules take{'s' if n == 1 else ''} `font: inherit`")
+            if n := found["texts"].get(file):
+                extra.append(f"its {n} SVG `<text>` take{'s' if n == 1 else ''} the font of {'its' if n == 1 else 'their'} class or container")
             L += [f"`{file}`" + (f": {what}" if what else "") + ("; " + "; ".join(extra) if extra else "") + ".", "",
                   "| Line | What | Asks for | Stack | Weight |", "|---|---|---|---|---|"]
             for r in (r for r in mine if r["file"] == file):

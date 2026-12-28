@@ -89,6 +89,12 @@ add its focused selection and keep its full coverage.
 - A test that drives a page limits the whole test (`faulthandler.dump_traceback_later`, as `tools/test_review.py`):
   Playwright's `page.evaluate` has no limit, and a promise that never resolves hangs the run without output.
 - A test that needs `data/` or `raw/` skips without them, saying what to fetch.
+- A test that measures text measures the system's fonts (#1600): the game ships none, and a stack gets another font
+  on each system and sometimes in each browser. [Text and its fonts](text-fonts.md) lists every place that asks for
+  a font and what the measured systems give it. `python -P -E tools/text_fonts.py --measure` adds the system it runs
+  on (a blank page of its own server, no game loaded), `python -I tools/text_fonts.py --serve --bind 0.0.0.0` a
+  phone's browser, and `--live`, in a turn of the heavy queue, the fonts the game's own pages compute to. State a
+  bound on a text's box with the font it was measured in, and prefer one that holds in a wider font too.
 
 ## Headless checks
 

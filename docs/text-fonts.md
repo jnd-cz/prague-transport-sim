@@ -127,7 +127,7 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 |---|---|---|---|---|
 | 41 | `constructor()` | `font: 12px/1.45 system-ui, sans-serif` | S3 | 400 |
 
-`src/lessonPrompt.js`; 1 more of its rules take `font: inherit`.
+`src/lessonPrompt.js`; 1 more of its rules takes `font: inherit`.
 
 | Line | What | Asks for | Stack | Weight |
 |---|---|---|---|---|
@@ -166,7 +166,7 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | 87 | `#rpBtn` | `font: 600 15px system-ui, sans-serif` | S3 | 600 |
 | 93 | `#rpBox .p` | `font: 14px/1.4 system-ui, sans-serif` | S3 | 400 |
 
-`src/rideStrip.js`; 1 more of its rules take `font: inherit`.
+`src/rideStrip.js`; 1 more of its rules takes `font: inherit`.
 
 | Line | What | Asks for | Stack | Weight |
 |---|---|---|---|---|
@@ -236,7 +236,7 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | 373 | `#helpHint` | `font: 600 13px/1.2 system-ui, sans-serif` | S3 | 600 |
 | 393 | `#controlsHelp svg` | `font-family: system-ui, sans-serif` | S3 |  |
 
-`src/panel.js`: the pedal bar's step numbers, the labels' fitting; its 10 SVG `<text>` take their class's font or their container's.
+`src/panel.js`: the pedal bar's step numbers, the labels' fitting; its 10 SVG `<text>` take the font of their class or container.
 
 | Line | What | Asks for | Stack | Weight |
 |---|---|---|---|---|
@@ -354,7 +354,7 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 | 16 | `body` | `font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif` | S10 | 400 |
 | 44 | `.tail` | `font: .8rem/1.4 ui-monospace, Consolas, monospace` | S9 | 400 |
 
-`asset-viewer.html`: the asset viewer; 1 more of its rules take `font: inherit`.
+`asset-viewer.html`: the asset viewer; 1 more of its rules takes `font: inherit`.
 
 | Line | What | Asks for | Stack | Weight |
 |---|---|---|---|---|
@@ -373,7 +373,7 @@ width and the mean width of a character of a Czech sentence, in parts of the fon
 |---|---|---|---|---|
 | 376 | `picture()` | `${13 * k}px system-ui, sans-serif` | S3 | 400 |
 
-`src/networkReview.js`: the network review's map labels; 1 more of its rules take `font: inherit`.
+`src/networkReview.js`: the network review's map labels; 1 more of its rules takes `font: inherit`.
 
 | Line | What | Asks for | Stack | Weight |
 |---|---|---|---|---|
