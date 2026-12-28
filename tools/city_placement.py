@@ -64,7 +64,7 @@ contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BAC
 it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps; `lampShows` how it shows
 its ways; `number` on its plate and, where one graph fork represents two numbered switches, `secondNumber` on
 the second lamp's plate (`secondLamp` [x, y, mount]): number_switches), and for a speed switch
-of data/truth.json `speed-switches` (at its OSM node or its number's fork: speed_switches) (`speed`: its `number`, speeds, and
+of data/truth.json `speed-switches` (at its number's fork, else its OSM node: speed_switches) (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
 src/indicators.js junctionTurns, the side its trams blink to where it turns over IND_TURN within IND_RUN m past the
@@ -2471,10 +2471,14 @@ def merge_switches(walks, found, net):
 
 def speed_switches(truth, nodes=()):
     """data/truth.json's speed switches in the city's frame: [{number, straight, diverging, x, y, near?, heading?}]. Each
-    lies at its own OSM node where the list gives one (R07, R09), else where its number stands: the fork of the same
-    number in `switchNumbers` (with its way in), else OSM's switch node of that `ref` (`nodes`: osm_switches). Before,
-    the seven with no node of their own had a plate with their number and no switch signal, speed or registration (a
-    player's note fb-20261219-083546 at R03, #733, #380)."""
+    lies where its number stands: the fork of the same number in `switchNumbers` (within NUMBER_NEAR m, by its way
+    in), else OSM's one switch node of that `ref` (`nodes`: osm_switches, within NUMBER_NEAR m); only without either
+    at its own OSM node of the list (R07, R09: within SPEED_SWITCH_NEAR m, from any way). The list gives all nine a
+    node for the readers that take the node itself (src/speedSigns.js, tools/speed_survey.py); here the reviewed
+    place with its way in wins, so a fork faced the other way a few metres off stays another switch's (#1568's
+    review: with the node first, R02, R05, R06 and R08 matched from the reversed approach too). Before, the seven with
+    no node of their own had a plate with their number and no switch signal, speed or registration (a player's note
+    fb-20261219-083546 at R03, #733, #380)."""
     import geo
     lists = (truth.get("operation") or {}).get("lists") or []
     entries = next((x["entries"] for x in lists if x.get("id") == "speed-switches"), [])
@@ -2483,13 +2487,13 @@ def speed_switches(truth, nodes=()):
         o, rec = q.get("osm") or {}, {"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging")}
         fact = next((f for f in (truth.get("switchNumbers") or {}).get("places", ()) if f["number"] == q["number"]), None)
         refs = [(x, y) for x, y, ref in nodes if plate_number(ref) == q["number"]]
-        if o.get("lat") is not None and o.get("lon") is not None:
-            x, y = F.xy(o["lat"], o["lon"])
-        elif fact:
+        if fact:
             x, y = F.xy(*fact["at"])
             rec.update(near=NUMBER_NEAR, heading=fact["heading"])
         elif len(refs) == 1:
             (x, y), rec["near"] = refs[0], NUMBER_NEAR
+        elif o.get("lat") is not None and o.get("lon") is not None:
+            x, y = F.xy(o["lat"], o["lon"])
         else:
             continue
         out.append({**rec, "x": float(x), "y": float(y)})

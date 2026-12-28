@@ -221,8 +221,8 @@ def check_rules(r):
     def want(name, got, expected):
         if got != expected:
             f.append(f"{name}: {got} != {expected}")
-    want("truth.json's speed switches with a node", [w["number"] for w in r["signs"]["speedSwitches"]], ["R07", "R09"])
-    want("R07 at the press release's speeds", [(w["straight"], w["diverging"]) for w in r["signs"]["speedSwitches"]][:1], [(50, 35)])
+    want("truth.json's speed switches with a node: all nine (#380)", [w["number"] for w in r["signs"]["speedSwitches"]], [f"R0{i}" for i in range(1, 10)])
+    want("R07 at the press release's speeds", [(w["straight"], w["diverging"]) for w in r["signs"]["speedSwitches"] if w["number"] == "R07"], [(50, 35)])
     want("Trojská's dangerous gradient", [(g["from"], g["to"], g["descending"], g["permille"]) for g in r["signs"]["gradients"]], [("Hercovka", "Nad Trojou", True, 80)])
     want("the facts by id", r["facts"], {"facing": 15, "trailingDiverging": 15, "trailingStraight": 30, "crossing": 15, "general": 50, "smallRadius": 15,
                                          "past": 0, "loop": 15, "stopPass": 30, "curveAccel": 1.0, "places": [{"from": "Hercovka", "to": "Nad Trojou", "v": 25}]})

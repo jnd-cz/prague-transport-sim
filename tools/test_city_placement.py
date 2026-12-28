@@ -291,6 +291,49 @@ class Switches(unittest.TestCase):
         # (its fork, by the way in its number was recorded for: not the fork faced the other way, nor one 5 m on)
         self.assertEqual([find(1, (1, 0)), find(1, (-1, 0)), find(5, (1, 0))], ["R02", None, None])
 
+    def test_a_node_of_its_own_does_not_widen_a_reviewed_switch(self):
+        # (#1568 gave the seven a node for the page's readers: with the node first R02, R05, R06 and R08 lost their way
+        # in and matched from the reversed approach, and R01, R03 and R04 went from 4 m to 15 m: its review)
+        at = lambda lat, lon: ((lon - 14.4) * 71000.0, (lat - 50.0) * 111000.0)  # noqa: E731
+        fact, node, own = (50.06, 14.42), (50.07, 14.43), (50.05, 14.41)
+        beside = (fact[0], fact[1] + 7.0 / 71000.0)   # (R06's node lies 7.6 m from its fork)
+        truth = {"operation": {"lists": [{"id": "speed-switches", "entries": [
+            {"number": "R06", "straight": 30, "diverging": 15, "osm": {"lat": beside[0], "lon": beside[1]}},
+            {"number": "R03", "straight": 50, "diverging": 40, "osm": {"lat": node[0], "lon": node[1]}},
+            {"number": "R04", "straight": 30, "diverging": 15, "osm": {"lat": own[0], "lon": own[1]}},
+            {"number": "R07", "straight": 50, "diverging": 35, "osm": {"lat": own[0] + 0.01, "lon": own[1]}}]}]},
+            "switchNumbers": {"places": [{"number": "R06", "at": list(fact), "heading": 0.0}]}}
+        nodes = [(*at(*node), "R 03"), (0.0, 0.0, "R04"), (90.0, 0.0, "R04")]
+        with patch("geo.Frame", lambda *a, **k: SimpleNamespace(xy=at)):
+            got = {q["number"]: q for q in cp.speed_switches(truth, nodes)}
+        self.assertEqual(sorted(got), ["R03", "R04", "R06", "R07"])
+        self.assertEqual([(got[k].get("near"), got[k].get("heading")) for k in ("R03", "R04", "R06", "R07")],
+                         [(cp.NUMBER_NEAR, None), (None, None), (cp.NUMBER_NEAR, 0.0), (None, None)])
+        # (R06 at its reviewed fork, not at its node; R04's number on two nodes: its own node decides, as R07's does)
+        for number, place in (("R06", fact), ("R03", node), ("R04", own)):
+            self.assertAlmostEqual(math.dist((got[number]["x"], got[number]["y"]), at(*place)), 0.0, places=3)
+
+        def find(number, dx, h):
+            x, y = got[number]["x"], got[number]["y"]
+            return (cp.speed_switch_at(list(got.values()), (x + dx, y), h) or {}).get("number")
+        # (the reviewed fork from its way in, not from the reversed approach, nor the fork at its node 7 m on)
+        self.assertEqual([find("R06", 1, (1, 0)), find("R06", 1, (-1, 0)), find("R06", 7, (1, 0))], ["R06", None, None])
+        # (the number's node within 4 m from any way; a node of its own alone within 15 m, as R07 9 m off line 9's fork)
+        self.assertEqual([find("R03", 3, (-1, 0)), find("R03", 5, (1, 0)), find("R07", 9, (-1, 0))], ["R03", None, "R07"])
+
+    def test_the_lists_nodes_lie_at_their_reviewed_forks(self):
+        # (two nodes swapped between entries passed every check of the list: the node and the number's reviewed fork
+        # are two records of one switch, R06's 7.6 m apart)
+        import json
+        truth = json.loads((Path(__file__).resolve().parent.parent / "data" / "truth.json").read_text(encoding="utf-8"))
+        apart = lambda a, b: math.hypot((a[1] - b[1]) * 111320.0 * math.cos(math.radians(a[0])), (a[0] - b[0]) * 111132.0)  # noqa: E731
+        entries = next(x["entries"] for x in truth["operation"]["lists"] if x.get("id") == "speed-switches")
+        facts = {f["number"]: f for f in truth["switchNumbers"]["places"]}
+        both = [(q["number"], apart((q["osm"]["lat"], q["osm"]["lon"]), facts[q["number"]]["at"]))
+                for q in entries if q["number"] in facts and (q.get("osm") or {}).get("lat") is not None]
+        self.assertEqual(sorted(n for n, _ in both), ["R02", "R05", "R06", "R08"])
+        self.assertEqual([(n, round(d, 1)) for n, d in both if d >= cp.SPEED_SWITCH_NEAR], [])
+
 
 class Lamps(unittest.TestCase):
     """The switch's lamp past it beside the track on the closest free support right of its ways the cab sees, else from
