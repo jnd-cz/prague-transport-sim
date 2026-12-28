@@ -374,6 +374,27 @@ class Bus(unittest.TestCase):
             self.assertEqual([(r["picture"], r.get("again")) for r in rows], [(ns[0], None), (ns[2], None), (ns[3], None), (ns[4], None), (ns[1] + T.BUS_AGAIN, ns[1])])
             self.assertEqual(rows[-1]["sign"][:2], [108.0, -12.0])
 
+    def test_one_place_once(self):
+        """From batch BUS_ONCE on a stop point at an earlier one's place is not read, but where the second reader has it; it takes the other's record, the
+        second picture's where there is one."""
+        plan = bus_plan(800)
+        for p in plan["pictures"][1::2]:
+            p["same"] = p["n"] - 1
+        held = T.draws(plan)
+        got = T.batches(plan, held)
+        early = {n for k, b in got.items() if k[0] == "H" and int(k[1:]) < T.BUS_ONCE for n in b["pictures"]}
+        late = {n for k, b in got.items() if k[0] == "H" and int(k[1:]) >= T.BUS_ONCE for n in b["pictures"]}
+        self.assertEqual(len(early), T.BATCH * (T.BUS_ONCE - 1))
+        self.assertTrue(late and all(n % 2 or n in held["stop"]["second"] for n in late), sorted(late)[:9])
+        self.assertTrue(set(held["stop"]["second"]) <= early | late)
+        plan = bus_plan(3)
+        plan["pictures"][1].update(same=10001, lines=["301"], stop="U0Z1")
+        plan["pictures"].append({**plan["pictures"][0], "n": 10001 + T.BUS_AGAIN, "again": 10001, "added": True})
+        with tempfile.TemporaryDirectory() as d:
+            SR.save(os.path.join(d, "read", "C-H001.json"), {"reader": "C", "batch": "H001", "pictures": [bus(10001), bus(10001 + T.BUS_AGAIN, stand="lane", bay=None)]})
+            rows = T.by_place(plan, d, log=lambda *_: None)["stops"]
+        self.assertEqual([(r["stop"], r["stand"], r.get("same"), r["lines"]) for r in rows], [("U0Z1P", "lane", None, ["136"]), ("U0Z1", "lane", 10001, ["301"])])
+
     def test_two_posts_on_one_kerb(self):
         """Where a line ends, one stop point for getting off and one further on for boarding: the reader of the first who took the second's post reads
         again; the second's record stands, and so do two points at one place."""

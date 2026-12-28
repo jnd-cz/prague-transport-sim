@@ -111,6 +111,8 @@ BUS_MOVED_FROM = 10470  # the first picture moved so: those before it were with 
 BATCH = 12              # pictures a reader's batch
 BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6"}   # a letter is one model's: A and C read
 #                         first, B and D second (the maintainer, 28 December 2026: every reader started from that evening on is Opus 5.6)
+BUS_ONCE = 50           # the first batch H from which a stop point at the very place of an earlier one is not read again (the feed has many posts twice, under
+#                         a number with P at its end and one without): it takes the other's reading (`same`), but where the second reader has it
 BUS_LATER = {"H": 40, "S": 4}   # the first batches read by C and D; those before them were read by A and B, or were with them, when that was said
 SUN_REACH = 2000.0      # m from a pole whose shadow was measured within which its way is drawn beside a picture (two such poles 1.2 to 2.5 km
 #                         apart differ by 8 degrees in the middle and 12 at 90 %, farther ones by 18 and 26: this reading's own sun.json)
@@ -523,8 +525,15 @@ def bus_planned(log=print):
         if p["n"] >= BUS_MOVED_FROM and p["n"] not in first and v < -BUS_ACROSS:
             d = v + BUS_ACROSS
             p["at"], p["moved"] = [round(p["at"][0] - d * p["heading"][1], 2), round(p["at"][1] + d * p["heading"][0], 2)], round(d, 1)
+    at = {}
+    for p in pictures:
+        q = next((q for q in at.setdefault(tuple(p["point"]), []) if p["heading"][0] * q["heading"][0] + p["heading"][1] * q["heading"][1] > 0.9), None)
+        if q:
+            p["same"] = q["n"]
+        else:
+            at[tuple(p["point"])].append(p)
     n = {"stop points with a bus": len(stops), "of them with a trolleybus too, held by #1543": len(held), "left": len(pictures),
-         "of them with a tram too": sum(1 for p in pictures if p.get("tram")), "of them with substitute lines alone": sum(1 for p in pictures if p.get("passing")),
+         "of them at the place of an earlier one": sum(1 for p in pictures if "same" in p), "of them with a tram too": sum(1 for p in pictures if p.get("tram")), "of them with substitute lines alone": sum(1 for p in pictures if p.get("passing")),
          "frames moved across the street to the timetable's point": sum(1 for p in pictures if "moved" in p)}
     log(json.dumps(n))
     return {"bus": True, "seed": BUS_SEED, "zones": list(BUS_ZONES), "counts": n, "held": {"trolleybus": held}, "pictures": pictures}
@@ -541,7 +550,9 @@ def batches(plan, held):
             out[f"{letter}{k:0{width}d}"] = {"reader": later if later and k >= BUS_LATER[letter] else readers, "pictures": ns[i:i + BATCH]}
     first = set(held["stop"]["calibration"])
     cut("K", sorted(first), "ABCD", 2)
-    cut("H", [p["n"] for p in plan["pictures"] if p["set"] == "stop" and p["n"] not in first and "again" not in p], "A", 3, "C")
+    ps = [p for p in plan["pictures"] if p["set"] == "stop" and p["n"] not in first and "again" not in p]
+    k = BATCH * (BUS_ONCE - 1)
+    cut("H", [p["n"] for i, p in enumerate(ps) if i < k or "same" not in p or p["n"] in held["stop"]["second"]], "A", 3, "C")
     cut("S", sorted(held["stop"]["second"]), "B", 3, "D")
     return out
 
@@ -583,8 +594,10 @@ def awaited(plan, out, n, every=60.0, most=6 * 3600.0, log=print, sleep=None, dr
     the state as `progress` gives it. So a reader's turn starts when the fetch has come far enough, with no one asking in between."""
     import time
     sleep, draw, t0 = sleep or time.sleep, draw or pictures, time.monotonic()
+    path = os.path.join(out, "batches.json")
+    only = {k for b in SR.load(path).values() for k in b["pictures"]} if os.path.exists(path) else None
     while True:
-        missing = draw(plan, None, out, log=lambda *_, **__: None)
+        missing = draw(plan, only, out, log=lambda *_, **__: None)
         state = progress(plan, out, log=lambda *_: None)
         if len(state["ready"]) >= n or not missing or time.monotonic() - t0 > most:
             progress(plan, out, log)
@@ -1268,6 +1281,14 @@ def by_place(plan, out=OUT, log=print):
             doc["loops"].append({**lines, "name": p["name"], "q": r["q"], "why": r.get("why", ""), "form": r["form"], "wire": r["wire"], "way": [located(v, q) for q in r["way"]],
                                  **{k: r[k] and located(v, r[k]) for k in ("in", "out")}, "masts": [[*located(v, q), q[2]] for q in r.get("masts", ())],
                                  **{k: [[*located(v, s[:2]), *located(v, s[2:4]), *s[4:]] for s in r[k]] for k in ("stands", "platforms", "shelters")}, "note": r.get("note", "")})
+    # (a stop point at another's place, not read itself, has the other's reading under its own name)
+    have = {r.get("again", r["picture"]): r for r in doc["stops"]}
+    for p in plan["pictures"]:
+        if p.get("same") in have and p["n"] not in have and "again" not in p:
+            doc["stops"].append({**{k: v for k, v in have[p["same"]].items() if k not in ("tram", "passing")}, "lines": p["lines"], "stop": p["stop"], "code": p["code"], "name": p["name"],
+                                 "same": p["same"], **{k: p[k] for k in ("tram", "passing") if k in p}})
+            n[p["set"], "not read"] -= 1
+            n[p["set"], "read at another's place"] += 1
     rows.sort(key=lambda q: (SR.SURE.index(q["sure"]), -q["edge"]))
     kept = SR.together(rows)
     for q in kept:
