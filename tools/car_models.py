@@ -137,7 +137,7 @@ class Vehicle(Mesh):
         self.R, self.H = t['wheelRadius'], t['height']
         self.roof = 2.86 if self.truck else 2.30 if self.goods else self.H
         self.B = t['track']/2 + .135 if self.goods else self.W
-        self.start = self.c.tail if self.goods else -self.L + (.068 if self.tall else .091)
+        self.start = self.c.tail if self.goods else -self.L + (.064 if self.tall else .085)
         self.end = self.L - (.09 if self.truck else .135)
         self.sill = self.R - .133 if not self.truck else .325
         self.arc = self.R + (.066 if self.tall else .046)
@@ -158,7 +158,9 @@ class Vehicle(Mesh):
 
     def edge(self, x, f):
         # Body from sill to the glass line, with a tucked sill, convex door and rolled shoulder.
-        return self.breadth(x) - (.072*(1-f)**4 + .048*f**10 + .016*sin(f*pi)**2)
+        # Rolled highlight under the belt, a shallow hollow below the crease.
+        waist = max(0, 1-abs(f-.78)/.12)
+        return self.breadth(x) - (.065*(1-f)**4 + .052*f**10 + .024*sin(f*pi)**2) + .008*waist
 
     def side(self, s, x, y, d=0):
         return x, y, s*(self.edge(x, unit((y-self.sill)/(self.deck(x)-self.sill)))+d)
@@ -196,7 +198,8 @@ class Vehicle(Mesh):
             # Close off the wheel well behind the tyre, including when steered.
             self.grid(TRIM, [[(x, self.sill-.018, z) for x, y, z in inner], inner], out, DARK)
             if not self.far:
-                lip = [(a+(x-a)*1.063, self.R+(y-self.R)*1.065, s*self.B) for x, y in arch]
+                wide = 1.109 if self.id == 'suv' else 1.064
+                lip = [(a+(x-a)*wide, self.R+(y-self.R)*wide, s*self.B) for x, y in arch]
                 self.grid(TRIM if self.id == 'suv' else PAINT, [outer, lip], out)
                 self.grid(PAINT, [lip, [(x, y, z-s*.05) for x, y, z in lip]], (0, 1, 0))
             if not self.near:
@@ -217,7 +220,7 @@ class Vehicle(Mesh):
                 h = mix(y, top, v)
                 point = self.side(s, x, h)
                 if abs(abs(x)-self.A) < self.arc+.016:
-                    point = (x, h, mix(s*self.B, point[2], unit(v*3)))
+                    point = (x, h, mix(s*self.B, point[2], unit(.28+v*1.35) if v else 0))
                 row.append(point)
             rows.append(row)
         self.grid(PAINT, rows, out)
@@ -228,39 +231,48 @@ class Vehicle(Mesh):
     def doors(self, s):
         c = self.c
         out = (0, 0, s)
-        rear = c.pillar if self.panel or self.goods else c.tail+.30
+        rear = c.pillar if self.panel or self.goods else max(c.tail+.3, -self.A+.038)
         front = c.cowl-.135
         if self.panel:
             rear -= 1.31
         if self.near:
             for x in [rear, c.pillar, front] if not self.goods else [c.pillar, front]:
                 d = abs(abs(x)-self.A)
-                bottom = self.R + sqrt(self.arc**2-d**2)+.052 if d < self.arc else self.sill+.058
+                bottom = self.R + sqrt(self.arc**2-d**2)+.052 if d < self.arc else self.sill+.076
                 top = self.deck(x)
                 if bottom >= top:
                     continue
-                self.stroke([self.side(s, x+.035*(f-1), mix(bottom, top, f), .007) for f in steps(10)], .009, out)
+                self.stroke([self.side(s, x+.035*(f-1), mix(bottom, top, f), .01) for f in steps(10)], .009, out)
             for x in [c.pillar+.162] + ([] if self.goods else [c.pillar-.68 if not self.panel else c.pillar-.17]):
                 y = self.deck(x)-.096
                 p = self.side(s, x, y, .004)
-                self.block(p, (.17, .031, .022), RUBBER)
-                self.block((x, y+.009, p[2]+s*.012), (.133, .024, .012), METAL)
+                self.block(p, (.158, .031, .021), RUBBER)
+                self.block((x, y+.009, p[2]+s*.012), (.133, .021, .012), METAL)
             if self.panel or self.id == 'mpv':
                 self.stroke([self.side(s, x, self.deck(x)-.13, .008) for x in (self.start+.30, rear+.12)], .033, out)
         if not self.goods:
             limit = self.A-self.arc-.025
             high = self.tall or self.id == 'suv'
-            self.grid(TRIM, [[self.side(s, x, self.sill+v, .012) for x in (-limit, limit)]
-                             for v in (.01, .046, .105) if v <= .046 or high], out, RUBBER)
+            # Cover the full rocker length including where the wings flare out.
+            xs = [-limit, -limit+.085, 0, limit-.085, limit]
+            self.grid(TRIM, [[(x, self.sill+v, s*(self.B-.004-.006*(1-abs(x)/limit))) for x in xs]
+                             for v in (.012, .046, .101) if v <= .046 or high], out, RUBBER)
         for end in ([1] if self.goods else SIDES):
             x0 = self.end if end == 1 else self.start
             xs = [mix(x0, end*(self.A+self.arc+.03), u) for u in steps(8)]
             self.grid(TRIM, [[self.side(s, x, self.sill+v, .014) for x in xs]
                              for v in (.006, .044, .079 if self.tall or self.id == 'suv' else .052)], out, RUBBER)
         if self.near:
-            for x0, x1 in ([(self.start+.21, self.end-.18)] if not self.goods else [(self.start+.17, c.cowl)]):
-                self.stroke([self.side(s, x, self.deck(x)-.045, .007)
-                             for x in [mix(x0, x1, u) for u in steps(32)]], .009, out, METAL)
+            x0, x1 = (self.start+.17, c.cowl) if self.goods else (self.start+.21, self.end-.18)
+            xs = (mix(x0, x1, f) for f in steps(32))
+            self.stroke([self.side(s, x, self.deck(x)-.045, .007) for x in xs], .009, out, METAL)
+        # The sliding panel's rubbing strip, or a slim lower crease on the passenger doors.
+        if self.near and not self.goods:
+            limit = self.A-self.arc-.044
+            xs = [mix(-limit, limit, f) for f in steps(8)]
+            self.grid(TRIM, [[self.side(s, x, self.sill+.185+y+.038*(1-x/limit), .008) for x in xs]
+                             for y in (0, .076 if self.panel else .045 if self.tall else .013)], out,
+                      RUBBER if self.tall else METAL)
         # Wing repeater.
         x = self.A-.19
         y = max(self.deck(x)-.10, self.R+self.arc+.022)
@@ -306,18 +318,21 @@ class Vehicle(Mesh):
         x0 = c.cowl if front else c.tail
         last = self.end if front else self.start
         solid = not front and (self.goods or self.panel)
+        # A hatchback has only a narrow ledge below the rear screen. The bow at
+        # the glass foot must stay on that ledge, even at the centre of the car.
+        bow = min(.045, .65 * abs(last-x0))
 
         def screen(q, v):
             x, y, z = self.pane_edge(u, v)
             bend = (1-q*q)
-            return x+end*(.045+.026*sin(pi*v)+.001*v)*bend, y+mix(.024, .077*(1+.55*(q*q+q**4+q**6+q**8)), v)*bend, q*z
+            return x+end*(mix(bow, .046, v)+.026*sin(pi*v))*bend, y+mix(.024, .077*(1+.55*(q*q+q**4+q**6+q**8)), v)*bend, q*z
 
         if x0 != last:
             def deck(q, f):
                 x = mix(x0, last, f)
                 y = self.deck(x)
                 rib = .014 * sin(pi*f) * max(0, 1-abs(abs(q)-.62)*8) if front else 0
-                return (x+end*.045*(1-q*q)*(1-f), y+.024*(1-q*q)+rib, q*self.edge(x, 1))
+                return (x+end*bow*(1-q*q)*(1-f), y+.024*(1-q*q)+rib, q*self.edge(x, 1))
             self.grid(PAINT, [[deck(q, f) for q in self.bands] for f in steps(self.n)], (0, 1, 0))
             if self.near and front:
                 for side in SIDES:
@@ -413,8 +428,8 @@ class Vehicle(Mesh):
             shell.append([(x+dx, y+h*r*sin(q), s*(z+a*r*cos(q))) for q in us])
         self.grid(TRIM, shell[:4] if s > 0 else shell[:4][::-1], colour=RUBBER)
         self.grid(TRIM, shell[3:], (-1, 0, 0), METAL)
-
-
+        if self.near:
+            self.block((x+.08, y, s*z), (.015, h*.26, a*.29), RUBBER)
 
     def end_panel(self, sign):
         front = sign == 1
@@ -465,12 +480,12 @@ class Vehicle(Mesh):
         half = self.B-.169
         height = .20 if panel else .139
         if front:
-            grille = half*(.585 if not self.truck else .76)
+            grille = half*(.76 if self.truck else .505 if self.id == 'small' else .59)
             if self.truck:
                 y = .68
             base = y-(.135 if panel else .062 if self.id == "suv" else .019)
             top = y+height if not self.truck else 1.34
-            insert(TRIM, DARK, [(q*grille, base+.035*abs(q)**4, top-.023*abs(q)**3) for q in self.bands])
+            insert(TRIM, DARK, [(q*grille, base+.045*abs(q)**4, top-.031*abs(q)**3) for q in self.bands])
             if panel:
                 for yy in np.linspace(base+.04, top-.04, 5 if self.truck else 3):
                     band(grille*.96, yy, .025, METAL, .017)
@@ -479,10 +494,11 @@ class Vehicle(Mesh):
                     self.stroke([face(q*grille, y0+(.035*q**4 if y0 == base else -.023*abs(q)**3), -.009)
                                  for q in self.bands], .014, out, BRIGHT)
                 if self.near:
-                    for q in ([] if panel else range(-6, 7)):
+                    for q in range(-6, 7) if not panel else ():
                         z = grille*q/7
                         self.stroke([face(z, base+.028, -.013), face(z, top-.018, -.013)], .011, out, METAL)
                     self.block(face(0, top-.019, -.017), (.021, .055, .074), BRIGHT)
+                    self.block(face(0, top-.019, -.029), (.006, .041, .05), DARK)
             if not self.truck:
                 band(half*.88, low+.074, .1 if not panel else .135)
         else:
@@ -494,17 +510,17 @@ class Vehicle(Mesh):
         for s in SIDES:
             turn = LIGHTS[2+(s > 0)]
             tall = not front and (self.tall or self.id == 'small')
-            z0 = half*(.78 if tall else .58 if front else .489)
+            z0 = half*.78 if tall else grille+.013 if front else half*.489
             if self.truck:
                 z0 = half*.771
             outer = half*.973
             bottom = y - (.167 if tall else 0)
-            h = height + (.22 if tall else 0)
-            delta = (.039 if front else .026) if not tall else .002
+            h = height + (.16 if tall else 0)
+            delta = (.051 if front else .031) if not tall else .002
 
             def lens(f, s=s, z0=z0, outer=outer, bottom=bottom, delta=delta, h=h):
                 return (s*mix(z0, outer, f), bottom+delta*f+.019*(1-f)**4,
-                        bottom+h+delta*f-.022*abs(2*f-1)**5)
+                        bottom+h+delta*f*.56-.024*abs(2*f-1)**5)
 
             path = [lens(f) for f in steps(5)]
             insert(TRIM, DARK, [(z, a-.012, b+.012) for z, a, b in path])
@@ -529,8 +545,12 @@ class Vehicle(Mesh):
 
             side_lens = []
             for f in (0, .38, .82):
-                side_lens.append([self.side(s, v, wrapped(i, f), .015) for i, v in enumerate(points)])
-            self.grid('headlamp' if front else 'brake', side_lens, (0, 0, s))
+                side_lens.append([self.side(s, v, wrapped(i, f), .011) for i, v in enumerate(points)])
+            # Join the lens on the fascia to the side section around the corner.
+            z, a, b = path[-1]
+            for row, f in zip(side_lens, (0, .38, .82), strict=True):
+                row.insert(0, face(z, mix(a, b, f), -.014))
+            self.grid('headlamp' if front else 'brake', side_lens, (sign, 0, s))
             if front:
                 self.grid(turn, [np.array(row[:3])+[0, 0, .005*s] for row in side_lens[:2]], (0, 0, s))
             if self.near:
@@ -538,6 +558,16 @@ class Vehicle(Mesh):
                 for f in (.256, .55):
                     z, a, b = lens(f)
                     self.stroke([face(z, a+.018, -.019), face(z, b-.012, -.018)], .011, out, METAL if front else 0x740912)
+                if front:
+                    # Reflector bezels follow the rake of the light, with the original
+                    # lamp surface left visible through the openings.
+                    for f in (.192, .517):
+                        z, a, b = lens(f)
+                        radius = min(.044, (outer-z0)*.128)
+                        centre = (a+b)/2
+                        ring = [face(z+radius*cos(q), centre+radius*sin(q), -.022)
+                                for q in [2*pi*k/12 for k in range(13)]]
+                        self.stroke(ring, .013, out, 0x596068)
         if not self.far and not front:
             for s in SIDES:
                 path = [face(s*half*mix(.75, .53, f**.3), mix(d-.158, low+.181, f), -.012) for f in steps(8)]
@@ -575,9 +605,9 @@ class Vehicle(Mesh):
                 continue
             # Lower frame, top rail, cargo-box corner posts and rear locking rods.
             for yy in (self.H-.031, y+.031):
-                self.block(((end+rear)*.5, yy, s*(w-.011)), (end-rear, .062, .021), METAL)
+                self.block(((end+rear)*.5, yy, s*(w-.006)), (end-rear, .062, .021), METAL)
             for x in (end-.035, rear+.035):
-                self.block((x, (self.H+y)/2, s*(w-.012)), (.07, self.H-y, .022), BRIGHT)
+                self.block((x, (self.H+y)/2, s*(w-.006)), (.07, self.H-y, .021), BRIGHT)
             self.block((rear-.03, (self.H+y)/2, s*.462), (.029, self.H-y-.189, .032), METAL)
             self.block((rear-.039, y+.48, s*.353), (.012, .04, .232), DARK)
             self.block((-self.A-self.arc, self.R, s*(self.t['track']/2)), (.045, self.R*1.73, .275), RUBBER)
@@ -613,16 +643,23 @@ def wheel(t, level):
             lathe([(.61, .095*s), (.02, .095*s)][::s], METAL)
             continue
         lathe([(.65, .098*s), (.615, .106*s), (.545, .099*s)][::s], BRIGHT)
-        lathe([(.55, .094*s), (.165, .094*s)][::s], 0x42474c if steel else DARK)
+        lathe([(.55, .094*s), (.165, .094*s)][::s], 0x31353a if steel else 0x40434a)
         lathe([(.237, .099*s), (.193, .112*s), (.025, .112*s)][::s], METAL)
         spokes = 8 if steel else (6 if t['id'] in ('small', 'compact') else 5)
         for i in range(spokes):
             a = i*2*pi/spokes
-            span = .185 if steel else .113
+            span = .242 if steel else .158
             g.grid('wheel_vertex', [[(r*radius*cos(a+d), r*radius*sin(a+d), z*s)
                                      for d in (-width, width)] for r, width, z in
-                                    [(.165, .282, .112), (.337, span, .105), (.592, span*.82, .102)]],
+                                    [(.165, .297, .112), (.337, span, .105), (.592, span*.86, .102)]],
                    (0, 0, s), 0x9ca5ab if steel else BRIGHT)
+            if level == 'near':
+                # Lug recess and a highlight on the outer face of each spoke.
+                g.block((radius*.154*cos(a), radius*.154*sin(a), .113*s), (.013, .013, .004), DARK, 'wheel_vertex')
+                if not steel:
+                    line = [(radius*r*cos(a+.078), radius*r*sin(a+.078), z*s)
+                            for r, z in ((.202, .113), (.337, .108), (.59, .104))]
+                    g.stroke(line, .009, (0, 0, s), METAL, 'wheel_vertex')
     return g
 
 
