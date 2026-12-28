@@ -200,7 +200,12 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   track (16 looked at). The survey's 2,629 signal points beside a road stand a median 0.96 m behind its edge (p10 0.73,
   p90 1.41; TSK's rule 0.90-1.25). The maintainer's heads on arms hang up to 7.3 m from their pole. A new pole never
   goes on a paved tram bed: five of nine looked at stood where cars or buses drive. The heads with nothing in reach
-  (132) are mostly those whose stop line lies in the junction's mouth, past the island their real pole stands on.
+  (117) are mostly those whose stop line lies in the junction's mouth, past the island their real pole stands on.
+- **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
+  2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
+  runs in the tram's track; at a kerb (once a mast) the rule chose 14 of 41. Past 8 m from the line 2 of 8 chosen kerbs had one.
+  Where the survey has the junction's signals and none at that kerb the pole is mostly not there (5 of 15 real, else 5
+  of 6), which `doubt` marks. A one-way street of one lane has a plain post (8 of 12), more lanes an arm (4 of 6).
 - **The car and walkers' heads from OSM and the survey** (#1035, `tools/street_heads.py`, 2026-12-06, #16's graphs
   built locally): 866 of #16's 21,595 junctions are signalled (an approach's stop line is OSM's traffic signal, or a
   tram head guards it); their 2,478 car approaches have OSM's signal at the stop line for 1,500, a zebra before it for

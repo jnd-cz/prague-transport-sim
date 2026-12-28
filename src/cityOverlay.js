@@ -18,7 +18,7 @@
 //     yellow ball          a car's signal head (its pole)
 //     upright line         what carries a signal head, a tram's, a car's or a walkers' (`carrier`, tools/signal_carriers.py,
 //                          #1035; the ride does not draw it yet): white the survey's pole, blue the maintainer's, amber
-//                          the rule's, red marked for review, up to the head's lower edge; from it the arm, magenta,
+//                          the rule's (orange: the survey has the junction and no signal there), red for review, up to the head's lower edge; from it the arm, magenta,
 //                          and at the head a short green line the way it faces
 //     red line             a span's rope drawn to a wire it does not cross (src/tileOverhead.js `bent`, #1234)
 //     posts, boxes         the feature kinds no model draws yet (src/features.js PLACEHOLDER), as the line's overlay
@@ -49,7 +49,7 @@ const LAMP_BY = { fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;
-const CARRIER = { survey: 0xffffff, fact: 0x3a6cff, rule: 0xffb000 }, REVIEW = 0xff3030, ARM = 0xff40ff, FACES = 0x40e060;
+const CARRIER = { survey: 0xffffff, fact: 0x3a6cff, rule: 0xffb000 }, DOUBT = 0xff7020, REVIEW = 0xff3030, ARM = 0xff40ff, FACES = 0x40e060;
 const BENT = 0xff3030; // (a rope to a wire it does not cross)
 const CONNECTOR = 0x22e5e5, JOIN = 0x1f8f8f;
 
@@ -380,7 +380,7 @@ export function createCityOverlay(scene, ctx) {
       if (j.carrier) { // (a head's pole, its arm and the way it faces, at the head's height over the ground at the pole)
         const c = j.carrier, [x, y] = j.at, z = ground(x, y), [hx, hy] = c.hang || j.at, a = (c.face * Math.PI) / 180;
         if (z === null || z === undefined) continue;
-        lines(c.kind === 'none' ? REVIEW : CARRIER[c.src]).push(x, z, -y, x, z + c.h, -y);
+        lines(c.kind === 'none' ? REVIEW : c.doubt ? DOUBT : CARRIER[c.src]).push(x, z, -y, x, z + c.h, -y);
         if (c.hang) { lines(ARM).push(x, z + c.h, -y, hx, z + c.h, -hy); n.arm++; }
         lines(FACES).push(hx, z + c.h, -hy, hx + Math.sin(a), z + c.h, -(hy + Math.cos(a)));
         n[c.kind === 'none' ? 'review' : 'carrier']++;

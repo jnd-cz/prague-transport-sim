@@ -121,6 +121,52 @@ class CarsAndWalkers(unittest.TestCase):
         self.assertEqual((c["kind"], c["rule"]), ("post", "kerb"))
         self.assertAlmostEqual(c["pole"][1], -4.9, delta=sc.STEP + 0.01)
 
+    # (a street 7 m to its right kerb and 5 m to its left one, the car's line at y = 0)
+    CARS = [box("road", -7, 5), box("sidewalk", -9, -7), box("sidewalk", 5, 9)]
+    LEFT = [box("road", -40, 5), box("sidewalk", 5, 9)]
+
+    def test_on_a_two_way_street_a_car_head_never_takes_the_oncoming_cars_kerb(self):
+        head = car((4.6, -4.0))
+        c = carrier(head, self.LEFT, tracks=())
+        self.assertEqual((c["kind"], c["rule"]), ("none", "review"))
+        c = carrier(head, self.LEFT, tracks=(), way=(*WAY[:4], 2))    # (one way, two lanes: either kerb)
+        self.assertEqual((c["kind"], c["rule"]), ("arm", "kerb"))
+        self.assertGreater(c["pole"][1], 5.0)
+        c = carrier(head, self.CARS, tracks=())
+        self.assertEqual(c["kind"], "arm")
+        self.assertLess(c["pole"][1], -7.0)
+        self.assertLessEqual(c["hang"][1], -sc.OWN_LANE)    # (over its own lanes)
+
+    def test_one_lane_one_way_has_a_post_and_two_an_arm(self):
+        kinds = [carrier(car((4.6, -4.0)), self.CARS, tracks=(), way=(*WAY[:4], n))["kind"] for n in (1, 2)]
+        self.assertEqual(kinds, ["post", "arm"])
+
+    def test_the_surveys_signal_near_the_kerb_is_the_cars_pole_and_one_further_makes_a_doubt(self):
+        c = carrier(car((4.6, -4.0)), self.CARS, tracks=(), signals=[(6.5, -9.5)])
+        self.assertEqual((c["rule"], c["pole"]), ("signalPole", [6.5, -9.5]))
+        self.assertNotIn("doubt", c)
+        c = carrier(car((4.6, -4.0)), self.CARS, tracks=(), signals=[(6.5, 25.0)])
+        self.assertEqual((c["rule"], c["doubt"]), ("kerb", 1))
+        self.assertNotIn("doubt", carrier(car((4.6, -4.0)), self.CARS, tracks=()))
+
+    def test_a_verge_the_survey_left_out_carries_a_cars_pole_but_not_far_past_the_kerb(self):
+        c = carrier(car((4.6, -4.0)), [box("road", -5, 5)], tracks=())
+        self.assertEqual(c["rule"], "kerb")
+        self.assertAlmostEqual(c["pole"][1], -5.9, delta=sc.STEP + 0.01)
+        self.assertEqual(carrier(car((4.6, -3.0)), [box("road", -7, 5)], tracks=())["rule"], "review")
+
+    def test_two_heads_on_one_arm_hang_apart(self):
+        c = sc.Carriers(sc.Ground(STREET, [TRACK]), signals=[(6.0, -8.9)])
+        a, b = (c.of({**tram(), "id": i}, WAY) for i in "ab")
+        self.assertEqual(a.get("pole"), b.get("pole"))
+        self.assertAlmostEqual(math.dist(a["hang"], b["hang"]), sc.HEAD_GAP, delta=0.02)
+        self.assertLess(b["reach"], a["reach"])
+
+    def test_a_mast_of_the_placements_rule_is_no_source(self):
+        for sourced, src in ((True, "survey"), (False, "rule")):
+            c = carrier(tram(), STREET, masts=[(6.2, -9.3, sourced)])
+            self.assertEqual((c["rule"], c["src"]), ("tractionMast", src))
+
     def test_a_walkers_pole_goes_on_to_the_sidewalk_and_never_hangs(self):
         c = carrier(walk((0, -7), (0, -7), (0, 7)), STREET, tracks=())
         self.assertEqual((c["kind"], c["rule"]), ("post", "kerb"))
@@ -188,6 +234,11 @@ class City(unittest.TestCase):
                 self.assertAlmostEqual(math.dist(sc.pole_at(h), c["hang"]), c["reach"], delta=0.03)
                 self.assertLessEqual(c["reach"], sc.FACT_REACH + sc.MAST_SHARE)
             self.assertFalse("hang" in c and h["kind"] == "walk", h["id"])
+            if h["kind"] == "car" and h["poleSrc"] not in ("fact", "survey") and c["kind"] != "none":
+                x, y, hx, hy, lanes = sc.way_of(h, net, R)
+                p = c.get("hang") or sc.pole_at(h)
+                if not lanes:    # (a two-way street: over its own lanes, not the oncoming cars')
+                    self.assertGreaterEqual((p[0] - x) * hy - (p[1] - y) * hx, -0.01, h["id"])
 
 
 if __name__ == "__main__":

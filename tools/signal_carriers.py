@@ -13,8 +13,9 @@ tools/test_signal_carriers.py runs it on the data that is there.
 **A carrier** (`carrier`): `kind` post, arm (a mast of its own with an arm), mast (a mast of the overhead line), front (a
 house's front) or none (marked for review); `rule` what chose it; `src` where its pole comes from (survey, fact, rule);
 `pole` [x, y] where that is not the head's own `pole`; where the head hangs off its pole `hang` [x, y], `reach` m and
-`dir`, the way the arm runs; `h` m from the ground to the head's lower edge; `face`, the way its light goes. Both ways
-are degrees clockwise from north, as the features' headings.
+`dir`, the way the arm runs; `doubt` 1 on a car's pole of the rule's where the survey has a signal within DOUBT m but none
+there (on the photo 5 of 15 such are real, of the others 5 of 6, 2026-12-28); `h` m from the ground to the head's lower
+edge; `face`, the way its light goes. Both ways are degrees clockwise from north, as the features' headings.
 
 **Where a pole may stand** (`Ground.blocked`): not within TRACK_CLEAR m of a track's centreline and not on the survey's
 road, parking, cycle or railway area (the highest level's at the place; a small hole in a road's area is an island),
@@ -30,19 +31,22 @@ stand on a refuge or an island the survey's areas do not show, one is gone (2026
    within FACT_REACH m, else from a kerb (FACT_KERB m) or a mast as below (`signalPole`, `kerb`, `tractionMast`); with
    none, `placed`: a post where they put it.
 3. A rule's pole that may not stand there, for a tram or a car (`square`): `signalPole`, the survey's signal pole on the
-   right beside the way, its arm square to it: on the orthophoto the arms run so, from poles 5-9 m from the rule's spot
-   (16 tram heads looked at; of 13 more drawn at random and readable 10 lie on a real pole and arm, 2026-12-27). `kerb`: with
-   none, a pole KERB_CLEAR m behind the first kerb square to the way, the right side first. An arm never crosses another track (the contact wire) and reaches ARM_MAX m at most; a head whose pole is
-   within ARM_MIN m of where it hangs stands on it, and a car's within ARM_MIN m of a kerb stands there.
-   `tractionMast`: with no kerb, the nearest mast in reach; and where a new pole would stand within MAST_SHARE m of a
-   mast, that mast instead.
+   right beside the way, a car's up to CAR_FAR m out or within SNAP m of its kerb below. The arm runs square to the way:
+   on the orthophoto they do, from poles 5-9 m from the rule's spot (16 tram heads looked at; of 13 more drawn at random
+   and readable 10 lie on a real pole and arm, 2026-12-27). `kerb`: with none, a pole KERB_CLEAR m behind the first kerb
+   square to the way, the right side first; a car's left kerb on a one-way street only (on a two-way one it is the
+   oncoming cars'), its right one also where the survey has no area behind it. An arm never crosses another track (the
+   contact wire) and reaches ARM_MAX m at most. A head within ARM_MIN m of its pole stands on it, and so does a car's
+   within ARM_MIN m of a kerb and one on a one-way street of one lane (8 of 12 on the photo have no arm), but for a pole
+   past FACT_REACH m: there the street has more lanes beside its line. `tractionMast`: with no kerb, the nearest mast in
+   reach; and where a new pole would stand within MAST_SHARE m of a mast, that mast instead.
 4. A walkers' head never hangs: its pole goes on along the crossing to the first place it may stand (`kerb`), else to a
    survey's signal pole or a mast near by, else on over the next tracks and lanes (`farSide`: no refuge between).
 5. `review`: nothing in reach. The head keeps its place and is counted.
 
 Where a head hangs: a tram's HEAD_OUT m right of its track; a car's over the middle of a one-way street's lanes, else
-CAR_REACH m in from its pole (the maintainer's 21 heads on arms: a median 5.7 m from the pole on one-way streets, 0.3 m
-right of the line; 3.1 m on the others).
+CAR_REACH m in from its pole, never left of its first lane's middle (the maintainer's 21 heads on arms: a median 5.7 m
+from the pole on one-way streets, 0.3 m right of the line; 3.1 m on the others). Heads on one arm hang HEAD_GAP m apart.
 """
 import argparse
 import json
@@ -71,6 +75,13 @@ AHEAD = {"tram": (1.0, 12.0), "car": (1.0, 10.0)}    # m past its stop line a he
 BACK = -2.0           # m: and with none there back to this side of the line (a line set in the junction's mouth: its
 #                       pole on the island's nose before it; the front stands 3 m before the line)
 MAST_SAME = 0.6       # m: a signal's point and a mast's this near are one mast
+CAR_FAR = 10.5        # m from its street's line a car's pole of the survey is looked for (a line in the tram's track: the kerb
+#                       is 8 to 10 m out); one of the rule's to FACT_REACH only (past it 2 of 8 were there on the photo)
+DOUBT = 40.0          # m: the survey has a signal this near a car's pole of the rule's, so it has the junction, and none there
+GAP_OUT = 2.5         # m past where the kerb was expected a verge the survey has no area of is taken for one (further: a house)
+SNAP = 4.0            # m: a survey's signal this near where the rule would make a car's pole is its pole
+OWN_LANE = 1.6        # m right of a two-way street's line a car head hangs at least: over the middle of its own first lane
+HEAD_GAP = 0.7        # m between two heads on one arm (a tram's board is 0.45 m wide)
 MAST_SHARE = 1.5      # m: a new pole this near a mast or another head's pole is that one (city_heads.SHARE)
 WALK_ON = 5.0         # m past the crossing's end a walkers' pole may move along it
 WALK_OVER = 16.0      # m: and with no place there, on to the far side (tracks and lanes crossed at once)
@@ -182,13 +193,14 @@ class Ground:
                 self.known[k] = "road" if road else None
         return self.known[k]
 
-    def free(self, p, bed=True):
+    def free(self, p, bed=True, gap=False):
         """Whether a new pole may stand at p: not blocked, and in the survey's reach on a standing area of it (a house has
-        none, stairs are none); `bed`: the tram's own too, where it is open (a paved one is driven on)."""
+        none, stairs are none); `bed`: the tram's own too, where it is open (a paved one is driven on); `gap`: also where
+        the survey has no area (verges it left out)."""
         if self.blocked(p) is not None:
             return False
         cs = self.surface(p)
-        return bool(cs & (STAND - {"tram"})) or (bed and "tram" in cs and self.on_open(p)) or not cs and not self.surveyed(p)
+        return bool(cs & (STAND - {"tram"})) or (bed and "tram" in cs and self.on_open(p)) or not cs and (gap or not self.surveyed(p))
 
     def on_open(self, p):
         """Whether the bed of the track nearest p is open there."""
@@ -198,7 +210,7 @@ class Ground:
         i = int(self.tt.nearest(q))
         return self.open_bed(i, self.tracks[i].project(q))
 
-    def beside(self, x, y, nx, ny, start, reach, over=False, bed=True):
+    def beside(self, x, y, nx, ny, start, reach, over=False, bed=True, gap=False):
         """m out from (x, y) along (nx, ny) to where a pole stands behind the first kerb from `start` on, or None
         beyond `reach` m or past another track (`over`: on past it). A strip narrower than twice KERB_CLEAR takes it in
         its middle, one under STRIP m none."""
@@ -207,7 +219,7 @@ class Ground:
         while d <= reach + 2 * KERB_CLEAR:
             if not over and self.track(at(d)) < TRACK_CLEAR / 2 and d > start:
                 break
-            if self.free(at(d), bed):
+            if self.free(at(d), bed, gap):
                 first = d if first is None else first
                 if d - first >= 2 * KERB_CLEAR:
                     break
@@ -219,7 +231,7 @@ class Ground:
         if first is None:
             return None
         out = first + min(KERB_CLEAR, max(0.0, d - STEP - first) / 2 if d - first < 2 * KERB_CLEAR else KERB_CLEAR)
-        return out if out <= reach and self.free(at(out), bed) else None
+        return out if out <= reach and self.free(at(out), bed, gap) else None
 
     def crosses(self, a, b):
         """Whether an arm from a to b passes over a track's centreline."""
@@ -235,6 +247,8 @@ class Carriers:
         self.walls = Points(walls)
         # (masts: [(x, y, whether a source has it)]; a rule's own only where a pole may stand)
         self.masts = Points([p for p in masts if (ground.track(p) >= TRACK_CLEAR if p[2] else ground.blocked(p) is None)])
+        self.ruled = {p[:2] for p in masts if not p[2]}    # (the masts no source has: the placement's rule put them)
+        self.hung = []    # (where heads hang so far)
         self.made = {}    # (the poles the rule made: a cell of MAST_SHARE m: [(x, y)])
         for p in facts:    # (a pole the maintainer placed serves the heads round it too)
             if ground.blocked(p) is None:
@@ -252,11 +266,32 @@ class Carriers:
                 if math.dist(p, q) <= MAST_SHARE]
         return (min(near, key=lambda q: (math.dist(p, q), q)), False) if near else (tuple(p), None)
 
+    def _mast(self, q):
+        """Where mast q comes from."""
+        return "rule" if tuple(q) in self.ruled else "survey"
+
+    def _new(self, rule, want, hang=None):
+        """The carrier of a head for which the rule wants a pole at `want`: a mast or a pole made before near by, else a
+        new one; None where the arm from a shared pole would pass over a track."""
+        pole, mast = self._shared(want)
+        if hang and self.g.crosses(pole, hang):
+            return None
+        if mast is None:
+            self._keep(pole)
+        return self._on("tractionMast", self._mast(pole), pole, hang, True) if mast else self._on(rule, "rule", pole, hang)
+
     def _on(self, rule, src, pole, hang=None, mast=False):
-        """The carrier of a head on `pole`, hung at `hang` where that is ARM_MIN m from it or more."""
+        """The carrier of a head on `pole`, hung at `hang` where that is ARM_MIN m from it or more; where another head
+        hangs already, HEAD_GAP m nearer the pole."""
+        while hang and any(math.dist(hang, q) < HEAD_GAP - 0.05 for q in self.hung):
+            far = math.dist(pole, hang)
+            if far < HEAD_GAP:
+                break
+            hang = tuple(h + (p - h) * HEAD_GAP / far for p, h in zip(pole, hang))
         reach = math.dist(pole, hang) if hang else 0.0
         c = {"kind": "mast" if mast else "arm" if reach >= ARM_MIN else "post", "rule": rule, "src": src, "pole": r2(pole)}
         if reach >= ARM_MIN:
+            self.hung.append(tuple(hang))
             c.update(hang=r2(hang), reach=round(reach, 2), dir=compass(hang[0] - pole[0], hang[1] - pole[1]))
         return c
 
@@ -273,77 +308,86 @@ class Carriers:
         mast = self.masts.near(p, MAST_SAME)
         return self._on("refuge" if why else "stands", src, p, mast=bool(mast))
 
-    def square(self, x, y, hx, hy, ahead, out, window, reach=None, near=None):
+    def square(self, x, y, hx, hy, ahead, out, window, reach=None, near=None, sides=(1, -1), arm=True):
         """The carrier of a head beside the way (x, y, hx, hy) `ahead` m on, its arm square to the way. It hangs `out`
         m to the right, or where `reach` is given that far in from its pole. `near` m to the right (a car's): where the
-        rule had its pole, the kerb nearest that is taken, and within ARM_MIN m of it the head stands on its post."""
+        rule had its pole, the kerb nearest that is taken, and within ARM_MIN m of it the head stands on its post. `sides`:
+        whose kerbs are tried, right 1, left -1. Without `arm` (one lane) the head stands on its
+        post, but for one past FACT_REACH m, where the street has more lanes beside its line."""
         nx, ny = hy, -hx
         def at(a, d, s=1): return (x + hx * a + s * nx * d, y + hy * a + s * ny * d)
         def hung(a, d, s=1):    # (where the head of a pole d m out hangs)
-            to = max(out, d - (min(ARM_MAX, reach) if reach else ARM_MAX)) if d > out else d
+            to = max(out, d - (min(ARM_MAX, reach) if reach else ARM_MAX)) if d > out and (arm or d > FACT_REACH) else d
             hang = at(a, to, s)
             ok = (not self.g.crosses(at(a, d, s), hang) and self.g.track(hang) >= TRACK_CLEAR - 0.05
                   and (a >= window[0] or a + EYE[1] + EYE[2] >= to))    # (seen under 45 degrees aside while waiting)
             return hang if ok else None
-        start, far = TRACK_CLEAR if near is None else 1.0, out + FACT_REACH
+        start, far = TRACK_CLEAR if near is None else 1.0, out + FACT_REACH if near is None else FACT_REACH
+        wide = far if near is None else CAR_FAR    # (how far the survey's poles are looked for)
         for lo, hi in (window, (BACK, window[0])):
             best = None
-            for q in self.signals.near(at(ahead, out), far + window[1]):
+            for q in self.signals.near(at(ahead, out), wide + window[1]):
                 a, d = (q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * nx + (q[1] - y) * ny
-                if lo <= a <= hi and start <= d <= far and hung(a, d):
+                if lo <= a <= hi and start <= d <= wide and hung(a, d):
                     cost = abs(a - ahead) + 0.5 * max(0.0, d - out)
                     if best is None or (cost, q) < best[:2]:
                         best = (cost, q, hung(a, d))
             if best:
                 return self._on("signalPole", "survey", best[1], best[2], bool(self.masts.near(best[1], MAST_SAME)))
-        for s in (1, -1):    # (the right side first, at the head's own place and then along)
+        # (the right side first, at the head's own place and then along; a car's right kerb with no area behind it, too)
+        for s, gap in [(q, g) for q in sides for g in ((False, True) if q > 0 and near is not None else (False,))]:
             for off in (0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, -4.0, -5.0, -6.0, -7.0, -8.0, 4.0, 5.0):
                 a = ahead + off
                 if not BACK <= a <= max(window[1], ahead):
                     continue
-                ds = [self.g.beside(*at(a, 0), s * nx, s * ny, start, far, bed=near is None)]
+                ds = [self.g.beside(*at(a, 0), s * nx, s * ny, start, min(far, near + GAP_OUT) if gap else far, bed=near is None,
+                                    gap=gap)]
                 if near is not None and s > 0:
-                    ds.append(self.g.beside(*at(a, 0), nx, ny, near, max(far, near + ARM_MIN), bed=False))
+                    ds.append(self.g.beside(*at(a, 0), nx, ny, near, near + GAP_OUT if gap else max(far, near + ARM_MIN), bed=False,
+                                            gap=gap))
                     d = min((d for d in ds if d is not None), key=lambda d: abs(d - near), default=None)
+                    if d is not None and (c := self._snap(at(a, d), x, y, hx, hy, 1, hung)):
+                        return c
                     if d is not None and abs(d - near) <= ARM_MIN:
-                        pole, mast = self._shared(at(a, d))
-                        if mast is None:
-                            self._keep(pole)
-                        return self._on("tractionMast" if mast else "kerb", "rule", pole, mast=bool(mast))
+                        return self._new("kerb", at(a, d))
                 else:
                     d = ds[0]
                 if d is None or not hung(a, d, s):
                     continue
-                pole, mast = self._shared(at(a, d, s))
-                if mast is None:
-                    self._keep(pole)
-                hang = hung(a, d, s)
-                if self.g.crosses(pole, hang):    # (a shared pole a little along: still clear of the tracks)
-                    continue
-                return self._on("kerb" if not mast else "tractionMast", "rule", pole, hang, bool(mast))
+                c = near is not None and self._snap(at(a, d, s), x, y, hx, hy, s, hung)
+                c = c or self._new("kerb", at(a, d, s), hung(a, d, s))
+                if c:
+                    return c
         for q in self.masts.near(at(ahead, out), ARM_MAX):
             a, d = (q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * nx + (q[1] - y) * ny
             if BACK <= a <= window[1] + 3 and d > 0 and hung(a, d):
-                return self._on("tractionMast", "survey", q, hung(a, d), True)
+                return self._on("tractionMast", self._mast(q), q, hung(a, d), True)
         return None
 
-    def placed(self, hang, hx, hy):
+    def _snap(self, want, x, y, hx, hy, s, hung):
+        """The carrier on the survey's signal pole within SNAP m of `want`, on the same side `s` of the way, or None; its
+        head stands on it where an arm would cross a track or could not be seen."""
+        for q in self.signals.near(want, SNAP):
+            a, d = (q[0] - x) * hx + (q[1] - y) * hy, s * ((q[0] - x) * hy - (q[1] - y) * hx)
+            if d >= 0 and a >= BACK:
+                return self._on("signalPole", "survey", q, hung(a, d, s), bool(self.masts.near(q, MAST_SAME)))
+        return None
+
+    def placed(self, hang, hx, hy, sides=(1, -1)):
         """The carrier of a head the maintainer placed at `hang` where no pole stands, the way there (hx, hy)."""
         ok = lambda q: not self.g.crosses(q, hang)  # noqa: E731
-        for s in (1, -1):    # (the right side first: an arm comes from the kerb there)
+        for s in sides:    # (the right side first: an arm comes from the kerb there)
             for q in self.signals.near(hang, FACT_REACH):
                 if ok(q) and s * ((q[0] - hang[0]) * hy - (q[1] - hang[1]) * hx) > -0.5:
                     return self._on("signalPole", "survey", q, hang, bool(self.masts.near(q, MAST_SAME)))
             d = self.g.beside(*hang, s * hy, -s * hx, 0.0, FACT_KERB)
             if d is not None:
-                q, mast = self._shared((hang[0] + s * hy * d, hang[1] - s * hx * d))
-                if ok(q):
-                    if mast is None:
-                        self._keep(q)
-                    return self._on("tractionMast" if mast else "kerb", "rule", q, hang, bool(mast))
+                c = self._new("kerb", (hang[0] + s * hy * d, hang[1] - s * hx * d), hang)
+                if c:
+                    return c
         for q in self.masts.near(hang, FACT_REACH):
             if ok(q):
-                return self._on("tractionMast", "survey", q, hang, True)
+                return self._on("tractionMast", self._mast(q), q, hang, True)
         return self._on("placed", "fact", hang)
 
     def walker(self, h):
@@ -355,14 +399,11 @@ class Carriers:
         ux, uy, far = (ex - fx) / n, (ey - fy) / n, None
         d = self.g.beside(ex, ey, ux, uy, 0.0, WALK_ON)
         if d is not None:
-            q, mast = self._shared((ex + ux * d, ey + uy * d))
-            if mast is None:
-                self._keep(q)
-            return self._on("tractionMast" if mast else "kerb", "rule", q, mast=bool(mast))
+            return self._new("kerb", (ex + ux * d, ey + uy * d))
         for pts, rule, mast in ((self.signals, "signalPole", False), (self.masts, "tractionMast", True)):
             for q in pts.near((ex, ey), WALK_NEAR):
                 if (q[0] - ex) * ux + (q[1] - ey) * uy > -0.5 and not self.g.crosses((ex, ey), q):
-                    return self._on(rule, "survey", q, mast=mast)
+                    return self._on(rule, self._mast(q) if mast else "survey", q, mast=mast)
         for q in self.signals.near((ex + ux * WALK_OVER / 2, ey + uy * WALK_OVER / 2), WALK_OVER):    # (the far side's own)
             a, d = (q[0] - ex) * ux + (q[1] - ey) * uy, abs((q[0] - ex) * uy - (q[1] - ey) * ux)
             if 0 < a <= WALK_OVER and d <= WALK_SIDE:
@@ -372,38 +413,38 @@ class Carriers:
             return self._on("farSide", "survey", min(far)[1])
         if d is None:
             return None
-        q, mast = self._shared((ex + ux * d, ey + uy * d))
-        if mast is None:
-            self._keep(q)
-        return self._on("farSide", "rule", q, mast=bool(mast))
+        return self._new("farSide", (ex + ux * d, ey + uy * d))
 
     def of(self, h, way):
-        """Head h's carrier; `way` (x, y, hx, hy, one way): its stop line's place, the way it is met and, for a car's,
-        whether its street is one way."""
-        x, y, hx, hy, oneway = way
+        """Head h's carrier; `way` (x, y, hx, hy, lanes): its stop line's place, the way it is met and, for a car's
+        on a one-way street, its lanes (0 on a two-way one)."""
+        x, y, hx, hy, lanes = way
         kind, pole = h["kind"], tuple(h["pole"])
+        sides = (1,) if kind == "car" and not lanes else (1, -1)    # (a two-way street's left kerb is the oncoming cars')
         if h.get("arm"):    # (the maintainer's word: it hangs there; its pole theirs or the survey's where one may stand)
             hang = tuple(h["arm"])
             if math.dist(hang, pole) > 0.1 and (self.g.blocked(pole) is None or self.signals.near(pole, 0.1)):
                 c = self._on("stands", "fact", pole, hang, bool(self.masts.near(pole, MAST_SAME)))
             else:
-                c = self.placed(hang, hx, hy)
+                c = self.placed(hang, hx, hy, sides)
         else:
             c = self.standing(h)
             if c is None and kind == "walk":
                 c = self._on("placed", "fact", pole) if h["poleSrc"] == "fact" else self.walker(h)
             elif c is None and h["poleSrc"] == "fact":
-                c = self.placed(pole, hx, hy)
+                c = self.placed(pole, hx, hy, sides)
             elif c is None:
                 a = (pole[0] - x) * hx + (pole[1] - y) * hy
                 lo, hi = AHEAD[kind]
                 if kind == "tram":
                     c = self.square(x, y, hx, hy, a, HEAD_OUT, (lo, max(hi, a + 3)))
                 else:
-                    c = self.square(x, y, hx, hy, a, 0.0, (lo, max(hi, a + 3)), None if oneway else CAR_REACH,
-                                    near=max(1.0, (pole[0] - x) * hy - (pole[1] - y) * hx))
+                    c = self.square(x, y, hx, hy, a, 0.0 if lanes else OWN_LANE, (lo, max(hi, a + 3)), None if lanes else CAR_REACH,
+                                    near=max(1.0, (pole[0] - x) * hy - (pole[1] - y) * hx), sides=sides, arm=lanes != 1)
             if c is None:
                 c = {"kind": "none", "rule": "review", "src": "rule", "pole": r2(pole)}
+        if kind == "car" and c["src"] == "rule" and c["rule"] == "kerb" and self.signals.near(c["pole"], DOUBT):
+            c["doubt"] = 1
         c["h"] = HIGH if "hang" in c else LOW[kind]
         c["face"] = compass(h["faces"][0] - x, h["faces"][1] - y) if kind == "walk" else compass(-hx, -hy)
         if c["pole"] == r2(pole):
@@ -412,18 +453,18 @@ class Carriers:
 
 
 def way_of(h, net, R):
-    """(x, y, hx, hy, one way) of head h at its stop line."""
+    """(x, y, hx, hy, a one-way street's lanes, else 0) of head h at its stop line."""
     if h["kind"] == "tram":
         e, m = h["at"]
         (x, y), (hx, hy), d = net.at(e, m), net.heading(e, m), h["dir"]
-        return x, y, hx * d, hy * d, False
+        return x, y, hx * d, hy * d, 0
     if h["kind"] == "car":
         k, mm, d = h["stop"]
         x, y, hx, hy = R.point(k, mm / 1000.0)
-        return x, y, hx * d, hy * d, bool(R.edges[k].get("oneway"))
+        return x, y, hx * d, hy * d, max(1, sum(R.edges[k].get("lanes") or [0])) if R.edges[k].get("oneway") else 0
     (x, y), (fx, fy) = h["stop"], h["faces"]
     n = math.dist((x, y), (fx, fy)) or 1.0
-    return x, y, (fx - x) / n, (fy - y) / n, False
+    return x, y, (fx - x) / n, (fy - y) / n, 0
 
 
 def ground_of(dtm, net, R, styles):
@@ -479,7 +520,7 @@ def check(heads, ground):
         why = c and ground.blocked(pole_at(h))
         if why:
             after[h["kind"], why] += 1
-            sourced = c["src"] == "survey" or c["rule"] == "refuge" or c["kind"] == "mast"
+            sourced = c["src"] == "survey" or c["rule"] == "refuge"
             theirs = c["rule"] in ("placed", "stands", "signalPole") and c["src"] in ("fact", "survey")
             by = ("review" if c["kind"] == "none" else "source" if sourced and why == "road" else "placed" if theirs
                   else "nothing")
