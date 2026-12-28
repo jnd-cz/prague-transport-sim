@@ -121,7 +121,9 @@ NumPy. Check dimensions with `python -I tools/test_cartypes.py` and exported sur
 `src/cars.js` uses the larger projected body width in the main view and mirror.
 Above 100 pixels the close level adds finer curves, door hardware, wheel and grille detail.
 The street level starts at 28 pixels. Exit thresholds are 88 and 25 pixels to avoid flicker.
-Both share a 64-car plate atlas, steering, roll and active lamps. Remaining vehicles use
+Both share a 64-car plate atlas, steering, roll and active lamps, including a high stop lamp
+on the passenger vehicles and vans. One extra instanced draw adds soft contact shadows
+following each road’s slope and camber. Remaining vehicles use
 a single rigid mesh per class with per-instance paint, fade and lamp states. The renderer
 batches by occupied geometry and material, sharing the wheels across body types.
 

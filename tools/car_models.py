@@ -808,4 +808,3 @@ def model(t, level):
     header = json.dumps(doc, separators=(',', ':'), allow_nan=False).encode()
     header += b' ' * (-len(header) % 4)
     return struct.pack('<4sIII4s', b'glTF', 2, 28+len(header)+len(data), len(header), b'JSON') + header + struct.pack('<I4s', len(data), b'BIN\0') + data
-
