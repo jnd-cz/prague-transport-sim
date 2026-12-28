@@ -6,7 +6,8 @@ Status:
   across devices, check fallback font options and consider loading external ones, or prerender them where it would
   help."
 - **Decided by the maintainer (2026-12-28):** "fonts as recommended": [questions](#questions-for-the-user) 1 to 6 as
-  recommended. On 7: he brings WebKit's libraries himself; Playwright's Android is a later way to a phone's table.
+  recommended. On 7: he brings WebKit's libraries himself, and did the same evening ([measured](#in-webkit)); Playwright's
+  Android is a later way to a phone's table.
 - **Built (#1601):** the first step, [below](#the-first-step-as-built). The measurements before it describe the game
   without a font of its own.
 
@@ -51,8 +52,8 @@ Android has Roboto on Google's builds and the maker's or the owner's own font on
 and Verdana with it by an alias
 ([fonts.xml](https://android.googlesource.com/platform/frameworks/base/+/e42aa1c/data/fonts/fonts.xml)).
 
-Not measured: Windows, Android, iOS and macOS are not reachable from that machine, and Playwright's WebKit does not
-start on it (it wants `libicu*.so.74` and `libxml2.so.2`). `python -P -E tools/text_fonts.py --measure` writes a
+Not measured: Windows, Android, iOS and macOS are not reachable from that machine. Playwright's WebKit was measured there
+later the same day, [below](#in-webkit). `python -P -E tools/text_fonts.py --measure` writes a
 system's table on that system; `--serve` gives a page a phone's browser opens. The figures for fonts of those systems
 below are their published metrics ([capsize's collection](https://github.com/seek-oss/capsize), 4.5.0), which give
 1.362 for Noto Sans' box and 1.117 for Arial's, as measured here.
@@ -269,10 +270,29 @@ have without it. With a phone's and Windows' tables in hand it can be decided on
 - **What each stack may be drawn in** is `decided` in `tools/text_fonts.py`; `tools/test_game_fonts.py` fails where a
   page of the game draws one in another. Every stack names a family and ends in a generic one.
 
+### In WebKit
+
+Playwright's WebKit 27.2 on the same machine (2026-12-28, once the maintainer had put `libxml2-legacy` and ICU 74 there). It
+is Safari's engine with this system's fonts, not an iPhone's.
+
+- **The system's fonts** are the ones Firefox takes, in every stack: `sans-serif` is Noto Sans where Chromium has Liberation
+  Sans, `font-stretch: condensed` gets Noto Sans Condensed where Chromium gets SemiCondensed.
+- **With the game's own faces, on a canvas,** a mean character is as wide as in Firefox in all 125 places the first step
+  leaves, and as in Chromium in 122. The other three are the speed signs', by 0.8 to 1.4 %: the sentence measured has letters
+  D-DIN lacks. Their figures, all a sign draws, are equal.
+- **As the page's own text at 12 px** Barlow Condensed is 4 to 5 % wider in WebKit and Firefox than in Chromium (0.369 of
+  the size against 0.354 at weight 600), and equal at 100 px. On the panel at 1600 x 900 a label is from 7 % narrower to
+  9 % wider than in Chromium, 0.6 % wider in the mean, at the same letter size. None of the 36 labels and none of the
+  meters' 19 figures is past its plate in any of the three.
+- **`tools/test_panel.py` and `tools/test_game_fonts.py` pass in it** by a launcher that gives them WebKit in place of
+  Chromium. WebKit has no DevTools protocol to name the font of a label, so its width stood in: as with our face named
+  first, and not as without it.
+- **Its sounds had to be left out:** a ride waits for its sound pack, and this machine's WebKit has no MP3 parser
+  (GStreamer's good plug-ins are not installed), so 6 of its 11 decodes were never answered and no ride began (#734).
+
 ## Questions for the user
 
-Answered on 2026-12-28: 1 to 6 as recommended. 7 waits for WebKit's libraries on this machine, then
-`python -P -E tools/text_fonts.py --measure --browsers webkit --name arch-laptop`.
+Answered on 2026-12-28: 1 to 6 as recommended. 7: WebKit is [measured](#in-webkit); the phones and Windows are not yet.
 
 
 1. **Which condensed family for the panel and the boards?** Barlow Condensed 600 and 700 (74 kB, static, the

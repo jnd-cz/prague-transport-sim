@@ -908,7 +908,390 @@
    "version": "162.0.1"
   },
   "webkit": {
-   "error": "BrowserType.launch: Host system is missing dependencies to run browsers. sudo apt-get install libicu74\\ libxml2"
+   "listed": null,
+   "stacks": {
+    "400 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "sans-serif"
+    },
+    "400 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 condensed | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.486,
+     "face": "Noto Sans Condensed SemiBold",
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.423,
+     "winner": "system-ui"
+    },
+    "600 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "600 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 italic | segoe script, brush script mt, snell roundhand, georgia, times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.443,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "sans-serif"
+    },
+    "700 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | georgia, times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | helvetica neue, arial, liberation sans, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "800 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.578,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.527,
+     "winner": "system-ui"
+    }
+   },
+   "tried": 391,
+   "version": "27.2"
   }
  },
  "listed": 334,

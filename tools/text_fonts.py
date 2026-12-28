@@ -531,7 +531,7 @@ PROBE = r"""async ({ stacks, names, faces = [] }) => {
   const cv = document.createElement('canvas'); cv.width = 620; cv.height = 150;
   const g = cv.getContext('2d', { willReadFrequently: true });
   const TEXT = 'Zastávka na znamení 0123456789 Příliš žluťoučký kůň úpěl ďábelské ódy', INK = 'Rag 0689 ěšřů';
-  const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy)$/, KEYWORD = /^(system-ui|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|math|emoji|fangsong)$/;
+  const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy)$/;
   const set = (font) => { g.font = '10px serif'; g.font = font; return g.font !== '10px serif'; };
   const sig = (font) => { if (!set(font)) return null; const m = g.measureText(TEXT);
     return [m.width, m.fontBoundingBoxAscent ?? 0, m.fontBoundingBoxDescent ?? 0].map((x) => Math.round(x * 50)).join(' '); };
@@ -546,7 +546,7 @@ PROBE = r"""async ({ stacks, names, faces = [] }) => {
   // every family that is there in this weight and style, by how the text measures in it
   const there = (pre) => {
     if (cache.has(pre)) return cache.get(pre);
-    const c = { mono: sig(pre + 'monospace'), serif: sig(pre + 'serif'), none: sig(pre + '"No Such Family 1600"'), by: new Map() };
+    const c = { mono: sig(pre + 'monospace'), serif: sig(pre + 'serif'), by: new Map() };
     for (const n of all) {
       const s = sig(pre + q(n) + ', monospace');
       if (s === null || (s === c.mono && sig(pre + q(n) + ', serif') === c.serif)) continue;
@@ -564,11 +564,12 @@ PROBE = r"""async ({ stacks, names, faces = [] }) => {
     const whole = pre + tokens.join(', '), target = sig(whole);
     if (target === null) { out[key] = { error: 'not a font this canvas takes' }; continue; }
     let winner = null;
-    const mono = wide ? sig(pre + 'monospace') : c.mono, serif = wide ? sig(pre + 'serif') : c.serif, none = wide ? sig(pre + '"No Such Family 1600"') : c.none;
+    const mono = wide ? sig(pre + 'monospace') : c.mono, serif = wide ? sig(pre + 'serif') : c.serif;
     for (const t of tokens) {
       if (GENERIC.test(t)) { winner = t; break; }
-      // (a keyword this browser does not know is a family nobody has: the next entry's turn)
-      if (KEYWORD.test(t) ? sig(pre + t) !== none : (sig(pre + t + ', monospace') !== mono || sig(pre + t + ', serif') !== serif)) { winner = t; break; }
+      // (a keyword such as system-ui too: one the browser does not know is a family nobody has. Not by the browser's default
+      // font: WebKit's is the very font its system-ui gives on a Linux desktop)
+      if (sig(pre + t + ', monospace') !== mono || sig(pre + t + ', serif') !== serif) { winner = t; break; }
     }
     const pixels = ink(whole);
     let same = (c.by.get(target) || []).filter((n) => ink(`${style} ${weight} 100px ` + q(n) + ', monospace') === pixels);

@@ -38,54 +38,54 @@ The game brings Barlow Condensed (`src/fonts.js`), D-DIN Condensed (`src/fonts.j
 
 ### arch-laptop: EndeavourOS KDE
 
-Measured 2026-12-28. Chromium 161.0.8219.4 (391 families tried by name, 334 of them listed by the browser). Firefox 162.0.1 (391 families tried by name). Webkit did not start: BrowserType.launch: Host system is missing dependencies to run browsers. sudo apt-get install libicu74\ libxml2.
+Measured 2026-12-28. Chromium 161.0.8219.4 (391 families tried by name, 334 of them listed by the browser). Firefox 162.0.1 (391 families tried by name). Webkit 27.2 (391 families tried by name).
 
 The font drawn, and the entry of the stack that brought it. Weights of a stack that get the same font share a line;
 `condensed` is a rule's `font-stretch`, which takes a family's own narrow face where it has one.
 
-| | Families asked for | Chromium | Firefox |
-|---|---|---|---|
-| S1 (400, 600, 700) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S1 (600 condensed) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans SemiCondensed SemiBold (by `system-ui`) | Noto Sans Condensed SemiBold (by `system-ui`) |
-| S2 | ui-monospace, Cascadia Mono, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S3 | system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S4 | system-ui | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S5 | monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S6 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S7 | ui-monospace, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S8 | ui-monospace, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
-| S9 | system-ui, -apple-system, Segoe UI, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
-| S10 | Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
-| S11 | Barlow Condensed, Arial Narrow, Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
-| S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
-| S13 | Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
-| S14 | Bahnschrift Condensed, D-DIN Condensed, Bahnschrift SemiCondensed, DIN Condensed, Roboto Condensed, Arial Narrow, sans-serif | Liberation Sans (by `sans-serif`) | Noto Sans (by `sans-serif`) |
-| S15 | Helvetica Neue, Arial, Liberation Sans, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
-| S16 | Georgia, Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
+| | Families asked for | Chromium | Firefox | Webkit |
+|---|---|---|---|---|
+| S1 (400, 600, 700) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S1 (600 condensed) | Barlow Condensed, Roboto Condensed, Arial Narrow, Segoe UI, system-ui, sans-serif | Noto Sans SemiCondensed SemiBold (by `system-ui`) | Noto Sans Condensed SemiBold (by `system-ui`) | Noto Sans Condensed SemiBold (by `system-ui`) |
+| S2 | ui-monospace, Cascadia Mono, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S3 | system-ui, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S4 | system-ui | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S5 | monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S6 | system-ui, -apple-system, Segoe UI, Roboto, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S7 | ui-monospace, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S8 | ui-monospace, Consolas, monospace | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) | Noto Sans Mono (by `monospace`) |
+| S9 | system-ui, -apple-system, Segoe UI, sans-serif | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) | Noto Sans (by `system-ui`) |
+| S10 | Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S11 | Barlow Condensed, Arial Narrow, Arial, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
+| S13 | Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
+| S14 | Bahnschrift Condensed, D-DIN Condensed, Bahnschrift SemiCondensed, DIN Condensed, Roboto Condensed, Arial Narrow, sans-serif | Liberation Sans (by `sans-serif`) | Noto Sans (by `sans-serif`) | Noto Sans (by `sans-serif`) |
+| S15 | Helvetica Neue, Arial, Liberation Sans, sans-serif | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) | Liberation Sans (by `Arial`) |
+| S16 | Georgia, Times New Roman, serif | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) | Liberation Serif (by `Times New Roman`) |
 
 The fonts drawn, as the canvas measures them: the box a line of text takes (ascent and descent), a figure's
 width and the mean width of a character of a Czech sentence, in parts of the font size.
 
 | Font | Weight | Box | Ascent | A figure | A character | Browsers |
 |---|---|---|---|---|---|---|
-| Liberation Sans | 400 | 1.117 | 0.905 | 0.556 | 0.474 | chromium |
+| Liberation Sans | 400 | 1.117 | 0.905 | 0.556 | 0.474 | chromium, webkit |
 | Liberation Sans | 400 | 1.118 | 0.906 | 0.556 | 0.474 | firefox |
-| Liberation Sans | 600 | 1.117 | 0.905 | 0.556 | 0.503 | chromium |
+| Liberation Sans | 600 | 1.117 | 0.905 | 0.556 | 0.503 | chromium, webkit |
 | Liberation Sans | 600 | 1.118 | 0.906 | 0.556 | 0.503 | firefox |
-| Liberation Sans | 700 | 1.117 | 0.905 | 0.556 | 0.503 | chromium |
+| Liberation Sans | 700 | 1.117 | 0.905 | 0.556 | 0.503 | chromium, webkit |
 | Liberation Sans | 700 | 1.118 | 0.906 | 0.556 | 0.503 | firefox |
-| Liberation Serif | 700 | 1.107 | 0.891 | 0.500 | 0.456 | chromium |
+| Liberation Serif | 700 | 1.107 | 0.891 | 0.500 | 0.456 | chromium, webkit |
 | Liberation Serif | 700 | 1.109 | 0.892 | 0.500 | 0.456 | firefox |
-| Liberation Serif | 700 italic | 1.107 | 0.891 | 0.500 | 0.443 | chromium |
+| Liberation Serif | 700 italic | 1.107 | 0.891 | 0.500 | 0.443 | chromium, webkit |
 | Liberation Serif | 700 italic | 1.109 | 0.892 | 0.500 | 0.443 | firefox |
-| Noto Sans | 400 | 1.362 | 1.069 | 0.572 | 0.491 | chromium, firefox |
-| Noto Sans | 600 | 1.362 | 1.069 | 0.572 | 0.508 | chromium, firefox |
-| Noto Sans | 700 | 1.362 | 1.069 | 0.572 | 0.519 | chromium, firefox |
-| Noto Sans | 800 | 1.362 | 1.069 | 0.578 | 0.527 | chromium, firefox |
-| Noto Sans Condensed SemiBold | 600 condensed | 1.362 | 1.069 | 0.486 | 0.423 | firefox |
-| Noto Sans Mono | 400 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
-| Noto Sans Mono | 600 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
-| Noto Sans Mono | 700 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox |
+| Noto Sans | 400 | 1.362 | 1.069 | 0.572 | 0.491 | chromium, firefox, webkit |
+| Noto Sans | 600 | 1.362 | 1.069 | 0.572 | 0.508 | chromium, firefox, webkit |
+| Noto Sans | 700 | 1.362 | 1.069 | 0.572 | 0.519 | chromium, firefox, webkit |
+| Noto Sans | 800 | 1.362 | 1.069 | 0.578 | 0.527 | chromium, firefox, webkit |
+| Noto Sans Condensed SemiBold | 600 condensed | 1.362 | 1.069 | 0.486 | 0.423 | firefox, webkit |
+| Noto Sans Mono | 400 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox, webkit |
+| Noto Sans Mono | 600 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox, webkit |
+| Noto Sans Mono | 700 | 1.362 | 1.069 | 0.600 | 0.600 | chromium, firefox, webkit |
 | Noto Sans SemiCondensed SemiBold | 600 condensed | 1.362 | 1.069 | 0.527 | 0.463 | chromium |
 
 The game's own pages opened in Chromium 161.0.8219.4: a line's ride (607 texts, 21 canvas fonts); a line's ride on a phone (610 texts, 19 canvas fonts); the city's menu (676 texts, 19 canvas fonts); the review cards (7 texts, 0 canvas fonts); the overview (5 texts, 0 canvas fonts); the asset viewer (56 texts, 0 canvas fonts).

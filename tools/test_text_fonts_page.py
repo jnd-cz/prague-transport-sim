@@ -7,8 +7,8 @@ Its own server on a free port, a blank page: no game is loaded. In Chromium, for
 - a family nobody has is passed over, a stack of nothing but such a family gets the browser's default, and a stack that
   begins with a family that is there gets that family;
 - the page for another device (--serve) measures in the browser that opens it and its answer comes back checked.
-In Firefox, where Playwright has it: every stack gets a font with a name, and the generic families get the same font as
-when asked alone.
+In Firefox and WebKit, where Playwright has them and they start: every stack gets a font with a name, and system-ui is known
+as the entry that won (WebKit's default font on a Linux desktop is the same one, which once hid it, 2026-12-28).
 """
 import os
 import sys
@@ -27,7 +27,7 @@ class Measured(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.found = T.scan()
-        cls.record = T.measure(cls.found, ["chromium", "firefox"])
+        cls.record = T.measure(cls.found, ["chromium", "firefox", "webkit"])
         cls.chromium = cls.record["browsers"]["chromium"]["stacks"]
 
     def test_the_font_drawn_is_the_font_the_browser_names(self):
@@ -58,13 +58,21 @@ class Measured(unittest.TestCase):
             if winner in ("serif", "sans-serif", "monospace") and f"{face} | {winner}" in self.chromium:
                 self.assertEqual(v["font"], self.chromium[f"{face} | {winner}"]["font"], key)
 
-    def test_firefox_names_every_font_too(self):
-        firefox = self.record["browsers"]["firefox"]
-        if "error" in firefox:
-            self.skipTest(f"Firefox did not start: {firefox['error'][:120]}")
-        for key, v in firefox["stacks"].items():
+    def names_every_font(self, which):
+        got = self.record["browsers"][which]
+        if "error" in got:
+            self.skipTest(f"{which} did not start: {got['error'][:120]}")
+        for key, v in got["stacks"].items():
             self.assertTrue(v.get("font"), f"{key}: {v}")
             self.assertGreater(v["box"], 0.8, key)
+            if key.split(" | ")[1].startswith("system-ui"):
+                self.assertEqual(v["winner"], "system-ui", key)
+
+    def test_firefox_names_every_font_too(self):
+        self.names_every_font("firefox")
+
+    def test_webkit_names_every_font_too(self):
+        self.names_every_font("webkit")
 
 
 class Asked(unittest.TestCase):
