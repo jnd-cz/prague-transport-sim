@@ -1,0 +1,47 @@
+# Reading the bus routes' stops from pictures (#1603)
+
+The instructions each reader of `tools/trolleybus_reading.py --bus`'s pictures has, as given. The readers know nothing of each other. The method is the
+trolleybus stops' ([trolleybus-reading.md](trolleybus-reading.md), set H); what differs is marked in
+[bus-stop-reading-2026-12.md](bus-stop-reading-2026-12.md), which also says what was found and how far it can be trusted.
+
+## The task
+
+You look at orthophoto pictures of bus stops in Prague and write down what is there. An honest gap is worth more than a guess.
+Read the pictures yourself with the Read tool and read the metres off the rulers and the yellow dots (each 5 m) by eye, to 0.3 m or so. No scripts, no crops, no enlargements, no arithmetic on
+pixels; do not look into the repository, nor for other sources. Open only the pictures named to you, this file and your own file.
+
+`NNNNN.jpg` shows one stop twice: **April 2026 above** (sharper, trees mostly bare), **August 2026 below** (harder light, trees in leaf, shadows pointing another way, cars and buses elsewhere).
+84 m of the street, 15 m to either side; the bus that calls here drives **to the right**, so its kerb, its bay and its shelter are normally **below** the middle. `u` is metres from the left edge (0 to 84), `v` metres up from the
+middle (15 at the top, -15 at the bottom). The front end of the stop is somewhere between u 35 and u 70; its place is not marked, and the stop of the other way across the street (above the middle) is not asked for.
+`NNNNN.lift.jpg`, where there is one, is April with the shade taken out (bluish, grainy): open it where April lies in shade.
+
+**Which of the two photos.** Go by April. Use August to see what April hides (a parked bus, shade) and to tell a standing thing from a passing one. Where the stop itself differs between the two (April shows road works or no
+stop yet; the kerb, the bay, the shelter or the paint was built, moved or taken away by August), go by **August**: it is the later one. `by` says which photo your numbers are read from, `changed` whether the stop differs between them.
+
+At the right of each photo a cyan line shows which way shadows fall there and how long the shadow of a mast 8.5 m tall is (drawn half as long as it lies on the picture; the ring is its foot). Where the picture says the
+shadows' way is not measured, take it from the lamp posts and trees on the photo itself.
+`sure` is always one of: `high` you would bet on it and on its place within half a metre; `medium` it is there, its place within a metre and a half; `low` likely.
+`q` is `clear`; `partly` (say in `why` what is hidden and where); `unreadable` (you would have to guess; `why` says what hides it: a roof, a bridge, a tunnel's mouth, crowns over everything).
+
+Where there are two stops for buses that drive to the right (one behind the other, at a terminal, or an island beside the pavement), read the one whose front end lies nearest u 50 and say in the note that there is another and where.
+Where you find no stop for buses that drive to the right at all, write `stand` `?`, everything else null or [], and say so in the note: do not take the stop across the street instead.
+
+## One record a picture
+
+{"n": 10012, "q": "clear", "why": "", "by": "april", "changed": "no", "stand": "bay", "bay": [6, 18, 44, 55, "high"], "kerb": [-5.2, "high"], "paint": [16, 48, "high"], "shelters": [[30.5, -9.6, 34.6, -8.0, "high"]], "sign": [46.2, -6.0, "low"], "buslane": ["no", "no"], "note": ""}
+
+- `by`: `april` or `august`, the photo your numbers are read from.
+- `changed`: `no` the stop is the same in both; `yes` it differs (say in the note what: "bay built by August", "shelter gone", "April: road works"); `?` one of the two does not show it.
+- `stand`, where the bus stands: `lane` in the running lane at the kerb; `bay` in a pocket set back from the running lane; `buslane` at the kerb in a bus lane; `island` at a platform between lanes or beside tram tracks; `road` on a road, loop or station of its own for buses; `?`.
+- `bay`: with `bay` only, else null: [where the pocket begins to open, where it is full deep, where it stops being full deep, where it has closed, sure], growing u. A pocket that runs on into a junction or past the picture's edge ends at 0 or 84: say so in the note.
+- `kerb`: [v, sure] of the edge passengers board from, at the stop; null if not seen.
+- `paint`: [from u, to u, sure] of the stop's own marking on the road (yellow zigzag, a yellow or white box, BUS written in it); null if none is seen.
+- `shelters`: each roof you see on the stop's own platform: [u from, v from, u to, v to, sure], the box of its ROOF, smaller number first. From above: a pale, grey, green or glassy rectangle 1.2 to 3 m deep and 3 to 15 m long with a shadow of its own, close to the kerb. Kiosks, cars and house canopies are none. [] if none is seen.
+- `sign`: [u, v, sure] the FOOT of the stop's post: a thin pole with a shadow of 2.5 to 4 m, by the kerb near the front end of the stop. Often it cannot be told from other posts: then null, or `low`.
+- `buslane`: [before the stop, after it]: `yes` a lane with BUS painted or a bus lane's broad line on the way the bus comes from / goes to within the picture; `no` you see the lane and it is an ordinary one; `?`.
+
+## Your file
+
+`read/<letter>-<batch>.json` in the pictures' folder: {"reader": "A", "batch": "H001", "pictures": [records]}, written with the Write tool and mended with Edit (not by a program). Work in turns of three or four pictures and
+save after each turn. At the end hold it to the rules with the check named to you and mend what it names by looking again, not by bending the numbers.
+Answer at the end in one line of at most 15 words: the batch, how many pictures, how many unreadable. What you trust least belongs in the records' notes.
