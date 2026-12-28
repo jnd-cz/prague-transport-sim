@@ -1055,6 +1055,49 @@ def known_shelters():
     return out
 
 
+OSM_STOP = 15.0         # m from the timetable's point within which a stop node of OSM's without the timetable's number is that stop's
+OSM_LANE = 7.0          # m from a picture's middle line within which a road of OSM's with a bus lane's tag is that street's
+
+
+def osm_stops():
+    """What local OSM says of bus stops without having been shown to a reader: ({the timetable's stop number: shelter yes / no}, [(x, y, yes / no)] of
+    the nodes with no such number, the roads with a bus lane's tag as one shape)."""
+    import geo
+    import osm_local
+    frame, by, loose, roads = geo.Frame(), {}, [], []
+    for n in osm_local.nodes(lambda t: (t.get("highway") == "bus_stop" or t.get("public_transport") == "platform") and t.get("shelter") in ("yes", "no")):
+        if n["tags"].get("ref:PID"):
+            by[n["tags"]["ref:PID"]] = n["tags"]["shelter"]
+        else:
+            x, y = frame.xy(n["lat"], n["lon"])
+            loose.append((float(x), float(y), n["tags"]["shelter"]))
+    lane = ("busway", "bus:lanes", "psv:lanes", "lanes:bus", "lanes:psv")
+    for w in osm_local.ways(lambda t: t.get("highway") and any(k.startswith(lane) and v not in ("no", "none") for k, v in t.items()), bbox=osm_local.BOX):
+        g = np.array([(q["lat"], q["lon"]) for q in w["geometry"]])
+        if len(g) > 1:
+            roads.append(shapely.LineString(np.stack(frame.xy(g[:, 0], g[:, 1]), axis=1)))
+    return by, loose, shapely.union_all(roads) if roads else shapely.LineString()
+
+
+def judge_bus(plan, read, known, n, only=None):
+    """A bus stop's records against local OSM: its stop node's shelter tag, and whether a road with a bus lane's tag runs along the picture."""
+    by, loose, lanes = known
+    for p in plan["pictures"]:
+        r = read.get(p["n"])
+        if r is None or r["q"] == "unreadable" or r["stand"] == "?" or only is not None and p["n"] not in only:
+            continue
+        said = by.get(p["stop"])
+        if said is None:
+            near = sorted((math.dist(p["point"], q[:2]), q[2]) for q in loose if abs(q[0] - p["point"][0]) <= OSM_STOP and abs(q[1] - p["point"][1]) <= OSM_STOP)
+            said = near[0][1] if near and near[0][0] <= OSM_STOP else None
+        if said is not None:
+            n[f"OSM's stop has shelter={said}", "a shelter read" if r["shelters"] else "none read"] += 1
+        v = view_of(p)
+        axis = shapely.LineString([v.place(0, 0), v.place(v.wide, 0)])
+        n["OSM has a bus lane along the picture" if axis.distance(lanes) <= OSM_LANE and axis.buffer(OSM_LANE).intersection(lanes).length >= 20 else "OSM has none",
+          "a bus lane read" if "yes" in r["buslane"] or r["stand"] == "buslane" else "none read" if "no" in r["buslane"] else "not told"] += 1
+
+
 def judge(plan, out=OUT, only=None, names=None, log=print):
     """The readers held to what they were not shown: DPP's trolleybus poles in the technical map, the timetable's stop points, OSM's shelters."""
     wire = any(p["set"] == "wire" for p in plan["pictures"])
@@ -1063,9 +1106,12 @@ def judge(plan, out=OUT, only=None, names=None, log=print):
     tree = shapely.STRtree([shapely.Point(p[:2]) for p in poles])
     roofs = known_shelters()
     roof = shapely.STRtree(roofs)
+    known = osm_stops() if plan.get("bus") else None
     for name, read in SR.everyone(out).items():
         if names and name not in names:
             continue
+        if known:
+            judge_bus(plan, read, known, n, only)
         for p in plan["pictures"]:
             r = read.get(p["n"])
             if r is None or only is not None and p["n"] not in only or r.get("q") == "unreadable" or p["set"] == "loop":

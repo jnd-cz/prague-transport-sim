@@ -375,6 +375,17 @@ class Bus(unittest.TestCase):
             self.assertFalse(T.same(pack, log=said.append))
             self.assertIn("other readings in ['stops']", said[0])
 
+    def test_against_osm(self):
+        """OSM's stop node by the timetable's number, else the nearest one; a bus lane's road along the picture."""
+        plan = bus_plan(4)
+        ns = [p["n"] for p in plan["pictures"]]
+        known = ({"U0Z1P": "yes"}, [(108.0, -8.0, "no"), (240.0, 40.0, "yes")], shapely.LineString([(290.0, 3.0), (360.0, 3.0)]))
+        read = {ns[0]: bus(ns[0]), ns[1]: bus(ns[1]), ns[2]: bus(ns[2], shelters=[]), ns[3]: bus(ns[3], buslane=["yes", "no"])}
+        n = T.Counter()
+        T.judge_bus(plan, read, known, n)
+        self.assertEqual(dict(n), {("OSM's stop has shelter=yes", "a shelter read"): 1, ("OSM's stop has shelter=no", "a shelter read"): 1,
+                                   ("OSM has none", "none read"): 3, ("OSM has a bus lane along the picture", "a bus lane read"): 1})
+
     def test_sample(self):
         plan = bus_plan(400)
         held = T.draws(plan)
