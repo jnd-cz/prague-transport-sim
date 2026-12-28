@@ -178,6 +178,9 @@ names the card and then loses its context, which `gpu.renderer` finds by drawing
 `TRAM_GPU=gl` is OpenGL through GLX, which reaches an NVIDIA card with `__NV_PRIME_RENDER_OFFLOAD=1` and
 `__GLX_VENDOR_LIBRARY_NAME=nvidia` set. A window's frame rate is capped at the display's unless the tool passes its
 vsync switches: 165 fps on a 165 Hz panel, not the 60 of the reference machine.
+A browser started the usual way on such a laptop draws on the processor's own chip, not on the card (the maintainer's
+Firefox on the Arch laptop, 2026-12-28): what a player with two GPUs gets unless they choose the card for the browser
+themselves, and the reason to measure with `TRAM_GPU=gl-egl` as well.
 
 The pages are in English on a system in any language: `gpu.launch` gives each new page and context `locale="en-US"`. A
 browser launched another way goes through `gpu.in_english(pw.firefox.launch())` (`tools/test_test_all.py` holds it). A
