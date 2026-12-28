@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding="utf-8")
@@ -34,7 +35,7 @@ def main():
     ap.add_argument("--line", default="17")
     a = ap.parse_args()
     faulthandler.dump_traceback_later(600, exit=True)  # (page.evaluate has no timeout of its own)
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    srv = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     fails = []
     try:

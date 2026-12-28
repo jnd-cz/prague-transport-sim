@@ -11,9 +11,13 @@ import functools
 import http.server
 import json
 from pathlib import Path
+import sys
 import threading
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -400,7 +404,7 @@ def main():
     parser.add_argument('--car', choices=['6312', '6892'], default='6892')
     args = parser.parse_args()
     faulthandler.dump_traceback_later(180, exit=True)
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(QuietHandler, directory=str(ROOT)))
+    server = serve.Server(('127.0.0.1', 0), functools.partial(QuietHandler, directory=str(ROOT)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     out = ROOT / 'reports' / 't3photo'
     out.mkdir(parents=True, exist_ok=True)

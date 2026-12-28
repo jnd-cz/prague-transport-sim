@@ -152,6 +152,7 @@ def contact_sheet(media, path):
 def run(row, out):
     from playwright.sync_api import sync_playwright
     import gpu
+    import serve
     from test_t3simple import SHOTS, montage
     site, folder, meta, _ = row
     if not os.path.exists(os.path.join(ROOT, "data", "line17.json")):
@@ -169,7 +170,7 @@ def run(row, out):
     report = {"id": meta["id"], "site": site, "submitted": meta.get("packages"), "zip": why, "packages": [],
               "pack": hashlib.sha256(pack).hexdigest(), "checked": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
     if not why:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:

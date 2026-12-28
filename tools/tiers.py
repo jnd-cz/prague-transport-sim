@@ -454,6 +454,7 @@ FOCUS = [
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    (("tools/serve.py",), ("page_server", "headless_server")),  # (every tool's page server, #1590)
     # (packages: the game's check, its rules and a package's author's tools, #530, #726)
     (("src/packages.js", "src/packageRules.json", "src/vehicles.js", "tools/pack_package.py", "tools/package_templates.py", "tools/templates/*", "assets/templates/*",
       "docs/vehicles*.md"), ("pack_package", "pack_package_game")),

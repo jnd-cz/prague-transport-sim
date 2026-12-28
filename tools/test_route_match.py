@@ -31,6 +31,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = [os.path.join("raw", "PID_GTFS.zip"), os.path.join("data", "city.graph.json"), os.path.join("data", "city.speeds.json"),
@@ -153,7 +154,7 @@ class RouteMatch(unittest.TestCase):
         with open(Payload.path_to, "w", encoding="utf-8") as fh:
             json.dump(payload(), fh, ensure_ascii=False)
         print(f"  the tool's inputs in {time.time() - t:.0f} s")
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Payload, directory=ROOT))
+        cls.server = serve.Server(("127.0.0.1", 0), functools.partial(Payload, directory=ROOT))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.pw = sync_playwright().start()
         cls.browser = gpu.launch(cls.pw)[0]
