@@ -453,6 +453,8 @@ FOCUS = [
     (("tools/page_start.py", "tools/gpu.py"), ("page_start",)),  # (every page's wait for the game, #1590)
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
+    (("tools/deploy.py",), ("overview",)),   # (what a public target answers)
+    (("tools/make_dist.py",), ("asset_viewer",)),   # (the files --viewer sends, served alone, #726)
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
     (("tools/serve.py",), ("page_server", "headless_server")),  # (every tool's page server, #1590)

@@ -31,6 +31,9 @@ import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["index.html", "overview.html", "reviews.html", "pano.html", "asset-viewer.html"]
+# (what a policy says at least; the asset viewer, which a contributor's file is opened in, refuses all it does not name, #726)
+LEAST = ("default-src 'self'", "object-src 'none'", "base-uri 'self'")
+TIGHT = {"asset-viewer.html": ("default-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'self' data: blob:", "img-src 'self' data: blob:")}
 POLICY = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">')
 LINE = 17
 MAP = re.compile(r'<script type="importmap">(.*?)</script>', re.S)
@@ -78,10 +81,15 @@ class Static(unittest.TestCase):
             first = min(i for i in (t.find("<script"), t.find("<link"), t.find("<style")) if i >= 0)
             self.assertLess(m[0].start(), first, f"{page}: the policy comes after something it should cover")
             policy = m[0].group(1)
-            for d in ("default-src 'self'", "object-src 'none'", "base-uri 'self'"):
-                self.assertIn(d, policy, page)
+            said = [d.strip() for d in policy.split(";")]
+            for d in TIGHT.get(page, LEAST):
+                self.assertIn(d, said, page)
             self.assertNotIn("'unsafe-eval'", policy, page)
             self.assertNotRegex(policy, r"script-src[^;]*'unsafe-inline'", page)
+
+    def test_the_viewer_tells_nobody_where_it_is(self):
+        self.assertIn('<meta name="referrer" content="no-referrer">', text("asset-viewer.html"))
+        self.assertNotIn("<form", text("asset-viewer.html"))
 
     def test_inline_code(self):
         for page in PAGES:
