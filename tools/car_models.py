@@ -350,7 +350,7 @@ class Vehicle(Mesh):
                     for f in (.21, .81):
                         self.block(np.array(screen(s*.944, f))+[-.021, 0, 0], (.041, .095, .081), METAL)
                     self.stroke([np.array(screen(s*.824, f))+[-.005, 0, 0] for f in steps(8)], .013, out)
-                self.block(np.array(screen(0, .902))+[-.013, 0, 0], (.026, .045, .325), 0x9d151a)
+                self.block(np.array(screen(0, .902))+[-.013, 0, 0], (.026, .045, .325), 0x9d151a, 'high_brake')
             return
         limit = .71 if self.id == 'largeVan' else .83 if self.goods else .93
         for lo, hi, mat in [(0, .051, TRIM), (.051, limit, GLASS), (limit, 1, PAINT)]:
@@ -361,7 +361,7 @@ class Vehicle(Mesh):
                           uv=[[(1+.5*(q+1), v/limit) for q in qs] for v in vs])
         if self.near:
             if not front:
-                self.stroke([np.array(screen(q*.43, .881))+[-.012, .008, 0] for q in self.bands], .031, out, 0x901322)
+                self.stroke([np.array(screen(q*.43, .881))+[-.012, .008, 0] for q in self.bands], .031, out, 0x901322, 'high_brake')
             for s in SIDES:
                 path = [np.array(screen(s*.935, v))+[end*.004, 0, 0] for v in steps(self.n)]
                 self.stroke(path, .025, out)
@@ -470,6 +470,11 @@ class Vehicle(Mesh):
         def insert(mat, shade, path, lift=.009):
             # Sweep a shaped insert over the face. Each station is z, bottom, top.
             rows = [[face(z, mix(a, b, f), -lift) for z, a, b in path] for f in (0, .5, 1)]
+            if mat in ('headlamp', 'brake'):
+                # The clear cover, reflector bowl and dark lower edge keep their tone
+                # by day. The shader blends to full lamp colour as they light.
+                shades = (0x576777, 0xd9e1eb, 0x8793a0) if mat == 'headlamp' else (0x740b12, 0xdf2933, 0x971423)
+                shade = [[linear(value)] * len(path) for value in shades]
             self.grid(mat, rows, out, shade)
             if self.near and lift > .006:
                 for edge in (rows[0], rows[-1]):
@@ -599,7 +604,8 @@ class Vehicle(Mesh):
             z, a, b = path[-1]
             for row, f in zip(side_lens, (0, .38, .82), strict=True):
                 row.insert(0, face(z, mix(a, b, f), -.014))
-            self.grid('headlamp' if front else 'brake', side_lens, (sign, 0, s))
+            self.grid('headlamp' if front else 'brake', side_lens, (sign, 0, s),
+                      0x65727c if front else 0x9c181e)
             if front:
                 self.grid(turn, [np.array(row[:3])+[0, 0, .005*s] for row in side_lens[:2]], (0, 0, s))
             if self.near:
@@ -618,7 +624,7 @@ class Vehicle(Mesh):
                         centre = (a+b)/2
                         ring = [face(z+radius*cos(q), centre+radius*sin(q), -.022)
                                 for q in [2*pi*k/12 for k in range(13)]]
-                        self.stroke(ring, .013, out, 0x596068)
+                        self.stroke(ring, .009, out, 0x828b93)
         if not self.far and not front:
             for s in SIDES:
                 path = [face(s*half*mix(.75, .53, f**.3), mix(d-.158, low+.181, f), -.012) for f in steps(8)]

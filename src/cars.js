@@ -21,7 +21,7 @@ const CLOSE = 100, CLOSE_OUT = 88, STREET = 28, STREET_OUT = 25;
 const pixelScale = (cam, height) => height * cam.projectionMatrix.elements[5] / 2;
 const FAR_MAX = 64;
 const BODY = new Set(['paint', 'glass', 'trim', 'mirror_cap']);
-const LAMPS = ['headlamp', 'brake', 'indicator_left', 'indicator_right'];
+const LAMPS = ['headlamp', 'brake', 'indicator_left', 'indicator_right', 'high_brake'];
 const TURN = new THREE.Matrix4().makeRotationY(-Math.PI / 2); // the models face +X (right +Z), the game's cars +Z (right -X)
 // the lamps as lit (linear): headlamps warm white, brake lamps red, indicators amber; the headlamps by day as daytime
 // running lamps
@@ -86,13 +86,16 @@ const CABIN = `
     vec2 p = vCarData.xy;
     bool screen = p.x > 1.0;
     if (screen) p.x -= 1.0;
-    float seatX = screen ? abs(p.x - .5) - .259 : p.x - .48;
-    float seat = 1.0 - smoothstep(.075, .115, length(vec2(seatX, (p.y-.51)*.69)));
-    seat = max(seat, (1.0 - smoothstep(.105, .159, abs(seatX))) * (1.0 - smoothstep(.32, .44, p.y)));
+    float seatX = screen ? abs(p.x - .5) - .234 : p.x - .37;
+    vec2 rest = max(abs(vec2(seatX, (p.y-.489)*.64)) - vec2(.032, .027), vec2(0.0));
+    float seat = 1.0 - smoothstep(.012, .043, length(rest));
+    seat = max(seat, (1.0 - smoothstep(.092, .147, abs(seatX))) * (1.0 - smoothstep(.31, .45, p.y)));
     float frame = smoothstep(.0, .13, min(p.x, 1.0-p.x)) * smoothstep(.0, .17, min(p.y, 1.0-p.y));
     vec3 pane = mix(vec3(.029,.044,.058), vec3(.115,.177,.223), smoothstep(.08,.98,p.y));
     float dash = smoothstep(.08, .15, p.y + .05*abs(p.x-.5));
-    diffuseColor.rgb = pane * (.57+.43*frame) * (.58+.42*dash) * (1.0-.47*seat);
+    float sky = smoothstep(.43, .73, p.y + .15*(p.x-.5));
+    diffuseColor.rgb = pane * (.60+.40*frame) * (.56+.44*dash) * (1.0-.31*seat)
+                     + sky*frame*vec3(.017, .021, .023);
   }
 `;
 const PAINT_VERT = `
@@ -109,8 +112,8 @@ const bodyMaterial = () => patch(new THREE.MeshPhongMaterial({
 
 // _ROLE in the far GLB: trim, paint, glazing, then LAMPS in order. Even an unlit lens has its own colour.
 const LIGHT_VERT = `
-  float lv = lamp < 0.5 ? instanceLamps.x : lamp < 1.5 ? instanceLamps.y : lamp < 2.5 ? instanceLamps.z : instanceLamps.w;
-  vec3 lit = lamp < 0.5 ? vec3(1.0, 0.95, 0.8) : lamp < 1.5 ? vec3(1.0, 0.025, 0.01) : vec3(1.0, 0.42, 0.012);
+  float lv = lamp > 3.5 ? step(.99, instanceLamps.y) : lamp < 0.5 ? instanceLamps.x : lamp < 1.5 ? instanceLamps.y : lamp < 2.5 ? instanceLamps.z : instanceLamps.w;
+  vec3 lit = lamp < 0.5 ? vec3(1.0, 0.95, 0.8) : (lamp < 1.5 || lamp > 3.5) ? vec3(1.0, 0.025, 0.01) : vec3(1.0, 0.42, 0.012);
 `;
 const farMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'far',
   'attribute float paint; attribute float lamp; attribute vec4 instanceLamps; varying vec3 vCarData;',
@@ -146,6 +149,19 @@ function publish(mesh) {
   if (a.instancePlate) upload(a.instancePlate, n);
 }
 
+// One soft contact patch for each animated car. Its basis follows the same road pitch and
+// camber as the axles. Feather the edges before the corners so it vanishes under the bumpers.
+function contactBatch() {
+  const geo = new THREE.PlaneGeometry(1.13, 1.30).rotateX(-Math.PI / 2).translate(0, .018, 0);
+  const mat = patch(new THREE.MeshBasicMaterial({
+    color: 0x080c10, transparent: true, opacity: .46, depthWrite: false, fog: false,
+  }), 'contact', 'varying vec3 vCarData;', 'vCarData = vec3(uv, 0.0);', '', `
+    vec2 edge = abs(vCarData.xy * 2.0 - 1.0);
+    float radius = length(edge * edge);
+    diffuseColor.a *= 1.0 - smoothstep(.36, 1.0, radius);`);
+  return instanced(geo, mat, NEAR_MAX);
+}
+
 function bodyFor(parts) {
   const geos = parts.filter(m => BODY.has(m.material.name)).map(m => {
     const g = baked(m, ['position', 'normal', 'color', 'uv']);
@@ -166,7 +182,10 @@ function typeOf(t, { near, street, far }) {
     return g;
   });
   const lampMat = patch(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamps',
-    'attribute float lamp; attribute vec4 instanceLamps;', LIGHT_VERT + 'vColor = vec4(mix(color * 0.62, lit, lv), 1.0);');
+    'attribute float lamp; attribute vec4 instanceLamps;', LIGHT_VERT + `
+    vec3 lens = color * 0.62;
+    if (lamp > 1.5 && lamp < 3.5) lens = mix(lens, vec3(.24, .20, .14), .48);
+    vColor = vec4(mix(lens, lit, lv), 1.0);`);
   const lamps = instanced(mergeGeometries(lampGeos), lampMat, NEAR_MAX);
   lamps.geometry.setAttribute('instanceLamps', new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 4), 4));
   const plateGeo = baked(parts.find(m => m.material.name === 'plate_text'), ['position', 'normal', 'uv']);
@@ -211,6 +230,8 @@ export class Cars {
     this.group = new THREE.Group();
     this.group.name = 'cars';
     scene.add(this.group);
+    this.contact = contactBatch();
+    this.group.add(this.contact);
     this.types = new Map();
     for (const t of CAR_TYPES) {
       const k = typeOf(t, assets[t.id]);
@@ -344,6 +365,7 @@ export class Cars {
     }
     for (const k of this.types.values()) k.body.count = k.street.count = k.lamps.count = k.plates.count = k.far.count = 0;
     for (const pair of this.rims.values()) pair.close.count = pair.street.count = 0;
+    this.contact.count = 0;
     let close = 0;
     for (const r of near) {
       this.near.add(r.key);
@@ -352,6 +374,9 @@ export class Cars {
       const wheels = r.s.close ? k.rims.close : k.rims.street;
       if (r.s.close) close++;
       k.plates.count++;
+      this._m.copy(r.m).scale(this._s.set(r.type.length, 1, r.type.width));
+      this.contact.setMatrixAt(this.contact.count, this._m);
+      this.contact.geometry.attributes.instanceFade.setX(this.contact.count++, r.alpha);
       const scale = r.type.scale || 1, body = this._bodyMatrix(r);
       shell.setMatrixAt(j, body); k.lamps.setMatrixAt(i, body); k.plates.setMatrixAt(i, body);
       shell.setColorAt(j, r.paint || this._c.set(0x808080));
@@ -392,6 +417,7 @@ export class Cars {
     for (const k of this.types.values()) {
       publish(k.body); publish(k.street); publish(k.lamps); publish(k.plates); publish(k.far);
     }
+    publish(this.contact);
     for (const pair of this.rims.values()) { publish(pair.close); publish(pair.street); }
     Object.assign(this.stats, { cars: this.recs.length, near: near.length, mirror: near.filter((r) => r.mirror).length, close, street: near.length - close, far, clock: t });
   }

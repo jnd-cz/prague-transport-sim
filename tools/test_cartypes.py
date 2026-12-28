@@ -172,7 +172,7 @@ def place(lo, hi, length):
     return along, "right" if z > 0.15 else "left" if z < -0.15 else "middle"
 
 
-def check_near(t, m, need):
+def check_near(t, m, need, level="near"):
     pts = m.all()
     (x0, y0, z0), (x1, y1, z1) = box(pts)
     # Measure the body independently of wheels, mirrors and trim. On the two trucks the widest
@@ -186,6 +186,10 @@ def check_near(t, m, need):
     # (the origin is midway between the axles, checked below; the body around it within 1 cm: the box truck's 4 mm forward)
     need(abs(x0 + x1) / 2 <= 0.01, f"the body not around the origin: {x0:.3f} .. {x1:.3f}")
     mats = {mt for _, mt, _ in m.prims}
+    if level == "near" and t["id"] not in ("box", "truck"):
+        need("high_brake" in mats, "missing centre stop lamp")
+        for x, y, z in m.material("high_brake"):
+            need(x < 0 and y > t["height"] * .65, "centre stop lamp outside the upper rear panel")
     need(MATERIALS <= mats, f"materials missing: {sorted(MATERIALS - mats)}")
     need(len(m.prims) <= 14, f"{len(m.prims)} primitives")
     # the wheels: under their steer nodes, the front ones steered about their centres
@@ -254,7 +258,7 @@ def main():
                        for node in m.j["nodes"] if "mesh" in node for p in m.j["meshes"][node["mesh"]]["primitives"])
             stats.append((name, len(m.prims), tris))
             if level != "far":
-                measured = check_near(t, m, need)
+                measured = check_near(t, m, need, level)
                 if level == "near":
                     near = measured
             else:

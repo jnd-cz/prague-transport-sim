@@ -68,6 +68,7 @@ SYNTHETIC = """async () => {
   r.info.reset(); r.render(scene, cam); out.calls = r.info.render.calls;
   const occupied = () => cars.group.children.filter(m => m.visible && m.count).length;
   out.occupied = occupied();
+  out.contacts = cars.contact.count;
   out.typeTris = Object.fromEntries([...cars.types].map(([t, k]) => [t.id, [k.body, k.street, k.lamps, k.plates, k.far].map((m) => m.geometry.index.count / 3)]));
   out.wheelTris = cars.rims.get('six').close.geometry.index.count / 3;
   // the paint: each type's one near car and its far ones in their box cars' colours
@@ -160,6 +161,10 @@ SYNTHETIC = """async () => {
   out.variants = variants.size;
   out.ranges = batch.body.instanceMatrix.updateRanges.map(u => [u.start, u.count]);
   out.visible = cars.group.children.filter(m => m.visible).length;
+  out.patches = chosen.map((t, i) => {
+    cars.contact.getMatrixAt(i, m); m.decompose(p, q, s);
+    return Math.abs(s.x - t.length) < 1e-5 && Math.abs(s.z - t.width) < 1e-5 && Math.abs(p.x - 4*i) < 1e-5;
+  });
   pair.cars.clear(); cars.sync(cam, pair, gview);
   out.empty = cars.group.children.every(m => !m.visible);
   // a queue (another traffic: the cars above gone, their cells freed): 40 in four lanes 10 to 61.3 m ahead of the camera,
@@ -278,7 +283,8 @@ def main():
                     abs(length - 4.541) <= 0.05 and abs(width - 1.810) <= 0.05 for length, width, _ in s["medians"]),
                 "five SUV sizes, round wheels and correct axle positions": s["variants"] == 5 and all(s["sizes"]),
                 "only occupied slots uploaded": s["ranges"] == [[0, 32]],
-                "only occupied batches visible": s["visible"] == 4 and s["empty"],
+                "only occupied batches visible": s["visible"] == 5 and s["empty"],
+                "one contact patch per animated car with the same footprint": s["contacts"] == 10 and all(s["patches"]),
                 "one draw per occupied batch": s["calls"] == s["occupied"] and s["calls"] <= 46,
                 "three levels and night lights, hysteresis at fixed distance": s["steps"] == [
                     [int(q == 0), int(q == 1), int(q == 2), 1, 1] for q in (0, 0, 1, 1, 0, 2, 2, 1)],
@@ -297,7 +303,7 @@ def main():
                     s["mirror"]["behindNear"], s["mirror"]["plates"]) == (46, 6, 6, 0),
                 f"70 in view: the nearest {s['nearMax']} near, a cell each, calls bounded by batches": s["nearMax"] == 64
                 and (s["bound"]["near"], s["bound"]["far"], s["bound"]["cells"], s["bound"]["distinct"], s["bound"]["calls"])
-                == (64, 12, 64, 64, s["bound"]["occupied"]) and s["bound"]["calls"] <= 29,
+                == (64, 12, 64, 64, s["bound"]["occupied"]) and s["bound"]["calls"] <= 30,
                 "street at 69 m, far at 74 m, animated again at 64 m": s["hysteresis"] == [True, True, False, False, True],
                 # (the hatchback's lamps, then the parked one's: [head, brake, left, right])
                 "indicating left, daytime headlamps; a parked car unlit": sorted(round(x, 3) for x in s["lampsIndicating"])
