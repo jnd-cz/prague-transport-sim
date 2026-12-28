@@ -3770,6 +3770,10 @@ Review these when realism matters; most move into the build in M2.
     three lanes towards the junction where OSM counts one. Built in a box there (2026-12-14) the three lie on the
     photo's three; the lane from the junction lies 3.5 m too far towards the kerb, in the bus bay's strip: the
     division knows no bus bay (OSM tags `bus_bay` on 21 ways of the city; this one has none).
+    A bus lane OSM tags and the street has not goes the same way (`osm_tags`, #556, 2026-12-28): `bus:lanes` without
+    `designated` and `busway:right=no`. The first is Modřanská's (ways 955615706, 521531708, 531 m), with no BUS on
+    either flight of 2026 and its marks painted out: built in a box there, its 5 edges' bus lane is a driving lane and
+    no other edge changes kind.
   - *A bus bay is a strip at its kerb* (`carriageway.with_bays`, `bus_stops`, `stops_on_edges`, #1298; measured
     2026-12-14 on the pack's data acc3ef46). Neither the survey nor TSK draws a bay (Ohrada's is plain road in both)
     and OSM tags `bus_bay` on 21 ways, so the source is the timetable: the posts of the stops buses and trolleybuses

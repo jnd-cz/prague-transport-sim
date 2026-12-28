@@ -90,8 +90,12 @@ By the first reader 27 pictures are clear, 18 partly read, 4 not (deep shade, ro
 second look settled one of those four. Three stations were passed over for the next of their kind.
 
 What the photo alone does not tell:
-- **A bus lane by one picture.** The word stands every 50 to 150 m. The first reader wrote a car lane or tracks at 4,
-  11, 13, 35 and 36. At 11 and 35 the word stands outside the picture's 112 m of street; at the others it was there, worn, far up
+- **A bus lane by one picture.** The word stands 20 to 60 m apart on most lanes (measured 28 December over the whole length of the 28
+  lanes OSM tags on the streets read, on both flights: `tools/bus_words.py`; this note said 50 to 150 m before), and still 43 of the
+  155 pictures of those lanes' roads have none in view: 23 where it stands elsewhere along the lane, 4 on a lane painted after April's
+  flight, 16 on three lanes without one. The first reader wrote a car lane or tracks at 4,
+  11, 13, 35 and 36. At 35 the word stands outside the picture's 112 m of street; at 11 it stands 39 m before the station, at the edge of
+  a building's shade the lane then lies in; at the others it was there, worn, far up
   or half under a tree, and its repeat along 360 m (`--long`) settled it. At 11, 35 and 36 the build had the bus lane right: the
   absence of the word in one picture is no evidence. The second reader found 4 and 13 by itself.
 - **The direction of a one-way street without arrows** (19): OSM's `oneway`.
@@ -367,7 +371,8 @@ provenance has the readings as a source of their own (`streets-read`).
 ### What is still wrong
 
 A bus road OSM draws on the tracks, laid over the lanes read there: the largest fault among lane counts and bus lanes. A bus lane OSM
-knows and the picture shows no word of (then OSM may be right). A kerb of the survey within 1 m of the read one, which
+knows and the picture shows no word of (OSM's stays: 25 of the 28 tagged lanes have the word somewhere along them. Of the three without one on either
+flight Modřanská's is taken away by the maintainer's word, `truth.json` `roadLanes`; two wait for someone to see their signs). A kerb of the survey within 1 m of the read one, which
 wins. A junction's mouth and a kerb without paint. The reading is not used at 421 stations where a lane is wider than the share leaves, 1,227 with no lane on the
 share and 766 with another count than their edge's. In 196 pictures of road works, closed lanes or yellow paint the strips are not used.
 

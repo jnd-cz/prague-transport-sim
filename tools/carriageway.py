@@ -1619,12 +1619,13 @@ def side_tags(t, way, key):
     return t.get(f"{key}:left", both), t.get(f"{key}:right", both)
 
 
-def osm_tags(F):
+def osm_tags(F, facts=None):
     """Per OSM way what its tags say of parking and bus lanes: {way: {"park": (left, right) each (width m, ORIENT's index) (None: nothing
     said, width 0: none), "bus": {direction: lane numbers from the driver's left, or "kerb"}, "taxi": the same of
     `taxi:lanes`, "aisle": a car park's aisle (service=parking_aisle)}}; and OSM's parking areas at
-    the street as polygons."""
+    the street as polygons. facts: `lane_facts`, over the tags of a way OSM says any of this of ({}: OSM's alone)."""
     import osm_local
+    facts = lane_facts() if facts is None else facts
 
     def wanted(t):
         if "highway" not in t:
@@ -1634,7 +1635,7 @@ def osm_tags(F):
                 or k.startswith("psv:lanes") or k.startswith("taxi:lanes") for k in t)
     out = {}
     for w in osm_local.ways(wanted):
-        t, rec = w["tags"], {}
+        t, rec = {**w["tags"], **facts.get(w["id"], {})}, {}
         park = []
         for side, v in zip(("left", "right"), side_tags(t, w, "parking")):
             if v is None:   # (the scheme before 2022: parking:lane:<side>=parallel|diagonal|perpendicular|no...)
@@ -1730,7 +1731,8 @@ def reach(M):
 def lane_facts():
     """{OSM way: tags}: a way's lanes by the maintainer's word where OSM's tags say otherwise (data/truth.json
     `roadLanes`), in OSM's own keys (`turn:lanes:forward`, `turn:lanes:backward`: each lane named, from the driver's
-    left), read over the way's tags by `turn_counts` here and by tools/city_lanes.py `turn_tags`."""
+    left; `bus:lanes`, `busway:right`: a bus lane OSM has and the street has not), read over the way's tags by
+    `turn_counts` and `osm_tags` here and by tools/city_lanes.py `turn_tags`."""
     try:
         facts = (load("truth.json").get("roadLanes") or {}).get("facts", [])
     except OSError:

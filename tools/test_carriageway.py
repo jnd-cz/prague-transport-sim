@@ -558,8 +558,23 @@ class AlongRead(unittest.TestCase):
 
     def test_the_fact_s_lanes_a_way(self):
         self.assertEqual(C.told_lanes({7: {"turn:lanes:forward": "left|through|right"}, 8: {"surface": "sett"}}), {7: {1: 3}})
-        way = {f["way"] for f in C.load("truth.json")["roadLanes"]["facts"]}
-        self.assertEqual(set(C.told_lanes()), way)                 # (every fact of the maintainer's is one a reading is held to)
+        facts = C.load("truth.json")["roadLanes"]["facts"]
+        turns = {f["way"] for f in facts if any(k.startswith("turn:lanes") for k in f["tags"])}
+        self.assertEqual(set(C.told_lanes()), turns)               # (every count of the maintainer's is one a reading is held to)
+        for f in facts:
+            self.assertTrue(f["way"] in turns or {"bus:lanes", "busway:right"} & set(f["tags"]), f["id"])   # (and no fact goes unread)
+
+    def test_a_bus_lane_by_the_maintainer_s_word_over_osm_s_tags(self):
+        import osm_local
+        osm = {"highway": "tertiary", "oneway": "yes", "lanes": "2", "bus:lanes": "|designated", "busway:right": "lane"}
+        ways = [{"id": 1, "tags": osm, "geometry": []}, {"id": 2, "tags": osm, "geometry": []}]
+        fact = {1: {"bus:lanes": "yes|yes", "busway:right": "no"}}
+        with unittest.mock.patch.object(osm_local, "ways", lambda want, **k: [w for w in ways if want(w["tags"])]), \
+                unittest.mock.patch.object(osm_local, "relations", lambda want, **k: []):
+            self.assertEqual(C.osm_tags(None, facts={})[0], {1: {"bus": {1: [1]}}, 2: {"bus": {1: [1]}}})
+            self.assertEqual(C.osm_tags(None, facts=fact)[0], {2: {"bus": {1: [1]}}})
+            with unittest.mock.patch.object(C, "lane_facts", lambda: fact):
+                self.assertEqual(C.osm_tags(None)[0], {2: {"bus": {1: [1]}}})      # (data/truth.json's, unless told otherwise)
 
     def test_a_lane_is_a_bus_lane_all_along_or_not_at_all(self):
         self.assertEqual(self.edge(6, 6.4, {**{q: (self.TWO, "bus") for q in range(4)}, 4: (self.TWO,)})[2], {(1, 1)})

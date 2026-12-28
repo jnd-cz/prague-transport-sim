@@ -193,11 +193,12 @@ def shown(line, pictures, boxes=None):
 
 
 def bus_ways(frame, busways=False):
-    """OSM's ways with a bus lane, by tools/carriageway.py's reading of the tags: ({way: (nodes, points)}, {way: its
-    directions}, {way: tags}); with `busways` the bus roads of their own too (both ways, or the one way)."""
+    """OSM's ways with a bus lane, by tools/carriageway.py's reading of OSM's own tags (without the facts of
+    data/truth.json over them, so a lane a fact takes away stays in this record under its number): ({way: (nodes,
+    points)}, {way: its directions}, {way: tags}); with `busways` the bus roads of their own too (both ways, or the one way)."""
     import carriageway
     import osm_local
-    tagged = {w: sorted(r["bus"]) for w, r in carriageway.osm_tags(frame)[0].items() if "bus" in r}
+    tagged = {w: sorted(r["bus"]) for w, r in carriageway.osm_tags(frame, facts={})[0].items() if "bus" in r}
     ways, tags = {}, {}
     for w in osm_local.ways(lambda t: "highway" in t and (t["highway"] == "busway" or any(k.startswith(("busway", "bus:lanes", "psv:lanes")) for k in t))):
         t = w["tags"]
