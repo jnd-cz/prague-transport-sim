@@ -3,6 +3,7 @@
 
     python -P -E tools/lamp_wires.py            # the counts, and the rule held against the orthophoto's reading
     python -P -E tools/lamp_wires.py --check    # the wires in data/tiles: each end on a drawn wall (exit 1 where one is not, or with no wire at all)
+    python -P -E tools/lamp_wires.py --dark [--out FILE.json]   # the places that stay unlit, by street and quarter
 
 tools/lamp_types.py asks decide() before its rules by place. The maintainer, 27 December 2026: in Revoluční the lamps stood
 in the middle of the street, where they hang on wires between the houses. The rule agreed the same day: hung where a record says
@@ -10,7 +11,7 @@ so, else left out and counted, for no column stands in a roadway.
 
 **What tells it.** The archive's point has a code and nothing else, so three other records do, in this order:
 
-- `gone`     the orthophoto's reading (raw/lamp-reading, #1542; checked tiers only) sees no lamp there: none
+- `gone`     the orthophoto's reading (raw/lamp-reading, #1542; checked tiers only) sees no lamp there: none, and no light
 - `read`     it sees one hung on a wire
 - `wall`     the archive's code "on a building" (606561) more than CLEAR m inside a roadway
 - `hook`     a point more than EDGE m inside a roadway with one of the lighting company's hooks on a house within HOOK m (the map
@@ -18,8 +19,14 @@ so, else left out and counted, for no column stands in a roadway.
              a pavement 2 %. Of 89 such lamps whose form the reading tells, 85 hang
 - `photo`    data/truth.json `streetLamps` says `span` for the street, by a photo
 - `roadway`  more than CLEAR m inside a roadway or within RAIL m of a track's middle, on no support, none of the above, and the reading
-             has not seen it stand: none, counted
-- `nowire`   it hangs, and no two walls drawn within LONGEST m of each other hold a wire over it: none, counted
+             has not seen it stand: no lamp drawn, its light kept (`light`), counted
+- `nowire`   it hangs, and no two walls drawn within LONGEST m of each other hold a wire over it: the same
+
+**A lamp left out still lights the street**, everywhere but where the reading shows none (the maintainer, 28 December 2026, on PR
+#1588's count: without it 177 of these points had no lit lamp within DARK m). So `roadway` and `nowire` are written as `light`: nothing is
+drawn, and the light of a hung lamp falls from over the point (src/lampModels.js). Nobody has seen these lamps, and 13 % of those read near
+the tracks were gone, so some light a place that is dark today. `gone` and a second record of a lamp (`same`) are `none` and give no light.
+`python -P -E tools/lamp_wires.py --dark` lists the places that stay unlit: a point of `gone` with nothing lit within DARK m.
 
 One the reading saw stand keeps the type of the rules by place: a column on a strip the survey does not part from the roadway.
 None of the 441 such lamps without a hook hangs.
@@ -81,6 +88,10 @@ TIED = 6.0      # m a wire may be longer for each end on a known hook
 LOW = 3.0       # m over the ground: a house drawn there and not at ENDS is too low to hold a wire
 ASLANT = 1.5    # of the least way across from house to house, low ones too: a wire is no longer, or it runs along the street
 TURNS = 24      # ways a wire is tried: every 7.5 degrees
+UNSEEN = "light"   # the type of a lamp left out whose light is kept: no body, no wire (src/lampModels.js)
+DARK = 25.0     # m: a point left out with no lit lamp nearer is a dark place (a street's lamps stand a median 22 m apart, #1089)
+NEAR = 30.0     # m from a track's middle: a dark place a driver sees
+STREET, QUARTER = 40.0, 1500.0   # m to a named street's line and to a quarter's node: a place's name, as the page gives it (src/review.js)
 
 
 def load(path):
@@ -390,7 +401,7 @@ def decide(points, inside, town, reading, photographed=()):
         elif i in photographed:
             hung[i] = "photo"
         elif over and word != "stands":
-            out[i] = ("none", "roadway", None)
+            out[i] = (UNSEEN, "roadway", None)
     wires, ends = {}, {}
     for i in sorted(hung, key=lambda i: (hook[i] > HOOK, points[i]["wall"], points[i]["id"])):   # (a wire is laid from the point whose hook is known)
         for k, (a, b) in ends.items():   # (on a wire laid before: another lamp of it, or the same once more)
@@ -404,12 +415,58 @@ def decide(points, inside, town, reading, photographed=()):
         else:
             w = town.wire(xy[i])
             if w is None:
-                out[i] = ("none", "nowire", None)
+                out[i] = (UNSEEN, "nowire", None)
                 continue
             wires[i], ends[i] = [*w[:4], [w[4]], w[5]], (np.array(w[:2]), np.array(w[2:4]))
     for i, (*e, own, middle) in wires.items():
         out[i] = ("span", hung[i], [round(v, 2) for v in e] + [round(s, 3) for s in shares(own, middle, math.dist(e[:2], e[2:4]))])
     return out
+
+
+def lights(features):
+    """Where light falls from once tools/lamp_types.py has named the lamps: (the places [x, y] of the lamps that give light, drawn
+    or not; the points left out that give none, [(id, [x, y], rule)]). A lamp on a mast is at its mast, the lamps of a wire along
+    it; a second record of a lamp (`same`) is neither."""
+    lit, dark = [], []
+    for g in features["groups"]:
+        lamps = g.get("lamp") or ()
+        wires, masts = (g.get(k) or [None] * len(lamps) for k in ("wire", "mast"))
+        for k, lamp in enumerate(lamps):
+            p = [float(v) for v in g["xy"][2 * k:2 * k + 2]]
+            if lamp == "none":
+                if g["lampBy"][k] != "same":
+                    dark.append((g["id"][k], p, g["lampBy"][k]))
+            elif wires[k]:
+                ax, ay, bx, by, *at = wires[k]
+                lit += [[ax + (bx - ax) * t, ay + (by - ay) * t] for t in at]
+            elif lamp:
+                lit.append(masts[k] or p)
+    return lit, dark
+
+
+def dark_places(features, tracks=(), names=None):
+    """The points left out that stay unlit, with no lamp that gives light within DARK m, by quarter and street: [{id, x, y, by,
+    light: m to the nearest one, track: m to the nearest track's middle, street, quarter}]. `tracks`: their lines, `names`:
+    data/city.names.json, whose streets are those within 120 m of a track."""
+    lit, dark = lights(features)
+    if not dark:
+        return []
+    xy = np.array([p for _, p, _ in dark], float)
+    far = cKDTree(np.array(lit, float)).query(xy)[0] if lit else np.full(len(xy), np.inf)
+    lines = [shapely.LineString(t) for t in tracks if len(t) > 1]
+    rail = shapely.STRtree(lines).query_nearest(shapely.points(xy), return_distance=True, all_matches=False)[1] if lines else np.full(len(xy), np.inf)
+    streets = [(s["n"], shapely.LineString(s["p"])) for s in (names or {}).get("streets", ()) if len(s["p"]) > 1]
+    tree = shapely.STRtree([line for _, line in streets])
+    out = []
+    for k, (i, p, by) in enumerate(dark):
+        if far[k] <= DARK:
+            continue
+        near = tree.query_nearest(shapely.Point(p), max_distance=STREET, all_matches=False) if streets else ()
+        d, quarter = min(((math.dist(p, (q["x"], q["y"])), q["n"]) for q in (names or {}).get("places", ())), default=(math.inf, None))
+        out.append({"id": i, "x": round(p[0], 1), "y": round(p[1], 1), "by": by, "light": None if math.isinf(far[k]) else round(float(far[k]), 1),
+                    "track": None if math.isinf(rail[k]) else round(float(rail[k]), 1), "street": streets[int(near[0])][0] if len(near) else None,
+                    "quarter": quarter if d <= QUARTER else None})
+    return sorted(out, key=lambda r: (r["quarter"] or "~", r["street"] or "~", r["x"], r["y"]))
 
 
 def faults(records, walls):
@@ -451,6 +508,32 @@ def check(root=ROOT):
     return 1 if bad else 0
 
 
+def say_dark(features, out=None, root=ROOT):
+    """The places that stay unlit as lines, a quarter a block; `out`: also as JSON, with each place's latitude and longitude."""
+    import lamp_types
+    import track_graph
+    from atomic import replacing
+    from geo import Frame
+    graph = lamp_types.read("city.graph.json", root)
+    got = dark_places(features, [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))], lamp_types.read("city.names.json", root))
+    lat, lon = Frame().ll([r["x"] for r in got], [r["y"] for r in got]) if got else ((), ())
+    for r, a, b in zip(got, lat, lon):
+        r["lat"], r["lon"] = round(float(a), 6), round(float(b), 6)
+    print(f"{len(got)} places stay unlit: no lamp there today by the orthophoto's reading, and nothing lit within {DARK:g} m. "
+          f"{sum(1 for r in got if r['track'] is not None and r['track'] <= NEAR)} of them within {NEAR:g} m of a track")
+    quarter = False
+    for r in got:
+        if r["quarter"] != quarter:
+            quarter = r["quarter"]
+            print(quarter or "no quarter's node within 1.5 km")
+        light = "no light at all" if r["light"] is None else f"the nearest light {r['light']:g} m"
+        print(f"  {r['street'] or 'no named street within 40 m'}: {r['id']} at {r['x']:g}, {r['y']:g} ({r['lat']:.5f}, {r['lon']:.5f}), "
+              f"{r['track']:g} m from a track, {light}")
+    if out:
+        with replacing(out, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"dark": DARK, "near": NEAR, "places": got}, f, ensure_ascii=False, indent=1)
+
+
 def main():
     import lamp_types
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -458,6 +541,8 @@ def main():
         sys.exit(check())
     features = lamp_types.read("city.features.json")
     log = lamp_types.of_city(features)
+    if "--dark" in sys.argv[1:]:
+        return say_dark(features, sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv[1:] else None)
     print("\n".join(lamp_types.say(log)))
     reading, held = reading_of(), Counter()
     for g in features["groups"]:

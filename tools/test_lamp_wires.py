@@ -52,7 +52,7 @@ class Wires(unittest.TestCase):
     def test_a_hook_near_hangs_it_and_nothing_else_leaves_it_out(self):
         got = decide([(50, 0), (200, 0), (50, 8.5), (150, 6.4)], hooks=[(50, 10)])
         self.assertEqual(got[0], ("span", "hook", [50.0, -10.0, 50.0, 10.0, 0.5]))
-        self.assertEqual(got[1], ("none", "roadway", None))
+        self.assertEqual(got[1], ("light", "roadway", None))       # (nobody has seen it: no column, its light kept)
         self.assertNotIn(2, got)                                   # (on the pavement under the hook: the rules by place)
         self.assertNotIn(3, got)                                   # (0.6 m inside: a survey's slip, not a lamp in the road)
         self.assertEqual(decide([(50, 6.4)], hooks=[(50, 10)])[0][:2], ("span", "hook"))   # (with a hook it is one)
@@ -87,7 +87,7 @@ class Wires(unittest.TestCase):
     def test_no_column_in_a_tram_s_way_where_the_survey_has_no_street(self):
         track, lamps = [[(0, 16), (1000, 16)]], [(700, 17), (800, 17.8), (900, 16)]
         got = decide(lamps, reading={"l2": "stands"}, tracks=track)
-        self.assertEqual(got, {0: ("none", "roadway", None)})      # (1.8 m off it may stand; so may one the photo shows)
+        self.assertEqual(got, {0: ("light", "roadway", None)})     # (1.8 m off it may stand; so may one the photo shows)
         self.assertEqual(decide(lamps), {})
 
     def test_a_wire_runs_square_across_and_to_the_front_drawn(self):
@@ -99,20 +99,20 @@ class Wires(unittest.TestCase):
         self.assertEqual((abs(b[1]), abs(b[3]), b[0], b[2]), (10.0, 10.0, 50.0, 50.0))
 
     def test_no_house_to_tie_it_to(self):
-        self.assertEqual(decide([(900, 0, {"wall": True})])[0], ("none", "nowire", None))
+        self.assertEqual(decide([(900, 0, {"wall": True})])[0], ("light", "nowire", None))
         # (hooks on houses the page does not draw hold none: the wire would end in the air)
-        self.assertEqual(decide([(900, 0)], hooks=[(900, 10), (900, -10)])[0], ("none", "nowire", None))
+        self.assertEqual(decide([(900, 0)], hooks=[(900, 10), (900, -10)])[0], ("light", "nowire", None))
 
     def test_a_house_drawn_too_low_holds_none(self):
         low, tall = shapely.Polygon(box(0, 10, 600, 16)), shapely.Polygon(box(0, 16, 600, 25))
         for hooks in ([(50, 10)], []):
             got = decide([(50, 0, {"wall": True})], hooks=hooks, houses=[(low, 6.0), (tall, 15.0), DRAWN[1]])[0]
-            self.assertEqual(got, ("none", "nowire", None))        # (nor does the tall one behind it, over its roof)
+            self.assertEqual(got, ("light", "nowire", None))       # (nor does the tall one behind it, over its roof)
 
     def test_a_wire_does_not_run_along_the_street(self):
         # (one side has a house from x 90 on only: from there it would slant 43 m to the lamp's hook)
         got = decide([(50, 0)], hooks=[(50, -10)], houses=[(shapely.Polygon(box(90, 10, 600, 25)), 15.0), (shapely.Polygon(box(40, 10, 60, 25)), 5.0), DRAWN[1]])[0]
-        self.assertEqual(got, ("none", "nowire", None))
+        self.assertEqual(got, ("light", "nowire", None))
 
     def test_a_hook_by_a_corner_holds_it_at_the_corner(self):
         houses = [(shapely.Polygon(box(0, 10, 49, 25)), 15.0), DRAWN[1]]   # (the hook 1 m past the house's corner)
@@ -151,6 +151,26 @@ class Wires(unittest.TestCase):
         self.assertEqual(one, two)
         self.assertEqual({len(v[2]) for v in one.values()}, {6})
 
+    def test_what_is_left_out_lights_the_street_but_where_the_reading_sees_no_lamp(self):
+        # (along the street: a lamp on its wire, one nobody has seen, one with no house to hang from, and three the reading found gone:
+        # 40 m from any light, 20 m from the unseen one's, and beside a second record of itself)
+        f = {"groups": [
+            {"kind": "light_on_pole", "id": ["a", "b", "c", "d", "e", "e2"], "xy": [50, 0, 200, 0, 240, 0, 220, 0, 400, 0, 400.5, 0]},
+            {"kind": "light_on_building", "id": ["w"], "xy": [900, 0]}]}
+        roads = {"classes": ["primary"], "edges": {"xy": [[0, 0, 1000000, 0]], "cls": [0], "car": [1], "psv": [1], "level": [0]}}
+        lt.assign(f, roads, [], [], (), (SURFACES, town([(50, 10)]), {"c": "gone", "d": "gone", "e": "gone"}))
+        g, w = f["groups"]
+        self.assertEqual((g["lamp"], g["lampBy"]), (["span", "light", "none", "none", "none", "none"], ["hook", "roadway", "gone", "gone", "gone", "same"]))
+        self.assertEqual((w["lamp"], w["lampBy"]), (["light"], ["nowire"]))
+        lit, dark = lw.lights(f)
+        self.assertEqual(lit, [[50.0, 0.0], [200.0, 0.0], [900.0, 0.0]])
+        self.assertEqual([i for i, _, _ in dark], ["c", "d", "e"])          # (the second record of a lamp is no place of its own)
+        names = {"streets": [{"n": "Dlouhá", "p": [[0, 5], [300, 5]]}], "places": [{"n": "Josefov", "kind": "quarter", "x": 0, "y": 0}, {"n": "Daleko", "kind": "suburb", "x": 5000, "y": 0}]}
+        got = lw.dark_places(f, [[(0, 16), (1000, 16)]], names)
+        self.assertEqual(got, [{"id": "c", "x": 240.0, "y": 0.0, "by": "gone", "light": 40.0, "track": 16.0, "street": "Dlouhá", "quarter": "Josefov"},
+                               {"id": "e", "x": 400.0, "y": 0.0, "by": "gone", "light": 200.0, "track": 16.0, "street": None, "quarter": "Josefov"}])
+        self.assertEqual(lw.dark_places({"groups": []}), [])
+
     def test_the_types_ask_first(self):
         f = {"groups": [
             {"kind": "light_on_pole", "id": ["a", "b", "c", "d"], "xy": [50, 0, 200, 0, 90, 8.5, 140, 0], "on": [None, None, None, "p"]},
@@ -158,12 +178,14 @@ class Wires(unittest.TestCase):
         roads = {"classes": ["primary"], "edges": {"xy": [[0, 0, 1000000, 0]], "cls": [0], "car": [1], "psv": [1], "level": [0]}}
         log = lt.assign(f, roads, [], [], (), (SURFACES, town([(50, 10)]), {}))
         g, w, _ = f["groups"]
-        self.assertEqual((g["lamp"], g["lampBy"]), (["span", "none", "crook:green", "crook:green"], ["hook", "roadway", "inner", "inner"]))
+        self.assertEqual((g["lamp"], g["lampBy"]), (["span", "light", "crook:green", "crook:green"], ["hook", "roadway", "inner", "inner"]))
         self.assertEqual(g["wire"], [[50.0, -10.0, 50.0, 10.0, 0.5], None, None, None])
         self.assertEqual((g["mast"][3], g["heading"][0]), ([140, 0.2], None))
         self.assertEqual((w["lamp"], w["lampBy"]), (["none", "span"], ["same", "wall"]))   # (the first is the wire's own lamp again)
         self.assertEqual((log["span", "hook"], log["span", "wall"], log["wired"]), (1, 1, 2))
         self.assertIn("  on wires over the street: 2 lamps on 2 wires", lt.say(log))
+        self.assertIn("  not drawn, their light kept: 1", lt.say(log))
+        self.assertIn("lamps: 6 records, 4 drawn, 1 of them on an overhead mast", lt.say(log))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,8 @@ docs/research/street-lamps.md, key by key; every type's height and reach by thos
 within a budget; no face without area, turned inside out or not finite, none whose back is seen from outside; a shining
 face and a light's place at each luminaire; the same bytes from a second load; the field of a page's tiles
 (LampField): each lamp once, near or far, none past its reach or after its tile, heads on their masts' tops, arms the way
-their record says, a wire from house to house over its lamps. The Christmas figures the same way, and the light on the street (src/nightLight.js) read back.
+their record says, a wire from house to house over its lamps, the light of a lamp left out and nothing drawn of it. The Christmas figures
+the same way, and the light on the street (src/nightLight.js) read back.
 """
 import faulthandler
 import sys
@@ -105,6 +106,13 @@ def main():
         fails.append(f"two lamps on a wire at {f['hung']}, {f['wires']} wires drawn, {f['unhung']} after their tile; without a wire {f['loose']}")
     if len(f["line"]) != 18 or any(abs(a - b) > 0.011 for a, b in zip(f["line"], [v for i in range(3) for q in line[i:i + 2] for v in q])):
         fails.append(f"the wire runs {f['line']}")
+    u, high = f["unseen"], want["spanHigh"] - want["spanRim"][2] - want["spanBowl"][2] / 2
+    if (f["unseenByDay"] != [0, 0] or len(u["cast"]) != 1 or u["cast"][0][:3] != [1010, -7, 200] or abs(u["cast"][0][3] - high) > 0.002 or u["cast"][0][4:] != [0xFFB060, 1]
+            or (u["drawn"], u["bodies"], u["glow"]) != (1, 0, 0) or f["unseenGone"] != [0, 0]):
+        fails.append(f"a lamp left out with its light kept: by day {f['unseenByDay']}, after dark {u}, after its tile {f['unseenGone']}; "
+                     f"one light from {high:.3f} m over (1010, -7), no body, no glow")
+    if u["counts"].get("light/roadway") != 1 or u["counts"].get("none/gone") != 1:
+        fails.append(f"the lamps left out, counted by their rule: {u['counts']}")
     if f["paints"] != [0xa3a8aa, 0x3f5a4c]:
         fails.append(f"paints {[hex(c) for c in f['paints']]}")
     if f["figure"] != [[1002, 200, -3]]:

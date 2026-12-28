@@ -41,7 +41,8 @@ const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cf
 // a street lamp's colour by the rule that chose its type (tools/lamp_types.py `lampBy`, #1089): known from a
 // photo magenta, the archive's decorative code orange, a street's yellow, the inner city's green, a park's cyan, a second
 // record of one lamp, not drawn, dark grey. Over a roadway (tools/lamp_wires.py): hung on a wire by a hook, the archive's code, the
-// orthophoto's reading or a photo blue; left out, a column in the roadway or no lamp there today, red, and with no house to hang from brown
+// orthophoto's reading or a photo blue; left out with its light kept, a column in the roadway nobody has seen red and one with no house
+// to hang from brown; left out and dark, no lamp there today by the reading, dark red
 const LAMP_BY = { fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040, hook: 0x3a6cff, wall: 0x3a6cff, read: 0x3a6cff, photo: 0x3a6cff, roadway: 0xff3030, gone: 0xa01818, nowire: 0x8a5a2a };
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };

@@ -10,7 +10,8 @@ points that have the field, and its "decorative" code (606570) stands on plain l
 historic ones of most Legií. So the type is a decision (`lampBy` names the rule, F8 paints it), in this order:
 
 - `gone`, `read`, `wall`, `hook`, `photo`, `roadway`, `nowire`: a lamp over a roadway. It hangs on a wire between the houses, `span`, with its
-            `wire`, or is left out: no column stands in a roadway unless the orthophoto's reading saw it (tools/lamp_wires.py)
+            `wire`, or is left out: no column stands in a roadway unless the orthophoto's reading saw it (tools/lamp_wires.py). One left
+            out is `light`, nothing drawn and its light kept, but where the reading shows no lamp: `none`
 - `fact`    data/truth.json `streetLamps`: the type the maintainer's photo of that street shows
 - `code`    the archive's decorative code beside a carriageway: the historic `lantern`
 - `street`  a carriageway within ROAD m: the swan-neck lamp, `crook`, grey
@@ -41,6 +42,7 @@ KINDS = ("light_on_pole", "decorative_light_on_pole")
 WALL = "light_on_building"
 SUPPORTS = ("catenary_pole", "wall_rosette")
 TYPES = ("crook", "crook:green", "level", "lantern", "park", "twin", "quad", "span")   # (src/lampModels.js PARTS and paints)
+UNDRAWN = ("none", "light")   # no lamp is drawn: none there, or one nobody has seen whose light is kept (tools/lamp_wires.py UNSEEN)
 FIGURES = ("star", "comet", "angel", "girl", "bell")   # (src/xmasModels.js)
 HERE = 3.0       # m from a fact's place to its lamp
 ON_MAST = ("twin", "quad")   # (known on overhead masts only: a lamp of such a street with no mast is a crook)
@@ -106,7 +108,7 @@ def figures(facts, names, xy, lamps):
         if f["figure"] not in FIGURES:
             raise ValueError(f"christmasLights {f['id']}: {f['figure']!r} is not one of {FIGURES}")
         if "at" in f:
-            d = [math.dist(p, f["at"]) if t != "none" else math.inf for p, t in zip(xy, lamps)]
+            d = [math.dist(p, f["at"]) if t not in UNDRAWN else math.inf for p, t in zip(xy, lamps)]
             i = int(np.argmin(d)) if d else -1
             if i < 0 or d[i] > HERE:
                 raise ValueError(f"christmasLights {f['id']}: no lamp within {HERE} m of {f['at']}")
@@ -238,12 +240,14 @@ def say(log):
     for k, n in log.items():
         if isinstance(k, tuple):
             kinds[k[0]] += n
-    out = [f"lamps: {sum(kinds.values())} records, {sum(kinds.values()) - kinds['none']} drawn, {log['mast']} of them on an overhead mast"]
+    out = [f"lamps: {sum(kinds.values())} records, {sum(kinds.values()) - sum(kinds[t] for t in UNDRAWN)} drawn, {log['mast']} of them on an overhead mast"]
     for t, n in kinds.most_common():
         by = ", ".join(f"{k[1]} {c}" for k, c in sorted(log.items(), key=lambda kv: -kv[1]) if isinstance(k, tuple) and k[0] == t)
         out.append(f"  {t:12} {n:6}  ({by})")
     if log["wired"]:
         out.append(f"  on wires over the street: {log['wired']} lamps on {kinds['span']} wires")
+    if kinds["light"]:
+        out.append(f"  not drawn, their light kept: {kinds['light']}")
     if log["xmas"]:
         out.append(f"  Christmas figures on {log['xmas']} lamps: " + ", ".join(f"{f} {log['xmas ' + f]}" for f in FIGURES if log["xmas " + f]))
     return out

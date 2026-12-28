@@ -301,13 +301,17 @@ export const headAt = (p) => { const h = p.stood ?? p.top - p.zg; return h < MAS
 export const SWITCH = 60;  // m from the camera: the near level inside, the far one outside (as src/supportModels.js)
 const WIRES = 200;         // m: the lamps' wires over the street are drawn inside, a line a pixel wide
 const POWER = { park: 0.6, twin: 0.7, quad: 0.7, span: 0.8 }; // (a lamp's light on the street, of the common one's)
+// a lamp left out of a roadway whose light is kept (`light`: tools/lamp_wires.py, the maintainer on 28 December 2026): nobody has
+// seen it, so nothing is drawn, no glow either, and the light of a hung lamp falls from over its point, the middle of that
+// lamp's bowl high
+const UNSEEN = DIM.spanHigh - DIM.spanRim[2] - DIM.spanBowl[2] / 2;
 export const REACH = 500;  // m: no lamp's body beyond (its column of 0.16 m is a third of a pixel at 1080p)
 const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green', span: 'grey' };
 const _c = new THREE.Color(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
 
 // the part a record is drawn with, or null: `lamp` its type, with a paint of its own after a colon (`crook:green`), `mast`
 // where it stands on an overhead mast. One hung on a wire (`span`) needs its `wire`: [x, y, x, y] of the ends, then the share of
-// the length at which each of its lamps hangs (tools/lamp_wires.py)
+// the length at which each of its lamps hangs (tools/lamp_wires.py). `none` and `light` have none: no lamp is drawn
 export const partOf = (r) => {
   if (r.lamp === 'span' && !r.wire) return null;
   const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t;
@@ -321,7 +325,7 @@ export class LampField {
   // `days`: drawn by day too, not after dark only
   constructor(group, { days = true } = {}) {
     Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), roofs: new Map(), meshes: new Map(), wires: null, at: null, dirty: false });
-    this.drawn = { near: 0, far: 0, glow: 0, roofs: 0, wires: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
+    this.drawn = { near: 0, far: 0, glow: 0, roofs: 0, unseen: 0, wires: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = 0;
   }
 
@@ -348,10 +352,11 @@ export class LampField {
   // there by their place (src/tileOverhead.js), for a head on one taller than usual
   set(key, records, masts = null) {
     if (!records) { if (this.tiles.delete(key)) this.dirty = true; return; }
-    const by = new Map(), counts = {}, wires = [];
+    const by = new Map(), counts = {}, wires = [], unseen = [];
     for (const r of records) {
       const k = r.lamp && `${r.lamp}/${r.lampBy}`;
       if (k) counts[k] = (counts[k] || 0) + 1;
+      if (r.lamp === 'light') { if (r.gz !== undefined) unseen.push(r.x, -r.y, r.gz); continue; } // (its light and no body)
       const part = r.lamp === undefined && r.lampBy === undefined ? 'post' : partOf(r);
       if (!part || r.gz === undefined) continue;
       if (part === 'span') { this._hang(r, by, wires, paintOf(r, part)); continue; }
@@ -372,7 +377,8 @@ export class LampField {
       b.m = new Float32Array(b.m); b.c = new Float32Array(b.c);
       for (let i = 12; i < b.m.length; i += 16) { x0 = Math.min(x0, b.m[i]); x1 = Math.max(x1, b.m[i]); z0 = Math.min(z0, b.m[i + 2]); z1 = Math.max(z1, b.m[i + 2]); }
     }
-    this.tiles.set(key, { by, counts, wires, box: [x0, x1, z0, z1] });
+    for (let i = 0; i < unseen.length; i += 3) { x0 = Math.min(x0, unseen[i]); x1 = Math.max(x1, unseen[i]); z0 = Math.min(z0, unseen[i + 1]); z1 = Math.max(z1, unseen[i + 1]); }
+    this.tiles.set(key, { by, counts, wires, unseen, box: [x0, x1, z0, z1] });
     this.dirty = true;
   }
 
@@ -424,6 +430,7 @@ export class LampField {
     if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
     this.at = [x, z, fog]; this.dirty = false;
     const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [], wires = [];
+    let unseen = 0;
     if (up || this.days) for (const t of this.tiles.values()) {
       const [x0, x1, z0, z1] = t.box, all = lit ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
@@ -443,13 +450,17 @@ export class LampField {
         f.push(b, i);
       }
       for (const w of t.wires) if ((w[3] - x) ** 2 + (w[5] - z) ** 2 < WIRES * WIRES) wires.push(w);
+      if (lit) for (let i = 0, u = t.unseen; i < u.length; i += 3) {
+        const d2 = (u[i] - x) ** 2 + (u[i + 1] - z) ** 2;
+        if (d2 < 250 * 250) { street.push([u[i], u[i + 1], u[i + 2], UNSEEN, KINDS.lamp.colour, KINDS.lamp.power * POWER.span, d2]); unseen++; }
+      }
     }
     let roofs = 0;
     if (lit) for (const list of this.roofs.values()) for (const [lx, lz, g, h, colour, power] of list) {
       const d2 = (lx - x) ** 2 + (lz - z) ** 2;
       if (d2 < 250 * 250) { street.push([lx, lz, g - UNDER, h, colour, power, d2]); roofs++; }
     }
-    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, roofs, wires: wires.length, triangles: 0, calls: 0 });
+    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, roofs, unseen, wires: wires.length, triangles: 0, calls: 0 });
     for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
     let fresh = 0;
     for (const [k, f] of fill) {

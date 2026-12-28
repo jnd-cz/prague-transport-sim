@@ -8,7 +8,8 @@
 // data/truth.json set over the source (`place`, `heading`, `drop`, `variant`, `bench`; `added` for an object the
 // sources lack). A shelter's `bench` is the seat its model takes (`compact`: src/shelters.js compactBench).
 // A street lamp has its type `lamp`, the rule that chose it `lampBy`, and `mast`, the overhead mast it hangs on, [x, y]
-// (tools/lamp_types.py, src/lampModels.js), or `wire`, the wire it hangs on over the street (tools/lamp_wires.py); `xmas` the Christmas figure on it (src/xmasModels.js).
+// (tools/lamp_types.py, src/lampModels.js), or `wire`, the wire it hangs on over the street (tools/lamp_wires.py); its type `light` is
+// no lamp drawn and its light kept; `xmas` the Christmas figure on it (src/xmasModels.js).
 // The file holds them in groups (kind, source, mount), column by column.
 // What draws a kind reads it here (`of`): the covers and inlets in src/streets.js, the catenary's supports in
 // src/catenary.js. A kind with no model yet has a

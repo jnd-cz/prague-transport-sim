@@ -64,8 +64,8 @@ const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groun
 const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
 const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks', 'platforms']; // (the sections of a tile's objects file that _load reads)
 // a tile's street lamps, for src/lampModels.js (#1089): those on poles, and of those the archive has on buildings the ones
-// that hang on a wire over the street (tools/lamp_wires.py)
-export const lampsOf = (feats) => [...['light_on_pole', 'decorative_light_on_pole'].flatMap((k) => feats.of(k)), ...feats.of('light_on_building').filter((r) => r.wire)];
+// that hang on a wire over the street, or would with a wall drawn to hang from and keep their light (tools/lamp_wires.py)
+export const lampsOf = (feats) => [...['light_on_pole', 'decorative_light_on_pole'].flatMap((k) => feats.of(k)), ...feats.of('light_on_building').filter((r) => r.wire || r.lamp === 'light')];
 const PLATFORM_TOP = 0xa7a197, PLATFORM_KERB = 0x8e8a82; // (a strip's top and its kerb faces: src/platforms.js)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');

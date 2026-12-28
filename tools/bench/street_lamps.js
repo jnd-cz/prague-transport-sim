@@ -191,6 +191,16 @@ export function fieldCheck(types) {
   f.set('w', null); f.update(eye(1000), 950); out.unhung = [f.drawn.wires, f.wires.visible];
   f.set('m', [0.9, 7.1, 8.5].map((_, i) => one({ x: 1003 + i, y: 5, mast: [1003 + i, 5] })), new Map([0.9, 7.1, 8.5].map((stood, i) => [`${1003 + i},5`, { zg: 200, top: 200 + stood, stood }])));
   f.update(eye(1000), 950); out.sunk = at('head/near').map((p) => p[1]);
+  // (a lamp left out with its light kept, `light`: no body and no glow by day or night, its light on the street once the lamps are
+  // up; none of a lamp that is gone, none without the ground's height)
+  const cast = [];
+  f.set('d', null); f.set('m', null);
+  f.set('u', [one({ x: 1010, y: 7, lamp: 'light', lampBy: 'roadway' }), one({ x: 1012, y: 7, lamp: 'none', lampBy: 'gone' }), one({ x: 1014, y: 7, lamp: 'light', lampBy: 'nowire', gz: undefined })]);
+  f.update(eye(1010), 950); out.unseenByDay = [f.drawn.unseen, f.drawn.near + f.drawn.far];
+  f.shine(1, { set: (lights) => cast.push(...lights.map((l) => l.slice(0, 6).map((v) => +v.toFixed(3)))), update() {} });
+  f.update(eye(1010), 950); out.unseen = { cast: [...cast], drawn: f.drawn.unseen, bodies: f.drawn.near + f.drawn.far, glow: f.drawn.glow, counts: f.counts() };
+  f.set('u', null); cast.length = 0; f.update(eye(1010), 950); out.unseenGone = [cast.length, f.drawn.unseen];
+  f.shine(0, null);
   return out;
 }
 
