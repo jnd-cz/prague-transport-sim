@@ -7,8 +7,9 @@
 // Not lost: a file the server does not have (404), and a slow one, as long as it keeps coming. Nor is one that waits its
 // turn: the browser asks for a few at once, so a file's quiet time begins when those asked for before it bring no more
 // bytes. The time the page's own work blocks its thread is not the server's: a look counts 2 s at the most.
-// again: the first and the longest pause before a file the page went on without is asked for once more (src/loading.js early)
-export const patience = { quiet: 20, tries: 3, pauses: [1, 3], again: [30, 480], ...globalThis.patience }; // (s; the tests shorten it)
+// (src/loading.js) again: the first and the longest pause before a file the page went on without is asked for once more;
+// anew: how long after its last try a file lost for good is asked for afresh when it is needed again
+export const patience = { quiet: 20, tries: 3, pauses: [1, 3], again: [30, 480], anew: 60, ...globalThis.patience }; // (s; the tests shorten it)
 
 // the losses since the page opened: { t: s since then, file, why, n: which try } and, when the file came after all,
 // { t, file, why: 'came', n }; the newest KEEP
@@ -45,16 +46,18 @@ function done(f) {
   if (!open.size) { clearInterval(clock); clock = null; }
 }
 
+const answer = (status, bytes) => ({ ok: !!bytes, status, bytes, json: () => JSON.parse(new TextDecoder().decode(bytes)) });
+
 // one try: the answer, and its bytes when it is a file
 async function ask(url, hear) {
   const c = new AbortController(), f = { came: false, quiet: 0, silent: false, stop() { this.silent = true; c.abort(); } };
   watch(f);
   try {
-    const res = await fetch(url, { signal: c.signal });
+    const res = await fetch(url, { ...hear.init, signal: c.signal });
     f.came = true;
-    if (!res.ok) return { ok: false, status: res.status, bytes: null };
+    if (!res.ok) return answer(res.status, null);
     hear.start?.(res);
-    if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); hear.bytes?.(b.length); return { ok: true, status: res.status, bytes: b }; }
+    if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); hear.bytes?.(b.length); return answer(res.status, b); }
     const reader = res.body.getReader(), chunks = [];
     let n = 0;
     for (;;) {
@@ -68,14 +71,15 @@ async function ask(url, hear) {
     const bytes = new Uint8Array(n);
     let o = 0;
     for (const b of chunks) { bytes.set(b, o); o += b.length; }
-    return { ok: true, status: res.status, bytes };
+    return answer(res.status, bytes);
   } catch (e) {
     throw f.silent ? new Error(`no answer for ${patience.quiet} s`) : e;
   } finally { done(f); }
 }
 
-// The file at `url`: { ok, status, bytes (Uint8Array, null when not ok) }. Throws when every try was lost to the
-// connection. hear: { start(response), bytes(n so far), lost(why, n: the try, more: whether it is asked for again) }
+// The file at `url`: { ok, status, bytes (Uint8Array, null when not ok), json() }. Throws when every try was lost to the
+// connection. hear: { init (fetch's), start(response), bytes(n so far), lost(why, n: the try, more: whether it is asked
+// for again) }
 export async function patient(url, hear = {}, tries = patience.tries) {
   for (let n = 1; ; n++) {
     let got = null, error = null;

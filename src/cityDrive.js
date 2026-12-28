@@ -108,7 +108,8 @@ import { CityStep, esc, soundEvents } from './cityStep.js';
 import { Cab } from './cabCommands.js';
 import { RideGame, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
-import { TramAudio } from './audio.js';
+import { TramAudio, takeSounds } from './audio.js';
+import { patient } from './patient.js';
 import { Controls } from './input.js';
 import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
@@ -309,7 +310,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (!v) return null;
     if (!S.first && !vehicleAsked(v.id)) await load.show(t('load.vehicle'));
     try { await loadVehicle(v, (u) => load.get(u)); } catch (e) { console.warn(`vehicle ${v.id} not loaded: the built-in car`, e); return null; }
-    try { await audio.usePack(soundsFor(v, $('optSounds').value)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
+    await takeSounds(audio, soundsFor(v, $('optSounds').value));
     if (v.licence?.credit && !$('attrib').textContent.includes(v.licence.credit)) $('attrib').textContent += ` ${v.licence.credit}`;
     return v;
   };
@@ -1485,9 +1486,9 @@ async function readDay(load, graph, date) {
     `${w.other} (${w.trips.other} trips) stop elsewhere than its routes of their IDs, ${w.none} (${w.trips.none} trips) have none there: not driven (#1017)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;
-  const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
+  const rr = await patient('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
   if (rr.ok) {
-    rests = await rr.json();
+    rests = rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
   return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, standIn, rests, limits, network: routes, ways: new Ways(graph, speeds.dir, places) };

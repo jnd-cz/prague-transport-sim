@@ -20,7 +20,7 @@ import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
-import { TramAudio } from './audio.js';
+import { TramAudio, takeSounds } from './audio.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
@@ -133,7 +133,7 @@ const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the
 const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
 // the maintainer's facts (data/truth.json): track styles set how high top of rail stands over the surface
-const truth = await loadHeightFacts();
+const truth = await loadHeightFacts((u) => load.get(u));
 // the prebuilt ground (tools/ground_mesh.py, #509): its tiles' lookups decoded in workers while the page goes on (#30).
 // Every line has it: the layers the page built without it went, #510. ?keepgeo and ?bot keep every tile (the checks).
 // (each tile from the city's tile files as the window asks for it, #715 stage D step 2)
@@ -278,7 +278,7 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(PARTS);
-  loadFurniturePack(); // (the tiles draw the furniture, #1145)
+  loadFurniturePack().catch(() => {}); // (the tiles draw the furniture, #1145; where it is lost, without it: src/tileObjects.js)
   // (what the tiles of this build hold in the line's place: the buildings and trees, the bridge models as the build cut
   // them for the tiles, the zebras' paint, the survey's decks, the stops' platforms and signs, the street detail,
   // furniture, shelters and the overhead line over the tracks; the spans the game hangs its signs from are the city's
@@ -537,7 +537,7 @@ async function start(extra = {}, o = menuOpts()) {
   audio.start();
   await figureFont;   // after audio.start: the click's activation unlocks the audio
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
-  try { await audio.usePack(soundsFor(pickVehicle(o.vehicle), o.sounds)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
+  await takeSounds(audio, soundsFor(pickVehicle(o.vehicle), o.sounds));
   const { cars, vehicle } = o;
   view.zoom = view.zoomTarget = 1;
   // the run's seed: the bench's, else ?seed=N, window.runSeed or a fresh one (src/random.js)

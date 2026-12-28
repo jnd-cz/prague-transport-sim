@@ -52,11 +52,14 @@ class Download {
         lost: () => { this.loaded = 0; this.state = 'wait'; this.slip(); this.onChange(); }, // (asked for again, src/patient.js)
       });
       if (!r.ok) { this.state = 'missing'; this.onChange(); return null; }
+      came(this.url);
       return this.finish(r.bytes);
     } catch (e) {
       console.warn('download failed', this.url, e);
       this.state = 'error';
+      this.at = performance.now();
       this.onChange();
+      missing(this.url);
       return null;
     }
   }
@@ -134,7 +137,9 @@ export class Loader {
   // compressed response
   prefetch(url, bytes = 0, label = url.split('/').pop()) {
     if (bytes) this.sizes = this.sizes.then((s) => (s[url] ? s : { ...s, [url]: bytes }));
-    if (!this.files.has(url)) this.files.set(url, new Download(url, label, () => this.render(), this.sizes));
+    // (one lost for good is asked for anew when it is needed again, a ride later: not at once, as the start's steps ask)
+    const had = this.files.get(url);
+    if (!had || (had.state === 'error' && performance.now() - had.at > 1000 * patience.anew)) this.files.set(url, new Download(url, label, () => this.render(), this.sizes));
     return this;
   }
 
@@ -145,10 +150,10 @@ export class Loader {
     return body(await d.promise, url) || { ok: false, url, json: () => Promise.reject(fileError('load.notLoaded', url, d.state === 'error')) };
   }
 
-  // A file the page can start without, but not stay without (`what`: src/missing.js; the maintainer, 2026-12-28): its body
+  // A file the page can start without, but not stay without (the maintainer, 2026-12-28; src/missing.js): its body
   // when it comes at once, else null at its first loss. The start goes on, the file is asked for again, and `later(body)`
   // puts it in during the ride. When it does not come the player is told, and it is still asked for, ever more seldom
-  async early(url, what, later) {
+  async early(url, later) {
     this.prefetch(url);
     const d = this.files.get(url), buf = await Promise.race([d.promise, d.slipped]);
     if (buf) return body(buf, url);
@@ -157,12 +162,12 @@ export class Loader {
     this.render();
     void (async () => {
       let got = await d.promise;
-      if (!got) missing(what);
+      if (!got) missing(url); // (a 404 too: every build has these)
       for (let pause = patience.again[0]; !got; pause = Math.min(patience.again[1], 2 * pause)) {
         await new Promise((r) => setTimeout(r, pause * 1000));
         got = (await patient(url, {}, 1).catch(() => null))?.bytes ?? null;
       }
-      try { await later(body(got, url)); came(what); } catch (e) { console.warn(`${url} came late and was not used`, e); missing(what); }
+      try { await later(body(got, url)); came(url); } catch (e) { console.warn(`${url} came late and was not used`, e); missing(url); }
     })();
     return null;
   }

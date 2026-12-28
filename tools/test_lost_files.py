@@ -175,7 +175,7 @@ class Game(Base):
         self.assertEqual(self.errors, [])
 
     def test_what_never_comes_is_said_and_goes_with_a_note(self):
-        for locale, words, button in (("en-US", "Something did not load: the distant landscape, the landmarks on the skyline.", "Reload"),
+        for locale, words, button in (("en-US", "Something did not load: the distant landscape, the landmarks on the skyline. Reload the page to have it all.", "Reload"),
                                       ("cs-CZ", "Něco se nenačetlo: vzdálená krajina, dominanty na obzoru.", "Načíst znovu")):
             page = self.page({"**/tiles/far.bin*": lambda r: r.abort("connectionrefused"), "**/tiles/landmarks.bin*": lambda r: r.abort("connectionrefused")}, locale)
             self.start(page)
@@ -189,6 +189,21 @@ class Game(Base):
         lost = json.loads(note)["lost"]
         self.assertEqual({x["file"] for x in lost}, {"data/tiles/far.bin", "data/tiles/landmarks.bin"})
         self.assertTrue(all(re.search("Failed to fetch", x["why"]) for x in lost), lost)
+
+    def test_other_things_that_never_come_are_said_too(self):
+        """The figures and the cars' models: the start goes on with boxes, as before, and says so now. The furniture's tiles
+        have their buildings, and the furniture when it comes."""
+        pack = self.lose(6)
+        page = self.page({"**/assets/people/*.bin*": lambda r: r.abort("connectionrefused"), "**/assets/cars/**": lambda r: r.abort("connectionrefused"), "**/ipr-street.glb*": pack})
+        self.start(page)
+        self.assertTrue(page.evaluate(MENU), page.inner_text("#loadStep"))
+        words = page.inner_text("#missNote-menu")
+        self.assertIn("the figures of people", words)
+        self.assertIn("the models of cars", words)
+        self.assertEqual(words.count("the models of cars"), 1)
+        page.wait_for_function("() => window.tileObjects.settled && window.tileObjects.held.size > 3 && window.tileObjects.group.children.some((m) => m.userData.building)", timeout=60000)
+        page.wait_for_function("() => window.tileObjects.group.children.some((m) => /^furniture:/.test(m.name)) && ![...window.missingParts].some((u) => u.includes('furniture'))", timeout=90000)
+        self.assertEqual(self.errors, [])
 
     def test_the_city_s_landmarks_late_stand_where_its_tiles_do_not_draw_them(self):
         drawn = "() => window.tileObjects?.settled && window.tileObjects.held.size > 3 && window.landmarkCopies ? window.tileObjects.landmarksDrawn().join() : null"
@@ -209,9 +224,10 @@ class Game(Base):
 
 class Source(unittest.TestCase):
     def test_no_file_on_the_way_to_the_menu_is_fetched_without_it(self):
-        for f, allowed in (("loading", 1), ("groundFile", 0), ("tileObjects", 0), ("networkFeed", 0), ("farGround", 0), ("cityLandmarks", 0)):
+        for f, allowed in (("loading", 1), ("groundFile", 0), ("tileObjects", 0), ("networkFeed", 0), ("farGround", 0), ("cityLandmarks", 0),
+                           ("furniture", 0), ("audio", 1), ("cityDrive", 0), ("timetables", 0), ("cityTramTypes", 0), ("greasingCar", 0)):
             with open(os.path.join(serve.ROOT, "src", f"{f}.js"), encoding="utf-8") as fh:
-                # (loading.js: the manifest's sizes for the bar, which nothing waits for)
+                # (loading.js: the manifest's sizes for the bar; audio.js: the announcements' list; nothing waits for them)
                 self.assertEqual(len(re.findall(r"(?<![\w.])fetch\(", re.sub(r"//.*", "", fh.read()))), allowed, f)
 
 

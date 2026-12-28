@@ -36,7 +36,7 @@ export function readFar(buffer) {
 
 // `later(far)`: the file when it comes after the start (src/loading.js early); null till then
 export async function fetchFar(load, later) {
-  const read = async (r) => readFar(await r.arrayBuffer()), r = await load.early('data/tiles/far.bin', 'far', async (b) => later(await read(b)));
+  const read = async (r) => readFar(await r.arrayBuffer()), r = await load.early('data/tiles/far.bin', async (b) => later(await read(b)));
   return r && read(r);
 }
 

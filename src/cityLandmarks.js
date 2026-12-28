@@ -195,7 +195,7 @@ function silhouetteGeometries(f) {
 // height, base] a landmark, base: the ground the rule's "high" stands over, ids }, or null where the data has no file
 // `later(landmarks)`: they come after the start (src/loading.js early); null till then
 export async function fetchLandmarks(load, later) {
-  const r = await load.early('data/tiles/landmarks.bin', 'landmarks', async (b) => later(await landmarksOf(b)));
+  const r = await load.early('data/tiles/landmarks.bin', async (b) => later(await landmarksOf(b)));
   return r && landmarksOf(r);
 }
 async function landmarksOf(r) {
