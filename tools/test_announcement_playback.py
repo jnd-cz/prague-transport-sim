@@ -75,7 +75,7 @@ class AnnouncementPlayback(unittest.TestCase):
     @contextmanager
     def fixture_page(cls, **options):
         if cls.chromium is None:
-            cls.chromium = cls.pw.chromium.launch()
+            cls.chromium = gpu.in_english(cls.pw.chromium.launch())
             cls.addClassCleanup(cls.chromium.close)
         with closing(cls.chromium.new_page(**options)) as page:
             yield page

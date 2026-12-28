@@ -63,7 +63,7 @@ def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, s
             if headless:
                 browser = gpu.launch(p)[0]
             else:
-                browser = p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
+                browser = gpu.in_english(p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"]))
             for spec, fov, ratio in [(m, f, r) for m in models for f in fovs for r in ratios]:
                 model, _, livery = spec.partition(":")
                 page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)

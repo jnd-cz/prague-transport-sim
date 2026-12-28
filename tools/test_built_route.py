@@ -9,10 +9,14 @@ import functools
 import http.server
 import json
 import os
+import sys
 import threading
 import unittest
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMIT = 0.01  # m: the decision's bound (docs/decisions/2026-11-05-ground-built-offline.md §3)
@@ -38,7 +42,7 @@ class BuiltRoute(unittest.TestCase):
         cls.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.pw = sync_playwright().start()
-        cls.browser = cls.pw.chromium.launch(headless=True)
+        cls.browser = gpu.in_english(cls.pw.chromium.launch(headless=True))
         cls.page = cls.browser.new_page()
         cls.page.goto(f'http://127.0.0.1:{cls.server.server_port}/README.md')
 

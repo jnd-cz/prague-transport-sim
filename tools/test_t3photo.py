@@ -11,9 +11,13 @@ import functools
 import http.server
 import json
 from pathlib import Path
+import sys
 import threading
 
 from playwright.sync_api import sync_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gpu  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -406,7 +410,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = gpu.in_english(p.chromium.launch(headless=True))
             page = browser.new_page(viewport={'width': 1600, 'height': 1000}, device_scale_factor=1)
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)))

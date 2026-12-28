@@ -165,7 +165,12 @@ The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the sa
 once a second in software as before; `--gpu` puts the pages' WebGL on the machine's GPU. Tools that need
 pictures (`tools/shot.py`, the mirror's screenshots, `tools/frametime.py --headless`) and every page test
 (`tools/test_*.py`, `browser = gpu.launch(p)[0]`, #463) draw on the GPU through `tools/gpu.py`, and fall back to
-SwiftShader, saying so, where there is none.
+SwiftShader, saying so, where there is none. On Windows that is ANGLE's Direct3D 11; on Linux Vulkan, then OpenGL
+(`gpu.backends`): a Linux machine with a GPU draws on it, one without (the build host) in software.
+
+The pages are in English on a system in any language: `gpu.launch` gives each new page and context `locale="en-US"`. A
+browser launched another way goes through `gpu.in_english(pw.firefox.launch())` (`tools/test_test_all.py` holds it). A
+test of the Czech texts asks for them: `browser.new_page(locale="cs-CZ")`.
 
 The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
 `page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is

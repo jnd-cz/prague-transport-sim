@@ -116,7 +116,7 @@ def runs(p, url, n, cpu, headless, vsync, out):
     if headless:
         browser = gpu.launch(p)[0]
     else:
-        browser = p.chromium.launch(headless=False, args=[*gpu.HARDWARE, *([] if vsync else ["--disable-gpu-vsync", "--disable-frame-rate-limit"])])
+        browser = gpu.in_english(p.chromium.launch(headless=False, args=[*gpu.HARDWARE, *([] if vsync else ["--disable-gpu-vsync", "--disable-frame-rate-limit"])]))
     got = []
     for i in range(n):
         page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)

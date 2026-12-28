@@ -62,7 +62,7 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
             if headless:
                 browser = gpu.launch(p)[0]
             else:
-                browser = p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
+                browser = gpu.in_english(p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"]))
 
             def open_page(query):
                 page = browser.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1)
