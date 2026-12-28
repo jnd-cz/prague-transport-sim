@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import deploy  # noqa: E402
 import review_sets  # noqa: E402
 import reviews  # noqa: E402
+import snapshot  # noqa: E402  (it sets up sys.stdout: before a test puts a StringIO there)
 
 SOME = ["index.html", "src/main.js", "src/route.js", "data/MANIFEST.json"]
 BUILD_REVIEW_INDEX = review_sets.build
@@ -853,6 +854,40 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(len(stors), len(set(stors)) + 1, "only the file whose rename dropped went up twice")
         self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark replaced (#1459)")
 
+    def test_a_reconnect_that_fails_is_tried_again_too(self):
+        # the host drops the connection and is away for a while: each new connection that fails is one of the TRIES
+        class Lost(FakeFtp):
+            closed = False
+
+            def storbinary(s, cmd, fh):
+                if s.closed:
+                    ftplib.FTP().storbinary(cmd, fh)  # (ftplib's own answer on a closed connection: an AttributeError)
+                raise EOFError()
+
+            def close(s):
+                s.closed = True
+
+        for away, up in ((2, True), (99, False)):
+            connects, waits = [], []
+
+            def connect(cfg, pw, away=away, connects=connects):
+                connects.append(1)
+                if 1 < len(connects) <= 1 + away:
+                    raise ConnectionRefusedError("away")
+                return (Lost if len(connects) == 1 else FakeFtp)(self.server)
+
+            with self.subTest(away=away), mock.patch.object(deploy.time, "sleep", waits.append), \
+                    mock.patch("sys.stdout", new_callable=io.StringIO):
+                if up:
+                    deploy.main(["--dirty"], connect=connect)
+                    self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
+                else:
+                    with self.assertRaises(SystemExit) as e:
+                        deploy.main(["--dirty"], connect=connect)
+                    self.assertIn("run the deploy again", str(e.exception))
+                self.assertEqual(len(connects), deploy.TRIES)
+                self.assertEqual(waits, [deploy.PAUSE * k for k in range(1, deploy.TRIES)])
+
     def test_a_deploy_that_stops_is_resumed(self):
         many = SOME + ["src/" + f for f in sorted(os.listdir(os.path.join(deploy.ROOT, "src"))) if f.endswith(".js")][:8]
 
@@ -992,7 +1027,6 @@ class DeployTest(unittest.TestCase):
 
 class DataMatches(unittest.TestCase):
     def test_data_matches_when_status_finds_no_difference(self):
-        import snapshot
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "data"))
             self.assertFalse(deploy.data_matches(root), "no manifest")

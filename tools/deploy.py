@@ -522,9 +522,12 @@ class Host:
         return getattr(self.ftp, name)
 
     def again(self, what, fn):
-        """fn(), tried again on a new connection while the host drops it; stops after TRIES."""
+        """fn(), tried again on a new connection while the host drops it; stops after TRIES (a new connection that fails
+        is one of them)."""
         for k in range(TRIES):
             try:
+                if self.ftp is None:
+                    self.ftp = self.connect(self.cfg, self.pw)
                 return fn()
             except ssl.SSLCertVerificationError as e:  # (the data connection's: the login's is connect()'s)
                 raise SystemExit(f"{what}: the certificate on the data connection was refused ({refused(e)}); not tried "
@@ -539,10 +542,7 @@ class Host:
                     self.ftp.close()
                 except Exception:  # (a connection already gone)
                     pass
-                try:
-                    self.ftp = self.connect(self.cfg, self.pw)
-                except DROPS as e2:
-                    print(f"  (connecting failed: {e2!r})", flush=True)  # (the next try reconnects or stops)
+                self.ftp = None
 
 
 def remote_manifest(ftp):
