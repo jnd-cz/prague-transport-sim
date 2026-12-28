@@ -229,10 +229,31 @@ class Bus(unittest.TestCase):
             self.assertEqual(plan["held"], {"trolleybus": ["P4"]})
             self.assertEqual([(p["n"], p["stop"], p.get("tram"), p.get("passing")) for p in plan["pictures"]],
                              [(10001, "P1", None, None), (10002, "P2", True, None), (10003, "P3", None, True)])
+            self.assertEqual(plan["counts"]["frames moved across the street to the timetable's point"], 0)
             p = plan["pictures"][0]
             u, v = T.view_of(p).uv(*p["point"])
             self.assertTrue(T.STOP_WIDE / 2 + T.STOP_BACK - T.STOP_ASIDE - 0.1 <= u <= T.STOP_WIDE / 2 + T.STOP_BACK + T.STOP_ASIDE + 0.1 and abs(v) < 1, (u, v))
         self.assertEqual(sorted(["X22", "136", "58", "9"], key=T.numbered), ["9", "58", "136", "X22"])
+
+    def test_moved_across(self):
+        """A frame not yet read whose stop point lies far below its middle is moved until the point is BUS_ACROSS below; the first ones and the
+        calibration's stay, and so does one whose point lies near enough."""
+        shapes = {"S": {"line": "136", "trips": 5, "xy": np.array([[0.0, 0.0], [9000.0, 0.0]])}}
+        stops = {f"P{i:02d}": {"name": f"P{i:02d}", "code": "A", "xy": [200.0 + 100 * i, -4.0 if i == 29 else -18.0], "shapes": ["S"], "lines": ["136"], "end": False,
+                               "types": ["3"], "calls": 9, "passing": False} for i in range(30)}
+        keep = (T.timetable, T.BUS_MOVED_FROM)
+        T.timetable, T.BUS_MOVED_FROM = (lambda **kw: (shapes, stops)), T.BUS_FIRST + 10
+        try:
+            plan = T.bus_planned(log=lambda *_: None)
+        finally:
+            T.timetable, T.BUS_MOVED_FROM = keep
+        first = set(T.draws(plan)["stop"]["calibration"])
+        for p in plan["pictures"]:
+            v = round(T.view_of(p).uv(*p["point"])[1], 1)
+            stays = p["n"] < T.BUS_FIRST + 10 or p["n"] in first or p["stop"] == "P29"
+            self.assertEqual((v, p.get("moved")), ((-4.0 if p["stop"] == "P29" else -18.0), None) if stays else (-T.BUS_ACROSS, -8.0), p["n"])
+        self.assertEqual(plan["counts"]["frames moved across the street to the timetable's point"], sum("moved" in p for p in plan["pictures"]))
+        self.assertTrue(0 < sum("moved" in p for p in plan["pictures"]) < 20)
 
     def test_rules(self):
         p = bus_plan(1)["pictures"][0]

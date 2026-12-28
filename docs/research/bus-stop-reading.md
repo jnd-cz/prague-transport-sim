@@ -44,6 +44,14 @@ Where you find no stop for buses that drive to the right at all, write `stand` `
   but cannot tell which is the stop's, give the likeliest as `low`: a guess with its place is worth more than none. null only where no such post is seen there, or the front end itself is not in the picture or not found.
 - `buslane`: [before the stop, after it]: `yes` a lane with BUS painted or a bus lane's broad line on the way the bus comes from / goes to within the picture; `no` you see the lane and it is an ordinary one; `?`.
 
+## A second picture (numbers from 15001)
+
+Only for the batches named R. The first picture of such a stop did not show it, cut it at an edge, or its reader took another stop. The title of each photo says where the timetable has this stop's point (`u`, `v`): **go by it**.
+The stop to read is the one at that point:
+- also where it lies above the middle: the bus may then drive there the other way than the picture says. Read that stop's kerb, shelter, paint and post all the same, and say so in the note;
+- also where nothing but a post marks it. At a bare kerb write `lane` (or what the kerb shows) and give the likeliest thin post within some 10 m of the point as `low`; `paint` null, `shelters` [].
+Write `stand` `?` only where the point lies at no road's edge, or where a roof, a bridge or crowns hide the place in both photos (then `q` is `unreadable`). Everything else is as above.
+
 ## Your file
 
 `read/<letter>-<batch>.json` in the pictures' folder: {"reader": "A", "batch": "H001", "pictures": [records]}, written with the Write tool and mended with Edit (not by a program). Work in turns of three or four pictures and

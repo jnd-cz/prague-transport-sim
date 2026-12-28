@@ -105,10 +105,14 @@ BUS_RAW = os.path.join(ROOT, "raw", "bus-stop-reading")
 BUS_ZONES = ("P", "0", "B")   # the timetable's tariff zones that lie in Prague
 BUS_FIRST, BUS_AGAIN = 10001, 5000
 BUS_SEED = 1603
+BUS_ACROSS = 10.0       # m below a picture's middle line the timetable's point may lie: a frame is moved across the street until it does (the point
+#                         lies a metre behind the kerb in the middle, so past this the shelter's place falls off the frame's lower edge at 15 m)
+BUS_MOVED_FROM = 10470  # the first picture moved so: those before it were with their readers when the first 272 records showed the need
 BATCH = 12              # pictures a reader's batch
 SUN_REACH = 2000.0      # m from a pole whose shadow was measured within which its way is drawn beside a picture (two such poles 1.2 to 2.5 km
 #                         apart differ by 8 degrees in the middle and 12 at 90 %, farther ones by 18 and 26: this reading's own sun.json)
 AGAIN_FAR = 25.0        # m from the timetable's point to the read post past which the stop is read once more round the point
+AGAIN_EDGE = 3.0        # m from a picture's upper or lower edge within which the timetable's point makes a second picture round it
 AGAIN_ON = 30.0         # m further along, or back, a second picture lies where the first shows the stop running past its edge
 
 FORMS = ("loop", "stands", "street", "roundabout", "block", "yard", "?")
@@ -508,8 +512,15 @@ def bus_planned(log=print):
         pictures.append({"n": BUS_FIRST + len(pictures), "set": "stop", "bus": True, "at": at, "heading": h, "size": [STOP_WIDE, STOP_HIGH, STOP_SCALE], "lines": s["lines"],
                          "late": False, "stop": k, "name": s["name"], "code": s["code"], "point": [round(v, 2) for v in s["xy"]], "end": s["end"], "calls": s["calls"],
                          **({"tram": True} if "0" in s["types"] else {}), **({"passing": True} if s["passing"] else {})})
+    first = set(draws({"seed": BUS_SEED, "pictures": pictures})["stop"]["calibration"])      # (read before the rule as well)
+    for p in pictures:
+        v = view_of(p).uv(*p["point"])[1]
+        if p["n"] >= BUS_MOVED_FROM and p["n"] not in first and v < -BUS_ACROSS:
+            d = v + BUS_ACROSS
+            p["at"], p["moved"] = [round(p["at"][0] - d * p["heading"][1], 2), round(p["at"][1] + d * p["heading"][0], 2)], round(d, 1)
     n = {"stop points with a bus": len(stops), "of them with a trolleybus too, held by #1543": len(held), "left": len(pictures),
-         "of them with a tram too": sum(1 for p in pictures if p.get("tram")), "of them with substitute lines alone": sum(1 for p in pictures if p.get("passing"))}
+         "of them with a tram too": sum(1 for p in pictures if p.get("tram")), "of them with substitute lines alone": sum(1 for p in pictures if p.get("passing")),
+         "frames moved across the street to the timetable's point": sum(1 for p in pictures if "moved" in p)}
     log(json.dumps(n))
     return {"bus": True, "seed": BUS_SEED, "zones": list(BUS_ZONES), "counts": n, "held": {"trolleybus": held}, "pictures": pictures}
 
@@ -577,18 +588,22 @@ def awaited(plan, out, n, every=60.0, most=6 * 3600.0, log=print, sleep=None, dr
 def again(plan, out=BUS_OUT, log=print):
     """The stops to read once more, by the first reader's record: {picture: {"why", "at"}}. `at` is the second picture's middle: the timetable's own
     point, or a place AGAIN_ON m along the first picture where that shows the stop running past its edge with no post read. None for a picture under
-    a roof or hidden (unreadable), nor for one read a second time already."""
+    a roof or hidden (unreadable) unless the point lies at its edge, nor for one read a second time already."""
     read, why = SR.everyone(out), {}
     first = {}
     for name in sorted(read, reverse=True):
         first.update(read[name])
     for p in plan["pictures"]:
         r = first.get(p["n"])
-        if p["set"] != "stop" or "again" in p or r is None or r["q"] == "unreadable":
+        if p["set"] != "stop" or "again" in p or r is None:
             continue
         v, to = view_of(p), None
+        if r["q"] == "unreadable" and not ("point" in p and abs(v.uv(*p["point"])[1]) > STOP_HIGH / 2 - AGAIN_EDGE):
+            continue
         ends = [q for q in (r["paint"] and r["paint"][:2], r["bay"] and [r["bay"][0], r["bay"][3]]) if q]
-        if r["stand"] == "?" and not r["sign"] and not r["paint"] and not r["shelters"]:
+        if "point" in p and abs(v.uv(*p["point"])[1]) > STOP_HIGH / 2 - AGAIN_EDGE:
+            say = "the timetable's point lies at the frame's edge or outside it"
+        elif r["stand"] == "?" and not r["sign"] and not r["paint"] and not r["shelters"]:
             say = "no stop told in the frame"
         elif not r["sign"] and not r["paint"] and not r["shelters"] and not r["bay"]:
             say = "nothing read that marks a stop"
@@ -675,6 +690,10 @@ def tiles(pictures, fetch=False, log=print, step=None, said=None, photos=None, l
                 except lane_marks.Refused as err:
                     log(f"refused: {err}")
                     given = False
+                except KeyboardInterrupt:      # (stopped by hand: what was asked for so far is said all the same)
+                    if said:
+                        said(flight=flight, tiles=i, bytes=size, seconds=round((datetime.datetime.now() - t0).total_seconds()), pictures=[part[0]["n"], part[-1]["n"]], stopped="by hand")
+                    raise
                 if given:
                     size += os.path.getsize(photo.path(*q))
                 if not given or (i + 1) % 100 == 0 or i + 1 == len(lack):
@@ -742,6 +761,9 @@ def drawn(p, photos, shadows):
         return None if any(g is None for g in got) else {"": stacked(got)}
     v = view_of(p)
     way = "north up; u to the east, v to the north" if p["set"] == "loop" else "the bus drives to the right; u along, v up" if p["set"] == "stop" else "the way runs to the right; u along it, v up"
+    if p.get("bus") and "again" in p:     # (a bus stop's second picture says where the timetable has its point: its reader goes by it)
+        a, b = v.uv(*p["point"])
+        way = f"SECOND PICTURE, the timetable's stop point at u {a:.0f}, v {b:.0f}" + ("" if v.holds(*p["point"]) else " (outside)") + "; u along, v up"
     pair = []
     for f in (first, *rest):
         im, shaded = frame(v, photos[f], shadows[f], f"{say}{WORDS[f]}; {way}; metres")
