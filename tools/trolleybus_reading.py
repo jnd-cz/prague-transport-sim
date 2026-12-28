@@ -116,6 +116,8 @@ SUN_REACH = 2000.0      # m from a pole whose shadow was measured within which i
 #                         apart differ by 8 degrees in the middle and 12 at 90 %, farther ones by 18 and 26: this reading's own sun.json)
 AGAIN_FAR = 25.0        # m from the timetable's point to the read post past which the stop is read once more round the point
 AGAIN_EDGE = 3.0        # m from a picture's upper or lower edge within which the timetable's point makes a second picture round it
+TWIN_ALONG, TWIN_ASIDE = (8.0, 45.0), 5.0   # m along and across within which another stop point of the timetable is on the same kerb and has a post
+#                         of its own (where a line ends, one for those who get off and one further on for those who board: Přední Kopanina)
 AGAIN_ON = 30.0         # m further along, or back, a second picture lies where the first shows the stop running past its edge
 
 FORMS = ("loop", "stands", "street", "roundabout", "block", "yard", "?")
@@ -590,6 +592,20 @@ def awaited(plan, out, n, every=60.0, most=6 * 3600.0, log=print, sleep=None, dr
         sleep(every)
 
 
+def twins(pictures):
+    """{picture: [(m along, its picture)]} of the stop points with another one on the same kerb, the same way, TWIN_ALONG m before or behind."""
+    tree, out = shapely.STRtree([shapely.Point(p["point"]) for p in pictures]), {}
+    for p in pictures:
+        v = view_of(p)
+        u, w = v.uv(*p["point"])
+        for i in tree.query(shapely.Point(p["point"]).buffer(TWIN_ALONG[1] + TWIN_ASIDE)).tolist():
+            q = pictures[i]
+            du, dw = (a - b for a, b in zip(v.uv(*q["point"]), (u, w)))
+            if TWIN_ALONG[0] <= abs(du) <= TWIN_ALONG[1] and abs(dw) <= TWIN_ASIDE and p["heading"][0] * q["heading"][0] + p["heading"][1] * q["heading"][1] > 0.9:
+                out.setdefault(p["n"], []).append((round(float(du), 1), q["n"]))
+    return out
+
+
 def again(plan, out=BUS_OUT, log=print):
     """The stops to read once more, by the first reader's record: {picture: {"why", "at"}}. `at` is the second picture's middle: the timetable's own
     point, or a place AGAIN_ON m along the first picture where that shows the stop running past its edge with no post read. None for a picture under
@@ -598,6 +614,7 @@ def again(plan, out=BUS_OUT, log=print):
     first = {}
     for name in sorted(read, reverse=True):
         first.update(read[name])
+    beside = twins([p for p in plan["pictures"] if "point" in p and "again" not in p])
     for p in plan["pictures"]:
         r = first.get(p["n"])
         if p["set"] != "stop" or "again" in p or r is None:
@@ -612,6 +629,8 @@ def again(plan, out=BUS_OUT, log=print):
             say = "no stop told in the frame"
         elif not r["sign"] and not r["paint"] and not r["shelters"] and not r["bay"]:
             say = "nothing read that marks a stop"
+        elif r["sign"] and any(abs(r["sign"][0] - v.uv(*p["point"])[0]) > abs(r["sign"][0] - v.uv(*p["point"])[0] - du) for du, _ in beside.get(p["n"], ())):
+            say = "the post read is another stop point's on the same kerb"
         elif not r["sign"] and ends and max(q[1] for q in ends) >= STOP_WIDE - 1.0:
             say, to = "the stop runs past the right edge", v.place(STOP_WIDE / 2 + AGAIN_ON, 0.0)
         elif not r["sign"] and ends and min(q[0] for q in ends) <= 1.0 and max(q[1] for q in ends) < STOP_WIDE / 2:

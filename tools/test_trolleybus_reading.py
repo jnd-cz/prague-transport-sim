@@ -374,6 +374,21 @@ class Bus(unittest.TestCase):
             self.assertEqual([(r["picture"], r.get("again")) for r in rows], [(ns[0], None), (ns[2], None), (ns[3], None), (ns[4], None), (ns[1] + T.BUS_AGAIN, ns[1])])
             self.assertEqual(rows[-1]["sign"][:2], [108.0, -12.0])
 
+    def test_two_posts_on_one_kerb(self):
+        """Where a line ends, one stop point for getting off and one further on for boarding: the reader of the first who took the second's post reads
+        again; the second's record stands, and so do two points at one place."""
+        plan = bus_plan(4)
+        ps = plan["pictures"]
+        ps[1] = {**ps[1], "at": [23.0, 0.0], "point": [31.0, -6.0]}
+        ps[3] = {**ps[3], "at": [202.0, 0.0], "point": [210.0, -6.0]}
+        self.assertEqual(T.twins(ps), {10001: [(23.0, 10002)], 10002: [(-23.0, 10001)]})
+        with tempfile.TemporaryDirectory() as d:
+            SR.save(os.path.join(d, "read", "C-H001.json"), {"reader": "C", "batch": "H001", "pictures": [
+                bus(10001, sign=[72.0, -5.0, "high"]), bus(10002, sign=[49.0, -5.0, "high"]), bus(10003), bus(10004)]})
+            why = T.again(plan, d, log=lambda *_: None)
+        self.assertEqual({k: w["why"] for k, w in why.items()}, {"10001": "the post read is another stop point's on the same kerb"})
+        self.assertEqual(why["10001"]["at"], ps[0]["point"])
+
     def test_second_reader_and_pack(self):
         """A stop two readers had says what they agree on; the pack unpacked gives the same readings, and says so when it does not."""
         plan = bus_plan(3)
