@@ -102,7 +102,7 @@ def body(name, pw, base, check, shots=None):
     page = opened(browser)
     page.goto(f"{base}/index.html?line=9")
     page.wait_for_function("() => window.startRun && !document.getElementById('menu').classList.contains('hidden')")
-    page.evaluate("() => { void window.startRun({ autopilot: true, traffic: 'off', seed: 1, trip: 40, startStop: 44 }); }")
+    page.evaluate("() => { void window.startRun({ autopilot: true, traffic: 'off', seed: 1, trip: 40, startStop: 45 }); }")
     page.wait_for_function("() => window.game && document.getElementById('menu').classList.contains('hidden')")
     lose(page, "line 9's way back")
     was = page.evaluate("() => { const g = window.game, k = g.nextStop, name = g.stops[k].name; return { k, name, first: g.stops.findIndex((s) => s.name === name) }; }")
