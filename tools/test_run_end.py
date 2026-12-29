@@ -88,6 +88,24 @@ STATE = """() => {
 }"""
 
 
+# what a drive over a run takes (`A` the ride, `G` its game: tools/test_run_crowd.py, tools/test_run_walkers.py): the network's tiles handed to the traffic every 20 s of the drive and not as they arrive, as
+# the seeded drives do (tools/bench/city_run.js), and what holds a tram that stands (tools/bench/stuck.js)
+DRIVE = """
+  const X = A.traffic, feed = X?.feed, { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js');
+  if (feed) feed.auto = false;
+  const settle = async () => { if (feed) await feed.sync(...X.traffic.focus()); };
+  const held = (s) => ({ stuck: s, scene: X ? stuckScene(G, X.traffic, A.pilot) : null });
+"""
+
+
+def holder(got):
+    """What holds the tram that stands, in a line, from stuckScene: the car on its track and whom each waits for."""
+    scene = got["scene"] or {}
+    chain = next((c["waits"] for c in scene.get("carsOnTrack", ()) if c["waits"]), [])
+    who = " > ".join(f"{w['id']} ({w['why'] or w.get('state')})" for w in chain) or json.dumps({k: scene.get(k) for k in ("plan", "signal", "tramAhead", "obstacles")})
+    return f"s {got['stuck']}, held by {who}"
+
+
 def begin_paused(page, trip, date, *, stop=0, radio=False, seed=1, traffic=None):
     """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385). `traffic`: the cars'
     and walkers' level; None: the page's own, which is `off` where its address said so."""
