@@ -17,7 +17,9 @@ junction, street_heads), its signal `group` (the heads that show the same aspect
 until the lanes and the turns part them, one per crossing for the walkers'), its stop line `stop` (a tram's and a car's
 [edge, mm, dir] on their graph, a walkers' the end of its crossing [x, y]), the movements it lets go (`exits` [[edge,
 dir]] for a tram or car head, `moves` the crossing and what it crosses for the walkers'), and its `pole`, `poleSrc`.
-The crossings are keyed by street_heads.crossing_key, never by their index in data/city.roads.json.
+The crossings are keyed by street_heads.crossing_key, never by their index in data/city.roads.json. What carries the head
+(a post, an arm, a mast of the overhead line or a house's front, the pole where one may stand) is its `carrier`
+(tools/signal_carriers.py, last, from the `pole` this file gives it, which stays); `--stats` counts them.
 
 **A tram head** is a signal of data/city.placement.json in use (not `drop`), at its place `at` [edge, m] and `dir` on
 the track graph, keyed as tools/signal_review.py keys it (`{OSM node}@{edge}{+|-}`), so the maintainer's word on it
@@ -54,6 +56,7 @@ import shapely.ops
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
+import signal_carriers  # noqa: E402
 import sources  # noqa: E402
 import street_graph as sg  # noqa: E402
 import street_heads as sh  # noqa: E402
@@ -403,12 +406,21 @@ def build(root=ROOT, log=print):
             h.update(side=side, off=off)
     shared = share_poles(heads + cars + walkers, resided)
     log(f"{shared} heads moved onto a pole within {SHARE} m trusted as much or more")
+    # (what carries each head, a pole never in a roadway or on a track: tools/signal_carriers.py)
+    styles = load("city.styles.json")
+    if styles["graph"] != g["build"]:
+        raise SystemExit(f"city_heads: city.styles.json is of graph {styles['graph']}, the graph is {g['build']}")
+    ground = signal_carriers.ground_of(dtm, net, R, styles["styles"])
+    signal_carriers.assign(heads + cars + walkers, ground, feat, net, R)
+    before, after, left = signal_carriers.check(heads + cars + walkers, ground)
+    log(f"poles in a roadway or on a track: {sum(before.values())} before the carriers, {sum(after.values())} after ("
+        + ", ".join(f"{len(left[k])} {k}" for k in ("source", "placed", "review", "nothing")) + ")")
     log(f"{len(signalled)} signalled junctions; {len(cars)} car heads, {len(walkers)} walkers' heads, {len(no_ends)} "
         f"signalled crossings with no end found ({time.time() - t0:.0f} s)")
     return {"heads": heads, "cars": cars, "walkers": walkers, "noEnds": no_ends, "graph": g["build"],
             "roads": roads.get("build"), "footways": foot.get("build"), "placement": place.get("build"),
             "routes": routes["routes"], "crossings": roads["crossings"], "net": net, "R": R, "of": of,
-            "junctions": junctions, "signalled": signalled, "by_key": by_key, "g": g}
+            "junctions": junctions, "signalled": signalled, "by_key": by_key, "g": g, "ground": ground}
 
 
 def buttons():
@@ -1169,6 +1181,7 @@ def main():
     if a.stats:
         print(table(stats(res)))
         print(table(street_stats(res)))
+        signal_carriers.report(res["heads"] + res["cars"] + res["walkers"], res["ground"], res["net"], res["R"])
         return 0
     if a.street_review:
         write_street_set(res)

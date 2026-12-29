@@ -509,6 +509,8 @@ const DECK_NEAR = 12, DECK_JOIN = 1, DECK_PAST = 10, DECK_EASE = 8;
 // things more than this apart in height are on different levels (a bridge and the road under it):
 // they never meet
 const LEVEL_APART = 2.5;
+const DECK_OVER = 0.5; // m: a footway's own height (the tiles' layer) this far over the ground is a deck's; elsewhere the two agree
+// within 0.15 m at all but 536 of the city's 2,379,120 stations (#449)
 // (m: the timetable trams' tracks a car looks at, theirs within this of it, _theirCrossings; and how far past a bridge's or
 // a tunnel's end on the track the track still counts as on it, tools/city_lanes.py's)
 const THEIRS_NEAR = 150, LEVEL_END = 2.0;
@@ -555,7 +557,8 @@ export class Traffic {
     // city's page (#1193). ground.trackDist includes unused tracks drawn by world.js and changed a line's spawns.
     // Only distances within TRACK_CLEAR affect a step, plus 5 cm to compare the
     // point ahead with the one here. Avoid searching the whole 40 m for far walkers.
-    this.trackDist = game.walkerTrackDist ? (x, y) => game.walkerTrackDist(x, y, TRACK_CLEAR + 0.1) : ((x, y) => {
+    // (z: the walker's height where it is known: a track on another level is none in its way, #449)
+    this.trackDist = game.walkerTrackDist ? (x, y, z) => game.walkerTrackDist(x, y, TRACK_CLEAR + 0.1, z, LEVEL_APART) : ((x, y) => {
       let d = route.distance(x, y);
       if (this.back) d = Math.min(d, this.back.distance(x, y));
       return d;
@@ -2730,7 +2733,8 @@ export class Traffic {
   // What stands in another tram's way (#1193). Across its track the nearest centre wins
   // (cars before walkers). A car along the track can beat that only with a strictly nearer
   // rear. Keep these decisions separate even though the two searches now share one pass.
-  inWay(rt, s0, look, cars = this.tramCars(), walkers = this.tramWalkers()) {
+  // `railZ(s)`: the track's height there, where known (a walker on another level is not in the way, #449)
+  inWay(rt, s0, look, cars = this.tramCars(), walkers = this.tramWalkers(), railZ = null) {
     // (the nearest across it, and the nearest along it: whom, its s and half length; Infinity while none)
     let best = null, bestS = Infinity, bestHalf = 0, walker = false, along = null, alongS = Infinity, alongHalf = 0;
     const p0 = rt.at(s0, PW), x0 = p0.x, y0 = p0.y, r = look + 15, s1 = s0 + look;
@@ -2749,7 +2753,8 @@ export class Traffic {
       const x = at[2 * i], y = at[2 * i + 1];
       if (Math.abs(x - x0) > r || Math.abs(y - y0) > r) continue;
       const n = rt.nearest(x, y, NEAR_A, BODY_W + 1);
-      if (n && n.s > s0 && n.s <= s1 && n.d < BODY_W + WAY_CLEAR && n.s < bestS) { best = walkers.list[i]; bestS = n.s; bestHalf = 0.3; walker = true; }
+      if (n && n.s > s0 && n.s <= s1 && n.d < BODY_W + WAY_CLEAR && n.s < bestS
+        && !(railZ && Math.abs(walkers.list[i].z - railZ(n.s)) > LEVEL_APART)) { best = walkers.list[i]; bestS = n.s; bestHalf = 0.3; walker = true; }
     }
     if (along && (!best || alongS - alongHalf < bestS - bestHalf)) return { s: alongS, half: alongHalf, who: along, kind: 'car' };
     return best && { s: bestS, half: bestHalf, who: best, kind: walker ? 'walker' : 'car' };
@@ -3465,6 +3470,10 @@ export class Traffic {
     const walk = w.walk;
     if (walk.hf) return walk.hf(x, y);
     const z = this.ground.surface(x, y);
+    // (on a deck the layer has it on, not on the ground under it: the platforms of the station Zahradni Mesto, 6 m over the
+    // tram stop, #449; its surface 0.12 m over the layer's height as over the ground's)
+    const over = walk.zAt ? walk.zAt(w.s) + 0.12 : NaN;
+    if (over > z + DECK_OVER) return over;
     if (!this.foot || !walk.links || !this.railPortals?.length) return z;
     const step = this.foot.step || 3;
     for (let end = 0; end < 2; end++) {
@@ -3616,6 +3625,8 @@ export class Traffic {
         // A platform access is on this walk, often at its very end. Take the last step to it below:
         // following a link first would test its station on the next walk and lose the arrival (#1203).
         const here = walkAt(w, w.s, WALK_HERE), end = !w.to && (w.s + w.dir * step < 0 || w.s + w.dir * step > w.walk.path.length);
+        // (its height before its first step: without one it turned back there from a track deep under it, #449)
+        if (this.foot && w.z === undefined) w.z = this._walkHeight(w, here.x, here.y);
         let dA = Infinity, dH = Infinity, cAt = null, X, laneAhead, clear;
         if (w.leave) { /* it stands while it fades */ } else if (end) {
           // the way it is going (kept across link walks: a link's own direction is sideways)
@@ -3674,8 +3685,8 @@ export class Traffic {
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
           // (in an underpass, or on a bridge's deck: under or over the tracks and the lanes, it walks on, #683)
           w.waitKerb = false; w.s += w.dir * w.v * dt; w.walked += w.v * dt;
-        } else if (!(clear = this._clearWalk(w, ahead)) && (dA = this.trackDist(ahead.x, ahead.y)) < TRACK_CLEAR
-          && dA < (dH = this.trackDist(here.x, here.y)) - 0.05
+        } else if (!(clear = this._clearWalk(w, ahead)) && (dA = this.trackDist(ahead.x, ahead.y, w.z)) < TRACK_CLEAR
+          && dA < (dH = this.trackDist(here.x, here.y, w.z)) - 0.05
           && !this.inLane(here.x, here.y) && !w.walk.cross?.trk && !w.walk.plat && !w.to) this._turnBack(w, here); // (one bound for a platform goes on to it)
         // (#683) on a crossing over the tracks, before each: it waits while a tram comes (once on its rails, it goes on)
         // At its edge for every track it crosses from there (the walk's next 15 m: not stopping between a junction's
