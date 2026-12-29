@@ -3,7 +3,7 @@
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
-**29 December: tier 2 is read whole up to 40 m from the track, 3,368 lamps, not yet checked blind; the 40 to 80 m band is under way. Tier 1's "gone" in deep shade is in doubt (below).**
+**29 December: tier 2 is read whole up to 40 m from the track, 3,368 lamps, not yet checked blind; the 40 to 80 m band is under way. Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
 ## The set
 
@@ -122,7 +122,9 @@ by Opus 5.6 at medium effort. With the first quarter's 932 the 3,368 lamps up to
 **Readers called lamps gone too readily in deep shade**, where a dark column on dark ground does not show. After batch 374 the instructions ask for a sign that a lamp would show there (another lamp's streak in the same shade), and the check for it in
 the note. The 69 `none` of the batches before (119 to 168, 367 to 374) that rested on shade or stood by a low post were read once more: **44 cannot be told, in 9 a lamp stands, 16 stay gone.**
 
-**Tier 1 was read under the old instructions.** 261 of its 1,385 gone lamps lie in deep shade or say so in the note; at the same rates some 35 of them stand and 165 cannot be told. Until they are read again no build should remove a lamp on those.
+**Tier 1 was read under the old instructions,** and 261 of its 1,385 gone lamps lay in deep shade or said so in the note. They were read once more on 29 December under the mended ones, with June 2025 as a fourth panel: **39 stay gone, 187 cannot be told
+(20 of them seen only on an older flight, `low`), in 35 a lamp stands, 4 of these on another point of the archive.** June 2025, whose shadows fall another way, is named for 26 of the 35 that stand and 29 of the 39 gone: streets dark on the other flights lie in light there. Tier 1 has 1,163 gone lamps now
+and 270 whose lamp stands on another point. The word before is kept as `was`.
 
 Also learnt: posts of about 1 m by a path are bollard lamps, which the check had refused; globes side by side at the top throw one shadow, so `two` is again rather too few.
 
