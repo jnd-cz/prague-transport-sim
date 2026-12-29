@@ -286,7 +286,7 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
     reports/review/track-style-calibration.json keeps them. With `notes` also the surface cards answered "unsure" with a
     word on it ("note"), and an answer between whose points no tram runs, on the straight line between them ("loose"):
     nothing to judge a reading by, but theirs to be named on a card; and "held": every track the build holds an answer on
-    (tools/track_marks.py `stretch`)."""
+    (tools/track_marks.py `stretch`). `one`: the answer names one track, and says nothing of the one beside it."""
     got = {}
 
     def add(i, answer, pts, what, note="", one=False):
@@ -325,10 +325,12 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
         if i in cards:
             add(i, v, xy(cards[i]["between"]), "surface " + cards[i]["what"], note)
     for a in truth["trackPieces"]["answers"]:
+        if str(a.get("source", "")).startswith(SP.PHOTO):    # (a reading's fact, tools/style_second.py: no answer of theirs to judge readings by)
+            continue
         add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece", one="ends" in a)
     passes, out = track_marks.passes_of(T), []
     for e in got.values():
-        pts, one = e.pop("pts"), e.pop("one")
+        pts, one = e.pop("pts"), e["one"]
         parts = between(T, passes, *pts)
         line = parts and SP.line_of(T, parts)
         if line is None and notes:
@@ -642,7 +644,8 @@ def compared(ps, reading):
     "sure"}]: `runs` (`cores`) in metres along its track number `track`, of a double track the one nearer a strip's axis (the
     readers were asked about that one); `twin` how the other track looks along what was read otherwise than built, None
     of a single track (`Reading.twin`); `paved` the share read as flat paving, its kind seen or not; `taken` the
-    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`)."""
+    stretches within a run that were not read themselves ([from, to, "paved" or "" hidden]) and took its style (`GAP`);
+    `raw` what was read before any of that (`Reading.along`)."""
     out = []
     for p in ps:
         best = None
@@ -660,7 +663,7 @@ def compared(ps, reading):
         twin = said and ("differs" if "differs" in said else "unseen" if "unseen" in said else "same")
         taken = [[round(a, 1), round(b, 1), "paved" if st == "paved" else ""] for a, b, st, _ in raw if st in ("paved", "unreadable", None) and b - a >= 0.5
                  and any(r[2] and r[0] - 0.05 <= a and b <= r[1] + 0.05 for r in cores(raw))]
-        out.append({"track": best[1], "runs": cores(raw), "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
+        out.append({"track": best[1], "runs": cores(raw), "raw": raw, "taken": taken, "twin": twin or None, "paved": round(paved, 2), "outcome": how, "sure": sure})
     return out
 
 

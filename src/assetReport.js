@@ -6,6 +6,10 @@ import * as THREE from 'three';
 
 export const SCALE = { least: 0.15, most: 30 }; // m, the largest side: a push button's box is 0.19, a portal 11.5
 const STANDS = 0.05, BESIDE = 0.1;              // m a foot may be off the origin, in height and to the side
+// m a post may reach into the paving, and the share of the model's height: the deepest of the game's own, a tubular railing's
+// 0.20 m and 0.151, with a margin (the maintainer, 2026-12-29). Without the share a small box whose origin is in its
+// middle would pass
+const POST = { deep: 0.25, share: 0.2, told: 0.01 }; // (told: from what depth the page says how deep, as a note)
 // compressions the game has no loader for (src/rigged.js and src/models.js give GLTFLoader none)
 const DRACO = 'KHR_draco_mesh_compression', KTX2 = 'KHR_texture_basisu';
 const PACKED = { [DRACO]: 'Draco', EXT_meshopt_compression: 'meshopt', KHR_meshopt_compression: 'meshopt', [KTX2]: 'KTX2' };
@@ -116,16 +120,25 @@ export function bounds(root) {
   return box;
 }
 
-// The model of a loaded file, at its own origin: its numbers, and its parts for the list
-export async function measure(gltf, json, sizes = new Map()) {
-  const { parser, scene } = gltf, of = (o) => parser.associations.get(o), meshes = [], nodes = [], materials = new Map(), seen = new Map(), lights = [];
+// Each object three.js made of a node -> the node's number, in every scene. three.js keeps the numbers of one scene alone; in
+// all of them a node's children come in the file's order, after what it draws itself
+export function numbered(gltf, json) {
+  const out = new Map();
+  const go = (o, i) => { out.set(o, i); const under = json.nodes?.[i]?.children ?? []; if (under.length) o.children.slice(-under.length).forEach((c, k) => go(c, under[k])); };
+  gltf.scenes?.forEach((s, k) => (json.scenes?.[k]?.nodes ?? []).forEach((i, n) => { if (s.children[n]) go(s.children[n], i); }));
+  return out;
+}
+
+// What stands under `scene`, the file's own scene or a group of its models, at its own origin: its numbers, and its parts
+// for the list
+export async function measure(gltf, json, sizes = new Map(), scene = gltf.scene, numbers = numbered(gltf, json)) {
+  const { parser } = gltf, of = (o) => parser.associations.get(o), meshes = [], nodes = [], materials = new Map(), seen = new Map();
+  const isNode = (o) => (numbers.size ? numbers.has(o) : !of(o) || of(o).nodes !== undefined);
   const walk = (o, depth) => {
-    // (a node of several materials is a group whose meshes are no nodes; a node that several scenes share is a copy three.js
-    // keeps no number of, its name in its userData)
-    const at = of(o), node = at?.nodes, isNode = (c) => !of(c) || of(c).nodes !== undefined, name = json.nodes?.[node]?.name ?? o.userData.name ?? null;
+    // (a node of several materials is a group whose meshes are no nodes)
+    const node = numbers.get(o), name = json.nodes?.[node]?.name ?? o.userData.name ?? null;
     const own = [o, ...o.children.filter((c) => !isNode(c))].filter(drawable), listed = o !== scene && isNode(o) && (name || own.length > 0);
     if (listed) nodes.push({ object: o, name, index: node ?? nodes.length, depth, triangles: count(own.map((m) => ({ geometry: m.geometry, material: m.material, count: m.isInstancedMesh ? m.count : 1, lines: !m.isMesh }))).triangles });
-    if (o.isLight) lights.push(o);
     if (drawable(o)) {
       const key = of(o.material)?.materials ?? -1, owner = isNode(o) ? o : o.parent, p = o.geometry.attributes.position;
       if (!materials.has(key)) materials.set(key, { index: key, name: json.materials?.[key]?.name ?? null, material: o.material, lit: !o.material.isMeshBasicMaterial, through: o.material.transmission > 0 });
@@ -140,13 +153,13 @@ export async function measure(gltf, json, sizes = new Map()) {
   const empty = box.isEmpty(), size = box.getSize(new THREE.Vector3()), low = box.min.y + 0.02 * size.y;
   if (!empty) eachVertex(scene, (v) => { if (v.y <= low) foot.expandByPoint(at.set(v.x, v.z)); });
   const known = (e) => e in PACKED || e in parser.extensions || e in parser.plugins;
-  return { ...count(meshes), meshes, nodes, materials: [...materials.values()], lights, empty, box, size: size.toArray(), foot,
+  return { ...count(meshes), meshes, nodes, materials: [...materials.values()], empty, box, size: size.toArray(), foot,
     scenes: json.scenes?.length ?? 1, textures: await pictures(parser, json, [...materials.keys()], sizes), unknown: (json.extensionsRequired ?? []).filter((e) => !known(e)) };
 }
 
 // What an author would want to know of a measured model `r`; `largest`: the largest side of ours beside it, m, which tells
 // what a file in other units was meant to be; null where none stands beside it: then centimetres or millimetres alone are
-// guessed, by what comes out as large as a street object (TYPICAL)
+// guessed, by what comes out as large as a street object (TYPICAL). One of level `note` is told and is nothing to mend
 export function oddities(r, largest = null) {
   if (r.empty) return [{ code: 'empty' }];
   const out = [], [x, y, z] = r.size, { min, max } = r.box, L = Math.max(x, y, z), big = L > SCALE.most, odd = big || L < SCALE.least;
@@ -160,8 +173,9 @@ export function oddities(r, largest = null) {
   // lamp exported with Z up has its foot; without that end only when it is very long
   const axis = x > z ? 'x' : 'z', long = Math.max(x, z), end = Math.min(Math.abs(min[axis]), Math.abs(max[axis])) < 0.03 * long;
   if (min.y < -0.003 * long && long > (end ? 1.5 : 5) * y) { out.push({ code: 'lying', long, axis: axis.toUpperCase(), high: y }); return out; } // (where its foot is cannot be told)
-  const stands = odd ? 0.01 * y : STANDS, side = Math.hypot(Math.max(r.foot.min.x, -r.foot.max.x, 0), Math.max(r.foot.min.y, -r.foot.max.y, 0));
-  if (min.y < -stands) out.push({ code: 'sunk', m: -min.y });
+  const stands = odd ? 0.01 * y : STANDS, deep = odd ? stands : Math.max(STANDS, Math.min(POST.deep, POST.share * y)) + 0.001, side = Math.hypot(Math.max(r.foot.min.x, -r.foot.max.x, 0), Math.max(r.foot.min.y, -r.foot.max.y, 0));
+  if (min.y < -deep) out.push({ code: 'sunk', m: -min.y });
+  else if (min.y < -POST.told && !odd) out.push({ code: 'post', m: -min.y, most: deep, level: 'note' }); // (nothing to mend)
   else if (min.y > stands) out.push({ code: 'floating', m: min.y });
   if (side > (odd ? 0.02 * y : BESIDE)) out.push({ code: 'aside', m: r.foot.getCenter(new THREE.Vector2()).length() });
   return out;

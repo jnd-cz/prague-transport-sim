@@ -499,6 +499,10 @@ game's address (on your own computer `http://localhost:8742/asset-viewer.html`).
   mostly larger; under **Size** you can switch it to the real size.
 - **To check:** the page says what is wrong with the model: its origin off the foot, lying on its side, units other than
   metres, a compression the game does not read. Beside that it shows triangles, draw calls, materials, textures and size.
+- **Several models in one file:** the page lists them with their sizes and triangles. Pick one from the list, or click on
+  it in the picture, to see it alone with its own numbers. The page's address then names it, so you can send a link to
+  it; everyone opens the file for it themselves, it is sent nowhere. **Open the game's street furniture** shows the bins,
+  the cycle stand, the bollard and the railings that the game stands in the streets.
 - **Parts:** every node and material can be hidden or left to shine in its own colour, so you see whether the lens and
   the bulb are parts of their own. **Save picture** keeps the view, to go with the model.
 - **Summary to hand on:** the findings and the numbers stand under the table once more as plain text. **Copy the
