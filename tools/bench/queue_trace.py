@@ -38,10 +38,11 @@ def seeds_of(text):
 def one(url, route, seed, before, secs, timeout):
     """One seed's trace, in a browser of its own (drives that share a page can differ, #1500)."""
     from playwright.sync_api import sync_playwright
+    import gpu
     from headless import ARGS, load_page
     faulthandler.dump_traceback_later(timeout + 60, exit=True)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=ARGS)
+        browser = gpu.in_english(pw.chromium.launch(args=ARGS))   # (as the checks' own, tools/headless.py)
         page, errors, load = load_page(browser, url, f"city{route}", timeout)
         if isinstance(load, dict):
             r = {"error": f"the page did not load: {load['error']}"}
