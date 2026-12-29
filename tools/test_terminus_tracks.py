@@ -30,7 +30,7 @@ import serve  # noqa: E402
 from test_run_end import Quiet  # noqa: E402
 
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
-THEIRS, WRONG = 1, 1          # (the pinned feed of 2026-10-21; 85 and 1 before #1608)
+THEIRS, WRONG = 1, 1          # (the pinned feed of 2026-10-21; 86 and 1 before #1608)
 DRIVEN = ["17/2", "3/2", "30/5", "8/7"]
 NOTE, NOTE_STOP = "17_38949_261007", "Kobylisy"   # (the note of 20 December at Brezineveska)
 
