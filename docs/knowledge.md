@@ -24,6 +24,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (`data/lineN.json` `frame`). Lat/lon goes through ČÚZK's grid as a pinned PROJ pipeline (the grid file
   is in the snapshot, `raw/proj/`); survey data (DTM, DMR 5G, IPR rasters) is a plain shift. S-JTSK is
   9.6 cm/km short of true length, and grid north is 7.8° off true north.
+  `Frame.xy` answers on 1 mm (#1618): the pipeline goes through geocentric metres, 6.4e6 of them, where a double's last
+  bit is 9.3e-10 m, and that bit is the machine's.
 - **The ground's tiles** (#30, 2026-11-17): 500 m squares on the absolute S-JTSK grid (`geo.TILE`, the decision's), named
   by their south-west corner's index (`e-1486_n-2087` holds the origin: it lies 24 m south of N −1 043 000). The build's
   squares and its 5 m and 25 m lattices lie on that grid, so a tile's border holds the same vertices on both sides. The
@@ -4702,6 +4704,17 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
 
 ## Environment (Windows dev machines)
 
+- **The same build on two machines** (#1618; Windows and Linux, one commit, one snapshot: 1,604 of 1,824 files differed).
+  What each machine does its own way: the last bit of PROJ's and the maths library's results, the order of equal keys in
+  a spatial index (GEOS and scipy pack it with the compiler's sort) and in `np.argsort` with no `kind` (the processor's
+  vector instructions), the last bits of BLAS (the processor's kernel), a zip's `create_system`. A last bit reaches the
+  data where a value is rounded to a centimetre, meets a threshold or decides between two candidates as good. One such
+  number is enough for most of the files: a footway edge 7.889 m long on one machine and 7.888 on the other changed the
+  build IDs of `city.footways.json`, `city.roads.json` and `city.lanes.json`, and with them the header of all 865 tiles'
+  objects files, 721 of them otherwise the same. So: coordinates from `Frame.xy`, the first of equally near through
+  `ties.STRtree` or `ties.rank`, `kind="stable"`, and the input of a triangulation on a grid where its shape is
+  symmetric. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints a hash of what
+  each library answers here, to hold against another machine's.
 - Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and
   `tools/test_all.py` runs each test with `-X utf8` (#891).
 - Shell heredocs with quotes or backticks break: write scripts to a file.
