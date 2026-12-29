@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A page that cannot start ends the wait for it, with its reason (#1590, tools/page_start.py): python -P -E tools/test_page_start.py
 
-On small pages with the game's loading screen, then on the game itself: line 17 with one ground tile refused.
+On small pages with the game's loading screen, then on the game itself: line 17 with one ground tile refused for good. (One
+refused once is asked for again and the game starts: tools/test_lost_files.py, src/patient.js.)
 """
 import faulthandler
 import http.server
@@ -108,7 +109,7 @@ class Waits(unittest.TestCase):
         self.assertFalse(page_start.left_alone(MENU))
 
     @unittest.skipUnless(os.path.exists(os.path.join(serve.ROOT, "data", f"line{LINE}.json")), f"needs data/line{LINE}.json")
-    def test_the_game_with_one_tile_refused(self):
+    def test_the_game_with_one_tile_refused_for_good(self):
         page = self.browser.new_page()
         self.addCleanup(page.close)
         server = serve.Server(("127.0.0.1", 0), lambda *a: Game(*a, directory=serve.ROOT))
@@ -118,8 +119,9 @@ class Waits(unittest.TestCase):
         lost = []
 
         def refuse(route):
-            if not lost:
-                lost.append(route.request.url.split("?")[0])
+            url = route.request.url.split("?")[0]
+            if not lost or url == lost[0]:  # (each time it is asked for)
+                lost.append(url)
                 route.abort("connectionrefused")
             else:
                 route.fallback()
@@ -129,6 +131,7 @@ class Waits(unittest.TestCase):
         self.assertLess(s, 60)
         self.assertIn("the page cannot start", said)
         self.assertIn(f"failed: {lost[0]} (net::ERR_CONNECTION_REFUSED)", said)
+        self.assertGreater(len(lost), 1)  # (the game did ask again before it gave up)
 
 
 if __name__ == "__main__":

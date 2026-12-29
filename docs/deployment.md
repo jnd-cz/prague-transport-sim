@@ -128,7 +128,8 @@ its own:
     python -P -E tools/deploy.py --viewer --target alpha              # https://sim.8b.cz/viewer/
 
 - **What goes up:** the page as `viewer/index.html`, its icon, its rules and the modules it imports
-  (`make_dist.viewer_files`, 43 files, 0.75 MB), with a `viewer/version.json`. No data, no model, no review tool.
+  (`make_dist.viewer_files`, some 45 files, 0.8 MB), with a `viewer/version.json`. No data, no model, no review tool. The game's
+  furniture pack, which the page can open (#1606), is asked for from the game beside it, `../assets/furniture/`.
 - **What it leaves alone:** everything outside `viewer/`. The game there keeps the modules of its own release, which is why
   the viewer has a folder: both use `src/i18n.js` and others, and a newer one under an older game could break it. The game's
   next deploy does not touch the folder either: it is not in the site's manifest.
@@ -145,7 +146,7 @@ checkout has none.
 
 **Feedback** (#350): ✉ Feedback in a shift (F9, `src/report.js`) posts a note to `feedback.php` (`tools/feedback.php`,
 on every target): the note, the moment's state (place, tram, run, camera), the errors met on the page, the
-machine, the load times, the frame-time log (`src/perf.js`) and, if ticked, a screenshot. It only takes notes in,
+files that got lost and were asked for again (`lost`, `src/patient.js`, #1590), the machine, the load times, the frame-time log (`src/perf.js`) and, if ticked, a screenshot. It only takes notes in,
 within its caps (2 MB a post, 5000 characters, 3000 notes and 500 MB kept, 20 a minute), stores no IP address,
 and nothing reads them back over HTTP. `deploy.py --pull` moves them off each host into the machine's feedback
 folder (`$TRAM_FEEDBACK`, else beside the data cache: `tramdata/feedback/<target>/`, never in git); `tools/serve.py`

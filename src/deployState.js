@@ -102,23 +102,41 @@ const CSS = `.srvNote { display: flex; align-items: center; justify-content: spa
   border: 1px solid #c9a227; border-radius: 6px; background: rgba(201,162,39,.14); color: #f3e6b5; font-size: 14px; }
 .srvNote[hidden] { display: none; }
 .srvNote button { cursor: pointer; flex: 0 0 auto; }
-#pausePanel .srvNote { flex-basis: 100%; margin: 0; justify-content: center; }
+#pausePanel .srvNote { flex-basis: 100%; margin: 0; justify-content: center; background: rgba(24,22,12,.88); }
 #resultsCard .srvNote { margin: 8px 0; }`;
-const notes = new Map(); // where: its element
+const lines = new Map(); // id: { fill(el), at: Map(where: its element) }, a line of its own in each of the three places
 
-function note(where) {
-  if (notes.has(where)) return notes.get(where);
+function note(id, where) {
+  const at = lines.get(id).at;
+  if (at.has(where)) return at.get(where);
   const el = document.createElement('div');
   el.className = 'srvNote';
-  el.id = `srvNote-${where}`;
+  el.id = `${id}-${where}`;
   el.setAttribute('role', 'status');
   el.hidden = true;
   const text = document.createElement('span'), btn = document.createElement('button');
   btn.className = 'primary';
   btn.addEventListener('click', () => location.reload());
   el.append(text, btn);
-  notes.set(where, el);
+  at.set(where, el);
   return el;
+}
+
+// A line with a Reload button where the player looks: the menu, the pause panel, the end screen. fill(el): its text and
+// whether it shows (this module's own, and what did not load, src/missing.js). The function returned fills it again
+export function playerLine(id, fill) {
+  if (!lines.size) {
+    const css = document.createElement('style');
+    css.textContent = CSS;
+    document.head.appendChild(css);
+    // (the end screen's card is filled again for each ride: the lines put back in it)
+    const card = document.getElementById('resultsCard');
+    if (card) new MutationObserver(() => { for (const k of lines.keys()) if (!note(k, 'end').isConnected) show(k); }).observe(card, { childList: true });
+    onLangChange(() => { for (const k of lines.keys()) show(k); });
+  }
+  lines.set(id, { fill, at: new Map() });
+  show(id);
+  return () => show(id);
 }
 
 // the version the host serves, as a name: its tag, else its commit's first seven
@@ -134,20 +152,19 @@ function fill(el) {
   btn.hidden = s !== 'changed';
 }
 
-// every line placed where it goes (the end screen's card is made anew each time) and filled
-function show() {
-  if (!HAS_DOM) return;
+// a line placed where it goes (the end screen's card is made anew each time) and filled
+function show(id = 'srvNote') {
+  if (!lines.has(id)) return;
   const head = document.getElementById('menuHead'), pause = document.getElementById('pausePanel'), card = document.getElementById('resultsCard');
-  if (head && !note('menu').isConnected) head.after(note('menu'));
-  if (pause && !note('pause').isConnected) pause.prepend(note('pause'));
-  if (card && !note('end').isConnected) (card.querySelector('h1 + .sub') || card.querySelector('h1'))?.after(note('end'));
-  for (const el of notes.values()) fill(el);
+  if (head && !note(id, 'menu').isConnected) head.after(note(id, 'menu'));
+  if (pause && !note(id, 'pause').isConnected) pause.prepend(note(id, 'pause'));
+  if (card && !note(id, 'end').isConnected) (card.querySelector('h1 + .sub') || card.querySelector('h1'))?.after(note(id, 'end'));
+  const L = lines.get(id);
+  for (const el of L.at.values()) L.fill(el);
 }
 
 if (HAS_DOM && !LOCAL) {
-  const css = document.createElement('style');
-  css.textContent = CSS;
-  document.head.appendChild(css);
+  playerLine('srvNote', fill);
   // the moments the page reads the host again: the menu shown, the pause panel shown, a ride's end shown
   const watch = (id, cls, on, why) => {
     const el = document.getElementById(id);
@@ -166,12 +183,8 @@ if (HAS_DOM && !LOCAL) {
   watch('menu', 'hidden', false, 'menu');
   watch('pausePanel', 'show', true, 'pause');
   watch('results', 'hidden', false, 'end');
-  // (the end screen's card is filled again for each ride: the line put back in it)
-  const card = document.getElementById('resultsCard');
-  if (card) new MutationObserver(() => { if (!note('end').isConnected) show(); }).observe(card, { childList: true });
   // a module that did not arrive (a lazy import: the deploy replaced or removed it)
   addEventListener('unhandledrejection', (e) => {
     if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(String(e.reason?.message || e.reason))) failed('module');
   });
-  onLangChange(show);
 }

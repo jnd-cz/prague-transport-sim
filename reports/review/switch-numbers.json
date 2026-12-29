@@ -969,7 +969,7 @@
     "not on our track",
     "unsure"
    ],
-   "info": "The register's switch 576: \"Vozovna Strašnice od Strašnické\" (\"od\": trams coming from; \"do\": leading into; \"v obratišti\": in the loop; L/P the left- and right-turning switch of a pair). Which fork is it? A: in from -. B: in from Starostrašnická, Vozovna Strašnice, Krátká, Kralická. C: in from -. D: in from Starostrašnická, Vozovna Strašnice, Krátká, Kralická.",
+   "info": "The register's switch 576: \"Vozovna Strašnice od Strašnické\" (\"od\": trams coming from; \"do\": leading into; \"v obratišti\": in the loop; L/P the left- and right-turning switch of a pair). Which fork is it? A: in from -. B: in from Starostrašnická, Vozovna Strašnice, Krátká, Kralická. C: in from -. D: in from Starostrašnická, Vozovna Strašnice, Krátká, Kralická. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"switch\", too little for an answer.",
    "number": "576",
    "cands": [
     {
@@ -1276,7 +1276,7 @@
     "not on our track",
     "unsure"
    ],
-   "info": "The register's switch 798: \"Anděl od Palackého náměstí\" (\"od\": trams coming from; \"do\": leading into; \"v obratišti\": in the loop; L/P the left- and right-turning switch of a pair). Which fork is it? A: in from Radlická, Karla Engliše, Mafra Plaza, Klicperova.",
+   "info": "The register's switch 798: \"Anděl od Palackého náměstí\" (\"od\": trams coming from; \"do\": leading into; \"v obratišti\": in the loop; L/P the left- and right-turning switch of a pair). Which fork is it? A: in from Radlická, Karla Engliše, Mafra Plaza, Klicperova. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"switch\", too little for an answer.",
    "number": "798",
    "cands": [
     {
@@ -2259,7 +2259,7 @@
     "not on our track",
     "unsure"
    ],
-   "info": "The register's switch 805: \"Malovanka od Hládkova\" (\"od\": trams coming from; \"do\": leading into; \"v obratišti\": in the loop; L/P the left- and right-turning switch of a pair). Which fork is it? A: in from Gymnastická, Královka, Za Strahovem, Bělohorská. B: in from Královka, Za Strahovem, Bělohorská. C: in from Bělohorská, Myslbekova, Dlabačov, Diskařská. D: in from Bělohorská, Myslbekova, Dlabačov, Diskařská.",
+   "info": "The register's switch 805: \"Malovanka od Hládkova\" (\"od\": trams coming from; \"do\": leading into; \"v obratišti\": in the loop; L/P the left- and right-turning switch of a pair). Which fork is it? A: in from Gymnastická, Královka, Za Strahovem, Bělohorská. B: in from Královka, Za Strahovem, Bělohorská. C: in from Bělohorská, Myslbekova, Dlabačov, Diskařská. D: in from Bělohorská, Myslbekova, Dlabačov, Diskařská. Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both could not tell.",
    "number": "805",
    "cands": [
     {
