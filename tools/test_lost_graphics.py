@@ -14,6 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_screen_awake import READY, RIDE, browsers, launched, opened, run  # noqa: E402
+# (its browsers start in `run`'s sync_playwright: tools/test_all.py tells a page test by that word)
 
 # the draws counted, whatever draws; the context lost, given back after `back` ms, and what went on in the 3 s after
 COUNT = "() => { const R = window.renderer, was = R.render; window.drawn = 0; R.render = function (...a) { window.drawn++; return was.apply(this, a); }; }"
@@ -56,16 +57,19 @@ def body(name, pw, base, check, shots=None):
     page = opened(browser)
     page.goto(base + RIDE)
     page.wait_for_function(READY)
-    page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(3); A.step(0.05, 200); A.tram.eq.setLever(-5); A.step(0.05, 200); A.paused = false; }")
+    began = page.evaluate(CITY)
+    page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(2); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); A.paused = false; }")
     text = lose(page, "the city's ride")
     was = page.evaluate(CITY)
+    check((was["edge"], was["off"]) != (began["edge"], began["off"]) and was["clock"] > began["clock"] and not page.evaluate("() => window.ride.game.derailed"),
+          f"driven on from where it began, not derailed: {began} to {was}")
     check("Your ride is kept" in text and "smaller line" not in text, "the city's card says the ride is kept")
     shot(page, "lost-city-en")
     page.click("#glReload")
     page.wait_for_function("() => performance.now() < 200000 && !document.getElementById('glReload')")
     page.wait_for_function(MENU)
-    page.click("#btnContinue")
-    page.wait_for_function("() => window.ride?.game.paused && document.getElementById('pausePanel').classList.contains('show')")
+    page.click("#btnContinue")  # (the ride under the menu stands at the same place, with a clock of its own, until this one is made)
+    page.wait_for_function("() => window.cityPage?.ride && !window.cityPage.ride.backdrop && window.ride?.game.paused && document.getElementById('pausePanel').classList.contains('show')")
     now = page.evaluate(CITY)
     check(now["edge"] == was["edge"] and abs(now["off"] - was["off"]) < 0.5 and abs(now["clock"] - was["clock"]) < 0.05,
           f"reloaded, Continue: the ride at its place: {now}, lost at {was}")

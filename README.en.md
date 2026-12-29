@@ -368,9 +368,10 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
-- The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser takes
-  the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers Reload: in
-  the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next stop.
+- The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser
+  takes the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers
+  Reload: in the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next
+  stop.
 - **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
   supports, drivers' signs, low-floor trams and street lamps by day, with the Christmas lights on them. By day the
   lamps and the lights show nothing yet, as the data on the lamps' types are missing; after dark the lamps always
@@ -434,10 +435,10 @@ on this device. When the controls are off, the button is also available during a
 pause panel (two vertical bars at the top left). In Safari on an iPhone, use Share → Add to Home Screen
 and start the game from that icon.
 
-**The screen stays on during a ride**, also while the autopilot drives and nobody touches it. In the menu, on a pause and
-after the ride's end the device's own setting applies again. Chrome and Edge from version 84, Safari from 16.4 (from the icon on an iPhone's home
-screen since iOS 18.4) and Firefox from 126 can do this. In another browser, or where the device refuses to save its battery, the screen goes off as usual: set a
-longer screen timeout on the device.
+**The screen stays on during a ride**, also while the autopilot drives and nobody touches it. In the menu, on a pause
+and after the ride's end the device's own setting applies again. Chrome and Edge from version 84, Safari from 16.4 (from
+the icon on an iPhone's home screen since iOS 18.4) and Firefox from 126 can do this. In another browser, or where the
+device refuses to save its battery, the screen goes off as usual: set a longer screen timeout on the device.
 
 ### With a gamepad
 
