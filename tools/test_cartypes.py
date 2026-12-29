@@ -3,14 +3,14 @@
 
     python -I tools/test_cartypes.py
 
-For every type CAR_TYPES lists: its near, street and far GLBs present with the size and SHA-256 assets/cars/LICENSE.txt
+For every type CAR_TYPES lists: its named near, street and far roots present in the pack with the size and SHA-256 assets/cars/LICENSE.txt
 states and a row in ASSETS.md; the near and street models’ sizes as the table gives them (length, body width, tyres inside,
 over the mirrors, height, wheelbase, track, wheel radius; within 3 mm), standing on the ground, centred between
 its axles; its steering (steer_FL/FR at the front wheels' centres with the wheels under them, each wheel's
 geometry centred on its node, so a yaw turns it about its own vertical axis and a turn about Z rolls it); its lamps
 in their places (headlamps at the front and brake lamps at the rear on both sides; each side's indicator at the front,
-on the wing and at the rear, the left on -Z); the plates at the front and rear; at most 14 primitives. The far
-model: one primitive, within 3 cm of the near one's length and height. Without a browser: the GLBs are read here.
+on the wing and at the rear, the left on -Z); the plates at the front and rear; at most 14 distinct primitives. The far
+model: one primitive, within 3 cm of the near one's length and height. Without a browser: the GLB is read here.
 Exit code 1 on a failure.
 """
 import hashlib
@@ -23,6 +23,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CARS = os.path.join(ROOT, "assets", "cars")
+PACK = os.path.join(CARS, "traffic.glb")
 TOL = 0.003
 LAMPS = ("headlamp", "brake", "indicator_left", "indicator_right", "plate_text")
 MATERIALS = {"paint", "glass", "trim", *LAMPS, "wheel_vertex"}
@@ -88,17 +89,26 @@ def apply(m, v):
 class Model:
     """a GLB's nodes in the model's frame: each node's world matrix, and every primitive's points and material"""
 
-    def __init__(self, path):
-        self.j, self.bin = read_glb(path)
+    def __init__(self, pack, name):
+        self.j, self.bin = pack
         nodes = self.j["nodes"]
         self.parent = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
         self.world = {}
-        self.names = {n.get("name"): i for i, n in enumerate(nodes)}
+        roots = {nodes[i]["name"]: i for scene in self.j["scenes"] for i in scene["nodes"]}
+        self.names = {}
+        self.meshes = set()
+        todo = [roots[name]]
         mats = [m.get("name") for m in self.j.get("materials", [])]
         self.prims = []  # (node, material, points)
-        for i, n in enumerate(nodes):
+        while todo:
+            i = todo.pop()
+            n = nodes[i]
+            todo.extend(n.get("children", []))
+            if "name" in n:
+                self.names[n["name"].removeprefix(name+"--")] = i
             if "mesh" not in n:
                 continue
+            self.meshes.add(n["mesh"])
             for p in self.j["meshes"][n["mesh"]]["primitives"]:
                 pts = [apply(self.W(i), v) for v in self.points(p["attributes"]["POSITION"])]
                 self.prims.append((i, mats[p["material"]] if "material" in p else None, pts))
@@ -113,7 +123,10 @@ class Model:
         a = self.j["accessors"][k]
         v = self.j["bufferViews"][a["bufferView"]]
         start, stride = v.get("byteOffset", 0) + a.get("byteOffset", 0), v.get("byteStride", 12)
-        return [struct.unpack_from("<3f", self.bin, start + i * stride) for i in range(a["count"])]
+        if a["componentType"] != 5122 or not a["normalized"]:
+            raise ValueError("expected normalized SHORT positions")
+        return [tuple(max(-1., x/32767) for x in struct.unpack_from("<3h", self.bin, start + i * stride))
+                for i in range(a["count"])]
 
     def under(self, i):
         """the points of a node and everything under it"""
@@ -191,7 +204,9 @@ def check_near(t, m, need, level="near"):
         for x, y, z in m.material("high_brake"):
             need(x < 0 and y > t["height"] * .65, "centre stop lamp outside the upper rear panel")
     need(MATERIALS <= mats, f"materials missing: {sorted(MATERIALS - mats)}")
-    need(len(m.prims) <= 14, f"{len(m.prims)} primitives")
+    # Two plates and two mirror caps now have their own transforms. The
+    # renderer still folds each pair into one batch, as before packing.
+    need(len(m.meshes) <= 14 and len(m.prims) <= 16, f"{len(m.meshes)} meshes, {len(m.prims)} placements")
     # the wheels: under their steer nodes, the front ones steered about their centres
     centre = {}
     for w in WHEELS:
@@ -236,6 +251,20 @@ def main():
         fails.append("src/carTypes.js: no CAR_TYPES")
     if len(types) != 10 or abs(sum(t["weight"] for t in types) - 100) > 1e-6:
         fails.append("expected ten classes with shares totalling 100%")
+    name = Path(PACK).name
+    data = Path(PACK).read_bytes()
+    if files != {name: (len(data), hashlib.sha256(data).hexdigest())}:
+        fails.append("car pack size or SHA-256 not as LICENSE.txt lists")
+    if not any(f"assets/cars/{name}" in r for r in rows):
+        fails.append(f"{name} has no row in ASSETS.md")
+    if {p.name for p in Path(CARS).glob("*.glb")} != {name}:
+        fails.append("expected exactly one GLB in assets/cars")
+    pack = read_glb(PACK)
+    doc, _ = pack
+    roots = [doc["nodes"][i]["name"] for scene in doc["scenes"] for i in scene["nodes"]]
+    expected = {f"{t['id']}--{level}" for t in types for level in ("near", "street", "far")}
+    if len(doc["scenes"]) != 30 or len(roots) != 30 or set(roots) != expected:
+        fails.append("expected a scene and named node for each class and level")
     for t in types:
         def need(ok, what, t=t):
             if not ok:
@@ -243,19 +272,12 @@ def main():
         need(t["weight"] > 0, "no weight")
         near = None
         for level in ("near", "street", "far"):
-            name = f"{t['id']}-{level}.glb"
-            path = os.path.join(CARS, name)
-            if not os.path.exists(path):
-                need(False, f"{name} missing")
+            name = f"{t['id']}--{level}"
+            if name not in roots:
                 continue
-            data = Path(path).read_bytes()
-            need(name in files, f"{name} not in assets/cars/LICENSE.txt")
-            if name in files:
-                need(files[name] == (len(data), hashlib.sha256(data).hexdigest()), f"{name}: size or SHA-256 not as LICENSE.txt lists")
-            need(any(f"assets/cars/{name}" in r or "assets/cars/" in r and "<type>" in r for r in rows), f"{name} has no row in ASSETS.md")
-            m = Model(path)
-            tris = sum(m.j["accessors"][p["indices"]]["count"] // 3
-                       for node in m.j["nodes"] if "mesh" in node for p in m.j["meshes"][node["mesh"]]["primitives"])
+            m = Model(pack, name)
+            tris = sum(doc["accessors"][p["indices"]]["count"] // 3
+                       for i, _, _ in m.prims for p in doc["meshes"][doc["nodes"][i]["mesh"]]["primitives"])
             stats.append((name, len(m.prims), tris))
             if level != "far":
                 measured = check_near(t, m, need, level)
@@ -268,19 +290,16 @@ def main():
                 if near:
                     need(abs(x1 - x0 - near["length"]) <= 0.03 and abs(y1 - y0 - near["height"]) <= 0.03,
                          f"far: {x1 - x0:.3f} long, {y1 - y0:.3f} high, the near {near['length']:.3f}, {near['height']:.3f}")
-    extra = {n for n in os.listdir(CARS) if n.endswith(".glb")} - {f"{t['id']}-{lv}.glb" for t in types for lv in ("near", "street", "far")}
-    if extra:
-        fails.append(f"assets/cars: files no type names: {sorted(extra)}")
     # the sample lamp check finds a lamp out of place
     if not fails:
-        m = Model(os.path.join(CARS, f"{types[0]['id']}-near.glb"))
+        m = Model(pack, types[0]["id"]+"--near")
         moved = [(i, mt, [[-q[0], q[1], q[2]] if mt == "headlamp" else q for q in pts]) for i, mt, pts in m.prims]
         m.prims = moved
         sample = []
         check_near(types[0], m, lambda ok, what: ok or sample.append(what))
         if not any(s.startswith("headlamp at") for s in sample):
             fails.append(f"the lamp check missed headlamps moved to the rear: {sample}")
-        m = Model(os.path.join(CARS, f"{types[0]['id']}-near.glb"))
+        m = Model(pack, types[0]["id"]+"--near")
         m.prims = [(i, mt, [[x, y, z * 1.1] for x, y, z in pts] if mt == "wheel_vertex" else pts)
                    for i, mt, pts in m.prims]
         sample = []

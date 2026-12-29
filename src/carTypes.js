@@ -17,7 +17,8 @@ export const CAR_TYPES = [
   { id: 'truck', weight: 1.4, length: 8.50, width: 2.55, mirrors: 2.90, height: 3.60, wheelbase: 4.50, track: 2.00, wheelRadius: 0.45 },
 ];
 
-export const carFiles = (t) => ({ near: `assets/cars/${t.id}-near.glb`, street: `assets/cars/${t.id}-street.glb`, far: `assets/cars/${t.id}-far.glb` });
+export const CAR_PACK = 'assets/cars/traffic.glb';
+export const carModel = (id, level) => `${id}--${level}`;
 
 // A crossover to a family SUV on the same chassis width. Five equally likely sizes, cached so that
 // traffic's clearance tables see a finite set. The same scale along X and Y keeps even the far wheels round.

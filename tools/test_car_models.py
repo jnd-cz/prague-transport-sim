@@ -10,7 +10,22 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import car_models as cars  # noqa: E402
-from test_cartypes import CARS, car_types, read_glb  # noqa: E402
+from test_cartypes import PACK, Model, car_types, read_glb  # noqa: E402
+
+
+def values(pack, index):
+    doc, data = pack
+    acc = doc["accessors"][index]
+    view = doc["bufferViews"][acc["bufferView"]]
+    dtype = np.dtype({5126: "<f4", 5123: "<u2", 5122: "<i2", 5121: "u1", 5120: "i1"}[acc["componentType"]])
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[acc["type"]]
+    arr = np.ndarray((acc["count"], width), dtype, data, view["byteOffset"],
+                     (view.get("byteStride", width*dtype.itemsize), dtype.itemsize))
+    if not np.isfinite(arr).all():
+        raise ValueError(f"non-finite accessor {index}")
+    return arr/np.iinfo(dtype).max if acc.get("normalized") else arr
+
+
 
 
 def rim(triangles):
@@ -45,69 +60,88 @@ class StreetMeshes(unittest.TestCase):
             mesh.geometry(cars.TRIM)
 
     def test_levels(self):
-        # Exercise the actual export. Compare decoded arrays so that small floating
-        # point differences between NumPy builds do not require a different bake.
+        # Compare the shipped pack to a new bake and to the same geometry
+        # without integer rounding, including transforms of reused parts.
+        shipped = read_glb(PACK)
+        doc, data = shipped
+        types = car_types()
         with tempfile.TemporaryDirectory() as folder:
-            for t in car_types():
-                previous = None
-                for level in cars.LEVELS:
-                    name = f"{t['id']}-{level}.glb"
-                    with self.subTest(model=name):
-                        path = Path(folder) / name
-                        path.write_bytes(cars.model(t, level))
-                        doc, data = read_glb(path)
-                        shipped, reference = read_glb(Path(CARS) / name)
-                        for key in ("meshes", "materials", "nodes", "bufferViews"):
-                            self.assertEqual(doc[key], shipped[key])
+            path = Path(folder) / "traffic.glb"
+            path.write_bytes(cars.pack(types))
+            fresh = read_glb(path)
+            path.write_bytes(cars.pack(types, quantized=False))
+            floating = read_glb(path)
+        self.assertEqual(doc["extensionsRequired"], ["KHR_mesh_quantization"])
+        self.assertEqual(doc["extensionsUsed"], doc["extensionsRequired"])
+        self.assertEqual(len(doc["materials"]), 11)
+        self.assertEqual(len({m["name"] for m in doc["materials"]}), 11)
+        self.assertNotIn("textures", doc)
+        views = doc["bufferViews"]
+        self.assertEqual(len({data[v["byteOffset"]:v["byteOffset"]+v["byteLength"]] for v in views}), len(views))
+        for key in ("meshes", "materials", "nodes", "bufferViews", "scenes", "accessors"):
+            self.assertEqual(doc[key], fresh[0][key])
+        for i in range(len(doc["accessors"])):
+            np.testing.assert_allclose(values(shipped, i), values(fresh, i), atol=1e-6)
 
-                        def values(index, doc=doc, data=data, reference=reference):
-                            acc = doc["accessors"][index]
-                            view = doc["bufferViews"][acc["bufferView"]]
-                            dtype = {5126: "<f4", 5123: "<u2", 5121: "u1"}[acc["componentType"]]
-                            size = view["byteLength"] // np.dtype(dtype).itemsize
-                            args = (dtype, size, view["byteOffset"])
-                            arr = np.frombuffer(data, *args)
-                            self.assertTrue(np.isfinite(arr).all())
-                            np.testing.assert_allclose(arr, np.frombuffer(reference, *args), atol=1e-6)
-                            return arr.reshape(acc["count"], -1)
-
-                        count = 0
-                        lights = {}
-                        for mesh in doc["meshes"]:
-                            prim, = mesh["primitives"]
-                            attrs = {key: values(i) for key, i in prim["attributes"].items()}
-                            idx = values(prim["indices"]).reshape(-1, 3)
-                            count += len(idx) * (4 if mesh["name"] == "wheel_vertex" else 1)
-                            p, n = attrs["POSITION"], attrs["NORMAL"]
-                            np.testing.assert_allclose(np.linalg.norm(n, axis=1), 1, atol=1e-6)
-                            a, b, c = p[idx].transpose(1, 0, 2)
-                            face = np.cross(b-a, c-a)
-                            # Each corner normal must face the same way as its triangle.
-                            self.assertTrue(((n[idx] * face[:, None, :]).sum(axis=2) > 0).all(), mesh["name"])
-                            if level == "far":
-                                role = attrs["_ROLE"].ravel()
-                                self.assertEqual(set(role), set(range(7 if t["id"] in ("box", "truck") else 8)))
-                                self.assertTrue((role[idx] == role[idx[:, :1]]).all())
-                                for code, name in enumerate(cars.LIGHTS, 3):
-                                    lights[name] = rim(p[idx[role[idx[:, 0]] == code]])
-                            elif mesh["name"] in cars.LIGHTS:
-                                lights[mesh["name"]] = rim(p[idx])
-                                if mesh["name"] == "headlamp":
-                                    self.assertTrue((np.ptp(attrs["TEXCOORD_0"], axis=0) >= 1).all())
-                            elif mesh["name"] in (cars.PLATE, cars.GLASS):
-                                self.assertTrue((np.ptp(attrs["TEXCOORD_0"], axis=0) > .9).all())
-                            if mesh["name"] == cars.PLATE:
-                                # CanvasTexture has its origin at bottom left. Both plates
-                                # must read left to right with the blue band on the left.
-                                u, v = attrs["TEXCOORD_0"].T
-                                self.assertTrue(((u > .5) == (p[:, 0] * p[:, 2] < 0)).all())
-                                for side in (-1, 1):
-                                    mask = p[:, 0] * side > 0
-                                    self.assertTrue((p[mask & (v > .5), 1].min() > p[mask & (v < .5), 1].max()))
-                        self.check_lamps(t["id"], lights)
-                        if previous is not None:
-                            self.assertLess(count, previous)
-                        previous = count
+        shared = {}
+        for t in types:
+            previous = None
+            for level in cars.LEVELS:
+                name = f"{t['id']}--{level}"
+                with self.subTest(model=name):
+                    model = Model(shipped, name)
+                    lights = {}
+                    count = 0
+                    for i, mat, points in model.prims:
+                        node = doc["nodes"][i]
+                        mid = node["mesh"]
+                        mesh = doc["meshes"][mid]
+                        prim, = mesh["primitives"]
+                        attrs = {k: values(shipped, a) for k, a in prim["attributes"].items()}
+                        idx = values(shipped, prim["indices"]).reshape(-1, 3)
+                        count += len(idx)
+                        for key, component in (("POSITION", 5122), ("NORMAL", 5120)):
+                            a = doc["accessors"][prim["attributes"][key]]
+                            self.assertEqual(a["componentType"], component)
+                            self.assertTrue(a["normalized"])
+                            self.assertEqual(views[a["bufferView"]]["byteStride"] % 4, 0)
+                        other = floating[0]["meshes"][floating[0]["nodes"][i]["mesh"]]["primitives"][0]
+                        ref = {k: values(floating, a) for k, a in other["attributes"].items()}
+                        np.testing.assert_array_equal(idx, values(floating, other["indices"]).reshape(-1, 3))
+                        p, n = attrs["POSITION"], attrs["NORMAL"]
+                        np.testing.assert_allclose(p*32767/cars.GRID, ref["POSITION"], atol=.000067)
+                        np.testing.assert_allclose(n, ref["NORMAL"], atol=.004)
+                        np.testing.assert_allclose(np.linalg.norm(n, axis=1), 1, atol=.007)
+                        a, b, c = p[idx].transpose(1, 0, 2)
+                        face = np.cross(b-a, c-a)
+                        self.assertTrue(((n[idx] * face[:, None, :]).sum(axis=2) > 0).all(), mat)
+                        world = np.asarray(points)
+                        if level == "far":
+                            role = attrs["_ROLE"].ravel()
+                            self.assertEqual(set(role), set(range(7 if t["id"] in ("box", "truck") else 8)))
+                            self.assertTrue((role[idx] == role[idx[:, :1]]).all())
+                            for code, light in enumerate(cars.LIGHTS, 3):
+                                lights[light] = rim(world[idx[role[idx[:, 0]] == code]])
+                        elif mat in cars.LIGHTS:
+                            lights[mat] = rim(world[idx])
+                        if mat in (cars.PLATE, cars.GLASS, "headlamp"):
+                            self.assertTrue((np.ptp(attrs["TEXCOORD_0"], axis=0) > .9).all())
+                        if mat == cars.PLATE:
+                            # Both instances read left to right with the blue band on the left.
+                            u, v = attrs["TEXCOORD_0"].T
+                            self.assertTrue(((u > .5) == (world[:, 0]*world[:, 2] < 0)).all())
+                            self.assertGreater(world[v > .5, 1].min(), world[v < .5, 1].max())
+                        if mat in (cars.PLATE, "mirror_cap", "wheel_vertex", *cars.LIGHTS):
+                            shared.setdefault(mat, set()).add(mid)
+                    self.check_lamps(t["id"], lights)
+                    if previous is not None:
+                        self.assertLess(count, previous)
+                    previous = count
+        self.assertEqual(len(shared["wheel_vertex"]), 6)
+        self.assertEqual(len(shared["mirror_cap"]), 1)
+        self.assertEqual(len(shared[cars.PLATE]), 1)
+        for mat in cars.LIGHTS[:4]:
+            self.assertLessEqual(len(shared[mat]), len(types))
 
 
 if __name__ == "__main__":

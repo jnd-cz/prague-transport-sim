@@ -7,11 +7,11 @@
 // The larger projection in the mirror or main view wins. ?boxcars leaves the original boxes in place.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR_TYPES, carFiles } from './carTypes.js';
+import { CAR_TYPES, CAR_PACK, carModel } from './carTypes.js';
 import { LABEL, fillMiddle } from './fonts.js';
 import { gltfLoader } from './later.js';
 
-export const CAR_FILES = CAR_TYPES.flatMap((t) => { const f = carFiles(t); return [f.near, f.street, f.far]; });
+export const CAR_FILES = [CAR_PACK];
 const HIDDEN = 1; // (src/people.js: the camera layer of the box figures, which no camera draws)
 // the plates' atlas: COLS × ROWS plates of PW × PH px; a car keeps its plate's cell while it is about (a cell is taken
 // back from one no longer near, the longest gone first, when none is free)
@@ -30,15 +30,21 @@ const TURN = new THREE.Matrix4().makeRotationY(-Math.PI / 2); // the models face
 const LIT = { head: 0.45 };
 const STEER_MAX = 0.55; // rad (the lab's "±30° visual steering")
 
-// responses: the loader's bodies of CAR_FILES, in that order -> { [type id]: { near, street, far } } (glTF scenes)
-export async function loadCars(responses) {
+// Like the street furniture, each scene has a single named root. Scene order
+// is independent of the order used to assign a type to a traffic slot.
+export async function loadCars([response]) {
+  if (!response?.ok) throw new Error(`${CAR_PACK} missing`);
   const GLTFLoader = await gltfLoader();
-  const loader = new GLTFLoader();
-  const scenes = await Promise.all(responses.map(async (r, i) => {
-    if (!r?.ok) throw new Error(`${CAR_FILES[i]} missing`);
-    return (await loader.parseAsync(await r.arrayBuffer(), '')).scene;
-  }));
-  return Object.fromEntries(CAR_TYPES.map((t, i) => [t.id, { near: scenes[3 * i], street: scenes[3 * i + 1], far: scenes[3 * i + 2] }]));
+  const { scenes } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+  const models = new Map(scenes.map(({ children: [root] }) => [root.name, root]));
+  const get = (id, level) => {
+    const name = carModel(id, level);
+    if (!models.has(name)) throw new Error(`${CAR_PACK} missing ${name}`);
+    return models.get(name);
+  };
+  return Object.fromEntries(CAR_TYPES.map(({ id }) => [id, {
+    near: get(id, 'near'), street: get(id, 'street'), far: get(id, 'far'),
+  }]));
 }
 
 // a vertex attribute of n floats a vertex, every vertex `v`
@@ -52,12 +58,21 @@ function rgb(g, c) {
   return new THREE.BufferAttribute(a, 3);
 }
 // a mesh's geometry in its model's frame with only the attributes named (and its colours as rgb)
-function baked(mesh, keep) {
+function baked(mesh, keep, local = false) {
   mesh.updateWorldMatrix(true, false);
-  const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-  g.setAttribute('color', rgb(g, mesh.material.color));
-  for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k);
-  return g;
+  const src = mesh.geometry, g = new THREE.BufferGeometry().setIndex(src.index);
+  // Read normalized values before applying transforms in metres. Writing
+  // those metres into the shared integer attributes would clip them at 1.
+  for (const key of keep) {
+    const a = src.attributes[key];
+    if (key === 'color') g.setAttribute(key, rgb(src, mesh.material.color));
+    else if (key === 'position' || key === 'normal') {
+      const v = filled(a.count, 3, 0);
+      for (let i = 0; i < a.count; i++) v.setXYZ(i, a.getX(i), a.getY(i), a.getZ(i));
+      g.setAttribute(key, v);
+    } else if (a) g.setAttribute(key, a);
+  }
+  return g.applyMatrix4(local ? mesh.matrix : mesh.matrixWorld);
 }
 const meshesOf = (root) => { const out = []; root.traverse((o) => { if (o.isMesh) out.push(o); }); return out; };
 
@@ -264,9 +279,10 @@ function typeOf(t, { near, street, far }) {
     return g;
   });
   const lamps = instanced(mergeGeometries(lampGeos), headlightMaterial(), NEAR_MAX);
-  const plateGeo = baked(parts.find(m => m.material.name === 'plate_text'), ['position', 'normal', 'uv']);
+  const plateGeo = mergeGeometries(parts.filter(m => m.material.name === 'plate_text')
+    .map(m => baked(m, ['position', 'normal', 'uv'])));
   const wheels = ['FL', 'FR', 'RL', 'RR'].map(w => ({
-    p: near.getObjectByName('wheel_' + w).getWorldPosition(new THREE.Vector3()), front: w[0] === 'F',
+    p: near.getObjectByName(near.name + '--wheel_' + w).getWorldPosition(new THREE.Vector3()), front: w[0] === 'F',
   }));
   const fg = baked(meshesOf(far)[0], ['position', 'normal', 'color', '_role']);
   const roles = fg.attributes._role.array;
@@ -284,8 +300,7 @@ function typeOf(t, { near, street, far }) {
 
 function wheelBatch(t, asset) {
   const w = meshesOf(asset).find(m => m.material.name === 'wheel_vertex');
-  const wg = w.geometry.clone();
-  wg.setAttribute('color', rgb(wg, w.material.color));
+  const wg = baked(w, ['position', 'normal', 'color'], true);
   wg.scale(1 / t.wheelRadius, 1 / t.wheelRadius, 1);
   return instanced(wg, patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'wheels', '', ''), NEAR_MAX * 4);
 }

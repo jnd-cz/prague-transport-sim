@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CAR_PACK, carModel } from '/src/carTypes.js';
 
 const $ = (s) => document.querySelector(s);
 const vehicles = [
@@ -52,9 +53,10 @@ for (let i = -70; i <= 70; i++) box(rails, [0.225, 0.105, 2.58], [i * 0.62, -0.2
 for (let i = -10; i <= 10; i++) box(road, [2.4, 0.006, 0.10], [i * 5, 0, 0], 0xe5e4d9);
 
 const loader = new GLTFLoader(), cache = new Map();
-async function load(url) {
+async function load(url, name) {
   if (!cache.has(url)) cache.set(url, loader.loadAsync(url));
-  const root = (await cache.get(url)).scene;
+  const gltf = await cache.get(url);
+  const root = name ? gltf.scenes.find(s => s.children[0].name === name) : gltf.scene;
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
   return root;
 }
@@ -104,7 +106,7 @@ async function show(reset = true) {
     const [main, trailer, stock] = await Promise.all([
       load('models/' + id + suffix + '.glb'),
       rail && !solo && load('models/bdtax' + suffix + '.glb'),
-      compare && reference && load('../../assets/cars/' + reference + '-near.glb'),
+      compare && reference && load('/' + CAR_PACK, carModel(reference, 'near')),
     ]);
     if (mine !== ticket) return;
     models.clear();

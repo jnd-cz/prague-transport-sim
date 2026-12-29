@@ -143,6 +143,7 @@ class Vehicle(Mesh):
         self.arc = self.R + (.066 if self.tall else .046)
         self.n = 8 if self.near else 4 if not self.far else 3
         self.bands = [-1+2*f for f in steps(2*self.n)]
+        self.instances = []
         self.build()
 
     def deck(self, x):
@@ -433,14 +434,18 @@ class Vehicle(Mesh):
         # A tall commercial mirror has a straighter outer edge and a longer arm.
         def curve(q):
             return q * (1.42-.42*q*q) if self.tall else q * (1.19-.19*q*q)
-        shell = []
-        for r, dx in [(.10, .086), (.77, .063), (1, .009), (.94, -.046), (.05, -.047)]:
-            shell.append([(x+dx, y+h*r*curve(sin(q)), s*(z+a*r*curve(cos(q)))) for q in us])
+        def ring(r, dx):
+            return [(dx, h*r*curve(sin(q)), a*r*curve(cos(q))) for q in us]
+
+        rim = ring(1, .009)
         cover = "mirror_cap" if not self.tall else TRIM
-        self.grid(cover, shell[:3] if s > 0 else shell[:3][::-1])
-        self.grid(TRIM, shell[2:4] if s > 0 else shell[2:4][::-1], colour=RUBBER)
-        self.grid(TRIM, shell[3:], (-1, 0, 0), METAL)
-        self.block((x+.078, y, s*z), (.016, h*.26, a*.29), None, cover)
+        cap = Mesh()
+        cap.grid(cover, [ring(.10, .086), ring(.77, .063), rim])
+        cap.block((.078, 0, 0), (.016, h*.26, a*.29), None, cover)
+        self.instances.append((cover, cap.geometry(cover), (x, y, s*z), False))
+        shell = np.array([rim, ring(.94, -.046), ring(.05, -.047)]) + (x, y, s*z)
+        self.grid(TRIM, shell[:2], colour=RUBBER)
+        self.grid(TRIM, shell[1:], (-1, 0, 0), METAL)
 
     def end_panel(self, sign):
         front = sign == 1
@@ -463,9 +468,10 @@ class Vehicle(Mesh):
         self.grid(PAINT, [[face(q*self.edge(x, f), mix(low, d, f)) for q in self.bands] for f in fs], out)
 
         # Connect the bonnet (or hatch lip) to the top of the bumper. The ends
-        # converge at the wings. Stop just inside the edge to avoid zero-area quads.
+        # converge at the wings. Overlap the deck by 0.2 mm to keep the last
+        # triangles open after rounding to the common position grid.
         qs = [q*.999 for q in self.bands]
-        lip = [[(x, d+.024*(1-q*q), q*self.edge(x, 1)) for q in qs],
+        lip = [[(x-sign*.0002, d+.024*(1-q*q), q*self.edge(x, 1)) for q in qs],
                [face(q*self.edge(x, 1), d) for q in qs]]
         self.grid(PAINT, lip, (0, 1, 0))
 
@@ -669,8 +675,10 @@ class Vehicle(Mesh):
             self.block((sign*(self.L-.018), y, 0), (.036, .107, .48), BRIGHT)
             return
         self.block((sign*(self.L-.048), y, 0), (.09, .132, .506), RUBBER)
-        self.grid(PLATE, [[(sign*self.L, y+v*.056, sign*u*.246) for u in SIDES] for v in SIDES],
-                  (sign, 0, 0), uv=[[(.5-.5*u, .5+.5*v) for u in SIDES] for v in SIDES])
+        plate = Mesh()
+        plate.grid(PLATE, [[(0, v*.056, u*.246) for u in SIDES] for v in SIDES],
+                   (1, 0, 0), uv=[[(.5-.5*u, .5+.5*v) for u in SIDES] for v in SIDES])
+        self.instances.append((PLATE, plate.geometry(PLATE), (sign*self.L, y, 0), sign < 0))
 
     def cargo(self):
         c, w = self.c, self.W
@@ -763,77 +771,152 @@ def wheel(t, level):
     return g
 
 
-def model(t, level):
-    """Build glTF primitives with indexed normals and linear vertex colours."""
-    body = Vehicle(t, level)
-    tyre = wheel(t, level)
-    distant = level == 'far'
-    data, views, accessors, mats, meshes, nodes = bytearray(), [], [], [], [], []
+# A common grid keeps creases and indicator seams coincident across materials.
+# The truck reaches 4.25 m either way. One step is about 0.13 mm.
+GRID = 7600
+WHEEL_RADIUS = .325
 
-    def store(a, kind, component=5126, positions=False):
-        a = a.astype({5126: '<f4', 5123: '<u2', 5121: 'u1'}[component])
-        views.append(dict(buffer=0, byteOffset=len(data), byteLength=a.nbytes))
-        data.extend(a.tobytes())
-        data.extend(bytes(-len(data) % 4))
-        acc = dict(bufferView=len(views)-1, componentType=component, type=kind, count=len(a))
-        if positions:
-            acc.update(min=a.min(0).tolist(), max=a.max(0).tolist())
-        if component == 5121:
-            acc['normalized'] = True
-        accessors.append(acc)
-        return len(accessors)-1
 
-    def add(name, pieces):
-        positions, normals, rgb, uv, faces, roles = zip(*pieces)
-        p = np.concatenate(positions)
+class Pack:
+    """One named root per scene, with shared mesh, accessor and buffer tables."""
+    def __init__(self, quantized):
+        self.quantized = quantized
+        self.data = bytearray()
+        self.views, self.accessors, self.meshes, self.materials = [], [], [], []
+        self.nodes, self.scenes = [], []
+        self.blocks, self.arrays, self.shapes, self.palette = {}, {}, {}, {}
+
+    def store(self, a, kind, component=5126, positions=False):
+        a = a.astype({5120: 'i1', 5121: 'u1', 5122: '<i2', 5123: '<u2', 5126: '<f4'}[component])
+        # Each vertex starts on a four-byte boundary, even for BYTE VEC3.
+        stride = 0
+        if component in (5120, 5122):
+            stride = 4*a.itemsize
+            raw = np.pad(a, ((0, 0), (0, 1))).tobytes()
+        else:
+            raw = a.tobytes()
+        if raw not in self.blocks:
+            self.blocks[raw] = len(self.views)
+            view = dict(buffer=0, byteOffset=len(self.data), byteLength=len(raw))
+            if stride:
+                view['byteStride'] = stride
+            self.views.append(view)
+            self.data.extend(raw)
+            self.data.extend(bytes(-len(self.data) % 4))
+        index = self.blocks[raw]
+        if self.views[index].get('byteStride', 0) != stride:
+            raise ValueError('incompatible buffer strides')
+        key = (index, kind, component, positions)
+        if key not in self.arrays:
+            self.arrays[key] = len(self.accessors)
+            acc = dict(bufferView=index, componentType=component, type=kind, count=len(a))
+            if positions:
+                acc.update(min=a.min(0).tolist(), max=a.max(0).tolist())
+            if component in (5120, 5121, 5122):
+                acc['normalized'] = True
+            self.accessors.append(acc)
+        return self.arrays[key]
+
+    def material(self, name):
+        if name not in self.palette:
+            self.palette[name] = len(self.materials)
+            colour = linear(COLOURS[PAINT if name == 'mirror_cap' else name]) if name in (PAINT, GLASS, 'mirror_cap') else (1, 1, 1)
+            pbr = dict(baseColorFactor=[*colour, 1], metallicFactor=0, roughnessFactor=.48)
+            self.materials.append(dict(name=name, pbrMetallicRoughness=pbr))
+        return self.palette[name]
+
+    def mesh(self, name, geo, roles=None):
+        p, n, rgb, uv, idx = geo
         if len(p) >= 65535:
             raise ValueError(f'{name} needs wider indices')
-        offsets = np.cumsum([0]+[len(q) for q in positions[:-1]])
-        idx = np.concatenate([i+o for i, o in zip(faces, offsets, strict=True)])
-        attrs = {'POSITION': store(p, 'VEC3', positions=True), 'NORMAL': store(np.concatenate(normals), 'VEC3')}
-        if name in (PLATE, 'headlamp'):
-            attrs['TEXCOORD_0'] = store(np.concatenate(uv), 'VEC2')
-        elif distant:
-            attrs['_ROLE'] = store(np.concatenate(roles), 'SCALAR')
-        elif name == GLASS:
-            attrs['TEXCOORD_0'] = store(np.concatenate(uv), 'VEC2')
+        if self.quantized:
+            if np.abs(p).max()*GRID > 32767:
+                raise ValueError(f'{name} outside the vehicle grid')
+            p, n = np.rint(p*GRID), np.rint(n*127)
+        attrs = {'POSITION': self.store(p, 'VEC3', 5122 if self.quantized else 5126, positions=True),
+                 'NORMAL': self.store(n, 'VEC3', 5120 if self.quantized else 5126)}
+        if name in (PLATE, 'headlamp', GLASS):
+            attrs['TEXCOORD_0'] = self.store(uv, 'VEC2')
+        if roles is not None:
+            attrs['_ROLE'] = self.store(roles, 'SCALAR')
         if name not in (PAINT, PLATE, GLASS, 'mirror_cap'):
-            attrs['COLOR_0'] = store(np.column_stack((np.rint(np.concatenate(rgb)*255), np.full(len(p), 255))), 'VEC4', 5121)
-        colour = linear(COLOURS[PAINT if name == 'mirror_cap' else name]) if name in (PAINT, GLASS, 'mirror_cap') else (1, 1, 1)
-        mats.append(dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=[*colour, 1], metallicFactor=0, roughnessFactor=.48)))
-        meshes.append(dict(name=name, primitives=[dict(attributes=attrs, material=len(mats)-1, indices=store(idx.ravel(), 'SCALAR', 5123))]))
-        return len(meshes)-1
+            rgba = np.column_stack((np.rint(rgb*255), np.full(len(p), 255)))
+            attrs['COLOR_0'] = self.store(rgba, 'VEC4', 5121)
+        indices = self.store(idx.ravel(), 'SCALAR', 5123)
+        key = (name, tuple(attrs.items()), indices)
+        if key not in self.shapes:
+            self.shapes[key] = len(self.meshes)
+            prim = dict(attributes=attrs, material=self.material(name), indices=indices)
+            self.meshes.append(dict(name=name, primitives=[prim]))
+        return self.shapes[key]
 
-    pieces = []
-    roots = []
+    def node(self, **props):
+        self.nodes.append(props)
+        return len(self.nodes)-1
+
+    def add(self, t, level):
+        body = Vehicle(t, level)
+        name = f"{t['id']}--{level}"
+        scale = 32767/GRID if self.quantized else 1
+        children = []
+        root = self.node(name=name, children=children)
+        self.scenes.append(dict(nodes=[root]))
+        if level == 'far':
+            # Keep each rigid car a single primitive and a single draw.
+            geo, roles = distant(body)
+            mesh = self.mesh(TRIM, geo, roles)
+            children.append(self.node(mesh=mesh, scale=[scale]*3))
+            return
+        for mat in body.parts:
+            children.append(self.node(mesh=self.mesh(mat, body.geometry(mat)), scale=[scale]*3))
+        for mat, geo, pos, reverse in body.instances:
+            rotate = dict(rotation=[0, 1, 0, 0]) if reverse else {}
+            children.append(self.node(mesh=self.mesh(mat, geo), translation=pos, scale=[scale]*3, **rotate))
+
+        # One mesh per rim design and level. The tyre width is independent of radius.
+        tyre = wheel(dict(t, wheelRadius=WHEEL_RADIUS), level)
+        mesh = self.mesh('wheel_vertex', tyre.geometry('wheel_vertex'))
+        radius = scale*body.R/WHEEL_RADIUS
+        for x in (body.A, -body.A):
+            for s in SIDES:
+                key = ('F' if x > 0 else 'R')+('R' if s > 0 else 'L')
+                w = self.node(name=name+'--wheel_'+key, mesh=mesh, scale=[radius, radius, scale])
+                children.append(self.node(name=name+'--steer_'+key, children=[w], translation=[x, body.R, s*t['track']/2]))
+
+    def glb(self):
+        doc = dict(asset=dict(version='2.0', generator='Prague street vehicles #864'), scene=0, scenes=self.scenes,
+                   nodes=self.nodes, meshes=self.meshes, materials=self.materials, buffers=[dict(byteLength=len(self.data))],
+                   bufferViews=self.views, accessors=self.accessors)
+        if self.quantized:
+            doc['extensionsRequired'] = doc['extensionsUsed'] = ['KHR_mesh_quantization']
+        header = json.dumps(doc, separators=(',', ':'), allow_nan=False).encode()
+        header += b' ' * (-len(header) % 4)
+        return (struct.pack('<4sIII4s', b'glTF', 2, 28+len(header)+len(self.data), len(header), b'JSON') + header
+                + struct.pack('<I4s', len(self.data), b'BIN\0') + self.data)
+
+
+def distant(body):
+    parts, roles = [], []
     for name in body.parts:
         geo = body.geometry(name)
         role = 1 if name == PAINT else 2 if name == GLASS else 3+LIGHTS.index(name) if name in LIGHTS else 0
-        part = (*geo, np.full(len(geo[0]), role))
-        if distant:
-            pieces.append(part)
-        else:
-            roots.append(len(nodes))
-            nodes.append(dict(name=name, mesh=add(name, [part])))
-    p, n, col, uv, idx = tyre.geometry('wheel_vertex')
-    roles = np.zeros(len(p))
-    if not distant:
-        wheel_mesh = add('wheel_vertex', [(p, n, col, uv, idx, roles)])
+        parts.append(geo)
+        roles.append(np.full(len(geo[0]), role))
+    p, n, col, uv, idx = wheel(body.t, 'far').geometry('wheel_vertex')
     for x in (body.A, -body.A):
         for s in SIDES:
-            pos = [x, body.R, s*t['track']/2]
-            if distant:
-                pieces.append((p+pos, n, col, uv, idx, roles))
-                continue
-            key = ('F' if x > 0 else 'R')+('R' if s > 0 else 'L')
-            roots.append(len(nodes))
-            nodes.append(dict(name='steer_'+key, translation=pos, children=[len(nodes)+1]))
-            nodes.append(dict(name='wheel_'+key, mesh=wheel_mesh))
-    if distant:
-        roots.append(0)
-        nodes.append(dict(name='distant', mesh=add('distant_vertex', pieces)))
-    doc = dict(asset=dict(version='2.0', generator='Prague street vehicles #864'), scene=0, scenes=[dict(nodes=roots)],
-               nodes=nodes, meshes=meshes, materials=mats, buffers=[dict(byteLength=len(data))], bufferViews=views, accessors=accessors)
-    header = json.dumps(doc, separators=(',', ':'), allow_nan=False).encode()
-    header += b' ' * (-len(header) % 4)
-    return struct.pack('<4sIII4s', b'glTF', 2, 28+len(header)+len(data), len(header), b'JSON') + header + struct.pack('<I4s', len(data), b'BIN\0') + data
+            parts.append((p+[x, body.R, s*body.t['track']/2], n, col, uv, idx))
+            roles.append(np.zeros(len(p)))
+    positions, normals, rgb, uv, faces = zip(*parts)
+    offsets = np.cumsum([0]+[len(q) for q in positions[:-1]])
+    idx = np.concatenate([i+o for i, o in zip(faces, offsets, strict=True)])
+    return (np.concatenate(positions), np.concatenate(normals), np.concatenate(rgb), np.concatenate(uv), idx), np.concatenate(roles)
+
+
+def pack(types, *, quantized=True):
+    """The float variant is for comparison in tests and the viewer only."""
+    fleet = Pack(quantized)
+    for t in types:
+        for level in LEVELS:
+            fleet.add(t, level)
+    return fleet.glb()
