@@ -27,9 +27,10 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 FIXTURE = '''async () => {
   const {Traffic} = await import('/src/traffic.js');
-  // a straight walk from (x0, y0) along (hx, hy), L long
+  // a straight walk from (x0, y0) along (hx, hy), L long (its point written into the one given, as Path.at does: the way a
+  // walker goes is read from there)
   window.walk = (x0, y0, hx, hy, L) => ({ off: 0, links: [[], []], doors: [], path: { length: L,
-    at: (s) => { s = Math.max(0, Math.min(L, s)); return { x: x0 + hx * s, y: y0 + hy * s, hx, hy }; } } });
+    at: (s, q = {}) => { s = Math.max(0, Math.min(L, s)); return Object.assign(q, { x: x0 + hx * s, y: y0 + hy * s, hx, hy }); } } });
   // tracks: the y of each track's centre line (along x); lane(x, y): in a car lane; red: the walkers' light at a kerb
   window.fixture = ({ tracks = [], lane = () => false, red = false, walk, w = {} } = {}) => {
     const tr = Object.create(Traffic.prototype);
