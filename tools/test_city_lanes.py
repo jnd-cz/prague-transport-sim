@@ -269,6 +269,13 @@ class Tool(unittest.TestCase):
         # a second street comes in before the stop line, or the lanes end too far back: no light, and counted
         self.assertEqual(run((1, 1, 3000), b=[4, 1, 0, 2, 4])[0]["car heads on no lane"], 1)
         self.assertEqual(run((1, 1, 3000), length=[40000, 70000, 9000, 50000, 20000])[1], {})
+        # an approach inside with no head, its line on an edge whose lanes have their own: they keep it; with a head, the
+        # light's line is theirs
+        R["approaches"] = [{"edge": 0, "dir": 1, "junction": 0, "kind": "none", "stop": 39000},
+                           {"edge": 2, "dir": 1, "junction": 0, "kind": "none", "stop": 5000, "stopEdge": [0, 1]}]
+        self.assertEqual(T.lights(R, {"heads": []}, J, into, {})[3], {7: 39000, 8: 39000})
+        h = {"kind": "car", "stop": [2, 5000, 1], "group": "g"}
+        self.assertEqual(T.lights(R, {"heads": [h]}, J, into, {(2, 1): h})[1::2], ({7: "g", 8: "g"}, {7: 5000, 8: 5000}))
 
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import unittest.mock

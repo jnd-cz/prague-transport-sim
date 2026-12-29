@@ -1589,9 +1589,11 @@ def lights(R, H, J, into, head):
             st["car heads on no lane"] += bool(h and h["group"] in groups)
             continue
         st["approaches inside their junction, by the lanes before it"] += not own
-        # (the stop lies on the approach's own edge, or on the one before it; lanes further back end before it)
+        # (the stop lies on the approach's own edge, or on the one before it; lanes further back end before it. One inside
+        # its junction leaves a lane the line it has, unless it gives it its light: 64 lanes' lines went up to 224 m back)
         for ln in into.get(key) or own:
-            stops[ln] = int(a["stop"])
+            if own or ln not in stops or (ln in mine and h and h["group"] in groups):
+                stops[ln] = int(a["stop"])
         if into.get(line):
             stops.update({ln: int(h["stop"][1]) for ln in (into[line] if own else mine)})
             before = into[line] if own and line != (a["edge"], a["dir"]) else ()    # (they show the light too)
