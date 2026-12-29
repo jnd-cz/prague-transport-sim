@@ -919,7 +919,8 @@ def frame_fit(g, F):
     lat, lon = (np.asarray(a) for a in F.ll(gx, gy))
     la0, lo0 = round(float(lat.mean()), 3), round(float(lon.mean()), 3)
     A = lambda la, lo: np.stack([((lo - lo0) * 100) ** i * ((la - la0) * 100) ** j for i, j in terms], 1)  # noqa: E731
-    cx, cy = (np.linalg.lstsq(A(lat, lon), v, rcond=None)[0] for v in (gx, gy))
+    # (to 1e-7 m a unit of its term, before the residuals are taken: the solver's last bits are the machine's, #1618)
+    cx, cy = (np.round(np.linalg.lstsq(A(lat, lon), v, rcond=None)[0], 7) + 0.0 for v in (gx, gy))
     s, w, n, e = F.bbox([(x0, y0), (x1, y1)])
     step, lstep = FRAME_STEP, FRAME_STEP * 1.5
     la, lo = np.arange(s - step, n + 2 * step, step), np.arange(w - lstep, e + 2 * lstep, lstep)
@@ -936,7 +937,7 @@ def frame_fit(g, F):
     vx, vy = (a.ravel() for a in np.meshgrid(np.linspace(x0, x1, 157), np.linspace(y0, y1, 157)))
     vla, vlo = (np.asarray(a) for a in F.ll(vx, vy))
     err = np.hypot(A(vla, vlo) @ cx + at(rx, vla, vlo) - vx, A(vla, vlo) @ cy + at(ry, vla, vlo) - vy).max()
-    return {"lat0": la0, "lon0": lo0, "deg": FRAME_DEG, "cx": [float(v) for v in cx], "cy": [float(v) for v in cy],
+    return {"lat0": la0, "lon0": lo0, "deg": FRAME_DEG, "cx": cx.tolist(), "cy": cy.tolist(),
             "lat": round(float(la[0]), 6), "lon": round(float(lo[0]), 6), "step": step, "lstep": lstep, "rows": len(la),
             "cols": len(lo), "rx": rx.ravel().tolist(), "ry": ry.ravel().tolist(), "error": round(float(err), 4)}
 

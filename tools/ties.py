@@ -6,9 +6,40 @@ what lies anywhere in the tree: a tile's ground came out another way when its bo
 the middle tile's ground built with one ring of tiles and with two) a sidewalk's corner on the vertex two wall edges
 share, 0 m from both, read the surface on one side or the other, 230.21 or 230.37 m (own_side), and a corner on the lidar
 0.343 m from two stretches over one wall, laid in opposite directions, took 228.78 or 228.81 m (hold_at_walls).
-Here candidates are ranked by where they lie, and a tie goes to the first by that rank, whatever else the tree holds."""
+Here candidates are ranked by where they lie, and a tie goes to the first by that rank, whatever else the tree holds.
+
+The traversal is the machine's too (#1618): GEOS packs the tree with the compiler's sort, which leaves equal keys in
+another order on Windows than on Linux. Of two survey points at one place a walkers' head took the one on one machine and
+the other on the other. STRtree below answers in the order its geometries were given."""
 import numpy as np
 import shapely
+
+
+class STRtree(shapely.STRtree):
+    """shapely's STRtree with the answers in one order on every machine: a query's hits by the geometry asked for, then by
+    their place in the list the tree was made of, and of several equally near the first in that list. For a rule that takes
+    the first hit, or the least of them by a key two can share. Where what else the tree holds moves that place, take the
+    ranks below."""
+
+    def query(self, geometry, *args, **kwargs):
+        hits = super().query(geometry, *args, **kwargs)
+        return np.sort(hits) if hits.ndim == 1 else hits[:, np.lexsort(hits[::-1])]
+
+    def query_nearest(self, geometry, max_distance=None, return_distance=False, exclusive=False, all_matches=True):
+        hits, d = super().query_nearest(geometry, max_distance=max_distance, return_distance=True, exclusive=exclusive)
+        o = np.argsort(hits, kind="stable") if hits.ndim == 1 else np.lexsort(hits[::-1])
+        if not all_matches:
+            o = o[:1] if hits.ndim == 1 else o[np.r_[True, np.diff(hits[0][o]) != 0][:len(o)]]
+        return (hits[..., o], d[o]) if return_distance else hits[..., o]
+
+    def nearest(self, geometry):
+        if not len(self) or geometry is None:
+            return super().nearest(geometry)
+        if np.ndim(geometry) == 0:
+            hits = self.query_nearest(geometry, all_matches=False)
+            return hits[0] if len(hits) else super().nearest(geometry)
+        hits = self.query_nearest(geometry, all_matches=False)
+        return hits[1] if len(hits[0]) == len(geometry) else super().nearest(geometry)
 
 
 def rank(*keys):

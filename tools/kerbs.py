@@ -48,7 +48,8 @@ from collections import Counter
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon
-from shapely.strtree import STRtree
+
+from ties import STRtree
 
 KERB = 0.10  # m: sidewalk over the kerb foot (measured median, #21)
 PLATFORM = (0.08, 0.40)  # m: a platform's measured step is kept within this
@@ -174,7 +175,7 @@ def surroundings(areas, walls=(), structures=()):
     """why(points): 'level', 'wall' or None for a kerb's points (x, y). walls and structures: shapely lines."""
     off = [Polygon([p[:2] for p in a["r"]]) for a in areas if a["l"] != 0 and len(a["r"]) > 2]
     off = [g if g.is_valid else g.buffer(0) for g in off]
-    trees = [shapely.STRtree(list(g)) if len(g) else None for g in (structures, off, walls)]
+    trees = [STRtree(list(g)) if len(g) else None for g in (structures, off, walls)]
 
     def why(points):
         pts = shapely.points(points)
@@ -227,16 +228,15 @@ def lowered_stretches(areas, carr, crossings=(), kerb_nodes=(), *, added_areas=(
         return {}, [], 0
     if LOW_H is None:
         raise FileNotFoundError("data/truth.json kerbFacts.crossing: the lowered kerb's rule")
-    # The first meeting within SAME wins. Even a remote polygon can reorder an
-    # STRtree, so preserve the original rail corridor's index and query additions
-    # separately in survey order. An added road can complete an existing kerb.
+    # The first meeting within SAME wins, in survey order (ties.STRtree, #1618), the
+    # original rail corridor's before the additions'. An added road can complete an existing kerb.
     if added_areas:
         tree = STRtree([segs[k] for k in original])
         more = STRtree([segs[k] for k in added])
 
         def query(geom, **kwargs):
             hits = [original[k] for k in tree.query(geom, **kwargs)]
-            hits.extend(sorted(added[k] for k in more.query(geom, **kwargs)))
+            hits.extend(added[k] for k in more.query(geom, **kwargs))
             return hits
     else:
         query = STRtree(segs).query
@@ -438,7 +438,7 @@ def apply(areas, terrain, why=None, facts=(), low_kerbs=(), crossings=(), kerb_n
     low_kerbs: OSM's lowered and flush kerb nodes (x, y, value), named on the list's items. crossings, kerb_nodes:
     OSM's crossing ways and kerb=* nodes, the lowered stretches' places (lowered_stretches).
     Returns the report for the provenance checks."""
-    low_tree = shapely.STRtree(shapely.points([k[:2] for k in low_kerbs])) if len(low_kerbs) else None
+    low_tree = STRtree(shapely.points([k[:2] for k in low_kerbs])) if len(low_kerbs) else None
     carr = {}
     rail_carr = set()
     for ai, a in enumerate(areas):

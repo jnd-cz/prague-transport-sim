@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/ties.py: of candidates as near, the first by where they lie, whatever else the tree holds (#812).
     python -P -E tools/test_ties.py"""
+import contextlib
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import shapely
@@ -20,6 +22,57 @@ def clutter(n, seed):
     p = np.random.default_rng(seed).uniform(-30, 30, (3 * n + 10, 2))
     p = p[np.hypot(*p.T) > 4][:n]
     return np.stack([p, p + 0.5], 1)
+
+
+@contextlib.contextmanager
+def other_order():
+    """shapely's trees as another compiler's sort could leave them (#1618): every answer the other way round, and of
+    several equally near the last."""
+    query, near = shapely.STRtree.query, shapely.STRtree.query_nearest
+
+    def backwards(self, *args, **kwargs):
+        return query(self, *args, **kwargs)[..., ::-1]
+
+    def last(self, geometry, max_distance=None, return_distance=False, exclusive=False, all_matches=True):
+        hits, d = near(self, geometry, max_distance=max_distance, return_distance=True, exclusive=exclusive)
+        hits, d = hits[..., ::-1], d[::-1]
+        if not all_matches:
+            k = slice(0, 1) if hits.ndim == 1 else np.sort(np.unique(hits[0], return_index=True)[1])
+            hits, d = hits[..., k], d[k]
+        return (hits, d) if return_distance else hits
+    with patch.object(shapely.STRtree, "query", backwards), patch.object(shapely.STRtree, "query_nearest", last):
+        yield
+
+
+class Tree(unittest.TestCase):
+    """ties.STRtree (#1618): the same answers in the same order whatever order shapely's tree gives them in."""
+
+    P = np.random.default_rng(1).integers(0, 6, (300, 2)).astype(float)    # (about 8 points at each place)
+    Q = shapely.points(np.random.default_rng(2).uniform(0, 5, (40, 2)))
+
+    def answers(self, make):
+        t = make(shapely.points(self.P))
+        return [np.asarray(v).tolist() for v in (
+            t.query(self.Q, predicate="dwithin", distance=1.5), t.query(self.Q[0], predicate="dwithin", distance=1.5),
+            t.query(self.Q[1].buffer(1)), t.query_nearest(self.Q), t.query_nearest(self.Q, all_matches=False),
+            t.query_nearest(self.Q[3], all_matches=False), *t.query_nearest(self.Q, return_distance=True, max_distance=0.4),
+            t.nearest(self.Q), t.nearest(self.Q[5]), t.query(shapely.Point(99, 99)), t.query_nearest(self.Q, max_distance=1e-9),
+            t.query_nearest(self.Q[:3], max_distance=1e-9, all_matches=False))]
+
+    def test_another_order_of_the_tree_gives_the_same_answers(self):
+        own, plain = self.answers(ties.STRtree), self.answers(shapely.STRtree)
+        with other_order():
+            self.assertEqual(self.answers(ties.STRtree), own)
+            self.assertNotEqual(self.answers(shapely.STRtree)[0], plain[0])
+
+    def test_the_hits_are_shapelys_in_the_order_given_and_the_nearest_the_first_given(self):
+        t, s = ties.STRtree(shapely.points(self.P)), shapely.STRtree(shapely.points(self.P))
+        i, k = t.query(self.Q, predicate="dwithin", distance=1.5)
+        self.assertEqual(list(zip(i.tolist(), k.tolist())), sorted(zip(*s.query(self.Q, predicate="dwithin", distance=1.5).tolist())))
+        d = np.array([shapely.distance(q, shapely.points(self.P)) for q in self.Q])
+        self.assertEqual(t.nearest(self.Q).tolist(), d.argmin(1).tolist())
+        self.assertEqual(t.query_nearest(self.Q, all_matches=False).tolist(), [list(range(40)), d.argmin(1).tolist()])
+        self.assertIsNone(ties.STRtree([]).nearest(shapely.Point(0, 0)))
 
 
 class Ties(unittest.TestCase):

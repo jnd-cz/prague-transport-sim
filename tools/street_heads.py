@@ -44,6 +44,8 @@ from collections import defaultdict
 import numpy as np
 import shapely
 
+import ties
+
 LANE = 3.25        # m a lane, where OSM gives the lanes (one each way where it does not)
 # (measured 2026-12-06 on the 1,489 car stop lines OSM maps as traffic signals: the survey's nearest signal point on
 # the right stands a median 4.6 m past the stop line (q25-q75 2.7-6.0) and 2.1 m beyond the carriageway's edge
@@ -293,7 +295,7 @@ def survey_areas(dtm):
         except (ValueError, TypeError):
             continue
         out.append((a["c"], p if p.is_valid else shapely.make_valid(p)))
-    return out, (shapely.STRtree([p for _, p in out]) if out else None)
+    return out, (ties.STRtree([p for _, p in out]) if out else None)
 
 
 def walks(F, recs):
@@ -312,7 +314,7 @@ def walks(F, recs):
             P.append(q)
             owner.append(i)
     if P:
-        tree = shapely.STRtree(shapely.points(np.asarray(P, dtype=float).reshape(-1, 2)))
+        tree = ties.STRtree(shapely.points(np.asarray(P, dtype=float).reshape(-1, 2)))
         for k, q in enumerate(P):
             for j in tree.query(shapely.Point(q), predicate="dwithin", distance=WALK_JOIN).tolist():
                 a, b = find(owner[k]), find(owner[j])
@@ -421,7 +423,7 @@ def joined_walks(F, R, recs, areas=None, atree=None):
         if not ends:
             return [], was
         into = list(range(len(groups)))
-        tree = shapely.STRtree(shapely.points(np.asarray([p for p, _ in ends], float)))
+        tree = ties.STRtree(shapely.points(np.asarray([p for p, _ in ends], float)))
         for i, (p, q) in enumerate(ends):
             for at, to in ((p, q), (q, p)):
                 for j in tree.query(shapely.Point(at), predicate="dwithin", distance=SAME_SEG).tolist():
@@ -584,4 +586,4 @@ def signalled_junctions(approaches, extra=()):
 
 
 def survey_tree(P):
-    return shapely.STRtree(shapely.points(np.asarray(P).reshape(-1, 2))) if len(P) else None
+    return ties.STRtree(shapely.points(np.asarray(P).reshape(-1, 2))) if len(P) else None

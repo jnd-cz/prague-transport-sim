@@ -69,8 +69,12 @@ class Frame:
         return cls()  # one frame for every line
 
     def xy(self, lat, lon):
+        """Lat, lon to the city frame, on the 1 mm grid. PROJ works at 6.4e6 m from the earth's middle, where a double's
+        last bit is 1e-9 m, and that bit is the machine's (its sin and cos): unrounded, the same OSM node lay elsewhere on
+        Windows than on Linux, and rules that cut or compare at a threshold took other ways (#1618). OSM's own step is
+        7-11 mm."""
         e, n = _transformer().transform(_arr(lat), _arr(lon), errcheck=True)
-        return e - self.E0, n - self.N0
+        return _mm(e - self.E0), _mm(n - self.N0)
 
     def ll(self, x, y):
         lat, lon = _transformer().transform(_arr(x) + self.E0, _arr(y) + self.N0, direction="INVERSE", errcheck=True)
@@ -135,6 +139,11 @@ def tile_name(e, n):
 
 def _arr(v):
     return np.asarray(v, dtype=float) if isinstance(v, (list, tuple)) else v
+
+
+def _mm(v):
+    """v to 1 mm, never -0.0."""
+    return np.round(v, 3) + 0.0 if np.ndim(v) else round(float(v), 3) + 0.0
 
 
 def _seq(v):
