@@ -2059,7 +2059,10 @@ export class Traffic {
   // whether car o holds c there (_junctionHeld)
   _blocks(c, plan, dist, look, o) {
     const J = plan.at, conn = o.conn;
-    if (conn) return conn.at === J && this._conflict(conn, plan) && o.seen?.car !== c;
+    // (nor one in the junction that stands held off the tracks, where c's way passes clear of it: it waits for room past them,
+    // and looks again before it goes, _crossedBy. A car on our track gave way 255 s to one standing so, behind a queue that
+    // others kept filling, and our tram stood behind it: line 1 at Nádraží Holešovice, seed 10, #1160)
+    if (conn) return conn.at === J && this._conflict(conn, plan) && o.seen?.car !== c && !(o.keepClear && (o.vNow ?? 0) < 0.3 && this._passesClear(c, plan, o));
     const own = o.plan && o.plan.at === J, lane = o.lane;
     return !!((own && o.toEnd < look && this._conflict(o.plan, plan)
         // (a car whose own path is blocked does not hold its turn: one close behind an obstacle, or
@@ -2079,6 +2082,16 @@ export class Traffic {
       // seed 3, our tram stood 455 s behind such a car on the rails, the side street's cars crawling through)
       || (!plan.from.light && lane !== plan.from && lane.light && own && o.toEnd < 30
         && this._conflict(o.plan, plan) && this.lightAspect(lane.light) === 'green'));
+  }
+
+  // whether c's way through a junction passes clear of car o where it stands
+  _passesClear(c, plan, o) {
+    const q = o.path.at(o.s, PC), near = c.halfW + 0.3;
+    for (const p of plan.path.p) {
+      const dx = p[0] - q.x, dy = p[1] - q.y;
+      if (Math.abs(dx * q.hx + dy * q.hy) < o.half + near && Math.abs(dx * q.hy - dy * q.hx) < o.halfW + near) return false;
+    }
+    return true;
   }
 
   // does c, the one of its circle to go, pass o's hold at a junction: o's waits come back to c (#607, #560)

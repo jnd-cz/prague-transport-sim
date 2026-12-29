@@ -706,6 +706,24 @@ class TrafficScenes(unittest.TestCase):
         }''')
         self.assertEqual(r, {'red': False, 'amber': True, 'both': True, 'unlit': True})
 
+    def test_a_car_does_not_wait_for_one_standing_off_the_tracks_that_its_way_passes_clear_of(self):
+        # (#1160, Nádraží Holešovice, seed 10: a car on our track gave way 255 s to one standing in the junction, held off the
+        # tracks for want of room past them. Its way crosses the other's 6 m ahead of it: held by it moving, held by it
+        # standing for another reason, not held while it stands off the tracks, held where it stands in the way itself)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const J = {}, line = (x0, y0, hx, hy) => ({ length: 30, p: Array.from({ length: 31 }, (_, i) => [x0 + hx * i, y0 + hy * i]),
+            at: (s, q = {}) => Object.assign(q, { x: x0 + hx * s, y: y0 + hy * s, hx, hy }) });
+          const held = (at, vNow, keepClear) => {
+            const tr = Object.create(Traffic.prototype); tr.conflicts = new Map(); tr.lightAspect = () => null;
+            const from = {}, c = { id: 1, lane: from, halfW: 0.9, half: 2.4 }, plan = { id: 'a', at: J, from, to: {}, path: line(0, -15, 0, 1) };
+            const conn = { id: 'b', at: J, from: {}, to: {}, path: line(-15, 0, 1, 0) };
+            return tr._blocks(c, plan, 9, 9, { id: 2, conn, path: conn.path, s: at, half: 2.2, halfW: 0.9, vNow, keepClear });
+          };
+          return [held(9, 3, true), held(9, 0, false), held(9, 0, true), held(13, 0, true)];
+        }''')
+        self.assertEqual(r, [True, True, False, True])
+
     def test_a_walker_beside_a_car_s_way_is_beside_it_whichever_way_the_car_goes(self):
         # (#1160, before Kobylisy: a car going south stopped for walkers 2 m beside it, one going east did not: its box was
         # laid along the map's axes. Seen or not at 1.2, 2 and 2.6 m to its right, going east, north, south-west: standing,
