@@ -350,7 +350,7 @@ body.touch:is([data-hud=stop],[data-hud=clock]) #score, body.touch[data-hud=stop
 body.touch #cab .roof { height: 10px; }
 body.touch #notices { position: fixed; top: calc(var(--safeT) + 69px); pointer-events: none;
   left: calc(var(--safeL) + var(--left) + 54px); width: var(--head); }
-body.touch #assist, body.touch #msgs { position: static; transform: none; width: auto; max-width: 100%; gap: 4px; }
+body.touch #assist, body.touch #msgs { position: static; transform: none; max-width: 100%; gap: 4px; }
 body.touch #assist .chip { font-size: 12px; padding: 3px 7px; }
 body.touch #msgs { margin-top: 5px; font-size: 13px; }
 body.touch #perf { top: calc(var(--safeT) + 66px); left: calc(var(--safeL) + var(--edge)); font-size: 10px; max-width: 34vw; overflow: hidden; }

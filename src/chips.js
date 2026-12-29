@@ -101,9 +101,10 @@ const widthOf = (touch) => (text) => {
 };
 
 // The chips to draw now. The room: beside the pause button and the mirror on a touch screen (src/touch.js --head), else
-// most of the window (index.html #assist)
+// half the window: #assist stands at left: 50 % (index.html), so its row wraps there, and on 1280 px the minimap begins
+// 17 px past it. Counted at 80 % before, a second row lay under the button to skip a wait (#1608)
 export function chipsShown(game, assist, near) {
-  const room = near.touch ? parseFloat(document.body.style.getPropertyValue('--head')) || innerWidth * 0.8 : innerWidth * 0.8;
+  const room = near.touch ? parseFloat(document.body.style.getPropertyValue('--head')) || innerWidth * 0.8 : innerWidth * 0.5;
   const said = game.prompted; // (what a prompt over the desk says now, the lesson's or the ride's strip: not said twice, #1450)
   const chips = chipsOf(game, assist, near).filter((c) => !said?.has(c.id === 'contact' ? 'switch' : c.id));
   return fitChips(chips, room, GAP[near.touch ? 'touch' : 'desk'], widthOf(near.touch));

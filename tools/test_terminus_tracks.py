@@ -14,7 +14,7 @@ it, even when it then waits behind its own line, and the page says whom it stand
 - Beside a full terminus (Olsanske hrbitovy, Vozovna Pankrac) no tram is taken off the track where its trip was cut
   short behind the queue.
 - On the page: run 17/2 of the note at Brezineveska rests on line 17's outer track, and the top bar names the tram it
-  waits behind and its departure, in both languages, as text, in one row clear of the button to skip the wait."""
+  waits behind and its departure, in both languages, as text, in one row clear of the button to skip the wait and the minimap."""
 import argparse
 import faulthandler
 import json
@@ -80,7 +80,7 @@ HINT = """async ([dt, n, acc]) => {
   return acc;
 }"""
 
-# the hints as the page draws them there: how many rows, whether the button to skip the wait covers one, and a run's name
+# the hints as the page draws them there: how many rows, whether the button to skip the wait or the minimap covers one, and a run's name
 # with a tag in it, which stays text
 DRAWN = """async () => {
   const G = window.ride.game, frame = () => new Promise((r) => setTimeout(r, 1300)), chips = () => [...document.querySelectorAll('#assist .chip')];
@@ -89,9 +89,10 @@ DRAWN = """async () => {
   G.waitsBehind = () => ({ line: '17', run: '17/<b>1</b>', dep: 30660, m: 0, gap: 12 });
   window.headlessDraw = undefined;
   await frame(); await frame();
-  const box = chips().map((c) => c.getBoundingClientRect()), b = document.getElementById('skipWait')?.getBoundingClientRect();
+  const box = chips().map((c) => c.getBoundingClientRect()), b = document.getElementById('skipWait')?.getBoundingClientRect(), m = document.getElementById('minimap').getBoundingClientRect();
   const out = { chips: chips().map((c) => c.textContent), rows: new Set(box.map((r) => Math.round(r.top))).size, button: !!b?.height,
-    under: b?.height ? box.filter((r) => r.bottom > b.top && r.top < b.bottom).length : 0, tags: document.querySelectorAll('#assist b').length };
+    under: b?.height ? box.filter((r) => r.bottom > b.top && r.top < b.bottom).length : 0,
+    map: m.height ? box.filter((r) => r.right > m.left && r.left < m.right && r.bottom > m.top && r.top < m.bottom).length : 0, tags: document.querySelectorAll('#assist b').length };
   G.waitsBehind = was; G.tramAheadGap = gap;
   return out;
 }"""
@@ -155,7 +156,7 @@ def main_test(base, counts=False):
         check(all(run.startswith("17/") for run in said), "and that is its own line's")
         d = page.evaluate(DRAWN)
         check(any("<b>1</b>" in c for c in d["chips"]) and d["tags"] == 0, f"the hint is written as text: {d['chips']}")
-        check(d["rows"] == 1 and d["under"] == 0, f"the hints in one row, none under the button to skip the wait: {d}")
+        check(d["rows"] == 1 and d["button"] and d["under"] == 0 and d["map"] == 0, f"the hints in one row, none under the button to skip the wait or the minimap: {d}")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
