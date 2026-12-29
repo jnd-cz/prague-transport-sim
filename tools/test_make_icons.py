@@ -17,6 +17,10 @@ COMMITTED = os.path.join(make_icons.ROOT, "assets", "icons")
 
 class Icons(unittest.TestCase):
     def test_sizes_and_the_committed_pixels(self):
+        try:
+            make_icons.font(92)
+        except SystemExit as e:  # (a system without any of the fonts, a bare container)
+            self.skipTest(str(e))
         with tempfile.TemporaryDirectory() as out:
             with contextlib.redirect_stdout(io.StringIO()):
                 make_icons.main(["--out", out])

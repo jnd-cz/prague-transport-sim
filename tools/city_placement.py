@@ -64,7 +64,7 @@ contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BAC
 it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps; `lampShows` how it shows
 its ways; `number` on its plate and, where one graph fork represents two numbered switches, `secondNumber` on
 the second lamp's plate (`secondLamp` [x, y, mount]): number_switches), and for a speed switch
-of data/truth.json `speed-switches` (at its OSM node or its number's fork: speed_switches) (`speed`: its `number`, speeds, and
+of data/truth.json `speed-switches` (at its number's fork, else its OSM node: speed_switches) (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
 src/indicators.js junctionTurns, the side its trams blink to where it turns over IND_TURN within IND_RUN m past the
@@ -161,6 +161,8 @@ BESIDE = 10.0   # degrees: a track running alongside the walk's (within BESIDE o
 #                double track's other track, 3.0-3.4 m off, nearer than FOUL (Náměstí Míru's 3.33 m), and an interlaced one
 #                (Flora in Jičínská, its stop line before the zebra), whose trams the right of way keeps apart (the
 #                maintainer, 2026-12-12, #1234)
+AT_FORK = 1.0       # m past a facing fork a clicked head's stop line may come out and still be the one before it: PLACED_AHEAD
+                    # is a median (of 42 lines three come out 0.1-0.7 m past, each its approach's only head there, then none to 1.9)
 MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a stop line moved back clear included)
 OWN_BACK = 30.0    # m a placed head's stop line may lie before the line its clicked head gave (clear_stop moves it back)
 OWN_SIDE = 1.0     # m off the record's way that line may lie: on its track
@@ -1499,7 +1501,10 @@ def approach_heads(facts, net, xy, run=None, passes=None):
     the tracks: Sokolovská's 3.0 m from a track no route runs, 3.3 m from its card's), then one it stands on the right
     of, then the nearest; its stop
     line PLACED_AHEAD m before it, on
-    the track before where its own starts sooner (stop_before: a head by a fork stands for every branch). Not
+    the track before where its own starts sooner (stop_before: a head by a fork stands for every branch); a line that
+    comes out within AT_FORK m past the fork stands SWITCH_BEFORE m before it (Výtoň under the bridge, 0.6 m past on the
+    turning track: the straight trams passed a head at stop for good; the maintainer's street picture of 2026-12-27
+    shows it at go straight on). Not
     both tracks' where it stands between two: at Ohrada the straight track's head stands 1.2 m from the turning one,
     which leaves it at 7 degrees. [{id, nodes, heads: [(edge, m, dir, [x, y]), ...], old: the stop lines and ways of
     the heads its card showed (`stops`)}]; an answer that says the heads are as drawn (`asDrawn`) changes nothing."""
@@ -1531,6 +1536,9 @@ def approach_heads(facts, net, xy, run=None, passes=None):
                 near.append((end, e not in card, lat <= 0, abs(lat), e, m, d))
             for *_, e, m, d in sorted(near)[:1]:
                 for se, sm, sd in stop_before(net, passes, e, m, d, PLACED_AHEAD):
+                    if passes and (b := facing_behind(passes, net.length, se, sm, sd, AT_FORK)):
+                        se, sd = b[0] // 2, (1 if b[0] % 2 else -1)
+                        sm = max(0.0, net.length[se] - SWITCH_BEFORE) if sd > 0 else min(net.length[se], SWITCH_BEFORE)
                     heads.append((se, r2(sm), sd, [r2(px), r2(py)]))
         old = []
         for la, lo, hx, hy in f.get("stops", ()):
@@ -2471,10 +2479,14 @@ def merge_switches(walks, found, net):
 
 def speed_switches(truth, nodes=()):
     """data/truth.json's speed switches in the city's frame: [{number, straight, diverging, x, y, near?, heading?}]. Each
-    lies at its own OSM node where the list gives one (R07, R09), else where its number stands: the fork of the same
-    number in `switchNumbers` (with its way in), else OSM's switch node of that `ref` (`nodes`: osm_switches). Before,
-    the seven with no node of their own had a plate with their number and no switch signal, speed or registration (a
-    player's note fb-20261219-083546 at R03, #733, #380)."""
+    lies where its number stands: the fork of the same number in `switchNumbers` (within NUMBER_NEAR m, by its way
+    in), else OSM's one switch node of that `ref` (`nodes`: osm_switches, within NUMBER_NEAR m); only without either
+    at its own OSM node of the list (R07, R09: within SPEED_SWITCH_NEAR m, from any way). The list gives all nine a
+    node for the readers that take the node itself (src/speedSigns.js, tools/speed_survey.py); here the reviewed
+    place with its way in wins, so a fork faced the other way a few metres off stays another switch's (#1568's
+    review: with the node first, R02, R05, R06 and R08 matched from the reversed approach too). Before, the seven with
+    no node of their own had a plate with their number and no switch signal, speed or registration (a player's note
+    fb-20261219-083546 at R03, #733, #380)."""
     import geo
     lists = (truth.get("operation") or {}).get("lists") or []
     entries = next((x["entries"] for x in lists if x.get("id") == "speed-switches"), [])
@@ -2483,13 +2495,13 @@ def speed_switches(truth, nodes=()):
         o, rec = q.get("osm") or {}, {"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging")}
         fact = next((f for f in (truth.get("switchNumbers") or {}).get("places", ()) if f["number"] == q["number"]), None)
         refs = [(x, y) for x, y, ref in nodes if plate_number(ref) == q["number"]]
-        if o.get("lat") is not None and o.get("lon") is not None:
-            x, y = F.xy(o["lat"], o["lon"])
-        elif fact:
+        if fact:
             x, y = F.xy(*fact["at"])
             rec.update(near=NUMBER_NEAR, heading=fact["heading"])
         elif len(refs) == 1:
             (x, y), rec["near"] = refs[0], NUMBER_NEAR
+        elif o.get("lat") is not None and o.get("lon") is not None:
+            x, y = F.xy(o["lat"], o["lon"])
         else:
             continue
         out.append({**rec, "x": float(x), "y": float(y)})

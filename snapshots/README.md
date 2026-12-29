@@ -10,6 +10,7 @@ the letter. Ids before 2026-12-02 had none on a day's first snapshot, then `b`, 
 
 | id | note |
 |---|---|
+| `2026-12-28a` | `2026-12-18a` + the lamp reading of the orthophoto (`raw/lamp-reading/readers.json.gz`, the readers' records as the server packed them on 25 December, and `lamps.json.gz`, made from it by `python -P -E tools/lamp_reading.py --unpack`; 2.5 MB, #1089, on the maintainer's word of 28 December). Published from the Arch laptop. |
 | `2026-12-18a` | `2026-12-14a` + N. Tanygin's textbook of 1993 on the T6B5's UB 26P equipment, from the maintainer, private reference only (`raw/reference/books/tanygin-1993-elektrooborudovanie-t3m.pdf`, 17 MB, #1420). |
 | `2026-12-07d` | `2026-12-07c` + the archived technical map's street lines at the bridges (`raw/dtmp-lines/`, `python -P -E tools/dtmp_lines.py --fetch`, on the maintainer's word, #1106): road and path edges, railings, barriers, walls and bridge lines with their heights, 50,031 lines (575 km) in 185 boxes round OSM's bridge ways and the decks the build makes, fetched 2026-12-07 (#1018). `tools/deck_fit.py` reads them for the decks it makes. |
 | `2026-12-08a` | `2026-12-07d` + one node of IPR's Budovy 3D round the city's tracks (`raw/geoportal/city/i3s/g989.bin`, 1.4 MB, `python -P -E tools/geoportal.py --city --fetch`, on the maintainer's word, #1141): the network's corridor reaches it since OSM's depot tracks are in the graph (#1037) |
