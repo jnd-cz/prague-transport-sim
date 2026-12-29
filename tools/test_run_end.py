@@ -88,9 +88,10 @@ STATE = """() => {
 }"""
 
 
-# what a drive over a run takes (`A` the ride, `G` its game: tools/test_run_crowd.py, tools/test_run_walkers.py): the network's tiles handed to the traffic every 20 s of the drive and not as they arrive, as
-# the seeded drives do (tools/bench/city_run.js), and what holds a tram that stands (tools/bench/stuck.js)
-DRIVE = """
+# the first lines of a drive over a run in tools/test_run_crowd.py and tools/test_run_walkers.py (`A` the ride, `G` its game):
+# the network's tiles handed to the traffic every 20 s of the drive and not as they arrive, as the seeded drives do
+# (tools/bench/city_run.js), and what holds a tram that stands (tools/bench/stuck.js)
+PRELUDE = """
   const X = A.traffic, feed = X?.feed, { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js');
   if (feed) feed.auto = false;
   const settle = async () => { if (feed) await feed.sync(...X.traffic.focus()); };

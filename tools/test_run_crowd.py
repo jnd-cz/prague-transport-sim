@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
-from test_run_end import DRIVE, NEEDS, PICK, Quiet, begin_paused, holder  # noqa: E402
+from test_run_end import NEEDS, PICK, PRELUDE, Quiet, begin_paused, holder  # noqa: E402
 
 STEP = 0.05
 # The ride's seed. The test is of the crowd, not of the traffic's luck, and the traffic can jam for good: at s 342.5 of this run,
@@ -44,7 +44,7 @@ TO = """async ([dt, min, before]) => {
     A.step(dt);
   }
   return { name: st.name, i: st.i, waiting: st.waiting, alightFrac: st.alightFrac, band: st.band, vienna: st.vienna, d: +(st.target - T.s).toFixed(1), aboard: G.pax.aboard };
-}""" % DRIVE
+}""" % PRELUDE
 
 # on through the stop with the frames drawing: `per` s of the game a frame, a record of what is drawn each frame
 ON = """async ([dt, per, i, max]) => {
@@ -75,7 +75,7 @@ ON = """async ([dt, per, i, max]) => {
       used: C.pax.usedAt(st)?.size ?? 0, ghosts: C.pax.ghosts.size, aboard: G.pax.aboard, alight: st.alight ?? null });
   }
   return { places, frames: out };
-}""" % DRIVE
+}""" % PRELUDE
 
 
 def main_test(base):

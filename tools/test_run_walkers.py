@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
-from test_run_end import DRIVE, NEEDS, PICK, Quiet, begin_paused, holder  # noqa: E402
+from test_run_end import NEEDS, PICK, PRELUDE, Quiet, begin_paused, holder  # noqa: E402
 
 STEP = 0.05
 # The ride's seed, as tools/test_run_crowd.py has one and for its reason: the same run, whose traffic can jam for good before
@@ -60,7 +60,7 @@ TO = """async ([dt, min]) => {
   return { name: st.name, i: G.stops.indexOf(st), waiting: st.waiting, alight: st.alight, band: st.band, target: +st.target.toFixed(1),
     zone: st.zone.map((v) => +v.toFixed(1)), ends: G.platformEnds(st).map((v) => +v.toFixed(1)), standing: +T.s.toFixed(1),
     access: acc && acc.map((a) => ({ d: a.d, along: +a.along.toFixed(1), lat: +a.lat.toFixed(2), walk: +a.walk.path.length.toFixed(1), s: +a.s.toFixed(1) })) };
-}""" % DRIVE
+}""" % PRELUDE
 
 # Count alighters on the real ride only after PARITY (its clones need their own walkerOut and random streams).
 # One comer due in `due` s: the autopilot off so the doors stay open, with frames drawn until they are aboard.
@@ -202,7 +202,7 @@ ON = """async ([dt, i, max]) => {
     toAccess = Math.max(toAccess, [...C.pax.ghosts.values()].filter((g) => g.along?.access).length);
   }
   return { ghosts, toAccess, outs: window._outs, done: st.done, left: C.pax.ghosts.size, waited: st.waited ?? 0 };
-}""" % DRIVE
+}""" % PRELUDE
 
 
 # Lipanská in the direction with a car lane between the track and the kerb: the morning trip of 9 nearest 08:00
