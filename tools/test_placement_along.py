@@ -84,7 +84,7 @@ WAYS = """async () => {
         if (mine.length > 1) out.twice.push([key, mine.map((x) => x.s), w.map((p) => p[0])]);
         if (mine.some((x) => !(x.s >= s - 25))) out.missed.push([key, 'behind', w.map((p) => p[0])]);
         if (mine.some((x) => !names.has(x.key))) out.unknown.push([key, mine[0].key]);
-        if (mine[0].by === 'line') { out.byLine++; out.routes.push([w, along.signalRecords(pl.signals).map(({ r }) => [r.id, r.rule, r.at])]); }
+        if (mine[0].by === 'line') { out.byLine++; out.routes.push([w, along.signalRecords([rec]).map(({ r }) => [r.id, r.rule, r.at]), pl.signals.indexOf(rec)]); }
         if (mine[0].leg === 'unlisted') out.unlisted++;
       }
     }
@@ -259,8 +259,8 @@ class Along(unittest.TestCase):
         self.assertEqual(r["unknown"], [], "a head read under a name no junction knows")
         self.assertEqual(r["twice"], [], "one head twice on one way")
         signals = read("city.placement.json")["signals"]
-        bad = [(w, got, want) for w, got in r["routes"]
-               if got != (want := tool_records([[*p, None, None] for p in w], signals))]
+        bad = [(w, got, want) for w, got, i in r["routes"]
+               if got != (want := tool_records([[*p, None, None] for p in w], signals[i:i + 1]))]
         self.assertEqual(bad[:3], [], f"the page's records differ from the tools' on {len(bad)} of {len(r['routes'])} ways")
 
 
