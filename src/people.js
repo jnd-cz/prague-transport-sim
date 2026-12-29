@@ -16,6 +16,7 @@ import { SHIRTS } from './models.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hyp, hyp3 } from './hypot.js';
 import { bindPose, middleBody, withStyle, styleOf, STYLES, SKIN_COLOR, HAT_COLOR } from './figures.js';
+import { gltfLoader, skeletonUtils } from './later.js';
 
 // (#249 step 3: our set's passengers too, src/passengerView.js: on the car they are its node's children, the animated ones
 // with the lab's clips (Sit, TramStepUp, TramStepDown), the sitting down blended, the leg poses on the entry steps; the
@@ -118,8 +119,7 @@ function oneMaterial() {
 
 // responses: the loader's bodies of PEOPLE_FILES, in that order
 export async function loadPeople(responses) {
-  const [{ GLTFLoader }, { clone }] = await Promise.all([
-    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
+  const [GLTFLoader, { clone }] = await Promise.all([gltfLoader(), skeletonUtils()]);
   const loader = new GLTFLoader();
   const unpack = async (i, names) => {
     const r = responses[i];
