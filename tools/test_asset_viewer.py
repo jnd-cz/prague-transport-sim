@@ -145,7 +145,13 @@ FAULTS = [
     ("the origin in the middle", glb(moved(y=-4.5)), [["sunk", {"m": 4.5}]]),
     ("hanging over the street", glb(moved(y=0.4)), [["floating", {"m": 0.4}]]),
     ("the origin beside the foot", glb(moved(x=1.2)), [["aside", {"m": 1.2}]]),
-    ("2 cm under the street", glb(moved(y=-0.02)), []),
+    ("8 mm under the street", glb(moved(y=-0.008)), []),
+    ("2 cm under the street", glb(moved(y=-0.02)), [["post", {"m": 0.02}]]),  # (told, and nothing to mend: NOTES)
+    ("a post 25 cm into the paving", glb(moved(y=-0.25)), [["post", {"m": 0.25, "most": 0.251}]]),
+    ("a post 27 cm into the paving", glb(moved(y=-0.27)), [["sunk", {"m": 0.27}]]),
+    # (0.46 m high: a fifth of it is 0.0915 m)
+    ("a small one, 8 cm into the paving", glb(lambda p: [p[0] * 0.05, p[1] * 0.05 - 0.08, p[2] * 0.05]), [["post", {"m": 0.08}]]),
+    ("a small one, 11 cm into the paving", glb(lambda p: [p[0] * 0.05, p[1] * 0.05 - 0.11, p[2] * 0.05]), [["sunk", {"m": 0.11}]]),
     ("Z up", glb(lambda p: [p[0], -p[2], p[1]]), [["lying", {"axis": "Z", "long": 9.15}]]),
     ("Z up, turned the other way", glb(lambda p: [p[0], p[2], -p[1]]), [["lying", {"axis": "Z", "long": 9.15}]]),
     ("centimetres", glb(moved(by=100)), [["largeUnits", {"unit": "cm", "by": 100, "m": 915}]]),
@@ -194,6 +200,8 @@ def by_hand(path):
     return out
 
 
+NOTES = {"post"}
+
 # The rules on every one of the game's own models: as it is, laid down (Z up), in centimetres, millimetres and at a
 # hundredth. A lamp's part is taken alone; what stands on a mast (HEADS), hangs on a wall or on a wire has no foot of its own
 RULES = """async () => {
@@ -205,7 +213,7 @@ RULES = """async () => {
     const codes = async (change) => {
       const o = await make(), scene = new THREE.Group(), g = new THREE.Group(); g.add(o); scene.add(g); change(g);
       const r = await measure({ scene, parser: { associations: new Map(), extensions: {}, plugins: {} } }, {}), plain = new THREE.Box3().setFromObject(o);
-      return oddities(r, Math.max(...plain.getSize(new THREE.Vector3()).toArray()) / (g.scale.x || 1)).map((f) => (f.by ? `${f.code} ${f.by}` : f.code)).join();
+      return oddities(r, Math.max(...plain.getSize(new THREE.Vector3()).toArray()) / (g.scale.x || 1)).filter((f) => f.level !== 'note').map((f) => (f.by ? `${f.code} ${f.by}` : f.code)).join();
     };
     out.push([`${kind}.${key} ${size}`.trim(), await codes(() => {}), await codes((g) => { g.rotation.x = Math.PI / 2; }), await codes((g) => { g.rotation.x = -Math.PI / 2; }),
       await codes((g) => g.scale.setScalar(100)), await codes((g) => g.scale.setScalar(1000)), await codes((g) => g.scale.setScalar(0.01))]);
@@ -452,7 +460,9 @@ def main():
             said = page.inner_text("#warnings")
             check("  in words", bool(said) and "{" not in said and "undefined" not in said and not re.search(r"\bw\.\w", said), said)
             told = page.evaluate(text)
-            check("  and in the summary", "\n\n" + "\n".join(["To fix:", *(f"- {line}" for line in said.splitlines())] if want else [said]) + "\n\n" in told and ("To fix" in told) == bool(want), told)
+            fix = [c for c, _ in want if c not in NOTES]
+            fine, *notes = said.splitlines() if not fix else ["To fix:", *said.splitlines()]
+            check("  and in the summary", "\n\n" + "\n".join([fine, *(f"- {line}" for line in notes)]) + "\n\n" in told and ("To fix" in told) == bool(fix) and (page.locator("#warnings li.bad").count() > 0) == bool(fix), told)
         give(("a light.glb", glb(change=light)))
         lit = page.evaluate("() => { let n = 0; window.assetViewer.scene.traverse((o) => { n += !!o.isLight; }); return n; }")
         check("a file's light does not light the street", lit == 2, lit)
@@ -519,6 +529,10 @@ def main():
         taken = page.evaluate("async () => { const { loadFurniturePack } = await import('/src/furniture.js'); return [...(await loadFurniturePack()).keys()]; }")
         check("  by the names the game takes them by", sorted(taken) == sorted(got), set(taken) ^ set(got))
         check("  with IPR's credit, and no advice on our own models", "© IPR Praha" in page.inner_text("#credit") and page.evaluate("() => window.assetViewer.facts().findings") == [], page.inner_text("#credit"))
+        guest = give(("bins.glb", (ROOT / OUR_PACK).read_bytes()))["findings"]
+        check("  as a visitor's file it gets the advice, but none on its posts, up to 0.20 m into the paving", {f["code"] for f in guest} == {"aside"} and {f["of"].split("--")[0] for f in guest} == {"bin-small-canopied"}, guest)
+        page.click("#ourPack")
+        page.wait_for_function("() => window.assetViewer.facts().model?.file === 'ipr-street.glb'")
         check("  the levels of a kind under its name", page.evaluate("() => [...document.querySelectorAll('#models optgroup')].map((g) => g.children.length)") == [3] * 19)
         shot("pack")
         k = next(i for i, x in enumerate(m["many"]["models"]) if x["name"] == "bin-recycling--middle")
@@ -532,6 +546,9 @@ def main():
         x, y = page.evaluate(WHERE, k)
         page.mouse.click(x, y)
         check("  a click picks it", page.evaluate("() => window.assetViewer.facts().model.many.k") == k and page.input_value("#models") == str(k) and hash_() == "#pack=ipr-street&model=bin-recycling--middle", hash_())
+        k = next(i for i, x in enumerate(m["many"]["models"]) if x["name"] == "railing-tubular-bars--near")
+        deep = page.evaluate(PICK, k)["findings"]
+        check("  one of ours says how much of it is in the paving", [f["code"] for f in deep] == ["post"] and near(deep[0]["m"], 0.2) and "0.20 m of the model is under the street" in page.inner_text("#warnings") and page.locator("#warnings li.bad").count() == 0, (deep, page.inner_text("#warnings")))
         shot("pack-one")
         page.evaluate("() => { location.hash = '#pack=ipr-street&model=bollard--far'; }")
         page.wait_for_function("() => window.assetViewer.facts().model.triangles === 40")

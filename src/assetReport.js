@@ -6,6 +6,10 @@ import * as THREE from 'three';
 
 export const SCALE = { least: 0.15, most: 30 }; // m, the largest side: a push button's box is 0.19, a portal 11.5
 const STANDS = 0.05, BESIDE = 0.1;              // m a foot may be off the origin, in height and to the side
+// m a post may reach into the paving, and the share of the model's height: the deepest of the game's own, a tubular railing's
+// 0.20 m and 0.151, with a margin (the maintainer, 2026-12-29). Without the share a small box whose origin is in its
+// middle would pass
+const POST = { deep: 0.25, share: 0.2, told: 0.01 }; // (told: from what depth the page says how deep, as a note)
 // compressions the game has no loader for (src/rigged.js and src/models.js give GLTFLoader none)
 const DRACO = 'KHR_draco_mesh_compression', KTX2 = 'KHR_texture_basisu';
 const PACKED = { [DRACO]: 'Draco', EXT_meshopt_compression: 'meshopt', KHR_meshopt_compression: 'meshopt', [KTX2]: 'KTX2' };
@@ -155,7 +159,7 @@ export async function measure(gltf, json, sizes = new Map(), scene = gltf.scene,
 
 // What an author would want to know of a measured model `r`; `largest`: the largest side of ours beside it, m, which tells
 // what a file in other units was meant to be; null where none stands beside it: then centimetres or millimetres alone are
-// guessed, by what comes out as large as a street object (TYPICAL)
+// guessed, by what comes out as large as a street object (TYPICAL). One of level `note` is told and is nothing to mend
 export function oddities(r, largest = null) {
   if (r.empty) return [{ code: 'empty' }];
   const out = [], [x, y, z] = r.size, { min, max } = r.box, L = Math.max(x, y, z), big = L > SCALE.most, odd = big || L < SCALE.least;
@@ -169,8 +173,9 @@ export function oddities(r, largest = null) {
   // lamp exported with Z up has its foot; without that end only when it is very long
   const axis = x > z ? 'x' : 'z', long = Math.max(x, z), end = Math.min(Math.abs(min[axis]), Math.abs(max[axis])) < 0.03 * long;
   if (min.y < -0.003 * long && long > (end ? 1.5 : 5) * y) { out.push({ code: 'lying', long, axis: axis.toUpperCase(), high: y }); return out; } // (where its foot is cannot be told)
-  const stands = odd ? 0.01 * y : STANDS, side = Math.hypot(Math.max(r.foot.min.x, -r.foot.max.x, 0), Math.max(r.foot.min.y, -r.foot.max.y, 0));
-  if (min.y < -stands) out.push({ code: 'sunk', m: -min.y });
+  const stands = odd ? 0.01 * y : STANDS, deep = odd ? stands : Math.max(STANDS, Math.min(POST.deep, POST.share * y)) + 0.001, side = Math.hypot(Math.max(r.foot.min.x, -r.foot.max.x, 0), Math.max(r.foot.min.y, -r.foot.max.y, 0));
+  if (min.y < -deep) out.push({ code: 'sunk', m: -min.y });
+  else if (min.y < -POST.told && !odd) out.push({ code: 'post', m: -min.y, most: deep, level: 'note' }); // (nothing to mend)
   else if (min.y > stands) out.push({ code: 'floating', m: min.y });
   if (side > (odd ? 0.02 * y : BESIDE)) out.push({ code: 'aside', m: r.foot.getCenter(new THREE.Vector2()).length() });
   return out;

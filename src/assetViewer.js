@@ -355,9 +355,9 @@ const el = (tag, text, ...inside) => { const e = document.createElement(tag); if
 const MOST = 12; // findings of all the models of a pack together; the rest are counted
 function findings() {
   if (failure || !model) return failure ? [failure] : [];
-  const largest = Math.max(...ours.box.getSize(new THREE.Vector3()).toArray()), odd = (v) => (model.ours ? [] : oddities(v.report, largest)), lost = model.lost ? [model.lost] : [];
+  const largest = Math.max(...ours.box.getSize(new THREE.Vector3()).toArray()), odd = (v) => oddities(v.report, largest).filter((f) => !model.ours || f.level === 'note'), lost = model.lost ? [model.lost] : [];
   if (!model.many || model.k !== null) return [...lost, ...model.notes, ...odd(model)];
-  const each = model.many.models.flatMap((m) => odd(m).map((f) => ({ ...f, of: m.name })));
+  const each = model.many.models.flatMap((m) => odd(m).filter((f) => f.level !== 'note').map((f) => ({ ...f, of: m.name }))); // (a model's notes: when it stands alone)
   return [...lost, ...model.notes, ...each.slice(0, MOST), ...(each.length > MOST ? [{ code: 'moreOf', n: each.length - MOST }] : [])];
 }
 const shownName = () => [model.file, ...(one() ? [one().name] : [])].join(', '); // (the file, and which model of it)
@@ -454,7 +454,7 @@ function words() {
   for (const o of $('size').options) o.textContent = say(`size.${o.value}`);
   $('sizeHelp').textContent = !ours.size ? '' : ours.widths ? say('sizeHelp', { game: metres(ours.widths.game), real: metres(ours.widths.real) }) : say('sizeOnly');
   const found = findings();
-  $('warnings').replaceChildren(...found.map((f) => { const li = el('li', sentence(f)); li.className = 'bad'; li.dataset.code = f.code; return li; }), ...(model && !found.length ? [el('li', say('fine'))] : []));
+  $('warnings').replaceChildren(...(model && found.every((f) => f.level === 'note') ? [el('li', say('fine'))] : []), ...found.map((f) => { const li = el('li', sentence(f)); li.className = f.level === 'note' ? '' : 'bad'; li.dataset.code = f.code; return li; }));
   numbers(); parts(); hour(); summary();
 }
 

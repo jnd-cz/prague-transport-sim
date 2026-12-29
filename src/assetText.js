@@ -10,7 +10,7 @@ const WORDS = {
     summary: 'Summary to hand on', summaryHelp: 'Copy the text below to your AI assistant or into a message: it says what to fix and how the model stands beside ours.',
     copy: 'Copy the summary', copied: 'Copied.', copyFailed: 'Copying failed: select the text and copy it by hand.',
     's.head': 'Prague tram simulator, asset viewer: report on {file} ({size})', 's.beside': 'Compared with the game\'s own model: {ours}', 's.fix': 'To fix:', 's.numbers': 'Numbers (the game\'s own model → yours):',
-    's.expects': 'What the game expects of a model: glTF 2.0 (.glb) in metres, Y up, the origin at the foot where the model stands on the ground (a part that hangs on a mast has it where it is fixed), no Draco, meshopt or KTX2 compression, glass by plain transparency (alpha blend) and not by transmission, no lights in the file, one scene. Every material is drawn by itself: few materials help more than few triangles.',
+    's.expects': 'What the game expects of a model: glTF 2.0 (.glb) in metres, Y up, the origin at the foot where the model stands on the ground (a post may go on up to 25 cm under it; a part that hangs on a mast has its origin where it is fixed), no Draco, meshopt or KTX2 compression, glass by plain transparency (alpha blend) and not by transmission, no lights in the file, one scene. Every material is drawn by itself: few materials help more than few triangles.',
     pick: 'Choose a file…', drop: 'or drop a .glb here; a .gltf together with its files. It stays in this browser, nothing is sent.', dropNow: 'Drop the model here',
     loading: 'Reading {file}…', none: 'No model yet.', noGl: 'This browser gives the page no WebGL: nothing can be drawn.', language: 'Česky',
     ourPack: 'Open the game\'s street furniture', ourPackHelp: 'bins, a cycle stand, a bollard and railings, all in one file',
@@ -41,6 +41,7 @@ const WORDS = {
     'w.small': 'It is only {m} m at its largest, far from the size of a street object in metres.',
     'w.smallUnits': 'It is only {m} m at its largest, far from the size of a street object in metres. Multiplied by {by} it would be {then} m: was the scale applied twice?',
     'w.lying': 'It seems to lie on its side: {long} m along {axis} and only {high} m high. In glTF Y points up, and a file exported with Z up lies like this. (An arm or a rail that is meant to lie is fine.)',
+    'w.post': '{m} m of the model is under the street, as a post set in the paving. Up to {most} m is fine.',
     'w.sunk': 'The origin is not at the foot: {m} m of the model is under the street. Put the origin where the model stands on the ground. (A part that hangs on a mast has it where it is fixed.)',
     'w.floating': 'The origin is not at the foot: the model hangs {m} m over the street. Put the origin where the model stands on the ground. (A part that hangs on a mast has it where it is fixed.)',
     'w.aside': 'The origin is not at the foot: the foot stands {m} m to the side of it. The game puts the origin at the place on the map.',
@@ -104,7 +105,7 @@ const WORDS = {
     summary: 'Shrnutí k předání', summaryHelp: 'Text níže zkopírujte svému AI pomocníkovi nebo do zprávy: říká, co opravit a jak si model stojí vedle našeho.',
     copy: 'Zkopírovat shrnutí', copied: 'Zkopírováno.', copyFailed: 'Zkopírovat se nepodařilo: označte text a zkopírujte ho ručně.',
     's.head': 'Simulátor pražských tramvají, prohlížeč modelů: zpráva o souboru {file} ({size})', 's.beside': 'Porovnáno s modelem ze hry: {ours}', 's.fix': 'Opravit:', 's.numbers': 'Čísla (model ze hry → váš):',
-    's.expects': 'Co hra od modelu čeká: glTF 2.0 (.glb) v metrech, osa Y nahoru, počátek v patě, kde model stojí na zemi (díl zavěšený na stožáru ho má v místě uchycení), bez komprese Draco, meshopt a KTX2, sklo obyčejnou průhledností (alpha blend), ne přes transmission, žádná světla v souboru, jedna scéna. Každý materiál se kreslí zvlášť: málo materiálů pomůže víc než málo trojúhelníků.',
+    's.expects': 'Co hra od modelu čeká: glTF 2.0 (.glb) v metrech, osa Y nahoru, počátek v patě, kde model stojí na zemi (sloupek smí pokračovat až 25 cm pod ni; díl zavěšený na stožáru má počátek v místě uchycení), bez komprese Draco, meshopt a KTX2, sklo obyčejnou průhledností (alpha blend), ne přes transmission, žádná světla v souboru, jedna scéna. Každý materiál se kreslí zvlášť: málo materiálů pomůže víc než málo trojúhelníků.',
     pick: 'Vybrat soubor…', drop: 'nebo sem přetáhněte .glb; .gltf i s jeho soubory. Zůstane v tomto prohlížeči, nic se neodesílá.', dropNow: 'Pusťte model sem',
     loading: 'Čte se {file}…', none: 'Zatím žádný model.', noGl: 'Prohlížeč stránce neposkytl WebGL: nejde nic vykreslit.', language: 'English',
     ourPack: 'Otevřít mobiliář ze hry', ourPackHelp: 'koše, stojan na kola, sloupek a zábradlí v jednom souboru',
@@ -136,6 +137,7 @@ const WORDS = {
     'w.small': 'Největší rozměr je jen {m} m, daleko od velikosti pouličního předmětu v metrech.',
     'w.smallUnits': 'Největší rozměr je jen {m} m, daleko od velikosti pouličního předmětu v metrech. Po vynásobení {by} by to bylo {then} m: nepoužilo se měřítko dvakrát?',
     'w.lying': 'Model nejspíš leží na boku: podél osy {axis} má {long} m a na výšku jen {high} m. V glTF míří nahoru osa Y a soubor vyexportovaný s osou Z nahoru leží právě takhle. (U výložníku nebo zábradlí, které ležet mají, je to v pořádku.)',
+    'w.post': '{m} m modelu je pod ulicí, jako sloupek zapuštěný v dlažbě. Do {most} m je to v pořádku.',
     'w.sunk': 'Počátek není v patě: {m} m modelu je pod ulicí. Dejte počátek tam, kde model stojí na zemi. (Díl zavěšený na stožáru ho má v místě uchycení.)',
     'w.floating': 'Počátek není v patě: model visí {m} m nad ulicí. Dejte počátek tam, kde model stojí na zemi. (Díl zavěšený na stožáru ho má v místě uchycení.)',
     'w.aside': 'Počátek není v patě: pata stojí {m} m stranou od něj. Hra klade počátek na místo v mapě.',
@@ -219,4 +221,7 @@ export function sentence({ code, unit, level, of, ...facts }, lang = getLang()) 
 }
 
 // what is to fix in a model, line by line, or that it is in order: in the viewer's summary and in a folder's report alike
-export const toFix = (findings, lang = getLang()) => (findings.length ? [say('s.fix', {}, lang), ...findings.map((f) => `- ${sentence(f, lang)}`)] : [say('fine', {}, lang)]);
+export function toFix(findings, lang = getLang()) {
+  const notes = findings.filter((f) => f.level === 'note'), fix = findings.filter((f) => f.level !== 'note'), line = (f) => `- ${sentence(f, lang)}`;
+  return [...(fix.length ? [say('s.fix', {}, lang), ...fix.map(line)] : [say('fine', {}, lang)]), ...notes.map(line)];
+}
