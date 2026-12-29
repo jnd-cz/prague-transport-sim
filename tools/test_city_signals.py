@@ -139,6 +139,32 @@ MODULE = """async () => {
       behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)) };
     break;
   }
+  // a tram off every timetabled route (Smíchovské nádraží's loop over edge 646 and on by either leg, #1607): the head is
+  // on its list, called CALL m before its line with no contact there, and by hand by one that stands 10 s uncalled
+  out.off = {};
+  for (const leg of [651, 652]) {
+    const w = [[646, 1, 0, g.length[646]]];
+    for (let L = 58; L < 220;) {
+      const [e, d] = w[0], x = g.next(e * 2 + (d > 0 ? 0 : 1))[0];
+      w.unshift(x & 1 ? [x >> 1, 1, 0, g.length[x >> 1]] : [x >> 1, -1, g.length[x >> 1], 0]);
+      L += g.length[x >> 1];
+    }
+    const x = g.next(646 * 2 + 1).find((k) => k >> 1 === leg);
+    w.push(x & 1 ? [leg, -1, g.length[leg], 0] : [leg, 1, 0, g.length[leg]]);
+    const R = new GraphRoute(g, w), Z = mk(1), sig = Z.bind(R).signals.find((q) => q.key.startsWith('8461434480@'));
+    const o = out.off[leg] = { sig: sig ? { key: sig.key, goDir: sig.goDir, contact: sig.contact } : null };
+    if (!sig) continue;
+    const rec = Z.byHead.get(sig.key)[0];
+    Z._make(rec);
+    let at = null, go = false;
+    for (let s = sig.s - 160; s < sig.s - 3; s += 0.5) { Z.pass('us', R, s); if (at === null && Z.called(sig)) at = sig.s - s; }
+    for (let t = 0; t < 3000 && !go; t++) { Z.step(0.1); go = Z.aspect(sig) === 'go'; }
+    Object.assign(o, { calledAt: at, go, why: Z.describe(sig) });
+    const Q = mk(1); Q._make(rec);
+    let hand = null;
+    for (let t = 0; t < 200 && hand === null; t++) { Q.stand(sig, 'us', 0.1); if (Q.called(sig)) hand = (t + 1) / 10; }
+    o.hand = hand;
+  }
   out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
   // the right of way (src/cityTrams.js _giveWay): two ways that cross; the nearer goes, the other waits before the crossing
   const T = window.ride.trams;
@@ -375,6 +401,13 @@ class CitySignals(unittest.TestCase):
         self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
         self.assertEqual(r["heldBehind"], [50, 15, 15, 15, 50, 50], "a restriction left by the front alone")
         self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False})
+        for leg, turn in (("651", "right"), ("652", "left")):
+            o = r["off"][leg]
+            self.assertIsNotNone(o["sig"], f"Smíchov's loop by edge {leg}: no head: {o}")
+            self.assertEqual((o["sig"]["goDir"], o["sig"]["contact"], o["go"]), (turn, None, True), o)
+            self.assertAlmostEqual(o["calledAt"], 140 - 4.5, delta=1.0, msg=f"the pantograph 140 m before the line: {o}")
+            self.assertAlmostEqual(o["hand"], 10.0, delta=0.2)
+            self.assertIn("no contact on this route", o["why"])
         w = r["way"]
         self.assertIsNone(w["first"], "the first in the order gave way")
         self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")

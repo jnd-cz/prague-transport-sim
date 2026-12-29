@@ -13,6 +13,11 @@ data/city.placement.json (tools/city_placement.py, #1025) is read along each lin
 - **against the line file** (its own direction, printed, as #1026's check): the signals by their stop line within
   3 m and rule, the stops by name and stop point within 3 m (the line's beside its sign, else 6 m past its timetable point), the crossings within 1 m; the second direction's counts.
 
+- **every head from every way it is passed (#1607):** each head in use of the file, on every way over the graph from
+  its stop line (or one on a track that joins at its fork, `lines`), is on the route's list once, under the name its
+  junction knows (data/city.junctions.json), the same records as the tools' again; a leg the build says has none
+  (`none`) reads none.
+
 Skipped where data/city.placement.json is not there (it is published with the batch's rebuild, #757).
 """
 import faulthandler
@@ -44,6 +49,47 @@ RUN = """async ([line, key]) => {
     signals: along.signals(pl.signals), stops: along.stops(pl.stops), crossings: along.crossings(pl.crossings),
     roads: along.roads(pl.roads).length,
   };
+}"""
+
+# every head in use, on each way over the graph from 60 m before its stop line to 60 m or AHEAD pieces past it
+WAYS = """async () => {
+  const { TrackGraph } = await import('/src/trackGraph.js');
+  const { GraphRoute } = await import('/src/graphRoute.js');
+  const { PlacementAlong, AHEAD } = await import('/src/placementAlong.js');
+  const j = async (u) => (await fetch(u)).json();
+  const graph = new TrackGraph(await j('/data/city.graph.json'));
+  const pl = await j('/data/city.placement.json'), file = await j('/data/city.junctions.json');
+  const names = new Set(file.junctions.flatMap((r) => r.groups.filter((g) => g.kind === 'tram').flatMap((g) => g.heads)));
+  const out = { heads: 0, ways: 0, byLine: 0, unlisted: 0, none: 0, missed: [], twice: [], unknown: [], routes: [] };
+  for (const rec of pl.signals) {
+    const key = `${String(rec.id).split('/').pop()}@${rec.at[0]}${rec.dir > 0 ? '+' : '-'}`;
+    if (rec.drop || !names.has(key)) continue;
+    out.heads++;
+    for (const [e, m, d] of [[...rec.at, rec.dir], ...(rec.lines || [])]) {
+      const L = graph.length[e], way = [[e, d, d > 0 ? Math.max(0, m - 60) : Math.min(L, m + 60), d > 0 ? L : 0]];
+      const todo = [[way, d > 0 ? L - m : m]];
+      while (todo.length) {
+        const [w, r] = todo.pop(), last = w[w.length - 1], on = graph.next(last[0] * 2 + (last[1] > 0 ? 1 : 0));
+        if (r < 60 && on.length && w.length <= AHEAD) {
+          for (const k of on) { const x = k >> 1, l = graph.length[x]; todo.push([[...w, (k & 1) ? [x, -1, l, 0] : [x, 1, 0, l]], r + l]); }
+          continue;
+        }
+        out.ways++;
+        const along = new PlacementAlong(new GraphRoute(graph, w), { passes: true });
+        const s = along.sOf(e, m, d), mine = along.signals([rec]);
+        const entries = new Set(w.slice(1).map((p) => p[0] * 2 + (p[1] > 0 ? 0 : 1)));
+        const none = (rec.ways || []).some((x) => x.none && entries.has(x.leg));
+        if (!mine.length) { if (none) out.none++; else out.missed.push([key, w.map((p) => p[0])]); continue; }
+        // (a way's own stop line may stand on: on the same track within the 60 m walked)
+        if (mine.length > 1) out.twice.push([key, mine.map((x) => x.s), w.map((p) => p[0])]);
+        if (mine.some((x) => !(x.s >= s - 25))) out.missed.push([key, 'behind', w.map((p) => p[0])]);
+        if (mine.some((x) => !names.has(x.key))) out.unknown.push([key, mine[0].key]);
+        if (mine[0].by === 'line') { out.byLine++; out.routes.push([w, along.signalRecords(pl.signals).map(({ r }) => [r.id, r.rule, r.at])]); }
+        if (mine[0].leg === 'unlisted') out.unlisted++;
+      }
+    }
+  }
+  return out;
 }"""
 
 
@@ -187,6 +233,35 @@ class Along(unittest.TestCase):
                   f"{', '.join(map(str, r[10])) if r[10] else '-'} |")
         self.assertEqual(errors, [])
         self.assertEqual(fails, [], "\n".join(fails[:20]))
+
+    def test_every_head_stands_for_every_way_past_it(self):
+        from playwright.sync_api import sync_playwright
+        import gpu
+        import serve
+        faulthandler.dump_traceback_later(600, exit=True)
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with sync_playwright() as p:
+                browser = gpu.launch(p)[0]
+                page = browser.new_page()
+                page.goto(f"http://127.0.0.1:{server.server_port}/README.md")
+                r = page.evaluate(WAYS)
+                browser.close()
+        finally:
+            server.shutdown()
+            faulthandler.cancel_dump_traceback_later()
+        print(f"\n{r['heads']} heads on {r['ways']} ways past them: {r['byLine']} read by the stop line alone, {r['unlisted']} of "
+              f"them on a leg the build lists no way for, {r['none']} none by the build's word")
+        self.assertGreater(r["heads"], 400)
+        self.assertGreater(r["byLine"], 30)
+        self.assertEqual(r["missed"], [], "a way past a head's stop line that is given no head")
+        self.assertEqual(r["unknown"], [], "a head read under a name no junction knows")
+        self.assertEqual(r["twice"], [], "one head twice on one way")
+        signals = read("city.placement.json")["signals"]
+        bad = [(w, got, want) for w, got in r["routes"]
+               if got != (want := tool_records([[*p, None, None] for p in w], signals))]
+        self.assertEqual(bad[:3], [], f"the page's records differ from the tools' on {len(bad)} of {len(r['routes'])} ways")
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):

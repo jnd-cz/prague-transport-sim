@@ -63,7 +63,7 @@ KINDS = [
                    "tools/runs_answer_key.py", "tools/test_runs_answer_key.py",  # (a day's own feed as the key, #1299)
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "src/runMenu.js", "tools/test_run_picker.py",
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py", "src/dayRoutes.js", "tools/test_day_routes.py", "src/routeMatch.js", "src/routeMatchWorker.js", "tools/test_route_match.py",
-                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py",
+                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py", "tools/bench/head_calls.py",
                    "tools/city_shifts.py", "tools/test_city_shifts.py", "tools/bench/city_shift.js", "tools/bench/city_day.js",  # (whole shifts, #1017)
                    "src/cityTrackSigns.js", "src/signPlates.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314, #1521)
      # (the page module against the tool, #985)

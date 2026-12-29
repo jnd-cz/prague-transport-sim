@@ -202,7 +202,8 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   signals hidden behind curves.
 - Junctions: each signal belongs to a junction controller that serves the trams, the cars and the walkers in
   turn. A tram calls it with its pantograph under a contact in the wire before the junction, and trams have
-  priority; the other trams obey it too. Cross traffic drives along the real crossing street and stops at its
+  priority; the other trams obey it too. If the call signal stays dark, stop just before the signal: once the tram
+  has stood for 10 s, the driver calls by hand. Cross traffic drives along the real crossing street and stops at its
   line while the tram has GO.
 - Interlaced track in Letenská (under the building near Malostranské náměstí): both directions share ~65 m
   of track. Signals at both ends grant the section to one direction at a time, return to STOP behind the

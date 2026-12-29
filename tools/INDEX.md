@@ -338,6 +338,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ground_cut.py` (-P -E): The terrain mesh cut by the survey's ground areas (#276, T1-T3 of docs/research/osm2world/terrain.md).
 - `ground_inside.py` (-P -E): The inside of the survey's level-0 areas against IPR's lidar, per line and class (#444). · docs/review.md › Survey ground
 - `ground_tiles.py` (-P -E, browser): The ground's tiles along a drive (#30): a line loaded as a player loads i… · docs/world-build.md › Line files and network
+- `head_calls.py` (-P -E, browser): Whether a tram that comes to a signal head off any timetabled route is given it and its call is taken (#1607): a
 - `heads.js` (page): Dev prototype (not part of the game): what the surveyed traffic signal heads of Prague's technical map
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
 - `historic_trams.js` (page): Prague's historic trams drawn alone (#1519), for tools/historic_trams.py and its test: contact sheets by day and by

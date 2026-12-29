@@ -63,13 +63,13 @@ class LineMap:
         return self.w.s_of(e, f + (t - f) * u, d)
 
 
-def resolve(rec, w):
+def resolve(rec, w, at=None):
     """The record as the route of walk w reads it: the way out its route takes, if listed; None where it has none. A
-    signal is looked for by its s0 either way, a switch (`trunk`) by its fork the way it is faced."""
+    signal is looked for by its s0 either way (or by the place `at`), a switch (`trunk`) by its fork the way it is faced."""
     ways = rec.get("ways")
     if not ways:
         return rec
-    e, m = rec["s0"] if "s0" in rec else rec["at"]
+    e, m = at or (rec["s0"] if "s0" in rec else rec["at"])
     seq = back = None
     for dd in ((rec["dir"], -rec["dir"]) if "trunk" in rec else (1, -1)):
         if any(min(w.pieces[k][2:4]) - 1e-6 <= m <= max(w.pieces[k][2:4]) + 1e-6 for k in w.on.get((e, dd), ())):
@@ -114,22 +114,31 @@ def walk_switches(w, switches):
 
 
 def walk_signals(w, signals):
-    """The merged signals on the walk, read as its route reads them: [(s0, at, record)] by s0."""
+    """The merged signals on the walk, read as its route reads them: [(s0, at, record)] by s0. A head stands for every
+    route that passes its stop line its way (src/placementAlong.js signalRecords, the maintainer, 2026-12-24, #1607):
+    where the walk does not pass its s0 (past a fork, on another leg), it is read by its stop line, its s0 then that.
+    `lines` are its stop lines on the other tracks that join at its fork (city_placement.one_head)."""
     out = []
     for rec in signals:
         s0 = w.s_of(rec["s0"][0], rec["s0"][1], 1)
         s0 = s0 if s0 is not None else w.s_of(rec["s0"][0], rec["s0"][1], -1)
+        own = [(v, (e, m)) for e, m, d in ([*rec["at"], rec["dir"]], *rec.get("lines", ()))
+               if (v := w.s_of(e, m, d)) is not None]
+        line = None
         if s0 is None:
-            continue
-        r = resolve(rec, w)
-        if r is None:
+            if not own:
+                continue
+            line = s0 = min(own)[0]
+        r = resolve(rec, w, min(own)[1] if line is not None else None)
+        if r is None or (line is not None and r.get("drop")):
             continue
         at = on_walk(w, r["at"])
-        if at is None:
-            continue
         # (the record is for the way it was placed: the walk passes its stop line that way)
-        if w.s_of(r["at"][0], r["at"][1], r["dir"]) is None:
-            continue
+        if at is None or w.s_of(r["at"][0], r["at"][1], r["dir"]) is None:
+            # (its way's own stop line is not on this walk, or it comes by another of its lines: the head's here)
+            if line is None and not (rec.get("lines") and own):
+                continue
+            at = line if line is not None else min(own, key=lambda q: abs(q[0] - s0))[0]
         out.append((s0, at, r))
     return sorted(out, key=lambda q: q[0])
 

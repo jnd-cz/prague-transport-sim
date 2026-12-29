@@ -4115,6 +4115,16 @@ Review these when realism matters; most move into the build in M2.
   or right by the route). Heads the city page draws within 1 m of each other are drawn once (`one_place`, #1399), the
   others `shownBy` it, which shows each route's aspect: 6, among them OSM's 4415534262 at Flora, whose two records on
   the two legs of a fork stood where the legs cross.
+- **A head stands for every tram that passes its stop line** (#1607; the maintainer, 2026-12-24: a tram off any route
+  registers at a signal head, also on track no timetabled route uses). A head's `s0` lies past the fork on one leg
+  once `one_head` has moved it before the fork, and a route was given its heads by `s0` alone: 36 heads were unknown to
+  the trams of a leg, 19 of them on timetabled movements (about 5,700 trips a day), which passed them at stop with no
+  call. The page and the tools now read a head by its stop line too (`signalRecords`, `walk_signals`); a leg the build
+  says has none (`none`) keeps none. With no contact on its way a tram calls 140 m before the line, F8's signal line says so.
+- **Two tracks can join at the very node where a fork begins** (Vinice, Smíchovské nádraží, by Červený Vrch; #1607): the
+  graph then has two switches for one set of points. The head goes before the fork on the track of the most trips with a
+  stop line on the other (`lines`), and the points have one lamp (`lampOf`); before, the head stood on Vinice's loop
+  track while lines 13, 22, 26, 4, 7 and 91 came by the other, and number 639 hung twice with one of the two blinking.
 - **Gauntlets**: opposite route < 1.8 m away for ≥ 25 m along one continuous opposing traversal
   (needs exact `Route.nearest`, which refines onto the chords: 4 m samples read 0.3 m tracks as up to
   1.9 m apart).

@@ -195,6 +195,7 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   skrytými za obloukem.
 - Křižovatky: každé návěstidlo patří k řadiči křižovatky, který pouští postupně tramvaje, auta a chodce. Tramvaj se
   mu přihlásí sběračem pod kontaktem v troleji před křižovatkou a má přednost; řídí se jím i ostatní tramvaje.
+  Zůstane-li výzvové návěstidlo tmavé, zastavte těsně před návěstidlem: když tramvaj stojí 10 s, přihlásí ji řidič ručně.
   Příčná doprava jede skutečnou příčnou ulicí a stojí u své čáry, dokud má tramvaj volno.
 - Splítka v Letenské (pod budovou u Malostranského náměstí): oba směry sdílejí ~65 m koleje. Návěstidla na obou
   koncích pouštějí do úseku vždy jeden směr, za vjíždějící tramvají se vrátí na stůj a druhou stranu drží, dokud
