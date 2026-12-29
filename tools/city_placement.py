@@ -38,7 +38,7 @@ tracks beside the straight one do not hide it; #1057). Where the walks through i
 and `ways` holds the rest by the leg the walks leave the track they share by (`leg`: the end key `edge*2+end` of the
 edge entered, src/trackGraph.js endKey; null: the walk ends first) or, where they part only behind it, by the leg
 they arrive by (`from`: the end key of the edge left), each with the fields that differ, `none` where a walk has no
-signal there. A route takes the first listed it passes (`leg` within AHEAD pieces on, `from` within AHEAD before). `walks`: how many walks it was placed on.
+signal there. A route takes the first listed it passes (`leg` within AHEAD pieces on, `from` within AHEAD before, on that pass of the head). `walks`: how many walks it was placed on.
 One head an approach (`one_head`, #1234): heads on two legs just past a facing switch, or on one with another on its
 trunk, or two at one stop line, are one signal, the others its `ways` by their legs and `merged` the heads it was.
 Where other tracks join at that fork's node, `lines` [[edge, m, dir], ...] are its stop lines on them (#1607); `at` lies
@@ -94,6 +94,7 @@ import bisect
 import csv
 import heapq
 import io
+import itertools
 import json
 import math
 import re
@@ -1130,21 +1131,29 @@ def same_decision(a, b, net, tol=None):
     return True
 
 
-def ahead(w, e, d, m, n=AHEAD):
-    """The end keys of the edges the walk enters in the n pieces after the one holding (e, m) the way d."""
+def _lap(w, ks, k, lines=(), line=None):
+    """The walk's pieces ks up to where it comes round to piece k's track again, or to a head's stop line (`lines`, its
+    (edge, dir)s) at another pass than this one's (`line`, its piece): past it is another pass's way."""
+    here = w.pieces[k][:2]
+    return [w.pieces[i] for i in itertools.takewhile(
+        lambda i: w.pieces[i][:2] != here and (i == line or w.pieces[i][:2] not in lines), ks)]
+
+
+def ahead(w, e, d, m, n=AHEAD, lines=(), line=None):
+    """The end keys of the edges the walk enters in the n pieces after the one holding (e, m) the way d, within the lap."""
     for k in w.on.get((e, d), ()):
         f, t = w.pieces[k][2], w.pieces[k][3]
         if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
-            return [p[0] * 2 + (0 if p[1] > 0 else 1) for p in w.pieces[k + 1:k + 1 + n]]
+            return [p[0] * 2 + (0 if p[1] > 0 else 1) for p in _lap(w, range(k + 1, min(len(w.pieces), k + 1 + n)), k, lines, line)]
     return []
 
 
-def behind(w, e, d, m, n=AHEAD):
-    """The end keys of the edges the walk left in the n pieces before the one holding (e, m) the way d, nearest first."""
+def behind(w, e, d, m, n=AHEAD, lines=(), line=None):
+    """The end keys of the edges the walk left in the n pieces before the one holding (e, m) the way d, nearest first, within the lap."""
     for k in w.on.get((e, d), ()):
         f, t = w.pieces[k][2], w.pieces[k][3]
         if min(f, t) - 1e-6 <= m <= max(f, t) + 1e-6:
-            return [p[0] * 2 + (1 if p[1] > 0 else 0) for p in reversed(w.pieces[max(0, k - n):k])]
+            return [p[0] * 2 + (1 if p[1] > 0 else 0) for p in _lap(w, range(k - 1, max(0, k - n) - 1, -1), k, lines, line)]
     return []
 
 

@@ -21,6 +21,9 @@ const SHELTER_BACK = 12; // m: a rule's shelter behind its stop point (tools/sto
 // other places are read on the pass nearest it within this (a signal's stop line and crossing lie within 60 m of its s0
 // on the five lines' routes)
 export const PASS_NEAR = 200;
+// m: a head's s0 and the stop line it gives lie on one pass within this, and it speaks for none further (80 m apart at
+// most on the timetable's 574 routes, 12214963619@2121-, the others 55; tools/city_placement_check.py LINE_NEAR)
+const LINE_NEAR = 100;
 // rad a route turns over within GO_LOOK m of a stop line for its GO aspect to show the side (tools/city_placement.py TURN)
 const TURN = 0.45, GO_LOOK = 35;
 const THINGS = ['inner', 'outer', 'surveyed', 'standIn', 'shelterOuter', 'band'];
@@ -107,6 +110,22 @@ export class PlacementAlong {
     return a === null ? b : b === null ? a : Math.abs(a - near) <= Math.abs(b - near) ? a : b;
   }
 
+  // (a signal's stop lines as the entries of their tracks, and the piece of the pass its s0 at s, on piece k, speaks for,
+  // or -1; a switch has none)
+  _linePiece(rec, k, s) {
+    const out = { k: -1, on: new Set() };
+    if (rec.trunk !== undefined) return out;
+    let far = LINE_NEAR;
+    for (const [e, m, d] of [[...rec.at, rec.dir], ...(rec.lines || [])]) {
+      for (const x of this._pieces(e, d)) {
+        const p = this.route.pieces[x], q = Math.abs(this._at(p, m) - s);
+        out.on.add(p.entry);
+        if (q <= far) { far = q; out.k = x; }
+      }
+    }
+    return out;
+  }
+
   // A signal or switch record as this route reads it: the way out (`leg`) or in (`from`) it takes where `ways` lists it,
   // null where that way has none (tools/city_placement_check.py resolve). A signal is looked for by its s0 either way, a
   // switch (`trunk`) by its fork the way it is faced.
@@ -118,8 +137,15 @@ export class PlacementAlong {
     for (const d of (rec.trunk !== undefined ? [rec.dir, -rec.dir] : [1, -1])) {
       const k = this.pieceAt(e, m, d, near);
       if (k < 0) continue;
-      seq = new Set(P.slice(k + 1, k + 1 + AHEAD).map((p) => p.entry));
-      back = new Set(P.slice(Math.max(0, k - AHEAD), k).map((p) => p.exit));
+      // (up to where the route comes round to this track or to the head's stop line again: past it is another pass's way,
+      // the review of PR #1613)
+      const line = this._linePiece(rec, k, this._at(P[k], m));
+      const other = (x) => P[x].entry === P[k].entry || (x !== line.k && line.on.has(P[x].entry));
+      let i = k + 1, j = k;
+      while (i < P.length && i <= k + AHEAD && !other(i)) i++;
+      while (j > 0 && j > k - AHEAD && !other(j - 1)) j--;
+      seq = new Set(P.slice(k + 1, i).map((p) => p.entry));
+      back = new Set(P.slice(j, k).map((p) => p.exit));
       break;
     }
     for (const w of rec.ways) {
@@ -135,12 +161,14 @@ export class PlacementAlong {
     return rec;
   }
 
-  // the side the route turns to past the stop line at s ('left' | 'right' | 'straight'), for a leg the build names no way
-  // for: tools/city_placement.py go_dir's rule, over GO_LOOK m from the line
-  goDir(s) {
+  // the side the route turns to at a head ('left' | 'right' | 'straight'), for a leg the build names no way for:
+  // tools/city_placement.py go_dir's rule, from 5 m before the conflict (`cross`) to 30 m past it. A conflict on the
+  // record's own leg is not on this route (null): then over GO_LOOK m from the stop line at s, which names 639 of 665
+  // timetabled passes as the build does (from the first fork 636)
+  goDir(s, cross = null) {
     const { graph, length } = this.route;
     const p = (x) => { const q = this.route.placeAt(Math.max(0, Math.min(length, x))); return graph.pointAlong(q.edge, 0, q.off); };
-    const a = p(s - 5), b = p(s), c = p(s + GO_LOOK - 8), d = p(s + GO_LOOK);
+    const [a, b, c, d] = (cross === null ? [s - 5, s, s + GO_LOOK - 8, s + GO_LOOK] : [cross - 10, cross, cross + 22, cross + 38]).map(p);
     const hx = b[0] - a[0], hy = b[1] - a[1], kx = d[0] - c[0], ky = d[1] - c[1];
     const turn = Math.atan2(hx * ky - hy * kx, hx * kx + hy * ky);
     return turn > TURN ? 'left' : turn < -TURN ? 'right' : 'straight';
@@ -164,7 +192,7 @@ export class PlacementAlong {
       if (r.farEdge) d.farEdge = this.sEither(r.farEdge, near);
       for (const k of ['demand', 'drop', 'hang', 'head', 'goDir', 'backCross', 'approach']) if (r[k] !== undefined) d[k] = r[k];
       if (by === 'line') d.by = by;
-      if (!listed) { d.leg = 'unlisted'; if (d.goDir !== undefined) d.goDir = this.goDir(at); }
+      if (!listed) { d.leg = 'unlisted'; if (d.goDir !== undefined) d.goDir = this.goDir(at, d.cross); }
       if (r.goDir !== undefined) d.distant = r.distant && at - DISTANT_BACK >= DISTANT_FIRST ? at - DISTANT_BACK : null;
       out.push(d);
     }
@@ -172,13 +200,16 @@ export class PlacementAlong {
   }
 
   // [{ s0, at, r, near, rec, by, listed }]: the records the route reads (r: with the way it takes; rec: as the build wrote
-  // it), their s0 and stop line at its s, at each pass (`multi`; near: the pass's s0, null on the first).
+  // it), their s0 and stop line at its s, at each pass (`multi`; near: the pass's s0, null without `multi`).
   // A head stands for every tram that passes its stop line its way (the maintainer, 2026-12-24, #1607): its s0, OSM's
   // signal or the conflict it was placed for, lies past the fork on one leg of a head moved before it, and read by the s0
   // alone a route by another leg passed the head with no signal and no call (Smíchovské nádraží's loop; 19 heads on the
   // timetable's own movements, 5,700 trips a day). So a pass of the stop line that no s0 gave is the head's too (`by`
-  // 'line'), with the way its leg has in `ways`; `none` there is still none, and a leg in no way (`listed` false: no
-  // timetabled route takes it) reads the record as it is.
+  // 'line'), with the way its leg has in `ways`; `none` there is still none, and a leg in no way (`listed` false: line
+  // 11's at 1304975701@1070+ is the timetable's one) reads the record as it is.
+  // An s0 speaks for the pass of the line within LINE_NEAR m, where it gave the head or said there is none: one passed
+  // without the line, on a lap by another track, claimed the next lap's pass 268 m on, and that lap had no head
+  // (8461434480@646+ on a run's trips, the review of PR #1613).
   // `lines` [[edge, m, dir], ...]: its stop lines on the other tracks that join at the fork it stands before (Vinice,
   // tools/city_placement.py one_head): the same head, named by its own.
   signalRecords(list) {
@@ -187,27 +218,31 @@ export class PlacementAlong {
       const seen = new Set(), decided = new Set(); // (stop lines given; passes of the head's lines an s0 decided)
       const own = this.passes(rec.at[0], rec.at[1], rec.dir);
       if (rec.lines) { for (const [e, m, d] of rec.lines) own.push(...this.passes(e, m, d)); own.sort((a, b) => a - b); }
-      const near1 = (s0) => (own.length ? own.reduce((a, b) => (Math.abs(b - s0) < Math.abs(a - s0) ? b : a)) : null);
-      const give = (s0, near, by) => {
-        const r = this.resolve(rec, near, by === 'line' ? this.placeOf(s0) : undefined);
-        if (!r || (by === 'line' && r.drop)) return;
+      const near1 = (s0) => { // (the pass of its lines s0 speaks for, or null)
+        const s = own.length ? own.reduce((a, b) => (Math.abs(b - s0) < Math.abs(a - s0) ? b : a)) : null;
+        return s !== null && Math.abs(s - s0) <= LINE_NEAR ? s : null;
+      };
+      // whether the pass at s0 is decided: its head given, or none by the build's word
+      const give = (s0, by) => {
+        const near = this.multi ? s0 : null, r = this.resolve(rec, near, by === 'line' ? this.placeOf(s0) : undefined);
+        if (!r || (by === 'line' && r.drop)) return true;
         let at = this.sEither(r.at, near);
-        if (at === null || this.sOf(r.at[0], r.at[1], r.dir, near) === null) {
-          // (its way's own stop line is not on this route, or it comes by another of its lines: the head's here)
+        if (at === null || Math.abs(at - s0) > LINE_NEAR || this.sOf(r.at[0], r.at[1], r.dir, near) === null) {
+          // (its way's own stop line is not on this pass, or it comes by another of its lines: the head's here)
           at = by === 'line' ? s0 : rec.lines ? near1(s0) : null;
-          if (at === null) return;
+          if (at === null) return false;
         }
-        if (seen.has(key(at))) return; // (a pass the other way near one read already finds the same stop line)
+        if (seen.has(key(at))) return true; // (a pass the other way near one read already finds the same stop line)
         seen.add(key(at));
         out.push({ s0, at, r, near, rec, by, listed: by !== 'line' || r !== rec });
+        return true;
       };
-      for (const [s0, near] of this._anchors(rec.s0)) {
-        if (own.length) decided.add(key(near1(s0)));
-        // (a loop that passes the line twice and the s0 once: the line of this pass, not the route's first)
-        give(s0, near ?? (this.multi && own.length > 1 ? s0 : null), 's0');
+      for (const [s0] of this._anchors(rec.s0)) {
+        const s = near1(s0);
+        if (give(s0, 's0') && s !== null) decided.add(key(s));
       }
       for (const s of own) {
-        if (!decided.has(key(s))) give(s, own.length > 1 ? s : null, 'line');
+        if (!decided.has(key(s))) give(s, 'line');
         if (!this.multi) break; // (the first pass alone, as the s0's)
       }
     }

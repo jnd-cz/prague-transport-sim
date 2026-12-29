@@ -722,6 +722,15 @@ class OneHead(unittest.TestCase):
         self.assertEqual(cpc.walk_signals(walk(2), [dict(s, drop=True)]), [])
         back = cp.Walk(net, [(2, -1, 100, 0), (0, -1, 500, 0)])
         self.assertEqual(cpc.walk_signals(back, [s]), [])    # (the other way past it)
+        # (a leg taken on the next lap is not this pass's)
+        lap = cp.Walk(net, [(0, 1, 400, 500), (1, 1, 0, 100), (0, 1, 0, 500), (2, 1, 0, 100)])
+        self.assertEqual((cp.ahead(lap, 0, 1, 450), cp.behind(lap, 0, 1, 50)), ([2], [3]))
+        # (nor, from an s0 past the fork, one taken after the stop line's next pass)
+        out = cp.Walk(net, [(0, 1, 400, 500), (1, 1, 0, 100), (0, 1, 400, 500), (2, 1, 0, 100)])
+        self.assertEqual([(cp.r2(a), r["goDir"]) for _, a, r in cpc.walk_signals(out, [s])], [(98.3, "straight")])
+        # (the s0 first, by another track, the line 400 m on: that s0 speaks for no pass of it)
+        far = cp.Walk(net, [(1, 1, 0, 100), (0, 1, 100, 500), (2, 1, 0, 100)])
+        self.assertEqual([(a, r["goDir"]) for _, a, r in cpc.walk_signals(far, [s])], [(498.3, "left")])
 
     def test_heads_further_past_their_switch_stay(self):
         # (Ohrada from Krejcárek: 21.6 and 23.3 m past, the turn's crossing the opposite track early: two heads)
