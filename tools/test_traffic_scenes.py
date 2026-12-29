@@ -703,6 +703,23 @@ class TrafficScenes(unittest.TestCase):
         }''')
         self.assertEqual(r, {'red': False, 'amber': True, 'both': True, 'unlit': True})
 
+    def test_a_walker_beside_a_car_s_way_is_beside_it_whichever_way_the_car_goes(self):
+        # (#1160, before Kobylisy: a car going south stopped for walkers 2 m beside it, one going east did not: its box was
+        # laid along the map's axes. Seen or not at 1.2, 2 and 2.6 m to its right, going east, north, south-west)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          return [[1, 0], [0, 1], [-Math.SQRT1_2, -Math.SQRT1_2]].map(([hx, hy]) => [1.2, 2, 2.6].map((aside) => {
+            const tr = Object.create(Traffic.prototype); tr._othersNow = [];
+            const path = { length: 60, at: (s, q = {}) => Object.assign(q, { x: hx * s, y: hy * s, hx, hy }) };
+            const c = { id: 1, path, s: 0, d: 0, half: 2.6, halfW: 0.9 };
+            tr.carPoint = () => path.at(0);
+            const w = { x: hx * 12 + hy * aside, y: hy * 12 - hx * aside, z: NaN, hx: 1, hy: 0, l: 0.4, w: 0.4, vx: 0, vy: 0, what: 'walker', walker: { walk: { cross: {} } } };
+            return tr._obstacleAhead(c, [[path, 0]], [w])?.gap ?? null;
+          }));
+        }''')
+        self.assertEqual([[g is not None for g in row] for row in r], [[True, False, False]] * 3, r)
+        self.assertEqual(len({row[0] for row in r}), 1, r)  # (and stops as far before one in its way)
+
     def test_walkers_caught_on_one_spot_no_longer_hold_a_car(self):
         # (#393: walkers stepping round four short pieces on the spot held the car for good)
         jam = self.play('walkerSpot', fixOff=True, t=90)
