@@ -964,8 +964,9 @@ export class Traffic {
   // the car on a lane used both ways the other way (on lane.twin, or on a path onto it), other than c, or null (#1190);
   // for a car not yet in such a street (`entering`) also one in it, or on its way in, that comes onto that lane next or
   // the one after, or may (its way on not chosen yet): neither can back off (a run of three lanes, 2930, 24859 of 9 m and
-  // 24857: each saw two on and the two met face to face, #1160)
-  _onTwin(lane, c, entering = false) {
+  // 24857: each saw two on and the two met face to face, #1160). meets: of those only one it is true of, any of them (the
+  // first found may be far off with another close behind it in the list)
+  _onTwin(lane, c, entering = false, meets = null) {
     const t = lane.twin;
     for (const o of this.cars) {
       if (o === c || !o.active || o.kind !== 'road') continue;
@@ -973,7 +974,7 @@ export class Traffic {
       if (at === t) return o;
       if (!entering || !at?.twin) continue;
       const n1 = !o.conn ? o.next : o.next2From === at ? o.next2 : null, n2 = !o.conn && n1?.twin && o.next2From === n1 ? o.next2 : null;
-      if (n1 ? n1 === t || n2 === t : this.nextLanes(at).includes(t)) return o;
+      if ((n1 ? n1 === t || n2 === t : this.nextLanes(at).includes(t)) && (!meets || meets(o))) return o;
     }
     return null;
   }
@@ -985,8 +986,8 @@ export class Traffic {
     // (one further on in the street that comes this way: it holds a car that goes on through it, and one that turns off
     // before it only where the two would meet, #1160)
     const entering = !c.lane?.twin, len1 = first.path.length, meets = (o, m) => !!o.conn || o.path.length - o.s < c.path.length - c.s + m + 2 * (c.half + o.half);
-    const come = entering && first.twin && this._onTwin(first, c, true);
-    if (come && (!second || second.twin || meets(come, len1))) return come;
+    const come = entering && first.twin && this._onTwin(first, c, true, second && !second.twin ? (o) => meets(o, len1) : null);
+    if (come) return come;
     if (!second?.twin || (!first.twin && len1 >= 2 * c.half + 8)) return null;
     const there = this._onTwin(second, c);
     if (there) return there;
@@ -1002,7 +1003,8 @@ export class Traffic {
       c.turnAhead = { from: second, to: forced ? outs[0] : this._chooseNext(second), forced };
     }
     const last = c.turnAhead.to;
-    if (far && (last?.twin || meets(far, len1 + second.path.length))) return far;
+    const met = far && (last?.twin ? far : this._onTwin(second, c, true, (o) => meets(o, len1 + second.path.length)));
+    if (met) return met;
     return last?.twin && this._onTwin(last, c, entering);
   }
 
