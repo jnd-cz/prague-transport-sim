@@ -1580,9 +1580,12 @@ def lights(R, H, J, into, head):
                 st["car heads on no lane"] += bool(h and h["group"] in groups)
                 continue
             st["approaches inside their junction, by the lanes before it"] += 1
-        # (the stop lies on the approach's own edge, or on the one before it; lanes further back end before it)
-        for ln in into.get(key) or into.get((a["edge"], a["dir"])) or ():
-            stops[ln] = int(a["stop"])
+        # (the stop lies on the approach's own edge, or on the one before it; lanes further back end before it. One inside
+        # its junction leaves a lane the line it has, unless it gives it its light: 64 lanes' lines went up to 224 m back)
+        own = into.get((a["edge"], a["dir"]))
+        for ln in into.get(key) or own or ():
+            if own or ln not in stops or (ln in mine and h and h["group"] in groups):
+                stops[ln] = int(a["stop"])
         if a["kind"] == "signals":
             st["signalled approaches"] += 1
             st["with a car head"] += bool(h)
