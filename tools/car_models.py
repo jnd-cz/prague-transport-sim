@@ -467,18 +467,19 @@ class Vehicle(Mesh):
                [face(q*self.edge(x, 1), d) for q in qs]]
         self.grid(PAINT, lip, (0, 1, 0))
 
-        def insert(mat, shade, path, lift=.009):
+        def insert(mat, shade, path, lift=.009, end_side=None):
             # Sweep a shaped insert over the face. Each station is z, bottom, top.
             rows = [[face(z, mix(a, b, f), -lift) for z, a, b in path] for f in (0, .5, 1)]
-            if mat in ('headlamp', 'brake'):
-                # The clear cover, reflector bowl and dark lower edge keep their tone
-                # by day. The shader blends to full lamp colour as they light.
-                shades = (0x576777, 0xd9e1eb, 0x8793a0) if mat == 'headlamp' else (0x740b12, 0xdf2933, 0x971423)
-                shade = [[linear(value)] * len(path) for value in shades]
+            if mat == 'headlamp':
+                shade = [[linear(value)] * len(path) for value in (0x576777, 0xd9e1eb, 0x8793a0)]
             self.grid(mat, rows, out, shade)
             if self.near and lift > .006:
                 for edge in (rows[0], rows[-1]):
                     self.grid(TRIM, [edge, np.array(edge)-[sign*lift, 0, 0]], (0, -1 if edge is rows[0] else 1, 0), RUBBER)
+                if end_side:
+                    for j, s in ((0, -end_side), (-1, end_side)):
+                        edge = np.array(rows)[:, j]
+                        self.grid(TRIM, [edge, edge-[sign*lift, 0, 0]], (0, 0, s), RUBBER)
 
         def band(z, y, h, shade=RUBBER, lift=.008):
             insert(TRIM, shade, [(q*z, y + .02*q*q, y+h+.02*q*q) for q in self.bands], lift)
@@ -553,7 +554,12 @@ class Vehicle(Mesh):
         for side in SIDES:
             self.lamp(sign, side, face, grille+.014 if front else half*.489, y, height)
             if front and suv and not self.far:
-                insert('headlamp', None, [(side*half*f, y-.103, y-.039+.014*f) for f in (.69, .836, .943)], .016)
+                # The lower projector follows the sweep of the upper lens.
+                path = [(side*half*f, y-a, y-b) for f, a, b in (
+                    (.680, .086, .040), (.701, .101, .025), (.832, .092, .021),
+                    (.951, .072, .018), (.977, .054, .028))]
+                insert(TRIM, DARK, [(z, a-.009, b+.009) for z, a, b in path], .010, side)
+                insert('headlamp', None, [(mix(z, side*.83*half, .092), a, b) for z, a, b in path], .015, side)
             if front and self.near:
                 start = .046 if self.truck else .074
                 width = .098 if suv or compact else .064
@@ -625,19 +631,23 @@ class Vehicle(Mesh):
 
         if self.far:
             return
-        # A continuous gasket and a dark return into the panel, including both
-        # short ends. Use the actual lens perimeter so there are no open tips.
-        back = grid - np.array(out)*.020
-        for points, rear, normal in (
-            (grid[0], back[0], (0, -1, 0)), (grid[-1], back[-1], (0, 1, 0)),
-            (grid[:, 0], back[:, 0], (0, 0, -side)), (grid[:, -1], back[:, -1], (-sign, 0, 0)),
+        # Flare the gasket out from the lens, with shared corners all the way
+        # back into the body. The inner end sits next to the grille.
+        rim = grid - np.array(out)*.002
+        rim[0, :, 1] -= .009
+        rim[-1, :, 1] += .009
+        rim[:, 0, 2] -= side*.008
+        rim[:, -1, 0] -= sign*.009
+        for points, edge, normal in (
+            (grid[0], rim[0], (0, -1, 0)), (grid[-1], rim[-1], (0, 1, 0)),
+            (grid[:, 0], rim[:, 0], (0, 0, -side)), (grid[:, -1], rim[:, -1], (-sign, 0, 0)),
         ):
-            self.grid(TRIM, [points, rear], normal, RUBBER)
-            self.stroke(points + np.array(out)*.002, .012, out, DARK)
+            self.grid(TRIM, [points, edge], out, DARK)
+            self.grid(TRIM, [edge, edge - np.array(out)*.020], normal, RUBBER)
         if not self.near:
             return
         if slim or not front:
-            self.stroke([point(u, .18, .018) for u in us], .011, out, BRIGHT if front else 0xf67470)
+            self.stroke([point(u, .18, .018) for u in us[1:-1]], .009, out, BRIGHT if front else 0xf67470)
         else:
             # Bezel rings stay inside the clear part of the lens.
             for centre in ((.35,) if self.id == 'small' or self.truck else (.195, .525)):
