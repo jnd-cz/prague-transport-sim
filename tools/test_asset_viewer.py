@@ -7,7 +7,9 @@ draws; no finding for a sound model, and the right one for each fault put into i
 units, a compression without a loader, a file cut short, a .gltf without its files); the same rules tried on every one of
 the game's own models, as they are, laid down and in other units; parts hidden and unlit, by the pixels; the light of day
 and night; every model of ours in the list; a signal as the game draws it, against the game's own code, and in its real size; the T3, the staff, the mouse, the drop, the saved picture, both languages, a
-phone's width. A node's name with markup stays text, and nothing leaves the page: every request is a GET with no body for one
+phone's width. A file of several models (#1606): scenes, or top nodes that stand apart, each alone with its own numbers and
+all of them set out; picked by the list, by a click and by the address; and the game's own furniture pack, every model against
+the file's own numbers and the names the game takes it by. A node's name with markup stays text, and nothing leaves the page: every request is a GET with no body for one
 of the site's own files by its plain address, or for a three.js file the importmap names, so none has room for a word of a
 dropped file; and a word put into the files is in none. Then the viewer alone, as tools/deploy.py --viewer lays it on a host:
 in a folder of its own with the files make_dist.viewer_files names, it works with nothing missing. Function only: nothing here is timed (a server without a GPU draws on SwiftShader, tools/gpu.py).
@@ -157,12 +159,40 @@ FAULTS = [
     ("an unknown extension", glb(change=needs("ACME_fur")), [["unknown", {"what": ["ACME_fur"]}]]),
     ("a light in the file", glb(change=light), [["lights", {"n": 1}]]),
     ("glass by transmission", glb(change=glassy), [["transmission", {"what": ["glass"]}]]),
-    ("two scenes of the same nodes", glb(change=lambda j: j["scenes"].append({"nodes": [0, 1]})), [["scenes", {"n": 2}]]),
+    ("two scenes of the same nodes", glb(change=lambda j: j["scenes"].append({"nodes": [0, 1]})), []),  # (a pack: below)
     ("cut short", glb()[:-200], [["cut", {}]]),
     ("not a model", b"hello", [["notGltf", {}]]),
     ("version 1", glb(change=lambda j: j["asset"].update(version="1.0")), [["old", {}]]),
     ("no mesh", glb(change=lambda j: j["scenes"][0].update(nodes=[])), [["empty", {}]]),
 ]
+
+# Files of several models (#1606). In scenes: one top node, one of two materials, two nodes that other scenes have too under a
+# name of the scene's own, a name with markup, a scene with nothing in it. In one scene: two nodes 5 m apart
+SCENES = glb(change=lambda j: j.update(scenes=[{"nodes": [0]}, {"nodes": [1]}, {"name": "both", "nodes": [0, 1]}, {"nodes": [2]}, {"nodes": []}]))
+SCENES_WANT = [("post", 12, 1, [0.16, 9, 0.16], ["paint"], ["steel"], ["post"]), ("head", 24, 3, [0.75, 0.25, 0.3], ["paint", "glass"], ["steel"], ["head"]),
+               ("both", 36, 4, [0.83, 9.15, 0.3], ["paint", "glass"], ["steel"], ["post", "head"]), (EVIL, 12, 1, [0.1, 0.04, 0.1], ["bulb"], [], [EVIL])]
+APART = glb(change=lambda j: (j["scenes"][0].update(nodes=[0, 1]), j["nodes"][1].update(translation=[5, 0, 0])))
+OUR_PACK = "assets/furniture/ipr-street.glb"
+PICK = "(k) => { window.assetViewer.pick(k); window.assetViewer.draw(); return window.assetViewer.facts(); }"
+# where on the page the middle of the k-th model of a pack set out is drawn
+WHERE = """(k) => { const v = window.assetViewer; v.draw(); const root = v.right.children[0].children[k], m = new v.THREE.Box3().setFromObject(root).getCenter(new v.THREE.Vector3()).project(v.camera), r = document.getElementById('gl').getBoundingClientRect();
+  return [r.left + (m.x + 1) / 2 * r.width, r.top + (1 - m.y) / 2 * r.height]; }"""
+
+
+def by_hand(path):
+    """{the name of each scene's top node: (triangles, [width, height, depth])} of a GLB, by its JSON alone (no node of it is moved)."""
+    data = Path(path).read_bytes()
+    j, out = json.loads(data[20:20 + struct.unpack("<I", data[12:16])[0]]), {}
+
+    def under(i):
+        return [i, *(k for c in j["nodes"][i].get("children", ()) for k in under(c))]
+    for s in j["scenes"]:
+        prims = [p for r in s["nodes"] for i in under(r) if "mesh" in j["nodes"][i] for p in j["meshes"][j["nodes"][i]["mesh"]]["primitives"]]
+        at = [j["accessors"][p["attributes"]["POSITION"]] for p in prims]
+        low, high = [min(c) for c in zip(*(a["min"] for a in at))], [max(c) for c in zip(*(a["max"] for a in at))]
+        out[j["nodes"][s["nodes"][0]]["name"]] = (sum(j["accessors"][p["indices"]]["count"] // 3 for p in prims), [b - a for a, b in zip(low, high)])
+    return out
+
 
 # The rules on every one of the game's own models: as it is, laid down (Z up), in centimetres, millimetres and at a
 # hundredth. A lamp's part is taken alone; what stands on a mast (HEADS) or hangs on a wall has no foot of its own
@@ -445,6 +475,84 @@ def main():
         check("and is taken from the files given alone", codes(f) == ["pictureMissing"], f["findings"])
         check("no model among the files", codes(give(("notes.txt", b"x"))) == ["noModel"])
 
+        # ---- a file of several models: each alone, and all of them set out
+        def hash_():
+            return page.evaluate("() => decodeURIComponent(location.hash)")
+
+        f = give(("lamp.glb", good))
+        kept = page.evaluate("() => { window.assetViewer.draw(); return window.assetViewer.renderer.info.memory.geometries; }")
+        check("one model: no list, nothing in the address", f["model"]["many"] is None and page.locator("#modelsBox.hidden").count() == 1 and hash_() == "", (f["model"]["many"], hash_()))
+        f = give(("pack.glb", SCENES))
+        many = f["model"]["many"]
+        check("a pack of scenes: its models by name, the empty one left out, all of them shown", many["set"] and many["k"] is None and [m["name"] for m in many["models"]] == [w[0] for w in SCENES_WANT], many)
+        check("  as many triangles and calls as three.js draws", (f["model"]["triangles"], f["model"]["calls"]) == (84, 9) and page.evaluate(DRAWN) == {"calls": 9, "triangles": 108}, (f["model"], page.evaluate(DRAWN)))
+        check("  no size of its own", re.search(r"depth\s+\S.* m\s+–", page.inner_text("#report")) is not None, page.inner_text("#report"))
+        check("  what is odd, model by model", ["head", EVIL] == sorted({g["of"] for g in f["findings"]}, key=len) and "head: The origin is not at the foot" in page.inner_text("#warnings") and page.evaluate("() => window.pwned") is None, page.inner_text("#warnings"))
+        for k, (name, triangles, calls, size, materials, textures, nodes) in enumerate(SCENES_WANT):
+            f = page.evaluate(PICK, k)
+            m = f["model"]
+            got = (m["triangles"], m["calls"], m["materials"], [t["name"] for t in m["textures"]], m["nodes"])
+            check(f"  {name} alone: its own numbers", m["many"]["k"] == k and got == (triangles, calls, materials, textures, nodes) and all(near(b - a, s) for a, b, s in zip(m["min"], m["max"], size)), (got, m["min"], m["max"]))
+            check("    drawn alone, and named by the page and the address", page.evaluate(DRAWN)["calls"] == calls and f"pack.glb, {name}" in page.inner_text("#report") and f"pack.glb, {name}" in page.evaluate(text) and hash_() == f"#model={name}".replace(" ", "+"), (page.evaluate(DRAWN), hash_()))
+        page.evaluate(PICK, 1)
+        tick("glass", 0, False)
+        check("  a part hidden in one", page.evaluate(DRAWN)["calls"] == 1)
+        page.select_option("#models", "all")
+        check("  is there again in all of them", page.evaluate(DRAWN) == {"calls": 9, "triangles": 108} and hash_() == "", (page.evaluate(DRAWN), hash_()))
+        f = give(("lamp.glb", good))
+        now = page.evaluate("() => { window.assetViewer.draw(); return window.assetViewer.renderer.info.memory.geometries; }")
+        check("  nothing of it kept on the graphics card", now == kept, (kept, now))
+        f = give(("apart.glb", APART))
+        many = f["model"]["many"]
+        check("two top nodes 5 m apart: two models, shown as the file has them", many and not many["set"] and [m["name"] for m in many["models"]] == ["post", "head"] and near(f["model"]["max"][0], 5.75), f["model"])
+        alone_ = page.evaluate(PICK, 1)["model"]
+        check("  one of them alone at its own origin", near(alone_["min"][0], 0) and near(alone_["max"][0], 0.75), (alone_["min"], alone_["max"]))
+        check("  and back in its place", near(page.evaluate(PICK, None)["model"]["max"][0], 5.75))
+
+        # ---- the game's own pack, by the button and by a link
+        page.click("#ourPack")
+        page.wait_for_function("() => window.assetViewer.facts().model?.many?.models.length > 50")
+        hand, m = by_hand(ROOT / OUR_PACK), page.evaluate("() => window.assetViewer.facts().model")
+        got = {x["name"]: (x["triangles"], x["size"]) for x in m["many"]["models"]}
+        poor = [n for n, (t, size) in hand.items() if n not in got or got[n][0] != t or not all(near(a, b) for a, b in zip(got[n][1], size))]
+        check(f"the furniture pack: {len(hand)} models, each with the triangles and the size its file gives", len(hand) == 57 and set(got) == set(hand) and not poor, poor)
+        taken = page.evaluate("async () => { const { loadFurniturePack } = await import('/src/furniture.js'); return [...(await loadFurniturePack()).keys()]; }")
+        check("  by the names the game takes them by", sorted(taken) == sorted(got), set(taken) ^ set(got))
+        check("  with IPR's credit, and no advice on our own models", "© IPR Praha" in page.inner_text("#credit") and page.evaluate("() => window.assetViewer.facts().findings") == [], page.inner_text("#credit"))
+        check("  the levels of a kind under its name", page.evaluate("() => [...document.querySelectorAll('#models optgroup')].map((g) => g.children.length)") == [3] * 19)
+        shot("pack")
+        k = next(i for i, x in enumerate(m["many"]["models"]) if x["name"] == "bin-recycling--middle")
+        x, y = page.evaluate(WHERE, k)
+        page.mouse.move(x, y)
+        check("  the pointer says which it is over", page.get_attribute("#gl", "title") == "bin-recycling--middle", page.get_attribute("#gl", "title"))
+        page.mouse.down()
+        page.mouse.move(x + 40, y)
+        page.mouse.up()
+        check("  a drag picks none", page.evaluate("() => window.assetViewer.facts().model.many.k") is None)
+        x, y = page.evaluate(WHERE, k)
+        page.mouse.click(x, y)
+        check("  a click picks it", page.evaluate("() => window.assetViewer.facts().model.many.k") == k and page.input_value("#models") == str(k) and hash_() == "#pack=ipr-street&model=bin-recycling--middle", hash_())
+        shot("pack-one")
+        page.evaluate("() => { location.hash = '#pack=ipr-street&model=bollard--far'; }")
+        page.wait_for_function("() => window.assetViewer.facts().model.triangles === 40")
+        check("  another name in the address picks another", "bollard--far" in page.inner_text("#report"))
+        page.goto("about:blank")
+        page.goto(origin + "/asset-viewer.html#pack=ipr-street&model=railing-glass--far")
+        page.wait_for_function("() => window.assetViewer?.facts().model")
+        check("  a link opens the pack at its model", page.evaluate("() => { const m = window.assetViewer.facts().model; return [m.many.models[m.many.k].name, m.triangles]; }") == ["railing-glass--far", 42])
+        page.goto("about:blank")
+        page.goto(origin + "/asset-viewer.html#model=head")
+        page.wait_for_function("() => window.assetViewer")
+        check("a link to a model of the visitor's own file asks for the file", "Choose the file it is in" in page.inner_text("#status") and "head" in page.inner_text("#status"), page.inner_text("#status"))
+        f = give(("pack.glb", SCENES))
+        check("  and picks the model once it is there", f["model"]["many"]["k"] == 1 and hash_() == "#model=head", (f["model"]["many"]["k"], hash_()))
+        page.evaluate("() => { location.hash = '#model=' + encodeURIComponent('<i>none</i>'); }")
+        page.wait_for_function("() => window.assetViewer.facts().findings.some((f) => f.code === 'notInFile')")
+        check("  and says so where there is none of that name", "<i>none</i>" in page.inner_text("#warnings") and page.locator("#side i").count() == 0, page.inner_text("#warnings"))
+        page.evaluate("() => { location.hash = '#pack=toString&model='; }")
+        page.wait_for_timeout(300)
+        check("  a pack that is none of ours is not asked for", page.evaluate("() => window.assetViewer.facts().model.file") == "pack.glb" and errors == [], errors)
+
         # ---- the rules on the game's own models
         for name, *got in page.evaluate(RULES):
             check(f"the rules on {name}", got == RULES_WANT, got)
@@ -537,6 +645,10 @@ def main():
         shot("czech")
         report = page.inner_text("#report")
         check("sizes with a decimal comma in Czech", re.search(r"hloubka\s+\d+,\d+ × \d+,\d+ × \d+,\d+ m\s+\d+,\d+ × \d+,\d+ × \d+,\d+ m", report), report)
+        page.click("#ourPack")
+        page.wait_for_function("() => window.assetViewer.facts().model?.many")
+        page.evaluate(PICK, 33)
+        check("a pack in Czech", "Modely v souboru" in page.inner_text("#modelsBox") and "Balík ze hry (vpravo)" in page.inner_text("#report") and "{" not in page.inner_text("#side"), page.inner_text("#modelsBox"))
         page.set_viewport_size(PHONE)
         check("no sideways scroll on a phone", page.evaluate(NARROW))
         firefox = narrow_in_firefox(p, page.evaluate(STILL))
@@ -555,6 +667,12 @@ def main():
         check("a file with the word in it is open", MARK in page.inner_text("#side"))
         page.evaluate(FOLDER, [MARK, [[marked["file"], b64(marked["data"])], ["CREDITS.txt", b64(f"Author: {MARK}".encode())]]])
         check("a folder with the word in it is checked", MARK in page.inner_text("#pack"))
+        # (a model's name stands in the address: the requests after it have none of it)
+        page.evaluate(OPEN, [[[marked["file"], b64(glb(change=lambda j: (j["nodes"][0].update(name=MARK), j.update(scenes=[{"nodes": [0]}, {"nodes": [1]}]))))]]])
+        page.evaluate(PICK, 0)
+        check("a model with the word in its name is in the address", MARK in page.evaluate("() => location.href"))
+        page.click("#ourPack")
+        page.wait_for_function("() => window.assetViewer.facts().model?.many?.models.length > 50")
         away = strays(asked, origin, ROOT, ("version.json",))
         check(f"every request has room for nothing of a file: {len(asked)}, the site's own files and three.js's", not away, away)
         check("the word is in none of them", carrying(asked) == [], carrying(asked))
@@ -601,6 +719,15 @@ def main():
             unused = sorted(set(laid) - {u[len(origin) + 1:] for _, u, _ in asked} - {"viewer/index.html", "viewer/assets/icons/icon-32.png"})
             check("alone: and it has no file it does not ask for", unused == [], unused)
             check("alone: no error, its policy kept", errors == [] and page.evaluate("() => window.__csp") == [], errors)
+            # (the game's pack comes from the game beside it, and is asked for by its button or a link alone)
+            page.click("#ourPack")
+            page.wait_for_function("() => window.assetViewer.facts().findings.some((f) => f.code === 'notHere')")
+            check("alone: without the game beside it the pack is said to be missing", "ipr-street.glb" in page.inner_text("#warnings"), page.inner_text("#warnings"))
+            Path(tmp, OUR_PACK).parent.mkdir(parents=True)
+            Path(tmp, OUR_PACK).write_bytes((ROOT / OUR_PACK).read_bytes())
+            page.click("#ourPack")
+            page.wait_for_function("() => window.assetViewer.facts().model?.many")
+            check("alone: with it the pack opens", page.evaluate("() => window.assetViewer.facts().model.many.models.length") == 57 and errors == [] and page.evaluate("() => window.__csp") == [], errors)
             alone.shutdown()
         browser.close()
     server.shutdown()

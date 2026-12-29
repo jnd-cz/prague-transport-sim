@@ -89,6 +89,7 @@ CASES = [
                                            "zup.glb": viewer.glb(lambda p: [p[0], -p[2], p[1]]), "light.glb": viewer.glb(change=viewer.light), "draco.glb": viewer.glb(change=viewer.needs("KHR_draco_mesh_compression")), "cut.glb": viewer.glb()[:-200]}), {},
      {"lamp.glb": set(), "sunk.glb": {("look", "sunk")}, "cm.glb": {("look", "largeUnits")}, "mm.glb": {("look", "largeUnits")}, "tiny.glb": {("look", "smallUnits")}, "zup.glb": {("look", "lying")}, "light.glb": {("look", "lights")},
       "draco.glb": {("stop", "packed")}, "cut.glb": {("stop", "cut")}}),
+    ("a pack of several models: the numbers are of its default scene, and it says so", also({"pack.glb": viewer.SCENES}), {}, {"lamp.glb": set(), "pack.glb": {("look", "scenes")}}),
     ("a .gltf in its folders", without("lamp.glb", **gltf("lamps/")), {}, {"lamps/lamp.gltf": set()}),
     ("two of them, each with its own files", without("lamp.glb", **gltf("a/"), **gltf("b/")), {}, {"a/lamp.gltf": set(), "b/lamp.gltf": set()}),
     ("a .gltf whose files lie elsewhere", without("lamp.glb", **{k.replace("parts/", ""): v for k, v in gltf().items()}), {}, {"lamp.gltf": {("stop", "missing"), ("look", "elsewhere")}}),

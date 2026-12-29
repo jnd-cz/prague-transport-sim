@@ -116,16 +116,25 @@ export function bounds(root) {
   return box;
 }
 
-// The model of a loaded file, at its own origin: its numbers, and its parts for the list
-export async function measure(gltf, json, sizes = new Map()) {
-  const { parser, scene } = gltf, of = (o) => parser.associations.get(o), meshes = [], nodes = [], materials = new Map(), seen = new Map(), lights = [];
+// Each object three.js made of a node -> the node's number, in every scene. three.js keeps the numbers of one scene alone; in
+// all of them a node's children come in the file's order, after what it draws itself
+export function numbered(gltf, json) {
+  const out = new Map();
+  const go = (o, i) => { out.set(o, i); const under = json.nodes?.[i]?.children ?? []; if (under.length) o.children.slice(-under.length).forEach((c, k) => go(c, under[k])); };
+  gltf.scenes?.forEach((s, k) => (json.scenes?.[k]?.nodes ?? []).forEach((i, n) => { if (s.children[n]) go(s.children[n], i); }));
+  return out;
+}
+
+// What stands under `scene`, the file's own scene or a group of its models, at its own origin: its numbers, and its parts
+// for the list
+export async function measure(gltf, json, sizes = new Map(), scene = gltf.scene, numbers = numbered(gltf, json)) {
+  const { parser } = gltf, of = (o) => parser.associations.get(o), meshes = [], nodes = [], materials = new Map(), seen = new Map();
+  const isNode = (o) => (numbers.size ? numbers.has(o) : !of(o) || of(o).nodes !== undefined);
   const walk = (o, depth) => {
-    // (a node of several materials is a group whose meshes are no nodes; a node that several scenes share is a copy three.js
-    // keeps no number of, its name in its userData)
-    const at = of(o), node = at?.nodes, isNode = (c) => !of(c) || of(c).nodes !== undefined, name = json.nodes?.[node]?.name ?? o.userData.name ?? null;
+    // (a node of several materials is a group whose meshes are no nodes)
+    const node = numbers.get(o), name = json.nodes?.[node]?.name ?? o.userData.name ?? null;
     const own = [o, ...o.children.filter((c) => !isNode(c))].filter(drawable), listed = o !== scene && isNode(o) && (name || own.length > 0);
     if (listed) nodes.push({ object: o, name, index: node ?? nodes.length, depth, triangles: count(own.map((m) => ({ geometry: m.geometry, material: m.material, count: m.isInstancedMesh ? m.count : 1, lines: !m.isMesh }))).triangles });
-    if (o.isLight) lights.push(o);
     if (drawable(o)) {
       const key = of(o.material)?.materials ?? -1, owner = isNode(o) ? o : o.parent, p = o.geometry.attributes.position;
       if (!materials.has(key)) materials.set(key, { index: key, name: json.materials?.[key]?.name ?? null, material: o.material, lit: !o.material.isMeshBasicMaterial, through: o.material.transmission > 0 });
@@ -140,7 +149,7 @@ export async function measure(gltf, json, sizes = new Map()) {
   const empty = box.isEmpty(), size = box.getSize(new THREE.Vector3()), low = box.min.y + 0.02 * size.y;
   if (!empty) eachVertex(scene, (v) => { if (v.y <= low) foot.expandByPoint(at.set(v.x, v.z)); });
   const known = (e) => e in PACKED || e in parser.extensions || e in parser.plugins;
-  return { ...count(meshes), meshes, nodes, materials: [...materials.values()], lights, empty, box, size: size.toArray(), foot,
+  return { ...count(meshes), meshes, nodes, materials: [...materials.values()], empty, box, size: size.toArray(), foot,
     scenes: json.scenes?.length ?? 1, textures: await pictures(parser, json, [...materials.keys()], sizes), unknown: (json.extensionsRequired ?? []).filter((e) => !known(e)) };
 }
 

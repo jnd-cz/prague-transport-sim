@@ -23,7 +23,7 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
   button, select { font: inherit; color: #eee; background: #2c313a; border: 1px solid #4a505c; border-radius: 6px; padding: 5px 10px; max-width: 100%; box-sizing: border-box; }
   button { cursor: pointer; } button.main { background: #2f5fb3; border-color: #5b86d1; }
-  #language { margin-left: auto; padding: 2px 8px; } #ours, #time { width: 100%; margin-left: 0; margin-right: 0; }
+  #language { margin-left: auto; padding: 2px 8px; } #ours, #models, #time { width: 100%; margin-left: 0; margin-right: 0; }
   table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid #30353f; vertical-align: top; overflow-wrap: anywhere; } th { font-weight: 600; }
   #parts th:nth-child(-n+2), #parts td:nth-child(-n+2) { width: 58px; text-align: center; }
   #warnings { margin: 0; padding-left: 18px; } #warnings li { margin: 5px 0; } #warnings li.bad { color: #ffcf70; }
@@ -47,7 +47,14 @@
   <div class="row"><button id="folder" type="button" data-say="folder"></button><span class="dim" data-say="folderHelp"></span></div>
   <input id="files" type="file" webkitdirectory multiple class="hidden">
   <div id="packBox" class="hidden"><div id="pack"></div><hr></div>
+  <div class="row"><button id="ourPack" type="button" data-say="ourPack"></button><span class="dim" data-say="ourPackHelp"></span></div>
   <p id="status" role="status"></p>
+  <div id="modelsBox" class="hidden">
+    <label for="models" data-say="models"></label>
+    <select id="models" size="9"></select>
+    <p class="dim" id="modelsHelp"></p>
+    <p class="dim" id="credit"></p>
+  </div>
   <label for="ours" data-say="beside"></label>
   <select id="ours"></select>
   <div class="row" id="sizeRow"><label for="size" data-say="sizes"></label><select id="size"><option value="game"></option><option value="real"></option></select><span class="dim" id="sizeHelp"></span></div>
