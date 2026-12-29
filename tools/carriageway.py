@@ -907,6 +907,7 @@ READ_COVER = 1 / 3     # of an edge's stations: with fewer read the edge's count
 READ_SAME = 0.7        # m: two readings with a lane's middle this near have the same lane there (tools/junction_reading.py SEAM)
 READ_KERB = 1.0        # m: an outer edge read this near the share's end is the survey's kerb
 DRIVEN = ("drive", "rails", "bus")
+WIDER = "one lane for both ways, read where the street is a lane narrower"    # (`as_read`'s refusal that `along_read` keeps)
 
 
 class Read:
@@ -1011,7 +1012,7 @@ def as_read(strips, lo, hi, oneway, tracks=(), lanes=0, dark=0.0, past=False):
         turn = lambda d: oneway   # noqa: E731
     elif n == 1:
         if past and hi - lo - sum(s[3] - s[2] for s in rows) > MIN_LANE:
-            return "one lane for both ways, read where the street is a lane narrower"
+            return WIDER
         turn = lambda d: 0        # noqa: E731
     elif not {1, -1} <= ways:
         return "one way read on a two-way road"
@@ -1132,7 +1133,7 @@ def left_of(before, there, d, a, b):
     return min(range(b - a + 1), key=lambda o: (sum(abs(p - q) for p, q in zip(x, y[o:o + a])), o))
 
 
-def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=None, tagged=0):
+def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=None, tagged=0, wider=()):
     """An edge's stations with its readings (`read`: station -> `as_read`) in: ({station: its division}, the edge's count,
     its bus lanes {(direction, number)} as read, what was not taken, its pockets).
 
@@ -1148,6 +1149,10 @@ def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=N
     at the picture's side, and the tag lags behind the paint: of twenty edges whose count one station had carried, looked
     at on the photo, the reading was right at all seven clear ones with a lane more and at three of the seven with a lane
     fewer (the second review's Milady Horákové, two lanes and one built).
+
+    One lane for both ways is the edge's only where no station refused it for being a lane wider (`wider`: `as_read`'s WIDER):
+    the edge's one count would put that lane on the widened mouth all the same, a shoulder either side of it (8.5, 5.2 and
+    5.2 m, the third review's point 3). The rules' count stands then on the whole edge.
 
     **The one change of count**: lanes that begin before the junction at the direction's far end (`leads`: the directions
     that lead to one, or on into the street's next edge; `pocket`; the coordinating session's finding, #1505: a turn lane of the last tens of metres). Pockets:
@@ -1179,6 +1184,9 @@ def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=N
                 and (sum(key(r["fit"]) == best for r in ok.values()) < 2 or votes[best] <= READ_FEWER * sum(votes.values()) + 1e-9):
             best = rule
             note["edges where too few readings had fewer lanes than OSM tags: the rules' count kept"] += 1
+        if best != rule and 0 in dict(best) and any(q not in ok or 0 not in ok[q]["fit"] for q in wider):
+            best = rule
+            note["edges read as one lane for both ways with a mouth a lane wider: the rules' count kept"] += 1
         for f in (best, rule):
             here = lambda q: key({**dict(f), **{d: b for d, (at, a, b) in pockets.items() if q in at}})   # noqa: B023, E731
             if any(dict(f).get(d) != a for d, (_, a, _) in pockets.items()):
@@ -2033,7 +2041,7 @@ def build(inp, box=None, log=print, turn_lanes=False):
             m, c = settle(got, res, args)
             heur["stations whose lanes were laid along the edge (their neighbours' median, or a painted station's)"] += m
             heur["of them by a painted station's lanes"] += c
-        read, buses, pockets, mouths, beside, asked = {}, (), {}, {}, {}, {}
+        read, buses, pockets, mouths, beside, asked, wider = {}, (), {}, {}, {}, {}, set()
         for q in got if inp.get("read") else ():      # the street as read from its picture, where one shows it
             k, a = ks[q], args[q]
             seen = inp["read"].at(*(float(st[c][k]) for c in ("x", "y", "nx", "ny")), a["lo"], a["hi"])
@@ -2041,6 +2049,7 @@ def build(inp, box=None, log=print, turn_lanes=False):
             new = as_read(seen[0], a["lo"], a["hi"], ow, a["tracks"], max(lanes), *seen[1:]) if seen else "no picture"
             if isinstance(new, str):
                 heur["not divided as read: " + new] += 1
+                wider |= {q} if new == WIDER else set()
                 continue
             read[q] = {**new, "tram": new["tram"] or (1 if a["bed"] else 0)}
         for d in (1, -1) if got and inp.get("mouths") else ():      # its two ends as the junctions' own pictures were read
@@ -2070,7 +2079,7 @@ def build(inp, box=None, log=print, turn_lanes=False):
                     pocket({q: (r["fit"].get(d, 0), r["read"]) for q, r in read.items()}, d, len(ks)) for d in leads)
                 leads = []
             new, count, buses, note, pockets = along_read(got, read, res, args, count, inp["told"].get(E["way"][e]), len(ks),
-                                                          leads, asked, sum(lanes))
+                                                          leads, asked, sum(lanes), wider)
             for q, r in new.items():
                 res[q] = r
                 heur["stations divided as read"] += bool(r.get("read"))

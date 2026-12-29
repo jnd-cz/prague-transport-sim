@@ -548,6 +548,30 @@ class AlongRead(unittest.TestCase):
         self.assertEqual((count, [r["fit"] for r in out.values()]), ({1: 1}, [{1: 1}] * 3))
         self.assertEqual(note["edges whose read count has no room at a station not read: the rules' kept"], 1)
 
+    def test_a_lane_for_both_ways_is_not_forced_on_a_mouth_that_refused_it(self):
+        # (the third review's point 3: 8.5, 5.2 and 5.2 m, a lane each way by the rules, 5.2 m read as one lane for both)
+        widths = (8.5, 5.2, 5.2)
+        args = [dict(lo=-w / 2, hi=w / 2, tracks=[], oneway=0, lanes=(1, 1), widest=4.5) for w in widths]
+        res = [C.divide(**a) for a in args]
+        self.assertEqual([r["fit"] for r in res], [{1: 1, -1: 1}] * 3)
+        one = [("drive", 0, -2.6, 2.6, "kerb")]
+        got = [C.as_read(one, a["lo"], a["hi"], 0, past=q == 0) for q, a in enumerate(args)]
+        self.assertEqual(got[0], C.WIDER)
+        read = {q: r for q, r in enumerate(got) if isinstance(r, dict)}
+        final = lambda wider, read=read: C.along_read([0, 1, 2], read, res, args, {1: 1, -1: 1}, None, 3, (), None, 2, wider)   # noqa: E731
+        lanes = lambda out: [sorted((s[1], round(s[3], 2), round(s[4], 2)) for s in out[q]["strips"] if s[0] == "drive") for q in range(3)]   # noqa: E731
+        out, count, _, note, _ = final({0})
+        self.assertEqual(count, {1: 1, -1: 1})
+        self.assertEqual(lanes(out), [[(-1, -4.25, 0.0), (1, 0.0, 4.25)]] + [[(-1, -2.6, 0.0), (1, 0.0, 2.6)]] * 2)
+        self.assertFalse(any(s[0] == "shoulder" for r in out.values() for s in r["strips"]))
+        self.assertEqual(note["edges read as one lane for both ways with a mouth a lane wider: the rules' count kept"], 1)
+        # (without the refusal the two that were taken win: one lane of 4.5 m and two shoulders on the mouth)
+        out, count, _, _, _ = final(())
+        self.assertEqual((count, [w[2] - w[1] for w in lanes(out)[0]]), ({0: 1}, [4.5]))
+        # (a junction's own picture of that mouth with one lane for both is an answer of its own)
+        out, count, _, _, _ = final({0}, {**read, 0: C.as_read(one, -4.25, 4.25, 0)})
+        self.assertEqual(count, {0: 1})
+
     def test_the_maintainer_s_count_goes_before_every_reading(self):
         # (Ohrada's western arm: three lanes named, and pictures that show one)
         out, count, _, note = self.edge(6, 9.6, {q: ([0.0, 3.2, 9.6],) for q in range(6)}, told={1: 3}, lanes=(3, 0))
@@ -831,6 +855,29 @@ class Wired(unittest.TestCase):
         self.assertNotIn("streets' ends taken as the junction's picture was read", heur)
         got, heur = self.middles(counts=(3, 3, 3, 3), told={77: {1: 2}}, mouths=self.mouth(*three))
         self.assertEqual({len(q) for q in got}, {2})
+
+    def test_a_narrow_street_s_one_lane_does_not_reach_its_wide_mouth_through_the_edge_s_count(self):
+        class Mouth(City):      # (a two-way street of 5.2 m whose first 20 m are 8.5 m wide)
+            def at(self, x, y):
+                import numpy as np
+                return (np.abs(y) < np.where(x < 20, 4.2, 2.6)).astype("uint8")
+
+        def strips(first):
+            inp = self.inputs()
+            inp["R"]["edges"].update(oneway=[0], lanes=[[1, 1]])
+            row = lambda x: [x, [["drive", 0, -2.6, 2.6, "kerb", "asphalt"]], 0.0]   # noqa: E731
+            pic = {"n": 1, "line": [[0, 0], [100, 0]], "length": 100.0, "readers": 1, "rows": [row(x) for x in (first, 36.0, 60.0, 84.0)]}
+            edges, _, _, extra = C.build({**inp, "surface": Mouth(), "read": C.Read({"pictures": [pic]})}, log=lambda *_: None)
+            at = lambda v, q: v[q] if len(v) > 1 else v[0]   # noqa: E731
+            return [sorted((C.KINDS[s[0]], s[1], at(s[3], q), at(s[4], q)) for s in edges[0]["strips"] if at(s[3], q) is not None)
+                    for q in range(edges[0]["n"])], extra["heuristics"]
+        got, heur = strips(18.0)            # (the mouth's two stations lie before the picture's first row)
+        self.assertEqual(heur["not divided as read: " + C.WIDER], 2)
+        self.assertEqual(heur["edges read as one lane for both ways with a mouth a lane wider: the rules' count kept"], 1)
+        self.assertEqual([[(k, d) for k, d, *_ in q] for q in got], [[("drive", -1), ("drive", 1)]] * 10)
+        self.assertTrue(all(b - a > 350 for _, _, a, b in got[0]))
+        got, _ = strips(5.0)                # (a reader who saw the mouth and one lane there is believed)
+        self.assertEqual({d for q in got for k, d, *_ in q if k == "drive"}, {0})
 
     def test_a_build_without_the_maintainer_s_facts_stops(self):
         with self.assertRaises(KeyError):
