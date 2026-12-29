@@ -351,7 +351,7 @@ def samples(segments, area):
 def quantile(values, weights, q):
     if not values:
         return None
-    order = np.argsort(values)
+    order = np.argsort(values, kind="stable")
     v, w = np.asarray(values)[order], np.asarray(weights)[order]
     return float(v[min(len(v) - 1, np.searchsorted(np.cumsum(w), q * sum(w)))])
 

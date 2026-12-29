@@ -128,8 +128,8 @@ def _offsets(d, length, e):
         width = max(WIN, left, right)
         local = [v for dist, v in votes if dist <= width]
         if len(local) < MIN_AGREE:
-            # Keep NumPy's tie order when only the nearest MIN_AGREE count.
-            order = np.argsort([dist for dist, _ in votes])
+            # Of votes as near, the first in outline order (numpy's own order of ties is the processor's, #1618).
+            order = np.argsort([dist for dist, _ in votes], kind="stable")
             local = [votes[i][1] for i in order[:MIN_AGREE]]
         out[k] = statistics.median(local)
     return out

@@ -426,7 +426,7 @@ class StairsHeights:
         c = np.array(g.centroid.coords[0])
         mids = np.array([s.interpolate(0.5, normalized=True).coords[0] for s in ls])
         t = (mids - c) @ u
-        o = np.argsort(t)
+        o = np.argsort(t, kind="stable")
         t, mids, ls = t[o], mids[o], [ls[j] for j in o]
         # (lines within STEP_SAME of each other down the fall line are one step's edge drawn twice: Dobeška's stairs
         # 1962, line 17 (-1206, -4797), has five pairs 0.02-0.04 m apart)

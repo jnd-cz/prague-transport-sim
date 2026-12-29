@@ -788,9 +788,11 @@ def portal(p, i, sign, prof, parts, over, ground):
                 continue
             for t in shapely.constrained_delaunay_triangles(part).geoms:
                 dst += [A.at(i, lt, h, along) for lt, h in list(t.exterior.coords)[:3]]
-    opening = shapely.Polygon(prof)
+    # (on 0.1 mm: the arch is the same to both sides of its middle, so which of a square's two diagonals its triangles take
+    # hung on the last bit of a cosine, another on another machine: Vysehrad's portal, #1618)
+    opening = shapely.Polygon(np.round(prof, 4))
     opening = opening if opening.is_valid else opening.buffer(0)
-    rect = shapely.box(L0, -0.3, L1, H)
+    rect = shapely.box(*np.round((L0, -0.3, L1, H), 4))
     arch = opening.buffer(ARCH_RING).intersection(rect)
     lay(wall, rect.difference(arch), out)
     lay(ring_, arch.difference(opening), out)

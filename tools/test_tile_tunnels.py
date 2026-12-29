@@ -234,6 +234,24 @@ class Shape(unittest.TestCase):
             c = T[np.isclose(T[:, :, 0], -tt.HEAD_OUT).all(1)].mean(1)          # (the triangles in the headwall's face)
             self.assertFalse(shapely.contains_xy(hole, c[:, 1], c[:, 2] - 200.0).any())
 
+    def test_a_portals_triangles_do_not_hang_on_a_cosines_last_bit(self):
+        # (its arch is the same to both sides of its middle: the two diagonals of a square there are as good as each other,
+        # and the portal of Vysehrad's tunnel had other triangles on Windows than on Linux, #1618)
+        p, was = made(ground=hill(215.0)), tt.profile
+
+        def off(p, i):
+            """The section with every arc point off by the last bit, either way."""
+            return [(math.nextafter(x, math.inf if k % 3 else -math.inf), math.nextafter(z, math.inf if k % 2 else -math.inf))
+                    if 1 < k < 13 else (x, z) for k, (x, z) in enumerate(was(p, i))]
+        own = tt.tunnel(p, hill(215.0))
+        tt.profile = off
+        try:
+            other = tt.tunnel(p, hill(215.0))
+        finally:
+            tt.profile = was
+        for (c, _, P), (_, _, Q) in zip(own, other, strict=True):
+            np.testing.assert_allclose(np.asarray(P, float), np.asarray(Q, float), atol=1e-9, err_msg=str(c))
+
     def test_the_wing_walls_hold_the_hill_beside_the_cut_and_end_where_it_does(self):
         def ground(xs, ys):
             # (the hill north of the track for 5 m out of the start's mouth, all along the end's; the river's side low)

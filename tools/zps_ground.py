@@ -257,7 +257,7 @@ def surface_at(r, x, y):
     """The area's surface at a point from its three nearest outline vertices with heights, weighted by 1 / distance."""
     d = np.hypot(r[:, 0] - x, r[:, 1] - y)
     d = np.where(np.isfinite(r[:, 2]), d, np.inf)
-    o = np.argsort(d)[:3]
+    o = np.argsort(d, kind="stable")[:3]   # (of corners as far off, the first: numpy's own order of ties is the processor's, #1618)
     o = o[np.isfinite(d[o])]
     if not len(o):
         return math.nan

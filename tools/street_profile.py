@@ -564,7 +564,7 @@ def smooth_pins(s, pins, pin_z, smooth=SMOOTH_M):
     carriageways converging (8 cm between neighbouring pins) forced the fit 0.71 m over IPR 25 m before them."""
     pins = np.asarray(pins, int)
     out = np.asarray(pin_z, float).copy()
-    order = np.argsort(pins)
+    order = np.argsort(pins, kind="stable")
     ps, zs = pins[order], out[order]
     cut = np.flatnonzero(np.diff(ps) > 5) + 1
     for idx in np.split(np.arange(len(ps)), cut):
@@ -655,7 +655,7 @@ def crossfall(F, ipr, p, t, road, s):
     # neighbours' along the street: ended where the crown had left IPR by FALL_FIT, sample by sample, the fill met the
     # street across a step and between single samples of it: line 23's jumps over 0.15 m in 1 m went from 45 to 71)
     for side, sel in ((0, off < -0.25), (1, off > 0.25)):
-        order = np.argsort(np.abs(off[sel]))
+        order = np.argsort(np.abs(off[sel]), kind="stable")
         o = np.abs(off[sel])[order]
         with np.errstate(invalid="ignore"):
             d = np.abs(Z[:, sel][:, order] - (z0[:, None] + fall[:, side][:, None] * o[None]))

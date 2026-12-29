@@ -596,7 +596,7 @@ def split(areas, model, checked=None):
         on = np.isfinite(mz) & np.isfinite(r[:, 2])
         if on.sum() < 2:
             continue
-        p = r[on][np.argsort(r[on, 2])]
+        p = r[on][np.argsort(r[on, 2], kind="stable")]
         zs = p[:, 2]
         cuts = np.array([c for c in np.flatnonzero(np.diff(zs) > TOL) if _steep(p[:c + 1], p[c + 1:])], int)
         if not len(cuts):
@@ -1861,7 +1861,7 @@ def _strips(areas, runs_all, pd, out, trace=None):
                     if n2 > 0:
                         u = (w @ e) / n2
                         k = (u > 1e-6) & (u < 1 - 1e-6) & (np.abs(w[:, 0] * e[1] - w[:, 1] * e[0]) / math.sqrt(n2) <= 0.006)
-                        for m in np.flatnonzero(k)[np.argsort(u[k])]:
+                        for m in np.flatnonzero(k)[np.argsort(u[k], kind="stable")]:
                             ring.append([float(own[m, 0]), float(own[m, 1]), keep[(float(own[m, 0]), float(own[m, 1]))]])
                 if new[i] and new[(i + 1) % len(c)]:
                     n = int(np.hypot(*(q1 - q)) // ALIGN_DENSE)
