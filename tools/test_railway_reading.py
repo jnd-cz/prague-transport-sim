@@ -71,6 +71,18 @@ class Plan(unittest.TestCase):
         self.assertTrue(R.one_support(a, {"at": [0.2, 12.0], "half": True}))
         self.assertFalse(R.one_support({"at": [0.0, 0.0]}, {"at": [0.0, 5.0]}))
 
+    def test_accesses(self):
+        """OSM's stairs under a roof, a path over the tracks once, a lift, a ramp; no bridge over it, no road, nothing under construction."""
+        s = shapely.box(0, 0, 200, 6)
+        way = lambda i, a, b, **t: (shapely.LineString([a, b]), t, i)   # noqa: E731
+        got = R.accesses(s, [way(1, (100, 3), (110, 3), highway="steps"), way(2, (20, -20), (20, 20), highway="footway"), way(3, (60, -20), (60, 20), highway="footway", bridge="yes", layer="1"),
+                             way(4, (199, 3), (230, 3), highway="footway", incline="down"), way(5, (150, -20), (150, 20), highway="secondary"), way(6, (170, -20), (170, 20), highway="construction")],
+                         [(120.0, 3.0), (400.0, 3.0)], [(20.0, -4.0)])
+        self.assertEqual([(q[2], q[3]) for q in got], [("level", 2), ("stairs", 1), ("lift", 0), ("ramp", 4)])
+        onto, alone = R.ways_onto(got, [[20.5, 2.0, "ramp", "high"], [199.0, 0.0, "?", "low"], [50.0, 3.0, "stairs", "low"]])
+        self.assertEqual([(q["kind"], q["read"] and q["read"][0]) for q in onto], [("ramp", "ramp"), ("stairs", None), ("lift", None), ("ramp", "?")])
+        self.assertEqual([q["kind"] for q in alone], ["stairs"])
+
     def test_platform_of_parts(self):
         """A platform's two edges are one platform, its middle line between them; the tram's and a short ramp are none."""
         rail = shapely.LineString([(0, -5), (300, -5)])
@@ -185,6 +197,12 @@ class Readers(unittest.TestCase):
         self.assertEqual(got["track"]["a track's bed"], (1, 2))
         self.assertEqual(got["platform"]["a roof or none"], (0, 1))
         self.assertEqual(got["platform"]["... within 2 m"], (2, 2))
+        held = plan()
+        p = next(p for p in held["pictures"] if p["n"] == 1)
+        x, y = R.located(R.TR.views(p)[1], (22.0, 0.0))
+        p["osm"]["access"] = [[x, y, "stairs", 7], [x + 90.0, y, "lift", 0]]
+        got = R.agree(a, b, held, **QUIET)["platform"]
+        self.assertEqual((got["a way both have: OSM has it"], got["OSM's way onto it: read by one or both"]), ((1, 1), (1, 2)))
 
     def test_by_place_and_pack(self):
         """A mast at the seam of two rows is one, and a pack unpacked gives the same readings."""

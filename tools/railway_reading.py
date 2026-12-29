@@ -73,6 +73,10 @@ AROUND, OVERLAP = 14.0, 6.0        # m shown past a platform's ends, and m two o
 SHORT = 40.0                       # m: a platform way shorter than this is a ramp or a goods dock
 TOGETHER = 1.5                     # m between two parts OSM draws of one platform
 BESIDE = 7.0                       # m from a platform to the railway track that makes it one
+WALKS = ("footway", "path", "steps", "pedestrian", "cycleway", "service", "corridor", "elevator", "living_street", "residential", "unclassified")
+OVER_TRACKS = 9.0                  # m from a crossing's node at which a way that leaves a platform goes over the tracks
+ONE_PATH, ONE_WAY = 9.0, 4.0       # m between two places that are one way onto a platform: of paths, of stairs or lifts
+SAME_WAY = 10.0                    # m from OSM's place at which a reader's way onto a platform is the same one
 CROSSING = (60.0, 36.0, 20)
 ONE_PLACE = 16.0                   # m between the tracks' nodes of one crossing
 
@@ -101,6 +105,18 @@ def xy(frame, geometry):
 
 def is_main(t):
     return t.get("railway") == "rail" and not t.get("service") and t.get("usage") in ("main", "branch")
+
+
+def walks(frame, shapes):
+    """Local OSM's ways for people that touch one of the shapes: [(line, tags, id)] of each."""
+    import osm_local
+    tree, out = shapely.STRtree([s.buffer(1.0) for s in shapes]), [[] for _ in shapes]
+    for w in osm_local.ways(lambda t: t.get("highway") in WALKS, bbox=osm_local.BOX):
+        if len(w["geometry"]) > 1:
+            line = shapely.LineString(xy(frame, w["geometry"]))
+            for i in tree.query(line, predicate="intersects").tolist():
+                out[i].append((line, w["tags"], w["id"]))
+    return out
 
 
 class Railway:
@@ -132,6 +148,7 @@ class Railway:
                 self.platforms.append((shape, t, w["id"]))
         self.crossings = [(*xy(f, [n])[0], n["tags"]) for n in osm_local.nodes(lambda t: t.get("railway") in ("level_crossing", "crossing"))]
         self.masts = [(*xy(f, [n])[0], n["tags"]) for n in osm_local.nodes(lambda t: t.get("power") in ("catenary_mast", "portal"))]
+        self.lifts = [tuple(xy(f, [n])[0].tolist()) for n in osm_local.nodes(lambda t: t.get("highway") == "elevator")]
         self.overs = [(shapely.LineString(xy(f, w["geometry"])), w["tags"]) for w in osm_local.ways(
             lambda t: t.get("bridge") not in (None, "no") and ("highway" in t or "railway" in t), bbox=osm_local.BOX)]
 
@@ -255,6 +272,44 @@ def platforms(shapes, rails):
     return out
 
 
+def level_of(tags):
+    try:
+        return float(str(tags.get("layer", "0")).split(";")[0])
+    except ValueError:
+        return 0.0
+
+
+def accesses(shape, ways, lifts, crossings):
+    """The ways by which people come onto a platform as local OSM has them: [[x, y, kind, way's id]]. ways: [(line, tags, id)] near it, lifts and
+    crossings: [(x, y)]. `stairs` steps that end on it, `lift`, `ramp` a way that comes onto it from below or on a slope, `level` one that leaves it
+    within a few metres of a crossing over the tracks, `path` any other. A bridge or a subway that only passes is none; nor is what is being built."""
+    zone, out = shape.buffer(1.0), []
+    for line, t, i in ways:
+        if t.get("highway") not in WALKS or not zone.intersects(line):
+            continue
+        ends = [shapely.Point(line.coords[k]) for k in (0, -1)]
+        on = [zone.contains(e) for e in ends]
+        if t["highway"] == "elevator":
+            out.append([line.centroid.x, line.centroid.y, "lift", i])
+        elif t["highway"] == "steps":
+            if any(on):
+                e = line.interpolate(0.5, normalized=True) if all(on) else ends[on.index(True)]
+                out.append([e.x, e.y, "stairs", i])
+        elif any(on) or level_of(t) == 0 and t.get("bridge") in (None, "no") and t.get("tunnel") in (None, "no"):
+            down = level_of(t) < 0 or t.get("tunnel") not in (None, "no") or t.get("incline") not in (None, "0", "0%", "no")
+            cut = line.intersection(zone.boundary)
+            for q in (g.centroid for g in getattr(cut, "geoms", [cut]) if not g.is_empty):
+                over = any(math.dist((q.x, q.y), c) <= OVER_TRACKS for c in crossings)
+                out.append([q.x, q.y, "ramp" if down else "level" if over else "path", i])
+    out += [[*q, "lift", 0] for q in lifts if zone.contains(shapely.Point(q))]
+    kept, order = [], ("lift", "stairs", "ramp", "level", "path")
+    for q in sorted(out, key=lambda q: (order.index(q[2]), q)):
+        # (a path across an island platform leaves it at both edges and is one way onto it; two stairs side by side are two)
+        if not any(math.dist(q[:2], k[:2]) <= (ONE_PATH if q[2] in ("level", "path") and k[2] in ("level", "path") else ONE_WAY if "path" in (q[2], k[2]) or q[2] == k[2] else 0) for k in kept):
+            kept.append(q)
+    return sorted([round(q[0], 2), round(q[1], 2), *q[2:]] for q in kept)
+
+
 def platform_rows(line, shift=0.0):
     """The rows along a platform's middle line, AROUND m past both ends, OVERLAP m shared: [{"at", "heading", "m"}]. shift: m the first is moved."""
     wide = PLATFORM_ROW[0]
@@ -314,11 +369,13 @@ def planned(log=print):
     shapely.prepare(tram)
     R, rnd, pictures = Railway(), random.Random(SEED), []
     main = [(g, t) for g, t in R.rails if is_main(t) and not t.get("tunnel")]
-    for k, p in enumerate(platforms([q for q in R.platforms if R.city.intersects(q[0])], [g for g, _ in R.rails])):
+    halts = platforms([q for q in R.platforms if R.city.intersects(q[0])], [g for g, _ in R.rails])
+    near, over = walks(R.frame, [p["shape"] for p in halts]), [c[:2] for c in R.crossings]
+    for k, p in enumerate(halts):
         c = p["shape"].centroid
         pictures.append({"n": SETS["platform"] + k, "set": "platform", "late": False, "row": list(PLATFORM_ROW), "rows": platform_rows(p["line"], rnd.uniform(-4, 4)),
                          "osm": {"length": round(p["line"].length, 1), "at": [round(c.x, 1), round(c.y, 1)], "ids": p["ids"], "tags": p["tags"],
-                                 "ends": [[round(v, 1) for v in p["line"].coords[i]] for i in (0, -1)]}})
+                                 "ends": [[round(v, 1) for v in p["line"].coords[i]] for i in (0, -1)], "access": accesses(p["shape"], near[k], R.lifts, over)}})
     rows, shown = corridor([g for g, _ in main], tram)
     n, held = SETS["track"], Counter()
     for g, _ in main:
@@ -586,6 +643,17 @@ def agree_platform(a, b, n, off, p):
     n["as many ways up or down", len(a["access"]) == len(b["access"])] += 1
     for i, j, _ in SR.pairs([(chained(p, q[:2]), q[2]) for q in a["access"]], [(chained(p, q[:2]), q[2]) for q in b["access"]], 6.0):
         n["... the same kind", a["access"][i][3] == b["access"][j][3]] += 1
+    if "access" in p["osm"] and a["edges"] and b["edges"]:
+        v = dict(zip("abcdef", TR.views(p)))
+        one, two = ([located(v[q[0]], q[1:3]) for q in r["access"]] for r in (a, b))
+        by = lambda q, them, m: any(math.dist(q[:2], k[:2]) <= m for k in them)   # noqa: E731
+        for q in one:
+            n["a way both have: OSM has it" if by(q, two, 6.0) else "a way one alone has: OSM has it", by(q, p["osm"]["access"], SAME_WAY)] += 1
+        for q in two:
+            if not by(q, one, 6.0):
+                n["a way one alone has: OSM has it", by(q, p["osm"]["access"], SAME_WAY)] += 1
+        for q in p["osm"]["access"]:
+            n["OSM's way onto it: read by one or both", by(q, one + two, SAME_WAY)] += 1
 
 
 def agree_crossing(a, b, n, off):
@@ -649,6 +717,22 @@ def cornered(v, q):
     return [located(v, c) for c in ((q[0], q[1]), (q[2], q[1]), (q[2], q[3]), (q[0], q[3]))]
 
 
+def ways_onto(osm, read):
+    """A platform's ways up and down: local OSM's, each with whether the reader has it (`read`), and those the reader alone has. OSM knows the stairs and
+    lifts under a roof, and leaves out the service steps at a platform's end that a reader takes for a way (docs/research/railway-reading-2026-12.md).
+    The kind of a path OSM says no more of is the reader's."""
+    out, left = [], list(read)
+    for x, y, kind, i in osm:
+        near = min(left, key=lambda q: math.dist(q[:2], (x, y)), default=None)
+        if near is not None and math.dist(near[:2], (x, y)) <= SAME_WAY:
+            left.remove(near)
+            kind = near[2] if kind in ("path", "level") and near[2] != "?" else kind
+        else:
+            near = None
+        out.append({"at": [x, y], "kind": kind, "osm": i, "read": near and [near[2], near[3]]})
+    return out, [{"at": q[:2], "kind": q[2], "sure": q[3]} for q in left]
+
+
 def one_support(s, t):
     """Whether two rows' records are of one support: each foot of the one with fewer lies at a foot of the other, whichever comes first."""
     a, b = sorted(([q for q in (x["at"], x.get("to")) if q] for x in (s, t)), key=len)
@@ -681,10 +765,12 @@ def by_place(plan, out=OUT, log=print):
         elif p["set"] == "platform":
             v = dict(zip("abcdef", vs))
             e = r["edges"]
+            there = bool(e or r["from"] or r["to"] or r["q"] == "unreadable")
+            onto, alone = ways_onto(p["osm"].get("access", []) if there else [], [[*located(v[q[0]], q[1:3]), *q[3:]] for q in r["access"]])
             doc["platforms"].append({**base, "by": r["by"], "q": r["q"], "why": r.get("why", ""), "name": p["osm"]["tags"].get("name", ""), "ref": p["osm"]["tags"].get("ref") or p["osm"]["tags"].get("local_ref", ""), "osm": p["osm"]["ids"],
                                      "ends": [r[k] and [*located(v[r[k][0]], (r[k][1], 0)), r[k][2]] for k in ("from", "to")], "length": round(chained(p, r["to"]) - chained(p, r["from"]), 1) if r["from"] and r["to"] else None,
                                      "edges": e and {"at": [located(v[e[0]], (e[1], w)) for w in e[2:4]], "wide": round(e[3] - e[2], 1), "sure": e[4], "sides": e[5]}, "surface": r["surface"],
-                                     "roofs": [{"box": cornered(v[q[0]], q[1:5]), "sure": q[5]} for q in r["roofs"]], "access": [[*located(v[q[0]], q[1:3]), *q[3:]] for q in r["access"]], "note": r.get("note", "")})
+                                     "roofs": [{"box": cornered(v[q[0]], q[1:5]), "sure": q[5]} for q in r["roofs"]], "access": onto, "access_read_alone": alone, "note": r.get("note", "")})
         else:
             v = vs[0]
             doc["crossings"].append({**base, "at": p["at"], "heading": p["heading"], "q": r["q"], "why": r.get("why", ""), "way": r["way"], "tracks": r["tracks"], "barrier": r["barrier"], "deck": r["deck"],
@@ -715,6 +801,10 @@ def judge(plan, out=OUT, log=print, railway=None):
         if r["length"]:
             off["a platform's length against OSM's"].append(abs(r["length"] - o["length"]))
             n["platforms' length within 5 m of OSM's", abs(r["length"] - o["length"]) <= 5] += 1
+        for q in r["access"]:
+            n[f"OSM's {q['kind']} onto a platform: read too", bool(q["read"])] += 1
+        n["platforms with a way onto them by OSM", bool(r["access"])] += r["edges"] is not None
+        n["ways onto a platform the reader alone has"] += len(r["access_read_alone"])
         if o["tags"].get("shelter") in ("yes", "no") and r["q"] == "clear":
             n[f"OSM's shelter {o['tags']['shelter']}: a roof read", bool(r["roofs"])] += 1
     feet_ = np.array([q for s in doc["supports"] for q in (s["at"], s.get("to")) if q]).reshape(-1, 2)
