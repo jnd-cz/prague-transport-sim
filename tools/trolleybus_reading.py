@@ -250,9 +250,9 @@ def against_osm(plan, out=OUT, log=print):
 # the pictures' plan
 
 def view_of(p):
-    """A planned picture's frame, or a strip's rows'."""
+    """A planned picture's frame, or a strip's rows' (`row`: their own m wide, m high and px a metre, tools/railway_reading.py's)."""
     if "rows" in p:
-        return [SR.View(*r["at"], *r["heading"], ROW, ROW_HIGH, ROW_SCALE) for r in p["rows"]]
+        return [SR.View(*r["at"], *r["heading"], *p.get("row", (ROW, ROW_HIGH, ROW_SCALE))) for r in p["rows"]]
     return SR.View(*p["at"], *p["heading"], *p["size"])
 
 
