@@ -137,6 +137,20 @@ class Ties(unittest.TestCase):
         z = ties.across(np.array([3.0]), np.array([4.0]), np.zeros((1, 2)), np.zeros((1, 2)))
         self.assertAlmostEqual(float(z[0]), 5.0)
 
+    def test_a_length_is_rounded_one_way(self):
+        # (each of its steps is the nearest double by IEEE 754: the exact value of a product, a sum and a root, rounded)
+        from fractions import Fraction
+        rng = np.random.default_rng(1618)
+        x, y = rng.uniform(-50, 50, 500), rng.uniform(-50, 50, 500)
+        got = ties.hypot(x, y)
+        for a, b, g in zip(x.tolist(), y.tolist(), got.tolist()):
+            q = float(Fraction(float(Fraction(a) ** 2)) + Fraction(float(Fraction(b) ** 2)))
+            lo, hi = np.nextafter(g, 0), np.nextafter(g, 1e9)
+            err = lambda r: abs(Fraction(float(r)) ** 2 - Fraction(q))   # noqa: E731
+            self.assertLessEqual(err(g), min(err(lo), err(hi)))
+        self.assertTrue(np.allclose(got, np.hypot(x, y), rtol=1e-15, atol=0))
+        self.assertEqual(float(ties.hypot(3.0, 4.0)), 5.0)
+
     def test_empty(self):
         self.assertEqual(len(ties.rank(np.zeros(0))), 0)
         self.assertEqual(len(ties.by_place([])), 0)

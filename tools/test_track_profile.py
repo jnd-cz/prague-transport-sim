@@ -21,6 +21,15 @@ class VerticalProfile(unittest.TestCase):
         self.assertLess(max(abs(a-b) for a,b in zip(out['z'],z)),.1)
         self.assertAlmostEqual(out['z'][0],200,places=2)  # (the grades away from the break stay)
 
+    def test_no_power_goes_round_the_solver(self):
+        # (#1618: a number's ** is C's pow, its last bit the system's maths library's own)
+        class Z(float):
+            def __sub__(self, o): return Z(float(self)-o)
+            def __truediv__(self, o): return Z(float(self)/o)
+            def __pow__(self, o): raise AssertionError('C pow in the robust weights')
+        z = [Z(200+.01*x+(.27 if x == 100 else 0)) for x in S]
+        self.assertEqual(vertical_profile(S,z,500)['z'],vertical_profile(S,[float(v) for v in z],500)['z'])
+
     def test_a_lone_bump_is_dropped_not_spread(self):
         # (Hlavní nádraží: 0.27 m over 7 m at an archive record joint)
         z = [200+.01*x+(.27 if x == 100 else 0) for x in S]

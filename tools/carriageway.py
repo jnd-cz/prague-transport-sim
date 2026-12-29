@@ -96,6 +96,7 @@ import shapely
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from atomic import replacing  # noqa: E402
+import ties  # noqa: E402
 
 OUT = os.path.join(ROOT, "data", "city.carriageway.json")
 SET = os.path.join(ROOT, "reports", "review", "carriageway.json")
@@ -880,8 +881,8 @@ class Paint:
             for row in rows:
                 x, y, head, lo, hi, dark, flat = row[:7]
                 arrows, hatch = (row[7], row[8]) if len(row) > 8 else ((), ())   # (the file's format 2 has them)
-                h = math.radians(head / 10)
-                self.by[int(way)].append((x / 100, y / 100, math.cos(h), math.sin(h), dark / 100,
+                h = math.radians(head / 10)   # (12 decimals: their last bit is the maths library's, tools/ties.py hypot)
+                self.by[int(way)].append((x / 100, y / 100, round(math.cos(h), 12), round(math.sin(h), 12), dark / 100,
                                           [(flat[i] / 100, flat[i + 1] / 100, flat[i + 2] / 100, flat[i + 3]) for i in range(0, len(flat), 5)],
                                           [v / 100 for v in arrows], [(hatch[i] / 100, hatch[i + 1] / 100) for i in range(0, len(hatch), 2)]))
         self.xy = {w: np.asarray([(r[0], r[1]) for r in rows]) for w, rows in self.by.items()}
@@ -984,7 +985,7 @@ class Surface:
 
     def __init__(self, meta=None, path=None, cut=None):
         self.cut = given_platforms() if cut is None and meta is None else list(cut or ())
-        self.cuts = shapely.STRtree(self.cut) if self.cut else None
+        self.cuts = ties.STRtree(self.cut) if self.cut else None
         self.meta = meta or load("city.streets.json")
         self.path = path or os.path.join(ROOT, "data", "city.streets.bin")
         self.cell, self.grid, self.side = self.meta["cell"], self.meta["grid"], self.meta["side"]
@@ -1031,7 +1032,7 @@ def stations(P, edges):
     for e in edges:
         p = P[e]
         d = np.diff(p, axis=0)
-        ln = np.hypot(d[:, 0], d[:, 1])
+        ln = ties.hypot(d[:, 0], d[:, 1])
         cum = np.concatenate([[0], np.cumsum(ln)])
         total = cum[-1]
         if total <= 0:
@@ -1061,7 +1062,7 @@ def crossings(st, cross, lines, skip=None):
     """Where other lines cross the stations' cross lines along the street: (station, line, offset, cos of the line's
     direction against the edge's) of each crossing within PARALLEL. skip: per station the line that is its own."""
     lines = np.asarray(lines, dtype=object)
-    tree = shapely.STRtree(lines)
+    tree = ties.STRtree(lines)
     ia, ib = tree.query(cross, predicate="intersects")
     if skip is not None:
         keep = skip[ia] != ib
@@ -1078,7 +1079,7 @@ def crossings(st, cross, lines, skip=None):
     p0 = shapely.get_coordinates(shapely.line_interpolate_point(lines[ib], np.maximum(m - 0.5, 0)))
     p1 = shapely.get_coordinates(shapely.line_interpolate_point(lines[ib], np.minimum(m + 0.5, ln)))
     t = p1 - p0
-    tl = np.hypot(t[:, 0], t[:, 1])
+    tl = ties.hypot(t[:, 0], t[:, 1])
     tl[tl == 0] = 1
     cos = (t[:, 0] * -st["ny"][ia] + t[:, 1] * st["nx"][ia]) / tl   # (the edge's direction is its normal turned left)
     keep = np.abs(cos) >= PARALLEL
@@ -1091,7 +1092,7 @@ def intervals(st, cross, polys):
     if not len(polys):
         z = np.zeros(0)
         return z.astype(int), z.astype(int), z, z
-    tree = shapely.STRtree(polys)
+    tree = ties.STRtree(polys)
     ia, ib = tree.query(cross, predicate="intersects")
     if not len(ia):
         z = np.zeros(0)
@@ -1481,7 +1482,7 @@ def build(inp, box=None, log=print):
             over[k].append((a, b))
     zone = np.zeros(n, dtype=bool)
     if inp["tsk"]:
-        zt = shapely.STRtree(np.asarray(inp["tsk"][0], dtype=object))
+        zt = ties.STRtree(np.asarray(inp["tsk"][0], dtype=object))
         za, _ = zt.query(shapely.points(st["x"], st["y"]), predicate="dwithin", distance=ZONE)
         zone[np.unique(za)] = True
     mk_of = {}
@@ -1852,7 +1853,7 @@ def stops_on_edges(posts, P, oneway):
         return out
     ids = list(P)
     lines = np.array([shapely.LineString(P[e]) for e in ids], dtype=object)
-    tree = shapely.STRtree(lines)
+    tree = ties.STRtree(lines)
     pts = shapely.points(posts)
     pi, li = tree.query(pts, predicate="dwithin", distance=BAY_NEAR)
     best = {}
@@ -1863,7 +1864,7 @@ def stops_on_edges(posts, P, oneway):
         e, line = ids[i], lines[i]
         m = float(shapely.line_locate_point(line, pts[p]))
         a, b = (shapely.get_coordinates(shapely.line_interpolate_point(line, v))[0] for v in (max(m - 1.0, 0.0), min(m + 1.0, line.length)))
-        u = (b - a) / (np.hypot(*(b - a)) or 1.0)
+        u = (b - a) / (ties.hypot(*(b - a)) or 1.0)
         off = float((posts[p][0] - a[0]) * u[1] - (posts[p][1] - a[1]) * u[0])   # (to the right of a to b)
         side = 1 if off > 0 else 0
         way = oneway[e] or (1 if side else -1)

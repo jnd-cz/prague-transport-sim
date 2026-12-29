@@ -33,6 +33,8 @@ import shapely
 import shapely.ops
 from shapely.ops import unary_union
 
+import ties
+
 # Calibrated where the rails, the model and the survey all exist (the five lines, main 973726c, #445): of the level-1
 # vertices within 1.5 m of the rails (1,033) three lie over 2 m under the model's top; of those over 2 m under the
 # rails (612) one lies within 2 m of it. Under the rails the survey's vertices gather from -1.0 to +0.5 m and thin out
@@ -248,11 +250,11 @@ def inward(ring, poly, dist):
     e1 = P - np.roll(P, 1, 0)
     e2 = np.roll(P, -1, 0) - P
     for e in (e1, e2):
-        e /= np.maximum(np.hypot(*e.T), 1e-9)[:, None]
+        e /= np.maximum(ties.hypot(*e.T), 1e-9)[:, None]
     nb = np.column_stack([-e1[:, 1], e1[:, 0]]) + np.column_stack([-e2[:, 1], e2[:, 0]])
-    flat = np.hypot(*nb.T) < 1e-6
+    flat = ties.hypot(*nb.T) < 1e-6
     nb[flat] = np.column_stack([-e1[flat, 1], e1[flat, 0]])
-    nb /= np.maximum(np.hypot(*nb.T), 1e-9)[:, None]
+    nb /= np.maximum(ties.hypot(*nb.T), 1e-9)[:, None]
     q = P + 0.5 * nb
     nb[~shapely.contains_xy(poly, q[:, 0], q[:, 1])] *= -1
     return P + dist * nb
@@ -284,7 +286,7 @@ class Surface:
         p0, p1 = (self._inside(areas, w) for w in (w0, w1))
         if p0 is None or p1 is None:
             return False
-        n = max(2, int(np.ceil(np.hypot(*(p1 - p0)))) + 1)
+        n = max(2, int(np.ceil(ties.hypot(*(p1 - p0)))) + 1)
         t = np.linspace(0.0, 1.0, n)
         q = p0[None] + t[:, None] * (p1 - p0)[None]
         E, N = self.F.to_jtsk(q[:, 0], q[:, 1])
@@ -294,7 +296,7 @@ class Surface:
         ok = np.isfinite(z)
         if ok.sum() < max(2, n / 2):
             return False
-        s = t[ok] * np.hypot(*(p1 - p0))
+        s = t[ok] * ties.hypot(*(p1 - p0))
         return bool((np.abs(np.diff(z[ok])) <= SURFACE_STEP * np.maximum(np.diff(s), 1.0)).all())
 
     def _inside(self, areas, w):
@@ -490,14 +492,14 @@ def check(areas, model, rails, surface=None):
             med = {ai: float(np.nanmedian(z[own == ai])) for ai in set(own[cand].tolist())}
             keep = np.zeros(len(cand), bool)
             for i, n in enumerate(cand):
-                d = np.hypot(x[base] - x[n], y[base] - y[n])
+                d = ties.hypot(x[base] - x[n], y[base] - y[n])
                 level = ~high[n] | (np.abs(z[base] - med[own[n]]) <= TOL)
                 m = base[(d <= SURFACE_REACH) & (own[base] == own[n]) & level]
                 if not len(m):
                     m = base[(d <= SURFACE_REACH) & (grp[base] == grp[n]) & level]
                 if not len(m):
                     continue
-                j = m[np.argmin(np.hypot(x[m] - x[n], y[m] - y[n]))]
+                j = m[np.argmin(ties.hypot(x[m] - x[n], y[m] - y[n]))]
                 keep[i] = surface.joined(areas, where[n], where[j])
             drop = cand[~keep]
             low[drop] = False
@@ -568,7 +570,7 @@ def _rings(poly):
 def _steep(lo, hi):
     """Two levels of an area's vertices on structures are two decks when the nearest of them rise more than GRADE
     between them (a step or a gap between structures); otherwise one deck slopes from one to the other."""
-    d = np.hypot(lo[:, None, 0] - hi[None, :, 0], lo[:, None, 1] - hi[None, :, 1])
+    d = ties.hypot(lo[:, None, 0] - hi[None, :, 0], lo[:, None, 1] - hi[None, :, 1])
     i, j = np.unravel_index(np.argmin(d), d.shape)
     return hi[j, 2] - lo[i, 2] > GRADE * d[i, j]
 
@@ -632,7 +634,7 @@ def split(areas, model, checked=None):
                 # nearest vertex on them, not the level's median: at Libeň one level holds viaducts at 210 and 212 m)
                 ok = np.isfinite(z)
                 if ok.any() and not ok.all():
-                    d = np.hypot(pts[~ok, None, 0] - pts[None, ok, 0], pts[~ok, None, 1] - pts[None, ok, 1])
+                    d = ties.hypot(pts[~ok, None, 0] - pts[None, ok, 0], pts[~ok, None, 1] - pts[None, ok, 1])
                     z[~ok] = z[ok][np.argmin(d, axis=1)]
                 z[~np.isfinite(z)] = zc
                 rings, k = [], 0
@@ -653,7 +655,7 @@ def split(areas, model, checked=None):
             src = off_pts[inside]
             rings = []
             for ring in _rings(g.simplify(0.05)):
-                d = np.hypot(ring[:, None, 0] - src[None, :, 0], ring[:, None, 1] - src[None, :, 1])
+                d = ties.hypot(ring[:, None, 0] - src[None, :, 0], ring[:, None, 1] - src[None, :, 1])
                 z = src[np.argmin(d, axis=1), 2]
                 rings.append([[round(float(x), 2), round(float(y), 2), round(float(zz), 2)] for (x, y), zz in zip(ring, z)])
             pieces.append((rings, False))
@@ -740,7 +742,7 @@ def storeys(areas, ground, checked=None, surface=None):
                 continue
             p = np.asarray(ring, float)
             n = len(p)
-            d = np.hypot(*(np.roll(p[:, :2], -1, 0) - p[:, :2]).T)  # (segment i: from corner i to i+1)
+            d = ties.hypot(*(np.roll(p[:, :2], -1, 0) - p[:, :2]).T)  # (segment i: from corner i to i+1)
             dz = np.abs(np.roll(p[:, 2], -1) - p[:, 2])
             st = np.flatnonzero((dz > TOL) & (dz > GRADE * d))
             base = len(pts)
@@ -790,7 +792,7 @@ def storeys(areas, ground, checked=None, surface=None):
         for m in levels[1:]:
             for i in m:
                 r = np.asarray(runs[i])
-                near = np.min(np.hypot(O[:, None, 0] - P[None, r, 0], O[:, None, 1] - P[None, r, 1]), axis=1) <= STOREY_REACH
+                near = np.min(ties.hypot(O[:, None, 0] - P[None, r, 0], O[:, None, 1] - P[None, r, 1]), axis=1) <= STOREY_REACH
                 plane = _deck_plane(O[near] if near.sum() >= 2 else O)
                 zr = plane(P[r, 0], P[r, 1])
                 with np.errstate(invalid="ignore"):
@@ -894,7 +896,7 @@ def _cut_outline(cs, was, line, s, z):
     key = lambda q: (round(float(q[0]), 2), round(float(q[1]), 2))  # noqa: E731
     pts = []
     for p0, p1 in zip(cs, np.roll(cs, -1, axis=0)):
-        n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / 3.0))) if key(p0) not in was and key(p1) not in was else 1
+        n = max(1, int(np.ceil(ties.hypot(*(p1 - p0)) / 3.0))) if key(p0) not in was and key(p1) not in was else 1
         pts.extend(p0 + (p1 - p0) * t for t in np.arange(n) / n)
     out = []
     for q in pts:
@@ -941,7 +943,7 @@ def invent(areas, roads, surface, ground):
         if not r.get("c") or r.get("b") or r.get("t") or r.get("f") or (r.get("w") or 0) < 5 or len(r["p"]) < 2:
             continue
         P = np.asarray(r["p"], float)[:, :2]
-        cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        cum = np.r_[0, np.cumsum(ties.hypot(*np.diff(P, axis=0).T))]
         if cum[-1] < INVENT_MIN:
             continue
         s = np.r_[np.arange(0, cum[-1], INVENT_STEP), cum[-1]]
@@ -1093,7 +1095,7 @@ def invent(areas, roads, surface, ground):
                 # (every 3 m along the outline, each corner at the surface's profile where it lies across the road)
                 pts = []
                 for p0, p1 in zip(ring, np.roll(ring, -1, axis=0)):
-                    n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / 3.0)))
+                    n = max(1, int(np.ceil(ties.hypot(*(p1 - p0)) / 3.0)))
                     pts.extend(p0 + (p1 - p0) * t for t in np.arange(n) / n)
                 pts = np.asarray(pts)
                 at = np.asarray([line.project(shapely.Point(q)) for q in pts]) + ss[0]
@@ -1138,7 +1140,7 @@ def deck_tris(area, axes=None):
             c = np.asarray(line.coords, float)[:, :2]
             # (a metre past both ends: a track that ends at the deck's end still parts it)
             e0, e1 = c[0] - c[1], c[-1] - c[-2]
-            c = np.vstack([c[0] + e0 / (np.hypot(*e0) or 1), c, c[-1] + e1 / (np.hypot(*e1) or 1)])
+            c = np.vstack([c[0] + e0 / (ties.hypot(*e0) or 1), c, c[-1] + e1 / (ties.hypot(*e1) or 1)])
             ln = shapely.set_precision(shapely.LineString(c).segmentize(ALIGN_DENSE), 0.01)
             pieces = [g for p in pieces for g in split(p, ln).geoms if g.geom_type == "Polygon" and g.area > 0]
         return pieces
@@ -1162,7 +1164,7 @@ def deck_tris(area, axes=None):
                                 for p0, p1 in zip(r, r[1:] + r[:1]):
                                     e = np.subtract(p1[:2], p0[:2])
                                     u = min(1.0, max(0.0, float(np.dot(np.subtract(key, p0[:2]), e) / (e @ e or 1e-9))))
-                                    d = float(np.hypot(*(np.add(p0[:2], e * u) - key)))
+                                    d = float(ties.hypot(*(np.add(p0[:2], e * u) - key)))
                                     if best is None or d < best[0]:
                                         best = (d, p0[2] + (p1[2] - p0[2]) * u)
                             z = best[1]
@@ -1248,7 +1250,7 @@ class PageDecks:
         for r in rings:
             r = np.asarray(r, float)
             for p, q in zip(r, np.roll(r, -1, axis=0)):
-                n = max(1, int(np.ceil(np.hypot(q[0] - p[0], q[1] - p[1]) / RING_STEP)))
+                n = max(1, int(np.ceil(ties.hypot(q[0] - p[0], q[1] - p[1]) / RING_STEP)))
                 dense.append(p + (q - p) * (np.arange(n)[:, None] / n))
         return np.concatenate(dense)
 
@@ -1380,7 +1382,7 @@ def _car_chains(cars):
     def heading(k, end):
         P = roads[k][0]
         v = P[1] - P[0] if end == 0 else P[-2] - P[-1]  # (away from the shared end)
-        n = np.hypot(*v)
+        n = ties.hypot(*v)
         return v / n if n > 1e-9 else v
     link = {}
     for ends in at.values():
@@ -1463,7 +1465,7 @@ def _extrude(s, sd, g, z, a, b):
 
 def _sample(P, step):
     P = np.asarray(P, float)[:, :2]
-    cum = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    cum = np.r_[0, np.cumsum(ties.hypot(*np.diff(P, axis=0).T))]
     s = np.r_[np.arange(0, cum[-1], step), cum[-1]]
     return s, np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
 
@@ -1493,7 +1495,7 @@ def _cutter(lines, kinds):
         return None
     lxyz = [np.asarray(ln["coords"], float) for ln in keep]
     lgeom = [shapely.LineString(c[:, :2]) for c in lxyz]
-    lcum = [np.r_[0, np.cumsum(np.hypot(*np.diff(c[:, :2], axis=0).T))] for c in lxyz]
+    lcum = [np.r_[0, np.cumsum(ties.hypot(*np.diff(c[:, :2], axis=0).T))] for c in lxyz]
     ltree = shapely.STRtree(lgeom)
 
     def cut(c, n, reach):
@@ -1729,7 +1731,7 @@ def _across(runs_all, filled, pd, lines, ground, out):
         def ring_of(coords):
             ring, pts = np.asarray(coords)[:-1], []
             for p0, p1 in zip(ring, np.roll(ring, -1, axis=0)):
-                m = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / ALIGN_DENSE)))
+                m = max(1, int(np.ceil(ties.hypot(*(p1 - p0)) / ALIGN_DENSE)))
                 pts.extend(p0 + (p1 - p0) * u for u in np.arange(m) / m)
             return [[round(float(q[0]), 2), round(float(q[1]), 2), round(height(q[0], q[1]), 2)] for q in pts]
 
@@ -1837,8 +1839,8 @@ def _strips(areas, runs_all, pd, out, trace=None):
 
         def ring_of(coords, keep, cut_edge=cut_edge, dense=dense, own=own):
             c = np.round(np.asarray(coords, float)[:-1, :2], 2)
-            c = c[np.r_[True, np.hypot(*np.diff(c, axis=0).T) > 0.015]]  # (one corner where a cut leaves two a cm apart)
-            if len(c) > 1 and np.hypot(*(c[0] - c[-1])) <= 0.015:
+            c = c[np.r_[True, ties.hypot(*np.diff(c, axis=0).T) > 0.015]]  # (one corner where a cut leaves two a cm apart)
+            if len(c) > 1 and ties.hypot(*(c[0] - c[-1])) <= 0.015:
                 c = c[:-1]
             keys = [(round(float(q[0]), 2), round(float(q[1]), 2)) for q in c]
             # (a corner of what is left: the area's own where it is one, the rails' on the cut, else the outline's there)
@@ -1851,7 +1853,7 @@ def _strips(areas, runs_all, pd, out, trace=None):
                 elif key in keep:
                     z = keep[key]
                 else:
-                    z = round(float(dense[np.argmin(np.hypot(dense[:, 0] - q[0], dense[:, 1] - q[1])), 2]), 2)
+                    z = round(float(dense[np.argmin(ties.hypot(dense[:, 0] - q[0], dense[:, 1] - q[1])), 2]), 2)
                 ring.append([key[0], key[1], z])
                 q1 = c[(i + 1) % len(c)]
                 if keep is not None and not (new[i] and new[(i + 1) % len(c)]):
@@ -1864,7 +1866,7 @@ def _strips(areas, runs_all, pd, out, trace=None):
                         for m in np.flatnonzero(k)[np.argsort(u[k], kind="stable")]:
                             ring.append([float(own[m, 0]), float(own[m, 1]), keep[(float(own[m, 0]), float(own[m, 1]))]])
                 if new[i] and new[(i + 1) % len(c)]:
-                    n = int(np.hypot(*(q1 - q)) // ALIGN_DENSE)
+                    n = int(ties.hypot(*(q1 - q)) // ALIGN_DENSE)
                     for u in np.arange(1, n + 1) / (n + 1):
                         m = q + (q1 - q) * u
                         ring.append([round(float(m[0]), 2), round(float(m[1]), 2), round(rail(*m), 2)])
@@ -1917,7 +1919,7 @@ def _strips(areas, runs_all, pd, out, trace=None):
             if part.is_empty or part.length < 1:
                 continue
             m = part.interpolate(0.5, normalized=True) if part.geom_type == "LineString" else part.representative_point()
-            n = int(np.argmin(np.hypot(c[:, 0] - m.x, c[:, 1] - m.y)))
+            n = int(np.argmin(ties.hypot(c[:, 0] - m.x, c[:, 1] - m.y)))
             if abs(c[n, 2] - r["prof"](c[n, 0], c[n, 1])) <= RAIL_FLUSH:
                 axes.append((r["line"], r["prof"]))
         got = deck_tris(a, axes)
@@ -2025,7 +2027,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
         else:
             # (raised where the chain's way there is OSM's bridge: each sample takes its segment's way's flag)
             Pc = np.asarray(P, float)[:, :2]
-            cum = np.r_[0, np.cumsum(np.hypot(*np.diff(Pc, axis=0).T))]
+            cum = np.r_[0, np.cumsum(ties.hypot(*np.diff(Pc, axis=0).T))]
             seg = np.clip(np.searchsorted(cum, s, side="right"), 1, len(cum) - 1)
             up = np.asarray(bridge, bool)[seg]
             z, dk, mid = pd.follow(x, y, g, up, sd)
@@ -2115,7 +2117,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             xs, ys = np.asarray(x[a1:b1 + 1], float), np.asarray(y[a1:b1 + 1], float)
             for end, miss in ((0, ns[0] - (a - a1)), (-1, ns[1] - (b1 - b))):
                 i0, i1, ik = (0, 1, min(3, len(ss) - 1)) if end == 0 else (-1, -2, -1 - min(3, len(ss) - 1))
-                d = float(np.hypot(xs[i0] - xs[i1], ys[i0] - ys[i1]))
+                d = float(ties.hypot(xs[i0] - xs[i1], ys[i0] - ys[i1]))
                 if miss <= 0 or d <= 0:
                     continue
                 t = np.arange(1, miss + 1) * ALIGN_STEP
@@ -2495,7 +2497,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                     # Dvorecký most's deck stood 0.15-0.34 m over rails that curve down to its end)
                     q1 = ring[(i + 1) % len(ring)]
                     p0, p1 = np.asarray(ring[i][:2], float), np.asarray(q1[:2], float)
-                    n = int(np.hypot(*(p1 - p0)) // ALIGN_DENSE)
+                    n = int(ties.hypot(*(p1 - p0)) // ALIGN_DENSE)
                     for u in np.arange(1, n + 1) / (n + 1):
                         pt = p0 + (p1 - p0) * u
                         bb = b if b[1] == b1[1] else best_at(pt[0], pt[1], ring[i][2] + (q1[2] - ring[i][2]) * u)
@@ -2529,7 +2531,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             ring = np.asarray(gp.simplify(0.05).exterior.coords)[:-1]
             pts = []
             for p0, p1 in zip(ring, np.roll(ring, -1, axis=0)):
-                n = max(1, int(np.ceil(np.hypot(*(p1 - p0)) / ALIGN_DENSE)))
+                n = max(1, int(np.ceil(ties.hypot(*(p1 - p0)) / ALIGN_DENSE)))
                 pts.extend(p0 + (p1 - p0) * u for u in np.arange(n) / n)
             filled.append({"c": "tram" if r["kind"] == "tram" else "road", "l": 1, "inv": 2, "poly": gp, "run": ri,
                            "r": [[round(float(q[0]), 2), round(float(q[1]), 2), round(prof(*q), 2)] for q in pts]})

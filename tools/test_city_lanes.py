@@ -8,8 +8,10 @@ import math
 import os
 import sys
 import unittest
+import unittest.mock
 
 import numpy as np
+import shapely
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -62,6 +64,27 @@ class Junctions(unittest.TestCase):
         self.assertEqual(cl.connectors(1, 2, -0.1), [(0, 0), (0, 1)])
         self.assertEqual(cl.connectors(3, 2, math.pi / 2), [(0, 0)])            # left, from the left lane
         self.assertEqual(cl.connectors(3, 2, -math.pi / 2), [(2, 1)])           # right, from the right lane
+
+    def test_a_track_crossed_twice_is_listed_in_one_order(self):
+        # (#1618: 653 of the city's 7,504 crossings stood in another order on the other machine, as GEOS gave them)
+        path = np.array([[0.0, -1.0], [5.0, 1.0], [10.0, -1.0]])
+        tl = np.asarray([shapely.LineString([[-5.0, 0.0], [15.0, 0.0]])], dtype=object)
+        parts = shapely.get_parts
+        want = [[0, 0, 7500], [0, 0, 12500]]
+        for order in (1, -1):
+            with unittest.mock.patch.object(shapely, "get_parts", lambda g: parts(g)[::order]):
+                self.assertEqual(T.over_track([path], (tl, shapely.STRtree(tl))), want)
+
+    def test_a_turn_s_curve_does_not_hang_on_the_maths_library_s_last_bit(self):
+        rng = np.random.default_rng(5)
+        cases = []
+        for a, b, x, y in rng.uniform(-3, 3, (60, 4)):
+            cases.append((np.zeros(2), np.array([math.cos(a), math.sin(a)]), np.array([x, y]) * 5, np.array([math.cos(b), math.sin(b)])))
+        read = lambda: [(T.turn(c[1], c[3]), T.curve(*c), T.room(*c)) for c in cases]   # noqa: E731
+        here, up = read(), lambda f: lambda *a, **k: float(np.nextafter(f(*a, **k), np.inf))
+        with unittest.mock.patch.object(math, "atan2", up(math.atan2)), unittest.mock.patch.object(math, "tan", up(math.tan)), \
+                unittest.mock.patch.object(np, "hypot", up(np.hypot)):
+            self.assertEqual(read(), here)
 
     def test_no_way_back_in_a_junction_of_several_nodes(self):
         self.assertEqual(cl.connectors(1, 1, math.pi * 0.95, several=True), [])

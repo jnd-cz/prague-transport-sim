@@ -359,6 +359,18 @@ class Across(unittest.TestCase):
         st, _ = C.stations({0: np.array([[0.0, 0.0], [4.0, 0.0]])}, [0])
         self.assertEqual(st["s"].tolist(), [2.0])   # (a short edge has one)
 
+    def test_a_station_does_not_hang_on_the_maths_library_s_last_bit(self):
+        # (#1618: C's hypot, sin and cos end in a bit of each system's own; an offset midway between two centimetres
+        # followed it)
+        rng = np.random.default_rng(3)
+        P = {0: np.cumsum(rng.uniform(-9, 9, (40, 2)), axis=0)}
+        doc = {"ways": {"7": [[1000, 2000, h, -500, 500, 10, [150, 60, 20, 3, 0]] for h in range(-1700, 1800, 37)]}}
+        read = lambda: ({k: v.tolist() for k, v in C.stations(P, [0])[0].items()}, C.Paint(doc).by[7])   # noqa: E731
+        here, up = read(), lambda f: lambda *a, **k: np.nextafter(f(*a, **k), np.inf)
+        with unittest.mock.patch.object(np, "hypot", up(np.hypot)), unittest.mock.patch.object(C.math, "cos", up(C.math.cos)), \
+                unittest.mock.patch.object(C.math, "sin", up(C.math.sin)):
+            self.assertEqual(read(), here)
+
     def test_a_line_along_the_street_crosses_and_one_across_it_does_not(self):
         lines = [shapely.LineString(self.P[e]) for e in (0, 1, 2)]
         ia, ib, off, cos = C.crossings(self.st, self.cross, lines, np.zeros(4, dtype=int))

@@ -73,7 +73,7 @@ def _factor(n, w, rows, lam):
                 continue
             v = A[j][k] - sum(L[i][k+m]*L[j][m] for m in range(1,3-k) if j-m >= 0 and k+m <= 2)
             L[i][k] = v/L[j][0]
-        v = A[i][0]-sum(L[i][k]**2 for k in (1,2) if i-k >= 0)
+        v = A[i][0]-sum(L[i][k]*L[i][k] for k in (1,2) if i-k >= 0)
         L[i][0] = math.sqrt(max(v,1e-12))
     return L
 
@@ -93,6 +93,12 @@ def _solve(s, z, w, lam):
     """argmin sum w (z-f)^2 + sum lam_i (f''_i)^2."""
     rows = _second(s)
     return _back(_factor(len(s),w,rows,lam[1:-1]),[a*b for a,b in zip(w,z)])
+
+
+def _sq(x):
+    """x squared as a product, the same on every machine: a number's `**` is C's pow, whose last bit is each system's maths
+    library's own, and here it goes round the solver's iterations (#1618, tools/ties.py hypot)."""
+    return x*x
 
 
 class _D:
@@ -141,7 +147,7 @@ def _capped(s, z, w, cap, rows, f=None, u=None, y=None):
     """argmin sum w (z-f)^2 subject to |f''_i| <= cap_i, by ADMM on u = D f (one factorisation)."""
     n, m = len(s), len(rows)
     h = sorted(b-a for a,b in zip(s,s[1:]))[(n-1)//2]
-    rho = max(h,.5)**4  # (D's entries ~ 1/h^2: rho D^T D ~ the data weights)
+    rho = _sq(_sq(max(h,.5)))  # (D's entries ~ 1/h^2: rho D^T D ~ the data weights)
     D = _D(s)
     Ai = D.system(w,[rho]*m)
     z, w, cap = (np.asarray(a, dtype=float) for a in (z, w, cap))
@@ -185,7 +191,7 @@ def vertical_profile(s, z, rmin, weight=None, pins=(), scale=.05, pin_weight=1e6
     for _ in range(ROBUST):
         f,u,y = _capped(s,z,w,cap,rows,*state)
         state = (f,u,y)
-        nw = [base[i] if i in pinned else base[i]*((1-((z[i]-f[i])/c)**2)**2 if abs(z[i]-f[i]) < c else 1e-4*base[i])
+        nw = [base[i] if i in pinned else base[i]*(_sq(1-_sq((z[i]-f[i])/c)) if abs(z[i]-f[i]) < c else 1e-4*base[i])
               for i in range(n)]
         if max(abs(a-b) for a,b in zip(nw,w)) < .01:
             break
@@ -214,7 +220,7 @@ def banded_profile(s, z, rmin, tol, weight=None, smooth=SMOOTH):
     w = [1.0]*n if weight is None else [float(x) for x in weight]
     cap = np.array([1/r for r in rmin[1:-1]])
     h = sorted(b-a for a,b in zip(s,s[1:]))[(n-1)//2]
-    rho1, rho2 = max(h,.5)**4, 1.0
+    rho1, rho2 = _sq(_sq(max(h,.5))), 1.0
     D = _D(s)
     Ai = D.system([wi+rho2 for wi in w],[(smooth+1)*rho1]*(n-2))
     z = np.asarray(z, dtype=float)

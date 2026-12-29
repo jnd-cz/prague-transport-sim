@@ -42,6 +42,15 @@ class STRtree(shapely.STRtree):
         return hits[1] if len(hits[0]) == len(geometry) else super().nearest(geometry)
 
 
+def hypot(x, y):
+    """The length of (x, y), the same on every machine: a product, a sum and a square root are rounded one way by the
+    standard, C's hypot (np.hypot) by each system's maths library as it likes. A length's last bit goes into every unit
+    vector and every place along a line, and from there decided whether a lane's edge midway between two centimetres
+    (2.405 m, edge 32 of the division) was 240 or 241 (#1618). For a sine, a cosine or a power there is no such way: round
+    it where it enters (12 decimals), before anything is compared with it."""
+    return np.sqrt(x * x + y * y)
+
+
 def rank(*keys):
     """Each row's place in the order of keys (arrays of one length, the first the most significant): 0 to n-1, rows
     equal in every key in the order given."""
