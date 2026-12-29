@@ -3,6 +3,8 @@
 The same files are what tools/deploy.py uploads."""
 import fnmatch
 import os
+import posixpath
+import re
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -29,6 +31,25 @@ def files(root=ROOT):
                 rel = os.path.relpath(os.path.join(base, f), root).replace(os.sep, "/")
                 if not any(fnmatch.fnmatch(rel, g) for g in BUILD_ONLY):
                     yield rel
+
+
+# the asset viewer (#726): its page and what the page names itself; the modules follow from their imports
+VIEWER_PAGE, VIEWER_FIRST = "asset-viewer.html", "src/assetViewer.js"
+VIEWER_ALSO = ["assets/icons/icon-32.png", "src/packageRules.json"]
+IMPORTED = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\./[^'"]+\.js)['"]""")
+
+
+def viewer_files(root=ROOT):
+    """What the asset viewer's page can ask this site for, relative to the root: the page, its picture, its rules and every module
+    its own one imports, at once or later. No data, no model."""
+    todo, got = [VIEWER_FIRST], set()
+    while todo:
+        rel = todo.pop()
+        if rel not in got:
+            got.add(rel)
+            with open(os.path.join(root, rel), encoding="utf-8") as fh:
+                todo += [posixpath.normpath(posixpath.join(posixpath.dirname(rel), m)) for m in IMPORTED.findall(fh.read())]
+    return [VIEWER_PAGE, *VIEWER_ALSO, *sorted(got)]
 
 
 def main():

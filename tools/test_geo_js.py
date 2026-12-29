@@ -15,6 +15,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo import Frame, ORIGIN  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMIT = 2.0  # m (#129: enough to open street-level imagery at a place)
@@ -29,7 +30,7 @@ rnd = random.Random(129)
 # the city frame from Zličín to Černý Most and Ďáblice to Modřany (about 30 x 20 km)
 pts = [(rnd.uniform(-14000, 16000), rnd.uniform(-11000, 9000)) for _ in range(200)]
 lat, lon = Frame().ll([p[0] for p in pts], [p[1] for p in pts])
-server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
+server = serve.Server(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     with sync_playwright() as p:
