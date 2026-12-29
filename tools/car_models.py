@@ -45,7 +45,7 @@ PAINT = 'paint'
 GLASS = 'glass'
 TRIM = 'trim'
 PLATE = 'plate_text'
-LIGHTS = ['headlamp', 'brake', 'indicator_left', 'indicator_right']
+LIGHTS = ['headlamp', 'brake', 'indicator_left', 'indicator_right', 'high_brake']
 # sRGB. Colours are baked per vertex so trim, recesses and metal can share a draw.
 COLOURS = {PAINT: 0x487990, GLASS: 0x324654, TRIM: 0x20232b, PLATE: 0xffffff,
            'headlamp': 0xd4e3eb, 'brake': 0xb61c28, 'indicator_left': 0xee8320, 'indicator_right': 0xee8320}
@@ -229,6 +229,11 @@ class Vehicle(Mesh):
                 row.append(point)
             rows.append(row)
         self.grid(PAINT, rows, out)
+        # A broad repeater behind the top of the wheel arch, including on
+        # crossing traffic small enough to use the rigid mesh.
+        x = self.A-.31
+        y = max(self.deck(x)-.105, self.R+self.arc+.006)
+        self.block((x, y, s*(self.B-.015)), (.18, .066, .03), 0xf0af45, LIGHTS[2+(s > 0)])
         # Belt crease, bumper returns and wheel-arch clearance.
         if not self.far:
             self.doors(s)
@@ -278,10 +283,6 @@ class Vehicle(Mesh):
             self.grid(TRIM, [[self.side(s, x, self.sill+.185+y+.038*(1-x/limit), .008) for x in xs]
                              for y in (0, .076 if self.panel else .045 if self.tall else .013)], out,
                       RUBBER if self.tall else METAL)
-        # Wing repeater.
-        x = self.A-.19
-        y = max(self.deck(x)-.10, self.R+self.arc+.022)
-        self.block((x, y, s*(self.B-.013)), (.104, .028, .026), 0xf0af45, LIGHTS[2+(s > 0)])
 
 
     def pane_edge(self, u, v):
@@ -350,7 +351,8 @@ class Vehicle(Mesh):
                     for f in (.21, .81):
                         self.block(np.array(screen(s*.944, f))+[-.021, 0, 0], (.041, .095, .081), METAL)
                     self.stroke([np.array(screen(s*.824, f))+[-.005, 0, 0] for f in steps(8)], .013, out)
-                self.block(np.array(screen(0, .902))+[-.013, 0, 0], (.026, .045, .325), 0x9d151a, 'high_brake')
+            if self.panel:
+                self.block(np.array(screen(0, .902))+[-.013, 0, 0], (.026, .068, .43), 0x9d151a, 'high_brake')
             return
         limit = .71 if self.id == 'largeVan' else .83 if self.goods else .93
         for lo, hi, mat in [(0, .051, TRIM), (.051, limit, GLASS), (limit, 1, PAINT)]:
@@ -359,9 +361,9 @@ class Vehicle(Mesh):
                 qs = [mix(left, right, f) for f in steps(2*self.n if right-left > 1 else 1)]
                 self.grid(material, [[screen(q, v) for q in qs] for v in vs], out,
                           uv=[[(1+.5*(q+1), v/limit) for q in qs] for v in vs])
+        if not front:
+            self.stroke([np.array(screen(q*.46, .877))+[-.015, .008, 0] for q in self.bands], .059, out, 0x901322, 'high_brake')
         if self.near:
-            if not front:
-                self.stroke([np.array(screen(q*.43, .881))+[-.012, .008, 0] for q in self.bands], .031, out, 0x901322, 'high_brake')
             for s in SIDES:
                 path = [np.array(screen(s*.935, v))+[end*.004, 0, 0] for v in steps(self.n)]
                 self.stroke(path, .025, out)
@@ -583,22 +585,27 @@ class Vehicle(Mesh):
         tall = not front and (self.tall or self.id == 'small')
         slim = self.id in ('compact', 'suv')
         if tall:
-            inner = (self.B-.169)*.78
+            inner = (self.B-.169)*.71
             bottom -= .167
             height += .16
-        elif not front and self.id == 'compact':
-            inner = (self.B-.169)*.332
-            height = .105
+        elif not front:
+            if self.id == 'compact':
+                inner = (self.B-.169)*.332
+            bottom -= .032
+            height += .032
+        elif slim:
+            bottom -= .013
+            height += .013
         # The outer edge stays broad and ends in a short radius instead of a point.
         reach = .068 if self.truck else .088 if tall else .132 if slim else .106
         rake = .006 if tall or self.truck else .035 if slim else .022
         turn = LIGHTS[2+(side > 0)]
         light = 'headlamp' if front else 'brake'
         out = (sign, 0, side)
-        us = [0, .08, .31, .56, .73, .9, 1, 1.33, 1.72, 1.92, 2]
+        us = [0, .08, .28, .56, .73, .9, 1, 1.33, 1.72, 1.92, 2]
         if self.far:
-            us = [0, .35, .73, 1, 1.55, 2]
-        vs = [0, .32, .54, 1]
+            us = [0, .28, .56, 1, 1.55, 2]
+        vs = [0, .28, .64, 1] if tall else [0, .18, .71, 1]
 
         def point(u, v, lift=.014):
             # u = 0 at the grille or tailgate, 1 on the fold and 2 at the end of
@@ -609,6 +616,8 @@ class Vehicle(Mesh):
             lo = bottom + rake*f + wing*(.012 if tall else .016) + radius
             hi = min(deck-.016, bottom+height+.45*rake*f) + .002*wing - radius
             y = mix(lo, hi, v)
+            if front:
+                lift += .006*4*v*(1-v)
             if wing:
                 return self.side(side, x-sign*reach*wing, y, lift)
             edge = self.edge(x, unit((y-self.sill)/(deck-self.sill)))
@@ -621,13 +630,17 @@ class Vehicle(Mesh):
         grid = np.array([[point(u, v) for u in us] for v in vs])
         # Split along shared edges for the amber insert. No coplanar overlays or
         # gaps between the lens and its separately switched indicator.
-        cut = 0 if tall else us.index(.73)
-        palette = (0x4c5662, 0x9caab5, 0xd7e0e7, 0x566370) if front else (0x671121, 0xdb2332, 0xb51b25, 0x730d19)
+        cut = 0 if tall else us.index(.56)
+        palette = (0x556475, 0xb7c7d4, 0x8799aa, 0x394252) if front else (0x490d1a, 0xb11b29, 0x99111d, 0x580914)
         colours = np.array([[linear(c)] * len(us) for c in palette])
+        # Each unit across the inner face holds one reflector. Clamp at the
+        # last complete cup so the pattern stops where the indicator starts.
+        cups = 1 if self.id == 'small' or self.truck else 2
+        uv = np.array([[(min(u/.56, 1)*cups, v) for u in us] for v in vs])
         if cut:
-            self.grid(light, grid[:, :cut+1], out, colours[:, :cut+1])
+            self.grid(light, grid[:, :cut+1], out, colours[:, :cut+1], uv[:, :cut+1])
         for i, mat in enumerate((light, turn, light)):
-            self.grid(mat, grid[i:i+2, cut:], out, None if mat == turn else colours[i:i+2, cut:])
+            self.grid(mat, grid[i:i+2, cut:], out, None if mat == turn else colours[i:i+2, cut:], uv[i:i+2, cut:])
 
         if self.far:
             return
@@ -644,18 +657,8 @@ class Vehicle(Mesh):
         ):
             self.grid(TRIM, [points, edge], out, DARK)
             self.grid(TRIM, [edge, edge - np.array(out)*.020], normal, RUBBER)
-        if not self.near:
-            return
-        if slim or not front:
-            self.stroke([point(u, .18, .018) for u in us[1:-1]], .009, out, BRIGHT if front else 0xf67470)
-        else:
-            # Bezel rings stay inside the clear part of the lens.
-            for centre in ((.35,) if self.id == 'small' or self.truck else (.195, .525)):
-                width = self.edge(x, unit((bottom+.5*height-self.sill)/(deck-self.sill)))-inner
-                r = min(.044, .155*width, .29*height)
-                ring = [point(centre+r*cos(a)/width, .53+r*sin(a)/height, .022)
-                        for a in [2*pi*k/12 for k in range(13)]]
-                self.stroke(ring, .009, (sign, 0, 0), 0x747e88)
+        if self.near and not front:
+            self.stroke([point(u, .095, .018) for u in us[1:-1]], .008, out, 0xf67470)
 
     def plate(self, sign, y):
         if self.far:
@@ -682,8 +685,8 @@ class Vehicle(Mesh):
             if not self.truck:
                 self.grid(TRIM, [[(xx, yy, s*(w+.0012)) for xx in (rear+.068, end-.069)]
                                  for yy in (y+.062, self.H-.061)], (0, 0, s), 0xe9ebee)
-            self.block((rear-.032, y-.27, s*(w-.359)), (.023, .123, .26), None, 'brake')
-            self.block((rear-.032, y-.27, s*(w-.161)), (.023, .123, .116), None, LIGHTS[2+(s > 0)])
+            self.block((rear-.032, y-.27, s*(w-.45)), (.023, .17, .32), None, 'brake')
+            self.block((rear-.032, y-.27, s*(w-.187)), (.023, .17, .186), None, LIGHTS[2+(s > 0)])
             self.block((-self.A, self.R+self.arc+.042, s*(self.t['track']/2)), (2*self.arc+.06, .073, .28), DARK)
             if self.far:
                 continue
@@ -784,7 +787,7 @@ def model(t, level):
         offsets = np.cumsum([0]+[len(q) for q in positions[:-1]])
         idx = np.concatenate([i+o for i, o in zip(faces, offsets, strict=True)])
         attrs = {'POSITION': store(p, 'VEC3', positions=True), 'NORMAL': store(np.concatenate(normals), 'VEC3')}
-        if name == PLATE:
+        if name in (PLATE, 'headlamp'):
             attrs['TEXCOORD_0'] = store(np.concatenate(uv), 'VEC2')
         elif distant:
             attrs['_ROLE'] = store(np.concatenate(roles), 'SCALAR')

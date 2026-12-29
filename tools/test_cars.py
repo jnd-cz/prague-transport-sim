@@ -201,6 +201,40 @@ SYNTHETIC = """async () => {
   turn(0);
   out.bound = { ...cars.stats, cells: cars.cell.size, distinct: new Set([...cars.near].map((k) => cars.cell.get(k))).size };
   r.info.reset(); r.render(scene, cam); out.bound.calls = r.info.render.calls; out.bound.occupied = occupied(); out.bound.triangles = r.info.render.triangles;
+  // Test actual coverage, including the distant shader. A 64 px crop at
+  // native resolution from the centre of a 720p, 62 degree driver's view.
+  const cab = new THREE.PerspectiveCamera(62, 16 / 9, .1, 150);
+  cab.setViewOffset(1280, 720, 608, 328, 64, 64);
+  r.setSize(64, 64);
+  scene.add(new THREE.HemisphereLight(0xfffcf9, 0xc0c6d1, 2));
+  const gl = r.getContext();
+  out.signalPixels = {};
+  for (const [i, t] of CAR_TYPES.entries()) {
+    const m = box(i, t, 0, 0), single = { cars: new Map([[{ id: 3000 + i }, m]]) };
+    const pixels = (lit) => {
+      m.userData.blink('left', lit);
+      game.clock += lit ? .2 : 2;
+      cars.sync(cab, single, gview, null, 64);
+      r.render(scene, cab);
+      const data = new Uint8Array(64 * 64 * 4);
+      gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      return data;
+    };
+    const counts = [];
+    for (const [x, z] of [[0, 80], [80, 0], [0, -80]]) {
+      cab.position.set(x, 2.39, z); cab.lookAt(0, 1, 0);
+      const off = pixels(false), on = pixels(true);
+      let amber = 0, red = 0;
+      for (let j = 0; j < on.length; j += 4) {
+        if (on[j] < 210 || on[j] - off[j] < 55 || on[j + 2] > 80) continue;
+        if (on[j + 1] > 115) amber++;
+        if (on[j + 1] < 85) red++;
+      }
+      counts.push(amber);
+      if (z < 0) counts.push(red);
+    }
+    out.signalPixels[t.id] = counts;
+  }
   return out;
 }"""
 
@@ -290,6 +324,8 @@ def main():
                 "three levels and night lights, hysteresis at fixed distance": s["steps"] == [
                     [int(q == 0), int(q == 1), int(q == 2), 1, 1] for q in (0, 0, 1, 1, 0, 2, 2, 1)],
                 "all distant meshes keep the four signals": s["farSignals"],
+                "80 m cab view: front, side and rear amber plus braking red": all(
+                    min(front, side, rear) >= 1 and brake >= 3 for front, side, rear, brake in s["signalPixels"].values()),
                 "eight high-mounted stop lamps": set(s["highStops"]) == {"small", "compact", "sedan", "estate", "suv", "mpv", "van", "largeVan"},
                 "the box cars hidden (layer 1)": (s["at0"]["hidden"], s["at0"]["hiddenPart"]) == (2, 2),
                 "the paint: the box cars' colours, near and far": all(a and b for a, b in s["paint"]),

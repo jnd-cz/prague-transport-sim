@@ -61,11 +61,11 @@ const meshesOf = (root) => { const out = []; root.traverse((o) => { if (o.isMesh
 
 // the shaders' changes: a dissolve by the instance's fade (a fragment drawn where a fixed per-pixel threshold is under the
 // fade), and `decl` / `vert` in the vertex shader (attributes; the colour, replacing three's color_vertex)
-function patch(mat, name, decl, vert, uv = '', fragment = '', surface = '') {
+function patch(mat, name, decl, vert, uv = '', fragment = '', surface = '', shape = '') {
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nattribute float instanceFade;\nvarying float vFade;\n${decl}`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFade = instanceFade;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFade = instanceFade;\n' + shape)
       .replace('#include <color_vertex>', vert || '#include <color_vertex>')
       .replace('#include <uv_vertex>', `#include <uv_vertex>\n${uv}`);
     sh.fragmentShader = sh.fragmentShader
@@ -110,14 +110,88 @@ const bodyMaterial = () => patch(new THREE.MeshPhongMaterial({
       outgoingLight *= 1.0 + grazing * grazing * vec3(0.52, 0.66, 0.76);
     }`, CABIN);
 
-// _ROLE in the far GLB: trim, paint, glazing, then LAMPS in order. Even an unlit lens has its own colour.
+// _ROLE in the far GLB: trim, paint, glazing, then LAMPS in order.
+const LIGHT_ATTR = `
+  attribute float lamp;
+  attribute vec4 instanceLamps;
+  attribute float instancePixel;
+  attribute vec2 signalSize;
+  varying vec3 vCarData;
+`;
+// Keep the lens and its indicator joined as they shrink. Grow vertically only,
+// by at most 14 cm per edge, leaving the wheels and silhouette alone.
+const LIGHT_SHAPE = `
+  transformed.y += signalSize.x * clamp(instancePixel - signalSize.y, 0.0, .28);
+`;
 const LIGHT_VERT = `
   float lv = lamp > 3.5 ? step(.99, instanceLamps.y) : lamp < 0.5 ? instanceLamps.x : lamp < 1.5 ? instanceLamps.y : lamp < 2.5 ? instanceLamps.z : instanceLamps.w;
-  vec3 lit = lamp < 0.5 ? vec3(1.0, 0.95, 0.8) : (lamp < 1.5 || lamp > 3.5) ? vec3(1.0, 0.025, 0.01) : vec3(1.0, 0.42, 0.012);
+  vec3 lit = lamp < .5 ? vec3(1., .94, .78) : (lamp < 1.5 || lamp > 3.5) ? vec3(1., .018, .008) : vec3(1., .43, .004);
+  vec3 lens = color * .42;
+  if (lamp > 1.5 && lamp < 3.5) lens = vec3(.16, .066, .018);
+  vec3 signalColor = mix(lens, lit, lv);
 `;
 const farMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'far',
-  'attribute float paint; attribute float lamp; attribute vec4 instanceLamps; varying vec3 vCarData;',
-  PAINT_VERT + LIGHT_VERT + 'vCarData = lamp < -0.5 ? vec3(0.) : lv * lit;', '', 'outgoingLight = max(outgoingLight, vCarData);');
+  'attribute float paint;' + LIGHT_ATTR, PAINT_VERT + LIGHT_VERT +
+  'vCarData = lamp < -.5 ? vec3(-1.) : signalColor;', '',
+  'if (vCarData.x >= 0.) outgoingLight = vCarData;', '', LIGHT_SHAPE);
+
+// An opaque curved cover over silver cups. A small view-dependent shift
+// separates the reflector from the surface highlight. Fade the detail out
+// below a few pixels per cup to avoid sparkle in moving traffic.
+const headlightMaterial = () => patch(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamps',
+  LIGHT_ATTR, LIGHT_VERT + `
+    vColor = vec4(signalColor, 1.);
+    vCarData = vec3(0., 0., -1.);
+    if (lamp < .5) {
+      mat4 mv = modelViewMatrix * instanceMatrix;
+      vec3 eye = normalize(-(mv * vec4(position, 1.)).xyz);
+      float angle = dot(eye, normalize(mv[2].xyz)) * sign(position.z);
+      float sky = clamp(dot(eye, normalize(mv[1].xyz)), -.4, .8);
+      vCarData = vec3(uv, lv);
+      vColor = vec4(angle, sky, color.b, 1.);
+    }`, '', `
+    if (vCarData.z >= 0.) {
+      vec2 p = vCarData.xy;
+      vec2 view = vColor.xy;
+      float power = vCarData.z;
+      float detail = 1. - smoothstep(.16, .5, fwidth(p.y));
+      vec2 q = vec2(fract(p.x) - .5, (p.y - .51) * 1.15);
+      vec2 bulb = q + view * .095;
+      float r = length(q);
+      float dish = 1. - smoothstep(.39, .475, r);
+      float rim = smoothstep(.29, .41, r);
+      float chrome = .10 + .52 * smoothstep(.06, .33, -bulb.y + .6*bulb.x*bulb.x);
+      chrome += .35 * rim + .21 * smoothstep(.21, .28, bulb.y);
+      float core = 1. - smoothstep(.055, .21, length(bulb));
+      float glare = 1. - smoothstep(.0, .085, abs(p.y - .76 + .14*view.y + .035*view.x));
+      vec3 shell = vec3(.71,.84,1.) * (.045 + .42*vColor.z);
+      vec3 cup = vec3(.9,.95,1.) * chrome + vec3(1.,.92,.74)*core*(.44+power);
+      vec3 glass = mix(shell, cup, dish) + vec3(.16,.19,.22)*glare;
+      glass += vec3(1.,.94,.76)*power*(.23+.6*power);
+      outgoingLight = mix(vec3(1.,.94,.8)*power + .10, glass, detail);
+    }`, '', LIGHT_SHAPE);
+
+// Measure a whole cluster once, across material boundaries. A stop strip
+// and a wing repeater need less space than a two-colour corner lamp.
+function signalSizes(g, t) {
+  const { position: p, lamp } = g.attributes;
+  const groups = new Map(), sizes = new THREE.BufferAttribute(new Float32Array(p.count * 2), 2);
+  for (let i = 0; i < p.count; i++) {
+    if (lamp.getX(i) < 0) continue;
+    const x = p.getX(i), y = p.getY(i);
+    const end = Math.abs(x) > t.length / 2 - .6;
+    const key = lamp.getX(i) === 4 ? 'stop' : end ? (x > 0 ? 'front' : 'rear') : 'wing';
+    if (!groups.has(key)) groups.set(key, { lo: y, hi: y, indices: [] });
+    const group = groups.get(key);
+    group.lo = Math.min(group.lo, y); group.hi = Math.max(group.hi, y);
+    group.indices.push(i);
+  }
+  for (const [key, { lo, hi, indices }] of groups) {
+    const height = hi - lo, scale = key === 'stop' || key === 'wing' ? .5 : 1;
+    for (const i of indices) sizes.setXY(i, ((p.getY(i) - lo) / height - .5) * scale, height / scale);
+  }
+  g.setAttribute('signalSize', sizes);
+}
 
 function instanced(geo, mat, n, colours = false) {
   geo.setAttribute('instanceFade', new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
@@ -146,6 +220,7 @@ function publish(mesh) {
   const a = mesh.geometry.attributes;
   upload(a.instanceFade, n);
   if (a.instanceLamps) upload(a.instanceLamps, n);
+  if (a.instancePixel) upload(a.instancePixel, n);
   if (a.instancePlate) upload(a.instancePlate, n);
 }
 
@@ -177,17 +252,12 @@ function bodyFor(parts) {
 function typeOf(t, { near, street, far }) {
   const parts = meshesOf(near);
   const lampGeos = parts.filter(m => LAMPS.includes(m.material.name)).map(m => {
-    const g = baked(m, ['position', 'normal', 'color']);
+    const g = baked(m, ['position', 'normal', 'color', 'uv']);
+    if (!g.attributes.uv) g.setAttribute('uv', filled(g.attributes.position.count, 2, 0));
     g.setAttribute('lamp', filled(g.attributes.position.count, 1, LAMPS.indexOf(m.material.name)));
     return g;
   });
-  const lampMat = patch(new THREE.MeshBasicMaterial({ vertexColors: true }), 'lamps',
-    'attribute float lamp; attribute vec4 instanceLamps;', LIGHT_VERT + `
-    vec3 lens = color * 0.62;
-    if (lamp > 1.5 && lamp < 3.5) lens = mix(lens, vec3(.24, .20, .14), .48);
-    vColor = vec4(mix(lens, lit, lv), 1.0);`);
-  const lamps = instanced(mergeGeometries(lampGeos), lampMat, NEAR_MAX);
-  lamps.geometry.setAttribute('instanceLamps', new THREE.InstancedBufferAttribute(new Float32Array(NEAR_MAX * 4), 4));
+  const lamps = instanced(mergeGeometries(lampGeos), headlightMaterial(), NEAR_MAX);
   const plateGeo = baked(parts.find(m => m.material.name === 'plate_text'), ['position', 'normal', 'uv']);
   const wheels = ['FL', 'FR', 'RL', 'RR'].map(w => ({
     p: near.getObjectByName('wheel_' + w).getWorldPosition(new THREE.Vector3()), front: w[0] === 'F',
@@ -197,7 +267,11 @@ function typeOf(t, { near, street, far }) {
   fg.setAttribute('paint', new THREE.BufferAttribute(roles.map(v => v === 1 ? 1 : 0), 1));
   fg.setAttribute('lamp', new THREE.BufferAttribute(roles.map(v => v - 3), 1));
   fg.deleteAttribute('_role');
-  fg.setAttribute('instanceLamps', new THREE.InstancedBufferAttribute(new Float32Array(FAR_MAX * 4), 4));
+  for (const [g, limit] of [[lamps.geometry, NEAR_MAX], [fg, FAR_MAX]]) {
+    signalSizes(g, t);
+    g.setAttribute('instanceLamps', new THREE.InstancedBufferAttribute(new Float32Array(limit * 4), 4));
+    g.setAttribute('instancePixel', new THREE.InstancedBufferAttribute(new Float32Array(limit), 1));
+  }
   return { t, wheels, body: bodyFor(parts), street: bodyFor(meshesOf(street)), lamps, plateGeo,
     far: instanced(fg, farMaterial(), FAR_MAX, true) };
 }
@@ -211,6 +285,8 @@ function wheelBatch(t, asset) {
 }
 
 function lampsAt(mesh, i, r, dusk) {
+  // Target four pixels for the whole corner and two for a single strip.
+  mesh.geometry.attributes.instancePixel.setX(i, 4 * r.type.width / Math.max(1, r.px));
   const head = r.parked ? 0 : LIT.head + (1 - LIT.head) * dusk;
   const brake = r.parked ? 0 : r.s.brake > 0 ? 1 : dusk * .32;
   mesh.geometry.attributes.instanceLamps.setXYZW(i, head, brake, r.signal === 'left' ? 1 : 0, r.signal === 'right' ? 1 : 0);

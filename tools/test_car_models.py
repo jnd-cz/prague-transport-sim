@@ -86,12 +86,14 @@ class StreetMeshes(unittest.TestCase):
                             self.assertTrue(((n[idx] * face[:, None, :]).sum(axis=2) > 0).all(), mesh["name"])
                             if level == "far":
                                 role = attrs["_ROLE"].ravel()
-                                self.assertEqual(set(role), set(range(7)))
+                                self.assertEqual(set(role), set(range(7 if t["id"] in ("box", "truck") else 8)))
                                 self.assertTrue((role[idx] == role[idx[:, :1]]).all())
                                 for code, name in enumerate(cars.LIGHTS, 3):
                                     lights[name] = rim(p[idx[role[idx[:, 0]] == code]])
                             elif mesh["name"] in cars.LIGHTS:
                                 lights[mesh["name"]] = rim(p[idx])
+                                if mesh["name"] == "headlamp":
+                                    self.assertTrue((np.ptp(attrs["TEXCOORD_0"], axis=0) >= 1).all())
                             elif mesh["name"] in (cars.PLATE, cars.GLASS):
                                 self.assertTrue((np.ptp(attrs["TEXCOORD_0"], axis=0) > .9).all())
                             if mesh["name"] == cars.PLATE:
