@@ -4547,8 +4547,15 @@ Review these when realism matters; most move into the build in M2.
   surveyed bed (floor and ceiling, ±3.3 m sideways search on our own bridges); not on surveyed beds.
 - **Tunnel mouths**: chains < 60 m are open roads; longer ones get a portal with a 24 m throat, heights
   from the approach road, the terrain re-covered over it.
-- **Trees** ≥ 3.2 m from a track, crowns ≥ 1.9 m; **LOD2 buildings** within 2.5 m of the route lifted to
-  track + 6.3 m (passages like Letenská).
+- **Trees** ≥ 3.2 m from a track, crowns ≥ 1.9 m, narrowed at facades.
+- **Openings through LOD2 buildings** (#199, `tools/tile_passages.py`): IPR's models are closed, without the arch a
+  street or a track passes through. A corner within 2.5 m of a track lifted the whole building to 6.3 m until
+  2026-12-29: 59 buildings of the city stood without a ground floor, 38 of them beside a track that never enters them
+  (the roof's edge dropped to the street stands nearer the track than the wall, #984). Now only what passes through is
+  cut out: the trams' space along a track whose axis runs 1 m or more inside the footprint, and OSM's streets tagged
+  `tunnel=building_passage`, as high as their `maxheight`. 28 of the 59 needed no cut. OSM has the tag on the tracks
+  of every real passage outside the depots (Malostranské náměstí, two houses by Karlovy lázně), and the rule asks the
+  geometry, not the tag, so the two agree by evidence. A building's own yard or walkers' passage stays closed.
 - **Speed limits** (#211, [the decision](decisions/2026-11-07-speed-limits-and-signs.md)): 50 unless OSM
   posts another (up to the T3's 65), 15 from a facing switch's blades to its frog, and a curve's from
   the radius at each metre, from 5 m before it to its end (`restriction-past`: 0 m, the maintainer: the bogie leaves the

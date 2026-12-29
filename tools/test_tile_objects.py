@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The buildings, walls and trees per tile (tools/tile_objects.py, #715 stage D step 5): python -P -E tools/test_tile_objects.py.
 
-Made-up models in metres on a flat ground at 200 m: a flat-roofed block over a track (a passage, lifted), a tall flat
+Made-up models in metres on a flat ground at 200 m: a flat-roofed block over a track (a passage, opened), a tall flat
 block on OSM's apartments (a panel house, its foundation sunk), a church, a bridge model left as it is, one block over a
 tile's edge; trees and a wall; their files and the index's entries in a temporary data folder."""
 import json
@@ -13,8 +13,10 @@ import unittest
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_bridges as tb  # noqa: E402
 import tile_file  # noqa: E402
 import tile_objects as to  # noqa: E402
+import tile_passages as tp  # noqa: E402
 
 T, E0, N0 = 500.0, 0.0, 0.0    # (tiles of 500 m from the frame's origin, for the test)
 
@@ -55,15 +57,6 @@ class Rules(unittest.TestCase):
             self.assertEqual(kind(2.5, 0.5), "church")
             self.assertEqual(kind(4, 4), "yes")
 
-    def test_building_box_culls_only_points_clear_of_every_track(self):
-        import shapely
-        tree = shapely.STRtree([shapely.LineString([(-50, 0), (50, 0)]), shapely.LineString([(0, 0), (0, 5)])])
-        for xy in ([(0, 0)], [(-20, 25), (30, -25)], [(-5, 0), (6, to.PASSAGE_NEAR), (7, 9)], [(99, 99), (100, 100)]):
-            xs, ys = np.asarray(xy).T
-            want = np.zeros(len(xy), bool)
-            want[tree.query(shapely.points(xy), predicate="dwithin", distance=to.PASSAGE_NEAR)[0]] = True
-            np.testing.assert_array_equal(to.passage_points(tree, xs, ys), want)
-
     def test_the_classes(self):
         # (the build's alone since #1145: the page draws each building in its tile's class and classifies none)
         with open(os.path.join(to.ROOT, "src", "buildings.js"), encoding="utf-8") as f:
@@ -77,7 +70,7 @@ class Rules(unittest.TestCase):
 
 class Cut(unittest.TestCase):
     def setUp(self):
-        self.models = [(box(100, 103, 120, 107, 201.0, 215.0), 0),    # (over the track along y = 105, its corners within 2.5 m)
+        self.models = [(box(100, 103, 120, 107, 201.0, 215.0), 0),    # (over the track along y = 105)
                        (box(300, 300, 330, 330, 200.0, 230.0), 0),    # (on OSM's apartments: a panel house, 30 x 30 m)
                        (box(350, 100, 360, 110, 200.0, 220.0), 0),    # (on OSM's chapel)
                        (box(200, 400, 260, 410, 205.0, 209.0), 1),    # (a bridge model)
@@ -87,17 +80,21 @@ class Cut(unittest.TestCase):
                     "walls": [{"p": [[10.0, 10.0], [20.0, 10.0]], "h": 3}]}
         self.blob = blob
         ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
-        near = lambda xs, ys: np.abs(np.asarray(ys) - 105.0) < to.PASSAGE_NEAR  # noqa: E731
 
         def kind_at(x, y):
             return "apartments" if 300 <= x <= 330 else "chapel" if 350 <= x <= 360 else "yes"
-        self.out, self.counts = to.cut(self.geo, blob, ground, near, kind_at, T, E0, N0, log=lambda *a: None)
+        self.openings = tp.Openings(tb.Tracks([(0, [(50, 105), (90, 105), (150, 105)], [200.0] * 3, [5.5] * 3)]), (), ground)
+        self.out, self.counts = to.cut(self.geo, blob, ground, kind_at, T, E0, N0, log=lambda *a: None, openings=self.openings)
 
     def test_each_object_to_its_tile_with_the_builds_heights(self):
-        b0 = {round(float(P[:, 0].min())): (P, c, k, lift) for P, c, k, lift in self.out[(0, 0)]["buildings"]}
-        # (the passage: its points under the ground plus PASSAGE_CLEAR come up to 206.3; not sunk)
+        recs = self.out[(0, 0)]["buildings"]
+        b0 = {round(float(P[:, 0].min())): (P, c, k, lift) for P, c, k, lift in recs if not (k == 1 and c != "bridge")}
+        # (the passage: the building keeps its foot, sunk, and its lining is a record of its own after it, drawn plain)
         P, c, k, lift = b0[100]
-        self.assertEqual((lift, round(float(P[:, 2].min()), 2)), (206.3, 206.3))
+        self.assertEqual((c, k, lift, round(float(P[:, 2].min()), 2)), ("old", 0, 0.0, 198.5))
+        L, lc, lk, _ = recs[[i for i, r in enumerate(recs) if r[0] is P][0] + 1]
+        self.assertEqual((lc, lk, round(float(L[:, 2].max()), 2)), ("old", 1, 200.0 + 5.5 + tp.OVER_WIRE))
+        self.assertEqual(len(self.openings.log), 1)
         # (the panel house: its foundation sunk SINK m; the chapel a church; the bridge as it was)
         P, c, k, lift = b0[300]
         self.assertEqual((c, lift, round(float(P[:, 2].min()), 2)), ("panel", 0.0, 197.5))
@@ -115,15 +112,14 @@ class Cut(unittest.TestCase):
         # (#1243: the tiles asked for get the records a run of every tile gives them, and no other tile any; the trees
         # are planted with the buildings within the margin as roofs, which are not written)
         ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
-        near = lambda xs, ys: np.abs(np.asarray(ys) - 105.0) < to.PASSAGE_NEAR  # noqa: E731
         seen = []
 
         def plant(trees, buildings, keep=None):
             seen.append((len(trees), len(buildings)))
             return [[t[0], t[1], t[2], 200.0] for t in trees], {}
-        full, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, plant=plant)
+        full, _ = to.cut(self.geo, self.blob, ground, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, plant=plant)
         for only in ({(1, 0)}, {(0, 0)}):
-            part, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None,
+            part, _ = to.cut(self.geo, self.blob, ground, lambda x, y: "yes", T, E0, N0, log=lambda *a: None,
                              plant=plant, only=only, margin=100.0)
             self.assertEqual(set(part), only)
             for layer in to.LAYERS:
@@ -162,8 +158,8 @@ class Cut(unittest.TestCase):
         self.assertFalse(to.surrogate(box(48, 296, 58, 304, 200.0, 203.0), boxes))   # (a kiosk over it: 10 times its area)
         bgeo, blob = bld([(solid, 0), (house, 0), (solid, 1)])
         ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
-        out, counts = to.cut({"buildings": bgeo}, blob, ground, lambda xs, ys: np.zeros(len(np.asarray(xs)), bool),
-                             lambda x, y: "yes", T, E0, N0, log=lambda *a: None, shelters=boxes)
+        out, counts = to.cut({"buildings": bgeo}, blob, ground, lambda x, y: "yes",
+                             T, E0, N0, log=lambda *a: None, shelters=boxes)
         self.assertEqual(counts["surrogates"], 1)
         self.assertEqual(sorted(k for _, _, k, _ in out[(0, 0)]["buildings"]), [0, 1])   # (the house, and a bridge model stays)
         self.assertEqual(self.counts["surrogates"], 0)
@@ -177,12 +173,11 @@ class Cut(unittest.TestCase):
             def cut(self, P):
                 return np.zeros((0, 3))
         ground = lambda xs, ys: np.full(len(np.asarray(xs)), 200.0)  # noqa: E731
-        near = lambda xs, ys: np.zeros(len(np.asarray(xs)), bool)  # noqa: E731
-        out, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, bridges=Half())
+        out, _ = to.cut(self.geo, self.blob, ground, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, bridges=Half())
         got = [(P, c, k) for P, c, k, _ in out[(0, 0)]["buildings"] if k == 1]
         self.assertEqual([(len(P), c) for P, c, _ in got], [(3, "bridge")])       # (in the tile of its uncut middle)
         self.assertGreater(float(got[0][0][:, 0].min()), 1000)
-        out, _ = to.cut(self.geo, self.blob, ground, near, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, bridges=Nothing())
+        out, _ = to.cut(self.geo, self.blob, ground, lambda x, y: "yes", T, E0, N0, log=lambda *a: None, bridges=Nothing())
         self.assertFalse(any(k == 1 for layers in out.values() for _, _, k, _ in layers["buildings"]))   # (nothing left: no record)
 
     def test_the_index_says_whether_the_bridge_models_are_cut(self):
@@ -206,7 +201,7 @@ class Cut(unittest.TestCase):
                 idx = json.load(f)
             t = {e["name"]: e for e in idx["tiles"]}
             self.assertEqual(t["e0_n0"]["ground"], {"bytes": 9, "digest": "x"})    # (the ground's entry kept)
-            self.assertEqual((t["e0_n0"]["buildings"]["count"], t["e1_n0"]["buildings"]["count"]), (4, 1))
+            self.assertEqual((t["e0_n0"]["buildings"]["count"], t["e1_n0"]["buildings"]["count"]), (5, 1))   # (a passage: its building and its lining)
             self.assertNotIn("walls", t["e1_n0"])
             self.assertFalse(os.path.exists(tile_file.path("e1_n0", "walls", root)))
             # (two files a tile at the most, #1149: the layers are sections of its objects file)
@@ -224,7 +219,7 @@ class Cut(unittest.TestCase):
             self.assertLess(float(np.abs(V - P).max()), 0.026)
             self.assertEqual(h["b"], [len(P) for P, *_ in self.out[(0, 0)]["buildings"]])
             self.assertEqual([to.CLASSES[c] for c in h["c"]], [c for _, c, _, _ in self.out[(0, 0)]["buildings"]])
-            self.assertEqual(h["k"], [0, 0, 0, 1])
+            self.assertEqual(h["k"], [0, 1, 0, 0, 1])
             with open(tile_file.path("e0_n0", "buildings", root), "rb") as f:
                 self.assertEqual(tile_file.digest(f.read()), t["e0_n0"]["buildings"]["digest"])
 

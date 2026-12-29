@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The openings through buildings (tools/tile_passages.py, #199): python -P -E tools/test_tile_passages.py.
+
+Made-up blocks on level ground at 200 m, a straight track along y = 0 with its rails at 200 m and the wire 5.5 m over
+them: a block over the track, one beside it, one whose wall the trams would reach, a hall over four tracks, a block a
+street passes through, one far over and one under the track's level."""
+import os
+import sys
+import unittest
+
+import numpy as np
+import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tile_bridges as tb  # noqa: E402
+import tile_passages as tp  # noqa: E402
+from test_tile_objects import box  # noqa: E402
+
+HW = tb.half_width(float("inf"))
+TOP = 200.0 + 5.5 + tp.OVER_WIRE
+
+
+def track(e, y):
+    return e, [(-100.0, y), (0.0, y), (100.0, y)], [200.0] * 3, [5.5] * 3
+
+
+def openings(ys=(0.0,), ways=()):
+    return tp.Openings(tb.Tracks([track(e, y) for e, y in enumerate(ys)]), ways, lambda xs, ys: np.full(len(xs), 200.0))
+
+
+def area(P):
+    T = P.reshape(-1, 3, 3)
+    return float(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2)
+
+
+def inside(P, x0, x1, y0, y1, z0, z1):
+    """How many triangles have their middle in a box."""
+    m = P.reshape(-1, 3, 3).mean(axis=1)
+    return int(((m[:, 0] > x0) & (m[:, 0] < x1) & (m[:, 1] > y0) & (m[:, 1] < y1) & (m[:, 2] > z0) & (m[:, 2] < z1)).sum())
+
+
+class Buildings(unittest.TestCase):
+    def test_a_building_over_the_track_keeps_its_ground_floor_but_for_the_opening(self):
+        P = box(-10, -8, 10, 8, 197.5, 215.0)
+        out, lining, what = openings().cut(P)
+        w = HW + tp.SIDE
+        self.assertEqual(what["kinds"], ["track"])
+        # (two walls lose the opening's width by its height from FLOOR m under the rails; the rest stands from the foot)
+        self.assertAlmostEqual(area(P) - area(out), 2 * 2 * w * (TOP - 200.0 + tp.FLOOR), delta=0.05)
+        self.assertEqual(round(float(out[:, 2].min()), 2), 197.5)
+        self.assertEqual(inside(out, -11, 11, -w + 0.01, w - 0.01, 199.6, TOP - 0.01), 0)
+        # (the lining: two sides and a ceiling 20 m long)
+        self.assertAlmostEqual(area(lining), 20 * (2 * w + 2 * (TOP - 200.0 + tp.FLOOR)), delta=1.0)
+        self.assertAlmostEqual(float(lining[:, 2].max()), TOP)
+        # (they look into the opening: the ceiling down, a side towards the track)
+        for t in lining.reshape(-1, 3, 3):
+            n, m = np.cross(t[1] - t[0], t[2] - t[0]), t.mean(axis=0)
+            self.assertTrue(n[2] < 0 if abs(n[2]) > abs(n[1]) else n[1] * m[1] < 0)
+
+    def test_the_faces_left_look_the_way_they_did(self):
+        P = box(-10, -8, 10, 8, 197.5, 215.0)
+        out, _, _ = openings().cut(P)
+        want = {tuple(np.round(n / np.linalg.norm(n), 3) + 0.0) for n in (np.cross(t[1] - t[0], t[2] - t[0]) for t in P.reshape(-1, 3, 3))}
+        got = {tuple(np.round(n / np.linalg.norm(n), 3) + 0.0) for n in (np.cross(t[1] - t[0], t[2] - t[0]) for t in out.reshape(-1, 3, 3))}
+        self.assertEqual(got, want)
+
+    def test_a_building_beside_the_track_stays_whole(self):
+        # (its corners within the 2.5 m that lifted it before #199, clear of the trams)
+        P = box(-10, HW + 0.05, 10, 12, 197.5, 215.0)
+        out, lining, what = openings().cut(P)
+        self.assertIsNone(what)
+        self.assertIs(out, P)
+        self.assertEqual(len(lining), 0)
+
+    def test_a_wall_the_trams_reach_gets_a_recess_of_its_own(self):
+        P = box(-10, 1.0, 10, 12, 197.5, 215.0)
+        out, lining, what = openings().cut(P)
+        self.assertEqual((what["kinds"], len(lining)), (["beside"], 0))
+        self.assertEqual(inside(out, -9.9, 9.9, 0.9, HW - 0.01, 199.6, TOP - 0.01), 0)
+        self.assertGreater(inside(out, -10, 10, HW - 0.02, HW + 0.02, 199.6, TOP), 0)    # (its back wall)
+        self.assertEqual(round(float(out[:, 1].min()), 2), 1.0)                            # (over it the wall stands on)
+
+    def test_a_hall_has_a_door_a_track_and_one_room(self):
+        ys = (-9.0, -4.5, 0.0, 4.5)
+        P = box(-40, -14, 40, 9, 197.5, 212.0)
+        out, lining, what = openings(ys).cut(P)
+        self.assertGreaterEqual(what["inside"], tp.HALL)
+        self.assertGreater(inside(out, -41, -39, -2.6, -1.8, 199.5, TOP), 0)               # (a post between two doors)
+        self.assertEqual(inside(lining, -39, 39, -9.0, 4.5, 199.5, TOP - 0.05), 0)         # (no wall between the tracks)
+
+    def test_what_lies_over_or_under_the_tracks_level_is_not_touched(self):
+        for z0, z1 in ((206.0, 215.0), (190.0, 199.0)):
+            self.assertIsNone(openings().cut(box(-10, -8, 10, 8, z0, z1))[2])
+
+    def test_a_low_roof_is_cut_and_has_no_ceiling_over_it(self):
+        out, lining, _ = openings().cut(box(-10, -8, 10, 8, 197.5, 204.0))
+        self.assertLessEqual(float(lining[:, 2].max()), 204.0 + 1e-6)
+        self.assertEqual(inside(out, -9, 9, -HW, HW, 203.9, 204.1), 0)
+
+    def test_streets_and_their_walks(self):
+        road = (shapely.LineString([(0, -20), (0, 20)]), "road", tp.ROAD_WIDE, 3.3, 1)
+        walk = (shapely.LineString([(5, -20), (5, 20)]), "walk", tp.WALK_WIDE, tp.WALK_HIGH, 2)
+        P = box(-10, -8, 10, 8, 197.5, 215.0)
+        far = (500.0,)
+        out, lining, what = openings(far, [road, walk]).cut(P)
+        self.assertEqual(what["kinds"], ["road", "walk"])
+        self.assertAlmostEqual(area(P) - area(out), 2 * (tp.ROAD_WIDE * (3.3 + tp.FLOOR) + tp.WALK_WIDE * (tp.WALK_HIGH + tp.FLOOR)), delta=0.05)
+        self.assertIsNone(openings(far, [walk]).cut(P)[2])     # (a walkers' passage alone: closed)
+
+    def test_a_street_and_a_track_meet_without_a_wall_between(self):
+        road = (shapely.LineString([(-20, 3), (20, 3)]), "road", tp.ROAD_WIDE, 3.3, 1)
+        out, lining, what = openings(ways=[road]).cut(box(-10, -8, 10, 8, 197.5, 215.0))
+        self.assertEqual(what["kinds"], ["road", "track"])
+        w = HW + tp.SIDE
+        self.assertEqual(inside(lining, -9, 9, 3 - tp.ROAD_WIDE / 2 + 0.05, w - 0.05, 199.6, 203.2), 0)
+        self.assertGreater(inside(lining, -9, 9, w - 0.01, w + 0.01, 203.3, TOP), 0)       # (over the street's ceiling)
+
+    def test_osms_passages(self):
+        geometry = [{"lat": 0.0, "lon": 0.0}, {"lat": 0.0, "lon": 9.0}]
+        ways = [{"id": 1, "geometry": geometry, "tags": {"highway": "residential", "tunnel": "building_passage", "maxheight": "3.1"}},
+                {"id": 2, "geometry": geometry, "tags": {"highway": "tertiary", "tunnel": "building_passage", "maxheight": "default"}},
+                {"id": 3, "geometry": geometry, "tags": {"highway": "footway", "tunnel": "building_passage"}},
+                {"id": 4, "geometry": geometry, "tags": {"highway": "service", "tunnel": "building_passage"}},
+                {"id": 5, "geometry": geometry, "tags": {"highway": "residential", "tunnel": "yes"}}]
+        got = tp.passage_ways(ways, lambda la, lo: (np.asarray(lo, float), np.asarray(la, float)))
+        self.assertEqual([(k, round(h, 2), i) for _, k, _, h, i in got],
+                         [("road", 3.3, 1), ("road", tp.ROAD_HIGH, 2), ("walk", tp.WALK_HIGH, 3)])
+
+
+if __name__ == "__main__":
+    unittest.main()
