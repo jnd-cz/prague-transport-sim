@@ -208,11 +208,14 @@ in setts, panels, grass, ballast or asphalt (the maintainer, 2026-12-24, #1545),
 laid is judged by itself, on what was read before gaps were filled: two thirds of it alike, and something else on no more than 3 m
 and a tenth of it; asphalt also on the older flights (`--older`). A change goes to both tracks only where two readings saw them
 alike (`--beside` reads the other track itself); else asphalt is laid on the track that was read, and anything else stays a card.
+Where the build has the two tracks as two pieces, the one beside the strip that was read is held to the same: two who saw it alike, or
+two new readers of that track by itself (`--own`: strips 3.8 m wide, which show no other track); else it stays a card. An answer of the
+maintainer that names one track counts on that track alone.
 Setts that read as asphalt stay setts (the maintainer, 2026-12-24, #1114): where one reading alone says asphalt the set names the
 ruling as the reason (`"by": "ruling"`), and no such piece counts toward its class's sample.
 What goes against an answer of the maintainer and what the two read
 differently stay cards, which say so, whatever the sample of their class holds: a card in the sets stays until it is settled or answered. A third blind reading (`--third`) checks a fifth of what was settled.
-Read and write in this order: `--third`, `--older`, `--beside` (each with `--pictures`, then `--keep`), `--facts`, then `tools/style_pieces.py --cards`.
+Read and write in this order: `--third`, `--older`, `--beside`, `--own` (each with `--pictures`, then `--keep`), `--facts`, then `tools/style_pieces.py --cards`.
 
 `?line=city&review=reports/review/track-pieces-unseen.json&todo` (#1545) holds what neither flight shows (crowns, shade, roofs),
 line by line in the order a tram passes it, then the city's others each beside the last. The first answer writes nothing.

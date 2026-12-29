@@ -65,7 +65,8 @@ class Settled(unittest.TestCase):
                 self.assertEqual([len(f["ends"]) for f in Z.facts(p, c, "piece-x", "2026-12-24")], [tracks], other)
 
     def test_two_who_differ_or_did_not_see_it_settle_nothing(self):
-        self.assertEqual(settled("panels", ALL("grass"), ALL("ballast"))[0], None)
+        self.assertEqual(settled("panels", ALL("grass"), ALL("ballast")), (None, "differ"))     # (seen by both: not "no flight shows it")
+        self.assertEqual(settled("panels", ALL("grass"), ALL("unreadable")), (None, "unseen"))
         half = reading((0, 50, "setts", "sure"), (50, 100, "unreadable", "sure"))
         self.assertEqual(settled("panels", ALL("setts"), half), (None, "differ"))
         self.assertEqual(settled("panels", ALL("unreadable"), ALL("unreadable")), (None, "unseen"))
@@ -149,7 +150,74 @@ class Settled(unittest.TestCase):
         self.assertEqual(settled("panels", ALL("grass"), ALL("ballast"), ALL("grass")), ("read", ""))
 
     def test_every_reason_a_card_stays_has_its_words(self):
-        self.assertEqual(sorted(Z.WHY), ["answer", "differ", "older", "third", "twin", "unseen"])
+        self.assertEqual(sorted(Z.WHY), ["answer", "beside", "differ", "older", "third", "twin", "unseen"])
+
+
+def beside(style):
+    """A piece of one track, 3 m beside the strip (LINE) that was read."""
+    return {**piece(style), "tracks": [LineString([(0, 3), (100, 3)])]}
+
+
+class OfItsOwnTrack(unittest.TestCase):
+    """A strip shows the track beside it too: what was read of the one is no reading of the other (the review of PR #1553)."""
+
+    def its_own(self, p, *readings):
+        c = R.compared([p], Z.Agreed(*readings))[0]
+        self.assertEqual(Z.settle(p, c), ("read", ""))      # (the words are there: only whose track they are of is in question)
+        return Z.its_own(p, c, readings)
+
+    def test_a_track_read_itself_needs_no_word_of_the_other(self):
+        r = reading((0, 100, "grass", "sure"), other="differs")
+        self.assertTrue(self.its_own(piece("panels"), r, r))
+
+    def test_a_track_beside_the_read_one_needs_two_who_saw_it_the_same(self):
+        word = lambda w: reading((0, 100, "grass", "sure"), other=w)  # noqa: E731
+        p = beside("panels")
+        self.assertTrue(self.its_own(p, word("same"), word("same")))
+        self.assertFalse(self.its_own(p, word("same"), word("unseen")))
+        self.assertFalse(self.its_own(p, word("same"), word("same"), word("differs")))
+        self.assertTrue(self.its_own(p, word("unseen"), word("same"), word("same")))
+
+    def test_a_piece_partly_beside_the_strip_is_held_to_two_thirds_of_its_run(self):
+        r = reading((0, 100, "grass", "sure"), other="unseen")
+        bent = lambda x: {**piece("panels"), "tracks": [LineString([(0, 0), (x, 0), (x + 3, 3), (100, 3)])]}  # noqa: E731
+        self.assertTrue(self.its_own(bent(80), r, r))
+        self.assertFalse(self.its_own(bent(50), r, r))
+
+    def test_a_track_seen_laid_otherwise_is_not_settled_as_built_by_the_one_beside_it(self):
+        same, differs = ALL("grass"), reading((0, 100, "grass", "sure"), other="differs")
+        self.assertTrue(Z.said_other(beside("grass"), (same, differs)))
+        self.assertFalse(Z.said_other(beside("grass"), (same, same, None)))
+        self.assertFalse(Z.said_other(piece("grass"), (same, differs)))      # (its own strip)
+
+    def test_two_who_read_the_track_by_itself_settle_it_whatever_was_read_beside_it(self):
+        p, near = beside("panels"), ALL("grass")
+        c = R.compared([p], Z.Agreed(near, near))[0]
+        own = lambda *runs: Z.Own(p["tracks"], {0: [[*r, ""] for r in runs]}, {})  # noqa: E731
+        paved = own((0, 100, "setts", "sure"))
+        got = Z.by_itself(p, c, paved, paved)
+        self.assertEqual((Z.settle(p, got), [r[2] for r in Z.written(p, got)]), (("read", ""), ["setts"]))
+        self.assertEqual(Z.settle(p, Z.by_itself(p, c, paved, own((0, 100, "grass", "sure")))), (None, "differ"))
+        self.assertEqual(Z.settle(p, Z.by_itself(p, c, *[own((0, 100, "unreadable", "sure"))] * 2)), (None, "unseen"))
+        self.assertEqual(Z.settle(p, Z.by_itself(p, c, *[own((0, 100, "panels", "sure"))] * 2)), ("built", ""))
+        self.assertIsNone(Z.by_itself(p, c, *[Z.Own([LINE], {0: [[0, 100, "grass", "sure", ""]]}, {})] * 2))      # (the other track's own)
+
+    def test_only_the_stretch_in_doubt_is_read_and_judged(self):
+        p, near = beside("panels"), reading((0, 40, "grass", "sure"), (40, 100, "panels", "sure"))
+        c = R.compared([p], Z.Agreed(near, near))[0]
+        self.assertEqual([[round(a), round(b)] for a, b in Z.in_doubt(p, c)], [[0, 43]])
+        half = Z.Own([LineString([(0, 3), (43, 3)])], {0: [[0, 38, "grass", "sure", ""], [38, 43, "panels", "sure", ""]]}, {})
+        got = Z.by_itself(p, c, half, half)
+        self.assertEqual(Z.settle(p, got), ("read", ""))
+        self.assertEqual([(round(a), round(b), st) for a, b, st, _ in Z.written(p, got)], [(0, 38, "grass")])
+
+    def test_asphalt_names_the_word_it_is_laid_on(self):
+        p = piece("panels")
+        with mock.patch("geo.Frame", lambda: mock.Mock(ll=lambda x, y: (50 + y / 1e5, 14 + x / 1e5))):
+            for st in ("embedded", "setts"):
+                c = {**R.compared([p], Z.Agreed(ALL(st), ALL(st)))[0], "own": True}
+                source = Z.facts(p, c, "piece-x", "2026-12-29")[0]["source"]
+                self.assertEqual(("yes to asphalt" in source, "by itself" in source), (st == "embedded", True), source)
 
 
 class Sheets(unittest.TestCase):
@@ -196,7 +264,7 @@ class Committed(unittest.TestCase):
             self.assertIn(a["style"], (*Z.TRUSTED, "embedded"), a["id"])
             self.assertNotEqual((a["style"], a["drawn"]), ("embedded", "setts"), a["id"])
             self.assertNotEqual(a["style"], a["drawn"], a["id"])
-            self.assertNotIn("maintainer", a["source"], a["id"])
+            self.assertEqual("the maintainer's word, \"yes to asphalt\"" in a["source"], a["style"] == "embedded", a["id"])
 
     def test_no_card_has_an_answer_of_the_maintainer_and_a_fact_of_the_photos(self):
         theirs = {a.get("card", a["id"]) for a in self.facts if not a["source"].startswith(SP.PHOTO)}

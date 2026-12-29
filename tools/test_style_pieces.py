@@ -275,6 +275,12 @@ class Cards(unittest.TestCase):
         self.assertEqual(at([0, 200, "setts", "sure"]), {"wide": True})
         self.assertEqual(P.answers_at(self.piece(), [{**ev[0], "answer": "border"}], self.read([[0, 200, "setts", "sure"]]))[0][:3], ("wide", "border", False))   # (a place on another track)
 
+    def test_an_answer_that_names_one_track_says_nothing_of_the_one_beside_it(self):
+        read = self.read([[0, 200, "setts", "sure"]])
+        one = {**self.piece(), "tracks": self.piece()["tracks"][:1]}
+        at = lambda y, **more: [no for *_, no, _ in P.answers_at(one, [{"id": "m", "answer": "grass", "line": LineString([(0, y), (200, y)]), **more}], read)]  # noqa: E731
+        self.assertEqual((at(3), at(3, one=True), at(0, one=True)), ([True], [], [True]))
+
     def test_the_newest_answer_of_a_card_is_read_from_the_lines_and_the_citys_stores(self):
         import json
         import tempfile

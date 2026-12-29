@@ -2519,8 +2519,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   rebuilt since.** Without rows on 2026 it is not asphalt yet. The archive: `ort/ort_hist_<year>_mimoveget`, `older2021` to `older2025` in `tools/lane_marks.py`.
 - **Readers who agree can share a mistake** (#1545, seven places read "sure" on the flights of 2026 against an answer of the maintainer, looked
   at once more on March 2025, 2026-12-24): worn setts were read as asphalt (50.08631 N, 14.41449 E; most likely 50.07312 N, 14.40381 E, where a joint
-  crosses the track at the metre the answer names), and at Klapkova's junction (50.12250 N, 14.45590 E) panels between the rails as the setts
-  beside them. At three more only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
+  crosses the track at the metre the answer names), and at Klapkova's junction (50.12250 N, 14.45590 E) the panels of one track as
+  the setts of the other: the eastern track has panels from a sharp edge 7 m along it, the western one setts past the interlaced switch
+  and panels only after it ([both flights](reviews/issue1545-klapkova.jpg), 2026-12-29). At three more only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
+- **A reading of the track beside is no reading of this one** (#1545, 2026-12-29). A strip shows both tracks, but its words are of the one it
+  follows. 87 pieces had been settled or were to be settled by their neighbour's reading; two new readers saw each such track by itself (5.2 km,
+  strips 3.8 m wide). Of the 63 facts the review of PR #1553 named, 21 were laid again, 4 were as built, 38 could not be told. Of 30 answers of the
+  maintainer hidden among them the readers named 25 and 26 and met 24 and 25 (the miss, 50.10489 N, 14.53125 E: both saw panels, the answer is asphalt).
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).

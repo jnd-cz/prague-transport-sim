@@ -29760,7 +29760,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.00553-14.42299-p1",
@@ -29886,7 +29886,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.00594-14.45473-p0",
@@ -30012,7 +30012,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.00619-14.45573-p0",
@@ -30054,7 +30054,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.00647-14.42882-p0",
@@ -30308,7 +30308,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.02821-14.40491-p1",
@@ -30372,199 +30372,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02905-14.40587-p0",
-    "card": "piece-50.02905-14.40587",
-    "style": "embedded",
-    "between": [
-     [
-      50.028518,
-      14.4052785
-     ],
-     [
-      50.0285753,
-      14.4053386
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.028518,
-       14.4052785
-      ],
-      [
-       50.0285753,
-       14.4053386
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02905-14.40587-p1",
-    "card": "piece-50.02905-14.40587",
-    "style": "setts",
-    "between": [
-     [
-      50.0285753,
-      14.4053386
-     ],
-     [
-      50.0286116,
-      14.4053797
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0285753,
-       14.4053386
-      ],
-      [
-       50.0286116,
-       14.4053797
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02905-14.40587-p2",
-    "card": "piece-50.02905-14.40587",
-    "style": "embedded",
-    "between": [
-     [
-      50.0286589,
-      14.4054331
-     ],
-     [
-      50.0291427,
-      14.4059785
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0286589,
-       14.4054331
-      ],
-      [
-       50.0291427,
-       14.4059785
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02905-14.40587-p3",
-    "card": "piece-50.02905-14.40587",
-    "style": "setts",
-    "between": [
-     [
-      50.0291427,
-      14.4059785
-     ],
-     [
-      50.0292102,
-      14.4060595
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0291427,
-       14.4059785
-      ],
-      [
-       50.0292102,
-       14.4060595
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02905-14.40587-p4",
-    "card": "piece-50.02905-14.40587",
-    "style": "ballast",
-    "between": [
-     [
-      50.0292102,
-      14.4060595
-     ],
-     [
-      50.0292854,
-      14.4061797
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0292102,
-       14.4060595
-      ],
-      [
-       50.0292854,
-       14.4061797
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02905-14.40587-p5",
-    "card": "piece-50.02905-14.40587",
-    "style": "setts",
-    "between": [
-     [
-      50.0292946,
-      14.406195
-     ],
-     [
-      50.0295258,
-      14.4065596
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0292946,
-       14.406195
-      ],
-      [
-       50.0295258,
-       14.4065596
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.02919-14.40597-p0",
@@ -30596,70 +30404,6 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02930-14.40631-p0",
-    "card": "piece-50.02930-14.40631",
-    "style": "setts",
-    "between": [
-     [
-      50.0291293,
-      14.4061118
-     ],
-     [
-      50.0295261,
-      14.40656
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0291293,
-       14.4061118
-      ],
-      [
-       50.0295261,
-       14.40656
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.02961-14.36101-p0",
-    "card": "piece-50.02961-14.36101",
-    "style": "ballast",
-    "between": [
-     [
-      50.0295841,
-      14.3609817
-     ],
-     [
-      50.0296199,
-      14.361024
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0295841,
-       14.3609817
-      ],
-      [
-       50.0296199,
-       14.361024
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "scheme",
-    "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
@@ -30840,7 +30584,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.03363-14.37383-p0",
@@ -30914,7 +30658,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.03618-14.38467-p1",
@@ -30946,7 +30690,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.04135-14.41029-p0",
@@ -31018,8 +30762,8 @@
     "style": "setts",
     "between": [
      [
-      50.0414585,
-      14.4104879
+      50.0414363,
+      14.4104641
      ],
      [
       50.0415009,
@@ -31029,8 +30773,8 @@
     "ends": [
      [
       [
-       50.0414585,
-       14.4104879
+       50.0414363,
+       14.4104641
       ],
       [
        50.0415009,
@@ -31041,8 +30785,8 @@
     "asRead": true,
     "drawn": "embedded",
     "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.04527-14.41293-p0",
@@ -31160,8 +30904,8 @@
       14.4813475
      ],
      [
-      50.0511962,
-      14.4815956
+      50.0512135,
+      14.4815634
      ]
     ],
     "ends": [
@@ -31171,16 +30915,16 @@
        14.4813475
       ],
       [
-       50.0511962,
-       14.4815956
+       50.0512135,
+       14.4815634
       ]
      ]
     ],
     "asRead": true,
     "drawn": "setts",
     "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.05030-14.48264-p1",
@@ -31188,8 +30932,8 @@
     "style": "panels",
     "between": [
      [
-      50.0512203,
-      14.481626
+      50.0512032,
+      14.4816584
      ],
      [
       50.0513732,
@@ -31199,8 +30943,8 @@
     "ends": [
      [
       [
-       50.0512203,
-       14.481626
+       50.0512032,
+       14.4816584
       ],
       [
        50.0513732,
@@ -31212,7 +30956,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.05062-14.44053-p0",
@@ -31252,8 +30996,8 @@
     "style": "setts",
     "between": [
      [
-      50.0509633,
-      14.4402836
+      50.0509867,
+      14.440263
      ],
      [
       50.0504848,
@@ -31263,8 +31007,8 @@
     "ends": [
      [
       [
-       50.0509633,
-       14.4402836
+       50.0509867,
+       14.440263
       ],
       [
        50.0504848,
@@ -31276,7 +31020,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.05160-14.41644-p0",
@@ -31308,7 +31052,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05204-14.43924-p0",
@@ -31469,6 +31213,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.05323-14.53645-p0",
+    "card": "piece-50.05323-14.53645",
+    "style": "setts",
+    "between": [
+     [
+      50.0533042,
+      14.5365716
+     ],
+     [
+      50.053161,
+      14.5363672
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0533042,
+       14.5365716
+      ],
+      [
+       50.053161,
+       14.5363672
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "scheme",
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
+   },
+   {
     "id": "piece-50.05327-14.53768-p0",
     "card": "piece-50.05327-14.53768",
     "style": "embedded",
@@ -31498,7 +31274,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05334-14.53759-p0",
@@ -31510,8 +31286,8 @@
       14.5373186
      ],
      [
-      50.0533825,
-      14.5377826
+      50.0533838,
+      14.5377893
      ]
     ],
     "ends": [
@@ -31521,16 +31297,16 @@
        14.5373186
       ],
       [
-       50.0533825,
-       14.5377826
+       50.0533838,
+       14.5377893
       ]
      ]
     ],
     "asRead": true,
     "drawn": "panels",
     "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.05334-14.53759-p1",
@@ -31538,8 +31314,8 @@
     "style": "setts",
     "between": [
      [
-      50.0533825,
-      14.5377826
+      50.0533838,
+      14.5377893
      ],
      [
       50.0533979,
@@ -31549,8 +31325,8 @@
     "ends": [
      [
       [
-       50.0533825,
-       14.5377826
+       50.0533838,
+       14.5377893
       ],
       [
        50.0533979,
@@ -31561,8 +31337,8 @@
     "asRead": true,
     "drawn": "panels",
     "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.05342-14.47360-p0",
@@ -31636,7 +31412,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05371-14.53825-p0",
@@ -31676,7 +31452,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05448-14.41808-p0",
@@ -31718,7 +31494,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05448-14.41808-p1",
@@ -31792,7 +31568,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05635-14.41890-p0",
@@ -31834,7 +31610,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05655-14.43822-p0",
@@ -31919,70 +31695,6 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.05718-14.43529-p0",
-    "card": "piece-50.05718-14.43529",
-    "style": "panels",
-    "between": [
-     [
-      50.0613716,
-      14.4371298
-     ],
-     [
-      50.061099,
-      14.4368939
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0613716,
-       14.4371298
-      ],
-      [
-       50.061099,
-       14.4368939
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.05718-14.43529-p1",
-    "card": "piece-50.05718-14.43529",
-    "style": "panels",
-    "between": [
-     [
-      50.056404,
-      14.4346592
-     ],
-     [
-      50.0561036,
-      14.4349662
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.056404,
-       14.4346592
-      ],
-      [
-       50.0561036,
-       14.4349662
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05725-14.51254-p0",
@@ -32099,102 +31811,6 @@
     "by": "hole",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.05849-14.41953-p0",
-    "card": "piece-50.05849-14.41953",
-    "style": "ballast",
-    "between": [
-     [
-      50.0586101,
-      14.419458
-     ],
-     [
-      50.0585555,
-      14.4194742
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0586101,
-       14.419458
-      ],
-      [
-       50.0585555,
-       14.4194742
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "hole",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.05910-14.41946-p0",
-    "card": "piece-50.05910-14.41946",
-    "style": "ballast",
-    "between": [
-     [
-      50.0590136,
-      14.4194599
-     ],
-     [
-      50.0589041,
-      14.4194607
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0590136,
-       14.4194599
-      ],
-      [
-       50.0589041,
-       14.4194607
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "setts",
-    "by": "junction",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.05910-14.41954-p0",
-    "card": "piece-50.05910-14.41954",
-    "style": "ballast",
-    "between": [
-     [
-      50.0589554,
-      14.4194605
-     ],
-     [
-      50.0590154,
-      14.419467
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0589554,
-       14.4194605
-      ],
-      [
-       50.0590154,
-       14.419467
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "setts",
-    "by": "junction",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.05920-14.41949-p0",
@@ -32342,7 +31958,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06047-14.40940-p0",
@@ -32416,7 +32032,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06073-14.40930-p0",
@@ -32574,7 +32190,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06308-14.31314-p0",
@@ -32606,7 +32222,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06360-14.31554-p0",
@@ -32690,7 +32306,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06407-14.31647-p0",
@@ -32774,7 +32390,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06461-14.30799-p0",
@@ -32848,7 +32464,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06463-14.44105-p1",
@@ -32860,8 +32476,8 @@
       14.4407593
      ],
      [
-      50.0646258,
-      14.4410177
+      50.0646265,
+      14.4410526
      ]
     ],
     "ends": [
@@ -32871,8 +32487,8 @@
        14.4407593
       ],
       [
-       50.0646258,
-       14.4410177
+       50.0646265,
+       14.4410526
       ]
      ]
     ],
@@ -32880,7 +32496,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.06463-14.44105-p2",
@@ -32888,40 +32504,8 @@
     "style": "setts",
     "between": [
      [
-      50.0646268,
-      14.4410596
-     ],
-     [
-      50.0647281,
-      14.4412913
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0646268,
-       14.4410596
-      ],
-      [
-       50.0647281,
-       14.4412913
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06463-14.44105-p3",
-    "card": "piece-50.06463-14.44105",
-    "style": "panels",
-    "between": [
-     [
-      50.0647405,
-      14.4412998
+      50.0646265,
+      14.4410526
      ],
      [
       50.0648267,
@@ -32931,8 +32515,8 @@
     "ends": [
      [
       [
-       50.0647405,
-       14.4412998
+       50.0646265,
+       14.4410526
       ],
       [
        50.0648267,
@@ -32944,7 +32528,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.06484-14.30746-p0",
@@ -32989,38 +32573,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.06512-14.44131-p0",
-    "card": "piece-50.06512-14.44131",
-    "style": "panels",
-    "between": [
-     [
-      50.0648779,
-      14.4413194
-     ],
-     [
-      50.0653634,
-      14.4413092
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0648779,
-       14.4413194
-      ],
-      [
-       50.0653634,
-       14.4413092
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "setts",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.06515-14.32192-p0",
     "card": "piece-50.06515-14.32192",
     "style": "embedded",
@@ -33060,7 +32612,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06520-14.29737-p0",
@@ -33242,8 +32794,8 @@
     "style": "setts",
     "between": [
      [
-      50.0653182,
-      14.2994014
+      50.0653075,
+      14.2993675
      ],
      [
       50.0653515,
@@ -33253,8 +32805,8 @@
     "ends": [
      [
       [
-       50.0653182,
-       14.2994014
+       50.0653075,
+       14.2993675
       ],
       [
        50.0653515,
@@ -33266,7 +32818,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.06534-14.29732-p0",
@@ -33380,7 +32932,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06548-14.50187-p0",
@@ -33422,7 +32974,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06549-14.29787-p0",
@@ -33612,7 +33164,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06565-14.50092-p1",
@@ -33770,7 +33322,7 @@
     "drawn": "grass",
     "by": "review",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06633-14.44534-p0",
@@ -33854,7 +33406,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06639-14.41526-p0",
@@ -33862,33 +33414,33 @@
     "style": "setts",
     "between": [
      [
-      50.0727628,
-      14.4140513
+      50.0727359,
+      14.4140538
      ],
      [
-      50.0733238,
-      14.4140002
+      50.0733507,
+      14.4139978
      ]
     ],
     "ends": [
      [
       [
-       50.0727628,
-       14.4140513
+       50.0727359,
+       14.4140538
       ],
       [
-       50.0733238,
-       14.4140002
+       50.0733507,
+       14.4139978
       ]
      ],
      [
       [
-       50.0727609,
-       14.4139985
+       50.0727339,
+       14.4140009
       ],
       [
-       50.0733223,
-       14.4139498
+       50.0733493,
+       14.4139479
       ]
      ]
     ],
@@ -33896,7 +33448,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself, the other track seen the same by two (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.06639-14.41526-p1",
@@ -33904,8 +33456,8 @@
     "style": "panels",
     "between": [
      [
-      50.0735976,
-      14.4139752
+      50.0735706,
+      14.4139777
      ],
      [
       50.0742101,
@@ -33915,8 +33467,8 @@
     "ends": [
      [
       [
-       50.0735976,
-       14.4139752
+       50.0735706,
+       14.4139777
       ],
       [
        50.0742101,
@@ -33925,8 +33477,8 @@
      ],
      [
       [
-       50.0735962,
-       14.4139301
+       50.0735693,
+       14.4139321
       ],
       [
        50.0739759,
@@ -33938,7 +33490,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself, the other track seen the same by two (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.06660-14.45701-p0",
@@ -34265,38 +33817,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.06732-14.34096-p0",
-    "card": "piece-50.06732-14.34096",
-    "style": "setts",
-    "between": [
-     [
-      50.0673107,
-      14.3409165
-     ],
-     [
-      50.0673212,
-      14.3410335
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0673107,
-       14.3409165
-      ],
-      [
-       50.0673212,
-       14.3410335
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.06734-14.34133-p0",
     "card": "piece-50.06734-14.34133",
     "style": "setts",
@@ -34337,38 +33857,6 @@
     "by": "junction",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06735-14.34164-p0",
-    "card": "piece-50.06735-14.34164",
-    "style": "setts",
-    "between": [
-     [
-      50.0673347,
-      14.3414365
-     ],
-     [
-      50.0674005,
-      14.3418287
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0673347,
-       14.3414365
-      ],
-      [
-       50.0674005,
-       14.3418287
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06736-14.34063-p0",
@@ -34506,7 +33994,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06743-14.34056-p0",
@@ -34673,8 +34161,8 @@
     "asRead": true,
     "drawn": "ballast",
     "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06754-14.34043-p0",
@@ -34748,7 +34236,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06759-14.33343-p1",
@@ -34957,7 +34445,7 @@
    {
     "id": "piece-50.06770-14.33788-p0",
     "card": "piece-50.06770-14.33788",
-    "style": "ballast",
+    "style": "setts",
     "between": [
      [
       50.0677383,
@@ -34983,8 +34471,8 @@
     "asRead": true,
     "drawn": "embedded",
     "by": "hole",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.06770-14.33807-p0",
@@ -35058,7 +34546,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06772-14.33709-p1",
@@ -35280,7 +34768,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06811-14.45852-p0",
@@ -35448,7 +34936,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06819-14.34986-p2",
@@ -35525,134 +35013,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.06827-14.49288-p0",
-    "card": "piece-50.06827-14.49288",
-    "style": "embedded",
-    "between": [
-     [
-      50.0687324,
-      14.4920218
-     ],
-     [
-      50.0687015,
-      14.4920905
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0687324,
-       14.4920218
-      ],
-      [
-       50.0687015,
-       14.4920905
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06827-14.49288-p1",
-    "card": "piece-50.06827-14.49288",
-    "style": "ballast",
-    "between": [
-     [
-      50.0686989,
-      14.4920962
-     ],
-     [
-      50.068303,
-      14.4928188
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0686989,
-       14.4920962
-      ],
-      [
-       50.068303,
-       14.4928188
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06827-14.49288-p2",
-    "card": "piece-50.06827-14.49288",
-    "style": "embedded",
-    "between": [
-     [
-      50.068303,
-      14.4928188
-     ],
-     [
-      50.0682632,
-      14.4928851
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.068303,
-       14.4928188
-      ],
-      [
-       50.0682632,
-       14.4928851
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06827-14.49288-p3",
-    "card": "piece-50.06827-14.49288",
-    "style": "ballast",
-    "between": [
-     [
-      50.0682632,
-      14.4928851
-     ],
-     [
-      50.0678954,
-      14.4934983
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0682632,
-       14.4928851
-      ],
-      [
-       50.0678954,
-       14.4934983
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.06828-14.40405-p0",
     "card": "piece-50.06828-14.40405",
     "style": "panels",
@@ -35695,70 +35055,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.06833-14.43284-p0",
-    "card": "piece-50.06833-14.43284",
-    "style": "embedded",
-    "between": [
-     [
-      50.06841,
-      14.4327707
-     ],
-     [
-      50.0682638,
-      14.4329383
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.06841,
-       14.4327707
-      ],
-      [
-       50.0682638,
-       14.4329383
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "lidar",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06836-14.40444-p0",
-    "card": "piece-50.06836-14.40444",
-    "style": "panels",
-    "between": [
-     [
-      50.0683209,
-      14.4042807
-     ],
-     [
-      50.0683867,
-      14.4045991
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0683209,
-       14.4042807
-      ],
-      [
-       50.0683867,
-       14.4045991
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "junction",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.06849-14.49244-p0",
     "card": "piece-50.06849-14.49244",
     "style": "embedded",
@@ -35788,7 +35084,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06849-14.49244-p1",
@@ -35852,7 +35148,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06854-14.46612-p0",
@@ -35894,7 +35190,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06863-14.35450-p0",
@@ -35936,7 +35232,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06863-14.35450-p1",
@@ -36020,39 +35316,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.06926-14.46951-p0",
-    "card": "piece-50.06926-14.46951",
-    "style": "embedded",
-    "between": [
-     [
-      50.069233,
-      14.469371
-     ],
-     [
-      50.0692858,
-      14.4696424
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.069233,
-       14.469371
-      ],
-      [
-       50.0692858,
-       14.4696424
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06957-14.36167-p0",
@@ -36136,7 +35400,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06973-14.36458-p0",
@@ -36210,7 +35474,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06977-14.36631-p0",
@@ -36294,7 +35558,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.06985-14.36164-p0",
@@ -36494,7 +35758,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07006-14.37129-p0",
@@ -36526,7 +35790,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07060-14.52923-p0",
@@ -36558,7 +35822,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07064-14.48840-p0",
@@ -36600,7 +35864,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07078-14.47741-p0",
@@ -36608,8 +35872,8 @@
     "style": "setts",
     "between": [
      [
-      50.0707604,
-      14.477126
+      50.0707708,
+      14.4772985
      ],
      [
       50.0707977,
@@ -36619,8 +35883,8 @@
     "ends": [
      [
       [
-       50.0707604,
-       14.477126
+       50.0707708,
+       14.4772985
       ],
       [
        50.0707977,
@@ -36631,8 +35895,8 @@
     "asRead": true,
     "drawn": "embedded",
     "by": "junction",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.07081-14.47745-p0",
@@ -36697,38 +35961,6 @@
     "by": "junction",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.07085-14.53035-p0",
-    "card": "piece-50.07085-14.53035",
-    "style": "embedded",
-    "between": [
-     [
-      50.0705498,
-      14.5291925
-     ],
-     [
-      50.0705699,
-      14.5293994
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0705498,
-       14.5291925
-      ],
-      [
-       50.0705699,
-       14.5293994
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07089-14.47885-p0",
@@ -36886,7 +36118,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07165-14.48702-p0",
@@ -36964,7 +36196,47 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.07276-14.40385-a0",
+    "card": "piece-50.07276-14.40385",
+    "style": "setts",
+    "between": [
+     [
+      50.0731167,
+      14.4038059
+     ],
+     [
+      50.072046,
+      14.4039929
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0731167,
+       14.4038059
+      ],
+      [
+       50.072046,
+       14.4039929
+      ]
+     ],
+     [
+      [
+       50.0731183,
+       14.4038485
+      ],
+      [
+       50.072048,
+       14.4040408
+      ]
+     ]
+    ],
+    "drawn": "setts",
+    "by": "scheme",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the surface changes at 50.073117, 14.403806, where the answer put it, setts south of it"
    },
    {
     "id": "piece-50.07308-14.41407-p0",
@@ -37007,38 +36279,6 @@
     "by": "junction",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.07329-14.41411-p0",
-    "card": "piece-50.07329-14.41411",
-    "style": "setts",
-    "between": [
-     [
-      50.0732506,
-      14.4142975
-     ],
-     [
-      50.0732495,
-      14.4144149
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0732506,
-       14.4142975
-      ],
-      [
-       50.0732495,
-       14.4144149
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "junction",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07412-14.41389-p0",
@@ -37120,8 +36360,8 @@
     "style": "panels",
     "between": [
      [
-      50.0753548,
-      14.4419581
+      50.0753546,
+      14.4419162
      ],
      [
       50.075356,
@@ -37131,8 +36371,8 @@
     "ends": [
      [
       [
-       50.0753548,
-       14.4419581
+       50.0753546,
+       14.4419162
       ],
       [
        50.075356,
@@ -37144,7 +36384,7 @@
     "drawn": "embedded",
     "by": "junction",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.07537-14.44887-p0",
@@ -37629,42 +36869,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.07657-14.51758-p0",
-    "card": "piece-50.07657-14.51758",
-    "style": "embedded",
-    "between": [
-     [
-      50.0767498,
-      14.5175018
-     ],
-     [
-      50.0763797,
-      14.5175179
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0767498,
-       14.5175018
-      ],
-      [
-       50.0765614,
-       14.5175857
-      ],
-      [
-       50.0763797,
-       14.5175179
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.07665-14.51609-p0",
     "card": "piece-50.07665-14.51609",
     "style": "setts",
@@ -37729,38 +36933,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.07669-14.41424-p0",
-    "card": "piece-50.07669-14.41424",
-    "style": "embedded",
-    "between": [
-     [
-      50.0763433,
-      14.4141458
-     ],
-     [
-      50.0770406,
-      14.4143408
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0763433,
-       14.4141458
-      ],
-      [
-       50.0770406,
-       14.4143408
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "lidar",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.07677-14.49230-p0",
     "card": "piece-50.07677-14.49230",
     "style": "grass",
@@ -37803,70 +36975,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.07679-14.51609-p0",
-    "card": "piece-50.07679-14.51609",
-    "style": "setts",
-    "between": [
-     [
-      50.0769355,
-      14.5162879
-     ],
-     [
-      50.0768706,
-      14.5161931
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0769355,
-       14.5162879
-      ],
-      [
-       50.0768706,
-       14.5161931
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.07679-14.51609-p1",
-    "card": "piece-50.07679-14.51609",
-    "style": "setts",
-    "between": [
-     [
-      50.0766439,
-      14.5160083
-     ],
-     [
-      50.0765247,
-      14.5160489
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0766439,
-       14.5160083
-      ],
-      [
-       50.0765247,
-       14.5160489
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.07690-14.41426-p0",
     "card": "piece-50.07690-14.41426",
     "style": "embedded",
@@ -37896,7 +37004,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07693-14.51635-p0",
@@ -38047,38 +37155,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.07698-14.51658-p0",
-    "card": "piece-50.07698-14.51658",
-    "style": "grass",
-    "between": [
-     [
-      50.0769135,
-      14.5163335
-     ],
-     [
-      50.0770452,
-      14.5169131
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0769135,
-       14.5163335
-      ],
-      [
-       50.0770452,
-       14.5169131
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.07702-14.51652-p0",
     "card": "piece-50.07702-14.51652",
     "style": "grass",
@@ -38194,8 +37270,8 @@
       14.5171533
      ],
      [
-      50.0769908,
-      14.5164009
+      50.0770437,
+      14.5166411
      ]
     ],
     "ends": [
@@ -38203,6 +37279,38 @@
       [
        50.0771537,
        14.5171533
+      ],
+      [
+       50.0770437,
+       14.5166411
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
+   },
+   {
+    "id": "piece-50.07707-14.51678-p1",
+    "card": "piece-50.07707-14.51678",
+    "style": "grass",
+    "between": [
+     [
+      50.0770225,
+      14.5165343
+     ],
+     [
+      50.0769908,
+      14.5164009
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0770225,
+       14.5165343
       ],
       [
        50.0769908,
@@ -38214,7 +37322,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.07711-14.52634-p0",
@@ -38246,7 +37354,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07711-14.52634-p1",
@@ -38310,7 +37418,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07711-14.52634-p3",
@@ -38384,7 +37492,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07724-14.49954-p0",
@@ -38416,7 +37524,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07733-14.51733-p0",
@@ -38449,48 +37557,6 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.07745-14.51747-p0",
-    "card": "piece-50.07745-14.51747",
-    "style": "grass",
-    "between": [
-     [
-      50.0773737,
-      14.5173585
-     ],
-     [
-      50.0774009,
-      14.5173733
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0773737,
-       14.5173585
-      ],
-      [
-       50.0774009,
-       14.5173733
-      ]
-     ],
-     [
-      [
-       50.0773666,
-       14.5174156
-      ],
-      [
-       50.0773909,
-       14.5174251
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "junction",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07763-14.51701-p0",
@@ -38910,7 +37976,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.07902-14.41960-p0",
@@ -38945,38 +38011,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.07933-14.42236-p0",
-    "card": "piece-50.07933-14.42236",
-    "style": "embedded",
-    "between": [
-     [
-      50.0791908,
-      14.4221102
-     ],
-     [
-      50.0794703,
-      14.4226026
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0791908,
-       14.4221102
-      ],
-      [
-       50.0794703,
-       14.4226026
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.07980-14.34711-p0",
     "card": "piece-50.07980-14.34711",
     "style": "ballast",
@@ -39006,7 +38040,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08016-14.34861-p0",
@@ -39038,7 +38072,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08046-14.34974-p0",
@@ -39144,7 +38178,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08176-14.35417-p0",
@@ -39228,7 +38262,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08246-14.45760-p0",
@@ -39450,7 +38484,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08327-14.46371-p0",
@@ -39618,7 +38652,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08349-14.36173-p0",
@@ -39660,7 +38694,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08355-14.46545-p0",
@@ -39786,7 +38820,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08370-14.36373-p0",
@@ -39828,7 +38862,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08371-14.47100-p0",
@@ -39863,28 +38897,28 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.08396-14.37065-p0",
-    "card": "piece-50.08396-14.37065",
+    "id": "piece-50.08394-14.37036-p0",
+    "card": "piece-50.08394-14.37036",
     "style": "embedded",
     "between": [
      [
-      50.0839605,
-      14.3705649
+      50.0839565,
+      14.3700545
      ],
      [
-      50.0839571,
-      14.3706443
+      50.0839301,
+      14.3706385
      ]
     ],
     "ends": [
      [
       [
-       50.0839605,
-       14.3705649
+       50.0839565,
+       14.3700545
       ],
       [
-       50.0839571,
-       14.3706443
+       50.0839301,
+       14.3706385
       ]
      ]
     ],
@@ -39892,31 +38926,31 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
-    "id": "piece-50.08396-14.37065-p1",
-    "card": "piece-50.08396-14.37065",
+    "id": "piece-50.08394-14.37036-p1",
+    "card": "piece-50.08394-14.37036",
     "style": "grass",
     "between": [
      [
-      50.0839571,
-      14.3706443
+      50.0839298,
+      14.3706455
      ],
      [
-      50.083953,
-      14.3707433
+      50.0839279,
+      14.3706901
      ]
     ],
     "ends": [
      [
       [
-       50.0839571,
-       14.3706443
+       50.0839298,
+       14.3706455
       ],
       [
-       50.083953,
-       14.3707433
+       50.0839279,
+       14.3706901
       ]
      ]
     ],
@@ -39924,39 +38958,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.08396-14.37176-p0",
-    "card": "piece-50.08396-14.37176",
-    "style": "grass",
-    "between": [
-     [
-      50.0839509,
-      14.3715406
-     ],
-     [
-      50.0839779,
-      14.3719717
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0839509,
-       14.3715406
-      ],
-      [
-       50.0839779,
-       14.3719717
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.08402-14.36864-p0",
@@ -39998,7 +39000,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08402-14.36864-p1",
@@ -40082,7 +39084,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08403-14.36613-p1",
@@ -40155,8 +39157,8 @@
     "asRead": true,
     "drawn": "embedded",
     "by": "junction",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08433-14.47071-p0",
@@ -40168,8 +39170,8 @@
       14.4704267
      ],
      [
-      50.0850518,
-      14.4704705
+      50.0850257,
+      14.4704808
      ]
     ],
     "ends": [
@@ -40179,8 +39181,8 @@
        14.4704267
       ],
       [
-       50.0850518,
-       14.4704705
+       50.0850257,
+       14.4704808
       ]
      ],
      [
@@ -40189,8 +39191,8 @@
        14.4704151
       ],
       [
-       50.0850451,
-       14.4704295
+       50.085019,
+       14.4704399
       ]
      ]
     ],
@@ -40198,7 +39200,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself, the other track seen the same by two (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.08433-14.47071-p1",
@@ -40206,8 +39208,8 @@
     "style": "panels",
     "between": [
      [
-      50.0840065,
-      14.4708857
+      50.0839977,
+      14.4708891
      ],
      [
       50.0838479,
@@ -40217,8 +39219,8 @@
     "ends": [
      [
       [
-       50.0840065,
-       14.4708857
+       50.0839977,
+       14.4708891
       ],
       [
        50.0838479,
@@ -40227,8 +39229,8 @@
      ],
      [
       [
-       50.083999,
-       14.4708403
+       50.0839903,
+       14.4708438
       ],
       [
        50.0838404,
@@ -40240,7 +39242,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself, the other track seen the same by two (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.08434-14.47036-p0",
@@ -40324,7 +39326,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08461-14.44882-p0",
@@ -40367,38 +39369,6 @@
     "by": "junction",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.08464-14.37935-p0",
-    "card": "piece-50.08464-14.37935",
-    "style": "setts",
-    "between": [
-     [
-      50.0846847,
-      14.3793258
-     ],
-     [
-      50.0846025,
-      14.3794001
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0846847,
-       14.3793258
-      ],
-      [
-       50.0846025,
-       14.3794001
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08475-14.37932-p0",
@@ -40738,7 +39708,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08525-14.38101-p0",
@@ -40770,134 +39740,6 @@
     "drawn": "embedded",
     "by": "junction",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.08536-14.38064-p0",
-    "card": "piece-50.08536-14.38064",
-    "style": "embedded",
-    "between": [
-     [
-      50.0852077,
-      14.379686
-     ],
-     [
-      50.0853663,
-      14.3807133
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0852077,
-       14.379686
-      ],
-      [
-       50.0853663,
-       14.3807133
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.08536-14.38064-p1",
-    "card": "piece-50.08536-14.38064",
-    "style": "setts",
-    "between": [
-     [
-      50.0853663,
-      14.3807133
-     ],
-     [
-      50.0853988,
-      14.3809239
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0853663,
-       14.3807133
-      ],
-      [
-       50.0853988,
-       14.3809239
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.08536-14.38064-p2",
-    "card": "piece-50.08536-14.38064",
-    "style": "embedded",
-    "between": [
-     [
-      50.0853988,
-      14.3809239
-     ],
-     [
-      50.0854772,
-      14.3814321
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0853988,
-       14.3809239
-      ],
-      [
-       50.0854772,
-       14.3814321
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.08536-14.38064-p3",
-    "card": "piece-50.08536-14.38064",
-    "style": "setts",
-    "between": [
-     [
-      50.0854772,
-      14.3814321
-     ],
-     [
-      50.0855029,
-      14.3815989
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0854772,
-       14.3814321
-      ],
-      [
-       50.0855029,
-       14.3815989
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
@@ -40962,7 +39804,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08542-14.38126-p1",
@@ -41125,8 +39967,8 @@
     "asRead": true,
     "drawn": "embedded",
     "by": "junction",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08633-14.38549-p0",
@@ -41159,6 +40001,46 @@
     "by": "junction",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.08696-14.41490-a0",
+    "card": "piece-50.08696-14.41490",
+    "style": "setts",
+    "between": [
+     [
+      50.0859706,
+      14.4142924
+     ],
+     [
+      50.0863577,
+      14.4145185
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0859706,
+       14.4142924
+      ],
+      [
+       50.0863577,
+       14.4145185
+      ]
+     ],
+     [
+      [
+       50.0859962,
+       14.414398
+      ],
+      [
+       50.0863472,
+       14.414558
+      ]
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "scheme",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the answer \"setts\" holds, up to 50.086358, 14.414518"
    },
    {
     "id": "piece-50.08696-14.46964-p0",
@@ -41508,7 +40390,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08850-14.34616-p0",
@@ -41550,7 +40432,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08857-14.30781-p0",
@@ -41614,7 +40496,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08869-14.41555-p0",
@@ -41848,7 +40730,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.08895-14.30855-p2",
@@ -42422,7 +41304,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09096-14.31519-p0",
@@ -42676,7 +41558,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09142-14.35773-p0",
@@ -42802,7 +41684,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09153-14.50007-p0",
@@ -42842,7 +41724,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09157-14.47490-p0",
@@ -42927,110 +41809,6 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09178-14.50002-p0",
-    "card": "piece-50.09178-14.50002",
-    "style": "setts",
-    "between": [
-     [
-      50.0917654,
-      14.4990223
-     ],
-     [
-      50.0917584,
-      14.4990772
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0917654,
-       14.4990223
-      ],
-      [
-       50.0917584,
-       14.4990772
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09178-14.50002-p1",
-    "card": "piece-50.09178-14.50002",
-    "style": "embedded",
-    "between": [
-     [
-      50.0917584,
-      14.4990772
-     ],
-     [
-      50.0917488,
-      14.4993737
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0917584,
-       14.4990772
-      ],
-      [
-       50.0917488,
-       14.4993737
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09178-14.50002-p2",
-    "card": "piece-50.09178-14.50002",
-    "style": "embedded",
-    "between": [
-     [
-      50.0917916,
-      14.4997436
-     ],
-     [
-      50.0914382,
-      14.4996781
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0917916,
-       14.4997436
-      ],
-      [
-       50.0917172,
-       14.5001316
-      ],
-      [
-       50.0914592,
-       14.5000746
-      ],
-      [
-       50.0914382,
-       14.4996781
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09186-14.49820",
@@ -43290,7 +42068,7 @@
     "drawn": "embedded",
     "by": "junction",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09227-14.48128",
@@ -43434,7 +42212,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09252-14.48460",
@@ -43721,7 +42499,7 @@
     "drawn": "embedded",
     "by": "junction",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09383-14.41623-p0",
@@ -43797,8 +42575,8 @@
       14.4155895
      ],
      [
-      50.0937803,
-      14.416178
+      50.0937142,
+      14.4159638
      ]
     ],
     "ends": [
@@ -43808,16 +42586,16 @@
        14.4155895
       ],
       [
-       50.0937803,
-       14.416178
+       50.0937142,
+       14.4159638
       ]
      ]
     ],
     "asRead": true,
     "drawn": "setts",
     "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.09395-14.38894-p0",
@@ -43849,7 +42627,7 @@
     "drawn": "embedded",
     "by": "junction",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09396-14.38954-p0",
@@ -43948,8 +42726,8 @@
     "asRead": true,
     "drawn": "embedded",
     "by": "junction",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09403-14.38926-p0",
@@ -43961,38 +42739,6 @@
       14.3889285
      ],
      [
-      50.0940339,
-      14.3892406
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.094113,
-       14.3889285
-      ],
-      [
-       50.0940339,
-       14.3892406
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "junction",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09403-14.38926-p1",
-    "card": "piece-50.09403-14.38926",
-    "style": "setts",
-    "between": [
-     [
-      50.0940156,
-      14.389312
-     ],
-     [
       50.0939564,
       14.3895898
      ]
@@ -44000,8 +42746,8 @@
     "ends": [
      [
       [
-       50.0940156,
-       14.389312
+       50.094113,
+       14.3889285
       ],
       [
        50.0939564,
@@ -44013,7 +42759,7 @@
     "drawn": "embedded",
     "by": "junction",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.09405-14.33717-p0",
@@ -44045,7 +42791,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09416-14.33763-p0",
@@ -44077,7 +42823,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09416-14.33763-p1",
@@ -44108,42 +42854,6 @@
     "asRead": true,
     "drawn": "panels",
     "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09431-14.38932-p0",
-    "card": "piece-50.09431-14.38932",
-    "style": "setts",
-    "between": [
-     [
-      50.0943444,
-      14.3889799
-     ],
-     [
-      50.0943357,
-      14.3896668
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0943444,
-       14.3889799
-      ],
-      [
-       50.0943101,
-       14.3893229
-      ],
-      [
-       50.0943357,
-       14.3896668
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "lidar",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
@@ -44263,8 +42973,8 @@
       14.4268929
      ],
      [
-      50.0949461,
-      14.4267923
+      50.0949727,
+      14.4267851
      ]
     ],
     "ends": [
@@ -44274,8 +42984,8 @@
        14.4268929
       ],
       [
-       50.0949461,
-       14.4267923
+       50.0949727,
+       14.4267851
       ]
      ]
     ],
@@ -44283,7 +42993,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.09537-14.42663-p0",
@@ -44360,74 +43070,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.09708-14.40978-p0",
-    "card": "piece-50.09708-14.40978",
-    "style": "embedded",
-    "between": [
-     [
-      50.0970656,
-      14.4093238
-     ],
-     [
-      50.097313,
-      14.4101157
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0970656,
-       14.4093238
-      ],
-      [
-       50.0970776,
-       14.40978
-      ],
-      [
-       50.097313,
-       14.4101157
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09725-14.40995-p0",
-    "card": "piece-50.09725-14.40995",
-    "style": "embedded",
-    "between": [
-     [
-      50.097199,
-      14.4098784
-     ],
-     [
-      50.0973065,
-      14.4100311
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.097199,
-       14.4098784
-      ],
-      [
-       50.0973065,
-       14.4100311
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.09737-14.40512-p0",
     "card": "piece-50.09737-14.40512",
     "style": "grass",
@@ -44457,7 +43099,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09755-14.35666-p0",
@@ -44489,7 +43131,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09788-14.40895-p0",
@@ -44576,70 +43218,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.09812-14.35974-p0",
-    "card": "piece-50.09812-14.35974",
-    "style": "embedded",
-    "between": [
-     [
-      50.0980399,
-      14.3592263
-     ],
-     [
-      50.0980786,
-      14.3594662
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0980399,
-       14.3592263
-      ],
-      [
-       50.0980786,
-       14.3594662
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09812-14.35974-p1",
-    "card": "piece-50.09812-14.35974",
-    "style": "grass",
-    "between": [
-     [
-      50.0980786,
-      14.3594662
-     ],
-     [
-      50.0981968,
-      14.3602587
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0980786,
-       14.3594662
-      ],
-      [
-       50.0981968,
-       14.3602587
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.09824-14.36082-p0",
     "card": "piece-50.09824-14.36082",
     "style": "embedded",
@@ -44669,7 +43247,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.09892-14.43740-p0",
@@ -44745,8 +43323,8 @@
       14.4373073
      ],
      [
-      50.0989432,
-      14.4374527
+      50.0989387,
+      14.4374515
      ]
     ],
     "ends": [
@@ -44756,8 +43334,8 @@
        14.4373073
       ],
       [
-       50.0989432,
-       14.4374527
+       50.0989387,
+       14.4374515
       ]
      ]
     ],
@@ -44765,7 +43343,7 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.09925-14.41842-p0",
@@ -44796,38 +43374,6 @@
     "asRead": true,
     "drawn": "panels",
     "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.09936-14.41886-p0",
-    "card": "piece-50.09936-14.41886",
-    "style": "setts",
-    "between": [
-     [
-      50.0991711,
-      14.4176517
-     ],
-     [
-      50.0993246,
-      14.4186596
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0991711,
-       14.4176517
-      ],
-      [
-       50.0993246,
-       14.4186596
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
@@ -44896,38 +43442,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.10011-14.38602-p0",
-    "card": "piece-50.10011-14.38602",
-    "style": "embedded",
-    "between": [
-     [
-      50.1000928,
-      14.3857247
-     ],
-     [
-      50.1001229,
-      14.3863085
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1000928,
-       14.3857247
-      ],
-      [
-       50.1001229,
-       14.3863085
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.10045-14.39319-p0",
     "card": "piece-50.10045-14.39319",
     "style": "embedded",
@@ -44967,7 +43481,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10058-14.39544-p0",
@@ -44999,7 +43513,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10112-14.50454-p0",
@@ -45035,7 +43549,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10159-14.50404-p0",
@@ -45067,7 +43581,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10193-14.50377-p0",
@@ -45099,39 +43613,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.10196-14.50378-p0",
-    "card": "piece-50.10196-14.50378",
-    "style": "embedded",
-    "between": [
-     [
-      50.1019376,
-      14.5035488
-     ],
-     [
-      50.1019833,
-      14.5040046
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1019376,
-       14.5035488
-      ],
-      [
-       50.1019833,
-       14.5040046
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10200-14.50207-p0",
@@ -45173,7 +43655,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10201-14.50460-p0",
@@ -45205,7 +43687,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10201-14.50460-p1",
@@ -45237,7 +43719,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10205-14.50157-p0",
@@ -45311,7 +43793,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10261-14.49669-p0",
@@ -45343,7 +43825,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10265-14.39514-p0",
@@ -45388,38 +43870,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.10269-14.49620-p0",
-    "card": "piece-50.10269-14.49620",
-    "style": "embedded",
-    "between": [
-     [
-      50.1028318,
-      14.4949166
-     ],
-     [
-      50.1026773,
-      14.4963235
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1028318,
-       14.4949166
-      ],
-      [
-       50.1026773,
-       14.4963235
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.10276-14.49530-p0",
     "card": "piece-50.10276-14.49530",
     "style": "embedded",
@@ -45449,39 +43899,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.10284-14.49483-p0",
-    "card": "piece-50.10284-14.49483",
-    "style": "embedded",
-    "between": [
-     [
-      50.102852,
-      14.4947334
-     ],
-     [
-      50.1028318,
-      14.4949166
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.102852,
-       14.4947334
-      ],
-      [
-       50.1028318,
-       14.4949166
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10288-14.49424-p0",
@@ -45513,39 +43931,107 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.10296-14.49374-p0",
-    "card": "piece-50.10296-14.49374",
-    "style": "embedded",
+    "id": "piece-50.10297-14.51381-a0",
+    "card": "piece-50.10297-14.51381",
+    "style": "ballast",
     "between": [
      [
-      50.1030258,
-      14.4931501
+      50.1029239,
+      14.51337
      ],
      [
-      50.1028971,
-      14.4943227
+      50.1030178,
+      14.5143065
      ]
     ],
     "ends": [
      [
       [
-       50.1030258,
-       14.4931501
+       50.1029239,
+       14.51337
       ],
       [
-       50.1028971,
-       14.4943227
+       50.1030178,
+       14.5143065
+      ]
+     ],
+     [
+      [
+       50.1028879,
+       14.5133778
+      ],
+      [
+       50.1029818,
+       14.5143143
       ]
      ]
     ],
-    "asRead": true,
     "drawn": "panels",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "by": "default",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the green ends before the stop, and the stop lies in open ballast (two blind readers of each track by itself say the same)"
+   },
+   {
+    "id": "piece-50.10297-14.51381-a1",
+    "card": "piece-50.10297-14.51381",
+    "style": "embedded",
+    "between": [
+     [
+      50.1029144,
+      14.5132761
+     ],
+     [
+      50.1029239,
+      14.51337
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1029144,
+       14.5132761
+      ],
+      [
+       50.1029239,
+       14.51337
+      ]
+     ],
+     [
+      [
+       50.1030178,
+       14.5143065
+      ],
+      [
+       50.1030233,
+       14.5143617
+      ]
+     ],
+     [
+      [
+       50.1028788,
+       14.5132867
+      ],
+      [
+       50.1028879,
+       14.5133778
+      ]
+     ],
+     [
+      [
+       50.1029818,
+       14.5143143
+      ],
+      [
+       50.1029873,
+       14.5143696
+      ]
+     ]
+    ],
+    "drawn": "panels",
+    "by": "default",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): the two crossings at the ends of the stop's ballast, read on each track by itself and on the leaf-off flights of 2024 and 2025 (\"yes to asphalt\", 2026-12-24)"
    },
    {
     "id": "piece-50.10300-14.49309-p0",
@@ -45577,39 +44063,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.10309-14.49261-p0",
-    "card": "piece-50.10309-14.49261",
-    "style": "embedded",
-    "between": [
-     [
-      50.1030443,
-      14.492982
-     ],
-     [
-      50.1030258,
-      14.4931501
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1030443,
-       14.492982
-      ],
-      [
-       50.1030258,
-       14.4931501
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10313-14.49192-p0",
@@ -45777,7 +44231,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10331-14.45846-p0",
@@ -45987,7 +44441,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10354-14.51957-p0",
@@ -46071,7 +44525,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10354-14.51957-p2",
@@ -46155,7 +44609,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10360-14.48754-p0",
@@ -46198,6 +44652,54 @@
     "by": "hole",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.10365-14.47945-a0",
+    "card": "piece-50.10365-14.47945",
+    "style": "setts",
+    "between": [
+     [
+      50.1035024,
+      14.4792463
+     ],
+     [
+      50.1038516,
+      14.4794106
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1035024,
+       14.4792463
+      ],
+      [
+       50.1036521,
+       14.4794542
+      ],
+      [
+       50.1038516,
+       14.4794106
+      ]
+     ],
+     [
+      [
+       50.1034786,
+       14.4792869
+      ],
+      [
+       50.1036457,
+       14.4795166
+      ],
+      [
+       50.1038656,
+       14.4794576
+      ]
+     ]
+    ],
+    "drawn": "setts",
+    "by": "junction",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the answers hold on both sides of 50.103856, 14.479466, and the border lies there, as built"
    },
    {
     "id": "piece-50.10375-14.52292-p0",
@@ -46281,7 +44783,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10379-14.48579-p0",
@@ -46449,7 +44951,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10412-14.52775-p0",
@@ -46491,7 +44993,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10412-14.52775-p1",
@@ -46582,7 +45084,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10431-14.52857",
@@ -46600,6 +45102,46 @@
     "drawn": "ballast",
     "by": "lidar",
     "source": "user, track piece review (tools/style_pieces.py), 2026-12-07 (#1114)"
+   },
+   {
+    "id": "piece-50.10436-14.47905-a0",
+    "card": "piece-50.10436-14.47905",
+    "style": "embedded",
+    "between": [
+     [
+      50.1048678,
+      14.4786757
+     ],
+     [
+      50.1038656,
+      14.4794576
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1048678,
+       14.4786757
+      ],
+      [
+       50.1038656,
+       14.4794576
+      ]
+     ],
+     [
+      [
+       50.1048346,
+       14.4786428
+      ],
+      [
+       50.1038516,
+       14.4794106
+      ]
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "surface",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the answers hold on both sides of 50.103856, 14.479466, and the border lies there, as built"
    },
    {
     "id": "piece-50.10444-14.48220-p0",
@@ -46780,38 +45322,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.10486-14.43274-p0",
-    "card": "piece-50.10486-14.43274",
-    "style": "setts",
-    "between": [
-     [
-      50.1047876,
-      14.4326185
-     ],
-     [
-      50.1049395,
-      14.4328569
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1047876,
-       14.4326185
-      ],
-      [
-       50.1049395,
-       14.4328569
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "scheme",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.10491-14.53132",
     "style": "embedded",
     "between": [
@@ -46859,7 +45369,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10501-14.53175",
@@ -46908,8 +45418,8 @@
     "asRead": true,
     "drawn": "ballast",
     "by": "lidar",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10538-14.53337",
@@ -47116,43 +45626,11 @@
    {
     "id": "piece-50.10675-14.54696-p0",
     "card": "piece-50.10675-14.54696",
-    "style": "ballast",
-    "between": [
-     [
-      50.1067233,
-      14.5465179
-     ],
-     [
-      50.1067293,
-      14.5466181
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1067233,
-       14.5465179
-      ],
-      [
-       50.1067293,
-       14.5466181
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "scheme",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.10675-14.54696-p1",
-    "card": "piece-50.10675-14.54696",
     "style": "setts",
     "between": [
      [
-      50.1067293,
-      14.5466181
+      50.1067243,
+      14.5465346
      ],
      [
       50.1067869,
@@ -47162,8 +45640,8 @@
     "ends": [
      [
       [
-       50.1067293,
-       14.5466181
+       50.1067243,
+       14.5465346
       ],
       [
        50.1067869,
@@ -47175,7 +45653,7 @@
     "drawn": "embedded",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
     "id": "piece-50.10679-14.54700",
@@ -47303,7 +45781,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 and of 7-8 April 2024 and March 2025, leaf-off, two of the four readings alike; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10791-14.52948-p0",
@@ -47335,7 +45813,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10794-14.52952-p0",
@@ -47367,71 +45845,47 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.10806-14.53025-p0",
-    "card": "piece-50.10806-14.53025",
-    "style": "embedded",
+    "id": "piece-50.10798-14.43687-a0",
+    "card": "piece-50.10798-14.43687",
+    "style": "setts",
     "between": [
      [
-      50.1081776,
-      14.530223
+      50.1077144,
+      14.4367276
      ],
      [
-      50.107907,
-      14.5303042
+      50.1082109,
+      14.436975
      ]
     ],
     "ends": [
      [
       [
-       50.1081776,
-       14.530223
+       50.1077144,
+       14.4367276
       ],
       [
-       50.107907,
-       14.5303042
+       50.1082109,
+       14.436975
       ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.10811-14.53049-p0",
-    "card": "piece-50.10811-14.53049",
-    "style": "embedded",
-    "between": [
-     [
-      50.107993,
-      14.5304885
      ],
      [
-      50.1081865,
-      14.5304858
-     ]
-    ],
-    "ends": [
-     [
       [
-       50.107993,
-       14.5304885
+       50.1077031,
+       14.4367761
       ],
       [
-       50.1081865,
-       14.5304858
+       50.1082024,
+       14.437022
       ]
      ]
     ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "drawn": "setts",
+    "by": "scheme",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the answer \"setts\" holds, and they begin at 50.107714, 14.436728"
    },
    {
     "id": "piece-50.10869-14.39439-p0",
@@ -47579,7 +46033,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.10938-14.53005-p0",
@@ -47763,7 +46217,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11039-14.52251-p0",
@@ -47805,7 +46259,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11039-14.52251-p1",
@@ -47973,7 +46427,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11079-14.39411-p0",
@@ -48015,7 +46469,7 @@
     "drawn": "grass",
     "by": "list",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11110-14.50464-p0",
@@ -48047,38 +46501,6 @@
     "drawn": "setts",
     "by": "scheme",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.11117-14.50409-p0",
-    "card": "piece-50.11117-14.50409",
-    "style": "panels",
-    "between": [
-     [
-      50.1111694,
-      14.5041095
-     ],
-     [
-      50.1111078,
-      14.5044398
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1111694,
-       14.5041095
-      ],
-      [
-       50.1111078,
-       14.5044398
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "setts",
-    "by": "scheme",
-    "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
@@ -48178,38 +46600,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.11263-14.39354-p0",
-    "card": "piece-50.11263-14.39354",
-    "style": "setts",
-    "between": [
-     [
-      50.1123196,
-      14.3937426
-     ],
-     [
-      50.1129429,
-      14.393333
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1123196,
-       14.3937426
-      ],
-      [
-       50.1129429,
-       14.393333
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "grass",
-    "by": "list",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.11272-14.39371-p0",
     "card": "piece-50.11272-14.39371",
     "style": "setts",
@@ -48285,7 +46675,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11597-14.43382-p0",
@@ -48327,7 +46717,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11629-14.43318-p0",
@@ -48369,7 +46759,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11673-14.43313-p0",
@@ -48401,7 +46791,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11714-14.43308-p0",
@@ -48443,7 +46833,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.11881-14.43434-p0",
@@ -49192,6 +47582,76 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.12352-14.45600-a0",
+    "card": "piece-50.12352-14.45600",
+    "style": "panels",
+    "between": [
+     [
+      50.1220045,
+      14.4555509
+     ],
+     [
+      50.1225732,
+      14.4559467
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1220045,
+       14.4555509
+      ],
+      [
+       50.1225732,
+       14.4559467
+      ]
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "junction",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Klapkova has panels one one track, setts on the other. Looks like a strip of panels and setts continue right beside it for the interlaced switch.\" Which track, read on both flights: panels with cross joints on the eastern one, beginning at a sharp edge 7 m along it"
+   },
+   {
+    "id": "piece-50.12352-14.45600-a1",
+    "card": "piece-50.12352-14.45600",
+    "style": "setts",
+    "between": [
+     [
+      50.1218909,
+      14.4554187
+     ],
+     [
+      50.1225867,
+      14.4559067
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1218909,
+       14.4554187
+      ],
+      [
+       50.1225867,
+       14.4559067
+      ]
+     ],
+     [
+      [
+       50.1218914,
+       14.4554159
+      ],
+      [
+       50.1222778,
+       14.4556928
+      ]
+     ]
+    ],
+    "drawn": "embedded",
+    "by": "scheme",
+    "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Klapkova has panels one one track, setts on the other. Looks like a strip of panels and setts continue right beside it for the interlaced switch.\" Which track, read on both flights: setts on the western one, from the junction's asphalt past the interlaced switch to a sharp edge, where panels begin"
+   },
+   {
     "id": "piece-50.12381-14.45584-p0",
     "card": "piece-50.12381-14.45584",
     "style": "panels",
@@ -49285,7 +47745,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12598-14.45721-p0",
@@ -49335,39 +47795,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.12606-14.45722-p0",
-    "card": "piece-50.12606-14.45722",
-    "style": "embedded",
-    "between": [
-     [
-      50.1262915,
-      14.457094
-     ],
-     [
-      50.1258244,
-      14.4572922
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1262915,
-       14.457094
-      ],
-      [
-       50.1258244,
-       14.4572922
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "ballast",
-    "by": "lidar",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12621-14.45709-p0",
@@ -49399,7 +47827,7 @@
     "drawn": "panels",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12628-14.46746-p0",
@@ -49441,7 +47869,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12628-14.46746-p1",
@@ -49525,7 +47953,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12655-14.47118-p0",
@@ -49609,7 +48037,7 @@
     "drawn": "panels",
     "by": "default",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12663-14.47172-p0",
@@ -49693,7 +48121,7 @@
     "drawn": "ballast",
     "by": "scheme",
     "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.12713-14.47417-p1",
@@ -49778,134 +48206,6 @@
     "by": "default",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.13238-14.45156-p0",
-    "card": "piece-50.13238-14.45156",
-    "style": "embedded",
-    "between": [
-     [
-      50.132464,
-      14.4511155
-     ],
-     [
-      50.132463,
-      14.4512749
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.132464,
-       14.4511155
-      ],
-      [
-       50.132463,
-       14.4512749
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.13238-14.45156-p1",
-    "card": "piece-50.13238-14.45156",
-    "style": "setts",
-    "between": [
-     [
-      50.132463,
-      14.4512749
-     ],
-     [
-      50.1323533,
-      14.4516501
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.132463,
-       14.4512749
-      ],
-      [
-       50.1323533,
-       14.4516501
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.13238-14.45156-p2",
-    "card": "piece-50.13238-14.45156",
-    "style": "embedded",
-    "between": [
-     [
-      50.1323475,
-      14.4516691
-     ],
-     [
-      50.132301,
-      14.4518205
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1323475,
-       14.4516691
-      ],
-      [
-       50.132301,
-       14.4518205
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
-    "id": "piece-50.13238-14.45156-p3",
-    "card": "piece-50.13238-14.45156",
-    "style": "setts",
-    "between": [
-     [
-      50.1322878,
-      14.451865
-     ],
-     [
-      50.1322671,
-      14.4520252
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.1322878,
-       14.451865
-      ],
-      [
-       50.1322671,
-       14.4520252
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "panels",
-    "by": "default",
-    "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
     "id": "piece-50.13274-14.45353-p0",
@@ -50069,7 +48369,7 @@
     "drawn": "ballast",
     "by": "lidar",
     "read": "likely",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another (tools/style_second.py), 2026-12-27 (#1545)"
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    }
   ]
  },

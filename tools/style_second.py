@@ -17,7 +17,7 @@ each with a ruler from 0 of its own. **A reader** writes one line a stretch into
 `runs` as in tools/style_reading.py, of the track in the middle; `other` whether the track beside it is laid in the same
 all along ("same", "differs", "unseen", "none" where there is no other); `april` and `august` what each flight shows
 ("clear", or what hides it and where), "changed" where the later flight shows a rebuild. The file's last line of a
-stretch wins. The blind third reading of a fifth of what was settled has its own sheets and files, in third/ beside them.
+stretch wins. The two readers of single tracks by themselves write into own/read/ and own/read2/. The blind third reading of a fifth of what was settled has its own sheets and files, in third/ beside them.
 
 **--keep** writes them by place into reports/review/track-style-second.json. **What is settled** (`settle`, asked by
 tools/style_pieces.py --cards): a piece of whose length two readers who did not know of each other saw SEEN and more alike, before
@@ -30,6 +30,9 @@ any gap is filled, each stretch to be laid by itself (`holds`), and
   read alone where two did not see the other laid the same, and only where a reader of the leaf-off flights of 2024 and 2025
   (`OLDER`, which show the rows of worn setts that 2026 loses) says asphalt of that very stretch as well;
 - built as setts and read as asphalt: its card goes and the setts stay (the maintainer, 2026-12-24, #1114).
+Each of these of the very track the words are of (`its_own`): a strip shows the track beside it too, so where the build has the two tracks of a
+street as two pieces, one of them was read only beside the other's strip. It counts as read where two saw it laid the same, as the second track of a pair
+does; else two more readers read it by itself, on strips too narrow to show another track (`--own`), and only what they say of it counts (`by_itself`).
 Never against an answer of the maintainer, never what one reader could not see. **Asphalt is the weakest reading**: where both
 read it the maintainer's answer is that in 16 of 21, and worn setts are most of the rest (their rows show on the flight of March 2025). A blind third reading of a piece puts its card back where it goes against what was
 settled, and settles with either of the first two what one of them could not tell.
@@ -38,6 +41,7 @@ settled, and settles with either of the first two what one of them could not tel
     python -P -E tools/style_second.py --third                 # which stretches a third reads (before --facts: they change what is built)
     python -P -E tools/style_second.py --third --pictures      # ... and their sheets
     python -P -E tools/style_second.py --beside --pictures     # the other tracks fewer than two have seen
+    python -P -E tools/style_second.py --own --pictures        # the single tracks whose neighbour alone was read
     python -P -E tools/style_second.py --older --pictures [--fetch]   # the asphalt and the unsure on the flights of 2024 and 2025
 """
 import argparse
@@ -64,8 +68,9 @@ WIDE = 6.0       # m either side of the axis: the other track of a double track 
 SCALE = 20       # px a metre
 OLDER = (("older2025", "March 2025"), ("leafoff2024", "7-8 April 2024"))
 OLDER_FLOWN = "7-8 April 2024 and March 2025, leaf-off"
+ALONE = 40.0, 1.9, 40    # m a row, m either side, px a metre: one track by itself, the rails of the one beside it out of the picture (`owns`)
 CLOSE = 40.0, 3.0, 40    # m a row, m either side, px a metre: the sheets of the older flights, near enough to see a sett's rows
-KEYS = ("second", "third", "older", "beside")   # the readings KEPT holds
+KEYS = ("second", "third", "older", "beside", "own", "own2")   # the readings KEPT holds
 FEW = 6          # of the maintainer's answers of each style, 18 m of them, among the stretches of other tracks unmarked
 KNOWN = 20       # of the maintainer's answers of setts and of asphalt each, 18 m of them, among the older flights' stretches unmarked
 ROWS = 3         # rows a sheet, each on both flights
@@ -75,6 +80,8 @@ GAP = 3.0        # m between two stretches side by side in a row
 SEEN = 2 / 3     # of a piece's length read alike by two for it to be settled
 TRUSTED = ("setts", "panels", "ballast", "grass")   # read alike by two readers: right in 87 of the maintainer's 89 answers
 FLOWN = "7-8 April and 12-13 August 2026"
+ASKED = ("piece-50.10297-14.51381",)   # Podkovářská: the maintainer's mark of grass ran on through the stop, which lies in open ballast (2026-12-28)
+ASPHALT = 'asphalt read so is laid on the maintainer\'s word, "yes to asphalt", 2026-12-24'
 FIFTH = 5        # one settled piece in FIFTH is read by a third
 
 
@@ -195,17 +202,17 @@ def listed(out, reading, ps, cs, ev, log=print, row=ROW, lines=None):
         f"{math.ceil(len(order) / ROWS)} sheets")
 
 
-def pictures(fetch=False, only=None, out=OUT, log=print, again=False, old=False, beside=False):
+def pictures(fetch=False, only=None, out=OUT, log=print, again=False, old=False, beside=False, own=False):
     from PIL import Image
     from lane_marks import Photo
     reading = R.kept()[0]
-    row, wide, scale = CLOSE if old else (ROW, WIDE, SCALE)
+    row, wide, scale = CLOSE if old else ALONE if own else (ROW, WIDE, SCALE)
     lines = reading.lines
-    if beside:      # (the lines are the other tracks' own: the strips follow the track that was read)
-        out = os.path.join(out, "beside")
+    if beside or own:      # (the lines are the other tracks' own: the strips follow the track that was read)
+        out = os.path.join(out, "own" if own else "beside")
         path = os.path.join(out, "rows.json")
         if not os.path.exists(path):
-            lines = besides(log=log)
+            lines = (owns if own else besides)(log=log)
             listed(out, None, None, None, None, log, row, lines)
         with open(path, encoding="utf-8") as f:
             lines = [shapely.LineString(q) for q in json.load(f)["lines"]]
@@ -325,6 +332,20 @@ class Agreed:
         return "differs" if "differs" in said else "same" if said.count("same") > 1 else "unseen"
 
 
+class OfTrack(Agreed):
+    """What two readings say alike of the very track asked for. A strip shows the track beside it too, and `Reading.at` gives that one
+    the words read of the strip's own: here a reader is heard on a track only where it lies in the axis of the strip, or where
+    the same reader saw it laid the same as the one that was read; where one saw it laid otherwise nothing is agreed on (#1545: 63
+    facts lay on a track nobody had looked at, the review of PR #1553 of 2026-12-28)."""
+
+    def at(self, *q):
+        said = [r.at_twin(*q) for r in self.readings]
+        if "differs" in said:
+            return None, "differ", "", 0.0
+        heard = [r for r, w in zip(self.readings, said) if w in ("own", "same")]
+        return heard[0].at(*q) if heard and len(self.readings) == 1 else Agreed(*heard).at(*q)     # (one alone: what he says of this track)
+
+
 class Own(R.Reading):
     """A reading that speaks of the very tracks its lines follow, not of the one beside them."""
 
@@ -357,14 +378,14 @@ def holds(run, raw):
     return yes >= SEEN * ln and no < R.NEAR + 0.1 * ln
 
 
-def other_track(p, c, r, readings, beside=None):
+def other_track(p, c, r, readings, *besides):
     """How the tracks beside the one that was read are laid along a run of it: "same" as the run where two say so and nobody
-    says otherwise: the `readings` by their word for the track beside theirs, `beside` by what it read on that track itself."""
+    says otherwise: the `readings` by their word for the track beside theirs, the `besides` by what each read on that track itself."""
     t = p["tracks"][c["track"]]
     said = [q.twin(t, *r[:2]) for q in readings if q is not None]
-    if beside is not None:
-        for x in beside_of(p, c, r):
-            run, raw = [0.0, x.length, r[2]], beside.along(x)
+    for own in besides:
+        for x in beside_of(p, c, r) if own is not None else ():
+            run, raw = [0.0, x.length, r[2]], own.along(x)
             said.append("same" if holds(run, raw) else "differs" if borne(run, raw)[1] >= R.NEAR + 0.1 * x.length else "unseen")
     return "differs" if "differs" in said else "same" if said.count("same") > 1 else "unseen"
 
@@ -382,14 +403,14 @@ def settle(p, c, mine=(), third=None):
     of `Agreed`): "built" (its card goes), "read" (a fact), "ruled" (setts that read as asphalt), else None and why it stays
     a card. `mine`: the maintainer's answers along it (tools/style_pieces.py `answers_at`); `third`: the same comparison
     with the third reading alone, None where nobody read it a third time."""
-    ln = p["tracks"][c["track"]].length
+    ln = c.get("of") or p["tracks"][c["track"]].length
     seen = sum(borne(r, c["raw"])[0] for r in c["runs"] if r[2])     # (a gap filled is no agreement)
     other = [r for r in c["runs"] if R.against(p["style"], r)]
     lay = written(p, c)
     if any(q[2] for q in mine):
         return None, "answer"
-    if c["outcome"] == "unread":
-        return None, "unseen"
+    if c["outcome"] == "unread":     # (nothing agreed on: not seen, or seen and named otherwise by each over a third of it)
+        return None, "differ" if sum(b - a for a, b, _, how in c["raw"] if how == "differ") >= ln / 3 else "unseen"
     if seen < SEEN * ln:
         return None, "differ"
     if not other:
@@ -410,6 +431,46 @@ def settle(p, c, mine=(), third=None):
 def written(p, c):
     """The runs of a comparison that are laid otherwise than built: all read so, but asphalt over setts, which stay."""
     return [r for r in c["runs"] if R.against(p["style"], r) and not (p["style"] == "setts" and r[2] == "embedded")]
+
+
+def its_own(p, c, *sets):
+    """Whether each run that would be laid was read by two of the very track it is laid on (`OfTrack`, `holds`, by one of the
+    `sets` of readings): a piece whose strip follows the track beside it is held to what is asked of the second track of a
+    pair (`other_track`)."""
+    raws = [OfTrack(*rs).along(p["tracks"][c["track"]]) for rs in sets]
+    return all(any(holds(r, raw) for raw in raws) for r in written(p, c))
+
+
+def said_other(p, readings):
+    """Whether a piece of one track, read on the strip of the track beside it, is laid otherwise than that one as a reader saw it: nothing
+    read of the other settles it, not even as it is built."""
+    return len(p["tracks"]) == 1 and any(r.at_twin(*q) == "differs" for _, *q in R.samples(p["tracks"][0], 1.0) for r in readings if r is not None)
+
+
+def in_doubt(p, c):
+    """The stretches [(from, to)] of the track a comparison is of that are read by themselves where only the track beside it was read:
+    what it would lay, OVER m past each end, or the whole track where it would leave it as it is built."""
+    ln, out = p["tracks"][c["track"]].length, []
+    for r in written(p, c) or [(0.0, ln)]:
+        a, b = max(0.0, r[0] - OVER), min(ln, r[1] + OVER)
+        if out and a <= out[-1][1] + JOIN:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    return out
+
+
+def by_itself(p, c, own, own2):
+    """The comparison of a piece with two readings of the very track by itself, over its stretches `in_doubt` alone (`of`: their
+    metres); None where neither reader was shown them."""
+    t, spans = p["tracks"][c["track"]], in_doubt(p, c)
+    if not any(r.at(*q) for r in (own, own2) for s, *q in R.samples(t, 2.0) if any(a <= s <= b for a, b in spans)):
+        return None
+    every = Agreed(own, own2).along(t)
+    raw = [[max(r[0], a), min(r[1], b), *r[2:]] for a, b in spans for r in every if min(r[1], b) - max(r[0], a) > 0.01]
+    parts = [[r for r in raw if a <= r[0] < b] for a, b in spans]
+    how, sure = R.outcome(p["style"], [r for x in parts for r in R.cleaned(x)])
+    return {**c, "runs": [r for x in parts for r in R.cores(x)], "raw": raw, "outcome": how, "sure": sure, "of": sum(b - a for a, b in spans), "own": True}
 
 
 def confirmed(p, c, old):
@@ -436,12 +497,13 @@ WHY = {"answer": "two readings on the flights of April and August 2026 go agains
        "differ": "read twice, on the flights of April and August 2026: the two readers do not say the same of enough of it",
        "twin": "read twice, on the flights of April and August 2026: the other track of the two is laid in something else, or was not seen",
        "older": "read as asphalt on both flights of 2026, but not so, or not to be seen, on the flights of 2024 and 2025, where worn setts show their rows",
+       "beside": "read on the flights of April and August 2026 only on the track beside it: fewer than two saw this very track, or one saw it laid otherwise",
        "third": "read three times, on the flights of April and August 2026: a third reader saw something else than the first two"}
 
 
 def kept(root=ROOT):
-    """(the second reading, the third, that of the older flights, that of the tracks beside those, each None where nobody read,
-    {"second"|"third"|"older"|"beside": the kept rows}) of KEPT, or None where nothing is kept."""
+    """(the second reading, the third, that of the older flights, that of the tracks beside those, the two of single tracks by
+    themselves, each None where nobody read, {one of KEYS: the kept rows}) of KEPT, or None where nothing is kept."""
     path = os.path.join(root, KEPT)
     if not os.path.exists(path):
         return None
@@ -452,7 +514,7 @@ def kept(root=ROOT):
         rows = body.get(key) or []
         lines = [shapely.LineString(r["line"]) for r in rows]
         z = [ln.length / r["length"] for ln, r in zip(lines, rows)]
-        out.append((Own if key == "beside" else R.Reading)(lines, {i: [[a * z[i], b * z[i], st, sure, ""] for a, b, st, sure in r["runs"]] for i, r in enumerate(rows)},
+        out.append((Own if key in ("beside", "own", "own2") else R.Reading)(lines, {i: [[a * z[i], b * z[i], st, sure, ""] for a, b, st, sure in r["runs"]] for i, r in enumerate(rows)},
                              {i: [[0.0, lines[i].length, {"none": "unseen"}.get(r["other"], r["other"])]] for i, r in enumerate(rows)}) if rows else None)
     return *out, body
 
@@ -465,10 +527,11 @@ def verdicts(ps, mine, root=ROOT):
     if not first or not got:
         return None
     alone = lambda p, c: (p["style"] == "setts" and settle(p, c, mine(p, c))[0] == "ruled")  # noqa: E731
-    second, third, old, beside, body = got
+    second, third, old, beside, own, own2, body = got
+    all4 = [r for r in (first[0], second, third, old) if r is not None]
 
     def seen(p, c):     # (the other track by all who looked, whichever of them read this one)
-        said = {other_track(p, c, r, (first[0], second, third, old), beside) for r in written(p, c)} if len(p["tracks"]) > 1 else ()
+        said = {other_track(p, c, r, (first[0], second, third, old), beside, own, own2) for r in written(p, c)} if len(p["tracks"]) > 1 else ()
         return {**c, "twin": next((w for w in ("differs", "unseen", "same") if w in said), None)}
     two, three, all_ = Agreed(first[0], second), Agreed(first[0], second, third), Agreed(first[0], second, third, old)
     none = [None] * len(ps)
@@ -488,15 +551,25 @@ def verdicts(ps, mine, root=ROOT):
         if how is None and why in ("differ", "unseen", "third") and was is not None and was["outcome"] != "unread":
             how, why2 = settle(p, c4, mine(p, c4), was)       # (two of the four alike, and the older flights not against them)
             c, why = {**c4, "older": True} if how else c, why if why == "third" else why2
+        if how == "read" and not its_own(p, c, (first[0], second), [r for r in (first[0], second, third) if r is not None], all4) or (
+                how in ("built", "ruled") and said_other(p, all4)):
+            how, why = None, "beside"
+        if why == "beside" and own is not None and own2 is not None:     # (this very track read by two more, by itself)
+            c5 = by_itself(p, c, own, own2)
+            if c5:
+                c = seen(p, c5)
+                how, why = settle(p, c, mine(p, c))
+                was = {"track": c["track"], "raw": OfTrack(old).along(p["tracks"][c["track"]])} if old else None
         if how == "read" and not confirmed(p, c, was):
             how, why = None, "older"
         if how is None and alone(p, one):     # (the ruling asks for no second reading)
             how, why, c = "ruling", "", one
         rows = {}
-        for key, r in (("second", second), ("third", third), ("older", old)):     # (`beside` tells of the other track)
+        for key, r in (("own", own), ("own2", own2), ("older", old)) if c.get("own") else (
+                ("second", second), ("third", third), ("older", old)):     # (`beside` tells of the other track)
             for _, *q in R.samples(p["tracks"][c["track"]], 5.0) if r else ():
                 g = r.seen.near(*q)
-                if g:
+                if g and (abs(g[2]) <= R.OWN or key[:3] != "own"):
                     rows[key, g[0]] = {**body[key][g[0]], "by": key}
         out.append((how, why, c, list(rows.values())))
     return out
@@ -530,8 +603,10 @@ def facts(p, c, card, day):
                     "drawn": p["style"], "by": SP.laid_by(p), "read": sure,
                     "source": f"{SP.PHOTO} IPR's orthophoto of "
                               + (f"{FLOWN} and of {OLDER_FLOWN}, two of the four readings alike" if c.get("older") else f"{FLOWN} by two readers apart")
+                              + (", this very track by itself" if c.get("own") else "")
                               + (f", borne out on those of {OLDER_FLOWN} by another" if st == "embedded" and not c.get("older") else "")
                               + (", the other track seen the same by two" if len(ends) > 1 else "")
+                              + (f"; {ASPHALT}" if st == "embedded" else "")
                               + f" (tools/style_second.py), {day} (#1545)"})
     return out
 
@@ -550,8 +625,9 @@ def pieces_of(root=ROOT):
 
 def write_facts(root=ROOT, day=None, log=print):
     """What is settled otherwise than built into data/truth.json trackPieces: each card's earlier facts of a reading give way,
-    an answer of the maintainer never does."""
+    an answer of the maintainer never does. A fact that says what it said keeps its day."""
     import pathlib
+    import re
     import time
     from cross_level import write_truth
     _, ps, ids, mine = pieces_of(root)
@@ -563,9 +639,14 @@ def write_facts(root=ROOT, day=None, log=print):
         sec = json.load(f)["trackPieces"]
     photo = lambda a: str(a.get("source", "")).startswith(SP.PHOTO)  # noqa: E731
     theirs = {a.get("card", a["id"]) for a in sec["answers"] if not photo(a)}
-    new = [f for i, n in ids.items() if vs[n][0] == "read" and i not in theirs
-           for f in facts(ps[n], vs[n][2], i, day or time.strftime("%Y-%m-%d"))]
-    gone = {f["card"] for f in new} | {i for i, n in ids.items() if not vs[n][0]}    # (written again, or a card again: a third reader differs)
+    said = lambda a: (a["id"], a["style"], json.dumps(a["ends"]))  # noqa: E731
+    since = {said(a): m[1] for a in sec["answers"] if photo(a) and (m := re.search(r", (\d{4}-\d\d-\d\d) \(#1545\)$", a["source"]))}
+    today, new = day or time.strftime("%Y-%m-%d"), []
+    for i, n in ids.items():
+        for f in facts(ps[n], vs[n][2], i, today) if vs[n][0] == "read" and i not in theirs else ():
+            new.append({**f, "source": f["source"].replace(f", {today} (#1545)", f", {since.get(said(f), today)} (#1545)")})
+    # (written again; a card again; or settled as it is built, where no fact of the build says so)
+    gone = {f["card"] for f in new} | {i for i, n in ids.items() if not vs[n][0] or vs[n][0] != "read" and "piece" not in ps[n]["by"]}
     old = [a for a in sec["answers"] if not (photo(a) and a.get("card") in gone)]
     write_truth(path, {**sec, "note": SP.TRUTH_NOTE, "answers": sorted(old + new, key=lambda a: a["id"])}, "trackPieces")
     log(f"data/truth.json trackPieces: {len(new)} facts read on the photos of {len({f['card'] for f in new})} pieces, {len(old)} others kept")
@@ -627,6 +708,29 @@ def besides(root=ROOT, log=print):
     return [x for ln in out for x in (substring(ln, ln.length * i / k, ln.length * (i + 1) / k) for k in [math.ceil(ln.length / ROW - 0.05) or 1] for i in range(k))]
 
 
+def owns(root=ROOT, log=print):
+    """The tracks two readers read blind, each by itself, as lines: every piece whose neighbour's reading alone would settle it
+    (`its_own`, `said_other`; `in_doubt`: what would be laid, and what lies beside it on the other track of a pair), those ASKED, and of the maintainer's answers of each style FEW."""
+    import review_rule
+    from geo import Frame
+    T, ps, ids, mine = pieces_of(root)
+    vs = verdicts(ps, mine, root)
+    out = []
+    for i, n in ids.items():
+        p, c = ps[n], vs[n][2]
+        if vs[n][1] == "beside" or i in ASKED:
+            t = p["tracks"][c["track"]]
+            out += [substring(t, a, b) for a, b in in_doubt(p, c)] + [x for a, b in in_doubt(p, c) for x in beside_of(p, c, (a, b))]
+    asked_ = len(out)
+    ev = R.evidence(T, SP.load(root)[3]("truth.json"), Frame(), root)
+    for st in R.READ:
+        of = {e["id"]: e["line"] for e in ev if e["answer"] == st and e["line"].length >= 15}
+        out += [substring(of[i], max(0.0, of[i].length / 2 - 9), of[i].length / 2 + 9) for i in review_rule.order(of)[FEW:2 * FEW]]
+    log(f"{asked_} tracks to read by themselves, {sum(x.length for x in out[:asked_]) / 1000:.1f} km, and {len(out) - asked_} answers of the maintainer among them")
+    room = ALONE[0]
+    return [x for ln in out for x in (substring(ln, ln.length * i / k, ln.length * (i + 1) / k) for k in [math.ceil(ln.length / room - 0.05) or 1] for i in range(k))]
+
+
 def figures(root=ROOT, log=print):
     """How the readings stand to each other and to the maintainer's answers, and what they settle."""
     from collections import Counter
@@ -657,20 +761,22 @@ def figures(root=ROOT, log=print):
 
 
 def keep(root=ROOT, out=OUT, log=print):
-    """The readers' lines into KEPT, by place."""
+    """The readers' lines into KEPT, by place; what is kept of a reading whose sheets are not on this computer stays as it is."""
     import glob
     reading, body = R.kept(root)
-    both = {}
+    was, both = (kept(root) or [{}])[-1], {}
     for key, folder in (("second", out), ("third", os.path.join(out, "third")), ("older", os.path.join(out, "older")),
-                        ("beside", os.path.join(out, "beside"))):
+                        ("beside", os.path.join(out, "beside")), ("own", os.path.join(out, "own")), ("own2", os.path.join(out, "own"))):
         path = os.path.join(folder, "rows.json")
         if not os.path.exists(path):
+            if was.get(key):
+                both[key] = was[key]
             continue
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
         rows, lines = d["rows"], [shapely.LineString(q) for q in d["lines"]] if "lines" in d else reading.lines
         got = {}
-        for name in sorted(glob.glob(os.path.join(folder, "read", "*.jsonl"))):
+        for name in sorted(glob.glob(os.path.join(folder, "read2" if key == "own2" else "read", "*.jsonl"))):
             got.update(read_file(name, rows, log)[0])
         both[key] = []
         for n, r in sorted(got.items()):
@@ -682,7 +788,8 @@ def keep(root=ROOT, out=OUT, log=print):
         log(f"{key}: {len(got)} of {len(rows)} stretches, {sum(r['length'] for r in both[key]) / 1000:.0f} km")
     about = ("What the track of the style cards is laid in, read by eye (Claude) a second time on two flights of IPR's orthophoto by readers who "
              "knew neither the first reading nor what is built (tools/style_second.py, #1545); `third` a blind third reading of a fifth of "
-             "what the two settled and of what they did not agree on; `older` a blind reading of the leaf-off flights of 2024 and 2025; `beside` one of the tracks beside those, where fewer than two had seen them. Each stretch by its line in city metres, `runs` in metres along it.")
+             "what the two settled and of what they did not agree on; `older` a blind reading of the leaf-off flights of 2024 and 2025; `beside` one of the tracks beside those, where fewer than two had seen them; `own` and `own2` two blind readings, apart, of single tracks "
+             "whose neighbour alone had been read, each track by itself on the picture. Each stretch by its line in city metres, `runs` in metres along it.")
     with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n" + f' "about": {json.dumps(about)},\n "flown": {json.dumps(FLOWN)}')
         for key, rows in both.items():
@@ -698,6 +805,7 @@ def main():
     ap.add_argument("--third", action="store_true", help="which stretches a third reads, into third/; with --pictures their sheets")
     ap.add_argument("--older", action="store_true", help="the asphalt and the unsure on the flights of 2024 and 2025, in older/; with --pictures")
     ap.add_argument("--beside", action="store_true", help="the other tracks only one reader looked at, in beside/; with --pictures")
+    ap.add_argument("--own", action="store_true", help="the single tracks whose neighbour alone was read, each by itself, in own/; with --pictures")
     ap.add_argument("--keep", action="store_true", help="the readers' lines into " + KEPT.replace(os.sep, "/"))
     ap.add_argument("--facts", action="store_true", help="what is settled otherwise than built into data/truth.json")
     ap.add_argument("--figures", action="store_true", help="the readings against each other and the answers")
@@ -706,7 +814,7 @@ def main():
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.pictures:
-        pictures(a.fetch, a.only, again=a.third, old=a.older, beside=a.beside)
+        pictures(a.fetch, a.only, again=a.third, old=a.older, beside=a.beside, own=a.own)
     elif a.keep:
         keep()
     elif a.facts:

@@ -482,7 +482,7 @@ def beyond(T, passes, ln, p, aside=0.5):
 
 def answers_at(p, ev, c=None, near=4.5, least=1.0):
     """[(id, answer, does the reading `c` go against it?, their note)] of the maintainer's answers (tools/style_reading.py
-    `evidence`) along a piece's tracks, `least` m or more within `near` m or where the build holds it (`held`: on every
+    `evidence`) along a piece's tracks, `least` m or more within `near` m (an answer that names one track: on that track) or where the build holds it (`held`: on every
     track within track_marks.REACH m of its two points), laid in the build or not. Against it goes a
     metre of another style that an easy answer to the card would write there ("as read", or as built where it reads so);
     against a change of surface, one style all along; against no change, two (both beside the answer's own place: the build
@@ -493,12 +493,15 @@ def answers_at(p, ev, c=None, near=4.5, least=1.0):
     runs = [] if c is None or c["outcome"] == "unread" else [(0.0, ln.length, p["style"])] if c["outcome"] == "same" else [
         r[:3] for r in c["runs"] if r[2] and R.against(p["style"], r)]
     for e in ev:
-        band, along, no = e["line"].buffer(near, cap_style="flat"), 0.0, False
+        by = track_marks.ONE if e.get("one") else near      # (an answer that names one track says nothing of the one beside it: Drinopol, #1545)
+        if all(t.distance(e["line"]) > by and (e.get("held") is None or t.distance(e["held"]) > 0.3) for t in p["tracks"]):
+            continue        # (out of reach: most are, and the bands below cost a hundred times as much)
+        band, along, no = e["line"].buffer(by, cap_style="flat"), 0.0, False
         if e.get("held") is not None:
             band = band.union(e["held"].buffer(0.3, cap_style="flat"))
         for t in p["tracks"]:
             on = t.intersection(band).length if t.intersects(band) else 0.0
-            by_it = t.intersection(e["line"].buffer(near, cap_style="flat")).length if on >= least and e["answer"] in ("border", "none") else 0.0
+            by_it = t.intersection(e["line"].buffer(by, cap_style="flat")).length if on >= least and e["answer"] in ("border", "none") else 0.0
             if on < least:
                 continue
             along, m = max(along, on), {}
@@ -615,13 +618,14 @@ def write_unseen(path, dark, graph, log=print):
     log(f"{len(out)} cards of track neither flight shows, {sum(1 for ln, *_ in dark if ln)} of them along the lines")
 
 
-def standing_in(review):
-    """The ids of the pieces that have a card in the sets as they lie there."""
+def standing_in(review, settled=False):
+    """The ids of the pieces that have a card in the sets as they lie there; `settled`: or had one, that was withdrawn."""
     out = set()
     for n in os.listdir(review):
         if n.startswith("track-pieces-") or n == "city-track-pieces.json":
             with open(os.path.join(review, n), encoding="utf-8") as f:
-                out |= {c["id"] for c in json.load(f)["findings"]}
+                body = json.load(f)
+            out |= {c["id"] for c in body["findings"] + (body.get("settled", []) if settled else [])}
     return out
 
 
@@ -658,7 +662,7 @@ def cards(lines, root=ROOT, log=print):
         elif why:
             c["info"] += " " + style_second.WHY[why][0].upper() + style_second.WHY[why][1:] + "."
     asked, review = set(), os.path.join(root, "reports", "review")
-    standing = standing_in(review)
+    standing, back = standing_in(review), standing_in(review, settled=True)    # (what was settled and is not any more is asked again)
     unseen, dark = {i for i, q in zip(made, seen_twice) if not q[0] and q[1] == "unseen"}, []    # (asked in a set of their own, UNSEEN)
     for ln in sorted({*lines, *LINES.split(",")}, key=int):    # (every line, whichever are written: a piece is asked in one set)
         along = {}
@@ -700,7 +704,7 @@ def cards(lines, root=ROOT, log=print):
     # none, it says nothing of the readings; and a card that stands in the sets now stays one until it is settled or answered.
     members, rules, verdicts = {}, {}, {}
     ruled = {i for i, q in zip(made, seen_twice) if q[0] in ("ruled", "ruling")}
-    must = {i for i, q in zip(made, seen_twice) if i in standing and not q[0] and q[1]}
+    must = {i for i, q in zip(made, seen_twice) if i in back and not q[0] and q[1]}
 
     def put(i, k, rule):
         members.setdefault(k, []).append(i)

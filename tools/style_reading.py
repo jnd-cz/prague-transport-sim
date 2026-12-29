@@ -286,7 +286,7 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
     reports/review/track-style-calibration.json keeps them. With `notes` also the surface cards answered "unsure" with a
     word on it ("note"), and an answer between whose points no tram runs, on the straight line between them ("loose"):
     nothing to judge a reading by, but theirs to be named on a card; and "held": every track the build holds an answer on
-    (tools/track_marks.py `stretch`)."""
+    (tools/track_marks.py `stretch`). `one`: the answer names one track, and says nothing of the one beside it."""
     got = {}
 
     def add(i, answer, pts, what, note="", one=False):
@@ -330,7 +330,7 @@ def evidence(T, truth, frame, root=ROOT, stores=None, notes=False):
         add(a["id"], a["style"], xy(a["between"]), "piece placed" if a.get("placed") else "piece", one="ends" in a)
     passes, out = track_marks.passes_of(T), []
     for e in got.values():
-        pts, one = e.pop("pts"), e.pop("one")
+        pts, one = e.pop("pts"), e["one"]
         parts = between(T, passes, *pts)
         line = parts and SP.line_of(T, parts)
         if line is None and notes:
