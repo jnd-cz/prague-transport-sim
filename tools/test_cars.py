@@ -48,7 +48,7 @@ SYNTHETIC = """async () => {
   const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 1000);
   const look = (x, z) => { cam.position.set(x, 1.6, z); cam.updateMatrixWorld(); };
   const sync = (n = 1, fn) => { for (let i = 0; i < n; i++) { game.clock += 1 / 30; fn?.(i); cars.sync(cam, view, gview); } };
-  const out = { nearMax: NEAR_MAX };
+  const out = { nearMax: NEAR_MAX, carFiles: CAR_FILES, callsByLevel: {} };
   // The mix, both the weighted distribution and actual deterministic car IDs. The register
   // is passenger cars only (TSK 2025 §2.4 p.18), so leave out vans including the mixed MPV class.
   const passenger = new Set(['small', 'compact', 'sedan', 'estate', 'suv']);
@@ -93,6 +93,11 @@ SYNTHETIC = """async () => {
   out.steps = [1080, 780, 720, 790, 890, 200, 235, 400].map(height => {
     cars.sync(cam, only, gview, null, height, 0, 1);
     const k = cars.types.get(CAR_TYPES[0]), l = k.far.count ? k.far : k.lamps;
+    const level = k.body.count ? 'near' : k.street.count ? 'street' : 'far';
+    if (!(level in out.callsByLevel)) {
+      r.render(scene, cam);
+      out.callsByLevel[level] = r.info.render.calls;
+    }
     const attr = l.geometry.attributes.instanceLamps;
     return [k.body.count, k.street.count, k.far.count, attr.getX(0), attr.getW(0)];
   });
@@ -318,6 +323,8 @@ def main():
                 "only occupied batches visible": s["visible"] == 5 and s["empty"],
                 "one contact patch per animated car with the same footprint": s["contacts"] == 10 and all(s["patches"]),
                 "one draw per occupied batch": s["calls"] == s["occupied"] and s["calls"] <= 46,
+                "one pack for the whole fleet": s["carFiles"] == ["assets/cars/traffic.glb"],
+                "one car including its contact shadow": s["callsByLevel"] == {"near": 5, "street": 5, "far": 1},
                 "three levels and night lights, hysteresis at fixed distance": s["steps"] == [
                     [int(q == 0), int(q == 1), int(q == 2), 1, 1] for q in (0, 0, 1, 1, 0, 2, 2, 1)],
                 "all distant meshes keep the four signals": s["farSignals"],

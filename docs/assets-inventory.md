@@ -113,8 +113,17 @@ generator reads no reference models or images.
 | box | Light delivery cab with a separate framed box, locking rods and underrun bar |
 | truck | European cab-over, upright grille, high cab and independent load body |
 
-Run `python -P -E tools/test_cars.py --bake` to regenerate the GLBs and hashes offline with
-NumPy. Check dimensions with `python -I tools/test_cartypes.py` and exported surfaces with
+Run `python -P -E tools/test_cars.py --bake` to regenerate `assets/cars/traffic.glb` and its
+hash offline with NumPy. The [viewer](../asset-viewer.html#pack=cars) lists 30 scenes.
+Each has one root named by class and level, for example
+[`estate--street`](../asset-viewer.html#pack=cars&model=estate--street). All scenes share
+the material and buffer tables. The animated levels place wheels, mirror covers, plates
+and matching lamp assemblies by reference. [KHR_mesh_quantization](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_mesh_quantization/README.md)
+stores positions as normalized signed shorts on a common grid and normals as normalized
+signed bytes. Three.js reads both directly. To compare in the viewer, open a local copy
+of the bytes returned by `car_models.pack(car_types(), quantized=False)` in a second tab.
+
+Check dimensions with `python -I tools/test_cartypes.py` and exported surfaces with
 `python -P -E tools/test_car_models.py`. The browser test runs through
 `python -I tools/test_all.py --browser -k test_cars.py`.
 

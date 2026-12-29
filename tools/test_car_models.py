@@ -26,8 +26,6 @@ def values(pack, index):
     return arr/np.iinfo(dtype).max if acc.get("normalized") else arr
 
 
-
-
 def rim(triangles):
     # Distinct materials cannot share indices. Match the actual exported edges.
     edges = Counter()
@@ -140,6 +138,9 @@ class StreetMeshes(unittest.TestCase):
         self.assertEqual(len(shared["wheel_vertex"]), 6)
         self.assertEqual(len(shared["mirror_cap"]), 1)
         self.assertEqual(len(shared[cars.PLATE]), 1)
+        # The dark commercial mirror caps share a mesh under the trim material.
+        uses = Counter(node["mesh"] for node in doc["nodes"] if "mesh" in node)
+        self.assertEqual(sorted(n for i, n in uses.items() if doc["meshes"][i]["name"] == cars.TRIM and n > 1), [20])
         for mat in cars.LIGHTS[:4]:
             self.assertLessEqual(len(shared[mat]), len(types))
 
