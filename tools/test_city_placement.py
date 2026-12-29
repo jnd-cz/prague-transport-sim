@@ -708,6 +708,11 @@ class OneHead(unittest.TestCase):
             for leg, go in ((1, "straight"), (2, "left")):
                 ((_, at, r),) = cpc.walk_signals(cp.Walk(net, [(e, 1, 0, L), (leg, 1, 0, 100)]), [s])
                 self.assertEqual((round(L - at, 1), r["goDir"]), (b, go), (e, leg))
+        # (and the build knows a tram stands there, by the track that has neither the head's own line nor its s0: the
+        # switch's contact keeps clear of it)
+        (s,), _ = cp.one_head(recs(), g, net)
+        self.assertEqual((s["at"][0], s["s0"][0], s["lines"][0][0]), (0, 1, 3))
+        self.assertEqual([round(L3 - x["s"], 1) for x in cp.heads_on(cp.Walk(net, [(3, 1, 0, L3), (2, 1, 0, 100)]), [s])], [b])
 
     def test_a_route_by_the_other_leg_has_the_head_it_passes(self):
         # (Smíchovské nádraží, #1607: the s0 lies past the fork on one leg)

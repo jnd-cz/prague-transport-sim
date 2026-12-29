@@ -1920,6 +1920,15 @@ def passed_points(w, points):
     return sorted(out)
 
 
+def heads_on(w, signals):
+    """The heads in use a tram of the walk stands before, as its route reads them (city_placement_check.walk_signals): [{ s }]. A
+    walk by a track that joins at a head's fork passes one of its `lines` and maybe neither its own nor its s0 (Vinice)."""
+    import city_placement_check as cpc
+    es = {p[0] for p in w.pieces}
+    near = [x for x in signals if any(q[0] in es for q in (x["s0"], x["at"], *x.get("lines", ())))]
+    return [{"s": at} for _, at, r in cpc.walk_signals(w, near) if not r.get("drop")]
+
+
 def walk_switches(w, net, passes, targets, placed, speed_switches=()):
     """The facing switches the walk gives, each [(trunk, dir), record] (the module's docstring, Switches)."""
     sigs = [d["s"] for d in placed if not d.get("drop")]
@@ -2855,16 +2864,11 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
     # (and of the signals as they stand once merged, read along the walk as its route reads them (src/cityLists.js): one
     # head an approach moves a junction's heads on a switch's legs to one before its fork, #1234, which a walk's own
     # placed did not know: line 17's contacts 7 m from the page's at s 9081 and 10086)
-    import city_placement_check as cpc
-
-    def stands(w):
-        es = {p[0] for p in w.pieces}
-        return [{"s": at} for _, at, r in cpc.walk_signals(w, [x for x in signals if x["s0"][0] in es or x["at"][0] in es]) if not r.get("drop")]
     for wi, (targets, placed) in sw_found.items():
         w = walks[wi]
-        sw_found[wi] = walk_switches(w, net, passes, targets + passed_points(w, points), stands(w), sp)
+        sw_found[wi] = walk_switches(w, net, passes, targets + passed_points(w, points), heads_on(w, signals), sp)
     for x in extra_out:
-        x["switches"] = walk_switches(x["walk"], net, passes, x["targets"] + passed_points(x["walk"], points), stands(x["walk"]), sp)
+        x["switches"] = walk_switches(x["walk"], net, passes, x["targets"] + passed_points(x["walk"], points), heads_on(x["walk"], signals), sp)
     switches, n_sw = merge_switches(walks, sw_found, net)
     rules = Counter(s["rule"] for s in signals)
     log(f"signals: {len(signals)} {dict(rules)}; {n['with ways']} decided per way out ({n['legs whose walks differ']} legs whose "
