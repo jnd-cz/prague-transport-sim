@@ -284,11 +284,15 @@ is Safari's engine with this system's fonts, not an iPhone's.
   the size against 0.354 at weight 600), and equal at 100 px. On the panel at 1600 x 900 a label is from 7 % narrower to
   9 % wider than in Chromium, 0.6 % wider in the mean, at the same letter size. None of the 36 labels and none of the
   meters' 19 figures is past its plate in any of the three.
-- **`tools/test_panel.py` and `tools/test_game_fonts.py` pass in it** by a launcher that gives them WebKit in place of
-  Chromium. WebKit has no DevTools protocol to name the font of a label, so its width stood in: as with our face named
-  first, and not as without it.
-- **Its sounds had to be left out:** a ride waits for its sound pack, and this machine's WebKit has no MP3 parser
-  (GStreamer's good plug-ins are not installed), so 6 of its 11 decodes were never answered and no ride began (#734).
+- **`tools/test_panel.py`, `tools/test_game_fonts.py` and `tools/test_drive_screen.py` pass in it** by a launcher that gives
+  them WebKit in place of Chromium. It has no DevTools protocol to name the font of a label, so the label's width stood
+  in: as with our face named first, and not as without it. And Playwright's WebKit reports no touch point for a phone,
+  which the game then takes for a desktop: the launcher says 5, an iPhone's number.
+- **The drive's overlays** cover 16.99 % of a phone on its side at the busiest moment (Chromium 17.01, bound 20), 17.69 %
+  with wider letters (17.71), 12.09 % of a phone upright (12.09) and 8.85 % of the desktop (8.82).
+- **Its sounds need GStreamer's good plug-ins** (`gst-plugins-good`). Without them 6 of the first 11 decodes were never
+  answered and no ride began: a ride waits for its sounds with no time limit (#734). With them every sound of the game
+  decodes and a ride begins in 10 s.
 
 ## Questions for the user
 
