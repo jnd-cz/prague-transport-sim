@@ -3626,6 +3626,14 @@ Review these when realism matters; most move into the build in M2.
     13 m, no evidence: those end at the mouth), and the edges between that stop and the junction are its inside
     (`before_stop`). Before this the lanes of Švandovo divadlo's junction (-1348, -781) ended up to 12 m before
     their crossings on one arm and ran 15 m past the stop line on another, and the paths crowded its north side.
+  - *A light belongs to the lanes that come to its stop line, not to the approach's own edge* (`city_lanes.lights`,
+    `arriving`, #1160; 2026-12-29). The edges between a stop line and its junction became the junction's inside with the
+    rule above and lost their lanes, but the lights still looked for the lanes there: of 1,921 car heads 504 were on no
+    lane, 273 of them at the 172 junctions with a tram's signal among theirs. Their cars had no light at all: they gave way to the cross
+    street and stood on the track at the tram's go (Pankrác, line 19, (723, -4046): 93 s). The lanes now are those of the
+    stop line's edge (308 heads), else of the first edge back that has any, where the driver has one way there (88).
+    Lanes with a light 2,386 → 3,000, none of the 2,386 changed. 108 heads stay on no lane: two streets come together
+    before their stop line, or none with a lane leads to it (the count is in the build's `lights`).
   - *The curves*, of 112,761 paths: 71,465 arcs inside their two headings, 36,422 shifts across, 4,255 (3.8 %) with
     no room for either (the next lane starts beside or behind the lane's end: short edges in a junction's middle,
     lanes the division set apart on two edges), 84 ways back (72 approaches have no other way out; 5,412 ways back

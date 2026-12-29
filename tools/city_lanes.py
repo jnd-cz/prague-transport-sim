@@ -1534,23 +1534,54 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     return scaled, first, kept
 
 
+LIT_BACK = 60.0   # m: the lanes that come to a stop line inside their junction end no further back than this
+
+
+def arriving(R, into, at, e, d):
+    """The lanes a driver comes by to the stop line on edge `e` run way `d`, where the edge itself lies inside the
+    junction and has none (`groups`, `before_stop`): those of the first edge back along the way that has any, by nodes
+    one way alone arrives at, up to LIT_BACK m; none where two streets come together before it."""
+    E, m = R["edges"], 0.0
+    while not into.get((e, d)):
+        m += E["length"][e] / 1000
+        n = E["a"][e] if d > 0 else E["b"][e]
+        back = [(x, 1 if E["b"][x] == n else -1) for x in at[n] if x != e and E["a"][x] != E["b"][x]]
+        back = [(x, q) for x, q in back if E["oneway"][x] in (0, q) and (E["car"][x] or E["psv"][x])]
+        if len(back) != 1 or m > LIT_BACK:
+            return []
+        (e, d), = back
+    return into[(e, d)]
+
+
 def lights(R, H, J, into, head):
     """Each signalled approach's car head and group: (the counts, {lane: group}, the groups, {lane: stop mm},
-    {lane: why it has no light at a signalled junction})."""
+    {lane: why it has no light at a signalled junction}). An approach whose own edge lies inside the junction, past its
+    stop line, has its lanes on the stop line's edge (`stopEdge`), or where that lies inside too on the one before it
+    (`arriving`): their light is the approach's all the same (#1160: 504 of 1,921 car heads were on no lane, and their
+    cars gave way on the tracks at the tram's green)."""
     E = R["edges"]
+    at = defaultdict(list)
+    for e in range(len(E["a"])):
+        at[E["a"][e]].append(e), at[E["b"][e]].append(e)
     groups = {}
     for j in J["junctions"]:
         for g in j["groups"]:
             groups[g["id"]] = (j["ctl"], g["kind"])
     node_j = {n: j for j, ns in enumerate(R["junctions"]) for n in ns}
     st, lane_group, none, stops, unlit = Counter(), {}, Counter(), {}, {}
-    for a in R["approaches"]:
+    # (the approaches with lanes of their own first: a lane two lead back to is the nearer one's)
+    for a in sorted(R["approaches"], key=lambda a: not into.get((a["edge"], a["dir"]))):
         mine = into.get((a["edge"], a["dir"]))
-        if not mine:
-            continue
         key = tuple(a.get("stopEdge", (a["edge"], a["dir"])))
         h = head.get(key) or head.get((a["edge"], a["dir"]))
-        for ln in into.get(key) or mine:   # (the stop lies on the approach's own edge, or on the one before it)
+        if not mine:
+            mine = [ln for ln in into.get(key) or arriving(R, into, at, *key) if ln not in lane_group and ln not in unlit]
+            if not mine:
+                st["car heads on no lane"] += bool(h and h["group"] in groups)
+                continue
+            st["approaches inside their junction, by the lanes before it"] += 1
+        # (the stop lies on the approach's own edge, or on the one before it; lanes further back end before it)
+        for ln in into.get(key) or into.get((a["edge"], a["dir"])) or ():
             stops[ln] = int(a["stop"])
         if a["kind"] == "signals":
             st["signalled approaches"] += 1

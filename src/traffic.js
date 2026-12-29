@@ -24,6 +24,9 @@ const LONG_CHAIN = 60;
 // a circle of waits through a tram, standing the same this long (s), loses the car the tram waits for (#154, #168: a car
 // cannot back off in this model)
 const TRAM_CIRCLE = 30;
+// s between two sightings of such a circle that count as one standing: its cars held by two at once, each step names one
+// of the two, and the circle's list changed with it (#1160)
+const CIRCLE_GAP = 1;
 // the last net (#560): a car that has stood GIVE_UP s with no red light holding it, more than GIVE_UP_FAR m from the
 // focus, is taken off, counted (openOMSI `ai_traffic/tick.rs` GIVE_UP_STOOD, Omsi.exe's value, commit b2dc640b; out of
 // sight here: past the 50 m within which no car is put in)
@@ -298,7 +301,7 @@ const key = (p) => `${Math.round(p[0])},${Math.round(p[1])}`;
 const newCar = (model) => ({ model, active: false, alpha: 0, id: undefined, kind: undefined, lane: null, road: null, dir: 1, conn: null, path: null, s: 0, d: 0, v: 0, vNow: null, dv: undefined,
   half: 0, halfW: 0, type: null, bold: false, next: undefined, next2: undefined, next2From: null, turnAhead: null, toEnd: 0, plan: null, change: null, changedAt: undefined,
   lightGo: null, lightHold: null, coast: null, hitTram: false, z: undefined, pose: null, blink: null, stopHold: null, letGoAt: undefined,
-  lead: null, seen: null, why: null, waitFor: null, stood: 0, walkHeld: undefined, kerbTurn: undefined,
+  lead: null, seen: null, why: null, waitFor: null, atLight: null, stood: 0, walkHeld: undefined, kerbTurn: undefined,
   xing: undefined, yielding: undefined, yieldAi: undefined, keepClear: undefined, kcFor: undefined, kcFor0: null, jBlock: undefined, ways: null });
 
 // one path more on a car's way (Traffic._seq), its n-th: the entry of its place there, kept in W.all; returns the count
@@ -1263,8 +1266,7 @@ export class Traffic {
     // (most steps nothing waits in a circle, and none is timed: nothing is made to find it so, #1481. Every circle has a car or
     // a tram in it: a walker waits for one of them)
     if (!anyCircle(this.cars, waitsOf) && !anyCircle(this.ahead, waitsOf) && !anyCircle(this.oncoming, waitsOf) && !anyCircle(this._othersNow, waitsOf)) {
-      if (this._tramRings?.size !== 0) this._tramRings = new Map();
-      return;
+      if (!this._tramRings?.size) { this._tramRings ||= new Map(); return; } // (one timed goes on below: it may have a gap)
     }
     const trams = [ours, ...this.ahead, ...this.oncoming, ...this._othersNow].filter(Boolean);
     const cars = this.cars.filter((c) => c.kind === 'road' && c.active);
@@ -1276,18 +1278,24 @@ export class Traffic {
     const walks = (a) => a.walk !== undefined;
     const standing = (a) => (walks(a) ? !!a.waitKerb : a.kind === 'road' ? (a.vNow ?? 0) < STAND_V : (a.v ?? 0) < STAND_V && !(a.dwell > 0) && !a.leaving);
     const name = (a) => (a === ours ? 'our tram' : `${a.kind === 'road' ? 'car' : 'tram'}${a.id}`);
-    // (a circle's key: its trams and cars; the walkers at the kerb come and go, one taking the other's place, #1160)
+    // (a circle's name: its trams and cars; the walkers at the kerb come and go, one taking the other's place, #1160)
     const keyOf = (as) => as.filter((a) => !walks(a)).map(name).join('>');
     const now = new Map(), carRing = new Map();
+    // (timed by the tram and whom it stands for, not by the circle's list: a car in it held by two or three cars at once is
+    // noted behind the one and the other in turn, the list changed with each step, and the 30 s never ran: line 1 before
+    // Vozovna Kobylisy, seed 44, two cars face to face in a street of one lane both ways, #1160. So each car of it has
+    // stood as long, too)
+    const timed = (t, ring, car, cycle) => {
+      const key = this.switchedOff?.has('circleTimer') ? cycle : `${name(t)} behind ${name(t.waitFor)}`, before = this._tramRings?.get(key);
+      now.set(key, { ring, car, cycle, t: before ? before.t + dt : 0, gap: 0 });
+    };
     for (const ring of circles([...trams, ...cars, ...walkers])) {
       const t = ring.includes(ours) ? ours : ring.find((a) => trams.includes(a));
       if (!t) { for (const a of ring) carRing.set(a, ring); continue; }
       if (!ring.every(standing)) continue;
       const car = t.waitFor?.kind === 'road' && ring.includes(t.waitFor) ? t.waitFor : ring.find((a) => a.kind === 'road');
       if (!car) continue;
-      const key = keyOf(ring);
-      const before = this._tramRings?.get(key);
-      now.set(key, { ring, car, t: before ? before.t + dt : 0 });
+      timed(t, ring, car, keyOf(ring));
     }
     // (and a tram held by a circle of cars it is not of: its waits reach the circle through cars. Such a circle stood for good
     // where no car of it could clear the tracks, each halting 8 m short of the car it waited for; then the circle's car the
@@ -1301,16 +1309,17 @@ export class Traffic {
       while (a?.kind === 'road' && !carRing.has(a) && chain.length < 12) { chain.push(a); a = a.waitFor; }
       const ring = a && carRing.get(a);
       if (!ring || !chain.every(standing) || !ring.every(standing)) continue;
-      const key = keyOf(chain) + ' | ' + keyOf(ring);
-      const before = this._tramRings?.get(key);
-      now.set(key, { ring: [...chain, ...ring], car: a, t: before ? before.t + dt : 0 });
+      timed(t, [...chain, ...ring], a, keyOf(chain) + ' | ' + keyOf(ring));
+    }
+    for (const [key, e] of this._tramRings || now) {
+      if (!now.has(key) && (e.gap += dt) < CIRCLE_GAP) now.set(key, e);
     }
     this._tramRings = now;
     for (const [key, e] of now) {
-      if (e.t <= TRAM_CIRCLE || !e.car.active) continue;
+      if (e.t <= TRAM_CIRCLE || e.gap || !e.car.active || e.ring.some((a) => a.stood < TRAM_CIRCLE && !walks(a))) continue;
       e.car.active = false; now.delete(key);
       this.cyclesBroken = (this.cyclesBroken || 0) + 1;
-      const event = { clock: this.game.clock, car: e.car.id, cycle: key, reasons: e.ring.map((x) => whyOf(x, ours)) };
+      const event = { clock: this.game.clock, car: e.car.id, cycle: e.cycle, reasons: e.ring.map((x) => whyOf(x, ours)) };
       (this.game.trafficCycles ||= []).push(event);
       if (this.game.trafficCycles.length > 20) this.game.trafficCycles.shift();
       console.debug('waiting circle through a tram', event);
@@ -1575,7 +1584,7 @@ export class Traffic {
           // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
           const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null))
             || this._spawnXing(lane, s) ? null : this._carSlot();
-          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, stood: 0 });
+          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, atLight: null, stood: 0 });
         }
       }
     }
@@ -1624,8 +1633,8 @@ export class Traffic {
     const plans = (this._plans ||= []), ourTrams = [tram, ...this.ahead];
     for (const c of live) c.kcFor0 = c.keepClear ? c.kcFor : null; // (whom each was held off the tracks for, as the last step left it: _crossedBy)
     for (let ci = 0; ci < cars.length; ci++) {
-      const c = cars[ci], P = (plans[ci] ||= { on: false, vt: 0, lead: null, why: null, waitFor: null, change: null });
-      P.on = c.active;
+      const c = cars[ci], P = (plans[ci] ||= { on: false, vt: 0, lead: null, why: null, waitFor: null, change: null, light: null });
+      P.on = c.active; P.light = null;
       if (c.active) {
         const seq = this._seq(c), half = c.half, vc = c.vNow ?? 0;
         // Give way to the tram where the car's way crosses its track (U3: turning across in front of
@@ -1883,6 +1892,7 @@ export class Traffic {
           const light = this._lightAhead(c.next2, off, 60, c);
           if (light) { lane = light.lane; L = lane.light; toLine = light.d; }
         }
+        P.light = L; // (the light it comes to: the junctions serve the cars queued before a tram by it, CityJunctions.queue)
         if (L) {
           const a = this.lightAspect(L), v = c.vNow ?? 0, front = toLine - c.half - 1;
           if (a === 'green') { c.lightGo = null; c.lightHold = null; }
@@ -1908,7 +1918,7 @@ export class Traffic {
     for (let ci = 0; ci < cars.length; ci++) {
       const c = cars[ci], P = plans[ci];
       if (P.on && c.active) {
-        c.lead = P.lead; c.why = P.why; c.waitFor = P.waitFor;
+        c.lead = P.lead; c.why = P.why; c.waitFor = P.waitFor; c.atLight = this.switchedOff?.has('atLight') ? null : P.light;
         c.vNow = this._approach(c.vNow ?? P.vt, P.vt, dt);
         c.s += c.vNow * dt;
         while (c.active && c.s > c.path.length) this._advance(c);

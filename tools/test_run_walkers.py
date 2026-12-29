@@ -35,14 +35,23 @@ TO = """async ([dt, min]) => {
   const A = window.ride, G = A.game, T = G.tram;
   const { Autopilot } = await import('/src/autopilot.js');
   A.paused = true;
+  const { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js');
   if (!A.pilot) A.pilot = new Autopilot();
+  // (a tram that has not got on for 10 min of the game's ends the ride, naming what holds it, #1160: such a ride went on
+  // for the test's whole time and said nothing)
+  const stuck = stuckWatch(G);
+  let steps = 0;
+  const step = (n = 1) => {
+    A.step(dt, n);
+    if (++steps % 20 === 0 && stuck() !== null) throw new Error(`the tram is stuck at s ${T.s.toFixed(0)}: ${JSON.stringify(stuckScene(G, A.traffic.traffic, A.pilot)).slice(0, 4000)}`);
+  };
   const trip0 = G.stops[G.nextStop].trip, st = G.stops.find((s, k) => k > G.nextStop && s.trip === trip0 && s.waiting >= min && !s.request && s.alightFrac > 0.1);
   if (!st) return null;
-  for (let i = 0; i < 200000 && st.target - T.s > 300; i++) A.step(dt);
+  for (let i = 0; i < 200000 && st.target - T.s > 300; i++) step();
   // (the traffic's footways round the stop: the tiles' layers come as the page's frames ask for them)
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  for (let k = 0; k < 40; k++) { A.step(dt, 4); await frame(); }
-  for (let i = 0; i < 200000 && !(st.arrived && G.doorState === 'open'); i++) A.step(dt);
+  for (let k = 0; k < 40; k++) { step(4); await frame(); }
+  for (let i = 0; i < 200000 && !(st.arrived && G.doorState === 'open'); i++) step();
   const acc = G.stopAccess ? G.stopAccess.of(st) : null;
   return { name: st.name, i: G.stops.indexOf(st), waiting: st.waiting, alight: st.alight, band: st.band, target: +st.target.toFixed(1),
     zone: st.zone.map((v) => +v.toFixed(1)), ends: G.platformEnds(st).map((v) => +v.toFixed(1)), standing: +T.s.toFixed(1),
