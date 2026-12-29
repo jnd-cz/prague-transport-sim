@@ -17,6 +17,8 @@ same code and sources, each made here on purpose (`--what`, by default all four;
 The runs go side by side, each on the checkout's data by hard links in a folder of its own (reports/other-machine/) and with a
 data cache of its own, so nothing kept hides a difference and the checkout's data stays. Exit 1 where a file the step wrote differs.
 Each file's hash as this machine wrote it is printed first: the same command on another machine, on the same data, must print the same.
+Not reached here: what C calls itself, a Python number's `**` (pow) and the sines and roots inside GEOS. Write a square as a
+product (tools/track_profile.py _sq) and a length as tools/ties.py hypot; `--versions` tells whether two machines' pow agree.
 A step passes alone when it reads what another machine would have read alike: check the steps before it too."""
 import argparse
 import collections
@@ -350,9 +352,13 @@ def answers():
     r = np.random.Generator(np.random.PCG64(1618))
     x, y, a = r.uniform(-20000, 20000, 20000), r.uniform(-20000, 20000, 20000), r.uniform(-3, 3, 20000)
     out = {}
-    for n in ("sin", "cos", "tan", "exp", "atan2", "hypot"):
-        f = getattr(math, n)
-        out["math." + n] = sha(np.array([f(p, q) for p, q in zip(x, y)] if n in ("atan2", "hypot") else [f(v) for v in a]))
+    for n in ("sin", "cos", "tan", "exp", "atan2", "hypot", "pow"):
+        f, two = getattr(math, n), n in ("atan2", "hypot", "pow")
+        # (C's pow, a Python number's **: squares, cubes and fourth powers, as the tools take them)
+        first, second = (np.abs(x), 2.0 + np.arange(len(x)) % 3) if n == "pow" else (x, y)
+        out["math." + n] = sha(np.array([f(p, q) for p, q in zip(first.tolist(), second.tolist())] if two else [f(v) for v in a.tolist()]))
+        if n == "pow":
+            continue   # (numpy's of a whole array is its own product)
         f = getattr(np, "arctan2" if n == "atan2" else n)
         out["numpy." + n] = sha(f(x, y) if n in ("atan2", "hypot") else f(a))
     out["PROJ"] = sha(*pyproj.Transformer.from_crs(4326, 5514, always_xy=True).transform(14.42 + x / 1e5, 50.08 + y / 1e5))
