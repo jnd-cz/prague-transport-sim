@@ -55,7 +55,7 @@ KINDS = [
      "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py; "
      "the first screen and its rides: tools/test_welcome.py (#1450)", "the lines' headless runs"),
     # (a page of its own: the game loads none of these, and it loads no city, #726)
-    ("asset viewer", ("asset-viewer.html", "src/assetViewer.js", "src/assetReport.js", "src/assetFile.js", "src/assetOurs.js", "src/assetText.js",
+    ("asset viewer", ("asset-viewer.html", "src/assetViewer.js", "src/assetReport.js", "src/assetFile.js", "src/assetPack.js", "src/assetOurs.js", "src/assetText.js",
                       "src/packageCheck.js", "src/packageText.js", "tools/check_package.py", "tools/test_check_package.py", "tools/test_asset_viewer.py"),
      "tools/test_asset_viewer.py and tools/test_check_package.py (a contributor's folder)", "the lines' headless runs, the drives"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js", "src/timetablePack.js",
@@ -102,7 +102,7 @@ KINDS = [
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/fonts.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
-                 "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
+                 "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/patient.js", "src/missing.js", "src/later.js", "src/hud.js",
                  "src/trackSurface.js",  # (the track bed's look, #1407)
                  "src/chips.js", "src/controlsHelp.js", "src/overlays.js",
                  "src/panel.js", "src/panel.css", "src/help.js", "src/i18n.js", "src/touch.js", "src/gamepad.js",
@@ -120,7 +120,7 @@ KINDS = [
      "with main's", "seeded checks"),
     ("loading", ("src/groundFile.js", "src/cityTracks.js", "src/groundWorker.js", "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js",
                  "src/world.js",
-                 "src/loading.js", "src/localFiles.js"),
+                 "src/loading.js", "src/localFiles.js", "src/patient.js", "src/missing.js", "src/later.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
     ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
@@ -475,6 +475,8 @@ FOCUS = [
     (("src/input.js", "src/keys.js", "src/cabCommands.js"), ("touch", "gamepad")),
     # (the city's step and what it is driven through: its boundary, a tape replayed, the ends it says, #37)
     (("src/cityStep.js", "src/cabCommands.js", "src/skipRules.js", "src/cityDrive.js"), ("city_step", "city_replay", "skip_wait", "run_end", "off_route")),
+    (("src/patient.js", "src/missing.js", "src/loading.js", "src/groundFile.js", "src/farGround.js", "src/cityLandmarks.js"), ("lost_files",)),  # (#1590)
+    (("src/later.js", "src/boot.js", "src/groundFile.js", "src/groundWorker.js", "src/loading.js"), ("lost_code",)),  # (#1590)
     (("src/hud.js", "src/chips.js", "src/controlsHelp.js", "src/overlays.js", "src/keys.js"), ("drive_screen", "menu")),
     (("src/pedals.js", "src/pedalMenu.js"), ("gamepad", "menu")),
     (("src/gfx.js", "src/menu.js", "src/cityMenu.js"), ("gfx", "gfx_menu", "gfx_menu_rides", "menu", "city_menu")),
