@@ -4553,9 +4553,13 @@ Review these when realism matters; most move into the build in M2.
   2026-12-29: 59 buildings of the city stood without a ground floor, 38 of them beside a track that never enters them
   (the roof's edge dropped to the street stands nearer the track than the wall, #984). Now only what passes through is
   cut out: the trams' space along a track whose axis runs 1 m or more inside the footprint, and OSM's streets tagged
-  `tunnel=building_passage`, as high as their `maxheight`. 28 of the 59 needed no cut. OSM has the tag on the tracks
-  of every real passage outside the depots (Malostranské náměstí, two houses by Karlovy lázně), and the rule asks the
-  geometry, not the tag, so the two agree by evidence. A building's own yard or walkers' passage stays closed.
+  `tunnel=building_passage`, as high as their `maxheight`. 22 of the 59 needed no cut. Seven were canopies by the
+  track (OSM's `building=roof` or `amenity=shelter`), which IPR models with walls to the ground: they stand open at
+  their own height (3.5-5 m), without posts, which no source has. A building's own yard or walkers' passage stays closed.
+- **A wall's windows turn with its corners' rounding**: the page lays them along each face's own direction, measured
+  from the tile's middle (`src/tileObjects.js` buildingArrays), so 2.5 cm across a 5 m face shift them by up to a
+  metre. A tool that cuts a wall keeps the model's corners where it can and puts the new ones on the 5 cm grid nearest
+  the wall's line (`tile_passages.cut_wall`). In data 2026-12-28, 23,857 of 41,665 buildings have such a joint over 0.5 m.
 - **Speed limits** (#211, [the decision](decisions/2026-11-07-speed-limits-and-signs.md)): 50 unless OSM
   posts another (up to the T3's 65), 15 from a facing switch's blades to its frog, and a curve's from
   the radius at each metre, from 5 m before it to its end (`restriction-past`: 0 m, the maintainer: the bogie leaves the

@@ -15,6 +15,9 @@ Now a building keeps its ground floor, and only the space something passes throu
 - **A street through it**: OSM's ways of STREETS tagged `tunnel=building_passage`, ROAD_WIDE m wide, as high as their
   `maxheight` and ROAD_OVER m, else ROAD_HIGH. A building opened for a track or a street has its walkers' passages too
   (WALKS, WALK_WIDE by WALK_HIGH m); one with a yard's or a walkers' passage alone stays closed, as it was.
+- **A roof on posts** beside or over a track (OSM's `building=roof`, or a building that is a shelter: the platforms'
+  canopies): the model has walls to the ground all round it. It keeps its roof, EDGE m deep and at its own height, and
+  stands open under it (the posts are in no source).
 
 **The lining.** The cut leaves a shell one sees into, so each opening gets its side walls and its ceiling where the model
 stands over it. A passage's are pieces of their own, drawn as plain concrete (a building's walls have windows); a
@@ -42,8 +45,16 @@ WALKS = ("footway", "path", "cycleway")
 ROAD_WIDE, ROAD_HIGH, ROAD_OVER = 3.5, 4.0, 0.2
 WALK_WIDE, WALK_HIGH = 2.0, 2.6
 UPRIGHT = 0.02     # a face whose normal rises less is a wall: cut along its run, not in plan
+FLAT = 0.12        # m: a wall's faces lie this near one plane (the model's corners are rounded to 5 cm)
+GRID = 0.05        # m: the tile files' step (data/city.geo.json buildings.q)
+INTO = 0.2         # m: a wall may end this far inside an opening, a recess's INTO_RECESS, where the grid suits it better
+INTO_RECESS = 0.1
+UNDER = 3.5        # m: a wall reaching less than this under an opening's floor has only its foundation there
 TINY = 1e-3        # m2: a piece smaller than this is none
 SMOOTH = 0.03      # m: an opening's outline is this near the trams' space
+EDGE = 0.3         # m: a canopy's depth under its lowest roof edge
+CANOPY_SHARE = 0.5 # of a model's plan: OSM's roofs over it make it a canopy
+CANOPY_OVER = 4.3  # m from a model's sunk foot (tools/tile_objects.py SINK) to the canopy's underside, or it is none
 STEP = 2.0         # m: a lining's side is asked for the roof over it this often
 
 
@@ -64,6 +75,18 @@ def passage_ways(ways, xy):
             except ValueError:
                 high = ROAD_HIGH
         out.append((shapely.LineString(np.column_stack([x, y])), kind, ROAD_WIDE if kind == "road" else WALK_WIDE, high, w.get("id")))
+    return out
+
+
+def canopies(ways, xy):
+    """The plans of OSM's roofs on posts and shelters among its building `ways`."""
+    out = []
+    for w in ways:
+        t = w.get("tags", {})
+        if t.get("building") != "roof" and not (t.get("building", "no") != "no" and t.get("amenity") == "shelter") or len(w.get("geometry") or []) < 4:
+            continue
+        x, y = xy([g["lat"] for g in w["geometry"]], [g["lon"] for g in w["geometry"]])
+        out.append(shapely.Polygon(np.column_stack([x, y])).buffer(0))
     return out
 
 
@@ -114,44 +137,132 @@ def between(tri, z0, z1):
     return np.array(P)
 
 
-def take_out(T, region, z0, z1):
-    """Triangles (n, 3, 3) without what of them lies over `region` between z0 and z1: (triangles, how many were cut)."""
+def walls_of(T, up, hit):
+    """The walls with a face of `hit` in them, each the indices of its faces: faces of `up` (upright) that share an edge
+    and lie in one plane but for the model's rounding (FLAT m)."""
+    edges, joined = {}, {}
+    for i in np.flatnonzero(up):
+        c = [tuple(p) for p in T[i].tolist()]
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges.setdefault((min(c[a], c[b]), max(c[a], c[b])), []).append(int(i))
+    for g in edges.values():
+        for i in g:
+            joined.setdefault(i, set()).update(g)
+    seen, out = set(), []
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    n = n[:, :2] / np.maximum(np.linalg.norm(n[:, :2], axis=1), 1e-9)[:, None]
+    # (the largest face first: its plane is the surest)
+    size = np.ptp(T[:, :, :2], axis=1).max(axis=1)
+    for i in sorted(np.flatnonzero(hit).tolist(), key=lambda i: -size[i]):
+        if i in seen:
+            continue
+        wall, ask = [], [i]
+        seen.add(i)
+        while ask:
+            j = ask.pop()
+            wall.append(j)
+            for k in sorted(joined[j] - seen):
+                if n[k] @ n[i] > 0.9 and np.abs((T[k, :, :2] - T[i, 0, :2]) @ n[i]).max() < FLAT:
+                    seen.add(k)
+                    ask.append(k)
+        out.append(sorted(wall))
+    return out
+
+
+def on_grid(o, t, s, into):
+    """The point of the tile files' grid (GRID m) nearest a wall's line at s to s + into m along it: (its s, x, y). The
+    page lays a wall's windows by each face's own direction, so a corner off the line turns them (#732)."""
+    at = o + (s + np.linspace(0.0, into, 1 + int(round(abs(into) / 0.01))))[:, None] * t
+    g = np.round(at / GRID) * GRID
+    k = int(np.argmin(np.round(np.abs((g - o) @ np.array([-t[1], t[0]])), 4)))
+    return float((g[k] - o) @ t), g[k]
+
+
+def cut_wall(T, region, z0, z1, into):
+    """One wall's faces (n, 3, 3) without what lies over `region` between z0 and z1, or None where nothing does. The wall
+    is cut as one: all of it over z1 keeps the model's corners, and the parts beside the opening end up to `into` m
+    inside it, on the grid."""
+    P = T.reshape(-1, 3)
+    d = P[:, None, :2] - P[None, :, :2]
+    i, j = np.unravel_index(np.argmax((d ** 2).sum(axis=2)), d.shape[:2])
+    o, t = P[i, :2], P[j, :2] - P[i, :2]
+    long = float(np.hypot(*t))
+    if long < TINY:
+        return None
+    t = t / long
+    normal = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]).sum(axis=0)
+    s = (P[:, :2] - o) @ t
+    faces = shapely.polygons(np.column_stack([s, P[:, 2]]).reshape(-1, 3, 2))
+    faces = faces[shapely.area(faces) > 1e-6]
+    if not len(faces):
+        return None
+    face = shapely.union_all(faces)
+    corner = {(round(float(a), 6), round(float(z), 6)): p[:2] for a, z, p in zip(s, P[:, 2], P)}
+    along = {round(float(a), 6): p[:2] for a, p in zip(s, P)}
+    low = float(P[:, 2].min())
+    # (under an opening's floor only the sunk foundation is left: not kept)
+    foot = low - 1.0 if z0 - low < UNDER else z0
+    gone = []
+    for g in shapely.get_parts(shapely.LineString([o, o + t * long]).intersection(region)):
+        if g.geom_type != "LineString" or g.length < TINY:
+            continue
+        v = (shapely.get_coordinates(g) - o) @ t
+        a, b = float(v.min()), float(v.max())
+        if face.intersection(shapely.box(a, z0, b, z1)).area < TINY:
+            continue
+        room = min(into, (b - a) / 4)
+        if a > TINY:
+            a, p = on_grid(o, t, a, room)
+            along[round(a, 6)] = p
+        if b < long - TINY:
+            b, p = on_grid(o, t, b, -room)
+            along[round(b, 6)] = p
+        gone.append(shapely.box(a, foot, b, z1))
+    if not gone:
+        return None
+
+    def back(q):
+        out = []
+        for a, z in q.tolist():
+            k = round(a, 6)
+            p = corner.get((k, round(z, 6)))
+            p = along.get(k) if p is None else p
+            out.append([*(o + a * t if p is None else p), z])
+        return np.array(out)
+    over = shapely.box(-1.0, z1, long + 1.0, max(float(P[:, 2].max()), z1) + 1.0)
+    out = triangles(face.intersection(over), back, normal)
+    out += triangles(face.difference(shapely.union_all([over, *gone])), back, normal)
+    return np.array(out).reshape(-1, 3, 3)
+
+
+def take_out(T, region, z0, z1, into=0.0):
+    """Triangles (n, 3, 3) without what of them lies over `region` between z0 and z1: (triangles, how many were cut).
+    `into`: cut_wall()."""
     x0, y0, x1, y1 = region.bounds
     lo, hi = T.min(axis=1), T.max(axis=1)
     ask = (lo[:, 0] < x1) & (hi[:, 0] > x0) & (lo[:, 1] < y1) & (hi[:, 1] > y0) & (lo[:, 2] < z1) & (hi[:, 2] > z0)
-    out, cuts = [T[~ask]], 0
-    for tri in T[ask]:
-        n = np.cross(tri[1] - tri[0], tri[2] - tri[0])
-        size = np.linalg.norm(n)
-        if size < 1e-9:
-            continue
-        n = n / size
-        if abs(n[2]) >= UPRIGHT:
-            part = between(tri, z0, z1)
-            gone = shapely.Polygon(part[:, :2]).buffer(0).intersection(region) if len(part) else shapely.Polygon()
-            face, back = shapely.Polygon(tri[:, :2]), on_plane(tri, n)
-        else:
-            # (a wall: along its run in plan, and its height)
-            t = np.array([-n[1], n[0]]) / math.hypot(n[0], n[1])
-            o = tri[0, :2]
-            s = (tri[:, :2] - o) @ t
-            run = shapely.LineString([o + t * s.min(), o + t * s.max()])
-            gone = []
-            for g in shapely.get_parts(run.intersection(region)):
-                if g.geom_type == "LineString" and g.length > TINY:
-                    v = (shapely.get_coordinates(g) - o) @ t
-                    gone.append(shapely.box(v.min(), z0, v.max(), z1))
-            gone = shapely.union_all(gone) if gone else shapely.Polygon()
-            face = shapely.Polygon(np.column_stack([s, tri[:, 2]]))
-            back = lambda q, o=o, t=t: np.column_stack([o + q[:, :1] * t, q[:, 1]])  # noqa: E731
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    n = n / np.maximum(size, 1e-9)[:, None]
+    up = (np.abs(n[:, 2]) < UPRIGHT) & (size > 1e-9)
+    keep, out, cuts = ~(ask & (size < 1e-9)), [], 0
+    for i in np.flatnonzero(ask & ~up & keep):
+        tri = T[i]
+        part = between(tri, z0, z1)
+        gone = shapely.Polygon(part[:, :2]).buffer(0).intersection(region) if len(part) else shapely.Polygon()
+        face = shapely.Polygon(tri[:, :2])
         if not face.is_valid or gone.is_empty or face.intersection(gone).area < TINY:
-            out.append(tri[None])
             continue
         cuts += 1
-        left = triangles(face.difference(gone), back, n)
-        if left:
-            out.append(np.array(left))
-    return np.concatenate(out), cuts
+        keep[i] = False
+        out += triangles(face.difference(gone), on_plane(tri, n[i]), n[i])
+    for wall in walls_of(T, up, ask & up):
+        left = cut_wall(T[wall], region, z0, z1, into)
+        if left is not None:
+            cuts += 1
+            keep[wall] = False
+            out += list(left)
+    return np.concatenate([T[keep], np.array(out).reshape(-1, 3, 3)]), cuts
 
 
 class Roof:
@@ -188,8 +299,13 @@ def lining(region, z0, z1, plan, roof):
                 q = shapely.get_coordinates(g)
                 if g.geom_type != "LineString" or g.length < 0.02:
                     continue
+                top = np.minimum(roof.at((q[1:] + q[:-1]) / 2), z1)
+                # (a straight side under one height is one piece)
+                run = np.diff(q, axis=0)
+                run = run / np.maximum(np.hypot(*run.T), 1e-9)[:, None]
+                ends = [0] + [i for i in range(1, len(top)) if abs(top[i] - top[i - 1]) > 1e-3 or run[i] @ run[i - 1] < 1 - 1e-9] + [len(top)]
+                q, top = q[ends], top[ends[:-1]]
                 mid = (q[1:] + q[:-1]) / 2
-                top = np.minimum(roof.at(mid), z1)
                 for a, b, m, z in zip(q[:-1], q[1:], mid, top):
                     size = math.dist(a, b)
                     if size < TINY or z <= z0:
@@ -208,9 +324,10 @@ def lining(region, z0, z1, plan, roof):
 class Openings:
     """`cut(P)`: a building's corners (n, 3), three a triangle, with its openings: (its corners, the linings' corners,
     what was cut or None). `tracks`: tile_bridges.Tracks of the city; `ways`: passage_ways(); `ground(xs, ys)`: the
-    tiles' ground. `log` holds every building cut (the build prints them: a heuristic says what it decided)."""
+    tiles' ground; `roofs`: canopies(). `log` holds every building cut (the build prints them: a heuristic says what it decided)."""
 
-    def __init__(self, tracks, ways=(), ground=None):
+    def __init__(self, tracks, ways=(), ground=None, roofs=()):
+        self.roofs = shapely.STRtree(list(roofs))
         self.tracks, self.ways, self.ground = tracks, list(ways), ground
         self.edges = list(tracks.E)
         self.tree = shapely.STRtree(tracks.lines())
@@ -287,16 +404,45 @@ class Openings:
                     out.append((kind, region, float(z.min()) - FLOOR, float(np.median(z)) + high, region))
         return out, inside, plan
 
+    def canopy(self, P):
+        """The height a roof on posts by a track is open to, or None for every other model."""
+        box = shapely.box(*P[:, :2].min(axis=0), *P[:, :2].max(axis=0))
+        over = self.roofs.query(box, predicate="intersects")
+        if not len(over) or not len(self.tree.query(box, predicate="dwithin", distance=REACH)):
+            return None
+        plan = footprint(P)
+        if not len(self.tree.query(plan, predicate="dwithin", distance=REACH)) or \
+                shapely.union_all(self.roofs.geometries[over]).intersection(plan).area < CANOPY_SHARE * plan.area:
+            return None
+        T = P.reshape(-1, 3, 3)
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        # (its roof: the level and pitched faces but the floor's. A model's floor and roof are wound the same way.)
+        low = T[:, :, 2].min(axis=1)
+        roof = (np.abs(n[:, 2]) > 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-9)) & (low > low.min() + 0.5)
+        z = float(low[roof].min()) - EDGE if roof.any() else -np.inf
+        return z if z > float(low.min()) + CANOPY_OVER else None
+
+    def _said(self, P, kinds, inside, cuts):
+        what = {"x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1), "kinds": sorted(set(kinds)),
+                "inside": round(inside, 1), "cut": cuts}
+        self.log.append(what)
+        return what
+
     def cut(self, P):
+        none = np.zeros((0, 3))
+        under = self.canopy(P)
+        if under is not None:
+            P = P.copy()
+            P[:, 2] = np.maximum(P[:, 2], under)
         spaces, inside, plan = self.spaces(P)
         if not spaces:
-            return P, np.zeros((0, 3)), None
+            return P, none, None if under is None else self._said(P, ["roof"], inside, 0)
         T = P.reshape(-1, 3, 3)
         roof = Roof(T)
         own, cuts, kinds, plain = T, 0, [], []
         did = []
         for i, (kind, region, z0, z1, lined) in enumerate(spaces):
-            own, n = take_out(own, region, z0, z1)
+            own, n = take_out(own, region, z0, z1, INTO_RECESS if kind == "beside" else INTO)
             if not n:
                 continue
             cuts += n
@@ -304,6 +450,8 @@ class Openings:
             kinds.append(kind)
         for i in did:
             kind, region, z0, z1, lined = spaces[i]
+            if under is not None:
+                z0 = max(z0, under)     # (a canopy has nothing under it to line)
             L = lining(lined, z0, z1, plan, roof)
             for j in did:
                 if j != i and len(L):
@@ -316,8 +464,6 @@ class Openings:
             else:
                 plain.append(L)
         if not did:
-            return P, np.zeros((0, 3)), None
-        what = {"x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1), "kinds": sorted(set(kinds)),
-                "inside": round(inside, 1), "cut": cuts}
-        self.log.append(what)
-        return own.reshape(-1, 3), np.concatenate(plain).reshape(-1, 3) if plain else np.zeros((0, 3)), what
+            return P, none, None if under is None else self._said(P, ["roof"], inside, 0)
+        return (own.reshape(-1, 3), np.concatenate(plain).reshape(-1, 3) if plain else none,
+                self._said(P, kinds + ["roof"] * (under is not None), inside, cuts))

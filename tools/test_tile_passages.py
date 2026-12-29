@@ -24,8 +24,8 @@ def track(e, y):
     return e, [(-100.0, y), (0.0, y), (100.0, y)], [200.0] * 3, [5.5] * 3
 
 
-def openings(ys=(0.0,), ways=()):
-    return tp.Openings(tb.Tracks([track(e, y) for e, y in enumerate(ys)]), ways, lambda xs, ys: np.full(len(xs), 200.0))
+def openings(ys=(0.0,), ways=(), roofs=()):
+    return tp.Openings(tb.Tracks([track(e, y) for e, y in enumerate(ys)]), ways, lambda xs, ys: np.full(len(xs), 200.0), roofs)
 
 
 def area(P):
@@ -39,14 +39,22 @@ def inside(P, x0, x1, y0, y1, z0, z1):
     return int(((m[:, 0] > x0) & (m[:, 0] < x1) & (m[:, 1] > y0) & (m[:, 1] < y1) & (m[:, 2] > z0) & (m[:, 2] < z1)).sum())
 
 
+class Canopies(unittest.TestCase):
+    def test_osm_s_roofs_and_shelters(self):
+        g = [{"lat": a, "lon": b} for a, b in ((0, 0), (0, 4), (3, 4), (3, 0), (0, 0))]
+        ways = [{"tags": t, "geometry": g} for t in ({"building": "roof"}, {"building": "yes", "amenity": "shelter"}, {"building": "yes"}, {"amenity": "shelter"})]
+        got = tp.canopies(ways + [{"tags": {"building": "roof"}, "geometry": g[:2]}], lambda la, lo: (np.array(lo, float), np.array(la, float)))
+        self.assertEqual([p.area for p in got], [12.0, 12.0])
+
+
 class Buildings(unittest.TestCase):
     def test_a_building_over_the_track_keeps_its_ground_floor_but_for_the_opening(self):
         P = box(-10, -8, 10, 8, 197.5, 215.0)
         out, lining, what = openings().cut(P)
         w = HW + tp.SIDE
         self.assertEqual(what["kinds"], ["track"])
-        # (two walls lose the opening's width by its height from FLOOR m under the rails; the rest stands from the foot)
-        self.assertAlmostEqual(area(P) - area(out), 2 * 2 * w * (TOP - 200.0 + tp.FLOOR), delta=0.05)
+        # (two walls lose the opening's width by its height and the foundation's under it; the rest stands from the foot)
+        self.assertAlmostEqual(area(P) - area(out), 2 * 2 * w * (TOP - 197.5), delta=0.05)
         self.assertEqual(round(float(out[:, 2].min()), 2), 197.5)
         self.assertEqual(inside(out, -11, 11, -w + 0.01, w - 0.01, 199.6, TOP - 0.01), 0)
         # (the lining: two sides and a ceiling 20 m long)
@@ -63,6 +71,46 @@ class Buildings(unittest.TestCase):
         want = {tuple(np.round(n / np.linalg.norm(n), 3) + 0.0) for n in (np.cross(t[1] - t[0], t[2] - t[0]) for t in P.reshape(-1, 3, 3))}
         got = {tuple(np.round(n / np.linalg.norm(n), 3) + 0.0) for n in (np.cross(t[1] - t[0], t[2] - t[0]) for t in out.reshape(-1, 3, 3))}
         self.assertEqual(got, want)
+
+    def test_a_cut_wall_keeps_its_windows_in_line(self):
+        """The page lays a wall's windows along each face's own direction, from the tile's middle (src/tileObjects.js
+        buildingArrays): on the files' grid the wall over an opening keeps the model's direction, and what stands beside
+        one keeps nearly that."""
+        for turn in (0.0, 0.13, 0.31, 0.58):
+            c, s = np.cos(turn), np.sin(turn)
+            P = box(-10, -8, 10, 8, 197.5, 215.0)
+            P[:, :2] = P[:, :2] @ np.array([[c, s], [-s, c]])
+            P = np.round(P / tp.GRID) * tp.GRID
+            out, _, what = openings().cut(P)
+            self.assertEqual(what["kinds"], ["track"])
+            Q = (np.round(out / tp.GRID) * tp.GRID).reshape(-1, 3, 3)
+
+            def directions(T):
+                n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+                n = n[np.abs(n[:, 2]) < 0.3 * np.linalg.norm(n, axis=1)]
+                return n[:, :2] / np.linalg.norm(n[:, :2], axis=1)[:, None]
+            whole = directions(P.reshape(-1, 3, 3))
+            high = directions(Q[Q[:, :, 2].min(axis=1) > TOP - 0.1])
+            self.assertGreaterEqual(len(high), 4)
+            self.assertLess(np.abs(high[:, None] - whole[None]).max(axis=2).min(axis=1).max(), 1e-9)
+            self.assertLess(np.abs(directions(Q)[:, None] - whole[None]).max(axis=2).min(axis=1).max(), 0.004)
+
+    def test_a_canopy_stands_open_at_its_own_height(self):
+        P, plan = box(-20, HW + 0.4, 20, 6, 197.5, 203.5), shapely.box(-20, HW, 20, 6)
+        out, lining, what = openings(roofs=[plan]).cut(P)
+        self.assertEqual((what["kinds"], len(lining)), (["roof"], 0))
+        self.assertAlmostEqual(float(out[:, 2].min()), 203.5 - tp.EDGE)
+        self.assertAlmostEqual(float(out[:, 2].max()), 203.5)
+        # (one that reaches into the trams' space loses that much of its roof, and no wall comes down under it)
+        out, lining, what = openings(roofs=[plan]).cut(box(-20, HW - 0.2, 20, 6, 197.5, 203.5))
+        self.assertEqual((what["kinds"], len(lining)), (["beside", "roof"], 0))
+        self.assertGreaterEqual(float(out[:, 2].min()), 203.5 - tp.EDGE - 1e-9)
+        # (no roof of OSM's over most of it, a track too far, a roof on the ground: a building as every other)
+        far = box(-20, HW + 9, 20, 16, 197.5, 203.5)
+        for P, r in ((P, [shapely.box(-20, HW, -5, 6)]), (far, [shapely.box(-20, HW + 9, 20, 16)]), (box(-20, HW + 0.4, 20, 6, 199.0, 200.5), [plan])):
+            out, _, what = openings(roofs=r).cut(P)
+            self.assertIsNone(what)
+            self.assertTrue(np.array_equal(out, P))
 
     def test_a_building_beside_the_track_stays_whole(self):
         # (its corners within the 2.5 m that lifted it before #199, clear of the trams)
@@ -104,7 +152,7 @@ class Buildings(unittest.TestCase):
         far = (500.0,)
         out, lining, what = openings(far, [road, walk]).cut(P)
         self.assertEqual(what["kinds"], ["road", "walk"])
-        self.assertAlmostEqual(area(P) - area(out), 2 * (tp.ROAD_WIDE * (3.3 + tp.FLOOR) + tp.WALK_WIDE * (tp.WALK_HIGH + tp.FLOOR)), delta=0.05)
+        self.assertAlmostEqual(area(P) - area(out), 2 * (tp.ROAD_WIDE * (3.3 + 2.5) + tp.WALK_WIDE * (tp.WALK_HIGH + 2.5)), delta=0.05)
         self.assertIsNone(openings(far, [walk]).cut(P)[2])     # (a walkers' passage alone: closed)
 
     def test_a_street_and_a_track_meet_without_a_wall_between(self):

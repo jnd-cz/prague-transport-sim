@@ -561,7 +561,8 @@ def building_openings(ground, root=ROOT, log=print):
         return None
     ways = tile_passages.passage_ways(osm_local.ways(lambda t: t.get("tunnel") == "building_passage"), Frame().xy)
     log(f"the openings through buildings: {len(tracks.E)} edges, {len(ways)} of OSM's passages")
-    return tile_passages.Openings(tracks, ways, ground)
+    roofs = tile_passages.canopies(osm_local.ways(lambda t: t.get("building") == "roof" or "building" in t and t.get("amenity") == "shelter"), Frame().xy)
+    return tile_passages.Openings(tracks, ways, ground, roofs)
 
 
 def bridge_cutter(ground, root=ROOT, log=print):
