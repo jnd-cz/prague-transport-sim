@@ -603,9 +603,14 @@ class Vehicle(Mesh):
         light = 'headlamp' if front else 'brake'
         out = (sign, 0, side)
         us = [0, .08, .28, .56, .73, .9, 1, 1.33, 1.72, 1.92, 2]
-        if self.far:
-            us = [0, .28, .56, 1, 1.55, 2]
         vs = [0, .28, .64, 1] if tall else [0, .18, .71, 1]
+        cut = 0 if tall else us.index(.56)
+        if self.far:
+            # At 80 m the narrower front insert could hit a single pixel
+            # on a cab-over. Reserve more of the face for the amber band.
+            us = [0, .28, .56, 1, 1.55, 2]
+            vs = [0, .25, .69, 1] if tall else [0, .14, .77, 1]
+            cut = 0 if tall else us.index(.28 if front else .56)
 
         def point(u, v, lift=.014):
             # u = 0 at the grille or tailgate, 1 on the fold and 2 at the end of
@@ -630,7 +635,6 @@ class Vehicle(Mesh):
         grid = np.array([[point(u, v) for u in us] for v in vs])
         # Split along shared edges for the amber insert. No coplanar overlays or
         # gaps between the lens and its separately switched indicator.
-        cut = 0 if tall else us.index(.56)
         palette = (0x556475, 0xb7c7d4, 0x8799aa, 0x394252) if front else (0x490d1a, 0xb11b29, 0x99111d, 0x580914)
         colours = np.array([[linear(c)] * len(us) for c in palette])
         # Each unit across the inner face holds one reflector. Clamp at the

@@ -325,7 +325,7 @@ def main():
                     [int(q == 0), int(q == 1), int(q == 2), 1, 1] for q in (0, 0, 1, 1, 0, 2, 2, 1)],
                 "all distant meshes keep the four signals": s["farSignals"],
                 "80 m cab view: front, side and rear amber plus braking red": all(
-                    min(front, side, rear) >= 1 and brake >= 3 for front, side, rear, brake in s["signalPixels"].values()),
+                    min(front, side, rear) >= 2 and brake >= 3 for front, side, rear, brake in s["signalPixels"].values()),
                 "eight high-mounted stop lamps": set(s["highStops"]) == {"small", "compact", "sedan", "estate", "suv", "mpv", "van", "largeVan"},
                 "the box cars hidden (layer 1)": (s["at0"]["hidden"], s["at0"]["hiddenPart"]) == (2, 2),
                 "the paint: the box cars' colours, near and far": all(a and b for a, b in s["paint"]),
