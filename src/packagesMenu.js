@@ -164,6 +164,7 @@ export function initPackages({ onChange }) {
         el('ul', {},
           el('li', {}, link(guide, t('sub.guide'))),
           el('li', { id: 'subTemplates' }, t('sub.templates'), ...templates),
+          el('li', { id: 'subViewer' }, t('sub.models'), ' ', link('asset-viewer.html', t('sub.viewer'))), // (this version's own, #726)
           el('li', {}, link(`${REPO}/blob/main/AGENTS.md`, t('sub.agents'))),
           el('li', {}, link(`${REPO}/blob/main/src/packageRules.json`, t('sub.rules'))))),
       el('p', { className: 'dim', textContent: t('sub.about') }),
