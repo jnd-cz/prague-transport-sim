@@ -108,6 +108,9 @@ const CLIP_CACHE = 'tram-announcement-audio-';
 let recordedVoices = ['Aoede', 'Algieba', 'Sulafat'];
 let catalogueRequest;
 const BROWSER_VOICE = 'browser';
+// How long a call that is due waits for its recording before the browser's own Czech voice says it (ms, #1605; the
+// maintainer, 2026-12-29). Short, for 100 m before the sign are some 7 s at 50 km/h. No such voice: it waits on.
+const SPEECH_WAIT = 3000;
 const DISTANCES = [100, 50, 0];
 const options = { voice: recordedVoices[0], distance: DISTANCES[0], volume: 100 };
 try {
@@ -272,6 +275,7 @@ export class StopAnnouncements {
     this.current = null;
     this.source = null;
     this.playing = false;
+    this.stoodIn = 0; // the calls the browser's voice said for a recording (game.audio.announcements: the tests, the console)
   }
 
   prepareRun(line, stops, startStop) {
@@ -435,11 +439,21 @@ export class StopAnnouncements {
         this.playSpeech(next);
         return;
       }
-      const buffers = run.preloads.get(i)?.get(voice);
-      if (!buffers) { this.play(); return; }
+      const buffers = run.preloads.get(i)?.get(voice) ?? Promise.resolve(null); // (none: it was lost)
       const clip = this.current = { i, voice, offset: 0 };
+      // (in a pause it is said when the ride goes on)
+      const speak = () => {
+        if (this.current !== clip || clip.buffer || !czechSpeechVoice()) return false;
+        clip.voice = BROWSER_VOICE;
+        this.stoodIn++;
+        this.play();
+        return true;
+      };
+      const timer = setTimeout(speak, SPEECH_WAIT);
       buffers.then(parts => {
-        if (this.current !== clip) return;
+        clearTimeout(timer);
+        if (this.current !== clip || clip.voice === BROWSER_VOICE) return; // (said meanwhile)
+        if (!parts && speak()) return;
         if (parts) {
           // One buffer keeps the segment boundaries sample-accurate and resumes at the same point after pause.
           const gap = Math.round(this.ctx.sampleRate * 0.09);
@@ -498,7 +512,7 @@ export class StopAnnouncements {
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = pack.speakingRate;
-    utterance.volume = options.volume / 100;
+    utterance.volume = options.volume / 100 * masterVolume / 100;
     utterance.onend = utterance.onerror = () => {
       if (this.utterance !== utterance) return;
       this.utterance = null;
@@ -854,6 +868,7 @@ export class TramAudio {
         if (request !== this.packRequest) return;
         console.warn('sounds: a late one failed, its built-in one stays', e);
         this.pack.short = true;
+        missing(`sounds:${pack.id}`);
       });
     }
     this._install(pack, shots, beds, buffers);

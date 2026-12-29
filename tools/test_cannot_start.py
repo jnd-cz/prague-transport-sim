@@ -9,7 +9,8 @@ python -P -E tools/test_cannot_start.py [--browser chromium|firefox|webkit|all] 
 - Sounds never decoded: the city's page opens its ride all the same, SOUND_WAIT after they were asked for. The ride says
   once that some are missing, the built-in ones play for them and the recordings that are there for the others; answered,
   they take their sounds over during the ride. The next ride says nothing more.
-- Sound files the host never answers: the same for a shift of the line game."""
+- Sound files the host never answers: the same for a shift of the line game. Its stop announcement is heard meanwhile.
+- One that is lost after the shift began: the game says that sounds are missing (src/missing.js), until a ride has them."""
 import os
 import re
 import sys
@@ -126,6 +127,12 @@ def slow_sounds(name, pw, base, check, shots):
         check(LIMIT <= took < LIMIT + 60, f"files unanswered: the shift began {took:.1f} s after Start")
         a = late(page, "window.game.audio", "files unanswered")
         check(page.evaluate(SAID, "game"), "files unanswered: the shift says so")
+        try:
+            page.wait_for_function("() => window.game.audio.announcements.source || window.game.audio.announcements.utterance", timeout=30000)
+            heard = True
+        except Exception:
+            heard = False
+        check(heard, "files unanswered: the first stop's announcement is heard all the same")
         answered.append(True)
         for r in held:
             r.continue_()
@@ -134,6 +141,34 @@ def slow_sounds(name, pw, base, check, shots):
         page.evaluate("() => { void window.startRun({ sounds: 'jnd.t2r6004', traffic: 'off', seed: 1, trip: 40 }).then(() => { window.took = 1; }); }")
         page.wait_for_function("() => window.took")
         check(not page.evaluate(SAID, "game"), "the next shift says nothing of them")
+        page.context.close()
+
+    # a file lost after the shift began
+    page = opened(browser)
+    state, first = {"lose": True}, []
+
+    def lose(route):
+        if not state["lose"]:
+            route.continue_()
+        elif first or not re.search(r"\.(wav|ogg)$", route.request.url):
+            route.fulfill(status=404, body="") if state.get("gone") else route.continue_()
+        else:
+            first.append(route)
+    page.route(re.compile(r"/assets/jnd\.t2r6004/.*\.(wav|ogg|mp3)$"), lose)
+    page.goto(f"{base}/index.html?line=17")
+    page.wait_for_function("() => window.startRun && !document.getElementById('menu').classList.contains('hidden')")
+    start = "async () => { await window.startRun({ sounds: 'jnd.t2r6004', traffic: 'off', seed: 1, trip: 40 }); return [...window.missingParts]; }"
+    check(page.evaluate(start) == [], "a file lost late: nothing missing as the shift begins")
+    state["gone"] = True
+    first[0].fulfill(status=404, body="")
+    try:
+        page.wait_for_function("() => window.missingParts.has('sounds:jnd.t2r6004')", timeout=30000)
+        said = page.evaluate("() => window.game.messages.map((m) => m.text)")
+    except Exception:
+        said = None
+    check(said is not None and any("sound" in s for s in said), f"a file lost late: the shift says so: {said}")
+    state["lose"] = False
+    check(page.evaluate(start) == [], "a file lost late: the next shift has it, nothing missing any more")
     browser.close()
 
 

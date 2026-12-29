@@ -401,7 +401,9 @@ In detail:
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver
-  can hear the announcements in the cab. Depending on the platform they also give the transfer to the metro or a train
+  can hear the announcements in the cab. If a recording has not arrived 3 seconds after it was due, or does not load,
+  the browser's Czech voice says the announcement where the device has one. Without one, the game waits for the
+  recording. Depending on the platform they also give the transfer to the metro or a train
   while it runs, and "Výstup do vozovky" where passengers step off onto the roadway, except at the first stop. [Make a stop announcement voice pack](docs/announcement-packs.md).
 - Packages (Vehicles and add-ons): made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
   address, a complete set in one archive too. The game checks each before it offers it (its files, its licence,
