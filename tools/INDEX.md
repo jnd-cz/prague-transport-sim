@@ -322,6 +322,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `paved_ipr.py` (-P -E): Paved track against IPR's ground, as built (#539). · docs/review.md › Survey ground
 - `placeWatch.js` (page): Dev helper (not part of the game): one place watched over a run (#1338). Every `every` s of the g… · docs/testing.md › Traffic scenes
 - `placement_record.py` (-P -E): The placement record's numbers (#1150, docs/decisions/2026-12-09-placement-record.md): what stands where today,
+- `queue_trace.js` (page): Dev check (not part of the game): what the tram waits for on its way to one stop of a city run (#556: line 23 before
+- `queue_trace.py` (-P -E, browser): What holds a city run's tram on its way to one stop: which car, on which lane and conn… · docs/testing.md › Traffic scenes
 - `redruns.js` (page): Dev check (not part of the game): drive a whole line headless with the autopilot and count the
 - `scenes.js` (page): Traffic scenes (#566): small street networks built in code and driven on the traffic core (src/traffi… · docs/testing.md › Traffic scenes
 - `shared_section.js` (page): Dev check (not part of the game): the day's timetable trams round a shared section (a track two directions share,

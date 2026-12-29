@@ -203,8 +203,9 @@ function terminus(G) {
 }
 
 // The run on the page driven through its first trip by the autopilot; per check asked its result, as the line game's.
-// `secs`: of the game's time at most (a run not done then says so, `done` false)
-export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], load = null, h = 1 / 30, chunk = 600, limit = 1e6, secs = Infinity } = {}) {
+// `secs`: of the game's time at most (a run not done then says so, `done` false). `watcher`: of the ride one more
+// watcher ({ before, after, result }), stepped after the checks' (tools/bench/queue_trace.js)
+export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], load = null, h = 1 / 30, chunk = 600, limit = 1e6, secs = Infinity, watcher = null } = {}) {
   const A = window.ride, G = A?.game, L = A?.ride.line;
   if (!L || !G.onRun) throw new Error('no run on this page: open it as ?line=city&trip=…&day=…');
   window.headless = true;
@@ -215,6 +216,7 @@ export async function run({ seed = null, checks = ['u3', 'redruns', 'stops'], lo
   const R = { hits: [], overlaps: 0, overlapAt: [], conflictsOpen: 0, car: null };
   const weather = checks.find((c) => WEATHERS[c]);
   const W = watchers(A, weather ? [...checks, 'stops'] : checks, R, load), ws = Object.values(W);
+  if (watcher) ws.push(watcher(A));
   // (a car driven into: the ride's collision with what the traffic names, src/rideGame.js collision, for u3's `with`)
   const collision = G.collision;
   if (collision) G.collision = (what) => { R.car = { what, v: A.tram.v }; return collision.call(G, what); };
