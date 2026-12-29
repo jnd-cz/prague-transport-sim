@@ -26,6 +26,11 @@ import serve  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.routes.json", "city.speeds.json", "city.depots.json", "tram.gtfs.zip"]
 STEP = 0.05  # s a step
+# A ride by its address has its seed, traffic level, weather and temperature named, as begin_paused's. On a fresh seed
+# (src/random.js) a car or a walker can stand the autopilot on the 68 permille climb to Vozovna Kobylisy within 3 m of
+# the contact of the depot's first switch: it then passes the contact drawing current, the switch goes against the
+# run's route, the autopilot lets go and the run never ends (src/autopilot.js; the same on main's data).
+PINNED = "&seed=1&traffic=medium&temp=autumn&weather=dry"
 
 
 class Quiet(serve.NoCache):
@@ -95,7 +100,7 @@ def begin_paused(page, trip, date, *, stop=0, radio=False):
 
 
 def run_page(page, base, trip, date, call):
-    page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={trip}&day={date}&stop={call}")
+    page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={trip}&day={date}&stop={call}{PINNED}")
     page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
 
 

@@ -141,6 +141,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
 - `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
 - `lamp_types.py` (-P -E): Which street lamp stands at each of the city archive's lamp points, by what it hangs and which way it turns (#1089).
+- `lamp_wires.py` (-P -E): Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
 - `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network… · docs/heavy-jobs.md › Choose a queue turn
@@ -200,6 +201,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `sidewalk_walls_review.py` (-P -E): Sidewalks at a wall where the survey's level and IPR's lidar part: measu… · docs/review.md › Sidewalks and track surfaces
 - `sign_atlas.py` (-P -E): The faces of the signs a tram driver reads, drawn into one atlas (#1521).
 - `sign_facts.py` (-I): The signs photos show (data/truth.json `trackSigns`, #1521), each at its place on the city's… · docs/world-build.md › The city's steps
+- `signal_carriers.py` (-P -E): What carries each signal head (#1035): a post, an arm mast, a shared traction mast or… · docs/world-build.md › The city's steps
 - `signal_review.py` (-P -E): The tram heads a rule change moved, for review by rule and sample (#1068, #729): a card a head, keyed by its OSM
 - `snapshot.py` (-I): Pinned source snapshots and built game data, kept in the data store (not in git). See DATA.md. · DEVELOPING.md › With store access
 - `sound_encode.py` (-P -E, browser): A sound pack's playback files (#636): each event's and loop's master (a WAV) e… · docs/deployment.md › Sound packs' files
@@ -224,6 +226,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
 - `street_models.py` (-P -E, browser): The overhead line's supports and the signal heads drawn alone (#1234): contact sheets, a viewer, their cost.
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the tra… · docs/heavy-jobs.md › Choose a queue turn
+- `streets_diff.py` (-I): Two builds of the city's streets compared by content (#449): which crossings, junctions and approaches went, came or
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confir… · docs/review.md › Sidewalks and track surfaces
 - `style_reading.py` (-P -E): What the track is laid in, read by eye on IPR's orthophoto, for the cards of too… · docs/review.md › Sidewalks and track surfaces
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.

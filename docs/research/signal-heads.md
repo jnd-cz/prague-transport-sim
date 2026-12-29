@@ -1,7 +1,8 @@
 # Signal heads: types, dimensions, aspects, sources (2026-12-23, #1234)
 
 What Prague's tram, car, walkers' and cyclists' heads and their posts measure, for the models in `src/signalModels.js`.
-Where a head stands is the placement record's (#1035). The tram signals' meaning is in
+Where a head stands and what carries it is the placement record's (#1035; `carrier` in `data/city.heads.json`,
+`tools/signal_carriers.py`). The tram signals' meaning is in
 [prazsketramvaje/signals.md](prazsketramvaje/signals.md).
 
 Tags: **S** a source states it, **M** measured on a photo, **E** an estimate. Files and addresses:
