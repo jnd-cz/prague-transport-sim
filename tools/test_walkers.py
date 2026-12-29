@@ -198,6 +198,24 @@ class Walkers(unittest.TestCase):
         self.assertTrue(r['c']['gone'], r)
         self.assertEqual([k.split(' ')[0] for k in r['c']['leaves']], ['stuck'])
 
+    def test_pacing_between_a_held_car_and_a_blind_end_it_leaves_also_over_two_walks(self):
+        # (#1160, line 23 at Vodičkova, seed 6: 9 m from the car to a blind end by the rails, the way there cut into two
+        # walks; the car stood for it 225 s.) One whose car walkers have not held for long goes on pacing
+        r = self.run_js('''
+          const mk = (kerbTurn, back) => {
+            const A = walk(0, 50, 1, 0, 14), B = walk(0, 50, -1, 0, 2.6);
+            A.links[0] = [{ walk: B, s: 0 }]; B.links[0] = [{ walk: A, s: 0 }];
+            if (back) B.links[1] = [{ walk: walk(-2.6, 50, 1, 0.1, 9), s: 0 }]; // (one that leads back beside it: no way on)
+            const tr = fixture({ lane: () => true, walk: A, w: { s: 6 } });
+            tr.cars = [{ id: 7, active: true, kind: 'road', kerbTurn, pose: { x: 12, y: 50, hx: -1, hy: 0 }, half: 2.2, halfW: 0.9 }];
+            return tr;
+          };
+          return [mk(true), mk(true, true), mk(false)].map((tr) => run(tr, 16));''')
+        for a in r[:2]:
+            self.assertTrue(a['gone'] or a['leave'], r)
+            self.assertEqual(a['leaves'], ['turns -3,50'], r)
+        self.assertFalse(r[2]['gone'] or r[2]['leave'], r)
+
     def test_waiting_at_the_kerb_for_its_red_is_a_reason(self):
         # the lane starts at x 12; its red holds the walker at the kerb for 30 s
         r = self.run_js('''

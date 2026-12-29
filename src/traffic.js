@@ -76,6 +76,8 @@ const METRO_DOORS = 8;
 // a walker that turns back twice within TURN_ROOM m of walking, or keeps within STILL_R m of a place for STILL_T s
 // while not waiting at a kerb, has nowhere to go and leaves (_turnBack, _leave; #366, #269, #393)
 const TURN_ROOM = 3, STILL_R = 2, STILL_T = 10;
+// m of walking a walker that turned back from a car keeps it in mind (_updateWalkers, #1160)
+const TURN_KEPT = 15;
 
 // (the points a step reads once and lets go: Path.at's out)
 const PA = { x: 0, y: 0, hx: 0, hy: 0 }, PB = { x: 0, y: 0, hx: 0, hy: 0 };
@@ -3673,7 +3675,8 @@ export class Traffic {
           if (pick) {
             w.trail = [...(w.trail || []).slice(-5), { walk: pick.walk, at: w.walked }];
             const nq = pick.walk.path.at(pick.s), len = pick.walk.path.length;
-            w.turnedBy = null;
+            // (not a car it turned back from just now: the way back to a blind end may be cut in two, below)
+            if (w.turnedBy && w.walked - w.turnedAt > TURN_KEPT) w.turnedBy = null;
             w.prev = w.walk; w.walk = pick.walk; w.s = pick.s; w.travel = H;
             w.dir = pick.s < 0.5 ? 1 : pick.s > len - 0.5 ? -1 : nq.hx * H.x + nq.hy * H.y >= 0 ? 1 : -1;
             // (its sideways offset is along the way's drawing direction: onto a way drawn the other way it
@@ -3694,9 +3697,11 @@ export class Traffic {
               const pc = walkAt(w, w.s, walkPoint()), cx = here.x - pc.x, cy = here.y - pc.y;
               if (Math.hypot(cx, cy) > 0.05) { w.carry = [cx, cy]; w.carryAt = w.walked; }
             }
-          } else if (!links.length && w.turnedBy?.active && w.turnedBy.id === w.turnedById && w.turnedBy.kerbTurn) {
+          } else if (w.turnedBy?.active && w.turnedBy.id === w.turnedById && w.turnedBy.kerbTurn) {
             // Back at a blind end after turning away from a car still held by walkers. Do not send
             // this walker back into its way again (line 37, seed 4, #1188: 9 m each way for 117 s).
+            // (Nor where that way is of two walks, a piece of it to the rails: line 23 at Vodičkova, seed 6, a car
+            // stood 225 s for one pacing 9 m so, our tram behind the car that gave way to it, #1160)
             this._leave(w, here, 'turns');
           } else this._turnBack(w, here); // a dead end: back
         } else if (w.walk.under || (w.walk.deck && !w.walk.cross)) {
