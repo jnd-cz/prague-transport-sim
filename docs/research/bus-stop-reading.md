@@ -50,6 +50,8 @@ Where you find no stop for buses that drive to the right at all, write `stand` `
 
 Only for the batches named R. The first picture of such a stop did not show it, cut it at an edge, or its reader took another stop. The title of each photo says where the timetable has this stop's point (`u`, `v`): **go by it**.
 The stop to read is the one at that point:
+- the point may lie some tens of metres behind or before the stop's post on the same kerb. Where nothing marks a stop at the point itself and a stop with paint, a shelter or a pocket lies along the point's kerb in the picture, that is the stop: read it,
+  and say in the note how far the point lies from its front end. Where the title says the picture lies further on or back, the first picture cut that stop at its edge, and the point lies well behind or before it;
 - also where it lies above the middle: the bus may then drive there the other way than the picture says. Read that stop's kerb, shelter, paint and post all the same, and say so in the note;
 - also where nothing but a post marks it. At a bare kerb write `lane` (or what the kerb shows) and give the likeliest thin post within some 10 m of the point as `low`; `paint` null, `shelters` [].
 Write `stand` `?` only where the point lies at no road's edge, or where a roof, a bridge or crowns hide the place in both photos (then `q` is `unreadable`). Everything else is as above.

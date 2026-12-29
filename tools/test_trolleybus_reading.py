@@ -373,6 +373,9 @@ class Bus(unittest.TestCase):
             more, got = T.with_again(plan, why)
             self.assertEqual(([p["n"] for p in more["pictures"][6:]], got), ([n + T.BUS_AGAIN for n in ns[1:4]], {"R001": {"reader": "C", "pictures": [n + T.BUS_AGAIN for n in ns[1:4]]}}))
             self.assertEqual(T.with_again(more, why)[0], more)
+            self.assertEqual([T.second_words(p, T.view_of(p)) for p in more["pictures"][6::2]],
+                             ["SECOND PICTURE, the timetable's stop point at u 42, v 0; u along, v up",
+                              "SECOND PICTURE further on, the first cut the stop at its right edge, the timetable's stop point at u 20, v -6; u along, v up"])
             SR.save(os.path.join(d, "read", "A-R001.json"), {"reader": "A", "batch": "R001", "pictures": [bus(ns[1] + T.BUS_AGAIN, sign=[42.0, -6.0, "high"])]})
             self.assertFalse(T.again(more, d, log=lambda *_: None).keys() - why.keys())
             rows = T.by_place(more, d, log=lambda *_: None)["stops"]

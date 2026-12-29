@@ -809,6 +809,14 @@ def stacked(images):
     return im
 
 
+def second_words(p, v):
+    """What a bus stop's second picture says above each photo: where the timetable has its point, which its reader goes by, and that the picture lies
+    further along where the first one cut the stop at its edge (the point then lies well behind or before the stop)."""
+    a, b = v.uv(*p["point"])
+    on = {"the stop runs past the right edge": " further on, the first cut the stop at its right edge", "the stop runs past the left edge": " further back, the first cut the stop at its left edge"}
+    return f"SECOND PICTURE{on.get(p.get('why'), '')}, the timetable's stop point at u {a:.0f}, v {b:.0f}" + ("" if v.holds(*p["point"]) else " (outside)") + "; u along, v up"
+
+
 def drawn(p, photos, shadows):
     """{the end of a file's name: image} of a planned picture; None without a tile."""
     first, *rest = flights_of(p)
@@ -818,9 +826,8 @@ def drawn(p, photos, shadows):
         return None if any(g is None for g in got) else {"": stacked(got)}
     v = view_of(p)
     way = "north up; u to the east, v to the north" if p["set"] == "loop" else "the bus drives to the right; u along, v up" if p["set"] == "stop" else "the way runs to the right; u along it, v up"
-    if p.get("bus") and "again" in p:     # (a bus stop's second picture says where the timetable has its point: its reader goes by it)
-        a, b = v.uv(*p["point"])
-        way = f"SECOND PICTURE, the timetable's stop point at u {a:.0f}, v {b:.0f}" + ("" if v.holds(*p["point"]) else " (outside)") + "; u along, v up"
+    if p.get("bus") and "again" in p:
+        way = second_words(p, v)
     pair = []
     for f in (first, *rest):
         im, shaded = frame(v, photos[f], shadows[f], f"{say}{WORDS[f]}; {way}; metres")
