@@ -128,6 +128,7 @@ export class RideGame {
     this.came = { aboard: 0, left: 0, ran: 0, waited: 0 }; // (of those coming: boarded, left behind, ran, waited for and got on)
     this.stopAccess = null; // (the run stops' accesses with the city's walkers, src/stopAccess.js: src/cityDrive.js sets it)
     this.carsOnTrack = [];
+    this.putRight = null; // (where a switch stands that its contact threw against the run's route under the autopilot, which has it set back: src/cityStep.js _work)
     this.line = '';
     this.profile = ride; // (its height(s))
     this.messages = [];

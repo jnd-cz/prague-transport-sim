@@ -62,7 +62,14 @@ const STAND_SHORT = 2.4; // m: standing this close is arrived (a stop zone may s
 const V_BUTTON = 4.2; // m/s: slow enough for the switch button: the accelerator stands at 30 or less coasting (ZR9, T3SU-24 § 8.2; tools/test_electric.py: 31 at 20 km/h), with the 1–2 km/h it comes in over the plan
 const V_BUTTON_COAST = 5.3; // m/s: the fastest the button still works coasting through (28 at 19 km/h coasting into Anděl, line 9 seed 1)
 const TURN_ROOM = 4; // s from a turn on the drive pedal to the brake fully there: ≈1.5 s on the pedal, 2.5 s for the brake loops (src/tr37.js coastSettle)
+const CONTACT_OFF = (v) => 0.5 * v + 0.4; // m before a contact coasted under that the drive is off at the latest: the foot off the pedal and the
+// dampers back in take ≈0.35 s (src/tr37.js), and a little in hand
+const IRON_SHORT = 3; // m before a switch thrown the wrong way that it stands to have it set back with the switch iron
 const BUTTON_LEAD = 2; // s at V_BUTTON before a turn's contact that braking for the button is to have reached it: the brake there settled
+
+// m before a contact to coast under that a tram must start from to roll past it: at 0.6 m/s² to the speed that rolls it the last
+// CONTACT_OFF m, slowed by `a` m/s², and 1 m for the pedal and where it stands
+const runUp = (a) => { const v = a / 2 + Math.sqrt((a * a) / 4 + 0.8 * a) + 0.2; return (v * v) / 1.2 + CONTACT_OFF(v) + 1; };
 
 export class Autopilot {
   constructor() {
@@ -167,6 +174,9 @@ export class Autopilot {
       for (let d = 25; d <= 250; d += 25) gMin = Math.min(gMin, g.profile.grade(tr.s + d - 7));
       vt = Math.min(vt, Math.sqrt(2 * Math.max(0.15, 9.81 * (0.95 * mu * muSpeed(tr.v) + gMin)) * SIGHT));
     }
+    // how hard it slows by itself, rolling on the gradient with the preparation current (m/s²)
+    const resistAt = (v) => 650 * tr.cars + 28 * tr.cars * v + 4.2 * (0.7 + 0.3 * tr.cars) * v * v; // (as src/tram.js, without the curves)
+    const coastAt = (v, grade) => (resistAt(v) + 700 * tr.cars) / tr.inertia + (tr.mass * 9.81 * grade) / tr.inertia;
     let vLimit = vt;
     let stopAt = null, fixed = false, fixedAt = null, stopWhy = null;
     // (fixed: a stop or a signal, which stays where it is; else something that can move off. Something nearer does not take
@@ -269,6 +279,21 @@ export class Autopilot {
       consider(s - 6, false, 'car');
       if (s - tr.s < 60 && tr.v > 1) hazard = true;
     }
+    // a switch its contact threw against the run's route: it stands before it, and the switch iron sets it back (#1623)
+    const wrong = g.putRight ?? null;
+    if (wrong !== null) {
+      consider(Math.max(wrong - IRON_SHORT, tr.s), false, 'switch');
+      if (Math.abs(tr.v) < 0.02) g.crowbar();
+    }
+    // (nor does it stand behind something that moves so close before a contact to coast under that it could not gather the speed for
+    // that from there: up 68 ‰ before Vozovna Kobylisy it stood within 3 m of one, coasted, stalled, and passed it on the drive, the
+    // switch thrown against its route, #1623. Where it comes too late to stand further back it does not try)
+    const roll = ct && ct.required === 'straight' ? Math.max(coastAt(0, gradeHere), coastAt(0, g.profile.grade(ct.contact - 3))) : 0;
+    if (roll > 0 && stopAt !== null && !fixed) {
+      const at = ct.contact + tr.s - tr.panto, back = at - runUp(roll);
+      if (stopAt > back && stopAt < at + 0.5 && (this.backFor === ct.contact || back - tr.s > (tr.v * tr.v) / 1.8) && back > tr.s - 0.5) { stopAt = back; this.backFor = ct.contact; }
+      else this.backFor = null;
+    } else this.backFor = null;
     // Towards a stop or a signal the plan is one curve to the point, without a crawl at its end: the pedal changes then
     // come only from the deceleration still needed (aNeed), and once braking for it the drive pedal stays off (#351:
     // smooth braking to the stop sign, no jumps to drive unless following a tram; on main the crawl's 3 km/h was held by drive pulses 1–2 m short). Behind something that moves it keeps
@@ -283,9 +308,6 @@ export class Autopilot {
       if (stood || dLeft <= 0) vFixed = 0;
       vt = Math.min(vt, vFixed);
     }
-    // how hard it slows by itself, rolling on the gradient with the preparation current (m/s²)
-    const resistAt = (v) => 650 * tr.cars + 28 * tr.cars * v + 4.2 * (0.7 + 0.3 * tr.cars) * v * v; // (as src/tram.js, without the curves)
-    const coastAt = (v, grade) => (resistAt(v) + 700 * tr.cars) / tr.inertia + (tr.mass * 9.81 * grade) / tr.inertia;
     // a turn under a contact where it will be braking anyway, for a stop just past it or for the switch's own limit: slow enough
     // there for the switch button, as a limit of its own, or it would take the drive pedal between the brake. (Where it
     // is still at speed there, the drive pedal is the way: nothing else draws the current.)
@@ -438,7 +460,12 @@ export class Autopilot {
       // a short pulse of J1 is enough for the turn (also while braking into a stop); for
       // straight the current must have died away (the controller ramps down in ~1 s)
       if (ct.required === 'diverging' && d < v * 0.5 + 1 && (v > 0.3 || vt > 0.5)) wantPower = true;
-      if (ct.required === 'straight' && d < v * 1.3 + 1.5 && v > 0.4) wantPower = false;
+      // (up a climb only once it rolls past the contact from here: sooner it stalled before it, and the drive that came back
+      // took it under the contact, #1623. Off once, it stays off as long as it rolls)
+      if (ct.required === 'straight' && d < v * 1.3 + 1.5 && v > 0.1) {
+        const rolls = roll > 0 ? (v * v) / (2 * roll) : Infinity;
+        if (rolls > d + (this.offFor === ct.contact ? -0.2 : 0.2)) { wantPower = false; this.offFor = ct.contact; }
+      }
     }
 
     // heating like a careful driver: seat heaters and cab heater by temperature, the waste-heat

@@ -2925,6 +2925,11 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   limit's curve begins, it coasts through a diverging contact rather than brake for less than 0.6 m/s over it: at Anděl that brake step had
   the drive pedal make the turn 22 m before the stop, 7.8 m short on the track brakes; the switch's 15 km/h just past the stop begins 2 m
   before the contact.
+  **A contact to coast under on a climb** (#1623). Up 68 ‰ a coasting tram loses ≈0.7 m/s each second, so from a slow start it
+  stalls before the contact if the drive comes off as early as on the level, and the drive that then comes back throws the switch.
+  The drive comes off only once the tram rolls past the contact from there. Behind something that moves it stands far enough before
+  the contact to gather that speed (≈4 m up 68 ‰, ≈2 m on the level). Stood closer, it cannot coast through: it stops before the
+  switch and sets it back with the switch iron, and the run goes on (`src/cityStep.js` `_work`).
   The crawl on main was held by drive pulses 1–2 m short. Behind something that moves it may drive and crawl, under that curve
   all the same: a car crossing just past a stop puts its stopping point 6 m short of the stop, and forgetting the stop for that
   second brought the drive pedal back uphill.

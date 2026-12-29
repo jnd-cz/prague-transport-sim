@@ -210,8 +210,9 @@ export class CityStep {
     lists?.refresh();
     const w = this.contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
     // (the autopilot drives a run: src/autopilot.js on the ride's game, as src/run.js steps it on a line's; off the
-    // run's route it lets go)
-    if (this.pilot && !game.onRun) this._letGo();
+    // run's route it lets go; not before a switch its own contact threw the wrong way, which it has set back: _work, #1623)
+    if (game.putRight !== null && (!this.pilot || ride.left?.why !== 'thrown' || ride.s >= game.putRight)) game.putRight = null;
+    if (this.pilot && !game.onRun && game.putRight === null) this._letGo();
     P.begin('junctions'); this._junctions(h); P.end();
     P.begin('game');
     if (this.pilot && !game.paused && !game.finished) this.pilot.step(game, h);
@@ -263,7 +264,9 @@ export class CityStep {
     const { ride } = this, n = ride.nextSwitch(80);
     if (!n || Math.abs(n.s - w.s) > 1 || n.legs.length !== 2 || !!w.routeDiverging === current) return;
     if (this.game.radioLocked(n.sw)) return; // (a speed switch registered at its receiver is locked by radio: src/rideGame.js)
+    const was = ride.following;
     ride.throwNext(1 - n.set, 400, true); // (the contact sets its own switch alone)
+    if (this.pilot && was && ride.left?.why === 'thrown') this.game.putRight = ride.left.at;
   }
 
   // the route made again: its lists, the posts along it, the game's view of them and the frogs; true where something was
