@@ -227,7 +227,7 @@ onLost(() => {
   if (game.finished) return null;
   game.paused = true;
   const k = Math.min(game.nextStop, data.stops.length - 2), q = new URLSearchParams(location.search), stop = data.stops[k].name;
-  for (const [name, v] of [['line', data.line], ['from', stop], ['dep', data.timetable[game.opts.tripIndex][0]]]) q.set(name, v);
+  for (const [name, v] of [['line', data.line], ['from', stop], ['stop', k], ['dep', data.timetable[game.opts.tripIndex][0]]]) q.set(name, v);
   return { say: t('gl.keptTrip', { stop }), url: `${location.pathname}?${q}` };
 });
 const scene = new THREE.Scene();
@@ -441,9 +441,11 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
-// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>
+// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>;
+// &stop=<its index> where the line calls there twice (a lost context's reload, #1605)
 if (params.has('from')) {
-  const si = data.stops.slice(0, -1).findIndex((st) => st.name === params.get('from'));
+  const stops = data.stops.slice(0, -1), from = params.get('from'), k = params.has('stop') ? +params.get('stop') : -1;
+  const si = stops[k]?.name === from ? k : stops.findIndex((st) => st.name === from);
   if (si >= 0) { selStop.value = si; fillTrips(); }
 }
 if (params.has('dep')) {

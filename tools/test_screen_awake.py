@@ -21,17 +21,20 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import page_start  # noqa: E402
 import serve  # noqa: E402
 
-NEEDS = ["tiles.json", "city.graph.json", "city.placement.json", "line17.json"]
+NEEDS = ["tiles.json", "city.graph.json", "city.placement.json", "line9.json", "line17.json"]
 RIDE = "/index.html?line=city&radio=0&trams=0&cars=0&from=U237Z7P"  # Palackého náměstí: a free ride, no timetable, no traffic
 READY = "() => window.ride && !document.getElementById('loading').checkVisibility()"
 
-# the API's stand-in (`?` its way: 'counts', 'refuses', 'none'), and the page hidden and shown by hand
+# the API's stand-in (`?` its way: 'counts', 'refuses', 'none', or 'taps' as WebKit's: only within 5 s of a tap or a key, or
+# granted before on the page), and the page hidden and shown by hand
 STUB = """(() => {
   const way = %r, L = window.locks = { asked: 0, held: 0 };
-  let live = [];
+  let live = [], tap = -1e9, granted = false;
+  for (const e of ['pointerup', 'keydown']) addEventListener(e, () => { tap = performance.now(); }, true);
   const wakeLock = { request: async (type) => {
     L.asked++;
-    if (way === 'refuses' || document.hidden || type !== 'screen') throw new DOMException('no', 'NotAllowedError');
+    if (way === 'refuses' || (way === 'taps' && !granted && performance.now() - tap > 5000) || document.hidden || type !== 'screen') throw new DOMException('no', 'NotAllowedError');
+    granted = true;
     const l = new EventTarget();
     l.released = false;
     l.release = async () => { if (l.released) return; l.released = true; L.held--; live = live.filter((x) => x !== l); l.dispatchEvent(new Event('release')); };
@@ -172,7 +175,31 @@ def body(name, pw, base, check):
         want = a["can"] and a["refused"] == "NotAllowedError" and a["asked"] == 1 if way == "refuses" else not a["can"] and a["asked"] == 0
         check(want and not a["held"] and a["went"] > 0.2 and page.errors == [],
               f"the browser {'refuses' if way == 'refuses' else 'has no such API'}, the ride goes on: {a}, errors {page.errors[:3]}")
+        page.mouse.click(550, 60)
+        page.wait_for_timeout(300)
+        n = page.evaluate(NOW)
+        check(n["asked"] == (2 if way == "refuses" else 0) and not n["held"] and page.errors == [], f"a tap there: {n}, errors {page.errors[:3]}")
         page.context.close()
+
+    page = opened(browser, STUB % "taps")
+    page.goto(base + RIDE)
+    page.wait_for_function(READY)
+    page.wait_for_function("() => window.awake.refused")
+    check(page.evaluate(NOW)["held"] is False, "a ride begun without a tap where one is needed: refused")
+    page.mouse.click(550, 60)
+    comes(page, held, "the next tap, kept on")
+    page.context.close()
+
+    page = opened(browser, STUB % "taps")
+    page.goto(f"{base}/index.html?line=17")
+    page.wait_for_function("() => window.startRun && !document.getElementById('menu').classList.contains('hidden')")
+    page.locator("#menu h1").first.click()
+    page.wait_for_timeout(5500)
+    n = page.evaluate(NOW)
+    check(n["asked"] == 1 and n["held"] is False and page.evaluate("() => window.locks.held") == 0, f"the menu's first tap asks and lets go: {n}")
+    page.evaluate("() => { void window.startRun({ autopilot: true, traffic: 'off', seed: 1 }); }")
+    comes(page, held, "a shift that begins long after the tap, kept on")
+    page.context.close()
 
     page = opened(browser, STUB % "counts")
     page.goto(f"{base}/index.html?line=17")

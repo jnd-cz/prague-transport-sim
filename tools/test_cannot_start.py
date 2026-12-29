@@ -127,6 +127,9 @@ def slow_sounds(name, pw, base, check, shots):
         check(LIMIT <= took < LIMIT + 60, f"files unanswered: the shift began {took:.1f} s after Start")
         a = late(page, "window.game.audio", "files unanswered")
         check(page.evaluate(SAID, "game"), "files unanswered: the shift says so")
+        page.evaluate("async () => (await import('/src/missing.js')).missing('sounds:jnd.t2r6004')")  # (as from a ride before)
+        page.evaluate("async () => { const S = await import('/src/audio.js'), A = window.game.audio; await S.takeSounds(A, { ...A.pack }); }")
+        check(page.evaluate("() => window.missingParts.size") == 1, "files unanswered: what was missing before still is while they are on their way")
         try:
             page.wait_for_function("() => window.game.audio.announcements.source || window.game.audio.announcements.utterance", timeout=30000)
             heard = True
@@ -138,6 +141,7 @@ def slow_sounds(name, pw, base, check, shots):
             r.continue_()
         page.evaluate("() => { window.took = 0; }")
         whole(page, "window.game.audio", "files unanswered", a)
+        page.wait_for_function("() => window.missingParts.size === 0", timeout=10000)
         page.evaluate("() => { void window.startRun({ sounds: 'jnd.t2r6004', traffic: 'off', seed: 1, trip: 40 }).then(() => { window.took = 1; }); }")
         page.wait_for_function("() => window.took")
         check(not page.evaluate(SAID, "game"), "the next shift says nothing of them")

@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The graphics context lost under a ride, and given back (#1605; src/graphics.js):
 python -P -E tools/test_lost_graphics.py [--browser chromium|firefox|webkit|all] [--shots DIR]
-(tools/serve.py's handler on a free port; needs data/ with the city's tiles and line 17)
+(tools/serve.py's handler on a free port; needs data/ with the city's tiles, lines 9 and 17)
 
 The context lost by WEBGL_lose_context, half a second later given back, as a phone's browser does. On the city's page, in
 the line game and in the city's review mode: the card comes up over everything; nothing is drawn and no step is taken from the
 loss on, also after the context is back; no error on the page. The city's card says that the ride is kept, and after its
 reload Continue in the menu begins it at its place and clock. The line game's names the stop, and its reload opens the
-menu on the same trip from that stop. A loss behind the city's menu, no ride driven: the card alone.
+menu on the same trip from that stop, on line 9's way back too, where its stops have the names of the way out. A loss behind the city's menu, no ride driven: the card alone.
 --shots DIR: the two cards, in English and Czech."""
 import os
 import sys
@@ -97,6 +97,19 @@ def body(name, pw, base, check, shots=None):
     page.wait_for_function("() => !window.game && window.startRun && !document.getElementById('menu').classList.contains('hidden')")
     m = page.evaluate("() => { const s = document.getElementById('selStop'); return { stop: s.selectedOptions[0].text, trip: +document.getElementById('selTrip').value }; }")
     check(m["stop"].endswith(stop) and m["trip"] == 40, f"reloaded: the menu on the same trip from that stop: {m}")
+    page.context.close()
+
+    page = opened(browser)
+    page.goto(f"{base}/index.html?line=9")
+    page.wait_for_function("() => window.startRun && !document.getElementById('menu').classList.contains('hidden')")
+    page.evaluate("() => { void window.startRun({ autopilot: true, traffic: 'off', seed: 1, trip: 40, startStop: 44 }); }")
+    page.wait_for_function("() => window.game && document.getElementById('menu').classList.contains('hidden')")
+    lose(page, "line 9's way back")
+    was = page.evaluate("() => { const g = window.game, k = g.nextStop, name = g.stops[k].name; return { k, name, first: g.stops.findIndex((s) => s.name === name) }; }")
+    page.click("#glReload")
+    page.wait_for_function("() => !window.game && window.startRun && !document.getElementById('menu').classList.contains('hidden')")
+    now = page.evaluate("() => +document.getElementById('selStop').value")
+    check(was["first"] < was["k"] == now, f"reloaded: the menu at that call, not at the first of its name: {now}, lost before {was}")
     page.context.close()
 
     page = opened(browser)

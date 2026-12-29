@@ -864,7 +864,7 @@ export class TramAudio {
       this.late = { files, buffers, told: false };
       console.warn(`sounds: ${files.size - buffers.size} of ${files.size} not there after ${SOUND_WAIT / 1000} s, the built-in ones play for them`);
       // (the files after the unanswered ones are still to be asked for: by as many again)
-      Promise.all([all, loads()]).catch((e) => {
+      Promise.all([all, loads()]).then(() => { if (request === this.packRequest) came(`sounds:${pack.id}`); }, (e) => {
         if (request !== this.packRequest) return;
         console.warn('sounds: a late one failed, its built-in one stays', e);
         this.pack.short = true;
@@ -893,11 +893,13 @@ export class TramAudio {
       ...(this.pack?.short ? { short: true } : {}) };
   }
 
+  // some recordings of the pack are still on their way, or were lost there
+  get waiting() { return !!this.late && this.late.buffers.size < this.late.files.size; }
+
   // whether a ride beginning now is to say that some sounds are still on their way: once for a late pack
   tellLate() {
-    const l = this.late;
-    if (!l || l.told || l.buffers.size >= l.files.size) return false;
-    return (l.told = true);
+    if (!this.waiting || this.late.told) return false;
+    return (this.late.told = true);
   }
 
   // a built-in loop's voices on or off (a pack's recording plays in its place)
@@ -1060,8 +1062,8 @@ const BUILT_IN = {
 };
 
 // the tram's sounds as the player has them: `pack` (null: the built-in ones). Where it does not load the built-in sounds
-// play and the player is told (src/missing.js, #1590)
+// play and the player is told (src/missing.js, #1590); that is taken back once every recording is in, a late one too
 export async function takeSounds(audio, pack) {
-  try { await audio.usePack(pack); if (pack) came(`sounds:${pack.id}`); }
+  try { await audio.usePack(pack); if (pack && !audio.waiting) came(`sounds:${pack.id}`); }
   catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); missing(`sounds:${pack?.id}`); }
 }
