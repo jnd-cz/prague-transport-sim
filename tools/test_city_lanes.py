@@ -256,6 +256,33 @@ class Tool(unittest.TestCase):
         h = {"kind": "car", "stop": [2, 5000, 1], "group": "g"}
         self.assertEqual(T.lights(R, {"heads": [h]}, J, into, {(2, 1): h})[1::2], ({7: "g", 8: "g"}, {7: 5000, 8: 5000}))
 
+    def test_a_lane_that_turns_off_before_a_stop_line_does_not_get_its_light(self):
+        # (the review of #1617. Lane 7 and 8 end at node 1; the edges past it have no lanes. Straight on 1 > 2 > 3 with the
+        # stop line on edge 1, the way out edge 3; a slip road, edge 4, leaves at node 1 before the line)
+        K = {"cls": [0] * 5, "length": [40000, 12000, 9000, 50000, 20000], "oneway": [1] * 5, "car": [1] * 5, "psv": [1] * 5}
+        E = {"a": [0, 1, 2, 3, 1], "b": [1, 2, 3, 4, 5], **K}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}, {"id": "f", "kind": "car"}]}]}
+        into = {(0, 1): [7, 8], (3, 1): [9], (4, 1): [10]}
+
+        def near(edge, line, g):
+            return ({"edge": edge, "dir": 1, "junction": 0, "kind": "signals", "stop": 3000, "stopEdge": [line, 1]},
+                    {"kind": "car", "stop": [line, 3000, 1], "group": g})
+
+        def lit(leads, *found):
+            R = {"classes": ["residential"], "junctions": [[3]], "edges": E, "approaches": [a for a, _ in found]}
+            H = {"heads": [h for _, h in found]}
+            st, group, *_ = T.lights(R, H, J, into, {(h["stop"][0], 1): h for h in H["heads"]}, leads)
+            return group, st.get("car heads on no lane", 0)
+        on, off = {(3, 1)}, {(4, 1)}
+        one = near(2, 1, "g")
+        self.assertEqual(lit({7: on, 8: on}, one), ({7: "g", 8: "g"}, 0))
+        self.assertEqual(lit({7: on, 8: off}, one), ({7: "g"}, 0))
+        self.assertEqual(lit({7: on | off, 8: off}, one), ({}, 1))     # (nor one that may do either)
+        # two stop lines on the way, whichever the file has first: the light of the nearer one
+        far = near(2, 2, "f")
+        for found in ((one, far), (far, one)):
+            self.assertEqual(lit({7: on, 8: on}, *found)[0], {7: "g", 8: "g"})
+
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import unittest.mock
         import osm_local

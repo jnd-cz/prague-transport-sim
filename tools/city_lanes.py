@@ -1537,28 +1537,52 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
 LIT_BACK = 60.0   # m: the lanes that come to a stop line inside their junction end no further back than this
 
 
-def arriving(R, into, at, e, d):
+def arriving(R, into, at, e, d, leads=None):
     """The lanes a driver comes by to the stop line on edge `e` run way `d`, where the edge itself lies inside the
-    junction and has none (`groups`, `before_stop`): those of the first edge back along the way that has any, by nodes
-    one way alone arrives at, up to LIT_BACK m; none where two streets come together before it."""
-    E, m = R["edges"], 0.0
+    junction and has none (`groups`, `before_stop`), and how far back they end: (lanes, m). Those of the first edge back
+    along the way that has any, by nodes one way alone arrives at, up to LIT_BACK m; none where two streets come together
+    before it. leads: {lane: {(edge, direction) of the lanes it leads to}}: only the lanes every way out of which passes
+    the line (`past`). One that turns off before it, where the street forks, would stand at another way's red."""
+    E, m, line = R["edges"], 0.0, (e, d)
     while not into.get((e, d)):
         m += E["length"][e] / 1000
         n = E["a"][e] if d > 0 else E["b"][e]
         back = [(x, 1 if E["b"][x] == n else -1) for x in at[n] if x != e and E["a"][x] != E["b"][x]]
         back = [(x, q) for x, q in back if E["oneway"][x] in (0, q) and (E["car"][x] or E["psv"][x])]
         if len(back) != 1 or m > LIT_BACK:
-            return []
+            return [], m
         (e, d), = back
-    return into[(e, d)]
+    lanes = into[(e, d)]
+    if leads is not None and (e, d) != line:
+        beyond = past(R, into, at, *line)
+        lanes = [ln for ln in lanes if leads.get(ln, set()) <= beyond]
+    return lanes, m
 
 
-def lights(R, H, J, into, head):
+def past(R, into, at, e, d):
+    """The edges with lanes, (edge, direction), one comes to past the far end of (e, d), over the edges with none."""
+    E, out, seen, queue = R["edges"], set(), {(e, d)}, [(e, d)]
+    while queue:
+        x, q = queue.pop()
+        n = E["b"][x] if q > 0 else E["a"][x]
+        for y in at[n]:
+            to = (y, 1 if E["a"][y] == n else -1)
+            if y == x or to in seen or E["a"][y] == E["b"][y] or E["oneway"][y] not in (0, to[1]):
+                continue
+            seen.add(to)
+            if into.get(to):
+                out.add(to)
+            elif E["car"][y] or E["psv"][y]:
+                queue.append(to)
+    return out
+
+
+def lights(R, H, J, into, head, leads=None):
     """Each signalled approach's car head and group: (the counts, {lane: group}, the groups, {lane: stop mm},
     {lane: why it has no light at a signalled junction}). An approach whose own edge lies inside the junction, past its
     stop line, has its lanes on the stop line's edge (`stopEdge`), or where that lies inside too on the one before it
-    (`arriving`): their light is the approach's all the same (#1160: 504 of 1,921 car heads were on no lane, and their
-    cars gave way on the tracks at the tram's green)."""
+    (`arriving`, with `leads`): their light is the approach's all the same (#1160: 504 of 1,921 car heads were on no lane,
+    and their cars gave way on the tracks at the tram's green)."""
     E = R["edges"]
     at = defaultdict(list)
     for e in range(len(E["a"])):
@@ -1569,13 +1593,18 @@ def lights(R, H, J, into, head):
             groups[g["id"]] = (j["ctl"], g["kind"])
     node_j = {n: j for j, ns in enumerate(R["junctions"]) for n in ns}
     st, lane_group, none, stops, unlit = Counter(), {}, Counter(), {}, {}
-    # (the approaches with lanes of their own first: a lane two lead back to is the nearer one's)
-    for a in sorted(R["approaches"], key=lambda a: not into.get((a["edge"], a["dir"]))):
+
+    def order(a):
+        """The approaches with lanes of their own first, then by how far back their lanes end: a lane two lead back to is
+        the nearer one's."""
+        own, key = into.get((a["edge"], a["dir"])), tuple(a.get("stopEdge", (a["edge"], a["dir"])))
+        return (0, 0.0) if own else (1, 0.0 if into.get(key) else arriving(R, into, at, *key)[1])
+    for a in sorted(R["approaches"], key=order):
         mine = into.get((a["edge"], a["dir"]))
         key = tuple(a.get("stopEdge", (a["edge"], a["dir"])))
         h = head.get(key) or head.get((a["edge"], a["dir"]))
         if not mine:
-            mine = [ln for ln in into.get(key) or arriving(R, into, at, *key) if ln not in lane_group and ln not in unlit]
+            mine = [ln for ln in into.get(key) or arriving(R, into, at, *key, leads)[0] if ln not in lane_group and ln not in unlit]
             if not mine:
                 st["car heads on no lane"] += bool(h and h["group"] in groups)
                 continue
@@ -2108,7 +2137,10 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         "curves kept with other handles": sum(c < len(pairs) for c in scaled),
         "joins kept with other handles": sum(c >= len(pairs) for c in scaled)}
     lap("junctions")
-    numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head)
+    leads = defaultdict(set)
+    for (a, b), (_, at_b) in zip(both, ends):
+        leads[a].add((L["edge"][b], -1 if at_b else 1))
+    numbers["lights"], lane_group, groups_, stops, unlit = lights(R, H, J, into, head, leads)
     lap("lights")
     iv, numbers["track"], track = on_rails(G, L, P, frames, track, levels)
     if ways is not None:
