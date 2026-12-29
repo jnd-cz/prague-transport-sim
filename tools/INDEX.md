@@ -100,6 +100,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `feedback.php` (host): Player feedback on the web host (#350): tools/deploy.py uploads this as /feedback.php on every target… · docs/deployment.md › Feedback
 - `feedback.py` (-I): Player feedback (#350): python -I tools/feedback.py [--site NAME] [--kind K] [--line N] [--all] [--open]… · docs/deployment.md › Feedback
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick count… · docs/performance.md › What the fragments cost
+- `font_files.py` (-P -E): The font files the game brings itself (assets/fonts/, #1600): what each holds and whether it is the pinned file.
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
 - `gate_feet_review.py` (-P -E): The poles the maintainer placed at a gate that the build would move over 1 m, or leave out, for their review (#1234): a
@@ -244,6 +245,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `switch_lamps_review.py` (-P -E): The way a switch's lamp shows where its ways part to both sides (#1252), for the maintainer's review, answered into
 - `switch_numbers_review.py` (-P -E): Which fork a row of the site's switch register is, for the maintainer's review (#1252), answered into data/truth.json
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves b… · docs/world-build.md › The single steps
+- `text_fonts.py` (-P -E, browser): Where the game draws text, the fonts it asks for and the fonts a system's brows… · docs/testing.md › Writing browser checks
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
