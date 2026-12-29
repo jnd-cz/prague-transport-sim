@@ -66,7 +66,7 @@ def launched(pw, name, **more):
     if name == "chromium":
         return gpu.launch(pw, **more)[0]
     page_start.watch()
-    return getattr(pw, name).launch(headless=True, **more)
+    return gpu.in_english(getattr(pw, name).launch(headless=True, **more))
 
 
 def browsers(about):

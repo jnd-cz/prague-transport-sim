@@ -15,6 +15,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402
 from test_screen_awake import READY, RIDE, browsers, launched, opened, run  # noqa: E402
 
 LIMIT = 8  # s: src/audio.js SOUND_WAIT
@@ -45,10 +46,10 @@ SAID = """(what) => (what === 'ride' ? window.ride.game : window.game).messages.
 def without_gl(name, pw):
     """A browser with WebGL off, and the scripts its pages need for it."""
     if name == "firefox":
-        return pw.firefox.launch(headless=True, firefox_user_prefs={"webgl.disabled": True}), []
+        return gpu.in_english(pw.firefox.launch(headless=True, firefox_user_prefs={"webgl.disabled": True})), []
     if name == "webkit":
-        return pw.webkit.launch(headless=True), [NO_GL]
-    return pw.chromium.launch(headless=True, args=["--disable-3d-apis"]), []
+        return gpu.in_english(pw.webkit.launch(headless=True)), [NO_GL]
+    return gpu.in_english(pw.chromium.launch(headless=True, args=["--disable-3d-apis"])), []
 
 
 def no_graphics(name, pw, base, check, shots):
