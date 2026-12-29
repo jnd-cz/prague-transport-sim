@@ -51,7 +51,7 @@ class Download {
         bytes: (n) => { this.loaded = n; this.onChange(); },
         lost: () => { this.loaded = 0; this.state = 'wait'; this.slip(); this.onChange(); }, // (asked for again, src/patient.js)
       });
-      if (!r.ok) { this.state = 'missing'; this.onChange(); return null; }
+      if (!r.ok) { this.state = 'missing'; this.status = r.status; this.onChange(); return null; }
       came(this.url);
       return this.finish(r.bytes);
     } catch (e) {
@@ -143,11 +143,12 @@ export class Loader {
     return this;
   }
 
-  // a fetch-like body ({ ok, json(), arrayBuffer() }) or { ok: false } when the file is missing (its json() says which)
+  // a fetch-like body ({ ok, json(), arrayBuffer() }) or { ok: false } when the file is missing (its json() says which), with
+  // the server's `status`, or 'network error' where none came: what a page that cannot start tells the player
   async get(url) {
     this.prefetch(url);
     const d = this.files.get(url);
-    return body(await d.promise, url) || { ok: false, url, json: () => Promise.reject(fileError('load.notLoaded', url, d.state === 'error')) };
+    return body(await d.promise, url) || { ok: false, url, status: d.status ?? 'network error', json: () => Promise.reject(fileError('load.notLoaded', url, d.state === 'error')) };
   }
 
   // A file the page can start without, but not stay without (the maintainer, 2026-12-28; src/missing.js): its body
