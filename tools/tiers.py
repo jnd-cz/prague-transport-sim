@@ -55,7 +55,7 @@ KINDS = [
      "the city's switch lamps: tools/test_city_lamps.py; the ride's speed rules: tools/test_ride_speed.py; "
      "the first screen and its rides: tools/test_welcome.py (#1450)", "the lines' headless runs"),
     # (a page of its own: the game loads none of these, and it loads no city, #726)
-    ("asset viewer", ("asset-viewer.html", "src/assetViewer.js", "src/assetReport.js", "src/assetFile.js", "src/assetOurs.js", "src/assetText.js",
+    ("asset viewer", ("asset-viewer.html", "src/assetViewer.js", "src/assetReport.js", "src/assetFile.js", "src/assetPack.js", "src/assetOurs.js", "src/assetText.js",
                       "src/packageCheck.js", "src/packageText.js", "tools/check_package.py", "tools/test_check_package.py", "tools/test_asset_viewer.py"),
      "tools/test_asset_viewer.py and tools/test_check_package.py (a contributor's folder)", "the lines' headless runs, the drives"),
     ("timetable", ("src/gtfsRuns.js", "src/gtfsRunsWorker.js", "src/runCards.js", "src/tramFeed.js", "src/timetables.js", "src/timetablePack.js",
