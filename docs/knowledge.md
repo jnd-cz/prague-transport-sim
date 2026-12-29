@@ -218,7 +218,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   head stands 28 m past the fork.
   Cars stopped at the approach's place in `city.roads.json`, not at their head's line: 11 of the maintainer's 27 placed car
   lines lay over 3 m from it (most 23.6 m). A lane showed the light of 31 of the 47 car lines placed or moved here, now of 45
-  (`city_lanes.lights`, with #1160's rule for the lanes before a junction: 3,005 lanes with a light, 106 heads on none).
+  (`city_lanes.lights`, with #1160's rule for the lanes before a junction: 3,001 lanes with a light, 106 heads on none).
+  One head has one line: where it moved to the edge before the approach's own, the short lane past it kept its old line
+  6 to 18 m on at three places, where a car past the line on green stopped again; that lane's `stops` is now the one line,
+  outside its edge. A signal within 0.5 m past a tram's line is level with it (`SIGNAL_LEVEL`): of 237 near a line one lay
+  -4 to +2 cm by the route, and its head had two lines 4 m apart; the next stands 0.92 m past.
 - **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
   2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
   runs in the tram's track; at a kerb (once a mast) the rule chose 14 of 41. Past 8 m from the line 2 of 8 chosen kerbs had one.
