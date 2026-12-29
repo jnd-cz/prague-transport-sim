@@ -107,10 +107,10 @@ class Buildings(unittest.TestCase):
         self.assertGreaterEqual(float(out[:, 2].min()), 203.5 - tp.EDGE - 1e-9)
         # (no roof of OSM's over most of it, a track too far, a roof on the ground: a building as every other)
         far = box(-20, HW + 9, 20, 16, 197.5, 203.5)
-        for P, r in ((P, [shapely.box(-20, HW, -5, 6)]), (far, [shapely.box(-20, HW + 9, 20, 16)]), (box(-20, HW + 0.4, 20, 6, 199.0, 200.5), [plan])):
-            out, _, what = openings(roofs=r).cut(P)
+        for Q, r in ((P, [shapely.box(-20, HW, -5, 6)]), (far, [shapely.box(-20, HW + 9, 20, 16)]), (box(-20, HW + 0.4, 20, 6, 199.0, 200.5), [plan])):
+            out, _, what = openings(roofs=r).cut(Q)
             self.assertIsNone(what)
-            self.assertTrue(np.array_equal(out, P))
+            self.assertTrue(np.array_equal(out, Q))
 
     def test_a_building_beside_the_track_stays_whole(self):
         # (its corners within the 2.5 m that lifted it before #199, clear of the trams)
