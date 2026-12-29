@@ -46,7 +46,7 @@ stand on a refuge or an island the survey's areas do not show, one is gone (2026
    survey's signal pole or a mast near by, else on over the next tracks and lanes (`farSide`: no refuge between).
 5. `review`: nothing in reach. The head keeps its place and is counted. Many have their stop line too far on, in the
    junction's mouth: `--review` lists the survey's signals no head of the kind stands on, on the right of the way, up to
-   LINE_BACK m before the line.
+   LINE_BACK m before the line, with the heads of other kinds that stand there.
 
 Where a head hangs: a tram's HEAD_OUT m right of its track; a car's over the middle of a one-way street's lanes, else
 CAR_REACH m in from its pole, never left of its first lane's middle (the maintainer's 21 heads on arms: a median 5.7 m
@@ -537,15 +537,19 @@ def check(heads, ground):
 
 
 def waiting(heads, ways, signals):
-    """[(head, [(m along the way from its stop line, m to the right, the point)])] for the heads marked for review: the
-    survey's signals no head of the same kind stands on, within LINE_BACK m before the line to its place and from 1 to
-    CAR_FAR m on the right, the nearest the line first."""
-    used = {(h["kind"], *r2(pole_at(h))) for h in heads if h["carrier"]["kind"] != "none"}
+    """[(head, [(m along the way from its stop line, m to the right, the point, [the heads of other kinds on it])])] for the
+    heads marked for review: the survey's signals no head of the same kind stands on, within LINE_BACK m before the line to
+    its place and from 1 to CAR_FAR m on the right, the nearest the line first. A pole may carry heads of several kinds, so
+    one of another kind does not take it, but it is no free pole either: they are named (#1587's review)."""
+    used = defaultdict(list)
+    for h in heads:
+        if h["carrier"]["kind"] != "none":
+            used[tuple(r2(pole_at(h)))].append(h)
     got = []
     for h, (x, y, hx, hy, _) in zip(heads, ways):
         if h["carrier"]["kind"] == "none":
-            at = [((q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * hy - (q[1] - y) * hx, q)
-                  for q in signals.near((x, y), LINE_BACK + CAR_FAR) if (h["kind"], *r2(q)) not in used]
+            at = [((q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * hy - (q[1] - y) * hx, q, [o["id"] for o in used.get(tuple(r2(q)), ())])
+                  for q in signals.near((x, y), LINE_BACK + CAR_FAR) if h["kind"] not in {o["kind"] for o in used.get(tuple(r2(q)), ())}]
             got.append((h, sorted((c for c in at if -LINE_BACK <= c[0] <= 1.0 and 1.0 <= c[1] <= CAR_FAR), reverse=True)))
     return got
 
@@ -685,9 +689,12 @@ def main():
         signals = Points([p for p in of_kinds(feat, SIGNALS) if ground.track(p) >= TRACK_CLEAR])
         rows = waiting(heads, [way_of(h, net, R) for h in heads], signals)
         for h, near in rows:
-            print(f"{h['id']:36} {h['kind']:5}", "; ".join(f"{-m:.1f} m before the line, {d:.1f} m right {r2(q)}" for m, d, q in near) or "-")
+            print(f"{h['id']:36} {h['kind']:5}", "; ".join(f"{-m:.1f} m before the line, {d:.1f} m right {r2(q)}" + (f" with {', '.join(on)}" if on else "")
+                                                              for m, d, q, on in near) or "-")
         n, some = Counter(h["kind"] for h, _ in rows), Counter(h["kind"] for h, near in rows if near)
-        print("with a signal of the survey's before the line:", ", ".join(f"{k} {some[k]} of {n[k]}" for k in n))
+        free = Counter(h["kind"] for h, near in rows if any(m < 0 and not on for m, _, _, on in near))
+        print("with a signal of the survey's near that no head of the kind stands on:", ", ".join(f"{k} {some[k]} of {n[k]}" for k in n))
+        print("  before the line, and no head of any kind on it:", ", ".join(f"{k} {free[k]}" for k in n))
         return 0
     left = report(heads, ground, net, R)
     for i in left["nothing"][:20]:
