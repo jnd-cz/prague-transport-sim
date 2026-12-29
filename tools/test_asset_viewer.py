@@ -247,7 +247,7 @@ def narrow_in_firefox(p, html):
     """Whether the page (STILL) stays within a phone's width in Firefox too: it adds the side's padding to what sticks out of
     its content (a field's margins), Chromium does not. None without a Firefox (python -m playwright install firefox)."""
     try:
-        browser = p.firefox.launch(headless=True)
+        browser = gpu.in_english(p.firefox.launch(headless=True))
     except Exception as e:
         print(f"(the phone's width in Firefox skipped: {str(e).splitlines()[0]})")
         return None

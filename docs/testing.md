@@ -165,7 +165,26 @@ The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the sa
 once a second in software as before; `--gpu` puts the pages' WebGL on the machine's GPU. Tools that need
 pictures (`tools/shot.py`, the mirror's screenshots, `tools/frametime.py --headless`) and every page test
 (`tools/test_*.py`, `browser = gpu.launch(p)[0]`, #463) draw on the GPU through `tools/gpu.py`, and fall back to
-SwiftShader, saying so, where there is none.
+SwiftShader, saying so, where there is none. On Windows that is ANGLE's Direct3D 11; on Linux Vulkan, then OpenGL
+(`gpu.backends`): a Linux machine with a GPU draws on it, one without (the build host) in software.
+
+On a machine with two GPUs `TRAM_GPU` names the backends to try instead, in order: `TRAM_GPU=vulkan` (Vulkan's first
+device: the card of a laptop with one), `TRAM_GPU=gl-egl` (OpenGL's default: there the processor's own chip),
+`TRAM_GPU=software`. Set it for one command, or for the machine in `~/.config/environment.d/`. The tools that measure
+in a window (`frametime.py`, `cityframe.py`, `test_perf.py`, `test_city_perf.py`, `headless.py --gpu --headed`) take
+the same choice through `gpu.window` and `gpu.launch(headless=False)`. A window on Linux's Vulkan also needs
+`--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE --ozone-platform=x11` (`gpu.WINDOW`): without them WebGL
+names the card and then loses its context, which `gpu.renderer` finds by drawing a pixel and reading it back.
+`TRAM_GPU=gl` is OpenGL through GLX, which reaches an NVIDIA card with `__NV_PRIME_RENDER_OFFLOAD=1` and
+`__GLX_VENDOR_LIBRARY_NAME=nvidia` set. A window's frame rate is capped at the display's unless the tool passes its
+vsync switches: 165 fps on a 165 Hz panel, not the 60 of the reference machine.
+A browser started the usual way on such a laptop draws on the processor's own chip, not on the card (the maintainer's
+Firefox on the Arch laptop, 2026-12-28): what a player with two GPUs gets unless they choose the card for the browser
+themselves, and the reason to measure with `TRAM_GPU=gl-egl` as well.
+
+The pages are in English on a system in any language: `gpu.launch` gives each new page and context `locale="en-US"`. A
+browser launched another way goes through `gpu.in_english(pw.firefox.launch())` (`tools/test_test_all.py` holds it). A
+test of the Czech texts asks for them: `browser.new_page(locale="cs-CZ")`.
 
 The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
 `page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
