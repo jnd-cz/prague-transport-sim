@@ -58,6 +58,7 @@ export const PARAMS = {
 };
 // a loop's built-in loudness at its loudest (the synthesis below): a pack's recording plays at its share of it
 const LOOP_MAX = { motor: 0.145, rolling: 0.4, flange: 0.07, mg: 0.05 };
+const SOUND_WAIT = 8000; // ms: the longest a ride's start waits for its sound pack (usePack, #1605)
 
 // T3 hypoid mesh and TE 022 armature slots (docs/research/tram-equipment.md §§8, 11).
 // Per shaft turn: the 7-tooth pinion, its second harmonic and the 29 slots. Levels are listening settings.
@@ -530,6 +531,7 @@ export class TramAudio {
     this.finishing = false;
     this.epoch = 0;
     this.lastJoint = 0;
+    this.late = null;      // a pack's recordings still on their way after SOUND_WAIT: { files, buffers, told } (usePack)
     this.pack = null;      // the sound pack in use: { events: Map(event -> [AudioBuffer]), loops: { name: {...} } }
     this.frogs = [];       // [{ s, e: 'points' | 'crossing' }] by s: the route's frogs (setTrack)
     this.params = {};
@@ -793,15 +795,20 @@ export class TramAudio {
   // A sound pack (src/vehicles.js soundsFor): its recordings fetched and decoded (url(path) their address); null, the
   // built-in sounds. Resolves when the pack plays. A file the browser cannot decode (Ogg Opus before Safari 18.4,
   // #636) plays as its fallback, the pack's MP3 of it (fallback(path)); this.fellBack lists those.
+  // A ride's start waits for this, and a browser may leave a decode, or the host a file, without any answer (#1605): so
+  // after SOUND_WAIT ms it resolves with the recordings there are. The built-in sounds play for the others, and each
+  // recording takes its sound over as it comes (`tellLate`: the ride says so once).
   async usePack(pack, url = pack?.url ?? ((p) => p)) {
     if (!this.ctx) this.start();
     // Installing an update replaces the manifest under the same id, even between rides on one page.
-    if (pack && this.pack?.id === pack.id && this.pack?.version === pack.version) return;
+    // (one of whose late recordings failed is asked for again)
+    if (pack && this.pack?.id === pack.id && this.pack?.version === pack.version && !this.pack.short) return;
     // A later selection (including Built-in) supersedes a pending download.
     const request = this.packRequest = {};
     for (const l of Object.values(this.pack?.loops || {})) { l.src.stop(); l.out.disconnect(); }
     this.pack = null;
     this.fellBack = [];
+    this.late = null;
     for (const name of Object.keys(LOOPS)) this._synth(name, true);
     if (!pack) return;
     // Bound the number of simultaneous downloads and decodes on a cold start. Decode each
@@ -822,18 +829,40 @@ export class TramAudio {
           this.fellBack.push(p);
           buffers.set(p, await get(fb));
         }
+        if (this.late && request === this.packRequest) this._install(pack, shots, beds, buffers);
       }
     };
-    try { await Promise.all(Array.from({ length: Math.min(6, files.size) }, load)); }
+    const loads = () => Promise.all(Array.from({ length: Math.min(6, files.size) }, load));
+    const all = loads();
+    let timer;
+    const limit = new Promise((r) => { timer = setTimeout(r, SOUND_WAIT, 'late'); });
+    let how;
+    try { how = await Promise.race([all, limit]); }
     catch (e) {
       if (request !== this.packRequest) return;
       this.packRequest = null;
       throw e;
-    }
+    } finally { clearTimeout(timer); }
     if (request !== this.packRequest) return;
-    const events = new Map(shots.map(([e, f]) => [e, [f].flat().map((p) => buffers.get(p))]));
-    const loops = {};
+    if (how === 'late') {
+      this.late = { files, buffers, told: false };
+      console.warn(`sounds: ${files.size - buffers.size} of ${files.size} not there after ${SOUND_WAIT / 1000} s, the built-in ones play for them`);
+      // (the files after the unanswered ones are still to be asked for: by as many again)
+      Promise.all([all, loads()]).catch((e) => {
+        if (request !== this.packRequest) return;
+        console.warn('sounds: a late one failed, its built-in one stays', e);
+        this.pack.short = true;
+      });
+    }
+    this._install(pack, shots, beds, buffers);
+  }
+
+  // the pack's recordings that are there put to use: all of them, or of a late pack those so far
+  _install(pack, shots, beds, buffers) {
+    const ctx = this.ctx, loops = this.pack?.loops ?? {};
+    const events = new Map(shots.map(([e, f]) => [e, [f].flat().map((p) => buffers.get(p)).filter(Boolean)]));
     for (const [name, l] of beds) {
+      if (loops[name] || !buffers.has(l.file)) continue;
       const src = ctx.createBufferSource(), out = ctx.createGain();
       src.buffer = buffers.get(l.file);
       src.loop = true;
@@ -843,7 +872,15 @@ export class TramAudio {
       loops[name] = { ...l, gain: packGain(l.gain), src, out };
       this._synth(name, false);
     }
-    this.pack = { id: pack.id, version: pack.version, gain: packGain(pack.gain), lineContactorRelease: pack.lineContactorRelease, events, loops };
+    this.pack = { id: pack.id, version: pack.version, gain: packGain(pack.gain), lineContactorRelease: pack.lineContactorRelease, events, loops,
+      ...(this.pack?.short ? { short: true } : {}) };
+  }
+
+  // whether a ride beginning now is to say that some sounds are still on their way: once for a late pack
+  tellLate() {
+    const l = this.late;
+    if (!l || l.told || l.buffers.size >= l.files.size) return false;
+    return (l.told = true);
   }
 
   // a built-in loop's voices on or off (a pack's recording plays in its place)
