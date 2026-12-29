@@ -56,8 +56,8 @@ def _way(a, k):
 
 def _one(r, k, unit=None):
     """A lone number's way as _way's for an array, without one (a build asks for millions): off by the last bit, or by
-    `unit`; an exact 0 or 1 stays."""
-    if r == 0 or abs(r) == 1 or r - r != 0:
+    `unit`; a whole number stays: every library gives hypot(14, 0) as 14."""
+    if r - r != 0 or r == int(r):
         return r
     s = (hash(r) ^ (k * 7919 + 1)) % 3 - 1
     return r + s * unit if unit else math.nextafter(r, s * math.inf) if s else r
@@ -86,7 +86,7 @@ def _libm(seed):
 
     def off(r, k):
         s = _way(r, seed + k)
-        exact = (s == 0) | (r == 0) | (np.abs(r) == 1) | ~np.isfinite(r)
+        exact = (s == 0) | (r == np.rint(r)) | ~np.isfinite(r)   # (a whole number: hypot(14, 0) is 14 everywhere)
         return np.where(exact, r, np.nextafter(r, np.where(s > 0, np.inf, -np.inf)))
 
     class Off:    # (a ufunc's own attributes stay: np.hypot.reduce)

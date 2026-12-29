@@ -62,6 +62,13 @@ class Machine(unittest.TestCase):
             self.assertGreater(sum(v > 0 for v in off), 100)
             self.assertLess(max(off), 3e-16)
 
+    def test_a_whole_number_stays(self):
+        # (every maths library gives hypot(14, 0) as 14; moved, it dropped a point at a rule's reach that no machine drops)
+        r = on("libm:1", """
+            x = np.arange(1.0, 200.0)
+            print(json.dumps([np.hypot(x, 0).tolist() == x.tolist(), all(float(np.hypot(v, 0.0)) == v for v in x.tolist())]))""")
+        self.assertEqual(r, [True, True])
+
     def test_a_sort_with_no_kind_leaves_equal_keys_another_way(self):
         code = """
             v = np.random.default_rng(3).integers(0, 9, 200)
