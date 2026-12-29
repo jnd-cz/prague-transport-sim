@@ -59,6 +59,7 @@ const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track cent
 const CAR_SCAN = 1 / 15, CAR_PAD = 2; // s, m per moving centre
 const WALK_SCAN = 1 / 10, WALK_PAD = 0.2; // s, m around the point ahead
 const LANE_RADIUS = 1.6, OBSTACLE_BOX = 50; // m
+const STEP_OUT = 1.2; // s: a walker walking towards a car's way is in it that long before it is there (_obstacleAhead)
 const CAR_WAY = 1.7; // m from a car's line, its points 2 m apart: within 1.4 m a walker is in its way (_obstacleAhead)
 // a walker at a crossing over the tracks waits for a tram whose front reaches it within TRAM_LOOK s, or stands within
 // TRAM_FRONT m before it, or over it (#683)
@@ -3060,8 +3061,11 @@ export class Traffic {
           && Math.abs(dx * qhy - dy * qhx) > halfW + 0.2) continue;
         // (a walker is as wide as long: the car's box lies along the car's way. Laid along the walker's axes, the map's, a car
         // going north or south stopped for one 3 m beside it: the walkers at their red before our tracks at Kobylisy, #1160)
-        const ax = o.walker ? qhx : o.hx, ay = o.walker ? qhy : o.hy;
-        if (Math.abs(dx * ax + dy * ay) < o.l + half && Math.abs(-dx * ay + dy * ax) < o.w + halfW + 0.1) {
+        // (one walking towards its way counts as far aside as it comes in STEP_OUT s, whichever way the car goes; one that
+        // waits, goes along or away does not: line 9's cars turning into walkers on a crossing, 12 -> 22 a run without it)
+        const w = o.walker, ax = w ? qhx : o.hx, ay = w ? qhy : o.hy, across = -dx * ay + dy * ax;
+        const steps = w && !w.waitKerb && !w.leave ? Math.max(0, (-w.hx * ay + w.hy * ax) * Math.sign(across)) * (w.v ?? 0) * STEP_OUT : 0;
+        if (Math.abs(dx * ax + dy * ay) < o.l + half && Math.abs(across) < o.w + halfW + 0.1 + (steps || 0)) {
           return { gap: d - 2.6, v: Math.max(0, o.vx * qhx + o.vy * qhy), car: o.car, what: o.what, walker: o.walker, tram: o.tram };
         }
       }
