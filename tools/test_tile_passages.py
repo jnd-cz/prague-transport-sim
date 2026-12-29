@@ -160,10 +160,14 @@ class Buildings(unittest.TestCase):
 
     def test_a_street_that_ends_at_the_wall_goes_through_it(self):
         P = box(-10, 20, 10, 32, 197.5, 215.0)
-        way = (shapely.LineString([(0, 20.1), (0, 31.8)]), "road", tp.ROAD_WIDE, tp.ROAD_HIGH, 1)
+        way = (shapely.LineString([(0, 20.1), (0, 29.5)]), "road", tp.ROAD_WIDE, tp.ROAD_HIGH, 1)
         out, _, what = openings(ways=[way]).cut(P)
         self.assertEqual(what["kinds"], ["road"])
         self.assertAlmostEqual(area(P) - area(out), 2 * tp.ROAD_WIDE * (tp.ROAD_HIGH + 2.5), delta=0.3)
+
+    def test_a_street_wholly_inside_opens_nothing(self):
+        way = (shapely.LineString([(0, 25), (0, 28)]), "road", tp.ROAD_WIDE, tp.ROAD_HIGH, 1)
+        self.assertIsNone(openings(ways=[way]).cut(box(-10, 20, 10, 32, 197.5, 215.0))[2])
 
     def test_streets_and_their_walks(self):
         road = (shapely.LineString([(0, -20), (0, 20)]), "road", tp.ROAD_WIDE, 3.3, 1)

@@ -40,7 +40,7 @@ INSET = 0.3
 SIDE = 0.25        # m a side: a passage's walls stand this far outside the trams' space (tile_bridges.half_width)
 OVER_WIRE = 0.3    # m over the wire a passage's ceiling lies
 FLOOR = 0.5        # m under the lowest rail (ground) of an opening it starts
-PAST = 1.5         # m: a street's way is taken this far past its ends (OSM ends a passage's at the wall, or just short of it)
+PAST = 3.0         # m: a street's way that ends this near a wall inside goes through it (OSM ends a passage's up to 2 m short)
 REACH = 4.0        # m from a track a model can be reached by the trams' space at all
 HALL = 100.0       # m of track inside: a hall, its lining round its tracks together
 HALL_GAP = 4.0     # m: gaps up to this between a hall's tracks are inside it
@@ -95,11 +95,22 @@ def canopies(ways, xy):
     return out
 
 
-def longer(line, by):
-    """A line with both its ends moved `by` m on, straight."""
+def carried(line, plan):
+    """A street's way with an end up to PAST m short of the wall ahead of it carried on to that wall; None for one with
+    no end outside the building then."""
     p = shapely.get_coordinates(line)
-    a, b = p[0] - p[1], p[-1] - p[-2]
-    return shapely.LineString(np.vstack([p[0] + a / np.hypot(*a) * by, p, p[-1] + b / np.hypot(*b) * by]))
+    ends, out = [], 0
+    for e, d in ((p[0], p[0] - p[1]), (p[-1], p[-1] - p[-2])):
+        if plan.contains(shapely.Point(e)):
+            ray = shapely.LineString([e, e + d / np.hypot(*d) * PAST])
+            wall = ray.intersection(plan.boundary)
+            if not wall.is_empty:
+                e = e + d / np.hypot(*d) * (shapely.Point(e).distance(wall) + 0.1)
+                out += 1
+        else:
+            out += 1
+        ends.append(e)
+    return shapely.LineString(np.vstack([ends[0], p, ends[1]])) if out else None
 
 
 def polygons(g):
@@ -401,7 +412,9 @@ class Openings:
                 zs += z.tolist()
                 wires += wire.tolist()
             region = shapely.union_all(through).simplify(SMOOTH)
-            lined = region.buffer(HALL_GAP / 2, join_style="mitre").buffer(-HALL_GAP / 2, join_style="mitre") if inside >= HALL else region
+            lined = region
+            if inside >= HALL:   # (with the region itself: closing its gaps takes corners off it)
+                lined = shapely.union(region, region.buffer(HALL_GAP / 2, join_style="mitre").buffer(-HALL_GAP / 2, join_style="mitre"))
             out.append(("track", region, min(zs) - FLOOR, max(wires) + OVER_WIRE, lined))
         else:
             out += [("beside", region, float(z.min()) - FLOOR, float(wire.max()) + OVER_WIRE, region) for region, z, wire in beside]
@@ -412,11 +425,14 @@ class Openings:
                 line, kind, wide, high, _ = self.ways[k]
                 if kind != want or line.intersection(core).length < THROUGH:
                     continue
+                line = carried(line, plan)
+                if line is None:
+                    continue
                 q = shapely.get_coordinates(shapely.segmentize(line.intersection(plan.buffer(1.0)), 2.0))
                 z = self.ground(q[:, 0], q[:, 1])
                 z = z[np.isfinite(z)]
                 if len(z):
-                    region = longer(line, PAST).buffer(wide / 2, cap_style="flat", quad_segs=4)
+                    region = line.buffer(wide / 2, cap_style="square", quad_segs=4)
                     out.append((kind, region, float(z.min()) - FLOOR, float(np.median(z)) + high, region))
         return out, inside, plan
 
