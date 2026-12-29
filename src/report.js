@@ -10,6 +10,7 @@ import { toLatLon } from './geo.js';
 import { t, getLang, onLangChange } from './i18n.js';
 import { deployState, check as checkHost } from './deployState.js';
 import { webgpuAnswer } from './webgpu.js';
+import { lost } from './patient.js';
 
 const KINDS = ['driving', 'stops', 'signals', 'track', 'city', 'traffic', 'controls', 'speed', 'other'];
 const SHOT_W = 1280; // px: the screenshot's largest width
@@ -48,7 +49,8 @@ function pageFacts() {
   let more = {};
   try { more = extra() || {}; } catch { /* (a fact that fails leaves the others) */ }
   return { lang: getLang(), url: location.href, viewport: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, ua: navigator.userAgent,
-    version: deployState.loaded || window.deployVersion || null, host: hostFacts(), errors: errors.slice(), ...more };
+    version: deployState.loaded || window.deployVersion || null, host: hostFacts(), errors: errors.slice(),
+    ...(lost.length ? { lost: lost.slice() } : {}), ...more }; // (the files asked for again: src/patient.js, #1590)
 }
 
 // a note of any kind with the page's facts: its id, or null. What `rec` gives stands over the page's facts: a performance

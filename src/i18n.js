@@ -139,7 +139,7 @@ const DICT = {
     // feedback (src/report.js, #350)
     'fb.button': '✉ Feedback', 'fb.buttonTitle': 'write to the authors about what you see here (F9)', 'fb.title': 'Write to us',
     'fb.note': 'What do you notice here? What feels wrong or right, and how should it be?', 'fb.shot': 'with a screenshot',
-    'fb.what': 'With the note we receive: the place on the line, the game version and settings, the browser, screen size and any errors. No name or account.',
+    'fb.what': 'With the note we receive: the place on the line, the game version and settings, the browser, screen size, any errors and files that got lost on the way. No name or account.',
     'fb.cancel': 'Cancel', 'fb.send': 'Send', 'fb.sending': 'Sending…', 'fb.sent': 'Thank you! Sent as {id}.', 'fb.empty': 'Write a note first.',
     'fb.failed': 'It could not be sent: saved as {file} in your downloads.',
     'fb.sendError': 'Send the error to the authors', 'fb.errorSent': 'Sent, thank you.', 'fb.errorFailed': 'It could not be sent.',
@@ -259,6 +259,9 @@ const DICT = {
     'srv.reload': 'Reload', 'srv.updating': 'The game is being updated on the server. Reload the page in a few minutes.',
     'srv.failUpdating': 'The game is being updated on the server and its files are changing. Reload the page in a few minutes.',
     'srv.failChanged': 'The game was updated on the server since this page opened. Reload the page.',
+    'miss.line': 'Something did not load: {what}. Reload the page to have it all.',
+    'miss.far': 'the distant landscape', 'miss.landmarks': 'the landmarks on the skyline', 'miss.tram': 'our tram\'s model', 'miss.people': 'the figures of people',
+    'miss.cars': 'the models of cars', 'miss.furniture': 'the street furniture', 'miss.sounds': 'the tram\'s sounds', 'miss.models': 'the models of trams, cars and people', 'miss.file': 'a data file ({file})',
     'menu.startNone': 'Pick a run in the list above, or the free ride\'s start stop.',
     'menu.continue': 'Continue', 'menu.contRun': 'Run {run}, line {line} → {head}, trip {k} of {n}: next {stop} {time} · {pts} points · {ago}',
     'menu.contAfter': 'After run {run} ({pts} points): the free ride where it ended · {ago}',
@@ -313,6 +316,7 @@ const DICT = {
     'chip.uphill': '▲ {g} ‰', 'chip.downhill': '▼ {g} ‰',
     // game messages
     'msg.shiftStart': 'Shift started at {stop}. Doors are open — depart at {time}.',
+    'msg.shiftStartTouch': 'Doors are open — depart at {time}.', // (a phone's: the top bar has the stop, #1600)
     'msg.shiftStartDepot': 'Shift started in the depot {depot}. Pull out to {stop} — depart at {time}.',
     'msg.closeDoors': 'Close the doors before driving ({key})',
     'msg.parked': 'Parking brake on: release it with R (gamepad: Y)',
@@ -539,7 +543,7 @@ const DICT = {
     // zpětná vazba (src/report.js, #350)
     'fb.button': '✉ Zpětná vazba', 'fb.buttonTitle': 'napište autorům, čeho si tu všímáte (F9)', 'fb.title': 'Napište nám',
     'fb.note': 'Čeho si tu všímáte? Co působí špatně nebo dobře a jak by to mělo být?', 'fb.shot': 's obrázkem obrazovky',
-    'fb.what': 'S poznámkou dostaneme: místo na lince, verzi a nastavení hry, prohlížeč, velikost obrazovky a případné chyby. Žádné jméno ani účet.',
+    'fb.what': 'S poznámkou dostaneme: místo na lince, verzi a nastavení hry, prohlížeč, velikost obrazovky, případné chyby a soubory, které se cestou ztratily. Žádné jméno ani účet.',
     'fb.cancel': 'Zrušit', 'fb.send': 'Odeslat', 'fb.sending': 'Odesílám…', 'fb.sent': 'Děkujeme! Odesláno jako {id}.', 'fb.empty': 'Nejdřív napište poznámku.',
     'fb.failed': 'Odeslat se nepodařilo: uloženo jako {file} do stažených souborů.',
     'fb.sendError': 'Poslat chybu autorům', 'fb.errorSent': 'Odesláno, děkujeme.', 'fb.errorFailed': 'Odeslat se nepodařilo.',
@@ -657,6 +661,9 @@ const DICT = {
     'srv.reload': 'Načíst znovu', 'srv.updating': 'Hra se na serveru právě aktualizuje. Načtěte stránku znovu za pár minut.',
     'srv.failUpdating': 'Hra se na serveru právě aktualizuje a její soubory se mění. Načtěte stránku znovu za pár minut.',
     'srv.failChanged': 'Hra se na serveru od otevření stránky aktualizovala. Načtěte stránku znovu.',
+    'miss.line': 'Něco se nenačetlo: {what}. Celou hru budete mít, když stránku načtete znovu.',
+    'miss.far': 'vzdálená krajina', 'miss.landmarks': 'dominanty na obzoru', 'miss.tram': 'model naší tramvaje', 'miss.people': 'postavy lidí',
+    'miss.cars': 'modely aut', 'miss.furniture': 'městský mobiliář', 'miss.sounds': 'zvuky tramvaje', 'miss.models': 'modely tramvají, aut a lidí', 'miss.file': 'soubor s daty ({file})',
     'menu.startNone': 'Vyberte pořadí v seznamu nahoře, nebo výchozí zastávku volné jízdy.',
     'menu.continue': 'Pokračovat', 'menu.contRun': 'Pořadí {run}, linka {line} → {head}, spoj {k} z {n}: další {stop} {time} · {pts} bodů · {ago}',
     'menu.contAfter': 'Po pořadí {run} ({pts} bodů): volná jízda, kde skončilo · {ago}',
@@ -710,6 +717,7 @@ const DICT = {
     'chip.allAboard': 'Zavřete dveře', 'chip.atPlatform': 'Otevřete dveře',
     'chip.uphill': '▲ {g} ‰', 'chip.downhill': '▼ {g} ‰',
     'msg.shiftStart': 'Směna začíná na zastávce {stop}. Dveře jsou otevřené — odjezd v {time}.',
+    'msg.shiftStartTouch': 'Dveře jsou otevřené — odjezd v {time}.',
     'msg.shiftStartDepot': 'Směna začíná ve vozovně {depot}. Vyjeďte na zastávku {stop} — odjezd v {time}.',
     'msg.closeDoors': 'Před jízdou zavřete dveře ({key})',
     'msg.parked': 'Zabrzděno zajišťovací brzdou: odbrzděte klávesou R (ovladač: Y)',

@@ -149,15 +149,18 @@ function ctl(id, x, y, kind, o = {}) {
 // The scales are the photo's: a tick every 20 A, a long one every 100 A, figures every 200 A; a tick every 2 V, figures
 // every 10 V. Compact strips leave out the short ticks and the strip.
 const SCALE = { amp: [600, 20, 100, 200, 'A', '- - -11- 2002'], volt: [40, 2, 10, 10, 'V', '- - -12- 2002'] };
+// (the top figure stands clear of the plate's edge in any font: TALL is the highest line box a system's own has, Noto
+// Sans' 1.362 of its size rounded up; with half of 1.3 the phone's 600 was over it by 0.31 px on Linux, #1600)
+const TALL = 1.4;
 function meter(id, x, y, w, h, fig = 9, dense = true) {
   const [max, minor, long, step, unit, stamp] = SCALE[id], f = (n) => +n.toFixed(2);
   const b = Math.max(3, Math.round(w * 0.07)), wx = b + 2.5, wy = b + 2.5, ww = w - 2 * wx, wh = h - 2 * wy;
   const xr = wx + ww * (dense ? 0.66 : 0.74), xl = xr - ww * 0.27;
   // a figure stands left of its mark where the plate has room for the widest, else over its mark, in its place (the phone's
-  // strips: their ammeter's 600 ran onto the frame, #691; above its mark it touched the next one). Its width at 0.6 em a digit: --f-label's Barlow
-  // Condensed is not loaded, so a phone draws Roboto, 0.56 em.
+  // strips: their ammeter's 600 ran onto the frame, #691; above its mark it touched the next one). Its width at 0.6 em a digit, a
+  // system font's (--f-label's Barlow Condensed has 0.43: without it a phone draws Roboto, 0.56 em).
   const fw = String(max).length * fig * 0.6, over = fw > xl - wx - 0.5, fx = over ? Math.min(xr - ww * 0.105, wx + ww - fw / 2 - 0.5) : xl;
-  const sh = dense ? wh * 0.1 : 0, y0 = wy + wh - fig * 0.6 - 1.5, y1 = wy + sh + fig * 0.5 + 1.5, at = (v) => y0 - (v / max) * (y0 - y1);
+  const sh = dense ? wh * 0.1 : 0, y0 = wy + wh - fig * 0.6 - 1.5, y1 = wy + sh + fig * TALL / 2 + 0.5, at = (v) => y0 - (v / max) * (y0 - y1);
   let s = `<svg viewBox="0 0 ${w} ${h}"><rect class="fr" width="${w}" height="${h}" rx="3"/>` +
     `<rect class="rim" x="${b}" y="${b}" width="${f(w - 2 * b)}" height="${f(h - 2 * b)}" rx="1.5"/>` +
     `<rect class="pl" x="${wx}" y="${wy}" width="${f(ww)}" height="${f(wh)}"/><rect class="gap" x="${f(wx + ww * 0.93)}" y="${wy}" width="${f(ww * 0.07)}" height="${f(wh)}"/>`;
@@ -453,6 +456,8 @@ export class Panel {
     window.addEventListener('keyup', (e) => { this.held[e.key === ' ' ? ' ' : e.key.toLowerCase()] = false; });
     window.addEventListener('blur', () => { this.held = {}; });
     window.addEventListener('resize', () => this.layout());
+    // (our label face came after the plates were fitted in another, src/fonts.js)
+    document.fonts?.addEventListener?.('loadingdone', () => { this.fitted = false; });
   }
 
   build() {
@@ -661,7 +666,7 @@ export class Panel {
   // the browser's minimum font size, px (0: none): a probe's letters at 1 px against at 100 px, in the panel's language
   minFont() {
     const s = document.createElement('span');
-    s.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;font:100px/1 sans-serif';
+    s.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;font:100px/1 Arial,sans-serif';
     s.textContent = 'MMMMMMMMMM';
     this.dash.appendChild(s);
     const big = s.offsetWidth;

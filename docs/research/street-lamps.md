@@ -21,9 +21,10 @@ an overhead mast, from the mast's own steps (3.3, 5.85, 8.5 m). Both are good to
 | two long and two short swan-necks, the long ones tied by a bar, on an overhead mast | Hlávkův most | 7 November | `quad` |
 | a hanging glass lantern under a wrought bracket, on a stepped green mast with a finial | Vítězná at Újezd; most Legií on ornate masts, with a simpler bracket | 14 and 22 November | `lantern`, `lantern-head` |
 | a low post with a box luminaire, its foot in a concrete shell | the loop at Spojovací | 26 and 27 November | `park` |
+| a box luminaire with a tapered glass bowl on a wire across the street, two to a wire or one in its middle, as the archive's point lies | Spálená, Lazarská, Vodičkova, Ječná, Jindřišská; Revoluční | sent on 27 December; 1 August, 22 November | `span` |
 
 Seen and not modelled: two luminaires on a T (nábřeží Kpt. Jaroše, 7 November), three on one column (Karlovo náměstí,
-31 October), leaning tapered dark poles (Trojský most, 8 November), lamps hung on span wires (Jindřišská, 22 November),
+31 October), leaning tapered dark poles (Trojský most, 8 November),
 a globe on a post (Královský letohrádek, 6 December), lamps on walls.
 
 **At night** every street lamp on the about 60 dusk and night photos looked at is warm orange. The phone balanced the white by
@@ -53,6 +54,46 @@ luminaires give (none is on a night photo); the types of streets with no photo.
 The rule is in `tools/lamp_types.py`, its order and figures there. The build writes each lamp's type, the rule's name
 (`lampBy`), its mast and its way to the carriageway into the tiles; F8 paints every lamp in its rule's colour and
 `tileObjects.lamps.counts()` counts them. Only the streets of `streetLamps` in `data/truth.json` are known from a photo. All others are the rule's guess.
+
+## Lamps on wires over the street, and none in the roadway
+
+The maintainer, 27 December 2026: in Revoluční the lamps stood in the middle of the street, where they hang on wires between the
+houses. `tools/lamp_wires.py` decides, before the rules above: which lamps in a roadway hang, on what wire, and which are left
+out, since no column stands in a roadway. Its order and figures are in its own text.
+
+- **What the archive has** for such a lamp is a point like any other. In Revoluční nine of the 16 lie 0 to 3 m from a track's
+  middle, and eight have one of the lighting company's hooks on the house exactly opposite.
+- **Against the orthophoto's reading** (#1542, tier 1, which says of a lamp whether it hangs): of the lamps in a roadway with a hook within
+  18 m, 85 hang and 4 have an arm; of 441 without one none hangs, some 240 stand as columns and 185 are gone. So a column the
+  reading saw keeps its type, and one nobody has read is left out and counted (`roadway`).
+- **One lamp or two:** the archive has one point a wire. In narrow streets it lies in the wire's middle, in wide ones at a third.
+  Second lamps the readers noted beside such a point lie a median 1.6 m from where the rule hangs one (28 of them, 27 on a wire with two).
+  The maintainer confirms both on 27 December. By the points: pairs on 5 of 5 wires in Spálená, 3 of 3 in Lazarská, 16 of 20 in Vodičkova,
+  20 of 20 in Ječná and 7 of 8 in Revoluční, a single lamp on 5 of 5 in Lidická, whose wires are 12 m long.
+  Of 111 wires over tram tracks 101 have two; of the ten with one, five are in Lidická, three in Dlážděná and one each in Štefánikova and Revoluční.
+- **What a wire is tied to** is a wall the page draws, 9.06 m over the street: the tiles' buildings are cut level there. OpenStreetMap's outlines, which
+  the rule took first, miss the houses mapped as relations: of 643 wires tied to them 73 had an end more than 1.5 m from any drawn wall, and
+  some crossed the street aslant to the next outline (the review of PR #1588). By the walls 611 wires hang, each end on one, and 82 lamps
+  have none to hang from: at 64 a side of the street has no house drawn, at the others the only walls lie aslant along the street, behind a
+  lower house, or lower than that. Ten would hold a wire tied 5 to 8.5 m up; all lamps hang at one height, so they are left out too.
+- **A lamp left out still lights the street, but where the reading shows none** (the maintainer, 28 December 2026). The 385 `roadway`
+  and the 82 `nowire` points are written as `light`: nothing is drawn, no glow either, and the light of a hung lamp falls from 8.4 m
+  over the point, at 0.8 of the common lamp's power. So are the 70 where the reading saw the lamp stand 1 to 6 m off its point (`off`):
+  no wire belongs there, and the lamp is there. The 208 where the reading saw none (`gone`) give no light. Counted as points left
+  out with no lamp that gives light within 25 m: 177 with no light kept, 79 of them within 30 m of a track; 36 with the 70 taken
+  for gone, as PR #1588's table counted; now 17, every one within 30 m of a track.
+  `python -P -E tools/lamp_wires.py --dark` lists them by quarter and street ([map](../reviews/1089/dark-places.jpg),
+  [where in the city](../reviews/1089/dark-overview.jpg)): four along Poděbradská before Nademlejnská, five on the yard's tracks
+  south of Ústřední dílny DP, three in Na Pankráci (one by Pražského povstání, two on the track north of Pankrác), one each at
+  Výstaviště, in Holyně, at Muzeum, in Radlická by Křížová and on Podolské nábřeží. The price: nobody has seen 467 of these 537
+  lamps, and of the lamps read near the tracks 13 % were gone, so some light a place that is dark today. The 70 light from the
+  archive's point, a few metres from where the lamp stands. On Trojský most the 67 points in a tram's way light the deck, where
+  the lamps under the arches do.
+- **Left for a look at each place:** lamps let into a structure. On Trojský most they sit under the arches (the maintainer), and the
+  archive has 98 points there. The 67 in a tram's way are left out. The others keep the type of the rules by place: which of them are the
+  bridge's leaning poles and which lamps of the arches is for the look there.
+- **Not known:** the height of a single wire, so all hang at the median; which lamps are LED; the lamps of streets where the
+  archive has none over the road (Jugoslávská, though a photo shows them).
 
 ## Christmas lights on the masts
 
@@ -110,6 +151,12 @@ Metres and degrees. `tools/test_street_lamps.py` compares each value with `DIM` 
 | `parkTop` | `5.3` | M | the same: 5.1 to 5.7 |
 | `parkFoot` | `[0.36, 0.26, 0.8]` | M | the same |
 | `parkBox` | `[0.42, 0.24, 0.16]` | E | the same |
+| `spanHigh` | `8.5` | M | 45 lamps' shadows on two or three flights of the orthophoto (#1542's readers' notes): 7.8 to 9.1 for the middle half |
+| `spanBox` | `[0.45, 0.31, 0.15]` | M | the photos sent on 27 December; along the street E |
+| `spanRim` | `[0.48, 0.34, 0.025]` | M | the same, five lamps by their height over the horizon: 0.47 to 0.52; along the street E |
+| `spanBowl` | `[0.36, 0.22, 0.12]` | M | the same; along the street E |
+| `spanBar` | `[0.36, 0.036, 0.26]` | M | the same, by the rim |
+| `spanSag` | `0.3` | E | the same: the wires run nearly level |
 | `star` | `[5.5, 8.2, 1.25]` | M | Na Poříčí, 5 and 12 December: 2.55 and 2.85 high, from 5.5 over the pavement |
 | `comet` | `[3.55, 6.05, 1.9]` | M | Hartigova, 10 November: from the camera's height and the mast of 8.5 |
 | `angel` | `[4.5, 6.7, 2.3]` | M | Hartigova, 29 November and 6 December |

@@ -16,6 +16,7 @@ import unittest
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402
 import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,7 +43,7 @@ class BuiltRoute(unittest.TestCase):
         cls.server = serve.Server(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.pw = sync_playwright().start()
-        cls.browser = cls.pw.chromium.launch(headless=True)
+        cls.browser = gpu.in_english(cls.pw.chromium.launch(headless=True))
         cls.page = cls.browser.new_page()
         cls.page.goto(f'http://127.0.0.1:{cls.server.server_port}/README.md')
 

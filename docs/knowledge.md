@@ -9,7 +9,7 @@ Read first: [Coordinates and heights](#coordinates-and-heights) and [Environment
 Sections (`tools/test_readme.py` holds this list to the headings):
 
 - [Coordinates and heights](#coordinates-and-heights)
-- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
+- [Sources and their quirks](#sources-and-their-quirks): [OSM](#osm), [PID timetable (GTFS)](#pid-timetable-gtfs), [DI track geometry](#di-track-geometry), [Track heights: the archive, DI and the lidar](#track-heights-the-archive-di-and-the-lidar), [Terrain and the street survey (IPR, ČÚZK, ZPS)](#terrain-and-the-street-survey-ipr-čúzk-zps), [What the orthophoto tells of the overhead line's supports](#what-the-orthophoto-tells-of-the-overhead-lines-supports), [What the orthophoto tells of the track's surface](#what-the-orthophoto-tells-of-the-tracks-surface), [Placed objects: the feature layer (#14)](#placed-objects-the-feature-layer-14), [Street design: ČSN 73 6110 (2006, amendment Z1 2010)](#street-design-čsn-73-6110-2006-amendment-z1-2010), [Tram stops: ČSN 73 6425-1 (2007)](#tram-stops-čsn-73-6425-1-2007), [Buildings and structures (Geoportál, Mosty 3D)](#buildings-and-structures-geoportál-mosty-3d)
 - [The T3 and the network it runs on](#the-t3-and-the-network-it-runs-on)
 - [Heuristics that stand in for missing data](#heuristics-that-stand-in-for-missing-data)
 - [Checks and what they measure](#checks-and-what-they-measure)
@@ -193,6 +193,25 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
   23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
   held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
+- **What carries the signal heads** (#1035, `tools/signal_carriers.py`, main's data, 2026-12-27): of 6,305 heads 778 had
+  their pole in a roadway or on a track (tram 295 of 598, car 265 of 1,921, walkers' 218 of 3,786). On the orthophoto of
+  April 2026 the survey's own signal points in a "road" are real poles on refuges its areas leave out (15 of 16 looked
+  at, one gone), and the rule's tram spots over a lane have a real pole at the kerb 5-9 m away, its arm square to the
+  track (16 looked at). The survey's 2,629 signal points beside a road stand a median 0.96 m behind its edge (p10 0.73,
+  p90 1.41; TSK's rule 0.90-1.25). The maintainer's heads on arms hang up to 7.3 m from their pole. A new pole never
+  goes on a paved tram bed: five of nine looked at stood where cars or buses drive. The heads with nothing in reach
+  (117) are often those whose stop line lies in the junction's mouth, past the island their real pole stands on: 40 of
+  the 100 tram and car heads among them have a signal of the survey's no head uses on their right, a median 7 to 9 m
+  before the line (`signal_carriers.py --review`). Of 16 such drawn at random a real pole stands at 15 (all 8 trams', 7 of 8
+  cars'; 5 of the cars' are clearly that approach's own, 2026-12-28). The stop lines are corrected first (the maintainer,
+  the same day).
+- **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
+  2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
+  runs in the tram's track; at a kerb (once a mast) the rule chose 14 of 41. Past 8 m from the line 2 of 8 chosen kerbs had one.
+  Where the survey has the junction's signals and none at that kerb the pole is mostly not there (5 of 15 real, else 5
+  of 6), which `doubt` marks: those 72 are plain posts on their kerb until a photo settles each (the maintainer,
+  2026-12-28), but for two heads they hung themselves. A one-way street of one lane has a plain post (8 of 12), more
+  lanes an arm (4 of 6).
 - **The car and walkers' heads from OSM and the survey** (#1035, `tools/street_heads.py`, 2026-12-06, #16's graphs
   built locally): 866 of #16's 21,595 junctions are signalled (an approach's stop line is OSM's traffic signal, or a
   tram head guards it); their 2,478 car approaches have OSM's signal at the stop line for 1,500, a zebra before it for
@@ -1774,6 +1793,27 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     (38 m, 8.7 m); 5 have a deck over 91-100 % of them and the ground's floor under: Těšnov and Hlavní nádraží under
     Wilsonova, Seifertova under the railway, Na Veselí under 5. května, Nádraží Zahradní Město. Those are underpasses,
     a bridge's to roof (#449).
+  - *A street over them is untagged* (#449, measured 2026-12-24, extract of 2026-11-04). OSM gives the ways over a
+    track's tunnel no bridge, tunnel or layer, so each was a level crossing with the track below: 26 records of 13 road
+    ways and 38 of footways (Barrandov 28, Třebenická 14, Zahradní Město 10, Těšnov, Hlavní nádraží and Na Veselí 4
+    each). Read on the leaf-off orthophoto every one passes on top; none runs in the tunnel, none shares a node with
+    the tram way. `covered=yes` is no sign of the lower level: Zahradní Město's covered footways are the platforms of
+    the railway, on the deck. `tools/street_graph.py` `track_crossings` records none of them and `deck_stretches` lifts
+    the roads on a survey's deck; the roads file's `over` lists every place (F8). One more street ends 0.5 m from the
+    track over Barrandov's tunnel (way 1484635509) and is no `touch` of it: one decision, `OverTunnels`, for both. An
+    exception is a fact at its place (`tunnelRoads`), or OSM's node shared with a tram way of the tunnel: 12 ways have
+    one, the busways and the service road in the underpasses, tagged tunnels or meeting them at a portal, along the
+    track. `streets_diff.py
+    OLD NEW --over` holds the count: 64 went at 64 places, none came (2026-12-27).
+  - *A break in a tunnel is false where OSM's nearest tram way is still the tunnel's* (`graph_structures.py` `whole`,
+    measured 2026-12-27): along all 7 false breaks (six of 2-3 m, one of 103 m) the nearest way lies 0.4-4.9 m off and
+    is a tunnel's at every metre; along the 4 true ones (83-219 m) it is open track within 0.9 m. Every tunnel way
+    says `tunnel=yes`; none is one by its layer alone.
+  - *A deck's edge in the tiles' ground is a slope*: the cutting's wall is spread over 1-5 m past the survey's deck, so
+    a span whose ends stand on the ground there hung up to 5 m under its deck (Zahradní Město). `ABUT` puts them 5 m out.
+    A footway's stations took their deck by the ground next to it (`onto_decks`), which is that slope: over the
+    tunnels 49 of 111 stood on the cutting's floor (2026-12-27). `tools/tile_network.py` `over_decks` follows the deck
+    from the place in `over` instead: 84 of 85 on it, the other a gap in the survey at Zahradní Město.
   - *The shape.* No source has it. The rule: `round` under 12 m of ground or more at the middle of its length
     (Vyšehrad: 20 m), else `square` (Barrandov 6-8 m, Třebenická 6.6 m); the ground over the cut and covered ones
     reaches 11 m, so the old 8 m took the 94 m under Barrandov's roundabout for rock. Whether Barrandov's and
@@ -2477,6 +2517,13 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   8.4 km of `Hranice_schodiště`, which tells the stairs' own boundary from another feature's
   (`ground_mesh.StairsHeights`, #447).
 
+### What the orthophoto tells of the overhead line's supports
+
+- **Two readers find the same masts** (#1545, `tools/pole_review.py --photo`, 2026-12-24): at the 87 squares where no source has a
+  support, 440 masts and gate feet seen by two readers apart within 1 m of each other, half of them within 0.1 m. 224 of the 314
+  new ones stand within 1 m of a standing point of the archive (a lamp post or a pole) that the readers were not shown: the
+  archive has the post and not that it carries the wire. The track with no support known fell from 8.8 to 1.5 km.
+
 ### What the orthophoto tells of the track's surface
 
 - **Read by eye on the leaf-off flight of 7 and 8 April 2026** (#1114, `tools/style_reading.py`, 2026-12-23; 7 cm a
@@ -2508,6 +2555,35 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     building site on the day of the flight: **a photo shows a day**, and fresh gravel or bare sleepers in a slab are works.
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
+- **Two readings that agree are nearly the maintainer's own answer, but not in asphalt** (#1545, `tools/style_second.py`,
+  2026-12-24: 101 km read again, apart, on the flights of April and August 2026; `--figures`). Where both say the same, the
+  maintainer's answer is that in 14 of 14 for ballast, 12 of 12 for grass, 24 of 24 for panels, 42 of 43 for setts, and 17 of 22
+  for asphalt (four of the other five are setts). A blind third reading of a fifth (31 km) said the same of 197 of 199 pieces.
+- **Which flight shows the grain of setts** (#1545, 2026-12-25). 37 places the maintainer answered, 20 setts and 17 asphalt, 18 m of each
+  as one strip 6 m wide at 40 px a metre, on every flight, mixed; two readers apart, who knew neither place nor flight. Setts
+  named as setts, of 20 (first, second reader), then setts taken for asphalt:
+
+  | IPR flight | seen as setts | taken for asphalt |
+  |---|---|---|
+  | leaf-off 2021, 2022 (each) | 15, 15 | 0, 0 |
+  | leaf-off 2023 | 18, 17 | 0, 0 |
+  | leaf-off 2024 | 17, 17 | 0, 0 |
+  | March 2025 | 12, 12 | 0, 1 |
+  | April 2026 | 9, 9 | 1, 1 |
+  | August 2026 | 6, 8 | 2, 0 |
+
+  The rest is "cannot tell": shade, a tram, no grain to be seen. Nobody took asphalt for setts on any flight. The flights of 2021 to 2025
+  show single rows, those of 2026 a speckle at best. **So start a paved track on 2024 and 2023, and use 2026 only to see that nothing was
+  rebuilt since.** Without rows on 2026 it is not asphalt yet. The archive: `ort/ort_hist_<year>_mimoveget`, `older2021` to `older2025` in `tools/lane_marks.py`.
+- **Readers who agree can share a mistake** (#1545, seven places read "sure" on the flights of 2026 against an answer of the maintainer, looked
+  at once more on March 2025, 2026-12-24): worn setts were read as asphalt (50.08631 N, 14.41449 E; most likely 50.07312 N, 14.40381 E, where a joint
+  crosses the track at the metre the answer names), and at Klapkova's junction (50.12250 N, 14.45590 E) the panels of one track as
+  the setts of the other: the eastern track has panels from a sharp edge 7 m along it, the western one setts past the interlaced switch
+  and panels only after it ([both flights](reviews/issue1545-klapkova.jpg), 2026-12-29). At three more only the end of the answer's stretch was off, by 6 m, 13 m and a stop's length; at one the answer was the other track's.
+- **A reading of the track beside is no reading of this one** (#1545, 2026-12-29). A strip shows both tracks, but its words are of the one it
+  follows. 87 pieces had been settled or were to be settled by their neighbour's reading; two new readers saw each such track by itself (5.2 km,
+  strips 3.8 m wide). Of the 63 facts the review of PR #1553 named, 21 were laid again, 4 were as built, 38 could not be told. Of 30 answers of the
+  maintainer hidden among them the readers named 25 and 26 and met 24 and 25 (the miss, 50.10489 N, 14.53125 E: both saw panels, the answer is asphalt).
 - **OSM's `surface` on the tram ways agrees where it exists** (metres, extract of `raw/`): of the setts read for sure
   1,520 of 1,710 are `sett` or `cobblestone`, of the panels 535 of 630 `concrete`. Asphalt and cast concrete are
   not told apart in it either (2,460 and 290 m of the asphalt read).
@@ -4307,6 +4383,9 @@ Review these when realism matters; most move into the build in M2.
   residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
   905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
   a lamp on a span wire between two facing hooks (#734).
+- **The archive's one point a wire says how many lamps hang on it** (#1089, 2026-12-27): in the middle for one (Lidická, 5 of 5 wires), at
+  about a third for two (Ječná 20 of 20, Spálená 5 of 5, Vodičkova 15 of 17), as the maintainer's photos have them. How a lamp in a
+  roadway is told from a column: [street lamps](research/street-lamps.md#lamps-on-wires-over-the-street-and-none-in-the-roadway).
 - **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
   lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
   of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
