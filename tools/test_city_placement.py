@@ -356,6 +356,16 @@ class Lamps(unittest.TestCase):
         self.assertEqual(n["pole"], 1)
         self.assertEqual(self.lamp([(512, -4, 1)])[0], [511.75, -3.96, 1])   # (a wall's rosette)
 
+    def test_a_place_behind_a_building_gives_way_to_one_the_cab_sees(self):
+        # (Smíchov's 507, #1607: its pole stood behind a wall all the way in, on the ride no lamp at all)
+        wall, near, far = (501, -2.9, 503, -1.4), (505, -3, 0), (511, -3, 0)
+        self.assertEqual(self.lamp([near, far])[0][:1], [504.75])
+        lamp, n = self.lamp([near, far], buildings=[wall])
+        self.assertEqual((lamp[0] > 510, lamp[2], n["behind a building"]), (True, 0, 0))
+        self.assertEqual(self.lamp([near], buildings=[wall])[0], [500 + cp.WIRE_PAST[0], -cp.WIRE_SIDE[0], 2])
+        lamp, n = self.lamp([near], buildings=[(501, -8, 503, -0.2), (501, 0.2, 503, 8)])   # (none is seen: the first)
+        self.assertEqual((lamp, n["behind a building"]), ([504.75, -2.96, 0], 1))
+
     def test_none_hangs_it_from_the_wire_right_of_the_track(self):
         lamp, n = self.lamp([(490, -3, 0)])   # (before the switch)
         self.assertEqual((lamp, n["wire"]), ([500 + cp.WIRE_PAST[0], -cp.WIRE_SIDE[0], 2], 1))

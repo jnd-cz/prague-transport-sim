@@ -207,6 +207,7 @@ LAMP_AHEAD_LOOK, LAMP_AHEAD_SPAN = 30.0, 8.0
 # the same (a crossover's trailing switch lies a few metres off; one switch is often a node on both tracks' ways)
 NUMBER_NEAR, NUMBER_CLEAR = 4.0, 1.5
 LEG_LOOK = 14.0                     # m along a leg for where it leads (src/cityLamps.js LEG_LOOK)
+LAMP_BEHIND = (3.0, 8.0, 15.0, 25.0)  # m before the switch: a lamp a building hides from the cab at all of them is unseen
 LAMP_JOIN = math.radians(20)        # between two ways into one set of points for one lamp to serve both
 LAMP_GAP = 0.8                      # m between two lamps at least (a lamp's box: 0.62 m wide, src/models.js)
 LAMP_BOX = 0.62                     # m: a lamp's box's width (src/models.js)
@@ -2082,7 +2083,9 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, rou
     its rightmost way WIRE_PAST m past it (the overhead line's span wire), else so left of its leftmost way; else none
     (`lamp` None: a hall's track, or no room). A lamp hangs LAMP_CLEAR m from every track's axis at least, never over
     the track, BLD_PAD m out of the `buildings` (STRtrees: lamp_buildings) and LAMP_GAP m from every lamp hung before
-    it: the switches in turn, so two switches never share a place. A switch
+    it: the switches in turn, so two switches never share a place. A place a building hides from the cab all the way in
+    (LAMP_BEHIND) gives way to the next one it does not hide, and is kept only where there is none (seven lamps of 710,
+    among them Smíchov's 507, which its loop's lamp had covered for, #1607). A switch
     of data/truth.json `switchLamps` (`facts`, its `places`) shows its ways as the maintainer answered (`lampShows`:
     sides, other, rule or none; tools/switch_lamps_review.py); a switch with no answer whose two ways lead to opposite
     sides ahead (ways_ahead, sides_ahead) shows left and right (`lampShows` sides). Counts of each mount; `log` names the
@@ -2176,12 +2179,19 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, rou
                     return False
             return True
 
+        eyes = [face_point(net, passes, t, d) for d in LAMP_BEHIND]
+
+        def hidden(x, y, eyes=eyes):
+            """Whether a building stands between it and the cab all the way in."""
+            return bool(buildings) and all(any(len(b.query(shapely.LineString([e, (x, y)]), predicate="intersects"))
+                                               for b in buildings) for e in eyes)
+
         def seen(x, y, nx=nx, ny=ny, hx=hx, hy=hy):
             vx, vy = x - nx, y - ny
             al, lat = vx * hx + vy * hy, hx * vy - hy * vx
             return al >= 0 and math.atan2(abs(lat), al + EYE_BACK) <= LAMP_ANGLE
 
-        best = None
+        best = unseen = None        # (unseen: the first place, behind a building)
         if len(sp):
             vx, vy = sp[:, 0] - nx, sp[:, 1] - ny
             al, lat = vx * hx + vy * hy, hx * vy - hy * vx
@@ -2193,11 +2203,14 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, rou
                 for o in (WALL_OUT if wall else (LAMP_OFF,)):
                     x, y = sx + ux / ul * o, sy + uy / ul * o
                     if side_of_all(x, y, 1) and free(x, y, LAMP_CLEAR if wall else LAMP_CLEAR - LAMP_OFF):
+                        if hidden(x, y):
+                            unseen = unseen or [r2(x), r2(y), wall]
+                            continue
                         best = [r2(x), r2(y), wall]
                         break
                 if best:
                     break
-        def wire(sg, legs=legs, side_of_all=side_of_all, seen=seen, hx=hx, hy=hy, nx=nx, ny=ny):
+        def wire(sg, behind=False, hidden=hidden, legs=legs, side_of_all=side_of_all, seen=seen, hx=hx, hy=hy, nx=nx, ny=ny):
             # (from the wire beside the outermost way on that side)
             for past in WIRE_PAST:
                 for off in WIRE_SIDE:
@@ -2211,7 +2224,8 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, rou
                         lt = sg * (hx * (y - ny) - hy * (x - nx))
                         if far is None or lt < far[2]:
                             far = (x, y, lt)
-                    if side_of_all(far[0], far[1], sg) and seen(far[0], far[1]) and free(far[0], far[1]):
+                    if side_of_all(far[0], far[1], sg) and seen(far[0], far[1]) and free(far[0], far[1]) \
+                            and (behind or not hidden(far[0], far[1])):
                         return [r2(far[0]), r2(far[1]), 2]
             return None
 
@@ -2222,6 +2236,11 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, rou
             if best:
                 n["left"] += 1
                 log and log(f"  {rec['id']}: no place right of its ways, from the wire left of them at {best[:2]}")
+        if best is None:
+            best = unseen or wire(1, True) or wire(-1, True)
+            if best:
+                n["behind a building"] += 1
+                log and log(f"  {rec['id']}: every place beside its ways behind a building, at {best[:2]}")
         if best is None:
             # (no place beside the track: in a hall, its tracks inside a building's outline, where a depot's switches
             # are worked by hand, the maintainer, #1252; or among other tracks)
@@ -2236,7 +2255,7 @@ def hang_lamps(switches, net, g, supports, facts=(), buildings=(), log=None, rou
         n[("pole", "wall", "wire")[best[2]]] += 1
         if rec.get("secondNumber"):
             # A combined P then L fork still has two lamps (maintainer, 2026-12-16). Keep L left of the ways.
-            other = wire(-1)
+            other = wire(-1) or wire(-1, True)
             if other is None and best[2] == 2:
                 # A parallel track can leave no room on the left. Keep L at the clear wire point and move P
                 # farther right along that span, checking its sight line and clearance again.
