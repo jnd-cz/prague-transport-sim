@@ -68,6 +68,7 @@ Rows of 136 m along **one platform**, 15 m to either side: the platform asked fo
 ## Level crossings (set X, numbers from 3001)
 
 One place 60 m along the tracks and 36 m across, April above and August below. The tracks run from left to right, a road or a path crosses them near u 30.
+Where a path runs beside the road (its pavement), read the road and say in the note that there is a path, on which side and whether it has a barrier of its own.
 
 {"n": 3012, "q": "clear", "why": "", "way": "road", "tracks": 2, "barrier": "half", "deck": "panels", "wide": [26.0, 33.0, "high"], "posts": [[24.6, 6.2, "barrier", "medium"]], "note": ""}
 

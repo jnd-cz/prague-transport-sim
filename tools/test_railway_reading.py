@@ -90,6 +90,7 @@ class Plan(unittest.TestCase):
         got = R.crossings([(50, 0.0, road), (50, 5.0, road), (56, 0.0, foot), (56, 5.0, foot), (70, 40.0, road)], lines)
         self.assertEqual([(q["osm"]["kind"], q["osm"]["tracks"], q["osm"]["barrier"]) for q in got], [("level_crossing", 2, ["half"]), ("crossing", 2, [])])
         self.assertEqual(got[0]["at"], [50.0, 2.5])
+        self.assertEqual([q.get("same") for q in got], [None, 0])
 
     def test_draws_and_batches(self):
         many = {"pictures": [{"n": R.SETS[w] + i, "set": w} for w in R.SETS for i in range(75)]}
@@ -102,6 +103,10 @@ class Plan(unittest.TestCase):
             for reader, names in (("A", ("C" + k, k)), ("B", ("C" + k, "S" + k))):
                 mine = sorted(n for name, b in got.items() if name.rstrip("0123456789") in names and reader in b["reader"] for n in b["pictures"])
                 self.assertEqual(mine, sorted(first + (second if reader == "B" else [p["n"] for p in many["pictures"] if p["set"] == w and p["n"] not in first])))
+        # (a pavement OSM draws beside a road is not read, unless the calibration had it)
+        n = next(n for n in range(3001, 3076) if n not in held["crossing"]["calibration"])
+        many["pictures"][150 + n - 3001]["same"] = 3001
+        self.assertFalse(any(n in b["pictures"] for b in R.batches(many, held).values()))
         # (what an independent check reads: only what was read, and nothing two readers had)
         read = set(range(1, 60)) | set(range(1001, 1040))
         blind = R.sample(many, held, read, 5)

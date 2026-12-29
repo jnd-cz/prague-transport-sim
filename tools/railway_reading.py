@@ -292,6 +292,10 @@ def crossings(nodes, lines):
         _, h = framed((a.x, a.y), (b.x, b.y))
         out.append({"at": [round(float(v), 2) for v in at], "heading": [round(v, 5) for v in h],
                     "osm": {"kind": group[0][2]["railway"], "tracks": len(group), "barrier": sorted({g[2].get("crossing:barrier", "") for g in group} - {""})}})
+    for q in out:       # (OSM draws a road's pavement as a crossing of its own: the road's picture shows it)
+        near = [i for i, r in enumerate(out) if q["osm"]["kind"] == "crossing" and r["osm"]["kind"] == "level_crossing" and math.dist(q["at"], r["at"]) <= ONE_PLACE]
+        if near:
+            q["same"] = min(near, key=lambda i: math.dist(q["at"], out[i]["at"]))
     return out
 
 
@@ -320,7 +324,7 @@ def planned(log=print):
             pictures.append({"n": n, "set": "track", "late": False, "tier": tier, "row": list(ROW), "rows": [{k: r[k] for k in ("at", "heading", "m")} for r in part]})
             n += 1
     for k, q in enumerate(crossings(R.crossings, [g for g, _ in main])):
-        pictures.append({"n": SETS["crossing"] + k, "set": "crossing", "late": False, "at": q["at"], "heading": q["heading"], "size": list(CROSSING), "osm": q["osm"]})
+        pictures.append({"n": SETS["crossing"] + k, "set": "crossing", "late": False, "at": q["at"], "heading": q["heading"], "size": list(CROSSING), "osm": q["osm"], **({"same": SETS["crossing"] + q["same"]} if "same" in q else {})})
     count = {"pictures": dict(Counter(p["set"] for p in pictures)), "rows of track": dict(Counter(str(r["tier"]) for r in rows)), "km of row": {str(t): round(sum(r["m"] for r in rows if r["tier"] == t) / 1000, 1) for t in (1, 2)},
              "km of main and branch track in the open": round(held["main"] / 1000, 1), "km of it on the rows": round(held["shown"] / 1000, 1)}
     log(json.dumps(count))
@@ -341,12 +345,13 @@ def draws(plan):
 
 def batches(plan, held):
     """{name: {"reader": letters, "pictures": numbers}}: CP, CT, CX the calibration's, read by both; P, T, X the others in the plan's order, by A; SP,
-    ST, SX the second reader's tenth, by B."""
+    ST, SX the second reader's tenth, by B. A crossing at the place of another (`same`) is not read, but where the calibration had it."""
     out = {}
     for which, letter in LETTER.items():
         first = set(held[which]["calibration"])
-        rest = [p["n"] for p in plan["pictures"] if p["set"] == which and p["n"] not in first]
-        for name, ns, who in (("C" + letter, sorted(first), "AB"), (letter, rest, "A"), ("S" + letter, held[which]["second"], "B")):
+        beside = {p["n"] for p in plan["pictures"] if "same" in p}
+        rest = [p["n"] for p in plan["pictures"] if p["set"] == which and p["n"] not in first | beside]
+        for name, ns, who in (("C" + letter, sorted(first), "AB"), (letter, rest, "A"), ("S" + letter, [n for n in held[which]["second"] if n not in beside], "B")):
             for i in range(0, len(ns), BATCH[which]):
                 out[f"{name}{i // BATCH[which] + 1:03d}"] = {"reader": who, "pictures": ns[i:i + BATCH[which]]}
     return out
@@ -639,6 +644,8 @@ def by_place(plan, out=OUT, log=print):
         got = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         n[p["set"], "read" if got else "not read"] += 1
         if not got:
+            if "same" in p:
+                doc["crossings"].append({"picture": p["n"], "at": p["at"], "heading": p["heading"], "same": p["same"], "osm": p["osm"]})
             continue
         r, vs = got[0][1], TR.views(p)
         base = {"picture": p["n"], "reader": got[0][0], "model": READERS.get(got[0][0], "?"), **({"read": "".join(k for k, _ in got)} if len(got) > 1 else {})}
@@ -661,7 +668,7 @@ def by_place(plan, out=OUT, log=print):
         else:
             v = vs[0]
             doc["crossings"].append({**base, "at": p["at"], "heading": p["heading"], "q": r["q"], "why": r.get("why", ""), "way": r["way"], "tracks": r["tracks"], "barrier": r["barrier"], "deck": r["deck"],
-                                     "wide": r["wide"] and round(r["wide"][1] - r["wide"][0], 1), "posts": [[*located(v, q), *q[2:]] for q in r["posts"]], "osm": p["osm"], "note": r.get("note", "")})
+                                     "wide": r["wide"] and round(r["wide"][1] - r["wide"][0], 1), "posts": [[*located(v, q), *q[2:]] for q in r["posts"]], "osm": p["osm"], "note": r.get("note", ""), **({"same": p["same"]} if "same" in p else {})})
     kept = []
     for _, s in sorted(feet_, key=lambda q: (-q[0], q[1]["picture"], q[1]["row"], q[1]["at"])):
         if all(s["picture"] == t["picture"] and s["row"] == t["row"] or math.dist(s["at"], t["at"]) > SAME_MAST for t in kept):
@@ -717,7 +724,7 @@ def judge(plan, out=OUT, log=print, railway=None):
         has = any(crosses(R.overs[i][0], line) for i in tree.query(line).tolist())
         read = any(o["picture"] == r["picture"] and o["row"] == r["row"] and o["what"] == "bridge" for o in doc["over"])
         n[f"OSM has {'a' if has else 'no'} bridge over the row: read so", has == read] += 1
-    for r in doc["crossings"]:
+    for r in (r for r in doc["crossings"] if "same" not in r):
         has = r["osm"]["barrier"]
         if has and r["barrier"] != "?":
             n["a barrier or none as OSM says", (r["barrier"] == "none") == (has == ["no"])] += 1
@@ -779,7 +786,7 @@ def sample(plan, held, read, seed):
     rnd, out = random.Random(seed), {}
     for which, k in BLIND.items():
         done = {n for v in held[which].values() for n in v}
-        left = [p["n"] for p in plan["pictures"] if p["set"] == which and p["n"] not in done and p["n"] in read]
+        left = [p["n"] for p in plan["pictures"] if p["set"] == which and p["n"] not in done and p["n"] in read and "same" not in p]
         out[which] = sorted(rnd.sample(left, min(k, len(left))))
     return out
 
