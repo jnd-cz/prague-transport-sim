@@ -20,7 +20,7 @@ QUIET = {"log": lambda *_: None}
 
 
 def row(**more):
-    return {"q": "clear", "why": "", "tracks": [[2.1, "concrete", "used", "high"], [-2.1, "concrete", "used", "high"]], "wire": "yes",
+    return {"q": "clear", "why": "", "by": "april", "tracks": [[2.1, "concrete", "used", "high"], [-2.1, "concrete", "used", "high"]], "wire": "yes",
             "supports": [["mast", 10.0, 5.5, "high"], ["portal", 70.0, 6.0, 70.4, -6.0, "medium"]], "over": [], "note": "", **more}
 
 
@@ -29,7 +29,7 @@ def track(n=1001, **more):
 
 
 def platform(n=1, **more):
-    return {"n": n, "q": "clear", "why": "", "from": ["a", 14.0, "high"], "to": ["b", 80.0, "medium"], "edges": ["a", 60.0, -3.0, 3.2, "high", ["track", "none"]], "surface": "paving",
+    return {"n": n, "q": "clear", "why": "", "by": "april", "from": ["a", 14.0, "high"], "to": ["b", 80.0, "medium"], "edges": ["a", 60.0, -3.0, 3.2, "high", ["track", "none"]], "surface": "paving",
             "roofs": [["a", 40.0, -2.0, 70.0, 2.0, "high"]], "access": [["b", 20.0, 0.0, "stairs", "medium"]], "note": "", **more}
 
 
@@ -126,6 +126,9 @@ class Rules(unittest.TestCase):
         self.wrong(track(tracks=[[2.1, "stone", "used", "high"]]))
         self.wrong(track(supports=[["mast", 130.0, 5.5, "high"]]))
         self.wrong(track(supports=[["portal", 70.0, 6.0, "high"]]))
+        self.wrong(track(supports=[["portal", 70.0, 6.0, None, None, "high"]]), 0)
+        self.wrong(track(supports=[["portal", None, None, None, None, "high"]]))
+        self.wrong(track(by="summer"))
         self.wrong(track(over=[[50, 40, "bridge"]]))
         self.wrong(track(wire="no"))
 
@@ -170,7 +173,7 @@ class Readers(unittest.TestCase):
 
     def test_by_place_and_pack(self):
         """A mast at the seam of two rows is one, and a pack unpacked gives the same readings."""
-        seam = track(1002, supports=[["mast", 1.0, 5.5, "high"], ["mast", 60.0, 5.5, "high"]])
+        seam = track(1002, supports=[["mast", 1.0, 5.5, "high"], ["mast", 60.0, 5.5, "high"], ["portal", 90.0, 6.0, None, None, "medium"]])
         first = track(supports=[["mast", 116.0, 5.5, "high"]])
         with tempfile.TemporaryDirectory() as tmp:
             SR.save(os.path.join(tmp, "plan.json"), plan())
@@ -179,7 +182,8 @@ class Readers(unittest.TestCase):
             SR.save(os.path.join(tmp, "read", "A-X001.json"), {"reader": "A", "batch": "X001", "pictures": [crossing()]})
             SR.save(os.path.join(tmp, "read", "B-SX001.json"), {"reader": "B", "batch": "SX001", "pictures": [crossing(barrier="none", posts=[])]})
             doc = R.gather(plan(), tmp, os.path.join(tmp, "raw"), **QUIET)
-            self.assertEqual([s["at"] for s in doc["supports"]], [[556.0, 105.5], [615.0, 105.5]])
+            self.assertEqual([s["at"] for s in doc["supports"]], [[556.0, 105.5], [615.0, 105.5], [645.0, 106.0]])
+            self.assertEqual([s.get("half", False) for s in doc["supports"]], [False, False, True])
             self.assertEqual(doc["platforms"][0]["length"], round(130 + 80 - 14, 1))
             self.assertEqual(doc["platforms"][0]["edges"]["wide"], 6.2)
             self.assertEqual((doc["crossings"][0]["barrier"], doc["crossings"][0]["read"], doc["crossings"][0]["wide"]), ("half", "AB", 7.0))

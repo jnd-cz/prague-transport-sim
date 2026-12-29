@@ -74,6 +74,7 @@ BESIDE = 7.0                       # m from a platform to the railway track that
 CROSSING = (60.0, 36.0, 20)
 ONE_PLACE = 16.0                   # m between the tracks' nodes of one crossing
 
+BY = ("april", "august")
 BEDS = ("concrete", "wood", "slab", "paved", "?")
 STATES = ("used", "unused", "?")
 SUPPORTS = ("mast", "portal")
@@ -418,17 +419,16 @@ def track_problems(r, p):
         return [f"rows: one entry for each of {list(names)}"]
     out, (wide, high, _) = [], p["row"]
     for k, x in r["rows"].items():
-        bad = clear_enough(x) + of(x, "wire", WIRE)
+        bad = clear_enough(x) + of(x, "wire", WIRE) + of(x, "by", BY)
         for q in x.get("tracks", ()):
             if not (sure(q, 4) and SR.number(q[0]) and abs(q[0]) <= high / 2 and q[1] in BEDS and q[2] in STATES):
                 bad.append(f"tracks: [v, one of {BEDS}, one of {STATES}, sure], not {q}")
         if x.get("q") != "unreadable" and not x.get("tracks"):
             bad.append("tracks: each track at u 60; if none can be told the row is unreadable")
         for q in x.get("supports", ()):
-            ok = isinstance(q, list) and q and (q[0] == "mast" and sure(q, 4) and TR.place(q[1:3], wide, high)
-                                                or q[0] == "portal" and sure(q, 6) and TR.place(q[1:3], wide, high) and TR.place(q[3:5], wide, high))
-            if not ok:
-                bad.append(f"supports: [\"mast\", u, v, sure] or [\"portal\", u, v, u, v, sure], not {q}")
+            size = {"mast": 4, "portal": 6}.get(q[0]) if isinstance(q, list) and q else None
+            if not (size and sure(q, size) and feet(q) and all(TR.place(f, wide, high) for f in feet(q))):
+                bad.append(f"supports: [\"mast\", u, v, sure] or [\"portal\", u, v, u, v, sure], a portal's foot off the picture null, null, not {q}")
         for q in x.get("over", ()):
             if not (TR.span(q, wide) and len(q) == 3 and q[2] in OVER):
                 bad.append(f"over: [u from, u to, one of {OVER}], not {q}")
@@ -440,7 +440,7 @@ def track_problems(r, p):
 
 def platform_problems(r, p):
     out, (wide, high, _), names = clear_enough(r), p["row"], "abcdef"[:len(p["rows"])]
-    out += of(r, "surface", SURFACES)
+    out += of(r, "surface", SURFACES) + of(r, "by", BY)
     for key in ("from", "to"):
         q = r.get(key)
         if q is not None and not (sure(q, 3) and q[0] in names and SR.number(q[1]) and -0.5 <= q[1] <= wide + 0.5):
@@ -506,8 +506,8 @@ def checked(path, plan, batch=None, log=print):
 # two readers
 
 def feet(q):
-    """A support's places on its row: its foot, or a portal's two."""
-    return [q[1:3]] if q[0] == "mast" else [q[1:3], q[3:5]]
+    """A support's places on its row: its foot, or a portal's two but one that lies off the picture (null, null)."""
+    return [f for f in ([q[1:3]] if q[0] == "mast" else [q[1:3], q[3:5]]) if f != [None, None]]
 
 
 def track_rows(r):
@@ -646,15 +646,15 @@ def by_place(plan, out=OUT, log=print):
             for k, v in zip("abcdef", vs):
                 x = r["rows"][k]
                 doc["rows"].append({**base, "row": k, "tier": p["tier"], "from": located(v, (0, 0)), "to": located(v, (v.wide, 0)), "q": x["q"], "why": x.get("why", ""), "wire": x["wire"],
-                                    "tracks": [[*located(v, (v.wide / 2, q[0])), *q[1:]] for q in x["tracks"]], "note": x.get("note", "")})
+                                    "by": x["by"], "tracks": [[*located(v, (v.wide / 2, q[0])), *q[1:]] for q in x["tracks"]], "note": x.get("note", "")})
                 doc["over"] += [{**base, "row": k, "from": located(v, (q[0], 0)), "to": located(v, (q[1], 0)), "what": q[2]} for q in x["over"]]
                 for s in x["supports"]:
                     at = [located(v, f) for f in feet(s)]
-                    feet_.append((min(min(f[0], v.wide - f[0], v.high / 2 - abs(f[1])) for f in feet(s)), {**base, "row": k, "k": s[0], "at": at[0], **({"to": at[1]} if len(at) > 1 else {}), "sure": s[-1]}))
+                    feet_.append((min(min(f[0], v.wide - f[0], v.high / 2 - abs(f[1])) for f in feet(s)), {**base, "row": k, "k": s[0], "at": at[0], **({"to": at[1]} if len(at) > 1 else {"half": True} if s[0] == "portal" else {}), "sure": s[-1]}))
         elif p["set"] == "platform":
             v = dict(zip("abcdef", vs))
             e = r["edges"]
-            doc["platforms"].append({**base, "q": r["q"], "why": r.get("why", ""), "name": p["osm"]["tags"].get("name", ""), "ref": p["osm"]["tags"].get("ref") or p["osm"]["tags"].get("local_ref", ""), "osm": p["osm"]["ids"],
+            doc["platforms"].append({**base, "by": r["by"], "q": r["q"], "why": r.get("why", ""), "name": p["osm"]["tags"].get("name", ""), "ref": p["osm"]["tags"].get("ref") or p["osm"]["tags"].get("local_ref", ""), "osm": p["osm"]["ids"],
                                      "ends": [r[k] and [*located(v[r[k][0]], (r[k][1], 0)), r[k][2]] for k in ("from", "to")], "length": round(chained(p, r["to"]) - chained(p, r["from"]), 1) if r["from"] and r["to"] else None,
                                      "edges": e and {"at": [located(v[e[0]], (e[1], w)) for w in e[2:4]], "wide": round(e[3] - e[2], 1), "sure": e[4], "sides": e[5]}, "surface": r["surface"],
                                      "roofs": [{"box": cornered(v[q[0]], q[1:5]), "sure": q[5]} for q in r["roofs"]], "access": [[*located(v[q[0]], q[1:3]), *q[3:]] for q in r["access"]], "note": r.get("note", "")})
