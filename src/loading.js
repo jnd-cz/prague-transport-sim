@@ -93,6 +93,7 @@ function body(buf, url) {
 
 export class Loader {
   constructor() {
+    window.loadingBegan = true; // (src/boot.js: the game's code runs)
     this.files = new Map();
     this.steps = [];      // build steps: { key, weight, done }
     this.step = null;
