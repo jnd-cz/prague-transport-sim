@@ -1396,7 +1396,8 @@ BLIND_JUNCTIONS = 8
 
 def sample(plan, held, junctions, seed):
     """What an independent reader reads again before any use: {set: [numbers]}, by a seed of the check's own. `held`: the draws of the calibration
-    and the second reader, left out; so are the pictures added later and the control strips. The wire's are drawn line by line."""
+    and the second reader, left out; so are the pictures added later and the control strips. The wire's are drawn line by line. Of the bus routes'
+    stops it is the picture whose record counts, so a stop's second picture where it has one, and no stop point that takes another's record."""
     rnd, out = random.Random(seed), {}
     for which, k in BLIND.items():
         if which not in held:
@@ -1404,11 +1405,14 @@ def sample(plan, held, junctions, seed):
         k = BLIND_BUS if plan.get("bus") else k
         # (nearly every loop was in the calibration, and all were read again after it by other words: only the second reader's are left out)
         done = {n for name, v in held[which].items() for n in v if which != "loop" or name == "second"}
-        left = [p for p in plan["pictures"] if p["set"] == which and p["n"] not in done and not p.get("added")]
+        left = [p for p in plan["pictures"] if p["set"] == which and p["n"] not in done and not p.get("added") and not (plan.get("bus") and "same" in p)]
         if which == "wire":
             out[which] = sorted(n for line in sorted({p["lines"][0] for p in left}, key=int) for n in rnd.sample([p["n"] for p in left if p["lines"][0] == line], k))
         else:
             out[which] = sorted(rnd.sample([p["n"] for p in left], min(k, len(left))))
+    if plan.get("bus"):     # (the picture whose record counts: a stop's second one where it has one; a stop point at another's place has no record of its own)
+        counts = {p["again"]: p["n"] for p in plan["pictures"] if "again" in p}
+        out["stop"] = sorted(counts.get(n, n) for n in out["stop"])
     if junctions:
         out["junctions"] = sorted(rnd.sample(junctions, min(BLIND_JUNCTIONS, len(junctions))))
     return out

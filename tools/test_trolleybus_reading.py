@@ -482,6 +482,11 @@ class Bus(unittest.TestCase):
         got = T.sample(plan, held, [], 11)
         self.assertEqual((list(got), len(got["stop"])), (["stop"], T.BLIND_BUS))
         self.assertFalse(set(got["stop"]) & (set(held["stop"]["calibration"]) | set(held["stop"]["second"])))
+        a, b = got["stop"][:2]
+        plan["pictures"][b - T.BUS_FIRST]["same"] = a
+        plan["pictures"].append({**plan["pictures"][a - T.BUS_FIRST], "n": a + T.BUS_AGAIN, "again": a, "added": True})
+        again = T.sample(plan, held, [], 11)["stop"]
+        self.assertTrue(a + T.BUS_AGAIN in again and a not in again and b not in again and len(again) == T.BLIND_BUS, again[:5])
 
 
 if __name__ == "__main__":
