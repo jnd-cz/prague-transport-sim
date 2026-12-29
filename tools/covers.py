@@ -62,6 +62,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import ties  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -100,7 +101,7 @@ def _over(A, lv):
     if lv < 1:
         return out
     decks = [_poly(a) for a in out if a.get("c") == "deck"]
-    tree = shapely.STRtree(decks) if decks else None
+    tree = ties.STRtree(decks) if decks else None
     keep = []
     for a in out:
         if a.get("c") == "deck":
@@ -201,7 +202,7 @@ class Covers:
         if not low:
             return
         over = {lv: _over(A, lv) for lv in UPPER}
-        tree = {lv: shapely.STRtree([_poly(a) for a in over[lv]]) for lv in UPPER}
+        tree = {lv: ties.STRtree([_poly(a) for a in over[lv]]) for lv in UPPER}
         parts = shapely.get_parts(shapely.union_all([p.buffer(0.05) for p in low])).tolist()
         for lv, g in ((lv, g) for lv in UPPER for g in parts):
             near = g.buffer(LIMIT + 2 * STEP)
@@ -212,7 +213,7 @@ class Covers:
             tris = tris[shapely.intersects(shapely.polygons(tris[:, [0, 1, 2, 0], :2]), near)]
             if not len(tris):
                 continue
-            place = {"tris": tris, "tree": shapely.STRtree(shapely.polygons(tris[:, [0, 1, 2, 0], :2]))}
+            place = {"tris": tris, "tree": ties.STRtree(shapely.polygons(tris[:, [0, 1, 2, 0], :2]))}
             # (on STEP's grid, not from the passages' bounds: a larger box takes in a passage joining this one, and from
             # its bounds the lattice moved and the cut with it, hlavni-nadrazi-under-the-magistrala's lidar 3.4 cm, #812)
             x0, y0, x1, y1 = near.bounds
@@ -279,7 +280,7 @@ class Covers:
         # (the places whose zone's box reaches the points', by a tree of the boxes: asked 63,000 times a 4 x 4 block's
         # build, each asking went through every place of the box, 11 times a 2 x 2's time for 3 times the area, #715)
         if getattr(self, "_boxes", (0, None))[0] != len(self.places):
-            self._boxes = (len(self.places), shapely.STRtree([shapely.box(*q["zone"].bounds) for q in self.places]))
+            self._boxes = (len(self.places), ties.STRtree([shapely.box(*q["zone"].bounds) for q in self.places]))
         reach = shapely.box(np.nanmin(fx) - near, np.nanmin(fy) - near, np.nanmax(fx) + near, np.nanmax(fy) + near)
         for i in np.sort(self._boxes[1].query(reach)).tolist():
             p = self.places[i]

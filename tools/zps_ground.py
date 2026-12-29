@@ -24,6 +24,7 @@ import numpy as np
 import shapely
 from shapely.ops import unary_union
 
+import ties
 from survey_ground_answers import ANSWERS, KIND  # (the review cards' answers, and the verdicts they record)
 
 # Calibrated on the five lines' level-0 areas against DI's and DTMP's top of rail at 2 m stations under open sky
@@ -162,7 +163,7 @@ class Covers:
     def __init__(self, polys):
         self.polys = [p for p in polys if not p.is_empty]
         self.is_empty = not self.polys
-        self.tree, self._arr, self._local = shapely.STRtree(self.polys), np.asarray(self.polys, object), {}
+        self.tree, self._arr, self._local = ties.STRtree(self.polys), np.asarray(self.polys, object), {}
 
     def contains_xy(self, x, y):
         pts = shapely.points(np.asarray(x, float), np.asarray(y, float))
@@ -292,7 +293,7 @@ def facts_to_areas(areas, facts, frame, hits=None):
         return {}
     ground = [(i, a) for i, a in enumerate(areas) if a["l"] == 0 and a["c"] not in NOT_GROUND and len(a["r"]) >= 3]
     polys = [with_holes(a) for _, a in ground]
-    trees = [shapely.STRtree(polys)]
+    trees = [ties.STRtree(polys)]
     out = {}
     for k, f in enumerate(facts):
         x, y = frame.xy(f["lat"], f["lon"])
@@ -301,7 +302,7 @@ def facts_to_areas(areas, facts, frame, hits=None):
         # an island in the water on line 9, fell into a hole of its own area)
         for layer in (0, 1):
             if layer == len(trees):
-                trees.append(shapely.STRtree([with_holes({"r": a["r"]}) if a.get("h") else poly
+                trees.append(ties.STRtree([with_holes({"r": a["r"]}) if a.get("h") else poly
                                              for (_, a), poly in zip(ground, polys)]))
             hit = [j for j in trees[layer].query(p, predicate="intersects") if f.get("c") in (None, ground[j][1]["c"])]
             if hit:
@@ -335,7 +336,7 @@ def judge(areas, ground, older, cover, rails, frame, facts=(), changing=None, ru
     is on another line, or gone)."""
     out = {}
     rx, ry, rz = rails
-    rtree = shapely.STRtree(shapely.points(rx, ry)) if len(rx) else None
+    rtree = ties.STRtree(shapely.points(rx, ry)) if len(rx) else None
     hits = {}
     fact_of = facts_to_areas(areas, facts, frame, hits)
     decided = {}  # area index: (state, what the sources decide, by which) for the areas the maintainer answered

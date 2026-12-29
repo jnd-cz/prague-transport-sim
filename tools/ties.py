@@ -21,6 +21,9 @@ class STRtree(shapely.STRtree):
     the first hit, or the least of them by a key two can share. Where what else the tree holds moves that place, take the
     ranks below."""
 
+    def __reduce__(self):   # (shapely's own comes back from a worker process as the plain tree)
+        return STRtree, (self.geometries,)
+
     def query(self, geometry, *args, **kwargs):
         hits = super().query(geometry, *args, **kwargs)
         return np.sort(hits) if hits.ndim == 1 else hits[:, np.lexsort(hits[::-1])]

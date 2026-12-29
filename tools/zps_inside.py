@@ -33,6 +33,8 @@ the 14,235 ground-level outline vertices under level-1 areas on the five lines t
 import numpy as np
 import shapely
 
+import ties
+
 INSIDE = {"rail", "green", "paved", "parking"}  # the classes with heights only on their outline (measured above)
 DRAPE = {"fits", "lidar", "uneven"}  # zps_ground.judge's verdicts of an area lying open on IPR's ground
 HELD = {"survey", "review", "changing"}  # its verdicts holding an area off IPR (the rails, DMR 5G, the maintainer; a building site)
@@ -107,7 +109,7 @@ def at(tris, x, y):
     z = np.full(len(x), np.nan)
     if not len(tris) or not len(x):
         return z
-    tree = shapely.STRtree(shapely.polygons(tris[:, :, :2]))
+    tree = ties.STRtree(shapely.polygons(tris[:, :, :2]))
     pi, ti = tree.query(shapely.points(x, y), predicate="intersects")
     t = tris[ti]
     (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = (t[:, k].T for k in range(3))
@@ -221,7 +223,7 @@ def _deck_top(areas, decks):
         z, u = np.full(len(x), np.nan), np.full(len(x), np.nan)
         if not len(tris):
             return z, u
-        tree = shapely.STRtree(shapely.polygons(tris[:, :, :2]))
+        tree = ties.STRtree(shapely.polygons(tris[:, :, :2]))
         pi, ti = tree.query(shapely.points(x, y), predicate="intersects")
         t = tris[ti]
         (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = (t[:, k].T for k in range(3))
@@ -255,7 +257,7 @@ def under_decks(areas, opens, flat, ground):
     # outlines' plan stays as it is here, only heights move)
     ids = [ai for ai, a in enumerate(areas) if not (a["l"] != 0 or a["c"] in ("wall", "roof", "water") or len(a["r"]) < 3)]
     polys = [shapely.Polygon([q[:2] for q in areas[ai]["r"]]).buffer(0) for ai in ids]
-    tree = shapely.STRtree(polys)
+    tree = ties.STRtree(polys)
     for o in opens:
         if o["way"] not in seen or o["poly"].is_empty or o["axis"].length < MIN_AXIS:
             continue

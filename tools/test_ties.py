@@ -75,6 +75,14 @@ class Tree(unittest.TestCase):
         self.assertIsNone(ties.STRtree([]).nearest(shapely.Point(0, 0)))
 
 
+class Sent(unittest.TestCase):
+    def test_a_tree_sent_to_a_worker_keeps_its_order(self):
+        import pickle
+        tree = pickle.loads(pickle.dumps(ties.STRtree(shapely.points([[0, 0], [1, 1]]))))
+        self.assertIs(type(tree), ties.STRtree)
+        self.assertEqual(len(tree.query(shapely.box(-1, -1, 2, 2))), 2)
+
+
 class Ties(unittest.TestCase):
     def test_a_tie_goes_the_same_way_whatever_else_the_tree_holds(self):
         old, new = set(), set()

@@ -48,6 +48,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import shapely  # noqa: E402
 
+import ties  # noqa: E402
+
 CARRIAGEWAY = ("road", "tram", "parking")  # (street_profile's road surface: road and tram areas, the parking areas)
 WALKS = ("sidewalk",)  # (street_profile's sidewalk surface: its rings as built stand a kerb over the road's line)
 MARGIN = 50.0  # m round a box over which the surface is solved: a membrane's pull along a 20 m street falls to
@@ -288,7 +290,7 @@ class SurveyStreet:
         self.ipr, self.F, self.covers = ipr, frame, covers
         self.areas = [a for a in dtm["areas"] if a["l"] == 0 and a["c"] in classes and len(a["r"]) >= 3]
         self.polys = [with_holes(a) for a in self.areas]
-        self.tree = shapely.STRtree(self.polys)
+        self.tree = ties.STRtree(self.polys)
         if cover is None:
             cv = [with_holes(a) for a in dtm["areas"] if (a["l"] > 0 or a["c"] == "deck") and len(a["r"]) >= 3]
             cover = shapely.union_all(cv) if cv else None
@@ -631,7 +633,7 @@ def off_the_walk(rings, kerbs):
     if not segs:
         return 0
     lines = [shapely.LineString([a[:2], b[:2]]) for a, b in segs]
-    tree = shapely.STRtree(lines)
+    tree = ties.STRtree(lines)
     on_kerb = {(round(q[0], 3), round(q[1], 3)) for a, b in segs for q in (a, b)}
     n = 0
     for r in rings:

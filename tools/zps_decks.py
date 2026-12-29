@@ -163,7 +163,7 @@ class Model:
         flat = np.abs(n[:, 2]) > 0.7 * np.maximum(np.linalg.norm(n, axis=1), 1e-12) if len(tris) else np.zeros(0, bool)
         self.tris = tris[flat]
         self.owner = np.asarray(bridges.ids)[bridges.owner[flat]] if len(self.tris) else np.zeros(0, int)
-        self.tree = shapely.STRtree(shapely.polygons(self.tris[:, :, :2])) if len(self.tris) else None
+        self.tree = ties.STRtree(shapely.polygons(self.tris[:, :, :2])) if len(self.tris) else None
         self._foot = {}
 
     def _faces(self, x, y, pi, ti):
@@ -350,7 +350,7 @@ class Rails:
         g = np.asarray(ground(x, y), float) if len(x) else np.zeros(0)
         keep = np.isfinite(g) & (z - g > RAISED)
         self.x, self.y, self.z = x[keep], y[keep], z[keep]
-        self.tree = shapely.STRtree(shapely.points(self.x, self.y)) if len(self.x) else None
+        self.tree = ties.STRtree(shapely.points(self.x, self.y)) if len(self.x) else None
 
     def at(self, x, y):
         """Top of rail of the nearest raised station within REACH of each point, NaN where none."""
@@ -381,7 +381,7 @@ def deck_groups(areas):
             i = parent[i]
         return i
     if ids:
-        tree = shapely.STRtree([polys[i].buffer(0.3) for i in ids])
+        tree = ties.STRtree([polys[i].buffer(0.3) for i in ids])
         for a, b in zip(*tree.query([polys[i] for i in ids], predicate="intersects")):
             parent[root(ids[a])] = root(ids[b])
     return {i: root(i) for i in ids}
@@ -839,7 +839,7 @@ def lift(areas, surface, ground):
     street = [p if p.is_valid else p.buffer(0) for p in street]
     if not street:
         return out
-    stree = shapely.STRtree(street)
+    stree = ties.STRtree(street)
     for a in areas:
         # (the survey's own structure classes alone: the bridge is a `deck` and a `rail` of one outline. Of every
         # level-1 class the rule took 30 more areas in the city, 26 of them `paved` under a roof or an overhang the
@@ -935,9 +935,9 @@ def invent(areas, roads, surface, ground):
         if a["l"] >= 1:
             deck_src.append(a)
         (corners if a["l"] >= 1 else flat_c).append(np.asarray(a["r"], float))
-    tree = shapely.STRtree(decks) if decks else None
+    tree = ties.STRtree(decks) if decks else None
     cut = set()
-    ground0 = shapely.STRtree(flat) if flat else None
+    ground0 = ties.STRtree(flat) if flat else None
     new = []
     for r in roads:
         if not r.get("c") or r.get("b") or r.get("t") or r.get("f") or (r.get("w") or 0) < 5 or len(r["p"]) < 2:
@@ -1214,7 +1214,7 @@ class PageDecks:
             self.cls.append(a["c"])
             self.ids.append(k)
             self.tin.append(self._tin(a))
-        self.tree = shapely.STRtree(self.polys)  # (empty with no decks: every query finds none)
+        self.tree = ties.STRtree(self.polys)  # (empty with no decks: every query finds none)
 
     @staticmethod
     def _tin(a):
@@ -1232,7 +1232,7 @@ class PageDecks:
         hair off its edge)."""
         T = self.tin[j]
         if T["tree"] is None:
-            T["tree"] = shapely.STRtree([shapely.Polygon(T["v"][t, :2]) for t in T["i"]])
+            T["tree"] = ties.STRtree([shapely.Polygon(T["v"][t, :2]) for t in T["i"]])
         p = shapely.Point(x, y)
         k = T["tree"].query(p, predicate="intersects")
         t = T["v"][T["i"][int(k[0]) if len(k) else int(T["tree"].nearest(p))]]
@@ -1496,7 +1496,7 @@ def _cutter(lines, kinds):
     lxyz = [np.asarray(ln["coords"], float) for ln in keep]
     lgeom = [shapely.LineString(c[:, :2]) for c in lxyz]
     lcum = [np.r_[0, np.cumsum(ties.hypot(*np.diff(c[:, :2], axis=0).T))] for c in lxyz]
-    ltree = shapely.STRtree(lgeom)
+    ltree = ties.STRtree(lgeom)
 
     def cut(c, n, reach):
         ray = shapely.LineString([c - reach * n, c + reach * n])
@@ -1582,7 +1582,7 @@ def _across(runs_all, filled, pd, lines, ground, out):
     cut_at = _cutter(lines, LINE_KINDS)
     if cut_at is None or not filled:
         return
-    rtree = shapely.STRtree([r["line"] for r in runs_all])
+    rtree = ties.STRtree([r["line"] for r in runs_all])
 
     def points(g):
         return [g] if g.geom_type == "Point" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Point"]
@@ -1907,7 +1907,7 @@ def _strips(areas, runs_all, pd, out, trace=None):
     # (every deck a track drives carries its triangles: the page reads and draws it linear between its corners and
     # the points on the rails along each track that drives it, a track within RAIL_FLUSH of the deck's corner nearest)
     lines = [r["line"] for _, r in trams]
-    tree = shapely.STRtree(lines) if lines else None
+    tree = ties.STRtree(lines) if lines else None
     for a in areas:
         if not a.get("trk"):
             continue
@@ -1963,7 +1963,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
     height (_lined, `lined`). Returns counts."""
     out = {"ways": 0, "runs": 0, "railed": 0, "moved": 0, "added": 0, "filled": 0, "m2": 0.0}
     rx, ry, rz = (np.asarray(v, float) for v in rails) if rails is not None else (np.zeros(0),) * 3
-    rtree = shapely.STRtree(shapely.points(rx, ry)) if len(rx) else None
+    rtree = ties.STRtree(shapely.points(rx, ry)) if len(rx) else None
     # (a track: its points, or {"p": points, "z": heights every "step" m along it}: the solved top of rail. The tracks
     # first: a road with no deck of its own beside a track on a structure takes the track's)
     ways = []
@@ -1982,7 +1982,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
         if kind == "car":
             if beside is None:
                 beside = [r for r in runs_all if r["kind"] == "tram"]
-                btree = shapely.STRtree([r["line"] for r in beside]) if beside else None
+                btree = ties.STRtree([r["line"] for r in beside]) if beside else None
             wl = shapely.LineString(np.column_stack([x, y]))
             if not len(pd.tree.query(wl)) and not (btree is not None and len(btree.query(wl, predicate="dwithin", distance=RAIL_SIDE))):
                 continue
@@ -2239,7 +2239,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
             r["zp"][:] = np.polyval(fit, r["ss"] - r["ss"][0])
             out["surveyed"] = out.get("surveyed", 0) + 1
     if len(cars_r) > 1:
-        jtree = shapely.STRtree([r["line"] for r in cars_r])
+        jtree = ties.STRtree([r["line"] for r in cars_r])
         size = lambda r: r["core"][1] - r["core"][0]  # noqa: E731
         for r in sorted(cars_r, key=size):
             ss, zp = r["ss"], r["zp"]
@@ -2294,7 +2294,7 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
         _lined(runs_all, pd, lines, out, trace)
     trams = [r for r in runs_all if r["kind"] == "tram"]
     if trams:
-        ttree = shapely.STRtree([r["line"] for r in trams])
+        ttree = ties.STRtree([r["line"] for r in trams])
         for r in runs_all:
             if r["kind"] != "car":
                 continue
@@ -2325,9 +2325,9 @@ def align(areas, cars, tracks, surface, rails, ground, trace=None, within=None, 
                 inc[r["lined"]] = 0.0
             zp += inc
             out["railed"] += 1
-    rtree2 = shapely.STRtree([r["reach"] for r in runs_all])
+    rtree2 = ties.STRtree([r["reach"] for r in runs_all])
     far_of = [ri for ri, r in enumerate(runs_all) if r["kind"] == "tram"]
-    ftree = shapely.STRtree([runs_all[ri]["line"].buffer(RAIL_SIDE, cap_style="flat") for ri in far_of]) if far_of else None
+    ftree = ties.STRtree([runs_all[ri]["line"].buffer(RAIL_SIDE, cap_style="flat") for ri in far_of]) if far_of else None
     hit = rtree2.query(pd.polys, predicate="intersects")[0].tolist() if pd.polys else []
     # (a deck is level across its way (the maintainer, 2026-12-07, on the pictures of #1119: "there should be little to
     # no tilt (only to let the water drain)"; the outlying heights "come from lamps, parapets, side stairs", and a
@@ -2576,10 +2576,10 @@ def openings(ways, areas, frame):
     if not decks:
         return []
     ids = list(decks)
-    dtree = shapely.STRtree([decks[i] for i in ids])
+    dtree = ties.STRtree([decks[i] for i in ids])
     ground = _polys(areas, lambda a: a["l"] == 0 and a["c"] in STREET)
     gids = list(ground)
-    gtree = shapely.STRtree([ground[i] for i in gids]) if gids else None
+    gtree = ties.STRtree([ground[i] for i in gids]) if gids else None
     out = []
     for w in ways:
         g, t = w["geometry"], w["tags"]
