@@ -14,7 +14,7 @@ it, even when it then waits behind its own line, and the page says whom it stand
 - Beside a full terminus (Olsanske hrbitovy, Vozovna Pankrac) no tram is taken off the track where its trip was cut
   short behind the queue.
 - On the page: run 17/2 of the note at Brezineveska rests on line 17's outer track, and the top bar names the tram it
-  waits behind and its departure, in both languages, as text."""
+  waits behind and its departure, in both languages, as text, in one row clear of the button to skip the wait."""
 import argparse
 import faulthandler
 import json
@@ -80,6 +80,22 @@ HINT = """async ([dt, n, acc]) => {
   return acc;
 }"""
 
+# the hints as the page draws them there: how many rows, whether the button to skip the wait covers one, and a run's name
+# with a tag in it, which stays text
+DRAWN = """async () => {
+  const G = window.ride.game, frame = () => new Promise((r) => setTimeout(r, 1300)), chips = () => [...document.querySelectorAll('#assist .chip')];
+  const was = G.waitsBehind, gap = G.tramAheadGap;
+  G.tramAheadGap = () => 12;
+  G.waitsBehind = () => ({ line: '17', run: '17/<b>1</b>', dep: 30660, m: 0, gap: 12 });
+  window.headlessDraw = undefined;
+  await frame(); await frame();
+  const box = chips().map((c) => c.getBoundingClientRect()), b = document.getElementById('skipWait')?.getBoundingClientRect();
+  const out = { chips: chips().map((c) => c.textContent), rows: new Set(box.map((r) => Math.round(r.top))).size, button: !!b?.height,
+    under: b?.height ? box.filter((r) => r.bottom > b.top && r.top < b.bottom).length : 0, tags: document.querySelectorAll('#assist b').length };
+  G.waitsBehind = was; G.tramAheadGap = gap;
+  return out;
+}"""
+
 
 def table(at):
     for k, o in sorted(at.items()):
@@ -137,6 +153,9 @@ def main_test(base, counts=False):
         check(bool(said) and all(x["cs"] and run in x["cs"] and x["en"] and run in x["en"] and f":{x['dep'] // 60 % 60:02d}" in x["cs"] for run, x in said.items()),
               f"the top bar names the tram it waits behind and its departure: {said}")
         check(all(run.startswith("17/") for run in said), "and that is its own line's")
+        d = page.evaluate(DRAWN)
+        check(any("<b>1</b>" in c for c in d["chips"]) and d["tags"] == 0, f"the hint is written as text: {d['chips']}")
+        check(d["rows"] == 1 and d["under"] == 0, f"the hints in one row, none under the button to skip the wait: {d}")
         browser.close()
     check(errors == [], f"page errors {errors[:3]}")
     return fails
