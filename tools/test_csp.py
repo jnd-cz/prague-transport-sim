@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The pages' Content-Security-Policy (#713): index.html (the game, its review mode and the package installer),
-overview.html and reviews.html. Without a browser: each page has one policy before anything it loads, no inline code but
+overview.html, reviews.html and asset-viewer.html. Without a browser: each page has one policy before anything it loads, no inline code but
 index.html's importmap, whose sha256 the policy names (a changed map needs its hash changed), and no handler attributes;
 the importmap's three.js is the policy's version, with an integrity hash for each file it names and for each three.js
 file a module of src/ imports (#1006).
 In a browser: the game loads a line, starts a run and opens the packages' menu, review mode opens at a place, and the two
-review pages load, each with no violation of its policy; a script put into the page is refused (the policy holds). Every three.js file the
+review pages and the asset viewer load, each with no violation of its policy; a script put into the page is refused (the policy holds). Every three.js file the
 game and review mode load has a hash in the importmap, the hash of the bytes that came; a page whose hash of three.js is
 another refuses it (the browser holds the hashes). The game's three.js holds r160's light (src/standardLight.js) before the test
 itself loads that module.
@@ -27,9 +27,13 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ["index.html", "overview.html", "reviews.html", "pano.html"]
+PAGES = ["index.html", "overview.html", "reviews.html", "pano.html", "asset-viewer.html"]
+# (what a policy says at least; the asset viewer, which a contributor's file is opened in, refuses all it does not name, #726)
+LEAST = ("default-src 'self'", "object-src 'none'", "base-uri 'self'")
+TIGHT = {"asset-viewer.html": ("default-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "connect-src 'self' data: blob:", "img-src 'self' data: blob:")}
 POLICY = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]*)">')
 LINE = 17
 MAP = re.compile(r'<script type="importmap">(.*?)</script>', re.S)
@@ -77,10 +81,15 @@ class Static(unittest.TestCase):
             first = min(i for i in (t.find("<script"), t.find("<link"), t.find("<style")) if i >= 0)
             self.assertLess(m[0].start(), first, f"{page}: the policy comes after something it should cover")
             policy = m[0].group(1)
-            for d in ("default-src 'self'", "object-src 'none'", "base-uri 'self'"):
-                self.assertIn(d, policy, page)
+            said = [d.strip() for d in policy.split(";")]
+            for d in TIGHT.get(page, LEAST):
+                self.assertIn(d, said, page)
             self.assertNotIn("'unsafe-eval'", policy, page)
             self.assertNotRegex(policy, r"script-src[^;]*'unsafe-inline'", page)
+
+    def test_the_viewer_tells_nobody_where_it_is(self):
+        self.assertIn('<meta name="referrer" content="no-referrer">', text("asset-viewer.html"))
+        self.assertNotIn("<form", text("asset-viewer.html"))
 
     def test_inline_code(self):
         for page in PAGES:
@@ -103,6 +112,13 @@ class Static(unittest.TestCase):
         for url, digest in m["integrity"].items():
             self.assertRegex(digest, r"^sha384-[A-Za-z0-9+/]{64}$", url)
         self.assertIn(m["imports"]["three"], m["integrity"])
+
+    def test_one_importmap(self):
+        # (a page that loads three.js carries the game's map, its hashes with it, #726)
+        own = MAP.search(text("index.html")).group(0)
+        for page in PAGES:
+            for m in MAP.finditer(text(page)):
+                self.assertEqual(m.group(0), own, f"{page}: another importmap than index.html's")
 
     def test_three_hash_for_each_import(self):
         # (the browser's test sees the files its two visits load; a mode they do not reach is held here)
@@ -128,7 +144,7 @@ class InTheBrowser(unittest.TestCase):
         faulthandler.dump_traceback_later(300, exit=True)
         handler = functools.partial(Quiet, directory=ROOT)
         seen, three, light = {}, {}, {}  # three: the bytes of each three.js file a page loaded, by its address
-        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+        with serve.Server(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             base = f"http://127.0.0.1:{server.server_port}"
             browser, _ = gpu.launch(p, quiet=True)
@@ -165,6 +181,7 @@ class InTheBrowser(unittest.TestCase):
                 visit("review", f"/index.html?line={LINE}&review", "() => window.review && window.review.T", None)
                 for page in ("overview.html", "reviews.html"):
                     visit(page, f"/{page}", "() => document.readyState === 'complete'")
+                visit("asset-viewer.html", "/asset-viewer.html", "() => window.assetViewer")
                 # the hashes are held: with another file's hash three.js does not load
                 wrong = importmap()
                 wrong["integrity"][wrong["imports"]["three"]] = sri(b"")

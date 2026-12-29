@@ -193,6 +193,25 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the first try (its point nearest `at`, either side, else a traction pole) 28 (5.4 m). The survey's rule held for all
   23 answered where it had a point; where it had none, a pole at the footway's crossing the head guards (within 15 m on)
   held for 16 of 17, a pole at the 5.5 m spot for 9 of 31.
+- **What carries the signal heads** (#1035, `tools/signal_carriers.py`, main's data, 2026-12-27): of 6,305 heads 778 had
+  their pole in a roadway or on a track (tram 295 of 598, car 265 of 1,921, walkers' 218 of 3,786). On the orthophoto of
+  April 2026 the survey's own signal points in a "road" are real poles on refuges its areas leave out (15 of 16 looked
+  at, one gone), and the rule's tram spots over a lane have a real pole at the kerb 5-9 m away, its arm square to the
+  track (16 looked at). The survey's 2,629 signal points beside a road stand a median 0.96 m behind its edge (p10 0.73,
+  p90 1.41; TSK's rule 0.90-1.25). The maintainer's heads on arms hang up to 7.3 m from their pole. A new pole never
+  goes on a paved tram bed: five of nine looked at stood where cars or buses drive. The heads with nothing in reach
+  (117) are often those whose stop line lies in the junction's mouth, past the island their real pole stands on: 40 of
+  the 100 tram and car heads among them have a signal of the survey's no head uses on their right, a median 7 to 9 m
+  before the line (`signal_carriers.py --review`). Of 16 such drawn at random a real pole stands at 15 (all 8 trams', 7 of 8
+  cars'; 5 of the cars' are clearly that approach's own, 2026-12-28). The stop lines are corrected first (the maintainer,
+  the same day).
+- **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
+  2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
+  runs in the tram's track; at a kerb (once a mast) the rule chose 14 of 41. Past 8 m from the line 2 of 8 chosen kerbs had one.
+  Where the survey has the junction's signals and none at that kerb the pole is mostly not there (5 of 15 real, else 5
+  of 6), which `doubt` marks: those 72 are plain posts on their kerb until a photo settles each (the maintainer,
+  2026-12-28), but for two heads they hung themselves. A one-way street of one lane has a plain post (8 of 12), more
+  lanes an arm (4 of 6).
 - **The car and walkers' heads from OSM and the survey** (#1035, `tools/street_heads.py`, 2026-12-06, #16's graphs
   built locally): 866 of #16's 21,595 junctions are signalled (an approach's stop line is OSM's traffic signal, or a
   tram head guards it); their 2,478 car approaches have OSM's signal at the stop line for 1,500, a zebra before it for
@@ -392,7 +411,25 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   `src/gtfsRuns.js` `chooseLayout`; the orders kept by `tools/timetable.php`): Tue 12-08 and Wed 12-09 from the Sunday
   feed with Wednesday 12-02's order, every day-run trip numbered as the realtime reports (6540, 4019) and 1 join wrong;
   Monday 12-07, 6267 of 6560 (Monday's own 46 trips and its file in pieces even in Wednesday's feed: 560). A weekend
-  order holds 12 % of a weekday's trips, so it is never borrowed for one.
+  order holds 12 % of a weekday's trips, so it is never borrowed for one. An order is borrowed only where it holds four
+  fifths of the day (#1299): ordinary days find one of 97–100 %, the holiday days of 2026-12 only ones of 16–50 %, which
+  gave more wrong joins than the feed's own pieces on each day measured (Sun 12-20: 891 against 214).
+- **A night's every-day trips are filed apart from a holiday's own** (#1299): on 2026-12-24 the day trams went over to
+  night lines at 17–19:30, and the feed files the night trips of 23:39–05:20 that run every day as 25 pieces of their own, leaving
+  holes of 3.5–6.5 h in the runs that drive them. On tram.mobilnitabla.cz 58 trams ran all night; all 58 changeovers
+  kept the car and the run number, and 18 of the 25 pieces were seen under the run whose hole they fit (7 not seen, none
+  under another). So rule 2b fills the holes first (`tools/vehicle_runs.py` `fill_holes`): 298 runs become 268, a feed's
+  ordinary release day has none to fill. One piece of line 99 is split between two runs, which the rule leaves apart. No car
+  went from its last night trip straight on to a run of the next service day (55 of 58 not out again by 08:30).
+- **How long trams wait at a terminus** (#1299; 72 h of GTFS realtime, Sun 2026-12-06 to Wed 12-09, 19,629 waits of the same
+  car and run at one terminus with no depot trip between): median 14 min by the timetable, 90 % within 28, 99 % within 45;
+  122 last 45–60 min and 24 longer, most of these beginning after 19:00 (two over 2 h, the next 99 and 94 min).
+  So rule 2 joins waits up to 45 min first and only what is left up to 60: 811 inferred joins right and 350 wrong on
+  those days, against 800 and 367 with one limit of 60 and 804 and 346 with 45 alone. Beyond 60, runs that end on an
+  ordinary weekday begin to be joined.
+- **The run numbers of tram.mobilnitabla.cz at another time** (#1299): its `poradi_id` is the depot, the run number
+  and the home line (`85125`: digit 8, run 51, line 25), one car each through a day. Its operating day turns at about 04:00:
+  asked in the morning for 00:00–03:59 it gives the coming night, and past night readings after 04:00 carry no car numbers.
 - **A two-line run's `pathBack` holds both directions** of the streets the run covers twice (9 → 10
   leaves Řepy and returns to it over the same tracks: s 0–8 km and 20–28 km): the closest piece of it can be our own track. Matching
   onto another route takes the heading into account (`Route.nearestOnHeading`); plain `nearest` there
@@ -1756,6 +1793,27 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     (38 m, 8.7 m); 5 have a deck over 91-100 % of them and the ground's floor under: Těšnov and Hlavní nádraží under
     Wilsonova, Seifertova under the railway, Na Veselí under 5. května, Nádraží Zahradní Město. Those are underpasses,
     a bridge's to roof (#449).
+  - *A street over them is untagged* (#449, measured 2026-12-24, extract of 2026-11-04). OSM gives the ways over a
+    track's tunnel no bridge, tunnel or layer, so each was a level crossing with the track below: 26 records of 13 road
+    ways and 38 of footways (Barrandov 28, Třebenická 14, Zahradní Město 10, Těšnov, Hlavní nádraží and Na Veselí 4
+    each). Read on the leaf-off orthophoto every one passes on top; none runs in the tunnel, none shares a node with
+    the tram way. `covered=yes` is no sign of the lower level: Zahradní Město's covered footways are the platforms of
+    the railway, on the deck. `tools/street_graph.py` `track_crossings` records none of them and `deck_stretches` lifts
+    the roads on a survey's deck; the roads file's `over` lists every place (F8). One more street ends 0.5 m from the
+    track over Barrandov's tunnel (way 1484635509) and is no `touch` of it: one decision, `OverTunnels`, for both. An
+    exception is a fact at its place (`tunnelRoads`), or OSM's node shared with a tram way of the tunnel: 12 ways have
+    one, the busways and the service road in the underpasses, tagged tunnels or meeting them at a portal, along the
+    track. `streets_diff.py
+    OLD NEW --over` holds the count: 64 went at 64 places, none came (2026-12-27).
+  - *A break in a tunnel is false where OSM's nearest tram way is still the tunnel's* (`graph_structures.py` `whole`,
+    measured 2026-12-27): along all 7 false breaks (six of 2-3 m, one of 103 m) the nearest way lies 0.4-4.9 m off and
+    is a tunnel's at every metre; along the 4 true ones (83-219 m) it is open track within 0.9 m. Every tunnel way
+    says `tunnel=yes`; none is one by its layer alone.
+  - *A deck's edge in the tiles' ground is a slope*: the cutting's wall is spread over 1-5 m past the survey's deck, so
+    a span whose ends stand on the ground there hung up to 5 m under its deck (Zahradní Město). `ABUT` puts them 5 m out.
+    A footway's stations took their deck by the ground next to it (`onto_decks`), which is that slope: over the
+    tunnels 49 of 111 stood on the cutting's floor (2026-12-27). `tools/tile_network.py` `over_decks` follows the deck
+    from the place in `over` instead: 84 of 85 on it, the other a gap in the survey at Zahradní Město.
   - *The shape.* No source has it. The rule: `round` under 12 m of ground or more at the middle of its length
     (Vyšehrad: 20 m), else `square` (Barrandov 6-8 m, Třebenická 6.6 m); the ground over the cut and covered ones
     reaches 11 m, so the old 8 m took the 94 m under Barrandov's roundabout for rock. Whether Barrandov's and
@@ -4189,6 +4247,8 @@ Review these when realism matters; most move into the build in M2.
   arm outwards too, 0.8 m past the farthest track there, beside its span or its arm over our track. Before, the outer
   track's hanger hung from nothing: on line 17 at 228 of 838 spans (Trojský most's poles 147 05 to 07 among them; the
   maintainer, #1138); the lint's `catenary` counts a track with no span or arm over it, 0 on the five lines after.
+  In a junction's web (#1234) the track beside a rope hangs from other ropes, so there the lint asks each such track for
+  a hold of its own within 12.5 m along it, half the rule's spacing on a straight.
   The tiles drew the build's records, which had no such arm: on the line game's default since #1145, Trojský most's
   poles 147 04 to 08 held one track's wire only (the maintainer, 2026-12-10). The build now gives them (#1174,
   `tools/catenary.py` `outer`): a track within 6 m of a pole on its far side from the pole's own track, with no span of
@@ -4246,6 +4306,12 @@ Review these when realism matters; most move into the build in M2.
   track to the poles' line, at least 1 m past the track. Between centre poles (Trojský most's) the wire hangs from their
   arms: no node. The city has 36 nodes, their ties 30–48 m apart; the eight river bridges 34, where the rule's poles fell
   from 115 to 85 (with the 18 poles of those two cards).
+  Two nodes in one bay are tied to each other and both record the wire between them (Štefánikův most, six such). The page
+  draws each wire once, straight from the height its node is tied at to the height of what it is tied to; drawn level at
+  each node's own height they were two wires 23–41 cm apart, and ended up to 1.5 m off a pole's own rope on a slope (the
+  maintainer, 2026-12-27, #1234). A record's `ties` have no height: where the far end stands in another tile (8 wires of
+  the city's in the published data) the wire goes on at the slope of its node's other one, within 3 cm of the pole at 6
+  of the 8; the other 2 belong to a node with both ends in other tiles, level and 12–14 cm off.
   **Air nodes across a street** (#1234, `street_node`, the maintainer, 2026-12-24): where a street has a pole or a
   rosette on one side only, the other end of its span hangs from a node tied to the poles before and after on that
   side. The rule stood its own pole or rosette there. Read on both flights (April 2026, August 2026) at 40 places with
@@ -4317,6 +4383,9 @@ Review these when realism matters; most move into the build in M2.
   residential and larger), 20 % of the city's 6,748 km. 1,569 hooks, by distance from the square: 257 within 1 km,
   905 at 1–2 km, 367 at 2–3 km, 13 at 3–4 km (every street within 4 km drawn), 27 further. They are the old town's:
   a lamp on a span wire between two facing hooks (#734).
+- **The archive's one point a wire says how many lamps hang on it** (#1089, 2026-12-27): in the middle for one (Lidická, 5 of 5 wires), at
+  about a third for two (Ječná 20 of 20, Spálená 5 of 5, Vodičkova 15 of 17), as the maintainer's photos have them. How a lamp in a
+  roadway is told from a column: [street lamps](research/street-lamps.md#lamps-on-wires-over-the-street-and-none-in-the-roadway).
 - **The map service knows the street lamps but does not draw them** (#277, 2026-12-06): asked at 40 of the archive's
   lamps (606560), its supports layer answered a public lighting pole at 24 (13 of 20 within 2.5 km of the centre, 11
   of 20 further out), but its drawing round them is blank, and an answer carries no position. So no scan finds them;
@@ -4640,7 +4709,9 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
 - A full listen backlog refuses connections on Windows (Linux queues them). Python's HTTP server
   defaults to 5, which several pages loading their ~20 modules at once overflow: every page hung on
   "Loading the 3D engine" (`ERR_CONNECTION_REFUSED`). `tools/serve.py` sets 128; a `headless.py --jobs N
-  --url` server needs the same.
+  --url` server needs the same. One page is enough by now: a line game asks the server for about 540 files before
+  its menu, 300 of them tiles, and a refused tile stops it with "Cannot start". So every tool takes `serve.Server` with its own
+  handler (#1590, held by `tools/test_page_server.py`).
 - Browser script calls time out at 45 s; a hidden pane throttles `requestAnimationFrame`, so step the
   simulation in JS (`window.headless`) rather than waiting in real time.
 - Memory: the whole line is built at load (no streaming).

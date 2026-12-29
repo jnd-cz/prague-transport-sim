@@ -348,6 +348,7 @@ class Sets(unittest.TestCase):
 
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_every_easy_answer_names_the_maintainers_own_answers_there_and_goes_against_none(self):
         # (measured here from the cards' own points, not by `answers_at`)
         import style_reading as R
@@ -371,6 +372,7 @@ class Sets(unittest.TestCase):
         self.assertGreater(n, 0)      # (3 since two readings settled the others, #1545)
 
     @unittest.skipUnless(os.path.exists(os.path.join(P.ROOT, "data", "city.graph.json")), "no built city")
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_no_card_of_the_sets_writes_on_a_track_that_is_not_its_pieces(self):
         # (without its tracks named, an answer to a piece of one track was laid on every track within 8 m of its ends)
         M = P.track_marks

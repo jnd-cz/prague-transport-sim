@@ -6,6 +6,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
+import geo  # noqa: E402
 from test_track_paths import graph  # noqa: E402
 import track_marks as M  # noqa: E402
 import track_paths  # noqa: E402
@@ -138,8 +139,8 @@ class Facts(unittest.TestCase):
             self.assertEqual(got, before(T, P, a, b, via))
 
     @unittest.skipUnless(all(os.path.exists(os.path.join(ROOT, "data", n)) for n in ("city.graph.json", "city.styles.json", "city.speeds.json")), "no built city")
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
     def test_every_fact_between_two_points_lies_on_the_same_track(self):
-        import geo
         import style_pieces
         _, _, T, read = style_pieces.load()
         F, P, n = geo.Frame(), M.passes_of(T), 0

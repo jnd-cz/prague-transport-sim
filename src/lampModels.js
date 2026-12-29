@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Prague's street lamps (#1089), each built in code from the dimensions in docs/research/street-lamps.md: the swan-neck
 // lamp, the one with a level arm, the historic lantern, the park and platform lamp, and the heads that stand on an
-// overhead-line mast (one, two or four luminaires, or the lantern). Fetched and drawn with ?gfx=lamps, after dark without
-// it too (src/tileObjects.js standLamps, src/daylight.js), and by tools/street_lamps.py.
+// overhead-line mast (one, two or four luminaires, or the lantern), and the luminaire hung on a wire across the street.
+// Fetched and drawn with ?gfx=lamps, after dark without it too (src/tileObjects.js standLamps, src/daylight.js), and by tools/street_lamps.py.
 //
 // A part is one geometry at two levels, near and far, drawn as instances of one material. A lamp stands on y 0, its arm
 // along +x; a head stands on y 0 at its mast's top. Which type stands where, which way it turns and which mast it hangs
 // on are the records' (tools/lamp_types.py), never decided here.
 import * as THREE from 'three';
-import { Solid } from './solids.js';
+import { ShineSolid, uLit } from './shine.js';
 
 // m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
 export const DIM = {
@@ -25,6 +25,10 @@ export const DIM = {
   lantern: [[0.33, 4.6], [0.24, 8.5], [0.14, 11.0]], lanternTop: 11.5, // the stepped mast, and its finial's tip
   lanternOut: 0.92, lanternCrest: 11.0, globe: 0.46, globeAt: 9.3,     // the scroll bracket; the glass and its middle
   park: [[0.114, 3.2], [0.076, 5.2]], parkTop: 5.3, parkFoot: [0.36, 0.26, 0.80], parkBox: [0.42, 0.24, 0.16],
+  // hung on a wire across the street: its seal's height over it; the housing over the seal, the seal and the bowl's bottom,
+  // each across the street, along it and high; the bar on the wire: its length, thickness and axis over the seal; how much
+  // higher the wire's ends are
+  spanHigh: 8.5, spanBox: [0.45, 0.31, 0.15], spanRim: [0.48, 0.34, 0.025], spanBowl: [0.36, 0.22, 0.12], spanBar: [0.36, 0.036, 0.26], spanSag: 0.3,
   // the Christmas figures (src/xmasModels.js): their lowest and highest point over the pavement, how far out from the mast
   star: [5.5, 8.2, 1.25], comet: [3.55, 6.05, 1.9], angel: [4.5, 6.7, 2.3], girl: [4.6, 7.0, 1.5], bell: [3.05, 5.35, 1.75],
 };
@@ -34,6 +38,7 @@ export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light:
 export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
 // the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
 const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffc850, size: 0.7 }, figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 } };
+const UNDER = 6; // m: a light under a roof is reckoned from ground so much lower (LampField.cast)
 export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
 const RAD = Math.PI / 180;
@@ -41,14 +46,12 @@ const RAD = Math.PI / 180;
 // a hull's section [x, half width, bottom, top]: its corners, the underside's two first
 const corners = ([x, w, a, b]) => [[x, a, -w], [x, a, w], [x, b, w * 0.72], [x, b, -w * 0.72]];
 
-// a solid that also keeps which of its faces shine: the colour's fourth byte (src/solids.js leaves it free)
-export class LampSolid extends Solid {
-  constructor() { super(); this.lit = []; this.shines = 0; this.lights = []; }
-
-  vertex(p, n) { this.lit.push(this.shines); return super.vertex(p, n); }
+// a solid whose faces may shine, with where their lights are
+export class LampSolid extends ShineSolid {
+  constructor() { super(); this.lights = []; }
 
   // faces added by `draw` shine at night, with a glow round `at`: [x, y, z, its kind], or a list of them
-  shining(at, draw, shines = 255) { this.shines = shines; draw(); this.shines = 0; this.lights.push(...(at.length && !Array.isArray(at[0]) ? [at] : at)); return this; }
+  shining(at, draw, shines = 255) { this.shine(shines, draw).lights.push(...(at.length && !Array.isArray(at[0]) ? [at] : at)); return this; }
 
   // another solid's faces, turned `deg` about y and moved
   add(o, deg = 0, at = [0, 0, 0]) {
@@ -86,9 +89,7 @@ export class LampSolid extends Solid {
   }
 
   geometry(name) {
-    const g = super.geometry(name), C = g.attributes.color.data;
-    for (let i = 0; i < this.lit.length; i++) C.array[i * 4 + 3] = this.lit[i];
-    g.setAttribute('lit', new THREE.InterleavedBufferAttribute(C, 1, 3, true));
+    const g = super.geometry(name);
     g.userData.lights = this.lights;
     return g;
   }
@@ -224,6 +225,25 @@ function park(far) {
   return s.shining(at, () => s.paint(BOWL).hull([[x1 + 0.005, w * 0.46, T - h * 0.98, T - h * 0.6], [x2 - 0.03, w * 0.34, T - h * 0.62, T - h * 0.35]]));
 }
 
+// A luminaire on a wire, its long side along the wire (+x): a grey housing with rounded shoulders, a dark seal, a tapered
+// glass bowl under it; a neck and a bar on top, which holds the wire
+function span(far) {
+  const s = new LampSolid(), y = DIM.spanHigh, [l, w, h] = DIM.spanBox, [rl, rw, rh] = DIM.spanRim, [bl, bw, bh] = DIM.spanBowl, [cl, d, up] = DIM.spanBar;
+  const x = l / 2, r = d / 2, b0 = y - rh, b1 = b0 - bh, at = [0, (b0 + b1) / 2, 0];
+  const ring = (a, b, c) => [[a / 2, c, b / 2], [a / 2, c, -b / 2], [-a / 2, c, -b / 2], [-a / 2, c, b / 2]];
+  const T = far ? ring(l, w, b0) : ring(rl * 0.94, rw * 0.94, b0), B = ring(bl, bw, b1);
+  s.paint(WHITE);
+  if (far) s.box([0, y + h / 2 - rh / 2, 0], [l, h + rh, w], 'y-').box([0, y + (h + up + r) / 2, 0], [0.08, up + r - h, 0.05], 'y-');
+  else {
+    s.hull([[-x, w * 0.46, y, y + h * 0.7], [-x * 0.82, w / 2, y, y + h], [x * 0.82, w / 2, y, y + h], [x, w * 0.46, y, y + h * 0.7]], false);
+    s.turned([0, y, 0], UP, [[0.075, h], [0.075, h + 0.03], [0.03, h + 0.035], [0.03, up]], 6, 1).rod([[-cl / 2, y + up], [cl / 2, y + up]], r, 6);
+    s.paint(SHELL).box([0, y - rh / 2, 0], [rl, rh, rw]);
+    s.paint(CAST);
+    for (const k of [-1, 1]) for (const e of [-1, 1]) s.box([e * l * 0.25, y + 0.025, k * (w / 2 + 0.006)], [0.05, 0.04, 0.02], k > 0 ? 'z-' : 'z+');
+  }
+  return s.shining(at, () => { s.paint(BOWL); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; s.quad(B[i], B[j], T[j], T[i]); } s.quad(B[3], B[2], B[1], B[0]); });
+}
+
 // No type: a lamp of a tile whose records name none (built before tools/lamp_types.py) has a place and nothing else, so its
 // light stands on a plain post of the common column's height, after dark only
 function post(far) {
@@ -233,7 +253,7 @@ function post(far) {
   return s.shining([0, T, 0], () => s.paint(BOWL).tube([0, T - 0.05, 0], [0, T + 0.05, 0], 0.2, 0.27, n, 0));
 }
 
-const MAKE = { crook, level, lantern, park, head, twin, quad, 'lantern-head': lanternHead };
+const MAKE = { crook, level, lantern, park, head, twin, quad, 'lantern-head': lanternHead, span };
 export const PARTS = Object.keys(MAKE);
 MAKE.post = post;
 export const HEADS = ['head', 'twin', 'quad', 'lantern-head']; // (they stand on a mast)
@@ -246,7 +266,6 @@ export function lampPart(key, lv = 'near') {
 }
 
 // one material for all: a shining face keeps its own colour whatever the paint, and gives light by uLit (0 day, 1 night)
-const uLit = { value: 0 };
 let material = null;
 export function lampMaterial() {
   if (material) return material;
@@ -280,13 +299,24 @@ const MAST = 8.5;          // m: an overhead mast's top over its foot (src/suppo
 // at MAST at least where its pipe reaches down into the mast, else on the top of one that ground high over its track hides
 export const headAt = (p) => { const h = p.stood ?? p.top - p.zg; return h < MAST - DIM.socket ? h : Math.max(MAST, h); };
 export const SWITCH = 60;  // m from the camera: the near level inside, the far one outside (as src/supportModels.js)
+const WIRES = 200;         // m: the lamps' wires over the street are drawn inside, a line a pixel wide
+const POWER = { park: 0.6, twin: 0.7, quad: 0.7, span: 0.8 }; // (a lamp's light on the street, of the common one's)
+// a lamp left out of a roadway whose light is kept (`light`: tools/lamp_wires.py, the maintainer on 28 December 2026): nobody has
+// seen it at its point, so nothing is drawn, no glow either, and the light of a hung lamp falls from over the point, the middle
+// of that lamp's bowl high
+const UNSEEN = DIM.spanHigh - DIM.spanRim[2] - DIM.spanBowl[2] / 2;
 export const REACH = 500;  // m: no lamp's body beyond (its column of 0.16 m is a third of a pixel at 1080p)
-const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green' };
+const PAINT = { crook: 'grey', level: 'green', lantern: 'green', park: 'light', head: 'grey', twin: 'light', quad: 'grey', 'lantern-head': 'green', span: 'grey' };
 const _c = new THREE.Color(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _v = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
 
 // the part a record is drawn with, or null: `lamp` its type, with a paint of its own after a colon (`crook:green`), `mast`
-// where it stands on an overhead mast
-export const partOf = (r) => { const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t; return MAKE[k] ? k : null; };
+// where it stands on an overhead mast. One hung on a wire (`span`) needs its `wire`: [x, y, x, y] of the ends, then the share of
+// the length at which each of its lamps hangs (tools/lamp_wires.py). `none` and `light` have none: no lamp is drawn
+export const partOf = (r) => {
+  if (r.lamp === 'span' && !r.wire) return null;
+  const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t;
+  return MAKE[k] ? k : null;
+};
 const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
 
 // The lamps of the tiles held, drawn as one mesh a part and level for the whole page (a mesh a tile, part and level was
@@ -294,8 +324,8 @@ const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] 
 export class LampField {
   // `days`: drawn by day too, not after dark only
   constructor(group, { days = true } = {}) {
-    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), meshes: new Map(), at: null, dirty: false });
-    this.drawn = { near: 0, far: 0, glow: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
+    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), roofs: new Map(), meshes: new Map(), wires: null, at: null, dirty: false });
+    this.drawn = { near: 0, far: 0, glow: 0, roofs: 0, unseen: 0, wires: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = 0;
   }
 
@@ -322,12 +352,14 @@ export class LampField {
   // there by their place (src/tileOverhead.js), for a head on one taller than usual
   set(key, records, masts = null) {
     if (!records) { if (this.tiles.delete(key)) this.dirty = true; return; }
-    const by = new Map(), counts = {};
+    const by = new Map(), counts = {}, wires = [], unseen = [];
     for (const r of records) {
       const k = r.lamp && `${r.lamp}/${r.lampBy}`;
       if (k) counts[k] = (counts[k] || 0) + 1;
+      if (r.lamp === 'light') { if (r.gz !== undefined) unseen.push(r.x, -r.y, r.gz); continue; } // (its light and no body)
       const part = r.lamp === undefined && r.lampBy === undefined ? 'post' : partOf(r);
       if (!part || r.gz === undefined) continue;
+      if (part === 'span') { this._hang(r, by, wires, paintOf(r, part)); continue; }
       const [x, y] = r.mast ?? [r.x, r.y], p = r.mast && masts?.get(`${x},${y}`), z = p ? p.zg + headAt(p) : r.gz + (r.mast ? MAST : 0);
       _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
       _m.compose(_v.set(x, z, -y), _q, ONE);
@@ -345,8 +377,34 @@ export class LampField {
       b.m = new Float32Array(b.m); b.c = new Float32Array(b.c);
       for (let i = 12; i < b.m.length; i += 16) { x0 = Math.min(x0, b.m[i]); x1 = Math.max(x1, b.m[i]); z0 = Math.min(z0, b.m[i + 2]); z1 = Math.max(z1, b.m[i + 2]); }
     }
-    this.tiles.set(key, { by, counts, box: [x0, x1, z0, z1] });
+    for (let i = 0; i < unseen.length; i += 3) { x0 = Math.min(x0, unseen[i]); x1 = Math.max(x1, unseen[i]); z0 = Math.min(z0, unseen[i + 1]); z1 = Math.max(z1, unseen[i + 1]); }
+    this.tiles.set(key, { by, counts, wires, unseen, box: [x0, x1, z0, z1] });
     this.dirty = true;
+  }
+
+  // the lamps of a wire across the street, over the ground at the record's point, and the wire from house to house
+  _hang(r, by, wires, hex) {
+    const [ax, ay, bx, by1, ...at] = r.wire, h = r.gz + DIM.spanHigh + DIM.spanBar[2], line = [ax, h + DIM.spanSag, -ay];
+    if (!by.has('span')) by.set('span', { m: [], c: [], g: [] });
+    const b = by.get('span');
+    _q.setFromAxisAngle(Y, Math.atan2(by1 - ay, bx - ax));
+    _c.set(hex);
+    for (const t of at) {
+      const x = ax + (bx - ax) * t, z = -(ay + (by1 - ay) * t);
+      b.m.push(..._m.compose(_v.set(x, r.gz, z), _q, ONE).elements); b.c.push(_c.r, _c.g, _c.b); b.g.push(r.gz);
+      line.push(x, h, z);
+    }
+    line.push(bx, h + DIM.spanSag, -by1);
+    wires.push(line);
+  }
+
+  // other lights of a tile that fall on the street but are drawn elsewhere, a shelter's under its roof (src/stopModels.js
+  // roofLights): [x, z, the ground's height, the light's over it, colour, power] each; null when the tile goes. The
+  // picture of the light knows no roof (src/nightLight.js: a lamp lights what stands 7 m high and fades out by 14), so
+  // their ground is reckoned UNDER lower: people are lit whole, the house front behind the shelter up to its roof or so
+  cast(key, lights) {
+    if (!lights?.length) { if (this.roofs.delete(key)) this.dirty = true; return; }
+    this.roofs.set(key, lights); this.dirty = true;
   }
 
   // how many lamps of each type the tiles held have, by the rule that chose it (tools/lamp_types.py)
@@ -371,7 +429,8 @@ export class LampField {
     const { x, z } = camera.position;
     if (!this.dirty && this.at && Math.hypot(x - this.at[0], z - this.at[1]) < SWITCH / 10 && this.at[2] === fog) return;
     this.at = [x, z, fog]; this.dirty = false;
-    const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [];
+    const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [], wires = [];
+    let unseen = 0;
     if (up || this.days) for (const t of this.tiles.values()) {
       const [x0, x1, z0, z1] = t.box, all = lit ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
@@ -382,7 +441,7 @@ export class LampField {
           if (kind.size < 1 && d2 > reach * reach / 4) continue; // (a figure's rope: its own light past 250 m)
           _v.set(l[0], l[1], l[2]).applyMatrix4(_m.fromArray(b.m, i * 16));
           glow.push([_v.x, _v.y, _v.z, kind]);
-          if (kind.power && d2 < 250 * 250) street.push([_v.x, _v.z, b.g[i], Math.max(2, _v.y - b.g[i]), kind.colour, kind.power * (part === 'park' ? 0.6 : part === 'quad' || part === 'twin' ? 0.7 : 1), d2]);
+          if (kind.power && d2 < 250 * 250) street.push([_v.x, _v.z, b.g[i], Math.max(2, _v.y - b.g[i]), kind.colour, kind.power * (POWER[part] ?? 1), d2]);
         }
         if (d2 > reach * reach) continue;
         const k = `${part}/${d2 < SWITCH * SWITCH ? 'near' : 'far'}`;
@@ -390,8 +449,18 @@ export class LampField {
         if (!f) fill.set(k, f = []);
         f.push(b, i);
       }
+      for (const w of t.wires) if ((w[3] - x) ** 2 + (w[5] - z) ** 2 < WIRES * WIRES) wires.push(w);
+      if (lit) for (let i = 0, u = t.unseen; i < u.length; i += 3) {
+        const d2 = (u[i] - x) ** 2 + (u[i + 1] - z) ** 2;
+        if (d2 < 250 * 250) { street.push([u[i], u[i + 1], u[i + 2], UNSEEN, KINDS.lamp.colour, KINDS.lamp.power * POWER.span, d2]); unseen++; }
+      }
     }
-    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, triangles: 0, calls: 0 });
+    let roofs = 0;
+    if (lit) for (const list of this.roofs.values()) for (const [lx, lz, g, h, colour, power] of list) {
+      const d2 = (lx - x) ** 2 + (lz - z) ** 2;
+      if (d2 < 250 * 250) { street.push([lx, lz, g - UNDER, h, colour, power, d2]); roofs++; }
+    }
+    const d = Object.assign(this.drawn, { near: 0, far: 0, glow: glow.length, roofs, unseen, wires: wires.length, triangles: 0, calls: 0 });
     for (const [k, mesh] of this.meshes) if (!fill.has(k)) { mesh.count = 0; mesh.visible = false; }
     let fresh = 0;
     for (const [k, f] of fill) {
@@ -407,6 +476,7 @@ export class LampField {
       d[k.endsWith('/near') ? 'near' : 'far'] += n; d.calls++; d.triangles += n * mesh.geometry.index.count / 3;
     }
     this._glow(glow);
+    this._wires(wires);
     if (lit) this.light?.set(street.sort((a, b) => a[6] - b[6]));
     d.refills++; d.ms = +(performance.now() - t0).toFixed(2);
   }
@@ -424,6 +494,28 @@ export class LampField {
     this.group.userData.added?.([mesh]);
     this.meshes.set(k, mesh);
     return mesh;
+  }
+
+  // the wires as one set of lines, as the overhead line's ropes (src/tileOverhead.js)
+  _wires(lines) {
+    const n = lines.reduce((s, w) => s + 2 * (w.length / 3 - 1), 0);
+    if (!n) { if (this.wires) this.wires.visible = false; return; }
+    if (!this.wires || this.wires.geometry.attributes.position.count < n) {
+      if (this.wires) { this.group.remove(this.wires); this.wires.geometry.dispose(); }
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.ceil(n * 1.5) * 3), 3));
+      this.wires = new THREE.LineSegments(g, this.wires?.material ?? new THREE.LineBasicMaterial({ color: 0x222222 }));
+      this.wires.name = 'lamp:wires';
+      this.wires.frustumCulled = false;
+      this.wires.userData.part = 'furniture';
+      this.group.add(this.wires);
+    }
+    const p = this.wires.geometry.attributes.position;
+    let at = 0;
+    for (const w of lines) for (let i = 0; i + 3 < w.length; i += 3) { p.array.set(w.slice(i, i + 6), at); at += 6; }
+    p.needsUpdate = true;
+    this.wires.geometry.setDrawRange(0, n);
+    this.wires.visible = true;
+    this.drawn.calls++;
   }
 
   _glow(at) {

@@ -67,8 +67,9 @@ class FarGround(unittest.TestCase):
     def test_a_far_file_read_and_a_tile_made_a_mesh(self):
         from playwright.sync_api import sync_playwright
         import gpu  # (Chromium on the GPU where it has one, #463)
+        import serve
         faulthandler.dump_traceback_later(300, exit=True)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             with sync_playwright() as p:

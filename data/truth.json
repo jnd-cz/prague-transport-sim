@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "junctionPrograms": "tools/junction_plan.py programs: a street's left turns on a green of their own (`own`) or on the full green, giving way to the trams and the street opposite (`full`), or on it but red while a tram goes the same way (`held`), by its car group; `apart`, the controllers of today that are each junction of a square; `together`, those that are one; `prefer` 0, the controllers with no tram preference; `lead`, the tram groups of two neighbours timed for one go (#33)",
   "roadLanes": "tools/carriageway.py lane_facts: a way's lanes in OSM's own keys over the way's tags; turn_counts there (the lanes each way, the division's) and tools/city_lanes.py turn_tags (each lane's turns) read it (#1188)",
   "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
   "measuredClearances": "tools/edge_wire.py: a structure's underside over the rails where it was measured; the bridge model's underside there comes up to it, and the contact wire hangs under it (tools/wire.py Ceilings.lift, measured_at; #1059). tools/tile_objects.py not_crossed: a place's `notOver` tracks, which the cut model does not stand over (tools/tile_bridges.py 3a, #1145)",
@@ -63,7 +64,8 @@
   "supportGates": "tools/support_fit.py: the gates' feet squared, no other support between two gates, the styles `gate:arch`, `gate:twin`, `gate:portal` (#1234)",
   "supportArms": "tools/support_fit.py: these supports carry an arm, no span to anything across (#1234)",
   "overheadWebs": "tools/overhead_webs.py: the ropes, knots and supports of the junctions read, in the place of the rule's spans there (#1234)",
-  "deckPoints": "tools/tile_features.py on_decks: a survey point inside a deck's outline lies on the deck (`deck`) or on the ground under it (`ground`) as the maintainer answered, over any rule; tools/deck_points_review.py --import writes it (#1174)"
+  "deckPoints": "tools/tile_features.py on_decks: a survey point inside a deck's outline lies on the deck (`deck`) or on the ground under it (`ground`) as the maintainer answered, over any rule; tools/deck_points_review.py --import writes it (#1174)",
+  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks, within 10 m of `at` (OverTunnels, #449)"
  },
  "t3PhotoModel": [
   {
@@ -5964,127 +5966,15 @@
      "url": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
     },
     "entries": [
-     {
-      "kind": "speed-switch",
-      "number": "R01",
-      "place": "Prašný most od Hradčanské",
-      "straight": 50,
-      "diverging": 40,
-      "unit": "km/h",
-      "lines": [],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R02",
-      "place": "Vozovna Střešovice, into the depot",
-      "straight": 30,
-      "diverging": 15,
-      "unit": "km/h",
-      "lines": [],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R03",
-      "place": "Letenský tunel od Strossmayerova náměstí",
-      "straight": 50,
-      "diverging": 40,
-      "unit": "km/h",
-      "lines": [
-       "17"
-      ],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R04",
-      "place": "Nádraží Braník, into the loop",
-      "straight": 30,
-      "diverging": 15,
-      "unit": "km/h",
-      "lines": [
-       "17"
-      ],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R05",
-      "place": "Průběžná od Strašnické",
-      "straight": 30,
-      "diverging": 15,
-      "unit": "km/h",
-      "lines": [
-       "22"
-      ],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R06",
-      "place": "Depo Hostivař od Ústředních dílen",
-      "straight": 30,
-      "diverging": 15,
-      "unit": "km/h",
-      "lines": [],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R07",
-      "place": "Kotlářka, into the loop",
-      "straight": 50,
-      "diverging": 35,
-      "unit": "km/h",
-      "lines": [
-       "9"
-      ],
-      "source": "Pražská strojírna's press release of October 2023 (Technický týdeník, https://technickytydenik.cz/rubriky/denni-zpravodajstvi/v-praze-pribyla-dalsi-vysokorychlostni-vyhybka-prazska-strojirna-zrychlila-tramvaje-na-kotlarce_58880.html; also Ekonomický deník): 50 straight, 35 diverging, in service since August 2023; the user, Claude Code session 2026-11-08 (#211, PR 362): \"ok I will go with the press release\"",
-      "register": {
-       "straight": 50,
-       "diverging": 15,
-       "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-      },
-      "check": "the diverging speed: the register's 15 against the press release's 35, to confirm (the user, 2026-11-08: \"please note this discrepancy down in our docs so we can trace it, confirm later\")",
-      "osm": {
-       "node": 4533725474,
-       "lat": 50.069696,
-       "lon": 14.365033,
-       "ref": null,
-       "confirmed": "the user, 2026-11-08: \"Kotlářka looks right\""
-      }
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R08",
-      "place": "Lihovar od Hlubočep",
-      "straight": 30,
-      "diverging": 30,
-      "unit": "km/h",
-      "lines": [],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"
-     },
-     {
-      "kind": "speed-switch",
-      "number": "R09",
-      "place": "Podolské nábřeží od Dvorců",
-      "straight": 30,
-      "diverging": 15,
-      "unit": "km/h",
-      "lines": [
-       "17"
-      ],
-      "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262",
-      "osm": {
-       "node": 6660333413,
-       "lat": 50.049918,
-       "lon": 14.415562,
-       "ref": null,
-       "note": "the Dvorecký most junction's northbound facing switch; OSM tags ref 802, the junction's southbound facing switch, 65 m north (node 9412314524)",
-       "confirmed": "the user, Claude Code session 2026-11-08 (#211, PR 362): \"yes\""
-      }
-     }
+     {"kind": "speed-switch", "number": "R01", "place": "Prašný most od Hradčanské", "straight": 50, "diverging": 40, "unit": "km/h", "lines": [], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 881279794, "lat": 50.0954605, "lon": 14.3984823, "ref": "R01", "note": "OSM tags the node ref R01, description \"rychlostní výhybka\", survey:date 2025-09-20; the fork entered from Hradčanská", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R02", "place": "Vozovna Střešovice, into the depot", "straight": 30, "diverging": 15, "unit": "km/h", "lines": [], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 1306994714, "lat": 50.0942928, "lon": 14.3907586, "ref": null, "note": "the plate R02 is data/truth.json `switchNumbers` (the maintainer's review of #1252 and the register): the first turnout into the depot from Prašný most; OSM gives the node no ref", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R03", "place": "Letenský tunel od Strossmayerova náměstí", "straight": 50, "diverging": 40, "unit": "km/h", "lines": ["17"], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 4169136165, "lat": 50.0957479, "lon": 14.4283825, "ref": "R03", "note": "OSM tags the node ref R03, description \"rychlostní výhybka\"", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R04", "place": "Nádraží Braník, into the loop", "straight": 30, "diverging": 15, "unit": "km/h", "lines": ["17"], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 3234296525, "lat": 50.0314747, "lon": 14.4078807, "ref": "R04", "note": "OSM tags the node ref R04", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R05", "place": "Průběžná od Strašnické", "straight": 30, "diverging": 15, "unit": "km/h", "lines": ["22"], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 242769042, "lat": 50.0718406, "lon": 14.4875783, "ref": null, "note": "the plate R05 is data/truth.json `switchNumbers` (the maintainer's review of #1252: the lamp reads R05 in place of 605); the fork entered from Strašnická; OSM gives the node no ref", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R06", "place": "Depo Hostivař od Ústředních dílen", "straight": 30, "diverging": 15, "unit": "km/h", "lines": [], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 9710969509, "lat": 50.0775583, "lon": 14.5177873, "ref": null, "note": "the plate R06 is data/truth.json `switchNumbers` (the register's row matched by place and way in, 2026-12-14); the fork entered from Ústřední dílny, 8 m from the node; OSM gives the node no ref", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R07", "place": "Kotlářka, into the loop", "straight": 50, "diverging": 35, "unit": "km/h", "lines": ["9"], "source": "Pražská strojírna's press release of October 2023 (Technický týdeník, https://technickytydenik.cz/rubriky/denni-zpravodajstvi/v-praze-pribyla-dalsi-vysokorychlostni-vyhybka-prazska-strojirna-zrychlila-tramvaje-na-kotlarce_58880.html; also Ekonomický deník): 50 straight, 35 diverging, in service since August 2023; the user, Claude Code session 2026-11-08 (#211, PR 362): \"ok I will go with the press release\"", "register": {"straight": 50, "diverging": 15, "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262"}, "check": "the diverging speed: the register's 15 against the press release's 35, to confirm (the user, 2026-11-08: \"please note this discrepancy down in our docs so we can trace it, confirm later\")", "osm": {"node": 4533725474, "lat": 50.069696, "lon": 14.365033, "ref": null, "confirmed": "the user, 2026-11-08: \"Kotlářka looks right\""}},
+     {"kind": "speed-switch", "number": "R08", "place": "Lihovar od Hlubočep", "straight": 30, "diverging": 30, "unit": "km/h", "lines": [], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 4602585989, "lat": 50.0495925, "lon": 14.4089362, "ref": null, "note": "the plate R08 is data/truth.json `switchNumbers` (the register's row matched by place and way in, 2026-12-14); the fork entered from Hlubočepy; OSM gives the node no ref", "confirmed": "the maintainer, 2026-12-25 (#380): \"Yes, do that\", to placing the seven by the plates' forks"}},
+     {"kind": "speed-switch", "number": "R09", "place": "Podolské nábřeží od Dvorců", "straight": 30, "diverging": 15, "unit": "km/h", "lines": ["17"], "source": "https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041262", "osm": {"node": 6660333413, "lat": 50.049918, "lon": 14.415562, "ref": null, "note": "the Dvorecký most junction's northbound facing switch; OSM tags ref 802, the junction's southbound facing switch, 65 m north (node 9412314524)", "confirmed": "the user, Claude Code session 2026-11-08 (#211, PR 362): \"yes\""}}
     ]
    },
    {
@@ -38107,38 +37997,6 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
-    "id": "piece-50.08124-14.40462-p0",
-    "card": "piece-50.08124-14.40462",
-    "style": "setts",
-    "between": [
-     [
-      50.0814151,
-      14.4045217
-     ],
-     [
-      50.0811967,
-      14.404765
-     ]
-    ],
-    "ends": [
-     [
-      [
-       50.0814151,
-       14.4045217
-      ],
-      [
-       50.0811967,
-       14.404765
-      ]
-     ]
-    ],
-    "asRead": true,
-    "drawn": "embedded",
-    "by": "user",
-    "read": "sure",
-    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
-   },
-   {
     "id": "piece-50.08149-14.35344-p0",
     "card": "piece-50.08149-14.35344",
     "style": "embedded",
@@ -52058,6 +51916,346 @@
    }
   ]
  },
+ "junctionPrograms": {
+  "note": "What is known of how single junctions' signals run (#33). `left`, by a street's car group: `own`, its left turns have a green of their own and meet no tram; `full`, they go on the full green and give way to the trams and the street opposite; `held`, the same, but the street is red while a tram goes its way. A street with no fact follows the norm's rule and says so in its plan (tools/junction_plan.py left_kind). `apart` [[controller]]: the junctions a large square is, by today's controllers. `together` [controller]: what is one junction. `prefer` 0, by `controllers`: trams get no preference there. `lead` [[tram group, the next junction's tram group]]: a go of the first with a tram opens the second's in time for it, so that it passes both in one go.",
+  "facts": [
+   {
+    "id": "together@j25972472",
+    "together": [
+     "j25972472",
+     "j25972473"
+    ],
+    "place": [
+     3732,
+     -2370
+    ],
+    "text": "Kubánské náměstí has one controller; the game had made two of it.",
+    "source": "maintainer, 2026-12-23 (#33)"
+   },
+   {
+    "id": "left@car@178876239+>21711389",
+    "group": "car@178876239+>21711389",
+    "left": "held",
+    "place": [
+     992,
+     1004
+    ],
+    "text": "SSZ 7.163 Dukelských hrdinů - Kostelní, changed in 2024: when a tram comes from the centre, the cars beside it get red, so that those turning left do not drive onto the track.",
+    "source": "DP kontakt 2/2025 (Dopravní podnik hl. m. Prahy), the yearly article on tram preference: https://www.dpp.cz/data/leaflets/documents/2025-02-25-08-56-31__DP-kontakt-2-2025-web.pdf"
+   },
+   {
+    "id": "left@car@4053743+>25532540",
+    "group": "car@4053743+>25532540",
+    "left": "own",
+    "place": [
+     -1128,
+     -1510
+    ],
+    "text": "Lidická from the east, group VB: it has intergreens against both trams (TB 4 s, TD 4 s) and the street opposite (VD 5 s), so its left turn meets none of them on its green.",
+    "source": "SSZ 5.068 Lidická - Zborovská, documentation of 11 December 2015 (ELTODO), table of intergreens, p. 4, in a study for Praha 5: https://www.praha5.cz/app/uploads/2017/01/Studie-cykloopatreni-ke-krizovatce-Lidicka-a-Zborovska-3.pdf (its greens were retimed in 2022, DP kontakt 2/2023: the seconds are of 2015)"
+   },
+   {
+    "id": "left@car@476017591+>4696829359",
+    "group": "car@476017591+>4696829359",
+    "left": "own",
+    "place": [
+     -1128,
+     -1510
+    ],
+    "text": "Lidická from the east, group VB: it has intergreens against both trams (TB 4 s, TD 4 s) and the street opposite (VD 5 s), so its left turn meets none of them on its green.",
+    "source": "SSZ 5.068 Lidická - Zborovská, documentation of 11 December 2015 (ELTODO), table of intergreens, p. 4, in a study for Praha 5: https://www.praha5.cz/app/uploads/2017/01/Studie-cykloopatreni-ke-krizovatce-Lidicka-a-Zborovska-3.pdf (its greens were retimed in 2022, DP kontakt 2/2023: the seconds are of 2015)"
+   },
+   {
+    "id": "apart@vyton",
+    "apart": [
+     [
+      "j1818205207",
+      "j3676872972",
+      "j3676872938",
+      "ct4973696758",
+      "ct923624610"
+     ],
+     [
+      "j8778889313"
+     ]
+    ],
+    "place": [
+     -744,
+     -2200
+    ],
+    "text": "Výtoň is two junctions: Svobodova with Vnislavova (SSZ 2.021a and 2.021b, one number), and Libušina (SSZ 2.020). To be tried so.",
+    "source": "maintainer, 2026-12-27 (#33); the numbers: PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "apart@palackeho",
+    "apart": [
+     [
+      "j2101678550",
+      "j3395971969",
+      "j6657426219",
+      "cr4696829349"
+     ],
+     [
+      "j2101678545",
+      "ct5158803083",
+      "ct5158803084"
+     ]
+    ],
+    "place": [
+     -741,
+     -1545
+    ],
+    "text": "The tram signals at the embankment stop of Palackého náměstí are the zebra crossing's alone (go straight, or stop); the junction begins at the next signal, where the tracks part. The crossing has a number of its own (SSZ 2.017; the square is 2.013).",
+    "source": "maintainer, 2026-12-27 (#33); the numbers: PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "together@j2101678545",
+    "together": [
+     "j2101678545",
+     "ct5158803083",
+     "ct5158803084"
+    ],
+    "place": [
+     -741,
+     -1571
+    ],
+    "text": "The zebra crossing south of Palackého náměstí and the tram signals of the embankment stop before it are one controller (SSZ 2.017).",
+    "source": "maintainer, 2026-12-27 (#33)"
+   },
+   {
+    "id": "left@car@1002937222+>29403188",
+    "group": "car@1002937222+>29403188",
+    "left": "full",
+    "place": [
+     2612,
+     -895
+    ],
+    "text": "Olšanské náměstí from Olšanská: one head for straight on and left, no arrow; the right turn to Prokopova has a head of its own.",
+    "source": "maintainer, from Street View, 2026-12-27 (#33)"
+   },
+   {
+    "id": "left@car@299273172+>1014525982",
+    "group": "car@299273172+>1014525982",
+    "left": "full",
+    "place": [
+     -673,
+     -574
+    ],
+    "text": "Národní divadlo from Národní: the left turn goes on the full green and gives way to the trams.",
+    "source": "maintainer, 2026-12-27 (#33)"
+   },
+   {
+    "id": "left@car@77809540+>21631633",
+    "group": "car@77809540+>21631633",
+    "left": "own",
+    "place": [
+     -822,
+     1262
+    ],
+    "text": "Hradčanská (Špejchar, SSZ 6.143) from the east: the left turn has a head of its own with an arrow. In August 2019 it showed a red arrow while the lanes beside it had green and a tram had go.",
+    "source": "maintainer, from Street View, 2026-12-27 (#33); the arrow: Street View, a contributor's panorama of August 2019 at 50.09785, 14.40823"
+   },
+   {
+    "id": "left@car@259732408+>1249876209",
+    "group": "car@259732408+>1249876209",
+    "left": "full",
+    "place": [
+     -1680,
+     -1517
+    ],
+    "text": "Anděl, Plzeňská from the west (SSZ 5.512): three lanes with a head each. In two pictures all three have green at once, and the left one's reads as a full green, no arrow.",
+    "source": "Street View, June 2026, at 50.07172, 14.40052 and 50.07171, 14.40037 (#33); a head for each lane: maintainer, 2026-12-27"
+   },
+   {
+    "id": "prefer@j704070",
+    "prefer": 0,
+    "controllers": [
+     "j704070"
+    ],
+    "place": [
+     3079,
+     -3833
+    ],
+    "text": "SSZ 4.409 Chodovská – U Plynárny: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j21258521",
+    "prefer": 0,
+    "controllers": [
+     "j21258521"
+    ],
+    "place": [
+     -1671,
+     -1855
+    ],
+    "text": "SSZ 5.511 Radlická – Ostrovského: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j31781805",
+    "prefer": 0,
+    "controllers": [
+     "j31781805"
+    ],
+    "place": [
+     -1908,
+     -1446
+    ],
+    "text": "SSZ 5.514 Plzeňská – Kartouzská: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@cr1616806389",
+    "prefer": 0,
+    "controllers": [
+     "cr1616806389"
+    ],
+    "place": [
+     -2201,
+     -1386
+    ],
+    "text": "SSZ 5.516 Plzeňská – Na Čečeličce: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j30930861",
+    "prefer": 0,
+    "controllers": [
+     "j30930861"
+    ],
+    "place": [
+     -2029,
+     -1404
+    ],
+    "text": "SSZ 5.595 Plzeňská – Tomáškova: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j10703830",
+    "prefer": 0,
+    "controllers": [
+     "j10703830"
+    ],
+    "place": [
+     369,
+     -1387
+    ],
+    "text": "SSZ 2.029 I. P. Pavlova – Sokolská: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j300712775",
+    "prefer": 0,
+    "controllers": [
+     "j300712775"
+    ],
+    "place": [
+     450,
+     -1403
+    ],
+    "text": "SSZ 2.047 I. P. Pavlova – Legerova: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j2742509030",
+    "prefer": 0,
+    "controllers": [
+     "j2742509030"
+    ],
+    "place": [
+     -328,
+     -1251
+    ],
+    "text": "SSZ 2.034 Karlovo náměstí – Resslova: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j1272593674",
+    "prefer": 0,
+    "controllers": [
+     "j1272593674"
+    ],
+    "place": [
+     -223,
+     -1280
+    ],
+    "text": "SSZ 2.041 Karlovo náměstí – Ječná: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j1272589318",
+    "prefer": 0,
+    "controllers": [
+     "j1272589318"
+    ],
+    "place": [
+     -274,
+     -1050
+    ],
+    "text": "SSZ 2.065 Karlovo náměstí – Odborů: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@cl9724296631",
+    "prefer": 0,
+    "controllers": [
+     "cl9724296631"
+    ],
+    "place": [
+     6655,
+     -2008
+    ],
+    "text": "SSZ 0.637 Černokostelecká, crossing at Depo Hostivař: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@cr305223608",
+    "prefer": 0,
+    "controllers": [
+     "cr305223608"
+    ],
+    "place": [
+     -1237,
+     8
+    ],
+    "text": "SSZ 1.107a Karmelitská, crossings at Hellichova, north: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "prefer@j21713476",
+    "prefer": 0,
+    "controllers": [
+     "j21713476"
+    ],
+    "place": [
+     -1240,
+     -64
+    ],
+    "text": "SSZ 1.107b Karmelitská, crossings at Hellichova, south: no tram preference.",
+    "source": "PID (ROPID), the public map of preference at signals, layer 'Preference TRAM', edited 2026-12-01: https://ropid.maps.arcgis.com/apps/webappviewer/index.html?id=e7b90000010d41fcb796dba91ba85cef"
+   },
+   {
+    "id": "lead@ip-pavlova",
+    "lead": [
+     [
+      "8569616733@942+",
+      "8569494034@942+"
+     ],
+     [
+      "8569494035@943-",
+      "8569616732@943-"
+     ]
+    ],
+    "place": [
+     410,
+     -1390
+    ],
+    "text": "I. P. Pavlova: the two crossings of the magistrála (Sokolská, Legerova) are timed so that a tram that starts early in the first's go passes both in one go, either way.",
+    "source": "maintainer, 2026-12-27 (#33)"
+   }
+  ]
+ },
  "zebraTracks": {
   "note": "OSM's painted crossings (`id`, the way) whose zebra a photo shows painted across the tram tracks, read at `at` (x, y in the city frame, tools/geo.py). tools/tile_zebras.py draws their bars over the tracks too; at every other crossing it leaves them out there, as Prague paints some across and some not (the maintainer, 2026-12-23, #1487). A `source` that says it was read on the orthophoto (#1487) is not the maintainer's own answer.",
   "ways": [
@@ -61988,6 +62186,30 @@
     "kept": true,
     "answer": "on the deck: on the bridge or the raised surface",
     "source": "read on IPR's orthophotos of 7-8 April and 12-13 August 2026, by two readers alike, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/deck-points.json, #1174, #1545): a signal post on the upper sidewalk at the zebra, its white heads 0.3 m W 0.3 m S in August (0.1 m E 1.7 m N in April) with its own shadow on the sidewalk and zebra; the lower street lies W beyond the wall"
+   }
+  ]
+ },
+ "tunnelRoads": {
+  "note": "Roads and footways at a track's tunnel, over the rule (tools/street_graph.py, #449). The rule: a way OSM puts at the street's level that crosses a track inside its tunnel passes over it, on the survey's deck where it has one, else on the ground over the tunnel. Per fact: `id`; `way`, OSM's way; `passes`: `over` (it lies on a deck over the tracks: over the cut a road's edges are a bridge's, level 1, whether the survey has the deck or not) or `through` (it runs through the tunnel at the rails and crosses them there, whatever it is tagged); `osm`, what the way tagged when the fact was recorded; `at`, x, y in the city frame where it crosses or meets the track: the fact holds within 10 m of it, not along the whole way, and there before OSM's nodes and tunnels.",
+  "facts": [
+   {
+    "id": "hlavni-nadrazi-ramp-over-the-tram-cutting",
+    "way": 121249695,
+    "passes": "over",
+    "at": [
+     1088.0,
+     -335.0
+    ],
+    "osm": {
+     "highway": "primary_link",
+     "lanes": "3",
+     "oneway": "yes",
+     "bridge": null,
+     "tunnel": null,
+     "layer": null
+    },
+    "place": "the three-lane ramp beside the Magistrála over the tram cutting east of the stop Hlavní nádraží",
+    "source": "maintainer 2026-12-24 (#449): the road is the three-lane one on top, its cars must not meet the tracks at the lower level; the same on IPR Praha's leaf-off orthophoto of 7-8 April 2026: three lanes and their arrows on the deck, no road in the cutting"
    }
   ]
  }

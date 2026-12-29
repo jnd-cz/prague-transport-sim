@@ -27,6 +27,7 @@ from playwright.sync_api import Error, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = "/street-models.html"
@@ -35,12 +36,6 @@ PAGE = "/street-models.html"
 def page_html(script):
     imap = re.search(r'<script type="importmap">.*?</script>', (ROOT / "index.html").read_text(encoding="utf-8"), re.S)[0]
     return f'<!doctype html><meta charset="utf-8"><title>street models</title>{imap}<body style="margin:0">{script}'
-
-
-class Server(http.server.ThreadingHTTPServer):
-    # (the city's page asks for its modules all at once: Windows refuses what the default backlog of 5 does not hold, and
-    # the page never opens; tools/serve.py's server has the same 128)
-    request_queue_size = 128
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -62,7 +57,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def server():
-    with Server(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
+    with serve.Server(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
         threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{s.server_port}{PAGE}"

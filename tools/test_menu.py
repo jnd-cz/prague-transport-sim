@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINE, SHOTS = "37", None
@@ -47,7 +48,7 @@ class Menu(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         faulthandler.dump_traceback_later(900, exit=True)
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        cls.server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.url = f"http://127.0.0.1:{cls.server.server_address[1]}/index.html?line={LINE}"
         cls.pw = sync_playwright().start()
@@ -321,7 +322,8 @@ class Menu(unittest.TestCase):
         self.assertEqual(page.errors, [])
 
     def test_submit_links_to_the_guide(self):
-        for lang, guide in (("en", "docs/vehicles.md"), ("cs", "docs/vehicles.cs.md")):
+        for lang, guide, templates in (("en", "docs/vehicles.md", "Templates to start from, each ready to install: vehicle, livery, sound pack, fleet"),
+                                       ("cs", "docs/vehicles.cs.md", "Šablony pro začátek, každou jde rovnou nainstalovat: vozidlo, nátěr, zvuky, vozový park")):
             with self.subTest(lang=lang):
                 page = self.open(lang=lang)
                 page.click("#btnVehicles")
@@ -329,6 +331,13 @@ class Menu(unittest.TestCase):
                 self.assertTrue(any(x.endswith(guide) for x in links), links)
                 self.assertTrue(any(x.endswith("/AGENTS.md") for x in links), links)
                 self.assertTrue(page.is_visible("#subStart"))
+                # (the templates, #726: named in the player's language, and each address gives its archive)
+                self.assertEqual(page.inner_text("#subTemplates"), templates)
+                got = page.evaluate("""async () => Promise.all([...document.querySelectorAll('#subTemplates a')].map(async (a) => {
+                  const r = await fetch(a.href), b = new Uint8Array(await r.arrayBuffer());
+                  return [new URL(a.href).pathname, a.download, r.status, String.fromCharCode(b[0], b[1])]; }))""")
+                self.assertEqual(got, [[f"/assets/templates/{k}.zip", f"{k}-template.zip", 200, "PK"] for k in ("vehicle", "livery", "sounds", "fleet")])
+                page.context.close()  # (two of the game's pages at once are too much for a machine without a GPU)
 
 
 if __name__ == "__main__":

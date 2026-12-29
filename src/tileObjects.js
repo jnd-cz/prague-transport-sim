@@ -63,7 +63,9 @@ const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriagewa
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
 const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
 const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks', 'platforms']; // (the sections of a tile's objects file that _load reads)
-const LAMPS = ['light_on_pole', 'decorative_light_on_pole']; // (the feature kinds src/lampModels.js draws, #1089)
+// a tile's street lamps, for src/lampModels.js (#1089): those on poles, and of those the archive has on buildings the ones
+// that hang on a wire over the street, or would with a wall drawn to hang from and keep their light (tools/lamp_wires.py)
+export const lampsOf = (feats) => [...['light_on_pole', 'decorative_light_on_pole'].flatMap((k) => feats.of(k)), ...feats.of('light_on_building').filter((r) => r.wire || r.lamp === 'light')];
 const PLATFORM_TOP = 0xa7a197, PLATFORM_KERB = 0x8e8a82; // (a strip's top and its kerb faces: src/platforms.js)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
@@ -255,6 +257,7 @@ export class TileObjects {
     this.railMat = railStripMaterial();
     this.held = new Map();  // key -> the tile's meshes
     this.feats = new Map(); // key -> the held tile's feature records (src/features.js), for the dev overlay (src/cityOverlay.js)
+    this.roofs = new Map(); // key -> the lights under its shelters' roofs (src/stopModels.js roofLights), for the lamps' light on the street
     this.ropes = new Map(); // key -> the tile's span ropes and bracket arms as drawn (src/tileOverhead.js)
     this.wires = new Map(); // key -> the tile's track pieces by edge, with the wire's height (wireAt)
     this.busy = new Set();
@@ -436,7 +439,8 @@ export class TileObjects {
   // what is kept by a tile's key beside its meshes, gone with it
   _forget(key) {
     this.lamps?.set(key, null);
-    for (const kept of [this.feats, this.ropes, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
+    this.lamps?.cast(key, null);
+    for (const kept of [this.feats, this.roofs, this.ropes, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
     this.network?.set(key, null);
   }
 
@@ -448,10 +452,11 @@ export class TileObjects {
     if (this.lamps) return this.lamps;
     this.lamps = new L.LampField(this.group, { days: GFX.lamps });
     for (const key of this.feats.keys()) this._lampsOf(key);
+    for (const [key, lights] of this.roofs) this.lamps.cast(key, lights);
     return this.lamps;
   }
 
-  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, LAMPS.flatMap((k) => f.of(k)), this.masts.get(key)); }
+  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, lampsOf(f), this.masts.get(key)); }
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
@@ -477,7 +482,7 @@ export class TileObjects {
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
     if (GFX.lamps && feats) await this.standLamps();
     if (feats) this.feats.set(key, feats);
-    const lamps = feats && GFX.lamps ? LAMPS.flatMap((k) => feats.of(k)) : null;
+    const lamps = feats && GFX.lamps ? lampsOf(feats) : null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -503,7 +508,12 @@ export class TileObjects {
     if (tn) out.push(...this._tunnels(tn));
     if (dk) out.push(...this._decks(dk));
     if (pf) out.push(...this._platforms(pf, !stops));
-    if (stops) out.push(...stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches())));
+    if (stops) {
+      const things = stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches()));
+      out.push(...things.drawn);
+      this.roofs.set(key, things.lights);
+      this.lamps?.cast(key, things.lights);
+    }
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);

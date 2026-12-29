@@ -314,7 +314,7 @@ class Browser:
         self.pw = sync_playwright().start()
         try:
             self.browser = (gpu.launch(self.pw, gpu=False, quiet=True)[0] if self.engine == "chromium"
-                            else getattr(self.pw, self.engine).launch())
+                            else gpu.in_english(getattr(self.pw, self.engine).launch()))
         except Exception:
             self.pw.stop()
             raise

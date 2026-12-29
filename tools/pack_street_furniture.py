@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 STREET = ROOT / "assets/furniture/ipr-street.glb"
@@ -172,7 +173,7 @@ def main():
                           (ROOT / "index.html").read_text(encoding="utf-8"), re.S)[0]
     server_handler = functools.partial(Quiet, directory=args.lab)
     audit = {}
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), server_handler) as server, sync_playwright() as p:
+    with serve.Server(("127.0.0.1", 0), server_handler) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_port}"
         browser, graphics = gpu.launch(p)

@@ -336,7 +336,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["edge_drive.py"], "edge_drive.log", "the edges' driving facts"),
         # (the graph and OSM's extract alone: a place's street and quarter on the page; #1107)
         (["city_names.py"], "city_names.log", "the names of the streets along the tracks and of the quarters"),
-        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; #1035)
+        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; the survey's areas
+        # and the track styles for what carries them, tools/signal_carriers.py; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand"),
         # (the heads, the road graph, the routes: each junction's signal groups, conflicts and wire contacts; #33)
         (["junctions.py"], "junctions.log", "the junctions' controllers")]
@@ -365,7 +366,8 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
 WAITS = {
     "track_graph": (), "tram_feed": (),
     "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
-    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
+    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",),
+    "street_graph": ("track_graph", "graph_structures", "dtm"),   # (the tunnels and the decks over them, #449)
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
@@ -381,7 +383,7 @@ WAITS = {
                        "graph_structures",    # (the bridges and tunnels: a street over or under the track, #1234)
                        "geoportal"),          # (the buildings the switches' lamps keep out of, #1252)
     "track_plates": ("track_graph", "features", "city_placement"),
-    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
+    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes", "edge_styles"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }
 # (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it, the wire

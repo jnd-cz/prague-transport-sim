@@ -69,6 +69,9 @@ class BuildAgrees(unittest.TestCase):
         if not path.exists() or 'switches' not in json.loads(path.read_text(encoding='utf-8')):
             self.skipTest('no switches in data/city.placement.json (python -P -E tools/city_placement.py)')
         lines = [p.stem[4:] for p in sorted((ROOT / 'data').glob('line*.json')) if p.stem[4:].isdigit()]
+        import geo
+        if not geo.have_grid():  # (the lamps' places are lat, lon)
+            self.skipTest(geo.NO_GRID)
         faulthandler.dump_traceback_later(900, exit=True)
         import city_placement
         import headless

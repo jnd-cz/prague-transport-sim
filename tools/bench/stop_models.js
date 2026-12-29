@@ -4,9 +4,10 @@
 // tools/bench/street_models.js's.
 import * as THREE from 'three';
 import * as stops from '/src/stopModels.js';
+import { uLit } from '/src/shine.js';
 import { makePerson, makeStopSign, disposeModel } from '/src/models.js';
 import { buildFurniture } from '/src/furniture.js';
-import { makeIprShelter } from '/src/shelters.js';
+import { glassIn, makeIprShelter } from '/src/shelters.js';
 import { buildShelters, buildStopFurniture } from '/src/platforms.js';
 import { NearBatches } from '/src/nearbatch.js';
 import { camera, compose, count, gl, init, insideOut as backsSeen, lights, look, measureOne, street, theTram } from '/tools/bench/street_models.js';
@@ -97,6 +98,31 @@ export function glyphs(texts) {
 // how a name is set on a post: its rows, and how much the longer is narrowed
 export const nameRows = (names) => names.map(([name, code]) => { const max = code ? 0.385 : 0.47, r = stops.rowsOf(name, 0.072, max); return [name, r, Math.min(1, max / Math.max(...r.map((t) => stops.textWidth(t, 0.072))))]; });
 
+// a shelter's name as it is drawn, by its ink, m: [the kind, the name, today's height and length, the model's, the model's
+// ends along the shelter]
+export function shelterNames(kinds, names) {
+  const inkOf = (c, x0, y0, w, h) => {
+    const a = c.getContext('2d').getImageData(x0, y0, w, h).data, r = [w, h, -1, -1];
+    // (white: opaque on today's clear canvas, bright on the sheet's black one)
+    for (let i = 0; i < w * h; i++) if (a[i * 4] > 128 && a[i * 4 + 3] > 128) { const x = i % w, y = Math.floor(i / w); r[0] = Math.min(r[0], x); r[1] = Math.min(r[1], y); r[2] = Math.max(r[2], x + 1); r[3] = Math.max(r[3], y + 1); }
+    return r;
+  };
+  const sheet = stops.glyphSheet().map.image, inks = new Map();
+  return kinds.flatMap((kind) => names.map((name) => {
+    const c = makeIprShelter(kind, 'near', name).getObjectByName('stop-name').material.map.image, a = inkOf(c, 0, 0, c.width, c.height);
+    const kit = new stops.StopKit(); kit.put(`shelter:${kind}`, V(0, 0, 0), 0, { stop: 'a', name });
+    const lod = kit.meshes().find((m) => m.isLOD), { position: p, uv } = lod.levels[0].object.geometry.attributes, box = new THREE.Box2();
+    for (let i = 0; i < p.count / 2; i += 4) { // (the front's quads: the first half)
+      const x = Math.round(uv.getX(i) * sheet.width), y = Math.round((1 - uv.getY(i + 2)) * sheet.height), w = Math.round((uv.getX(i + 1) - uv.getX(i)) * sheet.width), h = Math.round((uv.getY(i + 2) - uv.getY(i)) * sheet.height), k = `${x},${y}`;
+      if (!inks.has(k)) inks.set(k, inkOf(sheet, x, y, w, h));
+      const r = inks.get(k), left = p.getX(i), top = p.getY(i + 2), sx = (p.getX(i + 1) - left) / w, sy = (top - p.getY(i)) / h;
+      box.expandByPoint(new THREE.Vector2(left + r[0] * sx, top - r[3] * sy)).expandByPoint(new THREE.Vector2(left + r[2] * sx, top - r[1] * sy));
+    }
+    const size = box.getSize(new THREE.Vector2());
+    return [kind, name, (a[3] - a[1]) / 512, (a[2] - a[0]) / 512, size.y, size.x, box.min.x + lod.position.x, box.max.x + lod.position.x];
+  }));
+}
+
 // ---- a made-up tile: what src/tileObjects.js draws of the same records without the switch, and stopThings with it
 const RECORDS = {
   bench: [{ id: 'b1', x: 3, y: 4, gz: 200, heading: 30 }, { id: 'b2', x: 5, y: 4, gz: 201, heading: 120, variant: 'backless' }],
@@ -112,7 +138,7 @@ const SIGNS = [{ id: 'S1', x: 12, y: -2, z: 200, h: 0, name: 'Kobylisy', code: '
 const RULED = [{ id: 'S2', x: -36, y: 5, z: 201, h: 2.2, model: 'P.3', name: 'Těšnov' }];
 export async function madeUp() {
   const feats = { of: (k) => RECORDS[k] || [] }, known = new Map(), sets = new NearBatches(), near = [];
-  const meshes = stops.stopThings(feats, { signs: SIGNS, shelters: RULED }, known, sets);
+  const { drawn: meshes, lights: cast } = stops.stopThings(feats, { signs: SIGNS, shelters: RULED }, known, sets);
   // (the kept instances' places: src/nearbatch.js draws them as the camera comes)
   const M = new THREE.Matrix4(), place = (m) => [m.elements[12], m.elements[13], m.elements[14], Math.atan2(m.elements[8], m.elements[0])].map((v) => +v.toFixed(3) || 0);
   const all = (m) => Array.from({ length: m.userData.total ?? m.count }, (_, i) => { m.getMatrixAt(i, M); return place(M); });
@@ -129,7 +155,35 @@ export async function madeUp() {
   // (a sign or a rule's shelter each; what else is in the list is a mesh of the signs' common parts, at the tile's origin, #908)
   for (const o of buildStopFurniture({ signs: SIGNS, shelters: RULED })) if (o.userData.sign || o.userData.rule) put(o.userData.sign ? 'post' : `shelter:${o.userData.rule}`, o);
   const said = Object.fromEntries(meshes.filter((m) => m.isLOD).map((m) => [m.name, m.userData.said]));
-  return { today, models, glass, said, materials: [...new Set(meshes.flatMap((m) => (m.isLOD ? m.levels[0].object : m).material?.name ?? []))], signs: [...known.keys()], sets: sets.sets.length };
+  return { today, models, glass, said, cast: cast.map((l) => l.map((v) => +v.toFixed(3))), materials: [...new Set(meshes.flatMap((m) => (m.isLOD ? m.levels[0].object : m).material?.name ?? []))], signs: [...known.keys()], sets: sets.sets.length };
+}
+// after dark (#1557): the triangles of each part that give light, by how (src/shine.js `lit`), near and far; the letters' ways of
+// shining, by the text; the glass's colour under a tenth of the sky's light; and a shelter from below and a post from the
+// front in the dark (no light in the scene), the lamps off and on: the pixels that show anything, and the brightest
+export function afterDark() {
+  const parts = {};
+  for (const k of stops.PARTS) for (const lv of ['near', 'far']) {
+    const g = stops.stopPart(k, lv), lit = g.attributes.lit, n = {};
+    for (let i = 0; i < g.index.count; i += 3) { const v = Math.round(lit.getX(g.index.getX(i)) * 255); if (v) n[v] = (n[v] ?? 0) + 1; }
+    if (Object.keys(n).length) (parts[k] ??= {})[lv] = n;
+  }
+  const kit = new stops.StopKit(), text = {};
+  kit.put('shelter:P.3', V(0, 0, 0), 0, { ...KRAL, stop: 'shelter' }); kit.put('post:straight', V(0, 0, 0), 0, { ...KRAL, stop: 'post' }); kit.put('board', V(0, 0, 0), 0, { ...VOZ, stop: 'board' });
+  for (const m of kit.meshes()) if (m.isLOD) text[m.name.split(' ')[1]] = [...new Set(Array.from(m.levels[0].object.geometry.attributes.lit.array, (v) => Math.round(v * 255)))];
+  glassIn(0.1); const glass = stops.glassMaterial().color.r; glassIn(0); // (then no sky: a pane shows it, not the lamps)
+  init(240, 240);
+  const seen = {}, a = new Uint8Array(240 * 240 * 4), was = uLit.value;
+  for (const [key, from, to] of [['shelter:P.3', [0.3, 1.2, 0.6], [0.3, 3, 0.4]], ['post:straight', [0, 2.8, 2.5], [0, 2.8, 0]]]) {
+    const scene = new THREE.Scene(), k = new stops.StopKit(); k.put(key, V(0, 0, 0), 0); scene.background = new THREE.Color(0); scene.add(...k.meshes());
+    seen[key] = [0, 1].map((level) => {
+      uLit.value = level; look(from, to, 60); camera.updateMatrixWorld(); draw(scene);
+      const c = gl().getContext(); c.readPixels(0, 0, 240, 240, c.RGBA, c.UNSIGNED_BYTE, a);
+      let on = 0, top = 0; for (let i = 0; i < a.length; i += 4) { const v = Math.max(a[i], a[i + 1], a[i + 2]); if (v > 40) on++; top = Math.max(top, v); }
+      return [on, top];
+    });
+  }
+  uLit.value = was; glassIn(1);
+  return { parts, text, glass, seen };
 }
 // a camera walked past a row of shelters: each drawn once, near or far, the glass with the near one alone
 export function levels() {

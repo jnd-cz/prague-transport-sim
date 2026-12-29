@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 import test_vehicle_runs as T  # noqa: E402
 import tram_feed  # noqa: E402
 import vehicle_runs as V  # noqa: E402
@@ -63,7 +64,7 @@ class Page(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        cls.server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.pw = sync_playwright().start()
         cls.browser = gpu.launch(cls.pw)[0]
@@ -108,6 +109,8 @@ class Page(unittest.TestCase):
         # its own; the Saturday comes back as one run without a stitch)
         sat = [{"name": "sat.order.json", "pieces": [["t1", "t7", "t8", "t4"]]}]
         cases += [("base", T.TRIPS, T.SATURDAY, T.FACTS, sat), ("base", T.TRIPS, T.MONDAY, T.FACTS, sat)]
+        # (#1299: holes filled, nested pieces and near misses; an order holding 3 of Saturday's 4 trips not borrowed)
+        cases += [("holes", T.HOLES, T.MONDAY), ("holes", T.HOLES, T.SATURDAY), ("waits", T.WAITS, T.SATURDAY)]
         for name, trips, date, *more in cases:
             facts = more[0] if more else T.FACTS
             layouts = more[1] if len(more) > 1 else ()

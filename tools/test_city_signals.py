@@ -263,12 +263,14 @@ PUSH = """async () => {
     A.step(1 / 30, 300); // (its go is about to come: on to the next)
   }
   const out = { atRed: r.atRed, stoodAt: nx ? nx.s - A.ride.s : null, before: G.signalsPassed.length, score: G.score };
+  const comfort = G.penalties.comfort ?? 0;
   if (!r.atRed) return out;
   A.pilot = null;
   // (at 8 m/s, or under the limit where it is lower: the run loses the head's points alone, not a speeding's too; with
   // the city's traffic the run reached a head under 15 km/h, #1193)
   for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = Math.min(8, G.currentLimit / 3.6 - 0.2); A.step(1 / 30); }
-  return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score, key: G.signalsPassed[0]?.key === nx.key };
+  return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score,
+    comfort: (G.penalties.comfort ?? 0) - comfort, key: G.signalsPassed[0]?.key === nx.key };
 }"""
 
 
@@ -428,7 +430,9 @@ class CitySignals(unittest.TestCase):
         self.assertEqual(r["before"], 0)
         self.assertLess(r["stoodAt"], 15)
         self.assertGreater(r["stoodAt"], 2.5, "it stands past the stop point (3 m before the head)")
-        self.assertEqual((r["passed"], r["penalty"], round(r["lost"])), (1, 200, 200))
+        # (the head's points alone, besides what driving past it by hand costs in the passengers' comfort, #1308)
+        self.assertEqual((r["passed"], r["penalty"], round(r["lost"] - r["comfort"], 6)), (1, 200, 200))
+        self.assertLess(r["comfort"], 10)
         self.assertTrue(r["key"])
 
     def test_3b_head_past_the_sign(self):
