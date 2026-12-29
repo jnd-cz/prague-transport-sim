@@ -4105,8 +4105,8 @@ Review these when realism matters; most move into the build in M2.
   clear of the switches and the zebra), where the organiser counts two on the outer. On the pinned day 57 of line 18's 97
   waits are on the outer track and 40 on the inner, and the trams stopped short of the full loop fall from 85 to 55.
 - **A queue across the way out of the ones before it** (#1608): at Vozovna Pankrác a second tram on the inner track stood
-  with its tail over the loop's mouth, the first could not leave past it and line 18 stood for good, from 9:18 with the
-  tracks side by side as built and from 15:20 before that (`tools/bench/terminus_tracks.js` `full`, the trams alone, without
+  with its tail over the loop's mouth, the first could not leave past it and line 18 stood for good, on
+  the pinned day from 15:20, and from 9:18 once the trams kept to their own track (`tools/bench/terminus_tracks.js` `full`, the trams alone, without
   the page's junction rules). A tram waits before that stretch now, and one that would wait in the street for it takes
   another track where one is free (`src/cityRuns.js` `_wayOut`). On the pinned day 16 of 571 vehicles' plans change, all
   at that terminus. A queue also stands over the entry switch of Spojovací's middle track (89 waits, 0.3 m from the outer
