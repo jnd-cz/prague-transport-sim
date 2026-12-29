@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The street lamps read from the orthophoto (tools/lamp_reading.py, #1542): each lamp once, what a track sees, the panels' frame, the height
 a shadow gives, the rules a record is held to, two readers against each other. python -P -E tools/test_lamp_reading.py."""
+import json
 import math
 import os
 import random
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import shapely
@@ -150,6 +153,19 @@ class Records(unittest.TestCase):
         self.assertFalse(L.uncertain(record(sure="medium", by=["2024"])))
         self.assertFalse(L.uncertain(record(sure="low", by=["lean"])))
         self.assertFalse(L.uncertain({"n": 1, "stands": "none"}))
+
+    def test_a_place_read_again_in_shade_keeps_the_word_before(self):
+        with tempfile.TemporaryDirectory() as out:
+            os.makedirs(os.path.join(out, "read"))
+            for who, batch, ns in (("R", 1, (1, 2, 3)), ("V", L.SHADE - 1, (3,)), ("V", L.SHADE, (1, 3))):
+                word = "none" if who == "R" else "?"
+                with open(os.path.join(out, "read", f"{who}-{batch:04d}.json"), "w", encoding="utf-8") as f:
+                    json.dump({"reader": who, "batch": f"{batch:04d}", "lamps": [{"n": n, "stands": word, "others": []} for n in ns]}, f)
+            plan = {"lamps": [{"n": n, "id": f"dtmp:{n}", "at": [50.0 * n, 0.0], "tier": 1, "track": 5.0, "kind": "lamp", "also": []} for n in (1, 2, 3)]}
+            with mock.patch.object(L, "archive", lambda: [(0.0, 0.0, "pole", "dtmp:9")]):
+                rows = L.by_lamp(plan, {}, out, log=lambda *a: None, ground=object())["lamps"]
+        self.assertEqual([r["stands"] for r in rows], ["?", "none", "?"])
+        self.assertEqual([r.get("was") for r in rows], ["none", None, "?"])      # (3: an earlier second look is the word before)
 
     def test_a_lamp_near_one_off_its_point_is_marked(self):
         rows = [{"id": "a", "at": [0, 0], "stands": "there"}, {"id": "b", "at": [4, 0], "stands": ["off", 1, 1], "foot": [1.5, 0]}, {"id": "c", "at": [1, 1], "stands": "none"},

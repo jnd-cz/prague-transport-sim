@@ -71,6 +71,7 @@ SHEETS = 12        # sheets a batch
 FEW = 6            # ... of the calibration
 CONTROL = 16       # one control for this many lamps
 ONCE_MORE = "V"    # the reader of the places read once more (again()): its word goes before the first's
+SHADE = 9011       # from this batch on V reads again what was `none` in deep shade under the older instructions: the row's `was` keeps the word before
 SECOND = 5001      # the second reader's batches begin here
 SEED = 1542
 BANDS = (40.0, 80.0, REACH)   # m from a track: tier 2's bands (it begins past STREET)
@@ -756,6 +757,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     """{"lamps": [row], "extra": [[x, y, readers]]}: every lamp's readings together, and lamps seen that the archive has not."""
     names = sorted({os.path.basename(p).split("-")[0] for p in glob.glob(os.path.join(out, "read", "*-*.json"))}, key=lambda k: (k != ONCE_MORE, k))
     readers, shadows = {k: reader(k, out) for k in names}, {}
+    shade, before = reader(ONCE_MORE, out, range(SHADE, 10000)), reader(ONCE_MORE, out, range(1, SHADE))
     for k, f in FLIGHTS.items():
         path = os.path.join(out, SR.SUN_FILE[f])
         shadows[k] = SR.Shadows(SR.load(path)["poles"]) if os.path.exists(path) else None
@@ -787,6 +789,8 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         row["readers"] = [word(r) for _, r in rs]
         if p["tier"] not in CHECKED:
             row["unchecked"] = True
+        if p["n"] in shade:
+            row["was"] = word(before.get(p["n"]) or next(r for k, r in rs if k != ONCE_MORE))
         n[word(first)] += 1
         if word(first) not in ("none", "?"):
             row.update({k: first[k] for k in ("form", "family", "sure", "by")})

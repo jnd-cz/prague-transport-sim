@@ -159,6 +159,7 @@ The rule draws 10,164 of these lamps.
 | `high`, `rise`, `from`, `rough` | m to where the arm leaves the column, or the luminaire without an arm; the ground's rise in it; the flight; resting on a point nobody saw |
 | `arms` | [m, compass way in the city's frame] of each luminaire from the column's top; one much lower on the column comes out too long |
 | `readers`, `second` | each reader's word; the second one's form and family |
+| `was` | the word before, of a lamp called gone in deep shade and read again (V-9011 on) under the stricter rule |
 | `pair`, `unchecked` | the lamp within 2 m that may be the same one; a tier without a blind check |
 | `wired`, `note` | a tram's wire noted in passing; the reader's words |
 
