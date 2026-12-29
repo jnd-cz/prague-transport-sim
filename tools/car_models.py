@@ -89,12 +89,13 @@ class Mesh:
         tex = np.asarray(uv).reshape(-1, 2) if uv is not None else np.zeros((len(p), 2))
         self.parts[mat].append((p, idx, rgb, tex))
 
-    def block(self, pos, size, colour, mat=TRIM):
+    def block(self, pos, size, colour, mat=TRIM, *, side_colour=None):
         for k in range(3):
+            face, shade = (TRIM, side_colour) if k == 2 and side_colour is not None else (mat, colour)
             for sign in SIDES:
                 axis = np.eye(3)[k] * sign
-                self.grid(mat, [[pos + .5 * np.asarray(size) * (axis + np.roll([0, i, j], k))
-                                 for i in SIDES] for j in SIDES], axis, colour)
+                self.grid(face, [[pos + .5 * np.asarray(size) * (axis + np.roll([0, i, j], k))
+                                  for i in SIDES] for j in SIDES], axis, shade)
 
     def stroke(self, points, width, offset, colour=DARK, mat=TRIM):
         # A ribbon on a panel, with its normal facing out of the panel.
@@ -687,16 +688,15 @@ class Vehicle(Mesh):
         y = 1.185 if self.truck else .985
         # The cab and its detachable load body age differently. Preserve the
         # chosen livery on the cab with a pale insulated panel on the van box.
-        self.block(((end+rear)/2, (self.H+y)/2, 0), (end-rear, self.H-y, w*2), None, PAINT)
+        # Colour the sides themselves. A second skin fights the painted face at a distance.
+        self.block(((end+rear)/2, (self.H+y)/2, 0), (end-rear, self.H-y, w*2), None, PAINT,
+                   side_colour=None if self.truck else 0xe9ebee)
         self.block(((end+rear)/2, y-.069, 0), (end-rear, .138, w*1.95), RUBBER)
         self.block((rear-.012, (self.H+y)*.5, 0), (.027, self.H-y-.105, 2*w-.139), 0xbec5c8)
         self.block((rear-.026, (self.H+y)*.5, 0), (.014, self.H-y-.10, .016), DARK)
         self.block((rear, y-.27, 0), (.084, .216, w*1.90), RUBBER)
         self.plate(-1, y-.27)
         for s in SIDES:
-            if not self.truck:
-                self.grid(TRIM, [[(xx, yy, s*(w+.0012)) for xx in (rear+.068, end-.069)]
-                                 for yy in (y+.062, self.H-.061)], (0, 0, s), 0xe9ebee)
             self.block((rear-.032, y-.27, s*(w-.45)), (.023, .17, .32), None, 'brake')
             self.block((rear-.032, y-.27, s*(w-.187)), (.023, .17, .186), None, LIGHTS[2+(s > 0)])
             self.block((-self.A, self.R+self.arc+.042, s*(self.t['track']/2)), (2*self.arc+.06, .073, .28), DARK)

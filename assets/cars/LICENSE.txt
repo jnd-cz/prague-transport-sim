@@ -5,4 +5,4 @@ The optional reference study in tools/rtr is separately licensed and excluded fr
 The pack has one root per class and level, named <class>--near, <class>--street or <class>--far.
 Regenerate with python -P -E tools/test_cars.py --bake. These are class centres before SUV scaling.
 
-traffic.glb 2,758,688 B  sha256 fde47def7f097fca661e61588ba08553ac85a9fae9d180878562e3dad3c4e7e7
+traffic.glb 2,758,264 B  sha256 2ab99c69ed0233abf6a08ff8888605cb538ec0b267a1babe467a65df2fd6424d
