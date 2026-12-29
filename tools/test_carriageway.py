@@ -713,6 +713,7 @@ class Mouths(unittest.TestCase):
     def test_a_short_street_is_all_stop_line(self):
         read, taken, same, more = C.with_mouths({0: self.lanes(2), 1: self.lanes(2)}, {2: self.lanes(3)}, {1: 2}, 3)
         self.assertEqual((sorted(read), taken, same, more), ([2], 1, 0, 0))
+        self.assertTrue(read[2]["mouth"])
         read, taken, same, more = C.with_mouths({0: self.lanes(2), 1: self.lanes(2)}, {8: self.lanes(3)}, {1: 2}, 9)
         self.assertEqual((sorted(read), taken, same, more), ([0, 1], 0, 0, 1))
 
@@ -720,7 +721,7 @@ class Mouths(unittest.TestCase):
         street = {8: self.lanes(2)}
         read, taken, same, _ = C.with_mouths(street, {8: self.lanes(2, by=0.5)}, {1: 2}, 9)
         self.assertEqual((taken, same), (0, 1))
-        self.assertIs(read[8], street[8])
+        self.assertIs(read[8], street[8])        # (and no `mouth`: its parking is the street's reader's)
         read, taken, same, _ = C.with_mouths(street, {8: self.lanes(2, by=2.0)}, {1: 2}, 9)
         self.assertEqual((taken, same), (1, 0))
 
@@ -782,6 +783,26 @@ class RunOn(unittest.TestCase):
         self.assertEqual([any(s[0] == "parking" for s in out[q]["strips"]) for q in range(n)], [q <= C.READ_ON for q in range(n)])
         self.assertEqual(note["edges' stations between two read or beside one: its division run on"], C.READ_ON)
         self.assertFalse(any(out[q].get("read") for q in range(1, n)))      # (they are not counted as read)
+
+    def beside(self, park, mouth, own=0.0):
+        """Six stations of a 9 m one-way street with parking `own` m wide by the rules, the first read with `park` m of it."""
+        args = [dict(lo=0.0, hi=9.0, tracks=[], oneway=1, lanes=(2, 0), widest=5.0, park=((own, 1 if own else None), (0.0, None))) for _ in range(6)]
+        res = [C.divide(**a) for a in args]
+        mid = (park + 9.0) / 2
+        strips = [("parking", 0, 0.0, park, "cars")] * (park > 0) + [("drive", 1, park, mid, "paint"), ("drive", 1, mid, 9.0, "paint")]
+        read = {0: {**C.as_read(strips, 0.0, 9.0, 1), **({"mouth": True} if mouth else {})}}
+        out, _, _, note, _ = C.along_read(list(range(6)), read, res, args, {1: 2}, None, 6)
+        for q in range(4, 6):       # (past READ_ON of the reading: always the rules')
+            self.assertEqual(out[q]["strips"], res[q]["strips"])
+        own_kept = [out[q]["strips"] == res[q]["strips"] for q in range(1, 4)]
+        self.assertEqual(len(set(own_kept)), 1)
+        return own_kept[0], note["edges' stations beside a junction's reading with other parking: their own division kept"]
+
+    def test_a_junction_s_reading_takes_no_parking_away_beside_it_and_brings_none(self):
+        self.assertEqual(self.beside(0.0, mouth=True, own=2.0), (True, 3))
+        self.assertEqual(self.beside(2.2, mouth=True), (True, 3))
+        self.assertEqual(self.beside(2.2, mouth=True, own=2.0), (False, 0))    # (as many strips: its lanes run on)
+        self.assertEqual(self.beside(0.0, mouth=False, own=2.0), (False, 0))   # (the street's own reader wrote parking down)
 
 
 class City:

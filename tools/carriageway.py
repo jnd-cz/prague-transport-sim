@@ -1076,13 +1076,14 @@ def with_mouths(read, mouths, rule, n):
     goes. On a longer edge a mouth with a lane more than the rules (`rule`) says nothing of the street: there the
     street's own readers had that lane 50 to 100 m back at 12 of 61 edges, and with a lane fewer at 9 of 15. It is a lane that
     begins before the junction (#1508), so the station keeps the street's reading. So it does where the two agree, every lane's
-    middle within READ_SAME: there is nothing to settle, and one station of another reader among its neighbours is a step."""
+    middle within READ_SAME: there is nothing to settle, and one station of another reader among its neighbours is a step.
+    A station the junction's reading takes is marked `mouth` (`along_read`: its reader wrote lanes down, no parking)."""
     short = n <= POCKET
     more = {q for q, r in mouths.items() if any(m > rule.get(d, 0) for d, m in r["fit"].items()) and 0 not in rule}
     middles = lambda r: [(s[1], s[2], (s[3] + s[4]) / 2) for s in sorted(r["strips"], key=lambda s: s[1:3]) if s[0] in ("drive", "bus")]   # noqa: E731
     same = {q for q, r in mouths.items() if q in read and read[q]["fit"] == r["fit"]
             and all(abs(a[2] - b[2]) <= READ_SAME for a, b in zip(middles(read[q]), middles(r)))}
-    take = {q: read[q] if q in same else r for q, r in mouths.items() if short or q not in more}
+    take = {q: read[q] if q in same else {**r, "mouth": True} for q, r in mouths.items() if short or q not in more}
     if short and take:
         said = {tuple(sorted(r["fit"].items())) for r in take.values()}
         read = {q: r for q, r in read.items() if tuple(sorted(r["fit"].items())) in said}
@@ -1154,12 +1155,17 @@ def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=N
     the edge's one count would put that lane on the widened mouth all the same, a shoulder either side of it (8.5, 5.2 and
     5.2 m, the third review's point 3). The rules' count stands then on the whole edge.
 
+    A station nobody read takes the division of one read near it (`run_on`), but not a junction's (`mouth`) with another count of
+    parking strips than its own: the junctions' readers wrote lanes down and no parking, and beside 218 edges' ends 6.9 km of
+    parking went where cars stand (#1505, PR #1538's form 2: 0.4 km gone, 0.3 km come).
+
     **The one change of count**: lanes that begin before the junction at the direction's far end (`leads`: the directions
     that lead to one, or on into the street's next edge; `pocket`; the coordinating session's finding, #1505: a turn lane of the last tens of metres). Pockets:
     {direction: (the stations with them, how many of them lie left of the lanes that run on, the lanes before, there)}; the
     numbers of the lanes there are still the station's own, from the driver's left. asked: {direction: the lanes the
     junction's reading has at that end}. n: the edge's stations."""
     key = lambda f: tuple(sorted(f.items()))   # noqa: E731
+    parked = lambda strips: sum(s[0] == "parking" for s in strips)   # noqa: E731
     note = Counter()
     ok = {q: r for q, r in read.items() if all(r["fit"].get(d) == n_ for d, n_ in (told or {}).items())}
     at_pocket = ()
@@ -1208,6 +1214,9 @@ def along_read(got, read, res, args, count, told=None, n=None, leads=(), asked=N
         near = min((x for x in use if abs(x - q) <= READ_ON and (x in at_pocket) == (q in at_pocket)), key=lambda x: (abs(x - q), x), default=None) \
             if q not in read else None
         on = run_on(use[near]["strips"], args[near], args[q]) if near is not None else None
+        if on and use[near].get("mouth") and parked(on) != parked(rest[q]["strips"]):
+            on = None
+            note["edges' stations beside a junction's reading with other parking: their own division kept"] += 1
         if on:
             rest[q] = {**rest[q], "strips": on, "tram": use[near]["tram"], "narrow": use[near]["narrow"]}
             note["edges' stations between two read or beside one: its division run on"] += 1
