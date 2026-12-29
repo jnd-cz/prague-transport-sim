@@ -73,7 +73,7 @@ export function orbitOf(from, look) {
 
 // a label as a sprite of a fixed size on the screen (`px` high, sizeAttenuation off), drawn over everything
 function label(text, color = '#ffffff', px = 18) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), f = `600 ${px * 2}px sans-serif`;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), f = `600 ${px * 2}px Arial, sans-serif`;
   g.font = f;
   c.width = Math.ceil(g.measureText(text).width + px * 1.2);
   c.height = Math.ceil(px * 2.8);
@@ -312,7 +312,7 @@ export class ReviewView {
     const el = this.legend = document.createElement('div');
     el.id = 'rvHeightLegend';
     el.style.cssText = 'position:absolute;right:12px;bottom:12px;padding:6px 10px;background:rgba(16,20,24,.8);color:#fff;'
-      + 'font:12px sans-serif;border-radius:4px;pointer-events:none;z-index:5';
+      + 'font:12px Arial,sans-serif;border-radius:4px;pointer-events:none;z-index:5';
     const what = { z: 'height (m)', dem: 'over the 10 m bare-earth grid (m)', survey: 'over the survey (m)' }[mode];
     const stops = [0, 0.25, 0.5, 0.75, 1], c = new THREE.Color();
     const grad = stops.map((t) => `#${(mode === 'z' ? heightColor(t, c) : diffColor(2 * t - 1, c)).getHexString()} ${t * 100}%`).join(',');

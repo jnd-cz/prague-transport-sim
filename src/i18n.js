@@ -314,6 +314,7 @@ const DICT = {
     'chip.uphill': '▲ {g} ‰', 'chip.downhill': '▼ {g} ‰',
     // game messages
     'msg.shiftStart': 'Shift started at {stop}. Doors are open — depart at {time}.',
+    'msg.shiftStartTouch': 'Doors are open — depart at {time}.', // (a phone's: the top bar has the stop, #1600)
     'msg.shiftStartDepot': 'Shift started in the depot {depot}. Pull out to {stop} — depart at {time}.',
     'msg.closeDoors': 'Close the doors before driving ({key})',
     'msg.parked': 'Parking brake on: release it with R (gamepad: Y)',
@@ -720,6 +721,7 @@ const DICT = {
     'chip.allAboard': 'Zavřete dveře', 'chip.atPlatform': 'Otevřete dveře',
     'chip.uphill': '▲ {g} ‰', 'chip.downhill': '▼ {g} ‰',
     'msg.shiftStart': 'Směna začíná na zastávce {stop}. Dveře jsou otevřené — odjezd v {time}.',
+    'msg.shiftStartTouch': 'Dveře jsou otevřené — odjezd v {time}.',
     'msg.shiftStartDepot': 'Směna začíná ve vozovně {depot}. Vyjeďte na zastávku {stop} — odjezd v {time}.',
     'msg.closeDoors': 'Před jízdou zavřete dveře ({key})',
     'msg.parked': 'Zabrzděno zajišťovací brzdou: odbrzděte klávesou R (ovladač: Y)',

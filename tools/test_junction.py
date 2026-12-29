@@ -6,6 +6,7 @@ built records (Jiráskovo náměstí, skipped without data/city.heads.json) and 
     python -P -E tools/test_junction.py (own free-port server)."""
 import faulthandler
 import json
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -202,6 +203,15 @@ class Paths(unittest.TestCase):
         self.assertIn(frozenset(("tSW", "cE")), p)
         self.assertIn(frozenset(("tSW", "cN")), p)
         self.assertIn(frozenset(("cN", "wN")), p)
+
+    def test_a_head_at_a_fork_looks_as_far_on_every_leg(self):
+        # (Výtoň under the bridge, #1487: the stop line 1.7 m before the fork, a zebra 32 m past it on one leg; from a
+        # stop line further back a path still ends EXIT_IN m into the exit)
+        E = jn.Edges([[(0, 0), (100, 0)], [(100, 0), (200, 0)], [(100, 0), (100, 80)]], [0, 1, 1], [1, 2, 3])
+        far = lambda m: {k: round(sum(math.dist(p, q) for p, q in zip(v, v[1:])), 1)  # noqa: E731
+                         for k, v in E.path((0, m, 1), [(1, 1), (2, 1)], at_fork=jn.AT_FORK).items()}
+        self.assertEqual(far(98.3), {(1, 1): jn.STRAIGHT, (2, 1): jn.STRAIGHT})
+        self.assertEqual(far(90.0), {(1, 1): 10 + jn.EXIT_IN, (2, 1): 10 + jn.EXIT_IN})
 
     def test_a_crossing_alone(self):
         rec = crossing_alone()

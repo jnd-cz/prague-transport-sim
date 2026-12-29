@@ -354,7 +354,6 @@ city's footways there (#1192): it is ported or goes with step 9.
 | `lineFiles.js` | `CITY_CAR_FILES` | `cityTraffic.js` |
 | `route.js` | `smoothPolyline` | a file of its own |
 | `terrain.js` | `Grid.prototype.height`, for review mode's heights over the bare grid (E2). `DTM_LIFT` is not shared: only unused code and `bench/crossingSlab.js` read it | `reviewView.js` |
-| `main.js` | the only call of `loadFigureFont` (`figureFont`) | `cityMain.js` |
 | `streets.js`, `heights.js`, `groundDraw.js`, `buildId.js`, `provenance.js` | `buildStreetDetail`; `RAIL_HEAD`, `BED_BELOW`; `groundStyles`, `attachGround`; `crc32`; `credits` | stay |
 | `trafficView.js`, `perfTest.js`, `junction.js` | `TrafficView`; `PerfTest`, the base of the city's; `flush`, for R2 | stay |
 | `electric.js` | `Feeding`, `aiLineCurrent` | stay for #1060 |
