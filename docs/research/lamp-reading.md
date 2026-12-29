@@ -48,7 +48,8 @@ in `by` and `sure` `medium` at most; the same for 2025 with `"2025"`. Seen in 20
   `"none"`, the ground there can be seen well enough that a lamp or its shadow would show, and there is none; `"?"`, a roof, a crown, a car or deep shade hides it (say which in `note`).
   With `none` and `"?"` the record is only `n`, `stands`, `others` and `note`.
 - `form`: `arm` one luminaire out on an arm; `two` two luminaires; `more` three or more. A second luminaire
-  is often lower on the same column, on a short arm over a crossing or a platform: it counts where two flights show it, or its shadow and its streak; a sign or a signal does not; `top` a luminaire on the column's top, or a lantern hung close under it (within 1 m), without an arm; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
+  is often lower on the same column, on a short arm over a crossing or a platform: it counts where two flights show it, or its shadow and its streak; a sign or a signal does not; `top` a luminaire on the column's top, or a lantern hung close under it (within 1 m), without an arm;
+  globes or boxes close beside each other at the top are `two` or `more`, however short their arms: count the light blobs of the lamp itself, for their shadows run into one; `span` hung on a wire across the street; `wall` on a wall; `?` cannot be told.
 - `family`: `street` a tall plain lamp of a street; `park` a low one, shadow under about 6 m, luminaire on top; `historic` a lantern on an ornate mast, the shadow thick up to half its
   height and thinner above, with one or two blobs close under its tip: its form is `top`, unless lanterns hang out on arms;
   `stop` a tram stop's lamp of long flat panels, white bars from above, one out over the platform and one across the mast: its form is `two`; `?`.
