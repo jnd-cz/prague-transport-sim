@@ -127,7 +127,10 @@ const LIGHT_VERT = `
   float lv = lamp > 3.5 ? step(.99, instanceLamps.y) : lamp < 0.5 ? instanceLamps.x : lamp < 1.5 ? instanceLamps.y : lamp < 2.5 ? instanceLamps.z : instanceLamps.w;
   vec3 lit = lamp < .5 ? vec3(1., .94, .78) : (lamp < 1.5 || lamp > 3.5) ? vec3(1., .018, .008) : vec3(1., .43, .004);
   vec3 lens = color * .42;
-  if (lamp > 1.5 && lamp < 3.5) lens = vec3(.16, .066, .018);
+  if (lamp > 1.5 && lamp < 3.5) {
+    float sky = smoothstep(-.25, .24, signalSize.x);
+    lens = mix(vec3(.21, .078, .012), vec3(.13, .091, .065), sky);
+  }
   vec3 signalColor = mix(lens, lit, lv);
 `;
 const farMaterial = () => patch(new THREE.MeshLambertMaterial({ vertexColors: true }), 'far',
@@ -157,17 +160,18 @@ const headlightMaterial = () => patch(new THREE.MeshBasicMaterial({ vertexColors
       float detail = 1. - smoothstep(.16, .5, fwidth(p.y));
       vec2 q = vec2(fract(p.x) - .5, (p.y - .51) * 1.15);
       vec2 bulb = q + view * .095;
-      float r = length(q);
-      float dish = 1. - smoothstep(.39, .475, r);
-      float rim = smoothstep(.29, .41, r);
-      float chrome = .10 + .52 * smoothstep(.06, .33, -bulb.y + .6*bulb.x*bulb.x);
-      chrome += .35 * rim + .21 * smoothstep(.21, .28, bulb.y);
-      float core = 1. - smoothstep(.055, .21, length(bulb));
-      float glare = 1. - smoothstep(.0, .085, abs(p.y - .76 + .14*view.y + .035*view.x));
-      vec3 shell = vec3(.71,.84,1.) * (.045 + .42*vColor.z);
-      vec3 cup = vec3(.9,.95,1.) * chrome + vec3(1.,.92,.74)*core*(.44+power);
-      vec3 glass = mix(shell, cup, dish) + vec3(.16,.19,.22)*glare;
-      glass += vec3(1.,.94,.76)*power*(.23+.6*power);
+      float r = mix(length(q), max(abs(q.x), abs(q.y)), .36);
+      float dish = 1. - smoothstep(.42, .46, r);
+      float chrome = .016 + .58*smoothstep(.03, .20, -bulb.y + .56*bulb.x*bulb.x);
+      chrome += .23*smoothstep(.22, .31, bulb.y);
+      float bevel = .02 + .46*smoothstep(-.06, .22, bulb.x + .32*bulb.y);
+      chrome = mix(chrome, bevel, smoothstep(.365, .39, r));
+      float core = 1. - smoothstep(.043, .115, length(vec2(.82*bulb.x, 1.44*(bulb.y+.04))));
+      float glare = 1. - smoothstep(.0, .051, abs(p.y - .79 + .14*view.y + .035*view.x));
+      vec3 shell = vec3(.64,.8,1.) * (.016 + .29*vColor.z);
+      vec3 cup = vec3(.86,.94,1.) * chrome + vec3(1.,.92,.74)*core*(.32+1.35*power);
+      vec3 glass = mix(shell, cup, dish) + vec3(.18,.21,.24)*glare;
+      glass += vec3(1.,.94,.76)*power*(.10+.56*power*power);
       outgoingLight = mix(vec3(1.,.94,.8)*power + .10, glass, detail);
     }`, '', LIGHT_SHAPE);
 
