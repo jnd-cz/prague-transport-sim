@@ -2006,7 +2006,8 @@ def write(edges, R, numbers, path=OUT):
                     if ch != "-":
                         park[int(ch)] += 1
     doc = {"format": 1, "roads": R["build"], "station": STATION, "kinds": list(KINDS), "sources": list(SOURCES),
-           "tram": list(TRAM), "srcs": SRC, "edges": edges, "counts": numbers}
+           "tram": list(TRAM), "srcs": SRC, "edges": edges,
+           "counts": {k: v for k, v in numbers.items() if k != "seconds"}}   # (how long the build took is printed: in the file, no two builds were the same, #1618)
     doc["provenance"] = sources.stamp("carriageway.py", {
         "edges": sources.entry("streets", [n_s, 0, n_o], "stations"),
         "lanes": sources.entry("lanes", [numbers.get("stations with the lanes' edges on the photo's painted lines", 0),

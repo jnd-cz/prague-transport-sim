@@ -7,6 +7,7 @@ import importlib.util
 import math
 import os
 import sys
+import tempfile
 import unittest
 import unittest.mock
 
@@ -85,6 +86,15 @@ class Junctions(unittest.TestCase):
         with unittest.mock.patch.object(math, "atan2", up(math.atan2)), unittest.mock.patch.object(math, "tan", up(math.tan)), \
                 unittest.mock.patch.object(np, "hypot", up(np.hypot)):
             self.assertEqual(read(), here)
+
+    def test_how_long_the_build_took_is_not_in_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            got = []
+            for s in (1.0, 2.0):
+                T.write({"lanes": {}}, {"km": 3, "seconds": {"lanes": s}}, {}, os.path.join(d, "f.json"))
+                with open(os.path.join(d, "f.json"), "rb") as f:
+                    got.append(f.read())
+        self.assertEqual(got[0], got[1])
 
     def test_two_changes_of_a_curve_as_large_are_a_tie(self):
         # (#1618: 2 * 1.4 = 2.8, so (2, 1.4) and (2.8, 1) change a curve as much; the logarithm's last bit chose)

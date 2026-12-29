@@ -432,6 +432,18 @@ class Record(unittest.TestCase):
         self.assertEqual(rec["kerb"], [[0, None], [500, None]])
         self.assertEqual(rec["strips"], [[0, 1, 0, [0, 0], [300, 350], "-1"], [3, 0, 1, [300, None], [500, None], "1-", "a-"]])
 
+    def test_how_long_the_build_took_is_not_in_the_file(self):
+        # (#1618: two builds of one commit on one machine differed by it)
+        rec = C.edge_record(7, [0], ["s"], [0], [{"lim": [0.0, 5.0], "median": []}], [[("drive", 1, 0, 0.0, 3.0, None)]])
+        with tempfile.TemporaryDirectory() as d:
+            got = []
+            for s in (1.0, 2.0):
+                C.write([rec], {"build": "x"}, {"km": 3, "seconds": {"read": s}}, os.path.join(d, "f.json"))
+                with open(os.path.join(d, "f.json"), "rb") as f:
+                    got.append(f.read())
+        self.assertEqual(got[0], got[1])
+        self.assertEqual(json.loads(got[0])["counts"], {"km": 3})
+
     def test_a_bus_lane_by_osm_s_tags(self):
         strips = [("drive", 1, 0, 0.0, 3.0, None), ("drive", 1, 1, 3.0, 6.0, None), ("drive", -1, 0, -3.0, 0.0, None)]
         kinds = lambda bus: [C.bus_lane(s, bus, {}, strips)[0] for s in strips]   # noqa: E731

@@ -2134,7 +2134,7 @@ def build_id(doc):
 def write(doc, numbers, C, path=OUT):
     import sources
     doc = dict(doc)
-    doc["counts"] = numbers
+    doc["counts"] = {k: v for k, v in numbers.items() if k != "seconds"}   # (printed; in the file no two builds were the same, #1618)
     prov = (C.get("provenance") or {}).get("lists", {}).get("lanes")
     if prov:
         doc["provenance"] = sources.stamp("city_lanes.py", {"lanes": {k: prov[k] for k in ("layer", "levels", "count", "unit")}})
