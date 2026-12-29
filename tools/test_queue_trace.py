@@ -43,6 +43,8 @@ class Sums(unittest.TestCase):
 
     def test_by_edge_over_the_runs(self):
         self.assertEqual(Q.edges([run([self.LIGHT, self.FULL]), run([self.LIGHT, self.FREE]), {"seed": 3, "error": "x"}]), {(4, "light"): 2, (5, "junction"): 1})
+        # (a head that stands and noted nothing is no moving one: city 22's on main, seed 3)
+        self.assertEqual(Q.edges([run([second(car(1, 3, v=0.1)), second(car(1, 3, v=2.0))])]), {(3, "unknown"): 1, (3, "moving"): 1})
 
     def test_the_table_says_where_the_check_counted_otherwise(self):
         r = run([self.LIGHT] * 10)

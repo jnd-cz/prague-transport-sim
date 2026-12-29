@@ -3,7 +3,7 @@
 which light (#556: city 23 before Újezd). tools/bench/queue_trace.js in headless Chromium (own free-port server), on the
 drive the `stops` check makes of the seed, so its held seconds are the check's.
 
-    python -I tools/heavy.py --shared 20,10 --expect 15m "#556 queue" -- python -P -E tools/bench/queue_trace.py --seeds 1-5 --pages 5 --json OUT
+    python -I tools/heavy.py --shared 20,10 --expect 5m "#556 queue" -- python -P -E tools/bench/queue_trace.py --seeds 1-5 --pages 5 --json OUT
     python -P -E tools/bench/queue_trace.py [--route 23] [--seeds 1-5] [--before Újezd] [--secs 1350] [--json OUT]
     python -I tools/bench/queue_trace.py --read OUT [--against OTHER]      # the tables again, of files written before
 
@@ -88,6 +88,11 @@ def place(a):
     return ", ".join(say)
 
 
+def why_of(head, a):
+    """Why the head `a` of a chain stands as it noted it; without a note whether it moves."""
+    return head["why"] or ("moving" if a and (a.get("v") or 0) >= 0.3 else "unknown")
+
+
 def head_of(second):
     """(who, why, where) of the head of a second's chain; a chain cut off or in a circle says so."""
     h = second.get("head")
@@ -96,7 +101,7 @@ def head_of(second):
     if h["circle"]:
         return "a circle", h["why"], " > ".join(a["who"] for a in second["chain"])
     a = next((a for a in second["chain"] if a["who"] == h["who"]), None)
-    return h["who"], h["why"] or ("moving" if a and (a.get("v") or 0) >= 0.3 else "unknown"), place(a)
+    return h["who"], why_of(h, a), place(a)
 
 
 def heads(run):
@@ -119,7 +124,7 @@ def edges(runs):
             h = q.get("head")
             a = h and next((a for a in q["chain"] if a["who"] == h["who"]), None)
             if a and a.get("lane"):
-                n[a["lane"]["edge"], h["why"] or "moving"] += 1
+                n[a["lane"]["edge"], why_of(h, a)] += 1
     return n
 
 
