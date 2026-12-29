@@ -484,51 +484,6 @@
   {
    "kind": "track surface",
    "what": "switch",
-   "id": "surface-switch-50.08610-14.38449",
-   "line": "22",
-   "x": -2630.1,
-   "y": 219.9,
-   "s0": 4628,
-   "s1": 4648,
-   "status": "review",
-   "place": [
-    50.086099,
-    14.384495
-   ],
-   "between": [
-    [
-     50.0860663,
-     14.3843649
-    ],
-    [
-     50.0861317,
-     14.3846252
-    ]
-   ],
-   "marks": [
-    {
-     "x": -2639.9,
-     "y": 217.5,
-     "label": "from",
-     "color": "#3e9dff"
-    },
-    {
-     "x": -2620.4,
-     "y": 222.1,
-     "label": "to",
-     "color": "#ffffff"
-    }
-   ],
-   "options": [
-    "the surface changes here",
-    "no change here",
-    "unsure"
-   ],
-   "info": "near Malovanka (s 4638): OSM's surface changes here from setts (Myslbekova) to nothing (unnamed). Does the track's surface change within these 20 m?"
-  },
-  {
-   "kind": "track surface",
-   "what": "switch",
    "id": "surface-switch-50.08681-14.38748",
    "line": "22",
    "x": -2407.6,
@@ -1706,7 +1661,7 @@
     "panels",
     "unsure"
    ],
-   "info": "a junction (road) near Vršovické náměstí (s 13865-13917), in or beside OSM's setts or where OSM's surface changes. The game draws it asphalt (#546). What is it laid in?"
+   "info": "a junction (road) near Vršovické náměstí (s 13865-13917), in or beside OSM's setts or where OSM's surface changes. The game draws it asphalt (#546). What is it laid in? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: \"same\" and \"change\"."
   },
   {
    "kind": "track surface",
@@ -1799,6 +1754,39 @@
     "unsure"
    ],
    "info": "a junction (diamond, road, switch) near Čechovo náměstí (s 14354-14400), in or beside OSM's setts or where OSM's surface changes. The game draws it asphalt (#546). What is it laid in?"
+  }
+ ],
+ "settled": [
+  {
+   "kind": "track surface",
+   "what": "switch",
+   "id": "surface-switch-50.08610-14.38449",
+   "line": "22",
+   "x": -2630.1,
+   "y": 219.9,
+   "s0": 4628,
+   "s1": 4648,
+   "place": [
+    50.086099,
+    14.384495
+   ],
+   "between": [
+    [
+     50.0860663,
+     14.3843649
+    ],
+    [
+     50.0861317,
+     14.3846252
+    ]
+   ],
+   "info": "near Malovanka (s 4638): OSM's surface changes here from setts (Myslbekova) to nothing (unnamed). Does the track's surface change within these 20 m?",
+   "v": "no change here",
+   "by": "photo",
+   "look": "setts between and beside the rails on both sides",
+   "look1": "setts between and beside the rails both ways along the track; asphalt only on the car lane south of it",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }
