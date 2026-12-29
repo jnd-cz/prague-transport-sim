@@ -24,8 +24,8 @@ def track(e, y):
     return e, [(-100.0, y), (0.0, y), (100.0, y)], [200.0] * 3, [5.5] * 3
 
 
-def openings(ys=(0.0,), ways=(), roofs=()):
-    return tp.Openings(tb.Tracks([track(e, y) for e, y in enumerate(ys)]), ways, lambda xs, ys: np.full(len(xs), 200.0), roofs)
+def openings(ys=(0.0,), ways=(), roofs=(), known=None):
+    return tp.Openings(tb.Tracks([track(e, y) for e, y in enumerate(ys)]), ways, lambda xs, ys: np.full(len(xs), 200.0), roofs, known)
 
 
 def area(P):
@@ -140,10 +140,30 @@ class Buildings(unittest.TestCase):
         for z0, z1 in ((206.0, 215.0), (190.0, 199.0)):
             self.assertIsNone(openings().cut(box(-10, -8, 10, 8, z0, z1))[2])
 
-    def test_a_low_roof_is_cut_and_has_no_ceiling_over_it(self):
-        out, lining, _ = openings().cut(box(-10, -8, 10, 8, 197.5, 204.0))
+    def test_a_model_osm_does_not_know_with_its_roof_under_the_wire_is_no_more(self):
+        low, high, here = box(-10, -8, 10, 8, 197.5, 204.0), box(-10, -8, 10, 8, 197.5, 215.0), shapely.box(-10, -8, 10, 8)
+        self.assertEqual(openings(known=[]).cut(low)[2]["kinds"], ["gone"])
+        self.assertEqual(len(openings(known=[]).cut(low)[0]), 0)
+        for P, known in ((low, [here]), (low, None), (high, [])):
+            out, _, what = openings(known=known).cut(P)
+            self.assertEqual(what["kinds"], ["track"])
+            self.assertTrue(len(out))
+
+    def test_a_low_roof_over_a_track_stays_whole(self):
+        P = box(-10, -8, 10, 8, 197.5, 204.0)
+        out, lining, what = openings().cut(P)
+        self.assertEqual(what["kinds"], ["track"])
         self.assertLessEqual(float(lining[:, 2].max()), 204.0 + 1e-6)
-        self.assertEqual(inside(out, -9, 9, -HW, HW, 203.9, 204.1), 0)
+        top = lambda X: area(X[np.repeat(X.reshape(-1, 3, 3)[:, :, 2].min(axis=1) > 203.9, 3)])  # noqa: E731
+        self.assertAlmostEqual(top(out), top(P))
+        self.assertEqual(inside(out, -11, 11, -1.0, 1.0, 199.6, 203.9), 0)
+
+    def test_a_street_that_ends_at_the_wall_goes_through_it(self):
+        P = box(-10, 20, 10, 32, 197.5, 215.0)
+        way = (shapely.LineString([(0, 20.1), (0, 31.8)]), "road", tp.ROAD_WIDE, tp.ROAD_HIGH, 1)
+        out, _, what = openings(ways=[way]).cut(P)
+        self.assertEqual(what["kinds"], ["road"])
+        self.assertAlmostEqual(area(P) - area(out), 2 * tp.ROAD_WIDE * (tp.ROAD_HIGH + 2.5), delta=0.3)
 
     def test_streets_and_their_walks(self):
         road = (shapely.LineString([(0, -20), (0, 20)]), "road", tp.ROAD_WIDE, 3.3, 1)

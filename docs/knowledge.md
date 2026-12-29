@@ -4553,9 +4553,12 @@ Review these when realism matters; most move into the build in M2.
   2026-12-29: 59 buildings of the city stood without a ground floor, 38 of them beside a track that never enters them
   (the roof's edge dropped to the street stands nearer the track than the wall, #984). Now only what passes through is
   cut out: the trams' space along a track whose axis runs 1 m or more inside the footprint, and OSM's streets tagged
-  `tunnel=building_passage`, as high as their `maxheight`. 22 of the 59 needed no cut. Seven were canopies by the
+  `tunnel=building_passage`, as high as their `maxheight`. 22 of the 59 needed no cut. A roof over a track
+  stays whole where it hangs lower than the wire (a depot's eaves). Seven were canopies by the
   track (OSM's `building=roof` or `amenity=shelter`), which IPR models with walls to the ground: they stand open at
-  their own height (3.5-5 m), without posts, which no source has. A building's own yard or walkers' passage stays closed.
+  their own height (3.5-5 m), without posts, which no source has. Four were models of buildings that are no
+  more (a track through them, the roof under the wire, no building of OSM's; bare track on the orthophoto of 2026): two
+  at (-1577, 2712) by Podbaba, one in the workshops, one at the Hloubětín depot. A building's own yard or walkers' passage stays closed.
 - **A wall's windows turn with its corners' rounding**: the page lays them along each face's own direction, measured
   from the tile's middle (`src/tileObjects.js` buildingArrays), so 2.5 cm across a 5 m face shift them by up to a
   metre. A tool that cuts a wall keeps the model's corners where it can and puts the new ones on the 5 cm grid nearest

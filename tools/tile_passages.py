@@ -9,7 +9,7 @@ Now a building keeps its ground floor, and only the space something passes throu
 
 - **A track through it** (THROUGH m or more of its axis inside the footprint): the trams' space along it, the half width a
   T3 sweeps there (tools/tile_bridges.py half_width) and SIDE m, from the ground to OVER_WIRE m over the wire
-  (data/city.wire.json).
+  (data/city.wire.json). The roof over it stays whole where it lies lower than that (a depot's eaves).
 - **A track beside it** whose trams would reach into the model: their space alone, a shallow recess. The model's wall is
   the roof's edge dropped to the street there, the real one stands farther back (#984).
 - **A street through it**: OSM's ways of STREETS tagged `tunnel=building_passage`, ROAD_WIDE m wide, as high as their
@@ -18,6 +18,9 @@ Now a building keeps its ground floor, and only the space something passes throu
 - **A roof on posts** beside or over a track (OSM's `building=roof`, or a building that is a shelter: the platforms'
   canopies): the model has walls to the ground all round it. It keeps its roof, EDGE m deep and at its own height, and
   stands open under it (the posts are in no source).
+
+- **A model that is no more**: a track through it, its roof under the wire, and OSM knows no building there. IPR's
+  models lag behind the city; the four of data 2026-12-28 are bare track on the orthophoto of 2026. It is left out.
 
 **The lining.** The cut leaves a shell one sees into, so each opening gets its side walls and its ceiling where the model
 stands over it. A passage's are pieces of their own, drawn as plain concrete (a building's walls have windows); a
@@ -37,6 +40,7 @@ INSET = 0.3
 SIDE = 0.25        # m a side: a passage's walls stand this far outside the trams' space (tile_bridges.half_width)
 OVER_WIRE = 0.3    # m over the wire a passage's ceiling lies
 FLOOR = 0.5        # m under the lowest rail (ground) of an opening it starts
+PAST = 1.5         # m: a street's way is taken this far past its ends (OSM ends a passage's at the wall, or just short of it)
 REACH = 4.0        # m from a track a model can be reached by the trams' space at all
 HALL = 100.0       # m of track inside: a hall, its lining round its tracks together
 HALL_GAP = 4.0     # m: gaps up to this between a hall's tracks are inside it
@@ -54,6 +58,7 @@ TINY = 1e-3        # m2: a piece smaller than this is none
 SMOOTH = 0.03      # m: an opening's outline is this near the trams' space
 EDGE = 0.3         # m: a canopy's depth under its lowest roof edge
 CANOPY_SHARE = 0.5 # of a model's plan: OSM's roofs over it make it a canopy
+KNOWN = 0.1        # of a model's plan: OSM's buildings over it make it one OSM knows
 CANOPY_OVER = 4.3  # m from a model's sunk foot (tools/tile_objects.py SINK) to the canopy's underside, or it is none
 STEP = 2.0         # m: a lining's side is asked for the roof over it this often
 
@@ -88,6 +93,13 @@ def canopies(ways, xy):
         x, y = xy([g["lat"] for g in w["geometry"]], [g["lon"] for g in w["geometry"]])
         out.append(shapely.Polygon(np.column_stack([x, y])).buffer(0))
     return out
+
+
+def longer(line, by):
+    """A line with both its ends moved `by` m on, straight."""
+    p = shapely.get_coordinates(line)
+    a, b = p[0] - p[1], p[-1] - p[-2]
+    return shapely.LineString(np.vstack([p[0] + a / np.hypot(*a) * by, p, p[-1] + b / np.hypot(*b) * by]))
 
 
 def polygons(g):
@@ -235,9 +247,9 @@ def cut_wall(T, region, z0, z1, into):
     return np.array(out).reshape(-1, 3, 3)
 
 
-def take_out(T, region, z0, z1, into=0.0):
+def take_out(T, region, z0, z1, into=0.0, roofed=False):
     """Triangles (n, 3, 3) without what of them lies over `region` between z0 and z1: (triangles, how many were cut).
-    `into`: cut_wall()."""
+    `into`: cut_wall(); `roofed`: only the walls and the floor are cut, no face that starts over the lowest."""
     x0, y0, x1, y1 = region.bounds
     lo, hi = T.min(axis=1), T.max(axis=1)
     ask = (lo[:, 0] < x1) & (hi[:, 0] > x0) & (lo[:, 1] < y1) & (hi[:, 1] > y0) & (lo[:, 2] < z1) & (hi[:, 2] > z0)
@@ -245,6 +257,8 @@ def take_out(T, region, z0, z1, into=0.0):
     size = np.linalg.norm(n, axis=1)
     n = n / np.maximum(size, 1e-9)[:, None]
     up = (np.abs(n[:, 2]) < UPRIGHT) & (size > 1e-9)
+    if roofed:
+        ask &= up | (lo[:, 2] < lo[:, 2].min() + 0.5)
     keep, out, cuts = ~(ask & (size < 1e-9)), [], 0
     for i in np.flatnonzero(ask & ~up & keep):
         tri = T[i]
@@ -324,9 +338,11 @@ def lining(region, z0, z1, plan, roof):
 class Openings:
     """`cut(P)`: a building's corners (n, 3), three a triangle, with its openings: (its corners, the linings' corners,
     what was cut or None). `tracks`: tile_bridges.Tracks of the city; `ways`: passage_ways(); `ground(xs, ys)`: the
-    tiles' ground; `roofs`: canopies(). `log` holds every building cut (the build prints them: a heuristic says what it decided)."""
+    tiles' ground; `roofs`: canopies(); `known`: the plans
+    of OSM's buildings by the tracks (without them no model is taken for one that is no more). `log` holds every building cut (the build prints them: a heuristic says what it decided)."""
 
-    def __init__(self, tracks, ways=(), ground=None, roofs=()):
+    def __init__(self, tracks, ways=(), ground=None, roofs=(), known=None):
+        self.known = None if known is None else shapely.STRtree(list(known))
         self.roofs = shapely.STRtree(list(roofs))
         self.tracks, self.ways, self.ground = tracks, list(ways), ground
         self.edges = list(tracks.E)
@@ -400,7 +416,7 @@ class Openings:
                 z = self.ground(q[:, 0], q[:, 1])
                 z = z[np.isfinite(z)]
                 if len(z):
-                    region = line.buffer(wide / 2, cap_style="square", quad_segs=4)
+                    region = longer(line, PAST).buffer(wide / 2, cap_style="flat", quad_segs=4)
                     out.append((kind, region, float(z.min()) - FLOOR, float(np.median(z)) + high, region))
         return out, inside, plan
 
@@ -422,6 +438,13 @@ class Openings:
         z = float(low[roof].min()) - EDGE if roof.any() else -np.inf
         return z if z > float(low.min()) + CANOPY_OVER else None
 
+    def gone(self, P, space, plan):
+        """Whether a model with a track through it stands no more."""
+        if self.known is None or space[0] != "track" or P[:, 2].max() > space[3] - OVER_WIRE:
+            return False
+        over = self.known.geometries[self.known.query(plan, predicate="intersects")]
+        return shapely.union_all(over).intersection(plan).area < KNOWN * plan.area
+
     def _said(self, P, kinds, inside, cuts):
         what = {"x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1), "kinds": sorted(set(kinds)),
                 "inside": round(inside, 1), "cut": cuts}
@@ -437,12 +460,14 @@ class Openings:
         spaces, inside, plan = self.spaces(P)
         if not spaces:
             return P, none, None if under is None else self._said(P, ["roof"], inside, 0)
+        if self.gone(P, spaces[0], plan):
+            return none, none, self._said(P, ["gone"], inside, 0)
         T = P.reshape(-1, 3, 3)
         roof = Roof(T)
         own, cuts, kinds, plain = T, 0, [], []
         did = []
         for i, (kind, region, z0, z1, lined) in enumerate(spaces):
-            own, n = take_out(own, region, z0, z1, INTO_RECESS if kind == "beside" else INTO)
+            own, n = take_out(own, region, z0, z1, INTO_RECESS if kind == "beside" else INTO, kind == "track")
             if not n:
                 continue
             cuts += n

@@ -551,6 +551,8 @@ def city_inputs(root=ROOT, log=print):
 def building_openings(ground, root=ROOT, log=print):
     """The openings through buildings over the city's tracks and OSM's passages (tools/tile_passages.py); None, with a
     line saying so, where the build has no data/city.wire.json yet (every building stays closed)."""
+    import city_osm
+    import shapely
     import tile_decks
     import tile_passages
     from geo import Frame
@@ -562,7 +564,8 @@ def building_openings(ground, root=ROOT, log=print):
     ways = tile_passages.passage_ways(osm_local.ways(lambda t: t.get("tunnel") == "building_passage"), Frame().xy)
     log(f"the openings through buildings: {len(tracks.E)} edges, {len(ways)} of OSM's passages")
     roofs = tile_passages.canopies(osm_local.ways(lambda t: t.get("building") == "roof" or "building" in t and t.get("amenity") == "shelter"), Frame().xy)
-    return tile_passages.Openings(tracks, ways, ground, roofs)
+    known = [q for q in (shapely.Polygon(b["p"]) for b in city_osm.city_buildings(root)) if q.is_valid] + roofs
+    return tile_passages.Openings(tracks, ways, ground, roofs, known)
 
 
 def bridge_cutter(ground, root=ROOT, log=print):
