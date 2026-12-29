@@ -16,6 +16,7 @@
 import { farTile } from './farGround.js';
 import { FAR_MARGIN } from './weather.js';
 import { failed } from './deployState.js';
+import { patient } from './patient.js';
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
@@ -153,9 +154,9 @@ export class GroundTiles {
     if (this.bytes) return Promise.resolve({ bytes: this.bytes.slice(t.offset, t.offset + t.bytes).buffer, layout: t.layout });
     const key = `${t.e},${t.n}`;
     if (!this.files.has(key)) {
-      const p = fetch(`data/tiles/${t.name}.ground.bin?d=${t.digest}`).then(async (r) => {
+      const p = patient(`data/tiles/${t.name}.ground.bin?d=${t.digest}`).then((r) => {
         if (!r.ok) throw new Error(`data/tiles/${t.name}.ground.bin: HTTP ${r.status}`);
-        const f = readTile(await r.arrayBuffer(), t.name);
+        const f = readTile(r.bytes.buffer, t.name);
         if (this.graph && f.graph !== this.graph) throw new Error(`ground tile ${t.name}: graph build ${f.graph}, the index's ${this.graph}`);
         this.fetched.tiles++;
         this.fetched.bytes += t.bytes;

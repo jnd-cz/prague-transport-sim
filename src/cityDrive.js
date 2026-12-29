@@ -109,7 +109,8 @@ import { CityStep, esc, soundEvents } from './cityStep.js';
 import { Cab } from './cabCommands.js';
 import { RideGame, OTHER_PLATFORM, COARSE } from './rideGame.js';
 import { Hud, showTrip } from './hud.js';
-import { TramAudio } from './audio.js';
+import { TramAudio, takeSounds } from './audio.js';
+import { patient } from './patient.js';
 import { Controls } from './input.js';
 import { TouchControls } from './touch.js';
 import { Gamepad } from './gamepad.js';
@@ -171,7 +172,7 @@ function panel() {
 
 // The page round every ride, made once: the sound, the desk, the controls in both modes with the touch buttons and the
 // gamepad, the cab's frame and the mirror, and the menu (src/cityMenu.js), whose Start begins a ride here. `draw()`: the
-// tiles' objects' frame; `sky()`: the sky and the landmarks past the far plane (src/landmarks.js render), or null;
+// tiles' objects' frame; `sky`: the sky and the landmarks past the far plane (src/landmarks.js render), `on` once they are there, draw();
 // `objects`: the tiles' objects (src/tileObjects.js) or null; `files`:
 // data/city.graph.json and data/city.heights.json as read; `lines`: data/lines.json's (the menu's line games);
 // `attribution`: the city's files' credits; `origin`: the city frame's (data/tiles.json layout), for a note's lat/lon
@@ -180,7 +181,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the world drawn over the sky and the landmarks without clearing its colour, as the line game's (src/main.js
   // drawWorld); the city's page never drew them before: its call named a method Landmarks does not have
   const underSky = (render) => {
-    if (!sky) return render();
+    if (!sky?.on) return render();
     const bg = scene.background;
     scene.background = null;
     renderer.autoClearColor = false;
@@ -221,7 +222,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // ✉ Feedback (F9, #138, #350; on this page #1261): the ride's state as the ride gives it (`facts`), the camera and a
   // picture of the frame
   page.reporter = new Reporter({
-    shot: () => canvasShot(renderer.domElement, () => { draw(); sky?.(); underSky(() => renderer.render(scene, camera)); }),
+    shot: () => canvasShot(renderer.domElement, () => { draw(); if (sky?.on) sky.draw(); underSky(() => renderer.render(scene, camera)); }),
     pause,
     state: () => {
       const d = new THREE.Vector3(), c = camera.position, r = (v, k = 1) => Math.round(v * k) / k;
@@ -302,7 +303,7 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (!v) return null;
     if (!S.first && !vehicleAsked(v.id)) await load.show(t('load.vehicle'));
     try { await loadVehicle(v, (u) => load.get(u)); } catch (e) { console.warn(`vehicle ${v.id} not loaded: the built-in car`, e); return null; }
-    try { await audio.usePack(soundsFor(v, $('optSounds').value)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
+    await takeSounds(audio, soundsFor(v, $('optSounds').value));
     if (v.licence?.credit && !$('attrib').textContent.includes(v.licence.credit)) $('attrib').textContent += ` ${v.licence.credit}`;
     return v;
   };
@@ -1309,7 +1310,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     S.gpu.frame(driving ? test.log(S.perfLog) : null, !test.test);
     P.begin('matrices'); scene.updateMatrixWorld(); P.end();
     scene.matrixWorldAutoUpdate = false;
-    if (sky) { S.gpu.pass('landmarks'); P.begin('landmarks'); sky(); P.end(); }
+    if (sky?.on) { S.gpu.pass('landmarks'); P.begin('landmarks'); sky.draw(); P.end(); }
     S.gpu.pass('main');
     P.begin('draw');
     try { underSky(() => renderer.render(scene, camera)); } finally { scene.matrixWorldAutoUpdate = true; }
@@ -1482,9 +1483,9 @@ async function readDay(load, graph, date) {
     `${w.other} (${w.trips.other} trips) stop elsewhere than its routes of their IDs, ${w.none} (${w.trips.none} trips) have none there: not driven (#1017)`);
   // (where they wait at the termini, tools/loop_rests.py; without it, each at its next trip's first stop)
   let rests = null;
-  const rr = await fetch('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
+  const rr = await patient('data/city.rests.json').catch(() => ({ ok: false, status: 'unreachable' }));  // (optional: not the loader's bar)
   if (rr.ok) {
-    rests = await rr.json();
+    rests = rr.json();
     if (rests.graph !== graph.build) { console.warn(`free ride: data/city.rests.json is of graph build ${rests.graph}: the trams wait at the first stops`); rests = null; }
   } else console.warn(`free ride: no data/city.rests.json (${rr.status}): the trams wait at the first stops`);
   return { routes: { ...routes, routes: own.routes }, speeds, truth, depots, stops, day, standIn, rests, limits, network: routes, ways: new Ways(graph, speeds.dir, places) };
