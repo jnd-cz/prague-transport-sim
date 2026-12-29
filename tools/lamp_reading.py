@@ -4,6 +4,7 @@
     python -P -E tools/lamp_reading.py --plan                    # the lamps, numbered, the most visible first: plan.json
     python -P -E tools/lamp_reading.py --sample                  # the calibration's: the photographed streets and 100 random lamps
     python -P -E tools/lamp_reading.py --order                   # the sheets and batches of the set, and the second reader's tenth
+    python -P -E tools/lamp_reading.py --bands                   # what tier 2 still lacks in new batches, the nearest band of the track first
     python -P -E tools/lamp_reading.py --tiles --flight apr [--batches 1-20] [--ask]   # the photo's tiles they lack (--ask fetches them)
     python -P -E tools/lamp_reading.py --sheets [--batches 1-20] # draw them (goes on where it stopped)
     python -P -E tools/lamp_reading.py --check FILE              # a reader's file held to the rules
@@ -24,9 +25,13 @@ form and height where 2026 is dark (the maintainer's advice, 2026-12-24). A pane
 up from its foot, the arm's and the luminaire's shadows lie aside of it as far as they do in the air, and the shadow's length gives the
 height (`height`: length x tan of the sun's height, which azimuth and date give). So a reader writes down points, not guesses of metres.
 
+**The bands** (`banded`): tier 2's order went over the city from south to north, so a reading that stops leaves the north out. Its lamps no reader has had
+are put into new batches by their distance from the track (BANDS), so that wherever the reading stops the most visible are done.
+
 **Controls**: one place in CONTROL is no lamp but bare ground near one. A reader is told that some places have none, not which.
 """
 import argparse
+import contextlib
 import glob
 import hashlib
 import json
@@ -68,6 +73,8 @@ CONTROL = 16       # one control for this many lamps
 ONCE_MORE = "V"    # the reader of the places read once more (again()): its word goes before the first's
 SECOND = 5001      # the second reader's batches begin here
 SEED = 1542
+BANDS = (40.0, 80.0, REACH)   # m from a track: tier 2's bands (it begins past STREET)
+AGAIN = 48         # places of tier 2 two readers have before the rest of it, a control in eight: do they agree as tier 1's did?
 YELLOW, WHITE = (255, 225, 0), (235, 235, 235)
 
 STREETS = {"Na Poříčí": "arm", "Mariánské hradby": "arm", "Štefánikův most": "two", "Hlávkův most": "more", "most Legií": "lantern",
@@ -287,6 +294,43 @@ def ordered(plan, sample, log=print):
     return {"batches": out, "parts": notes}
 
 
+def band(p):
+    return next((i for i, m in enumerate(BANDS) if p["track"] <= m), len(BANDS) - 1)
+
+
+def banded(plan, order, begun, tier=2, log=print):
+    """The order with the tier's batches no reader has begun (`begun`: the names of those that have files) made anew: AGAIN places for two readers first, as many of
+    each band, then the bands one after another, then the second reader's tenth (the same lamps as before) in the same way."""
+    ps, rng = {p["n"]: p for p in plan["lamps"]}, random.Random(SEED + 3)
+    left = {b: s for b, s in order["batches"].items() if b not in begun and all(ps[n]["tier"] == tier for v in s.values() for n in v)}
+    lists = {second: [n for b, s in left.items() if (int(b) >= SECOND) == second for v in s.values() for n in v] for second in (False, True)}
+    cal, each = [], (AGAIN - AGAIN // 8) // len(BANDS)
+    for i in range(len(BANDS)):
+        of = [n for n in lists[False] if band(ps[n]) == i and ps[n]["kind"] != "control"]
+        cal += rng.sample(of, min(each, len(of)))
+    bare = [n for n in lists[False] if ps[n]["kind"] == "control"]
+    cal += rng.sample(bare, min(AGAIN // 8, len(bare)))
+    rng.shuffle(cal)
+    out = {b: s for b, s in order["batches"].items() if b not in left}
+    parts, sheet = dict(order["parts"]), max(int(s) for v in order["batches"].values() for s in v) + 1
+    todo = [(f"tier {tier} again, two readers", cal, False)]
+    for second in (False, True):
+        for i, m in enumerate(BANDS):
+            ns = sorted((n for n in lists[second] if n not in set(cal) and band(ps[n]) == i), key=lambda n: walk(ps[n]["at"]))
+            todo.append((f"{'second reader, ' if second else ''}tier {tier} up to {m:.0f} m", ns, second))
+    for what, ns, second in todo:
+        if not ns:
+            continue
+        batch = max(int(b) for b in order["batches"] | out if (SECOND <= int(b) < 9000) == second and int(b) < 9000) + 1   # (from 9001 on: places read once more)
+        got = list(sheets_of(ns, sheet).items())
+        sheet += len(got)
+        for i in range(0, len(got), SHEETS):
+            out[f"{batch + i // SHEETS:04d}"] = {f"{s:05d}": v for s, v in got[i:i + SHEETS]}
+        parts[what] = [batch, batch + (len(got) - 1) // SHEETS]
+        log(f"{what}: {len(ns)} places, {len(got)} sheets, batches {parts[what][0]} to {parts[what][1]}")
+    return {"batches": out, "parts": parts}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the sheets
 
@@ -438,7 +482,24 @@ def panel_height():
     return int(round((UP + DOWN) * SCALE)) + FOOT + 14 + HEAD + 6
 
 
-def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None, out=OUT):
+@contextlib.contextmanager
+def turn(path=None):
+    """One request of the photo's service at a time among the sessions of a machine: the lock file of the tiles' cache, held for a request and its pause."""
+    import lane_marks
+    path = path or os.path.join(lane_marks.cache_dir(), "fetch.lock")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a+") as f:
+        try:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        except ImportError:      # (Windows)
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        yield
+
+
+def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None, out=OUT, lock=None):
     """The tiles of a flight (of FLIGHTS) the sheets need and the cache lacks; with `ask` fetched one by one, stopping at the first not given."""
     import lane_marks
     photo, ps, need = photo or lane_marks.Photo(FLIGHTS[flight], log=log), {p["n"]: p for p in plan["lamps"]}, {}
@@ -457,7 +518,8 @@ def tiles(plan, order, only=None, flight="apr", ask=False, log=print, photo=None
     size = 0
     for i, q in enumerate(lack if ask else ()):
         try:
-            given = photo.download(*q)
+            with turn(lock):
+                given = photo.download(*q)
         except lane_marks.Refused as err:
             log(f"refused: {err}")
             given = False
@@ -785,7 +847,7 @@ def unpack(out=OUT, raw=RAW, log=print):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name, words in (("plan", "the lamps, numbered"), ("sample", "the calibration's"), ("order", "sheets and batches"), ("tiles", "the photo's tiles they lack"),
+    for name, words in (("plan", "the lamps, numbered"), ("sample", "the calibration's"), ("order", "sheets and batches"), ("bands", "tier 2's unread lamps in new batches by distance"), ("tiles", "the photo's tiles they lack"),
                         ("sheets", "draw them"), ("judge", "the readers against the controls and the photographed streets"),
                         ("gather", "the readings by lamp"), ("unpack", "the readers' files back")):
         ap.add_argument(f"--{name}", action="store_true", help=words)
@@ -807,6 +869,10 @@ def main(argv=None):
         SR.save(os.path.join(a.out, "sample.json"), sampled(plan, {k: lane_marks.Photo(f, fetch=False) for k, f in FLIGHTS.items()}))
     if a.order:
         SR.save(os.path.join(a.out, "order.json"), ordered(plan, SR.load(os.path.join(a.out, "sample.json"))))
+    if a.bands:
+        path = os.path.join(a.out, "order.json")
+        begun = {os.path.basename(p)[:-5].split("-", 1)[1] for p in glob.glob(os.path.join(a.out, "read", "*-*.json"))}
+        SR.save(path, banded(plan, SR.load(path), begun))
     if a.tiles or a.sheets or a.check:
         order = SR.load(os.path.join(a.out, "order.json"))
         if a.tiles and tiles(plan, order, only, a.flight, a.ask):

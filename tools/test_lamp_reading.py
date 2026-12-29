@@ -55,6 +55,29 @@ class TheSet(unittest.TestCase):
         sheets = [s for b in got["batches"].values() for s in b]
         self.assertEqual(len(sheets), len(set(sheets)))
 
+    def test_the_bands_take_what_no_reader_has_begun(self):
+        rng = random.Random(2)
+        plan = {"lamps": [{"n": n, "tier": 1 if n <= 300 else 2, "track": 5.0 if n <= 300 else rng.uniform(20.1, 150.0), "at": [rng.uniform(0, 5000), rng.uniform(0, 5000)],
+                           "kind": "control" if n % 17 == 0 else "pole"} for n in range(1, 2001)]}
+        old = L.ordered(plan, {"streets": {}, "random": [1], "controls": []}, log=lambda *_: None)
+        old["batches"]["9001"] = {"09001": [1, 2]}
+        first, second = old["parts"]["tier 2"], old["parts"]["second reader, tier 2"]
+        begun = {f"{b:04d}" for b in (*range(1, first[0] + 2), *range(L.SECOND, second[0]))} | {"9001"}
+        got = L.banded(plan, old, begun, log=lambda *_: None)
+        of = lambda order, lo, hi, skip=(): [n for b, s in order["batches"].items() if lo <= int(b) < hi and b not in skip for v in s.values() for n in v]   # noqa: E731
+        self.assertTrue(all(got["batches"][b] == old["batches"][b] for b in begun))
+        self.assertEqual(sorted(of(got, 1, L.SECOND)), sorted(of(old, 1, L.SECOND)))      # each lamp once, none lost
+        ps = {p["n"]: p for p in plan["lamps"]}
+        a, _ = got["parts"]["tier 2 again, two readers"]
+        cal = [n for v in got["batches"][f"{a:04d}"].values() for n in v]
+        self.assertEqual(len(cal), L.AGAIN)
+        self.assertEqual(sum(ps[n]["kind"] == "control" for n in cal), L.AGAIN // 8)
+        self.assertEqual(sorted(of(got, L.SECOND, 9000)), sorted(set(of(old, L.SECOND, 9000)) - set(cal)))
+        far = [L.band(ps[n]) for n in of(got, a + 1, L.SECOND)]
+        self.assertEqual(far, sorted(far))
+        sheets = [s for b in got["batches"].values() for s in b]
+        self.assertEqual(len(sheets), len(set(sheets)))
+
 
 class Panels(unittest.TestCase):
     @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)
