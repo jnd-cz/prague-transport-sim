@@ -215,6 +215,13 @@ class Where(unittest.TestCase):
         self.assertIs(h, lost)
         self.assertEqual([q for _, _, q in near], points[:2])
 
+    def test_review_excludes_other_kinds_on_the_same_pole_and_requires_an_upstream_signal(self):
+        lost = tram(carrier={"kind": "none"})
+        other = car((5.0, -3.0), carrier={"kind": "arm", "pole": [-8.0, -3.0]})
+        points = [(-8.004, -3.003), (-8.01, -3.0), (0.0, -3.0), (0.5, -3.0)]
+        (_, near), = sc.waiting([lost, other], [WAY, WAY], sc.Points(points))
+        self.assertEqual([q for _, _, q in near], [points[1]])
+
     def test_the_check_counts_before_and_after_and_fails_on_what_nothing_accounts_for(self):
         g = sc.Ground(STREET, [TRACK])
         good, bad = tram(), {**tram(), "id": "bad"}

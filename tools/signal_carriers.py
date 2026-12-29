@@ -45,7 +45,7 @@ stand on a refuge or an island the survey's areas do not show, one is gone (2026
 4. A walkers' head never hangs: its pole goes on along the crossing to the first place it may stand (`kerb`), else to a
    survey's signal pole or a mast near by, else on over the next tracks and lanes (`farSide`: no refuge between).
 5. `review`: nothing in reach. The head keeps its place and is counted. Many have their stop line too far on, in the
-   junction's mouth: `--review` lists the survey's signals no head of the kind stands on, on the right of the way, up to
+   junction's mouth: `--review` lists the survey's signals no head stands on, on the right of the way, up to
    LINE_BACK m before the line.
 
 Where a head hangs: a tram's HEAD_OUT m right of its track; a car's over the middle of a one-way street's lanes, else
@@ -538,15 +538,15 @@ def check(heads, ground):
 
 def waiting(heads, ways, signals):
     """[(head, [(m along the way from its stop line, m to the right, the point)])] for the heads marked for review: the
-    survey's signals no head of the same kind stands on, within LINE_BACK m before the line to its place and from 1 to
+    survey's signals no head stands on, strictly before the line by at most LINE_BACK m and from 1 to
     CAR_FAR m on the right, the nearest the line first."""
-    used = {(h["kind"], *r2(pole_at(h))) for h in heads if h["carrier"]["kind"] != "none"}
+    used = {tuple(r2(pole_at(h))) for h in heads if h["carrier"]["kind"] != "none"}
     got = []
     for h, (x, y, hx, hy, _) in zip(heads, ways):
         if h["carrier"]["kind"] == "none":
             at = [((q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * hy - (q[1] - y) * hx, q)
-                  for q in signals.near((x, y), LINE_BACK + CAR_FAR) if (h["kind"], *r2(q)) not in used]
-            got.append((h, sorted((c for c in at if -LINE_BACK <= c[0] <= 1.0 and 1.0 <= c[1] <= CAR_FAR), reverse=True)))
+                  for q in signals.near((x, y), LINE_BACK + CAR_FAR) if tuple(r2(q)) not in used]
+            got.append((h, sorted((c for c in at if -LINE_BACK <= c[0] < 0.0 and 1.0 <= c[1] <= CAR_FAR), reverse=True)))
     return got
 
 
