@@ -36155,8 +36155,8 @@
      ],
      [
       [
-       50.0741417,
-       14.4037913
+       50.0741831,
+       14.4037902
       ],
       [
        50.0731183,
@@ -45824,6 +45824,46 @@
     "drawn": "setts",
     "by": "scheme",
     "source": "user 2026-12-29, PR #1553 (#1545), asked whether the track beside the setts may be asphalt, as three readings of IPR's orthophotos say: \"is this the section between u papírny end and edge of the na zatorách junction? Then yes, it was recently replaced.\" It is: it begins 26 m past the end of U Papírny, asphalt before it too, and ends where the junction's setts begin"
+   },
+   {
+    "id": "piece-50.10798-14.43687-a2",
+    "card": "piece-50.10798-14.43687",
+    "style": "embedded",
+    "between": [
+     [
+      50.1082109,
+      14.436975
+     ],
+     [
+      50.108655,
+      14.4371711
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1082109,
+       14.436975
+      ],
+      [
+       50.108655,
+       14.4371711
+      ]
+     ],
+     [
+      [
+       50.1082024,
+       14.437022
+      ],
+      [
+       50.1086933,
+       14.4372316
+      ]
+     ]
+    ],
+    "drawn": "setts",
+    "by": "scheme",
+    "source": "user 2026-12-29, PR #1620 (#1545), asked whether the 50 m north of the Na Zátorách junction, towards Vrbenského, may be asphalt too: \"yes for the asphalt\". Three readings of IPR's orthophotos, apart, say the same: on the flight of 7-8 April 2026 (tools/style_reading.py), on those of 7-8 April and 12-13 August 2026 and on those of 7-8 April 2024 and March 2025 (tools/style_second.py)"
    },
    {
     "id": "piece-50.10869-14.39439-p0",
