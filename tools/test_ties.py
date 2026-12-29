@@ -151,6 +151,11 @@ class Ties(unittest.TestCase):
         self.assertTrue(np.allclose(got, np.hypot(x, y), rtol=1e-15, atol=0))
         self.assertEqual(float(ties.hypot(3.0, 4.0)), 5.0)
 
+    def test_a_half_goes_one_way(self):
+        for v, want in ((28.5, 28), (29.5, 30), (240.5, 240), (-0.5, 0), (12.4, 12), (12.6, 13)):   # (Python's half: to the even)
+            for w in (v, np.nextafter(v, 1e9), np.nextafter(v, -1e9), v + 1e-10, v - 1e-10):
+                self.assertEqual(ties.whole(w), want)
+
     def test_empty(self):
         self.assertEqual(len(ties.rank(np.zeros(0))), 0)
         self.assertEqual(len(ties.by_place([])), 0)

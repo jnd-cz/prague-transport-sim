@@ -1078,7 +1078,7 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
                 continue
             for i in run:
                 j, k = best[i], ok[i]
-                new[k] = int(round((o[k] + (oq[j] - o[k]) * f[j]) * 100))
+                new[k] = ties.whole((o[k] + (oq[j] - o[k]) * f[j]) * 100)
                 moved += 1
         # (along the wrong track of a pair: the stations whose strip holds only a track running against the lane, a
         # run of them that does not cross it, take the line of the track beside it that runs the lane's way)
@@ -1093,7 +1093,7 @@ def onto_rails(L, P, frames, track, station=10.0, ways=None, levels=None, counts
                     bedded[0] += 1
                     continue
                 if to is not None:
-                    new[k] = int(round(((to[0] - x[k]) * nx[k] + (to[1] - y[k]) * ny[k]) * 100))
+                    new[k] = ties.whole(((to[0] - x[k]) * nx[k] + (to[1] - y[k]) * ny[k]) * 100)
                     moved += 1
                     paired[0] += 1
         if new != list(offs):
@@ -1276,7 +1276,7 @@ def faults(curves, own, L, st, surface=None, track=None):
         g = shapely.get_coordinates(geo[ib]).reshape(-1, 2, 2)
         v = g[:, 1] - g[:, 0]
         t = ((pts[ia] - g[:, 0]) * v).sum(axis=1) / np.maximum((v * v).sum(axis=1), 1e-9)
-        inside = (t > 0) & (t < 1) & (shapely.distance(pp[ia], geo[ib]) < half[ib] - INSIDE)
+        inside = (t > 0) & (t < 1) & (np.round(shapely.distance(pp[ia], geo[ib]) - half[ib] + INSIDE, 6) < 0)
         for i in np.nonzero(inside)[0].tolist():
             p, ln = ia[i], lane[ib[i]]
             kind = KINDS[L["kind"][ln]]
@@ -1352,7 +1352,7 @@ def apart(parts, lines, scaled, kept, own, L, st, surface=None, track=None):
                 base[c] = (b, kmax, flips)
                 cand[c] = [(0.0, s0, s1, q, nm)]
             elif b <= base[c][0] and kmax <= max(base[c][1], 1 / R_MIN) + 1e-9 and (base[c][2] or not flips):
-                cand[c].append((abs(math.log(s0 / now[c][0])) + abs(math.log(s1 / now[c][1])), s0, s1, q, nm))
+                cand[c].append((change(s0 / now[c][0], s1 / now[c][1]), s0, s1, q, nm))
     at = {c: cand[c][0] for c in who}
     line = lambda c: shapely.LineString(at[c][3] if c in at else lines[c])   # noqa: E731
     done, moved, why = set(), 0, Counter()
@@ -1487,6 +1487,12 @@ def u_turns(parts, lines, own, L, st, surface=None, track=None):
     return out, dict(n)
 
 
+def change(s0, s1):
+    """How much two factors change a curve's handles. (2, 1.4) and (2.8, 1) change it as much: to 9 decimals, or the
+    logarithm's last bit, each system's own, took one or the other (112 of the city's 107,761 paths, #1618)."""
+    return round(abs(math.log(s0)) + abs(math.log(s1)), 9)
+
+
 def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     """Each path's curve fitted in its junction (#1188, step 4 of the plan): one with a point on a fault (`faults`,
     on N_FIT points) is tried with each handle FIT times as long, and of the curves with fewer such points the one
@@ -1502,7 +1508,7 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     bad, names = faults(fine, own, L, st, surface, track)
     first = {c: names[c] for c in range(len(lines)) if names[c]}
     try_ = [pt for pt in parts if bad[pt[0]] and pt[7] != "none" and (judged is None or judged.get(pt[0], True))]
-    grid = sorted({(a, b) for a in FIT for b in FIT} - {(1.0, 1.0)}, key=lambda s: abs(math.log(s[0])) + abs(math.log(s[1])))
+    grid = sorted({(a, b) for a in FIT for b in FIT} - {(1.0, 1.0)}, key=lambda s: change(*s))
     base = {}
     for c, *_ in try_:
         k = curvature(fine[c])
@@ -1756,7 +1762,7 @@ def on_rails(G, L, P, frames, track=None, levels=None):
         if run and run[2] > run[1]:
             out.append(run)
             metres += run[2] - run[1]
-    iv = [[r[0], round(r[1] * 100), round(r[2] * 100), r[3], round(r[4] * 1000), round(r[5] * 1000)] for r in out]
+    iv = [[r[0], ties.whole(r[1] * 100), ties.whole(r[2] * 100), r[3], ties.whole(r[4] * 1000), ties.whole(r[5] * 1000)] for r in out]
     return iv, {"road edges within reach of a track": len(near), "intervals": len(iv), "lane km on the rails": round(metres / 1000, 1)}, (tl, tree)
 
 
@@ -1789,7 +1795,7 @@ def crossed(R, L, P, frames):
                     k = min(len(off) - 1, max(0, int(s / total * len(off)))) if total > 0 else 0
                     if off[k] is None:
                         continue
-                out.append([c, ln, round(s * 100)])
+                out.append([c, ln, ties.whole(s * 100)])
                 hit = True
         n += hit
         n_level += hit and not isinstance(road, list)
@@ -1814,7 +1820,7 @@ def over_track(lines, track):
         pt = shapely.intersection(segs[i], tl[j])
         for g in shapely.get_parts(pt):
             if shapely.get_type_id(g) == 0:
-                out.append([ids[i], int(j), int(round(float(shapely.line_locate_point(tl[j], g)) * 1000))])
+                out.append([ids[i], int(j), ties.whole(shapely.line_locate_point(tl[j], g) * 1000)])
     return sorted(out)   # (a path crossing one track twice: the crossings come from GEOS in an order of the machine's, #1618)
 
 
@@ -1977,8 +1983,8 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
     m_in, merging = clear_of_track(L, P, frames, spans(m_in, M2), m_in, track, levels, ring)
     moved["lanes coming onto a track at an angle, ended clear of a tram's body"] = len(merging)
     span = spans(m_in, M2)
-    L["from"] = [int(round(span[ln][0] * 100)) for ln in range(len(L["edge"]))]
-    L["to"] = [int(round(span[ln][1] * 100)) for ln in range(len(L["edge"]))]
+    L["from"] = [ties.whole(span[ln][0] * 100) for ln in range(len(L["edge"]))]
+    L["to"] = [ties.whole(span[ln][1] * 100) for ln in range(len(L["edge"]))]
     span = {ln: (L["from"][ln] / 100, L["to"][ln] / 100) for ln in range(len(L["edge"]))}
     shapes = shape(both, ends, L, P, frames, span)
     # (the way back once more, by the headings at the lanes' ends as they now are: on a bent edge they are not the
@@ -2042,11 +2048,11 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
         f"U-turns in {time.perf_counter() - separated:.1f} s")
     for c, p0, t0_, p1, t1, k0, k1, kind in parts:
         k0, k1 = k0 * scaled.get(c, (1.0, 1.0))[0], k1 * scaled.get(c, (1.0, 1.0))[1]
-        handles[c] = [int(round(t0_[0] * k0 * 10)), int(round(t0_[1] * k0 * 10)), int(round(-t1[0] * k1 * 10)), int(round(-t1[1] * k1 * 10)),
+        handles[c] = [ties.whole(t0_[0] * k0 * 10), ties.whole(t0_[1] * k0 * 10), ties.whole(-t1[0] * k1 * 10), ties.whole(-t1[1] * k1 * 10),
                       ends[c][0] + 2 * ends[c][1]]
         if c in knots:
             kn = knots[c]
-            handles[c][:4] = [int(round(v * 10)) for v in (*kn[0][2], *(-kn[-1][1]))]
+            handles[c][:4] = [ties.whole(v * 10) for v in (*kn[0][2], *(-kn[-1][1]))]
     numbers = {"lanes": {"road edges with a lane": len(P), "lanes": len(L["edge"]), "by kind": dict(kinds),
                          "km by kind": {k: round(v, 1) for k, v in km.items()},
                          "lanes with an offset a station (the others one figure)": sum(isinstance(o, list) for o in L["off"]),
@@ -2104,7 +2110,7 @@ def build(C, R, H, J, G, turns=None, surface=None, platforms=None, log=print, ri
                      "from": L["from"], "to": L["to"], "smooth": list(SMOOTH),
                      "on": {str(ln): v for ln, v in enumerate(L["on"]) if v}, "taxi": [ln for ln, v in enumerate(L["taxi"]) if v]},
            "connectors": {"a": [a for a, _ in pairs], "b": [b for _, b in pairs], "c": [v for h in handles[:n] for v in h],
-                          "k": [[c] + [int(round(v * f)) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
+                          "k": [[c] + [ties.whole(v * f) for q, i_, o_ in kn[1:-1] for v, f in ((q[0], 100), (q[1], 100), (i_[0], 10), (i_[1], 10), (o_[0], 10), (o_[1], 10))]
                                 for c, kn in sorted(knots.items())]},
            "joins": {"a": [a for a, _ in joins], "b": [b for _, b in joins], "c": [v for h in handles[n:] for v in h]},
            "groups": sorted(gi), "group": [[ln, gi[g]] for ln, g in sorted(lane_group.items())],

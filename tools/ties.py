@@ -51,6 +51,13 @@ def hypot(x, y):
     return np.sqrt(x * x + y * y)
 
 
+def whole(v):
+    """v as a whole number, a value midway between two going one way on every machine: 0.285 m is 28.499999999999996 or
+    28.500000000000004 cm by the last bit of what it was computed from, so the bit goes first (6 decimals), then the half
+    (#1618). For the numbers a file holds in cm, mm or degrees."""
+    return int(round(round(float(v), 6)))
+
+
 def rank(*keys):
     """Each row's place in the order of keys (arrays of one length, the first the most significant): 0 to n-1, rows
     equal in every key in the order given."""

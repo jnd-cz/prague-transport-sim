@@ -1908,7 +1908,7 @@ def bus_lane(s, bus, count, strips, taxi=()):
 
 def edge_record(e, ks, src, tram, shares, strips_at):
     """An edge's record for the file: its strips by identity, each with its edges at every station."""
-    cm = lambda v: None if v is None else int(round(v * 100))   # noqa: E731
+    cm = lambda v: None if v is None else ties.whole(v * 100)   # noqa: E731
     keys = {}
     for q, strips in enumerate(strips_at):
         seen = Counter()

@@ -55,6 +55,7 @@ import shapely
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import city_lanes as cl  # noqa: E402
+import ties  # noqa: E402
 
 REACH = 4.0         # m beyond the widest half carriageway at a node: its reach (a crossing's depth)
 MEDIAN = 45.0       # m: the longest edge across a median
@@ -98,11 +99,11 @@ def away(p, end, lo=0.0, hi=6.0):
     """The direction an edge runs from its end, read between lo and hi m along it."""
     q = p if end == 0 else p[::-1]
     seg = np.diff(q, axis=0)
-    cum = np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+    cum = np.concatenate([[0], np.cumsum(ties.hypot(seg[:, 0], seg[:, 1]))])
     hi = min(hi, float(cum[-1]))
     lo = min(lo, hi / 2)
     v = np.array([np.interp(hi, cum, q[:, 0]) - np.interp(lo, cum, q[:, 0]), np.interp(hi, cum, q[:, 1]) - np.interp(lo, cum, q[:, 1])])
-    return v / (np.hypot(*v) or 1)
+    return v / (ties.hypot(*v) or 1)
 
 
 def median_link(e, R, at, P, ring=(), last=None, m=None):
@@ -258,7 +259,7 @@ def chain(e, end, R, at, P, node_j, minor=()):
         x, xe = nxt[0]
     q = np.concatenate(pts)
     seg = np.diff(q, axis=0)
-    return q, np.concatenate([[0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))]), pieces, far
+    return q, np.concatenate([[0], np.cumsum(ties.hypot(seg[:, 0], seg[:, 1]))]), pieces, far
 
 
 def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
@@ -303,7 +304,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
     for (e, end), (q, cum, pieces, far) in zip(links, chains):
         lo, hi = min(ARM_LOOK[0], cum[-1] / 4), min(ARM_LOOK[1], float(cum[-1]))
         v = np.array([np.interp(hi, cum, q[:, 0]) - np.interp(lo, cum, q[:, 0]), np.interp(hi, cum, q[:, 1]) - np.interp(lo, cum, q[:, 1])])
-        info.append((v / (np.hypot(*v) or 1), q[0], q, cum, pieces, far))
+        info.append((v / (ties.hypot(*v) or 1), q[0], q, cum, pieces, far))
     clear = fork_clear(links, info, R, half, stops, crossings) if fork else {}
     # (an edge joins an arm only if it runs with every edge of it: by pairs a street's edges would chain round a
     # square into one arm, Palackého náměstí)
@@ -327,7 +328,7 @@ def arms_of(ns, node_j, R, at, P, half, M, stops, crossings, ring=(), minor=()):
     through = {i for i, (e, _) in enumerate(links) if len(ns) == 1 and ns[0] in minor and cls[e] not in service}
     for idx in groups.values():
         axis = np.sum([info[i][0] for i in idx], axis=0)
-        axis /= np.hypot(*axis) or 1
+        axis /= ties.hypot(*axis) or 1
         origin = np.mean([info[i][1] for i in idx], axis=0)
         marked, kerbs, beyond, lat = [], [], [], []
         for i in idx:
@@ -658,7 +659,7 @@ def area(rec, surface, cell=0.5):
     free = ((surface.at(X.ravel(), Y.ravel()) & 1) > 0).reshape(ny, nx) & shapely.contains_xy(hull, X, Y)
     for a in rec["arms"]:
         p, q = a["throat"]
-        m = int(np.hypot(*(q - p)) / (cell / 2)) + 1
+        m = int(ties.hypot(*(q - p)) / (cell / 2)) + 1
         for u in np.linspace(0, 1, m):
             c = p + (q - p) * u
             i, k = int((c[1] - y0) / cell), int((c[0] - x0) / cell)

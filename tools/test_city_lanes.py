@@ -86,6 +86,16 @@ class Junctions(unittest.TestCase):
                 unittest.mock.patch.object(np, "hypot", up(np.hypot)):
             self.assertEqual(read(), here)
 
+    def test_two_changes_of_a_curve_as_large_are_a_tie(self):
+        # (#1618: 2 * 1.4 = 2.8, so (2, 1.4) and (2.8, 1) change a curve as much; the logarithm's last bit chose)
+        self.assertEqual(T.change(2.0, 1.4), T.change(2.8, 1.0))
+        self.assertEqual(T.change(0.5, 0.7), T.change(0.35, 1.0))
+        order = lambda: sorted({(a, b) for a in T.FIT for b in T.FIT}, key=lambda s: T.change(*s))   # noqa: E731
+        here, log = order(), math.log
+        for way in (np.inf, -np.inf):
+            with unittest.mock.patch.object(math, "log", lambda v: float(np.nextafter(log(v), way if v > 1.5 else -way))):
+                self.assertEqual(order(), here)
+
     def test_no_way_back_in_a_junction_of_several_nodes(self):
         self.assertEqual(cl.connectors(1, 1, math.pi * 0.95, several=True), [])
         self.assertEqual(cl.connectors(1, 1, math.pi * 0.95), [(0, 0)])
