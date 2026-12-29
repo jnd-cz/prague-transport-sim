@@ -954,19 +954,24 @@ export class Traffic {
     return (x, y) => cells.has(Math.floor(x / C) * 100003 + Math.floor(y / C));
   }
 
-  // the car on a lane used both ways the other way (on lane.twin, or on a path onto it), other than c, or null (#1190)
-  _onTwin(lane, c) {
+  // the car on a lane used both ways the other way (on lane.twin, or on a path onto it), other than c, or null (#1190);
+  // for a car not yet in such a street (`entering`) also one in it already whose next lane that is: neither can back off
+  // (a run of three lanes, 2930, 24859 of 9 m and 24857: each saw two on and the two met face to face, #1160)
+  _onTwin(lane, c, entering = false) {
     const t = lane.twin;
-    for (const o of this.cars) if (o !== c && o.active && o.kind === 'road' && (o.conn ? o.conn.to === t : o.lane === t)) return o;
+    for (const o of this.cars) {
+      if (o === c || !o.active || o.kind !== 'road') continue;
+      if (o.conn ? o.conn.to === t : o.lane === t || (entering && !!o.lane?.twin && o.next === t)) return o;
+    }
     return null;
   }
 
   _singleLaneWait(c) {
-    const first = c.next, second = c.next2From === first && c.next2;
-    const here = first.twin && this._onTwin(first, c);
+    const first = c.next, second = c.next2From === first && c.next2, entering = !c.lane?.twin;
+    const here = first.twin && this._onTwin(first, c, entering);
     if (here) return here;
     if (!second?.twin || (!first.twin && first.path.length >= 2 * c.half + 8)) return null;
-    const there = this._onTwin(second, c);
+    const there = this._onTwin(second, c, entering);
     if (there) return there;
     // At a short approach the car may already be committed by the time it sees the
     // far section (6.7 m at 10 m/s). Only choose early if opposing traffic is there,
@@ -974,12 +979,12 @@ export class Traffic {
     if (first.twin || first.path.length >= 2 * c.half + 8) return null;
     if (c.turnAhead?.from !== second) {
       const outs = this.nextLanes(second);
-      if (!outs.some((o) => o.twin && this._onTwin(o, c))) return null;
+      if (!outs.some((o) => o.twin && this._onTwin(o, c, entering))) return null;
       const forced = outs.length === 1;
       c.turnAhead = { from: second, to: forced ? outs[0] : this._chooseNext(second), forced };
     }
     const last = c.turnAhead.to;
-    return last?.twin && this._onTwin(last, c);
+    return last?.twin && this._onTwin(last, c, entering);
   }
 
   // the city's path from lane a to lane b (its out { to, i, list }) as a connector's path, from p0 (a's end) to p1 (b's

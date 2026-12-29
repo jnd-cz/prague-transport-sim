@@ -664,6 +664,26 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(r['right']['hx'], 1)
         self.assertLess(r['right']['y'], 0)
 
+    def test_a_car_waits_before_a_one_lane_street_for_one_coming_through_it(self):
+        # (#1160, line 1 before Vozovna Kobylisy, seed 44: three lanes used both ways in a row, the middle one 9 m. A car
+        # looked at the two before it, one came on the third, and the two stood face to face before our tram for good. One
+        # in the street already goes on: it is the other that waits. One in it that turns off elsewhere holds nobody)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const two = (length) => { const f = { path: { length } }, b = { path: { length } }; f.twin = b; b.twin = f; return f; };
+          const A = two(47), B = two(9.4), C = two(53), out = { path: { length: 60 } }, side = { path: { length: 30 } };
+          const wait = (from, comesFrom, comesTo) => {
+            const tr = Object.create(Traffic.prototype);
+            const c = { id: 1, kind: 'road', active: true, half: 2.2, lane: from, next: A, next2: B, next2From: A };
+            const o = { id: 2, kind: 'road', active: true, half: 2.2, lane: comesFrom, next: comesTo };
+            tr.cars = [c, o]; tr.nextLanes = () => [];
+            return tr._singleLaneWait(c)?.id ?? 0;
+          };
+          return { through: wait(out, C.twin, B.twin), off: wait(out, C.twin, side), outside: wait(out, side, B.twin), inside: wait(two(20), C.twin, B.twin),
+            near: wait(out, B.twin, A.twin) };
+        }''')
+        self.assertEqual(r, {'through': 2, 'off': 0, 'outside': 0, 'inside': 0, 'near': 2})
+
     def test_walkers_caught_on_one_spot_no_longer_hold_a_car(self):
         # (#393: walkers stepping round four short pieces on the spot held the car for good)
         jam = self.play('walkerSpot', fixOff=True, t=90)
