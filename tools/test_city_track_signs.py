@@ -11,7 +11,8 @@ Opened before line 9's speed switch R07 (Kotlářka, edge 296, the way to the sw
 - the route's distant signals are drawn (one at least here);
 - the route's diagnostic boards are hidden, and shown after F8;
 - the signs hang from the overhead line's spans (the user, 2026-12-14): of the boards at least HUNG_MIN of the records
-  find a span (236 of 289 on 2026-12-14: the rest have only an arm from the left, or a span on the side of the board
+  find a span (246 of 294 on 2026-12-28, 18 of them past the end of their edge; 236 of 289 on 2026-12-14: the rest
+  have only an arm from the left, or a span on the side of the board
   that would mislead, or none near), and so do R07's plate and call; each one's rod ends on the rope the tiles draw (#1234).
 With the signs' switch (`gfx=signs`, src/signPlates.js, #1521), at the same place with the radio and F8:
 - the plates take over every board, contact or radio sign and number plate (none drawn one by one), every face is in the

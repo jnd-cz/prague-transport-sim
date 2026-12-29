@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_TYPES, carFiles } from './carTypes.js';
+import { LABEL, fillMiddle } from './fonts.js';
 import { gltfLoader } from './later.js';
 
 export const CAR_FILES = CAR_TYPES.flatMap((t) => { const f = carFiles(t); return [f.near, f.far]; });
@@ -353,8 +354,8 @@ export class Cars {
     g.fillStyle = '#1d3f9a'; g.fillRect(x, y, PW * 0.1, PH);
     g.fillStyle = '#f4f4f0'; g.font = `bold ${PH * 0.28}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('CZ', x + PW * 0.05, y + PH * 0.75);
-    g.fillStyle = '#151515'; g.font = `bold ${PH * 0.66}px "Arial Narrow", Arial, sans-serif`;
-    g.fillText(text, x + PW * 0.55, y + PH * 0.54, PW * 0.86);
+    g.fillStyle = '#151515'; g.font = `bold ${PH * 0.66}px ${LABEL}`;
+    fillMiddle(g, text, x + PW * 0.55, y + PH * 0.51, PW * 0.86);
     g.strokeStyle = '#151515'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, PW - 3, PH - 3);
     this.atlas.needsUpdate = true;
   }

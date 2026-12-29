@@ -22,6 +22,7 @@ import { TileObjects } from './tileObjects.js';
 import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
+import { fontsReady, loadFonts } from './fonts.js';
 import { frameParts as P, watchCompiles } from './perf.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
@@ -47,6 +48,7 @@ function cityGround(tiles) {
 export async function startCity(load, params, lines = []) {
   const $ = (id) => document.getElementById(id);
   load.plan([['terrain', 300], ['world', 300]]);
+  loadFonts();
   const file = await fetchGroundTiles(load, null);
   let far = null;
   try { far = await fetchFar(load, (f) => { tiles.far = f; }); } catch (e) { console.warn('the city\'s far ground not read', e); }
@@ -68,6 +70,7 @@ export async function startCity(load, params, lines = []) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
   resize();
+  await fontsReady(); // (the signs, the boards and the plates are drawn once, src/fonts.js)
   // (neither ever moves: nothing below them is multiplied again for their sake, src/settle.js)
   const world = still(new THREE.Group());
   still(scene).add(world);

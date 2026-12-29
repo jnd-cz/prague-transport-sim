@@ -12,6 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signalsAt, updateLights, lightsForCar, mergeLamps, carLamps, setLamps, beamsMesh } from './lamps.js';
 import { CAR_PITCH, VEHICLE_TYPES } from './tram.js';
 import { drawCallSignal, drawSwitchSignal } from './ledPanels.js';
+import { LABEL, fillMiddle } from './fonts.js';
 import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from './speedSigns.js';
 import { gltfLoader } from './later.js';
 
@@ -112,16 +113,17 @@ function numberTexture(line, w, h, fg, bg, fill = 0.85) {
     g.fillStyle = fg;
     const text = String(line);
     let size = h * fill;
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
+    g.font = `bold ${size}px ${LABEL}`;
+    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
     g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + h * 0.04);
+    fillMiddle(g, text, w / 2, h / 2);
   });
 }
 // A T3M's displays are green dot-matrix LEDs (the maintainer's photos of 8015 and 8080, 2026-11-09: the top number plate
 // and the panel with the destination and the next stop): the text drawn in white on black, then sampled into round
 // diodes on a pitch, lit where the text covers their centre, dim where not.
+// Its letters in Arial, not in the boards' condensed face: that one's stand closer than the diodes, and 17 read as T7 (#1600).
+const LED = 'Arial, sans-serif';
 function ledDots(g, w, h, pitch, draw) {
   const src = document.createElement('canvas');
   src.width = w; src.height = h;
@@ -152,7 +154,7 @@ function routeBoxTexture(line, variant) {
     g.beginPath(); g.roundRect(rim, rim, w, h, Math.max(0, r - rim)); g.clip();
     g.translate(rim, rim);
     if (variant === 'T3M') {
-      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif`; s.textAlign = 'center'; s.fillText(text, w / 2, h / 2 + 4); });
+      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px ${LED}`; s.textAlign = 'center'; fillMiddle(s, text, w / 2, h / 2); });
     } else {
       g.fillStyle = DPP_BLUE; g.fillRect(0, 0, w, h);
       g.fillStyle = '#ffffff';
@@ -172,21 +174,21 @@ function ledPanelTexture(line, dest, next) {
   return ledFace(512, 160, 4, (s, w, h) => {
     const fit = (text, x, y, size, max, weight = 'bold') => {
       let px = size;
-      do { s.font = `${weight} ${px}px "Arial Narrow", Arial, sans-serif`; px -= 2; } while (s.measureText(text).width > max && px > 12);
-      s.fillText(text, x, y);
+      do { s.font = `${weight} ${px}px ${LED}`; px -= 2; } while (s.measureText(text).width > max && px > 12);
+      fillMiddle(s, text, x, y);
     };
     s.textAlign = 'center';
-    fit(String(line), 76, h / 2 + 6, 134, 140);
+    fit(String(line), 76, h / 2, 134, 140);
     s.textAlign = 'left';
-    if (dest) fit(dest.toUpperCase(), 168, next ? 48 : h / 2 + 4, 60, w - 180);
-    if (next) fit(next, 168, 118, 44, w - 180, 'normal');
+    if (dest) fit(dest.toUpperCase(), 168, next ? 45 : h / 2, 60, w - 180);
+    if (next) fit(next, 168, 116, 44, w - 180, 'normal');
   });
 }
 const mirrorPlateTexture = (line) => numberTexture(line, 104, 128, '#ffffff', DPP_BLUE, 0.85);
 // in the rear window: navy on white, or a T3M's green display as on its front (#600, a tester's note of 2026-11-14:
 // "The end panel with line number on T3M type should be same led dot style as in front")
 const rearPlateTexture = (line, variant) => variant === 'T3M'
-  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif`; s.textAlign = 'center'; s.fillText(String(line), w / 2, h / 2 + 4); })
+  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px ${LED}`; s.textAlign = 'center'; fillMiddle(s, String(line), w / 2, h / 2); })
   : numberTexture(line, 144, 128, '#1d3f86', '#f4f4f0', 1.0);
 const runCardTexture = (run) => numberTexture(run, 112, 72, '#f4f4f0', '#151515', 0.8);
 // the destination in capitals on two lines when it is more than one word (split nearest the middle)
@@ -213,9 +215,9 @@ function destinationTexture(name) {
     g.textBaseline = 'middle';
     let size = lines.length > 1 ? 46 : 56;
     const fit = () => lines.every((l) => g.measureText(l).width < w - 28);
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
-    lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05 + 2));
+    g.font = `bold ${size}px ${LABEL}`;
+    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
+    lines.forEach((l, i) => fillMiddle(g, l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05));
   });
 }
 
@@ -915,8 +917,8 @@ function numberPlateTexture(text) {
     c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
     c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
     for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
-    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+    c.fillStyle = '#141414'; c.font = `bold 92px ${LABEL}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) fillMiddle(c, text[i], i * 64 + 32, h / 2 + 1.5, 58);
   }));
   return plateTex.get(text);
 }
@@ -988,9 +990,9 @@ export function makeSpeedSign(v) {
     g.fillStyle = '#111'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, h - 20);
     g.fillStyle = '#111';
-    g.font = 'bold 84px "Arial Narrow", Arial, sans-serif';
+    g.font = `bold 84px ${LABEL}`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(v), w / 2, h / 2 + 4);
+    fillMiddle(g, String(v), w / 2, h / 2);
   }));
   return signOnPole(tex, 0.36, 0.45, 3.0);
 }
@@ -1024,7 +1026,7 @@ export function makeRadioSwitchSign() {
 
 // A D 1/2 speed or gradient sign (src/speedSigns.js: restriction, end, warning, Rychlostník, "r", zone, the gradient
 // boards) on a pole, SIGN_SCALE times its real size, its bottom edge 2.6 m up (#364). Textures are kept per face, so
-// they are drawn once: after loadFigureFont has settled (src/main.js), or a face keeps the font it was first drawn in.
+// they are drawn once: after fontsReady (src/fonts.js), or a face keeps the font it was first drawn in.
 export function makeSpeedBoard(sign) {
   const { s, ...face } = sign;
   const size = shownSize(face), H = 256, W = Math.round(H * size.w / size.h);

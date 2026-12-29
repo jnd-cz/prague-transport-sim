@@ -6,7 +6,8 @@ docs/research/street-lamps.md, key by key; every type's height and reach by thos
 within a budget; no face without area, turned inside out or not finite, none whose back is seen from outside; a shining
 face and a light's place at each luminaire; the same bytes from a second load; the field of a page's tiles
 (LampField): each lamp once, near or far, none past its reach or after its tile, heads on their masts' tops, arms the way
-their record says. The Christmas figures the same way, and the light on the street (src/nightLight.js) read back.
+their record says, a wire from house to house over its lamps, the light of a lamp left out and nothing drawn of it. The Christmas figures
+the same way, and the light on the street (src/nightLight.js) read back.
 """
 import faulthandler
 import sys
@@ -16,12 +17,13 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lamp_types  # noqa: E402
+import lamp_wires  # noqa: E402
 import street_models  # noqa: E402
 from test_street_models import table  # noqa: E402
 
 # near and far triangles at most: a part that grows past its budget is a decision, not a slip
 BUDGET = {"crook": (240, 45), "level": (180, 35), "lantern": (560, 40), "park": (140, 30), "head": (140, 35), "twin": (270, 65),
-          "quad": (540, 130), "lantern-head": (405, 40),
+          "quad": (540, 130), "lantern-head": (405, 40), "span": (175, 35),
           "star": (1250, 110), "comet": (455, 110), "angel": (1015, 200), "girl": (1085, 220), "bell": (625, 140)}
 FIGURES = lamp_types.FIGURES
 LIGHTS = {"twin": 2, "quad": 4}
@@ -34,7 +36,8 @@ def sizes(d):
     return {"crook": (d["crookCrest"] + up, d["crookReach"]), "level": (d["levelTop"] - 0.05 + up, d["levelReach"]),
             "lantern": (d["lanternTop"], None), "park": (d["parkTop"], None), "head": (d["headCrest"] + up, d["headReach"]),
             "twin": (d["twinCrest"][0] + up, None), "quad": (d["quadCrest"][0] + up, None),
-            "lantern-head": (d["lanternTop"] - d["lantern"][1][1], None), **{k: (d[k][1], d[k][2]) for k in FIGURES}}
+            "lantern-head": (d["lanternTop"] - d["lantern"][1][1], None),
+            "span": (d["spanHigh"] + d["spanBar"][2] + d["spanBar"][1] / 2, d["spanRim"][0] / 2), **{k: (d[k][1], d[k][2]) for k in FIGURES}}
 
 
 def main():
@@ -62,7 +65,7 @@ def main():
                 fails.append(f"{key}/{lv}: {q['max'][1]:.2f} m high, {top:.2f} documented")
             if reach and abs(q["max"][0] - reach) > (0.02 if lv == "near" or key not in FIGURES else 0.35):
                 fails.append(f"{key}/{lv}: reaches {q['max'][0]:.2f} m, {reach:.2f} documented")
-            foot = -want["socket"] if q["head"] else want[key][0] if key in FIGURES else 0
+            foot = -want["socket"] if q["head"] else want[key][0] if key in FIGURES else want["spanHigh"] - want["spanRim"][2] - want["spanBowl"][2] if key == "span" else 0
             if abs(q["min"][1] - foot) > (0.01 if lv == "near" or key not in FIGURES else 0.35):
                 fails.append(f"{key}/{lv}: its lowest point at {q['min'][1]:.2f} m, not {foot}")
             if (len(q["lights"]) != LIGHTS.get(key, 1) if key not in FIGURES else len(q["lights"]) < 10) or not q["lit"]:
@@ -95,6 +98,21 @@ def main():
         fails.append(f"arms to north and east point {f['ways']}")
     if any(not a or b not in ("head", "twin", "quad", "lantern-head") for _, a, b in f["types"]):
         fails.append(f"types without a part: {f['types']}")
+    up = 200 + want["spanHigh"] + want["spanBar"][2]
+    if abs(up + want["spanSag"] - 200 - lamp_wires.ENDS) > 0.005:
+        fails.append(f"a wire is drawn tied {up + want['spanSag'] - 200:.2f} m up, and the build looks for a wall at {lamp_wires.ENDS}")
+    line = [[1000, up + want["spanSag"], -30], [1000, up, -35], [1000, up, -45], [1000, up + want["spanSag"], -50]]
+    if f["hung"] != [[1000, 200, -35], [1000, 200, -45]] or f["loose"] is not None or f["wires"] != 1 or f["unhung"] != [0, False]:
+        fails.append(f"two lamps on a wire at {f['hung']}, {f['wires']} wires drawn, {f['unhung']} after their tile; without a wire {f['loose']}")
+    if len(f["line"]) != 18 or any(abs(a - b) > 0.011 for a, b in zip(f["line"], [v for i in range(3) for q in line[i:i + 2] for v in q])):
+        fails.append(f"the wire runs {f['line']}")
+    u, high = f["unseen"], want["spanHigh"] - want["spanRim"][2] - want["spanBowl"][2] / 2
+    if (f["unseenByDay"] != [0, 0] or len(u["cast"]) != 1 or u["cast"][0][:3] != [1010, -7, 200] or abs(u["cast"][0][3] - high) > 0.002 or u["cast"][0][4:] != [0xFFB060, 1]
+            or (u["drawn"], u["bodies"], u["glow"]) != (1, 0, 0) or f["unseenGone"] != [0, 0]):
+        fails.append(f"a lamp left out with its light kept: by day {f['unseenByDay']}, after dark {u}, after its tile {f['unseenGone']}; "
+                     f"one light from {high:.3f} m over (1010, -7), no body, no glow")
+    if u["counts"].get("light/roadway") != 1 or u["counts"].get("none/gone") != 1:
+        fails.append(f"the lamps left out, counted by their rule: {u['counts']}")
     if f["paints"] != [0xa3a8aa, 0x3f5a4c]:
         fails.append(f"paints {[hex(c) for c in f['paints']]}")
     if f["figure"] != [[1002, 200, -3]]:
