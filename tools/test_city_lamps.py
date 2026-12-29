@@ -86,6 +86,7 @@ DIRECTIONS = """async () => {
   if (graph.build !== build) throw new Error('Routes and track graph builds differ');
   const { signals } = await (await fetch('/data/city.placement.json')).json();
   const lamps = new Map(L.recs.map(({sw, rec}) => [sw.trunk, L._names(sw, rec.lampShows)]));
+  for (const js of L.joined.values()) for (const j of js) lamps.set(j.sw.trunk, L._names(j.sw, j.shows));
   const rows = new Map(), lines = {}, olsanske = new Set();
   for (const r of routes) {
     if (r.status !== 'covered') continue;
@@ -112,6 +113,34 @@ DIRECTIONS = """async () => {
     }
   }
   return { graph: graph.build, lines, olsanske: [...olsanske].sort(), differences: [...rows.values()] };
+}"""
+
+
+# Vinice's 639 (#1607): two tracks join at the fork's node, two switches of the graph and one set of points: one lamp,
+# lit for the way in a tram holds, else the one that moved last. A separate drawing, as PAIRS.
+JOINED = """async () => {
+  const { CityLamps } = await import('/src/cityLamps.js');
+  const graph = window.ride.switchLamps.graph, records = (await (await fetch('/data/city.placement.json')).json()).switches;
+  const [loop, south] = [4197, 4204].map((k) => records.find((r) => r.trunk === k));
+  const { lampOf, ...own } = south; // (as the build before #1607 wrote it, too)
+  const recs = [{ ...loop, lamp: own.lamp, lampFaces: own.lampFaces, lampOf: 4204 }, own];
+  const L = new CityLamps(recs, graph, { z: () => 230 }), a = graph.switchAt(4197), b = graph.switchAt(4204);
+  const was = [a, b].map((s) => [s.set, s.lock, s.until]), A = L._names(a), B = L._names(b), at = {};
+  const show = (clock) => { L.update(clock); const [q] = L.list(); return [q.dir, q.locked]; };
+  try {
+    [a.set, b.set] = [a.legs[0], b.legs[1]]; a.lock = b.lock = null; a.until = b.until = 0;
+    const [x, y] = own.lamp;
+    L.look(x, y);
+    const names = { a: A.get(a.set), b: B.get(b.set) };
+    show(100); show(110);
+    at.rest = show(120);
+    a.lock = {}; show(130); at.loop = show(140);
+    a.lock = null; b.lock = {}; show(150); at.south = show(160);
+    b.lock = null; a.until = 170; show(170); at.last = show(180);
+    const drawn = L.drawn.size, plates = L.list().length;
+    L.look(x + 1000, y);
+    return { drawn, plates, names, at, left: L.drawn.size };
+  } finally { [a, b].forEach((s, i) => { [s.set, s.lock, s.until] = was[i]; }); }
 }"""
 
 
@@ -331,6 +360,12 @@ def main():
             if "--audit" in sys.argv:
                 with replacing(sys.argv[sys.argv.index("--audit") + 1], "w", encoding="utf-8") as f:
                     json.dump(audit, f, ensure_ascii=False, indent=2)
+            j = page.evaluate(JOINED)
+            print("one lamp for two ways in", j)
+            check(j["drawn"] == 1 and j["left"] == 0, f"one lamp drawn for one set of points: {j}")
+            check(j["names"]["a"] != j["names"]["b"] and j["at"] == {
+                "rest": [j["names"]["b"], False], "loop": [j["names"]["a"], True], "south": [j["names"]["b"], True],
+                "last": [j["names"]["a"], False]}, f"it shows the way in a tram holds, else the last moved: {j}")
             for pair in page.evaluate(PAIRS):
                 print("paired lamps", pair)
                 check(pair["plates"] == [pair["base"] + side for side in "PL"], f"one plate on each lamp: {pair}")
