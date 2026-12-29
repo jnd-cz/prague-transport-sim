@@ -62,6 +62,19 @@ class Machine(unittest.TestCase):
             self.assertGreater(sum(v > 0 for v in off), 100)
             self.assertLess(max(off), 3e-16)
 
+    def test_an_index_sent_to_a_worker_answers_as_before(self):
+        r = on("tree:1", """
+            import pickle
+            from scipy.spatial import cKDTree
+            P = np.random.default_rng(0).uniform(0, 12, (300, 2))
+            t, k = shapely.STRtree(shapely.points(P)), cKDTree(P)
+            t2, k2 = pickle.loads(pickle.dumps((t, k)))
+            box = shapely.box(2, 2, 6, 6)
+            print(json.dumps([t2.query(box).tolist() == t.query(box).tolist(), k2.query(P[:50], 3)[1].tolist() == k.query(P[:50], 3)[1].tolist(),
+                              len(t.query(box))]))""")
+        self.assertEqual(r[:2], [True, True])
+        self.assertGreater(r[2], 5)
+
     def test_a_whole_number_stays(self):
         # (every maths library gives hypot(14, 0) as 14; moved, it dropped a point at a rule's reach that no machine drops)
         r = on("libm:1", """
@@ -105,15 +118,16 @@ class Run(unittest.TestCase):
         import json, os, sys
         import multiprocessing as mp
         import shapely
-        ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        from pathlib import Path
+        ROOT = str(Path(__file__).resolve().parents[1])    # (as many tools have it: a linked tools/ led to the checkout)
 
-        def first(_):
-            hits = shapely.STRtree([shapely.Point(i % 3, 0) for i in range(60)]).query(shapely.Point(1, 0)).tolist()
+        def first(tree):
+            hits = tree.query(shapely.Point(1, 0)).tolist()
             return (sorted(hits) if "--sorted" in sys.argv else hits)[0]
 
         if __name__ == "__main__":
             with mp.get_context("spawn").Pool(1) as pool:    # (a step's own workers are on the other machine too)
-                v = pool.map(first, [0])
+                v = pool.map(first, [shapely.STRtree([shapely.Point(i % 3, 0) for i in range(60)])])
             tmp = os.path.join(ROOT, "data", "x.tmp")
             with open(tmp, "w") as f:
                 json.dump({"first": v}, f)

@@ -107,6 +107,17 @@ def _libm(seed):
         setattr(math, n, lambda *a, _f=getattr(math, n), _k=seed + k: _one(_f(*a), _k))
 
 
+def _sent_tree(geoms):
+    """A spatial index as a worker process gets it: that process is the other machine too, with its own shapely.STRtree."""
+    import shapely
+    return shapely.STRtree(geoms)
+
+
+def _sent_kd(data, leafsize):
+    import scipy.spatial
+    return scipy.spatial.cKDTree(data, leafsize)
+
+
 def _tree(seed):
     import numpy as np
     import scipy.spatial
@@ -144,13 +155,16 @@ def _tree(seed):
             return None if i is None else self._mix[i]
 
         def __reduce__(self):
-            return STRtree, (self._seen,)
+            return _sent_tree, (self._seen,)
 
     class cKDTree(scipy.spatial.cKDTree):
         def __init__(self, data, *a, **k):
             data = np.array(data, float)
             self._mix = mixed(len(data))
             super().__init__(data[self._mix], *a, **k)
+
+        def __reduce__(self):
+            return _sent_kd, (self.data[np.argsort(self._mix, kind="stable")], self.leafsize)
 
         def query(self, *a, **k):
             d, i = super().query(*a, **k)
@@ -212,9 +226,9 @@ def python(folder):
     exe = os.path.join(folder, *(("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")))
     site = sysconfig.get_path("purelib", "venv", {"base": folder, "platbase": folder})
     with open(os.path.join(site, "sitecustomize.py"), "w", encoding="utf-8") as f:
-        f.write(f"import os\nif os.environ.get({ENV!r}):\n    import importlib.util as u\n"
+        f.write(f"import os, sys\nif os.environ.get({ENV!r}):\n    import importlib.util as u\n"
                 f"    s = u.spec_from_file_location('other_machine', {os.path.abspath(__file__)!r})\n"
-                f"    m = u.module_from_spec(s)\n    s.loader.exec_module(m)\n    m.become(os.environ[{ENV!r}])\n")
+                f"    m = sys.modules['other_machine'] = u.module_from_spec(s)\n    s.loader.exec_module(m)\n    m.become(os.environ[{ENV!r}])\n")
     return exe
 
 
@@ -239,12 +253,16 @@ def files(folder):
 
 
 def copy(folder, root=ROOT):
-    """The checkout in `folder`: its files and folders linked, data/ a folder of hard links (a tool writes a file whole and
+    """The checkout in `folder`: its files and folders linked, tools/ copied (many tools resolve their own path, and through a
+    link they would write into the checkout itself), data/ a folder of hard links (a tool writes a file whole and
     puts it in the old one's place, tools/atomic.py), reports/ empty."""
     os.makedirs(os.path.join(folder, "reports"))
     for n in os.listdir(root):
         a, b = os.path.join(root, n), os.path.join(folder, n)
         if n in ("data", "reports", ".git"):
+            continue
+        if n == "tools":
+            shutil.copytree(a, b, ignore=shutil.ignore_patterns("__pycache__"))
             continue
         link(a, b) if os.path.isdir(a) else shutil.copy2(a, b)
     if os.path.isdir(review := os.path.join(root, "reports", "review")):    # (the answered cards, which some steps read)
