@@ -9,7 +9,7 @@
 - [The review directory](#the-review-directory)
 - [Review mode](#review-mode): [Street network](#street-network) · [Layers](#layers) · [Answers](#answers)
 - [Review findings files](#review-findings-files)
-- [Working with answers](#working-with-answers): [Sidewalks and track surfaces](#sidewalks-and-track-surfaces) · [Loops and lanes](#loops-and-lanes) · [Stops and placement](#stops-and-placement) · [Structure heights](#structure-heights) · [Survey ground](#survey-ground)
+- [Working with answers](#working-with-answers): [Sidewalks and track surfaces](#sidewalks-and-track-surfaces) · [Loops and lanes](#loops-and-lanes) · [Stops and placement](#stops-and-placement) · [A shown route read on the orthophoto](#a-shown-route-read-on-the-orthophoto) · [Structure heights](#structure-heights) · [Survey ground](#survey-ground)
 - [Inspect mode](#inspect-mode)
 - [The free cameras](#the-free-cameras)
 - [Dev switches](#dev-switches)
@@ -168,14 +168,33 @@ metres per line and kind; `--table` alone, `--list N` each kind's longest stretc
 `data/truth.json` `sidewalkWallsReview`, keyed by the edge's point.
 `?line=22&review=reports/review/track-pieces-22.json` asks what each piece of track is laid in and where it begins
 and ends (#1114; `python -P -E tools/style_pieces.py --cards`; without `--cards` it counts the city's pieces by
-class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,539 in the
-city on 2026-12-07, 2,361 of 10 m and more. A line's set lists its pieces in route order, a piece on two lines on the
-first (783 cards on the five lines); `?line=city&review=reports/review/city-track-pieces.json` is the city's set by
-rule and sample, a class a style with what laid it (20 classes, 183 cards). A card draws its piece's tracks in the
-style's colour. Its answers: the style as drawn between the marks, another style, or a style with its two ends placed
-on the map (the answer's button, then the start, then the end). `--import` takes them into `data/truth.json`
-`trackPieces` as exact pieces, which `tools/track_styles.py` lays as marked over every other section (`exact`). The
-sets are cut from the built styles: write them again after a rebuild that moves the styles.
+class). A piece is the track of one style between two style borders, read off `data/city.styles.json`: 2,510 in the
+city on 2026-12-23, 2,336 of 10 m and more. A card opens on the flat photo with the built style as a strip beside the
+track and, outside it, what `tools/style_reading.py` read there on the same photo. **A reading is a suggestion**: the
+first answer writes nothing. "As read" is offered only where every style read against the built one was read for sure
+and is trusted: 90 % of at least five of the maintainer's own earlier answers read so were that style, whatever was
+built there (asphalt is not: it is mistaken for closely laid setts), and where the other track of a double track was seen
+to be the same: an answer holds on both tracks of such a piece, and on a piece of one track on that one alone. It writes the stretches it names and no more. It is
+never offered where it would write anything else than an earlier answer of the maintainer within 4.5 m or on a track the build would lay that answer on, whether the build
+laid that answer or not and whether `data/truth.json` or only a review store holds it (those are kept in
+`reports/review/track-style-calibration.json`): 270 of the city's pieces are offered, 84 stand against an answer. Every card
+names each such answer along its piece, and says where a reading took a gap seen only as paved, or hidden for 3 m and more, as the style on both sides. **A key means one
+thing on every card**, on any version of the page (a key is the answer's place in the list): 1 unsure, 2 setts, 3 asphalt,
+4 panels, 5 grass, 6 open ballast, 7 "each track differently", 8 as read, or nothing written where no reading is offered, 9 "something else". An answer with its ends placed is clicked, never keyed. A line's set lists the readings
+that differ and are offered first, then those that differ in doubt, those against an earlier answer, those the photo
+does not tell, and last the pieces read as they are built. A piece is asked once: on the first of its lines, or in the city's set. A piece the maintainer pinned is not
+asked again; one laid by another of their marks only where the reading differs; one read as built against an answer has a card of its own. The other answers: a style between the
+marks, or a style with its two ends placed on the map (the answer's button, then the start, then the end), for a border
+that lies elsewhere.
+`?line=city&review=reports/review/city-track-pieces.json` is the city's set by rule and sample, a class the built
+style with the read one. `--import` takes the answers into `data/truth.json` `trackPieces` as exact pieces ("as read"
+one for each style read), each with the points of every track it is laid on (`ends`;
+two placed points are carried to the piece's own tracks), which `tools/track_styles.py` lays as marked over every
+other section (`exact`). "Unsure" takes no other answer back, and the import names every answer it leaves out: a card
+no set holds any more, a reading that has changed, a piece whose length (by more than 2 m) or number of tracks is no longer
+what the answered card said, an end placed more than 80 m from its piece; and it says how many metres each answer writes. The sets are cut from the built styles: write them again after a rebuild that moves the
+styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
+`python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
 ### Loops and lanes
 
@@ -240,6 +259,42 @@ card says), on the photo or the surface; the layer *Card lines* hides them (#117
 level plane at the card's height, the world hidden, the city's track graph over it, so a click lands on the photo's
 pixel where the ground slopes or a bridge spans (Libeňský most, the estakáda to Barrandov). Draped, a click lands on
 the photo and the pins stand on it.
+
+### A shown route read on the orthophoto
+
+`?line=city&review=reports/review/first-rides.json` asks about what the two first rides pass (#1487, the beta's gate 4):
+each card is a place where the build was read wrong on IPR's photo, ours marked yellow and the place read blue, with
+the class of the fault and the rule that makes it. `tools/route_review.py` draws the close-ups (`--pictures`; `--lift`
+takes a street's shade out: the light over it divided out, the marks sharpened; `--flight summer` draws June 2024 beside
+April 2026, for what a crown or a shadow hides on one of them), brings the readers' files together and draws the sheets for a second
+reading (`--gather`), counts the faults by class and by rule (`--table`) and writes the set (`--cards`): every card that
+asks for a place's fact, and of the others ten a rule ([Review findings files](#review-findings-files)); `byRule` names
+those neither asked nor settled. `--gaps N` draws N of
+the gaps the overhead line's rule fills elsewhere in the city, to hold a finding of the two routes against other
+streets. It reads the photo's tiles this machine holds and asks IPR for others only with `--fetch`.
+
+`--import` takes the answers with a place into `data/truth.json`: a head's pole or stop line (`tramSignals`,
+`streetHeads`; a pole it replaces stays as `poleWas`, the build's own stop line as `lineWas`), an overhead-line pole (`tractionPoles`) and a crossing painted over
+the tracks (`zebraTracks`, by OSM's way, which `tools/tile_zebras.py` reads; a fact whose way is gone from OSM ends its run). A pole read within 1 m of one of the archive's
+stands on the archive's point (`raw/dtmpoints/city.json`), and the fact names it. The close-ups draw the archive's unused
+signals and lamp posts, so such a reading says which point it is and does not test the archive. A head is taken out
+only by a card that read no signal there (`head_false`). No fact comes of a card whose place is not the marked thing's
+own (a missing head's neighbours, a doubled head, a pole's arm), of a pole the survey has, or of a place the second
+reading held (`held`: the photo displaces a bridge's deck). Those confirm or refute a reading for the rule to mend.
+The last sentence of a card says which it is. A card's first answer never writes anything: where the reading would become
+a fact, `no fault` stands first and the reading is the suggested one.
+
+**Settled on the photo.** What the photo shows is settled without asking (the maintainer, 2026-12-23): `reports/route-review/settled.json`
+names each reading that held when looked at again enlarged on both flights, with its answer (`v`) and what settled it.
+`--cards` refuses one that would write a fact unless it names the flight that shows it (`seen`: april, june or both) and
+the reading is sure, or a second reader read the same; one that says nothing stands there unless the
+spot is clear on both flights; and one that would move what the maintainer placed. A second reading is taken only from
+`reports/route-review/second.json` (`[{on, by, blind, read: {reading: the crops it was shown}}]`), never from
+`settled.json` itself; one who knew the first reading (`blind` false) counts only on both flights. The set keeps it with the
+reading (`again`), the fact's source says who and when, and `tools/test_route_review.py` holds the committed facts to the set. Those are cards. A reading that writes
+nothing and is not sure may stay with its rule. `--cards` puts those under
+`settled` in the set and asks only for the rest; `--import` writes their facts with a source that says they were read on
+the photo, not answered. An answer of the maintainer's to the same card goes before it.
 
 ### Structure heights
 

@@ -76,3 +76,19 @@ lines and zebras; then the lines. What you only half see is `sure` 0. What is no
 word BUS stands only every 50 to 150 m: a lane marked BUS in one picture is a `bus` in the next too, as far as its line goes on; say so in the note. Do not carry anything else over.
 `POZOR` before `BUS` or `TRAM` makes it a warning: that lane is no `bus` by it.
 In a street's shade, rows of pale bars or patches may be sunlight thrown back by windows: paint has sharp edges and lies square to the street.
+
+## Single sections on two flights (#1541)
+
+The streets beyond the trams were tried on 100 sections drawn at random (`tools/street_corridors.py`, [results](street-reading-beyond-2026-12.md)). The readers had the text above
+with these changes. A section stands alone, so "Along a street" was left out, and each has two pictures more, all opened before writing:
+
+- `NNNN.aug.jpg` (and `.aug.lift.jpg`): the same frame and rulers on 12-13 August 2026, 10 cm a pixel, trees in leaf, other cars, other shade. The metres and the marks are April's. August is
+  for what April hides (shade, a parked car, a van over a line) and to tell what stays: a row of cars that stands in both is parking, a car in one only is not by itself. Things may lie up to 0.5 m
+  aside in it. Where the paint or the lanes differ in August, April's are written and the note says what August has.
+- `NNNN.long.jpg`: April, small, 100 m of the street before and after the section, in three columns: the first is the lower part, the second goes on from its top. Two pairs of yellow ticks are the
+  section's ends. Only for what recurs along a street: a lane with BUS painted before or after the section, whose line runs on through it, is a `bus` here too; a row of parking; which way a one-way
+  street goes. Nothing is measured in it.
+- One field more, **`works`**: 1 where April shows road works or temporary marking (yellow or orange lane lines, beacons, a fenced trench), so that the lanes are not the lasting ones; else 0.
+
+**The judge** looked at the same pictures first and only then at a sheet of answers for each height: the three readers' and the build's, shuffled and without names. It was told that answers which
+agree may share a mistake, wrote its own rows, and said of each answer whether it is right (`verdict`) and what the pictures cannot settle (`open`).

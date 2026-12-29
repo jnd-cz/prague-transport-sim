@@ -99,7 +99,8 @@ class FakeStore:
     def keep(self, k, counts, places):
         self.kept_now = counts
 
-    def measure_at(self, rev, lines, checks, want, seeds=None):
+    def measure_at(self, rev, lines, checks, want, seeds=None, pages=None):
+        self.pages = pages
         self.asked.append((lines, checks, seeds) if seeds else (lines, checks))
         return self.measured or {}, {}
 
@@ -147,6 +148,56 @@ class ChooseBaseline(unittest.TestCase):
         self.assertEqual(s.asked, [(["9"], ["stops", "u3"], [1, 2])])
         self.assertEqual([base[f"line9-u3-seed{k}"]["counts"] for k in (1, 2)], [{"n": 10}, {"n": 20}])
         self.assertEqual((s.kept_now, stale), (measured, []))
+
+    def test_mains_side_opens_the_pages_asked(self):
+        """#735: `--compare --jobs 2` measured main on 8 pages."""
+        for results in ({("9", "lint", 0): {}}, {("9", "u3", 1): {}}):
+            s = FakeStore(measured={headless.key_of(*j): self.entry(self.NOW) for j in results})
+            headless.choose_baseline({}, {}, results, "abcdef0", self.NOW, True, s, pages=2)
+            self.assertEqual(s.pages, 2)
+
+    def test_an_errored_run_is_no_baseline_wherever_it_is_stored(self):
+        """#735's review: main's errored run in the local file or the published nightly still served, and the table read
+        'crossingSlab None -> 2 worse; error 1 -> None' with no measurement."""
+        bad, good = {"counts": {"error": 1}, "measured_on": self.NOW}, self.entry(self.NOW, 2)
+        results = {("9", "crossing", 0): {"n": 2}}
+        for local, nightly in (({"line9-crossing": bad}, None), ({}, {"line9-crossing": bad})):
+            s = FakeStore(nightly=nightly, measured={"line9-crossing": good})
+            base, _, stale = self.choose(local, results, s)
+            self.assertEqual((s.asked, base, stale), ([(["9"], ["crossing"])], {"line9-crossing": good}, []))
+            self.assertEqual(row(headless.compare_rows(base, results))[3], "same")
+        # (nothing measured, and the checkpoint's run errored too: no baseline, neither stale nor a move)
+        seeded = {("9", "u3", 1): {"n": 2}}
+        for local, res in (({"line9-crossing": bad}, results), ({"line9-u3-seed1": bad}, seeded)):
+            s = FakeStore(checkpoint={"line9-u3-seed1": dict(bad, measured_on=self.OLD)})
+            base, _, stale = self.choose(local, res, s, measure=False)
+            self.assertEqual((base, stale, row(headless.compare_rows(base, res))[3]), ({}, [], "no baseline"))
+
+    def test_a_row_names_where_its_seeds_come_from(self):
+        """#735's second review: main's seed 2 ended in an error, the checkpoint gave its own, and the row said 'main: 2'."""
+        results = {("9", "u3", s): {"n": 5} for s in (1, 2)}
+        mark = dict(self.entry(self.OLD, 9), commit="c0ffee1")
+        s = FakeStore(measured={"line9-u3-seed1": self.entry(self.NOW, 1)}, checkpoint={"line9-u3-seed1": mark, "line9-u3-seed2": mark})
+        base, _, _ = self.choose({}, results, s)
+        self.assertEqual(row(headless.compare_rows(base, results, self.NOW))[2], "1,2 (main: 1; seed 2 of c0ffee1)")
+        self.assertEqual(headless.unmatched(base, results), [])
+        self.assertEqual(headless.origin({1: mark, 2: mark}, self.NOW), "seeds 1,2 of c0ffee1")
+        still = {("9", "crossing", 0): {"n": 9}}
+        self.assertEqual(row(headless.compare_rows({"line9-crossing": mark}, still, self.NOW))[2:4], ["(of c0ffee1)", "same"])
+        self.assertEqual(row(headless.compare_rows({"line9-crossing": self.entry(self.NOW, 9)}, still, self.NOW))[2:4], ["", "same"])
+
+    def test_older_seeds_of_the_local_file_are_no_part_of_the_spread(self):
+        """#735: the local baseline's seeds not asked for, measured on an older main, widened main's spread, so a mean
+        outside it read as inside. Extra seeds of this main's stay."""
+        local = {f"line9-traffic-seed{k}": self.entry(self.OLD, 90 + k) for k in (1, 2, 3, 4)}
+        local["line9-traffic-seed5"] = self.entry(self.NOW, 11)
+        s = FakeStore(measured={f"line9-traffic-seed{k}": self.entry(self.NOW, 10) for k in (1, 2)})
+        results = {("9", "traffic", k): {"n": 30} for k in (1, 2)}
+        places = {j: {"n": [[0, 0, 1]]} for j in local}
+        base, where, _ = headless.choose_baseline(local, places, results, "abcdef0", self.NOW, True, s)
+        self.assertEqual(sorted(base), [f"line9-traffic-seed{k}" for k in (1, 2, 5)])
+        self.assertEqual(sorted(where), ["line9-traffic-seed5"])  # (the measured ones came without places here)
+        self.assertIn("n 10 [10–11] → 30", row(headless.compare_rows(base, results))[3])
 
     def test_seeded_runs_this_machine_kept_are_not_measured_again(self):
         s = FakeStore(here={"line9-u3-seed1": self.entry(self.NOW, 5)})
