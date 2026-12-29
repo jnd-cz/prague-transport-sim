@@ -3223,7 +3223,10 @@ export class Traffic {
       const g = gOf.get(lane.ln), ctl = g && J.get(g);
       if (!ctl) continue;
       const stop = stopOf.get(lane.ln);
-      const back = stop === undefined ? 0 : Math.max(0, Math.min(lane.path.length, lane.path.length - lane.sOf(stop)));
+      let back = stop === undefined ? 0 : Math.max(0, Math.min(lane.path.length, lane.path.length - lane.sOf(stop)));
+      // (outside its edge: the line lies that far before the lane, which its cars come onto past it, #1035)
+      const len = R?.edges.length[lane.k] / 1000, out = lane.dir > 0 ? -stop : stop - len;
+      if (out > 0) back = lane.path.length + out + (lane.dir > 0 ? lane.lo : len - lane.hi);
       lane.light = { group: g, J: ctl, head: headOf.get(g)?.[0] ?? -1, back, src: 'city' };
       this.lightLanes.push(lane);
       n++;

@@ -180,6 +180,8 @@ SIGNAL_POINTS = ("signal", "light_signal")   # the survey's points of a signal o
 SIGNAL_OUT = (1.0, 6.0)   # m right of the track its signal stands (tools/city_heads.py OUT_MAX)
 SIGNAL_CLEAR = 1.6   # m from every track's centreline a signal's pole stands at least (signal_carriers.TRACK_CLEAR)
 SIGNAL_AHEAD = 12.0  # m past a line a signal is its own head: the line stays (signal_carriers.AHEAD)
+SIGNAL_LEVEL = 0.5   # m past a line a signal still stands level with it, not past it: the routes' own metres differ by
+#                     centimetres (one of 237 signals near such a line flipped, -4 to +2 cm; the next stands 0.92 m past)
 SIGNAL_BACK = 25.0   # m before it one is looked for (of 22 read on the orthophoto the farthest stood 24.3 m)
 SIGNAL_GROUP = 5.0   # m: signals this near one another are one place, its first the line's (either side of a zebra)
 SIGNAL_LINE = 4.0    # m before the signal the line stands: the bar painted on the track lies a median 4.1 m before the
@@ -847,11 +849,11 @@ def signal_points(feats, net):
 
 def to_signals(w, placed, poles, feet=(), passes=None):
     """A stop line the rules set at its junction's edge (junctionEdge, afterJunction) with no signal of the survey's on
-    its right within SIGNAL_AHEAD m past it, but one up to SIGNAL_BACK m before it, stands too far on, where no head can
-    stand: it goes SIGNAL_LINE m before that signal (`rule` surveySignal; #1035, the maintainer 2026-12-28: these
-    first). Not where a footway's crossing (`feet`) lies within SIGNAL_CROSS m past the line, whose head stands at the
-    crossing, nor onto the signal of the head before it, nor back past a facing switch (`passes`), where the head would
-    hold the trams of its other ways too. Changes `placed` in place. How many."""
+    its right within SIGNAL_AHEAD m past it, but one level with it (SIGNAL_LEVEL) or up to SIGNAL_BACK m before it,
+    stands too far on, where no head can stand: it goes SIGNAL_LINE m before that signal (`rule` surveySignal; #1035, the
+    maintainer 2026-12-28: these first). Not where a footway's crossing (`feet`) lies within SIGNAL_CROSS m past the line,
+    whose head stands at the crossing, nor onto the signal of the head before it, nor back past a facing switch
+    (`passes`), where the head would hold the trams of its other ways too. Changes `placed` in place. How many."""
     P, tree = poles or ([], None)
     if not P:
         return 0
@@ -870,10 +872,10 @@ def to_signals(w, placed, poles, feet=(), passes=None):
                         mine.append(s)
             mine.sort()
         s = d["s"]
-        if any(0 < q - s <= SIGNAL_AHEAD for q in mine):
+        if any(SIGNAL_LEVEL < q - s <= SIGNAL_AHEAD for q in mine):
             continue
         before = max((o["s"] for o in live[:k]), default=-math.inf)
-        back = [q for q in mine if s - SIGNAL_BACK <= q <= s and q > before + SIGNAL_AHEAD]
+        back = [q for q in mine if s - SIGNAL_BACK <= q <= s + SIGNAL_LEVEL and q > before + SIGNAL_AHEAD]
         if not back:
             continue
         to = max(0.0, min(q for q in back if back[-1] - q <= SIGNAL_GROUP) - SIGNAL_LINE)

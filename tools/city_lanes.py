@@ -62,7 +62,8 @@ lanes' ends are `junction_areas.areas`': every lane of an arm ends at its throat
 (`turn_bans`); where lanes part or merge at a fork they are allotted by their side (`fork_lanes`); a link road's own
 turn is left to it (`closed`); a left turn's curve starts later and passes wide of the corner (LEFT_LATE).
 **Lights and stop lines**: `group` [lane, index into `groups`] the group of the lane's approach's car head
-(data/city.junctions.json); `stops` [lane, mm along its edge] the approach's stop place for each of its lanes;
+(data/city.junctions.json); `stops` [lane, mm along its edge] the approach's stop place for each of its lanes (outside its
+edge, under 0 or over its length, on a lane past its head's one line: that line, as far before the lane's edge, #1035);
 `unlit` [lane, reason] a lane of an approach OSM signals with no head: `inner` (an edge inside its junction) or
 `side` (street_heads.py gives its approach none: it gives way).
 **Local lanes**: `local` [lane, why] the driving lanes a car takes only to reach a place on them, never through
@@ -1561,6 +1562,23 @@ def arriving(R, into, at, e, d):
     return into[(e, d)]
 
 
+def line_before(R, at, e, d, line):
+    """m from a stop line `line` (edge, mm, way) to the start of edge `e` run way `d` past it, over the edges between, by
+    nodes one way alone arrives at (`arriving`), up to LIT_BACK m; None where no such way leads back to it."""
+    E, m, k = R["edges"], 0.0, (e, d)
+    while m <= LIT_BACK:
+        n = E["a"][k[0]] if k[1] > 0 else E["b"][k[0]]
+        back = [(x, 1 if E["b"][x] == n else -1) for x in at[n] if x != k[0] and E["a"][x] != E["b"][x]]
+        back = [(x, q) for x, q in back if E["oneway"][x] in (0, q) and (E["car"][x] or E["psv"][x])]
+        if (line[0], line[2]) in back:
+            return m + ((E["length"][line[0]] - line[1]) if line[2] > 0 else line[1]) / 1000
+        if len(back) != 1:
+            return None
+        k, = back
+        m += E["length"][k[0]] / 1000
+    return None
+
+
 def lights(R, H, J, into, head):
     """Each signalled approach's car head and group: (the counts, {lane: group}, the groups, {lane: stop mm},
     {lane: why it has no light at a signalled junction}). An approach whose own edge lies inside the junction, past its
@@ -1592,13 +1610,25 @@ def lights(R, H, J, into, head):
         # (the stop lies on the approach's own edge, or on the one before it; lanes further back end before it. One inside
         # its junction leaves a lane the line it has, unless it gives it its light: 64 lanes' lines went up to 224 m back)
         for ln in into.get(key) or own:
-            if own or ln not in stops or (ln in mine and h and h["group"] in groups):
+            if own or (ln not in stops and ln not in lane_group) or (ln in mine and h and h["group"] in groups):
                 stops[ln] = int(a["stop"])
         if into.get(line):
             stops.update({ln: int(h["stop"][1]) for ln in (into[line] if own else mine)})
             before = into[line] if own and line != (a["edge"], a["dir"]) else ()    # (they show the light too)
+            # (the approach's own lanes, short ones in the junction's mouth, lie past that line: it is theirs too, before
+            # them. They keep the light, or their cars would give way as a side street's; at their old place a car that
+            # had passed the line on green stopped at a second one 6 to 18 m on)
+            gap = line_before(R, at, a["edge"], a["dir"], h["stop"]) if before else None
+            if gap is not None:
+                stops.update({ln: round(-1000 * gap if a["dir"] > 0 else E["length"][a["edge"]] + 1000 * gap) for ln in own})
+            st["approaches with a second stop line past their head's"] += bool(before) and gap is None
         elif line:
             st["placed stop lines on an edge with no lane"] += 1
+        # (lanes further back, `arriving`: to their end, which is the stop line's or the crossing's before the junction, not
+        # where another approach's cars would stop, one with no head: up to 20 m short of it)
+        if not (own or into.get(line) or into.get(key)) and h and h["group"] in groups:
+            for ln in mine:
+                stops.pop(ln, None)
         if a["kind"] == "signals":
             st["signalled approaches"] += 1
             st["with a car head"] += bool(h)

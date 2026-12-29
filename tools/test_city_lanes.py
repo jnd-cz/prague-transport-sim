@@ -232,14 +232,26 @@ class Tool(unittest.TestCase):
             self.assertEqual(got[into[(0, 1)][0]], mm)
 
     def test_a_head_whose_line_lies_on_the_edge_before_is_still_its_approachs(self):
-        R = {"junctions": [[1]], "classes": ["residential"], "edges": {"cls": [0, 0], "a": [0, 2], "b": [2, 1]},
+        R = {"junctions": [[1]], "classes": ["residential"], "edges": {"cls": [0, 0], "a": [0, 2], "b": [2, 1], "length": [40000, 11000],
+                                                                                  "oneway": [0, 0], "car": [1, 1], "psv": [1, 1]},
              "approaches": [{"edge": 1, "dir": 1, "junction": 0, "kind": "signals", "stop": 9000}]}
         h = {"kind": "car", "stop": [0, 38000, 1], "stopSrc": "survey", "app": [1, 1], "group": "g", "exits": []}
         J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
         into = {(0, 1): [4], (1, 1): [7]}
         head = T.heads_by_approach({"heads": [h]})
         st, lane_group, _, stops, unlit = T.lights(R, {"heads": [h]}, J, into, head)
-        self.assertEqual((lane_group, stops, unlit), ({4: "g", 7: "g"}, {4: 38000, 7: 9000}, {}))
+        # (one line, 2 m before the approach's own edge: its lane there keeps the light and has no second line at 9 m)
+        self.assertEqual((lane_group, stops, unlit), ({4: "g", 7: "g"}, {4: 38000, 7: -2000}, {}))
+        # (run the other way, the line lies past the edge's end)
+        turned = {**R, "edges": {**R["edges"], "a": [2, 1], "b": [0, 2]}, "approaches": [{**R["approaches"][0], "dir": -1, "stop": 2000}]}
+        k = {**h, "stop": [0, 2000, -1], "app": [1, -1]}
+        got = T.lights(turned, {"heads": [k]}, J, {(0, -1): [4], (1, -1): [7]}, T.heads_by_approach({"heads": [k]}))
+        self.assertEqual(got[3], {4: 2000, 7: 13000})
+        # (two streets come together between the line and the approach: no such distance, its place stays, and is counted)
+        both = {**R, "edges": {k: [*v, v[0]] for k, v in R["edges"].items()}}
+        both["edges"]["a"][2], both["edges"]["b"][2] = 5, 2
+        self.assertEqual(T.line_before(both, {2: [0, 1, 2]}, 1, 1, [0, 38000, 1]), 2.0)
+        self.assertIsNone(T.line_before(both, {2: [0, 1, 2]}, 1, 1, [9, 38000, 1]))
         # (the approach's own edge has no lane, in the junction's mouth: the light is where the line is)
         st, lane_group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(0, 1): [4]}, head)
         self.assertEqual((lane_group, stops), ({4: "g"}, {4: 38000}))
@@ -276,6 +288,21 @@ class Tool(unittest.TestCase):
         self.assertEqual(T.lights(R, {"heads": []}, J, into, {})[3], {7: 39000, 8: 39000})
         h = {"kind": "car", "stop": [2, 5000, 1], "group": "g"}
         self.assertEqual(T.lights(R, {"heads": [h]}, J, into, {(2, 1): h})[1::2], ({7: "g", 8: "g"}, {7: 5000, 8: 5000}))
+
+    def test_lanes_lit_from_further_back_stop_at_their_end_not_where_another_approach_would(self):
+        # (#1035: car@1250921951+>21598269's line lies on an edge with no lane; its cars stopped 16 m before the end of the
+        # lanes before it, where the rule had put the line of those lanes' own approach, one with no head)
+        K = {"cls": [0] * 3, "length": [40000, 27000, 8000], "oneway": [1] * 3, "car": [1] * 3, "psv": [1] * 3}
+        R = {"classes": ["residential"], "junctions": [[1], [3]], "edges": {"a": [0, 1, 2], "b": [1, 2, 3], **K},
+             "approaches": [{"edge": 0, "dir": 1, "junction": 0, "kind": "none", "stop": 24000},
+                            {"edge": 2, "dir": 1, "junction": 1, "kind": "signals", "stop": 24100, "stopEdge": [1, 1]}]}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        for src in ("fact", "osm"):
+            h = {"kind": "car", "stop": [1, 24000, 1], "stopSrc": src, "app": [2, 1], "group": "g"}
+            _, group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(0, 1): [5]}, T.heads_by_approach({"heads": [h]}))
+            self.assertEqual((group, stops), ({5: "g"}, {}))
+        # (no head there: the lanes keep their own approach's place)
+        self.assertEqual(T.lights(R, {"heads": []}, J, {(0, 1): [5]}, {})[3], {5: 24000})
 
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import unittest.mock

@@ -898,6 +898,12 @@ class ToSignals(unittest.TestCase):
         # (either side of a zebra: the first of the two)
         self.assertEqual(self.run_on([(200, -3), (204, -2)], edge(214.0)), [(196.0, "surveySignal")])
 
+    def test_a_signal_level_with_the_line_decides_alike_on_every_walk(self):
+        # (osm:node/26395974: the signal lay 0 to 2 cm either side of the line, by the route: one head had two lines 4 m apart)
+        for s in (199.98, 200.0, 200.02):
+            self.assertEqual(self.run_on([(200, -3)], [{"s": s, "rule": "junctionEdge"}]), [(196.0, "surveySignal")])
+        self.assertEqual(self.run_on([(200, -3)], [{"s": 199.0, "rule": "junctionEdge"}]), [(199.0, "junctionEdge")])
+
     def test_a_line_stays_where_the_rule_does_not_hold(self):
         stays = lambda *a, **k: self.assertEqual(self.run_on(*a, **k), [(208.0, "junctionEdge")])  # noqa: E731
         line = lambda: [{"s": 208.0, "rule": "junctionEdge"}]  # noqa: E731
