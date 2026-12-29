@@ -123,10 +123,11 @@ class Along(unittest.TestCase):
     def test_the_page_reads_the_tools_records_and_the_line_files_places(self):
         from playwright.sync_api import sync_playwright
         import gpu  # (Chromium on the GPU where it has one, #463)
+        import serve
         lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
         pl = read("city.placement.json")
         faulthandler.dump_traceback_later(600, exit=True)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         rows, fails = [], []
         try:

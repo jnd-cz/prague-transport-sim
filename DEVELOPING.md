@@ -68,7 +68,7 @@ python tools/serve.py 8742
 ```
 
 Open [localhost](http://localhost:8742/). Claude uses 8742, Codex 8743. Leave 8740 alone.
-A tool driving a page must start its own server on a free port.
+A tool driving a page must start its own server on a free port: `serve.Server` of `tools/serve.py` (#1590).
 For browser tests install the dependencies in DATA.md and the matching Chromium build.
 
 ```bash

@@ -4,6 +4,7 @@
     python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions,
                                                           # and copy the host's timetable archive (#1471)
     python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
+    python -P -E tools/deploy.py --viewer [--target alpha] [--dry-run]   # the asset viewer alone, into viewer/ (#726)
 
 Config (git-ignored, in the checkout's root): deploy.local.json
     {"host": "<the FTP server's own name>", "user": "<FTP user>", "netrc": "testing.pipethebytes.com",
@@ -59,6 +60,11 @@ branch's worktree (the config then from ../tg-deploy when the checkout has none)
 those it changed since origin/main) and adds or replaces only their entries in the host's index, leaving the
 manifest alone; a deploy keeps the host's entries of sets it does not send while their files are on the host and
 their issue is open (tools/review_sets.py kept).
+The asset viewer alone (#726): --viewer sends its page and the modules it loads (make_dist.viewer_files, no data) into a
+folder of their own, viewer/, with a version.json there, and touches nothing else: the game beside it keeps its own
+modules, so the viewer can be newer than the last release. viewer/ has its own manifest, so only changed files go up, a
+file the viewer no longer loads is deleted there, and a deploy of the site leaves the folder alone. On a public target it
+needs no tag, but a commit of origin/main whose check runs passed.
 """
 import argparse
 import base64
@@ -86,7 +92,7 @@ import reviews  # noqa: E402
 import review_sets  # noqa: E402
 import submissions  # noqa: E402
 import timetable_archive  # noqa: E402
-from make_dist import ROOT, files  # noqa: E402
+from make_dist import ROOT, VIEWER_PAGE, files, viewer_files  # noqa: E402
 
 CONFIG = os.path.join(ROOT, "deploy.local.json")
 MANIFEST = ".deploy-manifest.json"
@@ -377,7 +383,7 @@ def password(cfg):
 
 
 INDEX = "reports/review/index.json"
-# A worktree without deploy.local.json can use the deploy checkout for --review-set and --tag.
+# A worktree without deploy.local.json can use the deploy checkout for --review-set, --viewer and --tag.
 DEPLOY_CHECKOUT_CONFIG = os.path.join(os.path.dirname(ROOT), "tg-deploy", "deploy.local.json")
 
 
@@ -467,6 +473,84 @@ def review_set_up(conf, names, connect, dry_run=False):
             pass
 
 
+VIEWER = "viewer/"  # (the asset viewer's own folder on a host, --viewer)
+
+
+def viewer_commit(public):
+    """The commit whose viewer goes up alone, and what is against sending it to a public target ([] when nothing is)."""
+    if git("status", "--porcelain", "--untracked-files=no"):
+        raise SystemExit("uncommitted changes: commit them")
+    commit, bad = git("rev-parse", "HEAD"), []
+    if public:
+        if git("merge-base", commit, "origin/main") != commit:
+            bad.append(f"{commit[:7]} is not on origin/main as fetched here")
+        try:
+            bad += unchecked(commit)
+        except SystemExit as e:  # (GitHub not reached)
+            bad.append(str(e))
+    return commit, bad
+
+
+def viewer_site(commit):
+    """{path: bytes or a local file path} of the viewer alone: its page as viewer/index.html, the rest under the names it asks for."""
+    out = {VIEWER + ("index.html" if rel == VIEWER_PAGE else rel): os.path.join(ROOT, rel) for rel in viewer_files()}
+    version = {"commit": commit, "alone": True, "deployed": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+               **({"tag": tag(commit)} if tag(commit) else {})}
+    out[VIEWER + "version.json"] = json.dumps(version, ensure_ascii=False, indent=1).encode()
+    return out
+
+
+def viewer_up(cfg, connect, dry_run=False):
+    """--viewer: the asset viewer into its folder on the host, and nothing beside it."""
+    public = bool(cfg.get("public"))
+    commit, bad = viewer_commit(public)
+    if bad:
+        if not dry_run:
+            raise SystemExit(f"not sent to {cfg['name']}: {'; '.join(bad)}")
+        print(f"note: a deploy would stop here: {'; '.join(bad)}")
+    local = viewer_site(commit)
+    hashes = {r: digest(v) for r, v in local.items()}
+    ftp = Host(connect, cfg, password(cfg))
+    try:
+        remote = {r: h for r, h in ftp.again("the viewer's manifest", lambda: remote_manifest(ftp, VIEWER)).items() if r.startswith(VIEWER)}
+        up, gone = plan(hashes, remote)
+        # (its version goes up every time, and the page after all it loads)
+        up = [r for r in up if not r.endswith(("/version.json", "/index.html"))] + [VIEWER + "version.json"] + [r for r in up if r == VIEWER + "index.html"]
+        size = sum(len(local[r]) if isinstance(local[r], bytes) else os.path.getsize(local[r]) for r in up)
+        print(f"{cfg['name']} {commit[:7]}, the asset viewer alone: {len(up)} files to upload into {VIEWER} ({size / 1e3:.0f} kB), {len(gone)} to delete, "
+              f"{len(hashes) - len(up)} unchanged; nothing outside {VIEWER} is touched")
+        if dry_run:
+            for what, rels in (("up ", up), ("del", gone)):
+                for r in rels:
+                    print(f"  {what}", r)
+            return
+        made = set()
+        for i, r in enumerate(up, 1):
+            ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
+            print(f"  [{i}/{len(up)}] {r}", flush=True)
+
+        def delete(r):
+            try:
+                ftp.delete(r)
+            except ftplib.error_perm:
+                pass
+
+        for r in gone:
+            ftp.again(r, lambda r=r: delete(r))
+        body = json.dumps(hashes, indent=0).encode()
+        ftp.again(VIEWER + MANIFEST, lambda: upload(ftp, VIEWER + MANIFEST, body, made))
+    finally:
+        try:
+            ftp.quit()
+        except (ftplib.Error, OSError, AttributeError):  # (AttributeError: again() closed it and found no new one)
+            pass
+    if cfg.get("url"):
+        got, want = status(cfg["url"], VIEWER), 200 if public else 401  # (the test site asks for a login)
+        print(f"{cfg['url'].rstrip('/')}/{VIEWER} answers {got}{'' if got == want else f', wants {want}'}")
+        if got != want:
+            raise SystemExit(1)
+
+
 def refused(e):
     """OpenSSL's reason a certificate was refused, in its own words."""
     return (getattr(e, "verify_message", None) or str(e)).rstrip(".")
@@ -545,10 +629,10 @@ class Host:
                 self.ftp = None
 
 
-def remote_manifest(ftp):
+def remote_manifest(ftp, folder=""):
     buf = io.BytesIO()
     try:
-        ftp.retrbinary(f"RETR {MANIFEST}", buf.write)
+        ftp.retrbinary(f"RETR {folder}{MANIFEST}", buf.write)
     except ftplib.error_perm:
         return {}  # (a first deploy)
     return json.loads(buf.getvalue() or b"{}")
@@ -736,9 +820,9 @@ def status(url, path=""):
 
 
 def public_ok(url, get=status):
-    """A public target's answers without a login: the page and version.json served, every review tool and
+    """A public target's answers without a login: the page, version.json and the asset viewer served, every review tool and
     the stored notes not ([] when all is as it should be, else what is wrong)."""
-    want = {"": 200, "version.json": 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
+    want = {"": 200, "version.json": 200, VIEWER_PAGE: 200, "feedback/": 403, "submissions/": 403, **{p: 404 for p in ("review.php", "reviews.html", "reports/review/index.json", "overview.html", "overview.json")}}
     bad = []
     for p, w in want.items():
         got = get(url, p)
@@ -843,6 +927,7 @@ def main(argv=None, connect=connect, sync=sync_store):
                          "archive (every target unless --target), then exchange notes and timetables with the data store")
     ap.add_argument("--review-set", nargs="*", metavar="FILE",
                     help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
+    ap.add_argument("--viewer", action="store_true", help="only the asset viewer, into viewer/ on the target; nothing else is touched (#726)")
     ap.add_argument("--tag", help="release this tag in one command, from a checkout of it beside this one (#721)")
     ap.add_argument("--yes", action="store_true", help="with --tag: deploy after the dry run without asking")
     ap.add_argument("--no-data", action="store_true", help="with --tag: no data release on GitHub")
@@ -850,12 +935,16 @@ def main(argv=None, connect=connect, sync=sync_store):
     if (args.yes or args.no_data) and not args.tag:
         raise SystemExit("--yes and --no-data go with --tag")
     config = CONFIG
-    if not os.path.exists(config) and (args.review_set is not None or (args.tag and not args.pull)):
+    if not os.path.exists(config) and (args.viewer or args.review_set is not None or (args.tag and not args.pull)):
         config = DEPLOY_CHECKOUT_CONFIG
     if not os.path.exists(config):
         raise SystemExit(f"no {os.path.basename(CONFIG)}: see the usage at the top of tools/deploy.py")
     with open(config, encoding="utf-8") as fh:
         conf = json.load(fh)
+    if args.viewer:
+        if args.tag or args.pull or args.dirty or args.reports or args.review_set is not None:
+            raise SystemExit("--viewer goes with --target and --dry-run alone")
+        return viewer_up(target(conf, args.target), connect, args.dry_run)
     if args.review_set is not None:
         if args.target not in (None, "test"):
             raise SystemExit("--review-set goes to the test site only: the review tools are there")
