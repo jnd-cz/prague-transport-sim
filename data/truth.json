@@ -36129,6 +36129,46 @@
     "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the surface changes at 50.073117, 14.403806, where the answer put it, setts south of it"
    },
    {
+    "id": "piece-50.07276-14.40385-a1",
+    "card": "piece-50.07276-14.40385",
+    "style": "embedded",
+    "between": [
+     [
+      50.074141,
+      14.4037488
+     ],
+     [
+      50.0731167,
+      14.4038059
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.074141,
+       14.4037488
+      ],
+      [
+       50.0731167,
+       14.4038059
+      ]
+     ],
+     [
+      [
+       50.0741417,
+       14.4037913
+      ],
+      [
+       50.0731183,
+       14.4038485
+      ]
+     ]
+    ],
+    "drawn": "setts",
+    "by": "scheme",
+    "source": "user 2026-12-29, PR #1553 (#1545), asked whether the track beside the setts may be asphalt, as three readings of IPR's orthophotos say: \"if it's the section from end of anděl pěší zóna towards kartouzská then also yes.\" It is: from the end of the pedestrian zone north to the asphalt built from Matoušova on"
+   },
+   {
     "id": "piece-50.07308-14.41407-p0",
     "card": "piece-50.07308-14.41407",
     "style": "setts",
@@ -45744,6 +45784,46 @@
     "drawn": "setts",
     "by": "scheme",
     "source": "user 2026-12-28, PR #1553, shown on IPR's orthophoto of 7-8 April and 12-13 August 2026 (#1545): \"Mostly right\" to what a closer look said here: the answer \"setts\" holds, and they begin at 50.107714, 14.436728"
+   },
+   {
+    "id": "piece-50.10798-14.43687-a1",
+    "card": "piece-50.10798-14.43687",
+    "style": "embedded",
+    "between": [
+     [
+      50.1073251,
+      14.4364743
+     ],
+     [
+      50.1077144,
+      14.4367276
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1073251,
+       14.4364743
+      ],
+      [
+       50.1077144,
+       14.4367276
+      ]
+     ],
+     [
+      [
+       50.1073643,
+       14.4365588
+      ],
+      [
+       50.1077031,
+       14.4367761
+      ]
+     ]
+    ],
+    "drawn": "setts",
+    "by": "scheme",
+    "source": "user 2026-12-29, PR #1553 (#1545), asked whether the track beside the setts may be asphalt, as three readings of IPR's orthophotos say: \"is this the section between u papírny end and edge of the na zatorách junction? Then yes, it was recently replaced.\" It is: it begins 26 m past the end of U Papírny, asphalt before it too, and ends where the junction's setts begin"
    },
    {
     "id": "piece-50.10869-14.39439-p0",
