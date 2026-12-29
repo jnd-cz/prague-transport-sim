@@ -3709,7 +3709,7 @@ export class Traffic {
         // (#1160) and before the roadway of one that leads over the road and the tracks in one piece: past the lanes' ends it
         // walked out at red and stopped at the tracks' edge, in the way of the cars
         else if (this.foot && X?.trk && X.groups.length && !clear && this._inWay(ahead) && !this._inWay(here)
-          && this.trackDist(here.x, here.y) >= TRACK_CLEAR && this._kerbWait(w, ahead, here)) w.waitKerb = true;
+          && this.trackDist(here.x, here.y, w.z) >= TRACK_CLEAR && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
         else if (!clear && (laneAhead = this.inLane(ahead.x, ahead.y)) && !this.inLane(here.x, here.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)
