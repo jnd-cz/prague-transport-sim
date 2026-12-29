@@ -14,6 +14,7 @@ import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import geo  # noqa: E402
 import lane_marks  # noqa: E402
 import support_reading as SR  # noqa: E402
 import trolleybus_reading as T  # noqa: E402
@@ -212,6 +213,7 @@ def feed(path):
 
 
 class Bus(unittest.TestCase):
+    @unittest.skipUnless(geo.have_grid(), geo.NO_GRID)      # (the timetable's points go through the city frame)
     def test_the_set(self):
         """Prague's zones alone, with what else calls there; a stop point with a trolleybus is #1543's."""
         with tempfile.TemporaryDirectory() as d:
