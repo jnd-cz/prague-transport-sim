@@ -119,11 +119,12 @@ class Records(unittest.TestCase):
         self.assertEqual(L.problems(record()), [])
         self.assertEqual(L.problems({"n": 1, "stands": "none", "others": [["apr", 4.0, 9.0]], "note": ""}), [])
         self.assertEqual(L.problems(record(stands=["off", 2.0, -1.0], shadow={"apr": {"foot": [2.0, -1.0], "bend": None, "lamps": []}})), [])
+        self.assertEqual(L.problems(record(form="top", family="park", shadow={"apr": {"foot": [0.0, 0.0], "bend": [0.0, 1.1], "lamps": [[0.0, 1.1]]}})), [])   # a bollard lamp
 
     def test_bad_ones(self):
         for r in (record(stands="yes"), record(stands=["off", 0.2, 0.1]), record(form="crook"), record(family="tall"), record(sure="yes"), record(by=[]),
                   {"n": 1, "stands": "?", "note": ""}, {"n": 1, "stands": "none", "form": "arm"}, record(form="two"), record(by=["2024"]), record(others=[["apr24", 4.0, 4.0]]),
-                  record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 0.8], "lamps": []}}),
+                  record(shadow={"apr": {"foot": [0, 0], "bend": [4.0, 6.0], "lamps": []}}), record(shadow={"apr": {"foot": [0, 0], "bend": [0, 0.4], "lamps": []}}),
                   record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
             self.assertTrue(L.problems(r), r)
 

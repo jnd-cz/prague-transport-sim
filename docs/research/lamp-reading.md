@@ -27,6 +27,8 @@ in `by` and `sure` `medium` at most; the same for 2025 with `"2025"`. Seen in 20
 - **On a bridge** or by a wall's edge the shadow can fall onto water, a lower street or a roof, far off or broken: then only the streak tells the form.
 - In a street's shade there is no shadow, only the streak. A lamp on a wall is a short streak out from the house's edge. A lamp on a wire hangs in mid-street, with a hairline across.
 - **Signals and signs on a lamp's column** show as boxes low on its shadow; they are not its luminaires.
+- **A bollard lamp** is a post of about 1 m by a path or in a park, with a short, thick shadow of 0.7 to 1.5 m right at [0, 0]: `there`, `top`, `park`, its shadow read like any other's. One of
+  a row of equal posts along a kerb, or a fence's, is not a lamp.
 - **An overhead mast** of the tram, thick, with an arm or a truss over the tracks, is a lamp only if a luminaire shows on it. Without one: `none`, and the note says "mast without a lamp".
 - **Not a lamp**: a tree (its shadow grows a crown and branches, it wavers), a traffic sign or signal (shadow under 4 m, a box on it), a fence post, a person, a chimney.
 - Bare ground, a road or grass in plain light at [0, 0], with no foot and no shadow near it, is `none`. **A roof is not the ground.**
