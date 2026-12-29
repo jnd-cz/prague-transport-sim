@@ -63,6 +63,14 @@ class Plan(unittest.TestCase):
         self.assertEqual(R.corridor([a, b], None, rows)[0], [])
         self.assertTrue(R.corridor([b, away], None, rows)[0])
 
+    def test_one_support(self):
+        """A portal two rows show is one, also where they run opposite ways; the next one at its third foot is not, a half of it is."""
+        a = {"at": [0.0, 0.0], "to": [0.0, 12.0]}
+        self.assertTrue(R.one_support(a, {"at": [0.3, 12.2], "to": [0.2, 0.1]}))
+        self.assertFalse(R.one_support(a, {"at": [0.0, 12.0], "to": [0.0, 24.0]}))
+        self.assertTrue(R.one_support(a, {"at": [0.2, 12.0], "half": True}))
+        self.assertFalse(R.one_support({"at": [0.0, 0.0]}, {"at": [0.0, 5.0]}))
+
     def test_platform_of_parts(self):
         """A platform's two edges are one platform, its middle line between them; the tram's and a short ramp are none."""
         rail = shapely.LineString([(0, -5), (300, -5)])

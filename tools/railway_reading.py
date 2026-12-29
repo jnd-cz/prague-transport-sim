@@ -649,6 +649,12 @@ def cornered(v, q):
     return [located(v, c) for c in ((q[0], q[1]), (q[2], q[1]), (q[2], q[3]), (q[0], q[3]))]
 
 
+def one_support(s, t):
+    """Whether two rows' records are of one support: each foot of the one with fewer lies at a foot of the other, whichever comes first."""
+    a, b = sorted(([q for q in (x["at"], x.get("to")) if q] for x in (s, t)), key=len)
+    return all(min(math.dist(p, q) for q in b) <= SAME_MAST for p in a)
+
+
 def by_place(plan, out=OUT, log=print):
     """Every reading in the city's frame, the first letter's reader first; `read` says who else read the picture. A support that two rows show is
     kept once, from the row where it stands further from the edge."""
@@ -685,7 +691,7 @@ def by_place(plan, out=OUT, log=print):
                                      "wide": r["wide"] and round(r["wide"][1] - r["wide"][0], 1), "posts": [[*located(v, q), *q[2:]] for q in r["posts"]], "osm": p["osm"], "note": r.get("note", ""), **({"same": p["same"]} if "same" in p else {})})
     kept = []
     for _, s in sorted(feet_, key=lambda q: (-q[0], q[1]["picture"], q[1]["row"], q[1]["at"])):
-        if all(s["picture"] == t["picture"] and s["row"] == t["row"] or math.dist(s["at"], t["at"]) > SAME_MAST for t in kept):
+        if not any(one_support(s, t) for t in kept if (s["picture"], s["row"]) != (t["picture"], t["row"])):
             kept.append(s)
         else:
             n["supports", "shown by another row"] += 1
