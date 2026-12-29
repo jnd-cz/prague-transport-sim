@@ -217,7 +217,7 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   A line does not go back past a facing switch: `1040160447` by Královka would then hold the trams straight on too, whose own
   head stands 28 m past the fork.
   Cars stopped at the approach's place in `city.roads.json`, not at their head's line: 11 of the maintainer's 27 placed car
-  lines lay over 3 m from it (most 23.6 m). A lane showed the light of 31 of the 47 car lines placed or moved here, now of 46
+  lines lay over 3 m from it (most 23.6 m). A lane showed the light of 31 of the 47 car lines placed or moved here, now of 44
   (`city_lanes.lights`).
 - **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
   2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
