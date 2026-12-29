@@ -15,7 +15,11 @@ it, even when it then waits behind its own line, and the page says whom it stand
   its trips end at that track's platform D and not the timetable's B. Counted over the day and driven on the page, with
   the fact written into data/city.rests.json as tools/loop_rests.py does where the built file has it not yet.
 - Beside a full terminus (Olsanske hrbitovy, Vozovna Pankrac) no tram is taken off the track where its trip was cut
-  short behind the queue.
+  short behind the queue, and at Vozovna Pankrac none stands across the way out of those before it, which held line 18
+  for good (over JAM s late).
+- A queue over a terminus's entry switch makes nobody leave late, and a tram on another line's track by a fact fits there.
+- A tram held up on its way in keeps its delay past a reversal, and its layover takes it up; one whose place the player's
+  takes back to where it cannot stand waits, its time standing.
 - On the page: run 17/2 of the note at Brezineveska rests on line 17's outer track, and the top bar names the tram it
   waits behind and its departure, in both languages, as text, in one row clear of the button to skip the wait and the minimap."""
 import argparse
@@ -33,6 +37,7 @@ import serve  # noqa: E402
 from test_run_end import Quiet  # noqa: E402
 
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
+JAM = 600                     # s (at most 554 on the pinned day; 2,393 and more where they block each other)
 THEIRS, WRONG = 1, 1          # (the pinned feed of 2026-10-21; 86 and 1 before #1608)
 DRIVEN = ["17/2", "3/2", "30/5", "8/7"]
 LINE18 = ["18/3", "18/4"]     # (18/3 on the outer track at every turn there, 18/4 on both)
@@ -73,6 +78,33 @@ PLAN18 = """async ([runs, place]) => {
 
 FOLLOW = """async (o) => { const { follow } = await import('/tools/bench/terminus_tracks.js'); return follow(window.ride.trams.fleet, o); }"""
 FULL = """async (o) => { const { full } = await import('/tools/bench/terminus_tracks.js'); return full(window.ride.trams.fleet, o); }"""
+
+LATE = """async (list) => {
+  const { shut, delayed, hidden } = await import('/tools/bench/terminus_tracks.js'), F = window.ride.trams.fleet;
+  return { shut: shut(F), delayed: list.map((o) => [o.place, delayed(F, o)]), hidden: hidden(F) };
+}"""
+HELD_UP = [{"place": "Spojovací"}, {"place": "Sídliště Řepy"}, {"place": "Pankrác", "turns": True, "hold": 1200}]   # (the last past a reversal, longer than its layover)
+
+# whom the hint names where the tram we give way to is nearer than the one ahead, and what it says of a late one
+NEARER = """async () => {
+  const G = window.ride.game, T = G.trams, { chipsOf } = await import('/src/chips.js'), i18n = await import('/src/i18n.js');
+  const own = ['yieldAhead', 'leaves', 'meYield', 'aheadOf'].map((k) => [k, Object.getOwnPropertyDescriptor(T, k)]), out = { late: {} };
+  const put = (k, value) => Object.defineProperty(T, k, { value, configurable: true, writable: true });
+  put('meYield', { at: 0, to: 'yield' }); put('aheadOf', 'ahead'); put('leaves', (u) => ({ line: '1', run: u, dep: G.clock - 120, late: 180, m: 0 }));
+  put('yieldAhead', () => 9);
+  out.yield = G.waitsBehind(9)?.run ?? null;
+  put('yieldAhead', () => 20);
+  out.ahead = G.waitsBehind(9)?.run ?? null;
+  for (const [k, d] of own) { delete T[k]; if (d) Object.defineProperty(T, k, d); }
+  const was = G.waitsBehind, gap = G.tramAheadGap, lang = i18n.getLang(), near = { st: null, sw: null, ct: null, ahead: null, ready: false, touch: false };
+  G.tramAheadGap = () => 12;
+  for (const late of [0, 180]) {
+    G.waitsBehind = () => ({ line: '17', run: '17/1', dep: 30660, late, m: 0, gap: 12 });
+    out.late[late] = ['cs', 'en'].map((l) => { i18n.setLang(l); return chipsOf(G, true, near).find((c) => c.id === 'tram')?.text; });
+  }
+  i18n.setLang(lang); G.waitsBehind = was; G.tramAheadGap = gap;
+  return out;
+}"""
 
 # the run driven by the autopilot into its terminus: whom the top bar has it wait behind, in both languages
 HINT = """async ([dt, n, acc]) => {
@@ -177,9 +209,21 @@ def main_test(base, root, counts=False):
         f = page.evaluate(FOLLOW, {"trip": "26_20805_261012", "next": "26/20", "late": 563})
         check(f["near"] > 0 and f["dropped"] > 0, f"the next run came up behind the late player and fell out of its reach: {f}")
         check(f["ahead"] is None, f"the next run never before the late player: {f['ahead']} m")
-        for place in ("Olšanské hřbitovy", "Vozovna Pankrác"):
-            g = page.evaluate(FULL, {"place": place, "from": 15 * 3600, "secs": 3600})
-            check(g["most"] > 1 and g["gone"] == 0, f"trams taken off the track beside {place} in an hour: {g['gone']} {g['ex']} (past a reversal {g['turned']})")
+        for place, hour in (("Olšanské hřbitovy", 15), (DEPOT, 15), (DEPOT, 9)):
+            g = page.evaluate(FULL, {"place": place, "from": hour * 3600, "secs": 3600})
+            check(g["most"] > 1 and g["gone"] == 0, f"trams taken off the track beside {place} from {hour}:00 for an hour: {g['gone']} {g['ex']} (past a reversal {g['turned']})")
+            if place == DEPOT:
+                check(g["late"] < JAM, f"none stands for good there: the latest {g['late']} s behind (under {JAM})")
+        x = page.evaluate(LATE, HELD_UP)
+        print("  " + json.dumps(x))
+        check(x["shut"]["stands"] > 1000 and x["shut"]["late"] == 0 and x["shut"]["theirs"] == 0,
+              f"a queue over an entry switch makes nobody late, and a tram on another line's track fits there: {x['shut']}")
+        *ups, (_, o) = x["delayed"]
+        check(bool(o) and o["dropped"] == 1 and (o["seen"] or 0) > 300 and (o["left"] or 0) > 300, f"held up past what its layover takes up, it is late still past a reversal: {o}")
+        for place, o in ups:
+            check(bool(o) and o["held"] > 200 and o["seen"] is not None and o["seen"] > 100, f"{o and o['run']} held up into {place} comes in late still: {o}")
+            check(bool(o) and o["left"] is not None and o["left"] < 30, f"and its layover there takes the delay up: leaves {o and o['left']} s after its time")
+        check(x["hidden"] == "behind", f"a tram with no place behind the one before it waits, its time standing: {x['hidden']}")
         page.route("**/data/city.rests.json*", lambda route: route.fulfill(status=200, content_type="application/json", body=fact18))
         o = page.evaluate(PLAN18, [LINE18, DEPOT])
         d18, every = o["day"], [e for x in o["runs"].values() for e in x["ends"]]
@@ -213,6 +257,9 @@ def main_test(base, root, counts=False):
         check(bool(said) and all(x["cs"] and run in x["cs"] and x["en"] and run in x["en"] and f":{x['dep'] // 60 % 60:02d}" in x["cs"] for run, x in said.items()),
               f"the top bar names the tram it waits behind and its departure: {said}")
         check(all(run.startswith("17/") for run in said), "and that is its own line's")
+        h = page.evaluate(NEARER)
+        check(h["yield"] == "yield" and h["ahead"] == "ahead", f"the hint names the nearer of the tram ahead and the one we give way to: {h}")
+        check(h["late"]["0"][0] == "Čekáte za 17/1, odjíždí 8:31 · 12 m" and "zpoždění" in h["late"]["180"][0] and "late" in h["late"]["180"][1], f"and says of a late one that it is: {h['late']}")
         d = page.evaluate(DRAWN)
         check(any("<b>1</b>" in c for c in d["chips"]) and d["tags"] == 0, f"the hint is written as text: {d['chips']}")
         check(d["rows"] == 1 and d["button"] and d["under"] == 0 and d["map"] == 0, f"the hints in one row, none under the button to skip the wait or the minimap: {d}")

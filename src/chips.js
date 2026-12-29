@@ -54,7 +54,7 @@ export function chipsOf(game, assist, { st, sw, ct, ahead, ready, touch }) {
     const gap = game.tramAheadGap();
     // (at a terminus, whom we wait behind and when that one leaves: no fault of ours, so not in the warning colour)
     const wait = gap !== null ? game.waitsBehind?.(gap) : null;
-    if (wait) add(gap < 25 ? act : info, 'tram', t('chip.tramWaits', { run: wait.run, time: hhmm(wait.dep), d: Math.max(0, Math.round(gap)) }), '');
+    if (wait) add(gap < 25 ? act : info, 'tram', t(wait.late > 60 ? 'chip.tramWaitsLate' : 'chip.tramWaits', { run: wait.run, time: hhmm(wait.dep), d: Math.max(0, Math.round(gap)) }), '');
     else if (gap !== null && gap < 150) add(gap < 25 ? act : info, 'tram', t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) }), gap < 25 ? 'bad' : '');
     if (ahead) add(tram.v * 3.6 > ahead.v ? act : info, 'limit', t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) }));
     if (st && st.request && st.target - tram.s < 300 && st.target - tram.s > 0) {

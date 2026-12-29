@@ -21,8 +21,8 @@
 //   leaving after it, or find the track full, takes another track of the loop that has neither; where there is none
 //   it waits on its own (a single track: the one behind leaves after the one in front, late if it must; the
 //   maintainer, #1161). A track a fact gives another line it takes only so as not to be held, "if it helps to depart in
-//   time" (the maintainer, 2026-12-29, #1608), never for want of room
-//   (`_theirs`, #1608: line 17 stood on line 3's at Březiněveská for 31 of its 92 waits). The player's vehicle (`ours`)
+//   time" (the maintainer, 2026-12-29, #1608), where it stands clear of the switches there, never for want of room
+//   (`othersTracks`, #1608: line 17 stood on line 3's at Březiněveská for 31 of its 92 waits). The player's vehicle (`ours`)
 //   keeps to its line's track wherever a fact names it, behind its own line if it must (the maintainer, 2026-12-24, #733),
 //   but for a track the fact gives as its overflow where that is full. A fact may give a track the timetable's platform
 //   does not lead to: the trip ends at that track's own platform (Vozovna Pankrác's 18, the maintainer, 2026-12-29, #1608).
@@ -41,8 +41,10 @@
 //   Where the turn's own tracks would hold a tram SPARE_GAIN s and more, it takes a spare (the file's `off`: another
 //   line's track, the opposite loop, one of none's; the maintainer, #1161): its trip in leaves its route after the stop
 //   before its last for the spare's platform (`alight`), its next trip starts at the platform it boards at (`board`)
-//   and joins its route at its second stop (`_spareWay`, `_joinRoute`). The vehicle the player drives (`ours`) takes no
-//   spare, which its chain of trips cannot follow: a tram it would stand behind takes the spare instead (`_mine`, #1017).
+//   and joins its route at its second stop (`_spareWay`, `_joinRoute`). So where it would stand across the way out of the
+//   ones before it (`_wayOut`): it waits before that, in the street, and counts as held till the first of them leaves.
+//   The vehicle the player drives (`ours`) takes no spare, which its chain of trips cannot follow: a tram it would stand
+//   behind takes the spare instead (`_mine`, #1017).
 //   Where every track is too full, the one the tram sticks out of least (`overfill`, #1017).
 // - **Into the depot past the resting trams** (#1017): a pull-in goes round the track a tram rests on, by another track
 //   of the terminus up to IN_ROUND m longer; where each has one, behind the one that leaves first (`_pullIn`).
@@ -70,6 +72,10 @@ const SETTLE = 120;           // s: a tram at its last stop lets its passengers 
                               // track: one leaving within it does not count against the room, the newcomer waiting at its
                               // stop for it (Dědina's 20/6 at 19:00 behind 20/3 leaving at 19:02, the maintainer, #1161)
 const SPARE_GAIN = 60;         // s: a spare track (off the timetable's platforms) only where it saves a tram this long
+const FOUL = 2.3;             // m between two tracks' centre lines under which a tram on one stands in the way of the other
+                              // (src/cityTrams.js's)
+const OUT_LOOK = 150;         // m of the next trip a tram queueing at a terminus keeps clear for those before it (_wayOut)
+const NO_ROOM = 1e6;          // s: another line's track by a fact the tram would not fit on, so taken only where there is none else
 const TURN_COST = 300;        // m a reversal costs in the search
 const BOUND = 25000;          // m: the longest way searched
 const SAME = 1;               // m: a goal this little behind the start is the same place (Ways.find; src/cityRun.js's too)
@@ -459,7 +465,8 @@ export class Fleet {
       let last = -Infinity, used = 0;
       for (const q of L) if (q.leave > e.arr) { last = Math.max(last, q.leave); if (q.leave > e.arr + SETTLE) used += q.len + GAP; }
       const mine = e.own.includes(o.k);
-      return [Math.max(0, last - e.leave), e.theirs.has(o.k) ? 1 : 0, overfill(used + e.len, o.room), mine ? 0 : 1, e.leave - last, -o.room, o.k];
+      const barred = e.theirs.has(o.k) && used + e.len > o.room + 0.5 ? NO_ROOM : 0;
+      return [Math.max(0, last - e.leave) + barred, e.theirs.has(o.k) ? 1 : 0, overfill(used + e.len, o.room), mine ? 0 : 1, e.leave - last, -o.room, o.k];
     };
     const lanes = new Map(), lane = (st, key) => (st.has(key) ? st.get(key) : lanes.get(key) || []); // (a copy reads through)
     const onto = (st, key, e) => st.set(key, [...lane(st, key).filter((q) => q.leave > e.arr), { leave: e.leave, len: e.len }]);
@@ -732,6 +739,37 @@ export class Fleet {
     return this.cache.get(key);
   }
 
+  // Where the way into a terminus's track runs over the way out of it: [[from, to], ...] in m along `w.C` (below 0: the
+  // arriving trip's way `R0` before its end), the stretches before the waiting trams' front within FOUL of the way on from
+  // there and OUT_LOOK m into route nx. One queueing with its body there keeps in the very ones it waits for: Vozovna
+  // Pankrác's second on the inner track stood with its tail over the loop's mouth, the first could not leave and line 18
+  // stood for good from 9:18 (#1608)
+  _wayOut(key, R0, w, nx) {
+    const k = `out ${key}`;
+    if (!this.cache.has(k)) {
+      const g = this.g, xy = (R, s) => { const q = R.placeAt(Math.max(0, Math.min(R.length, s))); return g.pointAlong(q.edge, 0, q.off); };
+      const N = this._tripRoute(nx), outs = [], got = [], back = Math.min(R0.length, 200);
+      for (let s = w.sFront + 1; s <= w.C.length; s++) outs.push([xy(w.C, s), s]);
+      for (let s = 0; s <= Math.min(N.length, OUT_LOOK); s++) outs.push([xy(N, s), w.C.length + s]);
+      for (let s = -back; s < w.sFront - 1; s++) {
+        const p = s < 0 ? xy(R0, R0.length + s) : xy(w.C, s);
+        // (not the track's own next metres)
+        if (!outs.some(([q, u]) => u - s > 40 && (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < FOUL * FOUL)) continue;
+        const z = got[got.length - 1];
+        if (z && s - z[1] <= 1) z[1] = s; else got.push([s, s]);
+      }
+      this.cache.set(k, got);
+    }
+    return this.cache.get(k);
+  }
+
+  // where a tram `len` m long stands on w.C that would wait with its front at x, clear of the `mouths` (_wayOut): there, or
+  // before the first one its body would lie across
+  _clearOf(mouths, x, len) {
+    for (let i = mouths.length - 1; i >= 0; i--) if (x > mouths[i][0] - 1 && x - len < mouths[i][1] + 1) x = mouths[i][0] - GAP;
+    return x;
+  }
+
   _stat(name) {
     if (!this.stats.has(name)) this.stats.set(name, { stands: 0, preferred: 0, moved: 0, held: 0, heldS: 0, over: 0, short: 0, plain: 0, pulled: 0, deep: 0, spare: 0, settled: 0 });
     return this.stats.get(name);
@@ -753,6 +791,10 @@ export class Fleet {
     // (the metres the ones before it still fill when it drives in, SETTLE s on; how far a queue may pull up: to its stop)
     const room = (ahead) => ahead.reduce((x, s) => x + (s.free > end + SETTLE ? s.len + GAP : 0), 0);
     const pullAll = (q) => (q.stop !== undefined ? Math.abs(q.stop - q.front) : 0);
+    const mouthsOf = (k, w) => (w.pre.length || tracks[k].stub ? [] : this._wayOut(`${r.shape}>${pi}.${k}>${nx.shape}`, w.arr ? w.arr.R : v._last.segs[0], w, nx));
+    // (one that would wait in the street, before the way out of those before it, or whose place at a spare's platform is
+    // taken, is held till the first of them leaves: the s to that, 0 within SETTLE)
+    const till = (ahead) => { const s = Math.min(...ahead.filter((a) => a.free > end).map((a) => a.free)) - end; return s > SETTLE ? s : 0; };
     let best = null;
     for (const k of this._open(v, at, line)) {
       // (a track the facts give the line which the timetable's platform does not lead to: its trip ends at that track's
@@ -762,13 +804,14 @@ export class Fleet {
       // (the trams before it there: still waiting, or gone on to the first stop and not yet departed from it)
       const ahead = (this.queues.get(trackKey(tracks[k])) || []).filter((s) => s.gone > end);
       const used = ahead.reduce((x, s) => x + (s.free > end ? s.len + GAP : 0), 0);
-      const wait = Math.max(0, ...ahead.map((s) => s.free - L0));
+      const x = w.sFront - used, wait = Math.max(0, ...ahead.map((s) => s.free - L0), this._clearOf(mouthsOf(k, w), x, len) < x ? till(ahead) : 0);
       // (the least wait behind trams leaving later; then no track a fact gives another line; then the one the runs' order gave it, which keeps a track free for
       // the ones coming to leave sooner, even where the queue reaches back past it for a while: Radlická's 4/5 behind
       // 4/3 at 18:08, both long, the inner track for 4/1 and 4/4; then a track with room for it on its way in; the
       // line's own, the emptiest of its own; the most room)
       const full = overfill(room(ahead) + len, Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k])), mine = own.includes(k);
-      const o = { k, w, ahead, used, via, rank: [wait, theirs.has(k) ? 1 : 0, k === hint ? 0 : 1, full, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
+      const barred = theirs.has(k) && room(ahead) + len > tracks[k].room + pullAll(tracks[k]) + 0.5 ? NO_ROOM : 0;
+      const o = { k, w, ahead, used, via, rank: [wait + barred, theirs.has(k) ? 1 : 0, k === hint ? 0 : 1, full, mine ? 0 : 1, mine ? used : 0, -tracks[k].room, k] };
       if (!best || before(o.rank, best.rank)) best = o;
     }
     // (a spare track, off the timetable's platforms, only where the turn's own would hold it SPARE_GAIN s and more: the
@@ -784,7 +827,7 @@ export class Fleet {
         if (!w) continue; // (no way, or one of its own above)
         const ahead = (this.queues.get(trackKey(tracks[k])) || []).filter((s) => s.gone > end);
         const used = ahead.reduce((x, s) => x + (s.free > end ? s.len + GAP : 0), 0);
-        const wait = Math.max(0, ...ahead.map((s) => s.free - L0));
+        const wait = Math.max(0, ...ahead.map((s) => s.free - L0), used > w.sFront && w.arr && !w.atBoard ? till(ahead) : 0);
         const full = overfill(room(ahead) + len, Math.min(tracks[k].room, w.sFront) + pullAll(tracks[k]));
         const o = { k, w, ahead, used, spare: rec, rank: [wait + SPARE_GAIN, 0, 1, full, 1, 0, -tracks[k].room, k] };
         if (!best || before(o.rank, best.rank)) best = o;
@@ -839,12 +882,16 @@ export class Fleet {
       if (ups.every(([, l]) => l)) { for (const [a, l] of ups) { a.move.legs = l; a.pull = Sq; } S.pulled++; } else Sq = S0;
     } else Sq = S0;
     let C = w.C, pre = 0;
-    if (used - Sq > w.sFront + 1e-6 && !best.spare) {
+    // (behind others it waits before the way out of them, its body not across it: `clear`, its front at x or further back)
+    const cuts = !best.spare || !!w.arr && !w.atBoard, mouths = cuts && ahead.length ? mouthsOf(k, w) : []; // (cuts: whether its trip may end short)
+    const clear = (x) => this._clearOf(mouths, x, len);
+    const back = used > 0 ? w.sFront - clear(w.sFront + Sq - used) + Sq : 0; // (m behind the front it comes to stand)
+    if (back - Sq > w.sFront + 1e-6 && cuts) {
       S.over++;
-      const K = v._last.knots, R0 = v._last.segs[0], sLast = best.via && w.arr ? R0.length : r.stops[r.stops.length - 1][1];
+      const K = v._last.knots, R0 = v._last.segs[0], sLast = w.arr ? R0.length : r.stops[r.stops.length - 1][1];
       let j = K.length - 1;
       while (j > 0 && K[j][0] > sLast - 1) j--;
-      const cut = Math.max(K[j][0] + 1, R0.length - (used - Sq - w.sFront));
+      const cut = Math.max(K[j][0] + 1, R0.length - (back - Sq - w.sFront));
       const z = R0.pieces[R0.pieces.length - 1], c = w.C.pieces[0];   // (C goes on from the trip's end: no reversal between)
       if (cut < R0.length - 0.5 && !w.pre.length && z.edge === c.edge && z.dir === c.dir && Math.abs(z.to - c.from) < 0.5) {
         K.splice(j + 1, K.length, [cut, K[K.length - 1][1]]); C = joined(this.g, R0, cut, w.C); pre = R0.length - cut;
@@ -853,7 +900,7 @@ export class Fleet {
         // 228 of the day's waits, #1608)
         v._last.segs = [upTo(this.g, R0, cut, { pieces: [] })];
       }
-      if (used - Sq - w.sFront - pre > 1) S.short++;
+      if (back - Sq - w.sFront - pre > 1) S.short++;
     }
     const sStop = C.length, sFront = w.sFront + pre;
     // (where it may stand at time τ with the queue pulled up S m: behind the ones still waiting before it, short of the
@@ -862,7 +909,8 @@ export class Fleet {
     const raw = (tau, S) => {
       let q = 0, g = 0;
       for (const a of ahead) { if (a.free > tau) q += a.len + GAP + (a.deep ? DEEP : 0); if (a.gone > tau) g += a.len + GAP; }
-      return Math.min(sStop - g, tau >= L ? sStop : sFront + S - q);
+      const x = Math.min(sStop - g, tau >= L ? sStop : sFront + S - q);
+      return q || g ? clear(x - pre) + pre : x;
     };
     const target = (tau, S) => Math.max(0, raw(tau, S));
     const times = [...new Set([L, ...ahead.flatMap((a) => [a.free, a.gone])])].filter((u) => u > t).sort((u, z) => u - z);

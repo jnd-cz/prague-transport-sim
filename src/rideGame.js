@@ -883,10 +883,12 @@ export class RideGame {
   }
 
   // Whom our tram waits behind at a terminus, and when that one leaves (the maintainer, 2026-12-24, #733; the top bar,
-  // src/chips.js): { line, run, dep, gap } of the tram ahead within WAITS m on a run's way round a terminus (before its
-  // trip's last stop or its next one's first, or on the resting track), or null
+  // src/chips.js): { line, run, dep, late, gap } of the tram ahead, or of the one we give way to where that is nearer,
+  // within WAITS m on a run's way round a terminus (before its trip's last stop or its next one's first, or on the
+  // resting track), or null
   waitsBehind(gap = this.tramAheadGap()) {
-    const st = this.onRun ? this.stops[this.nextStop] : null, u = gap !== null && gap < WAITS ? this.trams?.aheadOf : null;
+    const st = this.onRun ? this.stops[this.nextStop] : null, T = this.trams;
+    const u = !T || gap === null || gap >= WAITS ? null : T.yieldAhead(this.tram.s) === gap ? T.meYield.to : T.aheadOf;
     if (!st || !u) return null;
     const first = !this.stops[this.nextStop - 1] || this.stops[this.nextStop - 1].trip !== st.trip;
     if (!first && !st.last) return null;
