@@ -97,6 +97,7 @@ export class CityStep {
     this.tapeH = 0;
     this.contacts = true;  // (false: Tab alone sets the switches, for the page's test)
     this.worked = [];      // (the contacts passed: { s, current }, for the page's test)
+    this.threw = 0;        // (the ride's throws by the one its contact made against the run's route, _work)
     this.lookedAt = -Infinity;
     this.aged = 0;         // s the messages have aged: the game's own steps
     // the frame's: the time owed, the s stepped in frames, when the ride was last kept; where our tram was before the last
@@ -210,8 +211,8 @@ export class CityStep {
     lists?.refresh();
     const w = this.contactAhead(), p0 = ride.s - PANTO_FROM_FRONT;
     // (the autopilot drives a run: src/autopilot.js on the ride's game, as src/run.js steps it on a line's; off the
-    // run's route it lets go; not before a switch its own contact threw the wrong way, which it has set back: _work, #1623)
-    if (game.putRight !== null && (!this.pilot || ride.left?.why !== 'thrown' || ride.s >= game.putRight)) game.putRight = null;
+    // run's route it lets go; not before a switch its own contact threw the wrong way, which it has set back, once: _work, #1623)
+    if (game.putRight !== null && (!this.pilot || ride.left?.why !== 'thrown' || ride.s >= game.putRight || ride.thrown > this.threw)) game.putRight = null;
     if (this.pilot && !game.onRun && game.putRight === null) this._letGo();
     P.begin('junctions'); this._junctions(h); P.end();
     P.begin('game');
@@ -266,7 +267,7 @@ export class CityStep {
     if (this.game.radioLocked(n.sw)) return; // (a speed switch registered at its receiver is locked by radio: src/rideGame.js)
     const was = ride.following;
     ride.throwNext(1 - n.set, 400, true); // (the contact sets its own switch alone)
-    if (this.pilot && was && ride.left?.why === 'thrown') this.game.putRight = ride.left.at;
+    if (this.pilot && was && ride.left?.why === 'thrown') { this.game.putRight = ride.left.at; this.threw = ride.thrown; }
   }
 
   // the route made again: its lists, the posts along it, the game's view of them and the frogs; true where something was

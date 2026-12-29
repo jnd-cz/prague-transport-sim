@@ -78,24 +78,25 @@ DRIVE = """async ([until, max]) => {
   return i;
 }""" % STEP
 
-# the same, something standing it with its collector about `short` m before the contact to coast under on a climb for 5 s, there
-# too late for it to stand further back (#1623); the contacts worked, whether the ride left its run, and its end
+# the same, something standing it with its collector about `short` m before the contact to coast under on a climb for 5 s, the
+# contact out of its sight until then, or it would stand further back (#1623); whether it passed it drawing current, whether the
+# ride left its run and the switch iron came out, and its end
 STOOD = """async ([short, max]) => {
   const A = window.ride, G = A.game, T = G.tram;
   const { Autopilot } = await import('/src/autopilot.js');
   A.paused = true;
   A.pilot = new Autopilot();
-  let at = null, ob = null, stood = 0, i = 0, left = false, iron = false, from = null;
+  let at = null, ob = null, stood = 0, i = 0, left = false, irons = 0, out = false, from = null;
+  const contact = G.nextContact.bind(G);
   for (; i < max && !G.ended && A.pilot; i++) {
-    const c = G.nextContact();
-    if (at === null && c?.required === 'straight' && G.profile.grade(c.contact - 5) > 0.05) at = c.contact;
-    if (at !== null && from === null && !ob && at - T.panto < short + T.v * T.v / 2 + 0.6 * T.v) G.obstacles.push(ob = { type: 'parked', state: 'there', lat: 0, half: 0, s: at - short + T.s - T.panto + 5.8 });
-    if (ob && T.v < 0.02 && (stood += %s) > 5) { from = at - T.panto; G.obstacles.splice(G.obstacles.indexOf(ob), 1); ob = null; }
+    const c = contact();
+    if (at === null && c?.required === 'straight' && G.profile.grade(c.contact - 5) > 0.05) { at = c.contact; G.nextContact = () => null; G.obstacles.push(ob = { type: 'parked', state: 'there', lat: 0, half: 0, s: at - short + T.s - T.panto + 5.8 }); }
+    if (ob && at - T.panto < short + 8 && T.v < 0.02 && (stood += %s) > 5) { from = at - T.panto; G.obstacles.splice(G.obstacles.indexOf(ob), 1); ob = null; G.nextContact = contact; }
     A.step(%s);
     left ||= A.ride.left?.why === 'thrown';
-    iron ||= !!G.action?.driver;
+    if (!!G.action?.driver !== out && (out = !out)) irons++;
   }
-  return { steps: i, from, drawn: A.worked[0]?.current, left, iron, off: !!G.off, ended: G.ended, pilot: !!A.pilot };
+  return { steps: i, from, drawn: A.worked[0]?.current, left, irons, off: !!G.off, ended: G.ended, pilot: !!A.pilot };
 }""" % (STEP, STEP)
 
 STATE = """() => {
@@ -216,7 +217,7 @@ def main_test(base):
         r = page.evaluate(STOOD, [0.3, 40000])
         print(json.dumps(r))
         assert r["from"] is not None and r["from"] < 1, r
-        assert r["left"] and r["iron"] and not r["off"], r
+        assert r["left"] and r["irons"] == 1 and not r["off"], r
         assert r["ended"] and r["ended"]["why"] == "end", r
         browser.close()
     assert errors == [], errors

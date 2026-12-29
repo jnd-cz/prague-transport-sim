@@ -10,8 +10,8 @@
 // tram asks each switch it faces within REQUEST m for the route's leg (a route request, src/trackPlace.js requestAhead),
 // so it takes the timetabled way through every junction, each switch asked as the front passes its receiver (#1254). It leaves the route where the player throws a switch against
 // it (Tab), and at the route's end: from there it rides free as without one (`left` says where and why). Off it by a
-// switch, it is on the route again (`rejoin`, #1261) where its own way meets the route ahead of where it left and goes on
-// with it for REJOIN m, as the switches lie: the switch thrown back before the tram reached it, or a way round to it.
+// switch, it is on the route again (`rejoin`, #1261): the switch thrown back before the tram reached it, or where a way round
+// meets the route ahead of where it left and goes on with it for REJOIN m, as the switches lie.
 //
 // A junction's corner is set as one (#1146, maintainer 2026-12-08): the radio sends left, straight or right, and the
 // junction's controller sets every switch of that corner for it. Here a corner is the next facing switch and the
@@ -233,7 +233,8 @@ export class FreeRide {
   }
 
   // Back on the timetable's route left by a switch (#1261): where the tram's piece lies on one of the record's pieces
-  // ahead of where it left and the ride's way on from it lies along the record for REJOIN m (or to its end), the ride
+  // ahead of where it left and the ride's way on from it lies along the record for REJOIN m (or to its end; to just past
+  // the switch thrown against it while that is still ahead: the route sets the ones after it, #1623), the ride
   // follows the route again from there: the pieces driven, this one to the record piece's end, the record's after it,
   // the track past its end; the record's positions (s0, s1, the stops) moved to the ride's. True where it did.
   rejoin() {
@@ -248,7 +249,8 @@ export class FreeRide {
       if (e !== p.edge || d !== p.dir || (off - a) * d < -0.5 || (b - off) * d < -0.5 || L.at[j] + Math.abs(off - a) < back) continue;
       // (past the switch thrown, ahead still: its leg stands until the tram has passed it)
       let ok = true, m = Math.abs(b - off), k = 1;
-      const need = Math.max(REJOIN, this.left.at - this.place.s + 20);
+      const here = Math.abs(L.at[j] + Math.abs(off - a) - (this.s - L.s0)) < 1; // (not a later pass of this track)
+      const ahead = this.left.why === 'thrown' && here ? this.left.at - this.s : 0, need = ahead > 0 ? ahead + 20 : REJOIN;
       for (; ok && m < need && j + k < R.length; k++) {
         const q = P[i + k], r = R[j + k];
         if (!q) break;
