@@ -110,6 +110,7 @@ HTACCESS = """# tools/deploy.py: every request for <name> gets <name>.brotli whe
   AddType model/gltf-binary .glb
   AddType application/octet-stream .bin
   AddType application/manifest+json .webmanifest
+  AddType font/woff2 .woff2
   AddEncoding br .brotli
 </IfModule>
 RewriteEngine On

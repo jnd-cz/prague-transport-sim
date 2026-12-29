@@ -241,6 +241,26 @@ class Build(unittest.TestCase):
         (w,) = [w for k in out for w in out[k] if w["edge"] == 0]
         self.assertEqual(w["z"][-1], 195.0)                               # (without the decks: the ground under it)
 
+    def test_a_footway_over_a_tracks_tunnel_follows_the_deck_there(self):
+        # (#449: a cutting with its floor at 194 under a deck at x 18-42 that falls from 200.2 to 199.4; its wall in the
+        # tiles' ground a slope 6 m wide at both ends, so the ground next to the deck says nothing of the way's height.
+        # A second deck 7 m higher, and one the way runs under at x 72-78, are not its own)
+        class Decks:
+            def tops(self, xs, ys, skip):
+                return [[200.2 - (x - 18) / 30, 207.0] if 18 <= x <= 42 else [206.0] if 72 <= x <= 78 else [] for x in np.asarray(xs, float)]
+        def ground(x, y):
+            x = np.asarray(x, float)
+            return np.interp(x, [0, 12, 18, 42, 48, 90], [200.0, 200.0, 194.0, 194.0, 200.0, 200.0])
+        F = footways([(0, 1, [[0, 0], [90, 0]])], way=[7])
+        run = lambda over: tn.footways(F, np.array([True]), ground, T, E0, N0, log=lambda *a: None, decks=Decks(), over=over)  # noqa: E731
+        (out, c), (old, _) = run({7: [(30.0, 0.0)]}), run({8: [(30.0, 0.0)]})
+        z, was = ({r["k0"] + k: h for v in o.values() for r in v for k, h in enumerate(r["z"].tolist())} for o in (out, old))
+        self.assertLess(min(was.values()), 195)                                # (by the ground beside the deck: the floor)
+        np.testing.assert_allclose([z[k] for k in range(6, 15)], [200.2 - k * 0.1 for k in range(9)])
+        np.testing.assert_allclose([z[5], z[15]], [200.1, 199.7])              # (x 15 and 45: the line over the slope)
+        np.testing.assert_allclose([z[k] for k in (*range(5), *range(16, 31))], 200.0)
+        self.assertEqual(c["stations on a deck over a track's tunnel"], 11)
+
     def test_a_bridge_keeps_to_its_own_deck(self):
         # a chain of two bridge edges (x 0-30, 30-60) between streets at 200 and 201; a deck under it 1.5 m lower all
         # along, and its own deck rising 1 m to the middle; past x 51 no deck: on the line from the last to the street

@@ -1,0 +1,1769 @@
+{
+ "browsers": {
+  "chromium": {
+   "listed": 334,
+   "stacks": {
+    "400 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.474,
+     "winner": "sans-serif"
+    },
+    "400 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Regular)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Regular)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Regular)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Regular)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Regular)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Regular)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Regular)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Regular)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Regular)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 condensed | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans SemiCondensed SemiBold (NotoSans-SemiCondensedSemiBold)"
+     ],
+     "digit": 0.527,
+     "face": "Noto Sans SemiCondensed SemiBold",
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.463,
+     "winner": "system-ui"
+    },
+    "600 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans-Bold)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "600 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans SemiBold (NotoSans-SemiBold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono SemiBold (NotoSansMono-SemiBold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans SemiBold (NotoSans-SemiBold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans SemiBold (NotoSans-SemiBold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans SemiBold (NotoSans-SemiBold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans SemiBold (NotoSans-SemiBold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono SemiBold (NotoSansMono-SemiBold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono SemiBold (NotoSansMono-SemiBold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono SemiBold (NotoSansMono-SemiBold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 italic | segoe script, brush script mt, snell roundhand, georgia, times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "browser": [
+      "Liberation Serif (LiberationSerif-BoldItalic)"
+     ],
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times",
+      "Times New Roman"
+     ],
+     "text": 0.443,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans-Bold)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans-Bold)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.503,
+     "winner": "sans-serif"
+    },
+    "700 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans-Bold)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Bold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | georgia, times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "browser": [
+      "Liberation Serif (LiberationSerif-Bold)"
+     ],
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times",
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | helvetica neue, arial, liberation sans, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "browser": [
+      "Liberation Sans (LiberationSans-Bold)"
+     ],
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial",
+      "Helvetica"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Bold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Bold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Bold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Bold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans (NotoSans-Bold)"
+     ],
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "browser": [
+      "Liberation Serif (LiberationSerif-Bold)"
+     ],
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times",
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Bold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Bold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans Mono (NotoSansMono-Bold)"
+     ],
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "800 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "browser": [
+      "Noto Sans ExtraBold (NotoSans-ExtraBold)"
+     ],
+     "digit": 0.578,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.527,
+     "winner": "system-ui"
+    }
+   },
+   "tried": 391,
+   "version": "161.0.8219.4"
+  },
+  "firefox": {
+   "listed": null,
+   "stacks": {
+    "400 | arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "sans-serif"
+    },
+    "400 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 condensed | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.486,
+     "face": "Noto Sans Condensed SemiBold",
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.423,
+     "winner": "system-ui"
+    },
+    "600 | arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "600 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 italic | segoe script, brush script mt, snell roundhand, georgia, times new roman, serif": {
+     "ascent": 0.892,
+     "box": 1.109,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.443,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "sans-serif"
+    },
+    "700 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | georgia, times new roman, serif": {
+     "ascent": 0.892,
+     "box": 1.109,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | helvetica neue, arial, liberation sans, sans-serif": {
+     "ascent": 0.906,
+     "box": 1.118,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | times new roman, serif": {
+     "ascent": 0.892,
+     "box": 1.109,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "800 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.578,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.527,
+     "winner": "system-ui"
+    }
+   },
+   "tried": 391,
+   "version": "162.0.1"
+  },
+  "webkit": {
+   "listed": null,
+   "stacks": {
+    "400 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "sans-serif"
+    },
+    "400 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.474,
+     "winner": "\"Arial\""
+    },
+    "400 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.491,
+     "winner": "system-ui"
+    },
+    "400 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "400 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 condensed | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.486,
+     "face": "Noto Sans Condensed SemiBold",
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.423,
+     "winner": "system-ui"
+    },
+    "600 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "600 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.508,
+     "winner": "system-ui"
+    },
+    "600 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "600 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 italic | segoe script, brush script mt, snell roundhand, georgia, times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.443,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "sans-serif"
+    },
+    "700 | barlow condensed, arial narrow, arial, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | georgia, times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | helvetica neue, arial, liberation sans, sans-serif": {
+     "ascent": 0.905,
+     "box": 1.117,
+     "digit": 0.556,
+     "font": "Liberation Sans",
+     "same": [
+      "Arial"
+     ],
+     "text": 0.503,
+     "winner": "\"Arial\""
+    },
+    "700 | monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, -apple-system, segoe ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | system-ui, sans-serif": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.572,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.519,
+     "winner": "system-ui"
+    },
+    "700 | times new roman, serif": {
+     "ascent": 0.891,
+     "box": 1.107,
+     "digit": 0.5,
+     "font": "Liberation Serif",
+     "same": [
+      "Times New Roman"
+     ],
+     "text": 0.456,
+     "winner": "\"Times New Roman\""
+    },
+    "700 | ui-monospace, cascadia mono, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, consolas, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "700 | ui-monospace, monospace": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.6,
+     "font": "Noto Sans Mono",
+     "same": [],
+     "text": 0.6,
+     "winner": "monospace"
+    },
+    "800 | system-ui": {
+     "ascent": 1.069,
+     "box": 1.362,
+     "digit": 0.578,
+     "font": "Noto Sans",
+     "same": [],
+     "text": 0.527,
+     "winner": "system-ui"
+    }
+   },
+   "tried": 391,
+   "version": "27.2"
+  }
+ },
+ "listed": 334,
+ "live": {
+  "canvas": {
+   "arial narrow, arial, sans-serif": {
+    "as": "bold 84px \"Arial Narrow\", Arial, sans-serif",
+    "names": [
+     "Arial Narrow",
+     "Arial",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "scan": true,
+    "set": 40
+   },
+   "arial, sans-serif": {
+    "as": "bold 100px Arial, sans-serif",
+    "names": [
+     "Arial",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "scan": true,
+    "set": 493
+   },
+   "bahnschrift condensed, d-din condensed, bahnschrift semicondensed, din condensed, roboto condensed, arial narrow, sans-serif": {
+    "as": "700 100px \"Bahnschrift Condensed\", \"D-DIN Condensed\", \"Bahnschrift SemiCondensed\", \"DIN Condensed\", \"Roboto Condensed\", \"Arial Narrow\", sans-serif",
+    "names": [
+     "Bahnschrift Condensed",
+     "D-DIN Condensed",
+     "Bahnschrift SemiCondensed",
+     "DIN Condensed",
+     "Roboto Condensed",
+     "Arial Narrow",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "scan": true,
+    "set": 28
+   },
+   "sans-serif": {
+    "as": "600 96px sans-serif",
+    "names": [
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "scan": true,
+    "set": 138
+   },
+   "system-ui": {
+    "as": "600 20px system-ui",
+    "names": [
+     "system-ui"
+    ],
+    "pages": [
+     "a line's ride"
+    ],
+    "scan": true,
+    "set": 3
+   },
+   "ui-monospace, monospace": {
+    "as": "600 11px ui-monospace, monospace",
+    "names": [
+     "ui-monospace",
+     "monospace"
+    ],
+    "pages": [
+     "a line's ride"
+    ],
+    "scan": true,
+    "set": 3
+   }
+  },
+  "dom": {
+   "arial narrow, arial, sans-serif": {
+    "faces": [
+     [
+      "600",
+      "normal"
+     ],
+     [
+      "700",
+      "normal"
+     ]
+    ],
+    "names": [
+     "Arial Narrow",
+     "Arial",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "samples": [
+     "div.it > span.lab > span.t",
+     "div.ctl.btn > span.plate.y > span.t",
+     "#touchDesk > button.ctl.stop > span.plate.r",
+     "div.ctl.rot > span.plate > span.t"
+    ],
+    "scan": true,
+    "shown": 8,
+    "texts": 39
+   },
+   "barlow condensed, roboto condensed, arial narrow, segoe ui, system-ui, sans-serif": {
+    "faces": [
+     [
+      "700",
+      "normal"
+     ],
+     [
+      "600",
+      "normal"
+     ],
+     [
+      "400",
+      "normal"
+     ],
+     [
+      "900",
+      "normal"
+     ]
+    ],
+    "names": [
+     "Barlow Condensed",
+     "Roboto Condensed",
+     "Arial Narrow",
+     "Segoe UI",
+     "system-ui",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "samples": [
+     "div.crank > svg > text.fig2",
+     "div.grp > div.ctl.rot > i.q",
+     "div.grp > div.ctl.tog > i.q",
+     "div.ctl.rot > span.plate.y > span.t"
+    ],
+    "scan": true,
+    "shown": 91,
+    "texts": 704
+   },
+   "monospace": {
+    "faces": [
+     [
+      "400",
+      "normal"
+     ],
+     [
+      "700",
+      "normal"
+     ]
+    ],
+    "names": [
+     "monospace"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu",
+     "the review cards"
+    ],
+    "samples": [
+     "#pickList",
+     "#touchDesk > div.speedo > span.digits",
+     "#touchDesk > button.glass.command > b",
+     "#status > code"
+    ],
+    "scan": true,
+    "shown": 5,
+    "texts": 7
+   },
+   "system-ui": {
+    "faces": [
+     [
+      "800",
+      "normal"
+     ],
+     [
+      "400",
+      "normal"
+     ],
+     [
+      "700",
+      "normal"
+     ]
+    ],
+    "names": [
+     "system-ui"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "samples": [
+     "#line",
+     "#pax > div.sub",
+     "#touchDesk > button.glass.sand",
+     "#touchDesk > button.glass.more"
+    ],
+    "scan": true,
+    "shown": 28,
+    "texts": 96
+   },
+   "system-ui, -apple-system, segoe ui, roboto, sans-serif": {
+    "faces": [
+     [
+      "700",
+      "normal"
+     ],
+     [
+      "400",
+      "normal"
+     ],
+     [
+      "600",
+      "normal"
+     ]
+    ],
+    "names": [
+     "system-ui",
+     "-apple-system",
+     "Segoe UI",
+     "Roboto",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "samples": [
+     "#trip > div.dir",
+     "#nextstop > div.name",
+     "#btnResume",
+     "#nextstop > div.sub"
+    ],
+    "scan": true,
+    "shown": 48,
+    "texts": 524
+   },
+   "system-ui, -apple-system, segoe ui, sans-serif": {
+    "faces": [
+     [
+      "700",
+      "normal"
+     ],
+     [
+      "400",
+      "normal"
+     ]
+    ],
+    "names": [
+     "system-ui",
+     "-apple-system",
+     "Segoe UI",
+     "sans-serif"
+    ],
+    "pages": [
+     "the review cards",
+     "the overview"
+    ],
+    "samples": [
+     "body > main > h1",
+     "body > main > div.dim",
+     "main > div.dim > a",
+     "main > div.links > a"
+    ],
+    "scan": true,
+    "shown": 10,
+    "texts": 10
+   },
+   "system-ui, sans-serif": {
+    "faces": [
+     [
+      "400",
+      "normal"
+     ],
+     [
+      "600",
+      "normal"
+     ],
+     [
+      "700",
+      "normal"
+     ]
+    ],
+    "names": [
+     "system-ui",
+     "sans-serif"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu",
+     "the asset viewer"
+    ],
+    "samples": [
+     "div.speedo > svg > text.kmh",
+     "tbody > tr.next > td",
+     "tbody > tr > td",
+     "div.tabs > div.parts > button"
+    ],
+    "scan": true,
+    "shown": 82,
+    "texts": 285
+   },
+   "ui-monospace, cascadia mono, consolas, monospace": {
+    "faces": [
+     [
+      "600",
+      "normal"
+     ],
+     [
+      "400",
+      "normal"
+     ]
+    ],
+    "names": [
+     "ui-monospace",
+     "Cascadia Mono",
+     "Consolas",
+     "monospace"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "samples": [
+     "div.grp > div.ctl.rot > i.kb",
+     "div.grp > div.ctl.btn > i.kb",
+     "div.grp > div.ctl.tog > i.kb",
+     "#info > span.k"
+    ],
+    "scan": true,
+    "shown": 33,
+    "texts": 194
+   },
+   "ui-monospace, consolas, monospace": {
+    "faces": [
+     [
+      "400",
+      "normal"
+     ]
+    ],
+    "names": [
+     "ui-monospace",
+     "Consolas",
+     "monospace"
+    ],
+    "pages": [
+     "the asset viewer"
+    ],
+    "samples": [
+     "#summaryText"
+    ],
+    "scan": true,
+    "shown": 1,
+    "texts": 1
+   },
+   "ui-monospace, monospace": {
+    "faces": [
+     [
+      "700",
+      "normal"
+     ],
+     [
+      "400",
+      "normal"
+     ],
+     [
+      "600",
+      "normal"
+     ]
+    ],
+    "names": [
+     "ui-monospace",
+     "monospace"
+    ],
+    "pages": [
+     "a line's ride",
+     "a line's ride on a phone",
+     "the city's menu"
+    ],
+    "samples": [
+     "#pax > div.n",
+     "#clock",
+     "#clock > div.dev",
+     "#score > div.sub"
+    ],
+    "scan": true,
+    "shown": 10,
+    "texts": 101
+   }
+  },
+  "own": {
+   "code | monospace": {
+    "names": [
+     "monospace"
+    ],
+    "pages": [
+     "the review cards"
+    ],
+    "sample": "#status > code",
+    "tag": "code",
+    "texts": 2
+   }
+  },
+  "pages": [
+   {
+    "canvasFonts": 21,
+    "errors": [],
+    "texts": 607,
+    "what": "a line's ride"
+   },
+   {
+    "canvasFonts": 19,
+    "errors": [],
+    "texts": 610,
+    "what": "a line's ride on a phone"
+   },
+   {
+    "canvasFonts": 19,
+    "errors": [],
+    "texts": 676,
+    "what": "the city's menu"
+   },
+   {
+    "canvasFonts": 0,
+    "errors": [],
+    "texts": 7,
+    "what": "the review cards"
+   },
+   {
+    "canvasFonts": 0,
+    "errors": [],
+    "texts": 5,
+    "what": "the overview"
+   },
+   {
+    "canvasFonts": 0,
+    "errors": [],
+    "texts": 56,
+    "what": "the asset viewer"
+   }
+  ],
+  "version": "161.0.8219.4"
+ },
+ "measured": "2026-12-28",
+ "system": "EndeavourOS KDE"
+}

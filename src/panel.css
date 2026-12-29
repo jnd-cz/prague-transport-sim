@@ -232,7 +232,7 @@ body.touch #touchDesk { display: grid; position: relative; margin: auto; max-wid
 #touchDesk .ctl, #touchDesk .well, #touchDesk .speedo, #touchDesk .meter, #touchDesk .slot, #touchDesk .lstrip {
   position: relative; min-width: 0; min-height: 0; }
 #touchDesk .ctl { inset: auto !important; flex: 1; width: auto; height: auto; font-size: var(--knob); justify-content: center; }
-#touchDesk .plate { font: 700 var(--letters)/1 'Arial Narrow',Arial,sans-serif; padding: 0 1px; height: 26px; max-width: 98px; }
+#touchDesk .plate { font: 700 var(--letters)/1 var(--f-label); padding: 0 1px; height: 26px; max-width: 98px; }
 #touchDesk .bezel { width: 2.48em; height: 2.48em; margin-top: -1px; }
 #touchDesk .stop .bezel { font-size: 115%; }
 #touchDesk .ctl.tog .tog { font-size: 86%; margin: 8px 0 2px; }
@@ -243,7 +243,7 @@ body.touch #touchDesk { display: grid; position: relative; margin: auto; max-wid
 #touchDesk [data-c=smer]::before { content: '◀'; left: 3px; }
 #touchDesk [data-c=smer]::after { content: '▶'; right: 3px; }
 #touchDesk .lstrip { grid-area: lamps; inset: auto !important; width: 100% !important; font-size: 11px !important; align-items: center; gap: 2px; padding: 2px 6px; }
-#touchDesk .lstrip .lab { font: 600 10px/1.2 'Arial Narrow',Arial,sans-serif; letter-spacing: 0; height: 12px; }
+#touchDesk .lstrip .lab { font: 600 10px/1.2 var(--f-label); letter-spacing: 0; height: 12px; }
 #touchDesk .lstrip .ed { display: none; }
 #touchDesk .lstrip .off { fill: #616763; }
 #touchDesk .lstrip .led, #touchDesk .lstrip svg { height: 15px; }

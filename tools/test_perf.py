@@ -405,13 +405,12 @@ def main():
             if args.switch and args.firefox:
                 global EXE
                 EXE = "firefox.exe"
-                browser = p.firefox.launch(headless=False, firefox_user_prefs={"browser.sessionhistory.max_total_viewers": -1})
+                browser = gpu.in_english(p.firefox.launch(headless=False, firefox_user_prefs={"browser.sessionhistory.max_total_viewers": -1}))
                 name = gpu.renderer(browser)
             elif args.switch:
                 # (Playwright turns the back/forward cache off; a player's Chrome keeps the left page there, and that
                 # is what a line switch may pile up)
-                browser = p.chromium.launch(headless=False, args=gpu.HARDWARE, ignore_default_args=["--disable-back-forward-cache"])
-                name = gpu.renderer(browser)
+                browser, name = gpu.launch(p, headless=False, ignore_default_args=["--disable-back-forward-cache"])
             else:
                 browser, name = gpu.launch(p, headless=not (args.headed or args.runs))
             print(f"WebGL: {name}")
