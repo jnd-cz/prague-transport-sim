@@ -487,6 +487,10 @@ Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v 
   volbou **Velikost** ho přepnete na skutečnou velikost.
 - **Ke kontrole:** stránka napíše, co na modelu nesedí: počátek mimo patu, model ležící na boku, jiné jednotky než
   metry, komprese, kterou hra nečte. Vedle toho ukáže trojúhelníky, vykreslovací volání, materiály, textury a rozměry.
+- **Víc modelů v jednom souboru:** stránka je vypíše i s rozměry a počtem trojúhelníků. Vyberte jeden ze seznamu, nebo na
+  něj klikněte v obrázku, a uvidíte ho samotný s jeho vlastními čísly. Adresa stránky ho pak pojmenuje, takže na něj
+  můžete poslat odkaz; soubor si k němu každý otevře sám, neposílá se nikam. **Otevřít mobiliář ze hry** ukáže koše,
+  stojan, sloupek a zábradlí, které hra staví do ulic.
 - **Díly:** každý uzel a materiál jde skrýt nebo nechat svítit vlastní barvou. Poznáte tak, jestli jsou sklo a žárovka
   samostatné díly. **Uložit obrázek** uloží pohled, který můžete k modelu přiložit.
 - **Shrnutí k předání:** nálezy i čísla stojí pod tabulkou ještě jednou jako prostý text. **Zkopírovat shrnutí** ho
