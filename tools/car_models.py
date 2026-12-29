@@ -550,81 +550,15 @@ class Vehicle(Mesh):
                 self.stroke([face(0, mix(low+.18, d, f), -.006) for f in steps(8)], .016, out)
             if not self.far:
                 band(half*.62, y-.122, .012, METAL)
-        for s in SIDES:
-            turn = LIGHTS[2+(s > 0)]
-            tall = not front and (self.tall or self.id == 'small')
-            z0 = half*.78 if tall else grille+.013 if front else half*.489
-            if self.truck:
-                z0 = half*.746
-            if not front and compact:
-                z0 = half*.332
-                height = .105
-            outer = half*.973
-            bottom = y - (.167 if tall else 0)
-            h = height + (.16 if tall else 0)
-            delta = (.051 if front else .031) if not tall else .002
-            if front and (small or self.id == 'mpv'):
-                delta = .019
-            if not front and compact:
-                delta = .084
+        for side in SIDES:
+            self.lamp(sign, side, face, grille+.014 if front else half*.489, y, height)
             if front and suv and not self.far:
-                insert('headlamp', None, [(s*half*f, y-.103, y-.039+.014*f) for f in (.69, .836, .943)], .016)
-
-            def lens(f, s=s, z0=z0, outer=outer, bottom=bottom, delta=delta, h=h):
-                return (s*mix(z0, outer, f), bottom+delta*f+.019*(1-f)**4,
-                        bottom+h+delta*f*.56-.024*abs(2*f-1)**5)
-
-            path = [lens(f) for f in steps(5)]
-            insert(TRIM, DARK, [(z, a-.012, b+.012) for z, a, b in path])
-            insert('headlamp' if front else 'brake', None, path, .014)
-            if tall:
-                turn_path = [(z, a+.089, a+.145) for z, a, b in path]
-            else:
-                turn_path = [lens(f) for f in (.77, .89, 1)]
-            insert(turn, None, turn_path, .018)
-            if self.near:
-                self.stroke([face(z, a+.025, -.016) for z, a, b in path], .017, out, BRIGHT if front else 0xf58a7d)
-                if front:
-                    start = .046 if self.truck else .074
-                    width = .098 if suv or compact else .064
-                    insert(TRIM, DARK, [(s*half*f, low+start, low+start+width+.035*f) for f in (.676, .87, .96)], .015)
-                    insert(TRIM, METAL, [(s*half*f, low+.112, low+.143) for f in (.735, .91)], .021)
-            # Wrap each lens onto the wing.
-            xx = x-sign*.046
-            points = [x, xx, xx-sign*.047, xx-sign*.104, xx-sign*.171]
-            yy = bottom+delta
-            def wrapped(i, f, yy=yy, h=h, front=front):
-                mid = .34 if front else .46
-                return yy + h*(mid + (.78*f-mid)*(1-i*.179)) + .011*i
-
-            side_lens = []
-            for f in (0, .38, .82):
-                side_lens.append([self.side(s, v, wrapped(i, f), .011) for i, v in enumerate(points)])
-            # Join the lens on the fascia to the side section around the corner.
-            z, a, b = path[-1]
-            for row, f in zip(side_lens, (0, .38, .82), strict=True):
-                row.insert(0, face(z, mix(a, b, f), -.014))
-            self.grid('headlamp' if front else 'brake', side_lens, (sign, 0, s),
-                      0x65727c if front else 0x9c181e)
-            if front:
-                self.grid(turn, [np.array(row[:3])+[0, 0, .005*s] for row in side_lens[:2]], (0, 0, s))
-            if self.near:
-                self.stroke(side_lens[-1], .01, (0, 0, s), DARK)
-                for f in (.256, .55):
-                    z, a, b = lens(f)
-                    self.stroke([face(z, a+.018, -.019), face(z, b-.012, -.018)], .011, out, METAL if front else 0x740912)
-                if front and (compact or suv):
-                    self.stroke([face(z, a+.018, -.023) for z, a, b in path[:5]], .012, out, BRIGHT)
-                elif front:
-                    # Reflector bezels follow the rake of the light, with the original
-                    # lamp surface left visible through the openings.
-                    for f in ((.344,) if small or self.truck else (.192, .517)):
-                        z, a, b = lens(f)
-                        radius = min(.061, (outer-z0)*.205) if small or self.truck else min(.044, (outer-z0)*.128)
-                        centre = (a+b)/2
-                        ring = [face(z+radius*cos(q), centre+radius*sin(q), -.022)
-                                for q in [2*pi*k/12 for k in range(13)]]
-                        self.stroke(ring, .009, out, 0x828b93)
+                insert('headlamp', None, [(side*half*f, y-.103, y-.039+.014*f) for f in (.69, .836, .943)], .016)
+            if front and self.near:
+                start = .046 if self.truck else .074
+                width = .098 if suv or compact else .064
+                insert(TRIM, DARK, [(side*half*f, low+start, low+start+width+.035*f) for f in (.676, .87, .96)], .015)
+                insert(TRIM, METAL, [(side*half*f, low+.112, low+.143) for f in (.735, .91)], .021)
         if not self.far and not front:
             for s in SIDES:
                 path = [face(s*half*mix(.75, .53, f**.3), mix(d-.158, low+.181, f), -.012) for f in steps(8)]
@@ -634,6 +568,84 @@ class Vehicle(Mesh):
             if self.panel:
                 self.block(face(-.12, d-.088, -.009), (.031, .06, .176), RUBBER)
         self.plate(sign, low+.224 if front else d-.396 if not self.panel else low+.319)
+
+    def lamp(self, sign, side, face, inner, bottom, height):
+        """One lens follows the bumper to the corner, then turns onto the wing."""
+        front = sign == 1
+        x = self.end if front else self.start
+        deck = self.deck(x)
+        tall = not front and (self.tall or self.id == 'small')
+        slim = self.id in ('compact', 'suv')
+        if tall:
+            inner = (self.B-.169)*.78
+            bottom -= .167
+            height += .16
+        elif not front and self.id == 'compact':
+            inner = (self.B-.169)*.332
+            height = .105
+        # The outer edge stays broad and ends in a short radius instead of a point.
+        reach = .068 if self.truck else .088 if tall else .132 if slim else .106
+        rake = .006 if tall or self.truck else .035 if slim else .022
+        turn = LIGHTS[2+(side > 0)]
+        light = 'headlamp' if front else 'brake'
+        out = (sign, 0, side)
+        us = [0, .08, .31, .56, .73, .9, 1, 1.33, 1.72, 1.92, 2]
+        if self.far:
+            us = [0, .35, .73, 1, 1.55, 2]
+        vs = [0, .32, .54, 1]
+
+        def point(u, v, lift=.014):
+            # u = 0 at the grille or tailgate, 1 on the fold and 2 at the end of
+            # the return. The shared corner is at the panel width at this height.
+            f = min(u, 1.)
+            wing = u-f
+            radius = .016 * abs(u-1)**16
+            lo = bottom + rake*f + wing*(.012 if tall else .016) + radius
+            hi = min(deck-.016, bottom+height+.45*rake*f) + .002*wing - radius
+            y = mix(lo, hi, v)
+            if wing:
+                return self.side(side, x-sign*reach*wing, y, lift)
+            edge = self.edge(x, unit((y-self.sill)/(deck-self.sill)))
+            z = mix(inner, edge, f)
+            # Rotate the offset through the corner with the surface. Keep the
+            # lens within the bonnet line and the inner edge clear of the grille.
+            px, py, _ = face(side*z, y, -lift*(1-f**8))
+            return px, py, side*(z+lift*f**8)
+
+        grid = np.array([[point(u, v) for u in us] for v in vs])
+        # Split along shared edges for the amber insert. No coplanar overlays or
+        # gaps between the lens and its separately switched indicator.
+        cut = 0 if tall else us.index(.73)
+        palette = (0x4c5662, 0x9caab5, 0xd7e0e7, 0x566370) if front else (0x671121, 0xdb2332, 0xb51b25, 0x730d19)
+        colours = np.array([[linear(c)] * len(us) for c in palette])
+        if cut:
+            self.grid(light, grid[:, :cut+1], out, colours[:, :cut+1])
+        for i, mat in enumerate((light, turn, light)):
+            self.grid(mat, grid[i:i+2, cut:], out, None if mat == turn else colours[i:i+2, cut:])
+
+        if self.far:
+            return
+        # A continuous gasket and a dark return into the panel, including both
+        # short ends. Use the actual lens perimeter so there are no open tips.
+        back = grid - np.array(out)*.020
+        for points, rear, normal in (
+            (grid[0], back[0], (0, -1, 0)), (grid[-1], back[-1], (0, 1, 0)),
+            (grid[:, 0], back[:, 0], (0, 0, -side)), (grid[:, -1], back[:, -1], (-sign, 0, 0)),
+        ):
+            self.grid(TRIM, [points, rear], normal, RUBBER)
+            self.stroke(points + np.array(out)*.002, .012, out, DARK)
+        if not self.near:
+            return
+        if slim or not front:
+            self.stroke([point(u, .18, .018) for u in us], .011, out, BRIGHT if front else 0xf67470)
+        else:
+            # Bezel rings stay inside the clear part of the lens.
+            for centre in ((.35,) if self.id == 'small' or self.truck else (.195, .525)):
+                width = self.edge(x, unit((bottom+.5*height-self.sill)/(deck-self.sill)))-inner
+                r = min(.044, .155*width, .29*height)
+                ring = [point(centre+r*cos(a)/width, .53+r*sin(a)/height, .022)
+                        for a in [2*pi*k/12 for k in range(13)]]
+                self.stroke(ring, .009, (sign, 0, 0), 0x747e88)
 
     def plate(self, sign, y):
         if self.far:
