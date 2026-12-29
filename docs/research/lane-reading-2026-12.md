@@ -16,8 +16,8 @@ timetable's trams run in, with `tools/lane_reading.py`; the readings are in `rep
 - **Most faults are rules, not places.** One tag the build does not know (`cycleway=soft_lane`) covers 1,582 of the
   15,779 stations. A shoulder of 1.8 m or more is the build's own sign of a strip it lacks: 12 of the 13 in the sample are a
   lane or parking on the photo, and the network has 2,014 such stations in 1,002 stretches.
-- **Then every tram street was read** (below): the division agrees in every respect with one more reader at 23 % of a random test's
-  rows as built, at 44 % by the readings, where one reader agrees with another at 71 %. All of them are the same model; the street itself was not checked.
+- **Then every tram street was read** (below): the comparison finds no fault between the division and one more reader at 23 % of a random test's
+  rows as built, at 44 % by the readings ([what it looks for, and what not](#what-a-right-row-is)), where one reader agrees with another at 71 %. All of them are the same model; the street itself was not checked.
 - **Then the unread street ends at the junctions beside the trams** ([below](#the-street-ends-nobody-had-read)): 24 % right without a reading, 43 % with one.
 - **Method**: fix the rules first, then read only where the build shows a sign of a fault, with two readers and the long
   view, and let the maintainer confirm classes by sample cards.
@@ -137,7 +137,7 @@ built later must keep it so: only the explicit "the reading is right" may write,
 After this note's first sample every tram street was read, picture after picture ([instructions](street-reading.md),
 `tools/street_reading.py`). On 8,460 rows of the first 3,000 pictures, road works left out:
 
-| Rule | Rows right in every respect | Cycle lane wrong | Verdict |
+| Rule | Rows with no fault found | Cycle lane wrong | Verdict |
 |---|---:|---:|---|
 | as built on 23 December | 2,238 (26.5 %) | 1,343 | |
 | `soft_lane` a dashed strip of its own | 2,551 (30.2 %) | 591 | taken: 330 rows became right, 17 wrong; 56.9 to 85.3 km of cycle strip city-wide, car lanes unchanged (5,369 km) |
@@ -154,18 +154,34 @@ and the ones that differ from the build), a third the 652 where the two had othe
 street as it was read at 18,411 stations of 2,993 road edges; with the street ends read later, at 24,736 of 4,764.
 
 **The test.** 120 pictures drawn at random from all but the road works (`--draw 120 --seed 1223`), read by one more reader whose
-records are in no build (343 rows; a row is right when every lane, width, strip and place in it is):
+records are in no build (343 rows; [what a right row is](#what-a-right-row-is)). Each build is named by its commit:
 
 | | Right | Width or place | Lane count | Bus lane | Cycle lane | Parking | On the rails |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | as built on 23 December | 23.0 % (79) | 142 | 92 | 44 | 42 | 42 | 17 |
 | the dashed cycle strip alone | 25.1 % (86) | 138 | 92 | 44 | 28 | 42 | 17 |
 | by the readings, at `fe402b1a` | 44.3 % (152) | 88 | 83 | 45 | 15 | 14 | 9 |
-| **by the readings, now** | **44.0 % (151)** | **88** | **84** | **45** | **13** | **15** | **9** |
-| the same with `--turn-lanes` | 45.5 % (156) | 90 | 77 | 45 | 13 | 15 | 9 |
+| **by the readings, at `5e11dc6e`** | **44.0 % (151)** | **88** | **84** | **45** | **13** | **15** | **9** |
+| with the street ends, at `af7f2364` and `87c2a8ab` | 43.7 % (150) | | | | | | |
+| `5e11dc6e` with `--turn-lanes` | 45.5 % (156) | 90 | 77 | 45 | 13 | 15 | 9 |
 | the first reader's own record (286 rows) | 71.3 % (204) | 21 | 43 | 15 | 10 | 7 | 8 |
 
-86 rows became right, 13 wrong.
+Row by row against the build of 23 December: at `fe402b1a` 86 rows became right and 13 wrong (79 + 86 - 13 = 152). At `5e11dc6e` one more was wrong
+and none more right (86 and 14: 151). At `af7f2364` and `87c2a8ab` it is 150; which rows changed, and the faults of the row above, were not written down. What
+came after `87c2a8ab` (Modřanská's two facts, the width kept through the edge's count) is not scored: that needs `raw/street-reading`.
+
+#### What a right row is
+
+One in which `lane_reading.compare` finds none of its nine faults. It is less than "everything is right":
+
+- **Held to the reading**: the number of lanes each way; where that agrees, each lane's width and middle within 0.5 m, and which lanes are on the rails and for
+  buses; whether there is a cycle strip of 0.8 m or more; whether each parking strip has one over at least half of it, of the same kind (along or at an angle).
+- **Held in part**: a lane with a guessed edge to neither width nor place, a lane on the rails to its place alone. Where the number of lanes
+  differs, their widths, places and rails are not looked at and only whether there is a bus lane at all is.
+- **Not looked at**: which side the cycle strip is on and which way it goes, the tram's own space, shoulders, islands, and how wide a parking strip is.
+  The third review moved a cycle strip to the other side, turned it round and took the tram's bed away, and no fault was found.
+- **Not counted**: rows of an unreadable picture, past its length, or with no station of the division within 8 m.
+- **The 343 rows are of 120 pictures**, one to a few each, so they are not 343 independent looks: the uncertainty is that of some 120.
 
 - **It measures agreement with another reader, not the street.** The judge is the same model with the same instructions and the
   same pictures, so a mistake both make counts as right. A reviewer's own blind reading of 15 of these pictures (28 rows, again
@@ -183,7 +199,7 @@ records are in no build (343 rows; a row is right when every lane, width, strip 
 
 The first build took each station by itself. That scored more, and gave lanes that are none:
 
-| City-wide | As built | Station by station (`a1fa1afe`) | One count (`fe402b1a`) | Now |
+| City-wide | As built | Station by station (`a1fa1afe`) | One count (`fe402b1a`) | `5e11dc6e` |
 |---|---:|---:|---:|---:|
 | count of lanes changes between two stations of an edge | 14 | 733 | 12 | 12 |
 | lanes not at every station of their edge | 11 | 851 | 9 | 9 |
@@ -235,7 +251,7 @@ maintainer's fact, the junction's reading, the street's, the rules'.
 - A reading with a guessed lane is not taken.
 
 Of 2,962 street ends handed over 977 are taken, 1,387 agree already and 102 have a lane more. Of the 2,491 that can be compared in the city's
-build, 1,665 had the junction's lanes before and 1,882 have them now (15 lost). The random test of the streets does not move (151 and 150 of 343
+build, 1,665 had the junction's lanes before and 1,882 have them now (15 lost). The random test of the streets hardly moves (151 to 150 of 343
 rows), and the lanes get a little less even: steps over 2 m 696 to 709, lanes wider than 5 m 2,144 to 2,433 of 542,000, kinks 3,316 to 3,384.
 Paths kept over an obstacle 4,689 to 4,652.
 
@@ -282,7 +298,7 @@ All ten turn lanes the second review named as missing are among them.
 cars change lane to pass a slow or standing car, never to reach a turn (`src/traffic.js` `_wantChange`): such a lane stays empty and its turn
 loses its cars (at 22038 the turn onto 39115). Without the switch these edges have one count all along, by the vote of their readings: the
 longer at 8 of the 22, the shorter at 14. The build counts them ("not built"), and all else is the same. City-wide 151 of the test's
-343 rows are right without them and 156 with them. With them 14 turns on 12 edges belong only to a lane that nothing leads into (the lane
+343 rows are right without them and 156 with them (at `5e11dc6e`). With them 14 turns on 12 edges belong only to a lane that nothing leads into (the lane
 graph has 69 such turns without them, main's 72).
 
 The junctions' own reading (#1505) could not use 43 of its 111 arms with an arrow, because the division has another count of lanes there. This
@@ -342,7 +358,7 @@ the junction, and what else lies unread within 15 m of a tram track), with the s
   stations are read.
 
 City-wide: parking as read 50 to 126 km; lanes that overlap by over 1.5 m 66 to 60 station pairs; steps over 2 m 696 to 721, kinks 3,316 to 3,361, paths over a
-cycle strip 60 to 68, lane stations wider than 7 m 5 to 16. The tram streets' random test does not move (151 and 150 of 343). `city.lanes.json` 15.78 to 15.80 MB.
+cycle strip 60 to 68, lane stations wider than 7 m 5 to 16. The tram streets' random test hardly moves (151 to 150 of 343). `city.lanes.json` 15.78 to 15.80 MB.
 
 **With the junctions' readings** (#1505's file of `7f2a2c7f`, 3,351 street ends on OSM's lines), its own check of the build's lanes, arms with the lanes
 the reading has:

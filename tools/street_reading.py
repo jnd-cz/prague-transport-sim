@@ -555,10 +555,11 @@ def between_readers(doc, one, two):
 
 
 def score(rows, log=print):
-    """The build's division (or a reader) against the readings, `against`: how many rows are right, and each fault's count."""
+    """The build's division (or a reader) against the readings, `against`: how many rows `lane_reading.compare` finds no fault in, and each
+    fault's count. That is not every respect: a cycle strip's side and way, the tram's space and the shoulders are not compared."""
     n = Counter(f for r in rows for f in lane_reading.faults_of(r[3]))
     right = sum(not lane_reading.faults_of(r[3]) for r in rows)
-    log(f"{len(rows)} rows of {len({r[0] for r in rows})} pictures; right in every respect {right} ({100 * right / max(1, len(rows)):.0f} %)")
+    log(f"{len(rows)} rows of {len({r[0] for r in rows})} pictures; no fault found in {right} ({100 * right / max(1, len(rows)):.0f} %)")
     log("  " + ", ".join(f"{f} {n[f]}" for f in lane_reading.FAULTS if n[f]))
     return rows
 

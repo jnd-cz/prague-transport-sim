@@ -889,7 +889,7 @@ def settle(got, res, args):
 READ = os.path.join(ROOT, "raw", "street-reading", "readings.json.gz")   # tools/street_reading.py --gather
 READ_ROW = 14.0        # m along the street a read row speaks (the rows stand 23 m apart)
 READ_HALF = 18.0       # m either side a picture shows: a share that goes past it is not read (every reader misses the lane cut there)
-# what is not taken, and what weighs less: by how often two readers of one row agree (4,514 rows, #556): right in every respect
+# what is not taken, and what weighs less: by how often two readers of one row agree (4,514 rows, #556): no fault found at
 # 81 % of the rows with none of these, 52 % with a lane under READ_LANE, 33 % with one over READ_WIDE; 64-66 % where a lane's
 # edge was guessed or its road lies in the shade (READ_DARK of it), 41 % with a lane from READ_LOOSE to READ_WIDE
 READ_LANE = 2.2        # m: the narrowest lane taken
