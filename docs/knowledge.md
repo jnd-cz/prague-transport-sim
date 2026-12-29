@@ -4713,7 +4713,8 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
   build IDs of `city.footways.json`, `city.roads.json` and `city.lanes.json`, and with them the header of all 865 tiles'
   objects files, 721 of them otherwise the same. So: coordinates from `Frame.xy`, the first of equally near through
   `ties.STRtree` or `ties.rank`, `kind="stable"`, and the input of a triangulation on a grid where its shape is
-  symmetric. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints a hash of what
+  symmetric. A length is `ties.hypot` (a product, a sum and a root, which IEEE 754 rounds one way), a square a product
+  and not a number's `**`, which is C's `pow`. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints a hash of what
   each library answers here, to hold against another machine's.
 - Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and
   `tools/test_all.py` runs each test with `-X utf8` (#891).
