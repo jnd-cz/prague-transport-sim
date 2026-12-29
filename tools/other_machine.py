@@ -16,6 +16,7 @@ same code and sources, each made here on purpose (`--what`, by default all four;
 
 The runs go side by side, each on the checkout's data by hard links in a folder of its own (reports/other-machine/) and with a
 data cache of its own, so nothing kept hides a difference and the checkout's data stays. Exit 1 where a file the step wrote differs.
+Each file's hash as this machine wrote it is printed first: the same command on another machine, on the same data, must print the same.
 A step passes alone when it reads what another machine would have read alike: check the steps before it too."""
 import argparse
 import collections
@@ -51,6 +52,15 @@ def _way(a, k):
     return ((x % np.uint64(3)).astype(np.int64) - 1).reshape(np.shape(a))
 
 
+def _one(r, k, unit=None):
+    """A lone number's way as _way's for an array, without one (a build asks for millions): off by the last bit, or by
+    `unit`; an exact 0 or 1 stays."""
+    if r == 0 or abs(r) == 1 or r - r != 0:
+        return r
+    s = (hash(r) ^ (k * 7919 + 1)) % 3 - 1
+    return r + s * unit if unit else math.nextafter(r, s * math.inf) if s else r
+
+
 def _proj(seed):
     import numpy as np
     import pyproj
@@ -59,6 +69,9 @@ def _proj(seed):
     def transform(self, *a, **k):
         out = []
         for i, v in enumerate(plain(self, *a, **k)):
+            if isinstance(v, float):
+                out.append(_one(v, seed + i, METRE if abs(v) > 1000 else DEGREE))
+                continue
             w = np.asarray(v, float)
             w = w + _way(w, seed + i) * np.where(np.abs(w) > 1000, METRE, DEGREE)
             out.append(w if np.ndim(v) else float(w))
@@ -80,17 +93,16 @@ def _libm(seed):
 
         def __call__(self, *a, **kw):
             r = self.f(*a, **kw)
-            if "out" in kw or getattr(r, "dtype", None) != np.float64:
-                return r
-            w = off(r, self.k)
-            return w if np.ndim(r) else np.float64(w)
+            if isinstance(r, np.float64):
+                return np.float64(_one(float(r), seed + self.k))
+            return r if "out" in kw or getattr(r, "dtype", None) != np.float64 else off(r, self.k)
 
         def __getattr__(self, name):
             return getattr(self.f, name)
     for k, n in enumerate(("hypot", "arctan2", "sin", "cos", "tan", "exp", "log")):
         setattr(np, n, Off(getattr(np, n), k))
     for k, n in enumerate(("sin", "cos", "tan", "atan2", "exp", "log"), 20):
-        setattr(math, n, lambda *a, _f=getattr(math, n), _k=k: float(off(np.float64(_f(*a)), _k)))
+        setattr(math, n, lambda *a, _f=getattr(math, n), _k=seed + k: _one(_f(*a), _k))
 
 
 def _tree(seed):
@@ -383,6 +395,9 @@ def main(argv=None):
                                              os.path.join(OUT, n + "-cache")), ["own", *seeds])
         if None in got:
             own = None
+        for f in own or ():
+            with open(os.path.join(OUT, "own", "data", f), "rb") as g:
+                print(f"here    data/{f}: {hashlib.sha256(g.read()).hexdigest()[:16]}", flush=True)
         for seed, g in zip(seeds, got) if own is not None else ():
             for f in sorted({*own, *g}):
                 how = differs(os.path.join(OUT, "own", "data", f), os.path.join(OUT, seed, "data", f))
