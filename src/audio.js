@@ -7,6 +7,8 @@
 import { T3, CAR_PITCH } from './tram.js';
 import { TR37_SPEC } from './tr37.js';
 import { AnnouncementPacks } from './announcementPacks.js';
+import { patient } from './patient.js';
+import { missing, came } from './missing.js';
 
 // A pack's `gain` and a loop's, held to 0..PACK_GAIN_MAX whatever the pack says (src/packageRules.json sound.maxGain:
 // the check refuses others at install, #713; here for a pack installed before it): the master's 0.6 times a recording
@@ -810,7 +812,7 @@ export class TramAudio {
     const shots = Object.entries(pack.events || {}), beds = Object.entries(pack.loops || {});
     const files = new Set([...shots.flatMap(([, f]) => f), ...beds.map(([, l]) => l.file)]);
     const paths = files.values();
-    const get = (p) => fetch(url(p)).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b));
+    const get = (p) => patient(url(p)).then((r) => { if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); return ctx.decodeAudioData(r.bytes.buffer); });
     const load = async () => {
       for (const p of paths) {
         if (request !== this.packRequest) return;
@@ -1004,3 +1006,10 @@ const BUILT_IN = {
   'warning': (a) => a.warning(),
   'crash': (a) => a.crash(),
 };
+
+// the tram's sounds as the player has them: `pack` (null: the built-in ones). Where it does not load the built-in sounds
+// play and the player is told (src/missing.js, #1590)
+export async function takeSounds(audio, pack) {
+  try { await audio.usePack(pack); if (pack) came(`sounds:${pack.id}`); }
+  catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); missing(`sounds:${pack?.id}`); }
+}

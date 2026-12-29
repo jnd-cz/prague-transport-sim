@@ -145,7 +145,7 @@ checkout has none.
 
 **Feedback** (#350): ✉ Feedback in a shift (F9, `src/report.js`) posts a note to `feedback.php` (`tools/feedback.php`,
 on every target): the note, the moment's state (place, tram, run, camera), the errors met on the page, the
-machine, the load times, the frame-time log (`src/perf.js`) and, if ticked, a screenshot. It only takes notes in,
+files that got lost and were asked for again (`lost`, `src/patient.js`, #1590), the machine, the load times, the frame-time log (`src/perf.js`) and, if ticked, a screenshot. It only takes notes in,
 within its caps (2 MB a post, 5000 characters, 3000 notes and 500 MB kept, 20 a minute), stores no IP address,
 and nothing reads them back over HTTP. `deploy.py --pull` moves them off each host into the machine's feedback
 folder (`$TRAM_FEEDBACK`, else beside the data cache: `tramdata/feedback/<target>/`, never in git); `tools/serve.py`
