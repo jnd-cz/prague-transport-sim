@@ -362,13 +362,14 @@ def build(root=ROOT, log=print):
                 tram_ctl.setdefault(ck, h["ctl"])
     cars = sh.car_heads(R, junctions, of, roads["approaches"], signalled, ctl, S, S_tree)
     sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
-    back = sh.to_signals(R, of, cars, S, net, {i for i, f in sfacts.items() if f.get("stop") or f.get("pole") or f.get("arm")})
-    log(f"car stop lines moved back to the survey's signal before them: {len(back)} ("
-        + ", ".join(f"{i} {m} m" for i, m in back) + ")")
     dtm = load("city.dtm.json") if os.path.exists(os.path.join(root, "data", "city.dtm.json")) else {}
     areas, atree = sh.survey_areas(dtm)    # (the survey's street areas: a walk's segments, #1035)
     walkers, no_ends = sh.walker_heads(R, F, roads["crossings"], of, signalled, ctl, tram_ctl, S, S_tree,
                                        buttons(), net, areas, atree)
+    back = sh.to_signals(R, of, cars, S, net, {i for i, f in sfacts.items() if f.get("stop") or f.get("pole") or f.get("arm")},
+                         [h["pole"] for h in walkers if h["poleSrc"] in ("survey", "fact")])
+    log(f"car stop lines moved back to the survey's signal before them: {len(back)} ("
+        + ", ".join(f"{i} {m} m" for i, m in back) + ")")
     # (the controllers one walk crosses: one, the walk's own, sh.joined_ctls)
     into = sh.joined_ctls(walkers)
     for h in heads + cars + walkers:
@@ -718,6 +719,9 @@ STREET_PLACES = {
     "car@805455651+>1165483766": "its stop line lies 33 m before the junction, and the survey has a signal before it; whether "
                                  "it is this street's cannot be told from above",
     "car@904266285->8398062857": "the survey has a signal before its stop line; whether it is this street's cannot be told from above",
+    # (read 2026-12-29)
+    "car@1343045353+>1826343255": "on the orthophoto its street leads out of the junction and has no stop line painted; the signals "
+                                  "before its line stand at the slip road's crossing: is there a head for it at all?",
     "car@1094576469+>245572865": "its stop line went back to the survey's signal before it; from above only a lamp post is seen there",
 }
 SURVEY_SHOWN = 30.0  # m from a named car head's stop line its card marks the survey's signals

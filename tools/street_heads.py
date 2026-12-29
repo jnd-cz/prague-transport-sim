@@ -233,16 +233,20 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
         out.append({"id": hid, "kind": "car", "ctl": ctl[j], "group": hid, "stop": [q, a["stop"], dq],
                     "stopSrc": a["src"], "lanes": a.get("lanes") or 0, "exits": sorted(exits), "cls": cls,
                     "pole": pole, "poleSrc": "survey" if got else "rule",
-                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d)})
+                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d), "_osm": a.get("kind")})
     return out
 
 
-def to_signals(R, of, cars, S, net=None, keep=()):
+def to_signals(R, of, cars, S, net=None, keep=(), walked=()):
     """The car heads whose stop line stands in the junction's mouth (LINE_MOUTH m before its node at most) with no signal of
     the survey's at its spot nor on the right within LINE_AHEAD m past it, but one up to LINE_BACK m before it along the
     approach's own street: the line goes CAR_AHEAD m before that signal, its pole onto it (`stopSrc` survey; `stopWas` the
     source it had). Not onto a signal another car head stands on, nor past the street's start, where the road graph
-    parts the street at another junction's node. `keep`: the heads whose line the maintainer placed. [(id, m moved)]."""
+    parts the street at another junction's node. `keep`: the heads whose line the maintainer placed. `walked`: the poles
+    [(x, y)] the walkers' heads stand on. A car head may share one, but where OSM maps no signal on the approach (`kind`
+    none) such a pole is no sign of one: car@1343045353+>1826343255 is the road out of its junction, the pole its slip
+    road's walkers'. A tram head's pole is: a bus lane on the track has the tram's signal (car@1333010641+>11299877819).
+    [(id, m moved)]."""
     import street_graph as sg
     pts = shapely.points(np.asarray(S, float).reshape(-1, 2))
     clear = np.ones(len(pts), bool)
@@ -251,6 +255,8 @@ def to_signals(R, of, cars, S, net=None, keep=()):
         clear[i] = shapely.distance(pts[i], np.asarray(net.lines, dtype=object)[e]) >= TRACK_CLEAR
     tree = shapely.STRtree(pts) if len(pts) else None
     taken, moved = {h["poleId"] for h in cars if "poleId" in h}, []
+    shared = {(round(float(x), 2), round(float(y), 2)) for x, y in walked}
+    shared = {i for i, q in enumerate(S) if (round(float(q[0]), 2), round(float(q[1]), 2)) in shared}
     for h in cars if tree is not None else ():
         if "poleId" in h or h["cls"] == "inner" or h["id"] in keep:
             continue
@@ -275,7 +281,8 @@ def to_signals(R, of, cars, S, net=None, keep=()):
                 near.append((v, i))
         if any(at < v <= at + LINE_AHEAD for v, _ in near):
             continue
-        back = sorted((v, i) for v, i in near if at - LINE_BACK <= v <= at and i not in taken)
+        used = taken | shared if h["_osm"] == "none" else taken
+        back = sorted((v, i) for v, i in near if at - LINE_BACK <= v <= at and i not in used)
         first = next(((v, i) for v, i in back if back[-1][0] - v <= LINE_GROUP), None)
         if first is None or first[0] - CAR_AHEAD < LINE_ROOM:
             continue

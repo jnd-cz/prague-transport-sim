@@ -99,12 +99,14 @@ class Heads(unittest.TestCase):
         self.assertEqual((round(x, 1), round(y, 1), dq), (0.0, -7.0, h["_app"][1]))
         self.assertIsNone(sh.stop_on(self.R, self.of, *h["_app"], (25.0, -7.0)))    # (beyond STOP_FACT_REACH)
 
-    def moved(self, points, keep=()):
+    def moved(self, points, keep=(), walked=(), osm=None):
         S = np.array(points, float)
         sig = sh.signalled_junctions(self.roads["approaches"])
         cars = sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig, self.ctl, S,
                             sh.survey_tree(S))
-        got = sh.to_signals(self.R, self.of, cars, S, keep=keep)
+        for h in cars if osm else ():
+            h["_osm"] = osm
+        got = sh.to_signals(self.R, self.of, cars, S, keep=keep, walked=walked)
         return got, {h["id"]: h for h in cars}
 
     def test_a_line_in_the_junctions_mouth_goes_back_to_the_surveys_signal(self):
@@ -118,6 +120,13 @@ class Heads(unittest.TestCase):
         self.assertEqual((h["stopSrc"], h["stopWas"], h["poleSrc"], h["pole"]), ("survey", "edge", "survey", [4.0, at - 11.0]))
         # (the first of two round a zebra)
         self.assertEqual(self.moved([[4.0, at - 11.0], [4.0, at - 7.0]])[0], got)
+
+    def test_a_pole_of_a_walkers_head_is_no_sign_of_a_signal_osm_does_not_map(self):
+        # (car@1343045353+>1826343255, a road out of its junction: OSM maps no signal, the pole is a walkers' crossing's)
+        p = [4.0, -sg.EDGE_AT["main"] - 11.0]
+        moves = [("car@11+>4", 11.0 + sh.CAR_AHEAD)]
+        for osm, walked, want in (("none", [p], []), ("none", [], moves), ("signals", [p], moves), ("give_way", [p], moves)):
+            self.assertEqual(self.moved([p], walked=walked, osm=osm)[0], want, (osm, walked))
 
     def test_a_line_stays_with_a_signal_past_it_or_none_of_its_own_before_it(self):
         at = -sg.EDGE_AT["main"]

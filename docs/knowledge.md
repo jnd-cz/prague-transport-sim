@@ -207,13 +207,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the same day).
 - **Stop lines set past their own signal** (#1035, `city_placement.to_signals`, `street_heads.to_signals`, 2026-12-29):
   the rules put a line at the junction's edge, OSM's or the graph's, which can lie in its mouth, past the island the
-  signal stands on. All 22 tram heads with no carrier and an unused signal of the survey's before their line have a real pole there
+  signal stands on. All 22 tram heads with no carrier and a signal of the survey's before their line that no tram head stands on have a real pole there
   on the orthophoto (April and summer 2026). The bar painted on the track lies a median 4.1 m before the pole (15
   readable, 2.5-5.9 m); the maintainer's first 54 lines 4.2 m. With their placed heads taken out the rule lands 1.3 to 2.8 m
   from their line at the four places it reaches (9.6 to 18.9 m before), and stands one line 20 m past theirs
   (`6657426215`, their answer decides there). A level crossing tag does not say what crosses: a footway's crossing at
-  Balabenka is a `tram_level_crossing` too, so the ways through the node decide. Of the 18 car heads alike 15 are clearly that
+  Balabenka is a `tram_level_crossing` too, so the ways through the node decide. Of the 18 car heads alike 14 are clearly that
   approach's own signal; seven of those stay, their street parted at another junction's node 7 to 25 m back, before the signal.
+  A pole often carries heads of several kinds (802 of 2,607), so one of another kind does not rule it out. A walkers' does where
+  OSM maps no signal on the approach: `car@1343045353+>1826343255` runs out of its junction, the pole its slip road's walkers'.
   A line does not go back past a facing switch: `1040160447` by Královka would then hold the trams straight on too, whose own
   head stands 28 m past the fork.
   Cars stopped at the approach's place in `city.roads.json`, not at their head's line: 11 of the maintainer's 27 placed car
