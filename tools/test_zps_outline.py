@@ -52,6 +52,17 @@ class Outline(unittest.TestCase):
                     expected[k] = np.median(e[voters])
                 np.testing.assert_equal(zo._offsets(d, length, e), expected)
 
+    def test_a_vertex_right_across_a_regular_ring_is_on_one_side(self):
+        # (area 4645's tree pit: opposite sides as long; a length's last bit is the machine's, #1618)
+        ring = np.array([[-91.77, -1518.66], [-92.67, -1518.63], [-93.1, -1517.84], [-92.64, -1517.06], [-91.74, -1517.09], [-91.31, -1517.88]])
+        seg = np.sqrt((np.diff(np.vstack([ring, ring[:1]]), axis=0) ** 2).sum(1))
+        rng = np.random.default_rng(0)
+        for _ in range(400):
+            e = rng.uniform(-0.3, 0.3, 6)
+            e[rng.choice(6, 2, replace=False)] = np.nan
+            got = [zo._offsets(np.r_[0, np.cumsum(s)[:-1]], s.sum(), e) for s in (seg, seg * (1 + rng.integers(-1, 2, 6) * 2.2e-16))]
+            np.testing.assert_allclose(got[0], got[1], atol=1e-9)
+
     def test_a_run_on_another_line_takes_the_lidar(self):
         zs = plane(np.arange(0, 61, 5.0), 0)
         zs[5:8] += 1.2  # (three vertices on a wall's top line)

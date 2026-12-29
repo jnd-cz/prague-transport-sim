@@ -96,9 +96,10 @@ def _offsets(d, length, e):
     at, errors = d.tolist(), e.tolist()
     length = float(length)
     half = length / 2
+    across = round(half, 9)
     # Keep the original wrapped distance test at the inclusive boundary. The
-    # binary search trims long rings, allowing for rounding in the modulo.
-    reach = WIDE + 8 * math.ulp(length)
+    # binary search trims long rings, allowing for the rounding below.
+    reach = WIDE + 1e-6 + 8 * math.ulp(length)
     out = np.full(len(at), np.nan)
     if not length:
         return out
@@ -114,7 +115,12 @@ def _offsets(d, length, e):
         for i in indices:
             if i == k or not math.isfinite(errors[i]):
                 continue
-            delta = (at[i] - s + half) % length - half
+            # On 1e-9 m, and a vertex right across the ring on one side for every machine: in a regular ring (a tree pit's
+            # six sides) the last bit of the summed lengths said left or right, so whether the vertex had votes on both
+            # (area 4645: a corner 11 cm apart on two machines, #1618).
+            delta = round((at[i] - s + half) % length - half, 9)
+            if delta == across:
+                delta = -delta
             if abs(delta) > WIDE:
                 continue
             if delta < 0:
