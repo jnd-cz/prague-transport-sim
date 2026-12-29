@@ -232,7 +232,7 @@ def labels_in_firefox(p, base, line):
     out = {}
     for mins in (0, 16):
         try:
-            browser = p.firefox.launch(headless=True, firefox_user_prefs={f"font.minimum-size.{g}": mins for g in ("x-western", "x-unicode")})
+            browser = gpu.in_english(p.firefox.launch(headless=True, firefox_user_prefs={f"font.minimum-size.{g}": mins for g in ("x-western", "x-unicode")}))
         except Exception as e:  # (Playwright's Firefox not installed: python -m playwright install firefox)
             print(f"(the labels in Firefox skipped: {str(e).splitlines()[0]})")
             return None
