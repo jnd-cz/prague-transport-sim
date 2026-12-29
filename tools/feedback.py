@@ -13,7 +13,8 @@ A note becomes an issue when someone decides so. --all also lists the resolved, 
 is the work list: every report not resolved, dismissed or a duplicate, oldest first.
 --perf: how the game runs per machine, from the shifts' summaries (kind perf) and the performance tests
 (perftest): a row per machine, browser, kind and game version, with that row's run count and the latest run's
-frames per second, shares of frames over 20 and 33 ms and GPU time (one run's figures, never mixed).
+frames per second, shares of frames over 20 and 33 ms and GPU time (one run's figures, never mixed); then which
+machines and browsers could draw with WebGPU (#1539).
 save() is the one writer of a note: the screenshot goes beside it as <id>.jpg.
 
 States (#911): new (nothing yet), seen, filed (an issue or PR cites the note's id), fixed (every issue citing it closed
@@ -510,7 +511,8 @@ def perf_table(got):
     """Lines of the per-machine table: the performance tests and the shifts' summaries apart.
 
     A row per machine, browser, kind, game version and the address's drawing switches (src/gfx.js: runs with
-    different switches are different measurements, #705); its figures are the latest run's, whole (a median per
+    different switches are different measurements, #705), in one order: the menu's ticks and an address name the same
+    set in their own (#1583); its figures are the latest run's, whole (a median per
     column took fps from one run and the slow frames from another, #350). got is newest first, as notes() gives.
     CPU ms is the page's own time a frame (src/perf.js): against 1000 / fps it says what a smaller picture can gain.
     draw ms is a frame's draw waited for. Older tests report half / full resolution windows.
@@ -525,7 +527,7 @@ def perf_table(got):
             # (the reference run apart: line 17, the detailed model, the one result every machine has; the city's page's
             # reference run apart from the line game's, #1225)
             kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
-            gfx = p.get("gfx") or (n.get("machine") or {}).get("gfx") or ""
+            gfx = ",".join(sorted(filter(None, str(p.get("gfx") or (n.get("machine") or {}).get("gfx") or "").split(","))))
             traffic = str(p.get("traffic") or "")
             if p.get("carHz") and p.get("walkHz"):
                 traffic += f" (cars {p['carHz']} Hz, walkers {p['walkHz']} Hz)"
@@ -583,6 +585,32 @@ def perf_table(got):
         if (p.get("hitches") or {}).get("n"):
             out.extend(f"{'':4}{h}" for h in hitches(p))
     return out
+
+
+def webgpu_lines(got):
+    """Which machines and browsers could draw with WebGPU (src/webgpu.js, #1539), from any note that says so: a line with
+    the counts, then one per machine and browser, by its latest note with an answer ("asked": sent before it came)."""
+    said, order = {}, ("yes", "software", "no adapter", "none", "not on this address", "failed", "asked")
+    for _, n in got:
+        w = (n.get("machine") or {}).get("webgpu")
+        if not isinstance(w, dict) or not w.get("state"):
+            continue
+        state = "asked" if w["state"] == "later" else w["state"]
+        if state == "yes" and w.get("software"):
+            state = "software"
+        if state == "none" and w.get("secure") is False:
+            state = "not on this address"
+        chip = " ".join(str(v) for v in (w.get("vendor"), w.get("architecture")) if v)
+        more = [chip, "the level for older chips" if w.get("level") == "compatibility" else "", *(w.get("features") or [])] if w["state"] == "yes" else [w.get("why")]
+        key = (machine(n), browser(n))
+        if key not in said or said[key][0] == "asked" != state:
+            said[key] = (state, ", ".join(str(m) for m in more if m))
+    if not said:
+        return []
+    states_ = [s for s, _ in said.values()]
+    rank = lambda s: order.index(s) if s in order else len(order)  # noqa: E731
+    return [f"WebGPU, by machine and browser ({len(said)}): " + ", ".join(f"{s} {states_.count(s)}" for s in sorted(set(states_), key=lambda s: (rank(s), s))),
+            *(f"    {m[:48]:48} {b:8} {s}" + (f": {x}" if x else "") for (m, b), (s, x) in sorted(said.items(), key=lambda i: (rank(i[1][0]), i[0])))]
 
 
 def score_of(p):
@@ -814,6 +842,8 @@ def main(argv=None):
     if args.perf:
         print("\n".join(perf_table(got)))
         if line := files_summary(got):
+            print(line)
+        for line in webgpu_lines(got):
             print(line)
         return
     st = states(got)

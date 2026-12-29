@@ -7,16 +7,17 @@ the data its manifest names (tools/snapshot.py data-fetch) and runs tools/deploy
 pulls the review verdicts from the host into reports/reviews/ (#136) and the feedback notes of every target in
 deploy.local.json into the feedback folder (tools/feedback.py, #350); it never deploys any target but
 the test site. A failed deploy is retried after an hour, not on every run (the host bans
-repeated failed logins). The password comes from ~/.netrc (machine <host> login <user> password …)
-or TRAM_DEPLOY_PASSWORD: there is nobody to ask.
+repeated failed logins). The password comes from ~/.netrc (machine <the config's netrc, else host> login <user>
+password …) or TRAM_DEPLOY_PASSWORD: there is nobody to ask. A config whose host is not the FTP server's own name
+fails every deploy and pull; the log says what to change (tools/deploy.py).
 
 At night (NIGHT, local hours) it measures main's regression baseline once per change of what the
 checks depend on (tools/baseline_store.py: the game, the checks, the data manifest, truth.json), with 2 pages at
 once, and publishes it to the data store for `headless.py --compare` (#157). Not while another heavy
 job runs on this computer (headless.py, rebuild.py) or memory is short; a merge of docs or tools only
-costs nothing, and several merges in a day cost one run. The five lines' routes on the city's page (`--lines city`,
-#1308: the checks that page has, CITY_CHECKS) are measured first and kept on this machine, and the line games' run
-publishes them with its own: a city run that fails leaves main's baseline of the line games as it was.
+costs nothing, and several merges in a day cost one run. Two halves (HALVES), each published as it ends (#1512): the
+five line games' drives on the city's page (`--lines city`, #1308: the checks that page has, CITY_CHECKS), then the
+line games. One that fails or is cut off leaves the other published, and the next night measures only what the store does not have.
 
 --install registers a Windows scheduled task (every MIN minutes, default 10, while you are logged
 on) that runs this with pythonw (no window); --uninstall removes it. Log and state:
@@ -39,8 +40,10 @@ RETRY = 3600  # s after a failed deploy of the same commit
 NIGHT = range(1, 5)  # local hours in which the nightly baseline may start
 # (stops rides on the u3 drive at no extra run, #708: a tram or autopilot change compares it with main's)
 LINES, CHECKS = "9,17,22,23,37", "u3,redruns,stops,traffic,lint,surfaces,canted,crossing,giveway"
-# (the routes as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same baseline)
+# (the line games' drives as runs on the city's page, #1308: a matrix of their own, keyed linecity17-… in the same
+# baseline; since 2026-12-21 each line game's own trip, before the trip leaving nearest 08:00)
 CITY, CITY_CHECKS = "city", "u3,redruns,stops,traffic,lint,giveway"
+HALVES = {"city": ("the city's routes", CITY, CITY_CHECKS), "lines": ("the line games", LINES, CHECKS)}
 # (under pythonw a console child would open a window of its own on every run)
 QUIET = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {}
 
@@ -118,7 +121,8 @@ def nightly(log, st, now=None):
     if st.get("baseline") == k or st.get("baseline_tried") == [k, f"{now:%Y-%m-%d}"]:
         return 0
     stamp = f"{now:%Y-%m-%d %H:%M:%S}"
-    if baseline_store.published(k):
+    lack = [h for h in HALVES if h not in baseline_store.halves(k)]
+    if not lack:
         st["baseline"] = k
         return 0
     if busy := baseline_store.busy():
@@ -127,19 +131,21 @@ def nightly(log, st, now=None):
     if workers(4.0) < 2:
         print(f"{stamp} nightly baseline waits: not enough free memory for 2 pages", file=log)
         return 0
-    print(f"{stamp} nightly baseline of {git('rev-parse', '--short', 'HEAD')} ({k[:12]})", file=log)
-    # (the city's routes kept on this machine first: headless.py --publish puts every run measured on these trees)
-    city = run(log, python(), "-P", "-E", "tools/headless.py", "--lines", CITY, "--checks", CITY_CHECKS,
-               "--baseline", "--jobs", "2", "--port", "0")
-    if city:
-        print(f"{stamp} nightly baseline: the city's routes exit {city} (a run over its thresholds or not finished): "
-              "what they stored goes with the line games' publish", file=log)
-    code = run(log, python(), "-P", "-E", "tools/headless.py", "--lines", LINES, "--checks", CHECKS,
-               "--baseline", "--publish", "--jobs", "2", "--port", "0")
-    if baseline_store.published(k):
+    print(f"{stamp} nightly baseline of {git('rev-parse', '--short', 'HEAD')} ({k[:12]}): "
+          f"{' and '.join(HALVES[h][0] for h in lack)}", file=log)
+    codes = {}
+    for h in lack:
+        what, lines, checks = HALVES[h]
+        codes[h] = run(log, python(), "-P", "-E", "tools/headless.py", "--lines", lines, "--checks", checks,
+                       "--baseline", "--publish", "--jobs", "2", "--port", "0")
+        if codes[h]:
+            print(f"{stamp} nightly baseline: {what} exit {codes[h]} (a run over its thresholds or not finished)", file=log)
+    held = baseline_store.halves(k)
+    if held.issuperset(HALVES):
         st["baseline"] = k
         return 0
-    print(f"{stamp} nightly baseline not published (exit {code}); next night again", file=log)
+    for h in (h for h in lack if h not in held):
+        print(f"{stamp} nightly baseline: {HALVES[h][0]} not published (exit {codes[h]}); next night again", file=log)
     st["baseline_tried"] = [k, f"{now:%Y-%m-%d}"]  # (once a night: not again every 10 minutes)
     return 1
 

@@ -15,7 +15,8 @@ run). `--against W1` names a checkpoint instead.
 1. **What changed and what it runs:** `python -I tools/tiers.py` reads the branch's files against origin/main
    (uncommitted ones too) and prints each kind of change, the files that make it so, and the commands, the
    lines from the manifest (a world change: the lines whose files the manifest changed; none rebuilt yet: all,
-   rebuilt first). The table is in it, once (#727). A file in no row is listed: choose its row by hand. Lines
+   rebuilt first). The city's routes (`--lines city`) are a matrix of their own, asked for by what the city's page
+   loads (#1512). The table is in it, once (#727). A file in no row is listed: choose its row by hand. Lines
    given ($ARGUMENTS) replace the lines it chose.
    Run the PR checks in [Page checks and tests](../../../DEVELOPING.md#page-checks-and-tests) as well.
 2. **Why each row runs what it does:** the simulation's seeded checks (`stops` rides on the `u3` drive, #708); a

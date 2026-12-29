@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import * as THREE from 'three';
+import './standardLight.js'; // (before anything compiles)
+import './litMaterials.js'; // (before any material is made)
 import { compileAhead } from './compileAhead.js';
 import { Route } from './route.js';
 import { Terrain, Profile, makeGround, useGroundLookup, rockTunnels, builtWays, DtmSurface, chainTunnels } from './terrain.js';
@@ -29,13 +31,13 @@ import { junctionTurns, indicating } from './indicators.js';
 import { signalsAt, tramLights } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
-import { CITY, startCity } from './cityMain.js';
+import { startCity } from './cityMain.js';
 import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
 import { PerfLog, machine, frameParts as P, GpuPasses, watchCompiles } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
 import { PerfStrip } from './perfStrip.js';
-import { GFX, setting, setSetting } from './gfx.js';
+import { GFX, CITY_PAGE, setting, setSetting } from './gfx.js';
 import { AutoScale } from './autoscale.js';
 import { levelFor } from './trafficAuto.js';
 import { TouchControls } from './touch.js';
@@ -58,7 +60,7 @@ import { credits, logProvenance, fallbacks } from './provenance.js';
 import { checkBuild } from './buildId.js';
 import { loadedVersion, versionLine } from './deployState.js';
 import { initHelp } from './help.js';
-import { initMenu } from './menu.js';
+import { initMenu, reloadMenu } from './menu.js';
 import { initFreeMenu, FREE } from './freeMenu.js';
 import { initPackages } from './packagesMenu.js';
 import { loadInstalled } from './packages.js';
@@ -84,7 +86,7 @@ const params = new URLSearchParams(location.search);
 // The city's page (src/cityMain.js): `?line=city`, and an address that names no line, the menu then over the city where
 // the player is (#1202); review mode on the city's tiles with `review` (#1107). This module's own start never runs then.
 // (A line's review mode, its street bot and the performance test's reference run name their line, or take the last.)
-if (params.get('line') === CITY || (!params.has('line') && !['review', 'bot', 'reftest'].some((k) => params.has(k)))) {
+if (CITY_PAGE) { // (src/gfx.js)
   await startCity(load, params, lines);
   await new Promise(() => {});
 }
@@ -498,7 +500,7 @@ function menuOpts() {
   return {
     vehicle: $('optModel').value, sounds: $('optSounds').value, wiring: $('optWiring').value,
     cars: $('optCars').value === 'auto' ? lineCars : +$('optCars').value,
-    controls: controlMode(), weather: $('optWeather').value, temp: $('optTemp').value,
+    controls: controlMode(), weather: $('optWeather').value, rail: $('optRail').value, temp: $('optTemp').value,
     trip: +selTrip.value, startStop: +selStop.value,
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
@@ -512,7 +514,7 @@ $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); els
 // as main's baselines were driven; and at Low traffic unless the bench or the address (`?traffic=high`) asks for another:
 // comparable to the line game's (maintainer, 2026-12-15; the decision record of #1140 §1, #1304)
 window.startRun = async (opts = {}) => {
-  const o = { ...menuOpts(), autoSwitch: false, traffic: params.get('traffic') || 'low', ...opts };
+  const o = { ...menuOpts(), rail: 'auto', autoSwitch: false, traffic: params.get('traffic') || 'low', ...opts };
   // (a trip past the timetable as the menu took it: its select had no such option and read as trip 0. The drives ask
   // for trip 40; line 23 has 19 trips, so its drives have always run trip 0, and still do)
   if (!(o.trip >= 0 && o.trip < data.timetable.length)) o.trip = 0;
@@ -556,7 +558,7 @@ async function start(extra = {}, o = menuOpts()) {
   // (the stop crowd's places the boarders walked from stay empty, #249: src/passengerView.js)
   if (paxView) run.gameView.usedSpots = (stop) => paxView.usedAt(stop);
   pilot = run.pilot;
-  perfLog.reset({ line: data.line, model: tramModel.userData.vehicle, cars, weather: o.weather, traffic: o.traffic, controls: tram.eq.mode, autopilot: o.autopilot });
+  perfLog.reset({ line: data.line, model: tramModel.userData.vehicle, cars, weather: o.weather, rail: String(game.rail), traffic: o.traffic, controls: tram.eq.mode, autopilot: o.autopilot });
   // the line number shown on the tram, the top bar and in messages follows the run
   // (the line, and beside it the direction and the run where the timetable gives one: src/hud.js showTrip)
   const showLine = (l) => {
@@ -771,7 +773,7 @@ const reporter = new Reporter({
     const tx = c.x + d.x * 20, ty = -c.z - d.z * 20;
     return {
       line: g.line, dataLine: data.line, trip: g.opts.tripIndex, startStop: g.opts.startStop, nextStop: g.stops[g.nextStop]?.name,
-      clock: fmtTime(g.clock), weather: g.opts.weather, seed: g.runSeed, obstacles: g.opts.obstacles,
+      clock: fmtTime(g.clock), weather: weather.now, rail: String(g.rail), seed: g.runSeed, obstacles: g.opts.obstacles,
       mode: inspect.active ? 'inspect' : pilot ? 'autopilot' : 'driving',
       tram: { s: r(tram.s, 10), kmh: r(tram.v * 3.6, 10), notch: tram.notch, a: r(tram.a, 100), passengers: tram.passengers,
               x: r(p.x, 10), y: r(p.y, 10), z: r(profile.height(tram.s), 100) },
@@ -1104,7 +1106,7 @@ $('optAA').checked = setting('aa') === 'on';
 $('optAA').addEventListener('change', () => {
   const want = $('optAA').checked ? 'on' : 'off';
   setSetting('aa', want);
-  if (setting('aa') === want) location.reload(); else $('optAA').checked = !$('optAA').checked;
+  if (setting('aa') === want) reloadMenu(); else $('optAA').checked = !$('optAA').checked;
 });
 // ------------------------------------------------------------------ the menu's tabs and kept settings (#896)
 // last: a kept setting is put back through its control's own change handler, every one of them set by now

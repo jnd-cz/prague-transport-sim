@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "kind": "vehicle",
+  "id": "author.tram",
+  "version": "1.0.0",
+  "game": ">=1.0 <2",
+  "names": {"cs": "Moje tramvaj", "en": "My tram"},
+  "description": {"cs": "Nehybný model z kvádrů. Šablona balíčku.", "en": "A still model of boxes. A package template."},
+  "licence": {"spdx": "CC0-1.0", "authors": ["Author"], "sources": ["own work"], "credit": "My tram: Author (CC0)", "commercial": true},
+  "type": "T3",
+  "loader": "gltf",
+  "model": "tram.glb",
+  "forward": "+Z",
+  "tier": 1,
+  "fleet": {"operator": "Author", "types": {"T3": {"ranges": [[9001, 9010]]}}}
+}

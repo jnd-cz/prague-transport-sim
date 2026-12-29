@@ -194,6 +194,9 @@ other section (`exact`). "Unsure" takes no other answer back, and the import nam
 no set holds any more, a reading that has changed, a piece whose length (by more than 2 m) or number of tracks is no longer
 what the answered card said, an end placed more than 80 m from its piece; and it says how many metres each answer writes. The sets are cut from the built styles: write them again after a rebuild that moves the
 styles; the readings (`reports/review/track-style-readings.json`) are kept by place and need no new reading.
+Where only the default panels lay on a whole piece, `tools/edge_styles.py` lays a trusted reading without an answer (the
+maintainer, 2026-12-24): its card then says "by photo", is read as built, and stands in a class of its own; an answer to
+it wins over the reading. A later look at one track goes into the readings with `tools/style_reading.py --amend FILE`.
 `python -P -E tools/style_reading.py` counts the built pieces against them, `--check ROWS` draws rows with both.
 
 ### Loops and lanes
@@ -358,7 +361,8 @@ along the ride's own route.
 ## Dev switches
 
 **Dev switches:** `?line=N`, `?inspect`, `?review` (findings on the map), `?bot`, `?keepgeo`, `?notunnels`,
-`?boxpeople` (the box figures instead of the pedestrian models, #251), `?boxcars` (the box cars instead of the street vehicles' models, #250), `?profile=<name>` (a trial height profile
+`?boxpeople` (the box figures instead of the pedestrian models, #251), `?boxcars` (the box cars instead of the street vehicles' models, #250),
+`?bed=1` (`1,plain`, `1,brown`; the track bed's surface and the rails' shine on the city's page, a [prototype](decisions/2026-12-23-track-surface.md), #1407), `?profile=<name>` (a trial height profile
 from `reports/review/profiles/`, to drive and compare, #358), `?replay=CHECK&seed=N&at=S` or `&t=T` (a seeded check's
 run of seed N replayed up to route s or the run's game second t and handed over paused: a stuck scene as it was, #157,
 #1338; CHECK `drive`, the default, is u3, redruns, stops and traffic, else `autumn`, `rain`, `winter`, `load10`,

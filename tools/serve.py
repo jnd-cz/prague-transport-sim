@@ -185,8 +185,9 @@ REVIEW_LOCK = threading.Lock()
 
 
 class Server(http.server.ThreadingHTTPServer):
-    # (the default backlog of 5 overflows when headless.py --jobs loads several pages at once, and on
-    # Windows a full backlog refuses the connection: every page then hung on "Loading the 3D engine")
+    # (every tool's server, with the tool's own handler: tools/test_page_server.py, #1590. The default backlog of 5
+    # overflows when a page asks for its tiles or headless.py --jobs loads several pages at once, and on Windows a full
+    # backlog refuses the connection: the page then says "Cannot start")
     request_queue_size = 128
     timetables = None  # (the folder of a host's archive served at timetables/, --timetables)
     # POSIX reuse permits restart after TIME_WAIT, not a second active listener. On Windows use

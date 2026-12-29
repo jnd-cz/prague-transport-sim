@@ -17,14 +17,16 @@ SIZES = (512, 192, 180, 32)
 N = 512
 DARK, CREAM, RED = (29, 37, 32), (233, 228, 212), (176, 26, 30)  # (index.html's --panel-edge; the T3's livery)
 # a bold sans with the letters' shapes as committed (Arial Bold); the others only where it is missing
-FONTS = ("C:/Windows/Fonts/arialbd.ttf", "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf",
-         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf")
+# (a name: Pillow looks through the system's font folders, which differ between distributions)
+FONTS = ("C:/Windows/Fonts/arialbd.ttf", "Arial_Bold.ttf", "LiberationSans-Bold.ttf", "DejaVuSans-Bold.ttf")
 
 
 def font(size):
     for f in FONTS:
-        if os.path.exists(f):
+        try:
             return ImageFont.truetype(f, size)
+        except OSError:
+            continue
     sys.exit(f"no bold font found among {', '.join(FONTS)}")
 
 

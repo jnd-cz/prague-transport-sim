@@ -22,7 +22,7 @@ The aspects are set by the road traffic act and its decree, not by D 1/2.
 | SIG-L1 | tram signal (*signál pro tramvaje*) | black square head with four round white lamps: three in the top row, one under the middle. Stop = the two outer top lamps (a horizontal bar); straight = top middle + bottom; left = top left + bottom; right = top right + bottom (p. 37–38 drawings) | as the road traffic decree | four white lamps, same aspects, on a white backplate with a black edge (`src/models.js:675-688`) | in game; the backplate's colour is to be checked against photos |
 | SIG-L2 | call signal (*výzvové návěstidlo*) under the head | black square with three LED strips `\ | /`, each 2 LEDs wide and 7 long; the requested direction's strip lights **yellow** (p. 37, 45). The photos (Wikimedia, 2026-11-08): the vertical strip in the middle, the leaning ones the same strip turned about 24°, their bottom ends beside it without touching (the maintainer: rotated only, not stretched or shifted) | the controller has accepted the tram's request for that direction. **Blinking** while the head shows no GO that way: GO is coming. **Blinking while the head shows GO** that way: GO is about to end (§ 42.3–5). | amber strips as described (`src/ledPanels.js`, #376), lit when registered, blinking in the last 3 s before GO (`src/game.js:1355-1358`) | differs: no "GO ending" blink on the call signal (the game blinks the GO aspect itself for its last 3 s) |
 | SIG-L3 | request | made by detectors, by the route set, by the **universal crank in a contact lock** (*kontaktní zámek*) at the signal, or a button (§ 42.2). The website: often a **trolley contact** before the signal; the new contact lock is a **yellow plastic box 10×21 cm** on the signal pole with a red LED arrow window (steady = accepted, flashing = GO follows); if the call signal does not light after the contact, request again by hand ([web-notes.md](web-notes.md) 1.2–1.3) | | the request is automatic | partly |
-| SIG-L5 | *Pozor* (caution) for trams | set by the road traffic decree (Vyhláška 294/2015 Sb.), not read here; D 1/2 § 43.8 gives its meaning for sleeper signals: stop unless too close to stop safely | | the game has no *Pozor* aspect (`src/models.js:683-688`); the GO aspect blinks instead | missing: read the decree |
+| SIG-L5 | *Pozor* (caution) for trams | does not exist: the road traffic decree (294/2015 Sb., annex 9, S 15a–g) gives trams stop, straight, left, right and three pairs of ways, no amber and no caution ([signal-design-tp81.md](../signal-design-tp81.md), #1531); D 1/2 § 43.8 gives its meaning for sleeper signals: stop unless too close to stop safely | | the game has no *Pozor* aspect (`src/models.js:683-688`); the GO aspect blinks instead | n/a: nothing to add; the end of GO is the call signal's to show (SIG-L2) |
 | SIG-L4 | signal that will not give GO | after a manual request: report to the dispatcher; pass only on police (or, off the road, dispatcher's) instruction (§ 42.6). Before an unclear or unreadable signal: stop and report (§ 42.7). | | – | missing (fault event) |
 
 ## Sleeper light signals (*pražcové světelné signály*, § 43, p. 38–42)
@@ -59,12 +59,16 @@ use a simpler entry sleeper signal ([switches.md](switches.md)).
 
 All are upright rectangular plates with a white frame and a thin black edge unless said otherwise.
 
-**Size (read 2026-11-06, #211).** Neither D 1/2 nor the speed-sign page gives one. The website's overview
+**Size: settled by the law (2026-12-24, #1531).** Decree 173/1995, annex 1 ([digest](../decree-173-tram-operation.md), PDF p. 42), gives
+the speed limit and its end as **200×300 mm with a 30 mm white edge, the figure 120 mm high**, so the estimate below was right. The
+figure's stroke is 10 mm there; the photographs show it heavier.
+
+**How it was estimated (2026-11-06, #211).** Neither D 1/2 nor the speed-sign page gives one. The website's overview
 ([2006041260](https://www.prazsketramvaje.cz/view.php?cisloclanku=2006041260)) gives the signs of the same family:
 yellow panel in a white frame, **200×300 mm with a 30 mm frame** (U and Z, also the red, green and split plates), and an
 arrow of 150×25 mm. D 1/2's drawings of the speed signs have the same shape: plate 2:3, frame 14–15 % of the width,
 panel 0.58–0.59 wide to high (p. 53–55, measured on the rendered pages). So the speed signs are taken as **200×300 mm,
-panel 140×240 mm**: an estimate from the family, not a stated size. The warning triangle (drawn 220 wide by 165 high,
+panel 140×240 mm**. The warning triangle (drawn 220 wide by 165 high,
 p. 54) and the zone plate (111 by 171, panel 74 by 109, p. 56) have no size in any source read.
 
 **Numbers.** A heavy condensed black figure filling the panel's width in D 1/2's drawings ("30", "20"), a plain bold
@@ -123,7 +127,7 @@ marks.
 | SIG-W2 | *Stáhni sběrač* (lower the pantograph) | five dots in a **V** (pointing down) | obstacle on the wire: no train may enter with a raised pantograph | – | missing (event) |
 | SIG-W3 | *Zvedni sběrač* (raise) | five dots in an **inverted V** | the driver may raise the pantograph and draw current | – | missing |
 | SIG-W4 | *Změna sběrače* | eight dots in a **ring** | double-ended trams change pantograph here when changing cab | – | n/a (T3 is single-ended) |
-| SIG-W5 | *Diodový úsekový dělič* (diode insulator; the website: *úsekový dělič s magnety*) | one **white horizontal bar** | a supply split that may be passed **drawing current**; the first one was on the climb onto **Trojský most (line 17)**, 2014 | – | missing (no action needed; a sign to draw) |
+| SIG-W5 | *Diodový úsekový dělič* (diode insulator; the website calls it *úsekový dělič s magnety*, which is the other kind: with magnets the sections are joined for a moment and the tram coasts, with diodes they stay apart, [Brno p. 33](../overhead-line-brno-siemens.md)) | one **white horizontal bar** | a supply split that may be passed **drawing current**; the first one was on the climb onto **Trojský most (line 17)**, 2014 | – | missing (no action needed; a sign to draw) |
 | SIG-W6 | trolley-wire crossing (*trolejové křížení*) | (no sign in D 1/2) | coast through, pantographs up (§ 33.14); 15 km/h (§ 25.4c) | – | missing |
 
 ## Other fixed signs (§ 49.1–8, 28–30, p. 49–51, 58)
@@ -132,7 +136,7 @@ marks.
 |---|---|---|---|---|---|
 | SIG-O1 | *Stůj* (stop) | white plate with a **red** rectangle; light version: red LED dot matrix in a white frame on black | the front stops before it | – | missing |
 | SIG-O2 | *Přejezd s předností v jízdě tramvaje* | white plate with a **green** rectangle | at braking distance before a level crossing where traffic signs give the tram priority | – | missing |
-| SIG-O3 | *Bezpečnostní zastavení* (safety stop) | white plate 200×300 mm with a **green border and a green diagonal** from top left to bottom right | **every train stops** before it; at the stop sign's level, stopping at the stop counts. The website: the driver **tests the parking brake** there; set before sections of 70 ‰ or more; at some the train starts by gravity only ([places.md](places.md)) | – | missing (check our lines for them) |
+| SIG-O3 | *Bezpečnostní zastavení* (safety stop) | white plate 200×300 mm with a **green border and a green diagonal** from top left to bottom right | **every train stops** before it; at the stop sign's level, stopping at the stop counts. The website: the driver **tests the parking brake** there; set before sections of 70 ‰ or more (the law: decree 173/1995 § 28(3), PDF p. 12, where every train proves its brakes by stopping); at some the train starts by gravity only ([places.md](places.md)) | – | missing (check our lines for them) |
 | SIG-O4 | *Přednost v jízdě před protijedoucí tramvají* | rectangle split vertically, **red left, green right**; a plate below may give types ("T KT") and an arrow | start of a section where opposing trams may not meet; this driver has priority unless an opposing train is already in it | the single-track sections use signals | missing (sign version) |
 | SIG-O5 | *Dej přednost v jízdě protijedoucí tramvaji* | **green left, red right**, plates as above | the same section, this driver gives way and stops before the sign if an opposing train is in it or coming. Rule of thumb from the website: the colour on the driver's **right** decides (green: priority; red: give way). A classic place is **Národní divadlo** (types "T - KT") | – | missing |
 | SIG-O6 | *Konec úseku přednosti / Konec úseku dej přednost* | (p. 50–51) | end of those sections | – | missing |

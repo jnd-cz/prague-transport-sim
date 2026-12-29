@@ -55,6 +55,12 @@ CASES = """async () => {
   r.door = find('3@0').doors.map((d) => [d.s, d.ix, d.iy]);
   r.flags = { plat: all.filter((w) => w.plat).map(key), under: all.filter((w) => w.under).map(key) };
   const w3 = find('3@0');
+  // (a footway's own height between its stations, NaN off a known one; a street's sidewalk and an unseen way have none)
+  const Z = new Footways({ step: 3 });
+  Z.set('A', layer([run(6, line([0, 0], [9, 0], 2), 0, { z: [100, 106, 106, NaN] }), { ...run(7, line([0, 5], [9, 5], 2), 0, { z: [100, 100, 100, 100] }), on: 1 },
+    run(8, line([0, 9], [9, 9], 2), 0, { z: [NaN, NaN] })]));
+  const [z6, z7, z8] = [6, 7, 8].map((e) => Z.byEdge.get(e)[0]);
+  r.heights = [...[0, 1.5, 4, 8].map((s) => z6.zAt(s)).map((z) => (z === z ? z : null)), !!z7.zAt, !!z8.zAt];
   r.offsets = [[1, 0.6], [1, -0.6], [1, 0.3], [19, -0.6]].map(([s, side]) => Math.round(w3.offAt(s, side) * 100) / 100);
   // the other order: B first
   const G = new Footways({ step: 3 });
@@ -159,6 +165,10 @@ class Footways(unittest.TestCase):
     def test_door_platform_unseen(self):
         self.assertEqual(self.r["door"], [[10, 5, -10]])
         self.assertEqual(self.r["flags"], {"plat": ["4@0"], "under": ["5@0"]})
+
+    def test_a_footways_own_height(self):
+        # between its 3 m stations (#449: a deck's, which the ground under it is not); a sidewalk's are the street's line's
+        self.assertEqual(self.r["heights"], [100, 103, 106, None, False, False])
 
     def test_sidewalk_offsets(self):
         """On a sidewalk: right of the line by the layer's right offset (3 m), left by its left (2 m), the walker's own

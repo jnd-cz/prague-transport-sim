@@ -155,12 +155,15 @@ export function initPackages({ onChange }) {
     // links work from any site the game is served from (#896)
     const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', textContent: text });
     const guide = `${REPO}/blob/main/docs/${getLang() === 'cs' ? 'vehicles.cs.md' : 'vehicles.md'}`;
+    // (this site's own: tools/package_templates.py, #726)
+    const templates = ['vehicle', 'livery', 'sounds', 'fleet'].flatMap((k, i) => [i ? ', ' : ' ', el('a', { href: `assets/templates/${k}.zip`, download: `${k}-template.zip`, textContent: t(`pkg.kind.${k}`) })]);
     return el('div', { id: 'subForm' },
       el('h3', { textContent: t('sub.title') }),
       el('div', { id: 'subStart' },
         el('p', { textContent: t('sub.start') }),
         el('ul', {},
           el('li', {}, link(guide, t('sub.guide'))),
+          el('li', { id: 'subTemplates' }, t('sub.templates'), ...templates),
           el('li', {}, link(`${REPO}/blob/main/AGENTS.md`, t('sub.agents'))),
           el('li', {}, link(`${REPO}/blob/main/src/packageRules.json`, t('sub.rules'))))),
       el('p', { className: 'dim', textContent: t('sub.about') }),

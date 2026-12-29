@@ -11,7 +11,12 @@ one track the point lies on, by one way only: the shortest between the tracks ne
 lie within ONE m, and a way back round a loop is another track's). The mark covers the way between its ends on each of those tracks, the way trams run
 there (`way`: over the graph's passes, never against a one-way track), by its `via` points where the way is not the
 only one. A way longer than SLACK times the ends' distance apart and MARGIN m more is not the mark's: it left by a
-junction and came round.
+junction and came round. With `turn` False neither is a way that comes back past its own start (a turn round by a
+junction or a loop past an end: that track's part is the other direction's way): a maintainer's mark or answered
+card, whose points are its ends (tools/track_styles.py; the Hlubočepy viaduct's north-east mark ran on over the
+Hlubočepy junction 100 m past its end and back, 2026-12-22; no answered card turned). The grassed-track list keeps
+the turns: its points stand for stops, past which six stretches take a terminus loop or junction (Podbaba, Sídliště
+Řepy, Vinice and three more, 2.9 km), not read yet.
 
 `stretch` gives the mark as {edge: [[from, to], ...]} in metres from each edge's first node; `on_route` a line's
 route positions of it (tools/edge_lists.py `intervals` over the line's `route` pieces), so a line takes the part of
@@ -58,9 +63,26 @@ def way(T, passes, a, b, bound):
     return best and best[1]
 
 
-def _ways(T, passes, a, b, via, reach):
+def turns(T, legs, p, reach):
+    """Whether a way comes back within `reach` of its start point p after leaving it by twice that: a turn round
+    (a way into a branch at the start's switch stays near it and is none)."""
+    left = False
+    for e, _, t0, t1 in legs:
+        n = max(1, int(abs(t1 - t0) / 2))
+        for k in range(n + 1):
+            q = T.lines[e].interpolate(t0 + (t1 - t0) * k / n)
+            d = math.dist((q.x, q.y), p[:2])
+            if d > 2 * reach:
+                left = True
+            elif left and d <= reach:
+                return True
+    return False
+
+
+def _ways(T, passes, a, b, via, reach, turn=True):
     """[(its length and 20 m for each metre its points lie beside it, from b to a?, [[edge, dir, from, to], ...])]: the
-    way trams run from each track within `reach` of a point, through the `via` points in order, to the other."""
+    way trams run from each track within `reach` of a point, through the `via` points in order, to the other; with
+    `turn` False none that `turns` round past its start."""
     chain, out = [a, *via, b], []
     bound = SLACK * sum(math.dist(p[:2], q[:2]) for p, q in zip(chain, chain[1:])) + MARGIN
     off = lambda c, p: T.lines[c[0]].distance(shapely.Point(p[:2]))  # noqa: E731
@@ -87,16 +109,17 @@ def _ways(T, passes, a, b, via, reach):
                 aside += off(best[3], p)
                 legs.extend(best[2])
                 at = best[3]
-            if legs:
+            if legs and (turn or not turns(T, legs, pts[0], reach)):
                 out.append((total + 20 * aside, pts is not chain, legs))
     return out
 
 
-def stretch(T, passes, a, b, via=(), reach=REACH):
+def stretch(T, passes, a, b, via=(), reach=REACH, turn=True):
     """{edge: [[from, to], ...]}: the mark between points a and b on every track within `reach` of them, each the way
     trams run on it (from a to b on one track of a double track, from b to a on the other), through the `via` points
-    in order; with `reach` ONE m the best one of them."""
-    out, ways = defaultdict(list), _ways(T, passes, a, b, via, reach)
+    in order; with `reach` ONE m the best one of them. `turn` False: no way that turns round past its start onto
+    another of its tracks, left out before the best one is taken."""
+    out, ways = defaultdict(list), _ways(T, passes, a, b, via, reach, turn)
     for _, _, legs in [min(ways, key=lambda w: w[0])] if ways and reach <= ONE else ways:
         for e, _, t0, t1 in legs:
             if abs(t1 - t0) > 0:

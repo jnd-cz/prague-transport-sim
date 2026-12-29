@@ -7,7 +7,10 @@ For every edge of data/city.graph.json (tools/track_graph.py), from the city's O
 - `bridges`, `tunnels`: the runs along the edge [from, to] in metres from its first node where an OSM tram way lies
   along it tagged as on a bridge (`bridge` not "no"), or in a tunnel (`tunnel` not "no", `covered=yes` or a layer
   under 0 that is no cutting's), as tools/build_line.py reads a line's; runs under BRIDGE_MIN / TUNNEL_MIN m left out,
-  as there.
+  as there. A tunnel of its own (`tube`, below) is whole where OSM's ways only seem to break it (`whole`, #449): they
+  lie up to 5 m off the graph's tracks underground, past NEAR, and Barrandov's west tunnel had 103 m without a tunnel
+  under a roundabout on one track; its streets were level crossings there. The break is false only where OSM's nearest
+  tram way along it is a tunnel's all the way (the city's seven are; in its four true ones it is open track's).
 - `tunnel_kinds`: what each of the edge's `tunnels` runs is, from the tags of the ways along it (#1152): `tube`, a
   tunnel of its own (`tunnel=yes`: Vysehrad, Barrandov's two), or `hall`, a track under a roof or inside a building
   (`covered=yes`, `tunnel=covered`, `tunnel=building_passage`: the depots' halls), which is its building's to draw.
@@ -37,6 +40,7 @@ WALK = {"footway", "cycleway", "path", "pedestrian", "steps", "track", "bridlewa
 SAMPLE = 1.0                 # m along an edge where the tram ways are read
 NEAR, ALONG = 2.0, 0.7       # m, |cos|: a tram way along the edge (tools/osm_speeds.py)
 BRIDGE_MIN, TUNNEL_MIN = 8.0, 3.0  # m: shorter runs are left out (tools/build_line.py spans)
+TUBE_NEAR = 8.0              # m: OSM's tram way this near along a break in a tube says whether it is one (`whole`)
 CELL = 20.0
 
 
@@ -134,9 +138,10 @@ def runs(g, trams, xy):
     from shapely.geometry import LineString
     grid = _grid(trams, xy)
     ends = _structure_ends(trams, xy)
-    bridges, tunnels, kinds = [], [], []
+    bridges, tunnels, kinds, lines = [], [], [], []
     for i in range(len(g["edges"]["a"])):
         line = LineString(track_graph.edge_points(g, i))
+        lines.append(line)
         n = max(1, math.ceil(line.length / SAMPLE - 1e-9))
         flags, subs = [], []
         for k in range(n + 1):
@@ -167,7 +172,47 @@ def runs(g, trams, xy):
             got = [s for s in subs[max(0, math.floor(a / SAMPLE)):math.ceil(b / SAMPLE) + 1] if s]
             ks.append("hall" if got and 2 * got.count("hall") > len(got) else "tube")
         kinds.append(ks)
-    return bridges, tunnels, kinds
+    return bridges, *whole(lines, tunnels, kinds, trams, xy)
+
+
+def whole(lines, tunnels, kinds, trams, xy):
+    """The edges' tunnel runs with a tube's false breaks closed, in new lists (runs, kinds): two tube runs next to each
+    other on an edge are one where the nearest of OSM's tram ways along the track (within TUBE_NEAR m, |cos| over ALONG)
+    is a tunnel of its own at each SAMPLE m between them. Open track there, or no way at all, keeps the break, however
+    short; so does a tunnel across the track."""
+    import shapely
+    segs, tube = [], []
+    for w in trams:
+        xs, ys = xy([q["lat"] for q in w["geometry"]], [q["lon"] for q in w["geometry"]])
+        pts = [(float(x), float(y)) for x, y in zip(xs, ys)]
+        new = [shapely.LineString(q) for q in zip(pts, pts[1:]) if q[0] != q[1]]
+        segs += new
+        tube += [in_tunnel(w["tags"]) and tunnel_kind(w["tags"]) == "tube"] * len(new)
+    tree = shapely.STRtree(segs)
+
+    def under_ground(line, m):
+        p, o, q = line.interpolate(m), line.interpolate(max(0.0, m - 0.5)), line.interpolate(min(line.length, m + 0.5))
+        best, bd = False, math.inf
+        for j in tree.query(p, predicate="dwithin", distance=TUBE_NEAR):
+            (x0, y0), (x1, y1) = segs[int(j)].coords
+            cos = ((x1 - x0) * (q.x - o.x) + (y1 - y0) * (q.y - o.y)) / segs[int(j)].length / (o.distance(q) or 1)
+            d = segs[int(j)].distance(p)
+            # (as near: where a tunnel's way meets the open one, the break is a tunnel's end and the other's beginning)
+            if abs(cos) > ALONG and (d < bd or (d == bd and not tube[int(j)])):
+                best, bd = tube[int(j)], d
+        return best
+
+    out = [[list(r) for r in rs] for rs in tunnels], [list(ks) for ks in kinds]
+    for line, rs, ks in zip(lines, *out):
+        k = 0
+        while k + 1 < len(rs):
+            a, b = rs[k][1], rs[k + 1][0]
+            n = max(1, math.ceil((b - a) / SAMPLE))
+            if ks[k] == ks[k + 1] == "tube" and all(under_ground(line, a + (b - a) * i / n) for i in range(n + 1)):
+                rs[k:k + 2], ks[k:k + 2] = [[rs[k][0], rs[k + 1][1]]], ["tube"]
+            else:
+                k += 1
+    return out
 
 
 def under(g, roads, xy, bridges):

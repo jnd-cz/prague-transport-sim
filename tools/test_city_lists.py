@@ -56,9 +56,10 @@ class CityLists(unittest.TestCase):
     def test_every_line_signal_and_stop_holds_on_the_citys_lists(self):
         from playwright.sync_api import sync_playwright
         import gpu  # (Chromium on the GPU where it has one, #463)
+        import serve
         lines = [a for a in sys.argv[1:] if a in LINES] or list(LINES)
         faulthandler.dump_traceback_later(600, exit=True)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         rows, fails = [], []
         try:

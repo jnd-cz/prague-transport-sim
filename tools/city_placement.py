@@ -64,7 +64,7 @@ contact sign at the contact), the switch's indicator (`indicator`, INDICATOR_BAC
 it) and the city's lamp of it (`lamp` [x, y, mount] beside the track, or null: hang_lamps; `lampShows` how it shows
 its ways; `number` on its plate and, where one graph fork represents two numbered switches, `secondNumber` on
 the second lamp's plate (`secondLamp` [x, y, mount]): number_switches), and for a speed switch
-of data/truth.json `speed-switches` whose OSM node lies within SPEED_SWITCH_NEAR m (`speed`: its `number`, speeds, and
+of data/truth.json `speed-switches` (at its number's fork, else its OSM node: speed_switches) (`speed`: its `number`, speeds, and
 R01's elements: the number plate, the call signal, the entry signal at PLATE, CALL, ENTRY m before it, the switch
 signal at its frog, `frog` m past it where the other leg lies a gauge off), and where the route turns at it (`turn`:
 src/indicators.js junctionTurns, the side its trams blink to where it turns over IND_TURN within IND_RUN m past the
@@ -75,7 +75,8 @@ is null.
 
 **The overhead line's supports** (`supports`, #1145): the feature layer's (data/city.features.json, tools/catenary.py
 city_records) as the game reads them along a route, each [x, y, 1 on a wall, [[edge, span, side, lat], ...]] (`span` m
-along the edge, `side` +1 left the edge's way, `lat` m off the track): the signs and signals hang from the spans
+along the edge, `side` +1 left the edge's way, `lat` m off the track; the two ends of a rope in a junction's web, 2 where
+one is in the air, tools/overhead_webs.py): the signs and signals hang from the spans
 (src/gameView.js), the catenary check reads them. The tiles draw them (tools/tile_features.py). **Shelters**
 (`shelters`): the surveyed ones' [x, y] (the feature layer's `shelter` records that src/platforms.js shelterOf takes:
 1 m long or more, over a metre wide): a rule's shelter gives way to one near it (src/platforms.js), and the tiles draw
@@ -160,6 +161,8 @@ BESIDE = 10.0   # degrees: a track running alongside the walk's (within BESIDE o
 #                double track's other track, 3.0-3.4 m off, nearer than FOUL (Náměstí Míru's 3.33 m), and an interlaced one
 #                (Flora in Jičínská, its stop line before the zebra), whose trams the right of way keeps apart (the
 #                maintainer, 2026-12-12, #1234)
+AT_FORK = 1.0       # m past a facing fork a clicked head's stop line may come out and still be the one before it: PLACED_AHEAD
+                    # is a median (of 42 lines three come out 0.1-0.7 m past, each its approach's only head there, then none to 1.9)
 MARK_NEAR = 50.0   # m from a head clicked a placed head of its node is its (a stop line moved back clear included)
 OWN_BACK = 30.0    # m a placed head's stop line may lie before the line its clicked head gave (clear_stop moves it back)
 OWN_SIDE = 1.0     # m off the record's way that line may lie: on its track
@@ -640,7 +643,7 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops, levels=None):
         if cos < ALONG and not any(lo <= s <= hi for lo, hi in spans):
             r = roads[ri]
             out.append({"s": s, "start": s - (r.get("w") or 3) / 2 / max(0.3, math.sqrt(1 - cos * cos)),
-                        "car": bool(not r.get("f") and r.get("c"))})
+                        "car": bool(not r.get("f") and r.get("c")), "yard": bool(not r.get("f") and not r.get("c"))})
     return sorted(out + pl.point_conflicts(w.R, crossings, tram, stops), key=lambda c: c["s"])
 
 
@@ -1498,7 +1501,10 @@ def approach_heads(facts, net, xy, run=None, passes=None):
     the tracks: Sokolovská's 3.0 m from a track no route runs, 3.3 m from its card's), then one it stands on the right
     of, then the nearest; its stop
     line PLACED_AHEAD m before it, on
-    the track before where its own starts sooner (stop_before: a head by a fork stands for every branch). Not
+    the track before where its own starts sooner (stop_before: a head by a fork stands for every branch); a line that
+    comes out within AT_FORK m past the fork stands SWITCH_BEFORE m before it (Výtoň under the bridge, 0.6 m past on the
+    turning track: the straight trams passed a head at stop for good; the maintainer's street picture of 2026-12-27
+    shows it at go straight on). Not
     both tracks' where it stands between two: at Ohrada the straight track's head stands 1.2 m from the turning one,
     which leaves it at 7 degrees. [{id, nodes, heads: [(edge, m, dir, [x, y]), ...], old: the stop lines and ways of
     the heads its card showed (`stops`)}]; an answer that says the heads are as drawn (`asDrawn`) changes nothing."""
@@ -1530,6 +1536,9 @@ def approach_heads(facts, net, xy, run=None, passes=None):
                 near.append((end, e not in card, lat <= 0, abs(lat), e, m, d))
             for *_, e, m, d in sorted(near)[:1]:
                 for se, sm, sd in stop_before(net, passes, e, m, d, PLACED_AHEAD):
+                    if passes and (b := facing_behind(passes, net.length, se, sm, sd, AT_FORK)):
+                        se, sd = b[0] // 2, (1 if b[0] % 2 else -1)
+                        sm = max(0.0, net.length[se] - SWITCH_BEFORE) if sd > 0 else min(net.length[se], SWITCH_BEFORE)
                     heads.append((se, r2(sm), sd, [r2(px), r2(py)]))
         old = []
         for la, lo, hx, hy in f.get("stops", ()):
@@ -1894,14 +1903,28 @@ def walk_switches(w, net, passes, targets, placed, speed_switches=()):
                "indicator": at(s - INDICATOR_BACK)}
         tr = turn_at(w, s)
         rec["turn"] = {"side": tr[0], "to": at(tr[1])} if tr else None
-        x, y = net.at(e, t)
-        sp = next((q for q in speed_switches if math.hypot(q["x"] - x, q["y"] - y) < SPEED_SWITCH_NEAR), None)
+        sp = speed_switch_at(speed_switches, net.at(e, t), heading_on(w, s - 1, 1))
         if sp:
             alt = next(z for z in passes[trunk] if z != leg)
             rec["speed"] = {"number": sp["number"], "straight": sp.get("straight"), "diverging": sp.get("diverging"),
                             "plate": at(s - PLATE), "call": at(s - CALL), "entry": at(s - ENTRY), "frog": frog_on(w, net, s, alt)}
         out.append(((trunk, d), rec))
     return out
+
+
+def speed_switch_at(speed_switches, at, h):
+    """The speed switch (speed_switches) whose fork is at `at`, the way in heading `h`: within its own `near` m, and
+    within TURN degrees of its `heading` where it has one; or None."""
+    import switch_lamps_review as slr
+    for q in speed_switches:
+        if math.hypot(q["x"] - at[0], q["y"] - at[1]) >= q.get("near", SPEED_SWITCH_NEAR):
+            continue
+        if q.get("heading") is not None:
+            a = math.radians(q["heading"])
+            if (math.cos(a) * h[0] + math.sin(a) * h[1]) / (math.hypot(*h) or 1.0) < math.cos(math.radians(slr.TURN)):
+                continue
+        return q
+    return None
 
 
 def turn_at(w, s):
@@ -1930,6 +1953,11 @@ def osm_switches():
         x, y = F.xy(n["lat"], n["lon"])
         out.append((float(x), float(y), (n.get("tags") or {}).get("ref")))
     return out
+
+
+def plate_number(ref):
+    """An OSM ref as the plate reads it: "647.L" is the register's and the plate's 647L, "U 17" U17."""
+    return str(ref or "").replace(".", "").replace(" ", "").strip()
 
 
 def number_switches(switches, net, nodes, log=None, facts=()):
@@ -1974,8 +2002,7 @@ def number_switches(switches, net, nodes, log=None, facts=()):
         if not ref:
             n["its OSM node without a ref"] += 1
             continue
-        # (as its plate reads it: OSM's "647.L" is the register's and the plate's 647L, "U 17" U17)
-        rec["number"] = str(ref).replace(".", "").replace(" ", "").strip()
+        rec["number"] = plate_number(ref)
         n["numbered"] += 1
     return n
 
@@ -2450,19 +2477,34 @@ def merge_switches(walks, found, net):
     return out, n
 
 
-def speed_switches(truth):
-    """data/truth.json's speed switches with an OSM node, in the city's frame: [{number, straight, diverging, x, y}]."""
+def speed_switches(truth, nodes=()):
+    """data/truth.json's speed switches in the city's frame: [{number, straight, diverging, x, y, near?, heading?}]. Each
+    lies where its number stands: the fork of the same number in `switchNumbers` (within NUMBER_NEAR m, by its way
+    in), else OSM's one switch node of that `ref` (`nodes`: osm_switches, within NUMBER_NEAR m); only without either
+    at its own OSM node of the list (R07, R09: within SPEED_SWITCH_NEAR m, from any way). The list gives all nine a
+    node for the readers that take the node itself (src/speedSigns.js, tools/speed_survey.py); here the reviewed
+    place with its way in wins, so a fork faced the other way a few metres off stays another switch's (#1568's
+    review: with the node first, R02, R05, R06 and R08 matched from the reversed approach too). Before, the seven with
+    no node of their own had a plate with their number and no switch signal, speed or registration (a player's note
+    fb-20261219-083546 at R03, #733, #380)."""
     import geo
     lists = (truth.get("operation") or {}).get("lists") or []
     entries = next((x["entries"] for x in lists if x.get("id") == "speed-switches"), [])
     F, out = geo.Frame(), []
     for q in entries:
-        o = q.get("osm") or {}
-        if o.get("lat") is None or o.get("lon") is None:
+        o, rec = q.get("osm") or {}, {"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging")}
+        fact = next((f for f in (truth.get("switchNumbers") or {}).get("places", ()) if f["number"] == q["number"]), None)
+        refs = [(x, y) for x, y, ref in nodes if plate_number(ref) == q["number"]]
+        if fact:
+            x, y = F.xy(*fact["at"])
+            rec.update(near=NUMBER_NEAR, heading=fact["heading"])
+        elif len(refs) == 1:
+            (x, y), rec["near"] = refs[0], NUMBER_NEAR
+        elif o.get("lat") is not None and o.get("lon") is not None:
+            x, y = F.xy(o["lat"], o["lon"])
+        else:
             continue
-        x, y = F.xy(o["lat"], o["lon"])
-        out.append({"number": q["number"], "straight": q.get("straight"), "diverging": q.get("diverging"),
-                    "x": float(x), "y": float(y)})
+        out.append({**rec, "x": float(x), "y": float(y)})
     return out
 
 
@@ -2594,7 +2636,7 @@ def load(root=ROOT):
     rd = lambda n: json.load(open(os.path.join(root, "data", n), encoding="utf-8"))  # noqa: E731
     return {"graph": rd("city.graph.json"), "routes": rd("city.routes.json"), "stops": rd("city.stops.json"),
             "platforms": rd("city.platforms.json"), "speeds": rd("city.speeds.json"),
-            "speedSwitches": speed_switches(rd("truth.json")),
+            "speedSwitches": speed_switches(rd("truth.json"), osm_switches()),
             # (the maintainer's word on a platform OSM draws and the survey does not, #1058)
             "stopPlatforms": {f["id"]: f["kind"] for f in rd("truth.json").get("stopPlatforms", {}).get("stops", [])},
             # (the maintainer's heads of an approach, #1234)
@@ -2741,11 +2783,22 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
             "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags, apps, passes, net)}
 
 
+IN_AIR = 2   # a support's third value: the end of a rope in a junction's web that is a knot or lies at a wire (#1234)
+
+
 def overhead(feats):
     """(supports, shelters, the supports' count per source) from the feature layer's file: the module's text."""
     import features
     supports, shelters, by = [], [], Counter()
-    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter")]):
+    for o in features.records([gr for gr in (feats or {}).get("groups", []) if gr["kind"] in ("catenary_pole", "wall_rosette", "shelter", "catenary_rope")]):
+        if o["kind"] == "catenary_rope":
+            # (a rope of a junction's web, tools/overhead_webs.py: a span over each wire it holds, its ends the two anchors)
+            x0, y0, x1, y1 = o["line"]
+            length = math.dist((x0, y0), (x1, y1))
+            for x, y, way, at, tied in ((x0, y0, 1, 0.0, o["tied"][0]), (x1, y1, -1, length, o["tied"][1])) if o["holds"] else ():
+                supports.append([r2(x), r2(y), {"pole": 0, "wall": 1}.get(tied, IN_AIR), [[e, r2(m), sd * way, r2(abs(d - at))] for e, m, d, sd in o["holds"]]])
+            by[o["source"]] += bool(o["holds"])
+            continue
         if o["kind"] == "shelter":
             if o.get("length", 0) >= 1 and o.get("width", 0) > 1:
                 shelters.append([r2(o["x"]), r2(o["y"])])

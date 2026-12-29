@@ -38,6 +38,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -53,7 +54,7 @@ OLD = {"detailed": "t3h", "classic": "t3", "simple": "t3simple"}  # (the models'
 
 
 def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, stop=0, params="", ratios=(None,), cpu=1, page_timer=False):
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     out = []
@@ -63,7 +64,7 @@ def measure(line, models, frames, headless, warm=120, fovs=(None,), traffic=0, s
             if headless:
                 browser = gpu.launch(p)[0]
             else:
-                browser = p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
+                browser = gpu.window(p, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
             for spec, fov, ratio in [(m, f, r) for m in models for f in fovs for r in ratios]:
                 model, _, livery = spec.partition(":")
                 page = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
