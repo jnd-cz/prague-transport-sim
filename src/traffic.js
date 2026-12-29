@@ -2046,8 +2046,11 @@ export class Traffic {
         // stopped behind a stopped one; line 9 s 8679, three cars waited for each other that way)
         && !(o.seen && (o.seen.gap < 4 || ((o.vNow ?? 0) < 0.3 && o.seen.v < 0.3)))
         && (o.toEnd < dist - 0.05 || (Math.abs(o.toEnd - dist) <= 0.05 && o.id < c.id))
-        // (nor one of a side entry without a light, which gives way to a car coming on green: below)
-        && !(!lane.light && plan.from.light && this.lightAspect(plan.from.light) === 'green'))
+        // (nor one of a side entry without a light, which gives way to a car coming on green: below; nor one its own light
+        // holds: between two with a light the lights decide. A car on green on the track waited for one at red nearer the
+        // crossing; the light stayed with the car queued before our tram, so the other never had its turn and the two and the
+        // tram stood for 12 min: line 19 before Pankrác, seed 14, #1160)
+        && !((!lane.light || o.lightHold === lane) && plan.from.light && this.lightAspect(plan.from.light) === 'green'))
       || (lane !== plan.from && lane.to === J && o.toEnd - o.half < 2.8 && !own && this._nearLaneEnd(plan, lane, true))
       || (lane !== plan.to && lane.from === J && o.s - o.half < 2.8 && o.seen?.car !== c && this._nearLaneEnd(plan, lane, false))
       // (an approach without a light into a junction with lights is an unsignalled side entry and gives way to a car

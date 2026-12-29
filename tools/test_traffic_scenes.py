@@ -684,6 +684,22 @@ class TrafficScenes(unittest.TestCase):
         }''')
         self.assertEqual(r, {'through': 2, 'off': 0, 'outside': 0, 'inside': 0, 'near': 2})
 
+    def test_a_car_on_green_does_not_wait_for_one_at_red_nearer_the_crossing(self):
+        # (#1160, line 19 before Pankrác: the car on the track had green and gave way to one at red on the cross street, 5 m
+        # nearer its line. One on its way through on amber, and any where this car's own light is not green, hold it as before)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const J = {}, L = (a) => ({ a }), blocks = (mine, theirs, held) => {
+            const tr = Object.create(Traffic.prototype);
+            tr.lightAspect = (l) => l.a; tr._conflict = () => true; tr._nearLaneEnd = () => false;
+            const from = { to: J, light: mine && L(mine) }, lane = { to: J, light: theirs && L(theirs) };
+            const c = { id: 1, lane: from }, o = { id: 2, lane, half: 2.2, toEnd: 3.5, s: 62, vNow: 0, lightHold: held ? lane : null, plan: { at: J } };
+            return tr._blocks(c, { at: J, from, to: {} }, 9, 9, o);
+          };
+          return { red: blocks('green', 'red', true), amber: blocks('green', 'amber', false), both: blocks('red', 'red', true), unlit: blocks(null, 'red', true) };
+        }''')
+        self.assertEqual(r, {'red': False, 'amber': True, 'both': True, 'unlit': True})
+
     def test_walkers_caught_on_one_spot_no_longer_hold_a_car(self):
         # (#393: walkers stepping round four short pieces on the spot held the car for good)
         jam = self.play('walkerSpot', fixOff=True, t=90)
