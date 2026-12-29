@@ -15,6 +15,8 @@ method. Records only: no build reads them.
     python -P -E tools/trolleybus_reading.py --gather                     # by place, and every reader's file: raw/trolleybus-reading/
     python -P -E tools/trolleybus_reading.py --unpack FILE [--blind]      # a pack's files back into --out (--blind: nothing a reader wrote)
     python -P -E tools/trolleybus_reading.py --sample SEED                # what an independent check reads again
+    python -P -E tools/trolleybus_reading.py --differ A X [--only 1-20]   # ... each field the two have otherwise, by picture, with its place
+    python -P -E tools/trolleybus_reading.py --blind-pack FILE A X        # ... the check's sample, answers, differences and verdicts (blind.json) in a pack
 
     python -P -E tools/trolleybus_reading.py --bus --plan                 # the bus routes' stops (#1603): reports/bus-stop-reading/plan.json
     python -P -E tools/trolleybus_reading.py --bus --draws --batches      # ... the calibration, the second reader's tenth, every reader's batches
@@ -1129,6 +1131,70 @@ def agree(one, two, plan, only=None, log=print):
     return result
 
 
+FIELDS = {"how the bus stands": "stand", "a stop told or not": "stand", "stop paint seen or not": "paint", "a shelter or none": "shelters", "as many shelters": "shelters",
+          "... a shelter's length (1 m)": "shelters", "the sign seen or not": "sign", "... the same post (1.5 m)": "sign", "a bus lane before": "buslane", "a bus lane after": "buslane",
+          "a bus lane before told or not": "buslane", "a bus lane after told or not": "buslane", "a trolley wire over it": "wire", "the flight gone by": "by", "the two flights differ or not": "changed",
+          "the form": "form", "the wire": "wire", "as many stands": "stands", "as many platforms": "platforms",
+          "wire there or not, a place each 5 m": "wire", "... over the same ways": "wire", "a row has a wire or not": "rows", "a row has a mast or not": "rows"}   # what of a record a difference is about
+
+
+def differing(one, two, plan, only=None):
+    """Each field two readers have otherwise, by picture: [{"n", "set", "name", "at" (the picture's middle), "field", "one", "two"}]. As `agree` counts
+    them, and besides what `agree` leaves out: a stop, or a bus lane, that only one of the two could tell, and a picture only one could read. Of the
+    wire's supports each that one alone has, and each both have but hold otherwise, with its own place."""
+    rows, by = [], {"wire": agree_wire, "strip": agree_strip, "stop": agree_stop, "loop": agree_loop}
+    for p in plan["pictures"]:
+        a, b, which = one.get(p["n"]), two.get(p["n"]), p["set"]
+        if a is None or b is None or only is not None and p["n"] not in only:
+            continue
+        v = views(p)[0]
+        middle = {"n": p["n"], "set": which, "name": p.get("name") or "line " + ", ".join(p["lines"]), "at": [round(c, 1) for c in v.place(v.wide / 2, 0.0)]}
+
+        def put(field, x, y, middle=middle, **more):
+            rows.append({**middle, "field": field, "one": x, "two": y, **more})
+        if which != "strip" and "unreadable" in (a["q"], b["q"]):
+            if a["q"] != b["q"]:
+                put("readable or not", a["q"], b["q"])
+            continue
+        n = Counter()
+        by[which](a, b, n, defaultdict(list))
+        for k in n:
+            if isinstance(k, tuple) and k[1] is False and k[0] in FIELDS:
+                put(k[0], a[FIELDS[k[0]]], b[FIELDS[k[0]]])
+        if which == "stop":
+            if (a["stand"] == "?") != (b["stand"] == "?"):
+                put("a stop told or not", a["stand"], b["stand"])
+            for i, w in enumerate(("before", "after")):
+                if (a["buslane"][i] == "?") != (b["buslane"][i] == "?"):
+                    put(f"a bus lane {w} told or not", a["buslane"], b["buslane"])
+        if which == "wire":
+            A, B = SR.stands(a), SR.stands(b)
+            two_ = SR.pairs([s["at"] for s in A], [s["at"] for s in B], SR.SAME)
+            for i, j, _ in two_:
+                if (A[i]["k"], A[i]["hold"]) != (B[j]["k"], B[j]["hold"]):
+                    put("what a support is or holds", [A[i]["k"], A[i]["hold"], A[i]["sure"]], [B[j]["k"], B[j]["hold"], B[j]["sure"]], uv=A[i]["at"])
+            for side, have in ((A, {i for i, _, _ in two_}), (B, {j for _, j, _ in two_})):
+                for i, s in enumerate(side):
+                    if i not in have and 1 <= s["at"][0] <= WIDE - 1 and abs(s["at"][1]) <= HIGH / 2 - 1:
+                        said = [s["k"], s["hold"], s["sure"]]
+                        put("a support one alone has", *((said, None) if side is A else (None, said)), uv=s["at"])
+    return rows
+
+
+def blind_pack(path, one, two, plan, out=OUT, log=print):
+    """What an independent check leaves behind, one file: its answers (every file of the letters `two`, the junctions' too), what they are held to
+    (`agree`, `differ`), and blind.json, the check's own notes: seed, sample, runs, and its verdict on each difference. `unpack` puts the files back."""
+    letters = lambda x: {n: r for k in reversed(x) for n, r in SR.reader(k, out).items()}      # noqa: E731
+    a, b, own = letters(one), letters(two), os.path.join(out, "blind.json")
+    doc = {"format": 1, "of": [one, two], "read": {}, "files": {"blind.json": SR.load(own)} if os.path.exists(own) else {}, "agree": agree(a, b, plan, log=lambda *_: None), "differ": differing(a, b, plan)}
+    for k in two:
+        for f in sorted(glob.glob(os.path.join(out, "read", f"{k}-*.json")) + glob.glob(os.path.join(out, "junctions", "read", f"{k}-*.json"))):
+            doc["read"][os.path.relpath(f, out).replace(os.sep, "/")] = SR.load(f)
+    size = SR.squeezed(path, doc)
+    log(f"{path}: {len(doc['read'])} readers' files, {len(b)} pictures, {len(doc['differ'])} differences, {size} bytes")
+    return doc
+
+
 def known_shelters():
     """OSM's shelters drawn as areas: [polygon] of the city frame."""
     import geo
@@ -1444,6 +1510,8 @@ def main(argv=None):
     ap.add_argument("--only", help="these pictures: 12,20-31")
     ap.add_argument("--check", metavar="FILE")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"), help="two readers, or two groups of them as AC BD: the first letter that has a picture counts")
+    ap.add_argument("--differ", nargs=2, metavar=("A", "B"), help="as --agree: each difference, a line of JSON")
+    ap.add_argument("--blind-pack", nargs=3, metavar=("FILE", "A", "B"), help="an independent check's answers B, held to A, with its blind.json")
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--unpack", metavar="FILE")
     ap.add_argument("--blind", action="store_true", help="--unpack: the plan and the draws alone, nothing a reader wrote")
@@ -1502,6 +1570,11 @@ def main(argv=None):
         return 1 if checked(a.check, plan, batch=batch) else 0
     if a.agree:
         agree(*({n: r for letter in reversed(x) for n, r in SR.reader(letter, a.out).items()} for x in a.agree), plan, only)
+    if a.differ:
+        for row in differing(*({n: r for letter in reversed(x) for n, r in SR.reader(letter, a.out).items()} for x in a.differ), plan, only):
+            print(json.dumps(row, ensure_ascii=False))
+    if a.blind_pack:
+        blind_pack(*a.blind_pack, plan, a.out)
     if a.judge:
         judge(plan, a.out, only, a.readers)
     if a.gather:

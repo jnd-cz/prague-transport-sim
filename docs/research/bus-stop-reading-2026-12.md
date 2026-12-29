@@ -119,6 +119,30 @@ Two readers of one model on the same picture: agreement, not proof. The 20 calib
 6. **The second picture's record replaces the first one's**, and the stop looked at again for works has E's record; the first readers' files are all in the pack, and `read` and `agree` on a record say who else read the picture and how they agree.
 7. **The shadows' way** is drawn beside a picture only within 2 km of a pole whose shadow #1543 measured; elsewhere the picture says that it is not measured, and the reader went by the lamp posts.
 
+## The blind re-read of 29 December 2026
+
+100 stops, seed 20261229, drawn as [below](#before-any-use-a-blind-re-read) before anything was looked at: ten readers (Opus 5.6, high effort), ten stops each, 1.03 million tokens. They had a folder outside the repository with the pictures, the brief and a plan without the reasons.
+Their files were hashed before the pack was unpacked in full; their logs show nothing else opened. Most of the first records in the sample are of the same model (87 of 100): agreement, not proof.
+Each of the 58 differences was then looked at on both flights with the two readings' names hidden.
+
+| | Blind and first agree | Where they differ: first right / blind right / either, or cannot be read | Verdict |
+|---|---|---|---|
+| how the bus stands | 88 of 95 | 4 / 2 / 1, six of them a matter of the brief's words | fit |
+| a bay or not; an island or not | 91 of 95; 95 of 95 | | fit |
+| the stop's paint seen or not | 95 of 97 | 1 / 1 / 0 | fit |
+| a shelter or none; as many | 91 of 97 | 2 / 4 / 0 | a shelter read: fit. None read: weak |
+| a shelter's length within 1 m | 48 of 49 (0.1 m in the middle, 0.3 m at 90 %) | 0 / 1 / 0 | fit |
+| a post written or none | 91 of 97 | 2 / 2 / 2 | with the next line |
+| the same post within 1.5 m, where both wrote one | 80 of 82 (0.1 m, 0.5 m) | 1 / 1 / 0 | `high` and `medium` fit, `low` not |
+| a bus lane before / after | 86 of 90 / 88 of 89 | 1 / 2 / 1, and 1 / 0 / 0 | `no`: fit with the caveat below. `yes`: not fit alone |
+| the flight gone by | 92 of 97 | 2 / 0 / 3 | fit |
+| the two flights differ or not | 83 of 86 | 0 / 3 / 0 | a change told: fit, though only 4 in the sample; `no` weak (3 of 6 changes were missed) |
+
+- **The post by the first reader's word**: `high` the same at 33 of 33, `medium` at 33 of 34, `low` at 14 of 19 (74 %, under the limit of 80 %).
+- **The bus lane's agreement is made of its many `no`.** The first reading says `yes` before the stop at 4, and the blind one agrees at 1; after it at 4, and the blind one agrees at 3.
+- **Shelters missed**: where the first reading has none, there is one at 4 of 49 (one of them doubtful). Where local OSM says there is one, each reading has one at 30 of 39 and 30 of 38: what both miss, no second reader shows.
+- The differences with their places, the verdicts and the runs are in the check's pack ([the files](#the-files)).
+
 ## Before any use: a blind re-read
 
 An independent session, on a machine with the tiles or the right to fetch them:
