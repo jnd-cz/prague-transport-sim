@@ -128,6 +128,18 @@ class Records(unittest.TestCase):
                   record(shadow={"apr": {"foot": [0, 0], "bend": [0, 9.0], "lamps": [[0.1, 9.1]]}}), record(shadow={"jun": {"foot": [0, 0]}}), record(others=[["apr", 0.5, 0.5]])):
             self.assertTrue(L.problems(r), r)
 
+    def test_none_in_deep_shade_says_why(self):
+        deep, lit = ({"apr": {"way": 10.0, "shaded": 0.9}, "aug": {"way": 25.0, "shaded": s}} for s in (0.6, 0.2))
+        bare = {"n": 1, "stands": "none", "note": ""}
+        self.assertTrue(L.problems(bare, deep))
+        self.assertFalse(L.problems({**bare, "note": "the next lamp's streak is plain in the same shade"}, deep))
+        self.assertFalse(L.problems(bare, lit))
+
+    def test_a_curved_column_slants(self):
+        s = {"apr": {"foot": [0.4, 0.9], "bend": [-2.2, 9.1], "lamps": [[-3.4, 9.4]]}}
+        self.assertTrue(L.problems(record(shadow=s)))
+        self.assertFalse(L.problems(record(shadow=s, note="curved column")))
+
     def test_a_height_on_a_point_not_seen_is_rough(self):
         self.assertFalse(L.rough(record(by=["foot", "shadow"])))
         self.assertTrue(L.rough(record(by=["shadow"])))

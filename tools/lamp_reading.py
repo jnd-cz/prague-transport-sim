@@ -96,6 +96,8 @@ LOW, HIGH = 0.6, 16.0   # m: a height out of these is a misread shadow (a bollar
 ARM = 4.5          # m: ... and so is an arm longer than this
 MOVED = 1.0        # m: a foot farther than this from the archive's point is `off`
 ASKEW = 15.0       # degrees a read shadow may lie off the panel's up
+CURVED = 25.0      # ... of a column that itself curves over the road, which the note says
+DARK = 0.45        # share of shade from which a panel shows little of a column: `none` there says in the note why a lamp would show
 CHECKED = (1,)     # the tiers a blind check has found fit for a build; lamps of the others are marked `unchecked`
 PAIR = 2.0         # m: two standing lamps this near, one of them read off its point, may be one
 KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
@@ -550,6 +552,12 @@ def measured(shadow, azimuth, day):
             "arms": [[q[0] - b[0], q[1] - b[1]] for q in shadow.get("lamps", ())]}
 
 
+def dark(legend):
+    """Whether every flight of 2026 a place has lies in deep shade."""
+    now = [legend[k]["shaded"] for k in NOW if "shaded" in legend.get(k, ())]
+    return bool(now) and min(now) >= DARK
+
+
 def problems(r, legend=None):
     """What is wrong with a lamp's record."""
     out, st = [], r.get("stands")
@@ -563,6 +571,8 @@ def problems(r, legend=None):
             out.append("a place with no lamp, or none that can be told, has no form, family or shadow")
         if st == "?" and not r.get("note"):
             out.append("say in the note what hides it")
+        if st == "none" and not r.get("note") and dark(legend):
+            out.append("deep shade on both flights of 2026: say in the note what shows there that a lamp would, or `?`")
     else:
         if r.get("form") not in FORMS:
             out.append(f"form is one of {tuple(FORMS)}")
@@ -583,7 +593,7 @@ def problems(r, legend=None):
         got = measured(s, legend[k]["way"], SR.FLOWN_BY[FLIGHTS[k]])
         if got is None:
             continue
-        if abs(got["turned"]) > ASKEW:
+        if abs(got["turned"]) > (CURVED if "curve" in (r.get("note") or "") else ASKEW):
             out.append(f"shadow {k}: a shadow falls about straight up the panel; foot and bend lie {got['turned']:.0f} degrees off it: one column's?")
         if not LOW <= got["high"] <= HIGH:
             out.append(f"shadow {k}: {got['high']:.1f} m high: look again")
