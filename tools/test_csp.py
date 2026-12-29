@@ -113,6 +113,12 @@ class Static(unittest.TestCase):
             self.assertRegex(digest, r"^sha384-[A-Za-z0-9+/]{64}$", url)
         self.assertIn(m["imports"]["three"], m["integrity"])
 
+    def test_fonts_from_our_own_host(self):
+        # (#1600: the speed signs' face came from jsDelivr; the files are in assets/fonts now, tools/font_files.py)
+        self.assertRegex(POLICY.search(text("index.html")).group(1), r"font-src 'self';")
+        for f in sorted((ROOT / "src").rglob("*.js")) + sorted((ROOT / "src").rglob("*.css")):
+            self.assertNotRegex(f.read_text(encoding="utf-8"), r"https?://[^\s'\"`)]+\.(?:woff2?|ttf|otf)", f.name)
+
     def test_one_importmap(self):
         # (a page that loads three.js carries the game's map, its hashes with it, #726)
         own = MAP.search(text("index.html")).group(0)
