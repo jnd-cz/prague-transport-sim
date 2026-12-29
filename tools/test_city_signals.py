@@ -14,8 +14,8 @@ data/city.junctions.json or the city's tiles).
   and is lit, on our track and the others, the
   autopilot and the others pass none at stop, no two trams stand one inside another, no two conflicting groups are open
   together, and no tram is left standing.
-- **Not through one another** (line 23's route): driven by hand into the tram standing ahead, ours stops at its tail
-  and the run loses the line game's 300 points once.
+- **Not through one another** (line 23's route): driven by hand into the tram standing ahead, held there until ours
+  is at it, ours stops at its tail and the run loses the line game's 400 points once.
 - **The rule** (line 37's route): the autopilot stands at a head at stop; driven past it by hand, the run loses the
   line game's 200 points once.
 - **A head just past a stop's sign** (line 37's route): the autopilot serves the stop at its sign, and the controller has
@@ -186,30 +186,33 @@ MODULE = """async () => {
 }"""
 
 # driven into the tail of the tram ahead, by hand
+# (the tram ahead is held where it stands, as by a walker before it, until ours is at it. Driven at as it was, the first
+# one found standing within 40 m could leave before ours was there, and a ride that met none so near skipped the check, #1607)
 BUMP = """async () => {
-  const A = window.ride, G = A.game, T = A.trams, R = A.ride;
+  const A = window.ride, G = A.game, T = A.trams, R = A.ride, cars = T.cars;
   const { Autopilot } = await import('/src/autopilot.js');
   A.paused = true;
   A.pilot = new Autopilot();
-  let gap = null;
+  let gap = null, held = null, who = null;
+  T.cars = (r, s, look) => (held && r === held.R && s === held.place.s ? { s, half: 0, kind: 'walker', who: null } : cars?.call(T, r, s, look));
   for (let i = 0; i < 60000 && G.onRun && !G.finished; i++) {
     A.step(1 / 30);
     gap = T.gapAhead(R.route, R.s);
-    if (gap !== null && gap < 40 && T.aheadOf && T.near.get(T.aheadOf)?.v < 0.1) break;
+    const n = gap === null ? null : T.near.get(T.aheadOf);
+    if (n && n.v < 0.1) { held = n; who = T.aheadOf; if (gap < 40) break; }
   }
-  if (gap === null || gap >= 40) return { found: false };
-  const before = G.collisions || 0, pen = G.penalties.collision || 0;
+  if (!held || gap === null || gap >= 40) return { found: false };
+  const before = G.collisions || 0, pen = G.penalties.collision || 0, at = held.place.s, s0 = R.s;
   A.pilot = null;
-  let least = gap, steps = 0;
-  for (; steps < 600; steps++) {
+  let least = gap;
+  for (let steps = 0; steps < 600; steps++) {
     if (!G.touching) A.tram.v = Math.max(A.tram.v, 4);
     A.step(1 / 30);
-    const g = T.gapAhead(R.route, R.s);
-    if (g === null) break;   // (it drove off)
-    least = Math.min(least, g);
+    least = Math.min(least, T.gapAhead(R.route, R.s) ?? Infinity);
     if (G.touching && steps > 60) break;
   }
-  return { found: true, gap, least, touching: !!G.touching, v: A.tram.v, collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
+  return { found: true, ahead: `${who.line}/${who.run}`, s: s0, gap, least, moved: held.place.s - at, touching: !!G.touching, v: A.tram.v,
+    collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
 }"""
 
 # At Palackého náměstí in the line 17 performance ride, read the rendered lenses while
@@ -493,8 +496,8 @@ class CitySignals(unittest.TestCase):
         r = self.page.evaluate(BUMP)
         print(f"\n  driven into the tram ahead: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
-        if not r["found"]:
-            self.skipTest("no tram stood ahead on our track on the whole run")
+        self.assertTrue(r["found"], "no tram stood ahead on our track on the whole run")
+        self.assertEqual(r["moved"], 0, "the tram ahead drove off")
         self.assertTrue(r["touching"])
         self.assertGreater(r["least"], -0.5, "our tram inside the one ahead")
         self.assertEqual((r["collisions"], round(r["lost"])), (1, 400))  # (the line game's points for the tram ahead, #1309)
