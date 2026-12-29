@@ -175,6 +175,37 @@ class Readers(unittest.TestCase):
             self.assertEqual(SR.load(os.path.join(tmp, "back", "blind.json"))["seed"], 7)
             self.assertEqual(SR.reader("X", os.path.join(tmp, "back"))[2001]["stand"], "lane")
 
+    def test_holds(self):
+        """The masts of a picture with a `span` are asked for once by place and without the first word; the answers come into the supports beside it."""
+        with tempfile.TemporaryDirectory() as out:
+            SR.save(os.path.join(out, "read", "A-W01.json"), {"reader": "A", "batch": "W01", "pictures": [
+                wire(supports=[mast(1, 52, -8, hold="span"), mast(2, 20, 6)]), wire(n=2, supports=[mast(1, 2.4, -8, hold="span"), {**mast(2, 30, 9), "k": "pole", "hold": "?"}])]})
+            keep, T.dpp_poles, T.surveyed = (T.dpp_poles, T.surveyed), lambda *_: [], lambda *_: type("None_", (), {"near": lambda *_: []})()
+            try:
+                held = T.holds_planned(plan(), out, log=lambda *_: None)
+                self.assertEqual((len(held["masts"]), sorted(sum(held["batches"].values(), []))), (2, [1, 2]))
+                self.assertFalse(any("hold" in s for s in held["masts"]))
+                SR.save(os.path.join(out, "holds", "plan.json"), held)
+                m = min(held["masts"], key=lambda s: math.dist(s["at"], (125, 192)))["m"]
+                path, doc = os.path.join(out, "holds", "read", "M-M01.json"), {"reader": "M", "batch": "M01", "masts": [{"m": m, "hold": "arm", "sure": "high", "note": ""}, {"m": 3 - m, "hold": "?", "sure": "low", "note": ""}]}
+                SR.save(path, doc)
+                self.assertEqual(T.holds_checked(path, held, log=lambda *_: None), 1)       # (a `?` says why)
+                doc["masts"][1]["note"] = "a crown over it"
+                SR.save(path, doc)
+                self.assertEqual(T.holds_checked(path, held, log=lambda *_: None), 0)
+                got = {(s["k"], s["hold"], s.get("first"), s.get("held")) for s in T.by_place(plan(), out, log=lambda *_: None)["supports"]}
+            finally:
+                T.dpp_poles, T.surveyed = keep
+            self.assertEqual(got, {("mast", "arm", "span", "high"), ("mast", "?", "arm", "low"), ("pole", "?", None, None)})
+
+    def test_hold_view(self):
+        """A mast's picture reaches over the whole road, whichever side it stands on, and has the mast on it."""
+        p = plan()["pictures"][0]
+        for w in (-14, -8, 0, 8, 14):
+            at = T.view_of(p).place(20, w)
+            v = T.hold_view({"at": at}, p)
+            self.assertTrue(v.holds(*at, 4.9) and v.holds(*T.view_of(p).place(20, -max(-7, min(7, w))), 0.9), w)
+
     def test_by_place_and_pack(self):
         """A support on two pictures is one; places are the city's; a pack comes back as it went in."""
         with tempfile.TemporaryDirectory() as d:
