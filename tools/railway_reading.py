@@ -879,6 +879,8 @@ def by_place(plan, out=OUT, log=print):
             n["supports", "shown by another row"] += 1
     doc["supports"] = sorted(kept, key=lambda s: (s["picture"], s["row"], s["at"]))
     doc["signals"] = signals_by_place(seen, plan.get("signals", ()))
+    if os.path.exists(os.path.join(out, "marks.json")):      # (tools/railway_marks.py's: the yellow plates, the fouling point markers)
+        doc.update(SR.load(os.path.join(out, "marks.json")))
     log("; ".join(f"{a} {b} {k}" for (a, b), k in sorted(n.items())))
     return doc
 
@@ -958,14 +960,14 @@ def crosses(bridge, line):
 # ---------------------------------------------------------------------------------------------------------------------
 # the pack
 
-PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "batches.json", "journal.json")
+PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "batches.json", "journal.json", "marks.json")
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
     """Every reading by place, and every reader's file with the plan and the draws, into raw/railway-reading/."""
     doc = readings(plan, out, log)
     pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}, "readings": doc}
-    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "*", "read", "*.json"))):
+    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "*", "read", "*.json")) + glob.glob(os.path.join(out, "marks", "read", "*.json"))):
         pack["read"][os.path.relpath(path, out).replace(os.sep, "/")] = SR.load(path)
     a, b = SR.squeezed(os.path.join(raw, "readings.json.gz"), doc), SR.squeezed(os.path.join(raw, "readers.json.gz"), pack)
     log(f"{raw}: readings.json.gz {a / 1000:.0f} kB, readers.json.gz {b / 1000:.0f} kB")
