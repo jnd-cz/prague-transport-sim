@@ -23,11 +23,12 @@ What a reader is told: docs/research/railway-reading.md. What was found: docs/re
 **What is not read**, as the pinned sources have it: where the tracks lie and how high (DI, docs/research/railways.md), the line's class, its tunnels
 and bridges (local OSM). A picture's plan says which of OSM's things lie on it (`osm`); its reader is not told.
 
-**Three sets**, each with numbers of its own (`SETS`):
+**Four sets**, each with numbers of its own (`SETS`):
 - `platform`: a platform of local OSM's beside a railway track, along its own middle line, in rows of up to PLATFORM_ROW m, both ends and AROUND m past
   them. The parts OSM draws of one platform are one (`platforms`).
 - `track`: the main and branch lines in the open as a corridor, ROWS rows of TRACK_STEP m to a picture, parallel tracks once (`corridor`). The rows
   within NEAR_TRAM m of a tram track have the first numbers (`tier` 1), the others follow (`tier` 2).
+- `yard`: the sidings, yards, spurs and works' tracks no row of `track` shows, in rows of the same size and asked the same, last.
 - `crossing`: a level crossing of a road or a footway with a main or branch line, both flights in one picture.
 
 **Two flights**: April 2026 is the one to go by (sharper, bare trees). NNNN.jpg is April, NNNN.other.jpg August; a crossing's picture has both.
@@ -52,11 +53,12 @@ import trolleybus_reading as TR  # noqa: E402
 
 OUT = os.path.join(ROOT, "reports", "railway-reading")
 RAW = os.path.join(ROOT, "raw", "railway-reading")
-SETS = {"platform": 1, "track": 1001, "crossing": 3001}      # (a set's first number)
-LETTER = {"platform": "P", "track": "T", "crossing": "X"}    # ... and its batches' letter
+SETS = {"platform": 1, "track": 1001, "crossing": 3001, "yard": 2001}      # (a set's first number)
+LETTER = {"platform": "P", "track": "T", "crossing": "X", "yard": "Y"}    # ... and its batches' letter
 SEED = 1619
-CALIBRATION = {"platform": 20, "track": 20, "crossing": 10}
-BATCH = {"platform": 10, "track": 10, "crossing": 12}        # pictures a reader's batch
+ROWED = ("track", "yard")                                   # (the sets read in rows of tracks)
+CALIBRATION = {"platform": 20, "track": 20, "crossing": 10, "yard": 10}
+BATCH = {"platform": 10, "track": 10, "crossing": 12, "yard": 10}        # pictures a reader's batch
 READERS = {"A": "claude-opus-5-6", "B": "claude-opus-5-6"}   # (A reads all, B the calibration and a random tenth)
 
 ROW = (120.0, 34.0, 12)            # a track's row: m wide, m high, px a metre
@@ -162,13 +164,23 @@ def framed(a, b):
     return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [(b[0] - a[0]) / d, (b[1] - a[1]) / d]
 
 
-def corridor(lines, near=None):
+def corridor(lines, near=None, other=()):
     """The rows of TRACK_STEP m that show every line once: [{"at", "heading", "m", "line", "tier"}], the longest line first. A piece whose tracks
-    other rows show has none; a row is moved across to the middle of the tracks abreast. near: a shape to ask whether a row is of the first tier."""
+    other rows show has none; a row is moved across to the middle of the tracks abreast. near: a shape to ask whether a row is of the first tier. other: rows
+    that are there already."""
     whole = shapely.ops.linemerge(shapely.union_all(lines))
     whole = sorted(getattr(whole, "geoms", [whole]), key=lambda g: (-g.length, g.coords[0]))
     every = shapely.STRtree(whole)
     out, cells = [], defaultdict(list)
+
+    def hold(v):
+        c = [v.place(u, w) for u in (0, v.wide) for w in (-HELD, HELD)]
+        for x in range(math.floor(min(q[0] for q in c) / 100), math.floor(max(q[0] for q in c) / 100) + 1):
+            for y in range(math.floor(min(q[1] for q in c) / 100), math.floor(max(q[1] for q in c) / 100) + 1):
+                cells[x, y].append(v)
+
+    for r in other:
+        hold(SR.View(*r["at"], *r["heading"], *ROW))
 
     def shown(p):
         return any(0.0 <= v.uv(*p)[0] <= v.wide and abs(v.uv(*p)[1]) <= HELD for v in cells[math.floor(p[0] / 100), math.floor(p[1] / 100)])
@@ -192,12 +204,8 @@ def corridor(lines, near=None):
             if off:
                 d = (min(off) + max(off)) / 2
                 at = [at[0] - d * h[1], at[1] + d * h[0]]
-            v = SR.View(*at, *h, *ROW)
             out.append({"at": [round(c, 2) for c in at], "heading": [round(c, 5) for c in h], "m": round(piece.length), "line": k, "tier": 1 if near is not None and near.contains(shapely.Point(at)) else 2})
-            c = [v.place(u, w) for u in (0, v.wide) for w in (-HELD, HELD)]
-            for x in range(math.floor(min(q[0] for q in c) / 100), math.floor(max(q[0] for q in c) / 100) + 1):
-                for y in range(math.floor(min(q[1] for q in c) / 100), math.floor(max(q[1] for q in c) / 100) + 1):
-                    cells[x, y].append(v)
+            hold(SR.View(*at, *h, *ROW))
     return out, shown
 
 
@@ -325,7 +333,13 @@ def planned(log=print):
             n += 1
     for k, q in enumerate(crossings(R.crossings, [g for g, _ in main])):
         pictures.append({"n": SETS["crossing"] + k, "set": "crossing", "late": False, "at": q["at"], "heading": q["heading"], "size": list(CROSSING), "osm": q["osm"], **({"same": SETS["crossing"] + q["same"]} if "same" in q else {})})
-    count = {"pictures": dict(Counter(p["set"] for p in pictures)), "rows of track": dict(Counter(str(r["tier"]) for r in rows)), "km of row": {str(t): round(sum(r["m"] for r in rows if r["tier"] == t) / 1000, 1) for t in (1, 2)},
+    side = [g for g, t in R.rails if not is_main(t) and not t.get("tunnel")]
+    sides, _ = corridor(side, tram, rows)
+    sides.sort(key=lambda r: r["tier"])
+    for i in range(0, len(sides), ROWS):
+        part = sides[i:i + ROWS]
+        pictures.append({"n": SETS["yard"] + i // ROWS, "set": "yard", "late": False, "tier": min(r["tier"] for r in part), "row": list(ROW), "rows": [{k: r[k] for k in ("at", "heading", "m")} for r in part]})
+    count = {"pictures": dict(Counter(p["set"] for p in pictures)), "rows of track": dict(Counter(str(r["tier"]) for r in rows)), "rows of yard": dict(Counter(str(r["tier"]) for r in sides)), "km of row": {str(t): round(sum(r["m"] for r in rows if r["tier"] == t) / 1000, 1) for t in (1, 2)},
              "km of main and branch track in the open": round(held["main"] / 1000, 1), "km of it on the rows": round(held["shown"] / 1000, 1)}
     log(json.dumps(count))
     return {"seed": SEED, "counts": count, "pictures": pictures}
@@ -360,7 +374,7 @@ def batches(plan, held):
 # ---------------------------------------------------------------------------------------------------------------------
 # the pictures
 
-WORD = {"platform": "the platform asked for lies under the middle line; u along the row, v up; metres", "track": "u along the tracks, v up; metres",
+WORD = {"platform": "the platform asked for lies under the middle line; u along the row, v up; metres", "track": "u along the tracks, v up; metres", "yard": "u along the tracks, v up; metres",
         "crossing": "the tracks run from left to right; u along them, v up; metres"}
 
 
@@ -484,7 +498,7 @@ def crossing_problems(r, p):
 
 
 def problems(r, p):
-    return {"track": track_problems, "platform": platform_problems, "crossing": crossing_problems}[p["set"]](r, p)
+    return {"track": track_problems, "yard": track_problems, "platform": platform_problems, "crossing": crossing_problems}[p["set"]](r, p)
 
 
 def checked(path, plan, batch=None, log=print):
@@ -602,7 +616,7 @@ def agree(one, two, plan, only=None, log=print):
                 continue
             a, b = one[p["n"]], two[p["n"]]
             n["pictures"] += 1
-            if which == "track":
+            if which in ROWED:
                 agree_track(a, b, n, off)
                 continue
             n["the same quality", a["q"] == b["q"]] += 1
@@ -649,10 +663,10 @@ def by_place(plan, out=OUT, log=print):
             continue
         r, vs = got[0][1], TR.views(p)
         base = {"picture": p["n"], "reader": got[0][0], "model": READERS.get(got[0][0], "?"), **({"read": "".join(k for k, _ in got)} if len(got) > 1 else {})}
-        if p["set"] == "track":
+        if p["set"] in ROWED:
             for k, v in zip("abcdef", vs):
                 x = r["rows"][k]
-                doc["rows"].append({**base, "row": k, "tier": p["tier"], "from": located(v, (0, 0)), "to": located(v, (v.wide, 0)), "q": x["q"], "why": x.get("why", ""), "wire": x["wire"],
+                doc["rows"].append({**base, "row": k, "set": p["set"], "tier": p["tier"], "from": located(v, (0, 0)), "to": located(v, (v.wide, 0)), "q": x["q"], "why": x.get("why", ""), "wire": x["wire"],
                                     "by": x["by"], "tracks": [[*located(v, (v.wide / 2, q[0])), *q[1:]] for q in x["tracks"]], "note": x.get("note", "")})
                 doc["over"] += [{**base, "row": k, "from": located(v, (q[0], 0)), "to": located(v, (q[1], 0)), "what": q[2]} for q in x["over"]]
                 for s in x["supports"]:
@@ -698,7 +712,7 @@ def judge(plan, out=OUT, log=print, railway=None):
         if o["tags"].get("shelter") in ("yes", "no") and r["q"] == "clear":
             n[f"OSM's shelter {o['tags']['shelter']}: a roof read", bool(r["roofs"])] += 1
     feet_ = np.array([q for s in doc["supports"] for q in (s["at"], s.get("to")) if q]).reshape(-1, 2)
-    views = [TR.views(p)[i] for p in plan["pictures"] if p["set"] == "track" for i in range(len(p["rows"])) if any(r["picture"] == p["n"] and r["row"] == "abcdef"[i] and r["q"] != "unreadable" for r in doc["rows"])] if doc["rows"] else []
+    views = [TR.views(p)[i] for p in plan["pictures"] if p["set"] in ROWED for i in range(len(p["rows"])) if any(r["picture"] == p["n"] and r["row"] == "abcdef"[i] and r["q"] != "unreadable" for r in doc["rows"])] if doc["rows"] else []
     if len(feet_):
         tree = cKDTree(feet_)
         for x, y, t in R.masts:
@@ -777,7 +791,7 @@ def same(path, log=print):
     return not differ
 
 
-BLIND = {"platform": 15, "track": 25, "crossing": 10}     # pictures of an independent check's sample
+BLIND = {"platform": 15, "track": 25, "crossing": 10, "yard": 10}     # pictures of an independent check's sample
 
 
 def sample(plan, held, read, seed):

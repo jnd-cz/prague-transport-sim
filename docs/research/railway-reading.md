@@ -49,6 +49,15 @@ Rows of 120 m along the main line, the tracks running from left to right near th
 - `over`: what covers the tracks: [from u, to u, what]: `bridge` a road, path or railway on a bridge over these tracks; `roof` a hall or a platform's roof; `tunnel` a tunnel's or gallery's mouth and all beyond it; `other`. [] if none. The tracks' own bridge is not one; say "on a bridge" in the note.
 - `note`: short. Which things on the row a later reader should know: a train in the way, works, a track that ends, a signal's gantry.
 
+## Sidings and yards (set Y, numbers from 2001)
+
+Rows of 120 m through sidings, yards, works' tracks and spurs: write the same records by the same words as for the main tracks (set T, above). What is different here:
+
+- `tracks`: all of them that cross the line u 60 inside the picture, also where there are eight or more. A track whose rails you cannot see between standing wagons or under grass is still written if both ends of it are seen, with `?` for what is not.
+- `wire`: many of these tracks have none, though a main line beside them has. `yes` where any track that crosses the line u 60 inside the picture has one; say in the note which ones have it when not all do.
+- `supports`: a wire hung across many tracks from two tall masts on **ropes** and not on a beam is a `portal` too: say "ropes" in the note.
+- Yards have tall lighting masts, with a ring or a row of lamps and nothing over the tracks: no supports. Cranes, loading gauges and buffer stops are none either.
+
 ## Platforms (set P, numbers from 1)
 
 Rows of 136 m along **one platform**, 15 m to either side: the platform asked for lies under the middle line. Row `b` goes on where `a` ends (the last 6 m of a row are the first 6 m of the next). Other platforms beside it are not asked for.

@@ -60,6 +60,8 @@ class Plan(unittest.TestCase):
         more, shown = R.corridor([a, b, away])
         self.assertGreater(len(more), 11)
         self.assertGreater(sum(shown(p) for p in R.along(away)) / len(R.along(away)), 0.9)
+        self.assertEqual(R.corridor([a, b], None, rows)[0], [])
+        self.assertTrue(R.corridor([b, away], None, rows)[0])
 
     def test_platform_of_parts(self):
         """A platform's two edges are one platform, its middle line between them; the tram's and a short ramp are none."""
