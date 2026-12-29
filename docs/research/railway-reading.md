@@ -28,7 +28,7 @@ Answer at the end in one line of at most 15 words: the batch, how many pictures,
 
 Rows of 120 m along the main line, the tracks running from left to right near the middle, 17 m to either side.
 
-{"n": 1012, "rows": {"a": {"q": "clear", "why": "", "by": "april", "tracks": [[2.1, "concrete", "used", "high"], [-2.0, "wood", "used", "medium"]], "wire": "yes", "supports": [["mast", 12.4, 5.2, "high"], ["portal", 66.0, 7.1, 66.3, -6.8, "medium"]], "over": [[40, 52, "bridge"]], "note": ""}, "b": {...}, "c": {...}}, "note": ""}
+{"n": 1012, "rows": {"a": {"q": "clear", "why": "", "by": "april", "tracks": [[2.1, "concrete", "used", "high"], [-2.0, "wood", "used", "medium"]], "wire": "yes", "supports": [["mast", 12.4, 5.2, "high"], ["portal", 66.0, 7.1, 66.3, -6.8, "medium"]], "over": [[40, 52, "bridge"]], "signals": [["mast", 31.0, -4.6, 5.0, "?", "high"]], "note": ""}, "b": {...}, "c": {...}}, "note": ""}
 
 - `tracks`: every railway track that crosses the line u 60 (the row's middle), from the top down: [v of its middle between the rails, what it lies on, whether in use, sure].
   - What it lies on, by the sleepers' **shape and evenness, not by their colour alone**, as dust and rust brown concrete too:
@@ -47,7 +47,18 @@ Rows of 120 m along the main line, the tracks running from left to right near th
   - Masts stand 40 to 70 m apart, those of two tracks often facing each other. **Never write one because one is due by that spacing.**
   - **Not supports**: lamp posts (a small head, no arm over a track), signals (a short pole beside the track, 4 to 6 m, often with a ladder or a cabinet) and signals' gantries (broad and white, boxes on the beam), signs, trees, a power line's pylons, the anchors' guy wires.
 - `over`: what covers the tracks: [from u, to u, what]: `bridge` a road, path or railway on a bridge over these tracks; `roof` a hall or a platform's roof; `tunnel` a tunnel's or gallery's mouth and all beyond it; `other`. [] if none. The tracks' own bridge is not one; say "on a bridge" in the note.
+- `signals`: each light signal of the railway, from left to right: [kind, u, v, long, faces, sure]; [] if none is seen, as on many rows. Look at both months for them.
+  - kind: `mast` on a post of its own beside a track or between two: a head (dark or pale, 0.5 to 1 m, often with a ladder, and a cabinet at the foot) 4 to 7 m up. It holds no wire and has no arm over a track. `gantry` a head on a beam or a bracket
+    over the tracks (a broad, pale beam, often with railings and cages): one entry for each head you can tell apart. `dwarf` a small box on the ground or a short post, under 1.5 m, its shadow hardly longer than itself: most of them cannot be told; write only what you are sure is one.
+  - u, v: the FOOT on the ground (mast, dwarf), where the streak and the shadow meet; of a head on a gantry where the head appears.
+  - long: metres of its shadow, or null. faces: which way its lights point, where the head, its hoods, the ladder or the shadow show it: `left` (towards u 0) or `right`; mostly `?`. Never infer it from the side of the track it stands on.
+  - Not signals: supports, lamp posts (a small head on a thin tall post, 8 m and more), boards and signs, cabinets alone. The yellow plates and striped bars on the ground are read by another way: leave them out.
 - `note`: short. Which things on the row a later reader should know: a train in the way, works, a track that ends, a signal's gantry.
+
+### The signals alone (batches G and SG)
+
+Main tracks read before the signals were asked for. Write `signals` and nothing else of the row, by the words above: {"n": 1012, "rows": {"a": {"signals": [["mast", 31.0, -4.6, 5.0, "?", "high"]], "note": ""}, "b": {"signals": [], "note": ""}, "c": {...}}, "note": ""}.
+Open both months of every picture.
 
 ## Sidings and yards (set Y, numbers from 2001)
 

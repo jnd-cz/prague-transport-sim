@@ -59,7 +59,7 @@ SEED = 1619
 ROWED = ("track", "yard")                                   # (the sets read in rows of tracks)
 CALIBRATION = {"platform": 20, "track": 20, "crossing": 10, "yard": 10}
 BATCH = {"platform": 10, "track": 10, "crossing": 12, "yard": 10}        # pictures a reader's batch
-READERS = {"A": "claude-opus-5-6", "B": "claude-opus-5-6"}   # (A reads all, B the calibration and a random tenth)
+READERS = dict.fromkeys("ABSU", "claude-opus-5-6")            # (A reads all, B the calibration and a random tenth; S and U the signals alone, see EARLY)
 
 ROW = (120.0, 34.0, 12)            # a track's row: m wide, m high, px a metre
 TRACK_STEP, ROWS = 115.0, 3        # m of the way a row is there for, and rows a picture
@@ -84,6 +84,12 @@ BY = ("april", "august")
 BEDS = ("concrete", "wood", "slab", "paved", "?")
 STATES = ("used", "unused", "?")
 SUPPORTS = ("mast", "portal")
+SIGNALS = ("mast", "gantry", "dwarf")
+FACES = ("left", "right", "?")
+SAME_SIGNAL = 2.0                  # m apart two readers' or two rows' signals are the same one
+ALONG, ACROSS = 2.0, 6.0           # m along and across the track from OSM's node, which lies on the track, to the signal's foot
+EARLY = 13                         # T001 to T013 and the calibration were read before the signals were asked for (29 December 2026): G batches read those alone
+LOOKS = "SU"                       # the letters of the readers who read signals alone: S the first, U a tenth of them again
 WIRE = ("yes", "part", "no", "?")
 OVER = ("bridge", "roof", "tunnel", "other")
 SURFACES = ("paving", "asphalt", "gravel", "grass", "?")
@@ -148,6 +154,8 @@ class Railway:
                 self.platforms.append((shape, t, w["id"]))
         self.crossings = [(*xy(f, [n])[0], n["tags"]) for n in osm_local.nodes(lambda t: t.get("railway") in ("level_crossing", "crossing"))]
         self.masts = [(*xy(f, [n])[0], n["tags"]) for n in osm_local.nodes(lambda t: t.get("power") in ("catenary_mast", "portal"))]
+        self.signals = [{"node": [round(float(c), 2) for c in xy(f, [n])[0]], "id": n["id"], "tags": {k.removeprefix("railway:signal:"): v for k, v in n["tags"].items() if k == "ref" or k.startswith("railway:signal:")}}
+                        for n in osm_local.nodes(lambda t: t.get("railway") == "signal")]
         self.lifts = [tuple(xy(f, [n])[0].tolist()) for n in osm_local.nodes(lambda t: t.get("highway") == "elevator")]
         self.overs = [(shapely.LineString(xy(f, w["geometry"])), w["tags"]) for w in osm_local.ways(
             lambda t: t.get("bridge") not in (None, "no") and ("highway" in t or "railway" in t), bbox=osm_local.BOX)]
@@ -399,7 +407,9 @@ def planned(log=print):
     count = {"pictures": dict(Counter(p["set"] for p in pictures)), "rows of track": dict(Counter(str(r["tier"]) for r in rows)), "rows of yard": dict(Counter(str(r["tier"]) for r in sides)), "km of row": {str(t): round(sum(r["m"] for r in rows if r["tier"] == t) / 1000, 1) for t in (1, 2)},
              "km of main and branch track in the open": round(held["main"] / 1000, 1), "km of it on the rows": round(held["shown"] / 1000, 1)}
     log(json.dumps(count))
-    return {"seed": SEED, "counts": count, "pictures": pictures}
+    beside = shapely.STRtree([g for g, _ in R.rails])
+    lit = [q for q in R.signals if R.city.contains(shapely.Point(q["node"])) and len(beside.query(shapely.Point(q["node"]), predicate="dwithin", distance=ONE_PATH))]
+    return {"seed": SEED, "counts": count, "signals": lit, "pictures": pictures}
 
 
 def draws(plan):
@@ -416,7 +426,8 @@ def draws(plan):
 
 def batches(plan, held):
     """{name: {"reader": letters, "pictures": numbers}}: CP, CT, CX the calibration's, read by both; P, T, X the others in the plan's order, by A; SP,
-    ST, SX the second reader's tenth, by B. A crossing at the place of another (`same`) is not read, but where the calibration had it."""
+    ST, SX the second reader's tenth, by B; G the signals alone of the pictures read before those were asked for, by S, and SG a tenth of these, by U.
+    A crossing at the place of another (`same`) is not read, but where the calibration had it."""
     out = {}
     for which, letter in LETTER.items():
         first = set(held[which]["calibration"])
@@ -425,6 +436,11 @@ def batches(plan, held):
         for name, ns, who in (("C" + letter, sorted(first), "AB"), (letter, rest, "A"), ("S" + letter, [n for n in held[which]["second"] if n not in beside], "B")):
             for i in range(0, len(ns), BATCH[which]):
                 out[f"{name}{i // BATCH[which] + 1:03d}"] = {"reader": who, "pictures": ns[i:i + BATCH[which]]}
+    ns = [n for k, b in out.items() if k[:2] == "CT" or k[0] == "T" and int(k[1:]) <= EARLY for n in b["pictures"]]
+    again = sorted(random.Random(SEED + len(LETTER)).sample(ns, math.ceil(len(ns) / 10)))
+    for name, them, who in (("G", ns, "S"), ("SG", again, "U")):
+        for i in range(0, len(them), BATCH["track"]):
+            out[f"{name}{i // BATCH['track'] + 1:03d}"] = {"reader": who, "pictures": them[i:i + BATCH["track"]]}
     return out
 
 
@@ -508,10 +524,25 @@ def track_problems(r, p):
         for q in x.get("over", ()):
             if not (TR.span(q, wide) and len(q) == 3 and q[2] in OVER):
                 bad.append(f"over: [u from, u to, one of {OVER}], not {q}")
+        if "signals" in x:
+            bad += signal_problems(x, wide, high)
         if x.get("wire") == "no" and x.get("supports"):
             bad.append("wire is no, yet there are supports of it")
         out += [f"row {k}: {b}" for b in bad]
     return out
+
+
+def signal_problems(x, wide, high):
+    return [f"signals: [one of {SIGNALS}, u, v, the shadow's m or null, one of {FACES}, sure], not {q}" for q in x["signals"]
+            if not (isinstance(q, list) and sure(q, 6) and q[0] in SIGNALS and TR.place(q[1:3], wide, high) and (q[3] is None or SR.number(q[3]) and 0 <= q[3] < 30) and q[4] in FACES)]
+
+
+def look_problems(r, p):
+    """A record of the signals alone."""
+    names = "abcdef"[:len(p["rows"])]
+    if set(r.get("rows", {})) != set(names) or any("signals" not in x for x in r["rows"].values()):
+        return [f"rows: one entry for each of {list(names)}, each with its signals"]
+    return [f"row {k}: {b}" for k, x in r["rows"].items() for b in signal_problems(x, *p["row"][:2])]
 
 
 def platform_problems(r, p):
@@ -558,8 +589,9 @@ def problems(r, p):
     return {"track": track_problems, "yard": track_problems, "platform": platform_problems, "crossing": crossing_problems}[p["set"]](r, p)
 
 
-def checked(path, plan, batch=None, log=print):
-    """How many records of a reader's file are not by the rules. batch: the pictures it is to hold, all of them and no other."""
+def checked(path, plan, batch=None, log=print, before=None):
+    """How many records of a reader's file are not by the rules. batch: the pictures it is to hold, all of them and no other. before: the pictures read
+    before the signals were asked for; every other row must have them."""
     by, bad = {p["n"]: p for p in plan["pictures"]}, 0
     doc = SR.load(path)
     named = [r.get("n") for r in doc["pictures"]]
@@ -570,7 +602,9 @@ def checked(path, plan, batch=None, log=print):
         log(f"the batch's pictures without a record: {sorted(set(batch) - set(named))}; records of others: {sorted(set(named) - set(batch), key=str)}")
         bad += 1
     for r in doc["pictures"]:
-        got = problems(r, by[r["n"]]) if r.get("n") in by else ["no such picture"]
+        got = ["no such picture"] if r.get("n") not in by else look_problems(r, by[r["n"]]) if doc.get("reader") in tuple(LOOKS) else problems(r, by[r["n"]])
+        if before is not None and not got and by[r["n"]]["set"] in ROWED and r["n"] not in before and any("signals" not in x for x in r["rows"].values()):
+            got = ["signals: a list in each row, [] where there is none"]
         bad += bool(got)
         for x in got:
             log(f"{r.get('n')}: {x}")
@@ -622,6 +656,23 @@ def agree_track(a, b, n, off):
                     if i not in have[side] and 1 <= f[0] <= ROW[0] - 1:
                         n[f"feet one alone has, {s[-1]}"] += 1
                     i += 1
+
+
+def agree_signals(a, b, n, off):
+    for k in a["rows"]:
+        one, two = ([q for q in r["rows"][k].get("signals", ())] for r in (a, b))
+        got = SR.pairs([q[1:3] for q in one], [q[1:3] for q in two], SAME_SIGNAL)
+        for i, j, m in got:
+            p, q = one[i], two[j]
+            n["signals both have"] += 1
+            off["a signal's foot"].append(m)
+            n["... a mast, a gantry's or a dwarf alike", p[0] == q[0]] += 1
+            if "?" not in (p[4], q[4]):
+                n["... facing the same way", p[4] == q[4]] += 1
+        for side, them in ((0, one), (1, two)):
+            for i, q in enumerate(them):
+                if i not in {g[side] for g in got}:
+                    n[f"signals one alone has, {q[-1]}"] += 1
 
 
 def agree_platform(a, b, n, off, p):
@@ -685,7 +736,10 @@ def agree(one, two, plan, only=None, log=print):
             a, b = one[p["n"]], two[p["n"]]
             n["pictures"] += 1
             if which in ROWED:
-                agree_track(a, b, n, off)
+                if all("tracks" in x for r in (a, b) for x in r["rows"].values()):
+                    agree_track(a, b, n, off)
+                if all("signals" in x for r in (a, b) for x in r["rows"].values()):
+                    agree_signals(a, b, n, off)
                 continue
             n["the same quality", a["q"] == b["q"]] += 1
             if "unreadable" in (a["q"], b["q"]):
@@ -733,6 +787,46 @@ def ways_onto(osm, read):
     return out, [{"at": q[:2], "kind": q[2], "sure": q[3]} for q in left]
 
 
+def lights(n, k, got, every):
+    """A row's signals by the first reader who was asked for them: [(letter, signals)] of one, or [] where nobody was."""
+    for name, r in [*got, *((a, every[a][n]) for a in LOOKS if n in every.get(a, {}))]:
+        if "signals" in r["rows"][k]:
+            return [(name, r["rows"][k]["signals"])]
+    return []
+
+
+def signals_by_place(seen, osm):
+    """Local OSM's signals beside the tracks, each with the foot a reader found (`at`, `k`, `sure`, null where none did), then those a reader alone has.
+    OSM's node lies on the track (`node`) and says the kind, the name and the way it faces; only the foot is the photo's. seen: [(picture, row, frame,
+    reader, signals)]. A foot two rows show is taken from the one where it lies further from the edge."""
+    feet_ = []
+    for p, k, v, name, them in seen:
+        feet_ += [(min(q[1], v.wide - q[1], v.high / 2 - abs(q[2])), {"picture": p["n"], "row": k, "reader": name, "k": q[0], "at": located(v, q[1:3]), "shadow": q[3], "faces": q[4], "sure": q[5]}, v) for q in them]
+    kept = []
+    for _, s, v in sorted(feet_, key=lambda q: (-q[0], q[1]["picture"], q[1]["row"], q[1]["at"])):
+        if not any(math.dist(s["at"], t["at"]) <= SAME_SIGNAL and (s["picture"], s["row"]) != (t["picture"], t["row"]) for t, _ in kept):
+            kept.append((s, v))
+    pairs = []
+    for j, (s, v) in enumerate(kept):
+        a = v.uv(*s["at"])
+        for i, q in enumerate(osm):
+            if math.dist(q["node"], s["at"]) < ACROSS + ALONG:
+                b = v.uv(*q["node"])
+                if abs(a[0] - b[0]) <= ALONG and abs(a[1] - b[1]) <= ACROSS:
+                    pairs.append((abs(a[0] - b[0]) + abs(a[1] - b[1]) / 5, i, j))
+    mine, used = {}, set()
+    for _, i, j in sorted(pairs):
+        if i not in mine and j not in used:
+            mine[i] = j
+            used.add(j)
+    shown = shapely.STRtree([TR.outline(v) for _, _, v, _, _ in seen])
+    out = []
+    for i, q in enumerate(osm):
+        if i in mine or len(shown.query(shapely.Point(q["node"]), predicate="intersects")):      # (a signal on no row read is left to OSM)
+            out.append({**q, **(kept[mine[i]][0] if i in mine else {"at": None})})
+    return out + [s for j, (s, _) in enumerate(kept) if j not in used]
+
+
 def one_support(s, t):
     """Whether two rows' records are of one support: each foot of the one with fewer lies at a foot of the other, whichever comes first."""
     a, b = sorted(([q for q in (x["at"], x.get("to")) if q] for x in (s, t)), key=len)
@@ -742,8 +836,9 @@ def one_support(s, t):
 def by_place(plan, out=OUT, log=print):
     """Every reading in the city's frame, the first letter's reader first; `read` says who else read the picture. A support that two rows show is
     kept once, from the row where it stands further from the edge."""
-    readers = SR.everyone(out)
-    doc, n, feet_ = {"platforms": [], "rows": [], "supports": [], "over": [], "crossings": []}, Counter(), []
+    every = SR.everyone(out)
+    readers = {k: r for k, r in every.items() if k not in LOOKS}
+    doc, n, feet_, seen = {"platforms": [], "rows": [], "supports": [], "over": [], "crossings": []}, Counter(), [], []
     for p in plan["pictures"]:
         got = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         n[p["set"], "read" if got else "not read"] += 1
@@ -754,6 +849,7 @@ def by_place(plan, out=OUT, log=print):
         r, vs = got[0][1], TR.views(p)
         base = {"picture": p["n"], "reader": got[0][0], "model": READERS.get(got[0][0], "?"), **({"read": "".join(k for k, _ in got)} if len(got) > 1 else {})}
         if p["set"] in ROWED:
+            seen += [(p, k, v, *lit) for k, v in zip("abcdef", vs) for lit in lights(p["n"], k, got, every)]
             for k, v in zip("abcdef", vs):
                 x = r["rows"][k]
                 doc["rows"].append({**base, "row": k, "set": p["set"], "tier": p["tier"], "from": located(v, (0, 0)), "to": located(v, (v.wide, 0)), "q": x["q"], "why": x.get("why", ""), "wire": x["wire"],
@@ -782,6 +878,7 @@ def by_place(plan, out=OUT, log=print):
         else:
             n["supports", "shown by another row"] += 1
     doc["supports"] = sorted(kept, key=lambda s: (s["picture"], s["row"], s["at"]))
+    doc["signals"] = signals_by_place(seen, plan.get("signals", ()))
     log("; ".join(f"{a} {b} {k}" for (a, b), k in sorted(n.items())))
     return doc
 
@@ -949,7 +1046,8 @@ def main(argv=None):
         TR.progress(plan, a.out)
     if a.check:
         got = SR.load(at("batches.json")) if os.path.exists(at("batches.json")) else {}
-        return 1 if checked(a.check, plan, got.get(os.path.basename(a.check)[2:-5], {}).get("pictures")) else 0
+        early = {n for k, b in got.items() if k.rstrip("0123456789") == "G" for n in b["pictures"]}
+        return 1 if checked(a.check, plan, got.get(os.path.basename(a.check)[2:-5], {}).get("pictures"), before=early) else 0
     if a.agree:
         agree(SR.reader(a.agree[0], a.out), SR.reader(a.agree[1], a.out), plan, only)
     if a.judge:

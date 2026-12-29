@@ -174,6 +174,19 @@ class Rules(unittest.TestCase):
         self.wrong(crossing(tracks=None))
         self.wrong(crossing(wide=[33.0, 26.0, "high"]))
 
+    def test_signals(self):
+        self.wrong(track(signals=[["mast", 31.0, -4.6, 5.0, "?", "high"], ["gantry", 40.0, 0.0, None, "left", "low"]]), 0)
+        for q in (["post", 31.0, -4.6, 5.0, "?", "high"], ["mast", 131.0, -4.6, 5.0, "?", "high"], ["mast", 31.0, -4.6, 5.0, "up", "high"], ["mast", 31.0, -4.6, "?", "high"]):
+            self.wrong(track(signals=[q]))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "A-T014.json")
+            SR.save(path, {"reader": "A", "batch": "T014", "pictures": [track(), track(1002, signals=[])]})
+            self.assertEqual(R.checked(path, plan(), [1001, 1002], before={1001}, **QUIET), 0)
+            self.assertEqual(R.checked(path, plan(), [1001, 1002], before=set(), **QUIET), 1)      # (asked for, and not there)
+            path = os.path.join(tmp, "S-G001.json")
+            SR.save(path, {"reader": "S", "batch": "G001", "pictures": [{"n": 1001, "rows": {"a": {"signals": []}}}, {"n": 1002, "rows": {"a": {}}}]})
+            self.assertEqual(R.checked(path, plan(), [1001, 1002], **QUIET), 1)
+
     def test_file(self):
         """A batch's file holds its pictures, all of them, each once."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -226,6 +239,26 @@ class Readers(unittest.TestCase):
             held["readings"]["crossings"][0]["barrier"] = "none"
             SR.squeezed(pack, held)
             self.assertFalse(R.same(pack, **QUIET))
+
+    def test_signals_by_place(self):
+        """OSM's node on the track has the foot 4 m beside it; one nobody sees has none; what a reader alone has comes last, a seam's once. Who read the signals alone fills
+        the row the first reader has none of, and changes nothing else."""
+        held = plan()
+        held["signals"] = [{"id": 1, "node": [470.0, 102.0], "tags": {}}, {"id": 2, "node": [520.0, 98.0], "tags": {}}, {"id": 3, "node": [900.0, 98.0], "tags": {}}]
+        with tempfile.TemporaryDirectory() as tmp:
+            SR.save(os.path.join(tmp, "read", "A-T001.json"), {"reader": "A", "batch": "T001", "pictures": [track(), track(1002, signals=[["mast", 1.5, 7.0, 5.0, "?", "low"]])]})
+            before = R.readings(held, tmp, **QUIET)
+            self.assertEqual([(s.get("id"), s["at"]) for s in before["signals"]], [(None, [556.5, 107.0])])
+            SR.save(os.path.join(tmp, "read", "S-G001.json"), {"reader": "S", "batch": "G001", "pictures": [
+                {"n": 1001, "rows": {"a": {"signals": [["mast", 30.5, 6.0, 5.0, "?", "high"], ["mast", 116.4, 7.1, 5.0, "?", "medium"]]}}}]})
+            got = R.readings(held, tmp, **QUIET)
+            self.assertEqual([(s.get("id"), s["at"]) for s in got["signals"]], [(1, [470.5, 106.0]), (2, None), (None, [556.4, 107.1])])
+            self.assertEqual(before["supports"], got["supports"])
+
+    def test_agree_signals(self):
+        a, b = {1001: track(signals=[["mast", 30.0, 5.0, 5.0, "left", "high"], ["dwarf", 60.0, 0.0, None, "?", "low"]])}, {1001: track(signals=[["mast", 30.3, 5.4, 5.0, "right", "high"]])}
+        got = R.agree(a, b, plan(), **QUIET)["track"]
+        self.assertEqual((got["signals both have"], got["... facing the same way"], got["signals one alone has, low"]), (1, (0, 1), 1))
 
     def test_judge(self):
         """Held to OSM: its mast by the read one, its bridge over the row, its barrier, its wire."""
