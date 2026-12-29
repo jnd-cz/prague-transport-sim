@@ -4154,8 +4154,8 @@
   {
    "kind": "street head pole",
    "id": "car@904266285->8398062857",
-   "class": "car/edge",
-   "title": "car head into j8398062857 (car/edge)",
+   "class": "car/edge/main",
+   "title": "car head into j8398062857 (car/edge/main)",
    "x": -190.77,
    "y": 561.43,
    "mag": 1,
@@ -4318,8 +4318,7 @@
     557.78
    ],
    "info": "the survey has a signal before its stop line; whether it is this street's cannot be told from above. Where does this head stand and where is its stop line? The rule (where no stop line or zebra is mapped along the street, the approach's stop line is at the junction's edge: 16 m before its node on a main road, 20 m on a link, 13 m on a minor street, within the street) decides 238 heads like it.",
-   "head_kind": "car",
-   "named": true
+   "head_kind": "car"
   },
   {
    "kind": "street head pole",
@@ -9806,8 +9805,8 @@
   {
    "kind": "street head pole",
    "id": "car@4097031->21258521",
-   "class": "car/edge",
-   "title": "car head into j21258521 (car/edge)",
+   "class": "car/edge/main",
+   "title": "car head into j21258521 (car/edge/main)",
    "x": -1670.2,
    "y": -1854.95,
    "mag": 1,

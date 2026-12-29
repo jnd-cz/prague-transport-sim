@@ -819,6 +819,24 @@ def walk_card(res, h, cls, n):
                     f"({STREET_CLASSES['/'.join(cls.split('/')[:2])]}) decides {n} heads like them.", "head_kind": "walk"}
 
 
+def street_splits(res):
+    """What parts a class of the set where an answer goes against its rule (review_rule.plan's `splits`)."""
+    ctl_of = {h["id"]: h["ctl"][0] for h in res["cars"] + res["walkers"]}
+    street_of = {h["id"]: sg.edge_group(res["R"].edges[h["_app"][0]]["cls"]) for h in res["cars"]}
+    splits = {c: [("controller", ctl_of.get)] for c in STREET_CLASSES}    # (junction, crossing, place)
+    splits["car/edge"] = [("street", street_of.get)]    # (EDGE_AT's groups: main road, link, minor street)
+    return splits
+
+
+def class_in(classes, splits, h, cls):
+    """The class of a set's `classes` the head h of `cls` is in: where an answer parted it, its part."""
+    of = {c["class"]: c for c in classes}
+    ways = dict(splits[cls])
+    while of.get(cls, {}).get("into"):
+        cls = f"{cls}/{ways[of[cls]['splitBy']](h['id'])}"
+    return cls
+
+
 def named_card(res, h, cls, n):
     """The card of a head of STREET_PLACES: why it is asked about, and every signal the survey has round its stop line."""
     card = street_card(res, h, cls, n)
@@ -832,19 +850,27 @@ def named_card(res, h, cls, n):
 
 def write_street_places(res, root=ROOT):
     """The cards of STREET_PLACES put into the set as it stands, its other cards and its classes left as they are (the
-    whole set drawn anew asks about every member of a class an answer has gone against)."""
+    whole set drawn anew asks about every member of a class an answer has gone against). One the set asks about already
+    as its class's sample stays that, in its class, so that the class's counts hold."""
     path = os.path.join(root, "reports", "review", STREET_SET)
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
     by = defaultdict(list)
     for h in res["cars"] + res["walkers"]:
         by[f"{h['kind']}/{h['_rule'][0]}"].append(h)
-    new = {h["id"]: named_card(res, h, c, len(v)) for c, v in sorted(by.items()) for h in v if h["id"] in STREET_PLACES}
-    had = {c["id"] for c in doc["findings"]}
+    had, splits = {c["id"]: c for c in doc["findings"]}, street_splits(res)
+    new = {}
+    for c, v in sorted(by.items()):
+        for h in v:
+            if h["id"] in STREET_PLACES:
+                old = had.get(h["id"])
+                card = new[h["id"]] = named_card(res, h, old["class"] if old else class_in(doc["classes"], splits, h, c), len(v))
+                if old and not old.get("named"):
+                    del card["named"]
     doc["findings"] = [new.get(c["id"], c) for c in doc["findings"]] + [c for i, c in new.items() if i not in had]
     with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, ensure_ascii=False, indent=1)
-    print(f"{path}: {len(new)} named places, {len(new.keys() - had)} of them new; {len(doc['findings'])} cards")
+    print(f"{path}: {len(new)} named places, {len(new.keys() - had.keys())} of them new; {len(doc['findings'])} cards")
     return doc
 
 
@@ -854,11 +880,7 @@ def write_street_set(res, root=ROOT):
     by = defaultdict(list)
     for h in res["cars"] + res["walkers"]:
         by[f"{h['kind']}/{h['_rule'][0]}"].append(h)
-    ctl_of = {h["id"]: h["ctl"][0] for h in res["cars"] + res["walkers"]}
-    street_of = {h["id"]: sg.edge_group(res["R"].edges[h["_app"][0]]["cls"]) for h in res["cars"]}
-    split = [("controller", ctl_of.get)]    # (an answer against a class's rule parts it: junction, crossing, place)
-    splits = {c: split for c in STREET_CLASSES}
-    splits["car/edge"] = [("street", street_of.get)]    # (EDGE_AT's groups: main road, link, minor street)
+    splits = street_splits(res)
     classes, cards, _ = review_rule.plan({c: [h["id"] for h in v] for c, v in sorted(by.items())}, dict(STREET_CLASSES),
                                          street_verdicts(res, truth), splits,
                                          rounds={c: review_rule.SAMPLE for c in ("car/edge", "walk/end", "walk/lanes")})
@@ -873,7 +895,7 @@ def write_street_set(res, root=ROOT):
     for c, v in sorted(by.items()):    # (the named places, beside the sample)
         for h in v:
             if h["id"] in STREET_PLACES and h["id"] not in cards:
-                found.append(named_card(res, h, c, len(v)))
+                found.append(named_card(res, h, class_in(classes, splits, h, c), len(v)))
     path = os.path.join(root, "reports", "review", STREET_SET)
     if not found:
         if os.path.exists(path):
