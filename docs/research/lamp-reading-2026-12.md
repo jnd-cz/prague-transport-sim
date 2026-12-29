@@ -3,7 +3,7 @@
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
-**29 December: tier 2 is read whole up to 40 m from the track, 3,368 lamps, not yet checked blind; the 40 to 80 m band is under way. Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
+**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; past 80 m 2,110 of 7,605 are read. Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
 ## The set
 
@@ -125,6 +125,30 @@ the note. The 69 `none` of the batches before (119 to 168, 367 to 374) that rest
 **Tier 1 was read under the old instructions,** and 261 of its 1,385 gone lamps lay in deep shade or said so in the note. They were read once more on 29 December under the mended ones, with June 2025 as a fourth panel: **39 stay gone, 187 cannot be told
 (20 of them seen only on an older flight, `low`), in 35 a lamp stands, 4 of these on another point of the archive.** June 2025, whose shadows fall another way, is named for 26 of the 35 that stand and 29 of the 39 gone: streets dark on the other flights lie in light there. Tier 1 has 1,163 gone lamps now
 and 270 whose lamp stands on another point. The word before is kept as `was`.
+
+### 40 to 80 m
+
+Batches 395 to 445, read on 29 December under the mended instructions. With the first quarter's 1,289 the band's 6,184 lamps are complete:
+
+| | lamps | | form of the 4,652 that stand | lamps |
+|---|---|---|---|---|
+| stand at the archive's point | 4,481 | | luminaire on the top, no arm | 2,440 |
+| stand 1 to 6 m off | 171 | | one luminaire on an arm | 1,526 |
+| gone, the lamp stands on another point | 73 | | two luminaires | 308 |
+| **gone** | **464 (8 %)** | | hung on a wire / three or more / wall | 82 / 36 / 22 |
+| cannot be told | 995 (16 %) | | cannot be told | 238 |
+
+2,544 are street lamps, 1,911 park lamps, 39 historic. 2,917 have a height, 481 of them rough. Five hold a tram's wire by a note.
+
+| two readers, batches 395 to 445 | the same |
+|---|---|
+| stands, gone, cannot be told | 408 of 453 (90 %) |
+| form / family, where both tell it | 291 of 307 (95 %) / 297 of 311 (95 %) |
+| height | 0.21 m apart in the middle, 0.70 at 90 % |
+| bare control places called a lamp there | 1 of 272 |
+
+**`gone` is less sure here than nearer the track:** of the first reader's 38 gone lamps the second says gone of 27, cannot tell at 3 and sees a lamp at 8 (up to 40 m: 26, 6 and 1 of 33); the other way round it is 8 again. Nobody has settled these 16. They are
+small globes without a shadow, thin posts taken for signs, and feet under a crown or in shade. Of 20 readings of a control place that gave a lamp aside of it instead, 13 lie within 1 m of a real lamp of the archive (30 of 35 on tier 1).
 
 Also learnt: posts of about 1 m by a path are bollard lamps, which the check had refused; globes side by side at the top throw one shadow, so `two` is again rather too few.
 
