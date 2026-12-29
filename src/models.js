@@ -14,6 +14,7 @@ import { CAR_PITCH, VEHICLE_TYPES } from './tram.js';
 import { drawCallSignal, drawSwitchSignal } from './ledPanels.js';
 import { LABEL, fillMiddle } from './fonts.js';
 import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from './speedSigns.js';
+import { gltfLoader } from './later.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
@@ -348,7 +349,7 @@ export function vehicleFit(v) {
 const gltfProtos = new Map();
 const TURN = { '+Z': 0, '+X': -Math.PI / 2, '-Z': Math.PI, '-X': Math.PI / 2 };
 async function loadGltfVehicle(v, files) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((u) => files[u] || localUrl(u));
   const gl = await new GLTFLoader(manager).loadAsync(fileUrl(v, v.model));
@@ -395,7 +396,7 @@ export const RAIL_TOP = 0;         // the wheels stand on the profile: it is the
 
 // files: { url: blob URL } of parts already downloaded (the loading screen counts their bytes)
 export async function loadDetailedT3(url, files = {}) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((u) => files[u] || localUrl(u));
   const gl = await new GLTFLoader(manager).loadAsync(url);

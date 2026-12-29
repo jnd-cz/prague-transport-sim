@@ -7,13 +7,13 @@
 import { t } from './i18n.js';
 import { playerLine } from './deployState.js';
 
-const gone = new Set(); // the addresses of the files that are missing (`sounds:` and a pack's id for a sound pack's)
+const gone = new Set(); // the addresses of the files that are missing (`sounds:` and a pack's id for a sound pack's; a script's name, src/later.js)
 if (typeof window !== 'undefined') window.missingParts = gone; // (for the tests)
 let show = null;
 
 // what the player would miss of a file, `miss.*` in src/i18n.js; a file in no row by its name
 const PARTS = [[/tiles\/far\.bin/, 'far'], [/tiles\/landmarks\.bin/, 'landmarks'], [/assets\/t3/, 'tram'], [/assets\/(people|passengers)\//, 'people'],
-  [/assets\/cars\//, 'cars'], [/assets\/furniture\//, 'furniture'], [/^sounds:/, 'sounds']];
+  [/assets\/cars\//, 'cars'], [/assets\/furniture\//, 'furniture'], [/^(GLTFLoader|BufferGeometryUtils|SkeletonUtils)\.js/, 'models'], [/^sounds:/, 'sounds']];
 const nameOf = (url) => { const p = PARTS.find(([re]) => re.test(url)); return p ? t(`miss.${p[1]}`) : t('miss.file', { file: url.split('?')[0].split('/').pop() }); };
 const text = () => t('miss.line', { what: [...new Set([...gone].map(nameOf))].join(', ') });
 
