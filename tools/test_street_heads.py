@@ -99,6 +99,33 @@ class Heads(unittest.TestCase):
         self.assertEqual((round(x, 1), round(y, 1), dq), (0.0, -7.0, h["_app"][1]))
         self.assertIsNone(sh.stop_on(self.R, self.of, *h["_app"], (25.0, -7.0)))    # (beyond STOP_FACT_REACH)
 
+    def moved(self, points, keep=()):
+        S = np.array(points, float)
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        cars = sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig, self.ctl, S,
+                            sh.survey_tree(S))
+        got = sh.to_signals(self.R, self.of, cars, S, keep=keep)
+        return got, {h["id"]: h for h in cars}
+
+    def test_a_line_in_the_junctions_mouth_goes_back_to_the_surveys_signal(self):
+        # (the side street from the south: its line at the junction's edge, its signal 11 m before that)
+        at = -sg.EDGE_AT["main"]
+        got, cars = self.moved([[4.0, at - 11.0]])
+        self.assertEqual(got, [("car@11+>4", 11.0 + sh.CAR_AHEAD)])
+        h = cars["car@11+>4"]
+        x, y = self.R.point(h["stop"][0], h["stop"][1] / 1000)[:2]
+        self.assertEqual((round(x, 1), round(y, 1)), (0.0, round(at - 11.0 - sh.CAR_AHEAD, 1)))
+        self.assertEqual((h["stopSrc"], h["stopWas"], h["poleSrc"], h["pole"]), ("survey", "edge", "survey", [4.0, at - 11.0]))
+        # (the first of two round a zebra)
+        self.assertEqual(self.moved([[4.0, at - 11.0], [4.0, at - 7.0]])[0], got)
+
+    def test_a_line_stays_with_a_signal_past_it_or_none_of_its_own_before_it(self):
+        at = -sg.EDGE_AT["main"]
+        self.assertEqual(self.moved([[4.0, at - 11.0], [4.0, at + 9.0]])[0], [])    # (one past it)
+        self.assertEqual(self.moved([[-4.0, at - 11.0]])[0], [])    # (left of its street)
+        self.assertEqual(self.moved([[4.0, at - 21.0]])[0], [])     # (over LINE_BACK m before it)
+        self.assertEqual(self.moved([[4.0, at - 11.0]], keep={"car@11+>4"})[0], [])    # (the maintainer's line)
+
     def test_the_walkers_heads_at_both_ends_of_the_zebra_under_the_junctions_controller(self):
         sig = sh.signalled_junctions(self.roads["approaches"])
         walk, none = sh.walker_heads(self.R, self.F, self.roads["crossings"], self.of, sig, self.ctl, {}, self.S, self.T,

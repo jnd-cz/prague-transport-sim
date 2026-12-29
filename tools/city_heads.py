@@ -360,6 +360,10 @@ def build(root=ROOT, log=print):
             if by_key.get(ck, {}).get("kind") == "tram":
                 tram_ctl.setdefault(ck, h["ctl"])
     cars = sh.car_heads(R, junctions, of, roads["approaches"], signalled, ctl, S, S_tree)
+    sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
+    back = sh.to_signals(R, of, cars, S, net, {i for i, f in sfacts.items() if f.get("stop") or f.get("pole") or f.get("arm")})
+    log(f"car stop lines moved back to the survey's signal before them: {len(back)} ("
+        + ", ".join(f"{i} {m} m" for i, m in back) + ")")
     dtm = load("city.dtm.json") if os.path.exists(os.path.join(root, "data", "city.dtm.json")) else {}
     areas, atree = sh.survey_areas(dtm)    # (the survey's street areas: a walk's segments, #1035)
     walkers, no_ends = sh.walker_heads(R, F, roads["crossings"], of, signalled, ctl, tram_ctl, S, S_tree,
@@ -369,7 +373,6 @@ def build(root=ROOT, log=print):
     for h in heads + cars + walkers:
         h["ctl"] = into.get(h["ctl"], h["ctl"])
     log(f"{len(into)} controllers made part of another by a walk across both")
-    sfacts = {f["id"]: f for f in truth.get(STREET_SECTION, {}).get("facts", [])}
     kept = []
     for h in cars + walkers:    # (the maintainer's word first: a pole placed, a stop line placed, or no head there)
         h["_rule"] = (h["cls"], h["pole"])
@@ -420,7 +423,8 @@ def build(root=ROOT, log=print):
     return {"heads": heads, "cars": cars, "walkers": walkers, "noEnds": no_ends, "graph": g["build"],
             "roads": roads.get("build"), "footways": foot.get("build"), "placement": place.get("build"),
             "routes": routes["routes"], "crossings": roads["crossings"], "net": net, "R": R, "of": of,
-            "junctions": junctions, "signalled": signalled, "by_key": by_key, "g": g, "ground": ground}
+            "junctions": junctions, "signalled": signalled, "by_key": by_key, "g": g, "ground": ground,
+            "points": S}
 
 
 def buttons():
@@ -708,7 +712,14 @@ def street_verdicts(res, truth):
 STREET_PLACES = {
     "car@1561753911+>8024971825": "under a bridge: OSM's signalled crossing 8066835524 the line stands before cannot be "
                                   "seen on the orthophoto; a street view check (maintainer, 2026-12-07)",
+    # (their signal on the orthophoto of April 2026 is not clear, read 2026-12-28; #1035)
+    "car@4097031->21258521": "the survey has a signal before its stop line; whether it is this street's cannot be told from above",
+    "car@805455651+>1165483766": "its stop line lies 33 m before the junction, and the survey has a signal before it; whether "
+                                 "it is this street's cannot be told from above",
+    "car@904266285->8398062857": "the survey has a signal before its stop line; whether it is this street's cannot be told from above",
+    "car@1094576469+>245572865": "its stop line went back to the survey's signal before it; from above only a lamp post is seen there",
 }
+SURVEY_SHOWN = 30.0  # m from a named car head's stop line its card marks the survey's signals
 LANE_SHOWN = 45.0    # m of a car head's approach a card draws back from the junction
 
 
@@ -834,6 +845,10 @@ def write_street_set(res, root=ROOT):
             if h["id"] in STREET_PLACES and h["id"] not in cards:
                 card = street_card(res, h, c, len(v))
                 card.update(named=True, info=f"{STREET_PLACES[h['id']]}. {card['info']}")
+                x, y = card["marks"][0]["x"], card["marks"][0]["y"]    # (every signal the survey has round its stop line)
+                near = [q for q in res["points"] if math.dist(q, (x, y)) <= SURVEY_SHOWN]
+                card["marks"] += [{"x": round(float(q[0]), 2), "y": round(float(q[1]), 2), "color": "#ff453a",
+                                   **({"label": "the survey's signals"} if not i else {})} for i, q in enumerate(near)]
                 found.append(card)
     path = os.path.join(root, "reports", "review", STREET_SET)
     if not found:
@@ -1149,6 +1164,9 @@ def approach_import(root=ROOT, reviews=None):
 
 def write(res, out=OUT):
     heads = res["heads"]
+    for h in res["cars"]:    # (a stop line on an edge before its approach's own: whose head it is, city_lanes.head_of)
+        if tuple(h["_app"]) != (h["stop"][0], h["stop"][2]):
+            h["app"] = [int(v) for v in h["_app"]]
     prov = sources.stamp("city_heads.py", {"heads": sources.entry(
         "signals", [len(heads), len(heads)], "heads")})
     doc = {"format": FORMAT, "graph": res["graph"], "roads": res["roads"], "placement": res["placement"],

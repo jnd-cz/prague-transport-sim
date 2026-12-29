@@ -604,10 +604,7 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
     if use is None:
         use = lambda e, d: bool(into.get((e, d)) or out_of.get((e, d)))   # noqa: E731
     node_j = {n: j for j, ns in enumerate(R["junctions"]) for n in ns}
-    head = {}
-    for h in H["heads"]:
-        if h["kind"] == "car":
-            head[(h["stop"][0], h["stop"][2])] = h
+    head = heads_by_approach(H)
     app = {(a["edge"], a["dir"]): a for a in R["approaches"]}
     members = defaultdict(list)
     for n, g in node_g.items():
@@ -681,7 +678,7 @@ def junction_paths(R, H, into, out_of, P, turns=None, plan=None, bans=None, clos
             st["approaches"] += 1
             lin = into[(e, d)]
             a = app.get((e, d))
-            h = (head.get(tuple(a.get("stopEdge", (e, d)))) or head.get((e, d))) if a else None
+            h = head_of(head, a) if a else None
             no = banned(a, h) if h else ()
             # (the ways on from the edge just driven, at the node it ends at: over the junction's inside edges, by
             # their directions, the head's exits and OSM's turn restrictions there)
@@ -1534,6 +1531,17 @@ def fit(parts, lines, own, L, st, surface=None, track=None, judged=None):
     return scaled, first, kept
 
 
+def heads_by_approach(H):
+    """{(edge, dir): the car head} by its approach (`app`, where its stop line lies on another edge), else by its stop line's."""
+    cars = [h for h in H["heads"] if h["kind"] == "car"]
+    head = {(h["stop"][0], h["stop"][2]): h for h in cars if "app" not in h}
+    return {**head, **{tuple(h["app"]): h for h in cars if "app" in h}}
+
+
+def head_of(head, a):
+    return head.get((a["edge"], a["dir"])) or head.get(tuple(a.get("stopEdge", ())))
+
+
 def lights(R, H, J, into, head):
     """Each signalled approach's car head and group: (the counts, {lane: group}, the groups, {lane: stop mm},
     {lane: why it has no light at a signalled junction})."""
@@ -1545,13 +1553,19 @@ def lights(R, H, J, into, head):
     node_j = {n: j for j, ns in enumerate(R["junctions"]) for n in ns}
     st, lane_group, none, stops, unlit = Counter(), {}, Counter(), {}, {}
     for a in R["approaches"]:
-        mine = into.get((a["edge"], a["dir"]))
-        if not mine:
-            continue
+        mine, h, before = into.get((a["edge"], a["dir"])) or (), head_of(head, a), ()
+        at = (h["stop"][0], h["stop"][2]) if h and h.get("stopSrc") in ("survey", "fact") else None
+        if not mine and not into.get(at):    # (its own edge lies in the junction, with no lane: a head's line placed
+            continue                         # before it shows its light on the lanes there, #1035)
         key = tuple(a.get("stopEdge", (a["edge"], a["dir"])))
-        h = head.get(key) or head.get((a["edge"], a["dir"]))
         for ln in into.get(key) or mine:   # (the stop lies on the approach's own edge, or on the one before it)
             stops[ln] = int(a["stop"])
+        if at:    # (its head's line: the maintainer's, or gone back to the survey's signal)
+            if into.get(at):
+                stops.update({ln: int(h["stop"][1]) for ln in into[at]})
+                before = into[at] if at != (a["edge"], a["dir"]) else ()    # (on an edge before: its lanes show the light too)
+            else:
+                st["placed stop lines on an edge with no lane"] += 1
         if a["kind"] == "signals":
             st["signalled approaches"] += 1
             st["with a car head"] += bool(h)
@@ -1567,7 +1581,7 @@ def lights(R, H, J, into, head):
         elif h:
             st["approaches OSM maps no signal on, with a car head (a tram's or walkers' junction)"] += 1
         if h and h["group"] in groups:
-            for ln in mine:
+            for ln in (*mine, *before):
                 lane_group[ln] = h["group"]
     st["car heads"] = sum(1 for h in H["heads"] if h["kind"] == "car")
     st["car heads with a group"] = sum(1 for h in H["heads"] if h["kind"] == "car" and h["group"] in groups)

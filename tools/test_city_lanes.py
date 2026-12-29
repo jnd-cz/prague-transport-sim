@@ -225,6 +225,27 @@ class Tool(unittest.TestCase):
         self.assertEqual(lane_group, {into[(0, 1)][0]: "g"})
         self.assertEqual(unlit, {into[(1, 1)][0]: "side"})   # (signalled by OSM, no head: it gives way)
         self.assertEqual(stops[into[(0, 1)][0]], 45000)
+        # (its head's line moved to the survey's signal or by the maintainer: the lane's too; a rule's is the approach's)
+        for src, mm in (("survey", 38000), ("fact", 38000), ("edge", 45000)):
+            H["heads"][0].update(stop=[0, 38000, 1], stopSrc=src)
+            got = T.lights(R, H, {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}, into, head)[3]
+            self.assertEqual(got[into[(0, 1)][0]], mm)
+
+    def test_a_head_whose_line_lies_on_the_edge_before_is_still_its_approachs(self):
+        R = {"junctions": [[1]], "classes": ["residential"], "edges": {"cls": [0, 0], "a": [0, 2], "b": [2, 1]},
+             "approaches": [{"edge": 1, "dir": 1, "junction": 0, "kind": "signals", "stop": 9000}]}
+        h = {"kind": "car", "stop": [0, 38000, 1], "stopSrc": "survey", "app": [1, 1], "group": "g", "exits": []}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        into = {(0, 1): [4], (1, 1): [7]}
+        head = T.heads_by_approach({"heads": [h]})
+        st, lane_group, _, stops, unlit = T.lights(R, {"heads": [h]}, J, into, head)
+        self.assertEqual((lane_group, stops, unlit), ({4: "g", 7: "g"}, {4: 38000, 7: 9000}, {}))
+        # (the approach's own edge has no lane, in the junction's mouth: the light is where the line is)
+        st, lane_group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(0, 1): [4]}, head)
+        self.assertEqual((lane_group, stops), ({4: "g"}, {4: 38000}))
+        # (no lane on that edge: the approach's own place)
+        st, lane_group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(1, 1): [7]}, head)
+        self.assertEqual((lane_group, stops, st["placed stop lines on an edge with no lane"]), ({7: "g"}, {7: 9000}, 1))
         self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
 
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):

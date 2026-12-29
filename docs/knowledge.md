@@ -205,6 +205,18 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   before the line (`signal_carriers.py --review`). Of 16 such drawn at random a real pole stands at 15 (all 8 trams', 7 of 8
   cars'; 5 of the cars' are clearly that approach's own, 2026-12-28). The stop lines are corrected first (the maintainer,
   the same day).
+- **Stop lines set past their own signal** (#1035, `city_placement.to_signals`, `street_heads.to_signals`, 2026-12-29):
+  the rules put a line at the junction's edge, OSM's or the graph's, which can lie in its mouth, past the island the
+  signal stands on. All 22 tram heads with no carrier and an unused signal of the survey's before their line have a real pole there
+  on the orthophoto (April and summer 2026). The bar painted on the track lies a median 4.1 m before the pole (15
+  readable, 2.5-5.9 m); the maintainer's first 54 lines 4.2 m. With their placed heads taken out the rule lands 1.3 to 2.8 m
+  from their line at the four places it reaches (9.6 to 18.9 m before), and stands one line 20 m past theirs
+  (`6657426215`, their answer decides there). A level crossing tag does not say what crosses: a footway's crossing at
+  Balabenka is a `tram_level_crossing` too, so the ways through the node decide. Of the 18 car heads alike 15 are clearly that
+  approach's own signal; seven of those stay, their street parted at another junction's node 7 to 25 m back, before the signal.
+  Cars stopped at the approach's place in `city.roads.json`, not at their head's line: 11 of the maintainer's 27 placed car
+  lines lay over 3 m from it (most 23.6 m). A lane showed the light of 31 of the 47 car lines placed or moved here, now of 46
+  (`city_lanes.lights`).
 - **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
   2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
   runs in the tram's track; at a kerb (once a mast) the rule chose 14 of 41. Past 8 m from the line 2 of 8 chosen kerbs had one.

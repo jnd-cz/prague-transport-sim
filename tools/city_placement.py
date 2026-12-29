@@ -42,6 +42,9 @@ signal there. A route takes the first listed it passes (`leg` within AHEAD piece
 One head an approach (`one_head`, #1234): heads on two legs just past a facing switch, or on one with another on its
 trunk, or two at one stop line, are one signal, the others its `ways` by their legs and `merged` the heads it was.
 
+A line at its junction's edge with no signal of the survey's past it but one before it goes back to that signal (`rule`
+surveySignal, to_signals, #1035).
+
 **Stops** (`stops`): per platform, keyed by the timetable's stop id (one a platform and direction): the stop point the
 stop rules give (`point`: beside the sign, else STOP_AHEAD past the timetable's point), the sign (`sign`, `signSrc`,
 `signOff` where its pole stands clear of the track), the platform's ends along the track (`p0`, `p1`), the timetable
@@ -172,6 +175,16 @@ PLACED_SPAN = (10.0, 20.0)   # m before the first head of an answer's place and 
 ROAD_ALONG = math.cos(math.radians(30))   # a road within 30° of the track's heading runs along it (road_way): a signal
 #                                          for its other way is not the tram's; one on a road across the track decides
 #                                          no tram's way
+# a line the rules set too far on, in the junction's mouth, goes back to the survey's signal before it (`to_signals`, #1035)
+SIGNAL_POINTS = ("signal", "light_signal")   # the survey's points of a signal on a pole (tools/signal_carriers.py SIGNALS)
+SIGNAL_OUT = (1.0, 6.0)   # m right of the track its signal stands (tools/city_heads.py OUT_MAX)
+SIGNAL_CLEAR = 1.6   # m from every track's centreline a signal's pole stands at least (signal_carriers.TRACK_CLEAR)
+SIGNAL_AHEAD = 12.0  # m past a line a signal is its own head: the line stays (signal_carriers.AHEAD)
+SIGNAL_BACK = 25.0   # m before it one is looked for (of 22 read on the orthophoto the farthest stood 24.3 m)
+SIGNAL_GROUP = 5.0   # m: signals this near one another are one place, its first the line's (either side of a zebra)
+SIGNAL_LINE = 4.0    # m before the signal the line stands: the bar painted on the track lies a median 4.1 m before the
+#                     pole at 15 of them (2.5-5.9 m; the leaf-off flight of April 2026), the maintainer's first 54 lines 4.2
+SIGNAL_CROSS = 15.0  # m past a line a footway's crossing has its head at it (city_heads.CROSS_REACH): the line stays
 WAY_KEYS = tuple(k for k in SIG_KEYS if k not in ("s0", "at", "rule", "drop"))
 # the facing switches' contacts and signs (src/game.js _initSwitches, _contactPos, _speedSwitchAt; src/gameView.js
 # _speedSwitch; #1057)
@@ -524,6 +537,11 @@ def grade_separated(structures):
 def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=(), levels=None):
     """The OSM inputs near the graph's tracks (osm_inputs; elements as tools/osm_local.py gives them)."""
     points, tram = [], []
+    # (what crosses the track at a node is its way's kind, not its tag: a footway's crossing tagged tram_level_crossing)
+    walked, driven = set(), set()    # (`roads` holds the footways the game draws as roads too: placement.ROAD_WIDTH)
+    for w in [*roads, *foot]:
+        (walked if w.get("tags", {}).get("highway") in pl.FOOT else driven).update(w.get("nodes", ()))
+    walked -= driven
     for el in nodes:
         t = el.get("tags", {})
         (x, y), = pts([el])
@@ -532,7 +550,8 @@ def inputs(net, nodes, tram_ways, on_tram, roads, pts, foot=(), levels=None):
             tram.append((x, y))
         kind = pl.point_kind(t)
         if kind and kind[0] != "signal":
-            points.append({"id": el["id"], "x": x, "y": y, "kind": kind[0], "reach": kind[1]})
+            points.append({"id": el["id"], "x": x, "y": y, "kind": kind[0], "reach": kind[1],
+                           "foot": kind[0] == "crossing" or el["id"] in walked})
         if pl.signal_source(t):
             points.append({"id": el["id"], "x": x, "y": y, "kind": "signal", "reach": pl.SIGNAL_REACH, "tags": t})
     if points:
@@ -647,13 +666,13 @@ def walk_conflicts(w, hits, roads, crossings, tram, stops, levels=None):
     return sorted(out + pl.point_conflicts(w.R, crossings, tram, stops), key=lambda c: c["s"])
 
 
-def walk_points(w, points, tree, aside=None, lenient=None):
+def walk_points(w, points, tree, aside=None, lenient=None, feet=None):
     """OSM's signals [(s, id, kind)] and crossings [s] along the walk, each within its reach (placement.point_kind),
     and the signals the maintainer's word keeps as heads (placement.head_fact); one whose stop line the maintainer
     placed stands there, kind 'placed' (placement.head_at). `aside` gathers the road signals for the other way
     (road_way): the junction's all the same (junction_middles). `lenient` gathers (s, id) of the road signals whose
     road meets other tracks alone, not this walk's: in_junction keeps those where the walk's track is in the
-    junction."""
+    junction. `feet` gathers the footways' crossings [s] over the walk's own track (to_signals)."""
     near = sorted(set(int(i) for i in tree.query(shapely.points(w.R.samples), predicate="dwithin",
                                                    distance=pl.SIGNAL_REACH)[1])) if len(points) else []
     sig, cross, keep = [], [], set()
@@ -712,6 +731,8 @@ def walk_points(w, points, tree, aside=None, lenient=None):
             sig.append((s, p["id"], p.get("sig")))
         else:
             cross.append(s)
+            if feet is not None and p.get("foot") and d < pl.LEVEL_REACH:
+                feet.append(s)
     return sig, pl.merged_crossings(cross), keep
 
 
@@ -786,14 +807,14 @@ def vienna_of(w, srv, target, P):
 
 
 def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), passes=None, net=None, cleared=None,
-               gone=None):
+               gone=None, poles=None):
     """The signals and stops along the walk by the line's rules: (signals, stops, targets, conflicts, raw signals);
     `approaches` the maintainer's heads of an approach (approach_heads) in place of OSM's there. `cleared` gathers
     (trips, m moved back or None where none is clear) of the stop lines clear_signals moves, `gone` the OSM signals the
     answers drop (placed_approaches)."""
     st = walk_stops(w, stops, places, plats, flags)
-    aside, lenient = [], []
-    sig, cross, keep = walk_points(w, ins["points"], tree, aside, lenient)
+    aside, lenient, feet = [], [], []
+    sig, cross, keep = walk_points(w, ins["points"], tree, aside, lenient, feet)
     sig, keep, spans = placed_approaches(w, sig, keep, approaches, passes, net, gone, aside)
     targets = pl.stop_points(st, w.R.length)
     C = walk_conflicts(w, hits, ins["roads"], cross, ins["tram"], st, ins.get("levels"))
@@ -803,11 +824,60 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), p
         junction_middles(raw, pl.raw_signals(sig + aside, w.R.length, keep))
     raw = own_heads(raw, sig, w.R.length)
     placed, _ = pl.place_signals(raw, C, st, targets)
+    to_signals(w, placed, poles, feet)
     placed, _ = pl.platform_rule(placed, st, targets)
     answered_places(placed, spans)
     if net is not None:
         clear_signals(w, placed, net, passes, cleared)
     return placed, st, targets, C, raw, cross
+
+
+def signal_points(feats, net):
+    """The survey's signals that stand clear of every track: (their points, a tree of them), or None with none."""
+    P = [g["xy"][2 * i:2 * i + 2] for g in (feats or {}).get("groups", []) if g["kind"] in SIGNAL_POINTS
+         for i in range(len(g["id"]))]
+    if not P:
+        return None
+    pts = shapely.points(np.asarray(P, float))
+    near = net.tree.query_nearest(pts, all_matches=False)
+    clear = shapely.distance(pts[near[0]], np.asarray(net.lines, dtype=object)[near[1]]) >= SIGNAL_CLEAR
+    P = [P[i] for i in near[0][clear].tolist()]
+    return (P, shapely.STRtree(shapely.points(np.asarray(P, float)))) if P else None
+
+
+def to_signals(w, placed, poles, feet=()):
+    """A stop line the rules set at its junction's edge (junctionEdge, afterJunction) with no signal of the survey's on
+    its right within SIGNAL_AHEAD m past it, but one up to SIGNAL_BACK m before it, stands too far on, where no head can
+    stand: it goes SIGNAL_LINE m before that signal (`rule` surveySignal; #1035, the maintainer 2026-12-28: these
+    first). Not where a footway's crossing (`feet`) lies within SIGNAL_CROSS m past the line, whose head stands at the
+    crossing, nor onto the signal of the head before it. Changes `placed` in place. How many."""
+    P, tree = poles or ([], None)
+    if not P:
+        return 0
+    n, mine = 0, None
+    live = sorted((d for d in placed if not d.get("drop")), key=lambda d: d["s"])
+    for k, d in enumerate(live):
+        if d.get("rule") not in ("junctionEdge", "afterJunction") or any(0 <= c - d["s"] <= SIGNAL_CROSS for c in feet):
+            continue
+        if mine is None:
+            ids = sorted(set(tree.query(shapely.points(w.R.samples), predicate="dwithin", distance=SIGNAL_OUT[1] + 2)[1].tolist()))
+            mine = []
+            for (x, y), (s, far) in zip((P[i] for i in ids), w.R.nearest_many([P[i] for i in ids], SIGNAL_OUT[1])):
+                if s is not None and SIGNAL_OUT[0] <= far <= SIGNAL_OUT[1]:
+                    px, py, hx, hy = w.R.at(s)
+                    if (x - px) * hy - (y - py) * hx > 0:
+                        mine.append(s)
+            mine.sort()
+        s = d["s"]
+        if any(0 < q - s <= SIGNAL_AHEAD for q in mine):
+            continue
+        before = max((o["s"] for o in live[:k]), default=-math.inf)
+        back = [q for q in mine if s - SIGNAL_BACK <= q <= s and q > before + SIGNAL_AHEAD]
+        if not back:
+            continue
+        d["s"], d["rule"] = max(0.0, min(q for q in back if back[-1] - q <= SIGNAL_GROUP) - SIGNAL_LINE), "surveySignal"
+        n += 1
+    return n
 
 
 def clear_signals(w, placed, net, passes, cleared=None):
@@ -2680,7 +2750,7 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         gone = []
         start = time.perf_counter()
         placed, st, targets, C, raw, cross = place_walk(w, hits, ins, tree, stops, places, plats, flags, apps, passes, net,
-                                                        cleared, gone)
+                                                        cleared, gone, d.get("poles"))
         split = time.perf_counter()
         walk_time += split - start
         recs, more = [], signal_ways(w, net, placed, run, lamps, said_lamps)
@@ -2780,7 +2850,8 @@ def build(d, ins, srv_areas, flags, log=print, extra=(), net=None):
         f"{n_sw["walks read as the most trips'"]} walks that differ with no leg of their own) ({time.time() - t0:.0f} s)")
     return {"signals": signals, "stops": out_stops, "switches": switches, "crossings": crossing_records(net, ins["points"]),
             "roads": road_records(hits, ins["roads"]), "net": net, "walks": walks, "extra": extra_out, "hits": hits, "found": found,
-            "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags, apps, passes, net)}
+            "again": lambda w, ins2: place_walk(w, hits, ins2, tree, stops, places, plats, flags, apps, passes, net,
+                                                       poles=d.get("poles"))}
 
 
 IN_AIR = 2   # a support's third value: the end of a rope in a junction's web that is a knot or lies at a wire (#1234)
@@ -2864,16 +2935,17 @@ def main():
           f"({time.time() - t0:.0f} s)")
     areas = json.load(open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8"))["areas"]
     flags = request_stops(os.path.join(ROOT, "data", "tram.gtfs.zip"))
-    if a.check:
-        import city_placement_check
-        city_placement_check.run(d, ins, areas, flags)
-        return
-    # (the overhead line's supports and the surveyed shelters, the feature layer's: tools/features.py --city before this;
-    # a rule's shelter gives way to a surveyed one, #1058)
+    # (the overhead line's supports, the surveyed shelters and signals, the feature layer's: tools/features.py --city
+    # before this; a rule's shelter gives way to a surveyed one, #1058)
     fp = os.path.join(ROOT, "data", "city.features.json")
     feats = json.load(open(fp, encoding="utf-8")) if os.path.exists(fp) else None
     if feats and feats.get("graph") != d["graph"]["build"]:
         raise SystemExit(f"data/city.features.json is of graph {feats.get('graph')}, the graph is {d['graph']['build']}: tools/features.py --city first")
+    d["poles"] = signal_points(feats, net)
+    if a.check:
+        import city_placement_check
+        city_placement_check.run(d, ins, areas, flags)
+        return
     d["shelters"] = overhead(feats)[1]
     res = build(d, ins, areas, flags, net=net)
     speeds = direction_speeds(net, d["speeds"]["dir"], ins["tram_ways"], ins["pts"])
