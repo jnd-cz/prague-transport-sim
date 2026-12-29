@@ -17,6 +17,7 @@
 import { tramCut, zipFiles } from './tramFeed.js';
 import { readFeed, pieces } from './gtfsRuns.js';
 import { crc32 } from './buildId.js';
+import { patient } from './patient.js';
 
 const DIR = 'timetables';
 export const canKeep = () => !!navigator.storage?.getDirectory;
@@ -86,9 +87,9 @@ export async function removeTimetable(name) {
 // mode with the trams' runs chained on the host) or null; none where there is no archive
 export async function archiveIndex(base = 'timetables/') {
   try {
-    const r = await fetch(`${base}index.json`, { cache: 'no-cache' });
+    const r = await patient(`${base}index.json`, { init: { cache: 'no-cache' } });
     if (!r.ok) return { versions: [], pack: null };
-    const j = await r.json();
+    const j = r.json();
     const versions = (j.versions || []).filter((v) => NAME.test(v.name)).map((v) => ({ ...v, archive: base }));
     const p = j.pack;
     let pack = null;
@@ -112,15 +113,15 @@ export async function archiveVersions(base = 'timetables/') {
 export async function timetableBuffer(pick, game = null) {
   if (pick === game) return game.buffer.slice(0);
   if (pick.pack) {
-    const get = async (n) => { const r = await fetch(pick.archive + n); if (!r.ok) throw new Error(`${pick.archive}${n}: ${r.status}`); return r.arrayBuffer(); };
+    const get = async (n) => { const r = await patient(pick.archive + n); if (!r.ok) throw new Error(`${pick.archive}${n}: ${r.status}`); return r.bytes.buffer; };
     const [network, timetable] = await Promise.all([get(pick.network), get(pick.name)]);
     return { network, timetable };
   }
   if (pick.blob) return pick.blob.arrayBuffer();
   if (pick.archive) {
-    const r = await fetch(pick.archive + pick.name);
+    const r = await patient(pick.archive + pick.name);
     if (!r.ok) throw new Error(`${pick.archive}${pick.name}: ${r.status}`);
-    return r.arrayBuffer();
+    return r.bytes.buffer;
   }
   return readTimetable(pick.name);
 }
@@ -140,8 +141,8 @@ export async function layoutsFor(date, archive = [], kept = [], max = 3) {
   const out = [];
   for (const v of picks) {
     try {
-      const r = await fetch(v.archive + v.order);
-      if (r.ok) out.push({ name: v.name, start: v.start, pieces: (await r.json()).pieces });
+      const r = await patient(v.archive + v.order);
+      if (r.ok) out.push({ name: v.name, start: v.start, pieces: r.json().pieces });
     } catch { /* (an order not to be had: the day goes without it) */ }
   }
   for (const k of kept) {

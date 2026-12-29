@@ -66,7 +66,7 @@ def page_of(browser, url, path, phone, lang, start, block=False, hold=False):
         page.route("**/*.woff2", lambda r: r.abort())
     page.held = []
     if hold:  # (kept waiting until the test lets them through)
-        page.route("**/*.woff2", page.held.append)
+        page.route("**/*.woff2", lambda r: page.held.append(r))  # (a lambda: Playwright 1.65 refuses a built-in method as a handler)
     page.goto(url + path, timeout=60000, wait_until="commit")  # (a font still on its way holds back the page's load event; nothing in the game waits for that)
     page.wait_for_function("() => !document.getElementById('menu').classList.contains('hidden')", timeout=300000)
     if start:
