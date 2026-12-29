@@ -165,12 +165,12 @@ FAULTS = [
 ]
 
 # The rules on every one of the game's own models: as it is, laid down (Z up), in centimetres, millimetres and at a
-# hundredth. A lamp's part is taken alone; what stands on a mast (HEADS) or hangs on a wall has no foot of its own
+# hundredth. A lamp's part is taken alone; what stands on a mast (HEADS), hangs on a wall or on a wire has no foot of its own
 RULES = """async () => {
   const THREE = window.assetViewer.THREE, { OURS, build, sizesOf } = await import('/src/assetOurs.js'), { measure, oddities } = await import('/src/assetReport.js');
   const { HEADS, lampPart, lampMaterial } = await import('/src/lampModels.js'), out = [];
   for (const [kind, keys] of Object.entries(OURS)) for (const key of keys) for (const size of sizesOf(kind, key).length ? sizesOf(kind, key) : ['']) {
-    if (HEADS.includes(key) || key === 'rosette') continue;
+    if (HEADS.includes(key) || key === 'rosette' || key === 'span') continue;
     const make = async () => (kind === 'lamp' ? new THREE.Mesh(lampPart(key), lampMaterial()) : (await build(kind, key, window.assetViewer.field, size)).group);
     const codes = async (change) => {
       const o = await make(), scene = new THREE.Group(), g = new THREE.Group(); g.add(o); scene.add(g); change(g);
