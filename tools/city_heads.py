@@ -8,6 +8,7 @@ every head's controller for the junction's controller to read (#33).
     python -P -E tools/city_heads.py --review          # reports/review/tram-heads.json: the tram heads' set by rule and sample
     python -P -E tools/city_heads.py --import          # its answers into data/truth.json tramSignals (`pole`, `head`)
     python -P -E tools/city_heads.py --street-review   # reports/review/street-heads.json: the car and walkers' heads' set
+    python -P -E tools/city_heads.py --street-places   # the named places' cards (STREET_PLACES) put into that set
     python -P -E tools/city_heads.py --street-import   # its answers into data/truth.json streetHeads
     python -P -E tools/city_heads.py --approach-review # reports/review/tram-approaches.json: places with two heads or more
     python -P -E tools/city_heads.py --approach-import # its answers into data/truth.json tramHeadPlaces (#1234)
@@ -818,6 +819,35 @@ def walk_card(res, h, cls, n):
                     f"({STREET_CLASSES['/'.join(cls.split('/')[:2])]}) decides {n} heads like them.", "head_kind": "walk"}
 
 
+def named_card(res, h, cls, n):
+    """The card of a head of STREET_PLACES: why it is asked about, and every signal the survey has round its stop line."""
+    card = street_card(res, h, cls, n)
+    card.update(named=True, info=f"{STREET_PLACES[h['id']]}. {card['info']}")
+    x, y = card["marks"][0]["x"], card["marks"][0]["y"]
+    near = [q for q in res["points"] if math.dist(q, (x, y)) <= SURVEY_SHOWN]
+    card["marks"] += [{"x": round(float(q[0]), 2), "y": round(float(q[1]), 2), "color": "#ff453a",
+                       **({"label": "the survey's signals"} if not i else {})} for i, q in enumerate(near)]
+    return card
+
+
+def write_street_places(res, root=ROOT):
+    """The cards of STREET_PLACES put into the set as it stands, its other cards and its classes left as they are (the
+    whole set drawn anew asks about every member of a class an answer has gone against)."""
+    path = os.path.join(root, "reports", "review", STREET_SET)
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    by = defaultdict(list)
+    for h in res["cars"] + res["walkers"]:
+        by[f"{h['kind']}/{h['_rule'][0]}"].append(h)
+    new = {h["id"]: named_card(res, h, c, len(v)) for c, v in sorted(by.items()) for h in v if h["id"] in STREET_PLACES}
+    had = {c["id"] for c in doc["findings"]}
+    doc["findings"] = [new.get(c["id"], c) for c in doc["findings"]] + [c for i, c in new.items() if i not in had]
+    with replacing(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(doc, fh, ensure_ascii=False, indent=1)
+    print(f"{path}: {len(new)} named places, {len(new.keys() - had)} of them new; {len(doc['findings'])} cards")
+    return doc
+
+
 def write_street_set(res, root=ROOT):
     import review_rule
     truth = json.load(open(os.path.join(root, "data", "truth.json"), encoding="utf-8"))
@@ -843,13 +873,7 @@ def write_street_set(res, root=ROOT):
     for c, v in sorted(by.items()):    # (the named places, beside the sample)
         for h in v:
             if h["id"] in STREET_PLACES and h["id"] not in cards:
-                card = street_card(res, h, c, len(v))
-                card.update(named=True, info=f"{STREET_PLACES[h['id']]}. {card['info']}")
-                x, y = card["marks"][0]["x"], card["marks"][0]["y"]    # (every signal the survey has round its stop line)
-                near = [q for q in res["points"] if math.dist(q, (x, y)) <= SURVEY_SHOWN]
-                card["marks"] += [{"x": round(float(q[0]), 2), "y": round(float(q[1]), 2), "color": "#ff453a",
-                                   **({"label": "the survey's signals"} if not i else {})} for i, q in enumerate(near)]
-                found.append(card)
+                found.append(named_card(res, h, c, len(v)))
     path = os.path.join(root, "reports", "review", STREET_SET)
     if not found:
         if os.path.exists(path):
@@ -1184,6 +1208,7 @@ def main():
     ap.add_argument("--import", dest="imp", action="store_true", help="its answers into data/truth.json")
     ap.add_argument("--reviews", default=None, help="the answers' folder (default reports/reviews)")
     ap.add_argument("--street-review", action="store_true", help="the car and walkers' heads' set, reports/review/" + STREET_SET)
+    ap.add_argument("--street-places", action="store_true", help="only the named places' cards (STREET_PLACES), put into that set")
     ap.add_argument("--street-import", action="store_true", help="its answers into data/truth.json " + STREET_SECTION)
     ap.add_argument("--approach-review", action="store_true", help="places with two tram heads or more, reports/review/" + APPROACH_SET)
     ap.add_argument("--approach-import", action="store_true", help="its answers into data/truth.json " + APPROACH_SECTION)
@@ -1200,6 +1225,9 @@ def main():
         print(table(stats(res)))
         print(table(street_stats(res)))
         signal_carriers.report(res["heads"] + res["cars"] + res["walkers"], res["ground"], res["net"], res["R"])
+        return 0
+    if a.street_places:
+        write_street_places(res)
         return 0
     if a.street_review:
         write_street_set(res)
