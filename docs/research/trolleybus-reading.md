@@ -61,11 +61,11 @@ One record a picture:
 
 - `arm`: a bracket arm. A straight bar from the mast's top out over the lane, thicker and more even than any wire, 3 to 9 m long, and **it ends over the road**: past the last pair of trolley wires nothing goes on. A thin stay may run above it to the same end. Its shadow is a bar too, that branches off the far end of the mast's shadow.
 - `span`: a cross wire. A hairline from the mast's top **right across the road**, past the trolley wires, to a mast or a house front on the other side. No bar.
-- `both`: a mast between the two ways with an arm to each side. `arm+span`: an arm and, besides, a cross wire that goes on across or off to another mast.
+- `both`: a mast between the two ways with an arm to each side. `arm+span`: an arm and, besides, a wire from the mast's own top that goes on across, or slantwise to another mast (a fan of thin wires at a bend or a junction). A wire that only passes by the mast is not its own: see that it starts at the top.
 - `none`: the mast is seen well and nothing leads from it to the trolley wire. `?`: you cannot tell. Both with a note.
 
 The mast leans on the photo, away from its foot: the arm or the wire starts from its **top**, up to 4 m from the ring. Follow it from there to its other end and say what is at that end: that decides between `arm` and `span`, not how it looks at the mast. A lamp's arm is short (1 to 3 m), ends in a lamp and holds no wire.
-Look at both flights; where they differ, the clearer one counts. Neither answer is the usual one: do not lean on what the masts before were.
+Look at both flights; where they differ, the clearer one counts. Neither answer is the usual one: do not lean on what the masts before were. A neighbour's picture may show the same wire: judge each mast by its own picture, and say in the note where a neighbour's says otherwise. A traffic light's post with nothing to the trolley wire is `none`.
 
 `{"reader": "M", "batch": "M01", "masts": [{"m": 12, "hold": "arm", "sure": "high", "note": "ends over the far lane"}]}` into `holds/read/<letter>-<batch>.json`. `sure`: `high` the bar or the wire is seen to its other end; `medium` its kind is seen, not its end; `low` a guess.
 

@@ -127,7 +127,7 @@ and their files were hashed before the pack was unpacked in full. The junctions'
 |---|---|---|---|
 | **wire**, 20 pictures: a support of the first reading found again | 73 of 77 (0.14 m in the middle, 0.40 m at 90 %); 5 more by the blind reader alone | 7 / 0 / 2 | fit |
 | a mast or a pole without a wire | 67 of 73 | 0 / 0 / 6 | fit |
-| **what a mast holds** | **38 of 50 (76 %)** | 1 / 7 / 4 | `arm` fit, **`span` not** |
+| **what a mast holds** | **38 of 50 (76 %)** | 1 / 7 / 4 | `arm` fit, **`span` not**; [read again since](#what-each-mast-holds-read-again) |
 | a wire or none, a place each 5 m; over which ways | 208 of 215; 198 of 207 | 1 / 0 / 0; 1 / 1 / 1 | fit |
 | **strips**, 4 pictures: a row has a wire; a mast | 12 of 12; 12 of 12 | | fit as before: an empty row is weak evidence |
 | **stops**, 15: how the bus stands | 13 of 14 | 0 / 0 / 1 | fit |
@@ -142,9 +142,35 @@ and their files were hashed before the pack was unpacked in full. The junctions'
 | ways allowed | 74 of 84 (88 %) | 1 / 0 / 9 | fit with that caveat |
 | a path of the build right | 38 of 42 (90 %) | 0 / 3 / 1 | fit |
 
-- **`span` against `arm`**: of the 20 masts for which the first reading writes `span` and the blind one a hold too, six have an arm (95, 486 twice, 492 three times). Of its 28 with `arm`, 27 have one. Read again: the 214 pictures with a `span`, about 5 million tokens at the blind readers' 23,200 a picture; all 495 would be 11.5 million.
+- **`span` against `arm`**: of the 20 masts for which the first reading writes `span` and the blind one a hold too, six have an arm (95, 486 twice, 492 three times). Of its 28 with `arm`, 27 have one. So the field was [read again](#what-each-mast-holds-read-again).
 - **Against DPP's poles**: on the 20 pictures the first reading has 34 of 37, the blind one 35.
 - **Small samples**: four strips, four loops and 14 stops can show a field to be bad, not prove it good.
+
+## What each mast holds, read again
+
+**Fit to build from since 29 December 2026, with the three caveats below.** The maintainer decided that day that the pictures with a `span` are read again for this one field. `--holds` takes every mast on them, each once by place: 626 masts of 231 pictures. Each has [a picture of its own](trolleybus-reading.md#what-a-mast-holds-set-m), both flights side by side, over the road's whole width.
+18 runs and two for the calibration (Opus 5.6, high effort), 5.3 million tokens. No reader was told the first word; their logs show nothing opened but the masts' pictures, the brief and their own crops.
+
+| The first word | Masts | The same now | Has an arm after all | Other |
+|---|---|---|---|---|
+| `span` | 476 | 412 (87 %) | 43 (16 `arm`, 26 `arm+span`, 1 `both`) | 18 `none`, 3 `?` |
+| `arm` | 117 | 86 (74 %) | 10 `arm+span` | 15 `span`, 5 `none`, 1 `?` |
+| `arm+span` | 30 | 14 | 4 `arm` | 12 `span` |
+| `both` | 3 | 3 | | |
+
+| Check | Result |
+|---|---|
+| calibration, 32 masts with a settled answer, two readers | 28 and 26 right; the main reading, later, 29 |
+| the second reader's 64 masts, drawn by the seed | 58 the same (91 %): `span` 42 of 47, `arm` 11 of 11, `arm+span` 4 of 4, `both` 1 of 2 |
+| 16 overturned masts drawn by the seed, looked at with the names known | the new word right at 11, five cannot be read |
+| the 16 masts the main reader turned from `arm` to `span` | the new word right at 6, the first at 2, eight cannot be read |
+| 8 of the 412 that stayed `span` | 7 right, one cannot be read |
+
+- **The surer of two readers counts**, of two as sure the first letter. A support keeps `first`, the first reading's word, beside `hold` and `held` (how sure); `other` is a second reader's other word.
+- **Leave out what went from `arm` to `span`** (15 masts, `first` is `arm`): the photo mostly does not tell. On a road with tram tracks in the middle a line's end is lost over the ballast.
+- **`arm+span` is the weakest word**: that something holds the wire there is safe, whether an arm or a wire besides is not.
+- **`none` (23) holds no wire**: lamp posts and traffic lights that a wire passes by. No support of the wire. `?` (4) is unknown.
+- The other 435 masts, on pictures without a `span`, keep their first word (402 `arm`, 33 `both`).
 
 ## Before any use: a blind re-read
 
@@ -169,6 +195,9 @@ A junction's picture needs `tools/junction_reading.py --out …/junctions --pict
 
 The blind re-read: `store/handoff/trolleybus-reading-blind-laptop-2026-12-29a.json.gz`, 21,043 bytes, SHA-256 `744b9a619554dd6a80c26bfd1432a11c64bd5e108d5baa948f60b9889ee4df22`: the readers' files, each difference with its place, and `blind.json` (seed, sample, runs, verdicts).
 `--differ A X` lists the differences, `--blind-pack FILE A X` makes the file, `--unpack` puts it back.
+
+What the masts hold: `store/handoff/trolleybus-holds-laptop-2026-12-29a.json.gz`, 88,151 bytes, SHA-256 `cd5dcb5dc7f817cdcd14c964dfdef4e9a4b9fd7f259497e9dbb2a4153245c457`: the masts, every answer, the notes (runs, calibration, looks) and all supports by place with the new words in.
+Unpacked beside the reading's own pack, `--gather` puts them in again.
 
 Orthophoto: IPR Praha, CC BY 4.0. 847 tiles asked for, 0.62 GB, one request at a time, no refusal. They stay in the machine's cache. Readers: 90 runs, 13.1 million tokens.
 

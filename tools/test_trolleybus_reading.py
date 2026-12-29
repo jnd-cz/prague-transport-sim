@@ -193,9 +193,14 @@ class Readers(unittest.TestCase):
                 doc["masts"][1]["note"] = "a crown over it"
                 SR.save(path, doc)
                 self.assertEqual(T.holds_checked(path, held, log=lambda *_: None), 0)
-                got = {(s["k"], s["hold"], s.get("first"), s.get("held")) for s in T.by_place(plan(), out, log=lambda *_: None)["supports"]}
+                SR.save(os.path.join(out, "holds", "read", "N-S01.json"), {"reader": "N", "batch": "S01", "masts": [{"m": m, "hold": "span", "sure": "medium", "note": ""}]})
+                pack = os.path.join(out, "holds.json.gz")
+                got = {(s["k"], s["hold"], s.get("first"), s.get("held")) for s in T.holds_pack(pack, plan(), out, log=lambda *_: None)["supports"]}
+                T.unpack(pack, os.path.join(out, "back"), log=lambda *_: None)
+                self.assertEqual((T.holds_read(os.path.join(out, "back")), SR.load(os.path.join(out, "back", "holds", "plan.json"))), (T.holds_read(out), held))
             finally:
                 T.dpp_poles, T.surveyed = keep
+            self.assertEqual({s.get("other") for s in SR.load(pack)["supports"]}, {"span", None})      # (the surer of two readers counts)
             self.assertEqual(got, {("mast", "arm", "span", "high"), ("mast", "?", "arm", "low"), ("pole", "?", None, None)})
 
     def test_hold_view(self):

@@ -17,8 +17,9 @@ method. Records only: no build reads them.
     python -P -E tools/trolleybus_reading.py --sample SEED                # what an independent check reads again
     python -P -E tools/trolleybus_reading.py --differ A X [--only 1-20]   # ... each field the two have otherwise, by picture, with its place
     python -P -E tools/trolleybus_reading.py --blind-pack FILE A X        # ... the check's sample, answers, differences and verdicts (blind.json) in a pack
-    python -P -E tools/trolleybus_reading.py --holds                      # the masts of the pictures with a `span`, each on a picture of its own: holds/
+    python -P -E tools/trolleybus_reading.py --holds [--fetch]            # the masts of the pictures with a `span`, each on a picture of its own: holds/
     python -P -E tools/trolleybus_reading.py --holds-check FILE           # ... a reader's file of them held to the rules; --gather puts them in
+    python -P -E tools/trolleybus_reading.py --holds-pack FILE            # ... the answers and the supports with them in, one file for --unpack
 
     python -P -E tools/trolleybus_reading.py --bus --plan                 # the bus routes' stops (#1603): reports/bus-stop-reading/plan.json
     python -P -E tools/trolleybus_reading.py --bus --draws --batches      # ... the calibration, the second reader's tenth, every reader's batches
@@ -261,6 +262,8 @@ def view_of(p):
 
 
 def views(p):
+    if "view" in p:      # (a mast's, `hold_view`)
+        return [p["view"]]
     v = view_of(p)
     return v if isinstance(v, list) else [v]
 
@@ -1295,21 +1298,35 @@ def holds_read(out=OUT):
 
 def held_again(supports, out=OUT, log=print):
     """Puts what the masts were read again to hold into the supports by place: `hold` the new word, `first` the one of the picture's reader, `held` how
-    sure. The first letter that has a mast counts."""
+    sure. Of two readers the surer counts, of two as sure the first letter; `other` is what the second one said, where it is another word."""
     path, n = os.path.join(out, "holds", "plan.json"), Counter()
     if not os.path.exists(path):
         return n
-    said = {}
-    for r in reversed([r for _, r in sorted(holds_read(out).items())]):
-        said.update(r)
+    said = defaultdict(list)
+    for _, r in sorted(holds_read(out).items()):
+        for m, q in r.items():
+            said[m].append(q)
     for s in SR.load(path)["masts"]:
         near = [q for q in supports if q["k"] == "mast" and math.dist(q["at"], s["at"]) <= 0.1]
         if s["m"] in said and near:
-            q, r = near[0], said[s["m"]]
+            q, (r, *more) = near[0], sorted(said[s["m"]], key=lambda x: SR.SURE.index(x["sure"]))
             n[q["hold"], r["hold"]] += 1
             q.update(first=q["hold"], hold=r["hold"], held=r["sure"])
+            if more and more[0]["hold"] != r["hold"]:
+                q["other"] = more[0]["hold"]
     log("read again, first and now: " + ", ".join(f"{a} {b} {k}" for (a, b), k in n.most_common()))
     return n
+
+
+def holds_pack(path, plan, out=OUT, log=print):
+    """The masts' answers in one file, for `unpack` beside the reading they belong to: holds/ (its plan, every reader's file, and notes.json, the
+    reading's own notes: runs, calibration), and the supports by place as they now stand."""
+    doc = {"format": 1, "read": {os.path.relpath(f, out).replace(os.sep, "/"): SR.load(f) for f in sorted(glob.glob(os.path.join(out, "holds", "read", "*.json")))},
+           "files": {f"holds/{k}": SR.load(os.path.join(out, "holds", k)) for k in ("plan.json", "notes.json") if os.path.exists(os.path.join(out, "holds", k))},
+           "supports": by_place(plan, out, log)["supports"]}
+    size = SR.squeezed(path, doc)
+    log(f"{path}: {len(doc['read'])} readers' files, {sum('first' in s for s in doc['supports'])} masts read again of {len(doc['supports'])} supports, {size} bytes")
+    return doc
 
 
 def known_shelters():
@@ -1632,6 +1649,7 @@ def main(argv=None):
     ap.add_argument("--differ", nargs=2, metavar=("A", "B"), help="as --agree: each difference, a line of JSON")
     ap.add_argument("--blind-pack", nargs=3, metavar=("FILE", "A", "B"), help="an independent check's answers B, held to A, with its blind.json")
     ap.add_argument("--holds-check", metavar="FILE", help="a reader's file of --holds held to the rules")
+    ap.add_argument("--holds-pack", metavar="FILE", help="the masts' answers and the supports with them in, one file")
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--unpack", metavar="FILE")
     ap.add_argument("--blind", action="store_true", help="--unpack: the plan and the draws alone, nothing a reader wrote")
@@ -1698,10 +1716,15 @@ def main(argv=None):
     if a.holds:
         held = holds_planned(plan, a.out)
         SR.save(os.path.join(a.out, "holds", "plan.json"), held)
+        by = {p["n"]: p for p in plan["pictures"]}      # (a mast's frame reaches a few m past its picture's)
+        if a.fetch and not tiles([{"n": s["m"], "set": "mast", "late": by[s["n"]]["late"], "view": hold_view(s, by[s["n"]])} for s in held["masts"]], True):
+            return 1
         if hold_pictures(plan, held["masts"], a.out):
             return 1
     if a.holds_check:
         return 1 if holds_checked(a.holds_check, SR.load(os.path.join(a.out, "holds", "plan.json"))) else 0
+    if a.holds_pack:
+        holds_pack(a.holds_pack, plan, a.out)
     if a.judge:
         judge(plan, a.out, only, a.readers)
     if a.gather:
