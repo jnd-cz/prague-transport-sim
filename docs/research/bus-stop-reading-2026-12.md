@@ -1,6 +1,6 @@
 # The bus routes' stops read from the orthophoto: what is there, and how far it can be trusted (#1603)
 
-Records for later, asked by the maintainer on 28 December 2026. **No build reads them, and none should before an independent blind re-read**.
+Records for later, asked by the maintainer on 28 December 2026. **No build reads them yet.** The independent blind re-read is done: [what is fit to build from](#the-blind-re-read-of-29-december-2026).
 Read from 28 December 2026 on, from IPR Praha's two flights of 7 and 8 April and 12 and 13 August 2026, by the method the trolleybus reading calibrated for its 145 stops
 ([trolleybus-reading-2026-12.md](trolleybus-reading-2026-12.md), #1543). Tool: `tools/trolleybus_reading.py --bus`. What each reader was told: [bus-stop-reading.md](bus-stop-reading.md).
 
@@ -167,6 +167,8 @@ the plan, the draws, the batches, the journal and the readings by place. `--bus 
 
 - `raw/bus-stop-reading/readings.json.gz`, city frame, m; `stops`: `stop` (the timetable's number), `name`, `code`, `lines`, `picture`, `heading`, `point` (the timetable's), `q`, `why`, `stand`, `bay` (four places and how sure), `kerb`, `paint`, `shelters` (the roof's four corners), `sign`, `buslane`, `by`, `changed`, `note`, `reader`, `model`, and where they apply `again`, `same`, `first`, `read`, `agree`, `tram`, `passing`.
 - Not registered in `tools/sources.py` and not in the data snapshot: that waits for the maintainer's word and the blind re-read.
+
+The blind re-read: `store/handoff/bus-stop-reading-blind-laptop-2026-12-29a.json.gz`, 17,194 bytes, SHA-256 `b2252bd102587fd821f77f61a8e2e2a8a66d897b53c65ab9c5234500accb3994`: the readers' files, each difference with its place, and `blind.json` (seed, sample, runs, verdicts).
 
 Orthophoto: IPR Praha, CC BY 4.0. 8,953 tiles asked for, 6.44 GB, one request at a time under the cache's lock, from 28 December 20:22 to 29 December 01:39; no refusal. They stay in the machine's cache.
 
