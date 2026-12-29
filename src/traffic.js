@@ -973,23 +973,30 @@ export class Traffic {
   }
 
   _singleLaneWait(c) {
-    const first = c.next, second = c.next2From === first && c.next2, entering = !c.lane?.twin;
-    const here = first.twin && this._onTwin(first, c, entering);
+    const first = c.next, second = c.next2From === first && c.next2;
+    const here = first.twin && this._onTwin(first, c);
     if (here) return here;
-    if (!second?.twin || (!first.twin && first.path.length >= 2 * c.half + 8)) return null;
-    const there = this._onTwin(second, c, entering);
+    // (one further on in the street that comes this way: it holds a car that goes on through it, and one that turns off
+    // before it only where the two would meet, #1160)
+    const entering = !c.lane?.twin, len1 = first.path.length, meets = (o, m) => !!o.conn || o.path.length - o.s < c.path.length - c.s + m + 2 * (c.half + o.half);
+    const come = entering && first.twin && this._onTwin(first, c, true);
+    if (come && (!second || second.twin || meets(come, len1))) return come;
+    if (!second?.twin || (!first.twin && len1 >= 2 * c.half + 8)) return null;
+    const there = this._onTwin(second, c);
     if (there) return there;
+    const far = entering && this._onTwin(second, c, true);
     // At a short approach the car may already be committed by the time it sees the
     // far section (6.7 m at 10 m/s). Only choose early if opposing traffic is there,
     // and keep a turn onto a side street free.
-    if (first.twin || first.path.length >= 2 * c.half + 8) return null;
+    if (!far && (first.twin || len1 >= 2 * c.half + 8)) return null;
     if (c.turnAhead?.from !== second) {
       const outs = this.nextLanes(second);
-      if (!outs.some((o) => o.twin && this._onTwin(o, c, entering))) return null;
+      if (!far && !outs.some((o) => o.twin && this._onTwin(o, c, entering))) return null;
       const forced = outs.length === 1;
       c.turnAhead = { from: second, to: forced ? outs[0] : this._chooseNext(second), forced };
     }
     const last = c.turnAhead.to;
+    if (far && (last?.twin || meets(far, len1 + second.path.length))) return far;
     return last?.twin && this._onTwin(last, c, entering);
   }
 
