@@ -9,6 +9,7 @@ A calibration on 100 sections drawn at random. Part of #556. Nothing here is rea
 - **The readers' lanes seldom lie where no car can drive**: 1.3 % of them reach 0.5 m or more onto another reader's kerb, island or parked cars. Of today's build it is 8.5 %, of the build from the readings 6 %.
 - **Their own fault is the way of a street without arrows.** All three read 9480 as two-way, and it is one-way. OSM's `oneway` has to go before a reading there, as it does now.
 - **Cost**: 9,000 tokens and 21 seconds a section for one reader; 38 million tokens for the whole set of 4,360.
+- **All 1,650 primary and secondary sections are read** (25 and 29 December), once each, in a cheaper form. A second, blind reader of a random tenth agrees with the first at 86 % of the rows.
 
 All readers and the judge are the same model on the same pictures. What they all get wrong counts as right here. Nobody has checked a section on the street.
 
@@ -109,18 +110,51 @@ dark, no long view, the sections in order along their street.
 
 So it reads about as well. The judge agrees with D at 77 % of 92 rows and with A to C at 89 %, but it had seen the answers of A to C and not D's.
 
-**What was read**: 1,432 of the 1,650 sections, 65.3 km: 593 primary, 839 secondary, once each. 687 clear, 738 partly, 7 not readable, 45 with road works. The other 218 (9586 to 10356) are drawn and not read.
+**What was read**: all 1,650 sections, 73.4 km: 649 primary, 1,001 secondary, once each. 783 clear, 858 partly, 9 not readable, 55 with road works. 1,432 of them on 25 December, the last 218 (9586 to 10356) on 29 December.
 
 | Today's build against these readings, without the road works | Rows | Right | Width or place | Lane count | Cycle lane | Parking | Bus lane | Lanes on a kerb, an island or parked cars |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| primary | 1,380 | 17 % | 50 % | 26 % | 12 % | 11 % | 4 % | 9.0 % |
-| secondary | 1,973 | 19 % | 46 % | 21 % | 30 % | 19 % | 6 % | 7.5 % |
-| both | 3,353 | 18 % | 48 % | 23 % | 23 % | 16 % | 5 % | 8.2 % |
+| primary | 1,510 | 16 % | 50 % | 27 % | 11 % | 11 % | 5 % | 9.3 % |
+| secondary | 2,379 | 18 % | 47 % | 23 % | 31 % | 18 % | 5 % | 8.0 % |
+| both | 3,889 | 17 % | 48 % | 24 % | 23 % | 16 % | 5 % | 8.5 % |
 
-- **The way**: where the build has one way alone, by OSM (282 sections), the reading has another at 46. OSM's stands there, and each is worth a look.
-- **Read once, and in haste.** The batches after the test had a time limit, 4 to 10 minutes. Readers of three of the later ones (m41, m45, m47) say they left out the second look at each picture, so small marks and shaded kerbs may be missing there. No second
-  reader has checked the 1,323 sections beyond the test: a random tenth should be read again before a build takes them.
-- **Cost**: 7.8 million tokens, 5,400 a section (6,300 in the test) for the full form's 9,000, and 12 seconds.
+- **The way**: where the build has one way alone, by OSM (332 sections), the reading has another at 53. OSM's stands there, and each is worth a look.
+- **Haste.** The batches of 25 December after the test had a time limit, 4 to 10 minutes. Readers of three of the later ones (m41, m45, m47) say they left out the second look at each picture, so small marks and shaded kerbs may be missing there.
+  Those of 29 December had no limit.
+- **Cost**: on 25 December 7.8 million tokens, 5,400 a section (6,300 in the test) for the full form's 9,000, and 12 seconds; on 29 December 1.7 million, 7,600 a section.
+
+## A second reader on a random tenth (29 December)
+
+156 sections, 7.0 km, drawn with seed 1541 from the 1,541 outside the test, in runs of up to three along a street. Reader E had D's pictures and instructions and not its answers. Six have road works by either reader or cannot be read, which leaves 150.
+
+| D and E, each held to the other | Sections | Rows | Right | Lane count | Width or place | Cycle lane | Parking | Bus lane |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **all** | 150 | 704 | **86 %** (81-90) | 6 % | 6 % | 3 % | 1 % | 1 % |
+| primary | 48 | 232 | 83 % | 7 % | 9 % | 0 | 1 % | 1 % |
+| secondary | 102 | 472 | 87 % | 5 % | 4 % | 5 % | 0 | 0 |
+| both readers say clear | 69 | 324 | 90 % | 2 % | 6 % | 0 | 1 % | 1 % |
+| the others | 81 | 380 | 82 % | 8 % | 5 % | 6 % | 1 % | 0 |
+| read under the time limit or in the first batches | 133 | 622 | 87 % (82-92) | 4 % | 6 % | 2 % | 1 % | 0 |
+| of the last 218 | 17 | 82 | 73 % (56-88) | 15 % | 2 % | 10 % | 0 | 2 % |
+
+- **As good as the full form**, whose readers agree with each other at 87 % (and at 82 % on the primary and secondary sections of the test). 1.6 % of one reader's lanes lie on the other's kerb, island or parked cars; it was 1.3 %.
+- **Haste did not show.** The sections read under the limit agree at least as well as those read without. Of the three batches without a second look only two sections are in the tenth (8814, 8815): D has a cycle strip there and E none, and the look below sides with D.
+- The last 218 agree less, but 17 sections are few, and their spread takes in the others' figure.
+
+**Where they differ, a second look.** 39 sections differ in something, 27 of them in lanes, a bus lane, a cycle lane or parking. Reader J looked at those 27: at the pictures first, then at the answers of D, E and the build, shuffled and without names, as the judge of the calibration did.
+
+| Answers at the 27 sections | Right | Wrong | Open |
+|---|---:|---:|---:|
+| reader D | 50 | 14 | 11 |
+| reader E | 43 | 21 | 12 |
+| today's build | 3 | 78 | 3 |
+| D, at the 36 heights where the two differ | 18 | 9 | 9 |
+| E, at the same heights | 9 | 18 | 9 |
+
+- **So about 4 % of D's 372 rows at the tenth are wrong and 3 % cannot be settled from the pictures.** What both readers get wrong alike is not in that, nor are the 12 sections that differ in a width alone.
+- **What stays open** is mostly what counts as this street: a ramp or a carriageway beside it, a pale strip without paint, a lane that has only begun to open, and the way of a street without arrows (10239).
+- With the three readers put together by `street_reading.py`'s rule (two of them have the same lanes) 364 of the 372 rows stand. Eight do not, at 7712, 7739, 8064, 8065, 8788 and 10239.
+- **Cost**: 0.9 million tokens for E, 5,900 a section, and 0.4 million for J, 14,500 a section.
 
 The records: `street_corridors.py --unpack --pack docs/research/street-reading-main-2026-12.json.gz --out FOLDER`.
 
