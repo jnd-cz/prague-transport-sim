@@ -59,6 +59,7 @@ const TRACK_CLEAR = 2.8; // pedestrians and cars keep this far from a track cent
 const CAR_SCAN = 1 / 15, CAR_PAD = 2; // s, m per moving centre
 const WALK_SCAN = 1 / 10, WALK_PAD = 0.2; // s, m around the point ahead
 const LANE_RADIUS = 1.6, OBSTACLE_BOX = 50; // m
+const CAR_WAY = 1.2; // m from a car's line: half its width and a walker's
 // a walker at a crossing over the tracks waits for a tram whose front reaches it within TRAM_LOOK s, or stands within
 // TRAM_FRONT m before it, or over it (#683)
 const TRAM_LOOK = 8, TRAM_FRONT = 5;
@@ -955,13 +956,18 @@ export class Traffic {
   }
 
   // the car on a lane used both ways the other way (on lane.twin, or on a path onto it), other than c, or null (#1190);
-  // for a car not yet in such a street (`entering`) also one in it already whose next lane that is: neither can back off
-  // (a run of three lanes, 2930, 24859 of 9 m and 24857: each saw two on and the two met face to face, #1160)
+  // for a car not yet in such a street (`entering`) also one in it, or on its way in, that comes onto that lane next or
+  // the one after, or may (its way on not chosen yet): neither can back off (a run of three lanes, 2930, 24859 of 9 m and
+  // 24857: each saw two on and the two met face to face, #1160)
   _onTwin(lane, c, entering = false) {
     const t = lane.twin;
     for (const o of this.cars) {
       if (o === c || !o.active || o.kind !== 'road') continue;
-      if (o.conn ? o.conn.to === t : o.lane === t || (entering && !!o.lane?.twin && o.next === t)) return o;
+      const at = o.conn ? o.conn.to : o.lane;
+      if (at === t) return o;
+      if (!entering || !at?.twin) continue;
+      const n1 = !o.conn ? o.next : o.next2From === at ? o.next2 : null, n2 = !o.conn && n1?.twin && o.next2From === n1 ? o.next2 : null;
+      if (n1 ? n1 === t || n2 === t : this.nextLanes(at).includes(t)) return o;
     }
     return null;
   }
@@ -1054,6 +1060,9 @@ export class Traffic {
   // there, where a walker's next step was in no lane: the walkers walked through it, at Karlovy lázně 24 times on city 17
   // seed 2 (the batch of 25 December, #733)
   inConnector(x, y, radius = LANE_RADIUS) { return !!this.connGrid && this._inGrid(this.connGrid, x, y, radius); }
+
+  // whether p lies where a car's body passes, on a lane or on a junction's connector
+  _inWay(p) { return this.inLane(p.x, p.y, CAR_WAY) || this.inConnector(p.x, p.y, CAR_WAY); }
 
   _inGrid(grid, x, y, radius) {
     const xmax = Math.floor((x + radius) / 4), ymin = Math.floor((y - radius) / 4), ymax = Math.floor((y + radius) / 4);
@@ -1587,7 +1596,7 @@ export class Traffic {
           const sp = lane.path.at(s), close = Math.hypot(sp.x - cx, sp.y - cy) < 50;
           // (nor on a lane used both ways with a car on it the other way, #1190)
           // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
-          const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null))
+          const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null, true))
             || this._spawnXing(lane, s) ? null : this._carSlot();
           if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, atLight: null, stood: 0 });
         }
@@ -3385,7 +3394,9 @@ export class Traffic {
   _tramWaitAll(w, here, on, left) {
     // Press the button even with a tram there. The tram still blocks the crossing on red: hiding that wait
     // between greens reset the 30 s circle through our tram and a car every time (city17 s 14968, #1193).
-    const red = this.foot && this._groupRed(w);
+    // (one in the cars' way is past its kerb and goes on over the tracks, but for a tram: walker 22 stood at red in front of
+    // a car, the car on the track before our tram, whose call held the red: 6 min, line 1 before Líbeznická, seed 11, #1160)
+    const red = this.foot && this._groupRed(w) && !this._inWay(here);
     for (let k = 1.5; k <= Math.min(15, left); k += 1) if (this._tramWait(w, on ? this._onCrossing(w, k) : walkAt(w, w.s + w.dir * k, WALK_AT), here)) return true;
     return !!red;
   }
@@ -3674,6 +3685,10 @@ export class Traffic {
         else if (this.foot && (X = w.walk.cross) && X.groups.length && !X.trk && !w.walk.street && !w.walk.offAt
           && hyp(ahead.x - X.x, ahead.y - X.y) <= X.kerb && hyp(here.x - X.x, here.y - X.y) > X.kerb - 0.05
           && this._kerbWait(w, ahead, here)) w.waitKerb = true;
+        // (#1160) and before the roadway of one that leads over the road and the tracks in one piece: past the lanes' ends it
+        // walked out at red and stopped at the tracks' edge, in the way of the cars
+        else if (this.foot && X?.trk && X.groups.length && !clear && this._inWay(ahead) && !this._inWay(here)
+          && this.trackDist(here.x, here.y) >= TRACK_CLEAR && this._kerbWait(w, ahead, here)) w.waitKerb = true;
         // (B9) at the kerb, about to step into a car lane: wait while a car is coming (it would reach the
         // spot within 4 s); once in the lane, go on (cars stop for walkers on their path)
         else if (!clear && (laneAhead = this.inLane(ahead.x, ahead.y)) && !this.inLane(here.x, here.y) && this._kerbWait(w, ahead, here)) w.waitKerb = true; // (D2: and for its red)

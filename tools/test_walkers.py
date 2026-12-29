@@ -276,6 +276,40 @@ class Walkers(unittest.TestCase):
         self.assertFalse(r['a']['gone'] or r['a']['leave'], r)
         self.assertLess(r['b']['lo'], -6, r)  # (over both and on)
 
+    def test_a_crossing_over_road_and_tracks_is_waited_for_at_the_kerb_not_on_the_road(self):
+        # (#1160, line 1 before Líbeznická, seed 11) one crossing over the roadway (a junction's connector at y 6, past the
+        # lanes' ends) and a track (y 0): at red the walker waits at the kerb; one the red comes to on the roadway goes on
+        # over the tracks. It stopped at the tracks' edge, 2.8 m from them, in the way of a car our tram stood behind.
+        # With a tram coming it waits for that there
+        r = self.run_js('''
+          const mk = (s, tram, green) => {
+            const C = walk(20, 14, 0, -1, 24);
+            C.cross = { k: 'zebra', src: 'osm', trk: true, groups: ['w'], r: [] };
+            const tr = fixture({ tracks: [0], walk: C, w: { s } });
+            tr.inConnector = (x, y, radius = 1.6) => Math.abs(y - 4) <= radius;
+            tr.foot = { cellAt: () => [] }; tr.cars = [];
+            tr.route = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y), s: x }) };
+            tr.back = null; tr.ahead = []; tr.oncoming = [];
+            const light = { green };
+            tr.game = { tram: { length: 15, v: 0, s: -500, ...tram }, junctions: { walkGroup: () => ({ aspect: () => (light.green ? 'green' : 'red') }) } };
+            return [tr, light];
+          };
+          const [tr, light] = mk(4, {}, false), kerb = run(tr, 8), why = tr.slots[0]?.why;
+          light.green = true;
+          const over = run(tr, 12);
+          const [t2, l2] = mk(4, {}, true);
+          for (let k = 0; k < 600 && t2.slots[0] && 14 - t2.slots[0].s > 4.5; k++) run(t2, 1 / 30);
+          l2.green = false;
+          const caught = run(t2, 10);
+          const [t3] = mk(10, { s: 0, v: 10 }, false), forTram = run(t3, 1.5), whyTram = t3.slots[0]?.why;
+          return { kerb, why, over, caught, forTram, whyTram };''')
+        self.assertEqual(r['why'], 'light', r)
+        self.assertGreaterEqual(r['kerb']['lo'], 5.1, r)     # (off the cars' way)
+        self.assertLess(r['over']['lo'], -2.8, r)
+        self.assertLess(r['caught']['lo'], -2.8, r)          # (the red came while it was on the roadway)
+        self.assertEqual(r['whyTram'], 'tram', r)
+        self.assertGreaterEqual(r['forTram']['lo'], 2.7, r)
+
     def test_none_appears_between_the_tracks(self):
         r = self.run_js('''
           const at = (y) => {

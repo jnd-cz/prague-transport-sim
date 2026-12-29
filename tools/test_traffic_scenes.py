@@ -672,17 +672,20 @@ class TrafficScenes(unittest.TestCase):
           const { Traffic } = await import('/src/traffic.js');
           const two = (length) => { const f = { path: { length } }, b = { path: { length } }; f.twin = b; b.twin = f; return f; };
           const A = two(47), B = two(9.4), C = two(53), out = { path: { length: 60 } }, side = { path: { length: 30 } };
-          const wait = (from, comesFrom, comesTo) => {
+          const wait = (from, comesFrom, comesTo, more = {}, may = []) => {
             const tr = Object.create(Traffic.prototype);
             const c = { id: 1, kind: 'road', active: true, half: 2.2, lane: from, next: A, next2: B, next2From: A };
-            const o = { id: 2, kind: 'road', active: true, half: 2.2, lane: comesFrom, next: comesTo };
-            tr.cars = [c, o]; tr.nextLanes = () => [];
+            const o = { id: 2, kind: 'road', active: true, half: 2.2, lane: comesFrom, next: comesTo, ...more };
+            tr.cars = [c, o]; tr.nextLanes = (l) => (l === C.twin ? may : []);
             return tr._singleLaneWait(c)?.id ?? 0;
           };
           return { through: wait(out, C.twin, B.twin), off: wait(out, C.twin, side), outside: wait(out, side, B.twin), inside: wait(two(20), C.twin, B.twin),
-            near: wait(out, B.twin, A.twin) };
+            near: wait(out, B.twin, A.twin),
+            // (its way on not chosen yet: where it may come; and one still on the path into the street)
+            unchosen: wait(out, C.twin, undefined, {}, [side, B.twin]), elsewhere: wait(out, C.twin, undefined, {}, [side]),
+            onPath: wait(out, side, C.twin, { conn: { to: C.twin }, next2: B.twin, next2From: C.twin }) };
         }''')
-        self.assertEqual(r, {'through': 2, 'off': 0, 'outside': 0, 'inside': 0, 'near': 2})
+        self.assertEqual(r, {'through': 2, 'off': 0, 'outside': 0, 'inside': 0, 'near': 2, 'unchosen': 2, 'elsewhere': 0, 'onPath': 2})
 
     def test_a_car_on_green_does_not_wait_for_one_at_red_nearer_the_crossing(self):
         # (#1160, line 19 before Pankrác: the car on the track had green and gave way to one at red on the cross street, 5 m
