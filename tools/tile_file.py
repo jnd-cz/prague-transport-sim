@@ -160,6 +160,14 @@ def read(tile, layer, root=ROOT):
     return unpack(b) if b is not None else None
 
 
+def layer_blob(entry, layer, root=ROOT):
+    """A layer of a tile's index entry as its file's bytes, for a build step: the build folder's file where its digest is the
+    entry's, else the section of the tile's objects file (which holds what the last run's later steps left too: no input of a
+    step, as in pack_objects, #1243)."""
+    b = _bytes(path(entry["name"], layer, root))
+    return b if b is not None and digest(b) == entry[layer]["digest"] else blob(entry["name"], layer, root)
+
+
 def pack_objects(index, root=ROOT):
     """Every tile's objects file from the layers its index entry lists, and the entry's `objects` {bytes, digest}
     (`index` is changed, not written). A layer's bytes are the build folder's file where its digest is the entry's,

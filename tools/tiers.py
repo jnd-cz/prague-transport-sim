@@ -99,7 +99,7 @@ KINDS = [
                  "src/greasingCar.js", "src/greasingCarModel.js", "src/greasingWrap.js", "src/greasingRun.json", "tools/greasing_run.py",
                  "tools/test_greasing_run.py", "tools/test_greasing_car.py",  # (the season's greasing car, #1554)
                  "src/historicTrams.js", "src/historicShow.js",
-                 "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
+                 "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/fonts.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/hud.js",
@@ -452,10 +452,14 @@ FOCUS = [
     (("README*.md", "AGENTS.md", "DEVELOPING.md", "docs/*.md"), ("readme",)),
     (("tools/INDEX.md", "AGENTS.md", "DEVELOPING.md", "DATA.md", "docs/*.md"), ("tools_index",)),
     (("docs/heavy-jobs.md",), ("heavy",)),
+    (("tools/page_start.py", "tools/gpu.py"), ("page_start",)),  # (every page's wait for the game, #1590)
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
+    (("tools/deploy.py",), ("overview",)),   # (what a public target answers)
+    (("tools/make_dist.py",), ("asset_viewer",)),   # (the files --viewer sends, served alone, #726)
     (("tools/timetable*.php", "src/timetablePack.js"), ("timetable_php", "timetable_pack")),
     (("tools/snapshot.py",), ("snapshot_*", "data_release")),
+    (("tools/serve.py",), ("page_server", "headless_server")),  # (every tool's page server, #1590)
     # (packages: the game's check, its rules and a package's author's tools, #530, #726)
     (("src/packages.js", "src/packageRules.json", "src/vehicles.js", "tools/pack_package.py", "tools/package_templates.py", "tools/templates/*", "assets/templates/*",
       "docs/vehicles*.md"), ("pack_package", "pack_package_game")),

@@ -60,6 +60,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from atomic import replacing
 import gpu
 import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
+import serve
 import snapshot
 from data_reference import ROOT, checkout, digest, git
 
@@ -86,17 +87,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-class Site(http.server.ThreadingHTTPServer):
-    # (the page asks for its modules all at once: the default backlog of 5 refuses some while the machine is busy with
-    # other jobs, and the page then says its code did not load; tools/serve.py's server has the same 128)
-    request_queue_size = 128
-
-
 @contextmanager
 def site(root, overlay=None):
     # The kernel reserves this ephemeral socket before any browser is started.
     handler = type('Overlaid', (Quiet,), {'overlay': str(overlay)}) if overlay else Quiet
-    server = Site(('127.0.0.1', 0), functools.partial(handler, directory=str(root)))
+    server = serve.Server(('127.0.0.1', 0), functools.partial(handler, directory=str(root)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -315,12 +310,21 @@ def capture(browser, root, line, s, view, output, timeout, pose=None, target=Non
                 else:
                     page.wait_for_function('n => window.drawCount > n', arg=count, timeout=remaining())
                 page.screenshot(path=str(dst), timeout=remaining())
-                # what of them the picture holds: per set its range, drawn and kept instances, and how far its fill is from
-                # the camera (0: filled round it)
+                # what of them the picture holds: per name its range, drawn and kept instances, and how far its fill is from
+                # the camera (0: filled round it). Every tile adds sets of its own under the same names
+                # (src/tileObjects.js), in the order its files arrive: summed by name, the farthest fill kept, so two
+                # captures of one view say the same whichever tile came first (#1597)
                 info['near'] = page.evaluate('''() => {
                   const nb = window.nearBatches, cam = window.review ? window.review.camera : window.camera;
-                  return nb ? Object.fromEntries(nb.sets.map((s) => [s.name, {range: Math.round(s.range), drawn: s.mesh.count,
-                    total: s.total, fill_from_camera: s.at ? Math.round(Math.hypot(s.at[0] - cam.position.x, s.at[1] - cam.position.z) * 10) / 10 : null}])) : null;
+                  if (!nb) return null;
+                  const out = {};
+                  for (const s of nb.sets) {
+                    const o = out[s.name] ??= {range: 0, drawn: 0, total: 0, fill_from_camera: null};
+                    o.range = Math.max(o.range, Math.round(s.range)); o.drawn += s.mesh.count; o.total += s.total;
+                    if (s.at) o.fill_from_camera = Math.max(o.fill_from_camera ?? 0,
+                      Math.round(Math.hypot(s.at[0] - cam.position.x, s.at[1] - cam.position.z) * 10) / 10);
+                  }
+                  return out;
                 }''')
                 if errors:
                     raise RuntimeError('; '.join(errors))

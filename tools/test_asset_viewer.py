@@ -7,8 +7,10 @@ draws; no finding for a sound model, and the right one for each fault put into i
 units, a compression without a loader, a file cut short, a .gltf without its files); the same rules tried on every one of
 the game's own models, as they are, laid down and in other units; parts hidden and unlit, by the pixels; the light of day
 and night; every model of ours in the list; a signal as the game draws it, against the game's own code, and in its real size; the T3, the staff, the mouse, the drop, the saved picture, both languages, a
-phone's width. A node's name with markup stays text, and nothing leaves the page: no request but for the site's own code
-and three.js's. Function only: nothing here is timed (a server without a GPU draws on SwiftShader, tools/gpu.py).
+phone's width. A node's name with markup stays text, and nothing leaves the page: every request is a GET with no body for one
+of the site's own files by its plain address, or for a three.js file the importmap names, so none has room for a word of a
+dropped file; and a word put into the files is in none. Then the viewer alone, as tools/deploy.py --viewer lays it on a host:
+in a folder of its own with the files make_dist.viewer_files names, it works with nothing missing. Function only: nothing here is timed (a server without a GPU draws on SwiftShader, tools/gpu.py).
 --shots keeps pictures of the page.
 """
 import base64
@@ -17,15 +19,21 @@ import json
 import re
 import struct
 import sys
+import tempfile
 import threading
 import zlib
 from pathlib import Path
+from urllib.parse import unquote
 
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deploy  # noqa: E402
 import gpu  # noqa: E402
 import serve  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+MARK = "Zkouska-7319"  # (a word in the files given to the page, looked for in what it asks for)
 
 EVIL = '<img src=x onerror="window.pwned=1">'
 WATCH = """window.__csp = [];
@@ -157,12 +165,12 @@ FAULTS = [
 ]
 
 # The rules on every one of the game's own models: as it is, laid down (Z up), in centimetres, millimetres and at a
-# hundredth. A lamp's part is taken alone; what stands on a mast (HEADS) or hangs on a wall has no foot of its own
+# hundredth. A lamp's part is taken alone; what stands on a mast (HEADS), hangs on a wall or on a wire has no foot of its own
 RULES = """async () => {
   const THREE = window.assetViewer.THREE, { OURS, build, sizesOf } = await import('/src/assetOurs.js'), { measure, oddities } = await import('/src/assetReport.js');
   const { HEADS, lampPart, lampMaterial } = await import('/src/lampModels.js'), out = [];
   for (const [kind, keys] of Object.entries(OURS)) for (const key of keys) for (const size of sizesOf(kind, key).length ? sizesOf(kind, key) : ['']) {
-    if (HEADS.includes(key) || key === 'rosette') continue;
+    if (HEADS.includes(key) || key === 'rosette' || key === 'span') continue;
     const make = async () => (kind === 'lamp' ? new THREE.Mesh(lampPart(key), lampMaterial()) : (await build(kind, key, window.assetViewer.field, size)).group);
     const codes = async (change) => {
       const o = await make(), scene = new THREE.Group(), g = new THREE.Group(); g.add(o); scene.add(g); change(g);
@@ -216,13 +224,73 @@ DROP = """([name, b64]) => { const t = new DataTransfer(); t.items.add(new File(
   dispatchEvent(new DragEvent('drop', { dataTransfer: t, cancelable: true })); return over; }"""
 
 
+FOOT = "() => ['licence', 'source', 'game'].map((id) => document.getElementById(id).getAttribute('href'))"
+REPO_URL = f"https://github.com/{deploy.REPO}"
+FOLDER = """([name, files]) => window.assetViewer.openFolder(name, files.map(([path, b]) => ({ path, file: new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], path) })))"""
+
+
 class Quiet(serve.NoCache):
     def log_message(self, *args):
         pass
 
 
+# the page as it stands, for a browser that is only to lay it out: no script, so no WebGL is needed
+STILL = """() => { const d = document.documentElement.cloneNode(true), texts = document.querySelectorAll('textarea');
+  d.querySelectorAll('textarea').forEach((t, i) => { t.textContent = texts[i].value; });
+  for (const e of d.querySelectorAll('script, link, meta[http-equiv]')) e.remove();
+  return '<!doctype html>' + d.outerHTML; }"""
+NARROW = "() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('side').scrollWidth <= innerWidth"
+PHONE = {"width": 390, "height": 844}
+
+
+def narrow_in_firefox(p, html):
+    """Whether the page (STILL) stays within a phone's width in Firefox too: it adds the side's padding to what sticks out of
+    its content (a field's margins), Chromium does not. None without a Firefox (python -m playwright install firefox)."""
+    try:
+        browser = gpu.in_english(p.firefox.launch(headless=True))
+    except Exception as e:
+        print(f"(the phone's width in Firefox skipped: {str(e).splitlines()[0]})")
+        return None
+    page = browser.new_page(viewport=PHONE)
+    page.set_content(html)
+    got = page.evaluate(NARROW)
+    browser.close()
+    return got
+
+
 def b64(data):
     return base64.b64encode(data).decode()
+
+
+def ask(r):
+    """A request as `strays` reads it."""
+    return r.method, r.url, r.post_data
+
+
+def strays(asked, origin, own, more=()):
+    """The requests [(method, address, body)] with room for something of the visitor's: all but a GET without a body for a
+    file under `own`, for `more` or for a three.js file the importmap names, each by its plain address, and what stays in the
+    page (blob:, data:)."""
+    three = json.loads(re.search(r'<script type="importmap">(.*?)</script>', (ROOT / "asset-viewer.html").read_text(encoding="utf-8"), re.S)[1])["integrity"]
+
+    def known(url):
+        rel = url[len(origin) + 1:] if url.startswith(origin + "/") else ""
+        return url in three or rel in more or re.fullmatch(r"[\w./-]+", rel) and ".." not in rel and (own / rel).is_file()
+    return [(m, u, b) for m, u, b in asked if not u.startswith(("blob:", "data:")) and (m != "GET" or b or not known(u))]
+
+
+def carrying(asked):
+    """The requests in which MARK is, plain or in base64."""
+    marks = [MARK, *(b64(b" " * k + MARK.encode())[4 * (k > 0):-4] for k in range(3))]
+    return [(m, u) for m, u, b in asked if not u.startswith("blob:") and any(x in unquote(u) or x in (b or "") for x in marks)]
+
+
+def on_a_site(folder):
+    """A server of this machine for `folder`, and its address."""
+    server = serve.Server(("127.0.0.1", 0), lambda *a, **k: Quiet(*a, directory=str(folder), **k))
+    server.identity, server.rate, server.lan = None, 0, False
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
 def near(a, b, slack=0.006):
@@ -232,10 +300,7 @@ def near(a, b, slack=0.006):
 def main():
     faulthandler.dump_traceback_later(600, exit=True)  # (page.evaluate has no time limit)
     shots = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
-    server = serve.Server(("127.0.0.1", 0), lambda *a, **k: Quiet(*a, directory=serve.ROOT, **k))
-    server.identity, server.rate, server.lan = None, 0, False
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    origin = f"http://127.0.0.1:{server.server_address[1]}"
+    server, origin = on_a_site(serve.ROOT)
     fails = []
 
     def check(what, ok, got=""):
@@ -250,7 +315,7 @@ def main():
         page.set_default_timeout(120_000)
         errors, asked = [], []
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("request", lambda r: asked.append((r.method, r.url)))
+        page.on("request", lambda r: asked.append(ask(r)))
         page.add_init_script(WATCH)
         page.goto(origin + "/asset-viewer.html")
         page.wait_for_function("() => window.assetViewer")
@@ -470,18 +535,73 @@ def main():
         check("in Czech", page.inner_text("h1") == "Prohlížeč modelů" and "Trojúhelníky" in page.inner_text("#report") and page.title() == "Prohlížeč modelů")
         check("the summary in Czech too", "Model je v pořádku, nic zvláštního jsme nenašli." in page.evaluate(text) and "Opravit:" not in page.evaluate(text) and "jako ve hře" in page.evaluate(text) and "Co hra od modelu čeká" in page.evaluate(text), page.evaluate(text))
         shot("czech")
-        page.set_viewport_size({"width": 390, "height": 844})
-        check("no sideways scroll on a phone", page.evaluate("() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('side').scrollWidth <= innerWidth"))
+        report = page.inner_text("#report")
+        check("sizes with a decimal comma in Czech", re.search(r"hloubka\s+\d+,\d+ × \d+,\d+ × \d+,\d+ m\s+\d+,\d+ × \d+,\d+ × \d+,\d+ m", report), report)
+        page.set_viewport_size(PHONE)
+        check("no sideways scroll on a phone", page.evaluate(NARROW))
+        firefox = narrow_in_firefox(p, page.evaluate(STILL))
+        check("nor in Firefox", firefox in (None, True), firefox)
         shot("phone")
 
+        # ---- the page's version (a checkout has none), its licence and its source
+        page.click("#language")
+        foot = page.inner_text("#about")
+        check("the foot: nothing is uploaded, no version here, the licence", "nothing is uploaded" in foot and "without a version" in foot and "AGPL-3.0-or-later" in foot, foot)
+        check("its links", page.evaluate(FOOT) == [f"{REPO_URL}/blob/main/LICENSE", REPO_URL, "./"], page.evaluate(FOOT))
+
         # ---- nothing left the page
-        away = [r for r in asked if r[0] != "GET" or not r[1].startswith((origin + "/", "https://cdn.jsdelivr.net/npm/three@", "blob:", "data:"))]
-        check("every request: the site's own files and three.js", not away, away)
-        city = [u for _, u in asked if u.startswith((origin + "/data/", origin + "/index.html"))]
+        marked = {"file": f"{MARK}.glb", "data": glb(change=lambda j: j["nodes"][0].update(name=MARK))}
+        page.evaluate(OPEN, [[[marked["file"], b64(marked["data"])]]])
+        check("a file with the word in it is open", MARK in page.inner_text("#side"))
+        page.evaluate(FOLDER, [MARK, [[marked["file"], b64(marked["data"])], ["CREDITS.txt", b64(f"Author: {MARK}".encode())]]])
+        check("a folder with the word in it is checked", MARK in page.inner_text("#pack"))
+        away = strays(asked, origin, ROOT, ("version.json",))
+        check(f"every request has room for nothing of a file: {len(asked)}, the site's own files and three.js's", not away, away)
+        check("the word is in none of them", carrying(asked) == [], carrying(asked))
+        tried = [("GET", f"{origin}/src/gfx.js?x={MARK}", None), ("POST", f"{origin}/submit.php", MARK), ("GET", f"{origin}/{MARK}", None), ("GET", "https://cdn.jsdelivr.net/npm/three@0.188.0/x.js", None),
+                 ("GET", f"{origin}/src/gfx.js", b64(MARK.encode())), ("GET", f"{origin}/src/../{MARK}", None)]
+        check("each of these would be caught", strays(tried, origin, ROOT) == tried and len(carrying(tried)) == 5, (strays(tried, origin, ROOT), carrying(tried)))
+        city = [u for _, u, _ in asked if u.startswith((origin + "/data/", origin + "/index.html"))]
         check("no city loaded", not city, city)
         csp = page.evaluate("() => window.__csp")
         check("the page keeps its policy", csp == [], csp)
         check("no error on the page", errors == [], errors)
+        page.close()
+
+        # ---- the viewer alone, in its folder on a host without the game
+        with tempfile.TemporaryDirectory() as tmp:
+            laid = deploy.viewer_site("f" * 40)
+            for rel, v in laid.items():
+                to = Path(tmp, rel)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                to.write_bytes(v if isinstance(v, bytes) else Path(v).read_bytes())
+            alone, origin = on_a_site(tmp)
+            page = browser.new_context(viewport={"width": 1280, "height": 800}, locale="en-GB").new_page()
+            page.set_default_timeout(120_000)
+            errors, asked, missing = [], [], []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.on("request", lambda r: asked.append(ask(r)))
+            page.on("response", lambda r: missing.append(r.url) if r.status >= 400 else None)
+            page.add_init_script(WATCH)
+            page.goto(origin + "/viewer/")
+            page.wait_for_function("() => window.assetViewer")
+            page.wait_for_function("() => document.getElementById('version').textContent.startsWith('Version fffffff')")
+            check("alone: its version, its links", page.evaluate(FOOT) == [f"{REPO_URL}/blob/{'f' * 40}/LICENSE", f"{REPO_URL}/tree/{'f' * 40}", "../"], page.evaluate(FOOT))
+            every = page.evaluate("() => [...document.querySelectorAll('#ours option')].map((o) => o.value)")
+            for value in every:
+                page.select_option("#ours", value)
+                page.wait_for_function("([k, q]) => { const o = window.assetViewer.facts().ours; return o.kind === k && o.key === q; }", arg=value.split(".", 1))
+            page.check("#tram")
+            page.wait_for_function("() => window.assetViewer.scene.children.some((g) => g.visible && g.children.some((c) => c.userData.line === '22'))")
+            page.evaluate(FOLDER, [MARK, [[marked["file"], b64(marked["data"])], ["LICENSE.txt", b64(b"CC BY 4.0")], ["CREDITS.txt", b64(f"Author: {MARK}".encode())]]])
+            check(f"alone: {len(every)} models of ours, the T3 and a folder", len(every) > 20 and "It can be sent." in page.inner_text("#pack"), page.inner_text("#pack"))
+            page.wait_for_timeout(1000)
+            away = strays(asked, origin, Path(tmp), ("viewer/",))
+            check(f"alone: every request is for one of its {len(laid)} files or three.js's, none missing", not away and not missing and carrying(asked) == [], (away, missing))
+            unused = sorted(set(laid) - {u[len(origin) + 1:] for _, u, _ in asked} - {"viewer/index.html", "viewer/assets/icons/icon-32.png"})
+            check("alone: and it has no file it does not ask for", unused == [], unused)
+            check("alone: no error, its policy kept", errors == [] and page.evaluate("() => window.__csp") == [], errors)
+            alone.shutdown()
         browser.close()
     server.shutdown()
     print(f"{len(fails)} failed" if fails else "all passed")

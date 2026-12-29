@@ -15,6 +15,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import budovy3d  # noqa: E402
+import serve  # noqa: E402
 
 # (a layer of 3 nodes on pages of 2: the root with two leaves, one of them on the second page)
 FILES = {
@@ -47,7 +48,7 @@ class Layer(http.server.BaseHTTPRequestHandler):
 
 class FetchLayer(unittest.TestCase):
     def test_the_leaves_fetched_once(self):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Layer))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Layer))
         server.asked = []
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:

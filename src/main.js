@@ -53,9 +53,9 @@ import { createDebugOverlay, builtGeoJSON } from './debugOverlay.js';
 import { runSeed } from './random.js';
 import { trackStyles, loadHeightFacts } from './heights.js';
 import { speedFacts } from './speedRules.js';
-import { loadFigureFont, signFacts } from './speedSigns.js';
-// the signs' fallback face (D-DIN) loads while the world does; the game waits for it before it draws them (#364)
-const figureFont = loadFigureFont();
+import { signFacts } from './speedSigns.js';
+import { fontsMissing, fontsReady, loadFonts } from './fonts.js';
+loadFonts(); // (while the world loads: awaited before anything is drawn with them, #364, #1600)
 import { credits, logProvenance, fallbacks } from './provenance.js';
 import { checkBuild } from './buildId.js';
 import { loadedVersion, versionLine } from './deployState.js';
@@ -284,6 +284,7 @@ async function buildCity() {
   const L = groundFile.index.layers;
   const lack = [...LAYERS.filter((l) => !(l in L)), ...(L.buildings?.bridges === 1 ? [] : ['bridges']), ...(L.platforms?.furniture === 1 ? [] : ['stop signs']), ...(data.citySupports ? [] : ['supports'])];
   if (lack.length) throw new Error(`the city's tiles have no ${lack.join(', ')} (data/tiles.json, data/city.placement.json): built before #1145's layers, python -P -E tools/rebuild.py`);
+  await fontsReady(); // (the signs, the boards and the plates are drawn once, src/fonts.js)
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
@@ -535,7 +536,6 @@ async function start(extra = {}, o = menuOpts()) {
   await useVehicle(o.vehicle);
   if (fresh) await load.show(t('load.tram'));
   audio.start();
-  await figureFont;   // after audio.start: the click's activation unlocks the audio
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
   try { await audio.usePack(soundsFor(pickVehicle(o.vehicle), o.sounds)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
   const { cars, vehicle } = o;
@@ -583,6 +583,7 @@ async function start(extra = {}, o = menuOpts()) {
   window.run = run;
   window.hud = hud; // (its cost measured: tools/bench/hud.py)
   game.provenance = { files: built, fallbacks: () => fallbacks(built) }; // where each list came from (#10)
+  game.fonts = fontsMissing; // (our own faces that are not there: their text is in the system's, #1600)
   game.mirror = mirror.stats;
   window.camera = camera;
   window.renderer = renderer; // performance checks from the console (renderer.info, the scene)
@@ -622,7 +623,7 @@ async function start(extra = {}, o = menuOpts()) {
   $('results').classList.add('hidden');
   hud.show(true);
   $('mirror').classList.remove('hidden');
-  game.msg(t('msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
+  game.msg(t(document.body.classList.contains('touch') ? 'msg.shiftStartTouch' : 'msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
   if (params.has('bot')) streetBot();
   if (params.has('inspect')) inspect.toggle(true);
   if (params.has('debug')) debugOverlay.toggle(game, traffic, run.gameView);

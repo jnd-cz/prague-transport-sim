@@ -205,10 +205,10 @@ function namePlate(name, width, x, back, twoSided) {
   const lines = String(name).trim().split(/\s*[\r\n]+\s*/);
   const step = canvas.height / Math.max(2.15, lines.length + .35);
   let font = Math.round(lines.length === 1 ? canvas.height * .55 : step * .88);
-  ctx.font = `600 ${font}px sans-serif`;
+  ctx.font = `600 ${font}px Arial, sans-serif`;
   const longest = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
   font = Math.max(1, Math.floor(font * Math.min(1, (canvas.width - 48) / longest)));
-  ctx.font = `600 ${font}px sans-serif`;
+  ctx.font = `600 ${font}px Arial, sans-serif`;
   for (const [i, line] of lines.entries()) {
     ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * step);
   }

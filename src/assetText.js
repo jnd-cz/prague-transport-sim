@@ -6,6 +6,7 @@ import { getLang } from './i18n.js';
 const WORDS = {
   en: {
     title: 'Asset viewer', lead: 'Your model beside the game\'s own, at one scale.',
+    stays: 'What you open here stays in your browser; nothing is uploaded.', 'about.version': 'Version {v}', 'about.none': 'A copy without a version', 'about.licence': 'Licence AGPL-3.0-or-later, three.js MIT', 'about.source': 'Source code', 'about.game': 'The game',
     summary: 'Summary to hand on', summaryHelp: 'Copy the text below to your AI assistant or into a message: it says what to fix and how the model stands beside ours.',
     copy: 'Copy the summary', copied: 'Copied.', copyFailed: 'Copying failed: select the text and copy it by hand.',
     's.head': 'Prague tram simulator, asset viewer: report on {file} ({size})', 's.beside': 'Compared with the game\'s own model: {ours}', 's.fix': 'To fix:', 's.numbers': 'Numbers (the game\'s own model → yours):',
@@ -82,7 +83,7 @@ const WORDS = {
     'w.noCredit': 'It is not said who made the models. Add a line such as "Author: Your Name" to CREDITS.txt or to the licence file: the game shows it.',
     'unit.cm': 'centimetres', 'unit.mm': 'millimetres', 'unit.in': 'inches', 'unit.ft': 'feet',
     'lamp.crook': 'swan-neck lamp on its own column', 'lamp.level': 'lamp with a level arm', 'lamp.lantern': 'historic lantern on a stepped mast', 'lamp.park': 'park and platform lamp',
-    'lamp.head': 'one luminaire on an overhead mast', 'lamp.twin': 'two luminaires on an overhead mast', 'lamp.quad': 'four luminaires on an overhead mast', 'lamp.lantern-head': 'the lantern on an overhead mast',
+    'lamp.head': 'one luminaire on an overhead mast', 'lamp.twin': 'two luminaires on an overhead mast', 'lamp.quad': 'four luminaires on an overhead mast', 'lamp.lantern-head': 'the lantern on an overhead mast', 'lamp.span': 'luminaire on a wire across the street',
     'signal.tram-new': 'tram signal, black board with a white band, call signal under it', 'signal.tram-old': 'tram signal, white board with cut corners', 'signal.distant': 'distant signal with its P plate',
     'signal.car': 'car signal 3 × 200 mm on its post', 'signal.car-arrow': 'car signal with a green arrow and an amber walker', 'signal.car-arm': 'arm mast: 300 mm over the carriageway, 200 mm on the mast',
     'signal.shared': 'arm mast shared with the tram signal', 'signal.walk': 'walkers\' signal with its push button', 'signal.cycle': 'cyclists\' signal 3 × 100 mm',
@@ -93,6 +94,7 @@ const WORDS = {
   },
   cs: {
     title: 'Prohlížeč modelů', lead: 'Váš model vedle modelu ze hry, ve stejném měřítku.',
+    stays: 'Co tu otevřete, zůstane ve vašem prohlížeči, nikam se nic neposílá.', 'about.version': 'Verze {v}', 'about.none': 'Kopie bez čísla verze', 'about.licence': 'Licence AGPL-3.0-or-later, three.js MIT', 'about.source': 'Zdrojový kód', 'about.game': 'Hra',
     summary: 'Shrnutí k předání', summaryHelp: 'Text níže zkopírujte svému AI pomocníkovi nebo do zprávy: říká, co opravit a jak si model stojí vedle našeho.',
     copy: 'Zkopírovat shrnutí', copied: 'Zkopírováno.', copyFailed: 'Zkopírovat se nepodařilo: označte text a zkopírujte ho ručně.',
     's.head': 'Simulátor pražských tramvají, prohlížeč modelů: zpráva o souboru {file} ({size})', 's.beside': 'Porovnáno s modelem ze hry: {ours}', 's.fix': 'Opravit:', 's.numbers': 'Čísla (model ze hry → váš):',
@@ -170,7 +172,7 @@ const WORDS = {
     'w.noCredit': 'Není uvedeno, kdo modely vytvořil. Přidejte do CREDITS.txt nebo k licenci řádek „Autor: Vaše jméno“: hra ho ukazuje.',
     'unit.cm': 'cm', 'unit.mm': 'mm', 'unit.in': 'palce', 'unit.ft': 'stopy',
     'lamp.crook': 'lampa s labutím krkem na vlastním sloupu', 'lamp.level': 'lampa s vodorovným výložníkem', 'lamp.lantern': 'historická lucerna na odstupňovaném stožáru', 'lamp.park': 'parková a nástupištní lampa',
-    'lamp.head': 'jedno svítidlo na trakčním stožáru', 'lamp.twin': 'dvě svítidla na trakčním stožáru', 'lamp.quad': 'čtyři svítidla na trakčním stožáru', 'lamp.lantern-head': 'lucerna na trakčním stožáru',
+    'lamp.head': 'jedno svítidlo na trakčním stožáru', 'lamp.twin': 'dvě svítidla na trakčním stožáru', 'lamp.quad': 'čtyři svítidla na trakčním stožáru', 'lamp.lantern-head': 'lucerna na trakčním stožáru', 'lamp.span': 'svítidlo na laně přes ulici',
     'signal.tram-new': 'tramvajové návěstidlo na černé desce, pod ním výzvové', 'signal.tram-old': 'tramvajové návěstidlo na bílé desce se zkosenými rohy', 'signal.distant': 'předvěst se štítkem P',
     'signal.car': 'semafor pro auta 3 × 200 mm na sloupku', 'signal.car-arrow': 'semafor pro auta se zelenou šipkou a žlutým chodcem', 'signal.car-arm': 'stožár s výložníkem: 300 mm nad vozovkou, 200 mm dole',
     'signal.shared': 'stožár s výložníkem a tramvajovým návěstidlem', 'signal.walk': 'semafor pro chodce s tlačítkem', 'signal.cycle': 'semafor pro cyklisty 3 × 100 mm',

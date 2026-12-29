@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signalsAt, updateLights, lightsForCar, mergeLamps, carLamps, setLamps, beamsMesh } from './lamps.js';
 import { CAR_PITCH, VEHICLE_TYPES } from './tram.js';
 import { drawCallSignal, drawSwitchSignal } from './ledPanels.js';
+import { LABEL, fillMiddle } from './fonts.js';
 import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from './speedSigns.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -126,11 +127,10 @@ function numberTexture(line, w, h, fg, bg, fill = 0.85) {
     g.fillStyle = fg;
     const text = String(line);
     let size = h * fill;
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
+    g.font = `bold ${size}px ${LABEL}`;
+    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
     g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + h * 0.04);
+    fillMiddle(g, text, w / 2, h / 2);
   });
 }
 // The simple T3 uses the same physical masks as the city renderer (#1572).
@@ -215,9 +215,9 @@ function destinationTexture(name) {
     g.textBaseline = 'middle';
     let size = lines.length > 1 ? 46 : 56;
     const fit = () => lines.every((l) => g.measureText(l).width < w - 28);
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
-    lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05 + 2));
+    g.font = `bold ${size}px ${LABEL}`;
+    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
+    lines.forEach((l, i) => fillMiddle(g, l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05));
   });
 }
 
@@ -917,8 +917,8 @@ function numberPlateTexture(text) {
     c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
     c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
     for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
-    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+    c.fillStyle = '#141414'; c.font = `bold 92px ${LABEL}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) fillMiddle(c, text[i], i * 64 + 32, h / 2 + 1.5, 58);
   }));
   return plateTex.get(text);
 }
@@ -990,9 +990,9 @@ export function makeSpeedSign(v) {
     g.fillStyle = '#111'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, h - 20);
     g.fillStyle = '#111';
-    g.font = 'bold 84px "Arial Narrow", Arial, sans-serif';
+    g.font = `bold 84px ${LABEL}`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(v), w / 2, h / 2 + 4);
+    fillMiddle(g, String(v), w / 2, h / 2);
   }));
   return signOnPole(tex, 0.36, 0.45, 3.0);
 }
@@ -1026,7 +1026,7 @@ export function makeRadioSwitchSign() {
 
 // A D 1/2 speed or gradient sign (src/speedSigns.js: restriction, end, warning, Rychlostník, "r", zone, the gradient
 // boards) on a pole, SIGN_SCALE times its real size, its bottom edge 2.6 m up (#364). Textures are kept per face, so
-// they are drawn once: after loadFigureFont has settled (src/main.js), or a face keeps the font it was first drawn in.
+// they are drawn once: after fontsReady (src/fonts.js), or a face keeps the font it was first drawn in.
 export function makeSpeedBoard(sign) {
   const { s, ...face } = sign;
   const size = shownSize(face), H = 256, W = Math.round(H * size.w / size.h);

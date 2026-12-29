@@ -77,6 +77,7 @@
 // `&trams=0` leaves them out. `&tramDecisions=0` goes back to their full search for trams ahead: the same decisions, slower (#1438).
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
+import { fontsMissing } from './fonts.js';
 import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
 import { StopAccess } from './stopAccess.js';
@@ -792,7 +793,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const st = game.stops[game.nextStop], out = ride.line?.rec.pullOut;
     if (st && st.sched != null) {
       const time = fmtTime(st.sched).slice(0, 5);
-      game.msg(out && !st.arrived ? t('msg.shiftStartDepot', { depot: out.depot, stop: st.name, time }) : t('msg.shiftStart', { stop: st.name, time }), 'info', 7);
+      game.msg(out && !st.arrived ? t('msg.shiftStartDepot', { depot: out.depot, stop: st.name, time }) : t(document.body.classList.contains('touch') ? 'msg.shiftStartTouch' : 'msg.shiftStart', { stop: st.name, time }), 'info', 7);
     }
   }
   // "Take a ride" (#1450): on the autopilot from the start in the outside view (the V key's own, behind the tram: the
@@ -864,6 +865,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     mode: lightAsked, date: lookDate, sky: weather, objects, renderer, scene, camera, targets: [null, mirror.target] }) : null;
   await daylight?.start(clock0);
   gameRef.game = game;
+  game.fonts = fontsMissing; // (our own faces that are not there: their text is in the system's, #1600)
   // the simulation's step and all it changes (#37): the page sends it commands (`send`) and hears its events (`hear`)
   const core = new CityStep({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab: S.cab, events, clock: clock0, url: rideUrl, id, date: dayCtx?.day.date ?? null,
     touring, lesson, readLesson: mods?.readLesson ?? null, served: !!servedLine, // (the first rides', #1450)
