@@ -583,7 +583,7 @@ class TrafficScenes(unittest.TestCase):
         r = self.page.evaluate('''() => {
           const { build, addCar, laneOf, run } = window.S;
           const drive = (stop, red) => {
-            const T = build({roads: [[-60, 0], [0, 12], [12, 80]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), format:'city'});
+            const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), format:'city'});
             const lanes = [laneOf(T, 0), laneOf(T, 1)], J = {aspect: () => aspect};
             let aspect = 'green';
             T.game.junctions = {carGroups: () => new Map([['g', J]])};
@@ -594,11 +594,11 @@ class TrafficScenes(unittest.TestCase):
             let stood = null;
             // (red once its nose is `red` m past the line at x -5; stood: where it stands at red)
             run(T, {t:20, each: () => { if (nose() > -5 + red) aspect = 'red'; if (aspect === 'red' && c.vNow < 0.1) stood ??= Math.round(nose() * 10) / 10; }});
-            return [lanes[1].light.back - lanes[1].path.length, stood, c.lane?.k];
+            return [lanes[1].light.back - lanes[1].path.length - lanes[1].lo, stood, c.lane?.k];
           };
           return {moved: drive(-5000, 1), old: drive(10000, 1), before: drive(-5000, -30)};
         }''')
-        self.assertAlmostEqual(r["moved"][0], 5, delta=0.3)
+        self.assertAlmostEqual(r["moved"][0], 5, delta=0.01)     # (before the edge; the lane starts `lo` m along it)
         self.assertEqual(r["moved"][1:], [None, 2])
         self.assertIsNotNone(r["old"][1])            # (as it was: it stands at the second line, in the junction's mouth)
         self.assertGreater(r["old"][1], 0)
