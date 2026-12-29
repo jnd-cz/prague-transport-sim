@@ -538,9 +538,9 @@ def check(heads, ground):
 
 def waiting(heads, ways, signals):
     """[(head, [(m along the way from its stop line, m to the right, the point, [the heads of other kinds on it])])] for the
-    heads marked for review: the survey's signals no head of the same kind stands on, within LINE_BACK m before the line to
-    its place and from 1 to CAR_FAR m on the right, the nearest the line first. A pole may carry heads of several kinds, so
-    one of another kind does not take it, but it is no free pole either: they are named (#1587's review)."""
+    heads marked for review: the survey's signals no head of the same kind stands on, strictly before the line by
+    at most LINE_BACK m and from 1 to CAR_FAR m on the right, the nearest the line first. A pole may carry heads of several kinds, so
+    one of another kind does not take it, but it is no free pole either: they are named (the maintainer, 2026-12-29, #1612)."""
     used = defaultdict(list)
     for h in heads:
         if h["carrier"]["kind"] != "none":
@@ -550,7 +550,7 @@ def waiting(heads, ways, signals):
         if h["carrier"]["kind"] == "none":
             at = [((q[0] - x) * hx + (q[1] - y) * hy, (q[0] - x) * hy - (q[1] - y) * hx, q, [o["id"] for o in used.get(tuple(r2(q)), ())])
                   for q in signals.near((x, y), LINE_BACK + CAR_FAR) if h["kind"] not in {o["kind"] for o in used.get(tuple(r2(q)), ())}]
-            got.append((h, sorted((c for c in at if -LINE_BACK <= c[0] <= 1.0 and 1.0 <= c[1] <= CAR_FAR), reverse=True)))
+            got.append((h, sorted((c for c in at if -LINE_BACK <= c[0] < 0.0 and 1.0 <= c[1] <= CAR_FAR), reverse=True)))
     return got
 
 
@@ -692,9 +692,9 @@ def main():
             print(f"{h['id']:36} {h['kind']:5}", "; ".join(f"{-m:.1f} m before the line, {d:.1f} m right {r2(q)}" + (f" with {', '.join(on)}" if on else "")
                                                               for m, d, q, on in near) or "-")
         n, some = Counter(h["kind"] for h, _ in rows), Counter(h["kind"] for h, near in rows if near)
-        free = Counter(h["kind"] for h, near in rows if any(m < 0 and not on for m, _, _, on in near))
-        print("with a signal of the survey's near that no head of the kind stands on:", ", ".join(f"{k} {some[k]} of {n[k]}" for k in n))
-        print("  before the line, and no head of any kind on it:", ", ".join(f"{k} {free[k]}" for k in n))
+        free = Counter(h["kind"] for h, near in rows if any(not on for *_, on in near))
+        print("with a signal of the survey's before the line that no head of the kind stands on:", ", ".join(f"{k} {some[k]} of {n[k]}" for k in n))
+        print("  and no head of any kind on it:", ", ".join(f"{k} {free[k]}" for k in n))
         return 0
     left = report(heads, ground, net, R)
     for i in left["nothing"][:20]:
