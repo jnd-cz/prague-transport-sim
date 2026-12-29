@@ -824,7 +824,7 @@ def place_walk(w, hits, ins, tree, stops, places, plats, flags, approaches=(), p
         junction_middles(raw, pl.raw_signals(sig + aside, w.R.length, keep))
     raw = own_heads(raw, sig, w.R.length)
     placed, _ = pl.place_signals(raw, C, st, targets)
-    to_signals(w, placed, poles, feet)
+    to_signals(w, placed, poles, feet, passes)
     placed, _ = pl.platform_rule(placed, st, targets)
     answered_places(placed, spans)
     if net is not None:
@@ -845,12 +845,13 @@ def signal_points(feats, net):
     return (P, shapely.STRtree(shapely.points(np.asarray(P, float)))) if P else None
 
 
-def to_signals(w, placed, poles, feet=()):
+def to_signals(w, placed, poles, feet=(), passes=None):
     """A stop line the rules set at its junction's edge (junctionEdge, afterJunction) with no signal of the survey's on
     its right within SIGNAL_AHEAD m past it, but one up to SIGNAL_BACK m before it, stands too far on, where no head can
     stand: it goes SIGNAL_LINE m before that signal (`rule` surveySignal; #1035, the maintainer 2026-12-28: these
     first). Not where a footway's crossing (`feet`) lies within SIGNAL_CROSS m past the line, whose head stands at the
-    crossing, nor onto the signal of the head before it. Changes `placed` in place. How many."""
+    crossing, nor onto the signal of the head before it, nor back past a facing switch (`passes`), where the head would
+    hold the trams of its other ways too. Changes `placed` in place. How many."""
     P, tree = poles or ([], None)
     if not P:
         return 0
@@ -875,7 +876,10 @@ def to_signals(w, placed, poles, feet=()):
         back = [q for q in mine if s - SIGNAL_BACK <= q <= s and q > before + SIGNAL_AHEAD]
         if not back:
             continue
-        d["s"], d["rule"] = max(0.0, min(q for q in back if back[-1] - q <= SIGNAL_GROUP) - SIGNAL_LINE), "surveySignal"
+        to = max(0.0, min(q for q in back if back[-1] - q <= SIGNAL_GROUP) - SIGNAL_LINE)
+        if any(to < f[0] < s for f in facing_on(w, passes or {})):
+            continue
+        d["s"], d["rule"] = to, "surveySignal"
         n += 1
     return n
 

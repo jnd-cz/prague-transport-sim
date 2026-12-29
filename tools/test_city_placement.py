@@ -912,6 +912,18 @@ class ToSignals(unittest.TestCase):
         got = self.run_on([(200, -3)], [{"s": 195.0, "rule": "placedHead"}, {"s": 210.0, "rule": "junctionEdge"}])
         self.assertEqual(got, [(195.0, "placedHead"), (210.0, "junctionEdge")])
 
+    def test_not_back_past_a_facing_switch(self):
+        # (1040160447 by Královka: before the fork it would hold the trams straight on too, which have their own head)
+        G = {"build": BUILD, "edges": {"a": [0, 1, 1], "b": [1, 2, 3],
+                                       "xy": [enc([(0, 0), (200, 0)]), enc([(200, 0), (400, 0)]), enc([(200, 0), (390, 60)])]},
+             "passes": [0, 1, 1, 0, 0, 1, 2, 0], "nodes": {"xy": [], "kind": []}}
+        net = cp.Net(G)
+        feats = {"groups": [{"kind": "signal", "id": ["dtmp:1"], "xy": [203, -3]}]}
+        for passes, want in ((cp.passes_of(G), (208.0, "junctionEdge")), ({}, (199.0, "surveySignal"))):
+            placed = [{"s": 208.0, "rule": "junctionEdge"}]
+            cp.to_signals(cp.Walk(net, [(0, 1, 0, 200), (1, 1, 0, 200)]), placed, cp.signal_points(feats, net), (), passes)
+            self.assertEqual((round(placed[0]["s"], 1), placed[0]["rule"]), want)
+
     def test_a_footways_crossing_is_one_whatever_its_tag(self):
         net = cp.Net(self.G)
         node = lambda i, x, tag: {"type": "node", "id": i, "lat": 0.0, "lon": float(x), "tags": {"railway": tag}}  # noqa: E731

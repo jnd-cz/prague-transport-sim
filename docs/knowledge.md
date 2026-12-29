@@ -214,6 +214,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   (`6657426215`, their answer decides there). A level crossing tag does not say what crosses: a footway's crossing at
   Balabenka is a `tram_level_crossing` too, so the ways through the node decide. Of the 18 car heads alike 15 are clearly that
   approach's own signal; seven of those stay, their street parted at another junction's node 7 to 25 m back, before the signal.
+  A line does not go back past a facing switch: `1040160447` by Královka would then hold the trams straight on too, whose own
+  head stands 28 m past the fork.
   Cars stopped at the approach's place in `city.roads.json`, not at their head's line: 11 of the maintainer's 27 placed car
   lines lay over 3 m from it (most 23.6 m). A lane showed the light of 31 of the 47 car lines placed or moved here, now of 46
   (`city_lanes.lights`).
