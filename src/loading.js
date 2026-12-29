@@ -6,6 +6,8 @@
 // steps by their usual milliseconds (the weights).
 import { t } from './i18n.js';
 import { localUrl } from './localFiles.js';
+import { patient, patience } from './patient.js';
+import { missing, came } from './missing.js';
 
 // (a file's name is written as text: an installed package's files are named by their author)
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,38 +32,34 @@ class Download {
     this.sizes = sizes;
     this.state = 'wait'; // wait, load, done, missing, error
     this.onChange = onChange;
+    this.slipped = new Promise((r) => { this.slip = r; }); // (its first loss: Loader.early)
     this.promise = this.run();
   }
 
   async run() {
     try {
-      const res = await fetch(localUrl(this.url));   // (an installed package's file: its blob, #530)
-      if (!res.ok) { this.state = 'missing'; this.onChange(); return null; }
-      const len = +res.headers.get('Content-Length') || 0;
-      // a compressed body counts decompressed bytes, so its length is no use as the total: on the test host
-      // that is every data file (#275), and the manifest has their real sizes
-      this.total = res.headers.get('Content-Encoding') ? 0 : len;
-      if (!this.total) this.sizes.then((s) => { if (this.state === 'load' && s[this.url]) { this.total = s[this.url]; this.onChange(); } });
-      this.state = 'load';
-      this.onChange();
-      if (!res.body) { const buf = new Uint8Array(await res.arrayBuffer()); this.loaded = buf.length; return this.finish(buf); }
-      const reader = res.body.getReader();
-      const chunks = [];
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        this.loaded += value.length;
-        this.onChange();
-      }
-      const buf = new Uint8Array(this.loaded);
-      let o = 0;
-      for (const c of chunks) { buf.set(c, o); o += c.length; }
-      return this.finish(buf);
+      const r = await patient(localUrl(this.url), {   // (an installed package's file: its blob, #530)
+        start: (res) => {
+          const len = +res.headers.get('Content-Length') || 0;
+          // a compressed body counts decompressed bytes, so its length is no use as the total: on the test host
+          // that is every data file (#275), and the manifest has their real sizes
+          this.total = res.headers.get('Content-Encoding') ? 0 : len;
+          if (!this.total) this.sizes.then((s) => { if (this.state === 'load' && s[this.url]) { this.total = s[this.url]; this.onChange(); } });
+          this.state = 'load';
+          this.onChange();
+        },
+        bytes: (n) => { this.loaded = n; this.onChange(); },
+        lost: () => { this.loaded = 0; this.state = 'wait'; this.slip(); this.onChange(); }, // (asked for again, src/patient.js)
+      });
+      if (!r.ok) { this.state = 'missing'; this.status = r.status; this.onChange(); return null; }
+      came(this.url);
+      return this.finish(r.bytes);
     } catch (e) {
       console.warn('download failed', this.url, e);
       this.state = 'error';
+      this.at = performance.now();
       this.onChange();
+      missing(this.url);
       return null;
     }
   }
@@ -95,6 +93,7 @@ function body(buf, url) {
 
 export class Loader {
   constructor() {
+    window.loadingBegan = true; // (src/boot.js: the game's code runs)
     this.files = new Map();
     this.steps = [];      // build steps: { key, weight, done }
     this.step = null;
@@ -139,15 +138,40 @@ export class Loader {
   // compressed response
   prefetch(url, bytes = 0, label = url.split('/').pop()) {
     if (bytes) this.sizes = this.sizes.then((s) => (s[url] ? s : { ...s, [url]: bytes }));
-    if (!this.files.has(url)) this.files.set(url, new Download(url, label, () => this.render(), this.sizes));
+    // (one lost for good is asked for anew when it is needed again, a ride later: not at once, as the start's steps ask)
+    const had = this.files.get(url);
+    if (!had || (had.state === 'error' && performance.now() - had.at > 1000 * patience.anew)) this.files.set(url, new Download(url, label, () => this.render(), this.sizes));
     return this;
   }
 
-  // a fetch-like body ({ ok, json(), arrayBuffer() }) or { ok: false } when the file is missing (its json() says which)
+  // a fetch-like body ({ ok, json(), arrayBuffer() }) or { ok: false } when the file is missing (its json() says which), with
+  // the server's `status`, or 'network error' where none came: what a page that cannot start tells the player
   async get(url) {
     this.prefetch(url);
     const d = this.files.get(url);
-    return body(await d.promise, url) || { ok: false, url, json: () => Promise.reject(fileError('load.notLoaded', url, d.state === 'error')) };
+    return body(await d.promise, url) || { ok: false, url, status: d.status ?? 'network error', json: () => Promise.reject(fileError('load.notLoaded', url, d.state === 'error')) };
+  }
+
+  // A file the page can start without, but not stay without (the maintainer, 2026-12-28; src/missing.js): its body
+  // when it comes at once, else null at its first loss. The start goes on, the file is asked for again, and `later(body)`
+  // puts it in during the ride. When it does not come the player is told, and it is still asked for, ever more seldom
+  async early(url, later) {
+    this.prefetch(url);
+    const d = this.files.get(url), buf = await Promise.race([d.promise, d.slipped]);
+    if (buf) return body(buf, url);
+    d.late = true; // (no more in the bar)
+    d.onChange = () => {};
+    this.render();
+    void (async () => {
+      let got = await d.promise;
+      if (!got) missing(url); // (a 404 too: every build has these)
+      for (let pause = patience.again[0]; !got; pause = Math.min(patience.again[1], 2 * pause)) {
+        await new Promise((r) => setTimeout(r, pause * 1000));
+        got = (await patient(url, {}, 1).catch(() => null))?.bytes ?? null;
+      }
+      try { await later(body(got, url)); came(url); } catch (e) { console.warn(`${url} came late and was not used`, e); missing(url); }
+    })();
+    return null;
   }
 
   // the build steps that follow the downloads, with their share of the build part of the bar
@@ -236,7 +260,7 @@ export class Loader {
   }
 
   fraction() {
-    const files = [...this.files.values()].filter((d) => d.state !== 'missing' && d.state !== 'error');
+    const files = [...this.files.values()].filter((d) => d.state !== 'missing' && d.state !== 'error' && !d.late);
     // a file whose size is not known yet counts as large as the average known one
     const known = files.filter((d) => d.total);
     const avg = known.length ? known.reduce((a, d) => a + d.total, 0) / known.length : 1;

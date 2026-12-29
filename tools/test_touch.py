@@ -14,10 +14,12 @@ import os
 import sys
 import threading
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -194,7 +196,7 @@ def main():
     ap.add_argument("--line", default="17")
     ap.add_argument("--phone", action="store_true", help="only the first phone drive, including pedals, cab and pause")
     args = ap.parse_args()
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port, r, fails = server.server_port, {}, []
     try:
@@ -328,7 +330,12 @@ def main():
             fs = {"label": page.text_content("#btnFs")}
             page.tap("#btnFs")
             page.wait_for_function(FULL, timeout=5000)
-            fs["in"], fs["leave"] = page.evaluate(FULL), page.text_content("#btnFs")
+            fs["in"] = page.evaluate(FULL)
+            try:  # (the page writes the label at the browser's fullscreenchange, a frame after full screen is there)
+                page.wait_for_function("(was) => document.getElementById('btnFs').textContent !== was", arg=fs["label"], timeout=5000)
+            except PlaywrightTimeout:
+                pass  # (phone_failures says it: the label stays)
+            fs["leave"] = page.text_content("#btnFs")
             page.tap("#btnFs")
             page.wait_for_function(NOT_FULL, timeout=5000)
             fs["out"] = not page.evaluate(FULL)

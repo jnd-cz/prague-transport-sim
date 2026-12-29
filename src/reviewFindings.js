@@ -73,7 +73,8 @@ export function fileFindings(json, label) {
         ...(o.chart && Array.isArray(o.chart.x) && Array.isArray(o.chart.series) ? { chart: o.chart } : {}) });
       return;
     }
-    for (const [k, v] of Object.entries(o)) walk(v, skip.has(k) ? kind : k);
+    // (settled: cards withdrawn with their evidence, read on the photo: kept in the file, asked no more, #1487, #1545)
+    for (const [k, v] of Object.entries(o)) if (k !== 'settled') walk(v, skip.has(k) ? kind : k);
   };
   walk(json, '');
   return out;

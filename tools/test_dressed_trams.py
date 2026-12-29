@@ -15,7 +15,6 @@ trams round it are drawn together, near and far, is checked too: without them th
 import argparse
 import faulthandler
 import functools
-import http.server
 import os
 import sys
 import threading
@@ -24,6 +23,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 from test_far_trams import NEEDS, ROOT, Quiet  # noqa: E402
 
 NOW = "2026-12-25T10:00:00Z"
@@ -100,7 +100,7 @@ def main():
         print(f"(skipped: no data/{missing[0]}; python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(600, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     want, batched, errors = {}, {"near": 0, "far": 0}, []
     try:

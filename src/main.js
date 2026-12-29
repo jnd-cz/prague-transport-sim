@@ -20,7 +20,7 @@ import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
-import { TramAudio } from './audio.js';
+import { TramAudio, takeSounds } from './audio.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
@@ -53,9 +53,9 @@ import { createDebugOverlay, builtGeoJSON } from './debugOverlay.js';
 import { runSeed } from './random.js';
 import { trackStyles, loadHeightFacts } from './heights.js';
 import { speedFacts } from './speedRules.js';
-import { loadFigureFont, signFacts } from './speedSigns.js';
-// the signs' fallback face (D-DIN) loads while the world does; the game waits for it before it draws them (#364)
-const figureFont = loadFigureFont();
+import { signFacts } from './speedSigns.js';
+import { fontsMissing, fontsReady, loadFonts } from './fonts.js';
+loadFonts(); // (while the world loads: awaited before anything is drawn with them, #364, #1600)
 import { credits, logProvenance, fallbacks } from './provenance.js';
 import { checkBuild } from './buildId.js';
 import { loadedVersion, versionLine } from './deployState.js';
@@ -133,7 +133,7 @@ const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the
 const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
 // the maintainer's facts (data/truth.json): track styles set how high top of rail stands over the surface
-const truth = await loadHeightFacts();
+const truth = await loadHeightFacts((u) => load.get(u));
 // the prebuilt ground (tools/ground_mesh.py, #509): its tiles' lookups decoded in workers while the page goes on (#30).
 // Every line has it: the layers the page built without it went, #510. ?keepgeo and ?bot keep every tile (the checks).
 // (each tile from the city's tile files as the window asks for it, #715 stage D step 2)
@@ -142,12 +142,14 @@ built[`line${lineId}.ground.json`] = groundFile.lineLayout || groundFile.layout;
 checkBuild(lineId, lineBuild, built); // (a file of another build stops the load, naming the rebuild, #702)
 // (the city's far ground: a file of another graph build than the line's route is not used, #702; the worker then makes
 // the far ground from each tile as before)
+const farOf = (f) => {
+  if (!f || !data.route?.graph || f.graph === data.route.graph) return f;
+  console.warn(`data/tiles/far.bin: graph build ${f.graph}, the line's route ${data.route.graph}: not used`);
+  return null;
+};
 let far = null;
-try { far = await fetchFar(load); } catch (e) { console.warn('the city\'s far ground not read', e); }
-if (far && data.route?.graph && far.graph !== data.route.graph) {
-  console.warn(`data/tiles/far.bin: graph build ${far.graph}, the line's route ${data.route.graph}: not used`);
-  far = null;
-}
+// (one that comes after the start: the window makes its tiles as it does the others, farUpdate, #1590)
+try { far = farOf(await fetchFar(load, (f) => { groundTiles.far = farOf(f); })); } catch (e) { console.warn('the city\'s far ground not read', e); }
 const groundTiles = new GroundTiles(groundFile, groundStyles(groundFile.layout), params.has('bot') || params.has('keepgeo'), far);
 window.groundTiles = groundTiles; // (what is held: tools/bench/tiles.js)
 groundTiles.onMade = (kind, key, ms) => P.event(kind, key, ms); // (the frame log's events: a hitch names them, #1225)
@@ -276,7 +278,7 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(PARTS);
-  loadFurniturePack(); // (the tiles draw the furniture, #1145)
+  loadFurniturePack().catch(() => {}); // (the tiles draw the furniture, #1145; where it is lost, without it: src/tileObjects.js)
   // (what the tiles of this build hold in the line's place: the buildings and trees, the bridge models as the build cut
   // them for the tiles, the zebras' paint, the survey's decks, the stops' platforms and signs, the street detail,
   // furniture, shelters and the overhead line over the tracks; the spans the game hangs its signs from are the city's
@@ -284,6 +286,7 @@ async function buildCity() {
   const L = groundFile.index.layers;
   const lack = [...LAYERS.filter((l) => !(l in L)), ...(L.buildings?.bridges === 1 ? [] : ['bridges']), ...(L.platforms?.furniture === 1 ? [] : ['stop signs']), ...(data.citySupports ? [] : ['supports'])];
   if (lack.length) throw new Error(`the city's tiles have no ${lack.join(', ')} (data/tiles.json, data/city.placement.json): built before #1145's layers, python -P -E tools/rebuild.py`);
+  await fontsReady(); // (the signs, the boards and the plates are drawn once, src/fonts.js)
   world = await buildWorld(scene, data, route, ground, (part) => load.partDone(part));
   window.lineStart.spans = route.catenary?.length ?? 0; // (the spans the game hangs its signs from: tools/test_line_tile_objects.py)
   // (the city's lanes stand on their edges' heights from the tiles' network layer, src/roadHeights.js, #1190)
@@ -307,14 +310,16 @@ async function buildCity() {
   if (params.has('bot') || params.has('keepgeo')) await objects.whole(); // (the checks read the whole line)
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
   // (the city's landmarks and silhouette past the far plane, #715 stage D step 4)
-  let lm = null;
-  try { lm = await fetchLandmarks(load); } catch (e) { console.warn('the city\'s landmarks not read', e); }
-  if (lm) {
+  const stand = (lm) => {
     landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
     landmarks.source = 'city';
     landmarks.base = lm.base; // (the ground the rule's "high" stands over)
     landmarks.ids = lm.ids || null; // (b3d:N a building of the rule, dsm@E,N a structure the review made one)
-  }
+  };
+  try {
+    const lm = await fetchLandmarks(load, stand); // (late ones stand as they come, #1590)
+    if (lm) stand(lm);
+  } catch (e) { console.warn('the city\'s landmarks not read', e); }
   ground.dtm?.seal(); // (the survey's heights are final now: faster lookups for the simulation, #245)
   window.world = world; // read by the lints (tools/lint.js)
 }
@@ -531,9 +536,8 @@ async function start(extra = {}, o = menuOpts()) {
   await useVehicle(o.vehicle);
   if (fresh) await load.show(t('load.tram'));
   audio.start();
-  await figureFont;   // after audio.start: the click's activation unlocks the audio
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
-  try { await audio.usePack(soundsFor(pickVehicle(o.vehicle), o.sounds)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
+  await takeSounds(audio, soundsFor(pickVehicle(o.vehicle), o.sounds));
   const { cars, vehicle } = o;
   view.zoom = view.zoomTarget = 1;
   // the run's seed: the bench's, else ?seed=N, window.runSeed or a fresh one (src/random.js)
@@ -575,6 +579,7 @@ async function start(extra = {}, o = menuOpts()) {
   window.run = run;
   window.hud = hud; // (its cost measured: tools/bench/hud.py)
   game.provenance = { files: built, fallbacks: () => fallbacks(built) }; // where each list came from (#10)
+  game.fonts = fontsMissing; // (our own faces that are not there: their text is in the system's, #1600)
   game.mirror = mirror.stats;
   window.camera = camera;
   window.renderer = renderer; // performance checks from the console (renderer.info, the scene)
@@ -615,7 +620,7 @@ async function start(extra = {}, o = menuOpts()) {
   $('results').classList.add('hidden');
   hud.show(true);
   $('mirror').classList.remove('hidden');
-  game.msg(t('msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
+  game.msg(t(document.body.classList.contains('touch') ? 'msg.shiftStartTouch' : 'msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
   if (params.has('bot')) streetBot();
   if (params.has('inspect')) inspect.toggle(true);
   if (params.has('debug')) debugOverlay.toggle(game, traffic, run.gameView);

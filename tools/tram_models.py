@@ -25,6 +25,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = "/tram-models.html"
@@ -52,7 +53,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 @contextlib.contextmanager
 def server():
-    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
+    with serve.Server(("127.0.0.1", 0), functools.partial(Handler, directory=str(ROOT))) as s:
         threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
             yield f"http://127.0.0.1:{s.server_port}{PAGE}"

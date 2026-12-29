@@ -194,15 +194,17 @@ export class SignPlates {
     if (r.slot) return r.slot;
     const S = this.signs, [kind] = r.key.split(':'), k = SCALE[kind] ?? SIGN_SCALE;
     const [u, v, cw, ch, mw, mh, hangers] = this.atlas.cells[r.key], [W, H] = this.atlas.size, w = mw * k, h = mh * k;
-    const dir = r.dir || 1, span = r.at ? null : S._span(r.edge, r.m, dir, r.after, r.reach), at = span ? span.m : r.m;
-    const zt = S.z(r.edge, at);
+    const span = r.at ? null : S._span(r.edge, r.m, r.dir || 1, r.after, r.reach), at = span ? span.m : r.m;
+    // (a span past its edge's end is on the next edge, the way read there: src/cityTrackSigns.js _spanPast)
+    const edge = span?.e ?? r.edge, dir = span?.dir ?? (r.dir || 1);
+    const zt = S.z(edge, at);
     if (!Number.isFinite(zt)) return null;
-    const q = S._at(r.edge, at, dir);
+    const q = S._at(edge, at, dir);
     let { x, y } = q, top, up = 0, down = 0, hang = hangers, rope = null;
     if (r.at) {
       [x, y] = r.at; top = DIAMOND_UP + h / 2; up = 0.25; hang = 1;
     } else {
-      const lat = span ? tramClearance({ radiusAt: () => S._radius(r.edge, at) }, 0) + Math.max(0.2, w / 2) : STAND;
+      const lat = span ? tramClearance({ radiusAt: () => S._radius(edge, at) }, 0) + Math.max(0.2, w / 2) : STAND;
       x += q.hy * lat; y -= q.hx * lat;
       if (span) {
         rope = S.rope(x, y);

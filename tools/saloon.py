@@ -35,6 +35,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL = os.path.join(ROOT, "assets", "t3h", "tatra-t3-hybrid-nc.glb")
@@ -65,7 +66,7 @@ def importmap():
 
 def prepare(model, opts):
     """The lab's files for this model, as {name: object or text}, and the summary."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     glb = open(model, "rb").read()
@@ -104,7 +105,7 @@ TIMING = """async ([layout, v7]) => {
 
 def timing(layout, v7):
     """The lab's timing scenarios on this layout (its result, the flow frames, the CPU seconds they took)."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     try:
@@ -145,7 +146,7 @@ ALIGHT = """async ([layout, pace]) => {
 
 def alight(layout, pace):
     """Each packing filled and emptied with the game's alighting pace (or this one): {packing: timings}"""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     try:

@@ -107,6 +107,20 @@ class BridgeLights(unittest.TestCase):
                 self.assertEqual(g["mast"], [[10, 7], None, [20, -7]])
                 self.assertEqual(g["lamp"], [head, "none", head])
 
+    def test_wires_and_bridge_heads_share_a_tile(self):
+        g, p = self.fixtures([(10, 7, 200), (30, 7, 200)], [(10, 7)])
+        wire = [30, 2, 30, 12, 0.5]
+        g["lamp"][1], g["lampBy"][1], g["wire"] = "span", "hook", [None, wire]
+        wall = {"kind": lt.WALL, "lamp": [None, "span", "light"], "lampBy": [None, "wall", "nowire"],
+                "wire": [None, [40, 2, 40, 12, 0.3, 0.7], None]}
+        out = {0: [g, p, wall]}
+        lt.bridge_lamps(out, [dict(self.profile, standalone=[25, 35])])
+        self.assertEqual(g["lamp"], ["flat", "span"])
+        counts = lt.tile_counts(out)
+        self.assertEqual((counts["mast"], counts["wired"], counts["light", "nowire"]), (1, 3, 1))
+        self.assertEqual((counts["span", "hook"], counts["span", "wall"]), (1, 1))
+        self.assertNotIn((None, None), counts)
+
     def test_only_extend_the_photographed_row_and_keep_quay_light(self):
         for extend in (False, True):
             g, p = self.fixtures([(10, 7, 188), (18, -7, 200)], [(10, 7), (20, -7), (40, 0), (50, 7)])

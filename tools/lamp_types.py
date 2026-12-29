@@ -11,6 +11,9 @@ historic ones of most Legií. So the type is a decision (`lampBy` names the rule
 
 - `bridge`  after fitting to decks in tile_features, the crossing's photographed head on a shared mast
 - `hanger`  converging light points under an arch where a column would foul the track, kept without columns
+- `gone`, `off`, `read`, `wall`, `hook`, `photo`, `roadway`, `nowire`: a lamp over a roadway. It hangs on a wire between the houses, `span`, with its
+            `wire`, or is left out: no column stands in a roadway unless the orthophoto's reading saw it (tools/lamp_wires.py). One left
+            out is `light`, nothing drawn and its light kept, but where the reading shows no lamp: `none`
 - `fact`    data/truth.json `streetLamps`: the type the maintainer's photo of that street shows
 - `code`    the archive's decorative code beside a carriageway: the historic `lantern`
 - `street`  a carriageway within ROAD m: the swan-neck lamp, `crook`, grey
@@ -20,7 +23,8 @@ historic ones of most Legií. So the type is a decision (`lampBy` names the rule
 
 `mast`: the place [x, y] of the overhead-line support the feature layer says the lamp stands on (`on`, the archive's lamp
 within 1 m of it: tools/features.py, #277; 2,171 lamps): its head stands on the mast and it has no column of its own. `heading`: the compass way to the nearest carriageway's
-middle within TURN m, in whole degrees; null where there is none. Lamps on buildings get no type: no model yet.
+middle within TURN m, in whole degrees; null where there is none. Lamps on buildings get no type, no model yet, but for those
+the archive has over a roadway (`wall`).
 `xmas`: the Christmas figure on the lamp's mast or column in Advent, one of FIGURES, where a photo shows it (data/truth.json
 `christmasLights`: a street whose every lamp has one, or a single lamp by its place), else null; src/xmasModels.js draws them.
 What each figure rests on: docs/research/street-lamps.md.
@@ -38,7 +42,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 KINDS = ("light_on_pole", "decorative_light_on_pole")
 ON_MAST = ("twin", "quad", "head", "pendants", "column", "short", "flat")  # require a placed support
-TYPES = ("crook", "crook:green", "level", "lantern", "park", *ON_MAST)
+TYPES = ("crook", "crook:green", "level", "lantern", "park", *ON_MAST, "span")
+WALL = "light_on_building"
+SUPPORTS = ("catenary_pole", "wall_rosette")
+UNDRAWN = ("none", "light")   # no lamp is drawn: none there, or one nobody has seen whose light is kept (tools/lamp_wires.py UNSEEN)
 FIGURES = ("star", "comet", "angel", "girl", "bell")   # (src/xmasModels.js)
 HERE = 3.0       # m from a fact's place to its lamp
 ROAD = 12.0      # m from a carriageway's middle: 39,434 of the 59,898 lamps
@@ -105,7 +112,7 @@ def figures(facts, names, xy, lamps):
         if f["figure"] not in FIGURES:
             raise ValueError(f"christmasLights {f['id']}: {f['figure']!r} is not one of {FIGURES}")
         if "at" in f:
-            d = [math.dist(p, f["at"]) if t != "none" else math.inf for p, t in zip(xy, lamps)]
+            d = [math.dist(p, f["at"]) if t not in UNDRAWN else math.inf for p, t in zip(xy, lamps)]
             i = int(np.argmin(d)) if d else -1
             if i < 0 or d[i] > HERE:
                 raise ValueError(f"christmasLights {f['id']}: no lamp within {HERE} m of {f['at']}")
@@ -126,8 +133,25 @@ def doubles(xy, held):
     return gone
 
 
-def assign(features, roads, names, facts, xmas=()):
-    """Writes `lamp`, `lampBy`, `mast`, `heading` and `xmas` into the lamps' groups of a feature layer; the counts by (type, rule)."""
+def over_roads(groups, features, masts, known, gone, surfaces, town, reading):
+    """tools/lamp_wires.py's decisions on the lamps' groups and on those the archive has on buildings: ({index into the first's
+    lamps: (lamp, by, wire)}, the same of the second's)."""
+    import lamp_wires as W
+    stand = [g["xy"][2 * k:2 * k + 2] for g in features["groups"] if g["kind"] in SUPPORTS for k in range(len(g["id"]))]
+    points = [{"id": i, "xy": g["xy"][2 * k:2 * k + 2], "wall": False} for g in groups for k, i in enumerate(g["id"])]
+    n = len(points)
+    points += [{"id": i, "xy": g["xy"][2 * k:2 * k + 2], "wall": True} for g in features["groups"] if g["kind"] == WALL for k, i in enumerate(g["id"])]
+    xy = [q["xy"] for q in points]
+    by, _ = nearest(np.asarray(stand, float).reshape(-1, 2), np.asarray(xy, float).reshape(-1, 2))
+    for i, q in enumerate(points):
+        q["on"] = i < n and (masts[i] is not None or i in gone) or not q["wall"] and by[i] <= W.FOOT
+    got = W.decide(points, surfaces.inside(xy), town, reading, {i for i, t in known.items() if t == "span"})
+    return {i: v for i, v in got.items() if i < n}, {i - n: v for i, v in got.items() if i >= n}
+
+
+def assign(features, roads, names, facts, xmas=(), streets=None):
+    """Writes `lamp`, `lampBy`, `mast`, `heading`, `xmas` and `wire` into the lamps' groups of a feature layer; the counts by (type, rule).
+    `streets`: (surfaces, town, reading) of tools/lamp_wires.py, without which no lamp hangs and none is left out of a roadway."""
     groups = [g for g in features["groups"] if g["kind"] in KINDS and len(g["id"])]
     log = Counter()
     if not groups:
@@ -141,14 +165,19 @@ def assign(features, roads, names, facts, xmas=()):
     to_road, road = nearest(P, xy)
     known, gone = fact_types(facts, names, xy), doubles(xy, masts)
     inner = np.hypot(xy[:, 0] - INNER[0][0], xy[:, 1] - INNER[0][1]) <= INNER[1]
+    over, walls = over_roads(groups, features, masts, known, gone, *streets) if streets else ({}, {})
     rows = []
     for i in range(len(xy)):
         on = masts[i] is not None
         if i in gone:
-            rows.append(("none", "same", None, None))
+            rows.append(("none", "same", None, None, None))
+            continue
+        if i in over:
+            lamp, by, wire = over[i]
+            rows.append((lamp, by, None, None, wire))
             continue
         lamp, by = known.get(i), "fact"
-        if lamp in ON_MAST and not on:
+        if lamp == "span" or lamp in ON_MAST and not on:
             lamp = None
         if lamp is None:
             near = to_street[i] <= ROAD or on
@@ -158,7 +187,7 @@ def assign(features, roads, names, facts, xmas=()):
         if to_road[i] <= TURN:
             d = P[road[i]] - xy[i]
             turn = int(round(math.degrees(math.atan2(d[0], d[1])))) % 360
-        rows.append((lamp, by, masts[i], turn))
+        rows.append((lamp, by, masts[i], turn, None))
     hung = figures(xmas, names, xy, [r[0] for r in rows])
     at = 0
     for g in groups:
@@ -167,9 +196,20 @@ def assign(features, roads, names, facts, xmas=()):
         at += len(part)
         g["lamp"], g["lampBy"], g["mast"], g["heading"] = ([r[k] for r in part] for k in range(4))
         g["headingFrom"] = "carriageway"
-    for lamp, by, mast, _ in rows:
+        if any(r[4] for r in part):
+            g["wire"] = [r[4] for r in part]
+    at = 0
+    for g in features["groups"]:   # (the archive's lamps on buildings: only those that hang over a roadway are named)
+        if g["kind"] == WALL:
+            part = [walls.get(at + i, (None, None, None)) for i in range(len(g["id"]))]
+            at += len(part)
+            if any(r[0] for r in part):
+                g["lamp"], g["lampBy"], g["wire"] = ([r[k] for r in part] for k in range(3))
+            rows += [(r[0], r[1], None, None, r[2]) for r in part if r[0]]
+    for lamp, by, mast, _, wire in rows:
         log[lamp, by] += 1
         log["mast"] += mast is not None
+        log["wired"] += len(wire) - 4 if wire else 0
     for f in hung.values():
         log["xmas"] += 1
         log["xmas " + f] += 1
@@ -182,7 +222,8 @@ def bridge_lamps(out, profiles):
     archive point on the same level first, even just beyond a span end or tile boundary."""
     from tile_decks import bridge_frame
     points = [(key, g, i) for key, groups in out.items() for g in groups
-              if g["kind"] in (*KINDS, "catenary_pole") for i, z in enumerate(g["gz"]) if z is not None]
+              if g["kind"] in (*KINDS, "catenary_pole") for i, z in enumerate(g["gz"])
+              if z is not None and not (g.get("wire") and g["wire"][i])]
     if not points:
         return
     xy = np.array([g["xy"][2*i:2*i+2] for _, g, i in points])
@@ -281,10 +322,11 @@ def tile_counts(out):
     log = Counter()
     for groups in out.values():
         for g in groups:
-            if g["kind"] not in KINDS:
+            if g["kind"] not in (*KINDS, WALL) or "lamp" not in g:
                 continue
-            log.update(zip(g["lamp"], g["lampBy"]))
-            log["mast"] += sum(p is not None for p in g["mast"])
+            log.update((t, by) for t, by in zip(g["lamp"], g["lampBy"]) if t)
+            log["mast"] += sum(p is not None for p in g.get("mast", ()))
+            log["wired"] += sum(len(w) - 4 for w in g.get("wire", ()) if w)
             for f in g.get("xmas", ()):
                 if f:
                     log["xmas"] += 1
@@ -297,11 +339,21 @@ def read(name, root=ROOT):
         return json.load(f)
 
 
-def of_city(features, root=ROOT):
-    """assign() with the city's own files (tools/tile_features.py main)."""
-    truth = read("truth.json", root)
-    return assign(features, read("city.roads.json", root), read("city.names.json", root)["streets"],
-                  truth["streetLamps"]["streets"], truth["christmasLights"]["figures"])
+def of_city(features, root=ROOT, areas=None, walls=None, ground=None):
+    """assign() with the city's own files (tools/tile_features.py main); `areas`: data/city.dtm.json's, `walls`: lamp_wires.Walls
+    and `ground`: tile_objects.CityGround, if the caller has them. The hanging lamps' wires are tied to the tiles' buildings, so
+    those are built before."""
+    import lamp_wires as W
+    import tile_file
+    import track_graph
+    from tile_objects import CityGround
+    index = tile_file.load_index(root)
+    truth, names = read("truth.json", root), read("city.names.json", root)["streets"]
+    graph = read("city.graph.json", root)
+    town = W.Town(W.houses_of(root), W.hooks_of(root), [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))],
+                  walls or W.Walls(index, root), ground or CityGround(index, root))
+    return assign(features, read("city.roads.json", root), names, truth["streetLamps"]["streets"], truth["christmasLights"]["figures"],
+                  (W.Surfaces(areas or read("city.dtm.json", root)["areas"]), town, W.reading_of(root)))
 
 
 def say(log):
@@ -310,10 +362,14 @@ def say(log):
     for k, n in log.items():
         if isinstance(k, tuple):
             kinds[k[0]] += n
-    out = [f"lamps: {sum(kinds.values())} records, {sum(kinds.values()) - kinds['none']} drawn, {log['mast']} of them on an overhead mast"]
+    out = [f"lamps: {sum(kinds.values())} records, {sum(kinds.values()) - sum(kinds[t] for t in UNDRAWN)} drawn, {log['mast']} of them on an overhead mast"]
     for t, n in kinds.most_common():
         by = ", ".join(f"{k[1]} {c}" for k, c in sorted(log.items(), key=lambda kv: -kv[1]) if isinstance(k, tuple) and k[0] == t)
         out.append(f"  {t:12} {n:6}  ({by})")
+    if log["wired"]:
+        out.append(f"  on wires over the street: {log['wired']} lamps on {kinds['span']} wires")
+    if kinds["light"]:
+        out.append(f"  not drawn, their light kept: {kinds['light']}")
     if log["xmas"]:
         out.append(f"  Christmas figures on {log['xmas']} lamps: " + ", ".join(f"{f} {log['xmas ' + f]}" for f in FIGURES if log["xmas " + f]))
     return out

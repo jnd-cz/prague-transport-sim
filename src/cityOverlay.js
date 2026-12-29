@@ -16,6 +16,13 @@
 //     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
 //       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
 //     yellow ball          a car's signal head (its pole)
+//     upright line         what carries a signal head, a tram's, a car's or a walkers' (`carrier`, tools/signal_carriers.py,
+//                          #1035; the ride does not draw it yet): white the survey's pole, blue the maintainer's, amber
+//                          the rule's (orange: the survey has the junction and no signal there), red for review, up to the head's lower edge; from it the arm, magenta,
+//                          and at the head a short green line the way it faces
+//     lilac / white /      a road or footway over a track's tunnel (data/city.roads.json `over`, #449), no crossing
+//       blue ball          there: on the survey's deck / on the ground over the tunnel / on a deck by a fact of
+//                          data/truth.json; 1.5 m over the ground, 8 m where that is the floor under a deck
 //     red line             a span's rope drawn to a wire it does not cross (src/tileOverhead.js `bent`, #1234)
 //     posts, boxes         the feature kinds no model draws yet (src/features.js PLACEHOLDER), as the line's overlay
 //     outlined strips      the carriageway's division (data/city.carriageway.json, tools/carriageway.py, #556; where the
@@ -40,11 +47,17 @@ const HEIGHT_SRC = { curve: 0x22e5e5, review: 0x3a6cff, lidar: 0xe0c020, surface
 const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff };
 // a street lamp's colour by the rule that chose its type (tools/lamp_types.py `lampBy`, #1089): known from a
 // photo magenta, the archive's decorative code orange, a street's yellow, the inner city's green, a park's cyan, a second
-// record of one lamp, not drawn, dark grey
-const LAMP_BY = { bridge: 0xff5566, hanger: 0x908090, fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040 };
+// record of one lamp, not drawn, dark grey. Over a roadway (tools/lamp_wires.py): hung on a wire by a hook, the archive's code, the
+// orthophoto's reading or a photo blue; left out with its light kept, a column in the roadway nobody has seen red, one with no house
+// to hang from brown and one the reading saw stand a few metres off its point pink; left out and dark, no lamp there today by the
+// reading, dark red
+// Bridge heads are coral and points under arch hangers grey-violet.
+const LAMP_BY = { bridge: 0xff5566, hanger: 0x908090, fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040, hook: 0x3a6cff, wall: 0x3a6cff, read: 0x3a6cff, photo: 0x3a6cff, roadway: 0xff3030, gone: 0xa01818, nowire: 0x8a5a2a, off: 0xff9ab0 };
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;
+const CARRIER = { survey: 0xffffff, fact: 0x3a6cff, rule: 0xffb000 }, DOUBT = 0xff7020, REVIEW = 0xff3030, ARM = 0xff40ff, FACES = 0x40e060;
+const OVER = { deck: 0xc8a2ff, ground: 0xffffff, fact: 0x3a6cff };
 const BENT = 0xff3030; // (a rope to a wire it does not cross)
 const CONNECTOR = 0x22e5e5, JOIN = 0x1f8f8f;
 
@@ -286,6 +299,7 @@ export function createCityOverlay(scene, ctx) {
       // (each car head by the ground tile of its pole and of its stop line)
       const byTile = new Map(), put = (key, rec) => { if (!byTile.has(key)) byTile.set(key, []); byTile.get(key).push(rec); };
       for (const hd of h.heads) {
+        if (hd.carrier) { const at = hd.carrier.pole || hd.pole; put(tiles.keyAt(at[0], at[1]), { carrier: hd.carrier, at }); }
         if (hd.kind !== 'car') continue;
         if (hd.pole) put(tiles.keyAt(hd.pole[0], hd.pole[1]), { pole: hd.pole });
         if (hd.stop && r.edges.xy[hd.stop[0]]) {
@@ -293,6 +307,8 @@ export function createCityOverlay(scene, ctx) {
           if (q) put(tiles.keyAt(q.x, q.y), { stop: q, src: hd.stopSrc });
         }
       }
+      // (the roads and footways over a track's tunnel; none in a file of before #449)
+      for (const o of r.over || []) put(tiles.keyAt(o.xy[0] / MM, o.xy[1] / MM), { over: o.by, x: o.xy[0] / MM, y: o.xy[1] / MM });
       // (the carriageway's division, where the build has written it: each station's strips by its ground tile)
       try {
         const res = await ctx.load.get('data/city.carriageway.json');
@@ -367,10 +383,18 @@ export function createCityOverlay(scene, ctx) {
       if (z === null || z === undefined) { const k = tiles.keyAt(x, y); if (tiles.tiles.has(k) && !tiles.lookups.has(k)) short.add(k); }
       return z;
     };
-    const n = { carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, rope: 0 };
+    const n = { carHead: 0, carStop: 0, carrier: 0, arm: 0, review: 0, over: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, rope: 0 };
     const outlines = new Map();
+    const lines = (color) => outlines.get(color) || outlines.set(color, []).get(color);
     for (const j of junctions?.get(key) || []) {
-      if (j.strips) { // (a station's strips: each one's outline on the ground, 0.1 m in from its edges)
+      if (j.carrier) { // (a head's pole, its arm and the way it faces, at the head's height over the ground at the pole)
+        const c = j.carrier, [x, y] = j.at, z = ground(x, y), [hx, hy] = c.hang || j.at, a = (c.face * Math.PI) / 180;
+        if (z === null || z === undefined) continue;
+        lines(c.kind === 'none' ? REVIEW : c.doubt ? DOUBT : CARRIER[c.src]).push(x, z, -y, x, z + c.h, -y);
+        if (c.hang) { lines(ARM).push(x, z + c.h, -y, hx, z + c.h, -hy); n.arm++; }
+        lines(FACES).push(hx, z + c.h, -hy, hx + Math.sin(a), z + c.h, -(hy + Math.cos(a)));
+        n[c.kind === 'none' ? 'review' : 'carrier']++;
+      } else if (j.strips) { // (a station's strips: each one's outline on the ground, 0.1 m in from its edges)
         const { x, y, hx, hy } = j.at, h = j.half * 0.96;
         for (let i = 0; i < j.strips.length; i += 3) {
           const c = j.strips[i], a = j.strips[i + 1] + 0.1, b = Math.max(a, j.strips[i + 2] - 0.1);
@@ -380,14 +404,14 @@ export function createCityOverlay(scene, ctx) {
           };
           const q = [corner(a, -1), corner(b, -1), corner(b, 1), corner(a, 1)];
           if (q.some((v) => !v)) continue;
-          const arr = outlines.get(c) || outlines.set(c, []).get(c);
+          const arr = lines(c);
           for (let m = 0; m < 4; m++) arr.push(...q[m], ...q[(m + 1) % 4]);
           n.strip++;
         }
       } else if (j.seg) { // (a piece of a lane's middle, or of a path's curve)
         const [x1, y1, x2, y2] = j.seg, z1 = ground(x1, y1), z2 = ground(x2, y2);
         if (z1 === null || z1 === undefined || z2 === null || z2 === undefined) continue;
-        const arr = outlines.get(j.color) || outlines.set(j.color, []).get(j.color);
+        const arr = lines(j.color);
         arr.push(x1, z1 + 0.35, -y1, x2, z2 + 0.35, -y2);
         if (j.what !== 'piece') n[j.what]++;
       } else if (j.pole) {
@@ -395,6 +419,11 @@ export function createCityOverlay(scene, ctx) {
         if (z === null || z === undefined) continue;
         add(g, 'ball', 0xffee00, j.pole[0], z + 3.2, -j.pole[1]);
         n.carHead++;
+      } else if (j.over) {
+        const z = ground(j.x, j.y);
+        if (z === null || z === undefined) continue;
+        add(g, 'ball', OVER[j.over] ?? 0xffffff, j.x, z + (j.over === 'ground' ? 1.5 : 8), -j.y);
+        n.over++;
       } else {
         const q = j.stop, z = ground(q.x, q.y);
         if (z === null || z === undefined) continue;
@@ -417,7 +446,7 @@ export function createCityOverlay(scene, ctx) {
       const box = ph.r === undefined; // (a footprint or a box: its length across its front, its width along it)
       const shape = (box ? new THREE.BoxGeometry(1, 1, 1) : new THREE.CylinderGeometry(1, 1, 1, 6)).translate(0, 0.5, 0);
       const byShelter = kind === 'shelter'; // (src/platforms.js shelterOf: drawn cyan, rejected red)
-      const byLamp = list[0].lampBy !== undefined; // (a street lamp in its rule's colour: LAMP_BY above)
+      const byLamp = list.some((o) => o.lampBy !== undefined); // (a street lamp in its rule's colour: LAMP_BY above)
       const mesh = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ color: byShelter || byLamp ? 0xffffff : ph.color, transparent: box, opacity: box ? 0.6 : 1 }), list.length);
       list.forEach((o, i) => {
         rot.setFromAxisAngle(up, o.heading === undefined ? 0 : yaw(o.heading));
@@ -467,7 +496,7 @@ export function createCityOverlay(scene, ctx) {
     // what is drawn, by layer (for the page's test and the console: window.ride.overlay.counts)
     get counts() {
       if (!root) return {};
-      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, rope: 0, tiles: perTile.size };
+      const out = { ...edgeN, ...routeN, carHead: 0, carStop: 0, carrier: 0, arm: 0, review: 0, over: 0, placeholder: 0, strip: 0, lane: 0, connector: 0, join: 0, rope: 0, tiles: perTile.size };
       for (const t of perTile.values()) for (const [k, v] of Object.entries(t.n)) out[k] += v;
       return out;
     },

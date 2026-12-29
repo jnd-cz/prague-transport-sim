@@ -21,6 +21,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gpu  # noqa: E402
 import headless  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -382,7 +383,7 @@ class OnThePage(unittest.TestCase):
         server, url = headless.serve(0)
         try:
             with sync_playwright() as pw:
-                browser = pw.chromium.launch(headless=True, args=headless.ARGS)
+                browser = gpu.in_english(pw.chromium.launch(headless=True, args=headless.ARGS))
                 try:
                     runs = []
                     for _ in range(2):  # (the same seed in a page loaded again: the same counts)
@@ -463,7 +464,7 @@ class OnThePage(unittest.TestCase):
         server, url = headless.serve(0)
         try:
             with sync_playwright() as pw:
-                browser = pw.chromium.launch(headless=True, args=headless.ARGS)
+                browser = gpu.in_english(pw.chromium.launch(headless=True, args=headless.ARGS))
                 try:
                     runs = []
                     for k in range(2):

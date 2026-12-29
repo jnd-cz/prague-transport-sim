@@ -10,7 +10,7 @@ import { FIGURES } from '/src/xmasModels.js';
 import { NightLight, NIGHT_CODE, headlights, streetLight } from '/src/nightLight.js';
 import { addCode } from '/src/litMaterials.js';
 import { DEEP, lightAt } from '/src/sun.js';
-import { readObjects, TileObjects } from '/src/tileObjects.js';
+import { lampsOf, readObjects, TileObjects } from '/src/tileObjects.js';
 import { bridgeModels, replacesShaft, daylightHeads, paintRecords } from '/src/bridgeModels.js';
 import { Features } from '/src/features.js';
 
@@ -18,12 +18,14 @@ export const TITLES = {
   crook: 'swan-neck lamp on its own column (the most common)', level: 'lamp with a level arm, dark green', lantern: 'historic lantern on a stepped mast',
   park: 'park and platform lamp', head: 'one luminaire on an overhead mast', twin: 'two luminaires on an overhead mast (Štefánikův most)',
   quad: 'four luminaires on an overhead mast (Hlávkův most)', 'lantern-head': 'the lantern on an overhead mast (most Legií)',
+  span: 'luminaires on a wire across the street (Vodičkova, Jindřišská)',
 };
 export const FIGURE_TITLES = { star: 'star with two tails (Na Poříčí)', comet: 'comet (Hartigova)', angel: 'flying angel (Hartigova)', girl: 'girl angel (Hartigova)', bell: 'bell (Hartigova)' };
 const TYPE = { head: 'crook', 'lantern-head': 'lantern' }, X = -5.6; // (a lamp left of the tracks, its arm over the street)
 
-// the lamps of a sheet: one every 25 m along the street, as records a tile would carry
-const row = (part, xmas) => [-50, -25, 0, 25, 50].map((y) => ({ xmas, lamp: TYPE[part] ?? part, lampBy: 'fact', x: X, y, gz: 0, heading: 90, mast: HEADS.includes(part) ? [X, y] : undefined }));
+// the lamps of a sheet: one every 25 m along the street, as records a tile would carry; a wire between houses 24 m apart has two
+const WIRE = [-12, 12, (12 + X) / 24, (12 - X) / 24];
+const row = (part, xmas) => [-50, -25, 0, 25, 50].map((y) => ({ xmas, lamp: TYPE[part] ?? part, lampBy: 'fact', x: X, y, gz: 0, heading: 90, mast: HEADS.includes(part) ? [X, y] : undefined, wire: part === 'span' ? [WIRE[0], y, WIRE[1], y, WIRE[2], WIRE[3]] : undefined }));
 // a sheet's scene after dark, as src/daylight.js has a ride's: the night's sky, the lamps up, their light in every material
 let lit = null;
 function dark(s, field) {
@@ -58,15 +60,15 @@ function scene(part, night, level, xmas) {
 }
 
 export function sheet(part) {
-  const w = 480, h = 420, by = scene(part, false), far = scene(part, false, 'far'), top = part === 'park' ? DIM.parkTop : part.startsWith('lantern') ? DIM.lanternTop : 10.7, x = X + 1;
+  const w = 480, h = 420, by = scene(part, false), far = scene(part, false, 'far'), top = part === 'park' ? DIM.parkTop : part.startsWith('lantern') ? DIM.lanternTop : part === 'span' ? 9.3 : 10.7, x = X + 1;
   M.init(w, h);
   const three = [[X + 9, 1.7, 14], [X + 0.8, top * 0.5, 0], part === 'park' ? 24 : 42];
   const cells = [
     ['across the street', () => by([X + 1, top / 2, 26], [X + 1, top / 2, 0], part === 'park' ? 15 : 27)],
     ['along it, from the tracks', () => by([X + 20, top / 2, 0.01], [X, top / 2, 0], part === 'park' ? 18 : 33)],
     ['beside a T3', () => by([-13, 1.7, 17], [-2.5, top * 0.42, 0], 44, true)],
-    ['the head', () => by([x + 3, top - 2.5, 4.5], [x, top - 0.8, 0], part === 'park' ? 22 : 38)],
-    ['the foot', () => by([X + 2.2, 1.6, 2.6], [X, 0.7, 0], 42)],
+    ['the head', () => (part === 'span' ? by([X + 0.7, top - 1.4, 2.4], [X, top - 0.8, 0], 26) : by([x + 3, top - 2.5, 4.5], [x, top - 0.8, 0], part === 'park' ? 22 : 38))],
+    part === 'span' ? ['from the pavement', () => by([X - 2, 1.7, 16], [X + 1, top - 0.8, 0], 12)] : ['the foot', () => by([X + 2.2, 1.6, 2.6], [X, 0.7, 0], 42)],
     [`the far level (past ${SWITCH} m), the camera of the last`, () => far(...three)],
     ['three-quarter', () => by(...three)],
   ];
@@ -226,6 +228,10 @@ export async function bridgeCheck() {
   const east = tile(6, 12), west = tile(0, 6);
   field.update(cam, 950);
   const day = field.drawn.near;
+  field.set('wire', [{ ...quay, lamp: 'span', wire: [0, 6, 12, 6, 0.5] }]);
+  field.update(cam, 950);
+  if (field.drawn.near !== 1 || field.drawn.wires) throw new Error('street wire exposed with only bridge heads drawn');
+  field.set('wire', null);
   field.shine(1); field.update(cam, 950);
   const night = field.drawn.near, glow = field.drawn.glow;
   field.set(6, null); field.set(0, null); field.update(cam, 950);
@@ -279,22 +285,38 @@ export function fieldCheck(types) {
   out.ways = [0, 1].map((i) => { mesh.getMatrixAt(i, m); return dir.clone().transformDirection(m).toArray().map((v) => +v.toFixed(3)); }); // (north is -z, east +x)
   out.unknown = partOf({ lamp: 'gone' });
   // (every type the build writes has its part, on its own column and on a mast; a paint of its own is taken)
-  out.types = types.map((lamp) => [lamp, partOf({ lamp }), partOf({ lamp, mast: [0, 0] })]);
+  // (one hung on a wire has neither column nor mast, and none without its wire)
+  out.types = types.filter((lamp) => lamp !== 'span').map((lamp) => [lamp, partOf({ lamp }), partOf({ lamp, mast: [0, 0] })]);
+  out.loose = partOf({ lamp: 'span' });
   f.set('c', null); f.set('d', [one({ x: 1000 }), one({ x: 1001, lamp: 'crook:green' })]); f.update(eye(1000), 950);
   const c = new THREE.Color();
   out.paints = [0, 1].map((i) => { f.meshes.get('crook/near').getColorAt(i, c); return c.getHex(); });
   // (a lamp's figure hangs from the same place, its heights over the ground)
   f.set('e', [one({ x: 1002, y: 3, mast: [1002, 3], xmas: 'comet' })]); f.update(eye(1000), 950);
   out.figure = at('comet/near');
-  f.set('e', null); f.set('m', [0.9, 7.1, 8.5].map((_, i) => one({ x: 1003 + i, y: 5, mast: [1003 + i, 5] })), new Map([0.9, 7.1, 8.5].map((stood, i) => [`${1003 + i},5`, { zg: 200, top: 200 + stood, stood }])));
+  f.set('e', null); f.set('w', [one({ x: 1007, y: 30, lamp: 'span', lampBy: 'hook', wire: [1000, 30, 1000, 50, 0.25, 0.75] })]); f.update(eye(1000), 950);
+  out.hung = at('span/near'); out.wires = f.drawn.wires;
+  out.line = Array.from(f.wires.geometry.attributes.position.array.slice(0, 3 * f.wires.geometry.drawRange.count)).map((v) => +v.toFixed(2));
+  f.set('w', null); f.update(eye(1000), 950); out.unhung = [f.drawn.wires, f.wires.visible];
+  f.set('m', [0.9, 7.1, 8.5].map((_, i) => one({ x: 1003 + i, y: 5, mast: [1003 + i, 5] })), new Map([0.9, 7.1, 8.5].map((stood, i) => [`${1003 + i},5`, { zg: 200, top: 200 + stood, stood }])));
   f.update(eye(1000), 950); out.sunk = at('head/near').map((p) => p[1]);
+  // (a lamp left out with its light kept, `light`: no body and no glow by day or night, its light on the street once the lamps are
+  // up; none of a lamp that is gone, none without the ground's height)
+  const cast = [];
+  f.set('d', null); f.set('m', null);
+  f.set('u', [one({ x: 1010, y: 7, lamp: 'light', lampBy: 'roadway' }), one({ x: 1012, y: 7, lamp: 'none', lampBy: 'gone' }), one({ x: 1014, y: 7, lamp: 'light', lampBy: 'nowire', gz: undefined })]);
+  f.update(eye(1010), 950); out.unseenByDay = [f.drawn.unseen, f.drawn.near + f.drawn.far];
+  f.shine(1, { set: (lights) => cast.push(...lights.map((l) => l.slice(0, 6).map((v) => +v.toFixed(3)))), update() {} });
+  f.update(eye(1010), 950); out.unseen = { cast: [...cast], drawn: f.drawn.unseen, bodies: f.drawn.near + f.drawn.far, glow: f.drawn.glow, counts: f.counts() };
+  f.set('u', null); cast.length = 0; f.update(eye(1010), 950); out.unseenGone = [cast.length, f.drawn.unseen];
+  f.shine(0, null);
   return out;
 }
 
 // what a tile's lamps are and cost, from its own file: all near, all far, and by an eye that goes round the tile's lamps
 export async function tileCost(name) {
   const f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), feats = new Features(f.layer('features').header);
-  const records = ['light_on_pole', 'decorative_light_on_pole'].flatMap((k) => feats.of(k));
+  const records = lampsOf(feats);
   const rec = [...records.filter((q) => q.lampBy !== 'bridge'), ...paintRecords(records)], t = { near: 0, far: 0 }, parts = {};
   const drawn = rec.filter((r) => partOf(r) && r.gz !== undefined);
   for (const r of drawn) { const p = partOf(r); parts[p] = (parts[p] || 0) + 1; for (const lv of ['near', 'far']) t[lv] += lampPart(p, lv).index.count / 3; }

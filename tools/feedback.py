@@ -864,6 +864,9 @@ def main(argv=None):
             where = f"line {n.get('line')}" + (f" s {n['tram']['s']}" if isinstance(n.get("tram"), dict) else "")
             note = " ".join((n.get("note") or "").split())
             errs = f", {len(n['errors'])} errors" if n.get("errors") else ""
+            if n.get("lost"):  # (asked for again, src/patient.js: how many, and those that never came, #1590)
+                files = {x.get("file"): x.get("why") for x in n["lost"] if isinstance(x, dict)}
+                errs += f", {len(files)} files lost" + (f" ({never} never came)" if (never := sum(w != "came" for w in files.values())) else "")
             p = n.get("perftest") or (n.get("perf") if n.get("kind") == "perf" else None)
             if p and not note:
                 note = f"{p.get('fps')} fps, {p.get('over', {}).get('33')} % over 33 ms, {p.get('seconds')} s"
