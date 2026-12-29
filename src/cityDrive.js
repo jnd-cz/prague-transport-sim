@@ -1511,11 +1511,11 @@ async function greasingOf(ctx, look, graph) {
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
 // takes its vehicle's turns, and the others plan their tracks with it there; planned again for the player's vehicle,
-// `ours` by its first trip, where the plan gave that one a spare track: Fleet's `ours`, #1017)
+// `ours` by its first trip, where the plan gave that one a spare track or one not its line's by a fact: Fleet's `ours`, #1017, #1608)
 function dayFleet(ctx, greasing, ours = null) {
   const G = greasing?.make ? greasing : null, kept = G ?? ctx;
-  const spare = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare));
-  if (kept.fleet && (!ours || kept.fleet.ours === ours || !spare(kept.fleet))) return kept.fleet;
+  const other = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare || m.whose?.by === 'fact' && !m.whose.own));
+  if (kept.fleet && (!ours || kept.fleet.ours === ours || !other(kept.fleet))) return kept.fleet;
   if (!kept.fleet && ours) { dayFleet(ctx, G); return dayFleet(ctx, G, ours); }
   const { routes, truth, day, rests, ways, limits } = ctx;
   // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)

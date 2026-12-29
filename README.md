@@ -312,7 +312,9 @@ stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému 
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
 odjíždějícími tramvajemi a zastaví v zastávce s otevřenými dveřmi) a minutu před odjezdem vrátí tramvaj řidiči.
-Kterýkoli ovladač vrátí čas na ×1 dřív. Ve hře
+Kterýkoli ovladač vrátí čas na ×1 dřív. Čeká-li na konečné před vámi jiná tramvaj, uvádí horní lišta s nápovědou při
+jízdě její linku a pořadí a kdy odjíždí. Kde je známo, která kolej smyčky patří které lince, stojí vaše tramvaj vždy na koleji
+své linky, i když tam čeká za jinou tramvají téže linky. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:

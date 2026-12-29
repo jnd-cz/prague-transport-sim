@@ -4013,7 +4013,15 @@ Review these when realism matters; most move into the build in M2.
   leaving later (1 min at Vozovna Kobylisy; 48 and 503 min before the review).
   `restStats()`
   and the free ride's console
-  give the counts.
+  give the counts. Whose track a tram stands on (#1608): on the graph of 24 December 107 of the 1,099 waits of lines a fact
+  names were on another track, 85 of them on one a fact gives another line (Březiněveská's 17 on line 3's 31 times,
+  Spojovací's 30 on line 37's 46 times), for the room alone; since, one is (a single car of line 3 at Březiněveská that
+  would else be held), 22 of line 8 on Starý Hloubětín's inner track, no other line's. A track given up for room costs
+  nobody a late departure: none is held longer. The player's vehicle keeps to its line's track where a fact names one
+  (the maintainer, 2026-12-24). `tools/test_terminus_tracks.py --counts` gives the table per terminus.
+- **A late tram out of the player's reach** (`src/cityTrams.js` `away`, #1608) keeps its own time. Put back where the
+  timetable has it, it passed the player who had held it up as soon as that one was a headway late: in the notes of 25
+  December run 26/19 was 563 s late, line 26 runs every 8 min, and the timetable had 26/20 39 m from it.
 - **The player's run over the graph** (#985 step 3; `src/cityRun.js`, `?line=city&trip=…&day=…`): the trip picked
   and its vehicle's next trips, each by its shape's route, joined by the shortest way a one-ended car may drive from
   one trip's end to the next one's start (`forward`: no reversing at a dead end nor in a yard; no terminus track

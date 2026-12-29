@@ -16,6 +16,7 @@ import { keyOf } from './keys.js';
 
 const NARROW = 600, ROWS = [2, 1]; // rows of chips where the room is under NARROW px, and else
 const GAP = { touch: 4, desk: 8 }, SIDES = { touch: 18, desk: 28 }; // px between chips, and a chip's padding and borders (index.html, src/panel.css)
+const hhmm = (s) => `${Math.floor(s / 3600) % 24}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 const arrow = (side) => t(`dir.${side}`).split(' ')[0];
 
 // The chips for this moment, the most important first: { id, text, kind ('ok', 'bad' or ''), must }.
@@ -51,7 +52,10 @@ export function chipsOf(game, assist, { st, sw, ct, ahead, ready, touch }) {
       add(ok ? info : act, 'contact', t('chip.contactNext', { d: Math.max(0, Math.round(ct.contact - tram.panto)), how }), ok ? 'ok' : 'bad');
     }
     const gap = game.tramAheadGap();
-    if (gap !== null && gap < 150) add(gap < 25 ? act : info, 'tram', t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) }), gap < 25 ? 'bad' : '');
+    // (at a terminus, whom we wait behind and when that one leaves: no fault of ours, so not in the warning colour)
+    const wait = gap !== null ? game.waitsBehind?.(gap) : null;
+    if (wait) add(gap < 25 ? act : info, 'tram', t('chip.tramWaits', { run: wait.run, time: hhmm(wait.dep), d: Math.max(0, Math.round(gap)) }), '');
+    else if (gap !== null && gap < 150) add(gap < 25 ? act : info, 'tram', t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) }), gap < 25 ? 'bad' : '');
     if (ahead) add(tram.v * 3.6 > ahead.v ? act : info, 'limit', t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) }));
     if (st && st.request && st.target - tram.s < 300 && st.target - tram.s > 0) {
       const need = st.waiting > 0 || st.alightFrac > 0;
