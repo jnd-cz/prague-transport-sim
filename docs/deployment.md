@@ -128,7 +128,7 @@ its own:
     python -P -E tools/deploy.py --viewer --target alpha              # https://sim.8b.cz/viewer/
 
 - **What goes up:** the page as `viewer/index.html`, its icon, its rules and the modules it imports
-  (`make_dist.viewer_files`, 45 files, 0.78 MB), with a `viewer/version.json`. No data, no model, no review tool. The game's
+  (`make_dist.viewer_files`, some 45 files, 0.8 MB), with a `viewer/version.json`. No data, no model, no review tool. The game's
   furniture pack, which the page can open (#1606), is asked for from the game beside it, `../assets/furniture/`.
 - **What it leaves alone:** everything outside `viewer/`. The game there keeps the modules of its own release, which is why
   the viewer has a folder: both use `src/i18n.js` and others, and a newer one under an older game could break it. The game's
