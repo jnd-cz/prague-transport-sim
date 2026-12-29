@@ -3,7 +3,8 @@
 // fixed cameras by day and by night, the geometries' measures, their pose on a curve. Nothing of the game loads but the
 // modules shown (src/tramTypes.js, src/cityTramTypes.js), on a track made here.
 import * as THREE from 'three';
-import { hardware, loadSignFont, signCalls, LAYER, BAND, STRIDE } from '/src/passengerSigns.js';
+import { hardware, loadSignFont, LAYER, BAND, STRIDE } from '/src/passengerSigns.js';
+import { signCalls } from '/src/cityRun.js';
 import { SHAPES } from '/src/tramShapes.js';
 import { build, buildSteps, bonesOf, collectorPose, digitBits, halfWidth, noseAt } from '/src/tramTypes.js';
 import { TramTypes, assignTypes, OVER } from '/src/cityTramTypes.js';

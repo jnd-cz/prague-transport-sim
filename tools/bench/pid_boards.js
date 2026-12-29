@@ -92,7 +92,8 @@ export async function fullZip() {
   check(feed.trips.length === 1 && feed.stops.size === 2 && a.length === 2, 'zip leaves tram trips and stops alone');
   check(a[0].join() === 'tram,2400,9,T2,0,C' && a[1].join() === 'bus,86460,133,Direct,1,B', 'full zip board calls');
   for (const id of ['b', 'c', 'd']) check(!feed.boards.get(id).length, 'drop-only, terminal and same-name neighbour');
-  const { withTransfer, loadSignFont } = await import('/src/passengerSigns.js');
+  const { withTransfer } = await import('/src/cityRun.js');
+  const { loadSignFont } = await import('/src/passengerSigns.js');
   const worker = await readRuns(await zip.arrayBuffer(), { depots: [] }, null, { calls: true, ids: true, boardStops: ['a'] });
   const title = withTransfer('C', worker.headIcons.get('tram')), next = withTransfer('A', worker.signIcons.get('a'));
   check(title === 'C [R]' && next === 'A [B]', 'worker returns both transfer columns');

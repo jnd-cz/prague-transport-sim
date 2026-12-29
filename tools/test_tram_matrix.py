@@ -8,6 +8,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gpu  # noqa: E402
 from headless import serve, stop_server  # noqa: E402
 
 CHECKS = r"""async () => {
@@ -123,7 +124,7 @@ def main():
     child, url = serve(0)
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch()
+            browser, _ = gpu.launch(pw)
             try:
                 page = browser.new_page()
                 page.goto(url + "/README.md")

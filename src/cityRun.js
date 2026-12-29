@@ -32,6 +32,23 @@ export function callsOn(day, i, stops) {
   return out;
 }
 
+// The PID feed uses paired letters (tools/announcements.py). Retain them only
+// in the display state, leaving names used for navigation and speech untouched.
+export function withTransfer(name, icons) {
+  if (!name || !icons) return name;
+  const metro = [...icons.matchAll(/M([a-d])/g)].map(m => m[1].toUpperCase()).join('');
+  return name + (/Ra|Sb/.test(icons) ? ' [R]' : '') + (metro ? ' [' + metro + ']' : '');
+}
+
+// Match displayed calls to positions once per trip. Skipped calls and unmapped
+// stops must not advance every subsequent label by one.
+export function signCalls(day, trip, stops) {
+  if (!day?.names || !stops || !trip) return [];
+  return callsOn(day, trip.i, stops).map(([k, , c]) => ({
+    s: stops[k][1], name: withTransfer(day.names[day.calls[trip.i][2 * c]], day.signIcons?.get(stops[k][0])),
+  })).filter((q) => q.name);
+}
+
 // the trip `id`'s run in `day` (src/runCards.js readRuns with ids): { run, vehicle, k (its place in the vehicle) } or null
 export function runOf(day, id) {
   for (const run of day.runs) for (const vehicle of run.vehicles) {

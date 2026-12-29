@@ -70,7 +70,8 @@
 // Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
 import { RECEIVER } from './switchRadio.js';
-import { signCalls, nextCall, withTransfer } from './passengerSigns.js';
+import { nextCall } from './passengerSigns.js';
+import { signCalls, withTransfer } from './cityRun.js';
 import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { matchRiggedInterior, setRiggedLevel } from './rigged.js';
 import { PANTO_FROM_FRONT } from './tram.js';

@@ -2,7 +2,7 @@
 // Exterior panels (#1572). PID, Seznam certifikovaných zařízení TRAM 2026-03-16,
 // DPT1/2/3. Physical columns, rows, and the face on a section are separate choices.
 // Never use the duty/run number as a fleet number.
-import { callsOn } from './cityRun.js';
+
 // The normal city menu and printed plates need no glyph data. Modern panels
 // and T3M canvases share the first request. A later sign can retry a failed load.
 export let tramMatrix;
@@ -61,23 +61,6 @@ export function writeSigns(dst, offset, profile, state, sideOnly = false) {
     const start = offset + 2 * BAND * STRIDE;
     for (let y = 0; y < height; y++) dst.set(short.subarray(y * 64, (y + 1) * 64), start + (6 + y) * STRIDE + 70);
   }
-}
-
-// The PID feed uses paired letters (tools/announcements.py). Retain them only
-// in the display state, leaving names used for navigation and speech untouched.
-export function withTransfer(name, icons) {
-  if (!name || !icons) return name;
-  const metro = [...icons.matchAll(/M([a-d])/g)].map(m => m[1].toUpperCase()).join('');
-  return name + (/Ra|Sb/.test(icons) ? ' [R]' : '') + (metro ? ' [' + metro + ']' : '');
-}
-
-// Match displayed calls to positions once per trip. Skipped calls and unmapped
-// stops must not advance every subsequent label by one.
-export function signCalls(day, trip, stops) {
-  if (!day?.names || !stops || !trip) return [];
-  return callsOn(day, trip.i, stops).map(([k, , c]) => ({
-    s: stops[k][1], name: withTransfer(day.names[day.calls[trip.i][2 * c]], day.signIcons?.get(stops[k][0])),
-  })).filter((q) => q.name);
 }
 
 export function nextCall(calls, s) {
