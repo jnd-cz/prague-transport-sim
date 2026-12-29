@@ -37,6 +37,22 @@ class Plan(unittest.TestCase):
         done = {k: True for k in keys[:R.SAMPLE]}
         self.assertEqual(R.plan({"c": keys}, {"c": "r"}, done)[1], {})
 
+    def test_what_was_asked_and_not_answered_keeps_its_card_whatever_the_sample_holds(self):
+        keys = [f"s{i}" for i in range(30)]
+        done, left = {k: True for k in keys[:R.SAMPLE]}, set(keys[20:23])
+        cs, cards, by_rule = R.plan({"c": keys}, {"c": "r"}, done, must=left)
+        self.assertEqual(set(cards), left)
+        self.assertEqual(cs[0]["members"], cs[0]["answered"] + cs[0]["cards"] + cs[0]["byRule"])
+        # (they are of the sample, not beside it)
+        self.assertEqual(len(R.plan({"c": keys}, {"c": "r"}, {k: True for k in keys[:4]}, must=left)[1]), R.SAMPLE - 4)
+
+    def test_what_a_word_on_the_whole_class_decides_gets_no_card_and_proves_nothing(self):
+        keys = [f"s{i}" for i in range(30)]
+        cs, cards, by_rule = R.plan({"c": keys}, {"c": "r"}, ruled=keys[:15])
+        self.assertEqual((len(cards), cs[0]["answered"], cs[0]["byRule"]), (R.SAMPLE, 0, 20))
+        self.assertFalse(set(cards) & set(keys[:15]))
+        self.assertEqual(set(R.plan({"c": keys}, {"c": None}, ruled=keys[:15])[1]), set(keys[15:]))
+
     def test_an_answer_against_the_rule_splits_the_class_and_samples_each_part_again(self):
         keys = [f"{d}-{i}" for d in ("a", "b") for i in range(25)]
         ways = [("district", lambda k: k[0])]

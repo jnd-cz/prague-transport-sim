@@ -88,15 +88,16 @@ STATE = """() => {
 }"""
 
 
-def begin_paused(page, trip, date, *, stop=0, radio=False):
-    """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385)."""
-    page.evaluate("""async url => {
-      window.runSeed = 1;
+def begin_paused(page, trip, date, *, stop=0, radio=False, seed=1, traffic=None):
+    """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385). `traffic`: the cars'
+    and walkers' level; None: the page's own, which is `off` where its address said so."""
+    page.evaluate("""async ([url, seed]) => {
+      window.runSeed = seed;
       if (!await window.cityPage.begin(url)) throw Error('test trip did not start');
       const A = window.ride;
       A.paused = true;
       if (!A.game.onRun || !A.trams) throw Error('missing run or timetable trams');
-    }""", f"?trams=1&temp=autumn&weather=dry&day={date}&trip={trip}&stop={stop}&radio={int(radio)}")
+    }""", [f"?trams=1&temp=autumn&weather=dry&day={date}&trip={trip}&stop={stop}&radio={int(radio)}{f'&traffic={traffic}' if traffic else ''}", seed])
 
 
 def run_page(page, base, trip, date, call):
