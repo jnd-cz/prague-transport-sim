@@ -89,15 +89,20 @@ def _libm(seed):
         exact = (s == 0) | (r == np.rint(r)) | ~np.isfinite(r)   # (a whole number: hypot(14, 0) is 14 everywhere)
         return np.where(exact, r, np.nextafter(r, np.where(s > 0, np.inf, -np.inf)))
 
+    hypot = np.hypot
+
     class Off:    # (a ufunc's own attributes stay: np.hypot.reduce)
         def __init__(self, f, k):
             self.f, self.k = f, k
 
         def __call__(self, *a, **kw):
             r = self.f(*a, **kw)
+            straight = self.f is hypot and (np.equal(a[0], 0) | np.equal(a[1], 0))    # (hypot(0, 0.5) is 0.5 everywhere)
             if isinstance(r, np.float64):
-                return np.float64(_one(float(r), seed + self.k))
-            return r if "out" in kw or getattr(r, "dtype", None) != np.float64 else off(r, self.k)
+                return r if straight else np.float64(_one(float(r), seed + self.k))
+            if "out" in kw or getattr(r, "dtype", None) != np.float64:
+                return r
+            return np.where(straight, r, off(r, self.k))
 
         def __getattr__(self, name):
             return getattr(self.f, name)

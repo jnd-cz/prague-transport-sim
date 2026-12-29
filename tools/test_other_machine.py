@@ -75,12 +75,15 @@ class Machine(unittest.TestCase):
         self.assertEqual(r[:2], [True, True])
         self.assertGreater(r[2], 5)
 
-    def test_a_whole_number_stays(self):
+    def test_a_whole_number_and_a_length_along_an_axis_stay(self):
         # (every maths library gives hypot(14, 0) as 14; moved, it dropped a point at a rule's reach that no machine drops)
         r = on("libm:1", """
             x = np.arange(1.0, 200.0)
-            print(json.dumps([np.hypot(x, 0).tolist() == x.tolist(), all(float(np.hypot(v, 0.0)) == v for v in x.tolist())]))""")
-        self.assertEqual(r, [True, True])
+            print(json.dumps([np.hypot(x, 0).tolist() == x.tolist(), all(float(np.hypot(v, 0.0)) == v for v in x.tolist()),
+                              np.hypot(0, x / 7).tolist() == (x / 7).tolist(), float(np.hypot(0.0, 0.3)) == 0.3,
+                              np.hypot(x, x / 7).tolist() == np.hypot.reduce([x, x / 7]).tolist()]))""")
+        # (a length along one axis is exact too; any other is off by the last bit here and there)
+        self.assertEqual(r, [True, True, True, True, False])
 
     def test_a_sort_with_no_kind_leaves_equal_keys_another_way(self):
         code = """
