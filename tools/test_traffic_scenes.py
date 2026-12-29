@@ -664,6 +664,88 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(r['right']['hx'], 1)
         self.assertLess(r['right']['y'], 0)
 
+    def test_a_car_waits_before_a_one_lane_street_for_one_coming_through_it(self):
+        # (#1160, line 1 before Vozovna Kobylisy, seed 44: three lanes used both ways in a row, the middle one 9 m. A car
+        # looked at the two before it, one came on the third, and the two stood face to face before our tram for good. One
+        # in the street already goes on: it is the other that waits. One in it that turns off elsewhere holds nobody)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const two = (length) => { const f = { path: { length } }, b = { path: { length } }; f.twin = b; b.twin = f; return f; };
+          const A = two(47), B = two(9.4), C = two(53), out = { path: { length: 60 } }, side = { path: { length: 30 } };
+          const wait = (from, comesFrom, comesTo, more = {}, may = [], on = C) => {
+            const tr = Object.create(Traffic.prototype);
+            const c = { id: 1, kind: 'road', active: true, half: 2.2, path: { length: 60 }, s: 52, lane: from, next: A, next2: B, next2From: A };
+            const o = { id: 2, kind: 'road', active: true, half: 2.2, path: { length: 100 }, s: 60, lane: comesFrom, next: comesTo, ...more };
+            tr.cars = [c, o]; tr.nextLanes = (l) => (l === C.twin ? may : l === B ? [on] : []);
+            return tr._singleLaneWait(c)?.id ?? 0;
+          };
+          return { through: wait(out, C.twin, B.twin), off: wait(out, C.twin, side), outside: wait(out, side, B.twin), inside: wait(two(20), C.twin, B.twin),
+            near: wait(out, B.twin, A.twin),
+            // (its way on not chosen yet: where it may come; and one still on the path into the street)
+            unchosen: wait(out, C.twin, undefined, {}, [side, B.twin]), elsewhere: wait(out, C.twin, undefined, {}, [side]),
+            onPath: wait(out, side, C.twin, { conn: { to: C.twin }, next2: B.twin, next2From: C.twin }),
+            // (this car turns off before the other: held only where they would meet)
+            turnsOff: wait(out, C.twin, B.twin, { s: 10 }, [], side), turnsOffLate: wait(out, C.twin, B.twin, { s: 80 }, [], side) };
+        }''')
+        self.assertEqual(r, {'through': 2, 'off': 0, 'outside': 0, 'inside': 0, 'near': 2, 'unchosen': 2, 'elsewhere': 0, 'onPath': 2,
+                             'turnsOff': 0, 'turnsOffLate': 2})
+
+    def test_a_car_on_green_does_not_wait_for_one_at_red_nearer_the_crossing(self):
+        # (#1160, line 19 before Pankrác: the car on the track had green and gave way to one at red on the cross street, 5 m
+        # nearer its line. One on its way through on amber, and any where this car's own light is not green, hold it as before)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const J = {}, L = (a) => ({ a }), blocks = (mine, theirs, held) => {
+            const tr = Object.create(Traffic.prototype);
+            tr.lightAspect = (l) => l.a; tr._conflict = () => true; tr._nearLaneEnd = () => false;
+            const from = { to: J, light: mine && L(mine) }, lane = { to: J, light: theirs && L(theirs) };
+            const c = { id: 1, lane: from }, o = { id: 2, lane, half: 2.2, toEnd: 3.5, s: 62, vNow: 0, lightHold: held ? lane : null, plan: { at: J } };
+            return tr._blocks(c, { at: J, from, to: {} }, 9, 9, o);
+          };
+          return { red: blocks('green', 'red', true), amber: blocks('green', 'amber', false), both: blocks('red', 'red', true), unlit: blocks(null, 'red', true) };
+        }''')
+        self.assertEqual(r, {'red': False, 'amber': True, 'both': True, 'unlit': True})
+
+    def test_a_car_does_not_wait_for_one_standing_off_the_tracks_that_its_way_passes_clear_of(self):
+        # (#1160, Nádraží Holešovice, seed 10: a car on our track gave way 255 s to one standing in the junction, held off the
+        # tracks for want of room past them. Its way crosses the other's 6 m ahead of it: held by it moving, held by it
+        # standing for another reason, not held while it stands off the tracks, held where it stands in the way itself)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const J = {}, line = (x0, y0, hx, hy) => ({ length: 30, p: Array.from({ length: 31 }, (_, i) => [x0 + hx * i, y0 + hy * i]),
+            at: (s, q = {}) => Object.assign(q, { x: x0 + hx * s, y: y0 + hy * s, hx, hy }) });
+          const held = (at, vNow, keepClear) => {
+            const tr = Object.create(Traffic.prototype); tr.conflicts = new Map(); tr.lightAspect = () => null;
+            const from = {}, c = { id: 1, lane: from, halfW: 0.9, half: 2.4 }, plan = { id: 'a', at: J, from, to: {}, path: line(0, -15, 0, 1) };
+            const conn = { id: 'b', at: J, from: {}, to: {}, path: line(-15, 0, 1, 0) };
+            return tr._blocks(c, plan, 9, 9, { id: 2, conn, path: conn.path, s: at, half: 2.2, halfW: 0.9, vNow, keepClear });
+          };
+          return [held(9, 3, true), held(9, 0, false), held(9, 0, true), held(13, 0, true)];
+        }''')
+        self.assertEqual(r, [True, True, False, True])
+
+    def test_a_walker_beside_a_car_s_way_is_beside_it_whichever_way_the_car_goes(self):
+        # (#1160, before Kobylisy: a car going south stopped for walkers 2 m beside it, one going east did not: its box was
+        # laid along the map's axes. Seen or not at 1.2, 2 and 2.6 m to its right, going east, north, south-west: standing,
+        # then walking towards its way at 1.3 m/s, away from it, along it, and waiting at the kerb turned to it)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const ways = [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 0, true]]; // (right of the car, along it; waiting)
+          return ways.map(([out, on, waitKerb]) => [[1, 0], [0, 1], [-Math.SQRT1_2, -Math.SQRT1_2]].map(([hx, hy]) => [1.2, 2, 2.6].map((aside) => {
+            const tr = Object.create(Traffic.prototype); tr._othersNow = [];
+            const path = { length: 60, at: (s, q = {}) => Object.assign(q, { x: hx * s, y: hy * s, hx, hy }) };
+            const c = { id: 1, path, s: 0, d: 0, half: 2.6, halfW: 0.9 };
+            tr.carPoint = () => path.at(0);
+            const w = { x: hx * 12 + hy * aside, y: hy * 12 - hx * aside, z: NaN, hx: 1, hy: 0, l: 0.4, w: 0.4, vx: 0, vy: 0, what: 'walker',
+              walker: { walk: { cross: {} }, v: out || on ? 1.3 : 0, waitKerb, hx: out * hy + on * hx, hy: -out * hx + on * hy } };
+            return tr._obstacleAhead(c, [[path, 0]], [w])?.gap ?? null;
+          })));
+        }''')
+        seen = [[[g is not None for g in row] for row in way] for way in r]
+        for i, want in enumerate([[True, False, False], [True, True, True], [True, False, False], [True, False, False], [True, False, False]]):
+            self.assertEqual(seen[i], [want] * 3, (i, r[i]))
+        self.assertEqual(len({row[0] for row in r[0]}), 1, r)  # (and stops as far before one in its way)
+
     def test_walkers_caught_on_one_spot_no_longer_hold_a_car(self):
         # (#393: walkers stepping round four short pieces on the spot held the car for good)
         jam = self.play('walkerSpot', fixOff=True, t=90)

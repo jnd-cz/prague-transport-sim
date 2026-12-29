@@ -248,6 +248,28 @@ class Tool(unittest.TestCase):
         self.assertEqual((lane_group, stops, st["placed stop lines on an edge with no lane"]), ({7: "g"}, {7: 9000}, 1))
         self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
 
+    def test_an_approach_inside_its_junction_gives_its_light_to_the_lanes_before_it(self):
+        # (#1160: the edge between a stop line and its junction is the junction's inside, `before_stop`, and has no lanes:
+        # 504 of the city's 1,921 car heads were on no lane. Nodes 5 > 4 > 1 > 0: the approach's own edge 2 from 1, the
+        # stop line on edge 0 or on edge 1 past it)
+        K = {"cls": [0] * 5, "length": [40000, 12000, 9000, 50000, 20000], "oneway": [1, 1, 1, 0, 1], "car": [1] * 5, "psv": [1] * 5}
+        R = {"classes": ["residential"], "junctions": [[0]], "edges": {"a": [5, 4, 1, 0, 6], "b": [4, 1, 0, 2, 7], **K},
+             "approaches": [{"edge": 2, "dir": 1, "junction": 0, "kind": "signals", "stop": 38000, "stopEdge": [0, 1]}]}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        into = {(0, 1): [7, 8], (3, 1): [9], (4, 1): [10]}
+
+        def run(stop, **more):
+            R["approaches"][0].update(stopEdge=list(stop[:2]), stop=stop[2])
+            h = {"kind": "car", "stop": [stop[0], stop[2], stop[1]], "group": "g"}
+            return T.lights({**R, "edges": {**R["edges"], **more}}, {"heads": [h]}, J, into, {tuple(stop[:2]): h})
+        st, group, _, stops, _ = run((0, 1, 38000))     # the lanes end at the stop line
+        self.assertEqual((group, stops, st.get("car heads on no lane", 0)), ({7: "g", 8: "g"}, {7: 38000, 8: 38000}, 0))
+        st, group, _, stops, _ = run((1, 1, 3000))      # the stop line lies inside too: the lanes before it, to their end
+        self.assertEqual((group, stops), ({7: "g", 8: "g"}, {}))
+        # a second street comes in before the stop line, or the lanes end too far back: no light, and counted
+        self.assertEqual(run((1, 1, 3000), b=[4, 1, 0, 2, 4])[0]["car heads on no lane"], 1)
+        self.assertEqual(run((1, 1, 3000), length=[40000, 70000, 9000, 50000, 20000])[1], {})
+
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import unittest.mock
         import osm_local

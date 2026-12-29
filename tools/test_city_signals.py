@@ -136,7 +136,9 @@ MODULE = """async () => {
     const Q = mk(1), J = Q._make(rec).J, at = (s, ctl = rec.ctl) => [{ s, car: { lane: { light: { J: { ctl }, group: car.id } } } }];
     const said = (from, cars) => { J.flushes.clear(); Q.queue(sig, from, cars); return J.flushes.get(sig.g)?.[0] === car.id; };
     out.queue = { before: said(sig.s - 50, at(sig.s - 10)), other: said(sig.s - 50, at(sig.s - 10, 'x')), past: said(sig.s - 50, at(sig.s + 5)),
-      behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)) };
+      behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)),
+      // (one on an unlit lane, its light the one it comes to two lanes on, #1160)
+      ahead: said(sig.s - 50, [{ s: sig.s - 10, car: { lane: {}, next: {}, atLight: { J: { ctl: rec.ctl }, group: car.id } } }]) };
     break;
   }
   out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
@@ -374,7 +376,7 @@ class CitySignals(unittest.TestCase):
         self.assertAlmostEqual(p["end"], 300.0, delta=1e-6)
         self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
         self.assertEqual(r["heldBehind"], [50, 15, 15, 15, 50, 50], "a restriction left by the front alone")
-        self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False})
+        self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False, "ahead": True})
         w = r["way"]
         self.assertIsNone(w["first"], "the first in the order gave way")
         self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")
