@@ -1541,8 +1541,9 @@ def arriving(R, into, at, e, d, leads=None):
     """The lanes a driver comes by to the stop line on edge `e` run way `d`, where the edge itself lies inside the
     junction and has none (`groups`, `before_stop`), and how far back they end: (lanes, m). Those of the first edge back
     along the way that has any, by nodes one way alone arrives at, up to LIT_BACK m; none where two streets come together
-    before it. leads: {lane: {(edge, direction) of the lanes it leads to}}: only the lanes every way out of which passes
-    the line (`past`). One that turns off before it, where the street forks, would stand at another way's red."""
+    before it. leads: {lane: {(edge, direction) of the lanes it leads to}}: without the lanes none of whose ways out
+    passes the line (`past`), where the street forks before it: they would stand at another way's red. A lane shared by
+    both keeps it: it has one light for all its ways, and its cars straight on would pass the signal at red."""
     E, m, line = R["edges"], 0.0, (e, d)
     while not into.get((e, d)):
         m += E["length"][e] / 1000
@@ -1555,7 +1556,7 @@ def arriving(R, into, at, e, d, leads=None):
     lanes = into[(e, d)]
     if leads is not None and (e, d) != line:
         beyond = past(R, into, at, *line)
-        lanes = [ln for ln in lanes if leads.get(ln, set()) <= beyond]
+        lanes = [ln for ln in lanes if not leads.get(ln) or leads[ln] & beyond]
     return lanes, m
 
 

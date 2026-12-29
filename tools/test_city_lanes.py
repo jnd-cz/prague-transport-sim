@@ -277,7 +277,8 @@ class Tool(unittest.TestCase):
         one = near(2, 1, "g")
         self.assertEqual(lit({7: on, 8: on}, one), ({7: "g", 8: "g"}, 0))
         self.assertEqual(lit({7: on, 8: off}, one), ({7: "g"}, 0))
-        self.assertEqual(lit({7: on | off, 8: off}, one), ({}, 1))     # (nor one that may do either)
+        self.assertEqual(lit({7: off, 8: off}, one), ({}, 1))
+        self.assertEqual(lit({7: on | off, 8: off}, one), ({7: "g"}, 0))     # (one that may do either has it)
         # two stop lines on the way, whichever the file has first: the light of the nearer one
         far = near(2, 2, "f")
         for found in ((one, far), (far, one)):
