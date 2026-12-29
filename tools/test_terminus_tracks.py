@@ -11,6 +11,9 @@ it, even when it then waits behind its own line, and the page says whom it stand
   it off its line's track where a fact names one, and nobody held longer for it.
 - The next run stays behind a late player (the notes of 25 December: 26/19 563 s late, 26/20 before it): held up by a
   car, out of the player's reach and back, it is never before the player's front.
+- Line 18 at Vozovna Pankrac rests on the outer track, and on the inner only where that is full (the maintainer, 2026-12-29):
+  its trips end at that track's platform D and not the timetable's B. Counted over the day and driven on the page, with
+  the fact written into data/city.rests.json as tools/loop_rests.py does where the built file has it not yet.
 - Beside a full terminus (Olsanske hrbitovy, Vozovna Pankrac) no tram is taken off the track where its trip was cut
   short behind the queue.
 - On the page: run 17/2 of the note at Brezineveska rests on line 17's outer track, and the top bar names the tram it
@@ -32,6 +35,9 @@ from test_run_end import Quiet  # noqa: E402
 NEEDS = ["tiles.json", "city.routes.json", "city.rests.json", "tram.gtfs.zip"]
 THEIRS, WRONG = 1, 1          # (the pinned feed of 2026-10-21; 86 and 1 before #1608)
 DRIVEN = ["17/2", "3/2", "30/5", "8/7"]
+LINE18 = ["18/3", "18/4"]     # (18/3 on the outer track at every turn there, 18/4 on both)
+DEPOT, TURN = "Vozovna Pankrác", "U866Z2P>U866Z1P"
+DRIVE18, DRIVE18_STOP = "18_18622_260921", "Vozovna Pankrác"   # (18/3, from the stop before, there at 12:05)
 NOTE, NOTE_STOP = "17_38949_261007", "Kobylisy"   # (the note of 20 December at Brezineveska)
 
 COUNT = """async () => {
@@ -46,6 +52,23 @@ OURS = """async (run) => {
   const G = new Fleet(F.ways, [...F.shapes.values()], F.day, { rests: F.rests, single: truth.singleCars, limits: F.limits, ours: v.trips[0].id });
   const r = termini(G), o = G.vehicles.find((x) => x.trips[0].id === v.trips[0].id);
   return { run, ...r.ours, held: Math.round(o.held), stats: r.stats };
+}"""
+
+# line 18's day by the plan, each of LINE18 the player's: its rests at DEPOT by track, and where its run's trips end there
+PLAN18 = """async ([runs, place]) => {
+  const { termini } = await import('/tools/bench/terminus_tracks.js'), { Fleet, Ways } = await import('/src/cityRuns.js'), { runRoute, forward } = await import('/src/cityRun.js');
+  const F = window.ride.trams.fleet, get = async (f) => (await fetch(`/data/${f}`)).json(), truth = await get('truth.json'), rests = await get('city.rests.json');
+  const make = (ours) => new Fleet(F.ways, [...F.shapes.values()], F.day, { rests, single: truth.singleCars, limits: F.limits, ours });
+  const D = make(null), out = { by: rests.places.find((p) => p.name === place).lines['18'].by, day: termini(D).at[place], stats: D.restStats().places[place], runs: {} };
+  for (const run of runs) {
+    const v = D.vehicles.find((x) => `${x.line}/${x.run}` === run), id = v.trips[0].id, G = make(id), plan = G.plan(G.vehicles.find((x) => x.trips[0].id === id));
+    const rec = runRoute(F.day, F.shapes, forward(Ways, F.g, F.ways.way), id, Infinity, plan).rec, L = F.g.length, e = rec.edges;
+    out.runs[run] = { ...termini(G).ours, trips: rec.trips.length, of: v.trips.length,
+      ends: rec.turns.filter((t) => t.place === place).map((t) => [t.how, t.track, rec.stops.filter((s) => s[4] === t.after).at(-1)[0]]),
+      // (each piece going on where the last one's edge ends)
+      breaks: e.slice(1).filter((q, i) => Math.abs(e[i][3] - (e[i][1] > 0 ? L[e[i][0]] : 0)) > 1.1 || Math.abs(q[2] - (q[1] > 0 ? 0 : L[q[0]])) > 1.1).length };
+  }
+  return out;
 }"""
 
 FOLLOW = """async (o) => { const { follow } = await import('/tools/bench/terminus_tracks.js'); return follow(window.ride.trams.fleet, o); }"""
@@ -72,8 +95,10 @@ HINT = """async ([dt, n, acc]) => {
       acc.said[w.run] ??= { dep: w.dep, clock: Math.round(G.clock), gap: Math.round(w.gap), ...text };
     }
     acc.track ??= G.restTrack?.() ?? null;
+    acc.last ??= G.stops[G.nextStop]?.last ? G.nextStop : null;
     const h = G.restHold();
-    if (h && Math.abs(h.s - G.tram.s) < 5 && G.tram.v < 0.05) { acc.stood = { clock: Math.round(G.clock), until: h.until }; acc.done = true; }
+    if (h && Math.abs(h.s - G.tram.s) < 5 && G.tram.v < 0.05) { acc.stood = { clock: Math.round(G.clock), until: h.until }; acc.done = true;
+      const p = A.ride.route.placeAt(G.tram.s), e = G.stops[acc.last]; acc.end = { id: e?.id, done: !!e?.done, edge: p.edge, penalties: Object.keys(G.penalties || {}) }; }
   }
   acc.clock = Math.round(G.clock);
   acc.done ||= acc.steps > 60000;
@@ -98,14 +123,29 @@ DRAWN = """async () => {
 }"""
 
 
+def with_fact(rests):
+    """data/city.rests.json with line 18's fact (data/truth.json loopTracks) as tools/loop_rests.py writes it, for a built file
+    from before it: the same where the file has it."""
+    p = next(p for p in rests["places"] if p["name"] == DEPOT)
+    line, names = p["lines"]["18"], [t["name"] for t in p["tracks"]]
+    if line["by"] != "fact":
+        outer, inner = names.index("outer"), names.index("inner")
+        line.update(track=outer, overflow=[inner], by="fact")
+        p["turns"][TURN] = sorted([outer, inner])
+        p["off"][TURN][str(outer)]["stop"] = "U866Z4P"
+    return rests
+
+
 def table(at):
     for k, o in sorted(at.items()):
-        print(f"  {k}: {o['rests']} rests, own {o['own']}, another line's by a fact {o['theirs']}, another {o['free']}, spare {o['spare']}, wrong order {o['wrong']}; "
+        print(f"  {k}: {o['rests']} rests, own {o['own']}, its overflow {o['over']}, another line's by a fact {o['theirs']}, another {o['free']}, spare {o['spare']}, wrong order {o['wrong']}; "
               + ", ".join(f"{line} {by}" for line, by in sorted(o["by"].items())))
 
 
-def main_test(base, counts=False):
+def main_test(base, root, counts=False):
     errors, fails = [], []
+    with open(os.path.join(root, "data", "city.rests.json"), encoding="utf-8") as f:
+        fact18 = json.dumps(with_fact(json.load(f)))
 
     def check(ok, what):
         print(("ok   " if ok else "FAIL ") + what.encode("ascii", "replace").decode(), flush=True)
@@ -140,9 +180,28 @@ def main_test(base, counts=False):
         for place in ("Olšanské hřbitovy", "Vozovna Pankrác"):
             g = page.evaluate(FULL, {"place": place, "from": 15 * 3600, "secs": 3600})
             check(g["most"] > 1 and g["gone"] == 0, f"trams taken off the track beside {place} in an hour: {g['gone']} {g['ex']} (past a reversal {g['turned']})")
+        page.route("**/data/city.rests.json*", lambda route: route.fulfill(status=200, content_type="application/json", body=fact18))
+        o = page.evaluate(PLAN18, [LINE18, DEPOT])
+        d18, every = o["day"], [e for x in o["runs"].values() for e in x["ends"]]
+        print("  " + json.dumps(o))
+        check(o["by"] == "fact" and d18["own"] > d18["over"] > 0 and d18["own"] + d18["over"] == d18["rests"] and d18["wrong"] == 0,
+              f"line 18 at {DEPOT} on the outer track, on the inner where that is full: {d18}")
+        check(all(x["over"] + x["own"] == x["named"] > 0 and x["trips"] == x["of"] and x["breaks"] == 0 for x in o["runs"].values()), f"each run of {LINE18} driven to its end, on those tracks")
+        check({tuple(e) for e in every} == {("plan", "outer", "U866Z4P"), ("plan", "inner", "U866Z2P")}, f"their trips end at the platform of the track they rest on: {every}")
         date = page.evaluate("() => window.ride.trams.fleet.day.date")
-        stop = page.evaluate("""([id, name]) => { const D = window.ride.trams.fleet.day, i = D.trips.findIndex((t) => t[0] === id), c = D.calls[i];
-          for (let k = c.length / 2 - 1; k >= 0; k--) if (D.names[c[2 * k]] === name) return k - 1; return 0; }""", [NOTE, NOTE_STOP])
+        stop18, stop = (page.evaluate("""([id, name]) => { const D = window.ride.trams.fleet.day, i = D.trips.findIndex((t) => t[0] === id), c = D.calls[i];
+          for (let k = c.length / 2 - 1; k >= 0; k--) if (D.names[c[2 * k]] === name) return k - 1; return 0; }""", x) for x in ([DRIVE18, DRIVE18_STOP], [NOTE, NOTE_STOP]))
+        page.goto(f"{base}/index.html?line=city&radio=0&traffic=off&trip={DRIVE18}&day={date}&stop={stop18}")
+        page.wait_for_function("() => window.ride && window.ride.game && window.ride.ride.line")
+        acc = {}
+        while not acc.get("done"):
+            acc = page.evaluate(HINT, [0.05, 4000, acc])
+        print("  " + json.dumps(acc))
+        t18, end = acc.get("track") or {}, acc.get("end") or {}
+        check(t18.get("track") == "outer" and t18.get("own") and t18.get("by") == "fact", f"18/3 driven rests on line 18's outer track, by the fact: {t18}")
+        check(end.get("id") == "U866Z4P" and end.get("done") and end.get("edge") == json.loads(fact18)["places"][[p["name"] for p in json.loads(fact18)["places"]].index(DEPOT)]["tracks"][1]["edge"],
+              f"having let its passengers off at that track's platform D: {end}")
+        page.unroute("**/data/city.rests.json*")
         page.goto(f"{base}/index.html?line=city&radio=0&traffic=off&trip={NOTE}&day={date}&stop={stop}")
         page.wait_for_function("() => window.ride && window.ride.game && window.ride.ride.line")
         acc = {}
@@ -175,7 +234,7 @@ if __name__ == "__main__":
     server.identity, server.rate, server.lan = None, 0, False
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        fails = main_test(f"http://127.0.0.1:{server.server_port}", args.counts)
+        fails = main_test(f"http://127.0.0.1:{server.server_port}", args.root, args.counts)
     finally:
         server.shutdown()
     print("the termini's tracks:", "OK" if not fails else f"{len(fails)} failed")

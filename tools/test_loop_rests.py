@@ -182,6 +182,23 @@ class City(unittest.TestCase):
         for t in p["tracks"]:
             self.assertGreater(t["front"], at[t["edge"]] + LR.FOOT_HALF + LR.MARGIN - 0.2, t)
 
+    def test_vozovna_pankrács_18_rests_on_the_outer_track_and_ends_at_its_platform(self):
+        # (the maintainer, 2026-12-29, #1608: the outer track line 18's, the inner where it is full; the timetable ends its
+        # trips at B, on the inner, so they end at D instead)
+        import json
+        p = self.by[("Vozovna Pankrác", None)]
+        names, line = [t["name"] for t in p["tracks"]], p["lines"]["18"]
+        self.assertEqual(self.line("Vozovna Pankrác", "18"), ("outer", "fact"))
+        self.assertEqual([names[i] for i in line["overflow"]], ["inner"])
+        self.assertEqual(sorted(p["turns"]["U866Z2P>U866Z1P"]), [0, 1])
+        rec = p["off"]["U866Z2P>U866Z1P"][str(line["track"])]
+        self.assertEqual((rec["miss"], rec["alight"][0]), ("arrival", p["tracks"][line["track"]]["edge"]))
+        with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+            fact = next(q for q in json.load(f)["loopTracks"]["places"] if q["terminus"] == "Vozovna Pankrác")
+        self.assertEqual(rec["stop"], next(t for t in fact["tracks"] if t["name"] == "outer")["arrives"]["U866Z2P"])
+        # (no other place's spare says where its trams end: the facts alone do)
+        self.assertEqual([q["name"] for q in self.d["places"] for v in q.get("off", {}).values() for m in v.values() if "stop" in m], ["Vozovna Pankrác"])
+
     def test_ústřední_dílny_waits_on_the_opposite_loop(self):
         # (the maintainer, #1161: line 11 on 95's loop where its own would hold it, passengers off at 95's stop, on at
         # 11's other, U807Z7P on 2390)
@@ -273,9 +290,9 @@ class City(unittest.TestCase):
                 self.assertIn(v["by"], ("fact", "rule", "only"), (p["name"], ln))
 
     def test_no_front_lies_behind_where_the_trams_arrive_on_its_track(self):
-        # (Vozovna Pankrác: line 18 arrives at B on the inner track, its stop 39.5 m along it the way it is run)
+        # (Vozovna Pankrác: the timetable's B lies on the inner track, its stop 39.5 m along it the way it is run)
         p = self.by[("Vozovna Pankrác", None)]
-        t = p["tracks"][p["lines"]["18"]["track"]]
+        t = next(t for t in p["tracks"] if t["name"] == "inner")
         self.assertLessEqual(t["front"] * -t["dir"], 39.6 * -t["dir"] if t["dir"] < 0 else 1e9)
 
 

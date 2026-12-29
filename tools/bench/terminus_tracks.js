@@ -2,7 +2,7 @@
 // Dev check (not part of the game): whose track the day's trams rest on at each terminus, and in what order (#1608).
 // tools/test_terminus_tracks.py runs it on a planned day (src/cityRuns.js Fleet):
 //   const { termini, follow, full } = await import('/tools/bench/terminus_tracks.js');
-// - `termini(F)`: per terminus { rests, own, theirs (on a track a fact gives another line), free (another, no line's by a
+// - `termini(F)`: per terminus { rests, own, over (on the one a fact lets its line take where its own is full), theirs (on a track a fact gives another line), free (another, no line's by a
 //   fact), spare, wrong (pairs on one track, the one behind due to leave before the one in front), by (how each line's
 //   track is known) }, and the driven vehicle's (`ours`) alone where the fleet has one.
 // - `follow(F, ...)`: a late player on one run, the next run held up behind it, out of reach and back: the most the next
@@ -26,22 +26,22 @@ function rests(F) {
 // whose track it is by the data (data/city.rests.json `lines`; not the planner's own word, src/cityRuns.js whoseTrack)
 function whose(P, line, track) {
   const of = (x) => (x?.tracks || (x?.track === undefined ? [] : [x.track])).map((k) => P.tracks[k].name), L = P.lines || {};
-  const own = of(L[line]).includes(track);
-  return { line, by: L[line]?.by ?? null, own, theirs: own ? [] : Object.keys(L).filter((l) => l !== line && L[l].by === 'fact' && of(L[l]).includes(track)) };
+  const own = of(L[line]).includes(track), over = !own && (L[line]?.overflow || []).some((k) => P.tracks[k].name === track);
+  return { line, by: L[line]?.by ?? null, own, over, theirs: own ? [] : Object.keys(L).filter((l) => l !== line && L[l].by === 'fact' && of(L[l]).includes(track)) };
 }
 
 export function termini(F) {
-  const at = {}, ours = { rests: 0, own: 0, named: 0, off: [] }, by = new Map();
+  const at = {}, ours = { rests: 0, own: 0, over: 0, named: 0, off: [] }, by = new Map();
   for (const r of rests(F)) {
     const P = F.rests.places.find((q) => q.name === r.place && q.tracks.some((t) => t.name === r.m.track)), w = whose(P, String(r.next.line), r.m.track);
-    const o = (at[r.place] ??= { rests: 0, own: 0, theirs: 0, free: 0, spare: 0, wrong: 0, by: {} });
+    const o = (at[r.place] ??= { rests: 0, own: 0, over: 0, theirs: 0, free: 0, spare: 0, wrong: 0, by: {} });
     o.rests++;
     o.by[w.line] = w.by;
-    if (w.own) o.own++; else if (w.theirs.length) o.theirs++; else o.free++;
+    if (w.own) o.own++; else if (w.over) o.over++; else if (w.theirs.length) o.theirs++; else o.free++;
     if (r.m.spare) o.spare++;
     if (r.v.trips[0].id === F.ours) {
       ours.rests++;
-      if (w.by === 'fact') { ours.named++; if (w.own) ours.own++; else ours.off.push([r.place, w.line, r.m.track]); }
+      if (w.by === 'fact') { ours.named++; if (w.own) ours.own++; else if (w.over) ours.over++; else ours.off.push([r.place, w.line, r.m.track]); }
     }
     // (its track: the queue's own, by the place its trams stand at, termini sharing one; a dead end is last in, first out)
     const legs = r.m.legs, q = r.m.segs[0].placeAt(legs[legs.length - 1].s0), key = `${q.edge}.${q.dir}`;

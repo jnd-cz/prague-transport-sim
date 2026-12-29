@@ -327,7 +327,8 @@ and a half off, a button under the top bar and the **T** key offer to skip the w
 drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
 departure the tram is the driver's again. Any control brings time back to ×1 sooner. Where another tram waits in front of you at a terminus, the top bar with the
 driving hints names its line and run and when it leaves. Where it is known which track of the loop belongs to which line, your tram
-always stands on its own line's track, even when it waits there behind another tram of the same line. In a line game a trip of this line sets the stop
+stands on its own line's track, even when it waits there behind another tram of the same line; where the line's
+overflow track is known too (the 18 at Vozovna Pankrác), it takes that one when its own is full. In a line game a trip of this line sets the stop
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 

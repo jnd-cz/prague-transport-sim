@@ -4094,7 +4094,16 @@ Review these when realism matters; most move into the build in M2.
   Spojovací's 30 on line 37's 46 times), for the room alone; since, one is (a single car of line 3 at Březiněveská that
   would else be held), 22 of line 8 on Starý Hloubětín's inner track, no other line's. A track given up for room costs
   nobody a late departure: none is held longer. The player's vehicle keeps to its line's track where a fact names one
-  (the maintainer, 2026-12-24). `tools/test_terminus_tracks.py --counts` gives the table per terminus.
+  (the maintainer, 2026-12-24); the timetable's may stand on another line's "if it helps to depart in time" (2026-12-29).
+  `tools/test_terminus_tracks.py --counts` gives the table per terminus.
+- **Vozovna Pankrác's two arrival platforms have codes of their own** (#1608): B (`U866Z2P`) on the inner track, D
+  (`U866Z4P`) on the outer, by OSM's platforms, the survey's stop signs and the timetable's points (within 3 m of each
+  track), and one departure platform A. Every feed read (21 October 2026 to 11 January 2027) ends all of line 18's trips at
+  B and only line 93's at D. The maintainer (2026-12-29) and the city's organiser (April 2024) have line 18 on the outer
+  track, the inner its overflow. The tracks part before both platforms, so a tram resting on the outer one ends its trip at
+  D: `data/truth.json` `loopTracks` says so (`arrives`, `overflow`). By the graph one pair fits each track (49 and 50 m
+  clear of the switches and the zebra), where the organiser counts two on the outer. On the pinned day 57 of line 18's 97
+  waits are on the outer track and 40 on the inner, and the trams stopped short of the full loop fall from 85 to 55.
 - **A late tram out of the player's reach** (`src/cityTrams.js` `away`, #1608) keeps its own time. Put back where the
   timetable has it, it passed the player who had held it up as soon as that one was a headway late: in the notes of 25
   December run 26/19 was 563 s late, line 26 runs every 8 min, and the timetable had 26/20 39 m from it.
