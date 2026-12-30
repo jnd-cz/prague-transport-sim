@@ -151,7 +151,7 @@ silhouettes and share a wheel, light and registration system across the whole fl
 - **Karel's vehicles, reviewed 2026-12-15** (#864). The [local study](../tools/rtr/README.md)
   compares three Škodas with the generated fleet, puts them and five Karosa liveries in a local
   game and shows ČD 810 + Bdtax 782 in two liveries. The [asset register](../ASSETS.md) records
-  the separate terms. The distribution leaves the study out.
+  the separate terms. The converted models stay local pending a licence decision.
 - The [colourable cars set 02](https://rtrmodels.weebly.com/others.html) matches the handoff ZIP by
   SHA-256. It also contains a Stralis and trailer. Lit meshes contain beams, and the lit Octavia
   names a missing PNG. The missing `005arnyaa.dds` is only a shadow on the selected vehicles.

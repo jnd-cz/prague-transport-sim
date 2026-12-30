@@ -141,6 +141,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pictures", type=Path)
     pictures = parser.parse_args().pictures
+    if not any(rtr_preview.MODELS.glob("*.glb")):
+        if pictures:
+            parser.error(rtr_preview.BUILD)
+        print(f"Skipped preview. {rtr_preview.BUILD}")
+        return
     if pictures:
         pictures.mkdir(parents=True, exist_ok=True)
     with rtr_preview.server(0) as server, sync_playwright() as pw:

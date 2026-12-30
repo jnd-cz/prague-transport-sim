@@ -20,6 +20,7 @@ class ReviewModels(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "differs"):
                 rtr.read_pack(Path(d), "col-cars_pack02")
 
+    @unittest.skipUnless(any(rtr.OUT.glob("*.glb")), "optional local conversion absent (tools/rtr/README.md)")
     def test_fleet(self):
         expected = rtr.ROAD + rtr.BUS + rtr.RED + rtr.BLUE
         self.assertEqual({p.stem for p in rtr.OUT.glob("*.glb")}, {m[0] for m in expected})

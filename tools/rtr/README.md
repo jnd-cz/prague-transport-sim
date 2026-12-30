@@ -1,6 +1,10 @@
 # Prague vehicle study
 
-Run `python -I tools/rtr_preview.py` from the checkout and open
+The twelve converted models are local only while the maintainer considers the licence.
+To prepare a private preview, follow [Source and terms](#source-and-terms) below and run
+`python -P -E tools/rtr_models.py PATH_TO_ZIPS`. Git ignores the output in `tools/rtr/models/`.
+
+Then run `python -I tools/rtr_preview.py` from the checkout and open
 [the viewer](http://127.0.0.1:8743/tools/rtr/?drive). A different port can be selected with
 `--port`. The console prints the address. Ctrl+C stops the preview.
 
