@@ -128,14 +128,19 @@ class Page:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.pw = sync_playwright().start()
         self.browser = gpu.launch(self.pw)[0]
-        self.page = self.browser.new_page()
-        self.page.goto(f"http://127.0.0.1:{self.server.server_port}/README.md")
-        html = Path(root, "index.html").read_text(encoding="utf-8")
-        self.page.set_content(re.search(r'<script type="importmap">.*?</script>', html, re.S)[0])
         self.root = root
+        self.page = self.tab()
 
-    def made(self, faces, w):
-        return self.page.evaluate(MADE, [[round(v / Q) for face in faces for p in face for v in p], w])
+    def tab(self):
+        """A new page of the same browser: its modules as they are before any building."""
+        page = self.browser.new_page()
+        page.goto(f"http://127.0.0.1:{self.server.server_port}/README.md")
+        html = Path(self.root, "index.html").read_text(encoding="utf-8")
+        page.set_content(re.search(r'<script type="importmap">.*?</script>', html, re.S)[0])
+        return page
+
+    def made(self, faces, w, page=None):
+        return (page or self.page).evaluate(MADE, [[round(v / Q) for face in faces for p in face for v in p], w])
 
     def city(self, base="data/tiles"):
         names = sorted(f.name[:-len(".objects.bin")] for f in Path(self.root, base).glob("*.objects.bin"))
@@ -185,12 +190,12 @@ class Walls(unittest.TestCase):
 
     def test_a_building_without_walls_met_first(self):
         # (a page of its own: the tables are made by the first building that has a wall)
-        page = Page()
+        tab = self.page.tab()
         try:
-            self.assertEqual(page.made([], self.W), [])
-            self.assertEqual(len(page.made(stand(panel(0, 8, 200, 212), 0), self.W)), 6)
+            self.assertEqual(self.page.made([[(0, 0, 200), (8, 0, 200), (8, 9, 200)]], self.W, tab), [])   # (a roof alone)
+            self.assertEqual(len(self.page.made(stand(panel(0, 8, 200, 212), 0), self.W, tab)), 6)
         finally:
-            page.close()
+            tab.close()
 
     def test_a_wall_in_small_pieces(self):
         for degrees in (0, 17, 45, 73, 161):
