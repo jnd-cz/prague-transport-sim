@@ -89,6 +89,8 @@ CASES = [
                                            "zup.glb": viewer.glb(lambda p: [p[0], -p[2], p[1]]), "light.glb": viewer.glb(change=viewer.light), "draco.glb": viewer.glb(change=viewer.needs("KHR_draco_mesh_compression")), "cut.glb": viewer.glb()[:-200]}), {},
      {"lamp.glb": set(), "sunk.glb": {("look", "sunk")}, "cm.glb": {("look", "largeUnits")}, "mm.glb": {("look", "largeUnits")}, "tiny.glb": {("look", "smallUnits")}, "zup.glb": {("look", "lying")}, "light.glb": {("look", "lights")},
       "draco.glb": {("stop", "packed")}, "cut.glb": {("stop", "cut")}}),
+    ("a pack of several models: the numbers are of its default scene, and it says so", also({"pack.glb": viewer.SCENES}), {}, {"lamp.glb": set(), "pack.glb": {("look", "scenes")}}),
+    ("a post in the paving is told, as a note", also({"post.glb": viewer.glb(viewer.moved(y=-0.2))}), {}, {"lamp.glb": set(), "post.glb": {("note", "post")}}),
     ("a .gltf in its folders", without("lamp.glb", **gltf("lamps/")), {}, {"lamps/lamp.gltf": set()}),
     ("two of them, each with its own files", without("lamp.glb", **gltf("a/"), **gltf("b/")), {}, {"a/lamp.gltf": set(), "b/lamp.gltf": set()}),
     ("a .gltf whose files lie elsewhere", without("lamp.glb", **{k.replace("parts/", ""): v for k, v in gltf().items()}), {}, {"lamp.gltf": {("stop", "missing"), ("look", "elsewhere")}}),
@@ -163,7 +165,7 @@ def main():
             page.set_default_timeout(120_000)
             errors, asked = [], []
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.on("request", lambda r: asked.append((r.method, r.url)))
+            page.on("request", lambda r: asked.append(viewer.ask(r)))
             page.add_init_script(viewer.WATCH)
             page.goto(origin + "/asset-viewer.html")
             page.wait_for_function("() => window.assetViewer")
@@ -227,8 +229,8 @@ def main():
             page.set_viewport_size({"width": 390, "height": 844})
             check("no sideways scroll on a phone", page.evaluate("() => document.getElementById('side').scrollWidth <= innerWidth"))
 
-            away = [r for r in asked if r[0] != "GET" or not r[1].startswith((origin + "/", check_package.THREE, "blob:", "data:"))]
-            check("no request left the machine but three.js's", not away, away)
+            away = viewer.strays(asked, origin, ROOT, ("version.json", *(f"given/{i}" for i in range(len(given)))))
+            check("no request has room for anything of a folder: this server's own files, the folder's by their numbers, three.js's", not away, away)
             check("the page keeps its policy", page.evaluate("() => window.__csp") == [], page.evaluate("() => window.__csp"))
             check("no error on the page", errors == [], errors)
         browser.close()

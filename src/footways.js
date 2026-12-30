@@ -77,6 +77,9 @@ export class Footways {
         if (w.sideL || w.sideR) { w.offAt = (s, side) => this._sideOff(w, s, side); w.rightAt = (s, out) => rightAt(w.path, s, vertexNormals(w), out); }
       }
       if (r.z.length && r.z.every((z) => z !== z)) { w.under = true; this.counts.under++; }
+      // (its own height m along it, NaN where the layer has none: the ground's, but on a deck it runs over, #449. Not a
+      // street's sidewalk: its heights are the street's line's, up to 13 m beside the walker)
+      else if (r.z.length && !w.street) w.zAt = (s) => this._layerZ(w, r.z, s);
       walks.push(w);
     }
     walks.sort(order);
@@ -292,6 +295,12 @@ export class Footways {
     const v = n > 1 ? A[Math.max(0, k)] * (1 - t) + A[Math.max(0, k) + 1] * t : A[0];
     const jit = Math.max(-SIDE_IN, Math.min(SIDE_IN, Math.abs(side) - 0.3));
     return right ? v / 100 + jit : -v / 100 - jit;
+  }
+
+  // (a run's own height at s of its walk, between its stations' Z)
+  _layerZ(w, Z, s) {
+    const n = Z.length, u = Math.max(0, Math.min(n - 1, (w.at0 + s) / this.step - w.k0)), k = Math.max(0, Math.min(n - 2, Math.floor(u)));
+    return n > 1 ? Z[k] + (Z[k + 1] - Z[k]) * (u - k) : Z[0];
   }
 }
 

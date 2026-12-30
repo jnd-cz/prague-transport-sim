@@ -99,6 +99,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `feedback.php` (host): Player feedback on the web host (#350): tools/deploy.py uploads this as /feedback.php on every target… · docs/deployment.md › Feedback
 - `feedback.py` (-I): Player feedback (#350): python -I tools/feedback.py [--site NAME] [--kind K] [--line N] [--all] [--open]… · docs/deployment.md › Feedback
 - `flicker.py` (-P -E, browser): Flicker in motion: the same drive drawn two ways, the pixels that flick count… · docs/performance.md › What the fragments cost
+- `font_files.py` (-P -E): The font files the game brings itself (assets/fonts/, #1600): what each holds and whether it is the pinned file.
 - `fork_review.py` (-P -E): Switch tips where the drawn track has trouble, for the review page (#237):
 - `frametime.py` (-P -E, browser): The frame time and the draw calls with each tram model (tools/bench/frametime.js… · docs/heavy-jobs.md › Choose a queue turn
 - `gate_feet_review.py` (-P -E): The poles the maintainer placed at a gate that the build would move over 1 m, or leave out, for their review (#1234): a
@@ -141,6 +142,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
 - `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
 - `lamp_types.py` (-P -E): Which street lamp stands at each of the city archive's lamp points, by what it hangs and which way it turns (#1089).
+- `lamp_wires.py` (-P -E): Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
 - `lane_reach.py` (-P -E): Which turns the city's cars can reach from the lane they are in (#1508): counted in the lane gra… · docs/testing.md › Traffic scenes
 - `lane_turns.py` (-P -E, browser): The turns the cars make on a city route, without and with their lane changes before a j… · docs/testing.md › Traffic scenes
@@ -169,6 +171,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `pack_street_furniture.py` (-P -E, browser): Audit and export the remaining street furniture from prague-street-assets-lab.
 - `package_templates.py` (-P -E): The template packages an author starts from (#726; docs/vehicles.md, Packages): a vehicle, a livery, a sound pack, a fleet.
 - `page_profile.py` (-P -E): Time synchronous Playwright calls in one functional test child (test_all.py --profile-pages, #1441).
+- `page_start.py` (-P -E): A page that cannot start ends the wait for it (#1590). · docs/testing.md › Headless checks
 - `place_files.py` (-I): Whose files a ground build reads (#715 step 4, stage C): a line's (data/lineN.<ext>) or the city's
 - `place_picture.py` (-P -E): A picture of a place for review (#715, #940): IPR Praha's orthophoto w… · docs/world-build.md › Which places a ground change runs
 - `place_watch.py` (-P -E, browser): One place watched over a seeded check's run, drawn as a picture (#1338): where a jam f… · docs/testing.md › Traffic scenes
@@ -201,6 +204,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `sidewalk_walls_review.py` (-P -E): Sidewalks at a wall where the survey's level and IPR's lidar part: measu… · docs/review.md › Sidewalks and track surfaces
 - `sign_atlas.py` (-P -E): The faces of the signs a tram driver reads, drawn into one atlas (#1521).
 - `sign_facts.py` (-I): The signs photos show (data/truth.json `trackSigns`, #1521), each at its place on the city's… · docs/world-build.md › The city's steps
+- `signal_carriers.py` (-P -E): What carries each signal head (#1035): a post, an arm mast, a shared traction mast or… · docs/world-build.md › The city's steps
 - `signal_review.py` (-P -E): The tram heads a rule change moved, for review by rule and sample (#1068, #729): a card a head, keyed by its OSM
 - `snapshot.py` (-I): Pinned source snapshots and built game data, kept in the data store (not in git). See DATA.md. · DEVELOPING.md › With store access
 - `sound_encode.py` (-P -E, browser): A sound pack's playback files (#636): each event's and loop's master (a WAV) e… · docs/deployment.md › Sound packs' files
@@ -225,8 +229,10 @@ what it says of itself, and the section of the developer guides that tells more.
 - `street_lay.py` (-P -E): The street's line laid on its carriageway (#556, #1188; the maintainer, 2026-12-13: OSM's line fitted on the road
 - `street_models.py` (-P -E, browser): The overhead line's supports and the signal heads drawn alone (#1234): contact sheets, a viewer, their cost.
 - `street_profile.py` (-P -E): Street profiles: the carriageways' heights along their centrelines fitted as the tra… · docs/heavy-jobs.md › Choose a queue turn
+- `streets_diff.py` (-I): Two builds of the city's streets compared by content (#449): which crossings, junctions and approaches went, came or
 - `style_pieces.py` (-P -E): The track between two style borders, piece by piece, for the maintainer to confir… · docs/review.md › Sidewalks and track surfaces
 - `style_reading.py` (-P -E): What the track is laid in, read by eye on IPR's orthophoto, for the cards of too… · docs/review.md › Sidewalks and track surfaces
+- `style_second.py` (-P -E): The track style cards read a second time, on two flights, and what both readings… · docs/review.md › Sidewalks and track surfaces
 - `submission_check.py` (-P -E, browser): A submitted package checked as the game checks it, and pictured (#580): tools/submissions.py --check ID.
 - `submissions.py` (-P -E): Vehicle packages their authors submitted through the game's website (#580): · docs/deployment.md › Package submissions
 - `submit.php` (host): Vehicle packages submitted for review (#580): tools/deploy.py uploads this as /submit.php on… · docs/deployment.md › Package submissions
@@ -239,6 +245,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `switch_lamps_review.py` (-P -E): The way a switch's lamp shows where its ways part to both sides (#1252), for the maintainer's review, answered into
 - `switch_numbers_review.py` (-P -E): Which fork a row of the site's switch register is, for the maintainer's review (#1252), answered into data/truth.json
 - `sysinfo.py` (-I): How many things to run at once: by cores and by free memory (the parallel tools cap themselves b… · docs/world-build.md › The single steps
+- `text_fonts.py` (-P -E, browser): Where the game draws text, the fonts it asks for and the fonts a system's brows… · docs/testing.md › Writing browser checks
 - `ti_review.py` (-P -E): What the public TI map service's supports really are, by sample (#277; the maintainer, 2026-12-05: "Newly found
 - `ti_scan.py` (-P -E): The public TI map service's supports kept while it is served (#277; the maintainer, 2026-12-04: the TI files are no
 - `ti_supports.py` (-P -E): What the current DTM's public technical infrastructure says stands at the archive's poles (#277): DPP's overhead
@@ -339,6 +346,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ground_cut.py` (-P -E): The terrain mesh cut by the survey's ground areas (#276, T1-T3 of docs/research/osm2world/terrain.md).
 - `ground_inside.py` (-P -E): The inside of the survey's level-0 areas against IPR's lidar, per line and class (#444). · docs/review.md › Survey ground
 - `ground_tiles.py` (-P -E, browser): The ground's tiles along a drive (#30): a line loaded as a player loads i… · docs/world-build.md › Line files and network
+- `head_calls.py` (-P -E, browser): Whether a tram that comes to a signal head off any timetabled route is given it and its call is taken (#1607): a
 - `heads.js` (page): Dev prototype (not part of the game): what the surveyed traffic signal heads of Prague's technical map
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
 - `historic_trams.js` (page): Prague's historic trams drawn alone (#1519), for tools/historic_trams.py and its test: contact sheets by day and by
@@ -382,6 +390,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `survey_ground.py` (-P -E): The street survey's ground-level areas against IPR's lidar and the surveyed rails, as built (#4… · docs/review.md › Survey ground
 - `survey_planes.py` (-P -E): The survey's street surface against IPR's lidar on solid ground (#1018): where the survey's planes may carry the street.
 - `switch_legs.py` (-P -E): The city graph's switches: do a switch's two tracks have one height while they share their rails? (#971)
+- `terminus_tracks.js` (page): Dev check (not part of the game): whose track the day's trams rest on at each terminus, and in what order (#1608).
 - `terrain_city.py` (-P -E): The whole city's terrain as one greedy mesh: what it costs (#276). Waits its turn among the heavy jobs.
 - `terrain_compare.py` (-P -E): IPR's 1 m terrain against ČÚZK DMR 5G: where the two lidar models disagree, and what the passages rule takes (#428).
 - `terrain_mesh.py` (-P -E): Terrain meshes from IPR's 1 m lidar, simplified by an error that grows with distance from the tracks (#276).

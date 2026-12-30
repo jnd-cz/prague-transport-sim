@@ -181,7 +181,7 @@ export function wrap(g, { X, Y, L, uAt, sideU }) {
   for (const [o, end] of [[F, 1], [B, -1]]) {
     const way = Math.sign(uAt(0.25 * end, 7 * end) - uAt(-0.25 * end, 7 * end));
     g.setTransform(way * kx / 100, 0, 0, ky / 100, X(o / L), Y(end > 0 ? 1.315 : 1.33));
-    g.font = 'italic 700 20px "Segoe Script", "Brush Script MT", "Snell Roundhand", Georgia, serif'; g.textAlign = 'center';
+    g.font = 'italic 700 20px "Segoe Script", "Brush Script MT", "Snell Roundhand", Georgia, "Times New Roman", serif'; g.textAlign = 'center';
     g.lineJoin = 'round'; g.lineWidth = 3.5; g.strokeStyle = SNOW; g.strokeText('Veselé Vánoce', 0, 0, 150); g.fillStyle = '#8a4b2f'; g.fillText('Veselé Vánoce', 0, 0, 150);
   }
   g.restore();

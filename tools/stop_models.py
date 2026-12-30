@@ -28,6 +28,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gpu  # noqa: E402
+import serve  # noqa: E402
 import street_models  # noqa: E402
 import tile_file  # noqa: E402
 
@@ -84,7 +85,7 @@ def at_stops(names, shots):
             print(f"--from={a} --at={b}  # {n}", flush=True)
         return
     with sync_playwright() as p:
-        server = street_models.Server(("127.0.0.1", 0), functools.partial(street_models.Handler, directory=str(ROOT)))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(street_models.Handler, directory=str(ROOT)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         browser, _ = gpu.launch(p)
         try:

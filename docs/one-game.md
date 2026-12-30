@@ -354,7 +354,6 @@ city's footways there (#1192): it is ported or goes with step 9.
 | `lineFiles.js` | `CITY_CAR_FILES` | `cityTraffic.js` |
 | `route.js` | `smoothPolyline` | a file of its own |
 | `terrain.js` | `Grid.prototype.height`, for review mode's heights over the bare grid (E2). `DTM_LIFT` is not shared: only unused code and `bench/crossingSlab.js` read it | `reviewView.js` |
-| `main.js` | the only call of `loadFigureFont` (`figureFont`) | `cityMain.js` |
 | `streets.js`, `heights.js`, `groundDraw.js`, `buildId.js`, `provenance.js` | `buildStreetDetail`; `RAIL_HEAD`, `BED_BELOW`; `groundStyles`, `attachGround`; `crc32`; `credits` | stay |
 | `trafficView.js`, `perfTest.js`, `junction.js` | `TrafficView`; `PerfTest`, the base of the city's; `flush`, for R2 | stay |
 | `electric.js` | `Feeding`, `aiLineCurrent` | stay for #1060 |
@@ -455,7 +454,7 @@ use. `tram-review:line9` to `line37` are answers given in a line's review: expor
 |---|---|---|---|
 | `doc.title` | Tatra T3 – linka {line} | Tatra T3 – Line {line} | goes with `currentLine` and `setLine`: the city's tab has the text of `menu.title` already |
 | `load.missing` | pro tuto linku není | not for this line | cs "v datech není", en "not in the data" |
-| `gl.lostWhy` | Prohlížeč odebral hře grafickou kartu (možná jí došla grafická paměť). Pro pokračování stránku znovu načtěte; pomoci může menší linka nebo zavření jiných záložek. | The browser took back the graphics card (it may have run out of graphics memory). Reload the page to continue; a smaller line or closing other tabs may help. | drop the smaller line: cs "… Pro pokračování stránku znovu načtěte; pomoci může zavření jiných záložek.", en "… Reload the page to continue; closing other tabs may help." |
+| `gl.keptTrip` | Po načtení bude v menu nastavený tento spoj ze zastávky {stop}. Body se počítají znovu. | After the reload the menu is set to this trip from {stop}. Its points start again. | goes with the line game's `onLost` (`src/main.js`, #1605): the city keeps the ride itself, `gl.keptRide` |
 | `menu.perfCity` | Test výkonu (město, linka 17, 1 min) | Performance test (the city, line 17, 1 min) | cs "Test výkonu (linka 17, 1 min)", en "Performance test (line 17, 1 min)" |
 | `menu.perfRef` | Referenční test (město, linka 17, 1 min) | Reference test (the city, line 17, 1 min) | the button is a line game's only now (hidden on the city): it and the key go at step 8 |
 | `pt.titleCity` | Test výkonu ve městě (linka 17) | Performance test in the city (line 17) | cs "Test výkonu (linka 17)", en "Performance test (line 17)" |

@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- The asset viewer (#726, src/assetViewer.js): a contributor's model beside the game's own, no city loaded. The model
-     comes from the visitor's disk and stays in the page: the policy lets it ask only this site and three.js's, and the
-     importmap is index.html's (tools/test_csp.py holds both). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-WuiQfPZa/J1hRZyihfkNgvJ5u5Y9YHbgZtzJJ7V768Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+     comes from the visitor's disk and stays in the page: the policy lets it ask only this site and three.js's, refuses every
+     kind of content it does not name, and the importmap is index.html's (tools/test_csp.py holds both). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-WuiQfPZa/J1hRZyihfkNgvJ5u5Y9YHbgZtzJJ7V768Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
 <title>Asset viewer</title>
@@ -22,7 +23,7 @@
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
   button, select { font: inherit; color: #eee; background: #2c313a; border: 1px solid #4a505c; border-radius: 6px; padding: 5px 10px; max-width: 100%; box-sizing: border-box; }
   button { cursor: pointer; } button.main { background: #2f5fb3; border-color: #5b86d1; }
-  #language { margin-left: auto; padding: 2px 8px; } #ours, #time { width: 100%; }
+  #language { margin-left: auto; padding: 2px 8px; } #ours, #models, #time { width: 100%; margin-left: 0; margin-right: 0; }
   table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid #30353f; vertical-align: top; overflow-wrap: anywhere; } th { font-weight: 600; }
   #parts th:nth-child(-n+2), #parts td:nth-child(-n+2) { width: 58px; text-align: center; }
   #warnings { margin: 0; padding-left: 18px; } #warnings li { margin: 5px 0; } #warnings li.bad { color: #ffcf70; }
@@ -32,6 +33,7 @@
   #pack ul { margin: 0; padding-left: 18px; } #pack li { margin: 4px 0; overflow-wrap: anywhere; } #pack li[data-level=stop] { color: #ffb0a4; } #pack li[data-level=look] { color: #ffcf70; }
   #pack h3 { opacity: 1; margin-top: 14px; overflow-wrap: anywhere; } #pack h4 { font-size: 12.5px; margin: 6px 0 0; opacity: .8; } #pack h3 button { font-weight: 400; padding: 1px 8px; }
   #pack .model { border-top: 1px solid #30353f; } #pack details { margin: 12px 0; } #packBox hr { border: 0; border-top: 2px solid #4a505c; margin: 16px 0; }
+  #about { margin-top: 18px; border-top: 1px solid #30353f; } #about a { color: #a9c4ff; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -45,7 +47,14 @@
   <div class="row"><button id="folder" type="button" data-say="folder"></button><span class="dim" data-say="folderHelp"></span></div>
   <input id="files" type="file" webkitdirectory multiple class="hidden">
   <div id="packBox" class="hidden"><div id="pack"></div><hr></div>
+  <div class="row"><button id="ourPack" type="button" data-say="ourPack"></button><span class="dim" data-say="ourPackHelp"></span></div>
   <p id="status" role="status"></p>
+  <div id="modelsBox" class="hidden">
+    <label for="models" data-say="models"></label>
+    <select id="models" size="9"></select>
+    <p class="dim" id="modelsHelp"></p>
+    <p class="dim" id="credit"></p>
+  </div>
   <label for="ours" data-say="beside"></label>
   <select id="ours"></select>
   <div class="row" id="sizeRow"><label for="size" data-say="sizes"></label><select id="size"><option value="game"></option><option value="real"></option></select><span class="dim" id="sizeHelp"></span></div>
@@ -69,6 +78,7 @@
     <p class="dim" data-say="partsHelp"></p>
     <div id="parts"></div>
   </div>
+  <footer id="about" class="dim"><p data-say="stays"></p><p><span id="version"></span> · <a id="licence" target="_blank" rel="noopener" data-say="about.licence"></a> · <a id="source" target="_blank" rel="noopener" data-say="about.source"></a> · <a id="game" href="./" data-say="about.game"></a></p></footer>
 </div>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" },

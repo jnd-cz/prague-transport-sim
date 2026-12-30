@@ -48,7 +48,7 @@ import { DTM_KIND, GROUND_WEATHER } from './groundDraw.js';
 import { addRail, railStripMaterial } from './railStrip.js';
 import { Features, VERSION as FEATURES_VERSION } from './features.js';
 import { buildStreetDetail } from './streets.js';
-import { buildFurniture } from './furniture.js';
+import { buildFurniture, loadFurniturePack } from './furniture.js';
 import { buildShelters, buildStopFurniture } from './platforms.js';
 import { buildOverhead, DELTA_RISE, pieces, trackAt } from './tileOverhead.js';
 import { GFX } from './gfx.js';
@@ -57,13 +57,16 @@ import { landmarkHaze } from './landmarks.js';
 import { cellKey } from './cityLandmarks.js';
 import { readNetwork } from './tileNetwork.js';
 import { failed } from './deployState.js';
+import { patient, patience } from './patient.js';
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
 const REACH_KEEP = 250; // m past the reach a tile's objects are kept (src/groundFile.js WINDOW_KEEP)
 const KEEP = typeof location !== 'undefined' && /[?&](keepgeo|bot)\b/.test(location.search); // (the checks' marks)
 const LAYERS = ['buildings', 'trees', 'tracks', 'features', 'zebras', 'tunnels', 'decks', 'platforms']; // (the sections of a tile's objects file that _load reads)
-const LAMPS = ['light_on_pole', 'decorative_light_on_pole']; // (the feature kinds src/lampModels.js draws, #1089)
+// a tile's street lamps, for src/lampModels.js (#1089): those on poles, and of those the archive has on buildings the ones
+// that hang on a wire over the street, or would with a wall drawn to hang from and keep their light (tools/lamp_wires.py)
+export const lampsOf = (feats) => [...['light_on_pole', 'decorative_light_on_pole'].flatMap((k) => feats.of(k)), ...feats.of('light_on_building').filter((r) => r.wire || r.lamp === 'light')];
 const PLATFORM_TOP = 0xa7a197, PLATFORM_KERB = 0x8e8a82; // (a strip's top and its kerb faces: src/platforms.js)
 const CROWN = 2.6;        // m: a crown's radius at scale 1 (src/trees.js)
 const ROOF_FLAT = new THREE.Color('#77736d');
@@ -207,6 +210,10 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
 }
 // (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then)
 const LANDMARK_SHARE = 0.75;
+
+// (a tile's records carry the build's ground under them: nothing is asked)
+const NO_GROUND = { surface: () => NaN, at: () => NaN };
+const asFurniture = (g) => [...g.children].map((m) => { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; return m; });
 
 export class TileObjects {
   // `group`: where the meshes go; `index`: data/tiles.json; `tiles`: the ground's GroundTiles (its window decides)
@@ -429,6 +436,16 @@ export class TileObjects {
     return out.sort((a, b) => a - b);
   }
 
+  // the landmarks that came after tiles were made (#1590): `corners` for the tiles to come, and which of their buildings the
+  // held ones draw, so that no copy stands in one of them
+  async landmarksCame(corners) {
+    this.landmarkCorners = corners;
+    for (const key of [...this.held.keys()]) {
+      const b = (await this._file(this.at.get(key))).layer('buildings');
+      if (b && this.held.has(key)) this.lmDrawn.set(key, buildingArrays(b.header, new Int16Array(b.buf, b.at, (b.end - b.at) >> 1), this.classes, this.sizes, this.bridgesCut, corners).found);
+    }
+  }
+
   // nothing asked for is still on its way (the page's tests wait for it)
   get settled() { return !this.busy.size && [...this.tiles.drawn.keys(), ...(this.want || [])].every((k) => !this.at.has(k) || this.held.has(k) || this.failed.has(k)); }
 
@@ -454,13 +471,13 @@ export class TileObjects {
     return this.lamps;
   }
 
-  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, LAMPS.flatMap((k) => f.of(k)), this.masts.get(key)); }
+  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, lampsOf(f), this.masts.get(key)); }
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
-    const r = await fetch(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
+    const r = await patient(`data/tiles/${t.name}.objects.bin?d=${t.objects.digest}`);
     if (!r.ok) throw new Error(`${t.name}.objects.bin: HTTP ${r.status}`);
-    const buf = await r.arrayBuffer(), f = readObjects(buf);
+    const buf = r.bytes.buffer, f = readObjects(buf);
     if (this.graph && f.header.graph !== this.graph) throw new Error(`${t.name}.objects.bin is of graph ${f.header.graph}, the index of ${this.graph}`);
     this.fetched.files++;
     this.fetched.bytes += buf.byteLength;
@@ -475,12 +492,12 @@ export class TileObjects {
     // (the furniture's models come with the first tile that has any)
     // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
     const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
-    const placed = ft ? await this._features(ft.header, !stops) : [];
+    const placed = ft ? await this._features(ft.header, !stops, key) : [];
     const feats = ft ? new Features(ft.header) : null;
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
     if (GFX.lamps && feats) await this.standLamps();
     if (feats) this.feats.set(key, feats);
-    const lamps = feats && GFX.lamps ? LAMPS.flatMap((k) => feats.of(k)) : null;
+    const lamps = feats && GFX.lamps ? lampsOf(feats) : null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -527,16 +544,40 @@ export class TileObjects {
   // a tile's street detail (covers, inlets, hydrants: src/streets.js) and furniture (benches, bins, stands, bollards,
   // railings: src/furniture.js), each record on the build's ground under it (`gz`); the kinds no model draws yet are
   // in the file and not drawn
-  async _features(header, furniture = true) {
-    const data = { features: new Features(header) }, ground = { surface: () => NaN, at: () => NaN };
+  async _features(header, furniture = true, key = null) {
+    const data = { features: new Features(header) }, ground = NO_GROUND;
     const out = [];
     // (and the stops' shelters: src/platforms.js buildShelters, the line world's models)
     // (by the near rule where the world has one: its sets keep each mesh's sphere to the instances drawn)
-    for (const g of [buildStreetDetail(data, ground, this.near), ...(furniture ? [await buildFurniture(data, ground, this.near), buildShelters(data, ground)] : [])]) {
-      for (const m of [...g.children]) { m.userData.part = 'furniture'; m.frustumCulled = m.userData.total !== undefined; out.push(m); }
-    }
+    // (a lost furniture pack leaves the tile its other things; the furniture comes when the pack does: _furnish)
+    const stands = furniture ? await buildFurniture(data, ground, this.near).catch((e) => { console.warn(`tile ${key}: without its street furniture`, e); this._furnish(key, header); return null; }) : null;
+    for (const g of [buildStreetDetail(data, ground, this.near), ...(stands ? [stands] : []), ...(furniture ? [buildShelters(data, ground)] : [])]) out.push(...asFurniture(g));
     this.fetched.features += header.groups.reduce((n, g) => n + g.id.length, 0);
     return out;
+  }
+
+  // the tiles made without the street furniture (#1590): the pack asked for until it comes, then theirs put in, those held still
+  _furnish(key, header) {
+    const first = !this.bare;
+    (this.bare ??= new Map()).set(key, header);
+    if (!first) return;
+    void (async () => {
+      for (let pause = patience.again[0]; ; pause = Math.min(patience.again[1], 2 * pause)) {
+        await new Promise((r) => setTimeout(r, pause * 1000));
+        if (await loadFurniturePack().catch(() => null)) break;
+      }
+      const bare = this.bare;
+      this.bare = null;
+      for (const [k, h] of bare) {
+        const ms = this.held.get(k);
+        if (!ms) continue; // (gone, or on its way anew)
+        const more = asFurniture(await buildFurniture({ features: new Features(h) }, NO_GROUND, this.near));
+        if (this.held.get(k) !== ms) { this._drop(more); continue; }
+        for (const m of more) this.group.add(m);
+        ms.push(...more);
+        this.group.userData.added?.(more);
+      }
+    })();
   }
 
   // a tile's tunnels: runs of triangles [vertices, r, g, b, inside] (tools/tile_tunnels.py), the inside's in one mesh

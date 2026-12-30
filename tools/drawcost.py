@@ -93,7 +93,7 @@ def measure(places=("ref",), traffic=("low",), cpus=(1,), hz=30, seconds=20, siz
     try:
         with sync_playwright() as p:
             if browser == "firefox":
-                br, name = p.firefox.launch(headless=False), "Firefox"
+                br, name = gpu.in_english(p.firefox.launch(headless=False)), "Firefox"
             else:
                 br, name = gpu.launch(p, args=["--enable-precise-memory-info"])
             for place in places:

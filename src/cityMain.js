@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Sky, WEATHER_LOOK, WEATHER_UNIFORMS } from './weather.js';
 import { GFX } from './gfx.js';
+import { graphics, makeRenderer } from './graphics.js';
 import { fetchGroundTiles, GroundTiles } from './groundFile.js';
 import { attachGround, groundStyles } from './groundDraw.js';
 import { fetchFar } from './farGround.js';
@@ -22,6 +23,7 @@ import { TileObjects } from './tileObjects.js';
 import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
+import { fontsReady, loadFonts } from './fonts.js';
 import { frameParts as P, watchCompiles } from './perf.js';
 
 export const CITY = 'city'; // (the line's name in the address and the answers' store)
@@ -47,14 +49,15 @@ function cityGround(tiles) {
 export async function startCity(load, params, lines = []) {
   const $ = (id) => document.getElementById(id);
   load.plan([['terrain', 300], ['world', 300]]);
+  loadFonts();
   const file = await fetchGroundTiles(load, null);
   let far = null;
-  try { far = await fetchFar(load); } catch (e) { console.warn('the city\'s far ground not read', e); }
+  try { far = await fetchFar(load, (f) => { tiles.far = f; }); } catch (e) { console.warn('the city\'s far ground not read', e); }
   const tiles = new GroundTiles(file, groundStyles(file.layout), params.has('keepgeo'), far);
   window.groundTiles = tiles;
   await load.begin('terrain');
   const canvas = $('gl');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+  const renderer = makeRenderer(canvas, { antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
   watchCompiles(renderer.getContext()); // (the programs compiled, from the first: src/perf.js, #1225 step 6)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio));
   window.renderer = renderer;
@@ -68,6 +71,7 @@ export async function startCity(load, params, lines = []) {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize);
   resize();
+  await fontsReady(); // (the signs, the boards and the plates are drawn once, src/fonts.js)
   // (neither ever moves: nothing below them is multiplied again for their sake, src/settle.js)
   const world = still(new THREE.Group());
   still(scene).add(world);
@@ -113,14 +117,16 @@ export async function startCity(load, params, lines = []) {
   if (!objects?.hasTracks) world.add(buildCityRails(tracks, heights.step));
   console.log(`city review: ${tracks.length} edges drawn; ${tiles.tiles.size} tiles in the index`);
   let landmarks = null, copies = null;
-  try {
-    const lm = await fetchLandmarks(load);
-    if (lm) landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
+  const stand = (lm) => {
+    landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
     // (and nearer than the far plane: their copies in the world, each hidden while a held tile draws its building, #1320)
-    if (lm?.file) {
-      copies = window.landmarkCopies = new LandmarkCopies(lm.file, world);
-      if (objects) objects.landmarkCorners = landmarkCorners(lm.file);
-    }
+    if (lm.file) copies = window.landmarkCopies = new LandmarkCopies(lm.file, world);
+  };
+  try {
+    // (late ones, #1590: the tiles made before them are asked first which of their buildings they draw)
+    const lm = await fetchLandmarks(load, async (late) => { if (late.file) await objects?.landmarksCame(landmarkCorners(late.file)); stand(late); });
+    if (lm) stand(lm);
+    if (lm?.file && objects) objects.landmarkCorners = landmarkCorners(lm.file);
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
   // (the historic trams standing and running by the Castle, a prototype: loaded only when asked for, #1519)
   const trackGraph = new TrackGraph(graph);
@@ -144,7 +150,7 @@ export async function startCity(load, params, lines = []) {
       lines, attribution: credits({ graph, tiles: file.index }), origin: file.layout.origin, index: file.index,
       // (their parts of a frame named for the frame-time log, src/perf.js, #1225)
       draw: () => { P.begin('objects'); objects?.tick(); objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer); copies?.update(objects?.landmarksDrawn() ?? NONE, camera); P.end(); },
-      sky: landmarks ? () => landmarks.render(renderer, scene, camera) : null });
+      sky: { get on() { return !!landmarks; }, draw: () => landmarks.render(renderer, scene, camera) } });
     return;
   }
   // (the streets along the tracks and the city's quarters by name, tools/city_names.py; data before it names no place)
@@ -170,6 +176,7 @@ export async function startCity(load, params, lines = []) {
   load.finish();
   let then = performance.now();
   const frame = (now) => {
+    if (graphics.lost !== null) return; // (src/graphics.js)
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - then) / 1000);
     then = now;

@@ -48,6 +48,9 @@ RUN = """async () => {
     out.nearest = [scene.inWay(rt, 0, 40, boxes).kind];
     car.s = 13;
     out.nearest.push(scene.inWay(rt, 0, 40, boxes).kind, scene.inWay(rt, 0, 40, scene.tramCars()).kind);
+    // (a walker on a deck 6 m over the track is not in the tram's way, one at the rails is, #449)
+    scene.slots[0].z = 206;
+    out.levels = [200, 206, NaN].map((z) => scene.inWay(rt, 0, 40, [], scene.tramWalkers(), () => z)?.kind ?? null);
     scene.laneGrid = new Map([[-100004, [[-4, -4]]]]);
     out.lane = [-5.59, -5.61, -2.41, -2.39].map(x => scene.inLane(x, -4));
     // At 15 Hz a pair can approach by two margins. Keep the two original
@@ -335,6 +338,7 @@ def main():
               f"three tram crossings: {r['triangle']}")
         check(r["passes"] == [[-17, 14], [-17], [-17]], f"crossing another pass of our route: {r['passes']}")
         check(r["circle"] == [True, True, True, False, 1], f"city tram wait circle: {r['circle']}")
+        check(r["levels"] == [None, "walker", "walker"], f"a walker on a deck over the track: {r['levels']}")
         check(r["nearest"] == ["walker", "walker", "car"], f"tram obstacle order: {r['nearest']}")
         check(r["lane"] == [True, False, True, False], f"lane cell boundaries: {r['lane']}")
         check(r["candidates"] == [[0, 2], [0, 2], [0, 1, 2], [0, 1, 2, 3]], f"obstacle refresh: {r['candidates']}")

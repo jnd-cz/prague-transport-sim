@@ -19,6 +19,7 @@ import { SHAPES } from './tramShapes.js';
 import { buildSteps, bonesOf, collectorPose, digitBits, CODE } from './tramTypes.js';
 import { placeUnit, gearOf } from './articulated.js';
 import { signalsAt } from './lamps.js';
+import { patient } from './patient.js';
 
 export const MAX = 128;                    // trams of these types near at once; one past them stays a T3
 const BONES = 12, W = 1 + 3 * BONES;       // texels a row
@@ -133,9 +134,9 @@ export class TramTypes {
   }
 
   static async load(world, opts) {
-    const r = await fetch('assets/trams/service.json');
+    const r = await patient('assets/trams/service.json');
     if (!r.ok) throw new Error(`assets/trams/service.json: ${r.status}`);
-    const T = new TramTypes(await r.json(), world, opts);
+    const T = new TramTypes(r.json(), world, opts);
     await T.build();
     return T;
   }

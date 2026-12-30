@@ -12,6 +12,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAR_TYPES, carFiles } from './carTypes.js';
+import { LABEL, fillMiddle } from './fonts.js';
+import { gltfLoader } from './later.js';
 
 export const CAR_FILES = CAR_TYPES.flatMap((t) => { const f = carFiles(t); return [f.near, f.far]; });
 const HIDDEN = 1; // (src/people.js: the camera layer of the box figures, which no camera draws)
@@ -40,7 +42,7 @@ const STEER_MAX = 0.55; // rad (the lab's "±30° visual steering")
 
 // responses: the loader's bodies of CAR_FILES, in that order -> { [type id]: { near, far } } (glTF scenes)
 export async function loadCars(responses) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const loader = new GLTFLoader();
   const scenes = await Promise.all(responses.map(async (r, i) => {
     if (!r?.ok) throw new Error(`${CAR_FILES[i]} missing`);
@@ -352,8 +354,8 @@ export class Cars {
     g.fillStyle = '#1d3f9a'; g.fillRect(x, y, PW * 0.1, PH);
     g.fillStyle = '#f4f4f0'; g.font = `bold ${PH * 0.28}px Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText('CZ', x + PW * 0.05, y + PH * 0.75);
-    g.fillStyle = '#151515'; g.font = `bold ${PH * 0.66}px "Arial Narrow", Arial, sans-serif`;
-    g.fillText(text, x + PW * 0.55, y + PH * 0.54, PW * 0.86);
+    g.fillStyle = '#151515'; g.font = `bold ${PH * 0.66}px ${LABEL}`;
+    fillMiddle(g, text, x + PW * 0.55, y + PH * 0.51, PW * 0.86);
     g.strokeStyle = '#151515'; g.lineWidth = 3; g.strokeRect(x + 1.5, y + 1.5, PW - 3, PH - 3);
     this.atlas.needsUpdate = true;
   }

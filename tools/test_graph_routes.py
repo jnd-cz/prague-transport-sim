@@ -229,7 +229,10 @@ class Ends(unittest.TestCase):
         import tempfile
         fact = {"loopTracks": {"approach": 60, "places": [{"terminus": "Spojovací", "tracks": [
             {"name": "outer", "at": [[50.0917978, 14.500113]], "lines": ["9"], "diverted": [{"line": "37", "since": "2026-11"}]},
-            {"name": "inner", "at": [[50.0915257, 14.5000698]], "lines": ["1"], "diverted": [{"line": "31"}, {"line": "9"}]}]}]}}
+            {"name": "inner", "at": [[50.0915257, 14.5000698]], "lines": ["1"], "diverted": [{"line": "31"}, {"line": "9"}]},
+            # (one its line reaches from another platform than the timetable's: no way round from its routes' ends, #1608)
+            {"name": "far", "at": [[50.0915257, 14.5000698]], "lines": ["18"], "arrives": {"a": "b"}},
+            {"name": "spare", "at": [[50.0915257, 14.5000698]], "lines": [], "overflow": ["18"]}]}]}}
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "truth.json")
             with open(path, "w", encoding="utf-8") as fh:

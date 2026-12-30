@@ -22,6 +22,7 @@ import { Ways, runProfile, heldBehind, VMAX } from './cityRuns.js';
 import { T3 } from './tram.js';
 import { nearestEdge } from './freeRide.js';
 import { limitsAlong } from './edgeLimits.js';
+import { patient } from './patient.js';
 
 const REACH = 9000;   // m: the longest leg between two stops looked for (tools/greasing_run.py BOUND)
 const EARLY = 10, LATE = 50; // s of its minute the car aims to pass a stop in
@@ -203,7 +204,7 @@ function lay(ways, calls, nameOf) {
 
 // The day's car, its run fetched: `ctx`'s parts as src/cityDrive.js greasingOf gives them
 export async function greasingCar(ctx) {
-  const r = await fetch(new URL('./greasingRun.json', import.meta.url));
+  const r = await patient(new URL('./greasingRun.json', import.meta.url).href);
   if (!r.ok) throw new Error(`src/greasingRun.json: ${r.status}`);
-  return greasingRun({ ...ctx, file: await r.json() });
+  return greasingRun({ ...ctx, file: r.json() });
 }

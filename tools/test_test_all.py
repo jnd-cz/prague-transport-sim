@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """tools/test_all.py: how it runs a test. python -I tools/test_all.py -k test_test_all"""
+import ast
 import contextlib
 import io
 import os
@@ -178,6 +179,30 @@ class Turns(unittest.TestCase):
         self.assertIn("8 passed, 1 failed, 2 skipped in 12 s", out.getvalue())
         self.assertEqual([call.args[0][-3:] for call in launch.call_args_list],
                          [["--functional", "--timeout", "25"], ["--timings", "--timeout", "25"]])
+
+
+def left_to_the_system(source):
+    """The lines that launch a browser whose pages would speak the system's language: neither gpu.launch nor in_english."""
+    def name(n):
+        return n.attr if isinstance(n, ast.Attribute) else n.id if isinstance(n, ast.Name) else None
+    calls = [n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call)]
+    english = {id(a) for c in calls if name(c.func) == "in_english" for a in c.args}
+    return [c.lineno for c in calls if isinstance(c.func, ast.Attribute) and c.func.attr in ("launch", "launch_persistent_context")
+            and name(c.func.value) != "gpu" and id(c) not in english]
+
+
+class Language(unittest.TestCase):
+    """A page's texts are the same on a system in any language (tools/gpu.py)."""
+
+    def test_the_check_finds_a_bare_launch(self):
+        # (Firefox in the examples: Chromium's launch in this file's text would make it a page test, test_all.kind_of)
+        self.assertEqual(left_to_the_system("b = pw.firefox.launch()\nc = getattr(p, engine).launch(headless=True)"), [1, 2])
+        self.assertEqual(left_to_the_system("b = gpu.in_english(pw.firefox.launch())\nc = gpu.launch(p)[0]\nd = shot.gpu.launch(p)"), [])
+        self.assertNotEqual(test_all.kind_of("test_test_all.py"), "browser")
+
+    def test_every_browser_is_launched_in_english(self):
+        bare = {p.name: at for p in sorted(Path(test_all.TOOLS).glob("*.py")) if (at := left_to_the_system(p.read_text(encoding="utf-8")))}
+        self.assertEqual(bare, {}, "launch it with gpu.launch(pw), or as gpu.in_english(pw.firefox.launch(...))")
 
 
 class BrowserFeedback(unittest.TestCase):

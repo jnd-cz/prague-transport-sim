@@ -73,7 +73,7 @@ export async function build(kind, key, field, size = 'game') {
   let beside = null; // (what it is fixed to: drawn, not counted)
   if (kind === 'lamp') {
     const head = lamps.HEADS.includes(key), geometry = lamps.lampPart(key), up = head ? H : 0;
-    out.lamp = { lamp: { head: 'crook', 'lantern-head': 'lantern' }[key] ?? key, lampBy: 'viewer', x: 0, y: 0, gz: 0, heading: 90, ...(head && { mast: [0, 0] }) };
+    out.lamp = { lamp: { head: 'crook', 'lantern-head': 'lantern' }[key] ?? key, lampBy: 'viewer', x: 0, y: 0, gz: 0, heading: 90, ...(head && { mast: [0, 0] }), ...(key === 'span' && { wire: [-6, 0, 6, 0, 0.5] }) };
     if (head) kit.mast('three-step', V(0, 0, 0), H, [...field.paints([out.lamp]).values()][0]);
     counted.push({ geometry, material: lamps.lampMaterial() });
     geometry.computeBoundingBox();
