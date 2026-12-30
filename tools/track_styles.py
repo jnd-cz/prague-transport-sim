@@ -122,6 +122,7 @@ CROSS_REACH = 6        # m past OSM's carriageway half-width that the survey's r
 BRIDGE_HEAD = 6        # m inside a bridge's ends (OSM's) where a way across still meets the track at grade (on_bridge)
 CARRIAGEWAY = ("road", "parking")   # survey classes of a carriageway
 NEAR_ROUTE = 6         # m: a drawn track this near our route takes the route's style (src/world.js styleAt)
+SLIVER = 2.0           # m: a gap or a stub under this at an exact piece's end is two borders that disagree, not a surface (#1545)
 BRANCH = 15            # m of a track along where another one leaves it, or it leaves another: the switch
 RAMP, LIFT_STEP = 15, 2  # m: a style's offset blends in over RAMP inside its section; `lift` every LIFT_STEP m
 # Another track's open ballast where IPR reads it (#548): the rails over IPR's ground at the axis, their running median
@@ -786,7 +787,9 @@ def exact(secs, data, truth):
     tracks they name, laid as marked: no hole is cut into it, no junction rule changes it, and every other section
     gives way to it. A later answer's piece wins where two overlap. An answer names its tracks by `ends`: the
     points on each in order, two or, round a curve, more; one without (those of 2026-12-07, each of both tracks of a street) holds on every track within
-    track_marks.REACH m of its two points."""
+    track_marks.REACH m of its two points. Under SLIVER m between a piece and a section of its own style, left open
+    or left of a third section, is no surface of its own: that section is drawn up to the piece (#1545: 43 gaps of
+    0.1-1.7 m and 18 remainders of 0.9-1.9 m in the city; in ballast the bed came up to the rails there and down again)."""
     answers = truth.get("trackPieces", {}).get("answers", [])
     if not answers:
         return secs
@@ -810,7 +813,20 @@ def exact(secs, data, truth):
     if not mine:
         return secs
     rest = [{**x, "s0": p, "s1": q} for x in secs for p, q in minus(x["s0"], x["s1"], mine) if q - p >= 0.5]
-    return sorted(rest + mine, key=lambda x: x["s0"])
+    out = sorted(rest + mine, key=lambda x: x["s0"])
+    joins = lambda x, y: x["style"] == y["style"] and "piece" in (x.get("source"), y.get("source")) and 0 <= y["s0"] - x["s1"] < SLIVER  # noqa: E731
+    left = set()
+    for k in range(1, len(out) - 1):   # (one of two neighbours: each is what the other's sides would close over)
+        if k - 1 not in left and out[k].get("source") != "piece" and joins(out[k - 1], out[k + 1]) and out[k]["s1"] <= out[k + 1]["s0"]:
+            left.add(k)
+    out = [x for k, x in enumerate(out) if k not in left]
+    for x, y in zip(out, out[1:]):
+        if joins(x, y):
+            if x.get("source") == "piece":   # (the piece stays as marked)
+                y["s0"] = x["s1"]
+            else:
+                x["s1"] = y["s0"]
+    return out
 
 
 def surface_places(data, truth):
