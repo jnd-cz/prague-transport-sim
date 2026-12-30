@@ -1344,6 +1344,10 @@ class BesideAStrip(unittest.TestCase):
         # (the Modřany viaduct: the surface out there follows the tracks onto the deck, the lidar has the low road)
         self.assertEqual(gm.off_the_edge(edges, x, y, x, ty, read(x, y), read, lambda k: survey[k],
                                          lambda px, py: np.full(len(px), 235.4))[1].tolist(), [False, True, False])
+        # (and a corner 4 m over the lidar, its own side 0.5 m over it: the lidar, as off_the_deck has it)
+        z, held = gm.off_the_edge(edges, x[:1], y[:1], x[:1], ty[:1], np.array([239.4]), lambda px, py: np.full(len(px), 235.9),
+                                  lambda k: np.full(len(k), 235.4), lambda px, py: np.full(len(px), 235.4))
+        self.assertEqual((z.tolist(), held.tolist()), ([235.4], [True]))
 
     def test_past_a_walls_corner_a_corner_reads_out_towards_itself(self):
         # (#812, as under Letná's wall, line 17 (-176.28, 582.61): past the strip's corner (10, 0) the surface is the

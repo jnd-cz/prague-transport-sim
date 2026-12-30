@@ -1820,7 +1820,8 @@ def off_the_edge(edges, x, y, tx, ty, z, own, outline, lidar):
     (-625, -601), the lidar has 193.2 m over a road surveyed at 187.9 m, and its corners at the deck rose to that and
     closed the passage. A surface SMEAR_TRUST or more off the lidar out there is not read, as in off_the_smear: beside
     the Modřany viaduct, line 17 (-2430, -9244.5), it follows the tracks onto the deck, and the road under it rose from
-    197.7 to 199.0 m."""
+    197.7 to 199.0 m. And a corner off_the_deck would lower takes the lidar at itself instead where the survey is nearer
+    that: at (-2430, -9245) the surface has 201.5 m, 198.2 m out there, the lidar and the survey 197.7 m."""
     def trusted(px, py):
         q = np.asarray(own(px, py), float)
         with np.errstate(invalid="ignore"):
@@ -1831,7 +1832,10 @@ def off_the_edge(edges, x, y, tx, ty, z, own, outline, lidar):
     k = np.flatnonzero(held)
     if len(k):
         zs = np.asarray(outline(k), float)
+        zl = np.asarray(lidar(np.asarray(x, float)[k], np.asarray(y, float)[k]), float)
         with np.errstate(invalid="ignore"):
+            down = (z[k] - zl >= BED_OVER) & (np.abs(zl - zs) < np.abs(zo[k] - zs))
+            zo[k[down]] = zl[down]
             held[k] = np.abs(zo[k] - zs) < np.abs(z[k] - zs)
     return np.where(held, zo, z), held
 
