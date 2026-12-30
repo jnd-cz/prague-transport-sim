@@ -26,7 +26,7 @@ data/city.features.json, #973; it reads the survey and the platforms), and the t
 (tram_feed: data/tram.gtfs.zip, #985) with the depot nearest by track to each of its platforms (stop_depots:
 data/city.depots.json, #985), and what stands on the track per edge and direction: the signals, stop points and
 crossings by the line's placement rules along every route and track (city_placement: data/city.placement.json,
-#1025), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
+#1025), the driver's signs by it and by the features (track_plates: data/city.plates.json, #1521), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
 (street_graph: data/city.roads.json, data/city.footways.json, #16), and the tracks where the timetable's trams rest at
 the termini between their trips (loop_rests: data/city.rests.json, #1161; it reads the placement's stops and the
 roads' crossings), and the tram heads where they stand, each tied to
@@ -325,6 +325,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track"),  # (the graph, the platforms; #985 step 5)
         # (the routes, the platforms, the survey, the timetable package; #1025)
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
+        # (the placement's switches, the features' labelled supports, the photographed signs of truth.json; #1521)
+        (["track_plates.py"], "track_plates.log", "the driver's signs beside the speed boards"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
         # (the routes, the speeds, the feed's runs with the depots, the placement's stops, the roads' crossings: where
@@ -334,7 +336,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["edge_drive.py"], "edge_drive.log", "the edges' driving facts"),
         # (the graph and OSM's extract alone: a place's street and quarter on the page; #1107)
         (["city_names.py"], "city_names.log", "the names of the streets along the tracks and of the quarters"),
-        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; #1035)
+        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; the survey's areas
+        # and the track styles for what carries them, tools/signal_carriers.py; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand"),
         # (the heads, the road graph, the routes: each junction's signal groups, conflicts and wire contacts; #33)
         (["junctions.py"], "junctions.log", "the junctions' controllers")]
@@ -363,7 +366,8 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
 WAITS = {
     "track_graph": (), "tram_feed": (),
     "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
-    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
+    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",),
+    "street_graph": ("track_graph", "graph_structures", "dtm"),   # (the tunnels and the decks over them, #449)
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
@@ -378,7 +382,8 @@ WAITS = {
     "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features",
                        "graph_structures",    # (the bridges and tunnels: a street over or under the track, #1234)
                        "geoportal"),          # (the buildings the switches' lamps keep out of, #1252)
-    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
+    "track_plates": ("track_graph", "features", "city_placement"),
+    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes", "edge_styles"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }
 # (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it, the wire

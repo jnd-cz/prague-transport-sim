@@ -99,6 +99,42 @@ class Heads(unittest.TestCase):
         self.assertEqual((round(x, 1), round(y, 1), dq), (0.0, -7.0, h["_app"][1]))
         self.assertIsNone(sh.stop_on(self.R, self.of, *h["_app"], (25.0, -7.0)))    # (beyond STOP_FACT_REACH)
 
+    def moved(self, points, keep=(), walked=(), osm=None):
+        S = np.array(points, float)
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        cars = sh.car_heads(self.R, self.roads["junctions"], self.of, self.roads["approaches"], sig, self.ctl, S,
+                            sh.survey_tree(S))
+        for h in cars if osm else ():
+            h["_osm"] = osm
+        got = sh.to_signals(self.R, self.of, cars, S, keep=keep, walked=walked)
+        return got, {h["id"]: h for h in cars}
+
+    def test_a_line_in_the_junctions_mouth_goes_back_to_the_surveys_signal(self):
+        # (the side street from the south: its line at the junction's edge, its signal 11 m before that)
+        at = -sg.EDGE_AT["main"]
+        got, cars = self.moved([[4.0, at - 11.0]])
+        self.assertEqual(got, [("car@11+>4", 11.0 + sh.CAR_AHEAD)])
+        h = cars["car@11+>4"]
+        x, y = self.R.point(h["stop"][0], h["stop"][1] / 1000)[:2]
+        self.assertEqual((round(x, 1), round(y, 1)), (0.0, round(at - 11.0 - sh.CAR_AHEAD, 1)))
+        self.assertEqual((h["stopSrc"], h["stopWas"], h["poleSrc"], h["pole"]), ("survey", "edge", "survey", [4.0, at - 11.0]))
+        # (the first of two round a zebra)
+        self.assertEqual(self.moved([[4.0, at - 11.0], [4.0, at - 7.0]])[0], got)
+
+    def test_a_pole_of_a_walkers_head_is_no_sign_of_a_signal_osm_does_not_map(self):
+        # (car@1343045353+>1826343255, a road out of its junction: OSM maps no signal, the pole is a walkers' crossing's)
+        p = [4.0, -sg.EDGE_AT["main"] - 11.0]
+        moves = [("car@11+>4", 11.0 + sh.CAR_AHEAD)]
+        for osm, walked, want in (("none", [p], []), ("none", [], moves), ("signals", [p], moves), ("give_way", [p], moves)):
+            self.assertEqual(self.moved([p], walked=walked, osm=osm)[0], want, (osm, walked))
+
+    def test_a_line_stays_with_a_signal_past_it_or_none_of_its_own_before_it(self):
+        at = -sg.EDGE_AT["main"]
+        self.assertEqual(self.moved([[4.0, at - 11.0], [4.0, at + 9.0]])[0], [])    # (one past it)
+        self.assertEqual(self.moved([[-4.0, at - 11.0]])[0], [])    # (left of its street)
+        self.assertEqual(self.moved([[4.0, at - 21.0]])[0], [])     # (over LINE_BACK m before it)
+        self.assertEqual(self.moved([[4.0, at - 11.0]], keep={"car@11+>4"})[0], [])    # (the maintainer's line)
+
     def test_the_walkers_heads_at_both_ends_of_the_zebra_under_the_junctions_controller(self):
         sig = sh.signalled_junctions(self.roads["approaches"])
         walk, none = sh.walker_heads(self.R, self.F, self.roads["crossings"], self.of, sig, self.ctl, {}, self.S, self.T,
@@ -112,6 +148,23 @@ class Heads(unittest.TestCase):
         self.assertEqual(s[(-15.0, 3.25)]["pole"], [-15.0, 5.25])    # (BACK 2 m past the lanes, on the sidewalk)
         self.assertTrue(all(h["ctl"] == "j4" and h["group"] == "walk@r2" and h.get("button") for h in walk))
         self.assertEqual(walk[0]["moves"], {"crossing": "r2", "crossings": ["r2"], "roads": [10]})
+        self.assertTrue(all("_joins" not in h for h in walk))    # (one controller's crossing)
+
+    def test_a_segments_controllers_are_its_crossings_each_once_a_trams_first(self):
+        sig = sh.signalled_junctions(self.roads["approaches"])
+        by = {sh.crossing_key(c): c for c in self.roads["crossings"]}
+        self.assertEqual(sh.segment_ctls(self.R, self.of, sig, self.ctl, {}, by, ["r2"]), ["j4"])
+        self.assertEqual(sh.segment_ctls(self.R, self.of, sig, self.ctl, {"r2": "c9"}, by, ["r2"]), ["c9", "j4"])
+        self.assertEqual(sh.segment_ctls(self.R, self.of, sig, self.ctl, {"r2": "j4"}, by, ["r2"]), ["j4"])
+        self.assertEqual(sh.segment_ctls(self.R, self.of, set(), self.ctl, {}, by, ["r2"]), [])    # (none signalled)
+
+    def test_the_controllers_one_walk_crosses_are_one_its_own(self):
+        # (Plzeňská and Radlická: a zebra across both carriageways, each its junction's; the walk took the first and the
+        # other's cars went on green through the walkers', #733)
+        walkers = [{"ctl": "j4", "_joins": ["j9"]}, {"ctl": "j4", "_joins": ["j9"]}, {"ctl": "j9", "_joins": ["j7"]},
+                   {"ctl": "j5"}, {"ctl": "j6", "_joins": ["j5"]}]
+        self.assertEqual(sh.joined_ctls(walkers), {"j9": "j4", "j7": "j4", "j5": "j6"})
+        self.assertEqual(sh.joined_ctls([{"ctl": "j4"}]), {})
 
     def test_an_island_parts_the_walk_into_segments_each_with_its_two_heads(self):
         # (the survey: the carriageway each way, an island 2 m deep between, 2 m off the crossing's node)
@@ -131,6 +184,30 @@ class Heads(unittest.TestCase):
         # (with no survey point near, 1 m past the end: onto the 2.5 m island, onto the sidewalk)
         self.assertEqual({h["id"]: h["pole"] for h in walk if h["cls"] == "end"},
                          {"walk@r2>0": [-15.0, -0.5], "walk@r2>1": [-15.0, 7.0]})
+
+    def test_two_crossing_nodes_on_one_zebra_are_one_walk(self):
+        # (Divadlo Na Fidlovačce: a carriageway's crossing node each, 8 m apart, their own ends not meeting, the survey's
+        # street one run between the two kerbs: each walk gave it two heads, one pair red and one green in one place)
+        box = lambda c, y0, y1: {"c": c, "l": 0, "r": [[-30, y0, 0], [30, y0, 0], [30, y1, 0], [-30, y1, 0]]}  # noqa: E731
+        areas, atree = sh.survey_areas({"areas": [box("road", -8, 8), box("sidewalk", -11, -8), box("sidewalk", 8, 11)]})
+
+        class F:    # (the crossings' nodes)
+            xy = [(0.0, -4.0), (0.0, 4.0)]
+
+        class R:
+            edges = [{"a": 0, "b": 1, "lanes": [2, 0], "oneway": 1, "way": 5, "cls": "secondary", "length": 60.0}] * 2
+            point = staticmethod(lambda e, m: (0.0, 0.0, 1.0, 0.0))
+        rec = lambda n, y: (f"r{n}", {"kind": "road", "road": [n, 30000], "foot": n}, [(0.0, y - 1.5), (0.0, y + 1.5)])  # noqa: E731
+        recs = [rec(0, -4.0), rec(1, 4.0)]
+        self.assertEqual(sh.walks(F, recs), [[0], [1]])
+        ((got, (_, _, segs)),), was = sh.joined_walks(F, R, recs, areas, atree)
+        self.assertEqual([r[0] for r in got], ["r0", "r1"])
+        self.assertEqual([(sorted(ks), basis) for _, _, ks, basis in segs], [(["r0", "r1"], "survey")])
+        self.assertEqual(sorted(i for i, _, _ in was), ["walk@r0>0", "walk@r0>1", "walk@r1>0", "walk@r1>1"])
+        # (across a street 20 m on: another walk)
+        F.xy = [(0.0, -4.0), (20.0, 4.0)]
+        recs[1] = ("r1", recs[1][1], [(20.0, 2.5), (20.0, 5.5)])
+        self.assertEqual([len(r) for r, _ in sh.joined_walks(F, R, recs, areas, atree)[0]], [1, 1])
 
     def test_a_level_crossing_off_the_junctions_node_is_the_junctions(self):
         # (a tram crossing the side street 12 m south of the junction: its own node, the junction found along the road)

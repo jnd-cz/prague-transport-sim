@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "kind": "fleet",
+  "id": "author.t3-fleet",
+  "version": "1.0.0",
+  "game": ">=1.0 <2",
+  "requires": {"t3h": ">=1"},
+  "names": {"cs": "Můj vozový park", "en": "My fleet"},
+  "description": {"cs": "Evidenční čísla souprav. Šablona balíčku.", "en": "The sets' fleet numbers. A package template."},
+  "licence": {"spdx": "CC0-1.0", "authors": ["Author"], "sources": ["own work"], "credit": "My fleet: Author (CC0)", "commercial": true},
+  "operator": "Author",
+  "types": {"T3SUCS": {"ranges": [[9101, 9120]], "except": [9113]}},
+  "sets": [[9101, 9102], [9103, 9104]]
+}

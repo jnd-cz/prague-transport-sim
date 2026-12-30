@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const HEIGHT = 2.455;
-const STANDARD_DEPTH = 1.858;
+export const HEIGHT = 2.455;
+export const STANDARD_DEPTH = 1.858;
 const POST_BASE = -.18;  // The anchor plate is below the ±0.000 paving datum (IPR catalogue, pp. 10–11).
 const GLASS_BOTTOM = .23, GLASS_TOP = 2.245;
 const FASCIA_Y = 2.13, FASCIA_HEIGHT = .36, FASCIA_DEPTH = .15;
 const STANDARD_POSTS = [-1.83, 1.83], PASSAGE_POSTS = [-1.83, -.61, 1.83];
-const LAYOUTS = {
+export const LAYOUTS = {
   'P.1': { length: 4.040, supports: STANDARD_POSTS, bays: [[0, 1]], side: 1.08, citylight: true },
   'P.2': { length: 4.040, supports: PASSAGE_POSTS, bays: [[1, 2]], side: 1.08, citylight: true, passage: true },
   'P.3': { length: 4.040, supports: STANDARD_POSTS, bays: [[0, 1]], side: .58 },
@@ -51,9 +51,19 @@ function markings() {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
-  markedGlass = new THREE.MeshBasicMaterial({ name: 'marked-glass', map, ...glassSurface });
-  return markedGlass;
+  return (markedGlass = skyGlass(new THREE.MeshBasicMaterial({ name: 'marked-glass', map, ...glassSurface })));
 }
+
+// the glass in the sky's light, `share` of the full day's (src/daylight.js): these materials take no light of their own,
+// and a pane as bright as by day is a white haze after dark
+let skyShare = 1;
+const panes = [[glass, 0xa2bfc3], [roofGlass, 0x82999d]]; // [the material, its colour by day]
+export function glassIn(share = skyShare) {
+  skyShare = share;
+  for (const [m, day] of panes) m.color.set(day).multiplyScalar(share);
+}
+// one more such material, its colour in its picture (src/stopModels.js has one too)
+export function skyGlass(material) { panes.push([material, 0xffffff]); glassIn(); return material; }
 
 function box(parts, w, h, d, x, y, z) {
   parts.push(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
@@ -195,10 +205,10 @@ function namePlate(name, width, x, back, twoSided) {
   const lines = String(name).trim().split(/\s*[\r\n]+\s*/);
   const step = canvas.height / Math.max(2.15, lines.length + .35);
   let font = Math.round(lines.length === 1 ? canvas.height * .55 : step * .88);
-  ctx.font = `600 ${font}px sans-serif`;
+  ctx.font = `600 ${font}px Arial, sans-serif`;
   const longest = Math.max(1, ...lines.map(line => ctx.measureText(line).width));
   font = Math.max(1, Math.floor(font * Math.min(1, (canvas.width - 48) / longest)));
-  ctx.font = `600 ${font}px sans-serif`;
+  ctx.font = `600 ${font}px Arial, sans-serif`;
   for (const [i, line] of lines.entries()) {
     ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * step);
   }

@@ -1,0 +1,1802 @@
+# The painted BUS and TAXI words along every bus lane OSM tags on the streets read (#556, PR #1497's question 2), read by eye on
+# IPR Praha's orthophotos of 7-8 April 2026 and 12-13 August 2026 (CC BY 4.0) from the strips of tools/bus_words.py, which makes its table
+# from this file. lane: OSM's first way of the lane and the way it is driven (+ along the way, -). m: metres along the lane from the tag's
+# first node; x: metres right of OSM's line; up 1: upright for the lane's own traffic, 0: on its head (the oncoming lane's). what: BUS,
+# TAXI, BUS TAXI; hidden (m to `to`: trees, shade, vehicles, works or a structure hide the lane); note; read (who read all its strips).
+# state: clear, worn, part (partly under something), beside (upright, but not the tagged lane's: a stop box's lettering, a lane beside).
+# Two readers (A, B) read every strip of the tagged lanes; a word only one of them had, or one was unsure of, was looked at again at
+# three times the size and kept only where letters show.
+# The bus roads OSM draws as ways of their own (highway=busway, most of them tram tracks a bus may drive) follow the lanes: one reader (C)
+# read their strips, every upright word C was unsure of was looked at again at three times the size, and the bus roads where C found
+# no word were read a second time (D). On a bus road a word 6 m or more across from its line is the road's beside it (`beside`).
+lane	flight	m	to	x	up	what	state	note
+w1004957171+		0				read		all strips by A+B
+w1004957171+	april	12		1.9	1	BUS	part	read by A+B
+w1004957171+	april	22		1.7	1	TAXI	clear	read by A+B
+w1004957171+	april	84		1.9	1	BUS	clear	read by A+B
+w1004957171+	april	94		1.9	1	TAXI	clear	read by A+B
+w1004957171+	april	162		1.6	1	BUS	part	read by A+B
+w1004957171+	april	172		1.6	1	TAXI	clear	read by A+B
+w1004957171+	april	234		1.7	1	BUS	clear	read by A+B
+w1004957171+	april	244		1.6	1	TAXI	clear	read by A+B
+w1004957171+	april	273		1.6	1	BUS	clear	read by A+B
+w1004957171+	april	285		1.8	1	TAXI	clear	read by A+B
+w1004957171+	april	346		1.9	1	BUS	clear	read by A+B
+w1004957171+	april	356		1.9	1	TAXI	clear	read by A+B
+w1004957171+	april	385		2.0	1	BUS	clear	read by A+B
+w1004957171+	april	395		2.0	1	TAXI	clear	read by A+B
+w1004957171+	august	12		1.9	1	BUS	clear	read by A+B
+w1004957171+	august	22		1.8	1	TAXI	clear	read by A+B
+w1004957171+	august	84		1.9	1	BUS	clear	read by A+B
+w1004957171+	august	94		1.9	1	TAXI	clear	read by A+B
+w1004957171+	august	172		1.6	1	TAXI	clear	read by A+B
+w1004957171+	august	234		1.7	1	BUS	clear	read by A+B
+w1004957171+	august	244		1.6	1	TAXI	clear	read by A+B
+w1004957171+	august	273		1.6	1	BUS	clear	read by A+B
+w1004957171+	august	285		1.8	1	TAXI	clear	read by A+B
+w1004957171+	august	346		1.9	1	BUS	clear	read by A+B
+w1004957171+	august	356		1.9	1	TAXI	clear	read by A+B
+w1004957171+	august	385		2.0	1	BUS	clear	read by A+B
+w1004957171+	august	395		2.0	1	TAXI	clear	read by A+B
+w1004957171+	august	160	170.0			hidden		shade (A)
+w1004957171+	august	160.0	170			hidden		shade (A)
+w474654975+		0				read		all strips by A+B
+w474654975+	april	16		-2.0	1	BUS	part	read by A+B
+w474654975+	april	36		-2.0	1	BUS	clear	read by A+B
+w474654975+	april	56		-1.9	1	BUS	part	read by A+B
+w474654975+	april	117		-2.6	1	BUS	clear	read by A+B
+w474654975+	april	151		-4.8	1	BUS	clear	read by A+B
+w474654975+	april	172		-5.0	1	BUS	clear	read by A+B
+w474654975+	april	202		-6.2	1	BUS	worn	read by A+B
+w474654975+	april	202		-10.8	0	BUS	worn	read by A+B
+w474654975+	april	120	145			hidden		vehicles (A)
+w474654975+	april	120	146			hidden		vehicles (B)
+w474654975+	august	16		-2.1	1	BUS	part	read by A+B
+w474654975+	august	36		-2.0	1	BUS	part	read by A+B
+w474654975+	august	56		-2.0	1	BUS	part	read by A+B, checked at 3x
+w474654975+	august	117		-2.7	1	BUS	clear	read by A+B
+w474654975+	august	134		-3.9	1	BUS	clear	read by A+B
+w474654975+	august	151		-4.8	1	BUS	part	read by A+B
+w474654975+	august	172		-5.0	1	BUS	clear	read by A+B
+w474654975+	august	202		-6.2	1	BUS	worn	read by A+B
+w474654975+	august	202		-10.8	0	BUS	worn	read by A+B
+w474654975+	august	2	31			hidden		trees (A)
+w474654975+	august	2	30			hidden		trees (B)
+w474654975+	august	50	62			hidden		shade (A)
+w474654975+	august	54	67			hidden		trees (B)
+w474654975+	august	107	120			hidden		vehicles (A)
+w474654975+	august	107	121			hidden		vehicles (B)
+w833163198+		0				read		all strips by A+B
+w833163198+	april	-5		2.2	1	BUS	clear	read by A+B
+w833163198+	april	111		2.0	1	BUS	clear	read by A+B
+w833163198+	april	121		2.0	1	TAXI	clear	read by A+B
+w833163198+	april	177		2.0	1	BUS	clear	read by A+B
+w833163198+	april	187		2.0	1	TAXI	clear	read by A+B
+w833163198+	april	238		1.9	1	TAXI	part	read by A+B
+w833163198+	april	286		1.7	1	BUS	part	read by A+B
+w833163198+	april	296		1.8	1	TAXI	part	read by A+B
+w833163198+	april	31	50.0			hidden		vehicles (A)
+w833163198+	april	31	50.0			hidden		vehicles (B)
+w833163198+	april	40.0	55			hidden		vehicles (A)
+w833163198+	april	40.0	56			hidden		vehicles (B)
+w833163198+	august	-5		2.1	1	BUS	part	read by A+B
+w833163198+	august	111		2.0	1	BUS	clear	read by A+B
+w833163198+	august	121		2.0	1	TAXI	clear	read by A+B
+w833163198+	august	177		2.0	1	BUS	clear	read by A+B
+w833163198+	august	187		2.0	1	TAXI	clear	read by A+B
+w833163198+	august	238		1.8	1	TAXI	part	read by A+B, unsure A+B
+w833163198+	august	286		1.6	1	BUS	part	read by A+B
+w833163198+	august	296		1.5	1	TAXI	part	read by A+B, unsure A+B
+w833163198+	august	52	62			hidden		trees (A)
+w833163198+	august	55	66			hidden		trees (B)
+w833163198+	august	213	230.0			hidden		trees (A)
+w833163198+	august	213	230.0			hidden		shade (B)
+w833163198+	august	225	237			hidden		shade (A)
+w833163198+	august	313	325			hidden		shade (B)
+w833163199+		0				read		all strips by A+B
+w833163199+	april	9		1.9	1	BUS	clear	read by A+B
+w833163199+	april	144		2.0	1	BUS	clear	read by A+B
+w833163199+	april	154		1.1	1	TAXI	part	read by A+B, unsure A+B
+w833163199+	april	199		1.6	1	BUS	clear	read by A+B
+w833163199+	april	209		1.6	1	TAXI	clear	read by A+B
+w833163199+	april	262		1.5	1	BUS	clear	read by A+B
+w833163199+	april	272		1.6	1	TAXI	clear	read by A+B
+w833163199+	april	194	207			hidden		vehicles (A)
+w833163199+	april	240	254			hidden		vehicles (A)
+w833163199+	august	9		1.8	1	BUS	clear	read by A+B
+w833163199+	august	144		2.2	1	BUS	clear	read by A+B
+w833163199+	august	154		1.2	1	TAXI	part	read by A+B, unsure A+B
+w833163199+	august	199		1.7	1	BUS	clear	read by A+B
+w833163199+	august	209		1.6	1	TAXI	clear	read by A+B
+w833163199+	august	262		1.6	1	BUS	clear	read by A+B
+w833163199+	august	272		1.7	1	TAXI	clear	read by A+B
+w142172765+		0				read		all strips by A+B
+w142172765+						note		August: road marking works at 376-399 m (sheets over the words) and new asphalt from 428 m.
+w142172765+	april	12		1.6	1	BUS	clear	read by A+B
+w142172765+	april	22		1.6	1	TAXI	clear	read by A+B
+w142172765+	april	70		1.6	1	BUS	part	read by A+B
+w142172765+	april	80		1.5	1	TAXI	clear	read by A+B
+w142172765+	april	130		1.6	1	BUS	part	read by A+B
+w142172765+	april	140		1.6	1	TAXI	part	read by A+B
+w142172765+	april	179		1.4	1	BUS	worn	read by A+B
+w142172765+	april	189		1.6	1	TAXI	worn	read by A+B
+w142172765+	april	229		1.6	1	BUS	part	read by A+B
+w142172765+	april	238		1.6	1	TAXI	worn	read by A+B
+w142172765+	april	278		1.6	1	BUS	worn	read by A+B
+w142172765+	april	288		1.5	1	TAXI	worn	read by A+B, unsure A+B
+w142172765+	april	327		1.5	1	BUS	worn	read by A+B
+w142172765+	april	337		1.6	1	TAXI	worn	read by A+B
+w142172765+	april	377		1.6	1	BUS	worn	read by A+B
+w142172765+	april	387		1.6	1	TAXI	clear	read by A+B
+w142172765+	april	437		1.4	1	TAXI	worn	read by A+B
+w142172765+	april	476		1.6	1	BUS	clear	read by A+B
+w142172765+	april	486		1.6	1	TAXI	worn	read by A+B
+w142172765+	april	526		1.6	1	BUS	clear	read by A+B
+w142172765+	april	536		1.6	1	TAXI	clear	read by A+B
+w142172765+	april	503	515			hidden		vehicles (A)
+w142172765+	april	503	515			hidden		vehicles (B)
+w142172765+	april	543	555			hidden		vehicles (A)
+w142172765+	april	543	555			hidden		vehicles (B)
+w142172765+	august	12		1.6	1	BUS	clear	read by A+B
+w142172765+	august	22		1.6	1	TAXI	clear	read by A+B
+w142172765+	august	74		1.5	1	BUS	part	read by A+B
+w142172765+	august	84		1.5	1	TAXI	clear	read by A+B
+w142172765+	august	131		1.5	1	BUS	part	read by A+B
+w142172765+	august	141		1.6	1	TAXI	part	read by A+B
+w142172765+	august	179		1.5	1	BUS	clear	read by A+B
+w142172765+	august	189		1.6	1	TAXI	clear	read by A+B
+w142172765+	august	229		1.5	1	BUS	clear	read by A+B
+w142172765+	august	238		1.7	1	TAXI	clear	read by A+B
+w142172765+	august	278		1.6	1	BUS	part	read by A+B
+w142172765+	august	288		1.6	1	TAXI	part	read by A+B
+w142172765+	august	327		1.6	1	BUS	part	read by A+B
+w142172765+	august	337		1.7	1	TAXI	part	read by A+B
+w142172765+	august	387		1.6	1	TAXI	part	read by A+B
+w142172765+	august	437		1.5	1	TAXI	worn	read by A+B
+w142172765+	august	476		0.9	1	BUS	part	read by A+B
+w142172765+	august	526		1.6	1	BUS	clear	read by A+B
+w142172765+	august	536		1.6	1	TAXI	clear	read by A+B
+w142172765+	august	53	63			hidden		shade (B)
+w142172765+	august	156	170.0			hidden		trees (B)
+w142172765+	august	160.0	176			hidden		trees (A)
+w142172765+	august	160.0	177			hidden		trees (B)
+w142172765+	august	375	398			hidden		works (B)
+w142172765+	august	376	399			hidden		works (A)
+w926135725+		0				read		all strips by A+B
+w926135725+						note		The right lane has blacked-out marks on both flights (12, 47 m); the lane's own words are in the left lane and, from 350 m, on the track's paving.
+w926135725+	april	12		-2.0	1	BUS	clear	read by A+B
+w926135725+	april	22		1.9	1	TAXI	worn	read by B, unsure B
+w926135725+	april	47		-2.0	1	BUS	clear	read by A+B
+w926135725+	april	85		-2.0	1	BUS	part	read by A+B
+w926135725+	april	129		-1.9	1	BUS	clear	read by A+B
+w926135725+	april	163		-2.1	1	BUS	clear	read by A+B
+w926135725+	april	197		-2.0	1	BUS	clear	read by A+B
+w926135725+	april	228		-1.8	1	BUS	clear	read by A+B
+w926135725+	april	253		-2.0	1	BUS	part	read by A+B
+w926135725+	april	283		-1.8	1	BUS	worn	read by A+B
+w926135725+	april	321		-2.2	1	BUS	worn	read by A+B
+w926135725+	april	352		-5.7	1	BUS	worn	read by A+B
+w926135725+	april	378		-5.7	1	BUS	worn	read by A+B
+w926135725+	april	172	192			hidden		vehicles (A)
+w926135725+	april	172	192			hidden		vehicles (B)
+w926135725+	april	308	331			hidden		vehicles (B)
+w926135725+	april	309	339			hidden		vehicles (A)
+w926135725+	august	12		-2.0	1	BUS	clear	read by A+B
+w926135725+	august	22		1.9	1	TAXI	worn	read by B, unsure B
+w926135725+	august	47		-2.0	1	BUS	clear	read by A+B
+w926135725+	august	85		-1.6	1	BUS	part	read by A+B, checked at 3x
+w926135725+	august	129		-1.9	1	BUS	clear	read by A+B
+w926135725+	august	163		-2.1	1	BUS	clear	read by A+B
+w926135725+	august	176		-2.2	1	BUS	clear	read by A+B
+w926135725+	august	197		-1.8	1	BUS	part	read by A+B
+w926135725+	august	228		-1.8	1	BUS	clear	read by A+B
+w926135725+	august	253		-2.0	1	BUS	part	read by A+B
+w926135725+	august	283		-1.8	1	BUS	clear	read by A+B
+w926135725+	august	321		-2.2	1	BUS	clear	read by A+B
+w926135725+	august	352		-5.7	1	BUS	worn	read by A+B
+w926135725+	august	378		-5.7	1	BUS	worn	read by A+B
+w926135725+	august	80	90			hidden		trees (A)
+w926135725+	august	180	197			hidden		trees (A)
+w926135725+	august	185	198			hidden		trees (B)
+w117373502+		0				read		all strips by A+B
+w117373502+						note		April: parking bays and a broken line, no word (the road lies in shade; its lines show when lifted). August: yellow BUS, a yellow line and bicycles, so painted between the flights.
+w117373502+	august	11		1.6	1	BUS	part	read by A+B
+w117373502+	august	49		1.6	1	BUS	part	read by A+B
+w117373502+	august	92		1.7	1	BUS	clear	read by A+B
+w117373502+	august	133		2.0	1	BUS	part	read by A+B
+w32843784+		0				read		all strips by A+B
+w32843784+						note		Nothing marks a bus lane on either flight: two plain lanes parted by a broken line, open to view.
+w862811904+		0				read		all strips by A+B
+w862811904+	april	49		2.7	1	BUS TAXI	clear	read by A+B
+w862811904+	april	97		2.6	1	BUS TAXI	clear	read by A+B
+w862811904+	april	101		2.7	1	TAXI	part	read by A+B
+w862811904+	april	142		2.8	1	BUS TAXI	clear	read by A+B
+w862811904+	april	190		2.2	1	BUS TAXI	part	read by A+B
+w862811904+	april	225		2.1	1	BUS TAXI	part	read by A+B
+w862811904+	april	269		1.9	1	BUS TAXI	clear	read by A+B
+w862811904+	april	323		1.9	1	BUS TAXI	clear	read by A+B
+w862811904+	april	378		1.9	1	BUS TAXI	clear	read by A+B
+w862811904+	april	417		2.2	1	BUS TAXI	clear	read by A+B
+w862811904+	august	49		2.8	1	BUS TAXI	clear	read by A+B
+w862811904+	august	97		2.7	1	BUS TAXI	clear	read by A+B
+w862811904+	august	101		2.7	1	TAXI	part	read by A+B
+w862811904+	august	142		2.8	1	BUS TAXI	clear	read by A+B
+w862811904+	august	190		2.2	1	BUS TAXI	part	read by A+B
+w862811904+	august	225		2.1	1	BUS TAXI	part	read by A+B
+w862811904+	august	269		1.9	1	BUS TAXI	clear	read by A+B
+w862811904+	august	323		1.9	1	BUS TAXI	clear	read by A+B
+w862811904+	august	378		1.9	1	BUS TAXI	clear	read by A+B
+w862811904+	august	417		2.2	1	BUS TAXI	clear	read by A+B
+w218146492+		0				read		all strips by A+B
+w218146492+						note		August: the lane's first 30 m lie on a new red surface with BUS at 18 and 30 m, and April's words at 43, 64 and 79 m are blacked out.
+w218146492+	april	18		-1.2	1	BUS	clear	read by A+B
+w218146492+	april	43		-1.5	1	BUS	clear	read by A+B
+w218146492+	april	64		-1.6	1	BUS	clear	read by A+B
+w218146492+	april	79		-2.8	1	BUS	clear	read by A+B
+w218146492+	april	103		-9.4	1	BUS	clear	read by A+B
+w218146492+	august	18		-1.1	1	BUS	clear	read by A+B
+w218146492+	august	30		-1.6	1	BUS	clear	read by A+B
+w218146492+	august	95	110.0			hidden		shade (A)
+w955615706+		0				read		all strips by A+B
+w955615706+						note		April: orange lines and stop boxes of road works, and dark patches of painted-out marks at 372, 447-450, 521-524 and 568-571 m. August: plain lanes, a broken edge strip with bicycles; trees over parts of the right lane.
+w955615706+	august	10	44			hidden		trees (B)
+w955615706+	august	12	40			hidden		shade (A)
+w955615706+	august	60	70			hidden		shade (A)
+w955615706+	august	60	70			hidden		trees (B)
+w955615706+	august	96	108			hidden		shade (A)
+w955615706+	august	98	110.0			hidden		trees (B)
+w955615706+	august	100.0	110			hidden		shade (A)
+w955615706+	august	100.0	131			hidden		trees (B)
+w955615706+	august	118	131			hidden		trees (A)
+w955615706+	august	323	350.0			hidden		trees (A)
+w955615706+	august	324	350.0			hidden		trees (B)
+w955615706+	august	340.0	360			hidden		trees (B)
+w955615706+	august	391	401			hidden		trees (B)
+w955615706+	august	445	460			hidden		trees (B)
+w955615706+	august	460.0	474			hidden		trees (B)
+w955615706+	august	497	529			hidden		vehicles (B)
+w955615706+	august	500	510			hidden		trees (B)
+w955615706+	august	519	530.0			hidden		trees (B)
+w955615706+	august	520.0	530			hidden		trees (B)
+w955615706+	august	555	582			hidden		trees (B)
+w955615706+	august	571	582			hidden		trees (A)
+w365368657+		0				read		all strips by A+B
+w365368657+	april	9		-10.3	0	BUS	part	read by A+B
+w365368657+	april	10		1.8	1	BUS	worn	read by A+B
+w365368657+	april	33		2.1	1	BUS	clear	read by A+B
+w365368657+	april	76		-9.1	0	BUS	worn	read by A+B
+w365368657+	april	101		-5.5	1	BUS	worn	read by A+B
+w365368657+	april	101		-8.6	0	BUS	worn	read by A+B
+w365368657+	april	68	108			hidden		vehicles (A)
+w365368657+	august	9		-10.2	0	BUS	part	read by A+B
+w365368657+	august	10		1.8	1	BUS	part	read by A+B
+w365368657+	august	33		2.0	1	BUS	clear	read by A+B
+w365368657+	august	76		-9.1	0	BUS	worn	read by A+B
+w365368657+	august	101		-5.4	1	BUS	worn	read by A+B
+w365368657+	august	101		-8.6	0	BUS	worn	read by A+B
+w365368657+	august	68	108			hidden		vehicles (A)
+w1191197955+		0				read		all strips by A+B
+w1191197955+	april	29		0.8	1	BUS	part	read by A+B, checked at 3x
+w1191197955+	april	55		0.8	1	BUS	clear	read by A+B
+w1191197955+	august	29		0.5	1	BUS	part	read by A+B, checked at 3x
+w1191197955+	august	55		0.9	1	BUS	clear	read by A+B
+w1191197955+	august	1	20			hidden		trees (B)
+w1191197955+	august	2	19			hidden		trees (A)
+w1191197955+	august	40.0	53			hidden		trees (B)
+w1191197955+	august	85	103			hidden		trees (B)
+w1191197955+	august	87	103			hidden		trees (A)
+w1037436231+		0				read		all strips by A+B
+w1037436231+						note		A small BUS for the oncoming traffic stands on the left track at 61 m. A road bridge covers 15 to 52 m.
+w1037436231+	april	61		-1.5	0	BUS	worn	read by A+B
+w1037436231+	april	15	50.0			hidden		structure (A)
+w1037436231+	april	15	47			hidden		structure (B)
+w1037436231+	april	40.0	52			hidden		structure (A)
+w1037436231+	april	40.0	50			hidden		structure (B)
+w1037436231+	august	61		-1.4	0	BUS	worn	read by A+B
+w1037436231+	august	15	50.0			hidden		structure (A)
+w1037436231+	august	15	47			hidden		structure (B)
+w1037436231+	august	40.0	52			hidden		structure (A)
+w1037436231+	august	40.0	50			hidden		structure (B)
+w1112086282+		0				read		all strips by A+B
+w1112086282+	april	14		1.3	1	BUS	clear	read by A+B
+w1112086282+	august	14		1.2	1	BUS	clear	read by A+B
+w822917839+		0				read		all strips by A+B
+w822917839+	april	28		-1.7	1	BUS TAXI	clear	read by A+B
+w822917839+	april	88		-1.7	1	BUS TAXI	clear	read by A+B
+w822917839+	april	146		-2.6	1	BUS TAXI	clear	read by A+B
+w822917839+	april	209		-2.1	1	TAXI	clear	read by A+B
+w822917839+	april	254		-1.6	1	BUS TAXI	clear	read by A+B
+w822917839+	april	304		-2.4	1	BUS TAXI	clear	read by A+B
+w822917839+	august	28		-1.6	1	BUS TAXI	clear	read by A+B
+w822917839+	august	88		-1.6	1	BUS TAXI	clear	read by A+B
+w822917839+	august	146		-2.6	1	BUS TAXI	clear	read by A+B
+w822917839+	august	209		-2.1	1	TAXI	clear	read by A+B
+w822917839+	august	254		-1.6	1	BUS TAXI	clear	read by A+B
+w822917839+	august	304		-2.4	1	BUS TAXI	clear	read by A+B
+w198321323+		0				read		all strips by A+B
+w198321323+	april	19		0.8	1	BUS TAXI	clear	read by A+B
+w198321323+	april	72		1.9	1	BUS TAXI	clear	read by A+B
+w198321323+	april	136		0.9	1	BUS TAXI	clear	read by A+B
+w198321323+	april	202		0.9	1	BUS TAXI	clear	read by A+B
+w198321323+	april	255		1.1	1	BUS TAXI	clear	read by A+B
+w198321323+	april	313		1.6	1	BUS TAXI	clear	read by A+B
+w198321323+	april	28	50.0			hidden		vehicles (B)
+w198321323+	april	30	50.0			hidden		vehicles (A)
+w198321323+	april	40.0	49			hidden		vehicles (A)
+w198321323+	april	40.0	49			hidden		vehicles (B)
+w198321323+	august	19		0.8	1	BUS TAXI	clear	read by A+B
+w198321323+	august	72		1.9	1	BUS TAXI	clear	read by A+B
+w198321323+	august	136		0.9	1	BUS TAXI	clear	read by A+B
+w198321323+	august	202		0.9	1	BUS TAXI	clear	read by A+B
+w198321323+	august	255		1.1	1	BUS TAXI	clear	read by A+B
+w198321323+	august	313		1.6	1	BUS TAXI	clear	read by A+B
+w198321323+	august	228	259			hidden		vehicles (B)
+w198321323+	august	229	258			hidden		vehicles (A)
+w352734697+		0				read		all strips by A+B
+w352734697+	april	26		2.4	1	BUS TAXI	clear	read by A+B
+w352734697+	april	80		2.4	1	BUS TAXI	clear	read by A+B
+w352734697+	april	134		2.4	1	BUS TAXI	clear	read by A+B
+w352734697+	april	188		2.4	1	BUS TAXI	clear	read by A+B
+w352734697+	april	62	110.0			hidden		structure (A)
+w352734697+	april	90	110.0			hidden		structure (B)
+w352734697+	april	100.0	170.0			hidden		structure (A)
+w352734697+	april	100.0	170.0			hidden		structure (B)
+w352734697+	april	160.0	230.0			hidden		structure (A)
+w352734697+	april	160.0	230.0			hidden		structure (B)
+w352734697+	april	220.0	250			hidden		structure (A)
+w352734697+	april	220.0	240			hidden		structure (B)
+w352734697+	april	333	350.0			hidden		trees (B)
+w352734697+	august	30		3.1	1	BUS TAXI	clear	read by A+B
+w352734697+	august	78		2.9	1	BUS TAXI	clear	read by A+B
+w352734697+	august	132		3.0	1	BUS TAXI	clear	read by A+B
+w352734697+	august	186		3.0	1	BUS TAXI	clear	read by A+B
+w352734697+	august	56	110.0			hidden		structure (A)
+w352734697+	august	85	110.0			hidden		structure (B)
+w352734697+	august	100.0	170.0			hidden		structure (A)
+w352734697+	august	100.0	170.0			hidden		structure (B)
+w352734697+	august	160.0	230.0			hidden		structure (A)
+w352734697+	august	160.0	230.0			hidden		structure (B)
+w352734697+	august	220.0	260			hidden		structure (A)
+w352734697+	august	220.0	240			hidden		structure (B)
+w352734697+	august	332	350.0			hidden		trees (B)
+w590884251+		0				read		all strips by A+B
+w590884251+	april	-4		-4.3	1	BUS	worn	read by A+B
+w590884251+	april	18		-2.6	1	BUS	clear	read by A+B
+w590884251+	april	38		-1.5	1	BUS	worn	read by A+B
+w590884251+	april	50		-1.6	1	BUS	part	read by A+B, checked at 3x
+w590884251+	august	-4		-4.3	1	BUS	worn	read by A+B
+w590884251+	august	18		-2.6	1	BUS	clear	read by A+B
+w590884251+	august	38		-1.5	1	BUS	worn	read by A+B
+w590884251+	august	50		-1.6	1	BUS	part	read by A+B, checked at 3x
+w4019801+		0				read		all strips by A+B
+w4019801+	april	-10		3.3	1	BUS TAXI	clear	read by A+B
+w4019801+	april	27		-1.2	1	BUS	clear	read by A+B
+w4019801+	april	48		-1.4	1	BUS	clear	read by A+B
+w4019801+	april	63		-1.4	1	BUS	clear	read by A+B
+w4019801+	april	108		-1.6	1	BUS	clear	read by A+B
+w4019801+	april	136		-1.3	1	BUS	clear	read by A+B
+w4019801+	april	171		-1.6	1	BUS	part	read by A+B
+w4019801+	april	212		-1.4	1	BUS	worn	read by A+B
+w4019801+	april	232		-1.6	1	BUS	worn	read by A+B
+w4019801+	april	292		-3.7	1	BUS	worn	read by A+B, checked at 3x
+w4019801+	april	311		-6.5	1	BUS	worn	read by A+B, checked at 3x
+w4019801+	april	336		-10	1	BUS	worn	read by A+B, checked at 3x
+w4019801+	april	140	167			hidden		structure (B)
+w4019801+	april	141	166			hidden		structure (A)
+w4019801+	april	160.0	167			hidden		structure (A)
+w4019801+	april	244	256			hidden		vehicles (A)
+w4019801+	april	244	256			hidden		vehicles (B)
+w4019801+	august	-10		3.2	1	BUS TAXI	clear	read by A+B
+w4019801+	august	27		-1.2	1	BUS	part	read by A+B
+w4019801+	august	48		-1.4	1	BUS	clear	read by A+B
+w4019801+	august	63		-1.4	1	BUS	clear	read by A+B
+w4019801+	august	108		-1.6	1	BUS	clear	read by A+B
+w4019801+	august	136		-1.2	1	BUS	clear	read by A+B
+w4019801+	august	171		-1.5	1	BUS	part	read by A+B, checked at 3x
+w4019801+	august	212		-1.4	1	BUS	worn	read by A+B
+w4019801+	august	232		-1.5	1	BUS	worn	read by A+B
+w4019801+	august	247		-1.8	1	BUS	worn	read by A+B
+w4019801+	august	292		-3.6	1	BUS	worn	read by A+B, checked at 3x
+w4019801+	august	311		-6.7	1	BUS	worn	read by A+B, checked at 3x
+w4019801+	august	336		-10.1	1	BUS	worn	read by A+B, checked at 3x
+w4019801+	august	140	167			hidden		structure (B)
+w4019801+	august	141	166			hidden		structure (A)
+w4019801+	august	160.0	167			hidden		structure (A)
+w4019801+	august	262	290.0			hidden		vehicles (B)
+w4019801+	august	280.0	292			hidden		vehicles (A)
+w4019801+	august	280.0	292			hidden		vehicles (B)
+w4053077+		0				read		all strips by A+B
+w4053077+	april	12		1.9	1	BUS	part	read by A+B
+w4053077+	april	34		1.9	1	BUS	clear	read by A+B
+w4053077+	april	61		1.8	1	BUS	clear	read by A+B
+w4053077+	april	100.0	131			hidden		trees (B)
+w4053077+	april	117	131			hidden		trees (A)
+w4053077+	august	12		1.8	1	BUS	clear	read by A+B
+w4053077+	august	34		1.9	1	BUS	clear	read by A+B
+w4053077+	august	61		1.8	1	BUS	clear	read by A+B
+w4053077+	august	169		-9.2	0	BUS	part	read by A+B
+w4053077+	august	-10	23			hidden		vehicles (A)
+w4053077+	august	-10	23			hidden		vehicles (B)
+w1462854363+		0				read		all strips by A+B
+w1462854363+						note		April: bicycles only, on old asphalt, open to view. August: new asphalt with BUS under each bicycle.
+w1462854363+	april	-16	14			hidden		vehicles (A)
+w1462854363+	april	33	48			hidden		trees (B)
+w1462854363+	april	40.0	61			hidden		trees (B)
+w1462854363+	august	3		3.3	1	BUS	clear	read by A+B
+w1462854363+	august	23		3.4	1	BUS	clear	read by A+B
+w1462854363+	august	29	50.0			hidden		trees (B)
+w1462854363+	august	30	50.0			hidden		trees (A)
+w1462854363+	august	40.0	76			hidden		trees (A)
+w1462854363+	august	40.0	75			hidden		trees (B)
+w940537205+		0				read		all strips by A+B
+w940537205+	april	3		1.6	1	BUS TAXI	clear	read by A+B
+w940537205+	april	48		1.8	1	BUS TAXI	clear	read by A+B
+w940537205+	april	48		5.2	1	BUS	beside	read by A+B
+w940537205+	april	64		5.2	1	BUS	beside	read by A+B
+w940537205+	april	98		1.8	1	BUS TAXI	clear	read by A+B
+w940537205+	april	108		1.8	1	TAXI	clear	read by A+B
+w940537205+	april	147		1.9	1	BUS TAXI	clear	read by A+B
+w940537205+	april	197		1.9	1	BUS TAXI	clear	read by A+B
+w940537205+	april	247		1.9	1	BUS TAXI	clear	read by A+B
+w940537205+	april	279		1.9	1	BUS TAXI	part	read by A+B
+w940537205+	august	3		1.7	1	BUS TAXI	clear	read by A+B
+w940537205+	august	48		1.8	1	BUS TAXI	clear	read by A+B
+w940537205+	august	48		5.3	1	BUS	beside	read by A+B
+w940537205+	august	64		5.3	1	BUS	beside	read by A+B
+w940537205+	august	98		1.8	1	BUS TAXI	clear	read by A+B
+w940537205+	august	108		1.8	1	TAXI	clear	read by A+B
+w940537205+	august	147		1.9	1	BUS TAXI	clear	read by A+B
+w940537205+	august	197		1.9	1	BUS TAXI	clear	read by A+B
+w940537205+	august	247		1.9	1	BUS TAXI	part	read by A+B
+w940537205+	august	279		1.9	1	BUS TAXI	part	read by A+B
+w940537205+	august	167	199			hidden		vehicles (A)
+w940537205+	august	167	199			hidden		vehicles (B)
+w940537205+	august	331	350.0			hidden		vehicles (A)
+w940537205+	august	332	350.0			hidden		vehicles (B)
+w1333796702+		0				read		all strips by A+B
+w1333796702+						note		Buildings' shade lies on the lane at 210-480 and 750-1040 m on both flights: of the marks expected each 50 m there, only strokes show, or nothing (244, 340, 469, 688, 755 m). August has yellow words of a day beside the lane at 1239-1319 m (oncoming) and 1442-1511 m.
+w1333796702+	april	46		2.3	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	95		1.9	1	BUS	part	read by A+B
+w1333796702+	april	145		2.0	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	194		2.0	1	BUS TAXI	part	read by A+B
+w1333796702+	april	297		2.0	1	BUS TAXI	part	read by A+B, checked at 3x
+w1333796702+	april	350		1.9	1	TAXI	worn	read by B, unsure B
+w1333796702+	april	372		2.3	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	421		1.9	1	BUS	part	read by A+B
+w1333796702+	april	597		1.6	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	646		1.9	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	805		1.9	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	april	855		2.2	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	april	930		2.0	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	940		2.4	1	TAXI	part	read by B
+w1333796702+	april	980		1.8	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	april	1028		1.9	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	april	1073		1.8	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	april	1117		2.2	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	1127		1.9	1	TAXI	worn	read by A+B
+w1333796702+	april	1197		1.8	1	TAXI	worn	read by A+B, unsure A
+w1333796702+	april	1238		2.0	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	april	1244		4.5	1	TAXI	worn	read by A+B, unsure A+B
+w1333796702+	april	1249		1.7	1	TAXI	part	read by B
+w1333796702+	april	1280		4.7	1	TAXI	worn	read by B, unsure B
+w1333796702+	april	1287		1.6	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	1359		4.5	1	TAXI	worn	read by B, unsure B
+w1333796702+	april	1378		1.6	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	1389		4.8	1	TAXI	worn	read by A, unsure A
+w1333796702+	april	1416		4.5	1	TAXI	worn	read by A, unsure A
+w1333796702+	april	1437		2.4	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	1486		2.4	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	1534		2.5	1	BUS TAXI	clear	read by A+B
+w1333796702+	april	1544		2.5	1	TAXI	part	read by A+B
+w1333796702+	april	1582		2.0	1	BUS	part	read by A+B
+w1333796702+	april	1713		1.5	1	BUS TAXI	part	read by A+B
+w1333796702+	april	1723		1.4	1	TAXI	part	read by A+B
+w1333796702+	april	1765		1.4	1	BUS TAXI	part	read by A+B
+w1333796702+	april	1815		1.4	1	BUS TAXI	part	read by A+B
+w1333796702+	april	1910		1.0	1	BUS TAXI	part	read by A+B, checked at 3x
+w1333796702+	april	1935		1.0	1	BUS TAXI	part	read by A+B
+w1333796702+	april	1994		2.0	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	2113		1.9	1	BUS TAXI	worn	read by A+B
+w1333796702+	april	2169		2.1	1	BUS TAXI	part	read by A+B
+w1333796702+	april	2268		2.0	1	BUS TAXI	part	read by A+B, checked at 3x
+w1333796702+	april	2340		2.0	1	BUS TAXI	part	read by A+B, checked at 3x
+w1333796702+	april	9	20			hidden		trees (A)
+w1333796702+	april	10	20			hidden		trees (B)
+w1333796702+	april	100	110.0			hidden		trees (B)
+w1333796702+	april	100.0	115			hidden		trees (B)
+w1333796702+	april	105	112			hidden		trees (A)
+w1333796702+	april	210	225			hidden		shade (A)
+w1333796702+	april	212	230.0			hidden		shade (B)
+w1333796702+	april	220.0	242			hidden		shade (B)
+w1333796702+	april	225	273			hidden		shade (A)
+w1333796702+	april	256	273			hidden		shade (B)
+w1333796702+	april	298	345			hidden		shade (A)
+w1333796702+	april	310	338			hidden		shade (B)
+w1333796702+	april	340.0	361			hidden		shade (B)
+w1333796702+	april	345	361			hidden		shade (A)
+w1333796702+	april	423	470.0			hidden		shade (B)
+w1333796702+	april	460.0	478			hidden		shade (B)
+w1333796702+	april	1096	1115			hidden		vehicles (A)
+w1333796702+	april	1096	1115			hidden		vehicles (B)
+w1333796702+	april	2125	2136			hidden		shade (A)
+w1333796702+	april	2125	2136			hidden		shade (B)
+w1333796702+	april	2226	2243			hidden		shade (A)
+w1333796702+	april	2280	2326			hidden		shade (B)
+w1333796702+	april	2282	2330.0			hidden		trees (A)
+w1333796702+	august	46		2.2	1	BUS TAXI	part	read by A+B
+w1333796702+	august	95		1.9	1	BUS	part	read by A+B
+w1333796702+	august	145		1.9	1	BUS TAXI	worn	read by A+B
+w1333796702+	august	194		2.1	1	BUS TAXI	part	read by A+B
+w1333796702+	august	308		1.9	1	TAXI	worn	read by B, unsure B
+w1333796702+	august	350		1.8	1	TAXI	worn	read by B, unsure B
+w1333796702+	august	372		2.4	1	BUS TAXI	worn	read by A+B
+w1333796702+	august	421		2.0	1	BUS	worn	read by A+B
+w1333796702+	august	597		1.6	1	BUS TAXI	worn	read by A+B
+w1333796702+	august	805		2.0	1	BUS TAXI	worn	read by B, checked at 3x
+w1333796702+	august	855		2.2	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	august	930		2.0	1	BUS TAXI	worn	read by A+B, checked at 3x
+w1333796702+	august	940		2.4	1	TAXI	part	read by B
+w1333796702+	august	980		2.1	1	BUS TAXI	part	read by B, checked at 3x
+w1333796702+	august	990		2.1	1	TAXI	worn	read by A, unsure A
+w1333796702+	august	1027		1.9	1	BUS TAXI	worn	read by B, checked at 3x
+w1333796702+	august	1116		2.1	1	BUS TAXI	part	read by B, checked at 3x
+w1333796702+	august	1127		1.9	1	TAXI	worn	read by A+B
+w1333796702+	august	1197		1.7	1	TAXI	worn	read by A+B, unsure A
+w1333796702+	august	1237		1.6	1	BUS TAXI	worn	read by A+B
+w1333796702+	august	1239		-1.7	0	BUS TAXI	clear	read by A+B
+w1333796702+	august	1244		4.7	1	TAXI	worn	read by B, unsure B
+w1333796702+	august	1249		1.8	1	TAXI	worn	read by A+B, unsure A
+w1333796702+	august	1250		-1.9	0	TAXI	part	read by A+B
+w1333796702+	august	1252		-1.8	0	BUS TAXI	clear	read by A+B
+w1333796702+	august	1265		-1.8	0	BUS TAXI	clear	read by A+B
+w1333796702+	august	1278		-1.8	0	BUS TAXI	clear	read by A+B
+w1333796702+	august	1286		1.6	1	BUS TAXI	part	read by B, checked at 3x
+w1333796702+	august	1296		1.6	1	TAXI	clear	read by A
+w1333796702+	august	1301		-1.8	0	BUS TAXI	part	read by A+B
+w1333796702+	august	1319		-1.9	0	BUS TAXI	clear	read by A+B
+w1333796702+	august	1378		1.6	1	BUS TAXI	worn	read by A+B
+w1333796702+	august	1387		4.5	1	TAXI	worn	read by A, unsure A
+w1333796702+	august	1416		4.4	1	TAXI	worn	read by A, unsure A
+w1333796702+	august	1437		2.4	1	BUS TAXI	clear	read by A+B
+w1333796702+	august	1442		5.3	1	BUS	beside	read by A+B
+w1333796702+	august	1477		5.3	1	BUS	beside	read by A+B
+w1333796702+	august	1485		2.3	1	BUS TAXI	part	read by A+B
+w1333796702+	august	1511		6.3	1	BUS	beside	read by A+B
+w1333796702+	august	1534		2.5	1	BUS TAXI	part	read by A+B
+w1333796702+	august	1544		2.5	1	TAXI	part	read by A+B, unsure A
+w1333796702+	august	1713		1.4	1	BUS TAXI	part	read by A+B
+w1333796702+	august	1723		1.6	1	TAXI	part	read by A+B
+w1333796702+	august	1765		1.4	1	BUS TAXI	part	read by A+B
+w1333796702+	august	1815		1.4	1	BUS TAXI	clear	read by A+B
+w1333796702+	august	1994		2.0	1	BUS TAXI	part	read by B, checked at 3x
+w1333796702+	august	2004		2.1	1	TAXI	part	read by A
+w1333796702+	august	2113		1.8	1	BUS	worn	read by A+B, checked at 3x
+w1333796702+	august	2169		2.0	1	BUS	worn	read by A+B
+w1333796702+	august	-7	8			hidden		trees (B)
+w1333796702+	august	9	22			hidden		trees (A)
+w1333796702+	august	10	20			hidden		trees (B)
+w1333796702+	august	49	59			hidden		trees (B)
+w1333796702+	august	81	90			hidden		trees (A)
+w1333796702+	august	97	105			hidden		trees (A)
+w1333796702+	august	97	110.0			hidden		trees (B)
+w1333796702+	august	100.0	131			hidden		trees (B)
+w1333796702+	august	105	129			hidden		trees (A)
+w1333796702+	august	211	225			hidden		shade (A)
+w1333796702+	august	212	230.0			hidden		shade (B)
+w1333796702+	august	220.0	242			hidden		shade (B)
+w1333796702+	august	225	273			hidden		shade (A)
+w1333796702+	august	256	284			hidden		shade (B)
+w1333796702+	august	290	300			hidden		trees (B)
+w1333796702+	august	293	345			hidden		shade (A)
+w1333796702+	august	310	350.0			hidden		shade (B)
+w1333796702+	august	340.0	361			hidden		shade (B)
+w1333796702+	august	345	362			hidden		shade (A)
+w1333796702+	august	424	470.0			hidden		shade (B)
+w1333796702+	august	460.0	478			hidden		shade (B)
+w1333796702+	august	674	692			hidden		shade (B)
+w1333796702+	august	780	811			hidden		vehicles (A)
+w1333796702+	august	1100	1112			hidden		trees (A)
+w1333796702+	august	1102	1112			hidden		trees (B)
+w1333796702+	august	1319	1331			hidden		trees (A)
+w1333796702+	august	1319	1331			hidden		trees (B)
+w1333796702+	august	1514	1548			hidden		trees (A)
+w1333796702+	august	1514	1527			hidden		trees (B)
+w1333796702+	august	1535	1550.0			hidden		trees (B)
+w1333796702+	august	1540.0	1553			hidden		trees (A)
+w1333796702+	august	1542	1555			hidden		trees (B)
+w1333796702+	august	1580	1601			hidden		trees (B)
+w1333796702+	august	1582	1600			hidden		trees (A)
+w1333796702+	august	1636	1660			hidden		trees (B)
+w1333796702+	august	1640	1660			hidden		trees (A)
+w1333796702+	august	1745	1758			hidden		shade (B)
+w1333796702+	august	1746	1758			hidden		trees (A)
+w1333796702+	august	1776	1790.0			hidden		trees (A)
+w1333796702+	august	1776	1790.0			hidden		trees (B)
+w1333796702+	august	1780.0	1796			hidden		trees (A)
+w1333796702+	august	1780.0	1796			hidden		trees (B)
+w1333796702+	august	1830	1850.0			hidden		trees (B)
+w1333796702+	august	1831	1850.0			hidden		trees (A)
+w1333796702+	august	1840.0	1862			hidden		trees (A)
+w1333796702+	august	1840.0	1863			hidden		trees (B)
+w1333796702+	august	1904	1926			hidden		trees (A)
+w1333796702+	august	1911	1928			hidden		trees (B)
+w1333796702+	august	1930	1957			hidden		trees (B)
+w1333796702+	august	1931	1958			hidden		trees (A)
+w1333796702+	august	1972	2021			hidden		vehicles (A)
+w1333796702+	august	2124	2136			hidden		shade (A)
+w1333796702+	august	2125	2136			hidden		shade (B)
+w1333796702+	august	2226	2244			hidden		shade (A)
+w1333796702+	august	2246	2262			hidden		shade (B)
+w1333796702+	august	2280	2330.0			hidden		trees (A)
+w1333796702+	august	2280	2330.0			hidden		shade (B)
+w1333796702+	august	2320.0	2390.0			hidden		trees (A)
+w1333796702+	august	2320.0	2390.0			hidden		shade (B)
+w1333796702+	august	2380.0	2406			hidden		trees (A)
+w1333796702+	august	2380.0	2406			hidden		shade (B)
+w825262513+		0				read		all strips by A+B
+w825262513+	april	40		1.8	1	BUS	part	read by A+B
+w825262513+	april	60		1.6	1	BUS	part	read by A+B
+w825262513+	august	40		1.9	1	BUS	part	read by A+B
+w825262513+	august	60		1.6	1	BUS	part	read by A+B
+w479545498+		0				read		all strips by A+B
+w479545498+	april	13		-1.8	1	BUS	clear	read by A+B
+w479545498+	april	73		-1.8	1	BUS	clear	read by A+B
+w479545498+	april	118		-1.8	1	BUS	worn	read by A+B
+w479545498+	april	170		-1.8	1	BUS	part	read by A+B
+w479545498+	august	13		-1.8	1	BUS	clear	read by A+B
+w479545498+	august	73		-1.8	1	BUS	clear	read by A+B
+w479545498+	august	118		-1.9	1	BUS	worn	read by A+B
+w479545498+	august	170		-1.8	1	BUS	part	read by A+B, checked at 3x
+w194273046+		0				read		all strips by A+B
+w194273046+	april	102		1.3	1	BUS TAXI	part	read by A+B
+w194273046+	april	154		1.8	1	BUS TAXI	part	read by A+B
+w194273046+	april	163		1.9	1	TAXI	clear	read by A+B
+w194273046+	april	206		2.2	1	BUS TAXI	part	read by A+B
+w194273046+	april	258		2.3	1	BUS TAXI	clear	read by A+B
+w194273046+	april	310		2.0	1	BUS TAXI	clear	read by A+B
+w194273046+	april	368		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	april	418		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	april	467		1.9	1	BUS TAXI	part	read by A+B
+w194273046+	april	517		1.9	1	BUS TAXI	part	read by A+B
+w194273046+	april	528		1.9	1	TAXI	clear	read by A+B
+w194273046+	april	567		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	april	618		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	april	668		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	april	717		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	april	767		1.9	1	BUS TAXI	part	read by A+B
+w194273046+	april	191	203			hidden		vehicles (B)
+w194273046+	august	-8		1.4	1	BUS TAXI	part	read by A+B
+w194273046+	august	49		1.2	1	BUS TAXI	part	read by A+B, checked at 3x
+w194273046+	august	102		1.4	1	BUS TAXI	clear	read by A+B
+w194273046+	august	154		1.8	1	BUS TAXI	part	read by A+B
+w194273046+	august	163		1.9	1	TAXI	clear	read by A+B
+w194273046+	august	206		2.2	1	BUS TAXI	clear	read by A+B
+w194273046+	august	258		2.3	1	BUS TAXI	clear	read by A+B
+w194273046+	august	310		2.0	1	BUS TAXI	clear	read by A+B
+w194273046+	august	368		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	august	418		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	august	467		1.7	1	BUS TAXI	part	read by A+B, checked at 3x
+w194273046+	august	517		1.9	1	BUS TAXI	part	read by A+B
+w194273046+	august	528		1.9	1	TAXI	part	read by A+B
+w194273046+	august	567		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	august	618		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	august	668		1.9	1	BUS TAXI	part	read by A+B
+w194273046+	august	717		1.9	1	BUS TAXI	clear	read by A+B
+w194273046+	august	767		1.9	1	BUS TAXI	part	read by A+B
+w194273046+	august	280	290.0			hidden		vehicles (B)
+w194273046+	august	280.0	294			hidden		vehicles (B)
+w128124188+		0				read		all strips by A+B
+w128124188+	april	37		1.8	1	BUS TAXI	worn	read by A+B, checked at 3x
+w128124188+	april	46		1.9	1	TAXI	worn	read by A+B, unsure A
+w128124188+	april	87		1.9	1	BUS TAXI	worn	read by A+B, checked at 3x
+w128124188+	april	117		1.8	1	BUS TAXI	worn	read by A+B, checked at 3x
+w128124188+	april	216		1.4	1	BUS TAXI	part	read by A+B
+w128124188+	april	226		1.3	1	TAXI	worn	read by A+B
+w128124188+	april	266		1.3	1	BUS TAXI	part	read by A+B
+w128124188+	april	316		1.6	1	BUS TAXI	worn	read by A+B
+w128124188+	april	366		2.0	1	BUS TAXI	part	read by A+B
+w128124188+	april	416		2.5	1	BUS TAXI	clear	read by A+B
+w128124188+	april	467		2.5	1	BUS TAXI	clear	read by A+B
+w128124188+	april	517		3.0	1	BUS TAXI	clear	read by A+B
+w128124188+	april	526		3.5	1	TAXI	clear	read by A+B
+w128124188+	april	47	69			hidden		shade (B)
+w128124188+	april	48	68			hidden		shade (A)
+w128124188+	april	138	149			hidden		shade (B)
+w128124188+	april	151	165			hidden		shade (B)
+w128124188+	april	168	185			hidden		structure (B)
+w128124188+	april	170	185			hidden		structure (A)
+w128124188+	april	332	350.0			hidden		shade (B)
+w128124188+	april	340.0	363			hidden		trees (A)
+w128124188+	april	340.0	357			hidden		shade (B)
+w128124188+	august	37		1.9	1	BUS TAXI	worn	read by A+B, checked at 3x
+w128124188+	august	46		1.9	1	TAXI	worn	read by A+B, unsure A
+w128124188+	august	87		1.9	1	BUS TAXI	worn	read by A+B, checked at 3x
+w128124188+	august	117		1.9	1	BUS TAXI	worn	read by A+B, checked at 3x
+w128124188+	august	217		1.4	1	BUS TAXI	part	read by A+B
+w128124188+	august	226		1.3	1	TAXI	worn	read by A+B
+w128124188+	august	266		1.1	1	BUS TAXI	part	read by A+B, checked at 3x
+w128124188+	august	316		1.6	1	BUS TAXI	worn	read by A+B
+w128124188+	august	366		2.0	1	BUS TAXI	part	read by A+B
+w128124188+	august	416		2.5	1	BUS TAXI	clear	read by A+B
+w128124188+	august	467		2.5	1	BUS TAXI	clear	read by A+B
+w128124188+	august	517		3.0	1	BUS TAXI	clear	read by A+B
+w128124188+	august	527		3.4	1	TAXI	part	read by A+B
+w128124188+	august	49	70			hidden		shade (A)
+w128124188+	august	49	70			hidden		shade (B)
+w128124188+	august	136	150			hidden		shade (B)
+w128124188+	august	152	170.0			hidden		shade (B)
+w128124188+	august	169	185			hidden		structure (B)
+w128124188+	august	170	185			hidden		structure (A)
+w128124188+	august	248	260			hidden		shade (B)
+w128124188+	august	277	290.0			hidden		shade (B)
+w128124188+	august	280.0	293			hidden		shade (B)
+w128124188+	august	333	350.0			hidden		shade (B)
+w128124188+	august	340.0	363			hidden		trees (A)
+w128124188+	august	340.0	357			hidden		shade (B)
+w1118768605+		0				read		all strips by C
+w1118768605+	april	21		-0.3	1	BUS	clear	read by C
+w1118768605+	april	50		-0.2	1	BUS	part	read by C
+w1118768605+	april	73		-9.8	0	BUS	clear	read by C
+w1118768605+	april	81		-0.3	1	BUS	clear	read by C
+w1118768605+	april	86		-7.1	0	BUS	clear	read by C
+w1118768605+	april	103		-0.3	1	BUS	clear	read by C
+w1118768605+	april	103		-7.3	0	BUS	clear	read by C
+w1118768605+	april	154		-0.3	1	BUS	clear	read by C
+w1118768605+	april	154		-7.3	0	BUS	clear	read by C
+w1118768605+	april	134	146			hidden		vehicles (C)
+w1118768605+	august	21		-0.3	1	BUS	clear	read by C
+w1118768605+	august	50		-0.2	1	BUS	part	read by C
+w1118768605+	august	73		-9.8	0	BUS	clear	read by C
+w1118768605+	august	81		-0.3	1	BUS	clear	read by C
+w1118768605+	august	86		-7.1	0	BUS	clear	read by C
+w1118768605+	august	103		-0.3	1	BUS	clear	read by C
+w1118768605+	august	103		-7.3	0	BUS	clear	read by C
+w1118768605+	august	154		-0.3	1	BUS	clear	read by C
+w1118768605+	august	154		-7.3	0	BUS	clear	read by C
+w1118768606+		0				read		all strips by C
+w1118768606+	april	22		-0.3	1	BUS	clear	read by C
+w1118768606+	april	22		-7.3	0	BUS	worn	read by C
+w1118768606+	april	72		-0.1	1	BUS	worn	read by C
+w1118768606+	april	73		-7.2	0	BUS	clear	read by C
+w1118768606+	april	89		-0.4	1	BUS	clear	read by C
+w1118768606+	april	93		-7.8	0	BUS	clear	read by C
+w1118768606+	april	103		-0.5	1	BUS	clear	read by C
+w1118768606+	april	30	42			hidden		vehicles (C)
+w1118768606+	august	22		-0.3	1	BUS	clear	read by C
+w1118768606+	august	22		-7.3	0	BUS	clear	read by C
+w1118768606+	august	72		-0.1	1	BUS	worn	read by C
+w1118768606+	august	73		-7.2	0	BUS	clear	read by C
+w1118768606+	august	89		-0.4	1	BUS	clear	read by C
+w1118768606+	august	93		-7.8	0	BUS	clear	read by C
+w1118768606+	august	103		-0.5	1	BUS	clear	read by C
+w1561750136+		0				read		all strips by C
+w1561750136+	april	0		-4.5	1	BUS	clear	read by C
+w1561750136+	april	7		-10.1	0	BUS	clear	read by C
+w1561750136+	april	24		-0.1	1	BUS	clear	read by C
+w1561750136+	april	35		-7.3	0	BUS	part	read by C
+w1561750136+	april	88		-7.2	0	BUS	clear	read by C
+w1561750136+	april	106		-7.4	0	BUS	clear	read by C
+w1561750136+	april	110		-0.1	1	BUS	part	read by C
+w1561750136+	april	144		-0.6	1	BUS	clear	read by C
+w1561750136+	april	38	50.0			hidden		vehicles (C)
+w1561750136+	april	40.0	69			hidden		vehicles (C)
+w1561750136+	august	0		-4.5	1	BUS	clear	read by C
+w1561750136+	august	7		-10.1	0	BUS	clear	read by C
+w1561750136+	august	24		-0.1	1	BUS	clear	read by C
+w1561750136+	august	35		-7.3	0	BUS	worn	read by C
+w1561750136+	august	88		-7.2	0	BUS	clear	read by C
+w1561750136+	august	106		-7.4	0	BUS	clear	read by C
+w1561750136+	august	110		-0.1	1	BUS	part	read by C
+w1561750136+	august	144		-0.7	1	BUS	clear	read by C
+w1253006304+		0				read		all strips by C
+w1253006304+	april	3		-10.8	0	BUS	part	read by C
+w1253006304+	april	4		-2.3	1	BUS	clear	read by C
+w1253006304+	april	22		-0.4	1	BUS	clear	read by C
+w1253006304+	april	29		10.1	1	BUS	beside	read by C
+w1253006304+	april	40		10.1	1	BUS	beside	read by C
+w1253006304+	april	76		-0.3	1	BUS	worn	read by C
+w1253006304+	april	85		6.5	1	BUS	beside	read by C
+w1253006304+	april	87		-7.3	0	BUS	clear	read by C
+w1253006304+	april	103		3.0	1	BUS	clear	read by C
+w1253006304+	april	105		-2.8	1	BUS	clear	read by C
+w1253006304+	april	109		-10.8	0	BUS	part	read by C
+w1253006304+	april	42	73			hidden		vehicles (C)
+w1253006304+	april	47	59			hidden		vehicles (C)
+w1253006304+	august	3		-10.8	0	BUS	part	read by C
+w1253006304+	august	4		-2.3	1	BUS	clear	read by C
+w1253006304+	august	22		-0.4	1	BUS	clear	read by C
+w1253006304+	august	29		10.1	1	BUS	beside	read by C
+w1253006304+	august	40		10.1	1	BUS	beside	read by C
+w1253006304+	august	76		-0.1	1	BUS	worn	read by C
+w1253006304+	august	85		6.5	1	BUS	beside	read by C
+w1253006304+	august	87		-7.3	0	BUS	clear	read by C
+w1253006304+	august	103		3.0	1	BUS	clear	read by C
+w1253006304+	august	105		-2.8	1	BUS	clear	read by C
+w1253006304+	august	109		-10.8	0	BUS	part	read by C
+w1253006304+	august	47	59			hidden		vehicles (C)
+w1556558922+		0				read		all strips by C
+w1556558922+	april	8		-6.3	0	BUS	worn	read by C
+w1556558922+	april	10		-2.3	1	BUS	clear	read by C
+w1556558922+	august	8		-6.3	0	BUS	worn	read by C
+w1556558922+	august	10		-2.3	1	BUS	clear	read by C
+w340412732+		0				read		all strips by C
+w340412732+	april	21		-0.8	1	BUS	worn	read by C
+w340412732+	april	61		-0.4	1	BUS	worn	read by C
+w340412732+	april	104		-0.4	1	BUS	worn	read by C
+w340412732+	april	117		-3.1	0	BUS	worn	read by C
+w340412732+	april	139		-3.2	0	BUS	worn	read by C
+w340412732+	april	158		-0.5	1	BUS	worn	read by C, checked at 3x
+w340412732+	april	204		-0.4	1	BUS	worn	read by C, checked at 3x
+w340412732+	april	204		-3.1	0	BUS	worn	read by C
+w340412732+	april	259		-0.3	1	BUS	worn	read by C, checked at 3x
+w340412732+	april	259		-3.0	0	BUS	worn	read by C
+w340412732+	april	291		-0.1	1	BUS	part	read by C, checked at 3x
+w340412732+	april	310		-9.2	0	BUS	worn	read by C
+w340412732+	april	346		-8	1	BUS	beside	read by C
+w340412732+	april	300	316			hidden		shade (C)
+w340412732+	august	21		-0.7	1	BUS	worn	read by C
+w340412732+	august	61		-0.4	1	BUS	worn	read by C
+w340412732+	august	104		-0.4	1	BUS	worn	read by C
+w340412732+	august	117		-3.1	0	BUS	worn	read by C
+w340412732+	august	139		-3.2	0	BUS	worn	read by C
+w340412732+	august	158		-0.5	1	BUS	worn	read by C, checked at 3x
+w340412732+	august	204		-0.7	1	BUS	worn	read by C, checked at 3x
+w340412732+	august	259		-3.3	0	BUS	part	read by C
+w340412732+	august	291		-0.1	1	BUS	part	read by C, checked at 3x
+w340412732+	august	310		-9.2	0	BUS	worn	read by C
+w340412732+	august	346		-8	1	BUS	beside	read by C
+w340412732+	august	181	211			hidden		vehicles (C)
+w340412732+	august	250	280			hidden		vehicles (C)
+w340412732+	august	317	332			hidden		trees (C)
+w385993681+		0				read		all strips by C
+w385993681+	april	-9		2.3	1	BUS	clear	read by C
+w385993681+	april	-1		0.2	1	BUS	clear	read by C
+w385993681+	april	108		-3.7	0	BUS	clear	read by C
+w385993681+	april	128		-0.3	1	BUS	clear	read by C
+w385993681+	april	20	32			hidden		vehicles (C)
+w385993681+	april	54	85			hidden		vehicles (C)
+w385993681+	august	-9		2.3	1	BUS	clear	read by C
+w385993681+	august	-1		0.2	1	BUS	clear	read by C
+w385993681+	august	108		-3.7	0	BUS	clear	read by C
+w385993681+	august	128		-0.3	1	BUS	clear	read by C
+w385993681+	august	23	33			hidden		vehicles (C)
+w385993681+	august	71	83			hidden		vehicles (C)
+w385993677+		0				read		all strips by C
+w385993677+	april	8		-10.8	0	BUS	part	read by C
+w385993677+	april	25		-0.4	1	BUS	clear	read by C
+w385993677+	april	133		-4.5	0	BUS	clear	read by C
+w385993677+	april	140		-8.2	0	BUS	clear	read by C
+w385993677+	april	48	79			hidden		vehicles (C)
+w385993677+	april	101	110.0			hidden		vehicles (C)
+w385993677+	april	101	113			hidden		vehicles (C)
+w385993677+	august	8		-10.8	0	BUS	part	read by C
+w385993677+	august	25		-0.4	1	BUS	clear	read by C
+w385993677+	august	133		-4.5	0	BUS	clear	read by C
+w385993677+	august	140		-8.2	0	BUS	clear	read by C
+w385993677+	august	50	61			hidden		vehicles (C)
+w385993677+	august	100	110.0			hidden		vehicles (C)
+w385993677+	august	100.0	110			hidden		vehicles (C)
+w591108057+		0				read		all strips by C
+w591108057+	april	42		-7.1	0	BUS	part	read by C
+w591108057+	april	78		-0.4	1	BUS	worn	read by C
+w591108057+	april	97		-6.7	0	BUS	worn	read by C
+w591108057+	april	130		-3.1	0	BUS	worn	read by C
+w591108057+	april	130		-0.5	1	BUS	worn	read by C
+w591108057+	april	184		-3	0	BUS	worn	read by C, unsure C
+w591108057+	april	184		-0.3	1	BUS	worn	read by C, checked at 3x
+w591108057+	april	231		-3.1	0	BUS	worn	read by C, unsure C
+w591108057+	april	250		-0.3	1	BUS	worn	read by C
+w591108057+	april	272		-0.3	1	BUS	worn	read by C
+w591108057+	april	282		-5.8	0	BUS	worn	read by C
+w591108057+	april	27	46			hidden		vehicles (C)
+w591108057+	april	141	154			hidden		works (C)
+w591108057+	april	282	303			hidden		vehicles (C)
+w591108057+	august	37		0	1	BUS	worn	read by C
+w591108057+	august	42		-7.1	0	BUS	clear	read by C
+w591108057+	august	78		-0.4	1	BUS	worn	read by C
+w591108057+	august	97		-6.8	0	BUS	worn	read by C
+w591108057+	august	130		-0.4	1	BUS	part	read by C
+w591108057+	august	184		-2.9	0	BUS	worn	read by C, unsure C
+w591108057+	august	184		-0.4	1	BUS	part	read by C, checked at 3x
+w591108057+	august	231		-3.1	0	BUS	worn	read by C, unsure C
+w591108057+	august	250		-0.3	1	BUS	worn	read by C
+w591108057+	august	272		-0.2	1	BUS	worn	read by C
+w591108057+	august	283		-5.7	0	BUS	worn	read by C
+w591108057+	august	108	139			hidden		vehicles (C)
+w591108057+	august	178	208			hidden		vehicles (C)
+w1025811656-		0				read		all strips by C+D
+w1025811656-						note		Its four words (33, 59, 83, 99 m) stand on their heads: they speak to the other way along (No. 39).
+w1025811656-	april	33		0	0	BUS	clear	read by C
+w1025811656-	april	59		0.5	0	BUS	clear	read by C
+w1025811656-	april	83		0.1	0	BUS	clear	read by C
+w1025811656-	april	99		0.3	0	BUS	clear	read by C
+w1025811656-	august	33		0	0	BUS	clear	read by C
+w1025811656-	august	59		0.5	0	BUS	clear	read by C
+w1025811656-	august	83		0.1	0	BUS	clear	read by C
+w1025811656-	august	99		0.3	0	BUS	clear	read by C
+w1025811656-	august	33	47			hidden		trees (C)
+w1025811656-	august	55	74			hidden		trees (C)
+w1025811656-	august	90	105			hidden		trees (C)
+w1025811656+		0				read		No. 38's rows turned round (the same ways driven the other way)
+w1025811656+	april	13.3		-0.3	1	BUS	clear	read by C
+w1025811656+	april	29.3		-0.1	1	BUS	clear	read by C
+w1025811656+	april	53.3		-0.5	1	BUS	clear	read by C
+w1025811656+	april	79.3		-0	1	BUS	clear	read by C
+w1025811656+	august	13.3		-0.3	1	BUS	clear	read by C
+w1025811656+	august	29.3		-0.1	1	BUS	clear	read by C
+w1025811656+	august	53.3		-0.5	1	BUS	clear	read by C
+w1025811656+	august	79.3		-0	1	BUS	clear	read by C
+w1025811656+	august	7.3	22.3			hidden		trees (C)
+w1025811656+	august	38.3	57.3			hidden		trees (C)
+w1025811656+	august	65.3	79.3			hidden		trees (C)
+w320832623+		0				read		all strips by C
+w320832623+	april	384		-0.5	1	BUS	clear	read by C
+w320832623+	april	434		-0.7	1	BUS	clear	read by C
+w320832623+	april	474		-0.2	1	BUS	worn	read by C
+w320832623+	april	484		-0.8	1	BUS	part	read by C
+w320832623+	april	506		-3.8	0	BUS	worn	read by C, unsure C
+w320832623+	april	508		-9.4	0	BUS	clear	read by C
+w320832623+	april	533		-0.6	1	BUS	clear	read by C
+w320832623+	april	588		-0.4	1	BUS	worn	read by C
+w320832623+	april	606		-3.5	0	BUS	clear	read by C
+w320832623+	april	161	191			hidden		vehicles (C)
+w320832623+	april	299	313			hidden		vehicles (C)
+w320832623+	april	476	489			hidden		vehicles (C)
+w320832623+	april	539	570			hidden		vehicles (C)
+w320832623+	august	384		-0.5	1	BUS	clear	read by C
+w320832623+	august	434		-0.7	1	BUS	clear	read by C
+w320832623+	august	484		-0.7	1	BUS	clear	read by C
+w320832623+	august	506		-3.9	0	BUS	worn	read by C, unsure C
+w320832623+	august	508		-9.4	0	BUS	clear	read by C
+w320832623+	august	533		-0.6	1	BUS	clear	read by C
+w320832623+	august	554		-3.2	0	BUS	clear	read by C
+w320832623+	august	588		-0.4	1	BUS	worn	read by C
+w320832623+	august	606		-3.5	0	BUS	clear	read by C
+w320832623+	august	-18	-3			hidden		trees (C)
+w320832623+	august	14	30			hidden		trees (C)
+w320832623+	august	45	65			hidden		trees (C)
+w320832623+	august	89	110.0			hidden		vehicles (C)
+w320832623+	august	100.0	119			hidden		vehicles (C)
+w320832623+	august	135	159			hidden		trees (C)
+w320832623+	august	181	200			hidden		trees (C)
+w320832623+	august	231	247			hidden		trees (C)
+w320832623+	august	251	262			hidden		trees (C)
+w320832623+	august	312	329			hidden		trees (C)
+w320832623+	august	347	360			hidden		shade (C)
+w320832623+	august	397	408			hidden		trees (C)
+w320832623+	august	415	449			hidden		trees (C)
+w320832623+	august	624	636			hidden		vehicles (C)
+w844228664+		0				read		all strips by C
+w844228664+	april	43		0.1	1	BUS	part	read by C
+w844228664+	april	79		0.1	1	BUS	worn	read by C
+w844228664+	april	154		0.3	1	BUS	clear	read by C
+w844228664+	april	201		0.3	1	BUS	worn	read by C
+w844228664+	april	213		0.2	1	BUS	worn	read by C
+w844228664+	april	402		-0.5	1	BUS	worn	read by C
+w844228664+	april	413		-1.8	1	BUS	worn	read by C
+w844228664+	april	9	24			hidden		structure (C)
+w844228664+	april	160	170.0			hidden		structure (C)
+w844228664+	april	160.0	198			hidden		structure (C)
+w844228664+	april	280.0	350.0			hidden		shade (C)
+w844228664+	april	340.0	358			hidden		shade (C)
+w844228664+	april	415	470.0			hidden		structure (C)
+w844228664+	august	43		0.2	1	BUS	worn	read by C
+w844228664+	august	79		0.2	1	BUS	worn	read by C
+w844228664+	august	154		0.3	1	BUS	clear	read by C
+w844228664+	august	213		0.4	1	BUS	worn	read by C
+w844228664+	august	402		-0.5	1	BUS	worn	read by C
+w844228664+	august	413		-1.9	1	BUS	worn	read by C
+w844228664+	august	159	170.0			hidden		structure (C)
+w844228664+	august	160.0	197			hidden		structure (C)
+w844228664+	august	197	211			hidden		shade (C)
+w844228664+	august	270	290.0			hidden		shade (C)
+w844228664+	august	285	350.0			hidden		shade (C)
+w844228664+	august	316	348			hidden		vehicles (C)
+w844228664+	august	340.0	357			hidden		shade (C)
+w385868995+		0				read		all strips by C
+w385868995+	april	73		0.2	1	BUS	clear	read by C
+w385868995+	april	118		0	1	BUS	clear	read by C
+w385868995+	april	165		-0.1	1	BUS	clear	read by C
+w385868995+	april	208		-0.2	1	BUS	worn	read by C
+w385868995+	april	247		-0.1	1	BUS	worn	read by C
+w385868995+	april	247		-3.6	0	BUS	clear	read by C
+w385868995+	april	260		-8.2	0	BUS	part	read by C
+w385868995+	april	287		-0.1	1	BUS	worn	read by C
+w385868995+	april	287		-3.6	0	BUS	clear	read by C
+w385868995+	april	326		-0.1	1	BUS	worn	read by C
+w385868995+	april	326		-3.6	0	BUS	clear	read by C
+w385868995+	april	371		-0.2	1	BUS	worn	read by C
+w385868995+	april	371		-3.7	0	BUS	worn	read by C
+w385868995+	april	398		-0.1	1	BUS	worn	read by C
+w385868995+	april	408		-10.6	0	BUS	worn	read by C
+w385868995+	april	427		-3.6	0	BUS	worn	read by C
+w385868995+	april	428		-0.1	1	BUS	worn	read by C
+w385868995+	april	446		-10.7	0	BUS	worn	read by C
+w385868995+	april	458		-0.2	1	BUS	clear	read by C
+w385868995+	april	458		-3.6	0	BUS	clear	read by C
+w385868995+	april	486		-0.1	1	BUS	worn	read by C
+w385868995+	april	488		-3.5	0	BUS	clear	read by C
+w385868995+	april	515		-0.1	1	BUS	worn	read by C
+w385868995+	april	523		-0.1	1	BUS	clear	read by C
+w385868995+	april	523		-3.5	0	BUS	clear	read by C
+w385868995+	april	544		-0.1	1	BUS	worn	read by C, checked at 3x
+w385868995+	april	596		-3.8	0	BUS	worn	read by C
+w385868995+	april	729		-1.9	0	BUS	clear	read by C
+w385868995+	april	755		-1.9	0	BUS	clear	read by C
+w385868995+	april	786		-5.6	0	BUS	clear	read by C
+w385868995+	april	824		-9.9	0	BUS	clear	read by C
+w385868995+	april	376	410.0			hidden		vehicles (C)
+w385868995+	april	534	567			hidden		vehicles (C)
+w385868995+	august	72		0.3	1	BUS	clear	read by C
+w385868995+	august	118		-0.1	1	BUS	clear	read by C
+w385868995+	august	165		-0.1	1	BUS	clear	read by C
+w385868995+	august	208		0	1	BUS	worn	read by C
+w385868995+	august	247		-0.1	1	BUS	worn	read by C
+w385868995+	august	247		-3.5	0	BUS	clear	read by C
+w385868995+	august	260		-8.2	0	BUS	clear	read by C
+w385868995+	august	287		0	1	BUS	worn	read by C
+w385868995+	august	287		-3.5	0	BUS	clear	read by C
+w385868995+	august	326		0	1	BUS	worn	read by C
+w385868995+	august	326		-3.6	0	BUS	clear	read by C
+w385868995+	august	371		-0.1	1	BUS	worn	read by C
+w385868995+	august	371		-3.6	0	BUS	worn	read by C
+w385868995+	august	398		0	1	BUS	worn	read by C
+w385868995+	august	398		-3.6	0	BUS	clear	read by C
+w385868995+	august	408		-10.7	0	BUS	worn	read by C
+w385868995+	august	427		-3.6	0	BUS	worn	read by C
+w385868995+	august	428		-0.1	1	BUS	worn	read by C
+w385868995+	august	446		-10.7	0	BUS	worn	read by C
+w385868995+	august	458		-0.1	1	BUS	clear	read by C
+w385868995+	august	458		-3.6	0	BUS	clear	read by C
+w385868995+	august	486		0	1	BUS	worn	read by C
+w385868995+	august	488		-3.5	0	BUS	clear	read by C
+w385868995+	august	515		0	1	BUS	worn	read by C
+w385868995+	august	523		0	1	BUS	clear	read by C
+w385868995+	august	523		-3.5	0	BUS	clear	read by C
+w385868995+	august	544		0	1	BUS	worn	read by C, checked at 3x
+w385868995+	august	559		-3.5	0	BUS	worn	read by C, unsure C
+w385868995+	august	596		-3.7	0	BUS	worn	read by C
+w385868995+	august	729		-1.8	0	BUS	clear	read by C
+w385868995+	august	755		-1.8	0	BUS	clear	read by C
+w385868995+	august	786		-5.6	0	BUS	clear	read by C
+w385868995+	august	824		-9.8	0	BUS	clear	read by C
+w385868995+	august	-15	-2			hidden		vehicles (C)
+w386361689+		0				read		all strips by C
+w386361689+	april	38		-0.3	1	BUS	clear	read by C
+w386361689+	april	56		-3.3	0	BUS	worn	read by C
+w386361689+	april	111		-2.7	0	BUS	clear	read by C
+w386361689+	april	136		6	1	BUS	beside	read by C
+w386361689+	april	138		0.3	1	BUS	worn	read by C, checked at 3x
+w386361689+	april	160		-2.8	0	BUS	part	read by C
+w386361689+	april	170		-3.4	0	BUS	worn	read by C, unsure C
+w386361689+	april	210		-3	0	BUS	clear	read by C
+w386361689+	april	260		-3.2	0	BUS	clear	read by C
+w386361689+	april	74	106			hidden		vehicles (C)
+w386361689+	april	149	163			hidden		vehicles (C)
+w386361689+	april	175	194			hidden		vehicles (C)
+w386361689+	april	227	245			hidden		vehicles (C)
+w386361689+	april	307	322			hidden		vehicles (C)
+w386361689+	april	333	348			hidden		vehicles (C)
+w386361689+	april	454	470.0			hidden		vehicles (C)
+w386361689+	april	460.0	485			hidden		vehicles (C)
+w386361689+	april	610	620			hidden		vehicles (C)
+w386361689+	august	38		-0.3	1	BUS	clear	read by C
+w386361689+	august	56		-3.2	0	BUS	worn	read by C
+w386361689+	august	90		-0.1	1	BUS	clear	read by C
+w386361689+	august	111		-2.7	0	BUS	clear	read by C
+w386361689+	august	136		6	1	BUS	beside	read by C
+w386361689+	august	138		0.3	1	BUS	worn	read by C, checked at 3x
+w386361689+	august	160		-2.8	0	BUS	part	read by C
+w386361689+	august	210		-3	0	BUS	clear	read by C
+w386361689+	august	260		-3.2	0	BUS	clear	read by C
+w386361689+	august	512	530.0			hidden		vehicles (C)
+w386361689+	august	520.0	556			hidden		vehicles (C)
+w386361689+	august	568	580			hidden		trees (C)
+w386361689+	august	599	625			hidden		trees (C)
+w386361689+	august	644	675			hidden		vehicles (C)
+w1327838445+		0				read		all strips by C
+w1327838445+	april	18		3.5	1	BUS	worn	read by C
+w1327838445+	april	-7	9			hidden		vehicles (C)
+w1327838445+	august	18		3.7	1	BUS	worn	read by C
+w1033963215-		0				read		all strips by C+D
+w1033963215-	april	107	133			hidden		vehicles (C)
+w1465125288-		0				read		all strips by C
+w1465125288-	april	8		1.9	1	BUS	clear	read by C
+w1465125288-	april	34		1.9	1	BUS	clear	read by C
+w1465125288-	april	167		0.1	1	BUS	worn	read by C
+w1465125288-	april	220		-3.6	0	BUS	worn	read by C, unsure C
+w1465125288-	april	240		-0.2	1	BUS	clear	read by C
+w1465125288-	april	240		-3.9	0	BUS	clear	read by C
+w1465125288-	april	248		-3.8	0	BUS	worn	read by C, unsure C
+w1465125288-	april	275		0	1	BUS	clear	read by C
+w1465125288-	april	276		-3.6	0	BUS	worn	read by C, unsure C
+w1465125288-	april	305		0.3	1	BUS	clear	read by C
+w1465125288-	april	305		-3.2	0	BUS	clear	read by C
+w1465125288-	april	317		7.5	1	BUS	beside	read by C
+w1465125288-	april	336		0.3	1	BUS	clear	read by C
+w1465125288-	april	336		-3.2	0	BUS	worn	read by C
+w1465125288-	april	355		7.4	1	BUS	beside	read by C
+w1465125288-	april	365		-3.2	0	BUS	worn	read by C, unsure C
+w1465125288-	april	392		0.3	1	BUS	clear	read by C
+w1465125288-	april	392		-3.3	0	BUS	worn	read by C
+w1465125288-	april	437		0.2	1	BUS	clear	read by C
+w1465125288-	april	437		-3.3	0	BUS	worn	read by C
+w1465125288-	april	476		0.2	1	BUS	clear	read by C
+w1465125288-	april	476		-3.3	0	BUS	worn	read by C
+w1465125288-	april	503		4.9	1	BUS	part	read by C
+w1465125288-	april	515		-4	0	BUS	worn	read by C
+w1465125288-	april	516		-0.4	1	BUS	clear	read by C
+w1465125288-	april	554		-11.6	0	BUS	worn	read by C, unsure C
+w1465125288-	april	196	229			hidden		vehicles (C)
+w1465125288-	april	353	387			hidden		vehicles (C)
+w1465125288-	august	8		1.9	1	BUS	clear	read by C
+w1465125288-	august	34		1.9	1	BUS	clear	read by C
+w1465125288-	august	167		0	1	BUS	worn	read by C
+w1465125288-	august	204		-0.3	1	BUS	worn	read by C, checked at 3x
+w1465125288-	august	220		-3.6	0	BUS	worn	read by C, unsure C
+w1465125288-	august	240		-0.3	1	BUS	clear	read by C
+w1465125288-	august	240		-3.9	0	BUS	clear	read by C
+w1465125288-	august	248		-3.8	0	BUS	worn	read by C, unsure C
+w1465125288-	august	275		-0.1	1	BUS	clear	read by C
+w1465125288-	august	276		-3.6	0	BUS	worn	read by C, unsure C
+w1465125288-	august	305		0.2	1	BUS	clear	read by C
+w1465125288-	august	305		-3.2	0	BUS	clear	read by C
+w1465125288-	august	317		7.5	1	BUS	beside	read by C
+w1465125288-	august	336		0.2	1	BUS	clear	read by C
+w1465125288-	august	336		-3.2	0	BUS	worn	read by C
+w1465125288-	august	355		7.4	1	BUS	beside	read by C
+w1465125288-	august	365		0.2	1	BUS	clear	read by C
+w1465125288-	august	365		-3.2	0	BUS	worn	read by C, unsure C
+w1465125288-	august	392		0.2	1	BUS	clear	read by C
+w1465125288-	august	392		-3.3	0	BUS	worn	read by C
+w1465125288-	august	437		0.2	1	BUS	clear	read by C
+w1465125288-	august	437		-3.3	0	BUS	worn	read by C
+w1465125288-	august	476		0.1	1	BUS	clear	read by C
+w1465125288-	august	476		-3.3	0	BUS	worn	read by C
+w1465125288-	august	503		4.8	1	BUS	clear	read by C
+w1465125288-	august	515		-4	0	BUS	worn	read by C
+w1465125288-	august	516		-0.5	1	BUS	clear	read by C
+w1465125288-	august	554		-11.6	0	BUS	worn	read by C, unsure C
+w590884254+		0				read		all strips by C
+w590884254+	april	5		-2	1	BUS	worn	read by C
+w590884254+	april	7		-4.9	1	BUS	beside	read by C, checked at 3x
+w590884254+	april	24		0.2	1	BUS	worn	read by C
+w590884254+	april	49		0.4	1	BUS	worn	read by C
+w590884254+	april	74		0.4	1	BUS	worn	read by C
+w590884254+	april	99		0.4	1	BUS	worn	read by C
+w590884254+	april	124		-3.2	1	BUS	worn	read by C
+w590884254+	april	145		-7.2	1	BUS	beside	read by C
+w590884254+	april	164		-11.4	1	BUS	beside	read by C
+w590884254+	august	5		-2	1	BUS	part	read by C
+w590884254+	august	7		-4.9	1	BUS	beside	read by C, checked at 3x
+w590884254+	august	24		0.1	1	BUS	worn	read by C
+w590884254+	august	50		0.3	1	BUS	worn	read by C
+w590884254+	august	74		0.3	1	BUS	worn	read by C
+w590884254+	august	124		-3.1	1	BUS	worn	read by C
+w590884254+	august	145		-7.2	1	BUS	beside	read by C
+w590884254+	august	164		-11.5	1	BUS	beside	read by C
+w590884254+	august	-20.0	4			hidden		vehicles (C)
+w590884254+	august	90	104			hidden		vehicles (C)
+w865049222+		0				read		all strips by C+D
+w865049222+						note		BUS on their heads on the road 7 to 9 m right of the track at 139, 149 and 161 m.
+w865049222+	april	139		9.5	0	BUS	clear	read by C
+w865049222+	april	149		8.6	0	BUS	clear	read by C
+w865049222+	april	161		7.3	0	BUS	part	read by C
+w865049222+	april	182	215			hidden		vehicles (C)
+w865049222+	august	139		9.5	0	BUS	clear	read by C
+w865049222+	august	149		8.5	0	BUS	clear	read by C
+w865049222+	august	161		7.3	0	BUS	part	read by C
+w865049222+	august	220.0	252			hidden		vehicles (C)
+w1122408689+		0				read		all strips by C+D
+w1122408689+						note		Poorly seen on both flights at 28-50 m and past 220 m (shade, a tram, crowns).
+w1122408689+	april	19	50.0			hidden		shade (C)
+w1122408689+	april	40.0	50			hidden		shade (C)
+w1122408689+	april	219	230.0			hidden		shade (C)
+w1122408689+	april	220.0	245			hidden		shade (C)
+w1122408689+	august	0	18			hidden		trees (C)
+w1122408689+	august	27	50.0			hidden		shade (C)
+w1122408689+	august	40.0	59			hidden		vehicles (C)
+w1122408689+	august	74	110.0			hidden		trees (C)
+w1122408689+	august	100.0	111			hidden		trees (C)
+w1122408689+	august	126	143			hidden		trees (C)
+w1122408689+	august	169	202			hidden		trees (C)
+w1122408689+	august	225	240			hidden		shade (C)
+w1178768910+		0				read		all strips by C+D
+w1178768910+	april	-20.0	10			hidden		shade (C)
+w1178768910+	april	204	230.0			hidden		shade (C)
+w1178768910+	august	-20.0	5			hidden		shade (C)
+w1178768910+	august	35	50.0			hidden		trees (C)
+w1178768910+	august	40.0	61			hidden		trees (C)
+w1178768910+	august	89	101			hidden		trees (C)
+w1178768910+	august	119	155			hidden		trees (C)
+w1178768910+	august	127	159			hidden		vehicles (C)
+w1178768910+	august	207	230.0			hidden		shade (C)
+w865049225+		0				read		all strips by C+D
+w865049225+	august	-20.0	0			hidden		vehicles (C)
+w865049225-		0				read		all strips by C+D
+w865049225-						note		Upright BUS at 130 and 142 m stand in a road lane 11 m left of the track.
+w865049225-	april	130		-10.6	1	BUS	beside	read by C
+w865049225-	april	142		-11.5	1	BUS	beside	read by C, checked at 3x
+w865049225-	april	75	108			hidden		vehicles (C)
+w865049225-	august	130		-10.6	1	BUS	beside	read by C
+w865049225-	august	142		-11.4	1	BUS	beside	read by C
+w865049225-	august	38	50.0			hidden		vehicles (C)
+w865049225-	august	40.0	70			hidden		vehicles (C)
+w865049225-	august	304	335			hidden		vehicles (C)
+w1198928572+		0				read		all strips by C
+w1198928572+	april	127		-2.9	0	BUS	worn	read by C, unsure C
+w1198928572+	april	185		-3.4	0	BUS	worn	read by C
+w1198928572+	april	568		-0.7	1	BUS	worn	read by C, checked at 3x
+w1198928572+	april	622		-0.1	1	BUS	worn	read by C
+w1198928572+	april	650		-0.1	1	BUS	worn	read by C
+w1198928572+	april	724		-0.6	1	BUS	worn	read by C
+w1198928572+	april	744		-0.4	1	BUS	clear	read by C
+w1198928572+	april	786		-0.2	1	BUS	worn	read by C
+w1198928572+	april	830		-0.3	1	BUS	worn	read by C, checked at 3x
+w1198928572+	april	876		-1.0	1	BUS	worn	read by C, checked at 3x
+w1198928572+	april	25	50.0			hidden		vehicles (C)
+w1198928572+	april	40.0	56			hidden		vehicles (C)
+w1198928572+	april	54	85			hidden		vehicles (C)
+w1198928572+	april	453	470.0			hidden		vehicles (C)
+w1198928572+	april	460.0	482			hidden		vehicles (C)
+w1198928572+	april	520.0	532			hidden		vehicles (C)
+w1198928572+	april	746	770.0			hidden		vehicles (C)
+w1198928572+	april	760.0	788			hidden		vehicles (C)
+w1198928572+	april	774	787			hidden		structure (C)
+w1198928572+	april	969	995			hidden		vehicles (C)
+w1198928572+	april	997	1010.0			hidden		shade (C)
+w1198928572+	august	185		-2.5	0	BUS	worn	read by C, unsure C
+w1198928572+	august	568		-0.5	1	BUS	worn	read by C, checked at 3x
+w1198928572+	august	622		0.0	1	BUS	worn	read by C
+w1198928572+	august	651		-0.1	1	BUS	worn	read by C
+w1198928572+	august	724		-0.4	1	BUS	worn	read by C
+w1198928572+	august	745		-0.4	1	BUS	clear	read by C
+w1198928572+	august	786		-0.1	1	BUS	worn	read by C
+w1198928572+	august	830		-0.2	1	BUS	worn	read by C, checked at 3x
+w1198928572+	august	876		-1.0	1	BUS	worn	read by C, checked at 3x
+w1198928572+	august	0	30			hidden		vehicles (C)
+w1198928572+	august	277	290.0			hidden		vehicles (C)
+w1198928572+	august	280.0	307			hidden		vehicles (C)
+w1198928572+	august	558	588			hidden		vehicles (C)
+w1198928572+	august	781	793			hidden		structure (C)
+w1198928572+	august	886	920			hidden		vehicles (C)
+w1198928572+	august	995	1010.0			hidden		structure (C)
+w1198928572+	august	1005	1035			hidden		structure (C)
+w1554599344+		0				read		all strips by C+D
+w1554599344+						note		August: yellow BUS at 64 and 102 m and a new yellow line left of the track at 58-113 m; April is open to view and has neither.
+w1554599344+	august	64		-0.1	1	BUS	clear	read by C
+w1554599344+	august	102		-0.2	1	BUS	clear	read by C
+w1554599344+	august	67	98			hidden		vehicles (C)
+w917546944+		0				read		all strips by C+D
+w917546944+						note		Buildings' shade at 5-57 and 165-240 m on both flights: rails and crossings show there, a worn word might not.
+w917546944+	april	294	307			hidden		vehicles (C)
+w917546944+	april	379	404			hidden		vehicles (C)
+w917546944+	august	75	90			hidden		trees (C)
+w917546944+	august	150	170.0			hidden		trees (C)
+w917546944+	august	160.0	170			hidden		trees (C)
+w917546944+	august	313	346			hidden		vehicles (C)
+w1466164093+		0				read		all strips by C+D
+w1466164093+						note		Faint traces of worn-away marks at 84 and 88 m, no letters to be read.
+w959804457+		0				read		all strips by C
+w959804457+	april	10		-2.7	1	BUS	clear	read by C
+w959804457+	april	11		-6	0	BUS	worn	read by C
+w959804457+	april	21		-8.3	0	BUS	clear	read by C
+w959804457+	april	44		-3.2	0	BUS	clear	read by C
+w959804457+	april	44		0.1	1	BUS	clear	read by C
+w959804457+	april	105		-3.2	0	BUS	worn	read by C
+w959804457+	april	105		0	1	BUS	worn	read by C
+w959804457+	april	140		-3.2	0	BUS	clear	read by C
+w959804457+	april	144		4.8	1	BUS	clear	read by C
+w959804457+	april	147		-0.5	1	BUS	worn	read by C
+w959804457+	april	203	230.0			hidden		structure (C)
+w959804457+	august	10		-2.6	1	BUS	clear	read by C
+w959804457+	august	11		-5.8	0	BUS	worn	read by C
+w959804457+	august	21		-8.2	0	BUS	clear	read by C
+w959804457+	august	44		-3.2	0	BUS	worn	read by C
+w959804457+	august	44		0	1	BUS	clear	read by C
+w959804457+	august	105		-3.2	0	BUS	worn	read by C
+w959804457+	august	105		0	1	BUS	worn	read by C
+w959804457+	august	140		-3.3	0	BUS	clear	read by C
+w959804457+	august	144		4.8	1	BUS	clear	read by C
+w959804457+	august	147		-0.5	1	BUS	worn	read by C
+w959804457+	august	177	203			hidden		trees (C)
+w959804457+	august	203	230.0			hidden		structure (C)
+w489558303+		0				read		all strips by C
+w489558303+	april	-18		-3.4	0	BUS	worn	read by C
+w489558303+	april	-18		0.3	1	BUS	worn	read by C
+w489558303+	april	17		-3.1	0	BUS	worn	read by C
+w489558303+	april	17		0.4	1	BUS	worn	read by C
+w489558303+	april	74		-3.1	0	BUS	worn	read by C
+w489558303+	april	74		0.5	1	BUS	worn	read by C
+w489558303+	april	134		-3.1	0	BUS	worn	read by C
+w489558303+	april	134		0.4	1	BUS	worn	read by C
+w489558303+	april	195		-3.2	0	BUS	worn	read by C
+w489558303+	april	195		0.2	1	BUS	part	read by C
+w489558303+	april	257		-3.2	0	BUS	worn	read by C
+w489558303+	april	257		0.3	1	BUS	worn	read by C, checked at 3x
+w489558303+	april	294		-3.9	0	BUS	worn	read by C
+w489558303+	april	294		-0.4	1	BUS	worn	read by C
+w489558303+	april	317		-7.9	0	BUS	worn	read by C
+w489558303+	april	347		-9.6	0	BUS	worn	read by C, unsure C
+w489558303+	april	195	230.0			hidden		structure (C)
+w489558303+	april	220.0	248			hidden		structure (C)
+w489558303+	april	328	350.0			hidden		vehicles (C)
+w489558303+	august	-18		-3.1	0	BUS	worn	read by C
+w489558303+	august	-18		0.3	1	BUS	worn	read by C
+w489558303+	august	17		-3	0	BUS	worn	read by C
+w489558303+	august	17		0.4	1	BUS	worn	read by C
+w489558303+	august	74		-3.1	0	BUS	clear	read by C
+w489558303+	august	74		0.5	1	BUS	clear	read by C
+w489558303+	august	134		-3.1	0	BUS	clear	read by C
+w489558303+	august	134		0.3	1	BUS	clear	read by C
+w489558303+	august	196		-3.2	0	BUS	worn	read by C
+w489558303+	august	196		0	1	BUS	part	read by C
+w489558303+	august	257		-3.5	0	BUS	worn	read by C
+w489558303+	august	257		0	1	BUS	worn	read by C
+w489558303+	august	294		-4	0	BUS	worn	read by C
+w489558303+	august	294		-0.4	1	BUS	worn	read by C
+w489558303+	august	317		-7.9	0	BUS	worn	read by C
+w489558303+	august	347		-9.6	0	BUS	worn	read by C, unsure C
+w489558303+	august	195	230.0			hidden		structure (C)
+w489558303+	august	220.0	248			hidden		structure (C)
+w951415314+		0				read		all strips by C
+w951415314+	april	6		-7	0	BUS	worn	read by C, unsure C
+w951415314+	april	10		-10.4	0	BUS	clear	read by C
+w951415314+	april	12		-1.7	1	BUS	clear	read by C
+w951415314+	april	46		-3.4	0	BUS	part	read by C
+w951415314+	april	46		-0.3	1	BUS	clear	read by C
+w951415314+	april	107		-3.5	0	BUS	clear	read by C
+w951415314+	april	107		-0.3	1	BUS	clear	read by C
+w951415314+	april	131		4.9	1	BUS	clear	read by C
+w951415314+	april	142		-3.3	0	BUS	clear	read by C
+w951415314+	april	142		-0.2	1	BUS	clear	read by C
+w951415314+	april	167		0.1	1	BUS	clear	read by C
+w951415314+	april	210		-11.4	0	BUS	part	read by C
+w951415314+	april	233		-11.4	0	BUS	part	read by C, unsure C
+w951415314+	april	234		0	1	BUS	worn	read by C
+w951415314+	april	298		0.6	1	BUS	worn	read by C, checked at 3x
+w951415314+	april	345		0	1	BUS	worn	read by C
+w951415314+	april	426		0.2	1	BUS	clear	read by C
+w951415314+	april	450		-3.5	0	BUS	worn	read by C
+w951415314+	april	450		0.1	1	BUS	clear	read by C
+w951415314+	april	488		-3.5	0	BUS	worn	read by C, unsure C
+w951415314+	april	488		0.1	1	BUS	worn	read by C
+w951415314+	april	551		-3.6	0	BUS	part	read by C
+w951415314+	april	551		0.1	1	BUS	worn	read by C
+w951415314+	april	613		-3.6	0	BUS	clear	read by C
+w951415314+	april	613		-0.2	1	BUS	clear	read by C
+w951415314+	april	673		-3.7	0	BUS	clear	read by C
+w951415314+	april	673		-0.2	1	BUS	clear	read by C
+w951415314+	april	729		-3.7	0	BUS	clear	read by C
+w951415314+	april	729		-0.2	1	BUS	part	read by C
+w951415314+	april	764		-3.8	0	BUS	worn	read by C
+w951415314+	april	764		-0.4	1	BUS	clear	read by C
+w951415314+	april	384	410.0			hidden		vehicles (C)
+w951415314+	april	400.0	415			hidden		vehicles (C)
+w951415314+	april	495	530.0			hidden		structure (C)
+w951415314+	april	520.0	537			hidden		structure (C)
+w951415314+	august	6		-7	0	BUS	worn	read by C, unsure C
+w951415314+	august	10		-10.4	0	BUS	clear	read by C
+w951415314+	august	12		-1.7	1	BUS	clear	read by C
+w951415314+	august	46		-3.3	0	BUS	part	read by C
+w951415314+	august	46		-0.3	1	BUS	part	read by C
+w951415314+	august	107		-3.5	0	BUS	clear	read by C
+w951415314+	august	107		-0.4	1	BUS	clear	read by C
+w951415314+	august	131		4.9	1	BUS	clear	read by C
+w951415314+	august	142		-3.3	0	BUS	clear	read by C
+w951415314+	august	142		-0.1	1	BUS	clear	read by C
+w951415314+	august	167		0.1	1	BUS	clear	read by C
+w951415314+	august	210		-11.4	0	BUS	part	read by C
+w951415314+	august	233		-11.2	0	BUS	part	read by C, unsure C
+w951415314+	august	234		0	1	BUS	worn	read by C
+w951415314+	august	299		0.6	1	BUS	worn	read by C, checked at 3x
+w951415314+	august	345		0	1	BUS	worn	read by C
+w951415314+	august	396		-0.1	1	BUS	worn	read by C, checked at 3x
+w951415314+	august	426		0.2	1	BUS	worn	read by C
+w951415314+	august	450		-3.3	0	BUS	worn	read by C
+w951415314+	august	450		0.2	1	BUS	clear	read by C
+w951415314+	august	488		-3.3	0	BUS	worn	read by C
+w951415314+	august	488		0.2	1	BUS	worn	read by C
+w951415314+	august	550		-3.4	0	BUS	part	read by C
+w951415314+	august	550		0	1	BUS	clear	read by C
+w951415314+	august	612		-3.5	0	BUS	clear	read by C
+w951415314+	august	612		-0.1	1	BUS	clear	read by C
+w951415314+	august	673		-3.7	0	BUS	clear	read by C
+w951415314+	august	673		-0.2	1	BUS	clear	read by C
+w951415314+	august	729		-3.6	0	BUS	clear	read by C
+w951415314+	august	729		-0.2	1	BUS	clear	read by C
+w951415314+	august	764		-3.8	0	BUS	worn	read by C
+w951415314+	august	764		-0.3	1	BUS	clear	read by C
+w951415314+	august	495	530.0			hidden		structure (C)
+w951415314+	august	520.0	538			hidden		structure (C)
+w951415314+	august	698	710.0			hidden		trees (C)
+w951415314+	august	700.0	719			hidden		trees (C)
+w250502165+		0				read		all strips by C
+w250502165+	april	3		0.1	1	BUS	worn	read by C
+w250502165+	april	39		-0.4	1	BUS	worn	read by C, checked at 3x
+w250502165+	april	39		-3.6	0	BUS	worn	read by C, unsure C
+w250502165+	april	84		-3.3	0	BUS	worn	read by C
+w250502165+	april	50	80			hidden		vehicles (C)
+w250502165+	april	105	170.0			hidden		structure (C)
+w250502165+	august	39		-3.7	0	BUS	worn	read by C, unsure C
+w250502165+	august	39		-0.3	1	BUS	worn	read by C, checked at 3x
+w250502165+	august	105	170.0			hidden		structure (C)
+w959828249+		0				read		all strips by C
+w959828249+						note		August: the words at 41 and 111 m are crossed out with a yellow X.
+w959828249+	april	4		-1.4	1	BUS	worn	read by C
+w959828249+	april	86		-0.1	1	BUS	worn	read by C
+w959828249+	april	110		0	1	BUS	worn	read by C, checked at 3x
+w959828249+	april	104	123			hidden		vehicles (C)
+w959828249+	april	150	170.0			hidden		structure (C)
+w959828249+	august	4		-1.4	1	BUS	part	read by C
+w959828249+	august	41		-0.2	1	BUS	part	read by C
+w959828249+	august	86		-0.1	1	BUS	part	read by C
+w959828249+	august	111		0	1	BUS	part	read by C, checked at 3x
+w959828249+	august	150	170.0			hidden		structure (C)
+w921360022+		0				read		all strips by C
+w921360022+						note		August: a yellow X over the place of April's word at 137 m.
+w921360022+	april	24		0.1	1	BUS	worn	read by C
+w921360022+	april	69		0.1	1	BUS	worn	read by C, checked at 3x
+w921360022+	april	69		-3	0	BUS	worn	read by C, unsure C
+w921360022+	april	104		-3.6	0	BUS	worn	read by C
+w921360022+	april	137		-0.2	1	BUS	worn	read by C, checked at 3x
+w921360022+	april	28	50.0			hidden		vehicles (C)
+w921360022+	april	40.0	58			hidden		vehicles (C)
+w921360022+	august	69		-3.2	0	BUS	worn	read by C, unsure C
+w921360022+	august	69		0.1	1	BUS	worn	read by C, checked at 3x
+w593090916+		0				read		all strips by C
+w593090916+	april	2		-4.4	1	BUS	worn	read by C, checked at 3x
+w593090916+	april	52		0.2	1	BUS	clear	read by C
+w593090916+	april	78		0.4	1	BUS	clear	read by C
+w593090916+	april	104		0.2	1	BUS	clear	read by C
+w593090916+	april	131		0.3	1	BUS	clear	read by C
+w593090916+	april	131		-3.5	0	BUS	worn	read by C, unsure C
+w593090916+	april	157		0.3	1	BUS	clear	read by C
+w593090916+	april	157		-3.6	0	BUS	worn	read by C, unsure C
+w593090916+	april	186		0.3	1	BUS	worn	read by C
+w593090916+	april	186		-3.3	0	BUS	worn	read by C
+w593090916+	april	252		-0.9	1	BUS	worn	read by C
+w593090916+	april	252		-4.7	0	BUS	part	read by C
+w593090916+	april	272		-5.1	0	BUS	part	read by C
+w593090916+	april	8	43			hidden		shade (C)
+w593090916+	april	94	110.0			hidden		vehicles (C)
+w593090916+	april	100.0	125			hidden		vehicles (C)
+w593090916+	april	203	230.0			hidden		vehicles (C)
+w593090916+	april	220.0	235			hidden		vehicles (C)
+w593090916+	april	255	290.0			hidden		shade (C)
+w593090916+	august	2		-4.5	1	BUS	worn	read by C, checked at 3x
+w593090916+	august	27		0.3	1	BUS	worn	read by C
+w593090916+	august	52		0.1	1	BUS	clear	read by C
+w593090916+	august	78		0.2	1	BUS	clear	read by C
+w593090916+	august	104		0.2	1	BUS	clear	read by C
+w593090916+	august	118		-3.2	0	BUS	clear	read by C
+w593090916+	august	131		0.2	1	BUS	clear	read by C
+w593090916+	august	157		0.2	1	BUS	clear	read by C
+w593090916+	august	186		0.3	1	BUS	worn	read by C
+w593090916+	august	186		-3.2	0	BUS	worn	read by C
+w593090916+	august	252		-1.1	1	BUS	clear	read by C
+w593090916+	august	252		-4.7	0	BUS	clear	read by C
+w593090916+	august	272		-1.7	1	BUS	clear	read by C
+w593090916+	august	272		-5.2	0	BUS	clear	read by C
+w593090916+	august	10	46			hidden		shade (C)
+w593090916+	august	94	110.0			hidden		trees (C)
+w593090916+	august	100.0	121			hidden		trees (C)
+w593090916+	august	140	152			hidden		shade (C)
+w593090916+	august	158	170.0			hidden		shade (C)
+w593090916+	august	160.0	171			hidden		shade (C)
+w593090916+	august	174	215			hidden		trees (C)
+w593090916+	august	236	290.0			hidden		shade (C)
+w1320067932+		0				read		all strips by C
+w1320067932+	april	191		0	1	BUS	part	read by C
+w1320067932+	april	272		7.3	1	BUS	beside	read by C
+w1320067932+	april	121	146			hidden		structure (C)
+w1320067932+	april	157	166			hidden		structure (C)
+w1320067932+	april	176	193			hidden		shade (C)
+w1320067932+	april	205	225			hidden		shade (C)
+w1320067932+	april	233	246			hidden		shade (C)
+w1320067932+	august	191		0	1	BUS	clear	read by C
+w1320067932+	august	239		0.6	1	BUS	clear	read by C
+w1320067932+	august	272		7.2	1	BUS	beside	read by C
+w1320067932+	august	121	148			hidden		structure (C)
+w1320067932+	august	157	168			hidden		structure (C)
+w1320067932+	august	178	198			hidden		trees (C)
+w1320067932+	august	205	229			hidden		trees (C)
+w1320067932+	august	220.0	229			hidden		trees (C)
+w1320067932+	august	240	252			hidden		trees (C)
+w962590748+		0				read		all strips by C
+w962590748+	april	8		-1.6	1	BUS	worn	read by C
+w962590748+	april	355		11.3	1	BUS	beside	read by C
+w962590748+	april	385		11.3	1	BUS	beside	read by C
+w962590748+	april	536		-2.4	0	BUS	worn	read by C
+w962590748+	april	603		0.5	0	BUS	worn	read by C, checked at 3x
+w962590748+	april	635		-7.1	0	BUS	clear	read by C
+w962590748+	april	752		-3.2	0	BUS	worn	read by C, unsure C
+w962590748+	april	794		-0.2	1	BUS	worn	read by C, checked at 3x
+w962590748+	april	804		-0.2	0	BUS	worn	read by C, checked at 3x
+w962590748+	april	865		-0.4	1	BUS	worn	read by C
+w962590748+	april	884		3.8	1	BUS	clear	read by C
+w962590748+	april	113	131			hidden		vehicles (C)
+w962590748+	april	680	694			hidden		vehicles (C)
+w962590748+	august	8		-1.6	1	BUS	part	read by C
+w962590748+	august	355		11.3	1	BUS	beside	read by C
+w962590748+	august	385		11.3	1	BUS	beside	read by C
+w962590748+	august	536		-2.4	0	BUS	worn	read by C, unsure C
+w962590748+	august	603		0.5	0	BUS	worn	read by C, checked at 3x
+w962590748+	august	635		-7.1	0	BUS	part	read by C
+w962590748+	august	794		-0.2	1	BUS	worn	read by C, checked at 3x
+w962590748+	august	804		-0.2	0	BUS	worn	read by C, checked at 3x
+w962590748+	august	865		-0.4	1	BUS	worn	read by C
+w962590748+	august	884		3.8	1	BUS	clear	read by C
+w962590748+	august	-20.0	41			hidden		shade (C)
+w962590748+	august	40.0	53			hidden		shade (C)
+w962590748+	august	350	410.0			hidden		works (C)
+w962590748+	august	400.0	464			hidden		works (C)
+w962590748+	august	629	650.0			hidden		vehicles (C)
+w962590748+	august	642	710.0			hidden		vehicles (C)
+w962590748+	august	645	710.0			hidden		trees (C)
+w962590748+	august	700.0	720			hidden		trees (C)
+w962590748+	august	706	722			hidden		vehicles (C)
+w962590748+	august	750	770.0			hidden		vehicles (C)
+w962590748+	august	853	872			hidden		shade (C)
+w80499042+		0				read		all strips by C
+w80499042+	april	381		-0.1	1	BUS	worn	read by C
+w80499042+	april	418		-0.4	1	BUS	clear	read by C
+w80499042+	april	532		0.1	1	BUS	worn	read by C
+w80499042+	april	532		-3.1	0	BUS	worn	read by C
+w80499042+	april	606		0.1	1	BUS	worn	read by C
+w80499042+	april	606		-3.1	0	BUS	worn	read by C
+w80499042+	april	630		0.1	1	BUS	worn	read by C
+w80499042+	april	630		-3.1	0	BUS	worn	read by C
+w80499042+	april	665		0	1	BUS	worn	read by C, checked at 3x
+w80499042+	april	665		-3	0	BUS	worn	read by C, unsure C
+w80499042+	april	666		-7.2	0	BUS	clear	read by C
+w80499042+	april	685		-3.1	0	BUS	worn	read by C, unsure C
+w80499042+	april	746		-3.2	0	BUS	worn	read by C, unsure C
+w80499042+	april	756		-2.9	0	BUS	worn	read by C, unsure C
+w80499042+	april	798		0	0	BUS	worn	read by C, unsure C
+w80499042+	april	914		4.1	1	BUS	clear	read by C
+w80499042+	april	916		-0.3	1	BUS	worn	read by C, checked at 3x
+w80499042+	april	232	270			hidden		structure (C)
+w80499042+	april	467	483			hidden		structure (C)
+w80499042+	april	950	1010.0			hidden		structure (C)
+w80499042+	august	482		-2.7	0	BUS	worn	read by C
+w80499042+	august	532		0.1	1	BUS	worn	read by C
+w80499042+	august	532		-3.1	0	BUS	worn	read by C
+w80499042+	august	606		0.1	1	BUS	worn	read by C
+w80499042+	august	606		-3.1	0	BUS	worn	read by C
+w80499042+	august	630		-3.1	0	BUS	part	read by C
+w80499042+	august	665		0	1	BUS	worn	read by C, checked at 3x
+w80499042+	august	665		-3	0	BUS	worn	read by C, unsure C
+w80499042+	august	666		-7.2	0	BUS	clear	read by C
+w80499042+	august	685		-3.1	0	BUS	worn	read by C, unsure C
+w80499042+	august	746		-3.2	0	BUS	worn	read by C, unsure C
+w80499042+	august	756		-2.9	0	BUS	worn	read by C, unsure C
+w80499042+	august	914		4.2	1	BUS	part	read by C
+w80499042+	august	152	162			hidden		shade (C)
+w80499042+	august	183	193			hidden		shade (C)
+w80499042+	august	199	209			hidden		shade (C)
+w80499042+	august	232	268			hidden		structure (C)
+w80499042+	august	400	410.0			hidden		works (C)
+w80499042+	august	400.0	468			hidden		works (C)
+w80499042+	august	467	479			hidden		structure (C)
+w80499042+	august	777	800			hidden		vehicles (C)
+w80499042+	august	829	890.0			hidden		vehicles (C)
+w80499042+	august	880.0	919			hidden		vehicles (C)
+w80499042+	august	945	1010.0			hidden		trees (C)
+w1541284317-		0				read		all strips by C
+w1541284317-	april	10		3.4	1	BUS	worn	read by C
+w1541284317-	april	21		2.7	1	BUS	worn	read by C
+w1541284317-	april	28		-0.3	0	BUS	clear	read by C
+w1541284317-	april	46		2.1	1	BUS	worn	read by C, checked at 3x
+w1541284317-	april	52		0	0	BUS	worn	read by C
+w1541284317-	april	67		2.1	1	BUS	worn	read by C, checked at 3x
+w1541284317-	april	79		0	0	BUS	clear	read by C
+w1541284317-	april	133	170.0			hidden		structure (C)
+w1541284317-	august	10		3.7	1	BUS	worn	read by C
+w1541284317-	august	21		2.8	1	BUS	worn	read by C
+w1541284317-	august	28		-0.3	0	BUS	clear	read by C
+w1541284317-	august	46		2.7	1	BUS	worn	read by C, checked at 3x
+w1541284317-	august	52		-0.1	0	BUS	clear	read by C
+w1541284317-	august	67		2.9	1	BUS	worn	read by C, checked at 3x
+w1541284317-	august	79		0	0	BUS	clear	read by C
+w1541284317-	august	133	170.0			hidden		structure (C)
+w621786645+		0				read		all strips by C
+w621786645+	april	10		-0.6	1	BUS	worn	read by C
+w621786645+	april	22		-0.7	1	BUS	worn	read by C
+w621786645+	april	28		-3.8	0	BUS	clear	read by C
+w621786645+	april	46		-1.1	1	BUS	worn	read by C, checked at 3x
+w621786645+	april	52		-3.6	0	BUS	worn	read by C
+w621786645+	april	67		-1.5	1	BUS	worn	read by C, checked at 3x
+w621786645+	april	79		-3.6	0	BUS	clear	read by C
+w621786645+	april	118	170.0			hidden		structure (C)
+w621786645+	august	10		-0.6	1	BUS	worn	read by C
+w621786645+	august	22		-0.7	1	BUS	worn	read by C
+w621786645+	august	28		-3.7	0	BUS	clear	read by C
+w621786645+	august	46		-0.9	1	BUS	worn	read by C, checked at 3x
+w621786645+	august	52		-3.7	0	BUS	clear	read by C
+w621786645+	august	67		-0.8	1	BUS	worn	read by C, checked at 3x
+w621786645+	august	79		-3.6	0	BUS	clear	read by C
+w621786645+	august	118	170.0			hidden		structure (C)
+w621786646+		0				read		No. 67's rows turned round (the same ways driven the other way)
+w621786646+	april	15.6		-0	1	BUS	clear	read by C
+w621786646+	april	27.6		-2.1	0	BUS	worn	read by C, checked at 3x
+w621786646+	april	42.6		-0	1	BUS	worn	read by C
+w621786646+	april	48.6		-2.1	0	BUS	worn	read by C, checked at 3x
+w621786646+	april	66.6		0.3	1	BUS	clear	read by C
+w621786646+	april	73.6		-2.7	0	BUS	worn	read by C
+w621786646+	april	84.6		-3.4	0	BUS	worn	read by C
+w621786646+	april	-75.4	-38.4			hidden		structure (C)
+w621786646+	august	15.6		-0	1	BUS	clear	read by C
+w621786646+	august	27.6		-2.9	0	BUS	worn	read by C, checked at 3x
+w621786646+	august	42.6		0.1	1	BUS	clear	read by C
+w621786646+	august	48.6		-2.7	0	BUS	worn	read by C, checked at 3x
+w621786646+	august	66.6		0.3	1	BUS	clear	read by C
+w621786646+	august	73.6		-2.8	0	BUS	worn	read by C
+w621786646+	august	84.6		-3.7	0	BUS	worn	read by C
+w621786646+	august	-75.4	-38.4			hidden		structure (C)
+w549353078+		0				read		all strips by C
+w549353078+	april	24		-8.3	0	BUS	worn	read by C
+w549353078+	april	42		1.8	1	BUS	worn	read by C
+w549353078+	april	49		-1.2	0	BUS	worn	read by C
+w549353078+	april	101		-1.3	0	BUS	worn	read by C
+w549353078+	april	121		-3.6	0	BUS	worn	read by C
+w549353078+	april	94	110.0			hidden		shade (C)
+w549353078+	april	100.0	121			hidden		shade (C)
+w549353078+	august	24		-8.4	0	BUS	clear	read by C
+w549353078+	august	42		1.7	1	BUS	clear	read by C
+w549353078+	august	49		-1	0	BUS	clear	read by C
+w549353078+	august	89		1.7	1	BUS	part	read by C
+w549353078+	august	101		-1.1	0	BUS	clear	read by C
+w549353078+	august	115		0.5	1	BUS	part	read by C
+w549353078+	august	121		-3.6	0	BUS	clear	read by C
+w549353078+	august	121		5	1	BUS	beside	read by C, checked at 3x
+w549353078+	august	-20.0	19			hidden		trees (C)
+w549353078+	august	99.5	110.0			hidden		shade (C)
+w549353078+	august	100.0	121			hidden		shade (C)
+w549353081+		0				read		all strips by C
+w549353081+	april	15		-1.3	1	BUS	worn	read by C
+w549353081+	april	35		1.3	1	BUS	worn	read by C
+w549353081+	april	87		1.3	1	BUS	worn	read by C
+w549353081+	april	94		-1.9	0	BUS	worn	read by C
+w549353081+	april	116		4.8	1	BUS	worn	read by C
+w549353081+	august	15		-1.2	1	BUS	clear	read by C
+w549353081+	august	18		-9	0	BUS	part	read by C, unsure C
+w549353081+	august	21		-2.3	0	BUS	part	read by C
+w549353081+	august	35		1.2	1	BUS	clear	read by C
+w549353081+	august	47		-1.5	0	BUS	part	read by C
+w549353081+	august	87		1.1	1	BUS	clear	read by C
+w549353081+	august	94		-1.7	0	BUS	clear	read by C
+w549353081+	august	115		5	1	BUS	clear	read by C
+w1168934244+		0				read		all strips by C
+w1168934244+	april	30		-0.6	1	BUS	clear	read by C
+w1168934244+	april	30		-4.4	0	BUS	clear	read by C
+w1168934244+	april	121		0	1	BUS	clear	read by C
+w1168934244+	april	130		-4	0	BUS	clear	read by C
+w1168934244+	april	152		-8	1	BUS	beside	read by C
+w1168934244+	april	58	101			hidden		structure (C)
+w1168934244+	april	155	170.0			hidden		structure (C)
+w1168934244+	august	31		-0.1	1	BUS	clear	read by C
+w1168934244+	august	31		-3.9	0	BUS	worn	read by C
+w1168934244+	august	122		0.2	1	BUS	worn	read by C
+w1168934244+	august	130		-4	0	BUS	clear	read by C
+w1168934244+	august	151		-7.8	1	BUS	beside	read by C, checked at 3x
+w1168934244+	august	57	101			hidden		structure (C)
+w1168934244+	august	155	170.0			hidden		structure (C)
+w478296117+		0				read		all strips by C
+w478296117+	april	15		0	1	BUS	clear	read by C
+w478296117+	april	56		0.1	1	BUS	part	read by C
+w478296117+	april	92		-0.2	1	BUS	clear	read by C
+w478296117+	april	171		-0.3	1	BUS	clear	read by C
+w478296117+	april	242		-0.5	1	BUS	clear	read by C
+w478296117+	april	299		-7.2	0	BUS	part	read by C, unsure C
+w478296117+	april	322		0.4	1	BUS	clear	read by C
+w478296117+	april	331		-3.1	0	BUS	clear	read by C
+w478296117+	april	422		-3.1	0	BUS	clear	read by C
+w478296117+	april	423		0.6	1	BUS	worn	read by C
+w478296117+	april	127	157			hidden		vehicles (C)
+w478296117+	april	195	208			hidden		vehicles (C)
+w478296117+	april	263	290.0			hidden		structure (C)
+w478296117+	april	280.0	295			hidden		structure (C)
+w478296117+	april	351	394			hidden		structure (C)
+w478296117+	august	15		0	1	BUS	clear	read by C
+w478296117+	august	56		0	1	BUS	worn	read by C
+w478296117+	august	92		-0.1	1	BUS	clear	read by C
+w478296117+	august	171		-0.2	1	BUS	clear	read by C
+w478296117+	august	207		-0.2	1	BUS	clear	read by C
+w478296117+	august	242		-0.4	1	BUS	clear	read by C
+w478296117+	august	300		-7	0	BUS	part	read by C, unsure C
+w478296117+	august	322		0.4	1	BUS	clear	read by C
+w478296117+	august	331		-3.2	0	BUS	worn	read by C
+w478296117+	august	422		0.2	1	BUS	worn	read by C
+w478296117+	august	422		-3.5	0	BUS	clear	read by C
+w478296117+	august	76	93			hidden		vehicles (C)
+w478296117+	august	110	170.0			hidden		vehicles (C)
+w478296117+	august	166	228			hidden		vehicles (C)
+w478296117+	august	263	290.0			hidden		structure (C)
+w478296117+	august	280.0	294			hidden		structure (C)
+w478296117+	august	351	395			hidden		structure (C)
+w1377890289+		0				read		all strips by C
+w1377890289+	april	100		0	1	BUS	worn	read by C
+w1377890289+	april	138		0	1	BUS	worn	read by C
+w1377890289+	april	152		1.9	1	POZOR BUS	beside	read by C
+w1377890289+	april	160		-2.4	1	BUS	part	read by C
+w1377890289+	august	100		0.1	1	BUS	worn	read by C
+w1377890289+	august	138		0.1	1	BUS	worn	read by C
+w1377890289+	august	152		2.1	1	POZOR BUS	beside	read by C
+w1377890289+	august	160		-2.3	1	BUS	part	read by C
+w1377890289+	august	27	40			hidden		trees (C)
+w1548569380+		0				read		all strips by C+D
+w1548569380+						note		BUS on their heads on the oncoming track at 61, 83, 122 and 242 m.
+w1548569380+	april	61		-3.2	0	BUS	worn	read by C
+w1548569380+	april	70		-6.3	0	POZOR BUS	clear	read by C
+w1548569380+	april	83		-3.1	0	BUS	worn	read by C
+w1548569380+	april	122		-2.8	0	BUS	worn	read by C
+w1548569380+	april	242		-3	0	BUS	worn	read by C
+w1548569380+	april	78	105			hidden		works (C)
+w1548569380+	april	215	228			hidden		vehicles (C)
+w1548569380+	august	61		-3.4	0	BUS	worn	read by C
+w1548569380+	august	70		-6.5	0	POZOR BUS	clear	read by C
+w1548569380+	august	83		-3.2	0	BUS	worn	read by C
+w1548569380+	august	122		-2.9	0	BUS	worn	read by C
+w1548569380+	august	242		-3	0	BUS	worn	read by C
+w1548569380+	august	78	90			hidden		vehicles (C)
+w1548569380+	august	206	230.0			hidden		vehicles (C)
+w1548569380+	august	222	234			hidden		vehicles (C)
+w1462124629+		0				read		all strips by C
+w1462124629+	april	68		-9.8	1	BUS	beside	read by C
+w1462124629+	april	95		-0.4	1	BUS	clear	read by C
+w1462124629+	april	95		-5	0	BUS	clear	read by C
+w1462124629+	april	195		-3.6	0	BUS	clear	read by C
+w1462124629+	april	234		-0.5	1	BUS	clear	read by C
+w1462124629+	april	234		-3.8	0	BUS	clear	read by C
+w1462124629+	april	274		-3.8	0	BUS	clear	read by C
+w1462124629+	april	287		-0.5	1	BUS	clear	read by C
+w1462124629+	april	320		3.5	1	BUS	clear	read by C
+w1462124629+	april	133	165			hidden		vehicles (C)
+w1462124629+	april	191	211			hidden		shade (C)
+w1462124629+	august	68		-9.9	1	BUS	beside	read by C
+w1462124629+	august	95		-0.4	1	BUS	clear	read by C
+w1462124629+	august	95		-5	0	BUS	worn	read by C
+w1462124629+	august	195		-4.5	0	BUS	part	read by C, unsure C
+w1462124629+	august	235		-0.5	1	BUS	clear	read by C
+w1462124629+	august	235		-3.6	0	BUS	clear	read by C
+w1462124629+	august	274		-3.8	0	BUS	clear	read by C
+w1462124629+	august	287		-0.5	1	BUS	clear	read by C
+w1462124629+	august	320		3.3	1	BUS	part	read by C
+w1462124629+	august	124	170.0			hidden		vehicles (C)
+w1462124629+	august	191	223			hidden		vehicles (C)
+w1333010641+		0				read		all strips by C
+w1333010641+	april	6		-7.4	0	BUS	clear	read by C
+w1333010641+	april	16		-1	1	BUS	clear	read by C
+w1333010641+	april	56		-0.7	1	BUS	clear	read by C
+w1333010641+	april	56		-3.9	0	BUS	clear	read by C
+w1333010641+	april	96		-0.6	1	BUS	worn	read by C
+w1333010641+	april	196		1.6	1	BUS	clear	read by C
+w1333010641+	april	196		-3.1	0	BUS	clear	read by C
+w1333010641+	april	224		6.3	0	BUS	clear	read by C
+w1333010641+	april	126	157			hidden		vehicles (C)
+w1333010641+	august	6		-7.4	0	BUS	clear	read by C
+w1333010641+	august	16		-0.9	1	BUS	clear	read by C
+w1333010641+	august	56		-0.8	1	BUS	clear	read by C
+w1333010641+	august	56		-3.9	0	BUS	clear	read by C
+w1333010641+	august	96		-0.6	1	BUS	part	read by C, checked at 3x
+w1333010641+	august	196		1.6	1	BUS	clear	read by C
+w1333010641+	august	196		-3.1	0	BUS	clear	read by C
+w1333010641+	august	224		6.4	0	BUS	clear	read by C
+w1333010641+	august	68	99			hidden		vehicles (C)
+w1333010641+	august	338	350.0			hidden		shade (C)
+w476073795+		0				read		all strips by C
+w476073795+	april	316		0.2	1	BUS	worn	read by C
+w476073795+	april	374		0.2	1	BUS	worn	read by C, checked at 3x
+w476073795+	april	18	47.5			hidden		vehicles (C)
+w476073795+	april	415	446			hidden		vehicles (C)
+w476073795+	april	445	470.0			hidden		vehicles (C)
+w476073795+	april	460.0	476			hidden		vehicles (C)
+w476073795+	april	662	693			hidden		vehicles (C)
+w476073795+	april	761	804			hidden		vehicles (C)
+w476073795+	august	316		0	1	BUS	worn	read by C, checked at 3x
+w476073795+	august	193	223.5			hidden		vehicles (C)
+w476073795+	august	294	349			hidden		vehicles (C)
+w476073795+	august	345	376			hidden		vehicles (C)
+w476073795+	august	470	501			hidden		vehicles (C)
+w476073795+	august	530	562			hidden		vehicles (C)

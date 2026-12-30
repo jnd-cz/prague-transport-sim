@@ -472,8 +472,9 @@ export async function installUrl(url) {
 
 // the packages in a set of files checked as an install checks them, and nothing kept: the game as it was after (a
 // package of the same id installed here is taken out for the check and put back). For a submission (#580): one report
-// per package, as install's, with the manifest
-export async function dryCheck(entries) {
+// per package, as install's, with the manifest; `source`: as install's, where the files are not to be handed in but kept
+// by the player (tools/pack_package.py, #726)
+export async function dryCheck(entries, source = null) {
   const found = unpack(entries);
   if (!found.length) return [{ id: null, ok: false, problems: ['no package.json in it'], warnings: [] }];
   found.sort((a, b) => (KIND_ORDER[a.manifest?.kind] ?? 9) - (KIND_ORDER[b.manifest?.kind] ?? 9));
@@ -481,7 +482,7 @@ export async function dryCheck(entries) {
   for (const pkg of found) {
     const id = pkg.manifest?.id, old = id && state.get(id);
     if (old?.enabled && old.ok) { unregisterPackage(id); forget(old.manifest); away.push(id); }
-    const c = await checkPackage(pkg);
+    const c = await checkPackage(pkg, null, true, source);
     if (!c.problems.length) { registerPackage(pkg.manifest); passed.push(pkg.manifest); }
     reports.push({ id, names: pkg.manifest?.names, manifest: pkg.manifest, ok: !c.problems.length, ...c });
   }

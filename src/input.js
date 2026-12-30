@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The driver's controls (src/main.js's until #421): the keys (src/keys.js says which action a key is), and the touch
-// buttons and the gamepad, which send the same key events (src/touch.js, src/gamepad.js): one control path. What is held
-// (input: the dead-man pedal, the sand, the cut-out and the switch button) the loop gives the game each step; the
-// lever's and the pedals' steps go to the tram's equipment (src/tr37.js) at once. The view's keys set the view the cameras
-// ease towards (src/cameras.js), and the mouse and fingers turn the outside view's orbit.
-import { Autopilot } from './autopilot.js';
+// buttons and the gamepad, which send the same key events (src/touch.js, src/gamepad.js): one control path. What a key
+// does to the tram and the game goes as a command (src/cabCommands.js): the line game's applied at once, the city's sent
+// to its simulation (#37). The view's keys set the view the cameras ease towards (src/cameras.js), the lamps' the lamps,
+// and the mouse and fingers turn the outside view's orbit.
+import { Cab, PRESSED, RELEASED } from './cabCommands.js';
 import { actionOf } from './keys.js';
 import { t } from './i18n.js';
 import { ZOOM, ORBIT_EL, lookMax } from './cameras.js';
@@ -19,22 +19,18 @@ export function controlMode() { return $('optControls').value === 'advanced' ? '
 export class Controls {
   // page: what the page holds now (getters): the shift's game, tram, traffic and run, the autopilot (also set here), the
   // feedback form (reporter) and inspect mode; view: the cameras' (src/cameras.js); lamps: our tram's (src/main.js);
-  // audio: the tram's sound; camera, canvas: the page's; debugOverlay: src/debugOverlay.js
-  constructor(page, { view, lamps, audio, camera, canvas, debugOverlay }) {
-    Object.assign(this, { page, view, lamps, audio, camera });
-    this.input = { deadman: false, sand: false, cutout: false, switchBtn: false };
-    this.shiftHeld = false; // the dead-man pedal: Shift held, or a gamepad connected (holding a button all shift tires the hand, maintainer, 2026-11-14)
-    this.pedalKey = null; // advanced: a held W / S moves the pedal on after 0.35 s
-    this.pedalSlot = null;
-    this.pedalReady = false;
-    this.pedalEquipment = null; // equipment currently commanded by the physical pedals
-    this.emergencyHeld = false;
-    this.leverHeard = 0; // arcade: the lever's step last clicked (the steps it takes held or let go click in the loop)
-    const P = page, input = this.input;
+  // audio: the tram's sound; camera, canvas: the page's; debugOverlay: src/debugOverlay.js; cab, send(name, ...args): the
+  // driver's hand and the way a command takes to it (the city's); without them its own, applied at once
+  constructor(page, { view, lamps, audio, camera, canvas, debugOverlay, cab = null, send = null }) {
+    this.cab = cab ?? new Cab({ get game() { return page.game; }, get tram() { return page.tram; }, get pilot() { return page.pilot; }, set pilot(p) { page.pilot = p; },
+      emit: (e) => audio.emit(e) });
+    this.to = send ?? ((name, ...args) => this.cab[name](...args));
+    const P = page, say = (text, kind, ttl) => this.send('say', text, kind, ttl);
+    this.noPedals = false; // (the last poll had no pedals: another without them says nothing new)
+    this.held = () => P.inspect.active || P.reporter.isOpen || document.hidden || !$('menu').classList.contains('hidden') || !$('results').classList.contains('hidden');
     window.addEventListener('keydown', (e) => {
       const game = P.game, reporter = P.reporter, inspect = P.inspect;
       if (!game || !$('menu').classList.contains('hidden') || reporter.isOpen) return;
-      const tram = P.tram;
       const k = e.key.toLowerCase(), act = actionOf(k); // (the action: src/keys.js, the table the menu lists)
       // (the feedback form over the results and the city's end screen too, #1261; every other key stops at them)
       if (act === 'report' && !e.repeat) { e.preventDefault(); reporter.open(); return; }
@@ -43,218 +39,74 @@ export class Controls {
       if (act === 'debug' && !e.repeat) { e.preventDefault(); debugOverlay.toggle(game, P.traffic, P.run.gameView); return; }
       // dev inspect mode (src/inspect.js): its keys first
       if (inspect.active ? inspect.key(e) : act === 'inspect' && !e.repeat && (inspect.toggle(true), true)) return;
-      if (act === 'autopilot' && !e.repeat) {
-        if (!P.pilot && (!tram.eq.control || tram.eq.rescueTrip || tram.eq.direction !== 1)) { game.msg(t('msg.autoForward'), 'warn'); return; }
-        this.releasePedals();
-        this.pedalReady = false;
-        P.pilot = P.pilot ? null : new Autopilot();
-        game.autopilot = !!P.pilot;
-        if (!P.pilot) this.takeOver();
-        game.msg(t(P.pilot ? 'msg.autoOn' : 'msg.autoOff'), 'info', 4);
-        return;
-      }
-      const main = { mainOff: 0, mainRun: 1, mainStart: 2 }[act];
-      const direction = { forward: 1, directionZero: 0, reverse: -1 }[act];
-      const cab = main !== undefined || direction !== undefined || act === 'rescue';
-      if (cab) {
-        e.preventDefault();
-        if (game.paused || e.repeat) return;
-      }
-      // touching the controller or the doors takes over from the autopilot
-      if (P.pilot && (cab || ['drive', 'brake', 'emergency', 'neutral', 'doors', 'frontDoor', 'park'].includes(act) || /^Digit[0-5]$/.test(e.code))) {
-        P.pilot = null;
-        game.autopilot = false;
-        this.takeOver();
-        game.msg(t('msg.autoOff'), 'info', 4);
-      }
-      if (cab) {
-        const eq = tram.eq;
-        // Allow coasting in neutral and reselecting the same direction. Counter-current
-        // braking is outside this motor model, so stop before selecting the opposite way.
-        if (direction !== undefined && direction * tram.v < -0.05) { game.msg(t('msg.stopFirst'), 'warn'); return; }
-        if (act === 'rescue') {
-          if (!eq.tripRescue()) return;
-          game.ringBell();
-        } else if (main !== undefined) eq.setMain(main);
-        else eq.direction = direction;
-        if (!eq.control || !eq.direction || eq.rescueTrip) {
-          if (eq.lever > 0) eq.setLever(0);
-          if (eq.pedal.drive || eq.goal?.drive) eq.pressTo(0);
-          if (this.pedalKey?.dir > 0) this.pedalKey = null;
-        }
-        game.msg(t(!eq.control ? 'msg.mainOff' : eq.rescueTrip ? 'msg.rescue' : !eq.direction ? 'msg.directionZero' : eq.direction > 0 ? 'msg.forward' : 'msg.reverse'), 'info', 2);
-        return;
-      }
-      if (e.key === 'Shift') this.shiftHeld = true;
-      if (act === 'sand') input.sand = true;
-      if (act === 'cutout') input.cutout = true;     // heating cut-out button (pass a contact coasting in winter)
-      if (act === 'switchBtn') input.switchBtn = true;  // "Výhybka" button: current through the contact
-      if (['drive', 'brake', 'emergency'].includes(act)) e.preventDefault();
-      if (act === 'pause') { game.paused = !game.paused; return; }
+      if (['mainOff', 'mainRun', 'mainStart', 'forward', 'directionZero', 'reverse', 'rescue', 'drive', 'brake', 'emergency'].includes(act)) e.preventDefault();
+      if (e.key === 'Shift') this.send('foot', true);
+      // number keys: a drive step, with Shift a brake step, 0 both pedals released
+      // (a gamepad's trigger, e.pad: the pedal on the step at once, src/gamepad.js)
+      const digit = /^Digit[0-5]$/.test(e.code) ? +e.code.slice(5) : null;
+      if (PRESSED.has(act) || digit !== null) this.send('press', { act, digit, repeat: e.repeat, shift: e.shiftKey, now: !!(e.pad || e.pedal) });
+      if (act === 'pause' || (act === 'autopilot' && !e.repeat)) return;
       if (act === 'zoom') { view.zoomTarget = ZOOM; return; }   // held: look closer (also while paused, to read a sign)
       if (act === 'lights' && !e.repeat) { // the high beams: held a flash, with Shift on and off
-        if (e.shiftKey) { lamps.high = !lamps.high; game.msg(t(lamps.high ? 'msg.highOn' : 'msg.highOff'), 'info', 2); } else lamps.held = true;
+        if (e.shiftKey) { lamps.high = !lamps.high; say(t(lamps.high ? 'msg.highOn' : 'msg.highOff'), 'info', 2); } else lamps.held = true;
       }
-      if (game.paused) return;
-      if (e.repeat && act !== 'drive' && act !== 'brake') return;
-      const prev = this.command();
-      // number keys: a drive step, with Shift a brake step, 0 both pedals released
-      const digit = /^Digit[0-5]$/.test(e.code) ? +e.code.slice(5) : null;
-      // (a gamepad's trigger, e.pad: the pedal on the step at once, src/gamepad.js)
-      if (digit !== null && !e.repeat) this.setStep(e.shiftKey ? -digit : digit, e.pad || e.pedal);
+      if (game.paused || e.repeat) return;
       switch (act) {
         case 'exterior':
           lamps.night = !lamps.night;
-          game.msg(t(lamps.night ? 'msg.night' : 'msg.day'), 'info', 2);
+          say(t(lamps.night ? 'msg.night' : 'msg.day'), 'info', 2);
           break;
-        case 'drive': this.control(+1, e.repeat); break;
-        case 'brake': this.control(-1, e.repeat); break;
-        case 'emergency':
-          this.emergencyHeld = true;
-          this.pedalEquipment = null;
-          this.pedalReady = false;
-          if (this.arcade()) tram.eq.emergency(true); else this.setStep(-6);
-          break;
-        case 'neutral': this.setStep(0); break;
-        case 'park': if (!this.arcade()) tram.eq.park(); break; // the brake pedal's ratchet (arcade parks by itself)
-        case 'doors': game.toggleDoors(); break;
-        case 'frontDoor': game.toggleFrontDoor(); break; // (Dveře I, the front door alone; not Shift+D: the dead-man pedal is a held Shift)
-        case 'bell': game.ringBell(); break;
-        case 'crowbar': game.crowbar(); break;
         case 'lookLeft': view.lookTarget = lookMax(camera).left; break;    // look out of the left window
         case 'lookRight': view.lookTarget = -lookMax(camera).right; break; // look right, at the front door
         case 'mirror': view.mirrorOn = !view.mirrorOn; document.body.classList.toggle('nomirror', !view.mirrorOn); break;
-        case 'heatSaloon': game.setHeating('saloon'); break;
-        case 'heatCab': game.setHeating('cab'); break;
-        case 'heatFlap': game.setHeating('flap'); break;
         case 'view': view.chase = !view.chase; document.body.classList.toggle('chase', view.chase); break;
         case 'mute': audio.setMuted(!audio.muted); break;
       }
       // the indicators' switch (by the keys' places, the same on Czech and English keyboards; the touch buttons' by their
       // names): on until switched off
       const side = { Comma: 'left', Period: 'right', Slash: 'hazard' }[e.code] ?? (e.code ? null : { ',': 'left', '.': 'right', '/': 'hazard' }[e.key]);
-      if (side) { lamps.indicate = lamps.indicate === side ? null : side; game.msg(t(`msg.ind.${lamps.indicate ?? 'off'}`), 'info', 2); }
-      if (this.command() > 0 && prev <= 0 && game.doorState !== 'closed') {
-        if (this.arcade()) tram.eq.lever = 0;
-        audio.emit('warning'); game.msg(t('msg.closeDoors'), 'warn');
-      }
-      if (this.command() !== prev) audio.emit(this.command() > prev ? 'notch.up' : 'notch.down');
-      this.leverHeard = tram.eq.lever;
+      if (side) { lamps.indicate = lamps.indicate === side ? null : side; say(t(`msg.ind.${lamps.indicate ?? 'off'}`), 'info', 2); }
     });
-    // a held key whose keyup never comes (the window lost focus) lets the view go back, and the lever
-    window.addEventListener('blur', () => { view.zoomTarget = 1; if (P.game && P.tram.eq.held) P.tram.eq.press(0); });
     window.addEventListener('keyup', (e) => {
-      // The finger can lift while paused, or after the game has returned to its menu.
-      if (e.pedal && P.game && !P.pilot && this.command() !== -6) this.setStep(0, true);
-      if (e.key === 'Shift') this.shiftHeld = false;
       const au = actionOf(e.key);
-      if (au === 'emergency') this.emergencyHeld = false;
-      if (au === 'mainStart') P.tram?.eq.releaseMain();
-      if (au === 'sand') input.sand = false;
-      if (au === 'cutout') input.cutout = false;
-      if (au === 'switchBtn') input.switchBtn = false;
+      if (e.key === 'Shift') this.send('foot', false);
+      if (e.pedal || RELEASED.has(au)) this.send('release', { act: RELEASED.has(au) ? au : null, pedal: !!e.pedal });
       if (au === 'lookLeft' || au === 'lookRight') view.lookTarget = 0;
       if (au === 'zoom') view.zoomTarget = 1;
       if (au === 'lights') lamps.held = false;
-      // (the emergency stop let go: brake step 5; in Simple controls 0 as after N, or brake step 5 while S is held)
-      if (au === 'emergency' && this.command() === -6) { if (this.arcade()) P.tram.eq.emergency(false); else this.setStep(-5); }
-      const dir = { drive: 1, brake: -1 }[au];
-      if (dir && P.game && this.arcade() && P.tram.eq.held === dir) P.tram.eq.press(0); // (let go: back to 0, #837)
-      if (dir && this.pedalKey) this.pedalKey = null;
     });
+    // a held key whose keyup never comes (the window lost focus) lets the view go back, and the lever
     window.addEventListener('blur', () => {
-      P.tram?.eq.releaseMain();
-      this.emergencyHeld = false;
-      this.pedalReady = false;
-      this.releasePedals();
-      if (P.game && !P.game.finished && !P.pilot) { P.game.paused = true; audio.setActive(false); }
-    }); // keep riding on autopilot
+      view.zoomTarget = 1;
+      const pausing = P.game && !P.game.finished && !P.pilot; // keep riding on autopilot
+      this.send('blur');
+      if (pausing) audio.setActive(false);
+    });
     cameraDrag(canvas, view, camera, () => P.game && !P.inspect.active && !window.freeCam);
   }
 
-  arcade() { return this.page.tram.eq.mode === 'arcade'; }
-  // what the driver has set: the lever (arcade, the helper moves the pedals on the next step) or the pedals' step
-  command() { return this.arcade() ? this.page.tram.eq.lever : this.page.tram.notch; }
-  // (taken over from the autopilot no hand is on the lever: it is on 0, as let go, unless the key that took over holds it)
-  takeOver() {
-    const tram = this.page.tram;
-    tram.eq.mode = controlMode();
-    tram.eq.setLever(Math.max(-5, Math.min(5, tram.notch)));
-    tram.eq.press(0);
-    this.leverHeard = tram.eq.lever;
+  // a command to the cab, after the menu's controls where they changed (the driver's from where they next take over)
+  send(name, ...args) {
+    this.tell();
+    this.to(name, ...args);
   }
-  control(dir, repeat) {
-    const eq = this.page.tram.eq;
-    if (this.arcade()) { if (!repeat) eq.press(dir); return; } // (the key's repeat is the lever's own, at its rate)
-    if (dir > 0 && eq.parked && eq.pedal.brake === 0) this.parkedWarn();
-    if (!repeat) { eq.tap(dir); this.pedalKey = { dir, t: 0 }; }
-  }
-  // advanced: drive asked for while the ratchet holds the brake does nothing; say why (a tester and the maintainer's own try
-  // with a pad were held by it, maintainer, 2026-11-14)
-  parkedWarn() {
-    const text = t('msg.parked'), game = this.page.game;
-    if (game.messages.some((m) => m.text === text)) return;
-    this.audio.emit('warning');
-    game.msg(text, 'warn', 4);
-  }
-  setStep(n, now = false) {
-    const eq = this.page.tram.eq;
-    if (this.arcade()) eq.setLever(n);
-    else if (n > 0 && eq.parked) this.parkedWarn();
-    else if (now) eq.pressTo(n);
-    else eq.setStep(n);
-  }
-
-  releasePedals() {
-    this.pedalEquipment?.pressPedals(0, 0);
-    this.pedalEquipment = null;
+  tell() {
+    const m = controlMode();
+    if (m !== this.cab.asked) this.to('mode', m);
   }
 
   physicalPedals(sample) {
-    const P = this.page, game = P.game, eq = P.tram?.eq;
-    const slot = sample?.index ?? null;
-    if (slot !== this.pedalSlot) {
-      this.releasePedals();
-      this.pedalSlot = slot;
-      this.pedalReady = false;
-    }
-    if (!sample || eq?.mode !== 'advanced' || !eq.pressPedals || !game || game.paused || game.finished
-      || P.pilot || P.inspect.active || P.reporter.isOpen || this.emergencyHeld || document.hidden
-      || !$('menu').classList.contains('hidden') || !$('results').classList.contains('hidden')) {
-      this.releasePedals();
-      this.pedalReady = false;
-      return;
-    }
-    if (!sample.drive && !sample.brake) {
-      this.releasePedals();
-      this.pedalReady = true;
-      return;
-    }
-    if (!this.pedalReady) return;
-    if (!this.pedalEquipment && eq.parked && sample.drive && !sample.brake) this.parkedWarn();
-    this.pedalKey = null;
-    this.pedalEquipment = eq;
-    eq.pressPedals(sample.drive, sample.brake);
+    if (!sample && this.noPedals) return;
+    this.noPedals = !sample;
+    this.send('pedals', sample && { index: sample.index, drive: sample.drive, brake: sample.brake }, this.held());
   }
 
-  // a new shift: no pedal key held, the lever's step heard
-  reset() {
-    this.releasePedals();
-    this.pedalReady = false;
-    this.emergencyHeld = false;
-    this.pedalKey = null;
-    this.leverHeard = this.page.tram.eq.lever;
-  }
-  // each game step h (s): a W / S held in advanced controls moves the pedal on
-  hold(h) {
-    const P = this.page, k = this.pedalKey;
-    if (k && !P.pilot && !P.game.paused && (k.t += h) > 0.35) P.tram.eq.hold(k.dir, h);
-  }
-  // each frame: the steps the sprung lever took, held or let go, click
-  leverClicks() {
-    const eq = this.page.tram.eq;
-    if (this.arcade() && eq.lever !== this.leverHeard) { this.audio.emit(eq.lever > this.leverHeard ? 'notch.up' : 'notch.down'); this.leverHeard = eq.lever; }
-  }
+  // (what the line game's loop reads and calls: src/cabCommands.js)
+  get input() { return this.cab.input; }
+  get shiftHeld() { return this.cab.shiftHeld; }
+  reset() { this.cab.reset(); }
+  hold(h) { this.cab.hold(h); }
+  leverClicks() { this.cab.leverClicks(); }
 }
 
 // Only fingers starting on the glass count. A thumb holding a pedal never starts a pinch.

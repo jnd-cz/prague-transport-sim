@@ -10,7 +10,8 @@ its depot at the first stop, which does not queue yet), with what the resting ru
 the trams near the player drive on the graph's edges for a minute, as the timetable has them. Over that minute every
 look's right of way through its grid (src/cityTrams.js _hits, #1284) is checked against each pair's every point against
 every other's, as before, and every check of a way against a body (_fouled with its kept way) against one making each
-point anew: the same answers."""
+point anew. Every decision over the trams ahead made from their kept places is made by the full search too, who holds the
+tram up included (#1438), and once more from the places of one move before, which must part from it: the comparison sees it."""
 import faulthandler
 import json
 import os
@@ -112,14 +113,71 @@ RUN = """async (speed) => {
   out.depot = { run: vin.run, depot: vin.depot, depotIn: vin.depotIn, inMoves: pin.length, outMoves: pout.length,
     inKind: F.where(vin, (pin[0].t0 + pin[0].t1) / 2).move.kind, inYard: yardEnd(vin.depotIn, xy(inEnd)), after: F.where(vin, last.t1 + 1),
     outYard: yardEnd(vin.depot, xy(outStart)), before: F.where(vin, first.t0 - 1) };
+  // `where` against itself as it was before #1495, with no run kept by its knot: at every bound of every move of the day
+  // and between, with the limits and without them (a stretch's run by the tram's cars, as `where` asks it since #733:
+  // with none, the limits held behind a train of NaN m and 3.6 M of 5.8 M answers differed, the batch of 25 December)
+  const { DWELL, VMAX, ACC, along } = await import('/src/cityRuns.js'), driveTime = (d) => (d > 0 ? d / VMAX + VMAX / ACC : 0);
+  const old = (F, v, t) => {
+    const p = F.plan(v);
+    if (!p || t < p[0].t0 || t > p.at(-1).t1) return null;
+    let m = p[0];
+    for (const x of p) { if (x.t0 <= t) m = x; else break; }
+    const R = m.segs[0];
+    if (m.kind === 'rest') {
+      let s = 0;
+      for (const g of m.legs) {
+        if (t < g.t0) break;
+        if (t < g.t1) return { move: m, R, s: g.s0 + along(g.s1 - g.s0, g.t1 - g.t0, t - g.t0), standing: false };
+        s = g.s1;
+      }
+      return { move: m, R, s, standing: true };
+    }
+    if (m.kind !== 'trip') {
+      const run = m.kind === 'out' || m.kind === 'in' ? F._run(R, 0, R.length, v.cars) : null;
+      return { move: m, R, s: run ? run.pos(t - m.t0) : along(R.length, m.t1 - m.t0, t - m.t0), standing: t >= m.t1 };
+    }
+    const K = m.knots;
+    if (t <= K[0][1]) return { move: m, R, s: K[0][0], standing: true, until: K[0][1] };
+    for (let i = 0; i < K.length - 1; i++) {
+      const [s0, t0] = K[i], [s1, t1] = K[i + 1];
+      if (t > t1) continue;
+      const run = F._run(R, s0, s1, v.cars);
+      if (run) return t - t0 >= run.total ? { move: m, R, s: s1, standing: true, until: t1 } : { move: m, R, s: s0 + run.pos(t - t0), standing: false };
+      const arrive = t1 - Math.min(DWELL, Math.max(0, t1 - t0 - driveTime(s1 - s0)));
+      return { move: m, R, s: s0 + along(s1 - s0, arrive - t0, t - t0), standing: t >= arrive };
+    }
+    return { move: m, R, s: K.at(-1)[0], standing: true };
+  };
+  const bare = new F.constructor(ways, [...F.shapes.values()], F.day, { rests: F.rests, single: (await (await fetch('/data/truth.json')).json()).singleCars, limits: null });
+  out.was = [];
+  for (const G of [F, bare]) {
+    const r = { n: 0, off: 0, ex: null, kinds: {}, over: G.restStats().all.over }, one = {};
+    for (const v of G.vehicles) for (const m of G.plan(v) || []) {
+      const at = [m.t0, m.t1, ...(m.knots || []).map((k) => k[1]), ...(m.legs || []).flatMap((g) => [g.t0, g.t1])];
+      for (let t = m.t0; t < m.t1; t += 15) at.push(t);
+      for (const b of at) for (const t of [b - 0.01, b, b + 0.01]) {
+        const a = old(G, v, t), w = G.where(v, t, one);
+        r.n++;
+        if (a ? !w || w.move !== a.move || w.R !== a.R || !Object.is(w.s, a.s) || w.standing !== a.standing || w.until !== a.until : w !== null) { r.off++; r.ex ??= `run ${v.line}/${v.run} at ${t}: ${m.kind}`; }
+        else if (a) r.kinds[a.move.kind] = (r.kinds[a.move.kind] || 0) + 1;
+      }
+    }
+    out.was.push(r);
+  }
   // every vehicle's place over its day, every 2 s: no jump faster than `speed`
   let worst = [0, null], samples = 0;
+  // (and the answer written over a kept one, as the near trams ask it (#1495), the same as a new one)
+  const kept = { move: null, R: null, s: 0, standing: false, until: undefined };
+  out.kept = { n: 0, off: 0, ex: null };
   for (const v of F.vehicles) {
     const p = v.plan;
     if (!p) continue;
     let q = null;
     for (let t = p[0].t0; t <= p[p.length - 1].t1; t += 2) {
       const w = F.where(v, t);
+      const k = F.where(v, t, kept);
+      out.kept.n++;
+      if (w ? k !== kept || k.move !== w.move || k.R !== w.R || !Object.is(k.s, w.s) || k.standing !== w.standing || k.until !== w.until : k !== null) { out.kept.off++; out.kept.ex ??= `run ${v.line}/${v.run} at ${t}`; }
       if (!w) { q = null; continue; }
       const c = xy(w);
       samples++;
@@ -168,11 +226,89 @@ RUN = """async (speed) => {
     if (d !== e) { ref.fouledDiffer++; if (ref.fex.length < 3) ref.fex.push({ s0, look, kept: !!W, d, e }); }
     return d;
   };
+  // Keep the full scan (and its independent _fouled check above) alongside the switched one. Both see precisely
+  // the same bodies, including the trams that have already driven on in this step (#1438).
+  const leaders = C._leaders.bind(C), ahead = C._ahead.bind(C), checked = C._fouled;
+  Object.assign(ref, { switched: C.tramDecisions, full: 0, kept: 0, decisions: 0, changed: 0 });
+  let pairs = 0;
+  C._ahead = (...args) => { pairs++; ahead(...args); };
+  // (`left`: the switch as the ride has it between the decisions. Off for the first half of the minute, on for the
+  // second: turned on in a running ride, the search ahead must find the places kept, not stale or missing)
+  let left = false;
+  // (`stale`: the decisions that come out otherwise from the places as each tram's move before left them: the
+  // comparison's own test, it must see them)
+  ref.stale = 0;
+  const setBody = C._setBody.bind(C), before = new WeakMap(), KEPT = ['tail', 'x0', 'x1', 'y0', 'y1'];
+  const places = (m) => Object.fromEntries(KEPT.map((k) => [k, k === 'tail' && m.tail ? { ...m.tail } : m[k]]));
+  C._setBody = (n, pts) => {
+    if (n.pts && n.x0 !== undefined) before.set(n, places(n));
+    setBody(n, pts);
+  };
+  C._leaders = (reader, n, look, W, key, near) => {
+    const H = C._held, H0 = { ...H };
+    C._held = { ...H };
+    C.tramDecisions = false;
+    pairs = 0;
+    leaders(reader, n, look, W, key, near);
+    ref.full += pairs;
+    const expected = C._held;
+    C.tramDecisions = true;
+    C._fouled = fouled;
+    const now = [...C.near.values()].filter((m) => before.has(m)).map((m) => [m, places(m)]), old = C._held = H0;
+    for (const [m] of now) Object.assign(m, before.get(m));
+    W.n = 0;
+    leaders(reader, n, look, W, key, near);
+    for (const [m, p] of now) Object.assign(m, p);
+    if (Object.keys(old).some((k) => old[k] !== expected[k])) ref.stale++;
+    C._held = H;
+    W.n = 0;
+    pairs = 0;
+    leaders(reader, n, look, W, key, near);
+    ref.kept += pairs;
+    C._fouled = checked;
+    C.tramDecisions = left;
+    ref.decisions++;
+    if (Object.keys(H).some((k) => H[k] !== expected[k])) ref.changed++;
+  };
   A.time = TIME0;
-  A.step(0.05, 1200);
+  C.tramDecisions = left;
+  A.step(0.05, 600);
+  C.tramDecisions = left = true;
+  A.step(0.05, 600);
+  C._setBody = setBody;
+  C._leaders = leaders;
+  C._ahead = ahead;
   C._hits = hits;
   C._fouled = fouled;
   out.ref = ref;
+  // _onward's body is sampled from the s it works out, not from its place's, which has gone through the edge's metres
+  // and back (#1438): the day's pairs of moves joined into one way. `rounded`: the place's s is another than the one
+  // worked out, `apart`: its points are too. None of the day's joins is apart, so this cannot tell the two bodies from
+  // each other: it holds the points to the s worked out
+  const on = out.onward = { asked: 0, rounded: 0, apart: 0, wrong: 0, ex: null }, sign = C._sign, J0 = C.junctions, L0 = len({ cars: 2 });
+  const same = (a, b) => a.length === b.length && a.every((p, k) => Object.is(p[0], b[k][0]) && Object.is(p[1], b[k][1]));
+  C._sign = () => {};
+  C.junctions = null;
+  for (const v of F.vehicles) {
+    const p = v.plan || [];
+    if (on.asked >= 4000) break;
+    for (let i = 1; i < p.length; i++) {
+      const prev = p[i - 1].segs[0], R = p[i].segs[0], w = { move: p[i], R, s: 0 };
+      for (let d = 0.37; d < 20; d += 4.13) {
+        const from = prev.length + d, way = C._way(v, w, L0, from);
+        if (way.R === R && !way.off) break;
+        const n = { place: { s: from, length: L0, _release() {}, unlock() {} }, R: prev, base: prev, off: 0, move: p[i - 1], pts: [] };
+        if (!C._onward(v, n, w)) continue;
+        const s = from - (prev.length - way.off), raw = C._pts(way.R, s, L0);
+        on.asked++;
+        if (n.place.s !== s) on.rounded++;
+        if (!same(raw, C._pts(way.R, n.place.s, L0))) on.apart++;
+        if (!same(raw, n.pts)) { on.wrong++; on.ex ??= [`${v.line}/${v.run}`, i, d]; }
+      }
+    }
+  }
+  C._sign = sign;
+  C.junctions = J0;
   await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
   const near = [...C.near.entries()].map(([v, n]) => { const w = F.where(v, A.time); const p = n.model.children.length ? n.model.userData.cars[0].position : null;
     const r = C._at(n.R, n.place.s); return { run: `${v.line}/${v.run}`, kind: n.move.kind, why: n.why, late: n.late, behind: n.behind, off: w ? Math.abs(w.s - n.place.s) : null, wrong: n.place.log.wrong, passed: n.place.log.passed, rail: r[2], body: p ? p.y : null, inWorld: !!n.model.parent }; });
@@ -233,6 +369,11 @@ def main():
         check(d["outMoves"] >= 1 and d["outYard"] < 0.5 and d["before"] is None, f"the run's start out of its depot's yard: {d}")
         j = r["jumps"]
         check(j["samples"] > 100000 and j["worst"][0] <= SPEED, f"a place moving {j['worst'][0]:.1f} m/s ({j['worst'][1]}) over {j['samples']} samples")
+        k = r["kept"]
+        check(k["n"] > 100000 and k["off"] == 0, f"a place written over a kept answer is the same as a new one: {k}")
+        for w, label in zip(r["was"], ("with the limits", "without")):
+            check(w["n"] > 100000 and w["off"] == 0 and set(w["kinds"]) >= {"trip", "rest", "turn", "out", "in"},
+                  f"where, its runs kept by their knots, as it was before #1495, {label}: {w}")
         n = r["near"]
         check(n["count"] >= 100, f"{n['count']} trams on the way at {TIME}")
         check(len(n["near"]) >= 1, f"no tram within reach of the player at {TIME} + 60 s")
@@ -247,6 +388,15 @@ def main():
               f"a way against a body with its kept points: {f['fouled']} checks, {f['foul']} fouled, {f['fouledDiffer']} apart")
         check(f["looks"] >= 100 and f["hits"] >= 1 and f["differ"] == 0, f"the right of way's grid against every point (#1284): {f}")
         check(f["fouled"] >= 100 and f["fouledDiffer"] == 0, f"a way's kept points against made anew (#1284): {f}")
+        print(f"the trams ahead from their kept places: {f['decisions']} decisions compared with the full search, {f['changed']} differ, "
+              f"{f['kept']} of {f['full']} pairs looked at; from the places of one move before {f['stale']} differ")
+        check(f["switched"] is True, "the trams' kept places are not the default")
+        check(f["decisions"] >= 4000 and 0 < f["kept"] < f["full"] and f["changed"] == 0, f"the trams ahead from their kept places (#1438): {f}")
+        check(f["stale"] >= 100, f"the comparison does not see places one move old: {f}")
+        o = r["onward"]
+        print(f"a tram going on to its next move: {o['asked']} asked, its place's s rounded at {o['rounded']}, "
+              f"other points from that at {o['apart']}, {o['wrong']} off")
+        check(o["asked"] >= 1000 and o["wrong"] == 0, f"the body from the s worked out (#1438): {o}")
         check(n["controllers"] is None or n["controllers"] >= 1, "no junction's controller runs round the player")
         check("trams on the way" in r["panel"], f"the panel: {r['panel']!r}")
         check(not errors, f"page errors: {errors[:3]}")

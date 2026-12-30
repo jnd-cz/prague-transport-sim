@@ -39,10 +39,10 @@ T3.sections = [{ from: 0.6, to: T3.length - 0.6, bogies: [-1, 1].map((d) => ({ a
 T3.joints = [];
 export const VEHICLE_TYPES = { T3 };
 
-// Wheel/rail adhesion (peak, at a standstill) by weather: the game's values, which the checks were set on. The research
+// Wheel/rail adhesion (peak, at a standstill) by what lies on the rail (src/rail.js): the game's values, which the checks were set on. The research
 // (docs/research/rail-adhesion.md, #266) has rain 0.18, autumn rail between the leaf patches 0.22 (an estimate) and light
 // snow 0.10; the maintainer kept these (2026-11-11). game.js: leaf patches and the icy pedestrian crossings.
-export const ADHESION = { dry: 0.30, rain: 0.17, leaves: 0.15, snow: 0.12 };
+export const ADHESION = { dry: 0.30, wet: 0.17, leaves: 0.15, snow: 0.12 };
 
 // Adhesion falls with speed: Curtius–Kniffler, μ = 0.161 + 7.5 / (v + 44) with v in km/h, as a factor of
 // its standstill value: 1.00 at 0, 0.75 at 40, 0.70 at 60 km/h (#266)
@@ -56,7 +56,7 @@ export const sandedMu = (mu) => (mu < 0.07 ? mu * 2.5 : mu < 0.27 ? Math.min(0.2
 // The creep curve, lumped over the axles: the force rises to its peak at CREEP_PEAK and falls towards
 // SPIN_LEFT of it when the wheels spin or lock (dry ≈ 40–50 % of peak, wet nearly flat: #266, Polach);
 // creep is the wheels' speed against the tram's over the tram's speed (at least 1.5 m/s: from a stand)
-const CREEP_PEAK = 0.03, CREEP_FALL = 0.15, SPIN_LEFT = { dry: 0.5, rain: 0.85, leaves: 0.5, snow: 0.6 };
+const CREEP_PEAK = 0.03, CREEP_FALL = 0.15, SPIN_LEFT = { dry: 0.5, wet: 0.85, leaves: 0.5, snow: 0.6 };
 
 // Axles from the front of each car (bogie centres 6.36 m apart, axle base 1.9 m, coupler 0.6 m); the T3SUCS
 // sands in front of the first axle, both wheels (DPP 2009 training textbook, #266). Sand on the rail helps the
@@ -138,7 +138,7 @@ export class Tram {
 
   // the peak adhesion coefficient over the axles: each axle's rail (muAt: leaf patches, ice), sand under
   // the first axle while sanding and under the following ones where sand was laid, then the speed's fall
-  peakMu(muAt, weather) {
+  peakMu(muAt, rail) {
     const now = this.time || 0;
     let sum = 0, n = 0;
     for (let c = 0; c < this.cars; c++) {
@@ -150,7 +150,7 @@ export class Tram {
         sum += mu; n++;
       }
     }
-    this.spinLeft = SPIN_LEFT[weather] ?? 0.5;
+    this.spinLeft = SPIN_LEFT[rail] ?? 0.5;
     return (sum / n) * muSpeed(this.v);
   }
 
@@ -161,8 +161,8 @@ export class Tram {
     for (let i = 0; i < steps; i++) this._step(dt / steps, ctx);
   }
 
-  // mu: a number, or the rail's grip along the route (s → μ); weather: the creep curve's fall
-  _step(dt, { deadmanTrip = false, grade = 0, radius = 1e6, mu = ADHESION.dry, weather = 'dry', sandKey = false, doorsOpen = false }) {
+  // mu: a number, or the rail's grip along the route (s → μ); rail: what lies on it (the creep curve's fall)
+  _step(dt, { deadmanTrip = false, grade = 0, radius = 1e6, mu = ADHESION.dry, rail = 'dry', sandKey = false, doorsOpen = false }) {
     const m = this.mass, k = this.cars, speed = Math.abs(this.v);
     this.grade = grade;
     this.time = (this.time || 0) + dt; // (simulation time: the same drive gives the same result)
@@ -180,7 +180,7 @@ export class Tram {
     }
     if (this.sandTrail.length && this.time - this.sandTrail[0][2] >= SAND_LIFE) this.sandTrail = this.sandTrail.filter((x) => this.time - x[2] < SAND_LIFE);
     const muAt = typeof mu === 'function' ? mu : () => mu;
-    this.mu = this.peakMu(muAt, weather);
+    this.mu = this.peakMu(muAt, rail);
     const N = m * G; // all axles are motored and braked
 
     this.drive = out.drive; this.brake = out.brake;

@@ -87,7 +87,72 @@ beside their set's plan ([2490 B, 23 A, 420 A and 508 A, April left, August righ
 
 **The summer flight is the newer one.** It was flown on 12-13 August 2026, not in June 2024 as its service says and as the readers of both sets were told
 ([data](prague-geodata-2026-12.md)). The lanes stay April's, but where a note says that the summer has other paint, August's is what lies there now: the notes of 157 junctions speak of a second flight or of older paint, many only for what a shadow or a roof hid.
-The arms under works in April (127 and 100) are worth reading again on August's picture.
+The arms under works in April (127 and 100) are worth reading again on August's picture: for this set done since, below.
+
+## Held to August's picture
+
+The same day 637 arms of this set were read again on both flights, with August's as the newer: those under works, those guessed for shade, crowns or a blur, and all of the junctions not
+usable before. [How such looks are taken in](junction-reading.md) is one rule for both sets: August's lanes only where two readers saw the same, April's lanes where the works came after April.
+
+| | April alone | one reader enough | both readers |
+|---|---:|---:|---:|
+| junctions that can be used, of 1,122 | 1,112 | 1,120 | 1,113 |
+| arms under works, left out | 100 | 46 | 92 |
+| street ends handed over | 2,562 | 2,899 | 2,613 |
+| of them with no guess left out and every lane's way told | 2,261 | 2,487 | 2,303 |
+| of them whose lanes were seen in August | 0 | 301 | 45 |
+
+No street end is lost, and none of the 2,562 has other lanes than before. **286 more rest on one reader's word**: at 267 arms nobody looked a second time (only 127 of the 637, a random fifth, were read twice), at 12 the two differ. The other 2,568 rest on April's picture
+alone until the rest of this set is held to August's.
+
+Of the 127 arms two readers held to August, they differ at 15: at 3 on whether it is under works (2437 B, 2671 A, 2874 C), at 12 on the lanes seen (2015 A and B, 2027 D, 2056 B, 2086 D, 2150 C, 2219 A,
+2475 D, 2571 C, 2700 C, 2791 B, 3092 A). None of them takes August's lanes.
+
+The gathered file is not in use: it waits for an independent check, made blind. `corridors.json.gz` is still April's.
+
+## Built on both divisions
+
+The night of 24 to 25 December, with April's files: main's published division, where only the arrows and closed ways of a junction act, and #1497's (`87c2a8ab`), where its street ends act too. Each without readings, with the tram's set and
+with both. The paths are held to the survey's street surface; nothing was driven.
+
+| | main: none | tram | both | #1497: none | tram | both |
+|---|---:|---:|---:|---:|---:|---:|
+| all junctions: paths | 34,777 | 34,688 | 34,668 | 34,921 | 34,819 | 34,797 |
+| over an obstacle | 4,761 | 4,743 | 4,742 | 4,638 | 4,608 | 4,540 |
+| of an unnatural shape | 3,857 | 3,842 | 3,840 | 3,865 | 3,835 | 3,829 |
+| junctions of this set: paths | 4,481 | 4,481 | 4,462 | 4,484 | 4,484 | 4,461 |
+| over an obstacle | 447 | 447 | 446 | 440 | 440 | 374 |
+| of an unnatural shape | 209 | 209 | 207 | 208 | 208 | 200 |
+| approaches with a junction's arrows taken | 0 | 491 | 877 | 0 | 519 | 909 |
+| ways closed by the picture | 0 | 70 | 102 | 0 | 70 | 102 |
+
+- **The street ends mend paths, the arrows hardly do**: 66 fewer over an obstacle on #1497's division, 1 fewer on main's. Of the paths there in both builds 74 lose an obstacle's fault and 9 get one.
+- **1,102 more street ends stand as the junction's picture was read** on #1497's division (538 with the tram's set, 1,640 with both).
+
+### Parking lost beside the street ends: not to be built so
+
+#1497's `run_on` carries a station's reading up to 30 m to stations nobody read. Beyond the tram streets no street was read, so a junction's reading runs on along the street, with no parking or with that of its own place:
+
+- **Parking goes where cars stand**: 6.9 km of strips along the street at 559 stations of 218 edges, 6.0 km of it from TSK's survey; 1.6 km more go at the street ends themselves. In 20 of 20 streets drawn at random from those with TSK's strips April's picture shows cars parked on the
+  strips lost ([four of them](../reviews/1505-parking-run-on.jpg), the tram's set left, both right).
+- **Parking comes into the crossing**, 2.7 km, where the station the junction was read at had some.
+- Lanes over 4.5 m wide grow from 105.6 to 110.5 km, shoulders shrink from 322.0 to 309.6 km.
+
+A junction's reader wrote down lanes, not parking. The rule belongs to #556. Two forms of it were tried in a scratch copy, for a station nobody read beside one taken from a junction (25 December):
+
+| on #1497's division | tram's set | both sets, as #1497 has it | form 1: keeps the parking it would lose | form 2: keeps its own unless both have as many strips |
+|---|---:|---:|---:|---:|
+| parking gone beside the street ends, km | | 6.9 | 0.1 | 0.4 |
+| parking come there, km | | 2.7 | 2.9 | 0.3 |
+| parking gone at the street ends themselves, km | | 1.6 | 1.6 | 1.6 |
+| lanes over 4.5 m wide, km | 105.6 | 110.5 | 109.1 | 108.8 |
+| shoulders, km | 322.0 | 309.6 | 310.1 | 313.8 |
+| paths beyond the tram streets over an obstacle | 440 | 374 | 374 | 375 |
+| of an unnatural shape | 208 | 200 | 200 | 200 |
+| street ends as the junction was read | 538 | 1,640 | 1,640 | 1,640 |
+
+- **Form 2 is the one to take.** It costs one path. The parking form 1 adds beside it is wrong in 15 of 19 streets drawn at random: it lies on the zebra or in the mouth. In the other 4 cars stand on at least part of it ([five streets, upper row](../reviews/1505-parking-two-forms.jpg): form 1 left, form 2 right).
+- **Neither mends the street ends themselves.** At the station the junction was read at, its lanes replace the station's own division, parking too. In 15 of 19 streets drawn at random cars stand on the strip that goes; in 4 none is clearly seen (same picture, lower row: the tram's set left, form 2 right). Such a station needs its own parking kept wherever the read lanes fit beside it. Not tried.
 
 ## The files
 

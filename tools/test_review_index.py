@@ -17,7 +17,8 @@ import review_sets  # noqa: E402
 import serve  # noqa: E402
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
-A = {"issue": 258, "findings": [{"x": 1.0, "y": 2.0, "kind": "stop"}, {"x": 3.0, "y": 4.0, "kind": "stop"}, {"x": 5.0, "y": 6.0, "kind": "stop"}]}
+A = {"issue": 258, "findings": [{"x": 1.0, "y": 2.0, "kind": "stop"}, {"x": 3.0, "y": 4.0, "kind": "stop"}, {"x": 5.0, "y": 6.0, "kind": "stop"}],
+     "settled": [{"x": 6.0, "y": 7.0, "kind": "stop", "v": "right", "by": "photo"}]}   # (withdrawn: counted by neither page, #1545)
 # (the second answered in data/truth.json, not on the page: #379)
 B = {"issue": 106, "findings": [{"x": 7.0, "y": 8.0, "kind": "z"},
                                 {"x": 7.5, "y": 8.5, "kind": "z", "recorded": {"v": "archive profile ok", "t": 5, "source": "data/truth.json"}}]}

@@ -326,6 +326,10 @@ Coupler pivot positions: not found for any type.
 
 ## 11. Documents not downloaded (likely to hold the missing positions)
 
+Since then in the store and read (24 December 2026): all of DPP's documents here and MVB's KT4D sheet (`dpp/`, `operators/`, #1531), Škoda's Prague sheet and Vik's
+thesis ([ledger](sources-read/vehicles.md), #1533). DPP's 15T textbook is of July 2012, not 2015. Still not held: the Riga sheet, Hofman, the 15T presentation of 2008,
+the Pardubice paper and Köhler's book.
+
 | document | URL | size |
 |---|---|---|
 | DPP driver textbook, Škoda 15T ForCity Alfa (2015) | https://www.prazsketramvaje.cz/obrazky/stahuj/testy/ucebnice_15t.pdf | 1.84 MB |

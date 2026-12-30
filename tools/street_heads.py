@@ -6,14 +6,18 @@ tools/city_heads.py adds to the tram heads in data/city.heads.json.
 `j{node}`, the lowest OSM node of the road junction (data/city.roads.json `junctions`, #16); `c{crossing}`, a signalled
 crossing of its own (a tram's level crossing, a footway's crossing of a road or track away from any signalled
 junction), by the crossing's key; `p{edge}:{mm}`, the tram placement's junction middle where no road or footway meets.
-A junction is signalled where an approach's stop line is OSM's traffic signals, or a tram head guards it.
+A junction is signalled where an approach's stop line is OSM's traffic signals, or a tram head guards it. Controllers
+that a segment of two walks joined crosses (two carriageways, each its junction's) are one, the walk's own (joined_ctls,
+tools/city_heads.py).
 
 **Car heads:** one per approach into a signalled junction a car or bus may drive (#16's `approaches`; a service road's or
 living street's only where OSM maps its signal or a zebra there, MAPPED_ONLY), keyed by the
 approach's OSM way, the way it runs along it and the OSM node it enters the junction by (`car@{way}{+|-}>{node}`): its stop line `stop` [edge, mm,
 dir] on the road graph (the approach's stop place, street_graph.approaches: OSM's signal, else ZEBRA_CLEAR before the zebra,
 on its edge or back along the street, else the junction's edge; `stopSrc` osm, zebra or edge; `fact` where the
-maintainer placed it, the street's edge nearest within STOP_FACT_REACH m), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
+maintainer placed it, the street's edge nearest within STOP_FACT_REACH m; `survey` where it stood in the junction's mouth
+with the survey's signal before it and went back to it, `stopWas` what it was: to_signals; `app` [edge, dir] the approach
+where the stop line lies on another edge), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
 edges out, until #556's lanes turn them), and its pole: the archive survey's signal point on the kerb's side nearest
 the spot CAR_AHEAD m past the stop line and CAR_KERB m beyond the carriageway's edge (its lanes that way LANE m each;
 a one-way street's half), within CAR_REACH m of it, else that spot.
@@ -60,6 +64,7 @@ WAITED = ("island", "median", "sidewalk", "platform", "paved", "green")    # and
 WAIT = 1.0         # m along the walk: a waiting place this deep or deeper parts it
 TRACK_HALF = 1.6   # m either side of a track's crossing a walker crosses where the survey has no area
 WALK_JOIN = 2.0    # m: two crossings' ends this near, or an end on the other's node, are one walk
+SAME_SEG = 1.5     # m: two walks' segments with both ends this near are one (joined_walks)
 SEG_MIN = 1.5      # m: a run of crossed survey area shorter than this, with no crossing mapped on it, is no segment
 BEYOND = 12.0      # m past the walk's ends a run it crosses may go on to its edge
 BACK = {"survey": 1.0, "lanes": 2.0}    # m past a segment's end, on the walk's line, its head stands with no survey
@@ -75,6 +80,14 @@ INNER = 40.0    # m: an approach whose street runs from another signalled juncti
 #                no head there (city_heads.py), the maintainer's cards 10 of 10 none, one with OSM's signal mapped
 ARM = 8.0    # m from its pole a head hangs on a signal arm over the lane: the maintainer's arm heads stood 2.1-7.3 m
 #              from the survey's point on 14 cards (#1035, 2026-12-07)
+# a car's stop line set too far on, in the junction's mouth, goes back to the survey's signal before it (`to_signals`, #1035)
+LINE_MOUTH = 16.5    # m before its junction's node at most such a line stands (street_graph.EDGE_AT's 13 and 16 m)
+LINE_BACK = 20.0     # m along its street before it the signal is looked for (of 21 read on the orthophoto at most 16.4)
+LINE_OUT = (1.0, 10.5)    # m right of its street's line that signal stands (tools/signal_carriers.py CAR_FAR)
+LINE_AHEAD = 10.0    # m past a line a signal is its own head: the line stays (signal_carriers.AHEAD)
+LINE_GROUP = 5.0     # m: signals this near one another are one place, its first the line's (either side of a zebra)
+LINE_ROOM = 1.5      # m from its street's start a line stands at least (street_graph.CLEAR)
+TRACK_CLEAR = 1.6    # m from every track's centreline a signal's pole stands at least (signal_carriers.TRACK_CLEAR)
 STOP_FACT_REACH = 10.0    # m from the street's line a stop line the maintainer placed is taken onto it
 CTL_REACH = 40.0   # m along its road from a signalled junction's node: a signalled crossing is that junction's
 
@@ -220,8 +233,68 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
         out.append({"id": hid, "kind": "car", "ctl": ctl[j], "group": hid, "stop": [q, a["stop"], dq],
                     "stopSrc": a["src"], "lanes": a.get("lanes") or 0, "exits": sorted(exits), "cls": cls,
                     "pole": pole, "poleSrc": "survey" if got else "rule",
-                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d)})
+                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d), "_osm": a.get("kind")})
     return out
+
+
+def to_signals(R, of, cars, S, net=None, keep=(), walked=()):
+    """The car heads whose stop line stands in the junction's mouth (LINE_MOUTH m before its node at most) with no signal of
+    the survey's at its spot nor on the right within LINE_AHEAD m past it, but one up to LINE_BACK m before it along the
+    approach's own street: the line goes CAR_AHEAD m before that signal, its pole onto it (`stopSrc` survey; `stopWas` the
+    source it had). Not onto a signal another car head stands on, nor past the street's start, where the road graph
+    parts the street at another junction's node. `keep`: the heads whose line the maintainer placed. `walked`: the poles
+    [(x, y)] the walkers' heads stand on. A car head may share one, but where OSM maps no signal on the approach (`kind`
+    none) such a pole is no sign of one: car@1343045353+>1826343255 is the road out of its junction, the pole its slip
+    road's walkers'. A tram head's pole is: a bus lane on the track has the tram's signal (car@1333010641+>11299877819).
+    [(id, m moved)]."""
+    import street_graph as sg
+    pts = shapely.points(np.asarray(S, float).reshape(-1, 2))
+    clear = np.ones(len(pts), bool)
+    if net is not None and len(pts):
+        i, e = net.tree.query_nearest(pts, all_matches=False)
+        clear[i] = shapely.distance(pts[i], np.asarray(net.lines, dtype=object)[e]) >= TRACK_CLEAR
+    tree = shapely.STRtree(pts) if len(pts) else None
+    taken, moved = {h["poleId"] for h in cars if "poleId" in h}, []
+    shared = {(round(float(x), 2), round(float(y), 2)) for x, y in walked}
+    shared = {i for i, q in enumerate(S) if (round(float(q[0]), 2), round(float(q[1]), 2)) in shared}
+    for h in cars if tree is not None else ():
+        if "poleId" in h or h["cls"] == "inner" or h["id"] in keep:
+            continue
+        P, ends, s = [], [], 0.0    # (the street the way it is driven, [(edge, dir, its start, its end)] along it)
+        for q, dq, _ in reversed(sg.street_back(R, R.at, of, *h["_app"], reach=80.0)):
+            e = R.edges[q]
+            P.extend(e["pts"][::dq][1:] if P else e["pts"][::dq])
+            ends.append((q, dq, s, s + e["length"]))
+            s += e["length"]
+        line, (q0, mm, d0) = shapely.LineString(P), h["stop"]
+        a, b = next((a, b) for q, dq, a, b in ends if (q, dq) == (q0, d0))
+        at = a + mm / 1000.0 if d0 > 0 else b - mm / 1000.0
+        if s - at > LINE_MOUTH:
+            continue
+        near = []
+        for i in tree.query(shapely.Point(h["_at"][:2]), predicate="dwithin", distance=LINE_BACK + LINE_OUT[1]).tolist():
+            v = line.project(pts[i])
+            c, u, w = line.interpolate(v), line.interpolate(max(0.0, v - 0.5)), line.interpolate(min(line.length, v + 0.5))
+            n = math.dist((u.x, u.y), (w.x, w.y)) or 1.0
+            right = ((S[i][0] - c.x) * (w.y - u.y) - (S[i][1] - c.y) * (w.x - u.x)) / n
+            if clear[i] and LINE_OUT[0] <= right <= LINE_OUT[1] and abs(c.distance(pts[i]) - right) < 0.5:
+                near.append((v, i))
+        if any(at < v <= at + LINE_AHEAD for v, _ in near):
+            continue
+        used = taken | shared if h["_osm"] == "none" else taken
+        back = sorted((v, i) for v, i in near if at - LINE_BACK <= v <= at and i not in used)
+        first = next(((v, i) for v, i in back if back[-1][0] - v <= LINE_GROUP), None)
+        if first is None or first[0] - CAR_AHEAD < LINE_ROOM:
+            continue
+        to = first[0] - CAR_AHEAD
+        q, dq, a, b = next(z for z in ends if z[2] <= to <= z[3])
+        h["stop"] = [q, round((to - a if dq > 0 else b - to) * 1000), dq]
+        x, y, hx, hy = R.point(q, h["stop"][1] / 1000.0)
+        h.update(stopWas=h["stopSrc"], stopSrc="survey", pole=[round(float(v), 2) for v in S[first[1]]], poleSrc="survey",
+                 poleId=first[1], cls="survey", _at=(x, y, hx * dq, hy * dq))
+        taken.add(first[1])
+        moved.append((h["id"], round(at - to, 1)))
+    return moved
 
 
 def stop_on(R, of, edge, d, xy, reach=STOP_FACT_REACH):
@@ -399,6 +472,47 @@ def walk_segments(F, R, recs, areas=None, atree=None):
     return (ox, oy), (ux, uy), [(a, b, ks, basis) for a, b, ks, basis in segs]
 
 
+def joined_walks(F, R, recs, areas=None, atree=None):
+    """The walks (`walks`) with those crossed in one go made one: [(its crossings' recs, walk_segments)], and the heads
+    the joined ones had apart, [(id, its end, the other)] (an answer on a head keeps its place). Two walks with a
+    segment between the same two kerbs (both ends within SAME_SEG m, either way round) are one walk: two crossing nodes
+    on one zebra whose own ends do not meet, a carriageway each. Before, each gave the segment its two heads, on two
+    controllers as often as not: 41 pairs of heads in one place, one red and one green (a player's note
+    fb-20261219-204238 at Divadlo Na Fidlovačce, #733)."""
+    groups, was = walks(F, recs), []
+    while True:
+        got = [walk_segments(F, R, [recs[i] for i in v], areas, atree) for v in groups]
+        ends, owner, names = [], [], []
+        for n, ((ox, oy), (ux, uy), segs) in enumerate(got):
+            for k, (a, b, ks, _) in enumerate(segs):
+                ends.append(((ox + ux * a, oy + uy * a), (ox + ux * b, oy + uy * b)))
+                owner.append(n)
+                names.append(seg_key(recs[groups[n][0]][0], ks, k))
+        if not ends:
+            return [], was
+        into = list(range(len(groups)))
+        tree = shapely.STRtree(shapely.points(np.asarray([p for p, _ in ends], float)))
+        for i, (p, q) in enumerate(ends):
+            for at, to in ((p, q), (q, p)):
+                for j in tree.query(shapely.Point(at), predicate="dwithin", distance=SAME_SEG).tolist():
+                    if into[owner[j]] != into[owner[i]] and math.dist(to, ends[j][1]) <= SAME_SEG:
+                        old, new = sorted((into[owner[i]], into[owner[j]]), reverse=True)
+                        into = [new if k == old else k for k in into]
+        if len(set(into)) == len(groups):
+            return [([recs[i] for i in v], g) for v, g in zip(groups, got)], was
+        many = {k for k in into if into.count(k) > 1}
+        was += [(f"walk@{names[i]}>{e}", q[e], q[1 - e]) for i, q in enumerate(ends) if into[owner[i]] in many for e in (0, 1)]
+        merged = defaultdict(list)
+        for n, v in enumerate(groups):
+            merged[into[n]] += v
+        groups = sorted((sorted(v, key=lambda i: recs[i][0]) for v in merged.values()), key=lambda v: recs[v[0]][0])
+
+
+def seg_key(first, ks, n):
+    """A segment's key: its crossings', else its walk's first crossing's and its number in the walk."""
+    return "+".join(ks) if ks else f"{first}~{n}"
+
+
 def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons, net=None, areas=None, atree=None):
     """The walkers' heads, two per segment of a walk across a street (walk_segments); and the signalled crossings with
     no end found."""
@@ -417,22 +531,17 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
             none.append(ck)
     by = {r[0]: r[1] for r in recs}
     out = []
-    for v in walks(F, recs):
-        wrecs = [recs[i] for i in v]
-        (ox, oy), (ux, uy), segs = walk_segments(F, R, wrecs, areas, atree)
+    walked, was = joined_walks(F, R, recs, areas, atree)
+    apart = {recs[i][0]: n for n, v in enumerate(walks(F, recs)) for i in v}    # (each crossing's walk before they joined)
+    for wrecs, ((ox, oy), (ux, uy), segs) in walked:
         wk = wrecs[0][0]
         for n, (a, b, ks, basis) in enumerate(segs):
-            key = "+".join(ks) if ks else f"{wk}~{n}"
-            cc = next((tram_ctl[k] for k in ks if k in tram_ctl), None)
-            for k in ks:
-                c = by[k]
-                if cc is None and c["kind"] == "road" and isinstance(c.get("road"), list):
-                    e = R.edges[c["road"][0]]
-                    m = c["road"][1] / 1000.0
-                    j = junction_near(R, of, [(e["a"], m), (e["b"], e["length"] - m)], signalled=signalled)
-                    if j >= 0 and j in signalled:
-                        cc = ctl[j]
-            cc = cc or f"c{ks[0] if ks else wk}"
+            key = seg_key(wk, ks, n)
+            own = segment_ctls(R, of, signalled, ctl, tram_ctl, by, ks)
+            cc = own[0] if own else f"c{ks[0] if ks else wk}"
+            # (a segment of walks joined: the others' controllers are its own, joined_ctls; one walk's segment keeps its
+            # first crossing's alone, as before)
+            joins = sorted(set(own) - {cc}) if len({apart[k] for k in ks}) > 1 else []
             roads_ = sorted({R.edges[by[k]["road"][0]]["way"] for k in ks
                              if by[k]["kind"] == "road" and isinstance(by[k].get("road"), list)})
             tracks = sorted({by[k]["track"][0] for k in ks if by[k].get("track")})
@@ -451,8 +560,47 @@ def walker_heads(R, F, crossings, of, signalled, ctl, tram_ctl, S, tree, buttons
                             "walk": [[round(ox + ux * t, 2), round(oy + uy * t, 2)] for t in (segs[0][0], segs[-1][1])],
                             "pole": got[1] if got else [round(ex + ux * back, 2), round(ey + uy * back, 2)],
                             "poleSrc": "survey" if got else "rule", **({"poleId": int(got[0])} if got else {}),
-                            **({"button": True} if any(by[k].get("id") in buttons for k in ks) else {})})
+                            **({"button": True} if any(by[k].get("id") in buttons for k in ks) else {}),
+                            "_was": [i for i, p, q in was if i != f"walk@{key}>{k_}"
+                                     and math.dist(p, (ex, ey)) <= SAME_SEG and math.dist(q, (fx, fy)) <= SAME_SEG],
+                            **({"_joins": joins} if joins else {})})
     return out, none
+
+
+def segment_ctls(R, of, signalled, ctl, tram_ctl, by, ks):
+    """The controllers of a walk segment's crossings `ks`, its own first: a tram head's that guards one (`tram_ctl`), then
+    the signalled junction's nearest along the road from each road crossing, in their order; each once."""
+    own = [tram_ctl[k] for k in ks if k in tram_ctl]
+    for k in ks:
+        c = by[k]
+        if c["kind"] == "road" and isinstance(c.get("road"), list):
+            e = R.edges[c["road"][0]]
+            m = c["road"][1] / 1000.0
+            j = junction_near(R, of, [(e["a"], m), (e["b"], e["length"] - m)], signalled=signalled)
+            if j >= 0 and j in signalled:
+                own.append(ctl[j])
+    return list(dict.fromkeys(own))
+
+
+def joined_ctls(walkers):
+    """{controller: the one it is part of} for the controllers a segment of walks joined crosses besides its own
+    (`_joins`, walker_heads): one zebra across two carriageways under one signal program is one controller's, its own the
+    first seen. Before, a walk made of two (joined_walks) took its first crossing's controller and the other kept its
+    cars without the walkers they wait for: 10 car groups on green through the walkers' green, and at Plzeňská and
+    Radlická a car of one stood in line 9's oncoming tram four times in a seed (the batch of 25 December, #733). (Every
+    segment's other controllers made one would join 62 pairs: one walk's crossings at two junctions, as main has them.)"""
+    into = {}
+
+    def root(c):
+        while c in into:
+            c = into[c]
+        return c
+    for h in walkers:
+        for o in h.get("_joins", ()):
+            a, b = root(h["ctl"]), root(o)
+            if a != b:
+                into[b] = a
+    return {c: root(c) for c in into}
 
 
 def junction_near(R, of, starts, reach=CTL_REACH, signalled=None):

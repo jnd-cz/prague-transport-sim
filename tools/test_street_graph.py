@@ -253,6 +253,139 @@ class Graphs(unittest.TestCase):
         self.assertEqual(a["junction"], next(k for k, v in enumerate(res["junctions"]) if len(v) > 1))
 
 
+class OverTunnels(unittest.TestCase):
+    """A way over a track's tunnel (#449): two tracks along y in a cutting at x 100 and 110, in a tunnel from y 5 to 45;
+    a one-way street of three lanes along y 25 over them, untagged as Prague's are, and a sidewalk beside it."""
+    ROAD = (1, [(0, 25), (300, 25)], [1, 2], {"highway": "primary_link", "lanes": "3", "oneway": "yes"})
+    WALK = (2, [(0, 32), (300, 32)], [3, 4], {"highway": "footway", "footway": "sidewalk"})
+    OVER = {1: [("over", (105, 25))]}
+
+    def built(self, ways=None, kinds="tube", decks=(), facts=None, tram_nodes=(), tagged=None, structures=True):
+        g = graph_of([((100, 0), (100, 100)), ((110, 0), (110, 100))])
+        st = {"tunnels": [[[5, 45]], [[5, 45]]], "tunnel_kinds": [[kinds], [kinds]]}
+        return sg.build(ways or [self.ROAD, self.WALK], dict(tram_nodes), tagged or {}, g, log=lambda *a: None,
+                        structures=st if structures else None, decks=decks, tunnel_facts=facts)
+
+    def met(self, ways, **kw):
+        """[(OSM node, track)] of the level crossings and touches."""
+        return [(c["id"], c["track"][0]) for c in self.built(ways, **kw)["crossings"]]
+
+    @staticmethod
+    def level1(G):
+        return [(e["way"], round(e["s0"]), round(e["s0"] + e["length"])) for e in G.edges if e["level"] == 1]
+
+    def test_no_crossing_over_a_tunnel_and_the_way_stays_on_the_ground_there(self):
+        self.assertEqual(sorted(c["kind"] for c in self.built(structures=False)["crossings"]), ["level"] * 2 + ["tram"] * 2)
+        res = self.built()
+        self.assertEqual(res["crossings"], [])
+        self.assertEqual((len(res["roads"].edges), len(res["foot"].edges)), (1, 1))    # (no node there either)
+        self.assertEqual(self.level1(res["roads"]) + self.level1(res["foot"]), [])
+        self.assertEqual([(o["way"], o["on"], o["track"], o["by"]) for o in res["over"]],
+                         [(1, "road", [0, 25000], "ground"), (1, "road", [1, 25000], "ground"),
+                          (2, "foot", [0, 32000], "ground"), (2, "foot", [1, 32000], "ground")])
+
+    def test_on_the_surveys_deck_the_edges_are_a_bridges(self):
+        import shapely
+        # (the deck from x 90 to 130, its pavement a second area of it on to x 140; another deck far along the street)
+        decks = [shapely.box(90, 20, 130, 40), shapely.box(130, 20, 140, 40), shapely.box(200, 20, 220, 40)]
+        res = self.built(decks=decks)
+        self.assertEqual(res["crossings"], [])
+        self.assertEqual(self.level1(res["roads"]), [(1, 85, 145)])    # (ABUT m past each end)
+        self.assertEqual((self.level1(res["foot"]), len(res["foot"].edges)), ([], 1))    # (tile_network over_decks)
+        self.assertEqual({o["by"] for o in res["over"]}, {"deck"})
+        self.assertEqual([round(e["length"]) for e in res["roads"].edges], [85, 60, 155])
+
+    def test_a_short_rest_of_the_way_is_the_decks_too_but_one_only_at_a_merge(self):
+        import shapely
+        decks = [shapely.box(90, 20, 120, 60)]
+        two = (1, [(0, 25), (145, 25)], [1, 2], {"highway": "primary", "lanes": "2", "oneway": "yes"})
+        ramp = (3, [(0, 45), (120, 40), (145, 25)], [3, 4, 2], {"highway": "primary_link", "lanes": "1", "oneway": "yes"})
+        on = (4, [(145, 25), (300, 25)], [2, 5], {"highway": "primary", "lanes": "3", "oneway": "yes"})
+        res = self.built([ramp, two, on], decks=decks)
+        # (20 m from the deck's span to the merge: the street of two lanes runs on to it, the ramp comes down before it)
+        self.assertEqual([q[:2] + (q[2] >= 145,) for q in self.level1(res["roads"])], [(3, 85, False), (1, 85, True)])
+
+    def test_a_fact_puts_it_on_a_deck_the_survey_lacks_or_in_the_tunnel(self):
+        res = self.built(facts=self.OVER)
+        self.assertEqual(self.level1(res["roads"]), [(1, 91, 119)])    # (CUT m either side of the tracks, and ABUT)
+        self.assertEqual(self.level1(res["foot"]), [])
+        self.assertEqual([o["by"] for o in res["over"]], ["fact"] * 2 + ["ground"] * 2)
+        res = self.built(facts={1: [("through", (105, 25))]})
+        self.assertEqual([(c["kind"], c["track"]) for c in res["crossings"]], [("level", [0, 25000]), ("level", [1, 25000])])
+
+    def test_not_in_a_hall_nor_outside_the_tunnel_nor_where_osm_joins_the_two(self):
+        self.assertEqual(len(self.built(kinds="hall")["crossings"]), 4)
+        out = (3, [(0, 60), (300, 60)], [5, 6], {"highway": "residential"})
+        self.assertEqual([c["kind"] for c in self.built([out])["crossings"]], ["level"] * 2)
+        met = (4, [(0, 25), (100, 25), (300, 25)], [7, TRACK, 8], {"highway": "residential"})
+        self.assertEqual(self.met([met], tram_nodes={TRACK: True}), [(TRACK, 0)])
+        # (the node of a tram way in no tunnel, a street's tracks over it: it says nothing of the tunnel's)
+        self.assertEqual(self.met([met], tram_nodes={TRACK: False}), [])
+
+    def test_a_fact_is_said_before_the_shared_node_and_only_at_its_place(self):
+        # (a street with a node of the tunnel's tram way at the first track; it comes back over both at y 40)
+        way = (5, [(0, 15), (100, 15), (200, 15), (200, 40), (0, 40)], [7, TRACK, 8, 9, 10], {"highway": "residential"})
+        nodes = {TRACK: True}
+        self.assertEqual(self.met([way], tram_nodes=nodes), [(TRACK, 0)])
+        self.assertEqual(self.met([way], tram_nodes=nodes, facts={5: [("over", (105, 15))]}), [])
+        res = self.built([way], facts={5: [("through", (105, 40))]})
+        self.assertEqual(sorted(c["track"] for c in res["crossings"]), [[0, 40000], [1, 40000]])
+        self.assertEqual(sorted(o["track"] for o in res["over"] if o["on"] == "road"), [[0, 15000], [1, 15000]])
+        both = {5: [("through", (105, 40)), ("over", (105, 15))]}
+        self.assertEqual(len(self.built([way], tram_nodes=nodes, facts=both)["crossings"]), 2)
+        log = []
+        g = graph_of([((100, 0), (100, 100))])
+        sg.build([way], {}, {}, g, log=log.append, tunnel_facts={5: [("over", (105, 80))]})
+        self.assertEqual(sum("WARNING" in q and "way 5" in q for q in log), 1)
+
+    def test_a_fact_holds_where_no_tunnel_is_known(self):
+        # (a run the samples missed, or a hall read wrong: the fact takes the crossing away and gives the deck)
+        for kw in ({"structures": False}, {"kinds": "hall"}):
+            res = self.built([self.ROAD], facts=self.OVER, **kw)
+            self.assertEqual(res["crossings"], [], kw)
+            self.assertEqual(self.level1(res["roads"]), [(1, 91, 119)], kw)
+
+    def test_a_way_tagged_a_tunnel_meets_the_track_only_on_evidence(self):
+        tags = {"highway": "service", "tunnel": "yes", "layer": "-1"}
+        way = (5, [(0, 25), (100, 25), (300, 25)], [7, TRACK, 8], tags)
+        self.assertEqual(self.met([way]), [])    # (a tunnel under the tram's or over it: no word of its meeting it)
+        self.assertEqual(self.met([way], tram_nodes={TRACK: False}), [])
+        self.assertEqual(self.met([way], tram_nodes={TRACK: True}), [(TRACK, 0)])
+        res = self.built([way], facts={5: [("through", (105, 25))]})
+        self.assertEqual([c["track"] for c in res["crossings"]], [[0, 25000], [1, 25000]])
+        self.assertEqual({e["level"] for e in res["roads"].edges}, {-1})
+        self.assertEqual(res["over"], [])
+
+    def test_a_street_ending_over_the_tunnel_touches_no_track(self):
+        # (0.5 m short of the track: the same decision as across it)
+        end = (5, [(0, 25), (99.5, 25)], [9, 10], {"highway": "service"})
+        self.assertEqual(self.met([end], structures=False), [(10, 0)])
+        res = self.built([end])
+        self.assertEqual(res["crossings"], [])
+        self.assertEqual([(o["way"], o["track"], o["by"], o["touch"]) for o in res["over"]], [(5, [0, 25000], "ground", 1)])
+        self.assertEqual(self.met([end], facts={5: [("through", (100, 25))]}), [(10, 0)])
+        self.assertEqual(self.met([end], facts={5: [("through", (100, 45))]}), [])
+        self.assertEqual(self.met([end], tram_nodes={10: True}), [(10, 0)])
+        self.assertEqual(self.met([end], tram_nodes={10: True}, facts={5: [("over", (100, 25))]}), [])
+        self.assertEqual(self.met([end], structures=False, facts={5: [("over", (100, 25))]}), [])
+        low = (*end[:3], {**end[3], "tunnel": "yes"})
+        self.assertEqual(self.met([low]), [])
+        self.assertEqual(self.met([low], facts={5: [("through", (100, 25))]}), [(10, 0)])
+        self.assertEqual(self.met([low], tram_nodes={10: True}), [(10, 0)])
+
+    def test_a_zebra_over_the_lifted_street_stays_a_crossing_of_it(self):
+        zebra = (6, [(105, 18), (105, 32)], [11, 12], {"highway": "footway", "footway": "crossing", "crossing": "marked"})
+        way = (1, [(0, 25), (130, 25), (300, 25)], [1, 13, 2], self.ROAD[3])
+        side = (7, [(130, 25), (130, 90)], [13, 14], {"highway": "residential"})
+        for facts in (None, self.OVER):
+            res = self.built([way, side, zebra], facts=facts)
+            (a,) = [a for a in res["approaches"] if a["dir"] > 0 and res["roads"].edges[a["edge"]]["way"] == 1]
+            self.assertEqual(a["src"], "zebra", facts)
+
+    def test_the_recorded_facts_are_read(self):
+        self.assertEqual(sg.tunnel_facts()[121249695], [("over", (1088.0, -335.0))])
+
+
 class Sidewalks(unittest.TestCase):
     """The survey's sidewalks along the streets: an untagged street walked on them, one whose sidewalk OSM maps as its
     own way, one whose sidewalks are `separate`, one OSM tags a sidewalk on one side of."""
