@@ -4117,7 +4117,31 @@ Review these when realism matters; most move into the build in M2.
   leaving later (1 min at Vozovna Kobylisy; 48 and 503 min before the review).
   `restStats()`
   and the free ride's console
-  give the counts.
+  give the counts. Whose track a tram stands on (#1608): on the graph of 24 December 107 of the 1,099 waits of lines a fact
+  names were on another track, 85 of them on one a fact gives another line (Březiněveská's 17 on line 3's 31 times,
+  Spojovací's 30 on line 37's 46 times), for the room alone; since, one is (a single car of line 3 at Březiněveská that
+  would else be held), 22 of line 8 on Starý Hloubětín's inner track, no other line's. A track given up for room costs
+  nobody a late departure: none is held longer. The player's vehicle keeps to its line's track where a fact names one
+  (the maintainer, 2026-12-24); the timetable's may stand on another line's "if it helps to depart in time" (2026-12-29).
+  `tools/test_terminus_tracks.py --counts` gives the table per terminus.
+- **Vozovna Pankrác's two arrival platforms have codes of their own** (#1608): B (`U866Z2P`) on the inner track, D
+  (`U866Z4P`) on the outer, by OSM's platforms, the survey's stop signs and the timetable's points (within 3 m of each
+  track), and one departure platform A. Every feed read (21 October 2026 to 11 January 2027) ends all of line 18's trips at
+  B and only line 93's at D. The maintainer (2026-12-29) and the city's organiser (April 2024) have line 18 on the outer
+  track, the inner its overflow. The tracks part before both platforms, so a tram resting on the outer one ends its trip at
+  D: `data/truth.json` `loopTracks` says so (`arrives`, `overflow`). By the graph one pair fits each track (49 and 50 m
+  clear of the switches and the zebra), where the organiser counts two on the outer. On the pinned day 57 of line 18's 97
+  waits are on the outer track and 40 on the inner, and the trams stopped short of the full loop fall from 85 to 55.
+- **A queue across the way out of the ones before it** (#1608): at Vozovna Pankrác a second tram on the inner track stood
+  with its tail over the loop's mouth, the first could not leave past it and line 18 stood for good, on
+  the pinned day from 15:20, and from 9:18 once the trams kept to their own track (`tools/bench/terminus_tracks.js` `full`, the trams alone, without
+  the page's junction rules). A tram waits before that stretch now, and one that would wait in the street for it takes
+  another track where one is free (`src/cityRuns.js` `_wayOut`). On the pinned day 16 of 571 vehicles' plans change, all
+  at that terminus. A queue also stands over the entry switch of Spojovací's middle track (89 waits, 0.3 m from the outer
+  track's way): it keeps one tram out for a minute, none late, and that is left as it is.
+- **A late tram out of the player's reach** (`src/cityTrams.js` `away`, #1608) keeps its own time. Put back where the
+  timetable has it, it passed the player who had held it up as soon as that one was a headway late: in the notes of 25
+  December run 26/19 was 563 s late, line 26 runs every 8 min, and the timetable had 26/20 39 m from it.
 - **The player's run over the graph** (#985 step 3; `src/cityRun.js`, `?line=city&trip=…&day=…`): the trip picked
   and its vehicle's next trips, each by its shape's route, joined by the shortest way a one-ended car may drive from
   one trip's end to the next one's start (`forward`: no reversing at a dead end nor in a yard; no terminus track
