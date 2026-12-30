@@ -26,7 +26,7 @@ data/city.features.json, #973; it reads the survey and the platforms), and the t
 (tram_feed: data/tram.gtfs.zip, #985) with the depot nearest by track to each of its platforms (stop_depots:
 data/city.depots.json, #985), and what stands on the track per edge and direction: the signals, stop points and
 crossings by the line's placement rules along every route and track (city_placement: data/city.placement.json,
-#1025), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
+#1025), the driver's signs by it and by the features (track_plates: data/city.plates.json, #1521), and the city's road and footway graphs with their crossings of the track, the junctions and their stop places
 (street_graph: data/city.roads.json, data/city.footways.json, #16), and the tracks where the timetable's trams rest at
 the termini between their trips (loop_rests: data/city.rests.json, #1161; it reads the placement's stops and the
 roads' crossings), and the tram heads where they stand, each tied to
@@ -325,6 +325,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["stop_depots.py"], "stop_depots.log", "the depots nearest by track"),  # (the graph, the platforms; #985 step 5)
         # (the routes, the platforms, the survey, the timetable package; #1025)
         (["city_placement.py"], "city_placement.log", "what stands on the track per edge and direction"),
+        # (the placement's switches, the features' labelled supports, the photographed signs of truth.json; #1521)
+        (["track_plates.py"], "track_plates.log", "the driver's signs beside the speed boards"),
         # (the graph and OSM's extract alone; #16)
         (["street_graph.py"], "street_graph.log", "the city's road and footway graphs"),
         # (the routes, the speeds, the feed's runs with the depots, the placement's stops, the roads' crossings: where
@@ -334,7 +336,8 @@ CITY = [(["track_graph.py"], "track_graph.log", "the track graph"),
         (["edge_drive.py"], "edge_drive.log", "the edges' driving facts"),
         # (the graph and OSM's extract alone: a place's street and quarter on the page; #1107)
         (["city_names.py"], "city_names.log", "the names of the streets along the tracks and of the quarters"),
-        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; #1035)
+        # (the placement's heads, the road graph's crossings, the features' survey points, the routes; the survey's areas
+        # and the track styles for what carries them, tools/signal_carriers.py; #1035)
         (["city_heads.py"], "city_heads.log", "the tram heads where they stand"),
         # (the heads, the road graph, the routes: each junction's signal groups, conflicts and wire contacts; #33)
         (["junctions.py"], "junctions.log", "the junctions' controllers")]
@@ -363,7 +366,8 @@ CITY_AFTER = [(["deck_fit.py", "--city"], "city_deck_fit.log", "the city's decks
 WAITS = {
     "track_graph": (), "tram_feed": (),
     "osm_speeds": ("track_graph",), "graph_structures": ("track_graph",), "cant": ("track_graph",),
-    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",), "street_graph": ("track_graph",),
+    "geoportal": ("track_graph",), "city_landmarks": ("track_graph",),
+    "street_graph": ("track_graph", "graph_structures", "dtm"),   # (the tunnels and the decks over them, #449)
     "stop_depots": ("track_graph", "city_platforms"), "city_names": ("track_graph",),
     "loop_rests": ("track_graph", "graph_routes", "osm_speeds", "stop_depots",   # (vehicle_runs reads the depots)
                    "city_placement", "street_graph"),   # (the placement's stops, the roads' crossings)
@@ -378,7 +382,8 @@ WAITS = {
     "city_placement": ("dtm", "city_platforms", "graph_routes", "osm_speeds", "tram_feed", "features",
                        "graph_structures",    # (the bridges and tunnels: a street over or under the track, #1234)
                        "geoportal"),          # (the buildings the switches' lamps keep out of, #1252)
-    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes"),
+    "track_plates": ("track_graph", "features", "city_placement"),
+    "city_heads": ("dtm", "features", "street_graph", "city_placement", "graph_routes", "edge_styles"),
     "junctions": ("city_heads", "street_graph", "graph_routes"),
 }
 # (after the heights: the decks' fit rewrites the survey's file, so what reads the survey there waits for it, the wire
@@ -618,6 +623,7 @@ def city_mesh():
         return city_terrain.cached()[1]
 
 
+MESH_GB = 17.3     # the city mesh at its peak (tools/city_terrain.py, untraced: its Job Object, 2026-12-23)
 GROUND_GB = 13.0   # a line's ground at its peak as measured (batch N: 11.1, 11.9, 11.9, 5.6, 5.4 GB; #1157)
 
 
@@ -823,6 +829,59 @@ def expect(lines, par, median=None, out=sys.stdout):
     return secs or None
 
 
+def stages_gb(lines):
+    """The most the stages after the lines' own steps hold, from each step's peak in its kept runs (the step cache's
+    peak_gb); None where no line's ground has one. The heights' largest step beside the city mesh; the lines' grounds
+    side by side with the city's steps beside them (three at a time: a chain, the limits, the wire); the street surface
+    by itself. The steps' peaks added up: their moments differ, so a run holds less (50 GB added up, 34 held)."""
+    def peak(label, st):
+        recs = CACHE.records(CACHE.name(label, st[0], st[1:]))
+        return max([float(r.get("peak_gb") or 0) for r in recs] or [0.0])
+    grounds = [max(peak(f"line{line}", st) for st in ground_steps(line)) for line in lines]
+    if not any(grounds):
+        return None
+    tops = [peak("heights", ["line_heights.py", *lines])] + [peak(f"line{line}", ["street_profile.py", "--build", line]) for line in lines]
+    beside = sorted((peak("city", st) for st, _, _ in CITY_AFTER if st[0][:-3] not in ALONE), reverse=True)[:3]
+    alone = [peak("city", st) for st, _, _ in CITY_AFTER if st[0][:-3] in ALONE]
+    return max(max(tops) + MESH_GB, sum(grounds) + sum(beside), *alone)
+
+
+def held_gb(secs, records, last=10):
+    """The most the last whole rebuilds held at a look (heavy.py --history), whatever their options (the stages after
+    the lines' own steps, which hold the most, are the same with --parallel, --from or neither); None without one. A
+    run the step cache cut short held little and says nothing of a whole one: under half of `secs`, the whole run's
+    time. The most of the ten and not their middle: a claim too large waits longer, one too small loses the build."""
+    got = [r["gb"] for r in records if (r.get("kind") or "").split(" ")[0] == "rebuild.py" and r.get("rc") == 0 and r.get("gb")
+           and r.get("wall", 0) >= 0.5 * (secs or 0)]
+    return max(got[-last:], default=None)
+
+
+def claim_gb(lines, par, stages, held, wide):
+    """The memory a rebuild says it takes from the machine's share (#735): what its stages held in their last runs
+    (stages_gb), and no more than whole runs held together (held_gb); at least a line's build and PEAK_GB. Neither known:
+    GROUND_GB for each of the `wide` grounds free memory holds now. That count alone was the claim before: made in the
+    queue beside another job it read 2 grounds, 26 GB, and the run opened 4 at its turn and held 34."""
+    from ground_mesh import PEAK_GB
+    known = [g for g in (stages, held) if g]
+    return round(max(2.5 * (len(lines) if par else 1), PEAK_GB, min(known) if known else GROUND_GB * wide), 1)
+
+
+def turn(argv, records=None):
+    """What a rebuild with these arguments asks of the queue: {"share", "expect"} for its HeavyJob."""
+    from baseline_store import expected, history, kind_of
+    from sysinfo import city_street_cores, workers
+    lines, par, _ = args(argv)
+    records = history() if records is None else records
+    # (its expected time from a full run's steps, for the queue and its time rule, #815)
+    secs = expect(lines, par, expected(kind_of(["rebuild.py", *argv]), records))
+    try:
+        stages = stages_gb(lines)
+    except (OSError, ValueError, KeyError):  # (no raw/: the build itself says so, as in expect())
+        stages = None
+    gb = claim_gb(lines, par, stages, held_gb(secs, records), workers(GROUND_GB, most=len(lines)))
+    return {"share": {"gb": gb, "cores": max(city_street_cores(), (os.cpu_count() or 2) // 2)}, "expect": secs}
+
+
 def args(argv):
     """(lines, --parallel, the steps forced) from the command line; None when it does not parse."""
     lines, par, force, it = [], False, set(), iter(argv)
@@ -948,19 +1007,11 @@ def main():
 if __name__ == "__main__":
     if args(sys.argv[1:]) is None:
         main()  # (prints the usage and exits: no turn in the queue for that)
-    from baseline_store import HeavyJob, expected, kind_of
+    from baseline_store import HeavyJob
     from board import check_rebuild_label
     check_rebuild_label("rebuild", warn_only=True)  # (a local rebuild is fine; its publish needs the label, #280)
-    lines, par, _ = args(sys.argv[1:])
-    from ground_mesh import PEAK_GB
     CACHE = stepcache.Cache(ROOT, stepcache.machine_dir())
-    # (its expected time from a full run's steps, for the queue and its time rule, #815)
-    secs = expect(lines, par, expected(kind_of(sys.argv)))
     # (waits its turn among the heavy jobs, and the nightly baseline for it; a build: beside counts and other builds
-    # while 2.5 GB a line built side by side, a line's ground (one at a time) and half the cores fit, #728, #702)
-    # (the lines' ground side by side, as many as memory holds now: what ground() will take, #1157)
-    from sysinfo import city_street_cores, workers
-    with HeavyJob("rebuild", share={"gb": max(2.5 * (len(lines) if par else 1), PEAK_GB, GROUND_GB * workers(GROUND_GB, most=len(lines))),
-                                    "cores": max(city_street_cores(), (os.cpu_count() or 2) // 2)},
-                  expect=secs):
+    # while its memory and half the cores fit, #728, #702)
+    with HeavyJob("rebuild", **turn(sys.argv[1:])):
         main()

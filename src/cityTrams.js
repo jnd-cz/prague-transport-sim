@@ -56,11 +56,22 @@
 // A tram that comes within reach appears where the timetable has it, or behind the tail of one standing there; not
 // while that place is in another's way and the other in its own (a single track taken the other way).
 //
+// **Out of reach a late tram stays late** (`away`, #1608): it goes on by its own timetable time, made up at the stops as a
+// near one's is and at a terminus by its layover (`_late`; a near one's too), past a reversal as well. One whose place those
+// standing before it take back, past BACK or to where it cannot be put, waits out of sight, its time standing. Before, it was
+// where the timetable had it again, past the tram that had held it up: with the player 563 s late on an 8-minute headway, 26/20 was put on the track before 26/19 of the
+// player's, though it had never passed it (two notes, 25 December 2026).
+//
 // Its next move (a terminus's turn or resting track, its next trip) it drives on from where it is (#1272): where the
 // move's way goes on from the last one's end, no reversal between, its route is the last one's final metres and the
 // move's way joined (`_way`; the plan's places `off` m further along it), its tail on the way it came by. Its sign is
 // the trip it is on, the next one's from its last stop on (the user, #1272). Past a reversal it is put on its next way
 // as one coming into reach is, so it may be away for a while where another stands at the move's start.
+//
+// **A works car** (`works` on its vehicle: the Christmas greasing car, src/greasingCar.js, #1554) passes the stops: it has
+// none to make its time up at, so late it drives at the track's limits, `pace` times its sheet's own speed, and waits the
+// less at its termini. Its trips are 3 to 33 km round the city and pass a track more than once, so what lies ahead of it is
+// read on the pass it is on.
 //
 // Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
@@ -73,10 +84,11 @@ import { PASS_NEAR } from './placementAlong.js';
 import { REQUEST } from './freeRide.js';
 import { EXCHANGE } from './cityJunctions.js';
 import { indicating, junctionTurns } from './indicators.js';
-import { signalsAt } from './lamps.js';
+import { signalsAt, updateLights } from './lamps.js';
 
 export const NEAR = 800;  // m round the player the trams drive on the graph and are drawn
 const LEAVE = 900;        // m at which a near one goes back to the timetable alone
+const WAIT_PACE = 10;     // times faster a late works car's wait at a terminus runs down (step)
 const LOOK = 0.5;         // s between the checks which are near
 export const GAP = 2;     // m a tram stands behind the one ahead (D 1/2 § 27.6: at least 1 m; src/autopilot.js TRAM_GAP)
 const BRAKE = 1.0;        // m/s² to a stop line or a tram ahead (src/cityRuns.js ACC)
@@ -84,6 +96,7 @@ const START = 1.2;        // m/s²: the most its speed grows by (the timetable's
 const SIGHT = 200;        // m ahead a signal or a tram is looked for
 const STAND = 15;         // m before its stop line a tram standing counts as standing at it (src/lineJunctions.js)
 const STOP_SHORT = 3;     // m before the head a tram stops (src/autopilot.js)
+const LATE = 1;           // s: a tram out of reach behind its timetable by more keeps its own time (`away`, #1608)
 const BACK = 80;          // m behind its timetable place a tram may appear, behind others standing there
 export const FOUL = 2.3;  // m between a way's point and a body's centre line under which the way is not free (a T3 is
                           // 2.5 m wide; tracks side by side lie 3 m apart and more)
@@ -129,17 +142,24 @@ export function timetableDetail(n, pxPerM) {
   d.moved = true;
 }
 
+const place = () => ({ move: null, R: null, s: 0, standing: false, until: undefined }); // (src/cityRuns.js where's `out`)
+const NONE = [];
+
 export class CityTrams {
   // `fleet`: src/cityRuns.js Fleet; `graph`: TrackGraph; `z(edge, off)`: the top of rail there; `world`: the scene's
   // group the models go in; `length(cars)`: a tram's of that many cars (m); `junctions`: src/cityJunctions.js
   // CityJunctions or null (no signals then); `player`: () => { route, s, length } (its front on its route) or null;
   // `dealer`: the ride's src/vehicles.js FleetDealer, ours dealt first, `vehicle` its vehicle's id (the trams' model);
   // `skip`: the fleet's vehicles that are the player's tram (its run's), planned with the others but not driven here;
-  // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null
-  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null } = {}) {
-    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire });
+  // `wire(edge, off)`: the contact wire's height over the rail top there (the collectors, pose), or null; `types`:
+  // src/cityTramTypes.js TramTypes, which draws the low-floor ones as their own types (#1520), or null
+  constructor(fleet, graph, z, world, length, { junctions = null, player = null, dealer = null, vehicle = null, skip = null, wire = null, types = null, tramDecisions = true } = {}) {
+    Object.assign(this, { fleet, graph, z, world, length, junctions, player, dealer, vehicle, skip, wire, types, tramDecisions });
+    types?.assign(fleet);
+    this.away = new Map();   // a late vehicle out of reach -> { tau (its own timetable time), dwell, held (its place taken) } (`_late`)
     this.near = new Map();   // vehicle -> { place, R, move, model, tau, v, late, why, behind, go, stopFor }
     this.models = new Map(); // vehicle -> its model, kept while it is away
+    this.festive = null;     // the season's decorated trams (wear, #1547), or none
     this.looked = -Infinity;
     this.count = 0;          // vehicles on the way at the last look
     this.t = null;           // the clock at the last step
@@ -161,6 +181,26 @@ export class CityTrams {
     this._orderSeen = null;      // (the pairs whose ways meet in this look; null outside a look)
     this.turns = new WeakMap();  // a way -> its junction turns, for the indicators (looks)
     this._st = {};               // (the state pose hands each model)
+    this._looks = { braking: false, indicate: null, open: false };
+    // (the timetable's places: this step's, the clock's, half a second on)
+    this._w0 = place(); this._w1 = place(); this._w2 = place();
+    // (_leaders' check of each other near tram: one callback kept, no pairs made)
+    this._look = { n: null, A: null, W: null, s0: 0, look: 0, key: '', near: null };
+    this._first = [{ s: 0, car: null }]; // (_drive's car before a signal, as CityJunctions.queue reads it)
+    this._others = (m, u) => {
+      const L = this._look, n = L.n;
+      if (m === n) return;
+      let tail;
+      if (this.tramDecisions) {
+        const q = m.tail, r = L.look + FOUL;
+        tail = q ? L.A.sOf(q.edge, q.off, q.dir, L.near) : null;
+        if (tail === null) {
+          const x = n.pts[0][0], y = n.pts[0][1];
+          if (m.x0 - x > r || x - m.x1 > r || m.y0 - y > r || y - m.y1 > r) return;
+        } else if (tail - L.s0 > SIGHT) return;
+      }
+      this._ahead(L.A, n.R, L.s0, L.look, L.W, m.R, m.place.s, m.place.length, this._key(u) < L.key, u, m.pts, m.v, n.v, L.near, tail);
+    };
     // (the cars and walkers of the page's traffic where it has them, #1193, src/cityTraffic.js: (R, s0, look) -> the
     // nearest one in the way of route R's tram between s0 and s0 + look: { s, half, who, kind ('car' or 'walker') }, or
     // null)
@@ -175,21 +215,19 @@ export class CityTrams {
     // (where each stood before this step, on its route then: drawn between, pose)
     for (const n of this.near.values()) { n.was = n.place.s; n.wasR = n.R; }
     // (the clock set: every near tram back where the timetable has it)
-    if (dt < 0 || dt > 2) { for (const [v, n] of [...this.near]) this._drop(v, n); this.looked = -Infinity; }
+    if (dt < 0 || dt > 2) { for (const [v, n] of [...this.near]) this._drop(v, n); this.away.clear(); this.looked = -Infinity; }
     if (t - this.looked >= LOOK || t < this.looked) {
+      for (const [v, a] of this.away) if (!this._late(v, a, t, t - this.looked)) this.away.delete(v);
       this.looked = t;
       const on = this.fleet.at(t);
       this.count = on.length;
-      for (const v of on) {
-        if (this.near.has(v) || this.skip?.has(v)) continue;
-        const w = this.fleet.where(v, t);
-        if (w && this._dist(w.R, w.s, x, y) < NEAR) this._add(v, w, t);
-      }
+      for (const v of on) if (!this.away.has(v)) this._come(v, t, t, x, y);
+      for (const [v, a] of this.away) this._come(v, a.tau, t, x, y);
     }
     if (dt <= 0 || dt > 2) return;
     const me = this.player?.();
     if (me) { me.pts = this._pts(me.route, me.s, me.length, this._mePts ||= []); me.id = 'us'; }
-    for (const n of this.near.values()) n.pts ||= this._pts(n.R, n.place.s, n.place.length);
+    for (const n of this.near.values()) if (!n.pts) this._setBody(n);
     // (each tram's way ahead and whom it gives way to, a few times a second)
     if (this.yieldT === undefined || t - this.yieldT >= YIELD_EVERY || t < this.yieldT) {
       this.yieldT = t;
@@ -206,33 +244,75 @@ export class CityTrams {
       this._orderSeen = null;
     }
     for (const [v, n] of this.near) {
-      let tau1 = Math.min(t, n.tau + dt);
-      let w = this.fleet.where(v, tau1);
+      // (a works car late: driving, as fast as the limits let it; standing on a terminus's track, its wait runs down)
+      n.pace = !v.works || t - n.tau <= 0.5 ? 1 : n.move.trip ? n.move.trip.run.pace(n.place.s - n.off) : n.move.kind === 'rest' && this.fleet.where(v, n.tau, this._w0)?.standing ? WAIT_PACE : 1;
+      let tau1 = Math.min(t, n.tau + dt * n.pace);
+      let w = this.fleet.where(v, tau1, this._w0);
       // (late and waiting for a departure: on to it once its passengers are off and on)
       if (w && w.until !== undefined && w.move === n.move && t - tau1 > 0.5) {
         n.dwell = (n.dwell || 0) + dt;
-        if (n.dwell >= EXCHANGE) { tau1 = Math.min(t, Math.max(tau1, w.until)); w = this.fleet.where(v, tau1); }
+        if (n.dwell >= EXCHANGE) { tau1 = Math.min(t, Math.max(tau1, w.until)); w = this.fleet.where(v, tau1, this._w0); }
       } else if (!w || w.until === undefined) n.dwell = 0;
+      // (late on a terminus's track: its layover takes up what it can, as out of reach (_late), up to its next move there.
+      // Before, a tram 4 min late with 10 min to wait left 4 min late, #1608)
+      if (w && !v.works && w.move === n.move && w.move.kind === 'rest' && w.standing && t - tau1 > 0.5) {
+        const g = w.move.legs.find((q) => q.t0 >= tau1);
+        if (g) { tau1 = Math.min(t, g.t0); w = this.fleet.where(v, tau1, this._w0); }
+      }
       // (at a stop of its trip, the departure its timetable gives: its doors, looks)
       n.stopUntil = w && w.until !== undefined && w.move?.kind === 'trip' ? w.until : null;
-      if (!w || this._dist(n.R, n.place.s, x, y) > LEAVE) { this._drop(v, n); continue; }
+      if (!w || this._dist(n.R, n.place.s, x, y) > LEAVE) {
+        this._drop(v, n);
+        if (w && !v.works && t - tau1 > LATE) this.away.set(v, { tau: tau1, dwell: n.dwell || 0, held: false });
+        continue;
+      }
       if (w.R !== n.base || w.move !== n.move) {
         // (the next move on from the last one's way: driven on where it is, its tail on the way it came by, #1272)
         if (this._onward(v, n, w)) { this._drive(v, n, w, tau1, dt, me); n.late = t - n.tau; continue; }
         // (the next move past a reversal. It is put on it as one coming into reach is, where that is free:
         // put there unseen, a tram of line 3 and one of line 30 came onto our track right before our front at
-        // 28 and 48 km/h, the autopilot's two collisions on line 37's route. Till then it is away)
+        // 28 and 48 km/h, the autopilot's two collisions on line 37's route. Till then it is away; a late one by its
+        // own time still, #1608)
         this._drop(v, n);
-        const now = this.fleet.where(v, t);
+        if (!v.works && t - tau1 > LATE) { this.away.set(v, { tau: tau1, dwell: 0, held: false }); this._come(v, tau1, t, x, y); continue; }
+        const now = this.fleet.where(v, t, this._w1);
         if (now && this._dist(now.R, now.s, x, y) < NEAR) this._add(v, now, t);
         continue;
       }
       this._drive(v, n, w, tau1, dt, me);
       n.late = t - n.tau;
       // (m behind where the timetable has it now, on the same way)
-      const now = n.late > 1e-6 ? this.fleet.where(v, t) : w;
+      const now = n.late > 1e-6 ? this.fleet.where(v, t, this._w1) : w;
       n.behind = now && now.R === n.base ? Math.max(0, now.s + n.off - n.place.s) : 0;
     }
+  }
+
+  // a vehicle out of reach, at its own timetable time tau (the clock's, or a late one's), taken near where it is in reach
+  _come(v, tau, t, x, y) {
+    if (this.near.has(v) || this.skip?.has(v)) return;
+    const w = this.fleet.where(v, tau, this._w0);
+    if (!w || !(this._dist(w.R, w.s, x, y) < NEAR)) { const a = this.away.get(v); if (a) a.held = false; return; }
+    const got = this._add(v, w, t, tau), a = this.away.get(v);
+    if (got === true) this.away.delete(v);
+    else if (a) a.held = got === 'behind';
+    else if (got === 'behind' && !v.works) this.away.set(v, { tau, dwell: 0, held: true }); // (its place taken: its time stands)
+  }
+
+  // A late vehicle out of reach dt s on, by its own time (the module's header): at a stop it stands EXCHANGE s and is off
+  // at its departure; its layover on a terminus's track takes up what it can, up to its move on to the first stop. False
+  // once it is on time again, or its day is done
+  _late(v, a, t, dt) {
+    if (a.held) return true;
+    let tau = Math.min(t, a.tau + dt);
+    const w = this.fleet.where(v, tau, this._w0);
+    if (!w) return false;
+    if (w.move.kind === 'rest') tau = Math.max(tau, Math.min(t, w.move.legs[w.move.legs.length - 1].t0));
+    else if (w.until !== undefined) {
+      a.dwell += dt;
+      if (a.dwell >= EXCHANGE) tau = Math.min(t, Math.max(tau, w.until));
+    } else a.dwell = 0;
+    a.tau = tau;
+    return t - tau > LATE;
   }
 
   // one near tram a step on: to where the timetable has it at tau1, short of what holds it up
@@ -243,15 +323,18 @@ export class CityTrams {
     const H = this._held;
     H.room = Infinity; H.why = null; H.by = null; H.lead = Infinity; H.cap = Infinity; H.capBy = null;
     // the signals ahead
+    let head = null; // (the first of them)
     if (J) {
-      J.pass(v, n.R, s0, (a, b) => this._ready(n, a, b), v.cars ?? 1);
+      J.pass(v, n.R, s0, n.ready ||= (a, b) => this._ready(n, a, b), v.cars ?? 1);
       for (const sig of J.bind(n.R).signals) {
         if (sig.s <= s0) continue;
         if (sig.s - s0 > SIGHT) break;
+        head ??= sig;
         const d = this._stopShort(n, sig.s) - s0, a = J.aspect(sig);
         if (a === 'go') { if (n.stopFor === sig) n.stopFor = null; continue; }
         if (a === 'warn' && n.go !== sig && n.stopFor !== sig && n.v > 1) {
-          if (d < (n.v * n.v) / 1.8 + n.v) n.go = sig; else n.stopFor = sig;
+          // (a works car, slower past the head than it comes to it by its sheet, goes on only where it could not stop)
+          if (d < (v.works ? (n.v * n.v) / 2.2 + 0.5 : (n.v * n.v) / 1.8 + n.v)) n.go = sig; else n.stopFor = sig;
         }
         // (red after all, its hold run out: it stops if braking still can, src/autopilot.js. Standing, it is committed to
         // no go but one it sees: one that took the warning braking into its stop just before the head, and stood there
@@ -267,13 +350,20 @@ export class CityTrams {
     const A = this._along(n.R);
     const look = Math.min(SIGHT, (n.v * n.v) / (2 * BRAKE) + 25), W = this._wayD;
     W.R = n.R; W.s0 = s0; W.n = 0;
-    const key = this._key(v);
-    for (const [u, m] of this.near) if (m !== n) this._ahead(A, n.R, s0, look, W, m.R, m.place.s, m.place.length, this._key(u) < key, u, m.pts, m.v, n.v);
-    if (me) this._ahead(A, n.R, s0, look, W, me.route, me.s, me.length, true, 'us', me.pts, me.v ?? 0, n.v);
+    const near = v.works ? s0 : null; // (a works car's: read on the pass it is on)
+    this._leaders(A, n, look, W, this._key(v), near);
+    if (me) this._ahead(A, n.R, s0, look, W, me.route, me.s, me.length, true, 'us', me.pts, me.v ?? 0, n.v, near);
     // (a car of the traffic on its track ahead, going its way, or a car or a walker in its way across it, #1193: it stands
     // GAP m before it, as behind a tram)
     const car = this.cars?.(n.R, s0, look);
     if (car) this._hold(car.s - car.half - GAP - s0, car.kind, car.who);
+    // (a car before its signal at a light of the same junction: that light is served first, as for ours, #733)
+    if (car?.kind === 'car' && head) {
+      const q = this._first[0];
+      q.s = car.s; q.car = car.who;
+      J.queue(head, s0, this._first);
+      q.car = null;
+    }
     // (one it gives way to: before the stretch their ways share)
     // (its requests of the switches reach no further than where it waits: one that held the switch past its waiting
     // point for itself kept it from the tram it waited for, a resting tram of line 7 and line 12's on line 9's route,
@@ -306,7 +396,7 @@ export class CityTrams {
     // in a step. 9/43, held behind 7/16 past its departure 32 m short of its stop at Kotlářka, came onto the stop at
     // 6.9 m/s, where the timetable was leaving it, and went 0.5 m/s the next step, #1285 point 7)
     if (n.late > 0.5 && n.v > 0.5 && want < (n.v * n.v) / (2 * BRAKE) + n.v * dt) {
-      const w2 = this.fleet.where(v, tau1 + 0.5), vt = w2 && w2.R === w.R && w2.move === w.move ? Math.max(0, (w2.s - w.s) / 0.5) : 0;
+      const w2 = this.fleet.where(v, tau1 + 0.5, this._w2), vt = w2 && w2.R === w.R && w2.move === w.move ? Math.max(0, (w2.s - w.s) / 0.5) * n.pace : 0;
       go = Math.min(go, Math.max(Math.sqrt(vt * vt + 2 * BRAKE * Math.max(0, want - vt * dt)) * dt, vt * dt));
     }
     const was = n.v;
@@ -322,7 +412,7 @@ export class CityTrams {
     n.tau = want > 1e-6 && moved < want - 1e-6 ? n.tau + (tau1 - n.tau) * moved / want : tau1;
     n.why = want > 0 && moved < want - 1e-9 ? H.why ?? 'start' : null;
     n.by = n.why === 'tram' || n.why === 'cross' || n.why === 'signal' || n.why === 'car' || n.why === 'walker' ? H.by : null; // (the tram it stands behind or before: a vehicle, or 'us'; the signal; the traffic's car or walker, #1193)
-    if (moved > 0) n.pts = this._pts(n.R, n.place.s, n.place.length, n.pts || []);
+    if (moved > 0) this._setBody(n);
     this._serveBehind(n, dt);
     if (was < 0.05 && n.v >= 0.05) J?.ready(v);
     // a head passed at stop
@@ -338,8 +428,8 @@ export class CityTrams {
   // lies within those metres, the head hung just past the platform's front: it serves the stop at its sign, as the
   // autopilot does, src/autopilot.js)
   _stopShort(n, s) {
-    if (n.move.kind === 'trip') for (const [ks, dep] of n.move.knots) {
-      const at = ks + n.off;
+    if (n.move.kind === 'trip') for (const K of n.move.knots) {
+      const at = K[0] + n.off, dep = K[1];
       if (at < n.place.s - 1 || dep <= n.tau) continue;
       if (at < s && at > s - STOP_SHORT) return at;
       break;
@@ -353,11 +443,22 @@ export class CityTrams {
     if (d < H.room) { H.room = Math.max(0, d); H.why = what; H.by = who; }
   }
 
+  // Locate each tail once per move (#1438; with `&tramDecisions=0` at every look, the same decisions). Still project
+  // it onto this route first: a tram on it is followed up to SIGHT, even beyond the shorter look for crossings. Only
+  // off it can we reject a body by _fouled's first distance test on its bounds. Keep the order even for ties.
+  _leaders(A, n, look, W, key, near = null) {
+    const L = this._look;
+    L.n = n; L.A = A; L.W = W; L.s0 = n.place.s; L.look = look; L.key = key; L.near = near;
+    this.near.forEach(this._others);
+    L.n = L.A = L.W = L.near = null;
+  }
+
   // (_drive's: another tram, its front at s on R and its length l, as it holds up the one at s0 on route NR, whose
   // reader is A, looking `look` m on its way W; `tie`: whether it is ahead where both fronts are level)
-  // `vl`, `nv`: its speed and the speed of the one it holds up (#1285 point 7)
-  _ahead(A, NR, s0, look, W, R, s, l, tie, who, pts, vl = 0, nv = 0) {
-    const H = this._held, tail = this._sOn(A, R, s - l), front = this._front(A, R, s, l, tail);
+  // `vl`, `nv`: its speed and the speed of the one it holds up (#1285 point 7); `near`: read on the pass of NR nearest that
+  // s (a works car's)
+  _ahead(A, NR, s0, look, W, R, s, l, tie, who, pts, vl = 0, nv = 0, near = null, tail = this._sOn(A, R, s - l, near)) {
+    const H = this._held, front = this._front(A, R, s, l, tail);
     if (tail === null) {
       // (not on its track with its whole length: on a track that merges into its way, crosses it or comes the other
       // way; its body's place on the ground decides)
@@ -416,7 +517,7 @@ export class CityTrams {
   // for the rest of the evening, eight trams behind them, #1017)
   _sameTrack(a, b) {
     const on = (x, y) => {
-      const q = this._sOn(this._along(x.R), y.R, y.s - y.length, x.me ? x.s : null);
+      const q = this._sOn(this._along(x.R), y.R, y.s - y.length, x.me || x.id?.works ? x.s : null);
       return q !== null && q > x.s - x.length - GAP;
     };
     return on(a, b) || on(b, a);
@@ -630,6 +731,21 @@ export class CityTrams {
     return this.graph.pointAlong(p.edge, 0, p.from + (q - p.s0) * p.k, out);
   }
 
+  // At entry, change of route and each advance, before the next tram takes its turn in this same step.
+  // Bound the actual samples, including bends between the two ends. Kept with the switch off too: turned on in a
+  // running ride, the search ahead finds every tram's place as it is.
+  _setBody(n, pts = null) {
+    const { s, length } = n.place;
+    n.pts = pts || this._pts(n.R, s, length, n.pts || []);
+    n.tail = n.R.placeAt(Math.max(0, Math.min(n.R.length, s - length)), n.tail || {});
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of n.pts) {
+      x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]);
+      y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+    }
+    n.x0 = x0; n.x1 = x1; n.y0 = y0; n.y1 = y1;
+  }
+
   // a body's centre line as points: from its front at s on R back over its length; `out`: the array (and its points)
   // written over
   _pts(R, s, l, out = []) {
@@ -688,7 +804,8 @@ export class CityTrams {
   _ready(n, a, b) {
     const K = n.move.kind === 'trip' ? n.move.knots : null;
     if (!K) return 0;
-    for (const [s, dep] of K) {
+    for (const k of K) {
+      const s = k[0], dep = k[1];
       if (s <= a || s >= b || s < n.place.s - 3 || dep <= n.tau) continue;
       // (late, it leaves once its passengers are off and on)
       return this.t - n.tau > 0.5 ? EXCHANGE : Math.max(dep - n.tau, EXCHANGE);
@@ -740,6 +857,21 @@ export class CityTrams {
     return f !== null && Math.abs(f - tail - l) < 3 ? f : tail + l;
   }
 
+  // The departure from a terminus vehicle u is there for, near: { line, run, dep (the timetable's), late (s it will leave
+  // after that, as far as its own lateness and the layover it has left tell), m (from its front to where its way there
+  // ends) } where it stands on a resting track, drives to or stands at its next trip's first stop, or comes into the terminus within `reach` m of its trip's end; else null (src/rideGame.js waitsBehind)
+  leaves(u, reach = 200) {
+    const n = this.near.get(u), p = u?.plan;
+    if (!n || !p) return null;
+    const i = p.indexOf(n.move), here = n.move.kind === 'trip' && n.tau <= n.move.knots[0][1];
+    if (n.move.kind === 'trip' && !here && n.R.length - n.place.s > reach) return null;
+    if (n.move.kind === 'out') return null;
+    const next = here ? n.move : p.slice(i + 1).find((m) => m.kind === 'trip');
+    const rest = n.move.kind === 'rest' ? n.move : p[i + 1]?.kind === 'rest' ? p[i + 1] : null;
+    const left = here || !rest ? 0 : rest.legs.reduce((x, g, j) => x + Math.max(0, g.t0 - Math.max(n.tau, j ? rest.legs[j - 1].t1 : rest.t0)), 0);
+    return next ? { line: String(next.trip.line), run: `${u.line}/${u.run}`, dep: next.trip.dep, late: Math.max(0, this.t - next.trip.dep, here ? 0 : n.late - left), m: n.R.length - n.place.s } : null;
+  }
+
   // m from route position s on `route` to the tail of the nearest near tram ahead on it, or null
   gapAhead(route, s) {
     const A = this._along(route);
@@ -755,47 +887,53 @@ export class CityTrams {
     return gap;
   }
 
-  _add(v, w, t) {
+  // Vehicle v taken near where its plan has it at its own time tau (`w`; t the clock): true, or false where it cannot be
+  // put there yet, 'behind' where those standing before it take its place back and it cannot stand there either
+  _add(v, w, t, tau = t) {
     // (where the timetable has it another tram may stand, held up: it appears behind that one's tail, or not yet where
     // that is more than BACK m back or off its way's start; early on a move's way that goes on from the last one's, on
     // the two joined, #1272)
     const len = this.length(v.cars ?? 1), way = this._way(v, w, len), R = way.R, A = this._along(R);
-    let s = w.s + way.off;
+    let s = w.s + way.off, back = false;
     for (let pass = 0; pass < 4; pass++) {
       let moved = false;
       for (const b of this._bodies()) {
-        const tail = this._sOn(A, b.R, b.s - b.l);
+        const tail = this._sOn(A, b.R, b.s - b.l, v.works ? s : null);
         if (tail === null) continue;
         const f = this._front(A, b.R, b.s, b.l, tail), r = tail;
-        if (s - len < f + GAP && s > r - GAP) { s = r - GAP; moved = true; }
+        if (s - len < f + GAP && s > r - GAP) { s = r - GAP; moved = back = true; }
       }
       if (!moved) break;
     }
-    if (s < len || w.s + way.off - s > BACK) return;
+    const no = back ? 'behind' : false; // (its time stands: run on, it would come out before the one it is behind)
+    if (s < len || w.s + way.off - s > BACK) return no;
     // (nor just ahead of one that drives: within what it needs to stop)
     for (const b of this._bodies()) {
-      const f = this._sOn(A, b.R, b.s);
-      if (f !== null && s - len >= f - 1e-6 && s - len - f < (b.v * b.v) / 1.6 + b.v + 5) return;
+      const f = this._sOn(A, b.R, b.s, v.works ? s : null);
+      if (f !== null && s - len >= f - 1e-6 && s - len - f < (b.v * b.v) / 1.6 + b.v + 5) return no;
     }
     // (nor onto a merging or crossing track's tram)
     const mine = this._pts(R, s, len);
     for (const b of this._bodies()) {
-      if (this._sOn(A, b.R, b.s - b.l) !== null) continue;
+      if (this._sOn(A, b.R, b.s - b.l, v.works ? s : null) !== null) continue;
       const theirs = this._pts(b.R, b.s, b.l);
-      if (mine.some((p) => theirs.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < FOUL * FOUL))) return;
+      if (mine.some((p) => theirs.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < FOUL * FOUL))) return no;
       // (nor into a stretch it shares with one already in it the other way: the timetable knows no single track, and
       // has two trams on Letenská's at once; it appears once the other is out)
       const ahead = this._wayPts(R, s), their = this._wayPts(b.R, b.s);
       const hit = (ps, qs) => ps.some((p) => qs.some((q) => (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 < FOUL * FOUL));
-      if (hit(mine, their) && hit(theirs, ahead)) return;
+      if (hit(mine, their) && hit(theirs, ahead)) return no;
     }
     const model = this._model(v);
     this.world.add(model);
     // (its speed as the timetable has it: where it was half a second before)
-    const w0 = this.fleet.where(v, t - 0.5), v0 = s === w.s + way.off && w0 && w0.R === w.R && w0.move === w.move ? Math.max(0, (w.s - w0.s) / 0.5) : 0;
+    const w0 = this.fleet.where(v, tau - 0.5), v0 = s === w.s + way.off && w0 && w0.R === w.R && w0.move === w.move ? Math.max(0, (w.s - w0.s) / 0.5) : 0;
     // (`R` the way it drives, `base` the plan's own and `off` its places' shift on R)
-    this.near.set(v, { place: new TrackPlace(R, s, len, true), R, base: w.R, off: way.off, move: w.move, model, behind: 0, pts: mine, serve: null, tau: t, v: v0, late: 0, why: null, go: null, stopFor: null });
+    const n = { place: new TrackPlace(R, s, len, true), R, base: w.R, off: way.off, move: w.move, model, behind: 0, serve: null, tau, v: v0, late: t - tau, why: null, go: null, stopFor: null };
+    this._setBody(n, mine);
+    this.near.set(v, n);
     this._sign(v, model, w.move);
+    return true;
   }
 
   // A tram's model as it comes near, with its fleet numbers (#1285 point 6): dealt by the ride's dealer so that no two
@@ -806,22 +944,46 @@ export class CityTrams {
   // carried one: fb-20261213-184807-bf5882bd)
   _model(v) {
     let model = this.models.get(v);
-    if (model && this.dealer && !this.dealer.again(model.userData.dealt?.numbers)) {
+    // (a decorated tram stays a T3, #1547: the strings of lights are laid on its body alone)
+    if (!model && !v.works && !this.festive?.has(v) && (model = this.types?.model(v))) this.models.set(v, model);
+    if (model?.userData.tramType) { this.types.show(model, true); return model; }
+    if (model && this.dealer && !v.works && !this.dealer.again(model.userData.dealt?.numbers)) {
       disposeModel(model);
       this.models.delete(v);
       model = null;
     }
     if (model) return model;
+    if (v.works) { model = v.make(); model.userData.vehicle = v; return this._keep(v, model); } // (its own model, no fleet number dealt)
     const trip = v.trips[0], cars = v.cars ?? 1, dealt = this.dealer?.deal(cars) ?? null;
     model = makeT3({ line: v.line, cars, vehicle: this.vehicle, run: `${v.digit ?? ''}${String(v.run).padStart(2, '0')}`, dest: trip.head || null, dealt });
     model.userData.vehicle = v;
     model.userData.dealt = dealt;
+    if (this.festive?.has(v)) this.festive.dress(model); // (a Christmas tram of the season's days, #1547: drawn only)
+    return this._keep(v, model);
+  }
+  _keep(v, model) {
     // (its matrices made again only once a pose has moved it, pose: a standing tram's stay as they were, #1284. The
     // world it stands in does not move)
     const update = model.updateMatrixWorld;
-    model.updateMatrixWorld = function () { if (this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
+    // (nor while it is hidden, drawn by src/farTrams.js or src/nearTrams.js)
+    model.updateMatrixWorld = function () { if (this.visible && this.userData.moved !== false) { this.userData.moved = false; update.call(this, true); } };
     this.models.set(v, model);
     return model;
+  }
+
+  // The season's decorated trams (#1547): `festive` is src/christmasTram.js festive(), given once its module has
+  // loaded; the models made before then are dressed here, and moved so that the new parts get their places.
+  wear(festive) {
+    this.festive = festive;
+    for (const [v, model] of [...this.models]) {
+      if (!festive.has(v)) continue;
+      if (!model.userData.tramType) { festive.dress(model); model.userData.moved = true; continue; }
+      // (one drawn as a type of its own before the module came, #1520: a T3 from here on, _model dresses it)
+      const n = this.near.get(v);
+      if (n) { this.far(n, false, false); this.world.remove(model); }
+      this.types.show(model, false); this.types.forget(model); this.models.delete(v);
+      if (n) { n.model = this._model(v); this.world.add(n.model); n.model.userData.moved = true; this._sign(v, n.model, n.move); }
+    }
   }
 
   // The way a tram drives move `w.move` on (#1272): the move's own, or, where its front is less than its length, GAP and
@@ -865,7 +1027,7 @@ export class CityTrams {
     n.place.unlock();
     this.junctions?.forget(v);
     Object.assign(n, { place: new TrackPlace(way.R, s, len, true), R: way.R, base: w.R, off: way.off, move: w.move, serve: null, go: null, stopFor: null });
-    n.pts = this._pts(n.R, s, len);
+    this._setBody(n, this._pts(n.R, s, len)); // (from s itself: the place's own is rounded through its edge)
     this._sign(v, n.model, w.move);
     return true;
   }
@@ -873,10 +1035,12 @@ export class CityTrams {
   // the sign of a tram on `move`: its trip's, or (on its way out, its turns and resting tracks) the next trip's, past its
   // last trip the last one's (line, destination, run)
   _sign(v, model, move) {
+    if (v.works) return; // (it shows no line)
     const p = v.plan || [], i = p.indexOf(move);
     let m = p.slice(Math.max(0, i)).find((x) => x.kind === 'trip');
     if (!m) for (let k = i; k >= 0 && !m; k--) if (p[k]?.kind === 'trip') m = p[k];
     if (!m) return;
+    if (model.userData.tramType) { this.types.sign(model, String(m.trip.line), m.trip.head || null); return; }
     setConsistLine(model, String(m.trip.line), m.trip.head || null, model.userData.run);
   }
 
@@ -892,7 +1056,9 @@ export class CityTrams {
     n.place._release(true);
     n.place.unlock();
     this.junctions?.forget(v);
+    this.far(n, false, false);
     this.world.remove(n.model);
+    if (n.model.userData.tramType) { this.types.show(n.model, false); this.types.forget(n.model); this.models.delete(v); }
     this.dealer?.give(n.model.userData.dealt?.numbers); // (its numbers free for another; it takes them again where they still are)
     this.near.delete(v);
   }
@@ -902,23 +1068,26 @@ export class CityTrams {
     for (const [v, n] of this.near) this._drop(v, n);
     for (const model of this.models.values()) disposeModel(model);
     this.models.clear();
+    this.types?.dispose();
   }
 
-  _at(R, q) {
+  _at(R, q, out = [0, 0, 0, 0]) {
     const s = Math.max(0, Math.min(R.length, q)), p = R.pieces[R.index(s)], off = p.from + (s - p.s0) * p.k;
     const xy = this.graph.pointAlong(p.edge, 0, off, this._p);
-    return [xy[0], xy[1], this.z(p.edge, off), 0];
+    out[0] = xy[0]; out[1] = xy[1]; out[2] = this.z(p.edge, off); out[3] = 0;
+    return out;
   }
 
   // What a near tram shows (#1313, as the line game's AI trams, src/trafficView.js): its brake lamps while it slows or
   // stands, its indicators before and through a junction turn of its way (src/indicators.js; at kerb stops none: the
   // city's stops do not say which cross a car lane yet), its doors open at a stop of its trip until DOOR_CLOSE s before it
   // leaves (`open`: the caller eases them, as a set's doors move)
-  looks(n) {
+  looks(n, out = {}) {
     const braking = !!n.braking || n.v < 0.05; // (one not driven since it came near stands: _add)
     let turns = this.turns.get(n.R);
     if (!turns) this.turns.set(n.R, (turns = this._turns(n.R)));
-    return { braking, indicate: indicating(turns, [], n.place.s, n.v, braking), open: this._open(n) };
+    out.braking = braking; out.indicate = indicating(turns, NONE, n.place.s, n.v, braking); out.open = this._open(n);
+    return out;
   }
 
   // (standing where its timetable has it at a stop: not held short of it behind another, n.behind)
@@ -946,34 +1115,58 @@ export class CityTrams {
   // Their looks posed too (#1313): the brake lamps, the indicators, the doors and the collector at the wire's height over
   // its first car's pantograph (read as it moves), on a detailed model's full level (its light one has none, src/rigged.js)
   pose(u = 1) {
+    this.types?.begin();
     for (const [v, n] of this.near) {
       const s = u < 1 && n.wasR === n.R && n.was !== undefined && Math.abs(n.place.s - n.was) <= JUMP ? n.was + (n.place.s - n.was) * u : n.place.s;
       const M = n.model, d = M.userData;
+      if (d.tramType) { this.types.pose(n, s, n.at ||= (q) => this._at(n.R, q), this.looks(n), (this.t ?? 0) + 0.17 * ((v.run | 0) % 4)); continue; }
       // (one standing where it was drawn stays as it was, its matrices too: most of the near ones stand at stops and
       // signals, and their running gear was solved again every frame, #1284; its doors and collector move them too)
       if (s !== n.posed || n.R !== n.posedR) {
         n.posed = s; n.posedR = n.R;
-        placeConsist(M, s, n.at ||= (q) => this._at(n.R, q));
+        placeConsist(M, s, n.at ||= (q, out) => this._at(n.R, q, out));
         d.moved = true;
         if (this.wire) {
           const p = n.R.placeAt(Math.max(0, s - PANTO_FROM_FRONT), this._q);
           n.collector = p ? this.wire(p.edge, p.off) : null;
         }
       }
-      if (!(d.kind === 'simple' || d.rigged)) continue;
-      // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
-      // src/models.js poseT3 has it, without its object a call)
-      const L = this.looks(n), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4));
-      n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
-      const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
-      const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
-      if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) continue;
-      if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
-      n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
-      const st = this._st;
-      st.braking = L.braking; st.signals = sig;
-      if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
-      poseT3(M, st);
+      this._poseLook(v, n);
     }
+  }
+
+  // A near tram drawn by src/farTrams.js from now on, its own model hidden and no longer posed, or by its model again,
+  // posed as it stands (`pose`: not where it goes away)
+  far(n, on, pose = true) {
+    if (!!n.far === on) return;
+    const M = n.model;
+    n.far = on;
+    M.visible = !on;
+    setRiggedLevel(M, on ? 'light' : 'full'); // (its running gear is not solved on the light level: src/rigged.js gear)
+    if (on || !pose) return;
+    placeConsist(M, n.posed, n.at);
+    M.userData.moved = true;
+    n.lookKey = n.posedDoors = n.posedColl = undefined;
+    this._poseLook(M.userData.vehicle, n);
+  }
+
+  // (pose's: its lamps, doors and collector)
+  _poseLook(v, n) {
+    const M = n.model, d = M.userData;
+    if (!(d.kind === 'simple' || d.rigged)) return;
+    // (posed only when what it shows changes: most stand with their lamps as they were; the indicators' blink as
+    // src/models.js poseT3 has it, without its object a call)
+    const L = this.looks(n, this._looks), sig = signalsAt(L.indicate, (this.t ?? 0) + 0.17 * ((v.run | 0) % 4), n.sig ||= { left: false, right: false }); // (its own: the lamps keep it)
+    n.indicating = !!L.indicate; // keep the full model through the dark half of a blink too
+    const doors = d.rigged ? n.doorU ?? 0 : 0, coll = d.rigged ? n.collector ?? null : null;
+    const key = (L.braking ? 1 : 0) + (sig.left ? 2 : 0) + (sig.right ? 4 : 0);
+    if (key === n.lookKey && doors === n.posedDoors && coll === n.posedColl) return;
+    if (doors !== n.posedDoors || coll !== n.posedColl) d.moved = true; // (the doors' and collector's nodes move)
+    n.lookKey = key; n.posedDoors = doors; n.posedColl = coll;
+    const st = this._st;
+    st.braking = L.braking; st.signals = sig;
+    if (n.far) { updateLights(d.lampState, st); return; }
+    if (d.rigged) { st.doors = doors; st.collector = coll ?? undefined; }
+    poseT3(M, st);
   }
 }

@@ -4,9 +4,12 @@
 A made-up graph: a trunk parting at a junction into a straight track and a turn, each with its own street ahead (the
 routes part before the conflict); a single track run both ways with a signal, a stop and a crossing; a track no route
 takes."""
+import math
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import shapely
 
@@ -267,6 +270,70 @@ class Switches(unittest.TestCase):
         far = [{"number": "R09", "x": 520.0, "y": 0.0}]   # (20 m off the fork: another switch's)
         self.assertNotIn("speed", cp.walk_switches(w, net, cp.passes_of(graph()), [], [], far)[0][1])
 
+    def test_a_speed_switch_lies_where_its_number_stands(self):
+        # (R03 at Letenský tunel had its plate and no switch signal: only R07 and R09 had an OSM node in the list, #733)
+        # (a flat frame in place of geo.Frame, whose grid a checkout without raw/ lacks)
+        at = lambda lat, lon: ((lon - 14.4) * 71000.0, (lat - 50.0) * 111000.0)  # noqa: E731
+        own, fact, node = (50.05, 14.41), (50.06, 14.42), (50.07, 14.43)
+        truth = {"operation": {"lists": [{"id": "speed-switches", "entries": [
+            {"number": "R07", "straight": 50, "diverging": 35, "osm": {"lat": own[0], "lon": own[1]}},
+            {"number": "R02", "straight": 30, "diverging": 15}, {"number": "R03", "straight": 50, "diverging": 40},
+            {"number": "R04", "straight": 30, "diverging": 15}, {"number": "R01", "straight": 50, "diverging": 40}]}]},
+            "switchNumbers": {"places": [{"number": "R02", "at": list(fact), "heading": 0.0}]}}
+        nodes = [(*at(*node), "R 03"), (0.0, 0.0, "R04"), (90.0, 0.0, "R04"), (5.0, 5.0, None)]
+        with patch("geo.Frame", lambda *a, **k: SimpleNamespace(xy=at)):
+            got = {q["number"]: q for q in cp.speed_switches(truth, nodes)}
+        self.assertEqual(sorted(got), ["R02", "R03", "R07"])  # (R04's number on two nodes, R01's on none: left out)
+        for number, place in (("R07", own), ("R02", fact), ("R03", node)):
+            self.assertAlmostEqual(math.dist((got[number]["x"], got[number]["y"]), at(*place)), 0.0, places=3)
+        x, y = got["R02"]["x"], got["R02"]["y"]
+        find = lambda dx, h: (cp.speed_switch_at(list(got.values()), (x + dx, y), h) or {}).get("number")  # noqa: E731
+        # (its fork, by the way in its number was recorded for: not the fork faced the other way, nor one 5 m on)
+        self.assertEqual([find(1, (1, 0)), find(1, (-1, 0)), find(5, (1, 0))], ["R02", None, None])
+
+    def test_a_node_of_its_own_does_not_widen_a_reviewed_switch(self):
+        # (#1568 gave the seven a node for the page's readers: with the node first R02, R05, R06 and R08 lost their way
+        # in and matched from the reversed approach, and R01, R03 and R04 went from 4 m to 15 m: its review)
+        at = lambda lat, lon: ((lon - 14.4) * 71000.0, (lat - 50.0) * 111000.0)  # noqa: E731
+        fact, node, own = (50.06, 14.42), (50.07, 14.43), (50.05, 14.41)
+        beside = (fact[0], fact[1] + 7.0 / 71000.0)   # (R06's node lies 7.6 m from its fork)
+        truth = {"operation": {"lists": [{"id": "speed-switches", "entries": [
+            {"number": "R06", "straight": 30, "diverging": 15, "osm": {"lat": beside[0], "lon": beside[1]}},
+            {"number": "R03", "straight": 50, "diverging": 40, "osm": {"lat": node[0], "lon": node[1]}},
+            {"number": "R04", "straight": 30, "diverging": 15, "osm": {"lat": own[0], "lon": own[1]}},
+            {"number": "R07", "straight": 50, "diverging": 35, "osm": {"lat": own[0] + 0.01, "lon": own[1]}}]}]},
+            "switchNumbers": {"places": [{"number": "R06", "at": list(fact), "heading": 0.0}]}}
+        nodes = [(*at(*node), "R 03"), (0.0, 0.0, "R04"), (90.0, 0.0, "R04")]
+        with patch("geo.Frame", lambda *a, **k: SimpleNamespace(xy=at)):
+            got = {q["number"]: q for q in cp.speed_switches(truth, nodes)}
+        self.assertEqual(sorted(got), ["R03", "R04", "R06", "R07"])
+        self.assertEqual([(got[k].get("near"), got[k].get("heading")) for k in ("R03", "R04", "R06", "R07")],
+                         [(cp.NUMBER_NEAR, None), (None, None), (cp.NUMBER_NEAR, 0.0), (None, None)])
+        # (R06 at its reviewed fork, not at its node; R04's number on two nodes: its own node decides, as R07's does)
+        for number, place in (("R06", fact), ("R03", node), ("R04", own)):
+            self.assertAlmostEqual(math.dist((got[number]["x"], got[number]["y"]), at(*place)), 0.0, places=3)
+
+        def find(number, dx, h):
+            x, y = got[number]["x"], got[number]["y"]
+            return (cp.speed_switch_at(list(got.values()), (x + dx, y), h) or {}).get("number")
+        # (the reviewed fork from its way in, not from the reversed approach, nor the fork at its node 7 m on)
+        self.assertEqual([find("R06", 1, (1, 0)), find("R06", 1, (-1, 0)), find("R06", 7, (1, 0))], ["R06", None, None])
+        # (the number's node within 4 m from any way; a node of its own alone within 15 m, as R07 9 m off line 9's fork)
+        self.assertEqual([find("R03", 3, (-1, 0)), find("R03", 5, (1, 0)), find("R07", 9, (-1, 0))], ["R03", None, "R07"])
+
+    def test_the_lists_nodes_lie_at_their_reviewed_forks(self):
+        # (two nodes swapped between entries passed every check of the list: the node and the number's reviewed fork
+        # are two records of one switch, R06's 7.6 m apart)
+        import json
+        truth = json.loads((Path(__file__).resolve().parent.parent / "data" / "truth.json").read_text(encoding="utf-8"))
+        apart = lambda a, b: math.hypot((a[1] - b[1]) * 111320.0 * math.cos(math.radians(a[0])), (a[0] - b[0]) * 111132.0)  # noqa: E731
+        entries = next(x["entries"] for x in truth["operation"]["lists"] if x.get("id") == "speed-switches")
+        facts = {f["number"]: f for f in truth["switchNumbers"]["places"]}
+        both = [(q["number"], apart((q["osm"]["lat"], q["osm"]["lon"]), facts[q["number"]]["at"]))
+                for q in entries if q["number"] in facts and (q.get("osm") or {}).get("lat") is not None]
+        self.assertEqual(sorted(n for n, _ in both), ["R02", "R05", "R06", "R08"])
+        self.assertEqual([(n, round(d, 1)) for n, d in both if d >= cp.SPEED_SWITCH_NEAR], [])
+
 
 class Lamps(unittest.TestCase):
     """The switch's lamp past it beside the track on the closest free support right of its ways the cab sees, else from
@@ -288,6 +355,16 @@ class Lamps(unittest.TestCase):
         self.assertEqual(lamp, [504.75, -2.96, 0])
         self.assertEqual(n["pole"], 1)
         self.assertEqual(self.lamp([(512, -4, 1)])[0], [511.75, -3.96, 1])   # (a wall's rosette)
+
+    def test_a_place_behind_a_building_gives_way_to_one_the_cab_sees(self):
+        # (Smíchov's 507, #1607: its pole stood behind a wall all the way in, on the ride no lamp at all)
+        wall, near, far = (501, -2.9, 503, -1.4), (505, -3, 0), (511, -3, 0)
+        self.assertEqual(self.lamp([near, far])[0][:1], [504.75])
+        lamp, n = self.lamp([near, far], buildings=[wall])
+        self.assertEqual((lamp[0] > 510, lamp[2], n["behind a building"]), (True, 0, 0))
+        self.assertEqual(self.lamp([near], buildings=[wall])[0], [500 + cp.WIRE_PAST[0], -cp.WIRE_SIDE[0], 2])
+        lamp, n = self.lamp([near], buildings=[(501, -8, 503, -0.2), (501, 0.2, 503, 8)])   # (none is seen: the first)
+        self.assertEqual((lamp, n["behind a building"]), ([504.75, -2.96, 0], 1))
 
     def test_none_hangs_it_from_the_wire_right_of_the_track(self):
         lamp, n = self.lamp([(490, -3, 0)])   # (before the switch)
@@ -313,6 +390,26 @@ class Lamps(unittest.TestCase):
         self.assertLess(s["lamp"][1], s["secondLamp"][1])
         self.assertLess(s["secondLamp"][1], 0)
         self.assertGreaterEqual(s["secondLamp"][1] - s["lamp"][1], cp.LAMP_GAP)
+
+    def test_one_set_of_points_two_tracks_join_at_has_one_lamp(self):
+        # (Vinice's 639, #1607: the graph has a switch for each way in, the street one set of points with one lamp)
+        def hung(more=None, turn=20):
+            g = graph()
+            g["edges"]["a"].append(7)
+            g["edges"]["b"].append(1)
+            g["edges"]["xy"].append(enc([(400, -turn), (500, 0)]))
+            g["passes"] = [0, 1, 1, 0, 0, 1, 2, 0, 5, 1, 1, 0, 5, 1, 2, 0]
+            recs = [{"id": "switch:1", "trunk": 1, "number": "639", "walks": 1},
+                    {"id": "switch:11", "trunk": 11, "number": "639", "walks": 25, **(more or {})}]
+            return recs, cp.hang_lamps(recs, cp.Net(g), g, [])
+        (a, b), n = hung()
+        self.assertEqual((a["lampOf"], "lampOf" in b), (11, False))    # (the way in of the most walks has it)
+        self.assertEqual((a["lamp"], a["lampFaces"]), (b["lamp"], b["lampFaces"]))
+        self.assertEqual((n["wire"] + n["pole"] + n["wall"], n["a joined track's: the first's lamp"]), (1, 1))
+        for more, turn in (({"number": "640"}, 20), ({}, 60)):    # (another number; a way in 31 degrees off: its own)
+            (a, b), n = hung(more, turn)
+            self.assertFalse("lampOf" in a or "lampOf" in b, (more, turn))
+            self.assertNotEqual(a["lamp"], b["lamp"])
 
     def close_pair(self, second_turn, lamps=None, other_track=None, routed=None):
         """Two facing switches 5 m apart from the west: the first at (500, 0) turns right, the second at (505, 0) turns
@@ -585,6 +682,61 @@ class OneHead(unittest.TestCase):
         self.assertEqual(cp.past_signs([r], [stop([0, 300.0])], net), [("21@0+", "U1Z1P", 3.0)])
         self.assertEqual((r["at"], r["ways"][0]["at"]), ([0, 340.0], [0, 302.0]))    # (a way's own line)
 
+    def test_a_head_before_a_fork_two_tracks_join_at_stands_for_both(self):
+        # (Vinice, #1607: a second track, edge 3, joins at the fork's very node; the head moved before it went onto the
+        # first trunk found, and the trams of the other, most of them, passed it at stop with no call)
+        g = {"build": BUILD, "edges": {"a": [0, 1, 1, 4], "b": [1, 2, 3, 1], "xy": [enc(e) for e in [*EDGES[:3], [(400, -20), (500, 0)]]]},
+             "passes": [0, 1, 1, 0, 0, 1, 2, 0, 3, 1, 1, 0, 3, 1, 2, 0], "nodes": {"xy": [], "kind": []}}
+        net = cp.Net(g)
+        recs = lambda: [self.rec(21, (1, 9.0), (1, 16.0), walks=3), self.rec(22, (2, 10.0), (2, 20.0), "left", 2)]  # noqa: E731
+        L3, b = net.length[3], cp.SWITCH_BEFORE
+        walks = [cp.Walk(net, [(3, 1, 0, L3), (1, 1, 0, 100)], trips=40), cp.Walk(net, [(0, 1, 0, 500), (2, 1, 0, 100)], trips=2)]
+        uses = cp.trunk_uses(walks)
+        self.assertEqual((uses[7], uses[1]), (40, 2))
+        (s,), n = cp.one_head(recs(), g, net, None, uses)
+        self.assertEqual((s["at"], s["lines"]), ([3, cp.r2(L3 - b)], [[0, 500 - b, 1]]))
+        self.assertEqual(n["stop lines on a track that joins at the fork"], 1)
+        (s,), _ = cp.one_head(recs(), g, net)    # (no trips known: the first found, the other's line all the same)
+        self.assertEqual((s["at"], s["lines"]), ([0, 500 - b], [[3, cp.r2(L3 - b), 1]]))
+        # (a joining track with a head of its own keeps to that)
+        out, _ = cp.one_head([*recs(), self.rec(23, (0, 495.0), (1, 6.0))], g, net, None, uses)
+        self.assertEqual([("lines" in r, r["at"]) for r in out if r["id"].endswith("/21")], [(False, [3, cp.r2(L3 - b)])])
+        # (each track's route reads the head, whichever leg it takes: tools/city_placement_check.py, src/placementAlong.js)
+        import city_placement_check as cpc
+        (s,), _ = cp.one_head(recs(), g, net, None, uses)
+        for e, L in ((0, 500), (3, L3)):
+            for leg, go in ((1, "straight"), (2, "left")):
+                ((_, at, r),) = cpc.walk_signals(cp.Walk(net, [(e, 1, 0, L), (leg, 1, 0, 100)]), [s])
+                self.assertEqual((round(L - at, 1), r["goDir"]), (b, go), (e, leg))
+        # (and the build knows a tram stands there, by the track that has neither the head's own line nor its s0: the
+        # switch's contact keeps clear of it)
+        (s,), _ = cp.one_head(recs(), g, net)
+        self.assertEqual((s["at"][0], s["s0"][0], s["lines"][0][0]), (0, 1, 3))
+        self.assertEqual([round(L3 - x["s"], 1) for x in cp.heads_on(cp.Walk(net, [(3, 1, 0, L3), (2, 1, 0, 100)]), [s])], [b])
+
+    def test_a_route_by_the_other_leg_has_the_head_it_passes(self):
+        # (Smíchovské nádraží, #1607: the s0 lies past the fork on one leg)
+        import city_placement_check as cpc
+        net = cp.Net(self.G)
+        s = dict(self.rec(21, (0, 498.3), (1, 5.0)), s0=[1, 5.0], ways=[{"leg": 4, "goDir": "left"}])
+        walk = lambda leg, to=100: cp.Walk(net, [(0, 1, 0, 500), (leg, 1, 0, to)])  # noqa: E731
+        self.assertEqual([(a, at, r["goDir"]) for a, at, r in cpc.walk_signals(walk(1), [s])], [(505.0, 498.3, "straight")])
+        self.assertEqual([(a, at, r["goDir"]) for a, at, r in cpc.walk_signals(walk(2), [s])], [(498.3, 498.3, "left")])
+        self.assertEqual(len(cpc.walk_signals(walk(2), [dict(s, ways=[])])), 1)    # (a leg the build lists no way for)
+        self.assertEqual(cpc.walk_signals(walk(2), [dict(s, ways=[{"leg": 4, "none": True}])]), [])
+        self.assertEqual(cpc.walk_signals(walk(2), [dict(s, drop=True)]), [])
+        back = cp.Walk(net, [(2, -1, 100, 0), (0, -1, 500, 0)])
+        self.assertEqual(cpc.walk_signals(back, [s]), [])    # (the other way past it)
+        # (a leg taken on the next lap is not this pass's)
+        lap = cp.Walk(net, [(0, 1, 400, 500), (1, 1, 0, 100), (0, 1, 0, 500), (2, 1, 0, 100)])
+        self.assertEqual((cp.ahead(lap, 0, 1, 450), cp.behind(lap, 0, 1, 50)), ([2], [3]))
+        # (nor, from an s0 past the fork, one taken after the stop line's next pass)
+        out = cp.Walk(net, [(0, 1, 400, 500), (1, 1, 0, 100), (0, 1, 400, 500), (2, 1, 0, 100)])
+        self.assertEqual([(cp.r2(a), r["goDir"]) for _, a, r in cpc.walk_signals(out, [s])], [(98.3, "straight")])
+        # (the s0 first, by another track, the line 400 m on: that s0 speaks for no pass of it)
+        far = cp.Walk(net, [(1, 1, 0, 100), (0, 1, 100, 500), (2, 1, 0, 100)])
+        self.assertEqual([(a, r["goDir"]) for _, a, r in cpc.walk_signals(far, [s])], [(498.3, "left")])
+
     def test_heads_further_past_their_switch_stay(self):
         # (Ohrada from Krejcárek: 21.6 and 23.3 m past, the turn's crossing the opposite track early: two heads)
         recs = [self.rec(21, (1, 23.3), (1, 26.0)), self.rec(22, (2, 21.6), (2, 23.0), "left")]
@@ -671,6 +823,21 @@ class OneHead(unittest.TestCase):
         self.assertEqual(cp.placed_approaches(turn, [], set(), [a], passes)[0], [(502 - cp.PLACED_AHEAD, 99, "placed")])
         self.assertEqual(cp.stop_before(net, passes, 1, 2.0, 1, 5.5), [(0, 496.5, 1)])
         self.assertEqual(cp.stop_before(net, passes, 1, 20.0, 1, 5.5), [(1, 14.5, 1)])
+
+    def test_a_stop_line_just_past_the_fork_stands_before_it(self):
+        # (Výtoň under the railway bridge, #1487: the head 6.1 m past the fork put its line 0.6 m past, on one branch, and
+        # the other branch's trams passed a head at stop for good: it is before the fork, for both. A line 2 m past is its
+        # branch's own, as before)
+        net, passes = cp.Net(self.G), cp.passes_of(self.G)
+        ways = {"straight": [(0, 1, 0, 500), (1, 1, 0, 500)], "turn": [(0, 1, 0, 500), (2, 1, 0, 100 * 2 ** 0.5)]}
+        def lines(past):
+            fact = {"id": "approach-z", "near": [500.0, 0.0], "toward": [1.0, 0.0], "nodes": [99],
+                    "poles": [[500.0 + past + cp.PLACED_AHEAD, -3.0]], "stops": []}
+            (a,) = cp.approach_heads([fact], net, lambda xs, ys: (xs, ys), None, passes)
+            return {k: [round(s, 2) for s, *_ in cp.placed_approaches(cp.Walk(net, w), [], set(), [a], passes)[0]] for k, w in ways.items()}
+        before = [500 - cp.SWITCH_BEFORE]
+        self.assertEqual(lines(0.6), {"straight": before, "turn": before})
+        self.assertEqual(lines(2.0), {"straight": [502.0], "turn": []})
 
     def test_one_signal_drawn_in_one_place_is_drawn_once(self):
         # (Flora from Olšanské náměstí, #1399: one OSM node's records on two tracks that meet where its stop lines stand;
@@ -796,6 +963,69 @@ class ClearStop(unittest.TestCase):
         self.assertEqual([r["pole"] for r in recs], [[538.0, -2.5], [538.0, -2.5], [531.0, 1.5], [538.0, -2.5]])
 
 
+class ToSignals(unittest.TestCase):
+    """#1035: a line set at its junction's edge past the survey's own signal goes back to it (to_signals)."""
+    G = {"build": BUILD, "edges": {"a": [0], "b": [1], "xy": [enc([(0, 0), (500, 0)])]}, "passes": [0, 1],
+         "nodes": {"xy": [], "kind": []}}
+
+    def run_on(self, signals, placed, feet=()):
+        net = cp.Net(self.G)
+        feats = {"groups": [{"kind": "signal", "id": [f"dtmp:{i}" for i in range(len(signals))],
+                             "xy": [v for q in signals for v in q]}]}
+        w = cp.Walk(net, [(0, 1, 0, 500)])
+        cp.to_signals(w, placed, cp.signal_points(feats, net), feet)
+        return [(round(d["s"], 1), d["rule"]) for d in placed]
+
+    def test_a_line_past_its_signal_goes_before_it(self):
+        edge = lambda s, rule="junctionEdge": [{"s": s, "rule": rule}]  # noqa: E731
+        self.assertEqual(self.run_on([(200, -3)], edge(208.0)), [(196.0, "surveySignal")])
+        self.assertEqual(self.run_on([(200, -3)], edge(208.0, "afterJunction")), [(196.0, "surveySignal")])
+        # (either side of a zebra: the first of the two)
+        self.assertEqual(self.run_on([(200, -3), (204, -2)], edge(214.0)), [(196.0, "surveySignal")])
+
+    def test_a_signal_level_with_the_line_decides_alike_on_every_walk(self):
+        # (osm:node/26395974: the signal lay 0 to 2 cm either side of the line, by the route: one head had two lines 4 m apart)
+        for s in (199.98, 200.0, 200.02):
+            self.assertEqual(self.run_on([(200, -3)], [{"s": s, "rule": "junctionEdge"}]), [(196.0, "surveySignal")])
+        self.assertEqual(self.run_on([(200, -3)], [{"s": 199.0, "rule": "junctionEdge"}]), [(199.0, "junctionEdge")])
+
+    def test_a_line_stays_where_the_rule_does_not_hold(self):
+        stays = lambda *a, **k: self.assertEqual(self.run_on(*a, **k), [(208.0, "junctionEdge")])  # noqa: E731
+        line = lambda: [{"s": 208.0, "rule": "junctionEdge"}]  # noqa: E731
+        stays([(200, -3), (213, -3)], line())    # (a signal of its own past it)
+        stays([(200, 3)], line())     # (left of the track: the other way's)
+        stays([(200, -1)], line())    # (on the track)
+        stays([(180, -3)], line())    # (too far before it)
+        stays([(200, -3)], line(), feet=[214.0])    # (a footway's crossing: the head stands there)
+        self.assertEqual(self.run_on([(200, -3)], [{"s": 208.0, "rule": "tramHead"}]), [(208.0, "tramHead")])
+
+    def test_not_onto_the_signal_of_the_head_before_it(self):
+        got = self.run_on([(200, -3)], [{"s": 195.0, "rule": "placedHead"}, {"s": 210.0, "rule": "junctionEdge"}])
+        self.assertEqual(got, [(195.0, "placedHead"), (210.0, "junctionEdge")])
+
+    def test_not_back_past_a_facing_switch(self):
+        # (1040160447 by Královka: before the fork it would hold the trams straight on too, which have their own head)
+        G = {"build": BUILD, "edges": {"a": [0, 1, 1], "b": [1, 2, 3],
+                                       "xy": [enc([(0, 0), (200, 0)]), enc([(200, 0), (400, 0)]), enc([(200, 0), (390, 60)])]},
+             "passes": [0, 1, 1, 0, 0, 1, 2, 0], "nodes": {"xy": [], "kind": []}}
+        net = cp.Net(G)
+        feats = {"groups": [{"kind": "signal", "id": ["dtmp:1"], "xy": [203, -3]}]}
+        for passes, want in ((cp.passes_of(G), (208.0, "junctionEdge")), ({}, (199.0, "surveySignal"))):
+            placed = [{"s": 208.0, "rule": "junctionEdge"}]
+            cp.to_signals(cp.Walk(net, [(0, 1, 0, 200), (1, 1, 0, 200)]), placed, cp.signal_points(feats, net), (), passes)
+            self.assertEqual((round(placed[0]["s"], 1), placed[0]["rule"]), want)
+
+    def test_a_footways_crossing_is_one_whatever_its_tag(self):
+        net = cp.Net(self.G)
+        node = lambda i, x, tag: {"type": "node", "id": i, "lat": 0.0, "lon": float(x), "tags": {"railway": tag}}  # noqa: E731
+        way = lambda i, x, n, hw: {"type": "way", "id": i, "tags": {"highway": hw}, "nodes": [n],  # noqa: E731
+                                   "geometry": [{"lat": -20.0, "lon": float(x)}, {"lat": 20.0, "lon": float(x)}]}
+        ins = cp.inputs(net, [node(1, 100, "tram_level_crossing"), node(2, 200, "tram_level_crossing"),
+                              node(3, 300, "tram_crossing")], [], set(), [way(11, 200, 2, "residential"), way(10, 100, 1, "footway")],
+                        lambda g: [(q["lon"], q["lat"]) for q in g])
+        self.assertEqual({p["id"]: p["foot"] for p in ins["points"]}, {1: True, 2: False, 3: True})
+
+
 class Check(unittest.TestCase):
     def test_match_pairs_nearest_first(self):
         self.assertEqual(cc.match([10, 20], [19.5, 11, 40], 2), ([(1, 0), (0, 1)], [], [2]))
@@ -817,6 +1047,14 @@ class Overhead(unittest.TestCase):
         self.assertEqual(shelters, [[7.0, 8.0]])
         self.assertEqual(dict(by), {"dtm-ti-wms": 1, "rule:placement": 1})
         self.assertEqual(cp.overhead(None), ([], [], {}))
+
+    def test_a_junctions_rope_is_a_span_over_each_wire_it_holds(self):
+        import features
+        rope = {"id": "catenary_rope:w:0", "kind": "catenary_rope", "x": 0.0, "y": 0.0, "mount": "air", "source": "truth", "web": "w",
+                "line": [0.0, 5.0, 0.0, -7.0], "ends": ["catenary_pole:ti:1", 0], "tied": ["pole", "knot"], "holds": [[3, 10.0, 5.0, 1], [4, 20.0, 8.0, -1]]}
+        supports, _, by = cp.overhead({"groups": features.pack([rope, {**rope, "id": "catenary_rope:w:1", "holds": []}])})
+        self.assertEqual(supports, [[0.0, 5.0, 0, [[3, 10.0, 1, 5.0], [4, 20.0, -1, 8.0]]], [0.0, -7.0, cp.IN_AIR, [[3, 10.0, -1, 7.0], [4, 20.0, 1, 4.0]]]])
+        self.assertEqual(dict(by), {"truth": 1})
 
 
 if __name__ == "__main__":

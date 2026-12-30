@@ -12,9 +12,38 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { signalsAt, updateLights, lightsForCar, mergeLamps, carLamps, setLamps, beamsMesh } from './lamps.js';
 import { CAR_PITCH, VEHICLE_TYPES } from './tram.js';
 import { drawCallSignal, drawSwitchSignal } from './ledPanels.js';
+import { LABEL, fillMiddle } from './fonts.js';
 import { drawSign, drawLedPanel, drawNumberPlate, shownSize, SIGN_SCALE } from './speedSigns.js';
+import { gltfLoader } from './later.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+
+// The plain parts of a sign, a signal or a lamp (a colour each, no texture) drawn as one mesh, their colours the
+// corners' (#908: each was a draw call and a material of its own); a hidden one (the pole of a sign that hangs) goes.
+// `key`: a kind whose parts are always the same, its geometry then made once for all of them. `keep`: parts left as they are
+const PLAIN = new THREE.MeshLambertMaterial({ vertexColors: true });
+PLAIN.userData.shared = true;
+const plainGeometry = new Map();
+export function onePiece(g, key = null, keep = []) {
+  const own = g.children.filter((m) => m.isMesh && m.material.isMeshLambertMaterial && !m.material.map && !m.material.transparent && !keep.includes(m));
+  if (!own.length) return null;
+  let geo = key && plainGeometry.get(key);
+  if (!geo) {
+    geo = mergeGeometries(own.filter((m) => m.visible).map((m) => {
+      m.updateMatrix();
+      const p = m.geometry.clone().applyMatrix4(m.matrix), n = p.attributes.position.count, c = new Float32Array(3 * n), was = p.attributes.color;
+      // (one merged before keeps its corners' colours: a hung signal's, its rod added since)
+      if (was) c.set(was.array); else for (let i = 0; i < n; i++) m.material.color.toArray(c, 3 * i);
+      p.deleteAttribute('uv');
+      return p.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    }));
+    if (key) { geo.userData.shared = true; plainGeometry.set(key, geo); }
+  }
+  for (const m of own) { g.remove(m); disposeModel(m); }
+  const one = new THREE.Mesh(geo, PLAIN);
+  g.add(one);
+  return one;
+}
 
 // Resources that outlive one object carry userData.shared: the detailed T3's geometry and textures
 // (every set shares them), the cached sign and leaf textures. disposeModel leaves them alone.
@@ -84,16 +113,17 @@ function numberTexture(line, w, h, fg, bg, fill = 0.85) {
     g.fillStyle = fg;
     const text = String(line);
     let size = h * fill;
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
+    g.font = `bold ${size}px ${LABEL}`;
+    while (g.measureText(text).width > w * 0.86 && size > 10) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
     g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(text, w / 2, h / 2 + h * 0.04);
+    fillMiddle(g, text, w / 2, h / 2);
   });
 }
 // A T3M's displays are green dot-matrix LEDs (the maintainer's photos of 8015 and 8080, 2026-11-09: the top number plate
 // and the panel with the destination and the next stop): the text drawn in white on black, then sampled into round
 // diodes on a pitch, lit where the text covers their centre, dim where not.
+// Its letters in Arial, not in the boards' condensed face: that one's stand closer than the diodes, and 17 read as T7 (#1600).
+const LED = 'Arial, sans-serif';
 function ledDots(g, w, h, pitch, draw) {
   const src = document.createElement('canvas');
   src.width = w; src.height = h;
@@ -124,7 +154,7 @@ function routeBoxTexture(line, variant) {
     g.beginPath(); g.roundRect(rim, rim, w, h, Math.max(0, r - rim)); g.clip();
     g.translate(rim, rim);
     if (variant === 'T3M') {
-      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif`; s.textAlign = 'center'; s.fillText(text, w / 2, h / 2 + 4); });
+      ledDots(g, w, h, 5, (s) => { s.font = `bold ${h * 0.8}px ${LED}`; s.textAlign = 'center'; fillMiddle(s, text, w / 2, h / 2); });
     } else {
       g.fillStyle = DPP_BLUE; g.fillRect(0, 0, w, h);
       g.fillStyle = '#ffffff';
@@ -144,21 +174,21 @@ function ledPanelTexture(line, dest, next) {
   return ledFace(512, 160, 4, (s, w, h) => {
     const fit = (text, x, y, size, max, weight = 'bold') => {
       let px = size;
-      do { s.font = `${weight} ${px}px "Arial Narrow", Arial, sans-serif`; px -= 2; } while (s.measureText(text).width > max && px > 12);
-      s.fillText(text, x, y);
+      do { s.font = `${weight} ${px}px ${LED}`; px -= 2; } while (s.measureText(text).width > max && px > 12);
+      fillMiddle(s, text, x, y);
     };
     s.textAlign = 'center';
-    fit(String(line), 76, h / 2 + 6, 134, 140);
+    fit(String(line), 76, h / 2, 134, 140);
     s.textAlign = 'left';
-    if (dest) fit(dest.toUpperCase(), 168, next ? 48 : h / 2 + 4, 60, w - 180);
-    if (next) fit(next, 168, 118, 44, w - 180, 'normal');
+    if (dest) fit(dest.toUpperCase(), 168, next ? 45 : h / 2, 60, w - 180);
+    if (next) fit(next, 168, 116, 44, w - 180, 'normal');
   });
 }
 const mirrorPlateTexture = (line) => numberTexture(line, 104, 128, '#ffffff', DPP_BLUE, 0.85);
 // in the rear window: navy on white, or a T3M's green display as on its front (#600, a tester's note of 2026-11-14:
 // "The end panel with line number on T3M type should be same led dot style as in front")
 const rearPlateTexture = (line, variant) => variant === 'T3M'
-  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px "Arial Narrow", Arial, sans-serif`; s.textAlign = 'center'; s.fillText(String(line), w / 2, h / 2 + 4); })
+  ? ledFace(144, 128, 5, (s, w, h) => { s.font = `bold ${h * 0.8}px ${LED}`; s.textAlign = 'center'; fillMiddle(s, String(line), w / 2, h / 2); })
   : numberTexture(line, 144, 128, '#1d3f86', '#f4f4f0', 1.0);
 const runCardTexture = (run) => numberTexture(run, 112, 72, '#f4f4f0', '#151515', 0.8);
 // the destination in capitals on two lines when it is more than one word (split nearest the middle)
@@ -185,9 +215,9 @@ function destinationTexture(name) {
     g.textBaseline = 'middle';
     let size = lines.length > 1 ? 46 : 56;
     const fit = () => lines.every((l) => g.measureText(l).width < w - 28);
-    g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`;
-    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px "Arial Narrow", Arial, sans-serif`; }
-    lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05 + 2));
+    g.font = `bold ${size}px ${LABEL}`;
+    while (!fit() && size > 14) { size -= 2; g.font = `bold ${size}px ${LABEL}`; }
+    lines.forEach((l, i) => fillMiddle(g, l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size * 1.05));
   });
 }
 
@@ -319,7 +349,7 @@ export function vehicleFit(v) {
 const gltfProtos = new Map();
 const TURN = { '+Z': 0, '+X': -Math.PI / 2, '-Z': Math.PI, '-X': Math.PI / 2 };
 async function loadGltfVehicle(v, files) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((u) => files[u] || localUrl(u));
   const gl = await new GLTFLoader(manager).loadAsync(fileUrl(v, v.model));
@@ -366,7 +396,7 @@ export const RAIL_TOP = 0;         // the wheels stand on the profile: it is the
 
 // files: { url: blob URL } of parts already downloaded (the loading screen counts their bytes)
 export async function loadDetailedT3(url, files = {}) {
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await gltfLoader();
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((u) => files[u] || localUrl(u));
   const gl = await new GLTFLoader(manager).loadAsync(url);
@@ -737,96 +767,6 @@ export function makePerson(seed = 0) {
   return g;
 }
 
-// Traffic lights for cars (D2), all heads of the line in a few instanced meshes: a grey pole, a black
-// housing with a black backplate, and three lamps (red, amber, green from the top) whose colour is set
-// per instance, bright when lit, dark when not. heads: [{ x, z, h, face }] in world coordinates (h:
-// the ground height; face: the turn about Y that points the lamps, local +Z, towards the drivers).
-// Returns { group, set(i, aspect) } with aspect 'red' | 'redamber' | 'amber' | 'green' | 'dark'.
-export function makeTrafficLights(heads) {
-  const n = Math.max(1, heads.length);
-  const group = new THREE.Group();
-  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.07, 3.3, 6).translate(0, 1.65, 0), lambert(0x6f7377), n);
-  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.95, 0.24).translate(0, 2.85, -0.02), lambert(0x161616), n);
-  const plate = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 1.18, 0.02).translate(0, 2.85, -0.15), lambert(0x101010), n);
-  const lamp = new THREE.InstancedMesh(new THREE.CircleGeometry(0.11, 12), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 3);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  // (a head whose height is not known yet, h null, stands hidden until place(i, h): the city's heads, placed as their
-  // tiles come, src/traffic.js _cityLights)
-  const place = (i, hh) => {
-    const h = heads[i];
-    q.setFromAxisAngle(up, h.face);
-    p.set(h.x, hh ?? 0, h.z);
-    s.setScalar(hh === null || hh === undefined ? 0 : 1);
-    m.compose(p, q, s);
-    pole.setMatrixAt(i, m); box.setMatrixAt(i, m); plate.setMatrixAt(i, m);
-    for (let k = 0; k < 3; k++) {
-      const off = new THREE.Vector3(0, 3.15 - k * 0.3, 0.105).applyQuaternion(q);
-      m.compose(p.clone().add(off), q, s);
-      lamp.setMatrixAt(i * 3 + k, m);
-    }
-    for (const x of [pole, box, plate, lamp]) x.instanceMatrix.needsUpdate = true;
-  };
-  heads.forEach((h, i) => place(i, h.h));
-  s.setScalar(1);
-  group.add(pole, box, plate, lamp);
-  const LIT = [new THREE.Color(0xff2a1a), new THREE.Color(0xffb000), new THREE.Color(0x2bff6a)];
-  const OFF = [new THREE.Color(0x2a0806), new THREE.Color(0x2a1f04), new THREE.Color(0x05220e)];
-  const ON = { red: [1, 0, 0], redamber: [1, 1, 0], amber: [0, 1, 0], green: [0, 0, 1], dark: [0, 0, 0] };
-  const state = new Array(n).fill(null);
-  const set = (i, aspect) => {
-    if (state[i] === aspect) return;
-    state[i] = aspect;
-    ON[aspect].forEach((on, k) => lamp.setColorAt(i * 3 + k, on ? LIT[k] : OFF[k]));
-    lamp.instanceColor.needsUpdate = true;
-  };
-  heads.forEach((_, i) => set(i, 'red'));
-  return { group, set, place, count: heads.length };
-}
-
-// Pedestrian signal heads, instanced like the car heads: a pole, a narrow black housing and two square
-// lamps (red standing figure above, green walking figure below; plain squares here). heads: [{ x, z, h,
-// face }] as for makeTrafficLights (face turns local +Z towards the people waiting across the street).
-// Returns { group, set(i, 'red' | 'green' | 'dark'), count }.
-export function makePedLights(heads) {
-  const n = Math.max(1, heads.length);
-  const group = new THREE.Group();
-  const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 2.6, 6).translate(0, 1.3, 0), lambert(0x6f7377), n);
-  const box = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.62, 0.2).translate(0, 2.3, 0.02), lambert(0x161616), n);
-  const lamp = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }), n * 2);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-  // (a head whose height is not known yet, h null, stands hidden until place(i, h): the city's walkers' heads, placed as
-  // their tiles come, src/traffic.js _cityWalkLights, #1192)
-  const place = (i, hh) => {
-    const h = heads[i];
-    q.setFromAxisAngle(up, h.face);
-    p.set(h.x, hh ?? 0, h.z);
-    s.setScalar(hh === null || hh === undefined ? 0 : 1);
-    m.compose(p, q, s);
-    pole.setMatrixAt(i, m); box.setMatrixAt(i, m);
-    for (let k = 0; k < 2; k++) {
-      const off = new THREE.Vector3(0, 2.45 - k * 0.29, 0.125).applyQuaternion(q);
-      m.compose(p.clone().add(off), q, s);
-      lamp.setMatrixAt(i * 2 + k, m);
-    }
-    for (const x of [pole, box, lamp]) x.instanceMatrix.needsUpdate = true;
-  };
-  heads.forEach((h, i) => place(i, h.h));
-  s.setScalar(1);
-  group.add(pole, box, lamp);
-  const LIT = [new THREE.Color(0xff2a1a), new THREE.Color(0x2bff6a)];
-  const OFF = [new THREE.Color(0x2a0806), new THREE.Color(0x05220e)];
-  const ON = { red: [1, 0], green: [0, 1], dark: [0, 0] };
-  const state = new Array(n).fill(null);
-  const set = (i, aspect) => {
-    if (state[i] === aspect) return;
-    state[i] = aspect;
-    ON[aspect].forEach((on, k) => lamp.setColorAt(i * 2 + k, on ? LIT[k] : OFF[k]));
-    lamp.instanceColor.needsUpdate = true;
-  };
-  heads.forEach((_, i) => set(i, 'red'));
-  return { group, set, place, count: heads.length };
-}
-
 // Instanced people (one simple figure per instance, per-instance shirt colour).
 export function makeCrowd(max) {
   const legs = new THREE.BoxGeometry(0.36, 0.85, 0.24).translate(0, 0.43, 0);
@@ -889,7 +829,9 @@ function callTexture(dir) {
   return callTex[dir];
 }
 
-export function makeTramSignal({ distant = false } = {}) {
+// `whole`: its pole one piece with the rest of it (a head that never hangs)
+const LENS = { L: [-0.17, 0.1], M: [0, 0.1], R: [0.17, 0.1], B: [0, -0.12] }, LENS_ON = new THREE.Color(0xfffdf0), LENS_OFF = new THREE.Color(0x2f3532);
+export function makeTramSignal({ distant = false, whole = false } = {}) {
   const g = new THREE.Group();
   const top = distant ? 3.9 : 3.8;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, top + 0.45, 8), lambert(0xa9adb0));
@@ -909,17 +851,19 @@ export function makeTramSignal({ distant = false } = {}) {
   const housing = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.2), lambert(0x0e0e0e));
   housing.position.set(0, top, 0.12);
   g.add(plate, plateBack, housing);
-  const on = new THREE.MeshBasicMaterial({ color: 0xfffdf0 });
-  const off = new THREE.MeshBasicMaterial({ color: 0x2f3532 });
-  const lensGeo = new THREE.CircleGeometry(0.07, 20);
-  const pos = { L: [-0.17, 0.1], M: [0, 0.1], R: [0.17, 0.1], B: [0, -0.12] };
-  const lamps = {};
-  for (const [k, [x, y]] of Object.entries(pos)) {
-    const m = new THREE.Mesh(lensGeo, off);
-    m.position.set(x, top + y, 0.225);
-    g.add(m);
-    lamps[k] = m;
-  }
+  // (the four lenses one mesh, each lit by its corners' colour: userData.lit names the lit ones)
+  const lensGeo = mergeGeometries(Object.values(LENS).map(([x, y]) => new THREE.CircleGeometry(0.07, 20).translate(x, top + y, 0.225)));
+  const lensColour = new THREE.BufferAttribute(new Float32Array(lensGeo.attributes.position.count * 3), 3), lensN = lensColour.count / 4;
+  lensGeo.setAttribute('color', lensColour);
+  g.add(new THREE.Mesh(lensGeo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  g.userData.lit = null;
+  const light = (lit) => {
+    if (lit === g.userData.lit) return;
+    g.userData.lit = lit;
+    Object.keys(LENS).forEach((k, i) => { for (let v = i * lensN; v < (i + 1) * lensN; v++) (lit.includes(k) ? LENS_ON : LENS_OFF).toArray(lensColour.array, v * 3); });
+    lensColour.needsUpdate = true;
+  };
+  light('');
   let callFace = null;
   if (distant) {
     if (!pPlateTex) pPlateTex = keptTexture(96, 128, (c, w, h) => {
@@ -943,13 +887,14 @@ export function makeTramSignal({ distant = false } = {}) {
   // call: 'off' | 'on' (request registered) | 'blink-off' (blinking phase dark)
   g.userData.set = (state, { goDir = 'straight', blink = false, call: callState = 'off' } = {}) => {
     const aspect = state === 'stop' ? ASPECT.stop : state === 'go' || state === 'warn' ? ASPECT[goDir] : [];
-    const lit = new Set(blink ? [] : aspect);
-    for (const [k, m] of Object.entries(lamps)) m.material = lit.has(k) ? on : off;
+    light(blink ? '' : Object.keys(LENS).filter((k) => aspect.includes(k)).join(''));
     if (callFace) {
       const tex = callTexture(callState === 'on' ? goDir : 'none');
       if (callFace.material.map !== tex) { callFace.material.map = tex; callFace.material.needsUpdate = true; }
     }
   };
+  onePiece(g, `signal ${distant} ${whole}`, whole ? [] : [pole]);
+  if (whole) delete g.userData.pole;
   return g;
 }
 
@@ -972,14 +917,14 @@ function numberPlateTexture(text) {
     c.fillStyle = '#f2f2ee'; c.fillRect(0, 0, w, h);
     c.strokeStyle = '#8a8a8a'; c.lineWidth = 3;
     for (let i = 0; i < text.length; i++) c.strokeRect(i * 64 + 1.5, 1.5, 61, h - 3);
-    c.fillStyle = '#141414'; c.font = 'bold 92px Arial Narrow, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let i = 0; i < text.length; i++) c.fillText(text[i], i * 64 + 32, h / 2 + 6, 58);
+    c.fillStyle = '#141414'; c.font = `bold 92px ${LABEL}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) fillMiddle(c, text[i], i * 64 + 32, h / 2 + 1.5, 58);
   }));
   return plateTex.get(text);
 }
 
 export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {}) {
-  // hangs from the span wire: origin at track level, box at ~6.2 m; on a support (`hang` false) its box at `y` alone;
+  // hangs from the span wire: origin at track level, box at ~6.2 m, its hanger 0.7 m over it or up to `hang` m; on a support (`hang` false) its box at `y` alone;
   // `number`: the switch's, on a plate under the box
   const g = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 0.3), lambert(0x111111));
@@ -989,8 +934,9 @@ export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {
   face.position.set(0, y, 0.155);
   g.add(box, face);
   if (hang) {
-    const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.5, 0.04), lambert(0x333333));
-    hanger.position.set(0, y + 0.45, 0);
+    const top = hang === true ? y + 0.7 : hang, from = y + 0.2;
+    const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.04, top - from, 0.04), lambert(0x333333));
+    hanger.position.set(0, (top + from) / 2, 0);
     g.add(hanger);
   }
   if (number) {
@@ -1002,6 +948,7 @@ export function makeSwitchIndicator({ y = 6.15, hang = true, number = null } = {
     g.add(plate, stem);
     g.userData.plate = text;
   }
+  onePiece(g);
   g.userData.set = (dir, blinkOff = false) => {
     const tex = arrowTexture(blinkOff ? 'off' : dir);
     if (mat.map !== tex) { mat.map = tex; mat.needsUpdate = true; }
@@ -1043,9 +990,9 @@ export function makeSpeedSign(v) {
     g.fillStyle = '#111'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, h - 20);
     g.fillStyle = '#111';
-    g.font = 'bold 84px "Arial Narrow", Arial, sans-serif';
+    g.font = `bold 84px ${LABEL}`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(v), w / 2, h / 2 + 4);
+    fillMiddle(g, String(v), w / 2, h / 2);
   }));
   return signOnPole(tex, 0.36, 0.45, 3.0);
 }
@@ -1079,7 +1026,7 @@ export function makeRadioSwitchSign() {
 
 // A D 1/2 speed or gradient sign (src/speedSigns.js: restriction, end, warning, Rychlostník, "r", zone, the gradient
 // boards) on a pole, SIGN_SCALE times its real size, its bottom edge 2.6 m up (#364). Textures are kept per face, so
-// they are drawn once: after loadFigureFont has settled (src/main.js), or a face keeps the font it was first drawn in.
+// they are drawn once: after fontsReady (src/fonts.js), or a face keeps the font it was first drawn in.
 export function makeSpeedBoard(sign) {
   const { s, ...face } = sign;
   const size = shownSize(face), H = 256, W = Math.round(H * size.w / size.h);
@@ -1216,6 +1163,7 @@ export function stopNameLayout(c, text, hand, first, second) {
 // box with the electrical warning sticker. Faces +Z; origin at platform level.
 // code: the platform's letter in the circle (GTFS platform_code: A, B, ...; the maintainer on #940), none without one.
 let stopTopTex = null, timetableTex = null, baseTex = null;
+const stopFaces = new Map(); // a common face's name -> [geometry, material]
 export function makeStopSign(name, request = false, lines = ['22'], code = null) {
   const g = new THREE.Group();
   const red = lambert(0xd5161e);
@@ -1232,8 +1180,15 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     g.add(m);
     return m;
   };
-  const face = (y, h, tex, w = W - 0.04) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex }));
+  // (`common`: a face every sign has alike, its geometry and material one for all: src/platforms.js draws a tile's at once)
+  const face = (y, h, tex, w = W - 0.04, common = null) => {
+    let part = common && stopFaces.get(common);
+    if (!part) {
+      part = [new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: tex })];
+      if (common) { for (const x of part) x.userData.shared = true; stopFaces.set(common, part); }
+    }
+    const m = new THREE.Mesh(...part);
+    if (common) m.userData.common = common;
     m.position.set(0, y, 0.065); // in front of the deepest (12 cm) panel boxes
     g.add(m);
   };
@@ -1256,7 +1211,7 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     for (const x of [52, 64, 96, 108]) { c.beginPath(); c.arc(x, 97, 3.2, 0, Math.PI * 2); c.fill(); }
   });
   panel(3.17, 0.58, red, 0.12);
-  face(3.17, 0.54, stopTopTex);
+  face(3.17, 0.54, stopTopTex, undefined, 'top');
   // name plate with the platform's letter and the lines: the name in capitals, on one row or two (stopNameLayout), the
   // letter beside its first row
   const nameTex = canvasTexture(256, 220, (c, w, h) => {
@@ -1299,7 +1254,7 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     }
   });
   panel(1.55, 0.7, red);
-  face(1.55, 0.66, timetableTex);
+  face(1.55, 0.66, timetableTex, undefined, 'timetable');
   // base box with the "danger: electrical equipment" sticker
   if (!baseTex) baseTex = keptTexture(128, 128, (c, w, h) => {
     c.fillStyle = '#d5161e'; c.fillRect(0, 0, w, h);
@@ -1310,11 +1265,12 @@ export function makeStopSign(name, request = false, lines = ['22'], code = null)
     c.beginPath(); c.moveTo(66, 44); c.lineTo(60, 55); c.lineTo(65, 55); c.lineTo(61, 62); c.lineTo(69, 51); c.lineTo(64, 51); c.closePath(); c.fill();
   });
   panel(0.42, 0.62, red, 0.12);
-  face(0.42, 0.58, baseTex);
+  face(0.42, 0.58, baseTex, undefined, 'base');
   // grey back of the panels
   const back = new THREE.Mesh(new THREE.PlaneGeometry(W, 3.2), lambert(0xb01218));
   back.position.set(0, 1.75, -0.05);
   back.rotation.y = Math.PI;
   g.add(back);
+  onePiece(g, 'stop sign').userData.common = 'frame';
   return g;
 }

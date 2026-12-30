@@ -182,6 +182,17 @@ def main():
                        overPanel: c.bottom > panel.top && c.right > panel.left,
                        sources: R.sourceLines?.geometry.attributes.position.count || 0, tracks: (R.data.tracks || []).length };
             }""")
+            # the card's Photo button (#1545): the other flight of the same box, its name on the button and in the credit, back again,
+            # and with the layer off the button switches it on
+            r["flights"] = page.evaluate("""async () => {
+              const R = window.review, wait = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((ok) => setTimeout(ok, 100)); return !!f(); };
+              const button = () => document.querySelector('#rvCard [data-flight]'), layer = document.querySelector('#rvLayers [data-layer="ortho"]');
+              const now = async (was) => ({ drawn: await wait(() => R.orthoMesh && R.orthoMesh !== was), text: button().textContent, credit: R.credit.textContent,
+                service: R.orthoUrl.split('/ort/')[1].split('/')[0], box: R.orthoUrl.match(/bbox=([^&]+)/)[1], on: R.layers.ortho, cur: R.cur });
+              const press = async (off) => { const was = R.orthoMesh; if (off) layer.click(); button().click(); return now(off ? null : was); };
+              const first = await now(null);
+              return [first, await press(), await press(), await press(true), await press()];
+            }""")
             page.unroute("https://gs-pub.praha.eu/**")
             page.route("https://gs-pub.praha.eu/**", lambda q: q.abort("connectionrefused"))
             r["orthoDown"] = page.evaluate("""async () => {
@@ -335,6 +346,16 @@ def main():
             two.update(v=rec.get("v"), pts=[rec.get(k) for k in ("px", "py", "px2", "py2")],
                        marks=page.evaluate("window.review.hl.children.length"))
             r["two"] = two
+            # (#1114: a card that says "flat" opens on the flat photo, as one of many points does)
+            r["flat"] = page.evaluate("""async () => {
+              const { fileFindings } = await import('/src/reviewFindings.js');
+              const [says, not] = fileFindings({ findings: [{ x: 1, y: 0, flat: true }, { x: 2, y: 0, flat: 'no' }] }, '');
+              const R = window.review, i = R.list.findIndex((f) => f.info === '90 m east'), f = R.list[i], was = R.layers.flat;
+              R.select(i); const plain = R.layers.flat;
+              f.flat = says.flat; R.select(i); const on = R.layers.flat;
+              delete f.flat; document.querySelector('#rvLayers [data-layer="flat"]').click();
+              return { was, plain, on, off: R.layers.flat, not: 'flat' in not };
+            }""")
             # many points for one answer (#277): the answer's button, three clicks, the button again
             many = page.evaluate("""() => {
               const R = window.review, i = R.list.findIndex((f) => f.info === '150 m east'), f = R.list[i];
@@ -372,6 +393,17 @@ def main():
             rec = next((v for v in got.get("items", {}).values() if v.get("info") == "150 m east"), {})
             many["taken"] = rec.get("pts")
             r["many"] = many
+            # (#1114: an answer being placed ends with its card and with another answer: later clicks are not its points)
+            armed = """(how) => {
+              const R = window.review, i = R.list.findIndex((f) => f.info === '120 m east'), f = R.list[i];
+              R.select(i); R.$('rvCard').querySelector("button[data-v='0']").click(); const was = !!R.placing;
+              R.select(i); const same = !!R.placing;
+              if (how === 'card') R.select(R.list.findIndex((f) => f.info === '90 m east')); else R.verdict('another');
+              const now = !!R.placing, rec = R._answer(f);
+              return { was, same, now, v: rec?.v, px: rec?.px };
+            }"""
+            r["left"] = [page.evaluate(armed, how) for how in ("card", "answer")]
+            page.wait_for_function("() => window.review.verdicts.state === 'saved' && !Object.keys(window.review.verdicts.pending).length", timeout=20000)
             page.route('**/height-findings.json',lambda q:q.fulfill(status=200,content_type='application/json',body=json.dumps(HEIGHT_COMPACT)))
             page.route('**/test-spans.json',lambda q:q.fulfill(status=200,content_type='application/json',body=HEIGHT_BYTES))
             with open(os.path.join(tmp, 'line22.json'), 'w', encoding='utf-8') as out:
@@ -499,6 +531,12 @@ def main():
         fails.append(f"orthophoto close up: not a 75 m box at 0.05 m, heights missing, or the classes left over it: {o['near']}")
     if not o["shown"] or "IPR Praha (CC BY 4.0)" not in o["credit"] or o["overPanel"]:
         fails.append(f"orthophoto credit missing or under the panel: {o}")
+    flights = [("April 2026", "mimovegetacni_letecke_snimkovani"), ("August 2026", "letecke_snimkovani")]
+    for i, q in enumerate(r["flights"]):
+        name, service = flights[i % 2]
+        if (q["text"], q["service"]) != (f"Photo: {name}", service) or name not in q["credit"] or not q["drawn"] or not q["on"] \
+                or (q["box"], q["cur"]) != (r["flights"][0]["box"], r["flights"][0]["cur"]):
+            fails.append(f"the Photo button, press {i}: not {name}'s photo of the same box: {q}")
     if not o["sources"] or not o["tracks"]:
         fails.append(f"track sources layer drew nothing: {o}")
     if not od["err"] or "not available" not in od["text"] or od["cur"] != 0 or not od["hidden"]:
@@ -553,6 +591,10 @@ def main():
     if (w["place"] or not w["between"]["placing"] or "the first at" not in w["between"]["text"] or w["v"] != "a platform: place its two ends"
             or abs(pts[0] - 115) > 1.5 or abs(pts[2] - 125) > 1.5 or abs(pts[1]) > 1.5 or abs(pts[3]) > 1.5 or w["marks"] < 4):
         fails.append(f"an answer of two points placed on the map (want px ≈ 115, px2 ≈ 125, py and py2 ≈ 0): {w}")
+    if [(q["was"], q["same"], q["now"]) for q in r["left"]] != [(True, True, False)] * 2 or r["left"][0]["v"] != "a platform: place its two ends" or r["left"][1]["v"] != "another":
+        fails.append(f"an answer being placed ends with its card and with another answer (#1114): {r['left']}")
+    if r["flat"] != {"was": False, "plain": False, "on": True, "off": False, "not": False}:
+        fails.append(f"a card that says flat opens on the flat photo, no other (#1114): {r['flat']}")
     m = r["many"]
     xs = [q[0] for q in m["pts"] or []]
     if (not m["between"]["placing"] or "3 placed" not in m["between"]["button"] or m["placing"] or m["v"] != "the poles: place each"

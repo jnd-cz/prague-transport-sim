@@ -25,6 +25,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import data_release  # noqa: E402
+import serve  # noqa: E402
 import snapshot  # noqa: E402
 import sources  # noqa: E402
 
@@ -110,7 +111,7 @@ class Release(unittest.TestCase):
 
     def serve(self):
         """The release's folder over HTTP on a free port: its base URL."""
-        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(self.out)))
+        srv = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=str(self.out)))
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         self.addCleanup(srv.server_close)
         self.addCleanup(srv.shutdown)

@@ -29,6 +29,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -43,7 +44,9 @@ RUN = """async () => {
   // to a speed on a step, then the pedal off
   const toSpeed = (t, kmh, step = 3) => { t.eq.setStep(step); run(t, 200, {}, (x) => x.kmh < kmh); t.eq.setStep(0); };
   // a held speed (a gradient that just balances it): the state after sec
-  const held = (t, kmh, sec) => { t.v = kmh / 3.6; for (let i = 0; i < sec / dt; i++) { t.update(dt, {}); t.v = kmh / 3.6; } };
+  // (the shoes let go by the drive pedal first, as on any car that rolls: left partly on from the stand, they and the surge of a jump to
+  // 45 km/h lock the wheels, #1488)
+  const held = (t, kmh, sec) => { if (t.eq.shoe) { t.eq.setStep(1); run(t, 0.6); t.eq.setStep(0); } t.v = kmh / 3.6; for (let i = 0; i < sec / dt; i++) { t.update(dt, {}); t.v = kmh / 3.6; } };
 
   // the coast-down
   {
@@ -296,7 +299,7 @@ def checks(o):
 
 def main():
     faulthandler.dump_traceback_later(420, exit=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:

@@ -20,8 +20,9 @@ mergeable, a check of its has not passed, or the worktree holds changed or untra
 you have looked).
 
 finish (for a PR merged another way): once the branch's PR is merged, the worktree, the local branch and the agent's label go. It refuses while
-the PR is not merged, and while the worktree holds changed or untracked files: it lists them, and --discard removes
-the worktree with them after you have looked.
+the PR is not merged (a closed one counts as merged where main holds all the branch changed: a batch's PR took it), and while the worktree holds changed or untracked files: it lists them, and --discard removes
+the worktree with them after you have looked. Files git ignores (reports/) it names as it removes them; with a closed PR
+they stop it as well, until --discard.
 
 An issue with two branches (two PRs) refuses both until --branch names one; the agent's label then stays until the
 last of them goes.
@@ -146,20 +147,86 @@ def prs_of(n, branch, run=run):
     return [p for p in every if (p.get("headRefName") or "").startswith(f"{n}-")]
 
 
+def not_inside(wt, cmd, n):
+    """Stop before anything changes where this process stands in the worktree it is about to remove, or runs its copy of
+    this file: the commands after the removal have no folder to run in (#735)."""
+    if not wt or not os.path.isdir(wt):
+        return
+    real = lambda p: os.path.normcase(os.path.realpath(p))  # noqa: E731
+    for at in (os.getcwd(), ROOT):
+        if (real(at) + os.sep).startswith(real(wt) + os.sep):
+            raise SystemExit(f"session: {cmd} removes {wt}, and this runs inside it: nothing is changed. "
+                             f"From the main checkout: python -I tools/session.py {cmd} {n}")
+
+
+def all_on_main(branch, run=run):
+    """Whether main holds everything the branch changed: merging it into origin/main as it is now changes no file."""
+    run("git", "fetch", "-q", "origin", "main")
+    tree, bad = run("git", "merge-tree", "--write-tree", "origin/main", branch, check=False)
+    return not bad and tree.splitlines()[:1] == [run("git", "rev-parse", "origin/main^{tree}")[0]]
+
+
+# (what git ignores and a worktree gets back by itself: data and sources from the store or a build, the tools' caches)
+AGAIN = re.compile(r"(data|raw|dist|\.ruff_cache|reports/(check-runs|headless))(/|$)|(.*/)?__pycache__/$|\.snap-")
+
+
+def scratch(wt, run=run):
+    """What git ignores in the worktree and nothing brings back: a session's scripts, notes and pictures in reports/."""
+    said, _ = run("git", "status", "--short", "--ignored", cwd=wt)
+    return [p for p in (x[3:].strip('"') for x in said.splitlines() if x.startswith("!! ")) if not AGAIN.match(p)]
+
+
+def built(wt):
+    """The folders of a worktree that come back by themselves, each with its files and size, and which built files are
+    not the manifest's: a build of the branch's own, published nowhere (#735). A folder that is a link is not counted."""
+    out = []
+    for sub in ("data", "raw", "dist", "reports/check-runs", "reports/headless"):
+        n = size = 0
+        for d, _, files in os.walk(os.path.join(wt, sub)) if not os.path.islink(os.path.join(wt, sub)) else ():
+            for f in files:
+                try:
+                    size += os.path.getsize(os.path.join(d, f))
+                    n += 1
+                except OSError:
+                    pass
+        if n:
+            out.append(f"{sub}/ {n} files, {size / 1e9:.1f} GB" if size >= 1e8 else f"{sub}/ {n} files, {size / 1e6:.1f} MB")
+        if n and sub == "data":
+            sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -I leaves it out)
+            import snapshot
+            try:
+                own = [f for k, f in snapshot.data_diff(wt) if k in ("new", "changed")]
+            except (OSError, ValueError, KeyError):
+                own = []  # (no manifest there)
+            if own:
+                out[-1] += f" ({len(own)} not the manifest's: {', '.join(own[:4])}{' …' if len(own) > 4 else ''})"
+    return out
+
+
 def finish(n, discard=False, run=run, out=print, named=None):
     """named: the branch, where the issue has two (--branch)."""
     branch = branch_of(n, run, named)
     wt = worktree_of(n, branch, named, run)
+    not_inside(wt, "finish", n)
     rest = [b for b in branches_of(n, run) if b != branch]  # (another branch of the issue: its session keeps the label)
     prs = prs_of(n, branch, run)
-    if not any(p["state"] == "MERGED" for p in prs) or any(p["state"] == "OPEN" for p in prs):
+    # (a PR closed because a batch's PR took it, #1231 through #1248: its work is on main all the same, #735)
+    through = bool(branch) and bool(prs) and all(p["state"] == "CLOSED" for p in prs) and all_on_main(branch, run)
+    if not (through or any(p["state"] == "MERGED" for p in prs)) or any(p["state"] == "OPEN" for p in prs):
         raise SystemExit(f"session: {branch or f'#{n} (no local branch)'} has no merged PR or an open one "
-                         f"({prs or 'none'}): nothing is removed")
+                         f"({prs or 'none'}), and main does not hold its work: nothing is removed")
     gone = []
     if wt and os.path.isdir(wt):
         dirty, _ = run("git", "status", "--short", cwd=wt)
         if dirty and not discard:
             raise SystemExit(f"session: {wt} holds changed or untracked files; look at them, then --discard:\n{dirty}")
+        if lost := scratch(wt, run):  # (git status is silent about them, #735)
+            if through and not discard:
+                raise SystemExit(f"session: {wt} holds files git ignores and no PR of this branch was merged; copy what is "
+                                 "needed, then --discard:\n" + "\n".join(lost))
+            out(f"#{n}: removed with {wt}, ignored by git: {', '.join(lost)}")
+        if back := built(wt):
+            out(f"#{n}: and what the store, a build or a run makes again: {'; '.join(back)}")
         run("git", "worktree", "remove", "--force", wt)
         gone.append(wt)
     if branch:
@@ -383,6 +450,7 @@ def merge(n, discard=False, run=run, out=print, named=None):
     wt = worktree_of(n, branch, named, run)
     if not branch:
         raise SystemExit(f"session: no local branch of #{n}")
+    not_inside(wt, "merge", n)
     prs = json.loads(run("gh", "pr", "list", "--head", branch, "--state", "open", "--json",
                          "number,title,isDraft,mergeable,statusCheckRollup")[0] or "[]")
     if len(prs) != 1:

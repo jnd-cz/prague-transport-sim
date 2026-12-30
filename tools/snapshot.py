@@ -163,6 +163,32 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/lane_marks.py --priority main (2.1 GB of tiles into the machine's cache, 1.5 h; the "
                 "maintainer approves a run)"},
+    {"name": "support-reading", "globs": ["raw/support-reading/*"],
+     "source": "The overhead line's supports along the tram network read picture by picture (tools/support_reading.py) from IPR Praha's "
+               "leaf-off orthophoto of 7 and 8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/"
+               "ImageServer): masts, gates and tall poles with their feet, what holds the wire, the verdicts of a build's supports; the "
+               "reading only: by place (readings.json.gz) and every reader's own records with the plan (readers.json.gz; #1511)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/support_reading.py --plan, --order, --pictures, readers by docs/research/support-reading.md, --gather "
+                "(some 50 million tokens of readers; the maintainer approves a run)"},
+    {"name": "lamp-reading", "globs": ["raw/lamp-reading/*"],
+     "source": "The street lamps within 150 m of a tram track read place by place (tools/lamp_reading.py) from IPR Praha's orthophotos of 7 and 8 "
+               "April 2026 and 12 and 13 August 2026 at the lamp points of its Archivní DTM: which stand, form, family, height, arms; the reading "
+               "only: by lamp (lamps.json.gz) and every reader's own records with the plan (readers.json.gz; #1542)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/lamp_reading.py --plan, --order, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --gather "
+                "(the maintainer approves a run)"},
+    {"name": "bus-stop-reading", "globs": ["raw/bus-stop-reading/*"],
+     "source": "The bus routes' stops in Prague read picture by picture (tools/trolleybus_reading.py --bus, #1604) from IPR Praha's orthophotos of 7 and "
+               "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer) and of 12 and 13 August 2026 "
+               "(.../ort/letecke_snimkovani/ImageServer), on 28 and 29 December 2026: how the bus stands, the bay, the kerb, the stop's paint, "
+               "shelters, the sign post, a bus lane before and after; the reading only: by place (readings.json.gz) and every reader's own with "
+               "the plan (readers.json.gz: the hand-over bus-stop-reading-laptop-2026-12-29a.json.gz, byte for byte; #1603). Read again blind at "
+               "100 stops (PR #1628): fit to build from, EXCEPT a sign post read `low` and a bus lane's `yes` (tools/sources.py READINGS, unfit())",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/trolleybus_reading.py --bus --plan, --draws --batches, --tiles --fetch, --await, readers by "
+                "docs/research/bus-stop-reading.md, --again, --changed, --gather (some 36 million tokens of readers and 6.4 GB of tiles; the "
+                "maintainer approves a run), then a blind re-read by docs/research/bus-stop-reading-2026-12.md"},
     {"name": "street-reading", "globs": ["raw/street-reading/*"],
      "source": "The tram routes' streets read picture by picture (tools/street_reading.py) from IPR Praha's leaf-off orthophoto of 7 and "
                "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer): strips from kerb to "
@@ -1081,11 +1107,13 @@ def earlier_builds(root, versions=40):
 
 def data_diff(root=ROOT):
     """data/ against the checkout's MANIFEST (#835): (kind, file), kind new, missing, changed (the branch's own
-    build) or stale (a build an earlier manifest names: git moved the manifest, the file stayed, as after a merge)."""
+    build) or stale (a build an earlier manifest names: git moved the manifest, the file stayed, as after a merge). A file
+    written after the manifest is the branch's own build, whatever an earlier manifest names: a rebuild may return a
+    file to an earlier build's bytes (#735)."""
     with open(os.path.join(root, "data", "MANIFEST.json"), encoding="utf-8") as fh:
         man = json.load(fh)
     d = os.path.join(root, "data")
-    here = data_names(d)
+    here, moved = data_names(d), os.path.getmtime(os.path.join(d, "MANIFEST.json"))
     diff, earlier = [], None
     for f in sorted(set(man["files"]) | set(here)):
         p = os.path.join(d, f)
@@ -1097,7 +1125,8 @@ def data_diff(root=ROOT):
         elif os.path.getsize(p) != m["size"] or sha256(p) != m["sha256"]:
             if earlier is None:
                 earlier = earlier_builds(root)
-            diff.append(("stale" if sha256(p) in earlier.get(f, ()) else "changed", f))
+            stale = sha256(p) in earlier.get(f, ()) and os.path.getmtime(p) <= moved
+            diff.append(("stale" if stale else "changed", f))
     return diff
 
 

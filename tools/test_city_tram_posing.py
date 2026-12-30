@@ -152,7 +152,7 @@ def main():
             # the lost context: its card, the ride paused
             page.evaluate("() => { window.ride.paused = false; window.ride.game.paused = false; window.renderer.getContext().getExtension('WEBGL_lose_context').loseContext(); }")
             page.wait_for_timeout(500)
-            lost = page.evaluate("() => ({ card: !document.getElementById('results').classList.contains('hidden') && !!document.getElementById('glReload'), paused: window.ride.game.paused })")
+            lost = page.evaluate("() => ({ card: !!document.getElementById('glReload')?.checkVisibility(), paused: window.ride.game.paused })")
             print(f"context lost: {lost}")
             if not (lost["card"] and lost["paused"]):
                 fails.append(f"the lost context's card: {lost}")
