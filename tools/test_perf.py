@@ -247,6 +247,9 @@ def check_shift_note(report, note, local, fails):
         fails.append("the feedback form did not show the stored ID")
     if not (note.get("machine") or {}).get("gpu"):
         fails.append("the note names no GPU")
+    # (whether the browser could draw with WebGPU, #1539: asked as the note goes; tools/test_webgpu.py has the cases)
+    if ((note.get("machine") or {}).get("webgpu") or {}).get("state") not in ("yes", "none", "no adapter"):
+        fails.append(f"the note does not say whether there is WebGPU: {(note.get('machine') or {}).get('webgpu')}")
     if not (note.get("load") or {}).get("total"):
         fails.append("the note has no load times")
     if (note.get("perf") or {}).get("frames", 0) <= 10:
@@ -402,13 +405,12 @@ def main():
             if args.switch and args.firefox:
                 global EXE
                 EXE = "firefox.exe"
-                browser = p.firefox.launch(headless=False, firefox_user_prefs={"browser.sessionhistory.max_total_viewers": -1})
+                browser = gpu.in_english(p.firefox.launch(headless=False, firefox_user_prefs={"browser.sessionhistory.max_total_viewers": -1}))
                 name = gpu.renderer(browser)
             elif args.switch:
                 # (Playwright turns the back/forward cache off; a player's Chrome keeps the left page there, and that
                 # is what a line switch may pile up)
-                browser = p.chromium.launch(headless=False, args=gpu.HARDWARE, ignore_default_args=["--disable-back-forward-cache"])
-                name = gpu.renderer(browser)
+                browser, name = gpu.launch(p, headless=False, ignore_default_args=["--disable-back-forward-cache"])
             else:
                 browser, name = gpu.launch(p, headless=not (args.headed or args.runs))
             print(f"WebGL: {name}")
@@ -608,7 +610,7 @@ def main():
             }""")
             # (#339: how a file came, as this browser's own records say it: downloaded, then answered unchanged; kept
             # by the cache, then read from it with no request)
-            kept = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Kept)
+            kept = serve.Server(("127.0.0.1", 0), Kept)
             threading.Thread(target=kept.serve_forever, daemon=True).start()
             side = browser.new_page()  # (a context of its own: its cache holds only these two files)
             side.goto(f"http://127.0.0.1:{kept.server_port}/")

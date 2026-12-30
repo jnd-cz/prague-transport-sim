@@ -465,6 +465,11 @@ class AsRead(unittest.TestCase):
         self.assertIsInstance(C.as_read([("drive", 1, 0.0, 3.2, "kerb")], 0.0, 1.9, 1), str)     # (no room for it in the share)
         self.assertIsInstance(C.as_read([("tram", 0, 0.0, 7.0, "kerb")], 0.0, 7.0, 1), str)
         self.assertEqual(C.as_read([("drive", 1, 0.0, 3.0, "kerb")], 0.0, 3.0, 0)["fit"], {0: 1})   # (one lane both ways)
+        narrow = [("drive", 0, -2.0, 2.4, "guess")]     # (Harantova off Karmelitska: read between the walls, its mouth 8.5 m wide)
+        self.assertIsInstance(C.as_read(narrow, -3.1, 5.4, 0, past=True), str)
+        self.assertEqual(C.as_read(narrow, -3.1, 5.4, 0)["fit"], {0: 1})               # (beside a row the reader saw that street)
+        self.assertEqual(C.as_read(narrow, -2.5, 3.0, 0, past=True)["fit"], {0: 1})    # (no wider there: the same street)
+        self.assertEqual(C.as_read(narrow, -3.1, 5.4, 1, past=True)["fit"], {1: 1})
 
     def test_a_lane_no_street_has_is_refused(self):
         one = lambda *lanes: C.as_read([("drive", 1, a, b, "paint") for a, b in lanes], lanes[0][0], lanes[-1][1], 1)   # noqa: E731
@@ -543,6 +548,30 @@ class AlongRead(unittest.TestCase):
         self.assertEqual((count, [r["fit"] for r in out.values()]), ({1: 1}, [{1: 1}] * 3))
         self.assertEqual(note["edges whose read count has no room at a station not read: the rules' kept"], 1)
 
+    def test_a_lane_for_both_ways_is_not_forced_on_a_mouth_that_refused_it(self):
+        # (the third review's point 3: 8.5, 5.2 and 5.2 m, a lane each way by the rules, 5.2 m read as one lane for both)
+        widths = (8.5, 5.2, 5.2)
+        args = [dict(lo=-w / 2, hi=w / 2, tracks=[], oneway=0, lanes=(1, 1), widest=4.5) for w in widths]
+        res = [C.divide(**a) for a in args]
+        self.assertEqual([r["fit"] for r in res], [{1: 1, -1: 1}] * 3)
+        one = [("drive", 0, -2.6, 2.6, "kerb")]
+        got = [C.as_read(one, a["lo"], a["hi"], 0, past=q == 0) for q, a in enumerate(args)]
+        self.assertEqual(got[0], C.WIDER)
+        read = {q: r for q, r in enumerate(got) if isinstance(r, dict)}
+        final = lambda wider, read=read: C.along_read([0, 1, 2], read, res, args, {1: 1, -1: 1}, None, 3, (), None, 2, wider)   # noqa: E731
+        lanes = lambda out: [sorted((s[1], round(s[3], 2), round(s[4], 2)) for s in out[q]["strips"] if s[0] == "drive") for q in range(3)]   # noqa: E731
+        out, count, _, note, _ = final({0})
+        self.assertEqual(count, {1: 1, -1: 1})
+        self.assertEqual(lanes(out), [[(-1, -4.25, 0.0), (1, 0.0, 4.25)]] + [[(-1, -2.6, 0.0), (1, 0.0, 2.6)]] * 2)
+        self.assertFalse(any(s[0] == "shoulder" for r in out.values() for s in r["strips"]))
+        self.assertEqual(note["edges read as one lane for both ways with a mouth a lane wider: the rules' count kept"], 1)
+        # (without the refusal the two that were taken win: one lane of 4.5 m and two shoulders on the mouth)
+        out, count, _, _, _ = final(())
+        self.assertEqual((count, [w[2] - w[1] for w in lanes(out)[0]]), ({0: 1}, [4.5]))
+        # (a junction's own picture of that mouth with one lane for both is an answer of its own)
+        out, count, _, _, _ = final({0}, {**read, 0: C.as_read(one, -4.25, 4.25, 0)})
+        self.assertEqual(count, {0: 1})
+
     def test_the_maintainer_s_count_goes_before_every_reading(self):
         # (Ohrada's western arm: three lanes named, and pictures that show one)
         out, count, _, note = self.edge(6, 9.6, {q: ([0.0, 3.2, 9.6],) for q in range(6)}, told={1: 3}, lanes=(3, 0))
@@ -553,8 +582,23 @@ class AlongRead(unittest.TestCase):
 
     def test_the_fact_s_lanes_a_way(self):
         self.assertEqual(C.told_lanes({7: {"turn:lanes:forward": "left|through|right"}, 8: {"surface": "sett"}}), {7: {1: 3}})
-        way = {f["way"] for f in C.load("truth.json")["roadLanes"]["facts"]}
-        self.assertEqual(set(C.told_lanes()), way)                 # (every fact of the maintainer's is one a reading is held to)
+        facts = C.load("truth.json")["roadLanes"]["facts"]
+        turns = {f["way"] for f in facts if any(k.startswith("turn:lanes") for k in f["tags"])}
+        self.assertEqual(set(C.told_lanes()), turns)               # (every count of the maintainer's is one a reading is held to)
+        for f in facts:
+            self.assertTrue(f["way"] in turns or {"bus:lanes", "busway:right"} & set(f["tags"]), f["id"])   # (and no fact goes unread)
+
+    def test_a_bus_lane_by_the_maintainer_s_word_over_osm_s_tags(self):
+        import osm_local
+        osm = {"highway": "tertiary", "oneway": "yes", "lanes": "2", "bus:lanes": "|designated", "busway:right": "lane"}
+        ways = [{"id": 1, "tags": osm, "geometry": []}, {"id": 2, "tags": osm, "geometry": []}]
+        fact = {1: {"bus:lanes": "yes|yes", "busway:right": "no"}}
+        with unittest.mock.patch.object(osm_local, "ways", lambda want, **k: [w for w in ways if want(w["tags"])]), \
+                unittest.mock.patch.object(osm_local, "relations", lambda want, **k: []):
+            self.assertEqual(C.osm_tags(None, facts={})[0], {1: {"bus": {1: [1]}}, 2: {"bus": {1: [1]}}})
+            self.assertEqual(C.osm_tags(None, facts=fact)[0], {2: {"bus": {1: [1]}}})
+            with unittest.mock.patch.object(C, "lane_facts", lambda: fact):
+                self.assertEqual(C.osm_tags(None)[0], {2: {"bus": {1: [1]}}})      # (data/truth.json's, unless told otherwise)
 
     def test_a_lane_is_a_bus_lane_all_along_or_not_at_all(self):
         self.assertEqual(self.edge(6, 6.4, {**{q: (self.TWO, "bus") for q in range(4)}, 4: (self.TWO,)})[2], {(1, 1)})
@@ -643,6 +687,54 @@ class Pocket(unittest.TestCase):
         self.assertEqual((buses, pockets[1][1:]), ({(1, 1)}, (1, 2, 3)))
 
 
+class NoLine(unittest.TestCase):
+    """A road no line parts, read as a lane each way, on a street OSM has one-way (#556)."""
+    HALVES = [("drive", -1, -2.9, 0.1, "guess"), ("drive", 1, 0.1, 3.0, "kerb"), ("parking", 0, 3.0, 5.0, "cars")]
+
+    def test_it_is_one_lane_the_way_osm_says(self):
+        for way in (1, -1):
+            got = C.as_read(self.HALVES, -3.0, 5.0, way, lanes=1)
+            self.assertEqual(got["fit"], {way: 1})
+            self.assertEqual([(s[0], s[3], s[4]) for s in got["strips"]], [("parking", 3.0, 5.0), ("drive", -3.0, 3.0)])
+
+    def test_a_line_between_them_or_two_lanes_in_osm_leave_it_refused_or_two(self):
+        painted = [(*s[:4], "paint") for s in self.HALVES[:2]]
+        self.assertEqual(C.as_read(painted, -3.0, 3.0, 1, lanes=1), "a lane read against OSM's one way")
+        self.assertEqual(C.as_read(self.HALVES[:2], -3.0, 3.0, 1, lanes=2)["fit"], {1: 2})
+        self.assertEqual(C.as_read(self.HALVES[:2], -3.0, 3.0, 0, lanes=1)["fit"], {-1: 1, 1: 1})
+
+
+class Mouths(unittest.TestCase):
+    """A street's readings with its junctions' readings (#1505) at its ends."""
+    def lanes(self, n, by=0.0):
+        w = 10 / n
+        return C.as_read([("drive", 1, -5 + w * i + by * (0 < i), -5 + w * (i + 1) + by * (i + 1 < n), "paint") for i in range(n)], -5.0, 5.0, 1)
+
+    def test_a_short_street_is_all_stop_line(self):
+        read, taken, same, more = C.with_mouths({0: self.lanes(2), 1: self.lanes(2)}, {2: self.lanes(3)}, {1: 2}, 3)
+        self.assertEqual((sorted(read), taken, same, more), ([2], 1, 0, 0))
+        self.assertTrue(read[2]["mouth"])
+        read, taken, same, more = C.with_mouths({0: self.lanes(2), 1: self.lanes(2)}, {8: self.lanes(3)}, {1: 2}, 9)
+        self.assertEqual((sorted(read), taken, same, more), ([0, 1], 0, 0, 1))
+
+    def test_where_both_agree_the_street_s_stays(self):
+        street = {8: self.lanes(2)}
+        read, taken, same, _ = C.with_mouths(street, {8: self.lanes(2, by=0.5)}, {1: 2}, 9)
+        self.assertEqual((taken, same), (0, 1))
+        self.assertIs(read[8], street[8])        # (and no `mouth`: its parking is the street's reader's)
+        read, taken, same, _ = C.with_mouths(street, {8: self.lanes(2, by=2.0)}, {1: 2}, 9)
+        self.assertEqual((taken, same), (1, 0))
+
+    def test_the_strips_in_the_station_s_frame(self):
+        # (north-going street, its line drawn southwards: the junction's "in" runs against it)
+        places = [(0.0, 95.0 - 10 * q, -1.0, 0.0) for q in range(10)]
+        m = {"at": (0.0, 96.0), "guessed": 0, "lanes": [["drive", "out", (-3.0, 96.0), 3.0, "paint", ""], ["rails", "in", (2.0, 96.0), 3.4, "rails", "none"]]}
+        q, strips = C.at_mouth(m, -1, places)
+        self.assertEqual((q, [(s[0], s[1], round(s[2], 2), round(s[3], 2)) for s in strips]), (0, [("rails", -1, -3.7, -0.3), ("drive", 1, 1.5, 4.5)]))
+        self.assertIsNone(C.at_mouth({**m, "guessed": 1}, -1, places))
+        self.assertIsNone(C.at_mouth({**m, "at": (0.0, 120.0)}, -1, places))
+
+
 class Fewer(unittest.TestCase):
     """What it takes before readings take away a lane that OSM tags (`along_read`)."""
 
@@ -692,6 +784,26 @@ class RunOn(unittest.TestCase):
         self.assertEqual(note["edges' stations between two read or beside one: its division run on"], C.READ_ON)
         self.assertFalse(any(out[q].get("read") for q in range(1, n)))      # (they are not counted as read)
 
+    def beside(self, park, mouth, own=0.0):
+        """Six stations of a 9 m one-way street with parking `own` m wide by the rules, the first read with `park` m of it."""
+        args = [dict(lo=0.0, hi=9.0, tracks=[], oneway=1, lanes=(2, 0), widest=5.0, park=((own, 1 if own else None), (0.0, None))) for _ in range(6)]
+        res = [C.divide(**a) for a in args]
+        mid = (park + 9.0) / 2
+        strips = [("parking", 0, 0.0, park, "cars")] * (park > 0) + [("drive", 1, park, mid, "paint"), ("drive", 1, mid, 9.0, "paint")]
+        read = {0: {**C.as_read(strips, 0.0, 9.0, 1), **({"mouth": True} if mouth else {})}}
+        out, _, _, note, _ = C.along_read(list(range(6)), read, res, args, {1: 2}, None, 6)
+        for q in range(4, 6):       # (past READ_ON of the reading: always the rules')
+            self.assertEqual(out[q]["strips"], res[q]["strips"])
+        own_kept = [out[q]["strips"] == res[q]["strips"] for q in range(1, 4)]
+        self.assertEqual(len(set(own_kept)), 1)
+        return own_kept[0], note["edges' stations beside a junction's reading with other parking: their own division kept"]
+
+    def test_a_junction_s_reading_takes_no_parking_away_beside_it_and_brings_none(self):
+        self.assertEqual(self.beside(0.0, mouth=True, own=2.0), (True, 3))
+        self.assertEqual(self.beside(2.2, mouth=True), (True, 3))
+        self.assertEqual(self.beside(2.2, mouth=True, own=2.0), (False, 0))    # (as many strips: its lanes run on)
+        self.assertEqual(self.beside(0.0, mouth=False, own=2.0), (False, 0))   # (the street's own reader wrote parking down)
+
 
 class City:
     """A street of 100 m in the build itself: 10 m of road round OSM's line, no tracks, no survey, no parking."""
@@ -734,6 +846,59 @@ class Wired(unittest.TestCase):
             part = [s for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive") and None in s[3]]
             said = extra["heuristics"].get("edges read with lanes that begin before the junction, not built (--turn-lanes, #1508)", 0)
             self.assertEqual((len(part), said), (1, 0) if on else (0, 1))
+
+    def mouth(self, *lanes, guessed=0, d=1):
+        """A junction's reading 4 m before the street's end: lanes (kind, way, from, to) across it, from its right."""
+        x = 96.0 if d > 0 else 4.0
+        return {(0, d): {"at": (x, 0.0), "guessed": guessed, "lanes": [[k, w, (x, -(a + b) / 2), b - a, "paint", "none"] for k, w, a, b in lanes]}}
+
+    def middles(self, **more):
+        edges, _, _, extra = C.build(self.inputs(**more), log=lambda *_: None)
+        s = [s for s in edges[0]["strips"] if s[0] == C.KINDS.index("drive")]
+        at = lambda v, q: v[q] if len(v) > 1 else v[0]   # noqa: E731
+        return [[(at(x[3], q) + at(x[4], q)) / 200 for x in s if at(x[3], q) is not None] for q in range(edges[0]["n"])], extra["heuristics"]
+
+    def test_a_junction_s_reading_goes_before_the_street_s_at_the_stop_line(self):
+        self.assertEqual([len(q) for q in self.middles(counts=(2, 2, 2, 2))[0]], [2] * 10)
+        got, heur = self.middles(counts=(2, 2, 2, 2), mouths=self.mouth(("drive", "in", -5, -2), ("drive", "in", -2, 5)))
+        self.assertEqual(heur["streets' ends taken as the junction's picture was read"], 1)
+        self.assertLess(got[9][0], got[4][0] - 0.2)      # (its place at the end, the street's own further back)
+        self.assertEqual({len(q) for q in got}, {2})
+
+    def test_a_lane_more_at_the_stop_line_is_not_carried_along_the_street(self):
+        got, heur = self.middles(counts=(2, 2, 2, 2), mouths=self.mouth(("drive", "in", -5, -1.7), ("drive", "in", -1.7, 1.7), ("drive", "in", 1.7, 5)))
+        self.assertEqual({len(q) for q in got}, {2})
+        self.assertEqual(heur["streets' ends with a lane more in the junction's reading than along the street: not built (#1508)"], 1)
+
+    def test_a_junction_s_guess_is_not_taken_and_the_maintainer_goes_before_it(self):
+        three = (("drive", "in", -5, -1.7), ("drive", "in", -1.7, 1.7), ("drive", "in", 1.7, 5))
+        _, heur = self.middles(counts=(2, 2, 2, 2), mouths=self.mouth(("drive", "in", -5, 5), guessed=1))
+        self.assertNotIn("streets' ends taken as the junction's picture was read", heur)
+        got, heur = self.middles(counts=(3, 3, 3, 3), told={77: {1: 2}}, mouths=self.mouth(*three))
+        self.assertEqual({len(q) for q in got}, {2})
+
+    def test_a_narrow_street_s_one_lane_does_not_reach_its_wide_mouth_through_the_edge_s_count(self):
+        class Mouth(City):      # (a two-way street of 5.2 m whose first 20 m are 8.5 m wide)
+            def at(self, x, y):
+                import numpy as np
+                return (np.abs(y) < np.where(x < 20, 4.2, 2.6)).astype("uint8")
+
+        def strips(first):
+            inp = self.inputs()
+            inp["R"]["edges"].update(oneway=[0], lanes=[[1, 1]])
+            row = lambda x: [x, [["drive", 0, -2.6, 2.6, "kerb", "asphalt"]], 0.0]   # noqa: E731
+            pic = {"n": 1, "line": [[0, 0], [100, 0]], "length": 100.0, "readers": 1, "rows": [row(x) for x in (first, 36.0, 60.0, 84.0)]}
+            edges, _, _, extra = C.build({**inp, "surface": Mouth(), "read": C.Read({"pictures": [pic]})}, log=lambda *_: None)
+            at = lambda v, q: v[q] if len(v) > 1 else v[0]   # noqa: E731
+            return [sorted((C.KINDS[s[0]], s[1], at(s[3], q), at(s[4], q)) for s in edges[0]["strips"] if at(s[3], q) is not None)
+                    for q in range(edges[0]["n"])], extra["heuristics"]
+        got, heur = strips(18.0)            # (the mouth's two stations lie before the picture's first row)
+        self.assertEqual(heur["not divided as read: " + C.WIDER], 2)
+        self.assertEqual(heur["edges read as one lane for both ways with a mouth a lane wider: the rules' count kept"], 1)
+        self.assertEqual([[(k, d) for k, d, *_ in q] for q in got], [[("drive", -1), ("drive", 1)]] * 10)
+        self.assertTrue(all(b - a > 350 for _, _, a, b in got[0]))
+        got, _ = strips(5.0)                # (a reader who saw the mouth and one lane there is believed)
+        self.assertEqual({d for q in got for k, d, *_ in q if k == "drive"}, {0})
 
     def test_a_build_without_the_maintainer_s_facts_stops(self):
         with self.assertRaises(KeyError):

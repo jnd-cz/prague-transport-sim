@@ -153,11 +153,11 @@ class HeavyJobs(unittest.TestCase):
         """#1019: the queue was one line of ~900 characters."""
         here, there = "C:/x/transport-game-7", "C:/x/transport-game-8"
         jobs = [{"what": "a", "root": there, "pid": 1, "t": NOW - 600, "state": "running", "since": NOW - 600,
-                 "share": None, "queue": 2, "expect": 1200, "kind": "a.py"},
+                 "share": None, "queue": board.baseline_store.QUEUE, "expect": 1200, "kind": "a.py"},
                 {"what": "b", "root": here, "pid": 2, "t": NOW - 60, "state": "waiting", "since": NOW - 60,
-                 "share": None, "queue": 2, "expect": 300, "kind": "b.py"},
+                 "share": None, "queue": board.baseline_store.QUEUE, "expect": 300, "kind": "b.py"},
                 {"what": "c", "root": there, "pid": 3, "t": NOW - 3000, "state": "running", "since": NOW - 3000,
-                 "share": {"gb": 4, "cores": 2}, "queue": 2, "expect": 1200, "kind": "c.py", "watch": True}]
+                 "share": {"gb": 4, "cores": 2}, "queue": board.baseline_store.QUEUE, "expect": 1200, "kind": "c.py", "watch": True}]
         text = board.heavy_lines(board.baseline_store.schedule(jobs, NOW, records=[]), NOW, root=here)
         lines = text.split("\n")
         self.assertEqual(lines[0], "Heavy jobs (* this checkout's):")

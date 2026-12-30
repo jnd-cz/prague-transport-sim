@@ -14,8 +14,8 @@ data/city.junctions.json or the city's tiles).
   and is lit, on our track and the others, the
   autopilot and the others pass none at stop, no two trams stand one inside another, no two conflicting groups are open
   together, and no tram is left standing.
-- **Not through one another** (line 23's route): driven by hand into the tram standing ahead, ours stops at its tail
-  and the run loses the line game's 300 points once.
+- **Not through one another** (line 23's route): driven by hand into the tram standing ahead, held there until ours
+  is at it, ours stops at its tail and the run loses the line game's 400 points once.
 - **The rule** (line 37's route): the autopilot stands at a head at stop; driven past it by hand, the run loses the
   line game's 200 points once.
 - **A head just past a stop's sign** (line 37's route): the autopilot serves the stop at its sign, and the controller has
@@ -120,10 +120,53 @@ MODULE = """async () => {
     out.goBefore = before; out.goAfter = after;
   }
   // a stretch at the limits (src/cityRuns.js runProfile): 300 m at 36 km/h from a stand to a stand, 1 m/s² up and down
-  const { runProfile } = await import('/src/cityRuns.js');
+  const { runProfile, heldBehind } = await import('/src/cityRuns.js');
   const P = runProfile({ at: () => 36 }, 100, 400);
   let mono = true, vmax = 0;
   for (let t = 0.5; t <= P.total + 1; t += 0.5) { const d = P.pos(t) - P.pos(t - 0.5); if (d < -1e-6) mono = false; vmax = Math.max(vmax, d / 0.5); }
+  // (a 15 km/h switch from 100 to 120 m as a tram 30.4 m long keeps it: from its front's entry until its rear has left it)
+  const H = heldBehind({ at: (s) => (s >= 100 && s < 120 ? 15 : 50) }, 400, 30.4);
+  out.heldBehind = [99, 100, 119, 150, 151, 400].map((s) => H.at(s));
+  // cars queued on a tram's track before its signal: their light of its controller is served first, a light of another
+  // junction's, a car past the signal, one behind the tram and one further than the reach are not (CityJunctions.queue)
+  out.queue = null;
+  for (const m of by.values()) {
+    const { sig } = m.values().next().value, rec = X.byHead.get(sig.key)[0], car = rec.groups.find((x) => x.kind === 'car');
+    if (!car) continue;
+    const Q = mk(1), J = Q._make(rec).J, at = (s, ctl = rec.ctl) => [{ s, car: { lane: { light: { J: { ctl }, group: car.id } } } }];
+    const said = (from, cars) => { J.flushes.clear(); Q.queue(sig, from, cars); return J.flushes.get(sig.g)?.[0] === car.id; };
+    out.queue = { before: said(sig.s - 50, at(sig.s - 10)), other: said(sig.s - 50, at(sig.s - 10, 'x')), past: said(sig.s - 50, at(sig.s + 5)),
+      behind: said(sig.s - 50, at(sig.s - 60)), far: said(sig.s - 200, at(sig.s - 10)),
+      // (one on an unlit lane, its light the one it comes to two lanes on, #1160)
+      ahead: said(sig.s - 50, [{ s: sig.s - 10, car: { lane: {}, next: {}, atLight: { J: { ctl: rec.ctl }, group: car.id } } }]) };
+    break;
+  }
+  // a tram off every timetabled route (Smíchovské nádraží's loop over edge 646 and on by either leg, #1607): the head is
+  // on its list, called CALL m before its line with no contact there, and by hand by one that stands 10 s uncalled
+  out.off = {};
+  for (const leg of [651, 652]) {
+    const w = [[646, 1, 0, g.length[646]]];
+    for (let L = 58; L < 220;) {
+      const [e, d] = w[0], x = g.next(e * 2 + (d > 0 ? 0 : 1))[0];
+      w.unshift(x & 1 ? [x >> 1, 1, 0, g.length[x >> 1]] : [x >> 1, -1, g.length[x >> 1], 0]);
+      L += g.length[x >> 1];
+    }
+    const x = g.next(646 * 2 + 1).find((k) => k >> 1 === leg);
+    w.push(x & 1 ? [leg, -1, g.length[leg], 0] : [leg, 1, 0, g.length[leg]]);
+    const R = new GraphRoute(g, w), Z = mk(1), sig = Z.bind(R).signals.find((q) => q.key.startsWith('8461434480@'));
+    const o = out.off[leg] = { sig: sig ? { key: sig.key, goDir: sig.goDir, contact: sig.contact } : null };
+    if (!sig) continue;
+    const rec = Z.byHead.get(sig.key)[0];
+    Z._make(rec);
+    let at = null, go = false;
+    for (let s = sig.s - 160; s < sig.s - 3; s += 0.5) { Z.pass('us', R, s); if (at === null && Z.called(sig)) at = sig.s - s; }
+    for (let t = 0; t < 3000 && !go; t++) { Z.step(0.1); go = Z.aspect(sig) === 'go'; }
+    Object.assign(o, { calledAt: at, go, why: Z.describe(sig) });
+    const Q = mk(1); Q._make(rec);
+    let hand = null;
+    for (let t = 0; t < 200 && hand === null; t++) { Q.stand(sig, 'us', 0.1); if (Q.called(sig)) hand = (t + 1) / 10; }
+    o.hand = hand;
+  }
   out.profile = { total: P.total, half: P.pos(P.total / 2), end: P.pos(P.total + 5), mono, vmax };
   // the right of way (src/cityTrams.js _giveWay): two ways that cross; the nearer goes, the other waits before the crossing
   const T = window.ride.trams;
@@ -145,30 +188,33 @@ MODULE = """async () => {
 }"""
 
 # driven into the tail of the tram ahead, by hand
+# (the tram ahead is held where it stands, as by a walker before it, until ours is at it. Driven at as it was, the first
+# one found standing within 40 m could leave before ours was there, and a ride that met none so near skipped the check, #1607)
 BUMP = """async () => {
-  const A = window.ride, G = A.game, T = A.trams, R = A.ride;
+  const A = window.ride, G = A.game, T = A.trams, R = A.ride, cars = T.cars;
   const { Autopilot } = await import('/src/autopilot.js');
   A.paused = true;
   A.pilot = new Autopilot();
-  let gap = null;
+  let gap = null, held = null, who = null;
+  T.cars = (r, s, look) => (held && r === held.R && s === held.place.s ? { s, half: 0, kind: 'walker', who: null } : cars?.call(T, r, s, look));
   for (let i = 0; i < 60000 && G.onRun && !G.finished; i++) {
     A.step(1 / 30);
     gap = T.gapAhead(R.route, R.s);
-    if (gap !== null && gap < 40 && T.aheadOf && T.near.get(T.aheadOf)?.v < 0.1) break;
+    const n = gap === null ? null : T.near.get(T.aheadOf);
+    if (n && n.v < 0.1) { held = n; who = T.aheadOf; if (gap < 40) break; }
   }
-  if (gap === null || gap >= 40) return { found: false };
-  const before = G.collisions || 0, pen = G.penalties.collision || 0;
+  if (!held || gap === null || gap >= 40) return { found: false };
+  const before = G.collisions || 0, pen = G.penalties.collision || 0, at = held.place.s, s0 = R.s;
   A.pilot = null;
-  let least = gap, steps = 0;
-  for (; steps < 600; steps++) {
+  let least = gap;
+  for (let steps = 0; steps < 600; steps++) {
     if (!G.touching) A.tram.v = Math.max(A.tram.v, 4);
     A.step(1 / 30);
-    const g = T.gapAhead(R.route, R.s);
-    if (g === null) break;   // (it drove off)
-    least = Math.min(least, g);
+    least = Math.min(least, T.gapAhead(R.route, R.s) ?? Infinity);
     if (G.touching && steps > 60) break;
   }
-  return { found: true, gap, least, touching: !!G.touching, v: A.tram.v, collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
+  return { found: true, ahead: `${who.line}/${who.run}`, s: s0, gap, least, moved: held.place.s - at, touching: !!G.touching, v: A.tram.v,
+    collisions: (G.collisions || 0) - before, lost: (G.penalties.collision || 0) - pen };
 }"""
 
 # At Palackého náměstí in the line 17 performance ride, read the rendered lenses while
@@ -185,8 +231,11 @@ PALACKEHO = """async () => {
   if (!first || !next || !J.byHead.has(right)) return out;
   const [rec, g] = J.byHead.get(right), ctl = rec.ctl, turn = { ctl, g };
   const sw = A.ride.graph.switches.get(1523), main = A.game.signals.find((s) => s.key === straight).jn;
-  const lit = (o) => o.children.filter((m) => m.geometry?.type === 'CircleGeometry' && m.material.color.getHex() === 0xfffdf0)
-    .map((m) => m.position.x < 0 ? 'L' : m.position.x > 0 ? 'R' : m.position.y < 3.8 ? 'B' : 'M').join('');
+  // (the lit lenses, as their corners' colours have them)
+  const lit = (o) => {
+    const m = o.children.find((x) => x.material?.isMeshBasicMaterial && x.material.vertexColors), C = m.geometry.attributes.color, P = m.geometry.attributes.position, n = C.count / 4;
+    return [0, 1, 2, 3].filter((k) => C.getX(k * n) > 0.5).map((k) => { const x = P.getX(k * n), y = P.getY(k * n); return x < -0.1 ? 'L' : x > 0.1 ? 'R' : y < 3.8 ? 'B' : 'M'; }).join('');
+  };
   // A run can return to the same face on a different leg. Read its nearest pass,
   // then forget that direction when the route changes (RideGame.sigs keeps old passes).
   const h = J.heads.find((x) => x.key === '6657441838@720+');
@@ -226,8 +275,7 @@ HEADS = """async () => {
   const q = A.ride.at(A.ride.s), want = A.junctions.heads.filter((h) => Math.hypot(h.x - q[0], h.y - q[1]) < 450);
   for (const [key, m] of A.heads) {
     if (A.game.signals.some((s) => s.key === key)) ours++; else other++;
-    let n = 0;
-    m.traverse((x) => { if (x.geometry?.type === 'CircleGeometry' && x.material.color.getHex() === 0xfffdf0) n++; });
+    const n = m.userData.lit.length;
     // (the end of go blinks: dark for half a second)
     if (n || A.junctions.face(m.userData.head, A.game).blink) lit++;
   }
@@ -246,12 +294,14 @@ PUSH = """async () => {
     A.step(1 / 30, 300); // (its go is about to come: on to the next)
   }
   const out = { atRed: r.atRed, stoodAt: nx ? nx.s - A.ride.s : null, before: G.signalsPassed.length, score: G.score };
+  const comfort = G.penalties.comfort ?? 0;
   if (!r.atRed) return out;
   A.pilot = null;
   // (at 8 m/s, or under the limit where it is lower: the run loses the head's points alone, not a speeding's too; with
   // the city's traffic the run reached a head under 15 km/h, #1193)
   for (let i = 0; i < 300 && A.ride.s < nx.s + 1; i++) { A.tram.v = Math.min(8, G.currentLimit / 3.6 - 0.2); A.step(1 / 30); }
-  return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score, key: G.signalsPassed[0]?.key === nx.key };
+  return { ...out, passed: G.signalsPassed.length, penalty: G.penalties.signal ?? 0, lost: out.score - G.score,
+    comfort: (G.penalties.comfort ?? 0) - comfort, key: G.signalsPassed[0]?.key === nx.key };
 }"""
 
 
@@ -354,6 +404,15 @@ class CitySignals(unittest.TestCase):
         self.assertAlmostEqual(p["half"], 150.0, delta=1.0)
         self.assertAlmostEqual(p["end"], 300.0, delta=1e-6)
         self.assertTrue(p["mono"] and p["vmax"] <= 10.05, p)
+        self.assertEqual(r["heldBehind"], [50, 15, 15, 15, 50, 50], "a restriction left by the front alone")
+        self.assertEqual(r["queue"], {"before": True, "other": False, "past": False, "behind": False, "far": False, "ahead": True})
+        for leg, turn in (("651", "right"), ("652", "left")):
+            o = r["off"][leg]
+            self.assertIsNotNone(o["sig"], f"Smíchov's loop by edge {leg}: no head: {o}")
+            self.assertEqual((o["sig"]["goDir"], o["sig"]["contact"], o["go"]), (turn, None, True), o)
+            self.assertAlmostEqual(o["calledAt"], 140 - 4.5, delta=1.0, msg=f"the pantograph 140 m before the line: {o}")
+            self.assertAlmostEqual(o["hand"], 10.0, delta=0.2)
+            self.assertIn("no contact on this route", o["why"])
         w = r["way"]
         self.assertIsNone(w["first"], "the first in the order gave way")
         self.assertTrue(w["second"] is not None and 30 <= w["second"] <= 40, f"the second waits before the crossing: {w}")
@@ -409,7 +468,9 @@ class CitySignals(unittest.TestCase):
         self.assertEqual(r["before"], 0)
         self.assertLess(r["stoodAt"], 15)
         self.assertGreater(r["stoodAt"], 2.5, "it stands past the stop point (3 m before the head)")
-        self.assertEqual((r["passed"], r["penalty"], round(r["lost"])), (1, 200, 200))
+        # (the head's points alone, besides what driving past it by hand costs in the passengers' comfort, #1308)
+        self.assertEqual((r["passed"], r["penalty"], round(r["lost"] - r["comfort"], 6)), (1, 200, 200))
+        self.assertLess(r["comfort"], 10)
         self.assertTrue(r["key"])
 
     def test_3b_head_past_the_sign(self):
@@ -437,8 +498,8 @@ class CitySignals(unittest.TestCase):
         r = self.page.evaluate(BUMP)
         print(f"\n  driven into the tram ahead: {r}", file=sys.stderr)
         self.assertEqual(self.errors, [])
-        if not r["found"]:
-            self.skipTest("no tram stood ahead on our track on the whole run")
+        self.assertTrue(r["found"], "no tram stood ahead on our track on the whole run")
+        self.assertEqual(r["moved"], 0, "the tram ahead drove off")
         self.assertTrue(r["touching"])
         self.assertGreater(r["least"], -0.5, "our tram inside the one ahead")
         self.assertEqual((r["collisions"], round(r["lost"])), (1, 400))  # (the line game's points for the tram ahead, #1309)

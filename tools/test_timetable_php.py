@@ -30,6 +30,7 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import serve  # noqa: E402
 import tram_feed  # noqa: E402
 import vehicle_runs as V  # noqa: E402
 from test_vehicle_runs import TRIPS, make_feed  # noqa: E402
@@ -158,7 +159,7 @@ class Archive(unittest.TestCase):
         os.makedirs(site)
         feed(os.path.join(site, "PID_GTFS.zip"), "20260105", "20260111")
         handler = functools.partial(Quiet, directory=site)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        server = serve.Server(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             url = f"http://127.0.0.1:{server.server_port}/PID_GTFS.zip"
@@ -202,7 +203,7 @@ class Archive(unittest.TestCase):
         os.makedirs(src)
         feed(os.path.join(src, "PID_GTFS.zip"), "20260105", "20260111")
         # (the feed from a server of its own: php -S answers one request at a time, its own script's among them)
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=src))
+        server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=src))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
