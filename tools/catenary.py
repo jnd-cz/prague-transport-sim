@@ -77,6 +77,7 @@ CENTRE_R, CENTRE_PAST = 60.0, 6.0  # m: on a curve under CENTRE_R, a surveyed su
                                    # radial spans of a terminus' loop hang from it (Sídliště Ďáblice's 137 46, 28 m from
                                    # the loop's outer track, #1332)
 CENTRE_ALONG = 4.0  # m along the track from a station's normal: a centre pole this near it holds that station's span
+INSULATOR = "ÚD"   # DPP's label of a section insulator's pole: a station of its own where another would leave it out (#1545)
 SURVEY_PAIR = 12.0  # m along: surveyed supports this close on the two sides hang one span (a cross-span's ends,
                    # often staggered: of the surveyed supports alone on their side, 21 % had one across within 12 m and
                    # 52 % none within 60 m, 2026-12-05, #277)
@@ -411,7 +412,9 @@ class Rule:
         stations, the two sides' within SURVEY_PAIR m one station; on each side the one nearest the tracks. A second
         one on a side more than half an interval along from the first is a station of its own: on a curve the span is
         12 m, and SURVEY_PAIR took the next pole of the side for a pair's, so it stood by (Sídliště Ďáblice's loop, 137 31
-        and 137 36; 422 of DPP's poles and 860 rosettes stood by so in the city, #1332)."""
+        and 137 36; 422 of DPP's poles and 860 rosettes stood by so in the city, #1332). A section insulator's pole
+        that no track of the city would hang from so (`survey.own`, city_records) is a station of its own here, with the
+        nearest support across within SURVEY_PAIR, the rest as without the two (#1545)."""
         got = survey.along(self.route, CENTRE_R + CENTRE_PAST) if survey is not None else []
         # (a loop's centre pole holds a radial span at every station of its curve, not at its nearest point alone: every
         # pole as far as a centre may be, each station's normal tested, `centre_at`)
@@ -420,6 +423,28 @@ class Rule:
                and (abs(g[1]) <= SURVEY_LAT or abs(g[1]) <= SURVEY_LAT + self.corridor(g[0], 1 if g[1] > 0 else -1)
                     or self.centre(g[0], g[1]))]
         got.sort(key=lambda g: g[0])
+        out = self.grouped(got)
+        # (by its place along: a route out and back passes one pole twice, and held on the one pass it may be lost on the
+        # other, ÚD 29 by Prazske Jezulatko)
+        held = {(id(a[4]), at[side]) for _, sides, _, at in out for side, a in sides.items()}
+        own = survey.own if survey is not None else {}
+        lost = [g for g in got if own and abs(g[1]) <= own.get(g[2][3]['sid'], 0) and (id(g[2][3]), g[0]) not in held]
+        if lost:
+            mine, used = [], set()
+            for g in lost:
+                if id(g) in used:   # (the other end of one before)
+                    continue
+                across = [(abs(h[0] - g[0]), abs(h[1]), k) for k, h in enumerate(got) if id(h) not in used and h[1] * g[1] < 0
+                          and abs(h[0] - g[0]) <= SURVEY_PAIR and one_gate(h[2][3], [(g[2][2], abs(g[1]), *g[2][:2], g[2][3])])]
+                pair = [g] + ([got[min(across)[2]]] if across else [])
+                used.update(id(q) for q in pair)
+                mine += self.grouped(sorted(pair, key=lambda q: q[0]))
+            out = sorted(self.grouped([g for g in got if id(g) not in used]) + mine, key=lambda st: sum(st[0]) / len(st[0]))
+        # (a pole known to carry its own arm hangs no span: what stands across from it is left out, support_fit's `alone`)
+        return [(sum(ss) / len(ss), {k: a for k, a in sides.items() if a[4].get('alone')} or sides) for ss, sides, _, _ in out]
+
+    def grouped(self, got):
+        """The supports `got` [(s, lat, support)], by s, as stations: [[[s, ...], {side: anchor}, its first s, {side: s}]]."""
         out = []
         for g in got:
             s, lat, (x, y, wall, meta) = g
@@ -433,8 +458,7 @@ class Rule:
                     st[0].append(s)
                 continue
             out.append([[s], {side: a}, s, {side: s}])
-        # (a pole known to carry its own arm hangs no span: what stands across from it is left out, support_fit's `alone`)
-        return [(sum(ss) / len(ss), {k: a for k, a in sides.items() if a[4].get('alone')} or sides) for ss, sides, _, _ in out]
+        return out
 
     def over_bridge(self, a, b):
         """Whether route positions a and b lie on one bridge."""
@@ -682,10 +706,11 @@ class Rule:
 
 class Survey:
     """The surveyed supports (x, y in the city frame, wall, meta {sid, source, label}) by cell, for a route's run; `none`:
-    the places known to have no support (none_places)."""
+    the places known to have no support (none_places); `own`: {sid: m} the supports that are a station of their own on a
+    track within so many m of them (lost_insulators)."""
 
     def __init__(self, pts, cell=25.0, none=()):
-        self.cell, self.grid, self.none = cell, {}, none
+        self.cell, self.grid, self.none, self.own = cell, {}, none, {}
         for q in pts:
             self.grid.setdefault((math.floor(q[0] / cell), math.floor(q[1] / cell)), []).append(q)
 
@@ -1040,7 +1065,46 @@ def archive_poles(root=ROOT, frame=None):
     return out
 
 
-def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=(), decks=None, spare=None, posts=None):
+def lost_insulators(recs, survey, pts, beside=BESIDE):
+    """{sid: m} of the section insulators none of `recs` has: DPP's numbers ÚD n whose every pole stood by for a nearer
+    one, on each track that sees it. An insulator hangs from a support of its own between the others, 7 and 12 m from the
+    next by Michelska and U Zvonu, and with its pole its diamond went too (13 of the city's 265 numbers, #1545). It is
+    asked of the city, not of a run of track: a pole that one track rightly leaves to another hangs from that other. The
+    pole of the number nearest a track of `pts` (per edge its points), on the tracks up to `beside` m further than that
+    one: the pair it stands by (none of the city's hangs from a track farther off alone, 2026-12-30). A number's second
+    pole stands by as before (43, 64 and 268 have two 3-9 m apart): the page hangs an insulator at each that stands."""
+    have, lost = {o.get('label') for o in recs}, {}
+    for q in (q for cell in survey.grid.values() for q in cell):
+        label = q[3].get('label', '')
+        if label.startswith(INSULATOR) and label not in have:
+            d = min(math.dist(q[:2], foot(q, a, b)) for p in pts for a, b in zip(p, p[1:]))
+            if d <= SURVEY_LAT:
+                lost[label] = min(lost.get(label, (math.inf, '')), (d, q[3]['sid']))
+    return {sid: d + beside for d, sid in lost.values()}
+
+
+def foot(q, a, b):
+    """The point of the segment a-b nearest `q`."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
+    return a[0] + dx * t, a[1] + dy * t
+
+
+def city_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, **files):
+    """The supports round every track of the city's graph (`track_records`), and once more with the section insulators
+    none of its tracks hung from as stations of their own (`lost_insulators`)."""
+    recs = track_records(graph, curvature, roads, buildings, spans, walls, survey, **files)
+    if survey is not None:
+        import track_graph
+        survey.own = lost_insulators(recs, survey, [[(x, y) for x, y, *_ in track_graph.edge_points(graph, e)]
+                                                    for e in range(len(graph['edges']['a']))])
+        if survey.own:
+            recs = track_records(graph, curvature, roads, buildings, spans, walls, survey, **files)
+            survey.own = {}
+    return recs
+
+
+def track_records(graph, curvature, roads, buildings=(), spans=(), walls=(), survey=None, tubes=(), decks=None, spare=None, posts=None):
     """The supports round every track of the city's graph, as the feature layer's records (the module's text).
     graph: data/city.graph.json; curvature: data/city.curvature.json; roads: the city's (tools/city_osm.py), buildings
     [{p: ring}], spans: the bridges per edge, [[from, to]] m along it (data/city.structures.json's `bridges`); tubes:

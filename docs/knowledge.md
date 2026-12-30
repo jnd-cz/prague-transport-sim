@@ -2573,6 +2573,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     4.1 km of track (ballast 3.0, setts 1.0, grass 0.06). Read again blind on every one of their tracks (2026-12-24),
     the readable metres agreed on 99 %. The one place that did not, 39 m at Belárie (50.0127 N 14.4018 E), was a
     building site on the day of the flight: **a photo shows a day**, and fresh gravel or bare sleepers in a slab are works.
+    An exact piece of panels inside such a piece (`trackPieces`) takes only its own metres (`defaults`): a crossing's 3.5 m
+    of it at Nádraží Modřany had taken the ballast off the 160 m of track round it (#1545, the batch of 2026-12-30).
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
 - **Two readings that agree are nearly the maintainer's own answer, but not in asphalt** (#1545, `tools/style_second.py`,
@@ -4445,7 +4447,15 @@ Review these when realism matters; most move into the build in M2.
   (−6340, 1420) among them. One more cause is known and left: surveyed supports on one side within 12 m along are one station, the
   nearest the track carries and the rest stand by (3,274 such in the city, spread evenly from 0 to 12 m, 1,526 of
   them two poles), so a row of poles 5–6 m apart on a tight curve gives one station and the rule's station may fall
-  beside one that stands by.
+  beside one that stands by. **A section insulator's number never goes missing so** (`INSULATOR`, `lost_insulators`,
+  #1545, 2026-12-30): an insulator hangs from a support of its own between the others, 7 m from the next by Michelská
+  (ÚD 198) and 12 m by U Zvonu (ÚD 108), and where a nearer pole took its place its diamond on the wire went too, at 13
+  of DPP's 265 numbers. Such a pole is a station of its own on the tracks beside it; 11 of the 13 are seen on the flights
+  of April or August 2026 where DPP's survey has them, ÚD 10 and 29 lie in the shade. The maintainer, 2026-12-30, on both
+  places: "we should keep both, the section divider appears as additional span and the regular one should be kept as
+  well". It is asked of the whole city, once the tracks have their supports, never of one run of track: a run sees poles
+  22 m off, and asked so it hung ÚD 45 from tracks 16–21 m away that another run had 3.5 m off, and two insulators 3 m
+  apart where a number has two poles (43, 64, 268; both real at ÚD 64: the second stands by, as before).
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
