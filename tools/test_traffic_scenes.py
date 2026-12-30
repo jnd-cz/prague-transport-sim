@@ -577,6 +577,34 @@ class TrafficScenes(unittest.TestCase):
         self.assertTrue(held)
         self.assertEqual(after, 4)
 
+    def test_a_car_past_its_line_on_green_meets_no_second_line_in_the_mouth(self):
+        # (#1035: a head's line moved back to its signal, on the edge before; the approach's own short lane kept its old line
+        # 6 to 18 m on. `stops` outside the lane's edge: the one line, that far before it)
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf, run } = window.S;
+          const drive = (stop, red) => {
+            const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), format:'city'});
+            const lanes = [laneOf(T, 0), laneOf(T, 1)], J = {aspect: () => aspect};
+            let aspect = 'green';
+            T.game.junctions = {carGroups: () => new Map([['g', J]])};
+            T.pedCross = []; T.pedHeads = [];
+            T._cityLights({groups: ['g'], group: lanes.map((l) => [l.ln, 0]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, stop]]}, {heads: []});
+            const c = addCar(T, {road:0, s:30, v:8, vNow:8, id:1});
+            const nose = () => c.path.at(c.s).x + c.half;
+            let stood = null;
+            // (red once its nose is `red` m past the line at x -5; stood: where it stands at red)
+            run(T, {t:20, each: () => { if (nose() > -5 + red) aspect = 'red'; if (aspect === 'red' && c.vNow < 0.1) stood ??= Math.round(nose() * 10) / 10; }});
+            return [lanes[1].light.back - lanes[1].path.length - lanes[1].lo, stood, c.lane?.k];
+          };
+          return {moved: drive(-5000, 1), old: drive(10000, 1), before: drive(-5000, -30)};
+        }''')
+        self.assertAlmostEqual(r["moved"][0], 5, delta=0.01)     # (before the edge; the lane starts `lo` m along it)
+        self.assertEqual(r["moved"][1:], [None, 2])
+        self.assertIsNotNone(r["old"][1])            # (as it was: it stands at the second line, in the junction's mouth)
+        self.assertGreater(r["old"][1], 0)
+        self.assertLess(r["before"][1], -5)          # (red before it comes to the line: it stops there)
+        self.assertGreater(r["before"][1], -7.5)
+
     def test_car_looks_through_both_tracks_and_keeps_its_choice(self):
         # A fork on the opposite track. The first look must include the turn onto our track.
         r = self.page.evaluate('''() => {
