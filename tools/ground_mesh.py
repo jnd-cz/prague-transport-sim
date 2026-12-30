@@ -1697,6 +1697,8 @@ def off_the_deck(z, zl):
 
 
 DECK_MEETS = 0.5  # m: the ground this near a deck's level comes to it (yard_at_deck)
+LAND_IN = 3.0  # m in from a deck's edge: a street's outline runs on under the deck this far (lands_inside)
+OFF_EDGE = 0.3  # m out from a deck's edge: whether a street's area lies off the deck there (lands_inside)
 DECK_EDGE = 1.5  # m round a deck that is not ours: still under its edge (under_decks; a wall's hold, wall_lines.HOLD)
 
 
@@ -1780,6 +1782,44 @@ def lands(deck, x, y, tx, ty, z, lidar):
     return out
 
 
+def lands_inside(D, deck, x, y, area, z, lidar):
+    """Which corners (x, y) under a deck, of survey areas `area` (indexes), belong to a street that comes to the deck at
+    its height z and whose outline runs on under it: within LAND_IN m of the deck's edge, the corner's own area lies
+    off the deck there too, and the lidar DECK_EDGE out from the edge, or twice that, is less than BED_OVER under z.
+    The survey's deck over a passage is wider than the passage: Modřanská's road by Generála Šišky, line 17 (-2470,
+    -8569), ends 1.5 m in under the deck, at the passage's wall. On the passage's floor, 194.5 m, those corners drew
+    the road down from 197.5 m before the deck, a pit 1.3 m deep in its lane (#1638). A street that passes under the
+    deck is off it only where the lidar has the low street's own level."""
+    x, y, z = (np.asarray(v, float) for v in (x, y, z))
+    area = np.asarray(area, int)
+    out = np.zeros(len(x), bool)
+    if deck is None or not len(x):
+        return out
+    edge = shapely.boundary(deck)
+    shapely.prepare(edge)
+    pts = shapely.points(x, y)
+    k = np.flatnonzero(shapely.dwithin(edge, pts, LAND_IN) & shapely.contains_xy(deck, x, y))
+    if not len(k):
+        return out
+    at = shapely.get_coordinates(shapely.shortest_line(pts[k], edge)).reshape(-1, 2, 2)[:, 1]
+    n = at - np.column_stack([x[k], y[k]])
+    size = np.hypot(n[:, 0], n[:, 1])
+    ok = size > 1e-6
+    k, at, n = k[ok], at[ok], n[ok] / size[ok][:, None]
+    off = at + OFF_EDGE * n
+    mine = ~shapely.contains_xy(deck, off[:, 0], off[:, 1])
+    for a in np.unique(area[k]).tolist():
+        i = np.flatnonzero(area[k] == a)
+        q = D["areas"][a]
+        g = shapely.Polygon([v[:2] for v in q["r"]], [[v[:2] for v in h] for h in q.get("h", []) if len(h) >= 3])
+        mine[i] &= shapely.contains_xy(g if g.is_valid else shapely.make_valid(g), off[i, 0], off[i, 1])
+    for far in (DECK_EDGE, 2 * DECK_EDGE):
+        zl = np.asarray(lidar(at[:, 0] + far * n[:, 0], at[:, 1] + far * n[:, 1]), float)
+        with np.errstate(invalid="ignore"):
+            out[k] |= mine & (z[k] - zl < BED_OVER)
+    return out
+
+
 def under_decks(D, box, x, y):
     """Which points (x, y) in a box (shapely) lie under one of survey D's areas of level 1 and above but a roof, or
     within DECK_EDGE of one: the deck of a bridge, ours or not (off_the_deck). A level-0 street's outline climbs into
@@ -1787,9 +1827,9 @@ def under_decks(D, box, x, y):
     337.3 to 349.6 m, a hump of faces 2-6 m tall (#824). The street surface reads the deck's level up to its edge,
     where the parapet's wall line held the ground at its low side until a parapet over open ground made no stretch
     (wall_lines.over_open_ground): at the Slánská deck's south-west corner, (-8276.9, -1440.7), the street stood 3.8 m
-    over the raster 0.5 m outside the deck. And at a passage's portal under a cover (covers.py), where the street
-    surface runs smoothly from the cover down to the floor: Národní divadlo, line 9 (-623.0, -570.9), 190.9 m over the
-    floor's 188.25 without the edge.
+    over the raster 0.5 m outside the deck. And at a passage's portal, where the street surface runs smoothly from the
+    street over it down to the floor: Národní divadlo, line 9 (-623.0, -570.9), 190.9 m over the floor's 188.25
+    without the edge.
     A point on a level-0 stairs' outline is under the edge of none: the raster there reads the stairs' well, and the
     edge took the rim of the stairs down to the underpass beside a cover, line 37 (9264.8, 957.8), the sidewalk at
     239.4 m, down to the well, 236.0 m: a notch 3.4 m deep (#653). The stairs' rules hold such a corner."""
@@ -3490,7 +3530,8 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     k = np.flatnonzero(under_deck & ~under_span & np.isfinite(zs))
     if len(k):
         c3 = fc[m[k] // 3].mean(1)
-        up = lands(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
+        up = (lands(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
+              | lands_inside(D, deck_up, cx[m][k], cy[m][k], sa[k], zs[k], lidar_))
         under_deck[k[up]] = False
         n_lands = int(up.sum())
     if (under_span | under_deck).any():
@@ -3588,17 +3629,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         in_rock &= ~shapely.contains_xy(hill_side, mid3[:, 0], mid3[:, 1])
     zs, on_hill = off_the_hill(zs, np.where(in_rock, rail_z, np.nan))
     lifted &= ~on_hill  # (no face stands there: it welds with the ground beside it)
-    # (a level-0 area under a level-1 street's cover over a passage (covers.py, #824) is the passage: its corners lie on
-    # the cover, as the ground does there. Národní divadlo's bridgehead, line 9 (-625, -585), stood 5 m down in the
-    # passage's floor, its level-1 street a slab over the pit. The passage under the cover waits for #449. Whether a
-    # corner is under it is its triangle's: the passage's outline is the street's, and its corners lie on the cover's edge)
-    c3 = fc[m // 3].mean(1)
-    up = np.where(np.isfinite(cover.at(c3[:, 0], c3[:, 1], level=1)),
-                  cover.at(cx[m], cy[m], level=1, near=covers.NEAR_EDGE), np.nan)
-    n_up = int(np.isfinite(up).sum())
-    zs = np.where(np.isfinite(up), up, zs)
-    lifted &= ~np.isfinite(up)
-    # (and in any tunnel of the route the tram's own area lies at the rails' level: under a cover the raster has the
+    # (in any tunnel of the route the tram's own area lies at the rails' level: under a cover the raster has the
     # cover, and the street surface the tram's area takes read it. By Hlavní nádraží, line 9 s 11840-11860, the upper
     # street crosses the track on a cover: the tram's area stood at 201-204.4 m over rails at 197.4 m, the ground
     # closed over the track. The base ground is the tunnel's floor; its cover is a slab to come, a deck laid over the
@@ -3708,7 +3739,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     nan = np.isnan(zc)
     no_height = {str(c): int(n) for c, n in zip(*np.unique(np.where(kind[nan] == "", corner_cls[nan], kind[nan]), return_counts=True))}
     log(f"  heights: {int(nan.sum())} corners without one {no_height}, {len(walls)} wall stretches hold "
-        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_lands:,} at a deck's end at its height, {n_up:,} under a street's cover over a passage on it, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
+        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_lands:,} at a deck's end at its height, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
     if nan.any():  # (a survey area without heights: the lidar's)
         zc[nan] = lidar_w(cx[nan], cy[nan])
 
@@ -3870,8 +3901,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     rep["draw classes"] = {c: {k or "-": int(v) for k, v in d.items()} for c, d in rep["draw classes"].items()}
     rep["survey classes"] = {c: {k or "-": int(v) for k, v in zip(*np.unique(area[fcls_id == i].astype(str), return_counts=True))}
                              for c, i in CLASS_IDS.items() if (area[fcls_id == i] != "").any()}
-    out = {"V": V, "F": F, "cls": fcls_id, "draw": draw, "area": area, "box": box, "L": L, "rep": rep,
-           "covered": cover.covered(D)}  # (the level-1 areas the ground holds as a cover: no slab of their own, #824)
+    out = {"V": V, "F": F, "cls": fcls_id, "draw": draw, "area": area, "box": box, "L": L, "rep": rep}
     if within is not None:
         out["corners"] = {"x": cx, "y": cy, "z": zf, "label": label}
     return out
@@ -4676,9 +4706,6 @@ def write(ln, built, rep):
     if bad:
         raise SystemExit(f"line {ln}: the ground file does not decode to the built mesh: {bad}")
     t_trip = time.time() - t0
-    # (the survey's level-1 areas (lineN.dtm.json) the ground holds as a street over a passage: src/groundDraw.js
-    # buildDtm draws no slab of theirs, #824)
-    layout["covered"] = [int(i) for i in built.get("covered") or []]
     layout["provenance"] = sources.stamp("ground_mesh.py", {
         "ground": sources.single("terrain", "ipr-dtm", int(len(built["F"])), "triangles: the city mesh (IPR), the survey, "
                                  "the beds, the building plots, welded")})

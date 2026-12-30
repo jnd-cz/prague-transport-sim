@@ -113,7 +113,7 @@ RULES = {
         "what": "what the ground meets at structures: decks, abutments, tunnels, covers over passages (#742, #763, #771, #783, #788, #824, #733)",
         "code": ["covers.*", "ground_mesh.span_decks", "ground_mesh.rock_tunnels", "ground_mesh.in_the_rock",
                  "ground_mesh.portal_masonry", "ground_mesh.off_the_hill", "ground_mesh.bed_ends", "ground_mesh.abutments",
-                 "ground_mesh.off_the_deck", "ground_mesh.under_decks", "ground_mesh.deck_area", "ground_mesh.lands",
+                 "ground_mesh.off_the_deck", "ground_mesh.under_decks", "ground_mesh.deck_area", "ground_mesh.lands", "ground_mesh.lands_inside", "ground_mesh.LAND_IN", "ground_mesh.OFF_EDGE",
                  "ground_mesh.out_from", "ground_mesh.yard_at_deck",
                  "ground_mesh.DECK_EDGE", "ground_mesh.DECK_MEETS", "ground_mesh.fit_mouths",
                  "ground_partition.route_decks", "ground_mesh.ABUT_*", "ground_mesh.TUNNEL_*", "ground_mesh.PORTAL_*",

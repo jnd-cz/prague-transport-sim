@@ -1574,11 +1574,6 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     height (`sidewalk-crossfall`, 0.5-2 %, with room for a street's grade): 983 of line 37's 40,560 sidewalk vertices,
     2,555 of line 9's 102,217. Across Libeň's street under the deck: sloping 4.5 -> 0.5 m, off the chord 0.97 ->
     0.21 m; the sidewalks now meet the ground behind them at a wall.
-  - **Under a cover over a passage the street is the cover's.** A level-0 street area under one of the level-1 areas
-    `covers.py` takes as the ground over a passage (#783, the user's decision in #824) is the passage's floor. Taken as
-    the survey's, Národní divadlo's sidewalk on the floor under the bridgehead, line 9 (-619, -597), fell 4 m from the
-    street's 193.4 m. Those cells keep the raster read with the covers. Under a deck the street below is the survey's
-    (Libeň, Slánská, Hlavní nádraží).
   - **On the places** (`ground_place.py --rule survey-streets,walkways`, 27 places with their street squares rebuilt,
     against batch I's written file):
     - **Sections:** the written file breaks 4 (Libeň's two, Slánská's two), the rule 1. That one is the ramp down to
@@ -2123,27 +2118,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   the rest strips of 4-50 m2 where the raster smears a wall's or a well's face into the street above it, and four
   wells of an underground entrance that the survey has no stairs for (the largest by lines 9 and 22, (-309,
   -1236), 43 m2: level with the sidewalk now, a pit 6 m deep before). Not covered: a
-  deck the survey has at level 1 (#449), and the ramps and stairs' wells beside a passage (#786, #447).
-- **A level-1 street over a passage** (#824, measured 2026-11-26). Where the passage is at grade with the streets it
-  leads to, the survey has the street over it at level 1 and the passage at level 0, their outlines one point for
-  point: Národní divadlo's bridgehead (line 9 (-625, -585), road 24 and sidewalks 151-156 at 193.2 m) over
-  Divadelní's underpass (OSM's tunnel, maxheight 4.4; its roads 18, 16, 17 at 187.6-188 m). The ground lay on the
-  floor, a pit 5 m deep across Národní, and the page drew the level-1 areas as slabs over it. The maintainer's decision:
-  for now the ground is drawn as in #783; #449 will draw the actual low ground of all the underpasses and put an
-  invented deck cover over them. A level-1 area is a cover by the same rules, judged apart
-  from level 0 (judged together, a bridge's cut joined two level-0 covers' and ran past 15 m: line 17 (-226, 752),
-  line 22 (2746, -2584) lost theirs), but not a survey `deck` or an area half on one: under Slánská's bridge OSM
-  has a footway in a tunnel, and the railway bridge over the tram's street on line 22 (5490, -3591) is a slot
-  within 15 m of footways in a tunnel; as a cover it buried the track. The corners of the ground whose triangle lies
-  under a level-1 cover take its plane, read within 5 cm (a corner on the outline the passage shares with the
-  street fell outside the street's triangles by a fraction of a mm: a notch 5 m deep at the cover's edge). The
-  ground file lists the level-1 areas it holds (`covered`), and the page draws no slab of theirs
-  (`src/groundDraw.js` `buildDtm`). Eight such covers on the five lines (`tools/covers.py`'s text names them):
-  Národní divadlo, Wilsonova over the route's tram tunnel by Hlavní nádraží, U Kina's road and cycleway under the
-  tram's and the railway's bridges, a platform over Simbirská and Turkmenská, and three pedestrian underpasses.
-  Two of them close a road under them until #449 (U Kina's service road, Simbirská and Turkmenská), as Divadelní
-  is closed under Národní; all 8 are kept rather than covering only footways and the tram's streets (maintainer,
-  PR #873). Národní's largest step along the street 5.11 → 0.07 m.
+  street the survey has at level 1 (#1638), and the ramps and stairs' wells beside a passage (#786, #447).
+- **A level-1 street over a passage** (#824, #1638). Where the passage is at grade with the streets it leads to, the
+  survey has the street over it at level 1 and the passage at level 0, their outlines one point for point: Národní
+  divadlo's bridgehead (line 9 (-625, -585), road 24 and sidewalks 151-156 at 193.2 m) over Divadelní's underpass
+  (OSM's tunnel, maxheight 4.4; its roads 18, 16, 17 at 187.6-188 m). The ground is the passage's floor, and the street
+  over it is the survey's deck (`tools/tile_decks.py`). From ground batch E (2026-11-27) until #1638 such a street was a
+  cover too, a stop-gap for want of that deck: the passage's own areas were raised to the street's level and kept
+  their class, and the decks' layer left out the street the ground "held". So a lower road and its sidewalks lay across
+  the street, the track or the railway over them, and the passage was closed. `tools/bench/street_over_decks.py`
+  counts it: a tile's deck hidden within 0.6 m under the ground of another street that is 1.5 m or more over the lidar and whose own
+  outline is not at that height. Data 2026-12-28a: 1,852 m2, 1,795 of them at 12 passages, the most
+  at Nádraží Modřany (line 17 (-2540, -9066), U Kina's road, whose floor is 191.5 m, drawn at the tram's 197 m, 392 m2);
+  Národní divadlo 93 m2.
+  - **A street that ends at the passage's wall.** The survey's deck reaches past the passage's walls, and the street
+    beside it ends under the deck, at the wall: Modřanská by Generála Šišky (line 17 (-2470, -8569)), 1.5 m in. Laid on the
+    lidar as what is under a deck, that end drew the lane down 1.3 m before the deck. `ground_mesh.lands_inside` keeps
+    it at its height: within 3 m of the deck's edge, where the same area goes on off the deck and the lidar there has
+    its level.
+  - Left for #449: a level-0 street over a passage beside the deck, which no survey deck carries (Modřany's 3 m between
+    the tram's and the road's deck (-2521, -9065), the end of Generála Šišky's east mouth (-2462, -8568)), stays closed.
 - **A street corner at a wall, against its own street** (#653, measured 2026-11-27 on batch E's ground). A wall's
   outline carries its top along the foot too, and so does a street's outline where it runs along the top's line
   (Hořejší nábřeží, line 9 (-1029, -533): the street at the foot, 187.5 m; both outlines 193.8 m), so a street

@@ -1467,6 +1467,23 @@ class UnderADeck(unittest.TestCase):
         self.assertFalse(low.any())
         self.assertFalse(gm.lands(None, x, y, x, y, np.full(3, 206.0), brook).any())
 
+    def test_a_street_whose_outline_runs_on_under_the_deck_stays_up(self):
+        # (#1638: Modřanská over the passage by Generála Šišky, the deck y 0-12 at 197.5 m, the passage under it y 2-10
+        # on 194.2; the road from the south ends at the passage's wall, y = 2. The raster's slot is 0.5 m wider than
+        # the deck. The passage's own walk runs on out of both of the deck's ends, x = -20 and 20, at its low level)
+        def area(c, x0, y0, x1, y1):
+            return {"c": c, "l": 0, "r": [[x0, y0, 0.0], [x1, y0, 0.0], [x1, y1, 0.0], [x0, y1, 0.0]]}
+        D = {"areas": [area("road", -20, -30, 20, 2), area("sidewalk", -40, 2, 40, 10)]}
+        deck = shapely.box(-20, 0, 20, 12)
+        def lidar(x, y):  # noqa: E306
+            x, y = np.asarray(x, float), np.asarray(y, float)
+            return np.where((y > -0.5) & (y < 12.5) | (np.abs(x) > 20), 194.2, 197.4)
+        x, y = np.array([0.0, 0.0, -19.0, 0.0, 0.0]), np.array([2.0, 2.0, 5.0, 6.0, -1.0])
+        got = gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0], np.full(5, 197.5), lidar)
+        # (the road's corner at the wall; the walk's there, by its end and in its middle not; off the deck: lands)
+        self.assertEqual(got.tolist(), [True, False, False, False, False])
+        self.assertFalse(gm.lands_inside(D, None, x, y, [0, 1, 1, 1, 0], np.full(5, 197.5), lidar).any())
+
     def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
         # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)
         D = {"areas": [{"c": "paved", "l": 1, "r": [[-20, 0, 186.8], [20, 0, 186.8], [20, 12, 186.8], [-20, 12, 186.8]]}]}
