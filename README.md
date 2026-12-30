@@ -474,8 +474,9 @@ Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; pro
 
 ## Vlastní model do ulice
 
-Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů: za adresu hry připište
-`asset-viewer.html` (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
+Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů na
+[sim.8b.cz/viewer](https://sim.8b.cz/viewer/). Vede na něj i odkaz v menu na kartě Vozidla a doplňky, v části Přihlásit
+balíček do projektu (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
 
 - **Soubor:** přetáhněte na stránku `.glb`, nebo `.gltf` i s jeho soubory, případně ho vyberte z disku. Zůstane ve
   vašem prohlížeči, nic se neodesílá.
