@@ -605,6 +605,31 @@ class TrafficScenes(unittest.TestCase):
         self.assertLess(r["before"][1], -5)          # (red before it comes to the line: it stops there)
         self.assertGreater(r["before"][1], -7.5)
 
+    def test_a_car_is_judged_once_where_two_lanes_show_one_light(self):
+        # (#1607: the drive's count, tools/bench/u3.js carsWatch, on the lanes of the test above: over the line on green or
+        # on amber, red by the time it leaves the short lane past it, is no red run, and one car is counted once)
+        r = self.page.evaluate('''async () => {
+          const { build, addCar, laneOf, run } = window.S, { carsWatch } = await import('/tools/bench/u3.js');
+          const drive = (first, at, group) => {
+            const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), track: [[0, 200], [300, 200]], format:'city'});
+            const lanes = [laneOf(T, 0), laneOf(T, 1)];
+            let aspect = 'green';
+            const J = {aspect: () => aspect};
+            T.game.junctions = {carGroups: () => new Map([['g', J], ['h', J]])};
+            T.pedCross = []; T.pedHeads = [];
+            T._cityLights({groups: ['g', group], group: lanes.map((l, i) => [l.ln, i]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, -5000]]}, {heads: []});
+            const c = addCar(T, {road:0, s:30, v:8, vNow:8, id:1}), nose = () => c.path.at(c.s).x + c.half;
+            const w = carsWatch(T, {route: T.route, height: () => 0, tram: T.game.tram, crossing: () => [], clock: () => T.game.clock});
+            w.before();
+            run(T, {t:20, each: () => { w.after(); aspect = nose() > 1 ? 'red' : nose() > -5 - at ? first : 'green'; w.before(); }});
+            return w.result().carsIntoJunctions;
+          };
+          return {green: drive('green', 0, 'g'), amber: drive('amber', 3, 'g'), two: drive('green', 0, 'h')};
+        }''')
+        self.assertEqual(r["green"], {"green": 1, "amber": 0, "red": 0})
+        self.assertEqual(r["amber"], {"green": 0, "amber": 1, "red": 0})
+        self.assertEqual(r["two"], {"green": 1, "amber": 0, "red": 1})   # (two lights: each judged as its own)
+
     def test_car_looks_through_both_tracks_and_keeps_its_choice(self):
         # A fork on the opposite track. The first look must include the turn onto our track.
         r = self.page.evaluate('''() => {
