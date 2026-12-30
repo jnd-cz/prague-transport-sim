@@ -4420,12 +4420,15 @@ Review these when realism matters; most move into the build in M2.
   (−6340, 1420) among them. One more cause is known and left: surveyed supports on one side within 12 m along are one station, the
   nearest the track carries and the rest stand by (3,274 such in the city, spread evenly from 0 to 12 m, 1,526 of
   them two poles), so a row of poles 5–6 m apart on a tight curve gives one station and the rule's station may fall
-  beside one that stands by. **A section insulator's pole never stands by** (`INSULATOR`, #1545, 2026-12-30): it is a support of its
-  own between the others, 7 m from the next by Michelská (ÚD 198) and 12 m by U Zvonu (ÚD 108), and where a nearer pole took
-  its place its diamond on the wire went too, at 13 of the city's 265 labels. Of the 16 poles it brings back 14 are seen
-  on the flights of April or August 2026 where DPP's survey has them, the other two lie in the shade. The maintainer,
-  2026-12-30, on both places: "we should keep both, the section divider appears as additional span and the regular one
-  should be kept as well". A route out and back passes one pole twice, so what holds it is told by the pass (ÚD 29).
+  beside one that stands by. **A section insulator's number never goes missing so** (`INSULATOR`, `lost_insulators`,
+  #1545, 2026-12-30): an insulator hangs from a support of its own between the others, 7 m from the next by Michelská
+  (ÚD 198) and 12 m by U Zvonu (ÚD 108), and where a nearer pole took its place its diamond on the wire went too, at 13
+  of DPP's 265 numbers. Such a pole is a station of its own on the tracks beside it; 11 of the 13 are seen on the flights
+  of April or August 2026 where DPP's survey has them, ÚD 10 and 29 lie in the shade. The maintainer, 2026-12-30, on both
+  places: "we should keep both, the section divider appears as additional span and the regular one should be kept as
+  well". It is asked of the whole city, once the tracks have their supports, never of one run of track: a run sees poles
+  22 m off, and asked so it hung ÚD 45 from tracks 16–21 m away that another run had 3.5 m off, and two insulators 3 m
+  apart where a number has two poles (43, 64, 268; both real at ÚD 64: the second stands by, as before).
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the

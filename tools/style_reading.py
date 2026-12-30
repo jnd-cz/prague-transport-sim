@@ -835,9 +835,10 @@ def defaults(ps):
     """The pieces the default panels laid, of MIN_CARD m and more. An exact piece of panels within one (data/truth.json
     `trackPieces`: a crossing's 3.5 m between ballast and ballast at Nadrazi Modrany) neither ends it nor counts as what
     laid it: the default's metres either side are judged as they were without it, and only they are laid (`on_edges`).
-    As another source's panels it took the photo's ballast off 160 m of track there (#1545)."""
+    As another source's panels it took the photo's ballast off 160 m of track there (#1545). The default's own metres are
+    MIN_CARD and more: a sliver beside a long exact piece goes with it, as a short piece goes with its neighbours."""
     return [{**p, "by": {"default": p["by"]["default"]}} for p in ps
-            if p["length"] >= SP.MIN_CARD and "default" in p["by"] and set(p["by"]) <= {"default", *SP.PINNED}]
+            if p["by"].get("default", 0.0) >= SP.MIN_CARD and set(p["by"]) <= {"default", *SP.PINNED}]
 
 
 def settled(T, styles, truth, root=ROOT, frame=None, log=print):

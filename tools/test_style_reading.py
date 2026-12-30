@@ -168,6 +168,9 @@ class Settled(unittest.TestCase):
                                                                             1: [[0.0, 40.0, "ballast", "photo"]]})
             self.assertEqual(lay([[[0.0, 60.0, "panels", "piece"]], []]), {1: [[0.0, 40.0, "ballast", "photo"]]})
             self.assertEqual(lay([[[0.0, 60.0, "panels", "piece"]], [[0.0, 40.0, "panels", "piece"]]]), {})
+            # (a sliver of 2 m the default has beside a long exact piece takes no style of its own; 12 m of it do)
+            self.assertEqual(lay([[[0.0, 60.0, "panels", "piece"]], [[0.0, 38.0, "panels", "piece"]]]), {})
+            self.assertEqual(lay([[[0.0, 60.0, "panels", "piece"]], [[0.0, 28.0, "panels", "piece"]]]), {1: [[28.0, 40.0, "ballast", "photo"]]})
             truth["trackPieces"]["answers"] = [{"id": "mine", "style": "panels", "between": [[10, 0], [50, 0]]}]
             self.assertEqual(lay([[], []]), {})     # (an answer of the maintainer against it, laid in the build or not)
 
