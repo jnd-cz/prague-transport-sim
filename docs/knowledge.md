@@ -2771,13 +2771,15 @@ Chapter 7 is the tram's; the platform surface and the bus clauses in 6.2.2 apply
   dropped to the street, so a wall stands as far into the sidewalk as its cornice hangs out. The survey's `Budova`
   (OPL 010000000103) has the building at the ground, its walls 0.04-0.10 m from the models' where nothing hangs over.
   `tools/tile_walls.py` sets each facade back to it up to 0.5 m under the eaves. In data 2026-12-28, 23,536 of 37,287
-  models with a surveyed building stood over a street by it, on 153,000 m² of sidewalk; 20,409 are set back.
+  models with a surveyed building stood over a street by it, on 153,000 m² of sidewalk; 20,410 are set back.
   - `UrovenUmisteniObjektuZPS` 1 is a building over the ground: an upper floor over an arcade or a passage (329 models
     over a street). Only its cornice goes back.
   - Where the outline lies more than 2.5 m behind a facade (3,557 pieces) it is no cornice: a wing taken down since
     IPR's flight, an arcade drawn on level 0, a yard. Those stay.
   - 3,414 models have no surveyed building under them, or lie outside the survey: they stay.
-  - A few models have the overhang themselves, a ground floor set back (190 pieces): they stay.
+  - A few models have the overhang themselves, a ground floor set back (185 pieces): they stay.
+  - A turret or an oriel hangs over the sidewalk as a cornice does, and no source says at which floor it starts. A side
+    up to 6 m long that stands out 0.6 m more than the house's cornice (1,785 sides) loses its ground floor alone.
 - **Budovy 3D, the whole layer** (`tools/budovy3d.py`, snapshot 2026-12-05b, #715): 1,525 nodes, 1,007 leaf meshes,
   972 MB, 199,312 buildings, 8.97 M triangles. Its alias `BD3_2020_mp` dates the model to 2020 (cached 2023-08-03); IPR's
   surface model is of spring 2026. #610's landmark rule over it (`tools/city_landmarks.py`), "high ground" over the
