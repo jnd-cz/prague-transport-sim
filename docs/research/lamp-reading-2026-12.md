@@ -249,24 +249,30 @@ The plan has 5,058 windows in 106 batches: 96 of the pilot, 1,330 of streets OSM
 |---|---:|---:|
 | both readers, any `sure` | 98 (82 %) | 29 |
 | one or both | 111 (93 %) | 31 |
-| **counted, with the third reading** | **107 (89 %)** | **29 (73 %)** |
+| counted, with the third reading | 107 (89 %) | 29 (73 %) |
+| **counted, with the check for masts made since** | **104 (87 %)** | **28 (70 %)** |
 
-The bar was 85 % in light. Two readers alone missed it, so the third reading was added; the pilot is measured on the windows that led to it. About 6 of 155 counted finds were false (my own look), nearly all a tram's mast without a lamp; the instructions were made stricter on masts afterwards.
-In the first reading wave 45 more hidden windows were read: 53 of their 67 known lamps were counted, light and shade together (the pilot: 136 of 160).
+The bar was 85 % in light. Two readers alone missed it, so the third reading was added; the pilot is measured on the windows that led to it. About 6 of 155 counted finds were false (my own look), nearly all a tram's mast without a lamp; the instructions were made stricter on masts afterwards. That went too far (readers left out masts that carry a lamp) and was taken back after batch 32.
 
-**Lit streets without a record, first half** (batches 3 to 17: 675 windows, up to 314 m from a track):
+**The waves so far.** Hidden windows in every batch say how many known lamps the readers find again; the bar is 85 % in light, and a wave below it stops the next.
 
-| | lamps |
-|---|---:|
-| count | 562 |
-| ... on a column / a wire / a wall / a mast / not told | 358 / 164 / 7 / 3 / 30 |
-| ... up to 150 m from a track / farther | 397 / 165 |
-| ... two readings / three | 538 / 24 |
-| open: one reading, or doubted and not settled | 124 |
+| batches | windows | count | open | known lamps in light | in shade | on a sample of finds, my own look |
+|---|---:|---:|---:|---:|---:|---|
+| 1, 2: the pilot | 96 | | | 104 of 120 (87 %) | 28 of 40 | about 5 of 150 false |
+| 3 to 17: lit streets | 675 | 554 | 125 | **33 of 42 (79 %)** | 20 of 25 | 36 of 40 plain |
+| 18 to 32: lit streets | 675 | 550 | 76 | 30 of 35 (86 %) | 16 of 22 | 37 of 40 plain |
+| 82 to 92: rebuilt streets | 495 | 136 | 58 | **21 of 32 (66 %)** | 10 of 15 | about 30 of 40 plain |
+| all | 1,845 | 1,240 | 259 | 188 of 229 (82 %) | 74 of 102 | |
 
-Of 40 drawn at random 36 plainly show a lamp to my eye; 4 I could not confirm. No independent check yet.
+**What was missed in light**, 41 lamps: 24 nobody marked, most of them under a crown or among a junction's signals; 10 were marked and the third reader could not tell; 5 he denied; 2 have their foot read 2.5 to 4 m off. At the overhead line's poles 22 of 34 are found, elsewhere 166 of 195 (85 %).
+In the rebuilt streets 5 of the 11 were marked and left open. "In light" is said of the whole window, so a lamp under a tree in the sun is among them. What is missed leaves a gap; it makes no wrong lamp.
 
-**The archive has no class for a lamp on a wire.** None of its point codes lies at the 164 found: the old streets' hanging lamps are missing as a kind, not one by one. Their place is the blob's on the photo, so it leans: 1 to 3 m off is likely. Height is known for 248 of the 562 (9.1 m in the middle).
+**The overhead line's poles.** False finds were mostly a tram's mast without a lamp. A find within 2 m of one of the 9,666 poles in the built features, or one a reader calls a mast without telling its form, counts only where the third reader makes out the luminaire.
+Rebuilt streets are the weakest set: new masts at the building sites are on no list, and about 10 of 40 finds there I could not confirm.
+
+**By kind**, of 1,240: 931 on columns, 201 on wires, 31 on masts, 7 on walls, 70 not told; height known for 690.
+
+**The archive has no class for a lamp on a wire.** None of its point codes lies at the first 90 found: the old streets' hanging lamps are missing as a kind, not one by one. Their place is the blob's on the photo, so it leans: 1 to 3 m off is likely.
 
 ## The blind check, and the rules it gave
 

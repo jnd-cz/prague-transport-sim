@@ -21,7 +21,7 @@ on both flights beside each other; lamps known to stand are ringed, and the read
 
 HIDDEN windows of the pilot's kind are mixed into every batch, so each reader is measured. **A find counts** when two readings put a foot within NEAR m of each
 other and no lamp of the archive stands within CLOSE m: both readers', one of them surer than `low`; or, where one reader alone has it or both doubt, a third reader's on
-tools/lamp_reading.py's closer sheets with 2024 beside. A find at a pole of the overhead line counts only where that third reader makes out the luminaire. `found.json` has its place in the city frame, what it hangs on, form, family, height, the window and the
+tools/lamp_reading.py's closer sheets with 2024 beside. A find at a pole of the overhead line, or one a reader calls a mast without telling its form, counts only where that third reader makes out the luminaire. `found.json` has its place in the city frame, what it hangs on, form, family, height, the window and the
 flights it was read from, and every reader's words. What stays open is in `single` and is not built.
 """
 import argparse
@@ -418,9 +418,14 @@ def overhead(root=SR.ROOT):
         return [(x, y) for g in json.load(f)["groups"] if g["kind"] == "catenary_pole" for x, y in zip(g["xy"][::2], g["xy"][1::2])]
 
 
+def bare_mast(said):
+    """Whether a reader took it for a mast and did not make out the luminaire: a new mast is on no list of poles."""
+    return any(q["hang"] == "mast" and q["form"] == "?" for q in said)
+
+
 def finds(plan, one, two, poles=()):
     """[(window, m of the city, what the readers said of it, whether that is enough)] of the windows both have read. Enough: both, and one of them surer than `low`
-    (what both call `low` is mostly a tram's mast without a lamp: the pilot), and no pole of the overhead line within POLE m."""
+    (what both call `low` is mostly a tram's mast without a lamp: the pilot), and no bare mast: no pole of the overhead line within POLE m, and none by a reader's own words."""
     got, tree = [], cKDTree(np.asarray(poles, float)) if len(poles) else None
     for w in plan["windows"]:
         if w["n"] in one and w["n"] in two:
@@ -429,7 +434,7 @@ def finds(plan, one, two, poles=()):
             said = [[a[i], b[j]] for i, j in pairs] + [[q] for i, q in enumerate(a) if i not in {p[0] for p in pairs}] + [[q] for j, q in enumerate(b) if j not in {p[1] for p in pairs}]
             for v in said:
                 at = np.mean([q["at"] for q in v], axis=0) + w["at"]
-                got.append((w, [round(float(x), 2) for x in at], v, len(v) == 2 and any(q["sure"] != "low" for q in v) and (tree is None or tree.query(at)[0] > POLE)))
+                got.append((w, [round(float(x), 2) for x in at], v, len(v) == 2 and any(q["sure"] != "low" for q in v) and (tree is None or tree.query(at)[0] > POLE) and not bare_mast(v)))
     return got
 
 
@@ -448,7 +453,7 @@ def paired(plan, one, two, leg, known, third=(), poles=()):
     tree, rows, score, hidden = cKDTree(np.asarray(known, float)), ([], []), Counter(), defaultdict(list)
     masts = cKDTree(np.asarray(poles, float)) if len(poles) else None
     for w, at, said, enough in finds(plan, one, two, poles):
-        pole = masts is not None and float(masts.query(at)[0]) <= POLE
+        pole = masts is not None and float(masts.query(at)[0]) <= POLE or bare_mast(said)
         foot = at if enough else settled(at, third, pole)
         if w["hidden"]:
             hidden[w["n"]].append((at, enough, foot))
@@ -458,9 +463,13 @@ def paired(plan, one, two, leg, known, third=(), poles=()):
             continue
         near = float(tree.query(foot or at)[0])
         hs = [h for q in said if (h := high(q, leg[w["n"]]))]
+        word = None if enough else next((v for q, v in third if math.dist(q, at) < 0.1), None)
+        if word and foot:      # (the closer look tells the form better)
+            told = {k: word[k] for k in ("form", "family") if word.get(k) not in (None, "?", "wall", "span")}
         rows[0 if foot else 1].append({
             "at": foot or at, "window": w["n"], "set": w["set"], "source": w["source"], "track": w["track"], "archive": round(near, 1),
             **{k: said[0][k] if all(q[k] == said[0][k] for q in said) else "?" for k in ("hang", "form", "family", "ground")},
+            **(told if word and foot else {}), **({"third": word} if word else {}),
             "sure": max((q["sure"] for q in said), key=SURE.index), "flights": sorted({f for q in said for f in q["flights"]}),
             "high": round(float(np.mean(hs)), 1) if hs else None, "readings": len(said) + bool(foot and not enough), **({"pole": True} if pole else {}), "said": said})
     for w in plan["windows"]:

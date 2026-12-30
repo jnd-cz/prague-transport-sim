@@ -98,6 +98,8 @@ class Pairs(unittest.TestCase):
         found, single, _ = S.paired(plan, both, both, {1: LEGEND}, [(99, 99)], third, poles)
         self.assertEqual([(r["at"], r["pole"]) for r in found + single], [([0, 0], True), ([9, 0], True)])
         self.assertEqual(len(found), 1)
+        new = {1: {"lamps": [{**at(0, 0), "hang": "mast", "form": "?"}]}}      # (on no list)
+        self.assertEqual([p["at"] for p in S.asked([(99, 99)], plan, new, {1: {"lamps": [at(0, 0)]}})], [[0, 0]])
 
 
 if __name__ == "__main__":
