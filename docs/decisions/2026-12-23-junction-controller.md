@@ -347,8 +347,8 @@ and flooded. Flooded means:
 - the walkers' buttons are always pressed, and ways on are blocked at random.
 
 A separate check follows each step against the plan and finds no broken guarantee. The waits are also held to fixed caps
-that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. A junction of more
-than five stages may take 10 s more for each. A wait may pass its
+that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. An area of more
+than five stages may take 10 s more for each; the test holds the city to five such areas, none over seven stages. A wait may pass its
 limit only by the seconds trams were really held during it. One more run says of every tram group, all the time, that a
 tram stands in the junction.
 

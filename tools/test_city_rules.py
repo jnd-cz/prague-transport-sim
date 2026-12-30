@@ -180,11 +180,12 @@ def main_test(base):
 
         a = page.evaluate(ALONE)
         print(json.dumps(a))
-        # (the file's own count, not a number: 141 controllers, 140 since #733, 139 since #1607 gave a head the track its trams use)
+        # (the file's own count, and that within a band: 140 of them since #1607 gave a head the track its trams use, 141 before.
+        # Many more would be tram heads that lost their road or crossing)
         with open(os.path.join(ROOT, "data", "city.junctions.json"), encoding="utf-8") as f:
             alone = sum(1 for j in json.load(f)["junctions"] if j["groups"] and all(g["kind"] == "tram" for g in j["groups"])
                         and not j["conflicts"] and not j.get("sections"))
-        check(alone > 100 and a["crossed"] == alone - 1 and a["buttons"] == 1,
+        check(130 <= alone <= 150 and a["crossed"] == alone - 1 and a["buttons"] == 1,
               f"the controllers of trams alone given a cross group: {a['crossed']} of the file's {alone}, the on-demand crossing's a walkers' button: {a['buttons']}")
         check(a["stop"] > 100 and a["go"] is not None and a["go"] <= 20, f"one of trams alone: at stop {a['stop']} s of 120 with nobody calling, at go {a['go']} s after its call")
         check(a["dstop"] == 0 and a["pressed"] is not None and a["back"] is not None,
