@@ -249,8 +249,9 @@ export class FreeRide {
       if (e !== p.edge || d !== p.dir || (off - a) * d < -0.5 || (b - off) * d < -0.5 || L.at[j] + Math.abs(off - a) < back) continue;
       // (past the switch thrown, ahead still: its leg stands until the tram has passed it)
       let ok = true, m = Math.abs(b - off), k = 1;
-      const here = Math.abs(L.at[j] + Math.abs(off - a) - (this.s - L.s0)) < 1; // (not a later pass of this track)
-      const ahead = this.left.why === 'thrown' && here ? this.left.at - this.s : 0, need = ahead > 0 ? ahead + 20 : REJOIN;
+      // (`here`: not a later pass of this track, a trip further on: that one has to go the thrown switch's way too)
+      const here = Math.abs(L.at[j] + Math.abs(off - a) - (this.s - L.s0)) < 1;
+      const ahead = this.left.why === 'thrown' ? this.left.at - this.s : 0, need = here && ahead > 0 ? ahead + 20 : Math.max(REJOIN, ahead + 20);
       for (; ok && m < need && j + k < R.length; k++) {
         const q = P[i + k], r = R[j + k];
         if (!q) break;

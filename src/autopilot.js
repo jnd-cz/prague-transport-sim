@@ -65,6 +65,9 @@ const TURN_ROOM = 4; // s from a turn on the drive pedal to the brake fully ther
 const CONTACT_OFF = (v) => 0.5 * v + 0.4; // m before a contact coasted under that the drive is off at the latest: the foot off the pedal and the
 // dampers back in take ≈0.35 s (src/tr37.js), and a little in hand
 const IRON_SHORT = 3; // m before a switch thrown the wrong way that it stands to have it set back with the switch iron
+const IRON_NEAR = 5; // m: from no further back does the driver go to it (it closes up to within 1 m of where it means to stand)
+const CRAWL = 0.8; // m/s: closing up behind something that moves, over the last STOP_SHORT m
+const CRAWL_FROM = 6; // m before where it means to stand behind such a thing: nearer it is too slow to roll past a contact on a climb
 const BUTTON_LEAD = 2; // s at V_BUTTON before a turn's contact that braking for the button is to have reached it: the brake there settled
 
 // m before a contact to coast under that a tram must start from to roll past it: at 0.6 m/s² to the speed that rolls it the last
@@ -279,19 +282,27 @@ export class Autopilot {
       consider(s - 6, false, 'car');
       if (s - tr.s < 60 && tr.v > 1) hazard = true;
     }
-    // a switch its contact threw against the run's route: it stands before it, and the switch iron sets it back (#1623)
+    // a switch its contact threw against the run's route: it stands before it, and the switch iron sets it back (#1623). Held
+    // further back, by a tram ahead or a red signal, it waits and draws up first; at a stop before the switch the driver goes from
+    // there, as off its route the tram serves none (63 of the routes' 266 contacts have one between, up to 23 m before the switch)
     const wrong = g.putRight ?? null;
     if (wrong !== null) {
       consider(Math.max(wrong - IRON_SHORT, tr.s), false, 'switch');
-      if (Math.abs(tr.v) < 0.02) g.crowbar();
+      const there = stopWhy === 'stop' ? stopAt - tr.s < STAND_SHORT : stopWhy === 'switch' && wrong - tr.s < IRON_NEAR;
+      if (there && Math.abs(tr.v) < 0.02) g.crowbar();
     }
     // (nor does it stand behind something that moves so close before a contact to coast under that it could not gather the speed for
     // that from there: up 68 ‰ before Vozovna Kobylisy it stood within 3 m of one, coasted, stalled, and passed it on the drive, the
-    // switch thrown against its route, #1623. Where it comes too late to stand further back it does not try)
-    const roll = ct && ct.required === 'straight' ? Math.max(coastAt(0, gradeHere), coastAt(0, g.profile.grade(ct.contact - 3))) : 0;
+    // switch thrown against its route, #1623. Nor so close past one that it would come to it on the crawl, where the crawl does not
+    // roll it past. Where it comes too late to stand further back it does not try)
+    // (the curve as src/tram.js counts it, at R 20 m as much as 15 ‰: started 1 m before a contact in one down 7 ‰ it stalled)
+    const track = g.route?.radiusAt ? g.route : g.profile.radiusAt ? g.profile : null;
+    const bend = (s) => (track ? (tr.mass * 9.81 * Math.min(0.015, 0.3 / Math.max(10, track.radiusAt(s)))) / tr.inertia : 0);
+    const roll = ct && ct.required === 'straight' ? Math.max(coastAt(0, gradeHere) + bend(tr.s - 4), coastAt(0, g.profile.grade(ct.contact - 3)) + bend(ct.contact + 0.5)) : 0;
     if (roll > 0 && stopAt !== null && !fixed) {
       const at = ct.contact + tr.s - tr.panto, back = at - runUp(roll);
-      if (stopAt > back && stopAt < at + 0.5 && (this.backFor === ct.contact || back - tr.s > (tr.v * tr.v) / 1.8) && back > tr.s - 0.5) { stopAt = back; this.backFor = ct.contact; }
+      const past = (CRAWL * CRAWL) / (2 * roll) > CONTACT_OFF(CRAWL) + 0.6 ? 0.5 : CRAWL_FROM;
+      if (stopAt > back && stopAt < at + past && (this.backFor === ct.contact || back - tr.s > (tr.v * tr.v) / 1.8) && back > tr.s - 0.5) { stopAt = back; this.backFor = ct.contact; }
       else this.backFor = null;
     } else this.backFor = null;
     // Towards a stop or a signal the plan is one curve to the point, without a crawl at its end: the pedal changes then
@@ -384,7 +395,7 @@ export class Autopilot {
     const lag = BUILD * Math.min(1, (DECEL - moveDecel) / 0.1) * moveDecel;
     const moveCurve = (d) => {
       const l = lag * Math.max(0, Math.min(1, (d - 10) / 30));
-      return Math.max(Math.sqrt(l * l + 2 * moveDecel * Math.max(0, d - STOP_SHORT)) - l, d > 1 ? 0.8 : 0);
+      return Math.max(Math.sqrt(l * l + 2 * moveDecel * Math.max(0, d - STOP_SHORT)) - l, d > 1 ? CRAWL : 0);
     };
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
@@ -439,7 +450,7 @@ export class Autopilot {
     }
     if (stopAt !== null && !fixed) {
       const d = stopAt - tr.s;
-      vtDrive = Math.min(vtDrive, Math.max(moveCurve(d - look), d > 1 ? 0.8 : 0));
+      vtDrive = Math.min(vtDrive, Math.max(moveCurve(d - look), d > 1 ? CRAWL : 0));
     }
     if (hazard && this.bellCooldown <= 0) { g.ringBell(); this.bellCooldown = 6; }
 
