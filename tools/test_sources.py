@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Source registry and provenance stamps: python -I tools/test_sources.py."""
 import dataclasses
+import fnmatch
+import gzip
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 from unittest import mock
@@ -102,6 +105,82 @@ class Registry(unittest.TestCase):
                     walk(x, f"{path}.{k}")
         walk(truth, "")
         self.assertEqual(undated, [])
+
+
+class Readings(unittest.TestCase):
+    """The project's own readings registered as sources (#1603): each with its group, its files and what its blind re-read found."""
+
+    def test_a_reading_is_a_source_that_says_what_is_not_fit(self):
+        groups = {g["name"]: g for g in snapshot.SOURCES}
+        self.assertIn("bus-stops-read", S.READINGS)
+        for sid, r in S.READINGS.items():
+            s, g = S.SOURCES[sid], groups[S.SOURCES[sid].group]
+            self.assertIs(S.RAW[s.group][0], True, sid)
+            for path, (size, sha) in r["files"].items():      # (each file in its group's folder, with a size and a whole hash)
+                self.assertTrue(any(fnmatch.fnmatch(path, pat) for pat in g["globs"]), path)
+                self.assertGreater(size, 0, path)
+                self.assertRegex(sha, r"^[0-9a-f]{64}$", path)
+            name, path = r["pack"]
+            self.assertIn(path, r["files"], sid)
+            self.assertIn(name, g["source"], sid)
+            # what is not fit is said wherever a reader of the source looks first: the source's note and the snapshot's words on the group,
+            # both naming where the re-read is written
+            (pr,) = set(re.findall(r"PR #\d+", s.note))
+            self.assertIn(pr, r["checked"], sid)
+            self.assertIn(pr, g["source"], sid)
+            self.assertTrue(r["unfit"], sid)
+            for words in (s.note, g["source"]):
+                self.assertRegex(words, "NOT FIT|EXCEPT", sid)
+            for field, (bad, why) in r["unfit"].items():
+                self.assertTrue(callable(bad) and why, f"{sid} {field}")
+        for words in (S.SOURCES["bus-stops-read"].note, groups["bus-stop-reading"]["source"]):
+            self.assertIn("a sign post read `low`", words)
+            self.assertIn("a bus lane's `yes`", words)
+
+    def test_what_is_not_fit_is_named_record_by_record(self):
+        named = lambda **r: sorted(S.unfit("bus-stops-read", r))  # noqa: E731
+        self.assertEqual(named(sign=[1.0, 2.0, "high"], buslane=["no", "?"]), [])
+        self.assertEqual(named(sign=[1.0, 2.0, "medium"], buslane=["?", "?"]), [])
+        self.assertEqual(named(sign=None, buslane=["no", "no"]), [])
+        self.assertEqual(named(sign=[1.0, 2.0, "low"], buslane=["no", "no"]), ["sign"])
+        self.assertEqual(named(sign=None, buslane=["yes", "no"]), ["buslane"])
+        self.assertEqual(named(sign=[1.0, 2.0, "low"], buslane=["?", "yes"]), ["buslane", "sign"])
+        self.assertIn("14 of 19", S.unfit("bus-stops-read", {"sign": [1.0, 2.0, "low"]})["sign"])
+        with self.assertRaises(KeyError):      # (a source that was not read again blind has no verdict to pass for one)
+            S.unfit("osm", {})
+
+    def test_a_reading_is_held_to_its_files(self):
+        # the files in raw/ (gathered or fetched) and the snapshot's list (once a snapshot pins them) are the ones registered
+        listed = {f["path"]: f for g in S._snapshot()["groups"] for f in g["files"]}
+        held = 0
+        for sid, r in S.READINGS.items():
+            for path, (size, sha) in r["files"].items():
+                if path in listed:
+                    self.assertEqual((listed[path]["size"], listed[path]["sha256"]), (size, sha), f"the snapshot's {path}")
+                    held += 1
+                if (RAW.parent / path).exists():
+                    self.assertEqual(((RAW.parent / path).stat().st_size, snapshot.sha256(RAW.parent / path)), (size, sha), path)
+                    held += 1
+            of_group = {p for p, f in listed.items() if fnmatch.fnmatch(p, f"raw/{S.SOURCES[sid].group}/*")}
+            if of_group:      # (a snapshot with the group has every file of it and no other)
+                self.assertEqual(of_group, set(r["files"]), sid)
+        if not held:
+            self.skipTest("no reading's files in raw/ and no snapshot pins them yet")
+
+    @unittest.skipUnless((RAW / "bus-stop-reading/readings.json.gz").exists() and (RAW / "bus-stop-reading/readers.json.gz").exists(),
+                         "gather or fetch raw/bus-stop-reading/")
+    def test_the_bus_stops_records_have_the_form_the_verdict_reads(self):
+        load = lambda name: json.loads(gzip.decompress((RAW / "bus-stop-reading" / name).read_bytes()))  # noqa: E731
+        doc = load("readings.json.gz")
+        self.assertEqual(load("readers.json.gz")["readings"], doc)      # (the hand-over holds the very records by place)
+        self.assertEqual(len(doc["stops"]), 3337)
+        n = {"sign": 0, "buslane": 0}
+        for r in doc["stops"]:
+            self.assertTrue(r["sign"] is None or len(r["sign"]) == 3 and r["sign"][2] in ("high", "medium", "low"), r["stop"])
+            self.assertTrue(len(r["buslane"]) == 2 and set(r["buslane"]) <= {"no", "yes", "?"}, r["stop"])
+            for field in S.unfit("bus-stops-read", r):
+                n[field] += 1
+        self.assertEqual(n, {"sign": 638, "buslane": 185})      # (stop points whose post, or bus lane, no build takes from the reading)
 
 
 class Stamp(unittest.TestCase):
