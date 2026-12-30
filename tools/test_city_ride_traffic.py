@@ -78,13 +78,6 @@ RUN = """async () => {
     out.clear = [clear(-6), clear(-5.9), clear(-5.5)];
     scene._walkTime = .10;
     out.clear.push(clear(10));
-    const { trafficClock } = await import('/src/perfTest.js');
-    const clock = trafficClock(new URLSearchParams('carHz=30&walkHz=15'));
-    out.rates = [clock.cars, clock.walkers].map(step => {
-      const updates = Array.from({ length: 60 }, () => step(tick)).filter(dt => dt !== null);
-      return [updates.length, Math.round(1000 * updates.reduce((a, b) => a + b, 0))];
-    });
-    out.invalid = trafficClock(new URLSearchParams('carHz=constructor&walkHz=0')) === null;
   }
   // The actual city frame must give both views to the near-car selector (#908).
   const { Cars } = await import('/src/cars.js'), sync = Cars.prototype.sync, mirrorOn = A.view.mirrorOn;
@@ -343,7 +336,6 @@ def main():
         check(r["lane"] == [True, False, True, False], f"lane cell boundaries: {r['lane']}")
         check(r["candidates"] == [[0, 2], [0, 2], [0, 1, 2], [0, 1, 2, 3]], f"obstacle refresh: {r['candidates']}")
         check(r["clear"] == [True, True, False, False], f"clear footway: {r['clear']}")
-        check(r["rates"] == [[30, 1000], [15, 1000]] and r["invalid"], f"test clocks: {r['rates']}, {r['invalid']}")
         check(r["tail"] == [True, False, False, 3], f"tram beyond a short lane: {r['tail']}")
         check(r["spawn"] == [True, True, False, False, False], f"spawning on a tram's lane: {r['spawn']}")
         check(r["passing"] == [True, False, False, False, True, True, False], f"passing into a tram's lane: {r['passing']}")

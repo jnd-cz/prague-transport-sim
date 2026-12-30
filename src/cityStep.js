@@ -21,7 +21,7 @@
 // derailment); 'level' { name } (the traffic lowered); 'taken' { ok } ("Take a ride" taken over, #1450) and 'lesson'
 // { prompt, state } ("First drive"'s prompt now, and how the lesson stands: src/lesson.js).
 // No three.js, no document, no storage and no wall clock (tools/test_city_step.py): the page gives `parts` (the frame's
-// timed parts, src/perf.js), `now` (a skipped wait's share of a frame) and `trafficClock` (a performance test's).
+// timed parts, src/perf.js) and `now` (a skipped wait's share of a frame).
 import { PANTO_FROM_FRONT } from './tram.js';
 import { Autopilot } from './autopilot.js';
 import { CAB } from './cabCommands.js';
@@ -85,8 +85,8 @@ export class CityStep {
   // a ride begins); served: a ride named by its platforms, no trip of a day its own
   constructor({ ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, clock, url, id, date, ways, alternative,
     touring = false, lesson = null, readLesson = null, served = false,
-    keeps = true, taping = false, parts = NO_PARTS, now = () => 0, trafficClock = () => null }) {
-    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, touring, lesson, readLesson, served, keeps, taping, parts, now, trafficClock });
+    keeps = true, taping = false, parts = NO_PARTS, now = () => 0 }) {
+    Object.assign(this, { ride, tram, game, lists, junctions, trams, traffic, guide, run, line, radio, cab, events, url, id, date, ways, alternative, touring, lesson, readLesson, served, keeps, taping, parts, now });
     this.pilot = null;     // the autopilot driving, or null
     this.taken = false;    // "Take a ride": the player has taken over
     this.time = clock;     // the timetable's clock, s
@@ -232,7 +232,7 @@ export class CityStep {
     if (ev && game.sync()) this.event('route', { posts: false, track: true, turns: false });
     this.time += h;
     if (trams) { const q = ride.at(ride.s); P.begin('trams'); trams.step(this.time, q[0], q[1]); P.end(); }
-    if (traffic) { P.begin('traffic'); traffic.step(h, this.trafficClock()); P.end(); }
+    if (traffic) { P.begin('traffic'); traffic.step(h); P.end(); }
     if (this.run?.endAt && !this.stubSaid && ride.following && ride.line.s1 - ride.s < 800) { this.stubSaid = true; game.msg(t('run.stubEnd', { at: esc(this.run.endAt) }), 'warn', 12); }
     if (game.log.length !== this.logged) { this.logged = game.log.length; this._keep(); } // (the ride kept as the tram leaves each stop)
     if (this.touring && !this.taken && !this.pilot) this._taken();

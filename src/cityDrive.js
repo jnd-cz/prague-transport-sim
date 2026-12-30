@@ -858,7 +858,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     touring, lesson, readLesson: mods?.readLesson ?? null, served: !!servedLine, // (the first rides', #1450)
     ways: () => (S.ways ??= new PlayerWays(graph, dayCtx.speeds.dir)), alternative: (rec, choice) => placement && dayCtx && alternative(rec, choice),
     keeps: !backdrop && !benchmark, taping: !!window.tape, // (window.tape: a test's, set before the ride begins)
-    parts: P, now: () => performance.now(), trafficClock: () => { const test = S.perfTest.test; return test?.game === game ? test.trafficClock : null; } });
+    parts: P, now: () => performance.now() });
   const send = (name, ...args) => { core.send(name, ...args); core.take(); hear(); };
   audio.watchEquipment(tram.eq, true);
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
