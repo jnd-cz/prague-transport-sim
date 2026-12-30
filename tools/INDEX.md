@@ -135,6 +135,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ipr_pits.py` (-P -E): Narrow deep pits in IPR's 2023 lidar under the survey's streets, filled from their rim (#867), its ramps under a
 - `ipr_track_scheme.py` (-P -E): What every track is laid in by IPR's network scheme (the track standar… · DATA.md › The track surfaces by IPR's network scheme
 - `junction_areas.py` (-P -E): A junction as the lanes see it (#1188; the plan in that issue, 2026-12-11): an area with arms, not OSM's nodes.
+- `junction_corridors.py` (-P -E): The junctions beyond the tram streets that the city's traffic drives (#1505): the set for tools/junction_reading.py's
+- `junction_pairs.py` (-P -E): Arms of the junctions read, held to another flight cheaply (#1505): small pictures of both flights side by side and one questio…
 - `junction_paths.py` (-P -E): The car paths through the city's junctions held to the survey (#1505): which run over a kerb, an island or a stop's
 - `junction_picture.py` (-P -E): A junction area on the orthophoto (#33): which of today's controllers tools/junction_plan.py takes as one junction, and
 - `junction_plan.py` (-P -E): One controller per junction area (#33): the areas, their conflicts, intergreens and stages, worked out from the city's
