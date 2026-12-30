@@ -1684,15 +1684,21 @@ def abutments(tracks, outline, bed_at, lidar, wall_lines_, box=None, log=None, d
 WALL_JOIN = 0.5  # m: a stretch's end this near another stretch is no free end: the walls meet there (a turn, an abutment's corner)
 
 
-def off_the_deck(z, zl):
+def off_the_deck(z, zl, outline=None):
     """(Heights z of street corners under a deck with those BED_OVER or more over the lidar zl set to it, which ones).
     The street surface follows the tracks onto a deck, so a level-0 street under the deck read the deck's level: the
     road under the Modřany viaduct, line 17 (-2428, -9241), area 7120: 205.3 m where the lidar has 197.6 m, a slab in
     the viaduct 1.04 m over the deck's underside (#761). The deck is a span of ours or any of the survey's areas of
-    level 1 and above but a roof (#824)."""
+    level 1 and above but a roof (#824). Inside the deck's edge the surface is between the two levels: where the survey's
+    own heights (outline(k) of the corners k) are nearer the lidar than z, DECK_MEETS over the lidar is enough. U Kina's
+    road under Modřany's road bridge, (-2497, -9066), read 193.0 m for 191.8 m in both, a lip across it (#1638)."""
     z, zl = np.asarray(z, float), np.asarray(zl, float)
     with np.errstate(invalid="ignore"):
         low = z - zl >= BED_OVER
+        k = np.flatnonzero(~low & (z - zl >= DECK_MEETS)) if outline is not None else np.zeros(0, int)
+        if len(k):
+            zs = np.asarray(outline(k), float)
+            low[k] = np.abs(zl[k] - zs) < np.abs(z[k] - zs)
     return np.where(low, zl, z), low
 
 
@@ -3554,20 +3560,21 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     deck_up = deck_area(D, box)
     at_deck = deck_edges(deck_up)
     n_edge = 0
+
+    def surveyed(k):
+        """The survey's own height at the corners k (of m): their area's outline, triangulated."""
+        out = np.full(len(k), np.nan)
+        for a in np.unique(sa[k]).tolist():
+            of = sa[k] == a
+            out[of] = surface.at(a, cx[m][k[of]], cy[m][k[of]])
+        return out
     for kd, cls in (("road", STREETS_ROAD), ("sidewalk", STREETS_WALK)):
         mm = np.isin(sc, list(cls)) & ~on_span & ~on_terrace
         if len(at_deck) and mm.any():
             c3 = fc[m[mm] // 3].mean(1)
             corners = np.flatnonzero(mm)
-
-            def surveyed(k, at=corners):
-                out = np.full(len(k), np.nan)
-                for a in np.unique(sa[at[k]]).tolist():
-                    of = sa[at[k]] == a
-                    out[of] = surface.at(a, cx[m][at[k][of]], cy[m][at[k][of]])
-                return out
             zs[mm], sided = off_the_edge(at_deck, cx[m][mm], cy[m][mm], c3[:, 0], c3[:, 1], zs[mm],
-                                         lambda px, py, kd=kd: streets.at(kd, px, py), surveyed)
+                                         lambda px, py, kd=kd: streets.at(kd, px, py), lambda k, at=corners: surveyed(at[k]))
             n_edge += int(sided.sum())
     # (a tree pit or a small bed in a sidewalk lies flush with it, on the sidewalk's street surface: pits, #696)
     in_pit = np.isnan(zs) & ~on_terrace & ~on_span & np.isin(sa, sorted(pits(D, np.unique(sa).tolist())))
@@ -3586,7 +3593,8 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         n_lands = int(up.sum())
     if (under_span | under_deck).any():
         k = np.flatnonzero((under_span | under_deck) & np.isfinite(zs))
-        zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]))
+        zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]),
+                                  lambda q: np.where(under_deck[k[q]], surveyed(k[q]), np.nan))
         n_under = int(low.sum())
     # (a lawn, a yard, a railway yard on the lidar ground (`g`, tools/zps_inside.py) has surveyed heights on its outline
     # only, and the page laid it on the lidar inside (src/terrain.js DtmSurface, #444): here the city mesh's, its outline

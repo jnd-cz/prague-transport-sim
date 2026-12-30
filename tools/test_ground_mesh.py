@@ -1452,6 +1452,14 @@ class UnderADeck(unittest.TestCase):
         self.assertEqual(z[:3].tolist(), [197.6, 204.7, 198.3])
         self.assertTrue(np.isnan(z[3]))
 
+    def test_inside_a_decks_edge_the_survey_says_which_level_a_corner_has(self):
+        # (#1638: U Kina's road under Modřany's road bridge, 193.0 m between the levels, 191.8 m in the survey and the
+        # lidar; a ramp the survey has at 193.0 m, one it does not know, and one 0.4 m over the lidar stay)
+        survey = np.array([191.8, 193.0, np.nan, 191.8])
+        z, low = gm.off_the_deck([193.0, 193.0, 193.0, 192.2], [191.8] * 4, lambda k: survey[k])
+        self.assertEqual(low.tolist(), [True, False, False, False])
+        self.assertEqual(z.tolist(), [191.8, 193.0, 193.0, 192.2])
+
     def test_a_deck_that_is_not_ours_is_any_survey_area_over_level_0_but_a_roof(self):
         # (#824: Slánská's road bridge, line 9 (-8253, -1375), the survey's deck and road at level 1; a shelter's roof
         # over a sidewalk is none, nor a level-0 area)

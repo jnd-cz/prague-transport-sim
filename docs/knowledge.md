@@ -2141,6 +2141,9 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     239.7 m ended at 237.2 m. `ground_mesh.off_the_edge` gives such a corner its street's surface 0.75 m out on its own
     side, where the two differ by 0.5 m or more and that is nearer the survey's own height. (Before Divadelní's
     passage, (-625, -601), the lidar has 193.2 m over a road the survey has at 187.9 m: a hump in the road, as before.)
+    Inside the deck's edge the passage's floor is halfway too: a lip of 193.0 m across U Kina's road at (-2497, -9066),
+    191.8 m in the survey and the lidar. `ground_mesh.off_the_deck` lays such a corner on the lidar from 0.5 m on where
+    the survey's height is nearer the lidar; without the survey's word it takes 2 m.
   - Left for #449: a level-0 street over a passage beside the deck, which no survey deck carries (Modřany's 3 m between
     the tram's and the road's deck (-2521, -9065), the end of Generála Šišky's east mouth (-2462, -8568)), stays closed.
 - **A street corner at a wall, against its own street** (#653, measured 2026-11-27 on batch E's ground). A wall's
