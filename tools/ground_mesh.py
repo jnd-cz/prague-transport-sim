@@ -1818,22 +1818,25 @@ def off_the_edge(edges, x, y, tx, ty, z, own, outline, lidar):
     239.7 m ended at 237.2 m, halfway down to the passage's 235.4 m (#1638). A street that only slopes at a deck's edge
     keeps its corners. The survey is asked because the raster can be wrong out there: before Divadelní's passage,
     (-625, -601), the lidar has 193.2 m over a road surveyed at 187.9 m, and its corners at the deck rose to that and
-    closed the passage. A surface SMEAR_TRUST or more off the lidar out there is not read, as in off_the_smear: beside
-    the Modřany viaduct, line 17 (-2430, -9244.5), it follows the tracks onto the deck, and the road under it rose from
-    197.7 to 199.0 m. And a corner off_the_deck would lower takes the lidar at itself instead where the survey is nearer
+    closed the passage. A surface SMEAR_TRUST or more off the lidar out there is read only within DECK_MEETS of the
+    survey: beside the Modřany viaduct, line 17 (-2430, -9244.5), it follows the tracks onto the deck, and the road
+    under it, surveyed at 197.7 m, rose to 199.0 m; by the stairs above the lidar is the one that is wrong, its well
+    spread over the sidewalk. And a corner off_the_deck would lower takes the lidar at itself instead where the survey is nearer
     that: at (-2430, -9245) the surface has 201.5 m, 198.2 m out there, the lidar and the survey 197.7 m."""
     def trusted(px, py):
         q = np.asarray(own(px, py), float)
         with np.errstate(invalid="ignore"):
             return np.where(np.abs(q - np.asarray(lidar(px, py), float)) < SMEAR_TRUST, q, np.nan)
     z = np.asarray(z, float)
-    zo, held = own_side(edges, x, y, tx, ty, z, trusted)
+    zo, held = own_side(edges, x, y, tx, ty, z, own)
+    sure = own_side(edges, x, y, tx, ty, z, trusted)[1]
     held &= np.abs(zo - z) >= DECK_MEETS
     k = np.flatnonzero(held)
     if len(k):
         zs = np.asarray(outline(k), float)
         zl = np.asarray(lidar(np.asarray(x, float)[k], np.asarray(y, float)[k]), float)
         with np.errstate(invalid="ignore"):
+            zo[k[~sure[k] & ~(np.abs(zo[k] - zs) < DECK_MEETS)]] = np.nan
             down = (z[k] - zl >= BED_OVER) & (np.abs(zl - zs) < np.abs(zo[k] - zs))
             zo[k[down]] = zl[down]
             held[k] = np.abs(zo[k] - zs) < np.abs(z[k] - zs)

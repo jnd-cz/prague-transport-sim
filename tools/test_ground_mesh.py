@@ -1341,9 +1341,16 @@ class BesideAStrip(unittest.TestCase):
         low = np.full(3, 235.4)
         self.assertEqual(gm.off_the_edge(edges, x, y, x, ty, read(x, y), read, lambda k: low[k], read)[1].tolist(), [False, True, False])
         self.assertFalse(gm.off_the_edge(edges, x, y, x, ty, read(x, y), read, lambda k: np.full(len(k), np.nan), read)[1].any())
-        # (the Modřany viaduct: the surface out there follows the tracks onto the deck, the lidar has the low road)
-        self.assertEqual(gm.off_the_edge(edges, x, y, x, ty, read(x, y), read, lambda k: survey[k],
-                                         lambda px, py: np.full(len(px), 235.4))[1].tolist(), [False, True, False])
+        # (the Modřany viaduct: the surface out there follows the tracks onto the deck, the lidar has the low road, and the
+        # survey has the road 0.8 m under that surface)
+        def lidar(px, py):
+            return np.full(len(px), 235.4)
+        ramp = np.array([238.9, 235.4, 238.9])
+        self.assertEqual(gm.off_the_edge(edges, x, y, x, ty, read(x, y), read, lambda k: ramp[k], lidar)[1].tolist(), [False, True, False])
+        # (the stairs: the lidar's well lies over the sidewalk too, and the survey has the sidewalk at the surface's height)
+        z, held = gm.off_the_edge(edges, x, y, x, ty, read(x, y), read, lambda k: survey[k], lidar)
+        np.testing.assert_allclose(z, [239.7, 235.4, 239.7], atol=1e-9)
+        self.assertEqual(held.tolist(), [True, True, False])
         # (and a corner 4 m over the lidar, its own side 0.5 m over it: the lidar, as off_the_deck has it)
         z, held = gm.off_the_edge(edges, x[:1], y[:1], x[:1], ty[:1], np.array([239.4]), lambda px, py: np.full(len(px), 235.9),
                                   lambda k: np.full(len(k), 235.4), lambda px, py: np.full(len(px), 235.4))
