@@ -26,13 +26,12 @@
 //   pr<n>    the pixel ratio at most n (pr1, pr0.75; without it the display's, at most 1.75), and no render scale:
 //            a measurement draws what it asked for
 //   noaa     no antialiasing, whatever the menu's setting
-//   tramdetail  city only: try the merged hybrid T3 at a distance, keeping its saloon and glazing
 //   nofartrams  city only: the timetable's hybrid T3s far off drawn as their own models, not as instances (src/farTrams.js, #908)
 //   nonearinst  city only: the nearer ones drawn as their own models too, not as instances (src/nearTrams.js, #908)
 //   notrafficscan  city only: every car searches all obstacles and every walker its clear pavement in each step,
 //            as before 2026-12-20. Without it cars keep a list of the obstacles near them for 1/15 s and walkers
 //            their clear pavement for 1/10 s, which decides the same (#1429: 1,170 paired samples equal) and
-//            costs a tenth less of the traffic's time. `trafficscan`, the switch that asked for it, still reads
+//            costs a tenth less of the traffic's time
 //   signs    city only: the driver's signs as plates of one atlas, two draw calls for all of them, with the section
 //            insulators', the radio receivers' and the photographed ones (src/signPlates.js, #1521)
 //   tramtypes  city only: the timetable's low-floor trams as the 15T, KT8D5R.N2P, 14T and 52T (src/cityTramTypes.js, #1520)
@@ -47,7 +46,7 @@
 // the canvas got (src/perf.js machine), so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'tramdetail', 'nofartrams', 'nonearinst', 'trafficscan', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'nofartrams', 'nonearinst', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas'];
 const params = new URLSearchParams(location.search);
 // Whether this is the city's page (src/main.js then starts src/cityMain.js): `?line=city`, or no line named, but for a line's
 // review mode, its street bot and the performance test's reference run, which take the last line played
@@ -88,7 +87,6 @@ export const GFX = {
   stops: list.includes('stops'),
   lamps: list.includes('lamps'),
   xmas: list.includes('xmas'),
-  tramDetail: list.includes('tramdetail'),
   signs: list.includes('signs'),
   farTrams: !list.includes('nofartrams'),
   nearTrams: !list.includes('nonearinst'),
