@@ -121,8 +121,8 @@ const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Cor
 // texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
 // the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
 // without it they are left out, as the page cuts them along a route only (src/buildings.js). `lm`: the landmarks'
-// corners by plan to all their buildings (src/cityLandmarks.js landmarkCorners): a building with LANDMARK_SHARE of its
-// corners in one landmark's is that landmark's, its walls and roofs apart in `lm` ({ walls, roof }) to take the
+// corners by plan to all their buildings (src/cityLandmarks.js landmarkCorners): a building with corners in LANDMARK_SHARE
+// of one landmark's cells is that landmark's, its walls and roofs apart in `lm` ({ walls, roof }) to take the
 // landmarks' haze, the landmarks' indices in `found` (#1320).
 export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = null) {
   for (const c of parts.values()) c.n = 0;
@@ -131,23 +131,24 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   // (the landmark the building is, or -1)
   const landmarkOf = (v0, count) => {
     if (!lm || ![0, 1, 2].some((k) => k < count && lm.has(cell(v0 + k)))) return -1;
-    const votes = new Map();
+    const votes = new Map(), cells = new Set();
     let top = -Infinity;
     for (let i = v0; i < v0 + count; i++) {
       top = Math.max(top, xyz[i * 3 + 2]);
-      const owners = lm.get(cell(i));
-      if (owners) for (const l of owners) votes.set(l, (votes.get(l) || 0) + 1);
+      cells.add(cell(i));
     }
+    for (const c of cells) for (const l of lm.get(c) || []) votes.set(l, (votes.get(l) || 0) + 1);
     // A low annex can share most of its corners with a tower. The tiles sink the foot, but
     // both files keep the roof (allow for rounding the model and the tile separately).
     top = header.o[2] + top * q;
     let best = -1, n = 0;
-    for (const [l, k] of votes) {
+    for (const [l, met] of votes) {
+      const k = met / l.cells;
       if (Math.abs(l.top - top) > 2 * q) continue;
       if (k > n) { best = l.index; n = k; }
       else if (k === n) best = -1;
     }
-    return n >= LANDMARK_SHARE * count ? best : -1;
+    return n >= LANDMARK_SHARE ? best : -1;
   };
   let v = 0, drawn = 0, bridges = 0, landmarks = 0;
   for (let bi = 0; bi < header.b.length; bi++) {
@@ -208,7 +209,9 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   for (const [own, cls, c] of used.values()) (own ? mark.walls : walls)[cls] = c.take();
   return { walls, roof: roof.take(), drawn, bridges, lm: mark, landmarks, found: [...found] };
 }
-// (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then)
+// (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then. Of the
+// landmark's cells, not of the building's corners: the build gives it more where its walls are set back, #984. In data
+// 2026-12-28 the 405 landmarks' buildings meet 0.94 or more, the next building 0.5.)
 const LANDMARK_SHARE = 0.75;
 
 // (a tile's records carry the build's ground under them: nothing is asked)
