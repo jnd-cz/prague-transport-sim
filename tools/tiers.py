@@ -101,6 +101,7 @@ KINDS = [
                  "src/historicTrams.js", "src/historicShow.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/fonts.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
+                 "src/graphics.js", "src/awake.js", "tools/test_lost_graphics.py", "tools/test_screen_awake.py",  # (#1605)
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/patient.js", "src/missing.js", "src/later.js", "src/hud.js",
                  "src/trackSurface.js",  # (the track bed's look, #1407)
@@ -451,6 +452,9 @@ FOCUS = [
     (("tools/INDEX.md", "AGENTS.md", "DEVELOPING.md", "DATA.md", "docs/*.md"), ("tools_index",)),
     (("docs/heavy-jobs.md",), ("heavy",)),
     (("tools/page_start.py", "tools/gpu.py"), ("page_start",)),  # (every page's wait for the game, #1590)
+    (("src/graphics.js",), ("lost_graphics", "cannot_start")),  # (the renderer and its loss, a browser without one, #1605)
+    (("src/awake.js",), ("screen_awake",)),
+    (("src/audio.js", "src/loading.js"), ("cannot_start",)),
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/deploy.py",), ("overview",)),   # (what a public target answers)
@@ -489,7 +493,7 @@ FOCUS = [
 # The loading tier also selects a player-vs-bench drive. Shared entry points and formats
 # need the full matrix even if their other checks are entirely synthetic.
 SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js", "src/deployState.js",
-          "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
+          "src/graphics.js", "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
           "src/timetablePack.js", "src/packageRules.json", "tools/tile_file.py", "tools/tile_files.py",
           "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py"}
 

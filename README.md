@@ -356,6 +356,9 @@ Podrobně:
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
   při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
+- Hra potřebuje WebGL 2; když ho prohlížeč nemá, hra při načítání řekne, co zkusit. Když prohlížeč za jízdy odebere hře
+  grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
+  městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
 - **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
   podpěry, návěsti pro řidiče, nízkopodlažní tramvaje a pouliční lampy ve dne, s nimi i vánoční ozdoby. Lampy
   a ozdoby ve dne zatím nic neukážou, chybějí jim data o typech lamp; po setmění lampy stojí vždy. Hra na lince má jen
@@ -378,11 +381,14 @@ Podrobně:
 - V nabídce **Zvuky** mají všechny tři modely T3 jako výchozí **T2R 6004 · zvuk ze salonu 1.4**.
   Jan Tichavský nahrál dveře a stykače ve voze 6004 a zvonek ve voze 6003. Zvuk pohonu vychází z měření ve voze 7290.
   Pro čistě syntetický zvuk zvolte **Vestavěné**. Hra si volbu pamatuje pro každý model zvlášť a použije ji
-  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky.
+  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky. Na nahrávky čeká začátek jízdy nejvýš 8 sekund:
+  co do té doby nedorazí, zní zatím vestavěně, hra to jednou oznámí a nahrávka zvuk převezme, jakmile dorazí.
   Když pro zvolený model nainstalujete jeden zvukový balíček, hra ho pro příští jízdu rovnou vybere.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
   celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
+  Když nahrávka nedorazí do 3 sekund od chvíle, kdy má zaznít, nebo se nenačte, řekne hlášení český hlas prohlížeče,
+  pokud ho zařízení má. Bez něj se na nahrávku čeká.
   Podle nástupiště řekne také přestup na metro nebo vlak, pokud v tu dobu jezdí, a výstup do vozovky (ten ne ve výchozí zastávce).
   [Jak vytvořit vlastní hlas hlášení](docs/announcement-packs.md).
 - Balíčky (Vozidla a doplňky): od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
@@ -416,6 +422,11 @@ v pauze na **Ovládání**.
 **Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.
 Tlačítko ⛶ najdete v menu i v pauze (dvě svislé čárky vlevo nahoře). Na iPhonu v Safari použijte
 Sdílet → Přidat na plochu a hru spouštějte z této ikony.
+
+**Displej při jízdě nezhasne**, ani když řídí autopilot a nikdo se obrazovky nedotýká. V menu, v pauze a po konci jízdy
+už zase platí nastavení zařízení. Umí to Chrome a Edge od verze 84, Safari od 16.4 (z ikony na ploše iPhonu od iOS 18.4)
+a Firefox od 126. V jiném prohlížeči, nebo když to zařízení kvůli úspoře baterie odmítne, displej zhasne jako obvykle:
+prodlužte si v nastavení zařízení dobu do zhasnutí.
 
 ### S herním ovladačem
 
