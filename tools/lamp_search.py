@@ -6,7 +6,7 @@
     python -P -E tools/lamp_search.py --sheets --batches 1-4             # draw them, and each reader's task
     python -P -E tools/lamp_search.py --check reports/lamp-search/read/A-0001.json
     python -P -E tools/lamp_search.py --third --ask                      # sheets and tasks of a third reading where the first two differ
-    python -P -E tools/lamp_search.py --pair                             # the readings of each window -> found.json, and the pilot's score
+    python -P -E tools/lamp_search.py --pair                             # the readings of each window -> found.json, and the readers' score; with --batches the score of these alone
 
 tools/lamp_reading.py asks of each lamp of the archive whether it stands. This one looks where the archive has none. **A window** is SIDE m square, north up,
 on both flights beside each other; lamps known to stand are ringed, and the reader (docs/research/lamp-search.md) marks the foot of every other one.
@@ -21,7 +21,7 @@ on both flights beside each other; lamps known to stand are ringed, and the read
 
 HIDDEN windows of the pilot's kind are mixed into every batch, so each reader is measured. **A find counts** when two readings put a foot within NEAR m of each
 other and no lamp of the archive stands within CLOSE m: both readers', one of them surer than `low`; or, where one reader alone has it or both doubt, a third reader's on
-tools/lamp_reading.py's closer sheets with 2024 beside. `found.json` has its place in the city frame, what it hangs on, form, family, height, the window and the
+tools/lamp_reading.py's closer sheets with 2024 beside. A find at a pole of the overhead line counts only where that third reader makes out the luminaire. `found.json` has its place in the city frame, what it hangs on, form, family, height, the window and the
 flights it was read from, and every reader's words. What stays open is in `single` and is not built.
 """
 import argparse
@@ -56,6 +56,7 @@ NEAR = 1.5                   # m between the feet two readers give one lamp
 KNOWN = 2.5                  # m from a known lamp: found
 CLOSE = 4.0                  # m from a lamp of the archive: that one, its foot read wrong (two of the pilot's, 2.6 and 3.3 m off)
 SAME = 2.0                   # m: one lamp found from two windows
+POLE = 2.0                   # m from a pole of the overhead line: maybe only that
 FLIGHTS = {"apr": date(2026, 4, 7), "aug": date(2026, 8, 12)}
 STREETS = {"primary", "secondary", "tertiary", "residential", "living_street", "unclassified", "pedestrian", "primary_link", "secondary_link", "tertiary_link"}
 PATHS = {"footway", "path", "cycleway", "steps", "service"}
@@ -411,10 +412,16 @@ def matched(a, b, near=NEAR):
     return got
 
 
-def finds(plan, one, two):
+def overhead(root=SR.ROOT):
+    """The places of the overhead line's poles in the built features: DPP's map, the archive, the maintainer's answers and the rule's own."""
+    with open(os.path.join(root, "data", "city.features.json"), encoding="utf-8") as f:
+        return [(x, y) for g in json.load(f)["groups"] if g["kind"] == "catenary_pole" for x, y in zip(g["xy"][::2], g["xy"][1::2])]
+
+
+def finds(plan, one, two, poles=()):
     """[(window, m of the city, what the readers said of it, whether that is enough)] of the windows both have read. Enough: both, and one of them surer than `low`
-    (what both call `low` is mostly a tram's mast without a lamp: the pilot)."""
-    got = []
+    (what both call `low` is mostly a tram's mast without a lamp: the pilot), and no pole of the overhead line within POLE m."""
+    got, tree = [], cKDTree(np.asarray(poles, float)) if len(poles) else None
     for w in plan["windows"]:
         if w["n"] in one and w["n"] in two:
             a, b = one[w["n"]].get("lamps", []), two[w["n"]].get("lamps", [])
@@ -422,23 +429,27 @@ def finds(plan, one, two):
             said = [[a[i], b[j]] for i, j in pairs] + [[q] for i, q in enumerate(a) if i not in {p[0] for p in pairs}] + [[q] for j, q in enumerate(b) if j not in {p[1] for p in pairs}]
             for v in said:
                 at = np.mean([q["at"] for q in v], axis=0) + w["at"]
-                got.append((w, [round(float(x), 2) for x in at], v, len(v) == 2 and any(q["sure"] != "low" for q in v)))
+                got.append((w, [round(float(x), 2) for x in at], v, len(v) == 2 and any(q["sure"] != "low" for q in v) and (tree is None or tree.query(at)[0] > POLE)))
     return got
 
 
-def settled(at, third):
+def settled(at, third, pole=False):
     """The third reading of a place ([(place, record)]): the foot it gives, None where it sees no lamp, False where it cannot tell or was not asked."""
     r = next((r for q, r in third if math.dist(q, at) < 0.1), None)
+    if r is not None and pole and r.get("form") == "?":      # (a mast whose luminaire nobody makes out)
+        return False
     if r is None or r["stands"] == "?" or r["stands"] != "none" and r["sure"] == "low":
         return False
     return None if r["stands"] == "none" or r["foot"] is None or math.dist(r["foot"], at) > NEAR else r["foot"]
 
 
-def paired(plan, one, two, leg, known, third=()):
+def paired(plan, one, two, leg, known, third=(), poles=()):
     """(the lamps that count, those one reading alone has or both doubt, the score on the hidden windows). `known`: every place of the archive."""
     tree, rows, score, hidden = cKDTree(np.asarray(known, float)), ([], []), Counter(), defaultdict(list)
-    for w, at, said, enough in finds(plan, one, two):
-        foot = at if enough else settled(at, third)
+    masts = cKDTree(np.asarray(poles, float)) if len(poles) else None
+    for w, at, said, enough in finds(plan, one, two, poles):
+        pole = masts is not None and float(masts.query(at)[0]) <= POLE
+        foot = at if enough else settled(at, third, pole)
         if w["hidden"]:
             hidden[w["n"]].append((at, enough, foot))
             continue
@@ -451,7 +462,7 @@ def paired(plan, one, two, leg, known, third=()):
             "at": foot or at, "window": w["n"], "set": w["set"], "source": w["source"], "track": w["track"], "archive": round(near, 1),
             **{k: said[0][k] if all(q[k] == said[0][k] for q in said) else "?" for k in ("hang", "form", "family", "ground")},
             "sure": max((q["sure"] for q in said), key=SURE.index), "flights": sorted({f for q in said for f in q["flights"]}),
-            "high": round(float(np.mean(hs)), 1) if hs else None, "readings": len(said) + bool(foot and not enough), "said": said})
+            "high": round(float(np.mean(hs)), 1) if hs else None, "readings": len(said) + bool(foot and not enough), **({"pole": True} if pole else {}), "said": said})
     for w in plan["windows"]:
         if w["hidden"] and w["n"] in one and w["n"] in two:
             true = [q for q in w["rings"] if max(abs(q[0] - w["at"][0]), abs(q[1] - w["at"][1])) <= SIDE / 2 - 2]      # (a foot on the window's edge is nobody's fault)
@@ -459,8 +470,11 @@ def paired(plan, one, two, leg, known, third=()):
             for who, lamps in ((READERS[0], [[a + b for a, b in zip(q["at"], w["at"])] for q in one[w["n"]].get("lamps", ())]),
                                (READERS[1], [[a + b for a, b in zip(q["at"], w["at"])] for q in two[w["n"]].get("lamps", ())]),
                                ("both", [at for at, enough, _ in hidden[w["n"]] if enough]), ("counted", [f for _, _, f in hidden[w["n"]] if f])):
-                score[who, "known"] += len(true)
-                score[who, "found"] += len(matched(true, lamps, KNOWN))
+                light = "shade" if leg[w["n"]]["apr"]["shade"] else "light"
+                hit = len(matched(true, lamps, KNOWN))
+                for k in ("", light):
+                    score[who, "known" + k] += len(true)
+                    score[who, "found" + k] += hit
                 score[who, "more"] += len(lamps) - len(matched(w["rings"], lamps, KNOWN))
     out = []
     for part in rows:
@@ -478,9 +492,9 @@ def paired(plan, one, two, leg, known, third=()):
 THIRD, PLACES = "C", 96      # its letter, places a batch
 
 
-def asked(known, plan, one, two, old=()):
+def asked(known, plan, one, two, old=(), poles=()):
     """The places to be read a third time that are not among the `old` ones."""
-    got = finds(plan, one, two)
+    got = finds(plan, one, two, poles)
     tree, sure = cKDTree(np.asarray(known, float)), [at for w, at, _, enough in got if enough]
     seen, out = [p["at"] for p in old], []
     for w, at, _, enough in got:
@@ -501,7 +515,7 @@ def third(plan, ask, out=OUT, log=print):
             shutil.copy(os.path.join(L.OUT, SR.SUN_FILE[f]), here)
     doc = SR.load(path) if os.path.exists(path) else {"lamps": []}
     order = SR.load(os.path.join(here, "order.json")) if doc["lamps"] else {"batches": {}}
-    new = asked([p[:2] for p in L.archive()], plan, reader("A", out), reader("B", out), doc["lamps"])
+    new = asked([p[:2] for p in L.archive()], plan, reader("A", out), reader("B", out), doc["lamps"], overhead())
     b, s = len(order["batches"]), sum(map(len, order["batches"].values()))
     for i in range(0, len(new), PLACES):
         ns = [p["n"] for p in new[i:i + PLACES]]
@@ -571,10 +585,14 @@ def main(argv=None):
     if a.third:
         return third(plan, a.ask)
     if a.pair:
-        both, single, score = paired(plan, *(reader(r) for r in READERS), legends(plan), [p[:2] for p in L.archive()], thirds())
-        SR.save(os.path.join(OUT, "found.json"), {"format": 1, "found": both, "single": single})
+        ns = {n for b, v in plan["batches"].items() if only is None or int(b) in only for k in v.values() for n in k}
+        some = {**plan, "windows": [w for w in plan["windows"] if w["n"] in ns]}
+        both, single, score = paired(some, *(reader(r) for r in READERS), legends(plan), [p[:2] for p in L.archive()], thirds(), overhead())
+        if only is None:
+            SR.save(os.path.join(OUT, "found.json"), {"format": 1, "found": both, "single": single})
         for who in (*READERS, "both", "counted"):
-            print(f"{who}: {score[who, 'found']} of {score[who, 'known']} known lamps found, {score[who, 'more']} more marked ({score['windows']} windows)")
+            print(f"{who}: {score[who, 'found']} of {score[who, 'known']} known lamps found, in light {score[who, 'foundlight']} of {score[who, 'knownlight']}, "
+                  f"in shade {score[who, 'foundshade']} of {score[who, 'knownshade']}, {score[who, 'more']} more marked ({score['windows']} windows)")
         for k in SETS[1:]:
             print(f"{k}: {sum(r['set'] == k for r in both)} count, {sum(r['set'] == k for r in single)} open")
     return 0

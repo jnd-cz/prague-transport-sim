@@ -89,6 +89,16 @@ class Pairs(unittest.TestCase):
         self.assertEqual([r["at"] for r in single], [[0, 8]])
         self.assertEqual(score["refused"], 1)
 
+    def test_a_mast_of_the_overhead_line_needs_the_third_reading(self):
+        at = lambda x, y: {**LAMP, "at": [x, y], "tip": None, "on": None}  # noqa: E731
+        plan, both = {"windows": [window(1, (0, 0))]}, {1: {"lamps": [at(0, 0), at(9, 0)]}}
+        poles = [(0.5, 0.5), (9, 1)]
+        self.assertEqual([p["at"] for p in S.asked([(99, 99)], plan, both, both, (), poles)], [[0, 0], [9, 0]])
+        third = [([0, 0], {"stands": "there", "form": "arm", "sure": "high", "foot": [0, 0]}), ([9, 0], {"stands": "there", "form": "?", "sure": "high", "foot": [9, 0]})]
+        found, single, _ = S.paired(plan, both, both, {1: LEGEND}, [(99, 99)], third, poles)
+        self.assertEqual([(r["at"], r["pole"]) for r in found + single], [([0, 0], True), ([9, 0], True)])
+        self.assertEqual(len(found), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
