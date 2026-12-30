@@ -539,6 +539,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // a platform and an end stop from the menu (`&from`, `&to`): the city's platforms, read once
   const params0 = q, fromId = params0.get('from'), toName = params0.get('to');
   let placement = null, platforms = null, platform = null;
+  // Keep this closure local to the ride. Tiles outlive it and have their own reader in cityMain (#1572).
   const readPlacement = async () => {
     if (placement) return placement;
     const r = await load.get('data/city.placement.json');
@@ -650,7 +651,6 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const model = makeT3({ line: line ? line.route : '', cars: tram.cars, vehicle, dealt: ourSet(dealer, vehicle, tram.cars) });
   world.add(model);
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
-  if (objects) objects.pid.placement = readPlacement;
   if (objects && dayCtx?.truth.pidBoards) objects.pid.sites = dayCtx.truth.pidBoards;
   let lists = null;
   try {

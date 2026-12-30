@@ -305,19 +305,20 @@ export class TileObjects {
     this.litterMat = null; // (its texture is drawn the first autumn)
   }
 
-  // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
-  // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
-  // Keep the program alive between rides. A tiny sample needs the shader only,
-  // not the PID glyphs, worker timetable or a platform in the initial window.
+  // The face and its instanced housing use different programs. Both levels of
+  // the housing share stopMaterial. Sample both programs even on an empty tile.
   async pidSample() {
     if (!this.pid.sample) {
-      const { matrixMaterial } = await import('./matrixSurface.js');
-      this.pid.sample = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5),
-        matrixMaterial({ family: 'pid', width: 2, height: 1 }));
+      const [{ matrixMaterial }, { stopPart, stopMaterial }] = await Promise.all([import('./matrixSurface.js'), import('./stopModels.js')]);
+      this.pid.sample = new THREE.Group().add(
+        new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), matrixMaterial({ family: 'pid', width: 2, height: 1 })),
+        new THREE.InstancedMesh(stopPart('board'), stopMaterial(), 1));
     }
     return this.pid.sample;
   }
 
+  // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
+  // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
   samples() {
     const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
     crown.setColorAt(0, new THREE.Color());

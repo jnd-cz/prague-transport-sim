@@ -207,6 +207,7 @@ def main():
             after = page.evaluate("""() => ({ released: !cityPage.ride && !window.ride && !cityPage.kept(),
               results: !document.getElementById('results').classList.contains('hidden'),
               rides: [...testRides.values()].map(a => [a.model, a.refs.map(x => !!x.deref())]) })""")
+            print(f"after Back to the menu: {after}", flush=True)
             # Start a normal ride for the F9 note and reports.
             page.evaluate("async () => { await cityPage.begin([...testRides.values()][0].url); }")
             page.wait_for_function("() => window.perfLog.n > 30", timeout=60000)

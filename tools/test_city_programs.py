@@ -44,20 +44,36 @@ DRIVE = r"""async ([line, stop, seconds]) => {
   };
   window.runSeed = 1;
   let scene, camera;
-  const compile = R.compile;
+  const compile = R.compile, targets = new Set();
   R.compile = function (group, cam, target) {
-    if (target?.isScene) { scene = target; camera = cam; }
+    if (target?.isScene) { scene = target; camera = cam; targets.add(R.getRenderTarget()); }
     return compile.call(this, group, cam, target);
   };
   await window.cityPage.begin(`?trip=${encodeURIComponent(ref.id)}&stop=${ref.si}&traffic=low`);
   R.compile = compile;
-  // A new, real-sized panel must reuse the sampled program even on a route with no board.
+  // The actual face and both instanced levels of its housing must already have
+  // programs for the canvas and the mirror, even with no board at the start.
   const { matrixSurface } = await import('/src/matrixSurface.js');
+  const { StopKit } = await import('/src/stopModels.js'), { Vector3 } = await import('three');
   const panel = matrixSurface({ width: 256, height: 128, family: 'pid', w: 1.4, h: 0.7 });
-  const before = R.info.programs.length;
-  R.compile(panel, camera, scene);
-  if (R.info.programs.length !== before) throw new Error('first PID board compiled while driving');
-  panel.userData.releaseMatrix();
+  const kit = new StopKit();
+  kit.put('board', new Vector3(), 0);
+  const housing = [...kit.meshes(), ...kit.meshes({ level: 'far' })], saved = R.getRenderTarget();
+  if (!targets.has(null) || targets.size < 2) throw new Error('missing canvas or mirror samples');
+  try {
+    for (const target of targets) {
+      R.setRenderTarget(target);
+      for (const mesh of [panel, ...housing]) {
+        const before = R.info.programs.length;
+        R.compile(mesh, camera, scene);
+        if (R.info.programs.length !== before) throw new Error(`first ${mesh.name} compiled while driving${target ? ' in the mirror' : ''}`);
+      }
+    }
+  } finally {
+    R.setRenderTarget(saved);
+    for (const mesh of housing) mesh.dispose();
+    panel.userData.releaseMatrix();
+  }
   window.menu.back?.();
   const { Autopilot } = await import('/src/autopilot.js');
   window.ride.pilot = new Autopilot();
