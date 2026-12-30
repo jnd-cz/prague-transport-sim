@@ -1,10 +1,6 @@
 # Prague vehicle study
 
-The twelve converted models are local only while the maintainer considers the licence.
-To prepare a private preview, follow [Source and terms](#source-and-terms) below and run
-`python -P -E tools/rtr_models.py PATH_TO_ZIPS`. Git ignores the output in `tools/rtr/models/`.
-
-Then run `python -I tools/rtr_preview.py` from the checkout and open
+Run `python -I tools/rtr_preview.py` from the checkout and open
 [the viewer](http://127.0.0.1:8743/tools/rtr/?drive). A different port can be selected with
 `--port`. The console prints the address. Ctrl+C stops the preview.
 
@@ -31,7 +27,11 @@ steering and lighting. No production module imports the study. The release exclu
 Models and textures by **Karel**. [The author's terms](https://rtrmodels.weebly.com/) allow
 editing, copying and use in other products provided use is free to others. Contact the author
 before any financial release. The project's code licence does not apply to these models.
-Reviewed 2026-12-15. The [converter](../rtr_models.py) pins each ZIP by SHA-256.
+The [asset register](../../ASSETS.md#karels-vehicle-study) lists each file and its source.
+The [30 December 2026 decision](https://github.com/jnd-cz/prague-transport-sim/pull/1354#issuecomment-8218822940)
+keeps the twelve conversions in this repository under Karel’s terms, outside the AGPL.
+See the [licence notice](models/LICENSE.txt) beside the files. The [converter](../rtr_models.py)
+pins each ZIP by SHA-256.
 
 | Author's pages | Inputs | Selected models |
 |---|---|---|
@@ -57,6 +57,7 @@ Both rail vehicles measure 13.970 m over buffers. The preview uses nominal road 
 without mirrors. In particular the C 734 mesh measures about 2.38 m below the mirrors and the
 simulation reserves 2.50 m.
 
-Run `python -I tools/test_all.py -k test_rtr` for the asset, viewer and traffic checks.
+Run `python -P -E tools/test_rtr_models.py` for the asset and register checks.
+Run `python -I tools/test_all.py --browser -k test_rtr_preview` for the viewer and traffic checks.
 For pictures run `python -P -E tools/test_rtr_preview.py --pictures reports/rtr` in a heavy
 queue turn. The traffic check skips without line 17 data.

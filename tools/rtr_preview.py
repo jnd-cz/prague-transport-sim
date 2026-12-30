@@ -11,9 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import serve  # noqa: E402
 
-MODELS = ROOT / "tools/rtr/models"
-BUILD = "Generate the optional local models first (tools/rtr/README.md)."
-
 OVERLAY = {"/src/carTypes.js": "/tools/rtr/types.js", "/src/cars.js": "/tools/rtr/traffic.js"}
 
 
@@ -39,10 +36,7 @@ def server(port):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8743)
-    args = parser.parse_args()
-    if not any(MODELS.glob("*.glb")):
-        parser.error(BUILD)
-    with server(args.port) as httpd:
+    with server(parser.parse_args().port) as httpd:
         print(f"http://127.0.0.1:{httpd.server_port}/tools/rtr/?drive", flush=True)
         try:
             httpd.serve_forever()

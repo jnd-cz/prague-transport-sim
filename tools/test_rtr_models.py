@@ -20,7 +20,26 @@ class ReviewModels(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "differs"):
                 rtr.read_pack(Path(d), "col-cars_pack02")
 
-    @unittest.skipUnless(any(rtr.OUT.glob("*.glb")), "optional local conversion absent (tools/rtr/README.md)")
+    def test_register(self):
+        register = (rtr.OUT.parents[2] / "ASSETS.md").read_text(encoding="utf-8")
+        rows = [line for line in register.splitlines() if line.startswith("| `tools/rtr/models/")]
+        sources = [(rtr.ROAD, ["col-cars_pack02.zip"]), (rtr.BUS, ["czech_buses.zip"]),
+                   (rtr.RED, ["czech_local_train.zip"]), (rtr.BLUE, ["810_in_other_colors.zip", "810_lightblue.zip"])]
+        self.assertEqual(len(rows), 12)
+        for group, archives in sources:
+            for key, *_ in group:
+                with self.subTest(model=key):
+                    matches = [line for line in rows if f"`tools/rtr/models/{key}.glb`" in line]
+                    self.assertEqual(len(matches), 1)
+                    source, terms = matches[0].split("|")[3:5]
+                    self.assertIn("Karel", source)
+                    for name in archives:
+                        self.assertIn(f"https://rtrmodels.weebly.com/uploads/1/5/4/2/15421924/{name}", source)
+                    self.assertIn("https://rtrmodels.weebly.com/", terms)
+                    self.assertIn("free use for others", terms.lower())
+                    self.assertIn("before financial release", terms)
+                    self.assertIn("AGPL excluded", terms)
+
     def test_fleet(self):
         expected = rtr.ROAD + rtr.BUS + rtr.RED + rtr.BLUE
         self.assertEqual({p.stem for p in rtr.OUT.glob("*.glb")}, {m[0] for m in expected})
