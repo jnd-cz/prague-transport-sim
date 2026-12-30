@@ -43,5 +43,37 @@ class Places(unittest.TestCase):
         self.assertEqual(sod.places([]), [])
 
 
+class Whole(unittest.TestCase):
+    """--places: the street over a passage (#1638)."""
+
+    class Drawn:
+        def __init__(self, gap):
+            self.gap = gap
+
+        def heights(self, x, y):   # (a passage's floor at 188 under a street at 193, the street missing over `gap`)
+            return [[188.0, 193.0] if not self.gap[0] <= v < self.gap[1] else [188.0] for v in x]
+
+    class Decks:
+        cls = ["road", "deck"]
+
+        def hits(self, x, y):
+            k = [i for i, v in enumerate(x) if -5 <= v <= 5]
+            return (sod.np.array(k * 2), sod.np.array([0] * len(k) + [1] * len(k)), sod.np.array([193.0] * len(k) + [190.0] * len(k)))
+
+    PLACE = {"at": [0, 0], "reach": 8, "over": [{"name": "along", "from": [-8, 0], "to": [8, 0]}]}
+
+    def test_a_whole_street_and_one_with_a_gap(self):
+        self.assertEqual(sod.whole(self.PLACE, self.Drawn((9, 9)), self.Decks()), ({"along": 0.0}, 0.0))
+        steps, m2 = sod.whole(self.PLACE, self.Drawn((-1, 1)), self.Decks())
+        self.assertAlmostEqual(steps["along"], 5.0)
+        self.assertGreater(m2, 25)
+        # (the hairline where the deck meets the ground is no gap)
+        self.assertEqual(sod.whole(self.PLACE, self.Drawn((-0.01, 0.01)), self.Decks())[0], {"along": 0.0})
+
+    @unittest.skipUnless(os.path.exists(os.path.join(sod.ROOT, "data", "tiles.json")), "no data/tiles.json")
+    def test_the_streets_over_the_citys_passages_are_whole(self):
+        self.assertEqual(sod.check_places(log=lambda *a: None), [])
+
+
 if __name__ == "__main__":
     unittest.main()

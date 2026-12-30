@@ -2,6 +2,7 @@
 """A lower road or walk drawn on the street, track or deck over it: where, and how much (#1638).
 
     python -P -E tools/bench/street_over_decks.py [--root DIR] [--at X,Y [--reach M]] [--jobs N] [--list N] [--json OUT]
+    python -P -E tools/bench/street_over_decks.py --places [--root DIR]
 
 The survey has every area of level 1 or more over the ground (data/city.dtm.json, drawn by tools/tile_decks.py), and
 the tiles' ground (data/tiles/TILE.ground.bin) one level a place. Every STEP m under those areas, the ground's highest
@@ -19,7 +20,14 @@ triangle is a fault where all of these hold:
 
 Without RAISED the survey's double areas count too: 4,747 m2 of data 2026-12-28a where an area of level 1 lies on the
 ground itself and nothing passes under it (#732).
-Exit 0: a measure."""
+Exit 0: a measure.
+
+--places: whether the street over a passage is whole, at data/truth.json's groundPlaces with `over` lines (from, to,
+`why`), on the built tiles, what the page draws: along each line the highest of the ground and the decks' tops
+(data/tiles/TILE.objects.bin) stays within STEP_UP m from point to point, and within REACH of the place no more than
+HOLES m2 of the survey's streets and tracks of level 1 and above have neither within SAME m of their height. The old
+cover (#824) was a stop-gap for a street with such a gap, over Divadelní and at Slánská; #1638 removed it.
+tools/test_street_over_decks.py runs it. Exit 1 where one fails."""
 import argparse
 import collections
 import json
@@ -35,6 +43,10 @@ STEP = 0.5     # m between the points
 LOW = 0.12     # m: tools/tile_decks.py COVERED: the ground this near a deck's top takes its place
 SAME = 0.6     # m: an upper surface this near the ground's height is the one the ground shows
 RAISED = 1.0   # m over IPR's raster
+STEP_UP = 0.5   # m: --places: from one point of a line to the next, LINE m on (a kerb or a median's edge at most)
+CRACK = 0.03   # m: beside a line's point (the hairline where a deck meets the ground is no hole)
+LINE = 0.25    # m
+HOLES = 3.0    # m2: --places: no more of a place's upper streets without a surface
 PLACE = 40.0   # m: faults this near are one place
 KIND = {"road": "road", "parking": "road", "sidewalk": "walk", "cycle": "walk", "paved": "walk", "island": "walk",
         "platform": "walk", "median": "walk", "tram": "track", "rail": "track"}
@@ -123,6 +135,95 @@ def box_of(b):
     return out, len(X)
 
 
+class Drawn:
+    """What the page draws at a point: the tiles' ground and their decks' triangles."""
+
+    def __init__(self, root):
+        import shapely
+        import tile_objects
+        with open(os.path.join(root, "data", "tiles.json"), encoding="utf-8") as f:
+            self.index = json.load(f)
+        self.root, self.ground, self.tiles, self.shapely = root, tile_objects.CityGround(self.index, root), {}, shapely
+
+    def _decks(self, t):
+        import tile_decks
+        import tile_file
+        if t["name"] not in self.tiles:
+            got = None
+            if tile_decks.LAYER in t:
+                h, b = tile_file.read(t["name"], tile_decks.LAYER, self.root)
+                P = np.frombuffer(b, "<f4").reshape(-1, 3, 3).astype(float) + np.asarray(h["o"], float)
+                flat = self.shapely.polygons(P[:, :, :2])
+                P, flat = P[self.shapely.area(flat) > 1e-6], flat[self.shapely.area(flat) > 1e-6]
+                got = P, self.shapely.STRtree(flat)
+            self.tiles[t["name"]] = got
+        return self.tiles[t["name"]]
+
+    def heights(self, x, y):
+        """[[height, ...] per point] of every surface drawn there."""
+        x, y = np.asarray(x, float), np.asarray(y, float)
+        out = [[] for _ in x]
+        pt, z, *_ = self.ground.levels(x, y)
+        for p, h in zip(pt.tolist(), z.tolist()):
+            out[p].append(h)
+        for t in self.index["tiles"]:
+            b = t["box"]
+            # (a triangle lies in its middle's tile, and may reach over the border)
+            k = np.flatnonzero((x > b[0] - 5) & (x < b[2] + 5) & (y > b[1] - 5) & (y < b[3] + 5))
+            got = self._decks(t) if len(k) else None
+            if got is None:
+                continue
+            P, tree = got
+            pi, ti = tree.query(self.shapely.points(x[k], y[k]), predicate="intersects")
+            a, u, v = P[ti, 0], P[ti, 1] - P[ti, 0], P[ti, 2] - P[ti, 0]
+            dx, dy = x[k][pi] - a[:, 0], y[k][pi] - a[:, 1]
+            d = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+            z = a[:, 2] + (dx * v[:, 1] - dy * v[:, 0]) / d * u[:, 2] + (dy * u[:, 0] - dx * u[:, 1]) / d * v[:, 2]
+            for p, h in zip(k[pi].tolist(), z.tolist()):
+                out[p].append(h)
+        return out
+
+
+def whole(place, drawn, decks):
+    """(the lines' largest steps {name: m}, the m2 of upper street with nothing drawn at its height) of a place."""
+    steps = {}
+    for q in place["over"]:
+        a, b = np.asarray(q["from"], float), np.asarray(q["to"], float)
+        n = max(2, int(np.hypot(*(b - a)) / LINE) + 1)
+        P = a + np.linspace(0, 1, n)[:, None] * (b - a)
+        near = [drawn.heights(P[:, 0] + dx, P[:, 1] + dy) for dx, dy in ((0, 0), (CRACK, CRACK), (-CRACK, -CRACK), (CRACK, -CRACK), (-CRACK, CRACK))]
+        top = [max((z for h in at for z in h), default=float("nan")) for at in zip(*near)]
+        step = np.abs(np.diff(top))
+        steps[q["name"]] = float(np.max(step)) if np.isfinite(step).all() else float("inf")
+    (cx, cy), r = place["at"], place["reach"]
+    X, Y = (v.ravel() for v in np.meshgrid(np.arange(cx - r, cx + r, STEP), np.arange(cy - r, cy + r, STEP)))
+    k = np.hypot(X - cx, Y - cy) <= r
+    X, Y = X[k], Y[k]
+    pi, di, z = decks.hits(X, Y)
+    up = np.array([KIND.get(decks.cls[d]) is not None for d in di.tolist()], bool)
+    pi, z = pi[up], z[up]
+    have = drawn.heights(X, Y)
+    hole = {p for p, h in zip(pi.tolist(), z.tolist()) if not any(abs(v - h) <= SAME for v in have[p])}
+    return steps, len(hole) * STEP * STEP
+
+
+def check_places(root=ROOT, log=print):
+    """--places: the faults, as text."""
+    import tile_decks
+    with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
+        P = {k: v for k, v in json.load(f)["groundPlaces"].items() if isinstance(v, dict) and v.get("over")}
+    with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
+        decks = tile_decks.Decks(json.load(f)["areas"])
+    drawn, bad = Drawn(root), []
+    for k, v in P.items():
+        steps, m2 = whole(v, drawn, decks)
+        log(f"  {k}: " + ", ".join(f"{n}: largest step {m:.2f} m" for n, m in steps.items()) + f"; {m2:g} m2 of upper street with no surface")
+        bad += [f"{k}, {n}: a step of {m:.2f} m (limit {STEP_UP})" for n, m in steps.items() if not m <= STEP_UP]
+        if m2 > HOLES:
+            bad.append(f"{k}: {m2:g} m2 of the street over the passage with no surface (limit {HOLES:g})")
+    return bad
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=ROOT, help="the checkout whose data/ is measured")
@@ -131,7 +232,12 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--list", type=int, default=20)
     ap.add_argument("--json")
+    ap.add_argument("--places", action="store_true", help="the street over the passages of data/truth.json: whole or not")
     a = ap.parse_args(argv)
+    if a.places:
+        bad = check_places(a.root)
+        print("\n".join(bad) or "the street over each passage is whole")
+        return int(bool(bad))
     from multiprocessing import get_context
     with open(os.path.join(a.root, "data", "tiles.json"), encoding="utf-8") as f:
         boxes = [t["box"] for t in json.load(f)["tiles"] if "ground" in t]
