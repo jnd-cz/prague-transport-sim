@@ -236,6 +236,38 @@ The rule draws 10,164 of these lamps.
 
 `extra`: [x, y, reader, place] of lamps seen that the archive has not within 2.5 m; one reader each, not checked. `readers.json.gz` beside it holds the same, every reader's file and the plan; `--unpack` and `--gather` make it all again, byte for byte.
 
+## Lamps the archive lacks: the search (30 December 2026)
+
+The maintainer approved it on 30 December. `tools/lamp_search.py`, instructions in [lamp-search.md](lamp-search.md). A window is 36 x 36 m, April and August 2026 side by side, the archive's lamps ringed; two readers mark the foot of every other lamp.
+**A find counts** when both have it within 1.5 m and one is surer than `low`. What one alone has, or both doubt, gets a third reading on `tools/lamp_reading.py`'s closer sheets with 2024 beside. A find within 4 m of a lamp of the archive is that lamp.
+
+The plan has 5,058 windows in 106 batches: 96 of the pilot, 1,330 of streets OSM tags as lit, 1,506 of other streets, 715 of lit paths, 503 of rebuilt streets, 596 of OSM's own lamps, 312 hidden ones that measure the readers in every batch.
+
+**The pilot**, 96 windows round lamps known to stand, the rings left out:
+
+| known lamps found | in light, of 120 | in shade, of 40 |
+|---|---:|---:|
+| both readers, any `sure` | 98 (82 %) | 29 |
+| one or both | 111 (93 %) | 31 |
+| **counted, with the third reading** | **107 (89 %)** | **29 (73 %)** |
+
+The bar was 85 % in light. Two readers alone missed it, so the third reading was added; the pilot is measured on the windows that led to it. About 6 of 155 counted finds were false (my own look), nearly all a tram's mast without a lamp; the instructions were made stricter on masts afterwards.
+In the first reading wave 45 more hidden windows were read: 53 of their 67 known lamps were counted, light and shade together (the pilot: 136 of 160).
+
+**Lit streets without a record, first half** (batches 3 to 17: 675 windows, up to 314 m from a track):
+
+| | lamps |
+|---|---:|
+| count | 562 |
+| ... on a column / a wire / a wall / a mast / not told | 358 / 164 / 7 / 3 / 30 |
+| ... up to 150 m from a track / farther | 397 / 165 |
+| ... two readings / three | 538 / 24 |
+| open: one reading, or doubted and not settled | 124 |
+
+Of 40 drawn at random 36 plainly show a lamp to my eye; 4 I could not confirm. No independent check yet.
+
+**The archive has no class for a lamp on a wire.** None of its point codes lies at the 164 found: the old streets' hanging lamps are missing as a kind, not one by one. Their place is the blob's on the photo, so it leans: 1 to 3 m off is likely. Height is known for 248 of the 562 (9.1 m in the middle).
+
 ## The blind check, and the rules it gave
 
 An independent session read 162 places of tier 1 again, blind (25 December, [on PR #1546](https://github.com/jnd-cz/prague-transport-sim/pull/1546#issuecomment-8055424150)): fit for a build. Lamp by lamp the records held;
