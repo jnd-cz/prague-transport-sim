@@ -126,7 +126,7 @@
    "rule": "not offered: what is built stays until you answer",
    "members": 26,
    "answered": 11,
-   "against": 3,
+   "against": 5,
    "splitBy": "laid by",
    "into": [
     "read otherwise than you answered/default",
@@ -195,7 +195,7 @@
    "rule": "not offered: what is built stays until you answer (laid by: scheme)",
    "members": 7,
    "answered": 4,
-   "against": 2,
+   "against": 4,
    "parent": "read otherwise than you answered",
    "splitBy": "length",
    "into": [
@@ -209,7 +209,7 @@
    "rule": "not offered: what is built stays until you answer (laid by: scheme) (length: long)",
    "members": 5,
    "answered": 4,
-   "against": 2,
+   "against": 4,
    "parent": "read otherwise than you answered/scheme",
    "cards": 0,
    "byRule": 0,

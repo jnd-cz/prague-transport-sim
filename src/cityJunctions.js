@@ -405,7 +405,7 @@ export class CityJunctions {
     if (!c || sig.s - from <= 0 || sig.s - from > FLUSH_REACH) return;
     for (const o of cars || []) {
       if (o.s <= from || o.s >= sig.s || o.car.conn) continue;
-      const L = o.car.lane?.light || o.car.next?.light;
+      const L = o.car.atLight || o.car.lane?.light || o.car.next?.light;
       if (L && L.J?.ctl === sig.ctl) { c.J.flush(sig.g, L.group); return; }
     }
   }

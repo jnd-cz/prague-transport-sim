@@ -20,6 +20,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
+from test_touch import still  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.stdout.reconfigure(encoding="utf-8")
@@ -68,7 +69,8 @@ def main():
     server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     port, r, fails = server.server_port, {}, []
-    near = lambda v: f"() => Math.abs(window.camera.fov - {v}) < 0.3"  # noqa: E731
+    # (arrived, not near: the zoom eases, and the figures of 8 px are 0.05 px smaller at 0.15 degrees more)
+    there = lambda v: f"() => Math.abs(window.camera.fov - {v}) < 0.01"  # noqa: E731
     try:
         with sync_playwright() as p:
             browser = gpu.launch(p)[0]
@@ -79,30 +81,28 @@ def main():
             r["board"] = at
             if at is not None:
                 page.evaluate(f"window.game._zoomTestAt = {at}; window.game.tram.s = {at - 75}; window.game.tram.v = 0; window.game.paused = true")
-                page.wait_for_timeout(1500)
-                r["figuresPlain"] = page.evaluate(FIGURES)
+                r["figuresPlain"] = still(page, FIGURES, 60)  # (the board's tile there, the camera at the tram)
             page.keyboard.down("g")
-            page.wait_for_function(near(ZOOMED), timeout=60000)
+            page.wait_for_function(there(ZOOMED), timeout=60000)
             r["zoomed"] = page.evaluate(FOV)
-            page.wait_for_timeout(500)
             if at is not None:
-                r["figuresZoomed"] = page.evaluate(FIGURES)
+                r["figuresZoomed"] = still(page, FIGURES)
             page.keyboard.up("g")
-            page.wait_for_function(near(CAB_FOV), timeout=60000)
+            page.wait_for_function(there(CAB_FOV), timeout=60000)
             r["released"] = page.evaluate(FOV)
             # the outside view keeps its field
             page.evaluate("window.game.paused = false")
             page.keyboard.press("v")
             page.keyboard.down("g")
-            page.wait_for_timeout(1500)
-            r["outside"] = page.evaluate(FOV)
+            page.wait_for_timeout(500)  # (nothing may happen: longer than the zoom's 0.2 s, and some frames)
+            r["outside"] = still(page, f"() => {FOV}")
             page.keyboard.up("g")
             page.keyboard.press("v")
             # a lost focus lets go
             page.keyboard.down("g")
-            page.wait_for_function(near(ZOOMED), timeout=60000)
+            page.wait_for_function(there(ZOOMED), timeout=60000)
             page.evaluate("window.dispatchEvent(new Event('blur'))")
-            page.wait_for_function(near(CAB_FOV), timeout=60000)
+            page.wait_for_function(there(CAB_FOV), timeout=60000)
             r["afterBlur"] = page.evaluate(FOV)
             page.keyboard.up("g")
             r["errors"] = errors[:3]
@@ -113,10 +113,10 @@ def main():
             for kind, span in (("touchStart", 25), ("touchMove", 100)):
                 points = [{"x": 195 + sign * span, "y": 300, "id": i} for i, sign in enumerate((-1, 1))]
                 cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
-            page.wait_for_function(near(ZOOMED), timeout=60000)
+            page.wait_for_function(there(ZOOMED), timeout=60000)
             r["touchZoomed"] = page.evaluate(FOV)
             cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
-            page.wait_for_function(near(CAB_FOV), timeout=60000)
+            page.wait_for_function(there(CAB_FOV), timeout=60000)
             r["touchReleased"] = page.evaluate(FOV)
             r["phoneErrors"] = errors[:3]
             ctx.close()

@@ -205,6 +205,26 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   before the line (`signal_carriers.py --review`). Of 16 such drawn at random a real pole stands at 15 (all 8 trams', 7 of 8
   cars'; 5 of the cars' are clearly that approach's own, 2026-12-28). The stop lines are corrected first (the maintainer,
   the same day).
+- **Stop lines set past their own signal** (#1035, `city_placement.to_signals`, `street_heads.to_signals`, 2026-12-29):
+  the rules put a line at the junction's edge, OSM's or the graph's, which can lie in its mouth, past the island the
+  signal stands on. All 22 tram heads with no carrier and a signal of the survey's before their line that no tram head stands on have a real pole there
+  on the orthophoto (April and summer 2026). The bar painted on the track lies a median 4.1 m before the pole (15
+  readable, 2.5-5.9 m); the maintainer's first 54 lines 4.2 m. With their placed heads taken out the rule lands 1.3 to 2.8 m
+  from their line at the four places it reaches (9.6 to 18.9 m before), and stands one line 20 m past theirs
+  (`6657426215`, their answer decides there). A level crossing tag does not say what crosses: a footway's crossing at
+  Balabenka is a `tram_level_crossing` too, so the ways through the node decide. Of the 18 car heads alike 14 are clearly that
+  approach's own signal; seven of those stay, their street parted at another junction's node 7 to 25 m back, before the signal.
+  A pole often carries heads of several kinds (802 of 2,607), so one of another kind does not rule it out. A walkers' does where
+  OSM maps no signal on the approach: `car@1343045353+>1826343255` runs out of its junction, the pole its slip road's walkers'.
+  A line does not go back past a facing switch: `1040160447` by Královka would then hold the trams straight on too, whose own
+  head stands 28 m past the fork.
+  Cars stopped at the approach's place in `city.roads.json`, not at their head's line: 11 of the maintainer's 27 placed car
+  lines lay over 3 m from it (most 23.6 m). A lane showed the light of 31 of the 47 car lines placed or moved here, now of 45
+  (`city_lanes.lights`, with #1160's rule for the lanes before a junction: 3,001 lanes with a light, 106 heads on none).
+  One head has one line: where it moved to the edge before the approach's own, the short lane past it kept its old line
+  6 to 18 m on at three places, where a car past the line on green stopped again; that lane's `stops` is now the one line,
+  outside its edge. A signal within 0.5 m past a tram's line is level with it (`SIGNAL_LEVEL`): of 237 near a line one lay
+  -4 to +2 cm by the route, and its head had two lines 4 m apart; the next stands 0.92 m past.
 - **Car heads' poles, the survey against the rule** (#1035, two random samples read on the orthophoto of April 2026,
   2026-12-28; 57 readable): on the survey's signal points 15 of 16 poles are real, also 8 to 10 m from a road line that
   runs in the tram's track; at a kerb (once a mast) the rule chose 14 of 41. Past 8 m from the line 2 of 8 chosen kerbs had one.
@@ -3702,6 +3722,14 @@ Review these when realism matters; most move into the build in M2.
     13 m, no evidence: those end at the mouth), and the edges between that stop and the junction are its inside
     (`before_stop`). Before this the lanes of Švandovo divadlo's junction (-1348, -781) ended up to 12 m before
     their crossings on one arm and ran 15 m past the stop line on another, and the paths crowded its north side.
+  - *A light belongs to the lanes that come to its stop line, not to the approach's own edge* (`city_lanes.lights`,
+    `arriving`, #1160; 2026-12-29). The edges between a stop line and its junction became the junction's inside with the
+    rule above and lost their lanes, but the lights still looked for the lanes there: of 1,921 car heads 504 were on no
+    lane, 273 of them at the 172 junctions with a tram's signal among theirs. Their cars had no light at all: they gave way to the cross
+    street and stood on the track at the tram's go (Pankrác, line 19, (723, -4046): 93 s). The lanes now are those of the
+    stop line's edge (308 heads), else of the first edge back that has any, where the driver has one way there (88).
+    Lanes with a light 2,386 → 3,000, none of the 2,386 changed. 108 heads stay on no lane: two streets come together
+    before their stop line, or none with a lane leads to it (the count is in the build's `lights`).
   - *The curves*, of 112,761 paths: 71,465 arcs inside their two headings, 36,422 shifts across, 4,255 (3.8 %) with
     no room for either (the next lane starts beside or behind the lane's end: short edges in a junction's middle,
     lanes the division set apart on two edges), 84 ways back (72 approaches have no other way out; 5,412 ways back

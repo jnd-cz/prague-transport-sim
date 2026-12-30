@@ -50,7 +50,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 # (what the bench measured first is the tool's now, tools/city_lanes.py, #1188: this module has its name, so it is run
 # as a script or loaded by its path, never imported by it)
-from city_lanes import ALONG, ON_RAILS, ON_TURN, connectors, offset_line, points, turn  # noqa: E402, F401
+from city_lanes import ALONG, ON_RAILS, ON_TURN, connectors, head_of, heads_by_approach, offset_line, points, turn  # noqa: E402, F401
 
 # m a lane by OSM class where the survey is not read (ČSN 73 6110's 3.5, 3.25 and 3.0 m lanes, 2.75 on a service road)
 LANE_W = {"motorway": 3.5, "trunk": 3.5, "primary": 3.25, "secondary": 3.25, "tertiary": 3.0, "busway": 3.5}
@@ -135,10 +135,7 @@ def junction_paths(R, H, by, P):
     at = defaultdict(list)
     for e in range(len(E["a"])):
         at[E["a"][e]].append(e), at[E["b"][e]].append(e)
-    head = {}
-    for h in H["heads"]:
-        if h["kind"] == "car":
-            head[(h["stop"][0], h["stop"][2])] = h
+    head = heads_by_approach(H)
     apps = defaultdict(list)
     for a in R["approaches"]:
         apps[a["junction"]].append(a)
@@ -170,7 +167,7 @@ def junction_paths(R, H, by, P):
             if not lin:
                 continue
             st["approaches"] += 1
-            h = head.get(tuple(a.get("stopEdge", (a["edge"], a["dir"])))) or head.get((a["edge"], a["dir"]))
+            h = head_of(head, a)
             allowed = {tuple(x) for x in h["exits"]} if h else None
             hi, n_moves = heading_in(a["edge"], a["dir"]), 0
             for e, d in exits:
@@ -208,7 +205,7 @@ def lights(R, H, J, by, head):
     for a in R["approaches"]:
         if not by.get((a["edge"], a["dir"])):
             continue
-        h = head.get(tuple(a.get("stopEdge", (a["edge"], a["dir"])))) or head.get((a["edge"], a["dir"]))
+        h = head_of(head, a)
         if a["kind"] == "signals":
             st["signalled approaches"] += 1
             st["with a car head"] += bool(h)
