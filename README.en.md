@@ -487,8 +487,9 @@ browser).
 
 ## Your own street model
 
-Drawing a lamp, a signal or a mast for the game? Look at it yourself in the asset viewer: add `asset-viewer.html` to the
-game's address (on your own computer `http://localhost:8742/asset-viewer.html`). The city is not loaded for it.
+Drawing a lamp, a signal or a mast for the game? Look at it yourself in the asset viewer at
+[sim.8b.cz/viewer](https://sim.8b.cz/viewer/). The menu links to it too, on Vehicles and add-ons under Submit a package to
+the project (on your own computer `http://localhost:8742/asset-viewer.html`). The city is not loaded for it.
 
 - **The file:** drop a `.glb` on the page, or a `.gltf` together with its files, or choose it from the disk. It stays in
   your browser, nothing is sent.

@@ -25,38 +25,42 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet  # noqa: E402
+from test_run_end import NEEDS, PICK, PRELUDE, Quiet, begin_paused, holder  # noqa: E402
 
 STEP = 0.05
+# The ride's seed, as tools/test_run_crowd.py has one and for its reason: the same run, whose traffic can jam for good before
+# Líbeznická (#733). Which stop is the first with five waiting is the seed's too, and RUN needs an access there with 10 m of
+# approach that ends near a door: Nádraží Holešovice has none (seeds 1, 5, 8 to 10, 12, 14 and most to 34), Dělnická has two
+# (13, 15, 17). 15 and 17 pass.
+SEED = 17
 
 # to the first stop of the first trip where `min` or more wait and some get off, by the autopilot, until the tram stands
 # there with its doors open
 TO = """async ([dt, min]) => {
-  const A = window.ride, G = A.game, T = G.tram;
-  const { Autopilot } = await import('/src/autopilot.js');
-  A.paused = true;
-  const { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js');
-  if (!A.pilot) A.pilot = new Autopilot();
-  // (a tram that has not got on for 10 min of the game's ends the ride, naming what holds it, #1160: such a ride went on
-  // for the test's whole time and said nothing)
-  const stuck = stuckWatch(G);
-  let steps = 0;
-  const step = (n = 1) => {
-    A.step(dt, n);
-    if (++steps % 20 === 0 && stuck() !== null) throw new Error(`the tram is stuck at s ${T.s.toFixed(0)}: ${JSON.stringify(stuckScene(G, A.traffic.traffic, A.pilot)).slice(0, 4000)}`);
+  const A = window.ride, G = A.game, T = G.tram;%s
+  const { Autopilot } = await import('/src/autopilot.js'), stuck = stuckWatch(G), chunk = Math.round(20 / dt);
+  // (on until `there` holds; where the tram stands without getting on: what holds it)
+  const drive = async (there) => {
+    for (let i = 0; i < 200000 && !there(); i++) {
+      if (i %% chunk === 0) { await settle(); const s = stuck(); if (s !== null) return held(s); }
+      A.step(dt);
+    }
+    return null;
   };
+  A.paused = true;
+  if (!A.pilot) A.pilot = new Autopilot();
   const trip0 = G.stops[G.nextStop].trip, st = G.stops.find((s, k) => k > G.nextStop && s.trip === trip0 && s.waiting >= min && !s.request && s.alightFrac > 0.1);
   if (!st) return null;
-  for (let i = 0; i < 200000 && st.target - T.s > 300; i++) step();
-  // (the traffic's footways round the stop: the tiles' layers come as the page's frames ask for them)
-  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  for (let k = 0; k < 40; k++) { step(4); await frame(); }
-  for (let i = 0; i < 200000 && !(st.arrived && G.doorState === 'open'); i++) step();
+  let jam = await drive(() => st.target - T.s <= 300);
+  if (jam) return jam;
+  await settle(); // (the traffic's footways round the stop, before it is asked for its accesses)
+  jam = await drive(() => st.arrived && G.doorState === 'open');
+  if (jam) return jam;
   const acc = G.stopAccess ? G.stopAccess.of(st) : null;
   return { name: st.name, i: G.stops.indexOf(st), waiting: st.waiting, alight: st.alight, band: st.band, target: +st.target.toFixed(1),
     zone: st.zone.map((v) => +v.toFixed(1)), ends: G.platformEnds(st).map((v) => +v.toFixed(1)), standing: +T.s.toFixed(1),
     access: acc && acc.map((a) => ({ d: a.d, along: +a.along.toFixed(1), lat: +a.lat.toFixed(2), walk: +a.walk.path.length.toFixed(1), s: +a.s.toFixed(1) })) };
-}"""
+}""" % PRELUDE
 
 # Count alighters on the real ride only after PARITY (its clones need their own walkerOut and random streams).
 # One comer due in `due` s: the autopilot off so the doors stay open, with frames drawn until they are aboard.
@@ -183,19 +187,22 @@ RUN = """async ([dt, i, due, ready, max]) => {
 
 # on with the autopilot past the stop, those getting off walking to the accesses
 ON = """async ([dt, i, max]) => {
-  const A = window.ride, G = A.game, T = G.tram, C = A.crowd, st = G.stops[i];
+  const A = window.ride, G = A.game, T = G.tram, C = A.crowd, st = G.stops[i];%s
   const { Autopilot } = await import('/src/autopilot.js');
   A.pilot = new Autopilot();
   const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  let ghosts = 0, toAccess = 0;
+  let ghosts = 0, toAccess = 0, still = 0; // (still: s the tram has stood)
   for (let k = 0; k < max && !(st.done && T.s - st.target > 80 && C.pax.ghosts.size === 0); k++) {
+    if (k %% Math.round(2 / dt) === 0) await settle(); // (each 20 s: ten steps a turn)
+    still = Math.abs(T.v) < 0.05 && C.pax.ghosts.size === 0 ? still + 10 * dt : 0;
+    if (still > 180) return { ghosts, toAccess, outs: window._outs, done: st.done, left: 0, waited: st.waited ?? 0, ...held(Math.round(T.s)) };
     A.step(dt, 10);
     await frame();
     ghosts = Math.max(ghosts, C.pax.ghosts.size);
     toAccess = Math.max(toAccess, [...C.pax.ghosts.values()].filter((g) => g.along?.access).length);
   }
   return { ghosts, toAccess, outs: window._outs, done: st.done, left: C.pax.ghosts.size, waited: st.waited ?? 0 };
-}"""
+}""" % PRELUDE
 
 
 # Lipanská in the direction with a car lane between the track and the kerb: the morning trip of 9 nearest 08:00
@@ -268,14 +275,17 @@ def main_test(base):
         assert street, "no morning trip of line 9 at Lipanská"
         pick = page.evaluate(PICK)
         assert pick, "no vehicle of two trips chained to its last"
-        page.goto(f"{base}/index.html?line=city&radio=0&trip={pick['first']}&day={pick['date']}&seed=3&traffic=medium")
-        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun && window.ride.trams")
+        begin_paused(page, pick["first"], pick["date"], seed=SEED, traffic="medium")
         check(page.evaluate("() => !!(window.ride.traffic && window.ride.game.stopAccess && window.ride.people)"),
               "a run with the city's traffic joins its stops and the walkers (game.stopAccess)")
         page.evaluate(SPY)
         at = page.evaluate(TO, [STEP, 5])
         print(json.dumps(at, ensure_ascii=True))
         assert at, "no stop of the first trip with five or more waiting and some getting off"
+        if "stuck" in at:
+            check(False, f"the tram comes to the stop: it stands at {holder(at)} (a jam in the traffic, #733: the seed is no good, see SEED)")
+            browser.close()
+            return fails
         acc = at["access"] or []
         lo, hi = at["ends"]
         b0, b1 = at["band"]
@@ -309,6 +319,7 @@ def main_test(base):
         check(q["readyAt"] is not None and q["held"] and q["waitedFor"],
               f"the autopilot ready to leave ({q['readyAt']} s) waits for them with the doors open")
         o = page.evaluate(ON, [STEP, at["i"], 2400])
+        check("stuck" not in o, "the tram drives on from the stop" + (f": it stands at {holder(o)}" if "stuck" in o else ""))
         print(json.dumps(o, ensure_ascii=True))
         check(o["waited"] >= 1, f"waited for at the stop: {o['waited']} (WAITED_FOR points each)")
         outs = o["outs"] or []
