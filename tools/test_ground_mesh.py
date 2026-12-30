@@ -1542,9 +1542,20 @@ class UnderADeck(unittest.TestCase):
         self.assertEqual(got.tolist(), [True, False, False, False, True, False])
         self.assertFalse(gm.lands_inside(D, None, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: survey[k]).any())
         # (the road by Hlavní nádraží and the one under Libeňský most: the embankment beside the deck is at the deck's level
-        # and the street surface follows it, but the survey has this road on the passage's floor. No survey: as before)
+        # and the street surface follows it, but the survey has this road on the passage's floor. Without its word: as before)
         self.assertFalse(gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: np.full(len(k), 194.4)).any())
         self.assertEqual(gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: np.full(len(k), np.nan)).tolist(), got.tolist())
+
+    def test_the_lowest_surveyed_point_round_a_corner(self):
+        # (#1638, area 185 by Hlavní nádraží: the foot of the embankment's face at 197.8 m and its top at 203.3 m, 12 m
+        # apart, and 200.5 m between them that nobody surveyed; a street with no foot there)
+        D = {"areas": [{"c": "road", "l": 0, "r": [[0, 0, 197.8], [12, 0, 203.3], [12, 10, 203.3], [0, 10, 197.8]]},
+                       {"c": "road", "l": 0, "r": [[20, 0, 197.4], [40, 0, 197.6], [40, 10, 197.6], [20, 10, 197.4]]}]}
+        s = gm.SurveySurface(D, [0, 1])
+        x, y = np.array([6.0, 12.0, 99.0]), np.array([5.0, 4.0, 5.0])
+        self.assertGreater(s.at(0, x[:1], y[:1])[0], 200)
+        np.testing.assert_allclose(s.low(0, x, y), [197.8, 197.8, np.nan])
+        np.testing.assert_allclose(s.low(1, np.array([30.0, 6.0]), np.array([5.0, 5.0])), [197.4, np.nan])
 
     def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
         # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)

@@ -1117,6 +1117,16 @@ class SurveySurface:
                 self.missed += len(qi)
         return out
 
+    def low(self, area, x, y):
+        """The lowest corner of the triangles of one area that hold each point or touch it: of the survey's own points
+        round it (NaN where none does)."""
+        out = np.full(len(x), np.inf)
+        if self.tree is not None and len(x):
+            pi, ti = self.tree.query(shapely.points(x, y), predicate="dwithin", distance=0.02)
+            ok = self.area[ti] == area
+            np.minimum.at(out, pi[ok], self.tris[ti[ok]][:, :, 2].min(axis=1))
+        return np.where(np.isfinite(out), out, np.nan)
+
 
 def off_cuts(px, py, tx, ty, cuts, step=None):
     """Where points on the cuts (weirs, dams, lock gates) are seen from: `step` m (WATER_NUDGE) off the cut's segment
@@ -1860,7 +1870,7 @@ def lands(deck, x, y, tx, ty, z, lidar):
     return out
 
 
-def lands_inside(D, deck, x, y, area, z, lidar, outline):
+def lands_inside(D, deck, x, y, area, z, lidar, lowest):
     """Which corners (x, y) under a deck, of survey areas `area` (indexes), belong to a street that comes to the deck at
     its height z and whose outline runs on under it: at a side of the deck within LAND_IN m, the corner's own area lies
     off the deck there too, and the lidar DECK_EDGE out from the edge, or twice that, is less than BED_OVER under z.
@@ -1868,11 +1878,13 @@ def lands_inside(D, deck, x, y, area, z, lidar, outline):
     The survey's deck over a passage is wider than the passage: Modřanská's road by Generála Šišky, line 17 (-2470,
     -8569), ends 1.5 m in under the deck, at the passage's wall. On the passage's floor, 194.5 m, those corners drew
     the road down from 197.5 m before the deck, a pit 1.3 m deep in its lane (#1638). A street that passes under the
-    deck is off it only where the lidar has the low street's own level. And where the area's own surveyed height
-    (outline(k) of the corners k, NaN: says nothing) is nearer the lidar at the corner than z, the street is the low one
-    and z the deck's: the road under Wilsonova by Hlavní nádraží, (1099.6, -323.1), surveyed at 198.5 m on a lidar of
-    198.3, rose to 202.5 m, and the one under Libeňský most, (3425.7, 1333.4), from 189.0 to 192.0 m: the embankment beside
-    the bridge is within reach of both."""
+    deck is off it only where the lidar has the low street's own level. And where the lowest of
+    the area's own surveyed points round the corner (lowest(k) of the corners k: SurveySurface.low, NaN: says nothing) is
+    nearer the lidar there than z, the street is the low one and z the deck's: the road under Wilsonova by Hlavní
+    nádraží, (1099.6, -323.1), surveyed at 197.7 m, rose from 198.4 to 202.5 m, and the one under Libeňský most, (3425.7,
+    1333.4), from 189.0 to 192.0 m, since the embankment beside the bridge is within reach of both. The height between
+    those points says nothing: at (1090, -324.5) the first has 197.8 and 203.3 m 12 m apart, the foot and the top of the
+    embankment's face, and 200.5 m between them."""
     x, y, z = (np.asarray(v, float) for v in (x, y, z))
     area = np.asarray(area, int)
     out = np.zeros(len(x), bool)
@@ -1905,7 +1917,7 @@ def lands_inside(D, deck, x, y, area, z, lidar, outline):
             out[k[mine & (z[k] - zl < BED_OVER)]] = True
     k = np.flatnonzero(out)
     if len(k):
-        zs, zl = np.asarray(outline(k), float), np.asarray(lidar(x[k], y[k]), float)
+        zs, zl = np.asarray(lowest(k), float), np.asarray(lidar(x[k], y[k]), float)
         with np.errstate(invalid="ignore"):
             out[k[np.abs(zs - zl) < np.abs(zs - z[k])]] = False
     return out
@@ -3622,6 +3634,14 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             own = SurveySurface({"areas": {a: tops[a]}}, [a]) if a in tops else surface
             out[of] = own.at(a, cx[m][k[of]], cy[m][k[of]])
         return out
+
+    def lowest(k):
+        """The lowest of the survey's own points round the corners k (of m)."""
+        out = np.full(len(k), np.nan)
+        for a in np.unique(sa[k]).tolist():
+            of = sa[k] == a
+            out[of] = surface.low(a, cx[m][k[of]], cy[m][k[of]])
+        return out
     for kd, cls in (("road", STREETS_ROAD), ("sidewalk", STREETS_WALK)):
         mm = np.isin(sc, list(cls)) & ~on_span & ~on_terrace
         if len(at_deck) and mm.any():
@@ -3642,7 +3662,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     if len(k):
         c3 = fc[m[k] // 3].mean(1)
         up = (lands(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
-              | lands_inside(D, deck_up, cx[m][k], cy[m][k], sa[k], zs[k], lidar_, lambda q: surveyed(k[q])))
+              | lands_inside(D, deck_up, cx[m][k], cy[m][k], sa[k], zs[k], lidar_, lambda q: lowest(k[q])))
         under_deck[k[up]] = False
         n_lands = int(up.sum())
     if (under_span | under_deck).any():
