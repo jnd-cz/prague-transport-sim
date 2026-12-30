@@ -236,12 +236,17 @@ class TrafficScenes(unittest.TestCase):
         self.assertIsNone(off['passed'], 'with the rule off the car stands in the reach and the tram behind it')
         on = self.play('besideTrack')
         self.clean(on)
-        self.assertEqual(on['at'], [91.8, -2.5])   # (0.4 m across: its strip's room, 1.5 - 0.95 - 0.15)
+        # Car 1 is the 4.70 × 1.82 m sedan (#864). The front stops 1 m before x 95.
+        # Its body can move 1.50 - 0.91 - 0.15 = 0.44 m towards the kerb.
+        # At 2.54 m its mirror clears the T3 by 2.54 - 1.01 - 1.25 = 0.28 m.
+        self.assertEqual(on['at'], [91.6, -2.54])
         self.assertIsNotNone(on['passed'])
         self.assertEqual(on['vMin'], 10)            # (the tram went by at speed)
-        narrow = self.play('besideTrack', w=250)    # (room for 0.15 m only: the tram waits, as the #602 turn-taking has it)
+        # Here it can move only 0.19 m. The 0.03 m mirror gap is below the
+        # 0.10 m needed for the tram to pass, even though the body clears.
+        narrow = self.play('besideTrack', w=250)
         self.clean(narrow)
-        self.assertEqual(narrow['at'], [91.8, -2.25])
+        self.assertEqual(narrow['at'], [91.6, -2.29])
         self.assertIsNone(narrow['passed'])
 
     def test_a_car_waits_clear_of_our_band_where_a_tram_stands_over_its_way_past_it(self):

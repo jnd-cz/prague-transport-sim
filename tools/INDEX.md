@@ -25,6 +25,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `build_line.py` (-P -E): Build a compact game data file for one Prague tram line. · docs/world-build.md › The single steps
 - `calibrate_track_heights.py` (-P -E): Independent DI-minus-survey calibration, split by construction evidence (#106).
 - `cant.py` (-P -E): The cant and the curve radius of a line's route, built offline (#276 step 2, #478). · docs/world-build.md › Tile layers
+- `car_models.py` (-P -E): Build the three street vehicle levels from metre profiles (#864). python -P -E tools/test_cars.py --bake
 - `carriageway.py` (-P -E): The carriageway's division for the city (#556; step 1 of docs/decisions/2026-12-10-city-traffic… · docs/review.md › Loops and lanes
 - `catenary.py` (-P -E): Where the overhead line's supports stand, by the game's rule, in the build (#14): its poles… · docs/world-build.md › The city's steps
 - `check_package.py` (-P -E, browser): A contributor's folder of street models checked, with a report in Czech and English (#726).
@@ -196,6 +197,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `roadway_stops.py` (-P -E): The stops where one gets off onto the carriageway (#894), held against OSM: which of them, and which of the others, to look at.
 - `route.py` (-I): The route as the game drives it, built offline (#276 step 2): the track past both termini (#477), and `Route`, the
 - `route_review.py` (-P -E): A shown route read on the orthophoto (#1487, the beta's gate 4): what the… · docs/review.md › A shown route read on the orthophoto
+- `rtr_models.py` (-P -E): Convert Karel's five pinned vehicle ZIPs for the local traffic study (#864).
+- `rtr_preview.py` (-P -E): Serve the local vehicle study and opt-in line 17 traffic. See tools/rtr/README.md.
 - `runs_answer_key.py` (-P -E): What earlier feeds guessed of a day's tram runs, against that day's own feed (#1299).
 - `saloon.py` (-P -E, browser): The T3's saloon for the passengers (#249): python -P -E tools/saloon.py [--model GLB] [--out DIR] [--packing JSON ...]
 - `serve.py` (-P -E): Static dev server with caching disabled (so edited ES modules reload). · DEVELOPING.md › Run locally
