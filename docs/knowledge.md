@@ -2139,7 +2139,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   - **A corner on the deck's edge.** The street and the passage end on one line there, metres apart, and the street
     surface between their cells is halfway: by the stairs at line 37's east end, (9265.5, 958.1), the sidewalk of
     239.7 m ended at 237.2 m. `ground_mesh.off_the_edge` gives such a corner its street's surface 0.75 m out on its own
-    side, where the two differ by 0.5 m or more and that is nearer the survey's own height. (Before Divadelní's
+    side, where the two differ by 0.5 m or more, that is nearer the survey's own height and the lidar has it there too.
+    (Before Divadelní's
     passage, (-625, -601), the lidar has 193.2 m over a road the survey has at 187.9 m: a hump in the road, as before.)
     Inside the deck's edge the passage's floor is halfway too: a lip of 193.0 m across U Kina's road at (-2497, -9066),
     191.8 m in the survey and the lidar. `ground_mesh.off_the_deck` lays such a corner on the lidar from 0.5 m on where

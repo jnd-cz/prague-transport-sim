@@ -1809,17 +1809,24 @@ def deck_edges(deck):
     return e[np.hypot(*(e[:, 1] - e[:, 0]).T) > 1e-6]
 
 
-def off_the_edge(edges, x, y, tx, ty, z, own, outline):
+def off_the_edge(edges, x, y, tx, ty, z, own, outline, lidar):
     """Heights z of a street's corners (x, y), each in a triangle centred at (tx, ty), with those by a deck's edge (edges:
     deck_edges) that stand DECK_MEETS or more off the street's surface on their own side set to it (own_side), where that
-    is nearer their area's surveyed heights (outline(k) of the corners k, NaN: left): (z, which ones). Where a passage runs under a street the two end on one line, the deck's edge, metres apart in height,
-    and a corner there reads the street surface between the cells of both. By the stairs at line 37's east end,
-    (9265.5, 958.1), the sidewalk of 239.7 m ended at 237.2 m, halfway down to the passage's 235.4 m (#1638). A
-    street that only slopes at a deck's edge keeps its corners. The survey is asked because the raster can be wrong out
-    there: before Divadelní's passage, (-625, -601), the lidar has 193.2 m over a road surveyed at 187.9 m, and its
-    corners at the deck rose to that and closed the passage."""
+    is nearer their area's surveyed heights (outline(k) of the corners k, NaN: left): (z, which ones). Where a passage
+    runs under a street the two end on one line, the deck's edge, metres apart in height, and a corner there reads the
+    street surface between the cells of both. By the stairs at line 37's east end, (9265.5, 958.1), the sidewalk of
+    239.7 m ended at 237.2 m, halfway down to the passage's 235.4 m (#1638). A street that only slopes at a deck's edge
+    keeps its corners. The survey is asked because the raster can be wrong out there: before Divadelní's passage,
+    (-625, -601), the lidar has 193.2 m over a road surveyed at 187.9 m, and its corners at the deck rose to that and
+    closed the passage. A surface SMEAR_TRUST or more off the lidar out there is not read, as in off_the_smear: beside
+    the Modřany viaduct, line 17 (-2430, -9244.5), it follows the tracks onto the deck, and the road under it rose from
+    197.7 to 199.0 m."""
+    def trusted(px, py):
+        q = np.asarray(own(px, py), float)
+        with np.errstate(invalid="ignore"):
+            return np.where(np.abs(q - np.asarray(lidar(px, py), float)) < SMEAR_TRUST, q, np.nan)
     z = np.asarray(z, float)
-    zo, held = own_side(edges, x, y, tx, ty, z, own)
+    zo, held = own_side(edges, x, y, tx, ty, z, trusted)
     held &= np.abs(zo - z) >= DECK_MEETS
     k = np.flatnonzero(held)
     if len(k):
@@ -3605,7 +3612,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             c3 = fc[m[mm] // 3].mean(1)
             corners = np.flatnonzero(mm)
             zs[mm], sided = off_the_edge(at_deck, cx[m][mm], cy[m][mm], c3[:, 0], c3[:, 1], zs[mm],
-                                         lambda px, py, kd=kd: streets.at(kd, px, py), lambda k, at=corners: surveyed(at[k]))
+                                         lambda px, py, kd=kd: streets.at(kd, px, py), lambda k, at=corners: surveyed(at[k]), lidar_)
             n_edge += int(sided.sum())
     # (a tree pit or a small bed in a sidewalk lies flush with it, on the sidewalk's street surface: pits, #696)
     in_pit = np.isnan(zs) & ~on_terrace & ~on_span & np.isin(sa, sorted(pits(D, np.unique(sa).tolist())))
