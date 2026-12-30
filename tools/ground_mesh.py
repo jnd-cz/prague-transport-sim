@@ -3624,9 +3624,12 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         n_lands = int(up.sum())
     if (under_span | under_deck).any():
         k = np.flatnonzero((under_span | under_deck) & np.isfinite(zs))
+        # (the survey is asked for the floor alone, a triangle under the deck: the street beside the deck keeps its height)
         tops = off_the_tops(D, np.unique(sa).tolist(), deck_up, lidar_)
+        c3 = fc[m[k] // 3].mean(1)
+        floor = under_deck[k] & (shapely.contains_xy(deck_up, c3[:, 0], c3[:, 1]) if deck_up is not None else False)
         zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]),
-                                  lambda q: np.where(under_deck[k[q]], surveyed(k[q], tops), np.nan))
+                                  lambda q: np.where(floor[q], surveyed(k[q], tops), np.nan))
         n_under = int(low.sum())
     # (a lawn, a yard, a railway yard on the lidar ground (`g`, tools/zps_inside.py) has surveyed heights on its outline
     # only, and the page laid it on the lidar inside (src/terrain.js DtmSurface, #444): here the city mesh's, its outline
