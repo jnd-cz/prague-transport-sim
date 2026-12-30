@@ -16,6 +16,7 @@ least. So the wall under the eaves runs along the one over them, with a corner w
 - a model with no surveyed building under it, or none of the survey's streets beside it (`no outline`, `no street`);
 - a facade whose piece stands more than DEEP m behind the model's (`deep pieces`): that is no cornice, but an arcade, a
   passage or a house the two sources know differently;
+- a model that would lose more than MOST of its plan (`mostly outside`);
 - a floor the model itself has over the street, a wall of its own standing under it (`overhang pieces`);
 - where the survey has the building on level 1 (`UrovenUmisteniObjektuZPS`) or a roof over the street, the building is
   over the street indeed (a passage, an arcade, an upper floor). Its outline there is the building's, so a cornice
@@ -47,6 +48,7 @@ HALF = 0.5         # of a piece's readings: they find the building behind the fa
 RAY = 6.0          # m behind a facade the outline is looked for
 EAVES_JUMP = 1.5   # m: two heights of the roof's edge this far apart are two parts of a house
 LEVELS = 1.0       # m: eaves this near one another take the lowest's height
+MOST = 0.5         # of the plan: a model that would lose more is not the survey's building
 SPLINTER = 0.6     # m2: what a cut leaves of the house's plan under this goes with it
 UPRIGHT = 0.02     # a face whose normal rises less is a wall
 FLAT = 0.12        # m: a wall's faces lie this near one plane (the model's corners are rounded to 5 cm)
@@ -481,7 +483,16 @@ class Walls:
             at = lo < PLANE + NEAR
             np.maximum.at(d, i[at], hi[at])
         end = o + f.n * (d + NEAR)[:, None]
-        d = np.where((d > NEAR) & shapely.contains_xy(solid, end[:, 0], end[:, 1]), d, 0.0)
+        hit = (d > NEAR) & shapely.contains_xy(solid, end[:, 0], end[:, 1])
+        past = np.flatnonzero((d <= NEAR) | hit)
+        d = np.where(hit, d, 0.0)
+        # (at the facade's ends a ray passes the building's corner where the next side stands back as well)
+        if len(past) and (hit[past[0]] or hit[past[-1]]):
+            m = int(PIECE / f.long * k) + 1
+            if hit[past[0]] and past[0] <= m:
+                d[:past[0]] = d[past[0]]
+            if hit[past[-1]] and k - 1 - past[-1] <= m:
+                d[past[-1] + 1:] = d[past[-1]]
         mid = o + f.n * np.minimum(d / 2, 0.3)[:, None]
         return s, d, (d > 0) & shapely.contains_xy(street, mid[:, 0], mid[:, 1])
 
@@ -583,6 +594,9 @@ class Walls:
             # (a corner beside one of the model's is the model's)
             R = to_corners(R, plan)
             top = round(top / GRID) * GRID
+            if R.area > MOST * plan.area:
+                self.counts["mostly outside"] += 1
+                return []
             if not R.is_empty:
                 out.append((R, z0, top))
             z0 = top

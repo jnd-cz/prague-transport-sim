@@ -111,10 +111,18 @@ class Push(unittest.TestCase):
         np.testing.assert_array_equal(P, Q)
         self.assertEqual(w.counts["overhang pieces"], 1)
 
+    def test_a_wall_goes_back_along_its_whole_length_past_the_buildings_corner(self):
+        # (the end wall stands over a garden 2 m out and stays: the street's facade has no step where it meets it)
+        w = self.walls(shapely.box(2, 0.6, 20, 12), streets=[("sidewalk", shapely.box(2, -50, 50, 0.6)),
+                                                             ("green", shapely.box(-50, -50, 2, 50))])
+        Q, _ = w.push(house(BLOCK))
+        self.assertLess(at_street(Q).symmetric_difference(shapely.box(0, 0.6, 20, 12)).area, 0.05)
+
     def test_what_stays_as_the_model_has_it(self):
         P = house(BLOCK)
         back, away = shapely.box(0, 0.6, 20, 12), shapely.box(60, 0, 80, 12)
         for want, w in (("no outline", self.walls(away)),
+                        ("mostly outside", self.walls(shapely.box(2.4, 2.4, 17.6, 9.6))),
                         ("no street", self.walls(back, streets=[("green", EVERYWHERE)])),
                         ("on its outline", self.walls(shapely.box(0, 0.05, 20, 12))),
                         ("deep pieces", self.walls(shapely.box(0, 4, 20, 12)))):

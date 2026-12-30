@@ -49,7 +49,7 @@ FORMAT = 1
 MARGIN = 100.0   # m round a tile: what its objects read past themselves (tile_keys.places' reach)
 # (read by a layer's step and keyed by place here: no input of its reads)
 NOT_READS = ("data/tiles.json", "data/city.features.json", "data/city.wire.json")
-NOT_READS_UNDER = ("data/tiles/", "raw/dtm/", "reports/tile-layers/", "reports/layer-keys/")
+NOT_READS_UNDER = ("data/tiles/", "raw/dtm/", "snapshots/", "reports/tile-layers/", "reports/layer-keys/")
 BOOKKEEPING = ("tools/stepcache.py", "tools/tile_keys.py", "tools/layer_keys.py")   # (the keys' own code: FORMAT)
 KEYS = "keys.json"
 

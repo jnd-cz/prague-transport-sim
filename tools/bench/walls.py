@@ -27,7 +27,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import tile_objects  # noqa: E402
 import tile_walls  # noqa: E402
 
-AT = 2.5            # m over a model's foot
+AT = 2.51           # m over a model's foot (off the 5 cm grid: no cut along a floor or a soffit)
+CRACK = 0.3         # m
 TRACK = 3.0         # m from a track's axis (the issue's)
 BANDS = ((0.1, 0.3), (0.3, 1.0), (1.0, 2.0), (2.0, np.inf))   # m past the survey's outline
 WALK = ("sidewalk", "stairs", "paved")
@@ -53,6 +54,12 @@ def section(P, z, plan):
     S = S[np.hypot(*(S[:, 1] - S[:, 0]).T) > 1e-6]
     if not len(S):
         return shapely.Polygon()
+    # (walls that end within CRACK m of each other meet: a model's corner and one beside it on the grid)
+    ends = np.array(sorted(tile_walls.loose_ends(P.reshape(-1, 3, 3), z)), float).reshape(-1, 2) * tile_walls.GRID
+    if len(ends) > 1:
+        a, b = np.triu_indices(len(ends), 1)
+        near = np.hypot(*(ends[a] - ends[b]).T) < CRACK
+        S = np.concatenate([S, np.stack([ends[a[near]], ends[b[near]]], axis=1)])
     cells = shapely.get_parts(shapely.polygonize([shapely.union_all(shapely.linestrings(S), grid_size=tile_walls.GRID)]))
     cells = [c for q in cells for c in shapely.get_parts(q)]
     return shapely.union_all([c for c in cells if c.intersection(plan).area > 0.5 * c.area]) if cells else shapely.Polygon()
