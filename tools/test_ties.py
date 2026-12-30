@@ -154,7 +154,7 @@ class Ties(unittest.TestCase):
         for a, b, g in zip(x.tolist(), y.tolist(), got.tolist()):
             q = float(Fraction(float(Fraction(a) ** 2)) + Fraction(float(Fraction(b) ** 2)))
             lo, hi = np.nextafter(g, 0), np.nextafter(g, 1e9)
-            err = lambda r: abs(Fraction(float(r)) ** 2 - Fraction(q))   # noqa: E731
+            err = lambda r, q=q: abs(Fraction(float(r)) ** 2 - Fraction(q))   # noqa: E731
             self.assertLessEqual(err(g), min(err(lo), err(hi)))
         self.assertTrue(np.allclose(got, np.hypot(x, y), rtol=1e-15, atol=0))
         self.assertEqual(float(ties.hypot(3.0, 4.0)), 5.0)

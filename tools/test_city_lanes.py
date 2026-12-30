@@ -73,7 +73,7 @@ class Junctions(unittest.TestCase):
         parts = shapely.get_parts
         want = [[0, 0, 7500], [0, 0, 12500]]
         for order in (1, -1):
-            with unittest.mock.patch.object(shapely, "get_parts", lambda g: parts(g)[::order]):
+            with unittest.mock.patch.object(shapely, "get_parts", lambda g, o=order: parts(g)[::o]):
                 self.assertEqual(T.over_track([path], (tl, shapely.STRtree(tl))), want)
 
     def test_a_turn_s_curve_does_not_hang_on_the_maths_library_s_last_bit(self):
@@ -103,7 +103,7 @@ class Junctions(unittest.TestCase):
         order = lambda: sorted({(a, b) for a in T.FIT for b in T.FIT}, key=lambda s: T.change(*s))   # noqa: E731
         here, log = order(), math.log
         for way in (np.inf, -np.inf):
-            with unittest.mock.patch.object(math, "log", lambda v: float(np.nextafter(log(v), way if v > 1.5 else -way))):
+            with unittest.mock.patch.object(math, "log", lambda v, w=way: float(np.nextafter(log(v), w if v > 1.5 else -w))):
                 self.assertEqual(order(), here)
 
     def test_no_way_back_in_a_junction_of_several_nodes(self):

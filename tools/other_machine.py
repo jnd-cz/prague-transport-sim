@@ -109,7 +109,8 @@ def _libm(seed):
     for k, n in enumerate(("hypot", "arctan2", "sin", "cos", "tan", "exp", "log")):
         setattr(np, n, Off(getattr(np, n), k))
     for k, n in enumerate(("sin", "cos", "tan", "atan2", "exp", "log"), 20):
-        setattr(math, n, lambda *a, _f=getattr(math, n), _k=seed + k: _one(_f(*a), _k))
+        f = getattr(math, n)
+        setattr(math, n, lambda *a, _f=f, _k=seed + k: _one(_f(*a), _k))
 
 
 def _sent_tree(geoms):

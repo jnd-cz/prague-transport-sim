@@ -18,7 +18,6 @@ Measured on main's data of 2026-11-12: 1-22 holes in level-0 platforms per line;
 """
 import math
 
-import shapely
 from shapely.geometry import Polygon
 
 import ties
