@@ -328,6 +328,12 @@ transport once somebody has waited 90 s ([Amstelveen](https://www.tenderned.nl/p
   No tram of the timetable passes those 26. The plan marks all 125 (`blind`), and F8 can show them.
 - What meets over a line that a fact draws between two junctions is listed (`across`), and nobody guards it.
 
+**On the data of 30 December 2026** the lanes show the light of nearly every car head (#1160, #1035), so only 15 car groups
+are `blind`, not 99, and their conflicts are in the plans. Five areas now have six or seven stages, before one had six. The
+largest is `j2101678550` (seven stages, limits of 126 s for a tram, 121 for walkers, 132 for cars), where five car heads used to
+have green in every stage. Before the core goes into the game, that junction needs a look: a line between its parts (`apart`)
+or left turns read from its real program.
+
 **The guarantee ends at the signal.** It is a go within the limit, heard at most 0.5 s late. A tram can still stand behind a car or another tram that does not move. That is
 #1160's other half and #1483's.
 
@@ -341,7 +347,8 @@ and flooded. Flooded means:
 - the walkers' buttons are always pressed, and ways on are blocked at random.
 
 A separate check follows each step against the plan and finds no broken guarantee. The waits are also held to fixed caps
-that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. A wait may pass its
+that do not come from the core: 115 s for trams, 110 for walkers, 125 for cars, and 10 more in the flood. An area of more
+than five stages may take 10 s more for each; the test holds the city to five such areas, none over seven stages. A wait may pass its
 limit only by the seconds trams were really held during it. One more run says of every tram group, all the time, that a
 tram stands in the junction.
 

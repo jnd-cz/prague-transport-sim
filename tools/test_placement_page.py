@@ -59,11 +59,7 @@ class BuildAgrees(unittest.TestCase):
     # Differences the next data batch takes away, by line: a rule changed here and in tools/city_placement.py, the published
     # data still the old rule's. Each only while the published record holds the old place, so none hides a later one:
     # (the difference, the switch's trunk, its way out, its old contact). Take an entry out with the batch that rebuilds it.
-    AWAITS_BUILD = {
-        # (#1607: line 17 passes the stop line of head 8810434@806+ before this fork and now stands at it, not 18 m further
-        # on past the fork. So its contact keeps clear of that line, 30 m before the fork as for the way right)
-        '17': [('s 11200: contact 11178.2 (build), 11170.4 (rule)', 1613, 1728, [806, 386.05])],
-    }
+    AWAITS_BUILD = {}  # (#1607's entry for line 17, the contact at s 11200, went with the batch of 30 December, #1599)
 
     @classmethod
     def awaited(cls, line, switches):

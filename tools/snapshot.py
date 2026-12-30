@@ -189,6 +189,19 @@ SOURCES = [
      "refresh": "python -P -E tools/trolleybus_reading.py --bus --plan, --draws --batches, --tiles --fetch, --await, readers by "
                 "docs/research/bus-stop-reading.md, --again, --changed, --gather (some 36 million tokens of readers and 6.4 GB of tiles; the "
                 "maintainer approves a run), then a blind re-read by docs/research/bus-stop-reading-2026-12.md"},
+    {"name": "railway-reading", "globs": ["raw/railway-reading/*"],
+     "source": "Prague's railways read picture by picture (tools/railway_reading.py, tools/railway_marks.py, #1621) from IPR Praha's orthophotos of 7 and "
+               "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer) and of 12 and 13 August 2026 "
+               "(.../ort/letecke_snimkovani/ImageServer), on 29 December 2026: platforms, tracks with their sleepers, the contact wire's supports, "
+               "level crossings, signals' feet, yellow plates, fouling point markers; the reading only: by place (readings.json.gz) and every "
+               "reader's own with the plan (readers.json.gz: the hand-over railway-reading-laptop-2026-12-29a.json.gz, byte for byte; #1619). The "
+               "plan holds local OSM's platforms, signals and ways (extract of 4 November 2026, ODbL). Read again blind at 180 pictures and 144 "
+               "turnouts (PR #1621): fit to build from, EXCEPT dwarf signals, signals and sleepers read `low`, plates only one flight shows and "
+               "ways onto a platform the reader alone has (tools/sources.py READINGS, unfit())",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha; the plan's and the signals' OSM data ODbL, © OpenStreetMap contributors",
+     "refresh": "python -P -E tools/railway_reading.py --plan, --draws --batches, --tiles --fetch, --pictures, readers by "
+                "docs/research/railway-reading.md, tools/railway_marks.py, --gather (some 19 million tokens of readers and 4.1 GB of tiles; the "
+                "maintainer approves a run), then a blind re-read by tools/railway_blind.py"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",
