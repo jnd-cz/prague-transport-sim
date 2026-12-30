@@ -611,7 +611,7 @@ class TrafficScenes(unittest.TestCase):
         # a lane touches the next with no path between them, as past the light by Palmovka, line 37: `touch`, the lanes that do)
         r = self.page.evaluate('''async () => {
           const { build, addCar, laneOf, run } = window.S, { carsWatch } = await import('/tools/bench/u3.js');
-          const drive = (first, at, group, {touch = [], stop = -5000, then = 'red', lit = [0, 1], again = 0} = {}) => {
+          const drive = (first, at, group, {touch = [], stop = -5000, then = 'red', lit = [0, 1], again = 0, fresh = 0} = {}) => {
             const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), track: [[0, 200], [300, 200]], format:'city'});
             const lanes = [laneOf(T, 0), laneOf(T, 1)];
             for (const k of touch) T.connectors.set(`${laneOf(T, k).id}>${laneOf(T, k + 1).id}`, null);
@@ -622,6 +622,8 @@ class TrafficScenes(unittest.TestCase):
             T._cityLights({groups: ['g', group], group: lit.map((i) => [lanes[i].ln, i]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, stop]]}, {heads: []});
             const c = addCar(T, {road:0, s:30, v:8, vNow:8, id:1}), nose = () => c.path.at(c.s).x + c.half;
             const w = carsWatch(T, {route: T.route, height: () => 0, tram: T.game.tram, crossing: () => [], clock: () => T.game.clock});
+            // (`fresh`: a car that came in past the line, `fresh` m before its lane's end; it has its id from its first step on)
+            if (fresh) Object.assign(c, {id:undefined, lane:lanes[1], path:lanes[1].path, road:lanes[1].road, s:lanes[1].path.length - fresh});
             w.before();
             run(T, {t:20, each: () => {
               w.after();
@@ -634,7 +636,8 @@ class TrafficScenes(unittest.TestCase):
           };
           return {green: drive('green', 0, 'g'), amber: drive('amber', 3, 'g'), two: drive('green', 0, 'h'),
             touching: [[0], [1], [0, 1]].map((touch) => [drive('green', 0, 'g', {touch}), drive('amber', 3, 'g', {touch})]),
-            far: drive('green', 0, 'g', {stop: 10000, then: 'green'}), again: [40, 7].map((again) => drive('green', 0, 'g', {lit: [1], again}))};
+            far: drive('green', 0, 'g', {stop: 10000, then: 'green'}), again: [40, 7].map((again) => drive('green', 0, 'g', {lit: [1], again})),
+            fresh: drive('green', 0, 'g', {fresh: 0.1})};
         }''')
         self.assertEqual(r["green"], {"green": 1, "amber": 0, "red": 0})
         self.assertEqual(r["amber"], {"green": 0, "amber": 1, "red": 0})
@@ -642,6 +645,7 @@ class TrafficScenes(unittest.TestCase):
         for got in r["touching"]:
             self.assertEqual(got, [{"green": 1, "amber": 0, "red": 0}, {"green": 0, "amber": 1, "red": 0}])
         self.assertEqual(r["far"], {"green": 2, "amber": 0, "red": 0})   # (two lines of one light, 15 m apart: each judged)
+        self.assertEqual(r["fresh"], {"green": 1, "amber": 0, "red": 0})   # (gone from the lane in its first step)
         self.assertEqual(r["again"], [{"green": 1, "amber": 0, "red": 1}, {"green": 0, "amber": 0, "red": 1}])   # (gone on the lane: not counted)
 
     def test_car_looks_through_both_tracks_and_keeps_its_choice(self):

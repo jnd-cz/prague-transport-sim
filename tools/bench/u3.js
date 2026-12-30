@@ -91,17 +91,17 @@ export function carsWatch(traffic, G, rel = (s) => Math.round(s)) {
         }
       }
       for (const [c, b] of lit) {
-        if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { id: b.id, lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
+        if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { id: c.id, lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
         // (a lane whose line is at its start: the car crossed it coming onto the lane, judged by the aspect then; one that
         // stood on it, past its line, for the next lane's red was counted on its own red when it went on, #566)
-        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { id: b.id, lane: b.lane, a: b.a, go: b.go };
+        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { id: c.id, lane: b.lane, a: b.a, go: b.go };
       }
       for (const [c, b0] of lit) {
         if (!c.conn && c.lane === b0.lane) continue;
         // (it left the lane, by a path or straight onto one that touches it: what it crossed the line on ends here)
         const at = c._atLine?.lane === b0.lane ? c._atLine : null, path = c.conn && c.lane === b0.lane ? c.conn : null;
         c._atLine = null;
-        if (c.id !== b0.id) continue;
+        if (b0.id !== undefined && c.id !== b0.id) continue; // (a new car has its id from its first step on)
         // (a lane in the junction's mouth past the line of the lane before it, both with its light: the car crossed that one
         // line, so it is counted here and not again where it leaves the next. Judged again there, one that crossed on amber
         // was a red run, line 17 seed 1; counted only there, none was where that lane touches the one after it, by line 37, #1607)
