@@ -209,6 +209,14 @@ SOURCES = [
      "refresh": "python -P -E tools/junction_reading.py --plan, --pictures, readers by docs/research/junction-reading.md, --gather, --pack "
                 "(some 20 million tokens of readers; the maintainer approves a run); for the corridors tools/junction_corridors.py --plan, "
                 "--keep (some 24 million)"},
+    {"name": "trolleybus-reading", "globs": ["raw/trolleybus-reading/*"],
+     "source": "The trolleybus routes read picture by picture (tools/trolleybus_reading.py) from IPR Praha's orthophotos of 7 and 8 April 2026 "
+               "(gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer) and of 12 and 13 August 2026 "
+               "(.../ort/letecke_snimkovani/ImageServer): the trolley wire's supports, the stops, the loops, the routes' junctions; records only, "
+               "no build reads them: by place (readings.json.gz, junctions.json.gz) and every reader's own with the plan (readers.json.gz; #1543)",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/trolleybus_reading.py --plan, --junctions, --tiles --fetch, --sun, --pictures, readers by "
+                "docs/research/trolleybus-reading.md, --gather (the maintainer approves a run)"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",
