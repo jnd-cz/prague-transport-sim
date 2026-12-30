@@ -44,7 +44,11 @@ def main():
     faulthandler.dump_traceback_later(300, exit=True)
     with sync_playwright() as p, street_models.bench(p, "street_lamps") as call:
         dims, parts, inside, one, two, field, night = call("dims"), call("measure"), call("insideOut"), call("digests", 1), call("digests", 2), call("fieldCheck", list(lamp_types.TYPES)), call("nightCheck")
+        bridge = call("bridgeCheck")
     fails = []
+    if bridge != {"east": [6, 7, 9, 9, 11, 11], "west": [1, 1, 3, 3, 5], "day": 1, "night": 2, "glow": 3,
+                  "gone": 0, "repeat": [6, 7, 9, 9, 11, 11], "lights": [2, 2]}:
+        fails.append(f"bridge seam, opening, shared mast and lights: {bridge}")
     want = table("street-lamps.md")
     for k in sorted(want.keys() | dims.keys()):
         if want.get(k) != dims.get(k):
@@ -96,7 +100,8 @@ def main():
         fails.append(f"refills: {f['still']} after 3 m, {f['moved']} after 1000 m; {f['gone']} lamps drawn of a tile that is gone")
     if f["ways"] != [[0, 0, -1], [1, 0, 0]]:
         fails.append(f"arms to north and east point {f['ways']}")
-    if any(not a or b not in ("head", "twin", "quad", "lantern-head") for _, a, b in f["types"]):
+    if any(not a or b != (lamp if lamp in lamp_types.ON_MAST else "lantern-head" if lamp == "lantern" else "head")
+           for lamp, a, b in f["types"]):
         fails.append(f"types without a part: {f['types']}")
     up = 200 + want["spanHigh"] + want["spanBar"][2]
     if abs(up + want["spanSag"] - 200 - lamp_wires.ENDS) > 0.005:

@@ -1173,7 +1173,7 @@ def main(argv=None):
     ground = tile_objects.CityGround(index, samples=samples)
     tunnels = road_tunnels.Tunnels(R["edges"], ground, road_tunnels.covered_edges(R["edges"], road_tunnels.osm_tags(R["edges"])))
     import tile_decks
-    decks = SurveyDecks(tile_decks.Decks(rd("city.dtm.json")["areas"], tile_decks.city_tracks()))
+    decks = SurveyDecks(tile_decks.city_decks())
     out, counts = build(F, R, H, P, ground, T, E0, N0, [] if a.no_doors else None, only=only, lanes=lanes, S=S, G=G, tunnels=tunnels,
                         places=walk_places.city(F, G), decks=decks)
     if samples:

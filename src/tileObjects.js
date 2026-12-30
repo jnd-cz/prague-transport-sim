@@ -61,6 +61,10 @@ import { failed } from './deployState.js';
 import { patient, patience } from './patient.js';
 import { within } from './later.js';
 
+// One bounded wait per optional module. The browser keeps even a stalled import for this page.
+let bridges, materials, lampModels, figuresModule;
+const optional = (promise, file) => within(promise, file).catch((e) => { console.warn('without', file, e); return null; });
+
 // The page's loader owns retries and their delay. Share one read across legacy
 // tiles, but let a later tile ask again after a failed download or parse.
 export function boardPlacement(load) {
@@ -138,7 +142,7 @@ let wallFaces = new Int32Array(1024), wallNormals = new Float64Array(4096), wall
 const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Corners(uv)); return c; };
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
-// walls { pos, nor, col, uv }, and the roofs { pos, nor, col }. `classes`: the index's class names; `sizes`: each class's
+// walls { pos, nor, col, uv }, and the roofs { pos, nor, col } (and the glass, the same). `classes`: the index's class names; `sizes`: each class's
 // texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
 // the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
 // without it they are left out, as the page cuts them along a route only (src/buildings.js). `lm`: the landmarks'
@@ -148,6 +152,7 @@ const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Cor
 export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = null) {
   for (const c of parts.values()) c.n = 0;
   const q = header.q, roof = part('roof', false), markRoof = part('mark roof', false), used = new Map(); // (the walls met: name -> [a landmark's, class, Corners])
+  const glass = part('glass', false), tint = new THREE.Color();
   const [ox, oy] = header.o, cell = (i) => cellKey(ox + xyz[i * 3] * q, oy + xyz[i * 3 + 1] * q), found = new Set();
   // (the landmark the building is, or -1)
   const landmarkOf = (v0, count) => {
@@ -175,7 +180,11 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   for (let bi = 0; bi < header.b.length; bi++) {
     const count = header.b[bi], cls = classes[header.c[bi]], v0 = v;
     v += count;
-    if (header.k?.[bi] === 1 && cut) {
+    // (a part of a building: concrete, or in the colour the build gives it, its glass apart: tools/tile_canopies.py)
+    const piece = header.k?.[bi], paint = header.paint?.[bi];
+    if (piece && cut) {
+      if (paint) tint.set(paint); else tint.setRGB(0.62, 0.61, 0.58);
+      const { r, g, b } = tint, to = piece === 2 ? glass : roof;
       for (let t = v0; t < v0 + count; t += 3) {
         const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
         const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
@@ -185,19 +194,21 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
         if (l < 1e-6) continue;
         nx /= l; ny /= l; nz /= l;
         const k = 0.75 + 0.25 * Math.abs(nz); // (src/buildings.js: a model's concrete, its level faces lighter)
-        roof.tri(xyz, t, q, nx, ny, nz, 0.62 * k, 0.61 * k, 0.58 * k);
+        to.tri(xyz, t, q, nx, ny, nz, r * k, g * k, b * k);
       }
       bridges++;
       continue;
     }
-    if (header.k?.[bi] === 1 || !sizes[cls]) { bridges++; continue; }
+    if (piece || !sizes[cls]) { bridges++; continue; }
     let zmin = Infinity, cx = 0, cy = 0;
     for (let i = v0; i < v0 + count; i++) { zmin = Math.min(zmin, xyz[i * 3 + 2]); cx += xyz[i * 3]; cy += xyz[i * 3 + 1]; }
     zmin *= q;
     // (the storeys count from the ground, not from the sunk foundation's foot: tools/tile_objects.py SINK)
     const foot = zmin + (header.lift?.[bi] ? 0 : 2.5);
     // (its colours by its place, the same at every load and whichever tiles are held)
-    const r = rng(Math.round((header.o[0] + cx / count * q) * 10) * 73856093 ^ Math.round((header.o[1] + cy / count * q) * 10) * 19349663);
+    // (a building with an opening cut into it: by its whole model's place, `seed`, so that the cut changes no colour)
+    const [sx, sy] = header.seed?.[bi] || [Math.round((header.o[0] + cx / count * q) * 10), Math.round((header.o[1] + cy / count * q) * 10)];
+    const r = rng(sx * 73856093 ^ sy * 19349663);
     const pal = CLASS_COLORS[cls];
     const facade = pal ? new THREE.Color(pal[Math.floor(r() * pal.length)]) : FACADE_COLORS[Math.floor(r() * FACADE_COLORS.length)];
     const tile = ROOF_COLORS[Math.floor(r() * 3)];
@@ -233,7 +244,7 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   }
   const walls = {}, mark = { walls: {}, roof: markRoof.take() };
   for (const [own, cls, c] of used.values()) (own ? mark.walls : walls)[cls] = c.take();
-  return { walls, roof: roof.take(), drawn, bridges, lm: mark, landmarks, found: [...found] };
+  return { walls, roof: roof.take(), glass: glass.take(), drawn, bridges, lm: mark, landmarks, found: [...found] };
 }
 // (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then. Of the
 // landmark's cells, not of the building's corners: the build gives it more where its walls are set back, #984. In data
@@ -259,6 +270,10 @@ export class TileObjects {
     this.rails = rails;
     this.near = near;
     this.lamps = null; // (the street lamps of the tiles held, src/lampModels.js: ?gfx=lamps, and once a ride is dark: standLamps, #1089, #1557)
+    this.bridgeEdges = new Map(); // F8/console: held profiles, runs without paving and the masts in use
+    this.bridgeLamps = new Map();
+    this.bridgeHeads = null;
+    this.hasEdges = !!index.layers.decks?.edges;
     this.masts = new Map(); // key -> the tile's overhead masts by their place, for the lamps on them
     this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
     this.lookup = lookup;
@@ -317,6 +332,8 @@ export class TileObjects {
       { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
     const M = lod2Materials();
     this.mats = M;
+    // (the glass round a metro staircase: seen through, from both sides, tools/tile_canopies.py)
+    this.glassMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.3, depthWrite: false });
     this.lmMats = new Map(); // a material -> its copy in the landmarks' haze
     this.landmarkCorners = null; // the landmarks' corners by plan (src/cityLandmarks.js), set by the page that has them
     this.lmDrawn = new Map(); // key -> the landmarks (their indices) whose buildings the tile draws
@@ -349,10 +366,12 @@ export class TileObjects {
 
   // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
   // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
-  samples() {
+  async samples() {
+    const lamps = this.hasEdges ? await (materials ??= optional(import('./lampMaterials.js'), 'lampMaterials.js')) : null;
+    const samples = lamps?.bridgeSamples(this.potGeo, this.deckMats.other) ?? [];
     const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
     crown.setColorAt(0, new THREE.Color());
-    return [crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
+    return [...samples, crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
       ...[this.tunnelIn, this.tunnelOut, ...Object.values(this.deckMats), this.platformMat, this.paint].map((m) => new THREE.Mesh(this.potGeo, m))];
   }
 
@@ -423,8 +442,9 @@ export class TileObjects {
     for (const key of [...drawn.keys(), ...(this.want || [])]) {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
-      this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this._forget(key); } })
-        .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
+      const pending = []; // dispose already registered boards and near batches if a later layer fails
+      this._load(key, pending).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this._forget(key); } })
+        .catch((e) => { this._drop(pending); this._forget(key); this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
     for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this._forget(key); }
@@ -436,7 +456,25 @@ export class TileObjects {
 
   // before a draw, from the pages that have no near batches: the supports near `camera` at the near level (`px` the
   // picture's height, `fog` its end, m), the others at the far one (#1234)
-  eye(camera, px, fog, renderer) { this.levels?.update(camera, px, fog); this.lamps?.update(camera, fog, renderer); }
+  eye(camera, px, fog, renderer) {
+    this.levels?.update(camera, px, fog);
+    this.lamps?.update(camera, fog, renderer);
+    // At dusk the ordinary lamp batches take over the same heads and add
+    // the light they cast. Never show both versions of a fitting.
+    if (this.bridgeHeads) {
+      const day = this.bridgeHeads, night = this.lamps;
+      // Standing can create just one new batch per frame. Only hand over
+      // the parts already present, and restore each batch at dawn.
+      day.group.visible = !night?.level && (!night?.standing || night.dirty);
+      if (day.group.visible) {
+        day.update(camera, fog);
+        if (night?.standing || this.handingOver) {
+          for (const [k, mesh] of day.meshes) mesh.visible = mesh.count > 0 && !night?.meshes.get(k)?.visible;
+          this.handingOver = night?.standing;
+        }
+      }
+    }
+  }
 
   // every tile the ground draws with its objects held: the checks' page (?keepgeo, ?bot), whose ground keeps every
   // tile of the line, waits for this before it is ready, as it waits for its ground (a check that started at once read
@@ -497,24 +535,27 @@ export class TileObjects {
   // what is kept by a tile's key beside its meshes, gone with it
   _forget(key) {
     this.lamps?.set(key, null);
+    this.bridgeHeads?.set(key, null);
     this.lamps?.cast(key, null);
-    for (const kept of [this.feats, this.roofs, this.ropes, this.wires, this.lmDrawn, this.masts]) kept.delete(key);
+    for (const kept of [this.feats, this.roofs, this.ropes, this.wires, this.lmDrawn, this.masts, this.bridgeEdges, this.bridgeLamps]) kept.delete(key);
     this.network?.set(key, null);
   }
 
   // The street lamps of the tiles held and to come, fetched once: by ?gfx=lamps with the first tile, else when a ride
   // comes into the dark (src/daylight.js), and then drawn after dark only. `figures`: the Christmas ones with them
   async standLamps(figures = GFX.xmas) {
-    const L = await import('./lampModels.js');
-    if (figures) await import('./xmasModels.js');
+    // lampModels also depends on lampMaterials, including at the first dusk.
+    const L = await (lampModels ??= optional(import('./lampModels.js'), 'lampModels.js'));
+    if (!L) return null;
+    if (figures) await (figuresModule ??= optional(import('./xmasModels.js'), 'xmasModels.js'));
     if (this.lamps) return this.lamps;
-    this.lamps = new L.LampField(this.group, { days: GFX.lamps });
+    this.lamps = new L.LampField(this.group, { days: GFX.lamps, bridgeDays: false });
     for (const key of this.feats.keys()) this._lampsOf(key);
     for (const [key, lights] of this.roofs) this.lamps.cast(key, lights);
     return this.lamps;
   }
 
-  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, lampsOf(f), this.masts.get(key)); }
+  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, this.bridgeLamps.get(key) ?? lampsOf(f), this.masts.get(key)); }
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {
@@ -527,11 +568,11 @@ export class TileObjects {
     return f;
   }
 
-  async _load(key) {
-    const t = this.at.get(key), out = [], ask = performance.now();
+  async _load(key, out = []) {
+    const t = this.at.get(key), ask = performance.now();
     const file = await this._file(t), read = performance.now();
     if (this.network && file.layers.includes('network')) this.network.set(key, readNetwork(file.layer('network'), t, this.networkIndex));
-    const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
+    const [buildings, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
     const stops = GFX.stops && (ft || pf) ? await stopModels() : null;
@@ -539,9 +580,12 @@ export class TileObjects {
     const placed = ft ? await this._features(ft.header, !stops, key) : [];
     const feats = ft ? new Features(ft.header) : null;
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
-    if (GFX.lamps && feats) await this.standLamps();
+    const edges = dk?.header.edges;
+    const bridge = edges?.length ? await (bridges ??= optional(import('./bridgeModels.js'), 'bridgeModels.js')) : null;
+    const street = GFX.lamps && feats ? await this.standLamps() : null;
+    if (bridge && !street) this.bridgeHeads ??= bridge.daylightHeads(this.group);
     if (feats) this.feats.set(key, feats);
-    const lamps = feats && GFX.lamps ? lampsOf(feats) : null;
+    const lamps = feats && (street || bridge) ? lampsOf(feats) : null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -553,7 +597,8 @@ export class TileObjects {
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
-      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), lamps && this.lamps.paints(lamps), webs);
+      const painted = lamps && bridge ? bridge.paintRecords(lamps, GFX.lamps) : lamps;
+      const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && (this.bridgeHeads ?? this.lamps).paints(painted), webs, !!bridge, bridge?.replacesShaft(painted));
       out.push(...oh.meshes);
       this.masts.set(key, oh.masts);
       this.ropes.set(key, oh.ropes);
@@ -562,10 +607,18 @@ export class TileObjects {
       this.fetched.poles += oh.poles;
       this.fetched.sunk += oh.sunk;
     }
+    let detail;
+    if (bridge) {
+      detail = bridge.bridgeModels(edges, dk, t.box, this.deckMats.other, this.near ?? (this.levels ??= new NearBatches()), lamps || [], this.masts.get(key) ?? new Map());
+      this.bridgeEdges.set(key, detail.review);
+      this.bridgeLamps.set(key, detail.lamps);
+      this.bridgeHeads?.set(key, detail.lamps.filter((r) => r.day), this.masts.get(key));
+      out.push(...detail.meshes);
+    }
     if (this.lamps) this._lampsOf(key);
     if (zb) out.push(...this._zebras(zb));
     if (tn) out.push(...this._tunnels(tn));
-    if (dk) out.push(...this._decks(dk));
+    if (dk) out.push(...this._decks(dk, detail?.surface));
     if (pf) out.push(...this._platforms(pf, !stops));
     if (stops) {
       const things = stops.stopThings(feats, pf?.header, this.signs, this.near ?? (this.levels ??= new NearBatches()));
@@ -580,7 +633,7 @@ export class TileObjects {
         out.push(...await boards.boardThings(sites, this.pid, this.near ?? (this.levels ??= new NearBatches()), this.lookup, dk));
       } catch (e) { console.warn(`tile ${key}: without its PID boards`, e); }
     }
-    if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
+    if (buildings) { const bm = this._buildings(buildings); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));
     for (const m of out) this.group.add(m);
     this.group.userData.added?.(out);
@@ -664,7 +717,7 @@ export class TileObjects {
 
   // a tile's decks (tools/tile_decks.py): runs of triangles [vertices, r, g, b, 0] by class (header.classes), a mesh a
   // material (deckMats), the colours sRGB
-  _decks({ header, at, end, buf }) {
+  _decks({ header, at, end, buf }, surface = null) {
     const A = new Float32Array(buf, at, (end - at) >> 2), [ox, oy, oz] = header.o, by = {}, c = new THREE.Color(), out = [];
     let v = 0;
     header.runs.forEach(([n, r, g, b], k) => {
@@ -672,7 +725,15 @@ export class TileObjects {
       const kind = cls === 'slab' ? 'slab' : cls.startsWith('bed:') ? 'bed' : DTM_KIND[cls] || 'other';
       const o = (by[kind] ??= { pos: [], col: [], ranges: [] }), f = o.pos.length / 9;
       c.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
-      for (let i = v; i < v + n; i++) { o.pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); o.col.push(c.r, c.g, c.b); }
+      const path = surface && (cls === 'sidewalk' || cls === 'paved' || cls === 'deck');
+      for (let i = v; i < v + n; i++) {
+        if (path && i % 3 === 0) {
+          const j = i * 3, at = (i) => (A[i] + A[i + 3] + A[i + 6]) / 3;
+          const [red, green, blue] = surface(ox + at(j), oy + at(j + 1), oz + at(j + 2), cls) ?? [r, g, b];
+          c.setRGB(red / 255, green / 255, blue / 255, THREE.SRGBColorSpace);
+        }
+        o.pos.push(A[i * 3], A[i * 3 + 2], -A[i * 3 + 1]); o.col.push(c.r, c.g, c.b);
+      }
       o.ranges.push([f, f + n / 3, cls, 1, null]);
       v += n;
     });
@@ -794,6 +855,7 @@ export class TileObjects {
     };
     for (const [cls, a] of Object.entries(A.walls)) mk(a, this.mats.classes[cls].mat);
     mk(A.roof, this.mats.roof);
+    mk(A.glass, this.glassMat);
     // a landmark's building in the landmarks' haze (src/landmarks.js), as its copy farther off (src/cityLandmarks.js)
     const hazed = (m) => { if (!this.lmMats.has(m)) this.lmMats.set(m, landmarkHaze(weatherize(m.clone(), m.userData.weather))); return this.lmMats.get(m); };
     for (const [cls, a] of Object.entries(A.lm.walls)) mk(a, hazed(this.mats.classes[cls].mat));

@@ -602,7 +602,11 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], await objects?.pidSample());
+  const samples = new THREE.Group();
+  if (objects?.hasEdges) samples.add(...await objects.samples());
+  const board = await objects?.pidSample();
+  if (board) samples.add(board);
+  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], samples);
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');
@@ -612,6 +616,7 @@ async function start(extra = {}, o = menuOpts()) {
   $('menu').classList.add('hidden');
   // (the console's and the benches' game once its shift shows: made before its programs compile and the tiles' objects
   // come under the loading screen, #1315; a bench that took it at once sent its keys to a shift still behind the menu)
+  game.bridgeEdges = objects?.bridgeEdges;
   window.game = game;
   touch.sync();
   $('results').classList.add('hidden');
@@ -963,6 +968,7 @@ function frame(now) {
       // (a refill redraws the mirror's cached picture too: paused at a shift's start it kept the first frame's, without
       // the trees then around the cab)
       P.begin('near');
+      objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer);
       if (world?.userData.near?.update(camera, renderer.domElement.height, scene.fog.far) && window.mirror) window.mirror.last = null;
       P.end();
       const from = performance.now();
