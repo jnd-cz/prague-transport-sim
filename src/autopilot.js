@@ -7,6 +7,7 @@
 // headless rule tests (tools/autopilot.js).
 
 import { muSpeed, sandedMu } from './tram.js';
+import { CROSS_CLEAR } from './carTypes.js';
 import { needed } from './stopRules.js';
 
 const SIGHT = 200; // m: on slippery rail it can stop from within this on the grip down a descent (#265)
@@ -236,7 +237,10 @@ export class Autopilot {
     // longer sees the signal, and the cross street gives way to a tram in the junction; cars already on
     // the crossing drive off it first, the tram waits until the tracks clear (#268)
     const past = g.signals.find((x) => x.xroad && x.s <= tr.s && x.cross > tr.s + 1);
-    if (past && past.cars.some((c) => Math.abs((past.xroad.sX - c.s) * c.dir) < 4 && c.v > 0.1)) consider(past.cross - 3, false, 'junction');
+    if (past && past.cars.some((c) => {
+      const reach = c.half + CROSS_CLEAR;
+      return c.s > past.xroad.sX - reach && c.s < past.xroad.sX + reach;
+    })) consider(past.cross - 3, false, 'junction');
     let hazard = false;
     for (const ob of g.obstacles) {
       if (ob.state !== 'gone' && Math.abs(ob.lat) < 2.5 && ob.s > tr.s) {

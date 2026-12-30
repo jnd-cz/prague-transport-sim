@@ -17,6 +17,9 @@ export const CAR_TYPES = [
   { id: 'truck', weight: 1.4, length: 8.50, width: 2.55, mirrors: 2.90, height: 3.60, wheelbase: 4.50, track: 2.00, wheelRadius: 0.45 },
 ];
 
+// At a scripted crossing leave the 1.25 m tram half-width and 5 cm clear.
+// The cross-street driver and the tram's autopilot use the same boundary.
+export const CROSS_CLEAR = 1.3;
 export const CAR_PACK = 'assets/cars/traffic.glb';
 export const carModel = (id, level) => `${id}--${level}`;
 
