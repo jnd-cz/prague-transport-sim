@@ -13783,9 +13783,9 @@
       -323.1
      ],
      "expect": {
-      "off the lidar m": 0.75
+      "off the lidar m": 2.0
      },
-     "why": "road 185 passes under the deck (203.8 m) at 197.6-198.4 m on the lidar, the published ground within 0.6 m of it. Its outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m; on a trial build of #1638 (810ecda5) the road rose to 199.5-200.8 m here, since ground_mesh.lands_inside read the height between the two"
+     "why": "road 185 passes under the deck (203.8 m) at 197.6-198.4 m on the lidar, the published ground within 0.6 m of it, 1.0 m of the section more than 0.5 m off (two humps of 0.6 m, the same with #1638's rule). Its outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m; on a trial build of #1638 (810ecda5) the road rose to 199.5-200.8 m here, 3.0 m of the section off, up to 3.0 m, since ground_mesh.lands_inside read the height between the two"
     }
    ]
   },
