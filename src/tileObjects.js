@@ -59,6 +59,25 @@ import { cellKey } from './cityLandmarks.js';
 import { readNetwork } from './tileNetwork.js';
 import { failed } from './deployState.js';
 import { patient, patience } from './patient.js';
+import { within } from './later.js';
+
+// The page's loader owns retries and their delay. Share one read across legacy
+// tiles, but let a later tile ask again after a failed download or parse.
+export function boardPlacement(load) {
+  let reading;
+  return () => reading ??= load.get('data/city.placement.json').then((r) => r.json()).catch((e) => {
+    reading = null;
+    throw e;
+  });
+}
+
+// A browser keeps a failed or pending module at its URL. Wait at most once
+// per page, including when both the furniture and the boards need it.
+let stopsModule;
+function stopModels() {
+  return stopsModule ??= within(import('./stopModels.js'), 'stopModels.js')
+    .catch((e) => { console.warn('without the stop models', e); return null; });
+}
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
@@ -266,6 +285,7 @@ export class TileObjects {
     this.trackRoofs = !!index.layers.tracks?.roofs; // (the pieces' stretches under a structure: src/tileOverhead.js)
     // (the stops' signs and rule's shelters in the platforms layer, tools/tile_platforms.py FURNITURE: the games stand none)
     this.hasStopFurniture = index.layers.platforms?.furniture === 1 && this._wants('platforms');
+    this.pid = { placements: new Map() }; // PID boards share the current ride's clock, timetable and installation facts (#1572)
     this.signs = new Map(); // a stop's id -> its sign's model, of the tiles held
     this.hasTracks = !!index.layers.tracks; // (the rails are the tiles': src/cityMain.js makes none for the whole city)
     // (rails: their strip's profile from src/railStrip.js; glossy when wet, roughness set by the weather: src/world.js railMat)
@@ -312,6 +332,19 @@ export class TileObjects {
     this.potMat = weatherize(new THREE.MeshLambertMaterial({ color: 0x9a968c }), { snow: GROUND_SNOW });
     this.litterGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.litterMat = null; // (its texture is drawn the first autumn)
+  }
+
+  // The face and its instanced housing use different programs. Both levels of
+  // the housing share stopMaterial. Sample both programs even on an empty tile.
+  pidSample() {
+    return this.pid.sample ??= Promise.all([
+      within(import('./matrixSurface.js'), 'matrixSurface.js'), stopModels(),
+    ]).then(([{ matrixMaterial }, stops]) => {
+      if (!stops) return null;
+      return new THREE.Group().add(
+        new THREE.Mesh(new THREE.PlaneGeometry(1, 0.5), matrixMaterial({ family: 'pid', width: 2, height: 1 })),
+        new THREE.InstancedMesh(stops.stopPart('board'), stops.stopMaterial(), 1));
+    }).catch((e) => { console.warn('without the PID sample', e); return null; });
   }
 
   // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
@@ -501,7 +534,8 @@ export class TileObjects {
     const [b, tr, rails, ft, zb, tn, dk, pf] = LAYERS.map((layer) => (this._wants(layer) && (layer !== 'features' || this.hasFeatures) ? file.layer(layer) : null));
     // (the furniture's models come with the first tile that has any)
     // (?gfx=stops: the stops' furniture as Prague has it, fetched with the first tile that has any, #889)
-    const stops = GFX.stops && (ft || pf) ? await import('./stopModels.js') : null;
+    const stops = GFX.stops && (ft || pf) ? await stopModels() : null;
+    const sites = pf?.header.boards ?? pf?.header.signs?.filter((g) => this.pid.sites?.[g.id]);
     const placed = ft ? await this._features(ft.header, !stops, key) : [];
     const feats = ft ? new Features(ft.header) : null;
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
@@ -538,6 +572,13 @@ export class TileObjects {
       out.push(...things.drawn);
       this.roofs.set(key, things.lights);
       this.lamps?.cast(key, things.lights);
+    }
+    // The boards need both sample modules. Don't wait again on a silent dependency.
+    if (sites?.length && await this.pidSample()) {
+      try {
+        const boards = await (this.pid.boards ??= within(import('./pidBoards.js'), 'pidBoards.js'));
+        out.push(...await boards.boardThings(sites, this.pid, this.near ?? (this.levels ??= new NearBatches()), this.lookup, dk));
+      } catch (e) { console.warn(`tile ${key}: without its PID boards`, e); }
     }
     if (b) { const bm = this._buildings(b); out.push(...bm); this.lmDrawn.set(key, bm.landmarks); }
     if (tr) out.push(...this._trees(tr.header.trees));

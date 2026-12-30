@@ -76,7 +76,9 @@
 // Not yet: a reversal is a jump to the other end of the tram's way (a bidirectional tram's cab, a backing move).
 import { TrackPlace } from './trackPlace.js';
 import { RECEIVER } from './switchRadio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { nextCall } from './passengerSigns.js';
+import { signCalls, withTransfer } from './cityRun.js';
+import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { matchRiggedInterior, setRiggedLevel } from './rigged.js';
 import { PANTO_FROM_FRONT } from './tram.js';
 import { joined } from './cityRuns.js';
@@ -1040,7 +1042,16 @@ export class CityTrams {
     let m = p.slice(Math.max(0, i)).find((x) => x.kind === 'trip');
     if (!m) for (let k = i; k >= 0 && !m; k--) if (p[k]?.kind === 'trip') m = p[k];
     if (!m) return;
-    if (model.userData.tramType) { this.types.sign(model, String(m.trip.line), m.trip.head || null); return; }
+    const d = model.userData;
+    if (d.tramType || d.mats?.ledMat) {
+      d.signCalls = signCalls(this.fleet.day, m.trip, this.fleet.shapes?.get(m.trip.shape)?.stops);
+      if (d.tramType) {
+        const day = this.fleet.day, head = m.trip.head || day?.trips?.[m.trip.i]?.[4] || null;
+        const sign = withTransfer(head, day?.headIcons?.get(m.trip.id));
+        this.types.sign(model, String(m.trip.line), sign, d.signCalls);
+        return;
+      }
+    }
     setConsistLine(model, String(m.trip.line), m.trip.head || null, model.userData.run);
   }
 
@@ -1115,11 +1126,12 @@ export class CityTrams {
   // Their looks posed too (#1313): the brake lamps, the indicators, the doors and the collector at the wire's height over
   // its first car's pantograph (read as it moves), on a detailed model's full level (its light one has none, src/rigged.js)
   pose(u = 1) {
-    this.types?.begin();
+    this.types?.begin(this.t ?? 0);
     for (const [v, n] of this.near) {
       const s = u < 1 && n.wasR === n.R && n.was !== undefined && Math.abs(n.place.s - n.was) <= JUMP ? n.was + (n.place.s - n.was) * u : n.place.s;
       const M = n.model, d = M.userData;
       if (d.tramType) { this.types.pose(n, s, n.at ||= (q) => this._at(n.R, q), this.looks(n), (this.t ?? 0) + 0.17 * ((v.run | 0) % 4)); continue; }
+      if (d.signCalls) setNextStop(M, d.signCalls[nextCall(d.signCalls, s - n.off)]?.name ?? null);
       // (one standing where it was drawn stays as it was, its matrices too: most of the near ones stand at stops and
       // signals, and their running gear was solved again every frame, #1284; its doors and collector move them too)
       if (s !== n.posed || n.R !== n.posedR) {

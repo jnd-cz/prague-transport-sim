@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "pidBoards": "tools/tile_platforms.py, src/pidBoards.js and src/pidDepartures.js (#1572): verified LED boards by GTFS platform ID. The build estimates mast locations within the platform band. Arrows keyed by next stop, optionally restricted to an observed destination.",
   "junctionPrograms": "tools/junction_plan.py programs: a street's left turns on a green of their own (`own`) or on the full green, giving way to the trams and the street opposite (`full`), or on it but red while a tram goes the same way (`held`), by its car group; `apart`, the controllers of today that are each junction of a square; `together`, those that are one; `prefer` 0, the controllers with no tram preference; `lead`, the tram groups of two neighbours timed for one go (#33)",
   "roadLanes": "tools/carriageway.py lane_facts: a way's lanes in OSM's own keys over the way's tags; turn_counts there (the lanes each way, the division's) and tools/city_lanes.py turn_tags (each lane's turns) read it (#1188)",
   "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
@@ -340,6 +341,36 @@
    "source": "user 2026-11-09 (session on #22)"
   }
  ],
+ "pidBoards": {
+  "U20Z1P": {"source": "Královský letohrádek A, maintainer observation 2026-12-06 (#1572)"},
+  "U20Z2P": {"source": "Královský letohrádek B, maintainer observation 2026-12-06 (#1572)"},
+  "U118Z2P": {"source": "Flora B, maintainer observation 2026-04-12 (#1572)"},
+  "U134Z1P": {"source": "Nádraží Libeň A, maintainer observation 2026-12-03 (#1572)"},
+  "U142Z2P": {"source": "Hlavní nádraží B, maintainer observation 2026-09-17 (#1572)"},
+  "U203Z2P": {"source": "Jindřišská B, maintainer observation 2026-12-24 (#1572)"},
+  "U237Z7P": {"source": "Palackého náměstí I, maintainer observation 2026-12-23 (#1572)"},
+  "U337Z12P": {"arrows": {"Kublov": "left", "Dvorce": "right"}, "source": "Lihovar D, maintainer observation 2026-07-13 (#1572)"},
+  "U400Z1P": {"source": "Muzeum A, maintainer observation 2026-09-04 (#1572)"},
+  "U400Z2P": {"source": "Muzeum B, maintainer observation 2026-09-04 (#1572)"},
+  "U469Z3P": {"source": "Nákladové nádraží Žižkov C, maintainer observation 2026-12-06 (#1572)"},
+  "U469Z4P": {"source": "Nákladové nádraží Žižkov D, maintainer observation 2026-09-12 (#1572)"},
+  "U474Z3P": {"source": "Nádraží Vysočany H, maintainer observation 2025-01-17 (#1572)"},
+  "U474Z8P": {"source": "Nádraží Vysočany I, maintainer observation 2026-07-02 (#1572)"},
+  "U480Z1P": {"source": "Náměstí Republiky A, maintainer observation 2026-11-08 (#1572)"},
+  "U480Z4P": {"arrows": {"Bílá labuť": "right", "Náměstí Republiky": "left"}, "source": "Masarykovo nádraží D, maintainer observation 2025-10-24 (#1572)"},
+  "U484Z2P": {"source": "Vodičkova B, maintainer observation 2026-11-21 (#1572)"},
+  "U514Z1P": {"source": "Okrouhlická A, maintainer observation 2026-11-08 (#1572)"},
+  "U529Z2P": {"source": "Palmovka C, maintainer observation 2026-11-08 (#1572)"},
+  "U675Z1P": {"source": "Kobylisy A, maintainer observation 2026-11-27 (#1572)"},
+  "U675Z2P": {"arrows": {"Březiněveská": "up", "Střelničná": "right"}, "source": "Kobylisy B, maintainer observation 2026-10-30 (#1572)"},
+  "U717Z2P": {"source": "Strossmayerovo náměstí B, maintainer observation 2026-11-08 (#1572)"},
+  "U805Z1P": {"source": "U Zvonu A, maintainer observation 2026-06-25 (#1572)"},
+  "U837Z1P": {"source": "Vozovna Žižkov A, maintainer observation 2026-08-06 (#1572)"},
+  "U921Z3P": {"source": "Želivského C, maintainer observation 2026-09-19 (#1572)"},
+  "U997Z2P": {"source": "Lazarská B, maintainer observation 2026-02-22 (#1572)"},
+  "U1040Z2P": {"source": "Anděl B, maintainer observation 2026-07-02 (#1572)"},
+  "U1040Z4P": {"arrows": {"Na Knížecí": {"destination": "Na Knížecí", "arrow": "right"}}, "source": "Anděl D, maintainer observation 2025-07-21 (#1572)"}
+ },
  "announcementPlatforms": {
   "Nákladové nádraží Žižkov": [
    {

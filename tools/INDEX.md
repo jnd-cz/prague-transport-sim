@@ -368,6 +368,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `object_container.html` (page): Object container bench
 - `object_container.py` (-P -E, browser): Tile container for a tile's objects: what the game has today, GLB with KHR_mesh_quantization, integer differences (#…
 - `paved_ipr.py` (-P -E): Paved track against IPR's ground, as built (#539). · docs/review.md › Survey ground
+- `pid_boards.js` (page): Deterministic masks, worker timetable and mounted faces for tools/test_pid_boards.py (#1572).
 - `placeWatch.js` (page): Dev helper (not part of the game): one place watched over a run (#1338). Every `every` s of the g… · docs/testing.md › Traffic scenes
 - `placement_record.py` (-P -E): The placement record's numbers (#1150, docs/decisions/2026-12-09-placement-record.md): what stands where today,
 - `redruns.js` (page): Dev check (not part of the game): drive a whole line headless with the autopilot and count the
