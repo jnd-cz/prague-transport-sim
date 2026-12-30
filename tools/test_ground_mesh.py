@@ -1321,6 +1321,22 @@ class BesideAStrip(unittest.TestCase):
         # (no surface out there: left)
         self.assertFalse(gm.own_side(walls, x, y, x, ty, read(x, y), lambda px, py: np.full(len(px), np.nan))[1].any())
 
+    def test_a_streets_corner_at_a_decks_edge_reads_its_own_side(self):
+        # (#1638, line 37's east end: a sidewalk at 239.7 m ends on the edge of the deck over a passage at 235.4 m, and the
+        # surface between their cells is halfway. Each side's corner takes its own level; a slope of 10 % is left)
+        edges = gm.deck_edges(shapely.box(0, 0, 10, 8))
+        self.assertEqual(edges.shape, (4, 2, 2))
+        self.assertEqual(gm.deck_edges(None).shape, (0, 2, 2))
+
+        def read(px, py):
+            return 235.4 + 4.3 * np.clip(0.5 - np.asarray(py, float), 0, 1)
+        x, y, ty = np.full(3, 5.0), np.array([0.0, 0.0, -1.2]), np.array([-0.3, 0.3, -1.5])
+        z, held = gm.off_the_edge(edges, x, y, x, ty, read(x, y), read)
+        np.testing.assert_allclose(z, [239.7, 235.4, 239.7], atol=1e-9)
+        self.assertEqual(held.tolist(), [True, True, False])
+        self.assertFalse(gm.off_the_edge(edges, x, y, x, ty, 0.1 * y, lambda px, py: 0.1 * np.asarray(py))[1].any())
+        self.assertFalse(gm.off_the_edge(gm.deck_edges(None), x, y, x, ty, read(x, y), read)[1].any())
+
     def test_past_a_walls_corner_a_corner_reads_out_towards_itself(self):
         # (#812, as under Letná's wall, line 17 (-176.28, 582.61): past the strip's corner (10, 0) the surface is the
         # ramp's, 194.8 m; square to the strip's south edge, beside the strip, the platform's 197.4 m. A corner 0.5 m

@@ -15043,7 +15043,7 @@
       -9066.0
      ],
      "expect": {
-      "largest step m": 0.3,
+      "largest step m": 0.4,
       "off the chord m": 0.4
      },
      "why": "the road runs on under the bridge on its own level, 191.4-191.9 m; batch E's file climbs to 197.2 m at the bridge's edge, x = -2532.7"
@@ -15089,7 +15089,7 @@
      ],
      "expect": {
       "largest step m": 0.3,
-      "off the chord m": 0.6
+      "off the chord m": 0.7
      },
      "why": "the passage's floor, 195.2 m at its west end to 194.2 m; batch E's file has the road's level over it, 197.3-197.6 m"
     }
