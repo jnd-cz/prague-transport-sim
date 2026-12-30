@@ -39,6 +39,9 @@ function bodyTo(route, p, c) {
   return best;
 }
 
+// two lanes in a row with one stop line: the same group of the city's lights (src/traffic.js _cityLights, #1035)
+const oneLight = (p, q) => !!p?.group && p.group === q?.group;
+
 // The cars round our tram on a drive, counted as u3 counts them (#602, #560), every step a watcher on whatever page
 // drives: before() ahead of the step (the lights the cars come to, each car's lane as it was), after() past it;
 // result(), u3's car counts. G: the drive's route (at, nearest), the track's height along it, our tram, the cars
@@ -87,10 +90,12 @@ export function carsWatch(traffic, G, rel = (s) => Math.round(s)) {
         if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
         // (a lane whose line is at its start: the car crossed it coming onto the lane, judged by the aspect then; one that
         // stood on it, past its line, for the next lane's red was counted on its own red when it went on, #566)
-        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { lane: b.lane, a: b.a, go: b.go };
+        // (a lane in the junction's mouth past the line of the lane before it, both with its light: the car crossed that one
+        // line there and keeps what it showed then. One that crossed it on amber counted as a red run here, line 17 seed 1, #1607)
+        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = oneLight(c._atLine?.lane.light, b.lane.light) ? { ...c._atLine, lane: b.lane } : { lane: b.lane, a: b.a, go: b.go };
       }
       for (const [c, b0] of lit) {
-        if (!c.conn || c.lane !== b0.lane) continue;
+        if (!c.conn || c.lane !== b0.lane || oneLight(b0.lane.light, c.conn.to?.light)) continue; // (counted where it leaves the last of them)
         const b = c._atLine?.lane === b0.lane ? { ...b0, a: c._atLine.a, go: c._atLine.go } : b0;
         if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: b.lane.light.sig ? Math.round(b.lane.light.sig.cross) : b.lane.light.group, kind: b.lane.light.kind }); }
         else if (b.a === 'amber') R.carAmber = (R.carAmber || 0) + 1;
