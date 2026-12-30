@@ -453,7 +453,9 @@ def nearest_on(lines):
 
 # Whose a shelter is (#889, read on the orthophoto at 53 of the 298): a tram platform's within TRAM_PLATFORM of its
 # outline (from 2.5 to 5 m the same shelters turn), else a bus stop's, on a road whose centre line is within BUS_ROAD
-# (from 12 to 30 m the same).
+# (from 12 to 30 m the same). `tram` False is no proof of a bus stop: some shelters named by a tram platform stand 3.6 to
+# 6.6 m from its outline, and a bus stop's (Černý kůň C) 5.1 m, so no distance parts them. Those are right because the
+# road by them lies on the track's side or none is within reach.
 TRAM_PLATFORM, BUS_ROAD = 3.0, 20.0  # m
 
 
@@ -843,7 +845,8 @@ def transit(frame):
     middles), [x, y] each: what confirms a shelter's hole in the survey's sidewalks (hole_shelters); and the roads a
     bus stop's shelter faces, polylines: every carriageway but a tunnel's or a motorway's or trunk's slip road
     (Hradčanská's shelters stand over the one, their backs to the other, 4 and 7 m off), and the busways, which the
-    build's roads leave out (Dejvická's), whole, not only round the tracks (Na Míčánkách's shelter is 313 m from one).
+    build's roads leave out (Dejvická's), and the streets closed to cars but not to buses, whole, not only round the
+    tracks (Na Míčánkách's shelter is 313 m from one).
     A service road is none, though buses may use it: a depot's runs behind Nádraží Hostivař F's shelter."""
     import city_osm
     import osm_local
@@ -857,8 +860,11 @@ def transit(frame):
         xy = [frame.xy(*at[i]) for i in w['nodes'] if i in at]
         if xy:
             sh.append((sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)))
+    # (closed to cars but not to buses: U Výstaviště, `motor_vehicle` no and `psv` yes; `road` has no `c` for it)
+    bus_street = lambda t: (t.get('highway') in city_osm.CAR and t.get('service') is None  # noqa: E731
+                            and any(t.get(k) in ('yes', 'designated') for k in ('bus', 'psv')))
     ways = osm_local.ways(lambda t: t.get('tunnel') != 'yes' and t.get('highway') not in ('motorway_link', 'trunk_link')
-                          and (t.get('highway') == 'busway' or bool(city_osm.road(t, ())['c'])))
+                          and (t.get('highway') == 'busway' or bool(city_osm.road(t, ())['c']) or bus_street(t)))
     at = osm_local.node_coords([i for w in ways for i in w['nodes']]) if ways else {}
     roads = [[frame.xy(*at[i]) for i in w['nodes'] if i in at] for w in ways]
     return stops, sh, [r for r in roads if len(r) > 1]

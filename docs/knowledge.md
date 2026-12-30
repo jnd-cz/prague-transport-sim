@@ -2622,12 +2622,14 @@ Sections (`tools/test_readme.py` holds this list to the headings):
 - **A shelter's footprint** (#523) says which way its long side runs, not which side is its front: the front is
   taken to face the nearer track of the line. Dvorce's two face each other across the tracks (117° and 297°).
   The nearest point on the track's segments, not its nearest vertex (#1399: Kubánské náměstí A, its track 3.9 m before
-  it, the road's centre line 3.3 m behind). That holds within 3 m of a tram platform. Any other shelter is a bus stop's
-  and faces the nearest road within 20 m (`tools/features.py` `shelters`, `transit`, #889). A track or a tram platform's
-  name nearby says nothing about it: Bílá Hora E and Černý kůň C carry the tram platform's name and stood with their
-  backs to their buses. Nor does facing away from the nearest track mean a fault: 12 of 298 do, and none of them is
-  a shelter turned round. Read on the leaf-off orthophoto at 53 shelters (49 readable), main's rule had 6 wrong and
-  this one none.
+  it, the road's centre line 3.3 m behind). That holds within 3 m of a tram platform. Any other shelter faces the
+  nearest road within 20 m, streets closed to cars but not to buses included (`tools/features.py` `shelters`,
+  `transit`, #889). A track or a tram platform's name nearby says nothing about it: Bílá Hora E and Černý kůň C carry
+  the tram platform's name and stood with their backs to their buses. The 3 m does not part tram shelters from bus
+  ones: some named by a tram platform stand 3.6 to 6.6 m from its outline (U997Z2P, U529Z1P), Černý kůň C 5.1 m. Those
+  are right because the road by them lies on the track's side or none is within reach. Nor does facing away from the
+  nearest track mean a fault: 17 of the 297 do (12 of 298 before #889, whose rule turned bus shelters to their roads).
+  Read on the leaf-off orthophoto at 53 shelters (49 readable), the rule before had 6 wrong and this one none.
 - **OSM's benches** mostly have no `direction` (676 of 19,640 in Prague's extract, 52 along the five lines). Facing
   the nearest footway or carriageway within 15 m gives 36 of those 52 within 30° of their tag and turns 5 away from
   it; why the rest miss is not measured. 8-23 % of a line's benches have no way within reach (the line's roads

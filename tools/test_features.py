@@ -163,19 +163,26 @@ class Holes(unittest.TestCase):
         self.assertEqual(turned(plat, road), [("U1Z1P", 180.0), ("U1Z1P", 0.0)])
         # (a tram platform the timetable does not name is one too)
         self.assertEqual(turned([{"p": [[8, 1], [70, 1]]}], road), [(None, 180.0), (None, 180.0)])
+        # (a tram stop's shelter 5 m from its platform's outline goes by the road too, and is right only where that lies on
+        # the track's side: U997Z2P, or none is within reach: U529Z1P)
+        far = [{"id": "U1Z1P", "p": [[8, -2], [70, -2]], "stop": [12, 0]}]
+        for roads in ([[[0, -6], [100, -6]]], [[[0, 40], [100, 40]]]):
+            self.assertEqual(turned(far, roads), [("U1Z1P", 180.0), ("U1Z1P", 180.0)])
         # (no road within reach: the track is all there is)
         self.assertEqual(turned([], [[[0, 40], [100, 40]]]), [(None, 180.0), (None, 180.0)])
 
     def test_the_roads_a_bus_stops_shelter_faces(self):
-        # (every carriageway and the busways; no service road, though buses may use it, no footway, tunnel or slip road)
+        # (every carriageway, the busways and a street only buses may enter; no street closed to them too, no service road,
+        # though buses may use it, no footway, tunnel or slip road)
         import osm_local
         tags = [{"highway": "tertiary"}, {"highway": "busway"}, {"highway": "service", "bus": "yes"}, {"highway": "footway"},
-                {"highway": "primary", "tunnel": "yes"}, {"highway": "trunk_link"}, {"amenity": "shelter"}]
+                {"highway": "primary", "tunnel": "yes"}, {"highway": "trunk_link"}, {"amenity": "shelter"},
+                {"highway": "residential", "motor_vehicle": "no", "psv": "yes"}, {"highway": "residential", "motor_vehicle": "no"}]
         ways = [{"id": i, "tags": t, "nodes": [2 * i, 2 * i + 1]} for i, t in enumerate(tags)]
         with mock.patch.multiple(osm_local, nodes=lambda match: [], ways=lambda match: [w for w in ways if match(w["tags"])],
                                  node_coords=lambda ids: {i: (i, 0) for i in ids}):
             stops, sh, roads = F.transit(SimpleNamespace(xy=lambda lat, lon: (lat, lon)))
-        self.assertEqual((stops, len(sh), roads), ([], 1, [[(0, 0), (1, 0)], [(2, 0), (3, 0)]]))
+        self.assertEqual((stops, len(sh), roads), ([], 1, [[(0, 0), (1, 0)], [(2, 0), (3, 0)], [(14, 0), (15, 0)]]))
 
 
 class Railings(unittest.TestCase):
