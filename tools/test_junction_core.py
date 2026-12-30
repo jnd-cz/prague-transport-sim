@@ -27,9 +27,10 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = ("city.junctions.json", "city.graph.json", "city.roads.json", "city.heads.json", "city.routes.json", "city.lanes.json", "city.limits.json")
 CITY = all((ROOT / "data" / f).exists() for f in FILES)
 SECS = 900          # s each plan runs
-CAPS = {"tram": 115, "walk": 110, "car": 125}    # s nobody waits longer than, in a junction of FEW stages or fewer
-FEW, MORE = 5, 10    # s each stage more may add: its least green and the seconds between. Five of the city's areas have six or seven
-#                      since #1160 lit the lanes of car heads that had no way before, so no conflict to work out (2026-12-30)
+CAPS = {"tram": 115, "walk": 110, "car": 125}    # s nobody waits longer than, but in an area of more than FEW stages:
+FEW, MORE = 5, 10    # s each stage more may add there, its least green and the seconds between
+MOST, LARGE = 7, 5   # the stages of the largest area, and the areas of more than FEW: with the lanes of nearly every car head lit
+#                      (#1160) and a tram head at the track its trams use (#1607), 2026-12-30. A build that needs more says why
 LIDICKA = (-1138.0, -1508.0)    # Lidická and Zborovská in the city's frame
 
 # (TP 81, 12/2015, table J4, p. 163-164: m cleared and entered, m/s, the seconds worked out)
@@ -102,12 +103,12 @@ DRIVE = """async ([plans, opts, broken]) => {
       out.puts += r.puts;
       for (const k in r.waits) out.waits[k] += r.waits[k].length;
       // (the longest wait by what its junction's stages leave of it: [s, group, junction, s its stages may add])
-      const more = MORE * Math.max(0, p.stages.length - FEW);
+      const more = (opts.more ?? 0) * Math.max(0, p.stages.length - FEW);
       for (const k in r.worst) if (r.worst[k][0] - more > (out.worst[k] ? out.worst[k][0] - out.worst[k][3] : -Infinity)) out.worst[k] = [...r.worst[k], p.ctl, more];
     }
   } finally { Object.assign(P, was); }
   return out;
-}""".replace("PEAK", str(jp.PEAK)).replace("MORE", str(MORE)).replace("FEW", str(FEW))
+}""".replace("PEAK", str(jp.PEAK)).replace("FEW", str(FEW))
 
 # One plan stepped by hand: `asks` [[t, id, ready, who]], `leaves` [[t, id, who]], `blocks` [[t, id, on]], `holds`
 # [[from, to, id]]; `putsOff` [id, t]: from t on, a tram says before every update that it is ready in a second; every change of a group's aspect, the log, the aspects at `probes`.
@@ -798,14 +799,18 @@ class Core(unittest.TestCase):
     def test_every_area(self):
         self.assertEqual(sum(len(p["groups"]) - sum(1 for g in p["groups"] if g.get("assumed")) for p in self.plans),
                          len({g["id"] for p in self.plans for g in p["groups"] if not g.get("assumed")}), "a group in two areas")
+        # (the room for more stages is no way out for a plan that falls apart: s MORE for each, so their number is held too)
+        large = {p["ctl"]: len(p["stages"]) for p in self.plans if len(p["stages"]) > FEW}
+        self.assertLessEqual(max(large.values(), default=0), MOST, large)
+        self.assertLessEqual(len(large), LARGE, large)
         for prefer, flood in ((2, False), (2, True), (1, True), (0, True)):
-            self.clean(self.drive(self.plans, flood=flood, prefer=prefer), f"areas, preference {prefer}{', flooded' if flood else ''}", len(self.plans), flood)
+            self.clean(self.drive(self.plans, flood=flood, prefer=prefer, more=MORE), f"areas, preference {prefer}{', flooded' if flood else ''}", len(self.plans), flood)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
     def test_trams_that_always_stand_in_the_junction(self):
         # (every tram group held all the time, #1492's second review: somebody waited 44 s past their limit. Now HOLD s at most,
         # and the hold is really given: some do)
-        r = self.drive([p for p in self.plans if p["trips"]], flood=True, holdAll=True)
+        r = self.drive([p for p in self.plans if p["trips"]], flood=True, holdAll=True, more=MORE)
         self.clean(r, "areas, every tram held", r["n"], True)
         self.assertGreater(r["held"], 5)
 
