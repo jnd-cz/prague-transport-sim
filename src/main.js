@@ -10,7 +10,7 @@ import { loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
-import { TileObjects } from './tileObjects.js';
+import { boardPlacement, TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
 import { NetworkFeed } from './networkFeed.js';
 import { Footways } from './footways.js';
@@ -21,7 +21,7 @@ import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio, takeSounds } from './audio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
 import { Between } from './between.js';
@@ -293,6 +293,7 @@ async function buildCity() {
   world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
+  Object.assign(objects.pid, { sites: truth.pidBoards, graph: data.trackGraph, placement: boardPlacement(load) });
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
@@ -469,14 +470,15 @@ function offDrawn(shape) {
   return offDrawnOf.get(shape);
 }
 const picker = initRunPicker({
-  vehicleRuns: truth.vehicleRuns, lines, routeFile: data.routeFile || null, graph: data.trackGraph || null, line: data.line,
+  vehicleRuns: truth.vehicleRuns, boardStops: Object.keys(truth.pidBoards ?? {}), lines, routeFile: data.routeFile || null, graph: data.trackGraph || null, line: data.line,
   here: () => hereIndex(data.line, data.stops[0].name, data.timetable), offDrawn, stopName: () => data.stops[+selStop.value]?.name,
   onDay: (got) => {
     const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
+    if (objects) Object.assign(objects.pid, { day: got, lineTrips: cards });
     data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
     return { cards, found: cards.filter(Boolean).length, trips: data.timetable.length };
   },
-  onNone: () => { data.runs = undefined; },
+  onNone: () => { data.runs = undefined; if (objects) Object.assign(objects.pid, { day: null, lineTrips: null }); },
   onPick: (x, stop) => {
     if (x.w.here !== undefined) {
       const si = stop ? data.stops.slice(0, -1).findIndex((st) => st.name === stop) : 0;
@@ -501,6 +503,8 @@ function menuOpts() {
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
     traffic: levelFor($('optTraffic').value, { city: false }), // ("automatic" is Medium here: src/trafficAuto.js)
+    compactQueue: params.get('compactqueue') === '1',
+    laneChange: params.get('lanechange') === '1', // (the cars change lane for their turn, #1508: src/laneChange.js)
   };
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
@@ -550,6 +554,10 @@ async function start(extra = {}, o = menuOpts()) {
     facts: { substations: truth.substations?.list, speedFacts: speedFacts(truth), signFacts: signFacts(truth) },
   });
   ({ game, traffic, tram } = run);
+  if (objects) {
+    objects.pid.game = game;
+    game.pidBoards = objects.pid.placements;
+  }
   // (the stop crowd's places the boarders walked from stay empty, #249: src/passengerView.js)
   if (paxView) run.gameView.usedSpots = (stop) => paxView.usedAt(stop);
   pilot = run.pilot;
@@ -594,7 +602,7 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  await compileAhead(renderer, scene, camera);
+  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], await objects?.pidSample());
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');
@@ -736,6 +744,7 @@ function placeTram(s) {
   // lower under a structure: ground.wire, src/wire.js, #71); the indicators and the high beams
   const lights = tramLights(tram, lamps), clock = game.clock;
   if (pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, tram.s, tram.v, lights.braking);
+  setNextStop(tramModel, game.stops[game.nextStop]?.name ?? null);
   poseT3(tramModel, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights, collector: wireOverCar(tramModel) - RAIL_TOP,
     indicate: lamps.indicate, clock });
   // the indicators' relay ticks in the cab as they go on and off
@@ -940,7 +949,7 @@ function frame(now) {
     if (people && game) people.sync(camera, run.trafficView, run.gameView, mirrorCam,
       paxView.sync(game, tramModel, run.gameView, !!pickVehicle(tramModel.userData.vehicle)?.passengers));
     P.end();
-    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam); P.end();
+    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam, renderer.domElement.height, mirror.target.height); P.end();
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
     placeLive?.tick(); // (F8's place watch, Alt+click: tools/bench/placeWatch.js, #1338)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its

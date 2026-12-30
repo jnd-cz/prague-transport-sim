@@ -11,7 +11,7 @@ This page lists every place the sources ask for a font, in each file's order, an
 
 ## The stacks
 
-125 places in 36 files ask for 16 different lists of families.
+121 places in 36 files ask for 16 different lists of families.
 
 | | Families, in order | Places | Asked in | Where |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ This page lists every place the sources ask for a font, in each file's order, an
 | S7 | ui-monospace, monospace | 7 | 400, 600, 700 | page, panel |
 | S8 | ui-monospace, Consolas, monospace | 3 | 400, 600, 700 | page, tool page |
 | S9 | system-ui, -apple-system, Segoe UI, sans-serif | 2 | 400, 600, 700 | tool page |
-| S10 | Arial, sans-serif | 28 | 400, 600, 700 | world, panel, tool page |
+| S10 | Arial, sans-serif | 24 | 400, 600, 700 | world, panel, tool page |
 | S11 | Barlow Condensed, Arial Narrow, Arial, sans-serif | 8 | 400, 700 | world |
 | S12 | Segoe Script, Brush Script MT, Snell Roundhand, Georgia, Times New Roman, serif | 1 | 700 italic | world |
 | S13 | Times New Roman, serif | 2 | 700 | world |
@@ -298,11 +298,7 @@ Canvas fonts set while the pages opened: 6 stacks, 0 of them not in the scan.
 |---|---|---|---|
 | `numberTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
 | `numberTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
-| `LED =` | `Arial, sans-serif` (a family list the fonts of this file are built from) | S10 |  |
-| `routeBoxTexture()` | `bold ${h * 0.8}px ${LED}` | S10 | 700 |
 | `routeBoxTexture()` | `bold 100px Arial, sans-serif` | S10 | 700 |
-| `fit()` | `${weight} ${px}px ${LED}` (the weight computed (${weight}, bold unless said)) | S10 | 700 |
-|  | `bold ${h * 0.8}px ${LED}` | S10 | 700 |
 | `destinationTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
 | `destinationTexture()` | `bold ${size}px ${LABEL}` | S11 | 700 |
 | `makeTramSignal()` | `bold 96px Arial, sans-serif` | S10 | 700 |

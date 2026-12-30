@@ -27,7 +27,7 @@ const MAX = 500; // rows listed at once
 // trips } (its line's trips given their run cards) or null; `onNone()`: no timetable for the day; `onPick(x, stop)`: a
 // row picked ({ r: the trip, w: where it is driven }, the stop field's name in the stop order); `next()`: whether the
 // list, drawn again, picks a run by itself (the city's page, #1202: the one picked before, else the one leaving next)
-export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph = null, line = '', here = () => new Map(),
+export function initRunPicker({ vehicleRuns, boardStops = [], lines = [], routeFile = null, graph = null, line = '', here = () => new Map(),
   offDrawn = () => null, stopName = () => '', onDay = () => null, onNone = () => {}, onPick, next = null }) {
   let gtfsMsg = ['data.gtfsAbout', {}], gameTimetable = null;
   const session = []; // (the timetables loaded where this browser keeps none: for this visit)
@@ -70,7 +70,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
     try {
       const buffer = await timetableBuffer(pick, gameTimetable);
       const layouts = date && !pick.pack ? await layoutsFor(date, archive, kept) : []; // (a pack's runs come chained)
-      const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, ids: true, shapes: !!routeFile, layouts });
+      const got = await readRuns(buffer, { ...vehicleRuns, track: depotTrack }, date, { calls: true, ids: true, shapes: !!routeFile, layouts, boardStops });
       // (the marks of a day not wholly the newest timetable's own, #1201: older times, a borrowed run order; a pack's
       // day names the feed it came from and the order file it borrowed, both named by their first day)
       const lay = got.layout && (layouts.find((l) => l.name === got.layout)?.start ?? got.layout.slice(0, 8));

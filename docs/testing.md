@@ -317,6 +317,26 @@ tram only where the scene has a track), at the game's step, in milliseconds each
 first, then on the lines: `S.play('name', args)` in a page that imports the module gives what a scene reports;
 `SCENES` holds them (a jam's scene with its fix switched off shows the jam).
 
+**Lane changes before a junction** (#1508, off by default: `&lanechange=1`,
+[the design](decisions/2026-12-24-lane-changes-before-junctions.md)): `tools/test_lane_change.py` plays each rule on
+streets built in code and again with that rule taken out of `src/laneChange.js`. `tools/lane_reach.py` counts in the lane
+graph the turns no car can reach; `tools/lane_turns.py --route 17 --seeds 1` drives a city route without and with the
+switch and counts which of them got cars, beside the drive's own checks. With F8 the counts are in the page's text.
+
+**Standing queues** (#1508). With `&compactqueue=1` the car can creep at up to 1.5 m/s to a gap of 1.5 m
+behind its leader on the same lane. [Krbálek, §2](https://krbalek.cz/Science/Red_cars.pdf) measured
+a mean gap of 1.49 m in 5,022 observations at a signal in Prague. The speed cap is a trial value.
+With both switches off, the stopped leader sets zero speed at 8 m and the box scan can stop a car earlier.
+
+Run `python -I tools/heavy.py --expect 5h "city queues" -- python -P -E tools/lane_turns.py --route city --seeds 1,2,3,4,5 --queues`
+in the long-job window. Each seed has three fresh pages, in order with both off, lane changes only and compact
+queues only. Every simulated second the watcher measures adjacent followers waiting for a stopped leader
+on the same lane (both below 0.3 m/s, neither changing lanes). Vehicles per 100 m is 100 divided by mean
+follower length plus gap, by follower class. Junction queue lengths span the front to the last rear on
+that lane, including single vehicles, when the head stands within 15 m of a signal or junction entrance
+(up to 1 m past it). A stopped car on a junction connector counts as an obstruction until the node clears.
+Exit-full holds are counted separately. The tram crossing check uses u3's `inPath` on the driven route.
+
 **Debugging traffic** (#1338): a jam is read from where it forms, not chased place by place.
 - **Replay:** each seeded check's run to a place or a time, paused there with the inspector on:
   `?line=N&replay=CHECK&seed=S&at=<route s>` or `&t=<game s>` (`src/main.js` `replayTo`). The compare's report lists one

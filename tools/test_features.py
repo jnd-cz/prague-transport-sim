@@ -7,6 +7,8 @@ import json
 import pathlib
 import sys
 import unittest
+from types import SimpleNamespace
+from unittest import mock
 import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -150,6 +152,37 @@ class Holes(unittest.TestCase):
         road = [[[0, 4.9], [100, 4.9]]]
         recs, _ = F.hole_shelters(areas, stops, [], [[[0, 0], [100, 0]]], plat, road)
         self.assertEqual([(o["stop"], o["heading"]) for o in recs], [("U1Z1P", 180.0), (None, 0.0)])
+
+    def test_a_bus_stops_shelter_faces_its_road_though_a_track_is_nearer(self):
+        # (#889: two shelters at y 2-3.85 between a track 3 m south of their middle and a road 9 m north)
+        areas = [self.area("sidewalk", [self.hole(10, 2, 4.0, 1.85), self.hole(60, 2, 4.0, 1.85)])]
+        track, road = [[[0, 0], [100, 0]]], [[[0, 12], [100, 12]]]
+        turned = lambda plat, roads: [(o["stop"], o["heading"]) for o in F.hole_shelters(areas, [(12, 0), (62, 0)], [], track, plat, roads)[0]]  # noqa: E731
+        # (the first beside a tram platform; the second named by it from 6 m, but no platform's: Bílá Hora E, Černý kůň C)
+        plat = [{"id": "U1Z1P", "p": [[8, 1], [56, 1]], "stop": [12, 0]}]
+        self.assertEqual(turned(plat, road), [("U1Z1P", 180.0), ("U1Z1P", 0.0)])
+        # (a tram platform the timetable does not name is one too)
+        self.assertEqual(turned([{"p": [[8, 1], [70, 1]]}], road), [(None, 180.0), (None, 180.0)])
+        # (a tram stop's shelter 5 m from its platform's outline goes by the road too, and is right only where that lies on
+        # the track's side: U997Z2P, or none is within reach: U529Z1P)
+        far = [{"id": "U1Z1P", "p": [[8, -2], [70, -2]], "stop": [12, 0]}]
+        for roads in ([[[0, -6], [100, -6]]], [[[0, 40], [100, 40]]]):
+            self.assertEqual(turned(far, roads), [("U1Z1P", 180.0), ("U1Z1P", 180.0)])
+        # (no road within reach: the track is all there is)
+        self.assertEqual(turned([], [[[0, 40], [100, 40]]]), [(None, 180.0), (None, 180.0)])
+
+    def test_the_roads_a_bus_stops_shelter_faces(self):
+        # (every carriageway, the busways and a street only buses may enter; no street closed to them too, no service road,
+        # though buses may use it, no footway, tunnel or slip road)
+        import osm_local
+        tags = [{"highway": "tertiary"}, {"highway": "busway"}, {"highway": "service", "bus": "yes"}, {"highway": "footway"},
+                {"highway": "primary", "tunnel": "yes"}, {"highway": "trunk_link"}, {"amenity": "shelter"},
+                {"highway": "residential", "motor_vehicle": "no", "psv": "yes"}, {"highway": "residential", "motor_vehicle": "no"}]
+        ways = [{"id": i, "tags": t, "nodes": [2 * i, 2 * i + 1]} for i, t in enumerate(tags)]
+        with mock.patch.multiple(osm_local, nodes=lambda match: [], ways=lambda match: [w for w in ways if match(w["tags"])],
+                                 node_coords=lambda ids: {i: (i, 0) for i in ids}):
+            stops, sh, roads = F.transit(SimpleNamespace(xy=lambda lat, lon: (lat, lon)))
+        self.assertEqual((stops, len(sh), roads), ([], 1, [[(0, 0), (1, 0)], [(2, 0), (3, 0)], [(14, 0), (15, 0)]]))
 
 
 class Railings(unittest.TestCase):

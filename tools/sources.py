@@ -112,6 +112,8 @@ RAW = {
     "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "railway-reading": (True, "the project's reading of IPR's orthophoto, CC BY 4.0, changed, with OSM's signals, platforms and ways onto them: "
+                              "ODbL, with OSM's notice"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -191,6 +193,20 @@ SOURCES = {
                                   "read `high` or `medium`. Weak: no shelter read (4 of 49 have one), a bus lane's `no` (OSM has a lane at 7 of "
                                   "the 100, the reading at 5), no change between the flights (3 of 6 missed). Not read again: the kerb's line "
                                   "and the bay's ends. docs/research/bus-stop-reading-2026-12.md (#1604)"),
+    # the railways read the same way (#1619; the tools and the note come with PR #1621, this entry went ahead of them so that a snapshot can
+    # pin the files). No layer reads them yet. A tool that does takes each record through unfit() below
+    "railways-read": Source("the railways (platforms, tracks with their sleepers, the contact wire's supports, level crossings, signals' feet, yellow "
+                            "plates between the rails, fouling point markers), read from IPR Praha's orthophotos of both flights "
+                            "(tools/railway_reading.py, tools/railway_marks.py)",
+                            "railway-reading", f"Railways read (orthophoto): {IPR}; signals and ways onto platforms: © OpenStreetMap contributors (ODbL)",
+                            "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12-29", "capture", licence="odbl-1.0",
+                            note="NOT FIT to build from, by the blind re-read of 180 pictures and 144 turnouts (PR #1621, 2026-12-30): a dwarf signal "
+                                 "(the same foot at 11 of 34), a signal read `low` (23 of 35), sleepers read `low` (108 of 175), a yellow plate only one "
+                                 "flight shows (15 of 19, the rest trains' roofs) and a way onto a platform the reader alone has. unfit() names them "
+                                 "per record. Fit: platforms, supports, signals on masts and gantries, the wire, sleepers read `high` or `medium`, "
+                                 "crossings, plates of both flights, fouling point markers. Weak: how many tracks a yard's row or a crossing has, wood "
+                                 "read `medium` (71 of 83), plates missed (10 of 60), `low` supports in yards (9 of 12). Ways onto a platform are "
+                                 "OSM's. docs/research/railway-reading-2026-12.md"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),
@@ -229,6 +245,25 @@ READINGS = {
             "buslane": (lambda r: "yes" in (r.get("buslane") or ()),
                         "a bus lane's `yes` does not stand alone: the blind reader agreed at 1 of 4 before the stop and 3 of 4 after it; "
                         "a cycle strip or the stop's own strip is taken for one"),
+        },
+    },
+    # (a record is one of any of its lists: `rows`, `supports`, `signals`, `plates`, `platforms` ...; a signal alone has `faces`, a plate `flights`)
+    "railways-read": {
+        "files": {"raw/railway-reading/readings.json.gz": (492026, "0fee74e26316aa0bd9661c4b581a032505470bc8084d8887ee0f81810bdfac6d"),
+                  "raw/railway-reading/readers.json.gz": (1018246, "573adf475eae2591762e4eb22e2685ae34719d8c266f7d2b32592f5f3df163c5")},
+        "pack": ("railway-reading-laptop-2026-12-29a.json.gz", "raw/railway-reading/readers.json.gz"),
+        "checked": "PR #1621: 180 pictures and 144 turnouts read again blind on 2026-12-30, seed 1463476039, against a bar posted before "
+                   "(fit from 90 %, with a caveat from 80 %)",
+        "unfit": {
+            "bed": (lambda r: isinstance(r.get("tracks"), list) and any(t[-1] == "low" for t in r["tracks"]),
+                    "what a track lies on, where its last word is `low`: the blind reader had the same sleepers at 108 of 175 (62 %); the "
+                    "row's other tracks and every track's place are fit"),
+            "signal": (lambda r: "faces" in r and (r["k"] == "dwarf" or r["sure"] == "low"),
+                       "a dwarf's foot (the same at 11 of 34) or a signal read `low` (23 of 35); OSM's signal itself, its name and direction stand"),
+            "plate": (lambda r: "flights" in r and r["flights"] != "both",
+                      "a plate only one flight shows: the blind reader had 15 of 19, the other four are trains' roofs"),
+            "access_read_alone": (lambda r: bool(r.get("access_read_alone")),
+                                  "ways onto a platform OSM does not have: mostly the staff's steps; as many ways at 29 of 45"),
         },
     },
 }
