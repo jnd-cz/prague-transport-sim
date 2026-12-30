@@ -349,8 +349,9 @@ export class LampField {
   }
 
   // a tile's lamp records (src/features.js `of`), or null when the tile goes; `masts` the overhead masts drawn
-  // there by their place (src/tileOverhead.js), for a head on one taller than usual
-  set(key, records, masts = null) {
+  // there by their place (src/tileOverhead.js), for a head on one taller than usual;
+  // `figures`: with the Christmas lights the records name
+  set(key, records, masts = null, figures = true) {
     if (!records) { if (this.tiles.delete(key)) this.dirty = true; return; }
     const by = new Map(), counts = {}, wires = [], unseen = [];
     for (const r of records) {
@@ -369,8 +370,8 @@ export class LampField {
         b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
       };
       add(part, part === 'post' ? PAINTS.grey : paintOf(r, part));
-      // (a Christmas figure hangs from the same mast or column, its heights over the ground; ?gfx=xmas)
-      if (r.xmas && MAKE[r.xmas]) { _m.setPosition(x, p ? p.zg : r.gz, -y); add(r.xmas, WHITE); }
+      // (a Christmas figure hangs from the same mast or column, its heights over the ground)
+      if (figures && r.xmas && MAKE[r.xmas]) { _m.setPosition(x, p ? p.zg : r.gz, -y); add(r.xmas, WHITE); }
     }
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const b of by.values()) {

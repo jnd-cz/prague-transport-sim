@@ -11,7 +11,7 @@
 //          the driving frames are slow), 1, 0.75 or 0.5
 //   aa     antialiasing (the canvas's multisampling): on or off. The canvas gets it when the page loads, so a
 //          change loads the page again
-//   the experiments (TICKS, #1583): stops, supports, signs, lamps, xmas, tramtypes, as described below, each off or on; a
+//   the experiments (TICKS, #1583): stops, supports, signs, lamps, tramtypes, as described below, each off or on; a
 //          change loads the page again. A line game's page has those that change it, stops and supports: the signs and
 //          the tram types are the city's page's own, and the lamps need a dark hour, which only that page has.
 //          Review mode ignores them: a reviewer judges the page as it is
@@ -38,15 +38,15 @@
 //   supports  city only: the overhead line's masts, arms and rosettes as Prague has them (src/supportModels.js, #1234)
 //   stops     city only: the stops' furniture as Prague has it, posts, shelters, railings and the rest (src/stopModels.js, #889)
 //   lamps     city only: the street lamps as models by day too (src/lampModels.js, #1089), of tiles whose records name
-//            their types; after dark they stand without it (src/daylight.js, #1557)
-//   xmas      with lamps: the Christmas lights on their masts (src/xmasModels.js), of tiles whose records name them (#1089)
+//            their types; after dark they stand without it (src/daylight.js, #1557). By day as after dark the Christmas lights
+//            hang on their masts in the season alone (src/season.js, #1640)
 //   nolog    the frame-time log off (src/perf.js): no frame counted, no named parts, GPU passes, browser records or
 //            programs' compiles watched; what the logging itself costs is the difference (#1225)
 // A performance test's result and a note carry the list (the menu's experiments in it as if named), the scale and what
 // the canvas got (src/perf.js machine), so a number says what it ran with.
 import * as THREE from 'three';
 
-const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'nofartrams', 'nonearinst', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps', 'xmas'];
+const KNOWN = ['log', 'snowall', 'front', 'noaa', 'nolog', 'nofartrams', 'nonearinst', 'notrafficscan', 'signs', 'tramtypes', 'supports', 'stops', 'lamps'];
 const params = new URLSearchParams(location.search);
 // Whether this is the city's page (src/main.js then starts src/cityMain.js): `?line=city`, or no line named, but for a line's
 // review mode, its street bot and the performance test's reference run, which take the last line played
@@ -54,9 +54,9 @@ export const CITY_PAGE = params.get('line') === 'city' || (!params.has('line') &
 
 // the menu's settings: their values (the first is the default) and where the browser keeps them
 const OFF = ['off', 'on'];
-export const SETTINGS = { scale: ['1', '0.75', '0.5', 'auto'], aa: ['on', 'off'], stops: OFF, supports: OFF, signs: OFF, lamps: OFF, xmas: OFF, tramtypes: OFF };
+export const SETTINGS = { scale: ['1', '0.75', '0.5', 'auto'], aa: ['on', 'off'], stops: OFF, supports: OFF, signs: OFF, lamps: OFF, tramtypes: OFF };
 // the experiments this page's menu offers (src/menu.js), in its order
-export const TICKS = CITY_PAGE ? ['stops', 'supports', 'signs', 'tramtypes', 'lamps', 'xmas'] : ['stops', 'supports'];
+export const TICKS = CITY_PAGE ? ['stops', 'supports', 'signs', 'tramtypes', 'lamps'] : ['stops', 'supports'];
 const STORE = 'tram.gfx';
 function stored() {
   try { const o = JSON.parse(localStorage.getItem(STORE) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
@@ -71,7 +71,7 @@ export function setSetting(name, value) {
 }
 
 export const BY_ADDRESS = params.has('gfx'); // (the address decides: the menu's experiments ignored)
-const ticked = () => (params.has('review') ? [] : TICKS.filter((s) => setting(s) === 'on' && (s !== 'xmas' || setting('lamps') === 'on')));
+const ticked = () => (params.has('review') ? [] : TICKS.filter((s) => setting(s) === 'on'));
 const asked = BY_ADDRESS ? params.get('gfx').split(',').map((s) => s.trim()).filter(Boolean) : ticked();
 const pr = asked.map((s) => /^pr(\d+(?:\.\d+)?)$/.exec(s)).find(Boolean);
 const list = asked.filter((s) => KNOWN.includes(s) || (pr && s === pr[0]));
@@ -86,7 +86,6 @@ export const GFX = {
   supports: list.includes('supports'),
   stops: list.includes('stops'),
   lamps: list.includes('lamps'),
-  xmas: list.includes('xmas'),
   signs: list.includes('signs'),
   farTrams: !list.includes('nofartrams'),
   nearTrams: !list.includes('nonearinst'),
