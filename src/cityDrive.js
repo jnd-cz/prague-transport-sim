@@ -498,6 +498,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // wants a player's browser hides the flag: tools/test_christmas_tram.py PLAYER)
   const dayFixed = bench || benchmark || navigator.webdriver === true;
   const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: dayFixed });
+  await objects?.dress(christmasSeason(lookDate));
   const greasing = dayCtx && wantTrams ? await greasingOf(dayCtx, lookDate, graph) : null;
   if (tripId) {
     try {

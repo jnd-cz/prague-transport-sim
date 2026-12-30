@@ -3,8 +3,7 @@
 python -P -E tools/test_gfx_menu.py [--line 17] [--shots DIR] [--part city|looks|line]
 (tools/serve.py's handler on a free port; needs data/ with the city's files and the line game's).
 
-- The city's page offers four, off, in English and in Czech, the Christmas lights only once the lamps are ticked; no
-  experiment's module is fetched. The drivers' signs are a tick of their own above them, on (#1521): off, the page says
+- The city's page offers four, off, in English and in Czech; no experiment's module is fetched. The drivers' signs are a tick of their own above them, on (#1521): off, the page says
   `nosigns` and does not fetch their plates.
 - A tick loads the page again with the menu on the same tab, ticked, and the page draws with it: its module fetched, its
   name in GFX.key. The antialiasing keeps the tab too, and a reload of the player's own opens on Drive.
@@ -33,7 +32,7 @@ MENU = "() => window.menu?.open && !document.getElementById('menu').classList.co
 FOUR = ["stops", "supports", "tramtypes", "lamps"]
 PLATES = "signPlates.js"  # (the drivers' signs, the default: src/gfx.js nosigns)
 MODULES = {"stops": "stopModels.js", "supports": "supportModels.js", "tramtypes": "cityTramTypes.js",
-           "lamps": "lampModels.js", "xmas": "xmasModels.js"}
+           "lamps": "lampModels.js"}
 STATE = """async () => { const $ = (s) => [...document.querySelectorAll(s)], g = await import('/src/gfx.js');
   const boxes = $('#gfxTicks input'), name = (b) => b.id.replace('optGfx-', '');
   return { tab: window.menu.tab, key: g.GFX.key, query: g.gfxQuery, ticks: boxes.map(name), on: boxes.filter((b) => b.checked).map(name),
@@ -99,13 +98,11 @@ def city(browser, base, check, args):
     check(s["tab"] == "graphics" and s["on"] == ["stops"] and s["key"] == "stops" and s["kept"].get("stops") == "on" and p.got == {"stops"},
           f"the stops ticked: the page again, on Graphics, drawn with them: {s['tab']} {s['on']} {s['key']!r} {p.got}")
     s = p.tick("#optGfx-lamps")
-    check(s["ticks"] == [*FOUR, "xmas"] and s["key"] == "stops,lamps", f"the lamps ticked: the Christmas lights offered: {s['ticks']} {s['key']!r}")
-    s = p.tick("#optGfx-xmas")
-    check(s["key"] == "stops,lamps,xmas" and p.got == {"stops", "lamps", "xmas"}, f"the Christmas lights with them: {s['key']!r} {p.got}")
+    check(s["ticks"] == FOUR and s["key"] == "stops,lamps" and p.got == {"stops", "lamps"}, f"the lamps ticked: {s['ticks']} {s['key']!r} {p.got}")
     drawn = p.page.evaluate("() => { const l = window.tileObjects?.lamps; return l && { types: l.counts(), drawn: l.drawn }; }")
     print(f"      the lamps by day on this build: {drawn}")
     s = p.tick("#optGfx-lamps", on=False)
-    check(s["key"] == "stops" and s["ticks"] == FOUR and s["kept"].get("xmas") == "on", f"the lamps off take them along: {s['key']!r} {s['ticks']} {s['kept']}")
+    check(s["key"] == "stops" and s["ticks"] == FOUR, f"the lamps off again: {s['key']!r} {s['ticks']}")
     s = p.tick("#optAA", on=False)
     check(s["tab"] == "graphics" and s["key"] == "stops", f"the antialiasing keeps the tab: {s['tab']} {s['key']!r}")
     p.plates = 0
@@ -139,8 +136,8 @@ def city(browser, base, check, args):
 
 def looks(browser, base, check, args):
     # (one page of each language, narrowed to a phone's width: a load less than a phone of its own)
-    for lang, full, words in (("en", "storage is blocked or full", ("Experimental", "Stop furniture", "lamps by their types, by day too", "Christmas lights by day")),
-                              ("cs", "Úložiště má zakázané nebo plné", ("Na zkoušku", "Vybavení zastávek", "Lampy ve městě podle svých typů, i ve dne", "Vánoční ozdoby ve dne"))):
+    for lang, full, words in (("en", "storage is blocked or full", ("Experimental", "Stop furniture", "lamps by their types, by day too", "Christmas lights on some masts in the season")),
+                              ("cs", "Úložiště má zakázané nebo plné", ("Na zkoušku", "Vybavení zastávek", "Lampy ve městě podle svých typů, i ve dne", "o Vánocích na některých stožárech"))):
         p = Page(browser, base, lang, kept={"stops": "on", "lamps": "on"})
         p.open()
         p.page.click("#tabGraphics")

@@ -230,6 +230,7 @@ export class TileObjects {
     this.rails = rails;
     this.near = near;
     this.lamps = null; // (the street lamps of the tiles held, src/lampModels.js: ?gfx=lamps, and once a ride is dark: standLamps, #1089, #1557)
+    this.figures = false; // (the Christmas lights on their masts, by the day the ride's look follows: dress, #1640)
     this.masts = new Map(); // key -> the tile's overhead masts by their place, for the lamps on them
     this.levels = null; // (?gfx=supports or stops on a page without `near`, the city's: their models' own two levels, eye())
     this.lookup = lookup;
@@ -460,10 +461,10 @@ export class TileObjects {
   }
 
   // The street lamps of the tiles held and to come, fetched once: by ?gfx=lamps with the first tile, else when a ride
-  // comes into the dark (src/daylight.js), and then drawn after dark only. `figures`: the Christmas ones with them
-  async standLamps(figures = GFX.xmas) {
+  // comes into the dark (src/daylight.js), and then drawn after dark only. In the season with the Christmas lights on their masts
+  async standLamps() {
     const L = await import('./lampModels.js');
-    if (figures) await import('./xmasModels.js');
+    if (this.figures) await import('./xmasModels.js');
     if (this.lamps) return this.lamps;
     this.lamps = new L.LampField(this.group, { days: GFX.lamps });
     for (const key of this.feats.keys()) this._lampsOf(key);
@@ -471,7 +472,17 @@ export class TileObjects {
     return this.lamps;
   }
 
-  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, lampsOf(f), this.masts.get(key)); }
+  // whether the ride's day is one of the Christmas season (src/season.js christmasSeason), by day and after dark alike: the
+  // lamps that stand from a ride of another season take the figures or lose them
+  async dress(figures) {
+    if (figures === this.figures) return;
+    this.figures = figures;
+    if (!this.lamps) return;
+    if (figures) await import('./xmasModels.js');
+    for (const key of this.feats.keys()) this._lampsOf(key);
+  }
+
+  _lampsOf(key) { const f = this.feats.get(key); if (f) this.lamps.set(key, lampsOf(f), this.masts.get(key), this.figures); }
 
   // a tile's objects file, fetched once for every layer of it
   async _file(t) {

@@ -62,9 +62,8 @@ export function reloadMenu() {
   location.reload();
 }
 
-// The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the Christmas
-// lights only with the lamps they hang on; the driver's signs, on by default (#1521), above them on the
-// city's page. Where the address names the switches it decides: the ticks then show what it drew with and cannot be
+// The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the driver's
+// signs, on by default (#1521), above them on the city's page. Where the address names the switches it decides: the ticks then show what it drew with and cannot be
 // changed, since a change would do nothing. A browser that keeps nothing (its storage blocked or full) cannot have one
 // ticked: the tick goes back, with a line under it that says why.
 function drawTicks() {

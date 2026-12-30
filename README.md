@@ -365,11 +365,11 @@ Podrobně:
   grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
   městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
 - **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
-  podpěry, nízkopodlažní tramvaje a pouliční lampy ve dne, s nimi i vánoční ozdoby. Lampy
-  stojí po celém městě podle svých typů, po setmění i bez této volby; ozdoby na jejich stožárech svítí ve dne
-  v kteroukoli roční dobu. Hra na lince má jen zastávky a podpěry. Změna znovu načte stránku, rozjetou jízdu pak
-  vrátí Pokračovat. Prohlížeč si volby pamatuje. Adresa s `gfx=` platí místo nich (`?gfx=stops,supports`; prázdné
-  `?gfx=` nezapne nic) a hlášení o výkonu uvede, s čím se kreslilo.
+  podpěry, nízkopodlažní tramvaje a pouliční lampy ve dne. Lampy
+  stojí po celém městě podle svých typů, po setmění i bez této volby; od první adventní neděle do 6. ledna visí
+  na některých stožárech vánoční ozdoby, ve dne i po setmění. Hra na lince má jen zastávky a podpěry. Změna znovu
+  načte stránku, rozjetou jízdu pak vrátí Pokračovat. Prohlížeč si volby pamatuje. Adresa s `gfx=`
+  platí místo nich (`?gfx=stops,supports`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede, s čím se kreslilo.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model
