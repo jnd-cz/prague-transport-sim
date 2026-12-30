@@ -2573,6 +2573,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     4.1 km of track (ballast 3.0, setts 1.0, grass 0.06). Read again blind on every one of their tracks (2026-12-24),
     the readable metres agreed on 99 %. The one place that did not, 39 m at Belárie (50.0127 N 14.4018 E), was a
     building site on the day of the flight: **a photo shows a day**, and fresh gravel or bare sleepers in a slab are works.
+    An exact piece of panels inside such a piece (`trackPieces`) takes only its own metres (`defaults`): a crossing's 3.5 m
+    of it at Nádraží Modřany had taken the ballast off the 160 m of track round it (#1545, the batch of 2026-12-30).
   - **The two tracks can differ** (a rebuilt track beside an old one): a reading is of the track its strip follows. Of
     208 stretches of double track looked at for the other one, 169 have it the same, 5 not, on 34 it cannot be told.
 - **Two readings that agree are nearly the maintainer's own answer, but not in asphalt** (#1545, `tools/style_second.py`,
@@ -2621,10 +2623,15 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   no carriageway within the 20 m cells around them (courtyards, parks, squares) and lie unturned.
 - **A shelter's footprint** (#523) says which way its long side runs, not which side is its front: the front is
   taken to face the nearer track of the line. Dvorce's two face each other across the tracks (117° and 297°).
-  The nearest point on the track's segments, not its nearest vertex; a shelter a tram platform names faces its track,
-  another the nearest track or carriageway (`tools/features.py` `shelters`, #1399). The vertices and the roads' centre
-  lines had turned 3 tram platforms' shelters within 10 m of their track away from it (Kubánské náměstí A: its track
-  3.9 m before it, the road's centre line 3.3 m behind); city-wide the rule turned 9 of 298, 4 of them named.
+  The nearest point on the track's segments, not its nearest vertex (#1399: Kubánské náměstí A, its track 3.9 m before
+  it, the road's centre line 3.3 m behind). That holds within 3 m of a tram platform. Any other shelter faces the
+  nearest road within 20 m, streets closed to cars but not to buses included (`tools/features.py` `shelters`,
+  `transit`, #889). A track or a tram platform's name nearby says nothing about it: Bílá Hora E and Černý kůň C carry
+  the tram platform's name and stood with their backs to their buses. The 3 m does not part tram shelters from bus
+  ones: some named by a tram platform stand 3.6 to 6.6 m from its outline (U997Z2P, U529Z1P), Černý kůň C 5.1 m. Those
+  are right because the road by them lies on the track's side or none is within reach. Nor does facing away from the
+  nearest track mean a fault: 17 of the 297 do (12 of 298 before #889, whose rule turned bus shelters to their roads).
+  Read on the leaf-off orthophoto at 53 shelters (49 readable), the rule before had 6 wrong and this one none.
 - **OSM's benches** mostly have no `direction` (676 of 19,640 in Prague's extract, 52 along the five lines). Facing
   the nearest footway or carriageway within 15 m gives 36 of those 52 within 30° of their tag and turns 5 away from
   it; why the rest miss is not measured. 8-23 % of a line's benches have no way within reach (the line's roads
@@ -2787,6 +2794,19 @@ Chapter 7 is the tram's; the platform surface and the bus clauses in 6.2.2 apply
 - **IPR Geoportál** (CC BY 4.0): LOD2 buildings (untextured, gzipped I3S, we read the non-Draco buffer:
   breaks if IPR goes Draco-only), retaining walls with `vyska` (which side is retained is not in the
   data), tree register (multipoint) and tree rows.
+- **The LOD2 walls stand under the roof's edge, not on the building** (#984): IPR's models are roofs with their walls
+  dropped to the street, so a wall stands as far into the sidewalk as its cornice hangs out. The survey's `Budova`
+  (OPL 010000000103) has the building at the ground, its walls 0.04-0.10 m from the models' where nothing hangs over.
+  `tools/tile_walls.py` sets each facade back to it up to 0.5 m under the eaves. In data 2026-12-28, 23,536 of 37,287
+  models with a surveyed building stood over a street by it, on 153,000 m² of sidewalk; 20,410 are set back.
+  - `UrovenUmisteniObjektuZPS` 1 is a building over the ground: an upper floor over an arcade or a passage (329 models
+    over a street). Only its cornice goes back.
+  - Where the outline lies more than 2.5 m behind a facade (3,557 pieces) it is no cornice: a wing taken down since
+    IPR's flight, an arcade drawn on level 0, a yard. Those stay.
+  - 3,414 models have no surveyed building under them, or lie outside the survey: they stay.
+  - A few models have the overhang themselves, a ground floor set back (185 pieces): they stay.
+  - A turret or an oriel hangs over the sidewalk as a cornice does, and no source says at which floor it starts. A side
+    up to 6 m long that stands out 0.6 m more than the house's cornice (1,785 sides) loses its ground floor alone.
 - **Budovy 3D, the whole layer** (`tools/budovy3d.py`, snapshot 2026-12-05b, #715): 1,525 nodes, 1,007 leaf meshes,
   972 MB, 199,312 buildings, 8.97 M triangles. Its alias `BD3_2020_mp` dates the model to 2020 (cached 2023-08-03); IPR's
   surface model is of spring 2026. #610's landmark rule over it (`tools/city_landmarks.py`), "high ground" over the
@@ -2874,6 +2894,12 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     Mánesův most 6 of 6; Trojský most 3 of 48 lamp posts and 3 of 30 supports; 58 of 160 on ten bridges. The
     pole-like rule keeps 20 of the 58: a deck's railing and its posts make a spike's ring busy.
   - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
+- **A wall of the LOD2 is many triangles, and none of them knows its direction** (#732, data 2026-12-28): on the tiles'
+  5 cm grid a face 1 m long is turned by up to 4 degrees. Windows laid along each face's own direction from the tile's
+  middle were over 0.5 m apart at 142,569 of the 884,765 edges two faces of a wall share, and 24,831 of 41,695
+  buildings had torn windows. One direction and one origin for a wall (`src/wallRuns.js`) leaves 293, where a ring of
+  faces closes on itself (round towers, spires). About one edge in fifteen has its two faces wound opposite ways, so a
+  face's normal does not say which side is out: the wall's larger part does. `tools/test_wall_windows.py --count` measures it.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
   median along the footprint is off by 0.29 m (median |error|, p90 1.42 m, mean +0.08 m); its 10th percentile 0.49 /
@@ -2945,6 +2971,14 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
   limit's curve begins, it coasts through a diverging contact rather than brake for less than 0.6 m/s over it: at Anděl that brake step had
   the drive pedal make the turn 22 m before the stop, 7.8 m short on the track brakes; the switch's 15 km/h just past the stop begins 2 m
   before the contact.
+  **A contact to coast under on a climb** (#1623). Up 68 ‰ a coasting tram loses ≈0.7 m/s each second, so from a slow start it
+  stalls before the contact if the drive comes off as early as on the level, and the drive that then comes back throws the switch.
+  The drive comes off only once the tram rolls past the contact from there; a curve counts, R 20 m holding it as 15 ‰ do. Behind
+  something that moves it stands far enough before the contact to gather that speed (≈4 m up 68 ‰, ≈2 m on the level), also where it
+  could close up to 6 m past the contact but would come to it on the crawl. Stood closer, it cannot coast through: it stops before
+  the switch, or at the stop between (63 of the routes' 266 contacts have one), and sets it back with the switch iron, and the run
+  goes on. Held further back by a tram or a red signal, it draws up first
+  (`src/cityStep.js` `_work`).
   The crawl on main was held by drive pulses 1–2 m short. Behind something that moves it may drive and crawl, under that curve
   all the same: a car crossing just past a stop puts its stopping point 6 m short of the stop, and forgetting the stop for that
   second brought the drive pedal back uphill.
@@ -4418,7 +4452,15 @@ Review these when realism matters; most move into the build in M2.
   (−6340, 1420) among them. One more cause is known and left: surveyed supports on one side within 12 m along are one station, the
   nearest the track carries and the rest stand by (3,274 such in the city, spread evenly from 0 to 12 m, 1,526 of
   them two poles), so a row of poles 5–6 m apart on a tight curve gives one station and the rule's station may fall
-  beside one that stands by.
+  beside one that stands by. **A section insulator's number never goes missing so** (`INSULATOR`, `lost_insulators`,
+  #1545, 2026-12-30): an insulator hangs from a support of its own between the others, 7 m from the next by Michelská
+  (ÚD 198) and 12 m by U Zvonu (ÚD 108), and where a nearer pole took its place its diamond on the wire went too, at 13
+  of DPP's 265 numbers. Such a pole is a station of its own on the tracks beside it; 11 of the 13 are seen on the flights
+  of April or August 2026 where DPP's survey has them, ÚD 10 and 29 lie in the shade. The maintainer, 2026-12-30, on both
+  places: "we should keep both, the section divider appears as additional span and the regular one should be kept as
+  well". It is asked of the whole city, once the tracks have their supports, never of one run of track: a run sees poles
+  22 m off, and asked so it hung ÚD 45 from tracks 16–21 m away that another run had 3.5 m off, and two insulators 3 m
+  apart where a number has two poles (43, 64, 268; both real at ÚD 64: the second stands by, as before).
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the

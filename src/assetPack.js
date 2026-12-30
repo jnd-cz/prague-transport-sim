@@ -8,10 +8,12 @@
 import * as THREE from 'three';
 import { bounds, drawable } from './assetReport.js';
 import { clean } from './assetText.js';
+import { CAR_PACK } from './carTypes.js';
 
 const APART = 0.02, GAP = 0.4; // m: between two top nodes that are models of their own; between two models set out
 // The game's own packs the page can open: the file, from the game's folder, and whose work it is (ASSETS.md)
 export const OUR_PACKS = {
+  cars: { path: CAR_PACK, credit: 'Prague Transport Sim · AGPL-3.0-or-later' },
   'ipr-street': { path: 'assets/furniture/ipr-street.glb', credit: 'studio Olgoj Chorchoj, spolupráce Aleš Boem. Datový podklad © IPR Praha.' },
 };
 

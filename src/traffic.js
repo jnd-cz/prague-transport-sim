@@ -17,6 +17,7 @@ import { TrackPlace } from './trackPlace.js';
 import { carTypeOf } from './carTypes.js';
 import { circles, anyCircle, chainHead, kindOf, whyOf, speedOf, fromRight, STAND_V } from './waits.js';
 import { smoothPolyline } from './route.js';
+import { LaneTurns, ACROSS_TAPER, BRAKE as CAR_BRAKE } from './laneChange.js';
 
 // a chain of agents standing behind one head this long (s) is listed with its head (this.longChains, #560; openOMSI's
 // stats name every car standing over a minute with its chain's head)
@@ -305,7 +306,7 @@ const key = (p) => `${Math.round(p[0])},${Math.round(p[1])}`;
 const newCar = (model) => ({ model, active: false, alpha: 0, id: undefined, kind: undefined, lane: null, road: null, dir: 1, conn: null, path: null, s: 0, d: 0, v: 0, vNow: null, dv: undefined,
   half: 0, halfW: 0, type: null, bold: false, next: undefined, next2: undefined, next2From: null, turnAhead: null, toEnd: 0, plan: null, change: null, changedAt: undefined,
   lightGo: null, lightHold: null, coast: null, hitTram: false, z: undefined, pose: null, blink: null, stopHold: null, letGoAt: undefined,
-  lead: null, seen: null, why: null, waitFor: null, atLight: null, stood: 0, walkHeld: undefined, kerbTurn: undefined,
+  lead: null, seen: null, why: null, waitFor: null, atLight: null, stood: 0, walkHeld: undefined, kerbTurn: undefined, want: null,
   xing: undefined, yielding: undefined, yieldAi: undefined, keepClear: undefined, kcFor: undefined, kcFor0: null, jBlock: undefined, ways: null });
 
 // one path more on a car's way (Traffic._seq), its n-th: the entry of its place there, kept in W.all; returns the count
@@ -349,6 +350,11 @@ function closes(c, start, next) {
   for (let o = start, n = 0; o && n < 12; o = next(o), n++) if (o === c) return true;
   return false;
 }
+
+// &compactqueue=1 (#1508). Krbálek, Prague red signals, mean 1.49 m (docs/testing.md).
+// The normal speed behind a stopped leader reaches zero at 8 m. Allow a crawl to close
+// that last distance, using the lane's bumper gap instead of the box scan's 2 m steps.
+const QUEUE_GAP = 1.5, CRAWL = 1.5; // m, m/s
 
 // speed a car may drive at behind a leader `gap` m ahead (bumper to bumper) going `vLead`
 function following(gap, vLead) {
@@ -428,13 +434,16 @@ const byDC = (a, b) => a.dC - b.dC;
 const SPLIT = 2 * REF_HALF + 2 * YIELD_GAP;
 // a car whose box comes nearer a passing body than this holds the tram up (side by side they would touch)
 const SIDE_BY_SIDE = 0.1;
+// Clearance to passing trams includes the mirrors. The body width remains
+// the footprint for other cars, kerbs, pedestrians and collision scoring.
+const tramHalfW = (c) => c.type?.mirrors != null ? c.type.mirrors / 2 : c.halfW;
 const WAY_CLEAR = 0.3; // m a walker keeps from a timetable tram's body for it to pass by (inWay, #1193; a car: SIDE_BY_SIDE)
 // #1191, a car's place across its strip (c.d, m right of its way's heading; the record's §1): beside a track it keeps its
 // side ACROSS_CLEAR clear of a passing T3's body where its strip has the room, its own side KERB_GAP inside the strip's
 // edge, and moves 1 m across over ACROSS_TAPER m along (none standing); it moves before it gets there, over the stretch it
 // reaches within ACROSS_LOOK m and 2 s. A lane's tracks are read every ACROSS_STEP m, those along it (within ACROSS_ALIGN
 // of its heading) within ACROSS_NEAR of its middle; one on the rails (a shared lane, within RAILS) stays on them
-const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_TAPER = 6, ACROSS_LOOK = 8, ACROSS_STEP = 2, ACROSS_ALIGN = 0.9, ACROSS_NEAR = 4.5;
+const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_LOOK = 8, ACROSS_STEP = 2, ACROSS_ALIGN = 0.9, ACROSS_NEAR = 4.5;
 // #1191, a lane change: to the lane beside it on the same edge and way (lane.left, lane.right), passing a car ahead that
 // stands STOPPED s or more for nothing on its way (a broken-down car) or to turn at a junction, or one much slower ahead
 // (FASTER m/s, within FASTER_GAP m) where the lane beside it leaves more room. Where the car ahead there leaves 6 m and a
@@ -632,6 +641,10 @@ export class Traffic {
     else this._loadLanes(N, pts);
     this._loadDoors(N);
     this._loadSignals(N, data.cityHeads);
+    // cars that change lane to reach their turn (#1508, src/laneChange.js), where the page asks for them: off, null
+    this.compactQueue = !!game.opts?.compactQueue;
+    this.turns = data.cityLanes && game.opts?.laneChange ? new LaneTurns(this, boxesApart) : null;
+    game.laneTurns = this.turns?.counts ?? null; // (window.game's and the city ride's, F8)
 
     this.cars = [];
     this.walkers = [];
@@ -878,6 +891,8 @@ export class Traffic {
         path.hf = road.hf; // (what its cars stand on, for the level of the places on it: _trackCrossings)
         path.lev = road.b ? 1 : road.t ? -1 : 0; // (its road's level by the file, for the timetable trams' crossings: _theirCrossings)
         const lane = { id: dir < 0 && d === 0 ? nL + ln : ln, ln, road, k: e, dir, sel: L.i[ln], w: L.w[ln], path, lo, hi,
+          // (m along its edge where its line begins and ends: a lane may begin along its edge, #1508)
+          m0: raw.at[0], m1: raw.at[raw.at.length - 1],
           from: find(dir > 0 ? E.a[e] : E.b[e]), to: find(dir > 0 ? E.b[e] : E.a[e]), outs: [],
           // (m along it of a place m along its edge)
           sOf: dir > 0 ? along : (m) => path.length - along(m),
@@ -1000,7 +1015,7 @@ export class Traffic {
       const outs = this.nextLanes(second);
       if (!far && !outs.some((o) => o.twin && this._onTwin(o, c, entering))) return null;
       const forced = outs.length === 1;
-      c.turnAhead = { from: second, to: forced ? outs[0] : this._chooseNext(second), forced };
+      c.turnAhead = { from: second, to: forced ? outs[0] : this._nextOf(c, second), forced };
     }
     const last = c.turnAhead.to;
     const met = far && (last?.twin ? far : this._onTwin(second, c, true, (o) => meets(o, len1 + second.path.length)));
@@ -1102,6 +1117,11 @@ export class Traffic {
     });
   }
 
+  // the lane car c takes at the end of lane a: towards the way it chose (#1508), else the rule's below
+  _nextOf(c, a) {
+    const b = this.turns ? this.turns.next(c, a) : undefined;
+    return b === undefined ? this._chooseNext(a) : b;
+  }
   _chooseNext(a) {
     const here = a.path.at(a.path.length);
     let best = null, bestScore = -Infinity;
@@ -1535,7 +1555,7 @@ export class Traffic {
     // one driver in eight crosses the tram's track with a small margin (from the id, not this.rand:
     // the seeded traffic runs stay comparable)
     c.bold = ((c.id * 2654435761) >>> 0) % 8 === 0;
-    // its type (#250), from the id too: its half length and half width (over the tyres) in every rule
+    // Its type (#250) also fixes the mirror clearance used beside trams.
     c.type = carTypeOf(c.id);
     c.half = c.type.length / 2;
     c.halfW = c.type.width / 2;
@@ -1549,7 +1569,7 @@ export class Traffic {
 
   // speed change with car-like acceleration (2 m/s2) and braking (up to 5 m/s2)
   _approach(v, vt, dt) {
-    return vt > v ? Math.min(vt, v + 2 * dt) : Math.max(vt, v - 5 * dt);
+    return vt > v ? Math.min(vt, v + 2 * dt) : Math.max(vt, v - CAR_BRAKE * dt);
   }
 
   // where a car stands: c.pose { x, y, hx, hy, hf, z, pitch, roll, n } on the surface hf (ground level without one); one
@@ -1575,7 +1595,12 @@ export class Traffic {
       const c = all[i];
       if (c.kind !== 'road' || !(c.active || c.alpha > 0)) continue;
       cars[nCars++] = c;
-      if (c.active) nLive++;
+      if (c.active) {
+        // A newly accepted car joins the live list on the following step.
+        // Assign its id before looking up the next candidate's dimensions.
+        if (c.id === undefined) this._identify(c);
+        nLive++;
+      }
     }
     if (cars.length > nCars) cars.length = nCars;
     // (as many as the lane-km round the focus hold at the level's density, up to its cap; the more are missing, the more
@@ -1613,7 +1638,7 @@ export class Traffic {
           // (nor where it could not give way at a place on the tracks with a tram there or coming, _spawnXing)
           const c = redNear || close || cars.some((o) => o.active && o.path === lane.path && Math.abs(o.s - s) < 12) || (lane.twin && this._onTwin(lane, null, true))
             || this._spawnXing(lane, s) ? null : this._carSlot();
-          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, atLight: null, stood: 0 });
+          if (c) Object.assign(c, { id: undefined, active: true, kind: 'road', lane, road: r, dir: lane.dir, conn: null, next: undefined, next2: undefined, next2From: null, turnAhead: null, lightGo: null, lightHold: null, lead: null, path: lane.path, s, d: 0, change: null, changedAt: undefined, want: null, v: 7 + this.rand() * 6, vNow: null, coast: null, hitTram: false, z: undefined, seen: null, why: null, waitFor: null, atLight: null, stood: 0 });
         }
       }
     }
@@ -1621,7 +1646,6 @@ export class Traffic {
     nLive = 0;
     for (let i = 0; i < nCars; i++) if (cars[i].active) live[nLive++] = cars[i];
     if (live.length > nLive) live.length = nLive;
-    for (const c of live) if (c.id === undefined) this._identify(c);
     // (every pass below goes by the cars' ids, not by their slots: the order the slots stand in decides nothing, the
     // draws for their next lanes included, #566)
     cars.sort(byId);
@@ -1630,7 +1654,8 @@ export class Traffic {
       const c = live[i];
       c.toEnd = c.conn ? 0 : c.path.length - c.s;
       // the next lane is chosen ahead of time, so the following distance can look across the junction
-      if (!c.conn && c.next === undefined && c.toEnd < 40) c.next = this._chooseNext(c.lane);
+      if (this.turns) this.turns.step(c);
+      if (!c.conn && c.next === undefined && c.toEnd < 40) c.next = this._nextOf(c, c.lane);
       c.plan = !c.conn && c.next ? this.connector(c.lane, c.next) : null;
     }
     // the other cars as obstacles too (beyond following in one lane: turning across, waiting in
@@ -1857,7 +1882,7 @@ export class Traffic {
         // (and no nearer than where its own box keeps clear of the bodies passing over the place: the spot before the band,
         // or before the junction, was judged by where its way comes into the band, and a car turned to the track, or a van,
         // stood there with its corner in the passing body: line 17 at (-238, 752.5) 2.1 m deep, the giveway check, #1190)
-        if (xGap !== null) xGap -= this._waitBack(xAt, half, c.halfW, xGap - 8, 0, this._onWay(seq));
+        if (xGap !== null) xGap -= this._waitBack(xAt, half, tramHalfW(c), xGap - 8, 0, this._onWay(seq));
         c.yielding = xGap !== null && !keepClear && !yieldAi; // (to our tram: what u3 counts)
         c.yieldAi = yieldAi; // (to an AI tram)
         c.keepClear = keepClear; c.kcFor = kcFor; // (what keeps it off the tracks: _crossedBy reads its own, the next step)
@@ -1933,13 +1958,26 @@ export class Traffic {
         }
         // (behind a tram entering a stop with no platform, on a lane beside it: _stopGap, #1191)
         const sHold = this._stopGap(c), tStop = sHold ? following(sHold[0], 0) : Infinity;
-        const tLead = following(gap, vLead), tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = Math.min(following(xGap, 0), tStop), tLight = following(lGap, 0);
-        const vt = Math.min(c.v, tLead, tJunction, tTram, tLight, vCurve);
+        let tLead = following(gap, vLead);
+        // Only close up to our own leader on this lane. Keep every other stop distance,
+        // including the conservative room required beyond a crossing (_queueRoom).
+        if (this.compactQueue && tLead < CRAWL && lead && gapFor === lead && lead.path === c.path
+            && !c.conn && !c.change && !lead.change && (!ob || ob.car === lead)) {
+          tLead = Math.max(tLead, Math.min(CRAWL, (gap0 - QUEUE_GAP) * 0.4));
+        }
+        const tJunction = jStop === null ? Infinity : following(jStop, 0), tTram = Math.min(following(xGap, 0), tStop), tLight = following(lGap, 0);
+        const vt = Math.min(c.v, tLead, tJunction, tTram, tLight, vCurve, this.turns ? this.turns.cap(c) : Infinity);
         // (what holds the car, for the stuck scene: the first of these that sets vt)
         const why = vt < 0.3 ? (tLead === vt ? 'lead' : tJunction === vt ? 'junction' : tTram === vt ? 'tram' : tLight === vt ? 'light' : vCurve === vt ? 'curve' : 'speed') : null;
         P.vt = vt; P.lead = lead; P.why = why;
         P.waitFor = why === 'lead' ? gapFor : why === 'junction' ? jFor : why === 'tram' ? (tStop === vt ? sHold[1] : keepClear ? kcFor : yieldAi || tram) : null;
         P.change = c.change || xGap !== null || lGap !== null || sHold !== null ? null : this._wantChange(c, lead0, gap0, live);
+        // (to reach its turn, also in the queue before a red light; and no slow car passed into a lane that has not its way)
+        if (this.turns) {
+          if (P.change && !this.turns.allows(c, P.change.to)) P.change = null;
+          if (!P.change && !c.change && xGap === null && sHold === null) P.change = this.turns.change(c, live);
+          if (P.change?.why === 'turn') P.vt = Math.min(P.vt, P.change.limit);
+        }
       }
     }
     // then every car moves by its plan; its leader and what holds it are kept for the next step, which reads them for the
@@ -1982,6 +2020,8 @@ export class Traffic {
       // the indicator: from 35 m before a junction where the car turns, and through it ('left', 'right' or null)
       const J = c.conn || (c.plan && c.toEnd < 35 ? c.plan : null);
       c.blink = J ? turnOf(J) : null;
+      const over = this.turns ? this.turns.signals(c) : 0;
+      if (over) c.blink = over < 0 ? 'left' : 'right'; // (for the lane it goes to first, #1508)
     }
     // the tram's driver sees these (autopilot: the bell, stopping short of one on the track); a car on
     // the crossing where the tram's front is: a collision (once per car)
@@ -2003,7 +2043,7 @@ export class Traffic {
   }
 
   // Cars on our track and on the opposite one, as route positions: trams stop behind them (shared lanes, a car queuing on
-  // the tracks). On it: its middle within RAILS of a track centre, or its body within SIDE_BY_SIDE of a T3's body passing
+  // the tracks). On it: its middle within RAILS of a track centre, or its mirrors within SIDE_BY_SIDE of a T3's body passing
   // there (placed by its bogies, swung out in curves): where a lane runs beside the track too close for a car and a tram
   // side by side, the tram waits for the car as the car waits for the tram (#602;
   // Karmelitská, lanes 1.63-1.74 m from the
@@ -2011,7 +2051,7 @@ export class Traffic {
   // along the opposite one.
   _carsOnTracks() {
     const ours = [], back = [];
-    const on = (rt, n, p, c) => n && (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart(carBox(p, c.half, c.halfW), bodyAt(rt, n.s, BODY)) < SIDE_BY_SIDE));
+    const on = (rt, n, p, c) => n && (n.d < RAILS || (n.d < BODY_W + c.half + 1 && boxesApart(carBox(p, c.half, tramHalfW(c)), bodyAt(rt, n.s, BODY)) < SIDE_BY_SIDE));
     for (let i = 0; i < this.cars.length; i++) {
       const c = this.cars[i];
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
@@ -2273,6 +2313,10 @@ export class Traffic {
   // with our tram 30 m off at 45 km/h in the rain; it stopped there for it and was hit at 9 km/h (line 17 s 1165, seed 1,
   // #1292)
   _spawnXing(lane, s) {
+    // Peek at the same id _identify will use. A rejected site consumes
+    // neither the id nor a draw from the run's stream.
+    const type = carTypeOf((this.nextCarId || 0) + 1);
+    const half = type.length / 2, halfW = (type.mirrors ?? type.width) / 2;
     // A tram cannot see a new car until it fades in. Leave its body and the ground it covers in that time
     // clear, including the second car of a set. On city17 two cars appeared at lane starts, one just ahead of
     // tram 1/9, the other inside 17/5, and both stopped there for the trams (#1193).
@@ -2281,21 +2325,21 @@ export class Traffic {
       for (const t of this._othersNow) for (const b of t.boxes) {
         if (z !== undefined && Math.abs(b.z - z) > LEVEL_APART) continue;
         const d = t.v * FADE / 2;
-        if (Math.hypot(b.x - p.x, b.y - p.y) > 2 * d + BODY_L + BODY_W + REF_HALF + REF_HALFW) continue;
+        if (Math.hypot(b.x - p.x, b.y - p.y) > 2 * d + BODY_L + BODY_W + half + halfW + SIDE_BY_SIDE) continue;
         const swept = { ...b, x: b.x + d * b.hx, y: b.y + d * b.hy, l: BODY_L + d, w: BODY_W };
-        if (boxesApart({ ...p, l: REF_HALF, w: REF_HALFW }, swept) < SIDE_BY_SIDE) return true;
+        if (boxesApart({ ...p, l: half, w: halfW }, swept) < SIDE_BY_SIDE) return true;
       }
     }
     const ways = [[[lane.path, -s, false]]], off = lane.path.length - s;
-    if (off < SPAWN_STOP + REF_HALF) {
+    if (off < SPAWN_STOP + half) {
       for (const b of this.nextLanes(lane)) {
         const cn = this.connector(lane, b);
         ways.push(cn ? [[lane.path, -s, false], [cn.path, off, true, cn], [b.path, off + cn.path.length]] : [[lane.path, -s, false], [b.path, off]]);
       }
     }
     const tram = this.game.tram, P = this.ground.profile;
-    return ways.some((seq) => this._wayCrossings(seq, SPAWN_STOP + REF_HALF).some((x) => {
-      if (x.dC - REF_HALF >= SPAWN_STOP || (x.along && x.dC - REF_HALF <= 0)) return false;
+    return ways.some((seq) => this._wayCrossings(seq, SPAWN_STOP + half, { half, halfW }).some((x) => {
+      if (x.dC - half >= SPAWN_STOP || (x.along && x.dC - half <= 0)) return false;
       // (not on another level: the way's height where it comes nearest the track, as the give-way loop reads it)
       const sl = x.zWay !== null && x.zWay !== undefined ? x.sLevel : x.sOurs;
       if (x.zWay !== null && x.zWay !== undefined && sl !== null && Math.abs(x.zWay - P.height(sl)) > LEVEL_APART) return false;
@@ -2423,7 +2467,7 @@ export class Traffic {
 
   // whether a passing body reaches a car on any stretch of place x
   _reaches(x, car) {
-    for (let j = 0; j < x.parts.length; j++) if (this._stretchReach(x.parts[j], car.half, car.halfW) < 0) return true;
+    for (let j = 0; j < x.parts.length; j++) if (this._stretchReach(x.parts[j], car.half, tramHalfW(car)) < 0) return true;
     return false;
   }
 
@@ -2587,7 +2631,7 @@ export class Traffic {
     }
     if (lane && lane.path.length < 45) {
       if (c.next2 === undefined || c.next2From !== lane) {
-        c.next2 = c.turnAhead?.from === lane && !c.turnAhead.forced ? c.turnAhead.to : this._chooseNext(lane);
+        c.next2 = c.turnAhead?.from === lane && !c.turnAhead.forced ? c.turnAhead.to : this._nextOf(c, lane);
         c.next2From = lane; c.turnAhead = null;
       }
       if (c.next2) {
@@ -2606,7 +2650,7 @@ export class Traffic {
             const outs = this.nextLanes(last);
             // A forced exit needs no early draw. Leave its normal choice in place on the next lane.
             const forced = outs.length === 1;
-            if (outs.length) c.turnAhead = { from: last, to: forced ? outs[0] : this._chooseNext(last), forced };
+            if (outs.length) c.turnAhead = { from: last, to: forced ? outs[0] : this._nextOf(c, last), forced };
           }
         }
         if (c.turnAhead?.from === last) {
@@ -2725,7 +2769,7 @@ export class Traffic {
     for (const c of this.cars) {
       if (!c.active || c.alpha < 0.5 || !c.path) continue;
       const p = this.carPoint(c, boxes[i] ||= { x: 0, y: 0, hx: 0, hy: 0, car: null, l: 0, w: 0 });
-      p.car = c; p.l = c.half; p.w = c.halfW;
+      p.car = c; p.l = c.half; p.w = tramHalfW(c);
       i++;
     }
     boxes.length = i;
@@ -2823,7 +2867,7 @@ export class Traffic {
     if (c.conn || this.switchedOff?.has('across')) return 0;
     const A = this._across(c.lane);
     if (!A) return 0;
-    const need = BODY_W + ACROSS_CLEAR + c.halfW, ahead = c.s + ACROSS_LOOK + 2 * (c.vNow ?? 0);
+    const need = BODY_W + ACROSS_CLEAR + tramHalfW(c), ahead = c.s + ACROSS_LOOK + 2 * (c.vNow ?? 0);
     const i1 = Math.min(A.t.length - 1, Math.ceil(ahead / ACROSS_STEP));
     let want = 0;
     for (let i = Math.max(0, Math.floor(c.s / ACROSS_STEP)); i <= i1; i++) {
@@ -2849,7 +2893,7 @@ export class Traffic {
         for (let d = Math.max(0, from); d <= to; d += 1) {
           const q = this._seqAt(seq, d);
           if (!q) break;
-          const box = { x: q.x, y: q.y, hx: q.hx, hy: q.hy, l: 0.5, w: c.halfW };
+          const box = { x: q.x, y: q.y, hx: q.hx, hy: q.hy, l: 0.5, w: tramHalfW(c) };
           if (boxes.some((b) => boxesApart(box, { ...b, l: BODY_L, w: BODY_W }) < SIDE_BY_SIDE)) return t;
         }
       }
@@ -2957,7 +3001,7 @@ export class Traffic {
     if (!why) return null;
     const m = this._mOf(A, c.s), pA = A.path.at(c.s);
     for (const B of [A.left, A.right]) {
-      if (!B || m < B.lo + 1 || m > B.hi - CHANGE_ROOM) continue;
+      if (!B || m < Math.max(B.lo, B.m0) + 1 || m > Math.min(B.hi, B.m1) - CHANGE_ROOM) continue;
       const sB = B.sOf(m);
       let ahead = Infinity, ok = true;
       for (const o of live) {
@@ -2982,7 +3026,7 @@ export class Traffic {
         const along = (b.x - pB.x) * pB.hx + (b.y - pB.y) * pB.hy, speed = Math.hypot(b.vx, b.vy);
         const room = along > 0 ? Math.max(6, v) : Math.max(6, speed * 1.5 + (speed - v) * 2);
         if (Math.abs(along) > room + c.half + b.l + b.w) return false;
-        return boxesApart({ ...pB, l: c.half + room, w: c.halfW }, b) < SIDE_BY_SIDE;
+        return boxesApart({ ...pB, l: c.half + room, w: tramHalfW(c) }, b) < SIDE_BY_SIDE;
       })) continue;
       return { to: B, from: A, d: (pB.x - pA.x) * pA.hy - (pB.y - pA.y) * pA.hx, why };
     }
@@ -2992,6 +3036,7 @@ export class Traffic {
   // car c onto the lane it changes to, at the same place along their edge, its place across kept (#1191)
   _changeLane(c) {
     const { to: B, d } = c.change;
+    if (c.change.why === 'turn') this.turns.handedOver(c.change);
     c.s = Math.max(0, Math.min(B.path.length, B.sOf(this._mOf(c.lane, c.s))));
     c.d -= d;
     c.lane = B; c.path = B.path; c.road = B.road; c.dir = B.dir;
@@ -3082,7 +3127,7 @@ export class Traffic {
         // waits, goes along or away does not: line 9's cars turning into walkers on a crossing, 12 -> 22 a run without it)
         const w = o.walker, ax = w ? qhx : o.hx, ay = w ? qhy : o.hy, across = -dx * ay + dy * ax;
         const steps = w && !w.waitKerb && !w.leave ? Math.max(0, (-w.hx * ay + w.hy * ax) * Math.sign(across)) * (w.v ?? 0) * STEP_OUT : 0;
-        if (Math.abs(dx * ax + dy * ay) < o.l + half && Math.abs(across) < o.w + halfW + 0.1 + (steps || 0)) {
+        if (Math.abs(dx * ax + dy * ay) < o.l + half && Math.abs(across) < o.w + (o.tram || o.what === 'our tram' ? tramHalfW(c) : halfW) + 0.1 + (steps || 0)) {
           return { gap: d - 2.6, v: Math.max(0, o.vx * qhx + o.vy * qhy), car: o.car, what: o.what, walker: o.walker, tram: o.tram };
         }
       }
@@ -3100,7 +3145,7 @@ export class Traffic {
     if (c.conn) {
       c.lane = c.conn.to; c.conn = null; c.next = keep(c.lane);
     } else {
-      if (c.next === undefined) c.next = this._chooseNext(c.lane);
+      if (c.next === undefined) c.next = this._nextOf(c, c.lane);
       if (!c.next) {
         const end = c.path.at(c.path.length);
         c.active = false;

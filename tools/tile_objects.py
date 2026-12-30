@@ -10,6 +10,8 @@ Mosty 3D within 220 m of a track, the retaining walls' lines, the city's tree re
 data/city.graph.json and OSM's building footprints round them (tools/city_osm.py city_buildings).
 
 **What the build now gives, that the page derived per object at load** (src/buildings.js buildLod2, src/trees.js):
+- a building's **walls on the survey's outline** under its eaves, where the model dropped them from the roof's edge into
+  the street (tools/tile_walls.py, #984);
 - a building's **passage lift**: where a corner (every triangle's first) stands within PASSAGE_NEAR m of a track, the
   model's every point under the ground there plus PASSAGE_CLEAR m comes up to it (the page: its own route only; here
   every track of the city, so a passage over another line's track is lifted too);
@@ -50,6 +52,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import tile_file  # noqa: E402
+import tile_walls  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("buildings", "trees", "walls")
@@ -161,17 +164,20 @@ def surrogate(P, shelters):
     return False
 
 
-def place_building(P, kind, ground, near_track, kind_at, bridges=None):
+def place_building(P, kind, ground, near_track, kind_at, bridges=None, walls=None):
     """A building's points with the passage lift and the sunk foundation applied, its class and lift: (P, class,
     lift). `ground(xs, ys)`: heights (NaN off the tiles); `near_track(xs, ys)`: bools; `kind_at(x, y)`: OSM's kind;
-    `bridges`: the bridge models' cutter (tools/tile_bridges.py Cutter), without it a model stays as it is."""
+    `bridges`: the bridge models' cutter (tools/tile_bridges.py Cutter), without it a model stays as it is; `walls`:
+    tools/tile_walls.py Walls, without it no wall is set back."""
     if kind == 1 and bridges is not None:
         return bridges.cut(P), "bridge", 0.0
-    P = P.copy()
+    model, P, eaves = P, P.copy(), None    # (its class is the whole model's, whatever is cut out of it)
+    if kind != 1 and walls is not None:
+        P, eaves = walls.push(P)
     zmin = float(P[:, 2].min())
     lift = 0.0
     if kind != 1:
-        first = P[0::3]
+        first = P[0::3] if eaves is None else tile_walls.low_corners(P, eaves)    # (a cornice over a track is no passage)
         near = near_track(first[:, 0], first[:, 1])
         if near.any():
             z = ground(first[near, 0], first[near, 1])
@@ -187,9 +193,9 @@ def place_building(P, kind, ground, near_track, kind_at, bridges=None):
             P[P[:, 2] < zmin + SINK_FROM, 2] -= SINK
     if kind == 1:
         return P, "bridge", 0.0
-    cx, cy = float(P[:, 0].mean()), float(P[:, 1].mean())
+    cx, cy = float(model[:, 0].mean()), float(model[:, 1].mean())
     area = float((P[:, 0].max() - P[:, 0].min()) * (P[:, 1].max() - P[:, 1].min()) * 0.6)
-    return P, building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area), lift
+    return P, building_class(kind_at(cx, cy), flat_share(model), float(P[:, 2].max()) - zmin, area), lift
 
 
 def near_tiles(only, T, E0, N0, margin):
@@ -202,7 +208,7 @@ def near_tiles(only, T, E0, N0, margin):
 
 
 def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None, bridges=None, shelters=(), only=None,
-        margin=0.0):
+        margin=0.0, walls=None):
     """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts.
     `plant(trees, placed buildings, keep)`: the trees' records and what became of each (tools/tile_trees.py), `keep(x,
     y)` the woods' trees it plants; without it a tree is its place and its ground alone. `shelters`: shelter_boxes(); a
@@ -226,7 +232,7 @@ def cut(geo, blob, ground, near_track, kind_at, T, E0, N0, log=print, plant=None
         if kind != 1 and shelters and surrogate(P, shelters):
             surrogates += mine
             continue
-        P2, cls, lift = place_building(P, kind, ground, near_track, kind_at, bridges)
+        P2, cls, lift = place_building(P, kind, ground, near_track, kind_at, bridges, walls)
         if not len(P2):
             continue     # (a model the cuts left nothing of)
         if not mine:
@@ -357,8 +363,8 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False, kept=None, bridges
         bridges = sum(1 for layers in out.values() for _, c, _, _ in layers.get("buildings", ()) if c == "bridge")
     import sources
     index["provenance"] = sources.stamp("tile_objects.py", prev=index.get("provenance"), lists={
-        "buildings": sources.single("buildings", "lod2", n["buildings"] - bridges, "models: lifted over a track, "
-                                    "the foundation sunk, classed, cut to the tiles"),
+        "buildings": sources.single("buildings", "lod2", n["buildings"] - bridges, "models: walls on the survey's outline, "
+                                    "lifted over a track, the foundation sunk, classed, cut to the tiles"),
         "buildings[k=1]": sources.single("structures", "mosty3d", bridges, "models"),
         "trees": sources.single("trees", "trees", n["trees"], "features, on the tiles' ground"),
         "walls": sources.single("walls", "walls", n["walls"], "features, on the tiles' ground")}, root=root)
@@ -763,9 +769,10 @@ def main():
     T, (E0, N0) = index["tile"], index["origin"]
     only = {c for c in cells if names[c] in stale}
     out, counts, graph, bridges, shelters = {}, {"buildings": 0, "trees": 0, "walls": 0, "surrogates": 0, "span": {}}, index.get("graph"), None, ()
+    walls = None
     if only:
         geo, blob, ground, near_track, kind_at, index, graph = city_inputs()
-        bridges = bridge_cutter(ground)
+        bridges, walls = bridge_cutter(ground), tile_walls.city()
         # (the stops' shelters of the feature layer: a solid of IPR's that is one of them is not drawn twice)
         try:
             import features
@@ -775,7 +782,7 @@ def main():
             print(f"the feature layer not read ({e}): no solid left out for a shelter")
         whole = len(only) == len(cells)
         out, counts = cut(geo, blob, ground, near_track, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges,
-                          shelters=shelters, only=None if whole else only, margin=layer_keys.MARGIN)
+                          shelters=shelters, only=None if whole else only, margin=layer_keys.MARGIN, walls=walls)
     # (the tiles not built: their files as the run that built them wrote them, from the keys' store)
     kept, nb = {}, 0
     for c in cells:
@@ -809,6 +816,9 @@ def main():
     lifted = sum(1 for layers in out.values() for *_, lift in layers.get("buildings", ()) if lift)
     print("classes:", dict(cls), "lifted over a track:", lifted)
     print(f"solids left out for the stop's shelter standing there: {counts['surrogates']} of {len(shelters)} shelters")
+    if walls is not None:
+        print("the buildings' walls against the survey's outline:", dict(walls.counts.most_common()),
+              f"({sum(o['area'] for o in walls.log):.0f} m2 of ground freed, {sum(o['faces'] for o in walls.log)} faces more)")
     if bridges is not None:
         print("the bridge models, cut for the tiles:", bridges.counts)
     if counts.get("planted"):
