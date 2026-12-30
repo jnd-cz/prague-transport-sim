@@ -40,6 +40,7 @@
 // overhead line's anchors read.)
 import * as THREE from 'three';
 import { rng } from './random.js';
+import { wallRuns } from './wallRuns.js';
 import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
@@ -114,6 +115,7 @@ class Corners {
   }
 }
 const parts = new Map(); // a mesh's name in buildingArrays -> its Corners
+let wallFaces = new Int32Array(1024), wallNormals = new Float64Array(4096), wallLines = new Float64Array(3072); // (a building's walls: each face's first corner, its normal, its line)
 const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Corners(uv)); return c; };
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
@@ -184,6 +186,7 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
     const wk = `${own ? 'mark ' : ''}walls ${cls}`, S = sizes[cls];
     if (!used.has(wk)) used.set(wk, [own, cls, part(wk, true)]);
     const W = used.get(wk)[2];
+    let n = 0;
     for (let t = v0; t < v0 + count; t += 3) {
       const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
       const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
@@ -196,11 +199,15 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
         const c = Math.abs(nz) > 0.97 ? ROOF_FLAT : tile;
         RF.tri(xyz, t, q, nx, ny, nz, c.r, c.g, c.b);
       } else {
-        const hl = Math.hypot(nx, ny) || 1, tx = -ny / hl, ty = nx / hl;
-        const u = 2 * W.tri(xyz, t, q, nx, ny, nz, facade.r, facade.g, facade.b), U = W.uv;
-        U[u] = (ax * tx + ay * ty) / S.w; U[u + 1] = (az - foot - 0.4) / S.h; U[u + 2] = (bx * tx + by * ty) / S.w; U[u + 3] = (bz - foot - 0.4) / S.h;
-        U[u + 4] = (ex * tx + ey * ty) / S.w; U[u + 5] = (ez - foot - 0.4) / S.h;
+        if (n === wallFaces.length) { const f = wallFaces, m = wallNormals; wallFaces = new Int32Array(2 * n); wallFaces.set(f); wallNormals = new Float64Array(8 * n); wallNormals.set(m); wallLines = new Float64Array(6 * n); }
+        wallFaces[n] = t; wallNormals[4 * n] = nx; wallNormals[4 * n + 1] = ny; wallNormals[4 * n + 2] = nz; wallNormals[4 * n + 3] = l; n++;
       }
+    }
+    wallRuns(xyz, wallFaces, wallNormals, n, q, S.w, wallLines);
+    for (let f = 0; f < n; f++) {
+      const t = wallFaces[f], tx = wallLines[3 * f], ty = wallLines[3 * f + 1], c = wallLines[3 * f + 2];
+      const u = 2 * W.tri(xyz, t, q, wallNormals[4 * f], wallNormals[4 * f + 1], wallNormals[4 * f + 2], facade.r, facade.g, facade.b), U = W.uv;
+      for (let k = 0; k < 3; k++) { const v = 3 * (t + k); U[u + 2 * k] = (xyz[v] * q * tx + xyz[v + 1] * q * ty + c) / S.w; U[u + 2 * k + 1] = (xyz[v + 2] * q - foot - 0.4) / S.h; }
     }
     drawn++;
   }
