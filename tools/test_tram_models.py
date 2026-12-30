@@ -46,6 +46,7 @@ def main():
     sheets = {t: json.loads(v) for t, v in ROW.findall(DOC.read_text(encoding="utf-8"))}
     with sync_playwright() as p, tram_models.bench(p) as call:
         shapes, m, curve, wires = (call(*a) for a in (("shapes",), ("measure",), ("onCurve", TIGHTEST), ("collectors",)))
+        panels = call("displays")
         digits = call("digits", ["17", "9", "X"])
         low = [["9", 3, 2, [1, 0], n] for n in range(1, 9)]
         rows = low + [["9", 4, 2, [1], 1], ["9", 3, 1, [1], 9], ["9", 3, 2, [0, 0], 10], ["9", 3, 2, [None], 11], ["50", 2, 2, [1], 1], ["50", 6, 2, [1], 1]]
@@ -75,6 +76,15 @@ def main():
               f"{t}: the collector at the wire: {[(w['wire'], round(w['head'], 3)) for w in wires[t]]}")
         check(drawn[t] > 50_000, f"{t}: its sheet drawn ({drawn[t] // 1000} kB)")
     check(len(set(digits)) == 3 and digits[0].bit_count() == 5, f"line 17 lights 2 + 3 segments: {digits}")
+    check(panels["profiles"] == [[112, 112, 28, 19], [120, 120, 32, 19], [144, 120, 32, 20], [144, 120, 32, 19]],
+          "actual green and amber grid families, narrow and wide, original and retrofit")
+    check(all(panels["doors"].values()), f"15T boarding page, hold and return without uploads: {panels['doors']}")
+    check(panels["long"], "52T long equipment layout and default stacked layout")
+    for p in panels["result"]:
+        check(p["short"] == (p["id"] in ("52T", "15T")), f"{p['id']}: stacked page in the spare part of the number band only on 52T and 15T")
+        check(p["stable"] and p["diff"] == [False, True, False] and p["next"] == "Flora [A]" and p["row"] == 0,
+              f"{p['id']}: only the side mask changes at departure, skipped call omitted, transfer retained")
+        check(p["draws"] == 1 and p["lit"] > 100, f"{p['id']}: rendered sign inside the vehicle draw, {p['lit']} bright pixels")
     kinds = [k for k, _ in dealt[:8]]
     check(kinds.count("15T") == 6 and kinds.count("KT8") == 2, f"eight runs by the line's shares, 3 to 1: {kinds}")
     check([k for k, _ in dealt[8:]] == ["KT8", None, None, None, "14T", None], f"the depot's shares first; a single car, no low floor, no flag, a T3R.PLF stay T3s; a line not seen by its depot's: {dealt[8:]}")

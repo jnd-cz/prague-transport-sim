@@ -48,7 +48,12 @@ def viewer_files(root=ROOT):
         if rel not in got:
             got.add(rel)
             with open(os.path.join(root, rel), encoding="utf-8") as fh:
-                todo += [posixpath.normpath(posixpath.join(posixpath.dirname(rel), m)) for m in IMPORTED.findall(fh.read())]
+                for module in IMPORTED.findall(fh.read()):
+                    # The viewer's reference T3 has printed plates. Only the game's LED variants
+                    # request this lazy font and its glyphs (#1572).
+                    if rel == "src/passengerSigns.js" and module == "./tramMatrix.js":
+                        continue
+                    todo.append(posixpath.normpath(posixpath.join(posixpath.dirname(rel), module)))
     return [VIEWER_PAGE, *VIEWER_ALSO, *sorted(got)]
 
 

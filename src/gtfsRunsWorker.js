@@ -18,17 +18,18 @@ self.onmessage = async ({ data }) => {
   try {
     if (data.pack) { // (the host's timetable pack, #1210: its day as packed, the runs chained on the host)
       const [net, tt] = await Promise.all([readNetwork(data.pack.network, { geometry: !!data.shapes }), readTimetable(data.pack.timetable)]);
-      const out = { id: data.id, ...packDay(net, tt, data.date || null, { calls: !!data.calls, ids: !!data.ids, shapes: !!data.shapes }) };
+      const out = { id: data.id, ...packDay(net, tt, data.date || null, { calls: !!data.calls, ids: !!data.ids, shapes: !!data.shapes, boardStops: data.boardStops }) };
       out.ms = Math.round(performance.now() - t0);
       self.postMessage(out);
       return;
     }
-    const feed = await readFeed(data.buffer, data.date || null, { orFirstDay: !!data.orFirstDay, stopTimes: !!data.calls });
+    const feed = await readFeed(data.buffer, data.date || null, { orFirstDay: !!data.orFirstDay, stopTimes: !!data.calls, boardStops: data.boardStops });
     const lay = chooseLayout(feed.trips, data.layouts);
     const runs = vehicleRuns(feed, data.facts, lay ? { layout: lay.pieces } : {});
     const active = feed.trips.filter((t) => t.active), name = (id) => feed.stops.get(id)?.name ?? '';
     const trips = active.map((t) => [t.id, t.line, name(t.first), t.dep, name(t.last), t.arr, t.head ?? '', t.shape ?? '', t.low]);
     const out = { id: data.id, date: feed.date, runs, trips, layout: lay ? lay.name : null };
+    if (feed.boards) out.boards = feed.boards;
     if (data.calls) {
       const index = new Map(), names = [];
       const ix = (id) => { const n = name(id); if (!index.has(n)) { index.set(n, names.length); names.push(n); } return index.get(n); };
@@ -38,6 +39,7 @@ self.onmessage = async ({ data }) => {
         const at = new Map(), ids = [];
         const iy = (id) => { if (!at.has(id)) { at.set(id, ids.length); ids.push(id); } return at.get(id); };
         out.stopIds = ids;
+        if (feed.boards) { out.signIcons = feed.signIcons; out.headIcons = feed.headIcons; }
         out.callStops = active.map((t) => Int32Array.from({ length: t.calls.length / 2 }, (_, i) => iy(t.calls[2 * i])));
       }
     }
