@@ -77,6 +77,7 @@ CENTRE_R, CENTRE_PAST = 60.0, 6.0  # m: on a curve under CENTRE_R, a surveyed su
                                    # radial spans of a terminus' loop hang from it (Sídliště Ďáblice's 137 46, 28 m from
                                    # the loop's outer track, #1332)
 CENTRE_ALONG = 4.0  # m along the track from a station's normal: a centre pole this near it holds that station's span
+INSULATOR = "ÚD"   # DPP's label of a section insulator's pole: a station of its own where another would leave it out (#1545)
 SURVEY_PAIR = 12.0  # m along: surveyed supports this close on the two sides hang one span (a cross-span's ends,
                    # often staggered: of the surveyed supports alone on their side, 21 % had one across within 12 m and
                    # 52 % none within 60 m, 2026-12-05, #277)
@@ -411,7 +412,10 @@ class Rule:
         stations, the two sides' within SURVEY_PAIR m one station; on each side the one nearest the tracks. A second
         one on a side more than half an interval along from the first is a station of its own: on a curve the span is
         12 m, and SURVEY_PAIR took the next pole of the side for a pair's, so it stood by (Sídliště Ďáblice's loop, 137 31
-        and 137 36; 422 of DPP's poles and 860 rosettes stood by so in the city, #1332)."""
+        and 137 36; 422 of DPP's poles and 860 rosettes stood by so in the city, #1332). A section insulator's pole
+        (INSULATOR) never stands by: an insulator hangs from a support of its own between the others, 7 and 12 m from the
+        next by Michelska and U Zvonu, and where a nearer pole took its place its diamond went with it (12 of the city's
+        264, #1545). It is a station with the nearest support across within SURVEY_PAIR, the rest as without the two."""
         got = survey.along(self.route, CENTRE_R + CENTRE_PAST) if survey is not None else []
         # (a loop's centre pole holds a radial span at every station of its curve, not at its nearest point alone: every
         # pole as far as a centre may be, each station's normal tested, `centre_at`)
@@ -420,6 +424,25 @@ class Rule:
                and (abs(g[1]) <= SURVEY_LAT or abs(g[1]) <= SURVEY_LAT + self.corridor(g[0], 1 if g[1] > 0 else -1)
                     or self.centre(g[0], g[1]))]
         got.sort(key=lambda g: g[0])
+        out = self.grouped(got)
+        held = {id(a[4]) for _, sides, _, _ in out for a in sides.values()}
+        lost = [g for g in got if g[2][3].get('label', '').startswith(INSULATOR) and id(g[2][3]) not in held]
+        if lost:
+            own, used = [], set()
+            for g in lost:
+                if id(g) in used:   # (the other end of one before)
+                    continue
+                across = [(abs(h[0] - g[0]), abs(h[1]), k) for k, h in enumerate(got) if id(h) not in used and h[1] * g[1] < 0
+                          and abs(h[0] - g[0]) <= SURVEY_PAIR and one_gate(h[2][3], [(g[2][2], abs(g[1]), *g[2][:2], g[2][3])])]
+                pair = [g] + ([got[min(across)[2]]] if across else [])
+                used.update(id(q) for q in pair)
+                own += self.grouped(sorted(pair, key=lambda q: q[0]))
+            out = sorted(self.grouped([g for g in got if id(g) not in used]) + own, key=lambda st: sum(st[0]) / len(st[0]))
+        # (a pole known to carry its own arm hangs no span: what stands across from it is left out, support_fit's `alone`)
+        return [(sum(ss) / len(ss), {k: a for k, a in sides.items() if a[4].get('alone')} or sides) for ss, sides, _, _ in out]
+
+    def grouped(self, got):
+        """The supports `got` [(s, lat, support)], by s, as stations: [[[s, ...], {side: anchor}, its first s, {side: s}]]."""
         out = []
         for g in got:
             s, lat, (x, y, wall, meta) = g
@@ -433,8 +456,7 @@ class Rule:
                     st[0].append(s)
                 continue
             out.append([[s], {side: a}, s, {side: s}])
-        # (a pole known to carry its own arm hangs no span: what stands across from it is left out, support_fit's `alone`)
-        return [(sum(ss) / len(ss), {k: a for k, a in sides.items() if a[4].get('alone')} or sides) for ss, sides, _, _ in out]
+        return out
 
     def over_bridge(self, a, b):
         """Whether route positions a and b lie on one bridge."""

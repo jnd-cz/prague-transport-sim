@@ -163,6 +163,11 @@ class Settled(unittest.TestCase):
             lay = lambda st: R.on_edges(T, R.settled(T, st, truth, tmp, flat, lambda *a: None), st)  # noqa: E731
             self.assertEqual(lay([[], []]), {0: [[0.0, 60.0, "ballast", "photo"]], 1: [[0.0, 40.0, "ballast", "photo"]]})
             self.assertEqual(lay([[[0.0, 60.0, "panels", "scheme"]], []]), {})     # (a source lays panels on part of the piece: not the default's)
+            # (an exact piece of panels in it: the default's metres either side are laid as before; and one that is most of it, #1545)
+            self.assertEqual(lay([[[20.0, 23.5, "panels", "piece"]], []]), {0: [[0.0, 20.0, "ballast", "photo"], [23.5, 60.0, "ballast", "photo"]],
+                                                                            1: [[0.0, 40.0, "ballast", "photo"]]})
+            self.assertEqual(lay([[[0.0, 60.0, "panels", "piece"]], []]), {1: [[0.0, 40.0, "ballast", "photo"]]})
+            self.assertEqual(lay([[[0.0, 60.0, "panels", "piece"]], [[0.0, 40.0, "panels", "piece"]]]), {})
             truth["trackPieces"]["answers"] = [{"id": "mine", "style": "panels", "between": [[10, 0], [50, 0]]}]
             self.assertEqual(lay([[], []]), {})     # (an answer of the maintainer against it, laid in the build or not)
 

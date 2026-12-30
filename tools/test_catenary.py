@@ -459,6 +459,20 @@ class Surveyed(unittest.TestCase):
         curve = C.Rule(line(curv=int(1 / 40 / 1e-9))).surveyed(pts)
         self.assertEqual([[a[4]["sid"] for a in sides.values()] for _, sides in curve], [["near"], ["next"]])
 
+    def test_a_section_insulators_pole_is_never_left_out_for_a_nearer_one(self):
+        # (#1545: U Zvonu, a pole read 12 m before the insulator's and nearer the track, a rosette across from the
+        # insulator's; Michelska, a pair of lamp posts 7 m before the insulator's pair, nearer on both sides)
+        def run(*pts):
+            return [(round(s, 1), sorted(a[4]["sid"] for a in sides.values())) for s, sides in C.Rule(line()).surveyed(sv(*pts))]
+        zvon = [(100, -8, False, "read"), (111.9, -8.5, False, "ud", "ÚD 108"), (112.5, 11, True, "wall")]
+        self.assertEqual(run(*zvon), [(100.0, ["read"]), (112.2, ["ud", "wall"])])
+        lamps = [(100, 8, False, "l1"), (100, -10.4, False, "l2")]
+        pair = [(107, 9, False, "p", "125 26"), (107, -10.5, False, "ud", "ÚD 198")]
+        self.assertEqual(run(*lamps, *pair), [(100.0, ["l1", "l2"]), (107.0, ["p", "ud"])])
+        # (another's label: the nearer one carries, as before; an insulator's that carries already changes nothing)
+        self.assertEqual(run(*lamps, pair[0], (107, -10.5, False, "nb", "NB 198")), [(100.0, ["l1", "l2"])])
+        self.assertEqual(run((100, 8, False, "ud", "ÚD 1"), (107, 9, False, "p")), [(100.0, ["ud"])])
+
     def test_a_pole_past_the_corridors_outer_track_carries(self):
         # (#1332: a pole 25 m left of our track, 3 m past SURVEY_LAT: with a track 4 m left beside ours, its corridor,
         # the pole is 21 m past that track and carries; alone on its track the run does not see it)
