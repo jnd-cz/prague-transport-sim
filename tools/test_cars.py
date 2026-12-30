@@ -176,7 +176,7 @@ SYNTHETIC = """async () => {
   // a queue (another traffic: the cars above gone, their cells freed): 40 in four lanes 10 to 61.3 m ahead of the camera,
   // 6 behind it 8 and 14 m away
   const view2 = { cars: new Map() };
-  const put = (i, x, z) => view2.cars.set({ id: 1000 + i }, box(100 + i, CAR_TYPES[i % 5], x, z));
+  const put = (i, x, z) => view2.cars.set({ id: 1000 + i }, box(100 + i, CAR_TYPES[i % CAR_TYPES.length], x, z));
   for (let k = 0; k < 40; k++) put(k, (k % 4 - 1.5) * 3.5, -10 - 5.7 * Math.floor(k / 4));
   for (let k = 0; k < 6; k++) put(40 + k, (k % 3 - 1) * 3.5, 8 + 6 * Math.floor(k / 3));
   const key = (i) => `t${1000 + i}`, ids = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
@@ -204,8 +204,17 @@ SYNTHETIC = """async () => {
   // the 6 behind taken back), calls bounded by occupied batches
   for (let k = 0; k < 30; k++) put(46 + k, (k % 2 ? 1 : -1) * 8.75, -14 - 3.4 * Math.floor(k / 2));
   turn(0);
-  out.bound = { ...cars.stats, cells: cars.cell.size, distinct: new Set([...cars.near].map((k) => cars.cell.get(k))).size };
+  out.bound = { ...cars.stats, types: new Set([...view2.cars.values()].map(m => m.userData.type.id)).size, cells: cars.cell.size, distinct: new Set([...cars.near].map((k) => cars.cell.get(k))).size };
   r.info.reset(); r.render(scene, cam); out.bound.calls = r.info.render.calls; out.bound.occupied = occupied(); out.bound.triangles = r.info.render.triangles;
+  // Put every class at every level in one pass. This measures the ceiling
+  // independently of the queue layout and of the separate mirror pass.
+  const every = { cars: new Map() };
+  for (const z of [-12, -45, -130]) for (const [i, t] of CAR_TYPES.entries()) {
+    every.cars.set({ id: 2000 + every.cars.size }, box(i, t, i - 4.5, z));
+  }
+  cars.sync(cam, every, gview);
+  r.render(scene, cam);
+  out.allLevels = [cars.stats.close, cars.stats.street, cars.stats.far, occupied(), r.info.render.calls];
   // Test actual coverage, including the distant shader. A 64 px crop at
   // native resolution from the centre of a 720p, 62 degree driver's view.
   const cab = new THREE.PerspectiveCamera(62, 16 / 9, .1, 150);
@@ -240,6 +249,72 @@ SYNTHETIC = """async () => {
     }
     out.signalPixels[t.id] = counts;
   }
+  // A scripted cross street (#864). The same truck approaches from either
+  // side, starts again briefly on green and must stop clear of a passing T3.
+  const { Game } = await import('/src/game.js');
+  const { Tram } = await import('/src/tram.js');
+  const { Autopilot } = await import('/src/autopilot.js');
+  const { Traffic } = await import('/src/traffic.js');
+  const truck = CAR_TYPES.reduce((a, b) => a.length > b.length ? a : b);
+  const half = truck.length / 2, dt = 1 / 30;
+  out.cross = [-1, 1].map(dir => {
+    const car = { dir, half, type: truck, s: 50 - dir * 20, v: 9 };
+    const sig = { s: 90, cross: 100, xroad: { sX: 50, length: 100 }, cars: [car], t: 0, cycle: { cross: 10, C: 60 } };
+    const tram = new Tram(1);
+    let hits = 0;
+    const run = n => { for (let i = 0; i < n; i++) Game.prototype._crossTraffic.call({ tram, _collision: () => hits++ }, sig, dt); };
+    const nose = () => dir * (50 - car.s) - half;
+    run(120);
+    const first = nose();
+    sig.t = 20;
+    run(24);
+    tram.s = 100; tram.v = 4;
+    run(120);
+    const last = nose(), stopped = car.v === 0;
+    // The tram has passed the signal. Wait for the tail, even when the centre
+    // is over four metres away. Release once the tail is clear.
+    tram.s = 91;
+    // A very late change must not let one braking step carry the nose over
+    // the boundary. Holding there must not deadlock the tram.
+    car.s = 50 - dir * (half + 1.31); car.v = 1;
+    run(60);
+    const late = nose();
+    const holds = d => {
+      car.s = 50 + dir * d; car.v = 2;
+      const pilot = new Autopilot();
+      pilot.step({ tram, signals: [sig], stops: [], obstacles: [], switches: [], carsCrossing: [],
+        currentLimit: 50, limitsAhead: () => [], nextContact: () => null, tramAheadGap: () => null,
+        profile: { grade: () => 0 }, opts: { autoIrc: true }, muBase: .3, muAt: () => .3,
+        climate: { tout: 15, tin: 20, tcab: 20, saloon: 0, cab: 0, flap: false }, doorState: 'closed',
+        heatingDraws: () => false, ringBell() {}, irc() {} }, dt);
+      return pilot.stopWhy === 'junction';
+    };
+    return { first, last, late, stopped, hits, holds: [-5.55, -5.5, 5.5, 5.55].map(holds) };
+  });
+  // A large van beside a straight track. The body clears at both offsets,
+  // the mirror clears the 0.1 m margin only at the second.
+  const van = CAR_TYPES.find(t => t.id === 'largeVan');
+  const traffic = Object.create(Traffic.prototype);
+  const rt = { at: x => ({ x, y: 0, hx: 1, hy: 0 }), nearest: (s, d) => ({ s, d }), nearestOnHeading: (s, d) => ({ s, d }) };
+  Object.assign(traffic, { game: {}, route: rt, slots: [], carPoint: (c, p) => Object.assign(p, c.path) });
+  out.mirrors = [2.4, 2.6].map(y => {
+    traffic.cars = [{ active: true, alpha: 1, path: { x: 15, y, hx: 1, hy: 0 }, type: van, half: van.length/2, halfW: van.width/2 }];
+    traffic._carsOnTracks();
+    return [traffic.game.carsOnTrack.length, !!traffic.inWay(rt, 0, 40)];
+  });
+  // A standing timetable tram 10 m away leaves 3 m to its end. Only a
+  // short car fits. Rejected proposals must not consume the next id.
+  Object.assign(traffic, { ground: {}, _wayCrossings: () => [], _othersNow: [{ v: 0, boxes: [rt.at(10)] }] });
+  out.entry = ['truck', 'small'].map(id => {
+    let n = 1;
+    while (n < 10000 && carTypeOf(n).id !== id) n++;
+    traffic.nextCarId = n - 1;
+    const lane = { path: { length: 80, at: rt.at } };
+    const blocked = traffic._spawnXing(lane, 0);
+    const candidate = {};
+    traffic._identify(candidate);
+    return [blocked, candidate.type.id];
+  });
   return out;
 }"""
 
@@ -343,9 +418,15 @@ def main():
                     s["back"]["sameCells"]) == (40, 0, True),
                 "the mirror looking back: the 6 behind near too, in their cells": (s["mirror"]["near"], s["mirror"]["mirror"],
                     s["mirror"]["behindNear"], s["mirror"]["plates"]) == (46, 6, 6, 0),
-                f"70 in view: the nearest {s['nearMax']} near, a cell each, calls bounded by batches": s["nearMax"] == 64
+                f"70 in view: the nearest {s['nearMax']} near, a cell each, calls bounded by batches": s["nearMax"] == 64 and s["bound"]["types"] == 10
                 and (s["bound"]["near"], s["bound"]["far"], s["bound"]["cells"], s["bound"]["distinct"], s["bound"]["calls"])
-                == (64, 12, 64, 64, s["bound"]["occupied"]) and s["bound"]["calls"] <= 30,
+                == (64, 12, 64, 64, s["bound"]["occupied"]) and s["bound"]["calls"] <= 57,
+                "every class at all three levels in one view": s["allLevels"] == [10, 10, 10, 57, 57],
+                "longest vehicle stops and restarts clear in both directions": all(
+                    x["first"] > x["last"] >= 1.3 and abs(x["late"] - 1.3) < 1e-8 and x["stopped"] and not x["hits"] for x in s["cross"]),
+                "autopilot waits from nose to tail": all(x["holds"] == [False, True, True, False] for x in s["cross"]),
+                "player and timetable trams allow for mirrors": s["mirrors"] == [[1, True], [0, False]],
+                "spawn checks the next type without advancing its id": s["entry"] == [[True, "truck"], [False, "small"]],
                 "street at 69 m, far at 74 m, animated again at 64 m": s["hysteresis"] == [True, True, False, False, True],
                 # (the hatchback's lamps, then the parked one's: [head, brake, left, right])
                 "indicating left, daytime headlamps; a parked car unlit": sorted(round(x, 3) for x in s["lampsIndicating"])
