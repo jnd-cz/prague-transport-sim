@@ -1474,15 +1474,16 @@ class UnderADeck(unittest.TestCase):
         def area(c, x0, y0, x1, y1):
             return {"c": c, "l": 0, "r": [[x0, y0, 0.0], [x1, y0, 0.0], [x1, y1, 0.0], [x0, y1, 0.0]]}
         D = {"areas": [area("road", -20, -30, 20, 2), area("sidewalk", -40, 2, 40, 10)]}
+        # (the fifth: by the deck's end, whose open mouth is nearer than the road's side)
         deck = shapely.box(-20, 0, 20, 12)
         def lidar(x, y):  # noqa: E306
             x, y = np.asarray(x, float), np.asarray(y, float)
             return np.where((y > -0.5) & (y < 12.5) | (np.abs(x) > 20), 194.2, 197.4)
-        x, y = np.array([0.0, 0.0, -19.0, 0.0, 0.0]), np.array([2.0, 2.0, 5.0, 6.0, -1.0])
-        got = gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0], np.full(5, 197.5), lidar)
+        x, y = np.array([0.0, 0.0, -19.0, 0.0, 19.0, 0.0]), np.array([2.0, 2.0, 5.0, 6.0, 2.0, -1.0])
+        got = gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar)
         # (the road's corner at the wall; the walk's there, by its end and in its middle not; off the deck: lands)
-        self.assertEqual(got.tolist(), [True, False, False, False, False])
-        self.assertFalse(gm.lands_inside(D, None, x, y, [0, 1, 1, 1, 0], np.full(5, 197.5), lidar).any())
+        self.assertEqual(got.tolist(), [True, False, False, False, True, False])
+        self.assertFalse(gm.lands_inside(D, None, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar).any())
 
     def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
         # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)

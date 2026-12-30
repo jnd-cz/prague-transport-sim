@@ -1784,8 +1784,9 @@ def lands(deck, x, y, tx, ty, z, lidar):
 
 def lands_inside(D, deck, x, y, area, z, lidar):
     """Which corners (x, y) under a deck, of survey areas `area` (indexes), belong to a street that comes to the deck at
-    its height z and whose outline runs on under it: within LAND_IN m of the deck's edge, the corner's own area lies
+    its height z and whose outline runs on under it: at a side of the deck within LAND_IN m, the corner's own area lies
     off the deck there too, and the lidar DECK_EDGE out from the edge, or twice that, is less than BED_OVER under z.
+    Every side within reach is asked: by a deck's end the nearest is the passage's open mouth.
     The survey's deck over a passage is wider than the passage: Modřanská's road by Generála Šišky, line 17 (-2470,
     -8569), ends 1.5 m in under the deck, at the passage's wall. On the passage's floor, 194.5 m, those corners drew
     the road down from 197.5 m before the deck, a pit 1.3 m deep in its lane (#1638). A street that passes under the
@@ -1795,13 +1796,16 @@ def lands_inside(D, deck, x, y, area, z, lidar):
     out = np.zeros(len(x), bool)
     if deck is None or not len(x):
         return out
-    edge = shapely.boundary(deck)
-    shapely.prepare(edge)
-    pts = shapely.points(x, y)
-    k = np.flatnonzero(shapely.dwithin(edge, pts, LAND_IN) & shapely.contains_xy(deck, x, y))
+    k = np.flatnonzero(shapely.contains_xy(deck, x, y))
+    sides = []
+    for c in (shapely.get_coordinates(r) for r in shapely.get_parts(shapely.boundary(deck))):
+        sides += [c[i:i + 2] for i in range(len(c) - 1)]
+    sides = shapely.linestrings(np.array(sides))
+    i, j = shapely.STRtree(sides).query(shapely.points(x[k], y[k]), predicate="dwithin", distance=LAND_IN)
+    k = k[i]
     if not len(k):
         return out
-    at = shapely.get_coordinates(shapely.shortest_line(pts[k], edge)).reshape(-1, 2, 2)[:, 1]
+    at = shapely.get_coordinates(shapely.shortest_line(shapely.points(x[k], y[k]), sides[j])).reshape(-1, 2, 2)[:, 1]
     n = at - np.column_stack([x[k], y[k]])
     size = np.hypot(n[:, 0], n[:, 1])
     ok = size > 1e-6
@@ -1816,7 +1820,7 @@ def lands_inside(D, deck, x, y, area, z, lidar):
     for far in (DECK_EDGE, 2 * DECK_EDGE):
         zl = np.asarray(lidar(at[:, 0] + far * n[:, 0], at[:, 1] + far * n[:, 1]), float)
         with np.errstate(invalid="ignore"):
-            out[k] |= mine & (z[k] - zl < BED_OVER)
+            out[k[mine & (z[k] - zl < BED_OVER)]] = True
     return out
 
 

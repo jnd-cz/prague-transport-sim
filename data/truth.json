@@ -14998,26 +14998,100 @@
     -585.0
    ],
    "reach": 30,
-   "issue": 824,
-   "what": "Národní's bridgehead by the National Theatre (s 9578) over Divadelní's underpass (OSM's tunnel way, maxheight 4.4): the survey's street at level 1 (road 24, sidewalks 151-156, 193.2 m) over the passage's level-0 roads (18, 16, 17) on its floor at 187.6-188 m. The ground was the raster's floor there, along y = -580 a pit 5 m deep in the street between x -627 and -623, and the page drew the level-1 areas as slabs over it, their colour, shading and ragged outline unlike the ground's street round them (batch C's written file, measured 2026-11-23). The build: the street over the passage is the ground's (covers.py, a level-1 cover), no slab",
-   "said": "for now we draw the ground as in 783 with future update waiting in 449 to draw the actual low ground for all the underpasses and then put invented deck cover over them",
-   "source": "the user's in-game note of 2026-11-22 on line 9 (the test host, 7a37b17; #824): \"Národní divadlo underpass deck not welded well together with the street\"; the user's decision in the session of 2026-11-23 (#824's comment)",
+   "issue": 1638,
+   "what": "Národní's bridgehead by the National Theatre (s 9578) over Divadelní's underpass (OSM's tunnel way, maxheight 4.4): the survey's street at level 1 (road 24, sidewalks 151-156, 193.2 m) over the passage's level-0 roads (18, 16, 17) on its floor at 187.6-188 m. The ground is the passage's floor, the street over it the survey's deck (tools/tile_decks.py). From 2026-11-27 until #1638 the passage's own roads and sidewalks were raised to the street's level as a cover, and lay across the street in their own class",
+   "said": "I would also like to investigate earlier regression that has been kept in our builds: underpass road and sidewalk drawn over higher level road, tracks, bridge decks in general.",
+   "source": "the maintainer, 2026-12-30 (session, #1638); before it the user's in-game note of 2026-11-22 on line 9 (#824): \"Národní divadlo underpass deck not welded well together with the street\"",
    "sections": [
     {
-     "name": "along Národní over the underpass, y = -585",
+     "name": "along Divadelní under Národní, x = -624.5",
      "from": [
-      -645.0,
+      -624.5,
       -585.0
      ],
      "to": [
-      -605.0,
-      -585.0
+      -624.5,
+      -597.5
      ],
      "expect": {
       "largest step m": 0.2,
-      "off the chord m": 0.3
+      "off the lidar m": 0.5
      },
-     "why": "one street over the passage, 193.1-193.3 m, a kerb at most (the user's decision: the street as the ground, #783's way). Batch C's file fell 5 m into the raster's floor between x -629 and -621"
+     "why": "the passage's own floor, 187.9 m by the survey's roads 16 and 17 and by the lidar. Batch E's file had 193.3-193.4 m, the street's level. North of the section, y -576 to -584, road 16's outline has three points at 189.7-193.3 m on the wall, and the floor rises by up to 1.7 m there"
+    }
+   ]
+  },
+  "modrany-underpass": {
+   "line": "17",
+   "at": [
+    -2535.0,
+    -9066.0
+   ],
+   "reach": 40,
+   "issue": 1638,
+   "what": "U Kina's road and sidewalks under the tram's and the railway's bridges by Nádraží Modřany: the survey has the bridges' tracks and paths at level 1 (195.8-197.3 m) and the road at level 0 on 191.4-191.9 m. The road was raised to the bridges as a cover from 2026-11-27 until #1638 and lay across the tram's track (392 m2 with its sidewalks)",
+   "source": "the maintainer, 2026-12-30 (session, #1638), on a screenshot of the place: \"underpass road and sidewalk drawn over higher level road, tracks, bridge decks in general\"",
+   "sections": [
+    {
+     "name": "along U Kina's road under the tram's bridge, y = -9066",
+     "from": [
+      -2546.0,
+      -9066.0
+     ],
+     "to": [
+      -2523.5,
+      -9066.0
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "off the chord m": 0.4
+     },
+     "why": "the road runs on under the bridge on its own level, 191.4-191.9 m; batch E's file climbs to 197.2 m at the bridge's edge, x = -2532.7"
+    }
+   ]
+  },
+  "generala-sisky-underpass": {
+   "line": "17",
+   "at": [
+    -2476.0,
+    -8570.0
+   ],
+   "reach": 30,
+   "issue": 1638,
+   "what": "the passage under Modřanská and the tram by Generála Šišky: the survey's deck over it (197.5 m) reaches about 1.5 m past the passage's walls, and the carriageway beside it (level-0 road 63992) ends under it, at the wall. On the lidar's floor (194.2 m) that end drew the lane down before the deck, 11 m2 up to 1.3 m deep on a trial build of #1638; it keeps its height (ground_mesh.lands_inside)",
+   "source": "measured on the trial build of 2026-12-30, #1638",
+   "sections": [
+    {
+     "name": "along Modřanská's lane beside the deck, y = -8567.3",
+     "from": [
+      -2477.0,
+      -8567.3
+     ],
+     "to": [
+      -2463.6,
+      -8567.3
+     ],
+     "expect": {
+      "largest step m": 0.2,
+      "off the chord m": 0.25
+     },
+     "why": "the lane runs level into the deck, 197.4-197.6 m"
+    },
+    {
+     "name": "along the passage under the road, y = -8573",
+     "from": [
+      -2487.0,
+      -8573.0
+     ],
+     "to": [
+      -2467.0,
+      -8573.0
+     ],
+     "expect": {
+      "largest step m": 0.3,
+      "off the chord m": 0.6
+     },
+     "why": "the passage's floor, 195.2 m at its west end to 194.2 m; batch E's file has the road's level over it, 197.3-197.6 m"
     }
    ]
   },
@@ -15029,7 +15103,7 @@
    ],
    "reach": 15,
    "issue": 653,
-   "what": "the rim of the stairs (area 4863) down to a pedestrian underpass beside the street over it on line 37 (50.10719, 14.54781), the street a level-1 cover since #824: the sidewalk's (area 4668) corners on the rim at s 20.4-21.2 m along the stairs' outline stood at 236.0 m, the raster's well, under the rim's 239.5-239.7 m: #824's deck edge (1.5 m round any level-1 area) put them on the lidar (batch E's file). A corner on a stairs' outline is under no edge now (under_decks)",
+   "what": "the rim of the stairs (area 4863) down to a pedestrian underpass beside the street over it on line 37 (50.10719, 14.54781), the street at level 1 (a cover from #824 until #1638): the sidewalk's (area 4668) corners on the rim at s 20.4-21.2 m along the stairs' outline stood at 236.0 m, the raster's well, under the rim's 239.5-239.7 m: #824's deck edge (1.5 m round any level-1 area) put them on the lidar (batch E's file). A corner on a stairs' outline is under no edge now (under_decks)",
    "source": "the scan of 2026-11-27 on batch E's ground (tools/bench/street_at_walls.py), #653",
    "sections": [
     {

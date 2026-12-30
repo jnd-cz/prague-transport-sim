@@ -2134,8 +2134,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   - **A street that ends at the passage's wall.** The survey's deck reaches past the passage's walls, and the street
     beside it ends under the deck, at the wall: Modřanská by Generála Šišky (line 17 (-2470, -8569)), 1.5 m in. Laid on the
     lidar as what is under a deck, that end drew the lane down 1.3 m before the deck. `ground_mesh.lands_inside` keeps
-    it at its height: within 3 m of the deck's edge, where the same area goes on off the deck and the lidar there has
-    its level.
+    it at its height: at a side of the deck within 3 m, where the same area goes on off the deck and the lidar there
+    has its level.
   - Left for #449: a level-0 street over a passage beside the deck, which no survey deck carries (Modřany's 3 m between
     the tram's and the road's deck (-2521, -9065), the end of Generála Šišky's east mouth (-2462, -8568)), stays closed.
 - **A street corner at a wall, against its own street** (#653, measured 2026-11-27 on batch E's ground). A wall's
