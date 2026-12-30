@@ -15,25 +15,38 @@ Now a building keeps its ground floor, and only the space something passes throu
 - **A street through it**: OSM's ways of STREETS tagged `tunnel=building_passage`, ROAD_WIDE m wide, as high as their
   `maxheight` and ROAD_OVER m, else ROAD_HIGH. A building opened for a track or a street has its walkers' passages too
   (WALKS, WALK_WIDE by WALK_HIGH m); one with a yard's or a walkers' passage alone stays closed, as it was.
+- **A passage somebody has looked at**: its arch, its width and its columns are a fact (data/truth.json
+  `buildingPassages`), cut by tools/tile_vaults.py in place of the box above. The facts name OSM's passages that are
+  indoors too (`closed`): nothing is cut for them.
 - **A roof on posts** beside or over a track (OSM's `building=roof`, or a building that is a shelter: the platforms'
-  canopies): the model has walls to the ground all round it. It keeps its roof, EDGE m deep and at its own height, and
-  stands open under it (the posts are in no source).
+  canopies), and a roof the survey has over a staircase (a metro entrance): the model has walls to the ground all round
+  it. It keeps its roof, EDGE m deep and at its own height, and stands open under it but for its posts, its stairs' low
+  wall and its glass (tools/tile_canopies.py, from the survey's pieces, tools/zps_pieces.py).
 
-- **A model that is no more**: a track through it, its roof under the wire, and OSM knows no building there. IPR's
-  models lag behind the city; the four of data 2026-12-28 are bare track on the orthophoto of 2026. It is left out.
+- **A model that is no more**: OSM knows no building there and the survey, where it has the place, none either; a track
+  through it with its roof under the wire, or its walls in the trams' space. IPR's models lag behind the city: the
+  four with a track through them (data 2026-12-28) are bare track on the orthophoto of 2026. It is left out.
 
 **The lining.** The cut leaves a shell one sees into, so each opening gets its side walls and its ceiling where the model
 stands over it. A passage's are pieces of their own, drawn as plain concrete (a building's walls have windows); a
-recess's belong to the building. In a hall (HALL m of track or more inside: the depots) each track has its door, and
-the lining goes round the tracks together, not between them.
+recess's belong to the building. In a hall (HALL m of track or more inside: the depots) the doors have one height, DOOR
+m over the rails before them, a PIER stands between two tracks' doors where the tracks leave it room, and the lining goes round the tracks together.
 
 A space ends FLOOR m under the lowest rail or ground in it, so a building over or under a track's level is not touched,
 and openings of different heights in one building meet without walls between them.
 """
+import json
 import math
+import os
+import sys
 
 import numpy as np
 import shapely
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import tile_bridges  # noqa: E402
+import tile_canopies  # noqa: E402
+import tile_vaults  # noqa: E402
 
 THROUGH = 1.0      # m of a way inside the footprint (INSET m in from its edge): it passes through the building
 INSET = 0.3
@@ -43,7 +56,11 @@ FLOOR = 0.5        # m under the lowest rail (ground) of an opening it starts
 PAST = 3.0         # m: a street's way that ends this near a wall inside goes through it (OSM ends a passage's up to 2 m short)
 REACH = 4.0        # m from a track a model can be reached by the trams' space at all
 HALL = 100.0       # m of track inside: a hall, its lining round its tracks together
-HALL_GAP = 4.0     # m: gaps up to this between a hall's tracks are inside it
+HALL_GAP = 8.0     # m: gaps up to this between a hall's tracks are inside it
+DOOR = 5.0         # m over the rails before a hall: its doors' lintel
+PIER = (0.6, 1.0)  # m: a pier between two doors at the most, along the front and into the hall
+PIERS = (3.0, 4.5, 9.0)   # m between two tracks at a front: from the first a pier every second track, from the second always
+SLIM = 0.2         # m: the narrowest pier, where the tracks lie close
 STREETS = ("primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian")
 WALKS = ("footway", "path", "cycleway")
 ROAD_WIDE, ROAD_HIGH, ROAD_OVER = 3.5, 4.0, 0.2
@@ -58,7 +75,11 @@ TINY = 1e-3        # m2: a piece smaller than this is none
 SMOOTH = 0.03      # m: an opening's outline is this near the trams' space
 EDGE = 0.3         # m: a canopy's depth under its lowest roof edge
 CANOPY_SHARE = 0.5 # of a model's plan: OSM's roofs over it make it a canopy
-KNOWN = 0.1        # of a model's plan: OSM's buildings over it make it one OSM knows
+KNOWN = 0.1        # of a model's plan: OSM's (the survey's) buildings over it make it one they know
+SURVEYED = 10.0    # m round a model: with a surveyed walk or building this near, the survey has the place
+STAIR = 5.0        # m2: a surveyed staircase of this size under a surveyed roof is a metro entrance's
+BY_FACT = 4.0      # m: a walkers' passage this near one was looked at with it, and is no opening of its own
+IN_FACT = 1.0      # m past a fact's passage: a way that runs in it is the fact's
 CANOPY_OVER = 4.3  # m from a model's sunk foot (tools/tile_objects.py SINK) to the canopy's underside, or it is none
 STEP = 2.0         # m: a lining's side is asked for the roof over it this often
 
@@ -81,6 +102,12 @@ def passage_ways(ways, xy):
                 high = ROAD_HIGH
         out.append((shapely.LineString(np.column_stack([x, y])), kind, ROAD_WIDE if kind == "road" else WALK_WIDE, high, w.get("id")))
     return out
+
+
+def looks(root):
+    """data/truth.json canopies: the places whose colours somebody has looked at."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        return (json.load(f).get("canopies") or {}).get("looks") or []
 
 
 def canopies(ways, xy):
@@ -347,15 +374,20 @@ def lining(region, z0, z1, plan, roof):
 
 
 class Openings:
-    """`cut(P)`: a building's corners (n, 3), three a triangle, with its openings: (its corners, the linings' corners,
-    what was cut or None). `tracks`: tile_bridges.Tracks of the city; `ways`: passage_ways(); `ground(xs, ys)`: the
-    tiles' ground; `roofs`: canopies(); `known`: the plans
-    of OSM's buildings by the tracks (without them no model is taken for one that is no more). `log` holds every building cut (the build prints them: a heuristic says what it decided)."""
+    """`cut(P)`: a building's corners (n, 3), three a triangle, with its openings: (its corners, its other parts
+    [(corners, `k`, colour or None)], what was done or None). A part's `k` is tile_canopies' PLAIN or GLASS; a roof on
+    posts is all parts, and nothing is left of its building. `tracks`: tile_bridges.Tracks of the city; `ways`:
+    passage_ways(); `ground(xs, ys)`: the tiles' ground; `roofs`: canopies(); `known`: the plans of OSM's buildings by
+    the tracks (without them no model is taken for one that is no more); `survey`: zps_pieces.Pieces or None; `facts`:
+    tile_vaults.facts()' openings, `closed` its ways; `looks`: looks(). `log` holds every building cut (the build prints
+    them: a heuristic says what it decided)."""
 
-    def __init__(self, tracks, ways=(), ground=None, roofs=(), known=None):
+    def __init__(self, tracks, ways=(), ground=None, roofs=(), known=None, survey=None, facts=(), closed=(), looks=()):
         self.known = None if known is None else shapely.STRtree(list(known))
         self.roofs = shapely.STRtree(list(roofs))
-        self.tracks, self.ways, self.ground = tracks, list(ways), ground
+        self.survey, self.facts, self.looks = survey, list(facts), list(looks)
+        self.fact_tree = shapely.STRtree([tile_vaults.corridor(f) for f in self.facts])
+        self.tracks, self.ways, self.ground = tracks, [w for w in ways if w[4] not in closed], ground
         self.edges = list(tracks.E)
         self.tree = shapely.STRtree(tracks.lines())
         self.way_tree = shapely.STRtree([w[0] for w in self.ways])
@@ -379,9 +411,9 @@ class Openings:
             region = shapely.union_all(shapely.buffer(seg[i], hw, quad_segs=4))
         return region.simplify(SMOOTH), z, z + np.asarray(E["wire"])[ends]
 
-    def spaces(self, P):
+    def spaces(self, P, done=None):
         """What passes through a model or reaches into it: ([(kind, region, z0, z1, the lining's region)], m of track
-        inside)."""
+        inside, the model's plan). `done`: the plan of the passages that are facts: what runs in them needs no other."""
         box = shapely.box(*P[:, :2].min(axis=0), *P[:, :2].max(axis=0))
         near = self.tree.query(box, predicate="dwithin", distance=REACH)
         ways = self.way_tree.query(box, predicate="intersects") if self.ways else []
@@ -394,6 +426,13 @@ class Openings:
             e = self.edges[k]
             line = shapely.LineString(self.tracks.E[e]["p"])
             m = line.intersection(core).length
+            if done is not None and m >= THROUGH and line.intersection(core).difference(done).length < THROUGH:
+                inside += m     # (a fact's passage is this track's; past its mouths the walls keep clear of the trams)
+                got = self._strip(e, reach, 0.0)
+                region = got[0].difference(done)
+                if region.intersection(plan).area > TINY * 50:
+                    beside.append((region, *got[1:]))
+                continue
             got = self._strip(e, plan.buffer(1.0) if m >= THROUGH else reach, SIDE if m >= THROUGH else 0.0)
             if got is None:
                 continue
@@ -412,18 +451,26 @@ class Openings:
                 zs += z.tolist()
                 wires += wire.tolist()
             region = shapely.union_all(through).simplify(SMOOTH)
-            lined = region
+            top = max(wires) + OVER_WIRE
             if inside >= HALL:   # (with the region itself: closing its gaps takes corners off it)
-                lined = shapely.union(region, region.buffer(HALL_GAP / 2, join_style="mitre").buffer(-HALL_GAP / 2, join_style="mitre"))
-            out.append(("track", region, min(zs) - FLOOR, max(wires) + OVER_WIRE, lined))
+                region = shapely.union(region, region.buffer(HALL_GAP / 2, join_style="mitre").buffer(-HALL_GAP / 2, join_style="mitre"))
+                piers, top = self.front(plan, near, top)
+                # (none where two tracks draw together at the front: the trams' space goes before)
+                swept = shapely.union_all([g[0] for g in (self._strip(self.edges[k], plan.buffer(1.0), 0.0) for k in near.tolist()) if g])
+                piers = [p for p in piers if not p.intersects(swept)]
+                region = region.difference(shapely.union_all(piers)) if piers else region
+            out.append(("track", region, min(zs) - FLOOR, top, region))
         else:
             out += [("beside", region, float(z.min()) - FLOOR, float(wire.max()) + OVER_WIRE, region) for region, z, wire in beside]
         for want in ("road", "walk"):
-            if want == "walk" and not any(o[0] in ("track", "road") for o in out) or inside >= HALL:
+            if want == "walk" and done is None and not any(o[0] in ("track", "road") for o in out) or inside >= HALL:
                 continue
             for k in sorted(int(k) for k in ways):
                 line, kind, wide, high, _ = self.ways[k]
-                if kind != want or line.intersection(core).length < THROUGH:
+                m = line.intersection(core)
+                # (a street mostly in a fact's passage is its street, a walk by one its sidewalk)
+                if kind != want or m.length < THROUGH or done is not None and (
+                        m.intersection(done).length > m.length / 2 or kind == "walk" and m.distance(done) < BY_FACT):
                     continue
                 line = carried(line, plan)
                 if line is None:
@@ -436,15 +483,52 @@ class Openings:
                     out.append((kind, region, float(z.min()) - FLOOR, float(np.median(z)) + high, region))
         return out, inside, plan
 
+    def front(self, plan, near, top):
+        """A hall's front: (the piers between its doors, their lintel's height; `top` where no rail crosses it)."""
+        edge, cross, rails = plan.boundary, [], []
+        for k in near.tolist():
+            E = self.tracks.E[self.edges[k]]
+            line = shapely.LineString(E["p"])
+            at = shapely.get_coordinates(line.intersection(edge))
+            cross += list(at)
+            along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.asarray(E["p"])[:, :2], axis=0).T))])
+            rails += [float(np.interp(line.project(shapely.Point(c)), along, E["z"])) for c in at]
+        piers = []
+        for ring in polygons(plan):
+            for a, b in tile_canopies.sides(ring.exterior):
+                long = math.dist(a, b)
+                u = (b - a) / long
+                n = np.array([-u[1], u[0]])
+                at = sorted(float((c - a) @ u) for c in cross if abs((c - a) @ n) < 0.4 and 0 < (c - a) @ u < long)
+                # (two tracks' rails in one door, a pier, the next two)
+                at = [v for i, v in enumerate(at) if i == 0 or v - at[i - 1] > 1.0]
+                since = 0
+                for i, gap in enumerate(np.diff(at).tolist()):
+                    since += 1
+                    wide = min(PIER[0], gap - 2 * tile_bridges.half_width(math.inf) - 0.1)
+                    if not PIERS[0] <= gap < PIERS[2] or gap < PIERS[1] and since < 2 or wide < SLIM:
+                        continue
+                    o, w, d = a + u * (at[i] + at[i + 1]) / 2, u * wide / 2, n * PIER[1] / 2
+                    piers.append(shapely.Polygon([o + w + d, o - w + d, o - w - d, o + w - d]))
+                    since = 0
+        return piers, float(np.median(rails)) + DOOR if rails else top
+
     def canopy(self, P):
-        """The height a roof on posts by a track is open to, or None for every other model."""
+        """(The height a roof on posts by a track, or one over a metro staircase, is open to; its plan), or None for
+        every other model."""
         box = shapely.box(*P[:, :2].min(axis=0), *P[:, :2].max(axis=0))
-        over = self.roofs.query(box, predicate="intersects")
-        if not len(over) or not len(self.tree.query(box, predicate="dwithin", distance=REACH)):
+        over = self.roofs.query(box, predicate="intersects") if len(self.tree.query(box, predicate="dwithin", distance=REACH)) else []
+        above = self.survey.near("roofs", box) if self.survey is not None else []
+        if not len(over) and not above:
             return None
         plan = footprint(P)
-        if not len(self.tree.query(plan, predicate="dwithin", distance=REACH)) or \
-                shapely.union_all(self.roofs.geometries[over]).intersection(plan).area < CANOPY_SHARE * plan.area:
+
+        def covers(g):
+            return shapely.union_all(g).intersection(plan).area >= CANOPY_SHARE * plan.area
+        posts = len(over) and len(self.tree.query(plan, predicate="dwithin", distance=REACH)) and covers(self.roofs.geometries[over])
+        if not posts and not (above and covers(above) and
+                              sum(s.intersection(plan).area for s in self.survey.near("stairs", plan)) > max(STAIR, 0.05 * plan.area)
+                              and P[:, 2].max() - P[:, 2].min() < CANOPY_OVER + 4.0):
             return None
         T = P.reshape(-1, 3, 3)
         n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -452,36 +536,105 @@ class Openings:
         low = T[:, :, 2].min(axis=1)
         roof = (np.abs(n[:, 2]) > 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-9)) & (low > low.min() + 0.5)
         z = float(low[roof].min()) - EDGE if roof.any() else -np.inf
-        return z if z > float(low.min()) + CANOPY_OVER else None
+        return (z, plan) if z > float(low.min()) + CANOPY_OVER else None
 
     def gone(self, P, space, plan):
-        """Whether a model with a track through it stands no more."""
-        if self.known is None or space[0] != "track" or P[:, 2].max() > space[3] - OVER_WIRE:
+        """Whether a model with a track through it or its walls in the trams' space stands no more."""
+        if self.known is None or space[0] not in ("track", "beside"):
             return False
         over = self.known.geometries[self.known.query(plan, predicate="intersects")]
-        return shapely.union_all(over).intersection(plan).area < KNOWN * plan.area
+        if shapely.union_all(over).intersection(plan).area >= KNOWN * plan.area:
+            return False
+        near = plan.buffer(SURVEYED)
+        if self.survey is not None and (self.survey.near("walks", near) or self.survey.near("buildings", near)):
+            return self.survey.share("buildings", plan) < KNOWN
+        return space[0] == "track" and P[:, 2].max() <= space[3] - OVER_WIRE
 
-    def _said(self, P, kinds, inside, cuts):
+    def vaults(self, T, plan):
+        """A model's triangles with the passages that are facts cut out of it: (its triangles, the parts, how many walls
+        were cut, the passages' plan or None)."""
+        parts, cuts, did = [], 0, []
+        core = plan.buffer(-INSET)
+        for i in sorted(self.fact_tree.query(plan, predicate="intersects").tolist()) if self.facts else ():
+            f, way = self.facts[i], self.fact_tree.geometries[i]
+            axis = shapely.LineString([f["from"], f["to"]])
+            if way.intersection(core).area < THROUGH:
+                continue
+            a = np.array(f["from"], float)
+            u = (np.array(f["to"], float) - a) / axis.length
+            rails, heads = [], []
+            for k in self.tree.query(axis, predicate="dwithin", distance=f["wide"] / 2).tolist():
+                E = self.tracks.E[self.edges[k]]
+                q = shapely.LineString(E["p"]).intersection(way)
+                if q.length < axis.length / 2:
+                    continue
+                on = [j for j, p in enumerate(E["p"]) if way.buffer(1.0).contains(shapely.Point(p[:2]))] or [0]
+                rails += [E["z"][j] for j in on]
+                wire = max(E["z"][j] + E["wire"][j] for j in on)
+                heads += [(float((c - a) @ np.array([-u[1], u[0]])), wire) for c in shapely.get_coordinates(q)]
+            if rails:
+                floor = float(np.median(rails))
+            else:
+                q = shapely.get_coordinates(shapely.segmentize(axis, 2.0))
+                z = self.ground(q[:, 0], q[:, 1])
+                z = z[np.isfinite(z)]
+                if not len(z):
+                    continue
+                floor = float(np.median(z))
+            columns = self.survey.columns(way.intersection(plan)) if f.get("columns") and self.survey is not None else ()
+            T, L, n = tile_vaults.cut(T, plan, f, floor, [(o, z - floor + OVER_WIRE / 2) for o, z in heads], columns)
+            if n:
+                parts.append(L)
+                cuts += n
+                did.append((f, way))
+        return T, parts, cuts, did
+
+    def _said(self, P, kinds, inside, cuts, **more):
         what = {"x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1), "kinds": sorted(set(kinds)),
-                "inside": round(inside, 1), "cut": cuts}
+                "inside": round(inside, 1), "cut": cuts, **more}
         self.log.append(what)
         return what
 
+    def look(self, plan):
+        """The colours of a roof on posts, where somebody has looked at the place."""
+        c = plan.centroid
+        return next((k for k in self.looks if math.dist(k["at"], (c.x, c.y)) <= k["reach"]), None)
+
     def cut(self, P):
         none = np.zeros((0, 3))
-        under = self.canopy(P)
-        if under is not None:
+        got = self.canopy(P)
+        under, stands = None, []
+        if got is not None:
+            under, plan = got
             P = P.copy()
             P[:, 2] = np.maximum(P[:, 2], under)
-        spaces, inside, plan = self.spaces(P)
+            look = self.look(plan)
+            if self.survey is not None:
+                i = self.tree.query(plan, predicate="dwithin", distance=60.0)
+                stands, what = tile_canopies.stand(plan, under, self.survey, self.ground, shapely.union_all(self.tree.geometries[i]) if len(i) else None, look)
+
+        def done(P, plain, kinds, inside, cuts, **more):
+            """What is left of the model and its parts: a roof on posts is drawn as they are, in its own colour."""
+            parts = [(np.concatenate(plain).reshape(-1, 3), tile_canopies.PLAIN, None)] if plain else []
+            if under is None:
+                return P, parts, self._said(P, kinds, inside, cuts, **more)
+            if self.survey is not None:
+                more["stands"] = what
+            colour = (look or tile_canopies.GREY)["roof"]
+            return none, [(P, tile_canopies.PLAIN, colour), *parts, *stands], self._said(P, kinds + ["roof"], inside, cuts, **more)
+        T, plain, cuts, vaults = P.reshape(-1, 3, 3), [], 0, []
+        if under is None and self.facts and len(self.fact_tree.query(shapely.box(*P[:, :2].min(axis=0), *P[:, :2].max(axis=0)))):
+            plan = footprint(P)
+            T, plain, cuts, vaults = self.vaults(T, plan)
+        ways = shapely.union_all([w for _, w in vaults]).buffer(IN_FACT) if vaults else None
+        spaces, inside, plan = self.spaces(P, ways)
+        kinds, more = ["fact"] * bool(vaults), {"facts": [f["id"] for f, _ in vaults]} if vaults else {}
         if not spaces:
-            return P, none, None if under is None else self._said(P, ["roof"], inside, 0)
-        if self.gone(P, spaces[0], plan):
-            return none, none, self._said(P, ["gone"], inside, 0)
-        T = P.reshape(-1, 3, 3)
-        roof = Roof(T)
-        own, cuts, kinds, plain = T, 0, [], []
-        did = []
+            return (P, [], None) if under is None and not vaults else done(T.reshape(-1, 3), plain, kinds, inside, cuts, **more)
+        if not vaults and under is None and self.gone(P, spaces[0], plan):
+            return none, [], self._said(P, ["gone"], inside, 0)
+        roof = Roof(P.reshape(-1, 3, 3))
+        own, did = T, []
         for i, (kind, region, z0, z1, lined) in enumerate(spaces):
             own, n = take_out(own, region, z0, z1, INTO_RECESS if kind == "beside" else INTO, kind == "track")
             if not n:
@@ -504,7 +657,6 @@ class Openings:
                 own = np.concatenate([own, L])
             else:
                 plain.append(L)
-        if not did:
-            return P, none, None if under is None else self._said(P, ["roof"], inside, 0)
-        return (own.reshape(-1, 3), np.concatenate(plain).reshape(-1, 3) if plain else none,
-                self._said(P, kinds + ["roof"] * (under is not None), inside, cuts))
+        if not kinds and under is None:
+            return P, [], None
+        return done(own.reshape(-1, 3), plain, kinds, inside, cuts, **more)

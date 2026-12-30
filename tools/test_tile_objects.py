@@ -91,13 +91,13 @@ class Cut(unittest.TestCase):
         b0 = {round(float(P[:, 0].min())): (P, c, k, lift) for P, c, k, lift in recs if not (k == 1 and c != "bridge")}
         # (the passage: the building keeps its foot, sunk, and its lining is a record of its own after it, drawn plain)
         P, c, k, lift = b0[100]
-        self.assertEqual((c, k, lift, round(float(P[:, 2].min()), 2)), ("old", 0, 0.0, 198.5))
+        self.assertEqual((c, k, len(lift["was"]), round(float(P[:, 2].min()), 2)), ("old", 0, 30, 198.5))
         L, lc, lk, _ = recs[[i for i, r in enumerate(recs) if r[0] is P][0] + 1]
         self.assertEqual((lc, lk, round(float(L[:, 2].max()), 2)), ("old", 1, 200.0 + 5.5 + tp.OVER_WIRE))
         self.assertEqual(len(self.openings.log), 1)
         # (the panel house: its foundation sunk SINK m; the chapel a church; the bridge as it was)
         P, c, k, lift = b0[300]
-        self.assertEqual((c, lift, round(float(P[:, 2].min()), 2)), ("panel", 0.0, 197.5))
+        self.assertEqual((c, lift, round(float(P[:, 2].min()), 2)), ("panel", None, 197.5))
         self.assertEqual(b0[350][1], "church")
         P, c, k, lift = b0[200]
         self.assertEqual((c, k, round(float(P[:, 2].min()), 2)), ("bridge", 1, 205.0))

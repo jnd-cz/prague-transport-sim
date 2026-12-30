@@ -117,7 +117,7 @@ const parts = new Map(); // a mesh's name in buildingArrays -> its Corners
 const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Corners(uv)); return c; };
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
-// walls { pos, nor, col, uv }, and the roofs { pos, nor, col }. `classes`: the index's class names; `sizes`: each class's
+// walls { pos, nor, col, uv }, and the roofs { pos, nor, col } (and the glass, the same). `classes`: the index's class names; `sizes`: each class's
 // texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
 // the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
 // without it they are left out, as the page cuts them along a route only (src/buildings.js). `lm`: the landmarks'
@@ -127,6 +127,7 @@ const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Cor
 export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = null) {
   for (const c of parts.values()) c.n = 0;
   const q = header.q, roof = part('roof', false), markRoof = part('mark roof', false), used = new Map(); // (the walls met: name -> [a landmark's, class, Corners])
+  const glass = part('glass', false), tint = new THREE.Color();
   const [ox, oy] = header.o, cell = (i) => cellKey(ox + xyz[i * 3] * q, oy + xyz[i * 3 + 1] * q), found = new Set();
   // (the landmark the building is, or -1)
   const landmarkOf = (v0, count) => {
@@ -153,7 +154,11 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   for (let bi = 0; bi < header.b.length; bi++) {
     const count = header.b[bi], cls = classes[header.c[bi]], v0 = v;
     v += count;
-    if (header.k?.[bi] === 1 && cut) {
+    // (a part of a building: concrete, or in the colour the build gives it, its glass apart: tools/tile_canopies.py)
+    const piece = header.k?.[bi], paint = header.paint?.[bi];
+    if (piece && cut) {
+      if (paint) tint.set(paint); else tint.setRGB(0.62, 0.61, 0.58);
+      const { r, g, b } = tint, to = piece === 2 ? glass : roof;
       for (let t = v0; t < v0 + count; t += 3) {
         const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
         const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
@@ -163,19 +168,21 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
         if (l < 1e-6) continue;
         nx /= l; ny /= l; nz /= l;
         const k = 0.75 + 0.25 * Math.abs(nz); // (src/buildings.js: a model's concrete, its level faces lighter)
-        roof.tri(xyz, t, q, nx, ny, nz, 0.62 * k, 0.61 * k, 0.58 * k);
+        to.tri(xyz, t, q, nx, ny, nz, r * k, g * k, b * k);
       }
       bridges++;
       continue;
     }
-    if (header.k?.[bi] === 1 || !sizes[cls]) { bridges++; continue; }
+    if (piece || !sizes[cls]) { bridges++; continue; }
     let zmin = Infinity, cx = 0, cy = 0;
     for (let i = v0; i < v0 + count; i++) { zmin = Math.min(zmin, xyz[i * 3 + 2]); cx += xyz[i * 3]; cy += xyz[i * 3 + 1]; }
     zmin *= q;
     // (the storeys count from the ground, not from the sunk foundation's foot: tools/tile_objects.py SINK)
     const foot = zmin + (header.lift?.[bi] ? 0 : 2.5);
     // (its colours by its place, the same at every load and whichever tiles are held)
-    const r = rng(Math.round((header.o[0] + cx / count * q) * 10) * 73856093 ^ Math.round((header.o[1] + cy / count * q) * 10) * 19349663);
+    // (a building with an opening cut into it: by its whole model's place, `seed`, so that the cut changes no colour)
+    const [sx, sy] = header.seed?.[bi] || [Math.round((header.o[0] + cx / count * q) * 10), Math.round((header.o[1] + cy / count * q) * 10)];
+    const r = rng(sx * 73856093 ^ sy * 19349663);
     const pal = CLASS_COLORS[cls];
     const facade = pal ? new THREE.Color(pal[Math.floor(r() * pal.length)]) : FACADE_COLORS[Math.floor(r() * FACADE_COLORS.length)];
     const tile = ROOF_COLORS[Math.floor(r() * 3)];
@@ -206,7 +213,7 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   }
   const walls = {}, mark = { walls: {}, roof: markRoof.take() };
   for (const [own, cls, c] of used.values()) (own ? mark.walls : walls)[cls] = c.take();
-  return { walls, roof: roof.take(), drawn, bridges, lm: mark, landmarks, found: [...found] };
+  return { walls, roof: roof.take(), glass: glass.take(), drawn, bridges, lm: mark, landmarks, found: [...found] };
 }
 // (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then)
 const LANDMARK_SHARE = 0.75;
@@ -287,6 +294,8 @@ export class TileObjects {
       { wet: wetFactor('#e9e9e4', '#c9cbcc'), snow: STREET_SNOW, slush: true });
     const M = lod2Materials();
     this.mats = M;
+    // (the glass round a metro staircase: seen through, from both sides, tools/tile_canopies.py)
+    this.glassMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.3, depthWrite: false });
     this.lmMats = new Map(); // a material -> its copy in the landmarks' haze
     this.landmarkCorners = null; // the landmarks' corners by plan (src/cityLandmarks.js), set by the page that has them
     this.lmDrawn = new Map(); // key -> the landmarks (their indices) whose buildings the tile draws
@@ -743,6 +752,7 @@ export class TileObjects {
     };
     for (const [cls, a] of Object.entries(A.walls)) mk(a, this.mats.classes[cls].mat);
     mk(A.roof, this.mats.roof);
+    mk(A.glass, this.glassMat);
     // a landmark's building in the landmarks' haze (src/landmarks.js), as its copy farther off (src/cityLandmarks.js)
     const hazed = (m) => { if (!this.lmMats.has(m)) this.lmMats.set(m, landmarkHaze(weatherize(m.clone(), m.userData.weather))); return this.lmMats.get(m); };
     for (const [cls, a] of Object.entries(A.lm.walls)) mk(a, hazed(this.mats.classes[cls].mat));

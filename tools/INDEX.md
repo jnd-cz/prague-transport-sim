@@ -250,6 +250,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `tiers.py` (-I): Which checks a change needs (AGENTS.md, Running and checking; #727): the tier table, once, in code.… · DEVELOPING.md › Build or refresh data
 - `ties.py` (-P -E): Ties broken by place (#812). An STRtree's hits come in the order of its traversal, not of its geometries, and
 - `tile_bridges.py` (-P -E): A bridge model cut for the city's tiles, in the build (#1059, #13, #71): the trams' space taken out of it along
+- `tile_canopies.py` (-P -E): What stands under a roof on posts: its posts, and the metro staircase with its low wall and… · docs/world-build.md › Tile layers
 - `tile_decks.py` (-P -E): The survey's decks per tile (#1059, #720): every area of level 1 or more of data/city.dtm.json (a bridge's · DATA.md › Publishing
 - `tile_features.py` (-P -E): The city's placed objects cut to its 500 m tiles, each with the height of the ground it stan… · docs/world-build.md › Tile layers
 - `tile_file.py` (-I): A tile's files and the tiles' index (#715 stage D, #31, #1149): what the page fetches as its window reaches a ti… · DATA.md › Publishing
@@ -261,6 +262,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `tile_tracks.py` (-P -E): The city's tracks cut to its 500 m tiles, each point with its top of rail and the rails' lean… · docs/world-build.md › Tile layers
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/t… · docs/world-build.md › Tile layers
 - `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31… · docs/world-build.md › Tile layers
+- `tile_vaults.py` (-P -E): A passage of a known shape through a building: an arch, a pointed one or a flat ceiling on col… · docs/world-build.md › Tile layers
 - `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (#1059,… · DATA.md › Publishing
 - `timetable.php` (host): The timetable archive on the web host (#1201): tools/deploy.py uploads this as /timetable.p… · docs/deployment.md › Timetable archive
 - `timetable_archive.py` (-P -E): The hosts' nightly timetable archives on this machine (#1471), so a player's day ca… · docs/deployment.md › Timetable archive
@@ -308,6 +310,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `zps_layers.py` (-I): The survey's area layers (DTM ZPS OPL, by the type code that starts a layer's name) and what tools/dtm.py makes of
 - `zps_medians.py` (-P -E): The survey's medians (Dělící pás, 010000001503) among its other areas (#555): python -P -E tools/test_zps_medians.py.
 - `zps_outline.py` (-P -E): The survey's street outlines where the survey and IPR's lidar disagree: a vertex the survey alone sets off takes the
+- `zps_pieces.py` (-P -E): What the survey knows of the structures by the tracks, for the models the build opens (#199): t… · docs/world-build.md › Tile layers
 - `zps_shelters.py` (-P -E): Shelter footprints in the survey's platforms: the hole a shelter leaves is filled, and its place and size kept for
 - `zps_source.py` (-P -E): The street survey's 3D lines as they come, for review mode's Source layer (#140) and the ground's stairs: · docs/review.md › Layers
 

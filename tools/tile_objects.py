@@ -31,8 +31,9 @@ neighbours are in the window with it). A tile with none of a layer has no file o
 **A tile's file** (tools/tile_file.py) per layer, beside its ground's:
 - `buildings`: the header holds the quantisation `q`, the origin `o` [x, y, z] (the tile's middle, the vertices' mean
   height), per building its vertex count `b`, its class `c` (an index into data/tiles.json layers.buildings.classes),
-  `k` (1 drawn in plain concrete: a bridge model, class `bridge`, or a passage's lining, a record of its building's
-  class after it) where any is one, `lift` (0 for all since #199: the storeys count from the sunk foot); the payload
+  `k` (1 drawn plain: a bridge model, class `bridge`, or a part of the building before it: a passage's lining, a roof on
+  posts and what carries it; 2 its glass) where any is one, `paint` {a record's number: its colour, else concrete},
+  `seed` {a cut building's number: [x, y] in 0.1 m, the middle of its whole model, which its colours are drawn by}, `lift` (0 for all since #199: the storeys count from the sunk foot); the payload
   Int16 x, y, z per vertex of each building's triangles in turn (as data/city.bld.bin), from `o` in `q` m, cuts and
   sinking applied;
 - `trees`: the header's `trees`, a tree [x, y, kind, z, bottom, top, radius] (the crown's bottom and top over z, its
@@ -160,12 +161,12 @@ def surrogate(P, shelters):
 
 
 def place_building(P, kind, kind_at, bridges=None, openings=None):
-    """A building's points with the foundation sunk and its openings cut, its class and the openings' linings: (P,
-    class, linings (n, 3)). `kind_at(x, y)`: OSM's kind; `bridges`: the bridge models' cutter (tools/tile_bridges.py
-    Cutter), without it a model stays as it is; `openings`: tools/tile_passages.py Openings, without it none is cut."""
-    none = np.zeros((0, 3))
+    """A building's points with the foundation sunk and its openings cut, its class and its other parts: (P, class,
+    [(corners (n, 3), k, colour)]). `kind_at(x, y)`: OSM's kind; `bridges`: the bridge models' cutter
+    (tools/tile_bridges.py Cutter), without it a model stays as it is; `openings`: tools/tile_passages.py Openings,
+    without it none is cut."""
     if kind == 1:
-        return bridges.cut(P) if bridges is not None else P.copy(), "bridge", none
+        return bridges.cut(P) if bridges is not None else P.copy(), "bridge", []
     P = P.copy()
     zmin = float(P[:, 2].min())
     P[P[:, 2] < zmin + SINK_FROM, 2] -= SINK
@@ -173,10 +174,10 @@ def place_building(P, kind, kind_at, bridges=None, openings=None):
     cx, cy = float(P[:, 0].mean()), float(P[:, 1].mean())
     area = float((P[:, 0].max() - P[:, 0].min()) * (P[:, 1].max() - P[:, 1].min()) * 0.6)
     cls = building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area)
-    lining = none
+    parts = []
     if openings is not None:
-        P, lining, _ = openings.cut(P)
-    return P, cls, lining
+        P, parts, _ = openings.cut(P)
+    return P, cls, parts
 
 
 def near_tiles(only, T, E0, N0, margin):
@@ -213,15 +214,19 @@ def cut(geo, blob, ground, kind_at, T, E0, N0, log=print, plant=None, bridges=No
         if kind != 1 and shelters and surrogate(P, shelters):
             surrogates += mine
             continue
-        P2, cls, lining = place_building(P, kind, kind_at, bridges, openings)
-        if not len(P2):
+        P2, cls, parts = place_building(P, kind, kind_at, bridges, openings)
+        parts = [p for p in parts if len(p[0])]
+        if not len(P2) and not parts:
             continue     # (a model the cuts left nothing of)
         if not mine:
-            roofs.append(P2)
+            roofs += [q for q in (P2, *(p[0] for p in parts)) if len(q)]
             continue
-        out[key]["buildings"].append((P2, cls, kind, 0.0))
-        if len(lining):
-            out[key]["buildings"].append((lining, cls, 1, 0.0))
+        if len(P2):
+            # (one that lost corners keeps the colours of its whole model: `was`)
+            out[key]["buildings"].append((P2, cls, kind, {"was": P[:, :2]} if kind != 1 and len(P2) != len(P) else None))
+        for q, k, colour in parts:
+            out[key]["buildings"].append((q, cls, k, {"paint": colour} if colour else None))
+        P2 = np.concatenate([P2, *(p[0] for p in parts)])
         tiles = {tile_of(x, y, T, E0, N0) for x, y in ((P2[:, 0].min(), P2[:, 1].min()), (P2[:, 0].max(), P2[:, 1].max()),
                                                          (P2[:, 0].min(), P2[:, 1].max()), (P2[:, 0].max(), P2[:, 1].min()))}
         span[len(tiles)] += 1
@@ -292,9 +297,16 @@ def buildings_file(name, graph, recs, q, T, E0, N0, e, n):
     Q = np.concatenate([np.clip(np.rint((P - o) / q), -32768, 32767) for P, *_ in recs]).astype("<i2")
     header = {"tile": name, "layer": "buildings", "graph": graph, "q": q, "o": [ox, oy, oz],
               "b": [len(P) for P, *_ in recs], "c": [CLASSES.index(c) for _, c, _, _ in recs],
-              "lift": [round(lift, 2) for *_, lift in recs]}
+              "lift": [0.0] * len(recs)}
     if any(k for _, _, k, _ in recs):
         header["k"] = [int(k) for _, _, k, _ in recs]
+    more = [(i, m) for i, (*_, m) in enumerate(recs) if m]
+    if any("paint" in m for _, m in more):
+        header["paint"] = {str(i): m["paint"] for i, m in more if "paint" in m}
+    if any("was" in m for _, m in more):
+        # (the place the page draws a building's colours by: the mean of its corners as a file has them, src/tileObjects.js)
+        at = {i: np.array([ox, oy]) + np.rint((m["was"] - [ox, oy]) / q).mean(axis=0) * q for i, m in more if "was" in m}
+        header["seed"] = {str(i): [int(math.floor(v * 10 + 0.5)) for v in xy.tolist()] for i, xy in at.items()}
     return tile_file.pack(header, Q.tobytes()), len(recs)
 
 
@@ -555,6 +567,8 @@ def building_openings(ground, root=ROOT, log=print):
     import shapely
     import tile_decks
     import tile_passages
+    import tile_vaults
+    import zps_pieces
     from geo import Frame
     import osm_local
     tracks = tile_decks.city_tracks(root)
@@ -565,7 +579,12 @@ def building_openings(ground, root=ROOT, log=print):
     log(f"the openings through buildings: {len(tracks.E)} edges, {len(ways)} of OSM's passages")
     roofs = tile_passages.canopies(osm_local.ways(lambda t: t.get("building") == "roof" or "building" in t and t.get("amenity") == "shelter"), Frame().xy)
     known = [q for q in (shapely.Polygon(b["p"]) for b in city_osm.city_buildings(root)) if q.is_valid] + roofs
-    return tile_passages.Openings(tracks, ways, ground, roofs, known)
+    facts, closed = tile_vaults.facts(root)
+    log(f"the passages that are facts: {len(facts)}, OSM's that are indoors: {', '.join(sorted(set(closed.values())))}")
+    # (a fact's place may lie farther from a track than the pieces are read)
+    near = [*tracks.lines(), *(shapely.LineString([f["from"], f["to"]]) for f in facts)]
+    return tile_passages.Openings(tracks, ways, ground, roofs, known, zps_pieces.read(near, root, log), facts, closed,
+                                  tile_passages.looks(root))
 
 
 def bridge_cutter(ground, root=ROOT, log=print):
@@ -803,7 +822,8 @@ def main():
         by = Counter("+".join(o["kinds"]) for o in openings.log)
         print(f"buildings opened: {len(openings.log)} ({', '.join(f'{k} {n}' for k, n in by.most_common())})")
         for o in openings.log:
-            print(f"  ({o['x']}, {o['y']}): {'+'.join(o['kinds'])}, {o['inside']} m of track inside, {o['cut']} faces cut")
+            print(f"  ({o['x']}, {o['y']}): {'+'.join(o['kinds'])}, {o['inside']} m of track inside, {o['cut']} faces cut"
+                  + (f", {' '.join(o['facts'])}" if o.get("facts") else "") + (f", {o['stands']}" if o.get("stands") else ""))
     print(f"solids left out for the stop's shelter standing there: {counts['surrogates']} of {len(shelters)} shelters")
     if bridges is not None:
         print("the bridge models, cut for the tiles:", bridges.counts)

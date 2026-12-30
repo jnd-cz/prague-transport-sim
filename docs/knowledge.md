@@ -4554,11 +4554,24 @@ Review these when realism matters; most move into the build in M2.
   (the roof's edge dropped to the street stands nearer the track than the wall, #984). Now only what passes through is
   cut out: the trams' space along a track whose axis runs 1 m or more inside the footprint, and OSM's streets tagged
   `tunnel=building_passage`, as high as their `maxheight`. 22 of the 59 needed no cut. A roof over a track
-  stays whole where it hangs lower than the wire (a depot's eaves). Seven were canopies by the
-  track (OSM's `building=roof` or `amenity=shelter`), which IPR models with walls to the ground: they stand open at
-  their own height (3.5-5 m), without posts, which no source has. Four were models of buildings that are no
-  more (a track through them, the roof under the wire, no building of OSM's; bare track on the orthophoto of 2026): two
-  at (-1577, 2712) by Podbaba, one in the workshops, one at the Hloubětín depot. A building's own yard or walkers' passage stays closed.
+  stays whole where it hangs lower than the wire (a depot's eaves). A depot's doors have one lintel, 5 m over the rails
+  before them, and a pier where two tracks lie 4.5 m or more apart, else a slim one every second track (photographs of
+  Strašnice, Pankrác and Hloubětín; the tracks inside lie 3.2 m apart). Six were models of buildings that are no
+  more: OSM knows none there and the survey (DTM ZPS `Budova`) neither. A track runs through four, their roof under the
+  wire (two at (-1577, 2712) by Podbaba, one in the workshops, one at the Hloubětín depot); two reached into the trams'
+  space (by Liboc's station, and in Poděbradská). A building's own yard or walkers' passage stays closed.
+- **What a passage looks like** (#199, `tools/tile_vaults.py`): no source has an arch's shape. Where somebody has looked at the
+  place (23 openings, street-level pictures and Wikimedia Commons, December 2026) it is a fact in `data/truth.json`
+  `buildingPassages`; its width is mostly the survey's, its height by eye. A passage nobody has looked at stays a flat box.
+  Four of OSM's `building_passage` ways or groups are indoors (Václavská pasáž, pasáž Charitas, the ČNB, the western one by Na
+  Florenci): `closed`. A house standing on columns has them in the survey as pillars (`018303`) or as small closed lines of the
+  building (`031002`), 0.02 to 3 m² each.
+- **What carries a roof on posts** (#199, `tools/tile_canopies.py`, `tools/zps_pieces.py`): IPR models a platform's canopy with
+  walls to the ground, and the survey has what stands under it: the posts' feet (`018303`; all 24 at the Braník terminal), the low bases
+  of a row (`016303`), and the staircase of a metro entrance (`016603`) with the edge one walks in by
+  (`030102`: drawn on the open side alone where walls stand on the others, all round where the roof just covers the staircase).
+  18 models are such roofs, 17 of them over a metro staircase; the four round Palmovka's junction are no
+  `building=roof` in OSM and stood there as small houses. In photographs the posts stand in line with the staircase's wall, never at the platform's edge.
 - **A wall's windows turn with its corners' rounding**: the page lays them along each face's own direction, measured
   from the tile's middle (`src/tileObjects.js` buildingArrays), so 2.5 cm across a 5 m face shift them by up to a
   metre. A tool that cuts a wall keeps the model's corners where it can and puts the new ones on the 5 cm grid nearest
