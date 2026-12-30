@@ -174,8 +174,9 @@ class Stands:
         """Whether facade f stands between s0 and s1 on a floor of the model's with a wall of its own under it."""
         u = np.stack([(q - f.a) @ f.t for q in (self.a, self.b)])
         v = np.stack([(q - f.a) @ f.n for q in (self.a, self.b)])
-        along = (np.minimum(u.max(axis=0), s1) - np.maximum(u.min(axis=0), s0)) > 0.5 * (s1 - s0)
-        own = along & (np.abs(v).max(axis=0) < PLANE)
+        over = np.minimum(u.max(axis=0), s1) - np.maximum(u.min(axis=0), s0)
+        along = over > 0.5 * (s1 - s0)
+        own = (over > PLANE) & (np.abs(v).max(axis=0) < PLANE)    # (every piece of it: one may stand on the street)
         if not own.any():
             return False
         foot = self.lo[own].min()
