@@ -285,6 +285,20 @@ class Weirs(unittest.TestCase):
         self.assertEqual(np.round(x, 6).tolist(), [5.0, 5.0, 23.0])
         self.assertEqual(np.round(y, 6).tolist(), [3.0, -3.0, 1.0])
 
+    def test_at_a_cuts_bend_the_segment_by_the_triangle_says_the_side(self):
+        """#1618: Šítkov weir's bend (line 17, -993, -1087) on the ground's 1 mm: both segments touch the corner, and the
+        far one's line, drawn on past the bend, put a triangle below the weir above it."""
+        cut = shapely.LineString([(-998.263, -1087.155), (-992.975, -1087.423), (-933.054, -1137.431)])
+        # (triangles round the bend, two by each segment, one in the angle the bend opens and one past its back)
+        cx = np.array([-996.0, -996.0, -980.0, -985.0, -994.0, -991.5])
+        cy = np.array([-1084.0, -1092.0, -1093.0, -1101.0, -1092.0, -1084.0])
+        for cuts in (cut, shapely.reverse(cut)):
+            for dx in (0.0, 4e-4, -4e-4):  # (a node off the grid by less than half its step says the same)
+                n = len(cx)
+                x, y = gm.off_cuts(np.full(n, -992.975 + dx), np.full(n, -1087.423), cx, cy, cuts, 3.0)
+                over = [not shapely.LineString([(a, b), (c, d)]).intersects(cut) for a, b, c, d in zip(x, y, cx, cy)]
+                self.assertEqual(over, [True] * n)
+
 
 class LoweredKerbs(unittest.TestCase):
     """#630: a kerb corner at a crossing's lowered stretch (tools/kerbs.py, #303) stands its height over the road."""
