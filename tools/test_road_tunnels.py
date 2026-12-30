@@ -55,6 +55,49 @@ class Heights(unittest.TestCase):
         # (a road under a bridge, `layer` alone, lies open: the even line)
         np.testing.assert_allclose(rt.Tunnels(roads(self.MAIN), dip, []).height(1, [0, 100, 200]), [0, 1, 2])
 
+    # a street 6 m up on a deck over a road that runs under it on its own floor (#1638, Divadelní under Národní): the
+    # tunnel x 0-40, the deck x 5-35
+    PASSAGE = [(1, 2, 0, [(-50, 0), (0, 0)]), (2, 3, -1, [(0, 0), (40, 0)]), (3, 4, 0, [(40, 0), (90, 0)])]
+
+    @staticmethod
+    def deck(x, y):
+        return [[6.0] if 5 <= v <= 35 else [] for v in np.asarray(x, float)]
+
+    def test_a_road_in_a_passage_lies_on_its_floor(self):
+        floor = lambda x, y: np.where(np.abs(np.asarray(x, float) - 20) < 6, 0.2, 0.0)  # noqa: E731
+        st = [0, 10, 20, 30, 40]
+        # (before: 2.2 m under the floor in the middle, a car sunk in the road)
+        self.assertAlmostEqual(float(rt.Tunnels(roads(self.PASSAGE), floor, [1]).height(1, [20])[0]), 0.2 - 0.12 * 20, places=6)
+        t = rt.Tunnels(roads(self.PASSAGE), floor, [1], self.deck)
+        self.assertEqual(t.passages, {1})
+        np.testing.assert_allclose(t.height(1, st), [0, 0, 0.2, 0, 0], atol=1e-9)
+        # (a floor on a slope is no even line's: Nad Zlíchovem)
+        slope = lambda x, y: np.clip(np.asarray(x, float), -12, 52) * 0.05 + np.where(np.asarray(x) > 0, 0.6, 0.0)  # noqa: E731
+        t = rt.Tunnels(roads(self.PASSAGE), slope, [1], self.deck)
+        np.testing.assert_allclose(t.height(1, [10, 20, 30]), slope(np.array([10, 20, 30]), 0))
+        # (a hump that closes the passage: the even line through it)
+        hump = lambda x, y: np.where(np.abs(np.asarray(x, float) - 28) < 3, 5.0, 0.0)  # noqa: E731
+        np.testing.assert_allclose(rt.Tunnels(roads(self.PASSAGE), hump, [1], self.deck).height(1, st + [28]), [0] * 6, atol=1e-9)
+
+    def test_the_ground_a_tunnel_is_cut_under_stays_its_cover(self):
+        # (the street over the passage filled into the ground, as before #1638: 6 m over the line, the deck on it)
+        filled = lambda x, y: np.where((np.asarray(x) >= 5) & (np.asarray(x) <= 35), 6.0, 0.0)  # noqa: E731
+        t = rt.Tunnels(roads(self.PASSAGE), filled, [1], self.deck)
+        self.assertEqual((t.passages, t.decked), (set(), {}))
+        # (a tunnel under a hill with a bridge at its mouth, 5 of 200 m; and one far from its portals under a river's bridge)
+        near = rt.Tunnels(roads(self.MAIN), lambda x, y: np.zeros(len(x)), [1, 2], lambda x, y: [[6.0] if v < 5 else [] for v in x])
+        far = rt.Tunnels(roads(self.MAIN), lambda x, y: np.zeros(len(x)), [1, 2], lambda x, y: [[6.0] if 60 < v < 340 else [] for v in x])
+        for t in (near, far):
+            self.assertEqual(t.passages, set())
+            self.assertAlmostEqual(float(t.height(1, [100])[0]), -rt.COVER, places=6)
+
+    def test_a_fork_in_a_passage_lies_on_the_floor(self):
+        # (Průběžná's crossing under the railway: the fork 5 m under its floor drew the roads down to it)
+        E = roads([(1, 2, 0, [(-50, 0), (0, 0)]), (2, 3, -1, [(0, 0), (30, 0)]), (3, 4, -1, [(30, 0), (60, 0)]), (4, 5, 0, [(60, 0), (99, 0)])])
+        t = rt.Tunnels(E, lambda x, y: np.zeros(len(x)), [1, 2], lambda x, y: [[6.0]] * len(x))
+        self.assertEqual((t.passages, t.portals), ({1, 2}, {2, 4}))
+        np.testing.assert_allclose(t.height(1, [0, 15, 30]), [0, 0, 0], atol=1e-9)
+
     def test_the_mouth_is_the_streets_floor_not_the_hills_face(self):
         face = lambda x, y: np.where(np.asarray(x) > -2, 20.0, 0.0)  # noqa: E731
         t = rt.Tunnels(roads(self.MAIN[:3]), face, [1, 2])
