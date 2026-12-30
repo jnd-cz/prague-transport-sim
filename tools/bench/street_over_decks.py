@@ -50,7 +50,8 @@ LINE = 0.25    # m
 HOLES = 3.0    # m2: --places: no more of a place's upper streets without a surface
 # --places: gaps that are known faults, {place: (m2, where it is logged)}: the check names them, and fails when one has
 # grown, or has closed and is still listed here
-KNOWN = {"Na Veselí": (274.5, "roads 371 and 372 with their sidewalks at 257 m, over a ground of 251.8 m: #732")}
+KNOWN = {"Na Veselí": (274.5, "the survey's roads 14956 and 14957 with their sidewalks at 257 m: tools/tile_decks.py leaves them out, since the "
+                                 "wire as built, 5.34 m over the rails under them, would touch them: #732")}
 PLACE = 40.0   # m: faults this near are one place
 KIND = {"road": "road", "parking": "road", "sidewalk": "walk", "cycle": "walk", "paved": "walk", "island": "walk",
         "platform": "walk", "median": "walk", "tram": "track", "rail": "track"}
