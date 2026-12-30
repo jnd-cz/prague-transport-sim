@@ -101,6 +101,17 @@ class Push(unittest.TestCase):
         self.assertLess(at_street(Q).symmetric_difference(shapely.box(0, 0.5, 20, 12)).area, 0.01)
         self.assertEqual(w.counts["over a street"], 1)
 
+    def test_a_turret_stands_out_from_the_first_floor_up(self):
+        # (a bay 3 m wide and 1.5 m out over a cornice of 0.4 m, the survey's wall straight behind both)
+        plan = [(0, 0), (8, 0), (8, -1.5), (11, -1.5), (11, 0), (20, 0), (20, 12), (0, 12)]
+        P, w = house(plan), self.walls(shapely.box(0, 0.4, 20, 12))
+        Q, eaves = w.push(P)
+        self.assertAlmostEqual(eaves, 199.0 + tw.BAY_FOOT)
+        self.assertLess(at_street(Q).symmetric_difference(shapely.box(0, 0.4, 20, 12)).area, 0.05)
+        up = shapely.union(shapely.box(0, 0.4, 20, 12), shapely.box(8, -1.5, 11, 0.4))
+        self.assertLess(bench.section(Q, 210.0, tw.plan_of(P)).symmetric_difference(up).area, 0.05)
+        self.assertGreater(w.counts["bay sides"], 0)
+
     def test_an_upper_floor_the_model_has_over_the_street_stays(self):
         # (the ground floor's wall 1 m behind the upper floors' and a soffit between: the model's own shape)
         low, up = house([(0, 1), (20, 1), (20, 12), (0, 12)], z1=204.0), house(BLOCK, z0=204.0)
