@@ -16486,6 +16486,16 @@
      "y": -1596.36
     },
     "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
+   },
+   {
+    "id": "shelter:zps:-744384,-1044574",
+    "place": "the plaza by Anděl's stops G and F, south of the metro's glass roof",
+    "drop": true,
+    "was": {
+     "x": -1578.84,
+     "y": -1550.02
+    },
+    "source": "IPR Praha's leaf-off orthophoto of 2026 read at the footprint (#889, 2026-12-30): a flush glazed panel in the paving, with no shadow and no kerb or lane beside it; stop G's shelter stands on the pavement about 35 m south-east"
    }
   ]
  },
