@@ -202,7 +202,8 @@ The dead-man pedal, when it is on in the menu, is `Shift` held.
   signals hidden behind curves.
 - Junctions: each signal belongs to a junction controller that serves the trams, the cars and the walkers in
   turn. A tram calls it with its pantograph under a contact in the wire before the junction, and trams have
-  priority; the other trams obey it too. Cross traffic drives along the real crossing street and stops at its
+  priority; the other trams obey it too. If the call signal stays dark, stop just before the signal: once the tram
+  has stood for 10 s, the driver calls by hand. Cross traffic drives along the real crossing street and stops at its
   line while the tram has GO.
 - Interlaced track in Letenská (under the building near Malostranské náměstí): both directions share ~65 m
   of track. Signals at both ends grant the section to one direction at a time, return to STOP behind the
@@ -325,7 +326,10 @@ rolling against the selected direction (30), wheel flats from locked wheels (40)
 points too. Where the run's tram stands before a departure from a terminus (or another stop) more than a minute
 and a half off, a button under the top bar and the **T** key offer to skip the wait: time runs 20× faster, the autopilot
 drives (it pulls up as the trams ahead leave and stands at the stop with the doors open), and a minute before the
-departure the tram is the driver's again. Any control brings time back to ×1 sooner. In a line game a trip of this line sets the stop
+departure the tram is the driver's again. Any control brings time back to ×1 sooner. Where another tram waits in front of you at a terminus, the top bar with the
+driving hints names its line and run and when it leaves. Where it is known which track of the loop belongs to which line, your tram
+stands on its own line's track, even when it waits there behind another tram of the same line; where the line's
+overflow track is known too (the 18 at Vozovna Pankrác), it takes that one when its own is full. In a line game a trip of this line sets the stop
 and the trip and one the network covers opens the city's page; one of another built line opens its world, the rest say
 their route is not built yet. The other tabs hold the settings, kept on this device:
 
@@ -368,6 +372,10 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
+- The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser
+  takes the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers
+  Reload: in the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next
+  stop.
 - **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
   supports, drivers' signs, low-floor trams and street lamps by day, with the Christmas lights on them. By day the
   lamps and the lights show nothing yet, as the data on the lamps' types are missing; after dark the lamps always
@@ -390,12 +398,16 @@ In detail:
 - All three T3 models default to **T2R 6004 · Saloon 1.4** under **Sounds**. Jan Tichavský recorded the doors
   and contactors in car 6004 and the bell in car 6003. The drive sound is based on measurements in car 7290.
   Choose **Built-in** for synthesis throughout. The game remembers the choice for each model and applies it
-  on the next ride. It uses the built-in sounds if the pack fails to load.
+  on the next ride. It uses the built-in sounds if the pack fails to load. A ride's start waits for the recordings for
+  8 seconds at most: for what has not arrived by then the built-in sound plays, the game says so once, and the
+  recording takes over when it arrives.
   Installing one sound pack for the selected model selects it for the next ride.
 - Stop announcements: choose Aoede, Algieba, Sulafat or an available browser Czech voice and set its volume.
   Announcements play when the shift starts and then 100 m or 50 m before the stop sign, or on arrival.
   The game downloads the selected recorded voice as one file and prepares the upcoming clips locally. The driver
-  can hear the announcements in the cab. Depending on the platform they also give the transfer to the metro or a train
+  can hear the announcements in the cab. If a recording has not arrived 3 seconds after it was due, or does not load,
+  the browser's Czech voice says the announcement where the device has one. Without one, the game waits for the
+  recording. Depending on the platform they also give the transfer to the metro or a train
   while it runs, and "Výstup do vozovky" where passengers step off onto the roadway, except at the first stop. [Make a stop announcement voice pack](docs/announcement-packs.md).
 - Packages (Vehicles and add-ons): made by others (a tram, a livery, sounds or a fleet), installed from a .zip, a folder or an
   address, a complete set in one archive too. The game checks each before it offers it (its files, its licence,
@@ -428,6 +440,11 @@ on this device. When the controls are off, the button is also available during a
 **Full screen** works in either orientation. The game asks once in the menu. Use ⛶ there or on the
 pause panel (two vertical bars at the top left). In Safari on an iPhone, use Share → Add to Home Screen
 and start the game from that icon.
+
+**The screen stays on during a ride**, also while the autopilot drives and nobody touches it. In the menu, on a pause
+and after the ride's end the device's own setting applies again. Chrome and Edge from version 84, Safari from 16.4 (from
+the icon on an iPhone's home screen since iOS 18.4) and Firefox from 126 can do this. In another browser, or where the
+device refuses to save its battery, the screen goes off as usual: set a longer screen timeout on the device.
 
 ### With a gamepad
 

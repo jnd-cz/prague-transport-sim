@@ -44,7 +44,7 @@
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
   "sidewalkWallsReview": "tools/sidewalk_walls_review.py (an answered place gets no card); reference for the street surface's hold at walls (tools/street_profile.py sidewalks, #653) until it reads it",
   "stairsLevelsReview": "tools/stairs_levels_review.py (an answered place gets no card); reference for a rule taking such a flight from the lidar (tools/ground_mesh.py StairsHeights, #653) until it reads it",
-  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); tools/loop_rests.py: each line's resting track at a terminus and `approach` into data/city.rests.json, where src/cityRuns.js reads them (#1161); tools/loop_tracks_review.py --import writes it",
+  "loopTracks": "tools/graph_routes.py: the way round a terminus loop between a line's arrival and its next departure passes the line's resting track (#940); tools/loop_rests.py: each line's resting track at a terminus, its `overflow` one, and `approach` into data/city.rests.json, where src/cityRuns.js reads them (#1161); tools/loop_tracks_review.py --import writes it",
   "tramSignals": "tools/placement.py head_facts (tools/build_line.py, tools/city_placement.py): an OSM signal kept or dropped as a tram head; tools/signal_review.py --import writes it (#1068)",
   "tractionPoles": "tools/pole_review.py: a placed pole is a support known, its gap closes (no card where it does); --import writes it (#277)",
   "landmarks": "tools/city_landmarks.py: a building of the 3D buildings the landmark rule picks is left out where `buildings` says it is gone, unless it is a chimney; a structure of the surface model the model lacks is a landmark where `structures` says so, a tower as a slender column (#715); --import writes it",
@@ -16711,7 +16711,7 @@
   ]
  },
  "loopTracks": {
-  "note": "Which lines' trams rest on which track of a terminus loop of several tracks, between arriving and leaving again: per terminus (the GTFS stop name where they leave again; `arrive` the one where they arrive, where it is another: line 17 arrives at Sídliště Modřany and leaves from Levského) its tracks, each with points on it (`at`, lat, lon; the track within 4 m of one), its regular `lines` and its `diverted` lines (`line`, `since` a month or a day as the timetable's updates tell it). The way round between a line's arrival and its next departure passes its track. Not definite, as a new timetable can shift it, but for regular lines it holds most of the time; recorded from the maintainer's words, a review or a feedback note (the maintainer, #940). `approach`: the seconds before its departure a tram leaves its resting track for the starting stop, so that the trams waiting for one stop do not block each other (the maintainer, #940, 2026-11-30: one minute; to test on larger loops and those farther from the stop, a place may set its own).",
+  "note": "Which lines' trams rest on which track of a terminus loop of several tracks, between arriving and leaving again: per terminus (the GTFS stop name where they leave again; `arrive` the one where they arrive, where it is another: line 17 arrives at Sídliště Modřany and leaves from Levského) its tracks, each with points on it (`at`, lat, lon; the track within 4 m of one), its regular `lines` and its `diverted` lines (`line`, `since` a month or a day as the timetable's updates tell it). The way round between a line's arrival and its next departure passes its track. Not definite, as a new timetable can shift it, but for regular lines it holds most of the time; recorded from the maintainer's words, a review or a feedback note (the maintainer, #940). `approach`: the seconds before its departure a tram leaves its resting track for the starting stop, so that the trams waiting for one stop do not block each other (the maintainer, #940, 2026-11-30: one minute; to test on larger loops and those farther from the stop, a place may set its own). `overflow`: the lines that take this track where their own is full; `arrives`: the timetable's arrival platform its lines' trams do not use, and the one at this track they do (#1608).",
   "approach": 60,
   "places": [
    {
@@ -16921,6 +16921,38 @@
    },
    {
     "terminus": "Vozovna Pankrác",
+    "tracks": [
+     {
+      "name": "outer",
+      "at": [
+       [
+        50.0567719,
+        14.4377156
+       ]
+      ],
+      "lines": [
+       "18"
+      ],
+      "arrives": {
+       "U866Z2P": "U866Z4P"
+      },
+      "source": "maintainer, #1608 (2026-12-29): \"looks like outer track is the regular place\"; the city's organiser, quoted in April 2024 (https://www.k-report.net/discus/messages/48/337511.html#POST4625833): line 18 needs the outer track. `arrives`: the timetable's platform its trams would end at and the one they end at instead: every feed read (21 October 2026 to 11 January 2027) ends line 18 at B (U866Z2P), whose platform stands at the inner track, and only line 93 at D (U866Z4P), at the outer; the tracks part before both"
+     },
+     {
+      "name": "inner",
+      "at": [
+       [
+        50.0568046,
+        14.4376598
+       ]
+      ],
+      "lines": [],
+      "overflow": [
+       "18"
+      ],
+      "source": "maintainer, #1608 (2026-12-29): \"If there's not enough space the other track can be used as overflow option\""
+     }
+    ],
     "crossings": [
      {
       "at": [

@@ -27,7 +27,7 @@ RUN = """async (only) => {
   const { Autopilot } = await import('/src/autopilot.js');
   const { lowerAhead } = await import('/src/edgeLimits.js');
   const h = 1 / 30;
-  // a line: stops [s], limit (km/h) or limits [[s, km/h]], grade(s), signals [{ s, states: [[t, state]] }], ahead { s, length, moves: [[t, v]] }, crossing { s, from, to } (a car crossing the track there, from t to t), contact (s of an overhead contact for a turn), mild (the time in hand, 0-1), mu (the rail's adhesion, 0.15 on autumn's wet leaves), patches [[s, s]] (leaf patches, 0.06), sand (what is left in the box, 0-1)
+  // a line: stops [s], limit (km/h) or limits [[s, km/h]], grade(s), signals [{ s, states: [[t, state]] }], ahead { s, length, moves: [[t, v]] }, crossing { s, from, to } (a car crossing the track there, from t to t), contact (s of an overhead contact for a turn; under: 'straight' for one to coast under), radius (the curve's, m), wrong (s of a switch its contact threw against the run's route), mild (the time in hand, 0-1), mu (the rail's adhesion, 0.15 on autumn's wet leaves), patches [[s, s]] (leaf patches, 0.06), sand (what is left in the box, 0-1)
   const drive = (o) => {
     const tr = new Tram(o.cars ?? 2);
     tr.eq.mode = 'advanced';
@@ -37,13 +37,13 @@ RUN = """async (only) => {
     if (o.sand !== undefined) tr.sand = o.sand;
     const muAt = (s) => (o.patches || []).some(([a, b]) => s > a && s < b) ? o.patchMu ?? 0.06 : o.mu ?? 0.3;
     const limitAt = (s) => { if (!o.limits) return o.limit ?? 50; let k = o.limits[0][1]; for (const [a, v] of o.limits) if (s >= a) k = v; return k; };
-    const R = { name: o.name, series: [], changes: 0, flips: [], stands: [], shoes: 0, maxDecel: 0, maxJerk: 0, overrun: 0, slipSecs: 0, slideSecs: 0, emergencies: 0, overLimit: -99, lineJ: 0, mechJ: 0, brakeJ: 0 };
+    const R = { name: o.name, series: [], changes: 0, flips: [], stands: [], shoes: 0, maxDecel: 0, maxJerk: 0, overrun: 0, slipSecs: 0, slideSecs: 0, emergencies: 0, overLimit: -99, lineJ: 0, mechJ: 0, brakeJ: 0, irons: [] };
     const stops = (o.stops || []).map((s, i) => ({ name: 'S' + i, target: s, served: false, waiting: 0, alight: 0, alightFrac: 0, request: false, sched: 0, zone: [s - 2.5, s + 3] }));
     const ahead = o.ahead ? { ...o.ahead, v: 0 } : null;
     const g = {
       tram: tr, onRun: !!o.onRun, clock: 0, stops, nextStop: 0, doorState: 'closed', muBase: o.mu ?? 0.3, muAt, obstacles: [], carsOnTrack: [], carsCrossing: [], switches: [], opts: { autoIrc: true },
       climate: { tout: 15, tin: 20, tcab: 20, saloon: 0, cab: 0, flap: false },
-      profile: { grade: (s) => (o.grade ? o.grade(s) : 0) },
+      profile: { grade: (s) => (o.grade ? o.grade(s) : 0), ...(o.radius ? { radiusAt: () => o.radius } : {}) },
       signals: (o.signals || []).map((x) => ({ s: x.s, cross: x.s + 15, state: 'go', states: x.states })),
       toggleDoors() {
         const st = stops[this.nextStop];
@@ -55,7 +55,8 @@ RUN = """async (only) => {
       limitsAhead() { return lowerAhead(limitAt, limitAt(tr.s), tr.s); },
       tramAheadGap() { return ahead ? ahead.s - ahead.length - tr.s : null; },
       keepClear() { return null; }, ringBell() {}, irc() {}, heatingDraws() { return false; },
-      nextContact() { return o.contact && !R.contact ? { contact: o.contact, required: 'diverging' } : null; },
+      putRight: o.wrong ?? null, crowbar() { R.irons.push({ d: +(o.wrong - tr.s).toFixed(1), T: +this.clock.toFixed(1) }); this.putRight = null; },
+      nextContact() { return o.contact && !R.contact ? { contact: o.contact, required: o.under ?? 'diverging' } : null; },
     };
     const pilot = new Autopilot();
     // (o.mild: the time in hand as src/autopilot.js _mild has it, 0 to 1; the stand-in has no timetable)
@@ -73,12 +74,12 @@ RUN = """async (only) => {
       if (o.crossing) g.carsCrossing = T >= (o.crossing.from ?? 0) && T <= (o.crossing.to ?? Infinity) ? [o.crossing] : [];
       if (o.crossing?.near != null && g.carsCrossing.length) R.clearance = o.crossing.near - tr.s;
       const plan = pilot.step(g, h) || {};
-      tr.update(h, { grade: g.profile.grade(tr.s), doorsOpen: g.doorState !== 'closed', mu: muAt, rail: o.rail ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
+      tr.update(h, { grade: g.profile.grade(tr.s), radius: o.radius ?? Infinity, doorsOpen: g.doorState !== 'closed', mu: muAt, rail: o.rail ?? (o.leaves ? 'leaves' : 'dry'), sandKey: !!pilot.input.sand });
       if (tr.slip) R.slipSecs += h;
       if (tr.electric > 0) { R.lineJ += tr.electric * h; R.mechJ += Math.max(0, tr.drive * tr.v) * h; } else R.brakeJ -= tr.electric * h;
       if (tr.slide) R.slideSecs += h;
       if (tr.notch === -6 && last !== -6) R.emergencies++;
-      if (o.contact && !R.contact && tr.panto >= o.contact) R.contact = { kmh: +tr.kmh.toFixed(1), step: tr.notch, p: +tr.eq.p.toFixed(1), drawn: tr.drawing || (!!pilot.input.switchBtn && tr.eq.buttonLive) };
+      if (o.contact && !R.contact && tr.panto >= o.contact) R.contact = { under: o.under ?? 'diverging', kmh: +tr.kmh.toFixed(1), step: tr.notch, p: +tr.eq.p.toFixed(1), drawn: tr.drawing || (!!pilot.input.switchBtn && tr.eq.buttonLive) };
       const n = tr.notch, st = stops[g.nextStop], d = st ? st.target - tr.s : null;
       if (n !== last) { R.changes++; last = n; }
       // an approach: from the first brake pedal with the stop or the next stopping signal within reach
@@ -156,6 +157,23 @@ RUN = """async (only) => {
     // (still at speed there, already braking: nothing but the drive pedal can draw the current)
     ...[[600, 70], [600, 100]].map(([s, d]) => ({ name: `turn under a contact ${d} m before the stop, at speed`, stops: [20, s], limit: 50, pax: 60, contact: s - d })),
     { name: 'turn under a contact 70 m before the stop, downhill', stops: [20, 600], limit: 50, pax: 60, grade: uphill(-0.03), contact: 530 },
+    // (a contact to coast under up a climb, the collector standing so far before it: it coasted from 1.3 v + 1.5 m whatever the climb,
+    // stalled, and the drive that came back passed it, Vozovna Kobylisy, #1623)
+    ...[[0.068, 2.5], [0.068, 3], [0.068, 4], [0.068, 6], [0.04, 2.5], [0.04, 4], [0, 2], [0, 4]].map(([g, d]) => ({ name: `straight under a contact, from a stand ${d} m before it${g ? `, up ${g * 1000} per mille` : ''}`, from: 304.5 - d, stops: [400], limit: 30, pax: 60, grade: uphill(g), contact: 300, under: 'straight' })),
+    // (behind a tram whose tail stands it that far before the contact: it stands further back, where it can gather the speed)
+    ...[0.3, 1, 2, 3].map((d) => ({ name: `straight under a contact, a tram ahead ${d} m short of it, up 68 per mille`, stops: [20, 400], limit: 30, pax: 60, grade: uphill(0.068), contact: 300, under: 'straight',
+      ahead: { s: 304.5 - d + 2 + 30.24, length: 30.24, moves: [[0, 0], [90, 8]] } })),
+    // (or that far past it, where it would come to the contact on the crawl)
+    ...[0.5, 1, 2, 3, 5].map((d) => ({ name: `straight under a contact, a tram ahead ${d} m past it, up 68 per mille`, stops: [20, 400], limit: 30, pax: 60, grade: uphill(0.068), contact: 300, under: 'straight',
+      ahead: { s: 304.5 + d + 2 + 30.24, length: 30.24, moves: [[0, 0], [90, 8]] } })),
+    // (in a tight curve, which holds it down a slight descent too)
+    ...[[20, 0.004, 1.5], [20, 0.007, 0.6], [25, 0.01, 1], [20, 0.013, 1]].map(([radius, g, d]) => ({ name: `straight under a contact, from a stand ${d} m before it, down ${g * 1000} per mille in a curve of ${radius} m`, from: 304.5 - d, stops: [400], limit: 30, pax: 60, grade: uphill(-g), radius, contact: 300, under: 'straight' })),
+    // (a switch thrown the wrong way: the driver goes to it with the switch iron from close before it, or from the stop before it, not
+    // from behind a tram or a red signal further back)
+    { name: 'switch iron, a stop 13 m before the switch', from: 40, stops: [87, 200], limit: 30, pax: 60, wrong: 100 },
+    { name: 'switch iron', from: 60, stops: [200], limit: 30, pax: 60, wrong: 100 },
+    { name: 'switch iron, a tram ahead stands 12 m before the switch', from: 60, stops: [200], limit: 30, pax: 60, wrong: 100, ahead: { s: 88 + 30.24, length: 30.24, moves: [[0, 0], [60, 8]] } },
+    { name: 'switch iron, a red signal 10 m before the switch', from: 60, stops: [200], limit: 30, pax: 60, wrong: 100, signals: [{ s: 90, states: [[0, 'stop'], [60, 'go']] }] },
     // (down 36 per mille into a stop with a turn's contact 29 m before it: coasting it came to the contact at 23 km/h, the button dead,
     // turned on the drive pedal and braked at once, LO dropped and the shoes stood it 9 m short; line 22 seed 2 at Malostranská, #620)
     ...[[30, 20], [30, 29], [30, 40], [50, 29], [50, 40]].flatMap(([v, d]) => [0, 1].map((mild) => ({ name: `turn under a contact ${d} m before the stop, down 36 per mille, ${v} km/h${mild ? ', time in hand' : ''}`, stops: [20, 600], limit: v, pax: 60, grade: (s) => (s < 570 ? -0.036 : -0.02), contact: 600 - d, mild }))),
@@ -255,18 +273,26 @@ def checks(r):
     elif "stands at the stop" not in name:
         # (a car that comes into the way close by is a hard stop, as it should be)
         # (the comfort penalty starts at 1.5 m/s², src/game.js; up 80 ‰ the climb alone slows the tram at 0.78, and the shoes coming in
-        # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second)
-        want(r["maxDecel"] <= (2.6 if "green turns red" in name or "down 67" in name or "full car" in name else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
+        # at 4 km/h for a stop 20 m from the start blip it to 1.56 for a quarter of a second; closing up behind a tram up 68 ‰ the shoes and
+        # the climb make 1.96, as before #1623)
+        want(r["maxDecel"] <= (2.6 if "green turns red" in name or "down 67" in name or "full car" in name else 2.0 if "a tram ahead" in name or name.startswith("switch iron") else 1.8 if "just past" in name else 1.6 if "up 80" in name else 1.5), f"decelerated at {r['maxDecel']} m/s²")
     if name == "snow, car crossing towards us":
         want(r["clearance"] > 3, f"entered the crossing before the car had cleared it: {r['clearance']:.2f} m left")
-    if "contact" in r:
+    if "contact" in r and r["contact"]["under"] == "straight":
+        want(not r["contact"]["drawn"], f"current under a contact to coast under: {r['contact']}")
+        want(r["finished"], f"did not get on past the contact: at {r['lastS']} m after {r['secs']} s")
+    elif "contact" in r:
         want(r["contact"]["drawn"], f"no current under the contact: {r['contact']}")
+    if name.startswith("switch iron"):
+        want(len(r["irons"]) == 1 and r["irons"][0]["d"] < (16 if "a stop" in name else 5) and (r["irons"][0]["T"] > 60 or "ahead" not in name and "red" not in name), f"the switch iron from {r['irons']}")
+        want(r["finished"], f"did not go on after the switch iron: at {r['lastS']} m")
     if name in TIMES:
         want(r["secs"] <= TIMES[name], f"took {r['secs']} s, more than {TIMES[name]}")
     km = r["lastS"] / 1000
     # (following a slower tram is a pulse every few seconds, as a driver's)
+    # (closing up behind one up 68 ‰ in pulses, 91-101 changes before #1623 and 93-95 since; up to a switch for the iron 40-62)
     # (and a spin's own: off and back on a step lower, two changes for each 0.5 s of it, #265)
-    want(r["changes"] <= (30 if "down 67" in name else 25) * max(1, len(r["stands"])) + 60 * km + (r["secs"] / 3 if r["flips"] or "creeps" in name else 0) + 4 * r["slipSecs"], f"{r['changes']} pedal changes in {km:.2f} km and {len(r['stands'])} stops")
+    want(r["changes"] <= (30 if "down 67" in name else 55 if name.startswith("switch iron") else 45 if "a tram ahead" in name else 25) * max(1, len(r["stands"])) + 60 * km + (r["secs"] / 3 if r["flips"] or "creeps" in name else 0) + 4 * r["slipSecs"], f"{r['changes']} pedal changes in {km:.2f} km and {len(r['stands'])} stops")
     return fails
 
 

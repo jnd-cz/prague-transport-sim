@@ -14,7 +14,8 @@
 //                          tools/height_vertices.py, #1510)
 //   on each tile the ground holds (the city's junction heads fetched with the first toggle):
 //     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
-//       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
+//       white / blue /     OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json /
+//       green bar          back at the survey's signal before it (#1035)
 //     yellow ball          a car's signal head (its pole)
 //     upright line         what carries a signal head, a tram's, a car's or a walkers' (`carrier`, tools/signal_carriers.py,
 //                          #1035; the ride does not draw it yet): white the survey's pole, blue the maintainer's, amber
@@ -44,7 +45,7 @@ import { smoothPolyline } from './route.js';
 const MM = 1000;
 const TRACK_SRC = { osm: 0xff8c00, dtmp: 0x9acd32, ortho: 0xff66cc };
 const HEIGHT_SRC = { curve: 0x22e5e5, review: 0x3a6cff, lidar: 0xe0c020, surface: 0xff3030 };
-const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff };
+const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff, survey: 0x30d158 };
 // a street lamp's colour by the rule that chose its type (tools/lamp_types.py `lampBy`, #1089): known from a
 // photo magenta, the archive's decorative code orange, a street's yellow, the inner city's green, a park's cyan, a second
 // record of one lamp, not drawn, dark grey. Over a roadway (tools/lamp_wires.py): hung on a wire by a hook, the archive's code, the

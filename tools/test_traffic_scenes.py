@@ -577,6 +577,77 @@ class TrafficScenes(unittest.TestCase):
         self.assertTrue(held)
         self.assertEqual(after, 4)
 
+    def test_a_car_past_its_line_on_green_meets_no_second_line_in_the_mouth(self):
+        # (#1035: a head's line moved back to its signal, on the edge before; the approach's own short lane kept its old line
+        # 6 to 18 m on. `stops` outside the lane's edge: the one line, that far before it)
+        r = self.page.evaluate('''() => {
+          const { build, addCar, laneOf, run } = window.S;
+          const drive = (stop, red) => {
+            const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), format:'city'});
+            const lanes = [laneOf(T, 0), laneOf(T, 1)], J = {aspect: () => aspect};
+            let aspect = 'green';
+            T.game.junctions = {carGroups: () => new Map([['g', J]])};
+            T.pedCross = []; T.pedHeads = [];
+            T._cityLights({groups: ['g'], group: lanes.map((l) => [l.ln, 0]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, stop]]}, {heads: []});
+            const c = addCar(T, {road:0, s:30, v:8, vNow:8, id:1});
+            const nose = () => c.path.at(c.s).x + c.half;
+            let stood = null;
+            // (red once its nose is `red` m past the line at x -5; stood: where it stands at red)
+            run(T, {t:20, each: () => { if (nose() > -5 + red) aspect = 'red'; if (aspect === 'red' && c.vNow < 0.1) stood ??= Math.round(nose() * 10) / 10; }});
+            return [lanes[1].light.back - lanes[1].path.length - lanes[1].lo, stood, c.lane?.k];
+          };
+          return {moved: drive(-5000, 1), old: drive(10000, 1), before: drive(-5000, -30)};
+        }''')
+        self.assertAlmostEqual(r["moved"][0], 5, delta=0.01)     # (before the edge; the lane starts `lo` m along it)
+        self.assertEqual(r["moved"][1:], [None, 2])
+        self.assertIsNotNone(r["old"][1])            # (as it was: it stands at the second line, in the junction's mouth)
+        self.assertGreater(r["old"][1], 0)
+        self.assertLess(r["before"][1], -5)          # (red before it comes to the line: it stops there)
+        self.assertGreater(r["before"][1], -7.5)
+
+    def test_a_car_is_judged_once_where_two_lanes_show_one_light(self):
+        # (#1607: the drive's count, tools/bench/u3.js carsWatch, on the lanes of the test above: over the line on green or
+        # on amber, red by the time it leaves the short lane past it, is no red run, and one car is counted once; so too where
+        # a lane touches the next with no path between them, as past the light by Palmovka, line 37: `touch`, the lanes that do)
+        r = self.page.evaluate('''async () => {
+          const { build, addCar, laneOf, run } = window.S, { carsWatch } = await import('/tools/bench/u3.js');
+          const drive = (first, at, group, {touch = [], stop = -5000, then = 'red', lit = [0, 1], again = 0, fresh = 0} = {}) => {
+            const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), track: [[0, 200], [300, 200]], format:'city'});
+            const lanes = [laneOf(T, 0), laneOf(T, 1)];
+            for (const k of touch) T.connectors.set(`${laneOf(T, k).id}>${laneOf(T, k + 1).id}`, null);
+            let aspect = 'green', past = again ? 'green' : then;
+            const J = {aspect: () => aspect};
+            T.game.junctions = {carGroups: () => new Map([['g', J], ['h', J]])};
+            T.pedCross = []; T.pedHeads = [];
+            T._cityLights({groups: ['g', group], group: lit.map((i) => [lanes[i].ln, i]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, stop]]}, {heads: []});
+            const c = addCar(T, {road:0, s:30, v:8, vNow:8, id:1}), nose = () => c.path.at(c.s).x + c.half;
+            const w = carsWatch(T, {route: T.route, height: () => 0, tram: T.game.tram, crossing: () => [], clock: () => T.game.clock});
+            // (`fresh`: a car that came in past the line, `fresh` m before its lane's end; it has its id from its first step on)
+            if (fresh) Object.assign(c, {id:undefined, lane:lanes[1], path:lanes[1].path, road:lanes[1].road, s:lanes[1].path.length - fresh});
+            w.before();
+            run(T, {t:20, each: () => {
+              w.after();
+              // (`again`: another car in its slot, once its front is there, which finds red past the line)
+              if (again && nose() > again) { again = 0; past = then; Object.assign(c, {id:2, lane:lanes[0], path:lanes[0].path, road:lanes[0].road, conn:null, next:undefined, next2:undefined, next2From:null, lightGo:null, s:30}); }
+              aspect = nose() > 1 ? past : nose() > -5 - at ? first : 'green';
+              w.before();
+            }});
+            return w.result().carsIntoJunctions;
+          };
+          return {green: drive('green', 0, 'g'), amber: drive('amber', 3, 'g'), two: drive('green', 0, 'h'),
+            touching: [[0], [1], [0, 1]].map((touch) => [drive('green', 0, 'g', {touch}), drive('amber', 3, 'g', {touch})]),
+            far: drive('green', 0, 'g', {stop: 10000, then: 'green'}), again: [40, 7].map((again) => drive('green', 0, 'g', {lit: [1], again})),
+            fresh: drive('green', 0, 'g', {fresh: 0.1})};
+        }''')
+        self.assertEqual(r["green"], {"green": 1, "amber": 0, "red": 0})
+        self.assertEqual(r["amber"], {"green": 0, "amber": 1, "red": 0})
+        self.assertEqual(r["two"], {"green": 1, "amber": 0, "red": 1})   # (two lights: each judged as its own)
+        for got in r["touching"]:
+            self.assertEqual(got, [{"green": 1, "amber": 0, "red": 0}, {"green": 0, "amber": 1, "red": 0}])
+        self.assertEqual(r["far"], {"green": 2, "amber": 0, "red": 0})   # (two lines of one light, 15 m apart: each judged)
+        self.assertEqual(r["fresh"], {"green": 1, "amber": 0, "red": 0})   # (gone from the lane in its first step)
+        self.assertEqual(r["again"], [{"green": 1, "amber": 0, "red": 1}, {"green": 0, "amber": 0, "red": 1}])   # (gone on the lane: not counted)
+
     def test_car_looks_through_both_tracks_and_keeps_its_choice(self):
         # A fork on the opposite track. The first look must include the turn onto our track.
         r = self.page.evaluate('''() => {
@@ -663,6 +734,91 @@ class TrafficScenes(unittest.TestCase):
         self.assertEqual(r['follower'], [1])
         self.assertEqual(r['right']['hx'], 1)
         self.assertLess(r['right']['y'], 0)
+
+    def test_a_car_waits_before_a_one_lane_street_for_one_coming_through_it(self):
+        # (#1160, line 1 before Vozovna Kobylisy, seed 44: three lanes used both ways in a row, the middle one 9 m. A car
+        # looked at the two before it, one came on the third, and the two stood face to face before our tram for good. One
+        # in the street already goes on: it is the other that waits. One in it that turns off elsewhere holds nobody)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const two = (length) => { const f = { path: { length } }, b = { path: { length } }; f.twin = b; b.twin = f; return f; };
+          const A = two(47), B = two(9.4), C = two(53), out = { path: { length: 60 } }, side = { path: { length: 30 } };
+          const wait = (from, comesFrom, comesTo, more = {}, may = [], on = C, first = null, mine = {}) => {
+            const tr = Object.create(Traffic.prototype);
+            const c = { id: 1, kind: 'road', active: true, half: 2.2, path: { length: 60 }, s: 52, lane: from, next: A, next2: B, next2From: A, ...mine };
+            const o = { id: 2, kind: 'road', active: true, half: 2.2, path: { length: 100 }, s: 60, lane: comesFrom, next: comesTo, ...more };
+            tr.cars = first ? [c, { ...o, id: 3, ...first }, o] : [c, o]; tr.nextLanes = (l) => (l === C.twin ? may : l === B ? [on] : []);
+            return tr._singleLaneWait(c)?.id ?? 0;
+          };
+          return { through: wait(out, C.twin, B.twin), off: wait(out, C.twin, side), outside: wait(out, side, B.twin), inside: wait(two(20), C.twin, B.twin),
+            near: wait(out, B.twin, A.twin),
+            // (its way on not chosen yet: where it may come; and one still on the path into the street)
+            unchosen: wait(out, C.twin, undefined, {}, [side, B.twin]), elsewhere: wait(out, C.twin, undefined, {}, [side]),
+            onPath: wait(out, side, C.twin, { conn: { to: C.twin }, next2: B.twin, next2From: C.twin }),
+            // (this car turns off before the other: held only where they would meet)
+            turnsOff: wait(out, C.twin, B.twin, { s: 10 }, [], side), turnsOffLate: wait(out, C.twin, B.twin, { s: 80 }, [], side),
+            // (two that come, the first in the list far off, the second near: after the second lane, and after the first)
+            second: wait(out, C.twin, B.twin, { s: 80 }, [], side, { s: 10 }),
+            secondNear: wait(out, B.twin, A.twin, { s: 60, lane: side, next: B.twin, next2: A.twin, next2From: B.twin, conn: { to: B.twin } }, [], side, { conn: null, lane: B.twin, next: A.twin, s: 0 }, { next2: side }) };
+        }''')
+        self.assertEqual(r, {'through': 2, 'off': 0, 'outside': 0, 'inside': 0, 'near': 2, 'unchosen': 2, 'elsewhere': 0, 'onPath': 2,
+                             'turnsOff': 0, 'turnsOffLate': 2, 'second': 2, 'secondNear': 2})
+
+    def test_a_car_on_green_does_not_wait_for_one_at_red_nearer_the_crossing(self):
+        # (#1160, line 19 before Pankrác: the car on the track had green and gave way to one at red on the cross street, 5 m
+        # nearer its line. One on its way through on amber, and any where this car's own light is not green, hold it as before)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const J = {}, L = (a) => ({ a }), blocks = (mine, theirs, held) => {
+            const tr = Object.create(Traffic.prototype);
+            tr.lightAspect = (l) => l.a; tr._conflict = () => true; tr._nearLaneEnd = () => false;
+            const from = { to: J, light: mine && L(mine) }, lane = { to: J, light: theirs && L(theirs) };
+            const c = { id: 1, lane: from }, o = { id: 2, lane, half: 2.2, toEnd: 3.5, s: 62, vNow: 0, lightHold: held ? lane : null, plan: { at: J } };
+            return tr._blocks(c, { at: J, from, to: {} }, 9, 9, o);
+          };
+          return { red: blocks('green', 'red', true), amber: blocks('green', 'amber', false), both: blocks('red', 'red', true), unlit: blocks(null, 'red', true) };
+        }''')
+        self.assertEqual(r, {'red': False, 'amber': True, 'both': True, 'unlit': True})
+
+    def test_a_car_does_not_wait_for_one_standing_off_the_tracks_that_its_way_passes_clear_of(self):
+        # (#1160, Nádraží Holešovice, seed 10: a car on our track gave way 255 s to one standing in the junction, held off the
+        # tracks for want of room past them. Its way crosses the other's 6 m ahead of it: held by it moving, held by it
+        # standing for another reason, not held while it stands off the tracks, held where it stands in the way itself)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const J = {}, line = (x0, y0, hx, hy) => ({ length: 30, p: Array.from({ length: 31 }, (_, i) => [x0 + hx * i, y0 + hy * i]),
+            at: (s, q = {}) => Object.assign(q, { x: x0 + hx * s, y: y0 + hy * s, hx, hy }) });
+          const held = (at, vNow, keepClear) => {
+            const tr = Object.create(Traffic.prototype); tr.conflicts = new Map(); tr.lightAspect = () => null;
+            const from = {}, c = { id: 1, lane: from, halfW: 0.9, half: 2.4 }, plan = { id: 'a', at: J, from, to: {}, path: line(0, -15, 0, 1) };
+            const conn = { id: 'b', at: J, from: {}, to: {}, path: line(-15, 0, 1, 0) };
+            return tr._blocks(c, plan, 9, 9, { id: 2, conn, path: conn.path, s: at, half: 2.2, halfW: 0.9, vNow, keepClear });
+          };
+          return [held(9, 3, true), held(9, 0, false), held(9, 0, true), held(13, 0, true)];
+        }''')
+        self.assertEqual(r, [True, True, False, True])
+
+    def test_a_walker_beside_a_car_s_way_is_beside_it_whichever_way_the_car_goes(self):
+        # (#1160, before Kobylisy: a car going south stopped for walkers 2 m beside it, one going east did not: its box was
+        # laid along the map's axes. Seen or not at 1.2, 2 and 2.6 m to its right, going east, north, south-west: standing,
+        # then walking towards its way at 1.3 m/s, away from it, along it, and waiting at the kerb turned to it)
+        r = self.page.evaluate('''async () => {
+          const { Traffic } = await import('/src/traffic.js');
+          const ways = [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 0, true]]; // (right of the car, along it; waiting)
+          return ways.map(([out, on, waitKerb]) => [[1, 0], [0, 1], [-Math.SQRT1_2, -Math.SQRT1_2]].map(([hx, hy]) => [1.2, 2, 2.6].map((aside) => {
+            const tr = Object.create(Traffic.prototype); tr._othersNow = [];
+            const path = { length: 60, at: (s, q = {}) => Object.assign(q, { x: hx * s, y: hy * s, hx, hy }) };
+            const c = { id: 1, path, s: 0, d: 0, half: 2.6, halfW: 0.9 };
+            tr.carPoint = () => path.at(0);
+            const w = { x: hx * 12 + hy * aside, y: hy * 12 - hx * aside, z: NaN, hx: 1, hy: 0, l: 0.4, w: 0.4, vx: 0, vy: 0, what: 'walker',
+              walker: { walk: { cross: {} }, v: out || on ? 1.3 : 0, waitKerb, hx: out * hy + on * hx, hy: -out * hx + on * hy } };
+            return tr._obstacleAhead(c, [[path, 0]], [w])?.gap ?? null;
+          })));
+        }''')
+        seen = [[[g is not None for g in row] for row in way] for way in r]
+        for i, want in enumerate([[True, False, False], [True, True, True], [True, False, False], [True, False, False], [True, False, False]]):
+            self.assertEqual(seen[i], [want] * 3, (i, r[i]))
+        self.assertEqual(len({row[0] for row in r[0]}), 1, r)  # (and stops as far before one in its way)
 
     def test_walkers_caught_on_one_spot_no_longer_hold_a_car(self):
         # (#393: walkers stepping round four short pieces on the spot held the car for good)

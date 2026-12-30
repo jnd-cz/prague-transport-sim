@@ -46,6 +46,7 @@ class Source:
     # records (no date of its own: each record says when and where it was said, data/truth.json's `source`)
     datum: str = ""  # height sources: what their heights are
     licence: str = "cc-by-4.0"  # LICENCES' key
+    note: str = ""  # what a tool must know before it reads the source (a reading: what its blind re-read found, READINGS)
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,9 @@ RAW = {
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "railway-reading": (True, "the project's reading of IPR's orthophoto, CC BY 4.0, changed, with OSM's signals, platforms and ways onto them: "
+                              "ODbL, with OSM's notice"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -176,6 +180,33 @@ SOURCES = {
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
+    # the bus routes' stops, read off both flights (#1603; the tool, tools/trolleybus_reading.py --bus, and the reading's note come
+    # with PR #1604: this entry went ahead of them so that a snapshot can pin the files). No layer reads them yet. A tool that
+    # does takes each record through unfit() below: the blind re-read (PR #1628) found two things in them not fit to build from
+    "bus-stops-read": Source("the bus routes' stops (how the bus stands, the bay, the kerb, the stop's paint, shelters, the sign post, a bus "
+                             "lane before and after), read from IPR Praha's orthophotos of both flights (tools/trolleybus_reading.py --bus)",
+                             "bus-stop-reading", f"Bus stops read (orthophoto): {IPR}",
+                             "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12-28 and 29", "capture",
+                             note="NOT FIT to build from, by the blind re-read of 100 stops (PR #1628, 2026-12-29): a sign post read `low` "
+                                  "(the same post at 14 of 19) and a bus lane's `yes` (right at 1 of 4 before the stop). unfit() names them "
+                                  "per record. Fit: how the bus stands, a bay or an island, the paint, a shelter read and its length, a post "
+                                  "read `high` or `medium`. Weak: no shelter read (4 of 49 have one), a bus lane's `no` (OSM has a lane at 7 of "
+                                  "the 100, the reading at 5), no change between the flights (3 of 6 missed). Not read again: the kerb's line "
+                                  "and the bay's ends. docs/research/bus-stop-reading-2026-12.md (#1604)"),
+    # the railways read the same way (#1619; the tools and the note come with PR #1621, this entry went ahead of them so that a snapshot can
+    # pin the files). No layer reads them yet. A tool that does takes each record through unfit() below
+    "railways-read": Source("the railways (platforms, tracks with their sleepers, the contact wire's supports, level crossings, signals' feet, yellow "
+                            "plates between the rails, fouling point markers), read from IPR Praha's orthophotos of both flights "
+                            "(tools/railway_reading.py, tools/railway_marks.py)",
+                            "railway-reading", f"Railways read (orthophoto): {IPR}; signals and ways onto platforms: © OpenStreetMap contributors (ODbL)",
+                            "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12-29", "capture", licence="odbl-1.0",
+                            note="NOT FIT to build from, by the blind re-read of 180 pictures and 144 turnouts (PR #1621, 2026-12-30): a dwarf signal "
+                                 "(the same foot at 11 of 34), a signal read `low` (23 of 35), sleepers read `low` (108 of 175), a yellow plate only one "
+                                 "flight shows (15 of 19, the rest trains' roofs) and a way onto a platform the reader alone has. unfit() names them "
+                                 "per record. Fit: platforms, supports, signals on masts and gantries, the wire, sleepers read `high` or `medium`, "
+                                 "crossings, plates of both flights, fouling point markers. Weak: how many tracks a yard's row or a crossing has, wood "
+                                 "read `medium` (71 of 83), plates missed (10 of 60), `low` supports in yards (9 of 12). Ways onto a platform are "
+                                 "OSM's. docs/research/railway-reading-2026-12.md"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),
@@ -193,6 +224,56 @@ SOURCES = {
     "rule:surface": Source("the surveyed surface or terrain under the track plus its style's offset (in the game)",
                            None, "", "", "", licence="project"),
 }
+
+# The project's own readings that were read again blind before any use (AGENTS.md: calibrate by case against independent evidence), each held
+# to the files it was handed over as (tools/test_sources.py): `files` {path: (bytes, SHA-256)} as the snapshot pins them; `pack` the hand-over in
+# the store's hand-off folder and the file here that it is, byte for byte; `checked` where the re-read and the decision on it are written;
+# `unfit` {field of a record: (whether this record's value is one a build leaves out, why)}. A tool reads a record through unfit(), so that what
+# is not fit reaches no build unawares; it may still show such a value as a guess, never build from it alone.
+READINGS = {
+    "bus-stops-read": {
+        "files": {"raw/bus-stop-reading/readings.json.gz": (604053, "31aa452c6cfa9602b0bfdb209392ee92efbeb346922029f6a5b1e295c4674207"),
+                  "raw/bus-stop-reading/readers.json.gz": (1270466, "9c9bbd6f7a4fffe1455478be259d42fd30b157307650ab18c6e5861b296bc916")},
+        "pack": ("bus-stop-reading-laptop-2026-12-29a.json.gz", "raw/bus-stop-reading/readers.json.gz"),
+        "checked": "PR #1628: 100 stops read again blind, seed 20261229; the maintainer's decision of 2026-12-29 on it (PR #1604): a build may "
+                   "use the fields as the re-read's table says, a `low` post and a bus lane's `yes` left out; the `low` posts are not read "
+                   "again; the pictures with a bus lane's `yes` are looked at again only when a build is to draw bus lanes",
+        "unfit": {
+            "sign": (lambda r: bool(r.get("sign")) and r["sign"][-1] == "low",
+                     "a post read `low` is a guess: the blind reader had the same post within 1.5 m at 14 of 19 (74 %, the limit is 80 %); "
+                     "the city's archive map has it within 1.5 m at 22 of 37"),
+            "buslane": (lambda r: "yes" in (r.get("buslane") or ()),
+                        "a bus lane's `yes` does not stand alone: the blind reader agreed at 1 of 4 before the stop and 3 of 4 after it; "
+                        "a cycle strip or the stop's own strip is taken for one"),
+        },
+    },
+    # (a record is one of any of its lists: `rows`, `supports`, `signals`, `plates`, `platforms` ...; a signal alone has `faces`, a plate `flights`)
+    "railways-read": {
+        "files": {"raw/railway-reading/readings.json.gz": (492026, "0fee74e26316aa0bd9661c4b581a032505470bc8084d8887ee0f81810bdfac6d"),
+                  "raw/railway-reading/readers.json.gz": (1018246, "573adf475eae2591762e4eb22e2685ae34719d8c266f7d2b32592f5f3df163c5")},
+        "pack": ("railway-reading-laptop-2026-12-29a.json.gz", "raw/railway-reading/readers.json.gz"),
+        "checked": "PR #1621: 180 pictures and 144 turnouts read again blind on 2026-12-30, seed 1463476039, against a bar posted before "
+                   "(fit from 90 %, with a caveat from 80 %)",
+        "unfit": {
+            "bed": (lambda r: isinstance(r.get("tracks"), list) and any(t[-1] == "low" for t in r["tracks"]),
+                    "what a track lies on, where its last word is `low`: the blind reader had the same sleepers at 108 of 175 (62 %); the "
+                    "row's other tracks and every track's place are fit"),
+            "signal": (lambda r: "faces" in r and (r["k"] == "dwarf" or r["sure"] == "low"),
+                       "a dwarf's foot (the same at 11 of 34) or a signal read `low` (23 of 35); OSM's signal itself, its name and direction stand"),
+            "plate": (lambda r: "flights" in r and r["flights"] != "both",
+                      "a plate only one flight shows: the blind reader had 15 of 19, the other four are trains' roofs"),
+            "access_read_alone": (lambda r: bool(r.get("access_read_alone")),
+                                  "ways onto a platform OSM does not have: mostly the staff's steps; as many ways at 29 of 45"),
+        },
+    },
+}
+
+
+def unfit(sid, record):
+    """The fields of one record of a reading that a build leaves out, by the reading's blind re-read: {field: why}. Empty: all of it may be used
+    as the source's note says. A source that is no reading of READINGS has no such verdict: KeyError, so that none passes for checked."""
+    return {field: why for field, (bad, why) in READINGS[sid]["unfit"].items() if bad(record)}
+
 
 # Each layer's sources, preferred first. Levels not built yet stay in the chain: a file's counts show
 # them as 0, so the report says what the layer still falls back to.
@@ -512,3 +593,6 @@ if __name__ == "__main__":
     for sid, s in SOURCES.items():
         if s.group or s.attribution:
             print(f"{sid:12} {dated(sid)[:60]:60} {s.title}")
+    for sid, s in SOURCES.items():
+        if s.note:
+            print(f"\n{sid}: {s.note}")
