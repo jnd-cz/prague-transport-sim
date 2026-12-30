@@ -151,12 +151,14 @@ export function runRoute(day, byShape, ways, id, max = Infinity, plan = null, { 
       }
       turns.push(turn);
     }
-    const s0 = length;
-    add(r.edges);
+    // (its plan ends it at another platform than the timetable's, that of its line's own resting track by a fact: Vozovna
+    // Pankrác's 18 at D, #1608)
+    const s0 = length, ends = plan?.find((m) => m.kind === 'trip' && m.trip.id === tid)?.ends ?? null;
+    add(ends ? ends.R.pieces.map((q) => [q.edge, q.dir, q.from, q.to]) : r.edges);
     // (each stop with its departure in the timetable where a call names it, its trip's place in the chain and the
     // call's place in its trip: the menu's start stop, #1202)
     const calls = new Map(callsOn(day, index.get(tid), r.stops).map(([q, d, c]) => [q, [d, c]]));
-    r.stops.forEach(([sid, s, aside = null], q) => stops.push([sid, s0 + s, aside, calls.get(q)?.[0] ?? null, trips.length, calls.get(q)?.[1] ?? null]));
+    r.stops.forEach(([sid, s, aside = null], q) => stops.push([...(ends && q === r.stops.length - 1 ? [ends.stop ?? sid, s0 + ends.R.length] : [sid, s0 + s]), aside, calls.get(q)?.[0] ?? null, trips.length, calls.get(q)?.[1] ?? null]));
     trips.push({ id: tid, line: t[1], from: t[2], dep: t[3], to: t[4], arr: t[5], head: t[6], shape: t[7], s0, s1: length,
       byStops: r.by === 'stops' ? r.why : null }); // (why its route is made of its stops' order alone, src/routeMatch.js wayOf)
   }

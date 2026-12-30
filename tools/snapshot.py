@@ -178,6 +178,17 @@ SOURCES = [
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/lamp_reading.py --plan, --order, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --gather "
                 "(the maintainer approves a run)"},
+    {"name": "bus-stop-reading", "globs": ["raw/bus-stop-reading/*"],
+     "source": "The bus routes' stops in Prague read picture by picture (tools/trolleybus_reading.py --bus, #1604) from IPR Praha's orthophotos of 7 and "
+               "8 April 2026 (gs-pub.praha.eu/imgs/rest/services/ort/mimovegetacni_letecke_snimkovani/ImageServer) and of 12 and 13 August 2026 "
+               "(.../ort/letecke_snimkovani/ImageServer), on 28 and 29 December 2026: how the bus stands, the bay, the kerb, the stop's paint, "
+               "shelters, the sign post, a bus lane before and after; the reading only: by place (readings.json.gz) and every reader's own with "
+               "the plan (readers.json.gz: the hand-over bus-stop-reading-laptop-2026-12-29a.json.gz, byte for byte; #1603). Read again blind at "
+               "100 stops (PR #1628): fit to build from, EXCEPT a sign post read `low` and a bus lane's `yes` (tools/sources.py READINGS, unfit())",
+     "licence": "CC BY 4.0, datový podklad © IPR Praha",
+     "refresh": "python -P -E tools/trolleybus_reading.py --bus --plan, --draws --batches, --tiles --fetch, --await, readers by "
+                "docs/research/bus-stop-reading.md, --again, --changed, --gather (some 36 million tokens of readers and 6.4 GB of tiles; the "
+                "maintainer approves a run), then a blind re-read by docs/research/bus-stop-reading-2026-12.md"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",

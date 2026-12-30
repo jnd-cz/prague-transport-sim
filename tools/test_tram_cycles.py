@@ -56,6 +56,21 @@ class TramCycles(unittest.TestCase):
         self.assertEqual(r['n'], 1)
         self.assertEqual(r['events'][0]['cycle'], 'tram1>car307>car295>car297')
 
+    def test_a_circle_whose_list_changes_each_step_is_timed_on(self):
+        # (#1160: the tram behind car 307, that behind 295, which 297 and 299 hold at once, each waiting for it: the step
+        # notes the one, then the other. Timed by the circle's list the 30 s never ran. Not while a car of it has
+        # stood less than that)
+        r = self.page.evaluate('''() => [100, 5].map(stood => {
+          const {tr,t,cars}=fixture(), d={id:299,kind:'road',active:true,vNow:0,why:'lead',stood};
+          const [a,b,c]=cars; tr.cars.push(d); c.stood=stood; c.waitFor=b; d.waitFor=b;
+          let left=null;
+          for (let k=0;k<200 && left===null;k++) { b.waitFor=k%2?c:d; tick(tr,1); if(!b.active||!c.active||!d.active) left=k; }
+          return [left,a.active,tr.cyclesBroken||0,d.active];
+        })''')
+        self.assertTrue(30 <= r[0][0] <= 33, r)
+        self.assertEqual(r[0][1:3], [True, 1])
+        self.assertEqual(r[1], [None, True, 0, True])
+
     def test_open_or_moving_chains_do_not_recover(self):
         r = self.page.evaluate('''() => ['red','dwell','moving car','moving tram','inactive','other tram'].map(kind=>{
           const {tr,t,cars}=fixture();
