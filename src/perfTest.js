@@ -6,6 +6,7 @@ import { machine, cpuScore, testPhase } from './perf.js';
 import { GFX, gfxQuery } from './gfx.js';
 import { t } from './i18n.js';
 import { sendNote } from './report.js';
+import { webgpuAnswer } from './webgpu.js';
 import { PERF_KEY } from './menu.js';
 import { judgeSample } from './trafficAuto.js';
 import { tripRows, pickRows, hm } from './runPicker.js';
@@ -23,7 +24,7 @@ export function offerPerf(el, perfLog, line, report = null) {
   let pref = null;
   try { pref = localStorage.getItem(PERF_KEY); } catch { /* (no storage) */ }
   if (pref === 'never') return;
-  const send = async () => { el.textContent = (await sendNote({ kind: 'perf', line })) ? t('res.perfSent') : t('fb.errorFailed'); };
+  const send = async () => { await webgpuAnswer(); el.textContent = (await sendNote({ kind: 'perf', line })) ? t('res.perfSent') : t('fb.errorFailed'); };
   if (pref === 'always') { send(); return; }
   el.innerHTML = `<div>${t('res.perfAsk')}</div><button id="perfSend">${t('res.perfSend')}</button> <button id="perfAlways">${t('res.perfAlways')}</button>`;
   // (el may not be in the page yet: the city's end screen adds it after, src/runEnd.js)
@@ -69,7 +70,7 @@ export class PerfTest {
 
   async start(reference = false, primary = null) {
     const P = this.page, data = P.data, selStop = P.selStop, selTrip = P.selTrip;
-    const keep = { auto: $('optAuto').checked, weather: $('optWeather').value, model: $('optModel').value, cars: $('optCars').value };
+    const keep = { auto: $('optAuto').checked, weather: $('optWeather').value, rail: $('optRail').value, light: $('optLight').value, model: $('optModel').value, cars: $('optCars').value };
     if (reference) { $('optModel').value = 'detailed'; $('optCars').value = 'auto'; }
     const named = reference ? data.stops.slice(0, -1).findIndex((st) => st.name === REF_STOP) : -1;
     const si = named >= 0 ? named : Math.floor((data.stops.length - 1) / 2), at8 = (trip) => Math.abs(trip[si] - 8 * 3600);
@@ -78,11 +79,15 @@ export class PerfTest {
     selTrip.value = data.timetable.reduce((b, trip, i) => (at8(trip) < at8(data.timetable[b]) ? i : b), 0);
     $('optAuto').checked = true;
     $('optWeather').value = 'dry';
+    $('optRail').value = 'auto';
+    $('optLight').value = 'day';
     window.runSeed = 1;
     try { await P.start({ lead: PT_LEAD }, primary ? { traffic: 'low' } : {}); } finally {
       delete window.runSeed;
       $('optAuto').checked = keep.auto;
       $('optWeather').value = keep.weather;
+      $('optRail').value = keep.rail;
+      $('optLight').value = keep.light;
       $('optModel').value = keep.model;
       $('optCars').value = keep.cars;
     }
@@ -97,7 +102,8 @@ export class PerfTest {
     // (the GPU's times: the page's per pass, into the log of each frame, src/perf.js GpuPasses, #1225 step 6)
     this.test = { t0: performance.now(), phase: 'warm', game: P.game, primary,
       meta: { ...P.perfLog.meta, test: true, ...meta } };
-    P.game.msg(t(primary ? 'pt.lowRun' : 'pt.running'), 'info', 8);
+    const said = t(primary ? 'pt.lowRun' : 'pt.running');
+    if (P.send) P.send('say', said, 'info', 8); else P.game.msg(said, 'info', 8); // (`send`: the city's, a command to its simulation, #37)
   }
 
   // each frame while a test runs
@@ -147,7 +153,7 @@ export class PerfTest {
       if (!['medium', 'high'].includes(pt.sample?.level)) { this.finish(pt); return; }
       this.test = null;
       testPhase('restart');
-      game.paused = true;
+      if (P.send) P.send('pause', true); else game.paused = true;
       // Retain the measurements only. The first game's world can be collected during the replay.
       const { meta, sum, sample, wait } = pt;
       void this.start(meta.reference, { meta, sum, sample, wait });
@@ -172,7 +178,7 @@ export class PerfTest {
     testPhase('done');
     const P = this.page, renderer = P.renderer, data = P.data, params = P.params;
     this.test = null;
-    P.game.paused = true;
+    if (P.send) P.send('pause', true); else P.game.paused = true;
     P.hud.show(false);
     P.release?.();
     // (the city's fixed departure at Medium is the automatic traffic level's best evidence: src/trafficAuto.js)
@@ -202,6 +208,7 @@ export class PerfTest {
     $('results').classList.remove('hidden');
     $('ptSend').onclick = async () => {
       $('ptSend').disabled = true;
+      await webgpuAnswer();
       $('ptSend').textContent = (await sendNote({ kind: 'perftest', line: data.line, perftest: sum })) ? t('pt.sent') : t('fb.errorFailed');
     };
     $('ptMenu').onclick = () => {

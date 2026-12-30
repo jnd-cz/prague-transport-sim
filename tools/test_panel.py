@@ -29,6 +29,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -231,7 +232,7 @@ def labels_in_firefox(p, base, line):
     out = {}
     for mins in (0, 16):
         try:
-            browser = p.firefox.launch(headless=True, firefox_user_prefs={f"font.minimum-size.{g}": mins for g in ("x-western", "x-unicode")})
+            browser = gpu.in_english(p.firefox.launch(headless=True, firefox_user_prefs={f"font.minimum-size.{g}": mins for g in ("x-western", "x-unicode")}))
         except Exception as e:  # (Playwright's Firefox not installed: python -m playwright install firefox)
             print(f"(the labels in Firefox skipped: {str(e).splitlines()[0]})")
             return None
@@ -272,7 +273,7 @@ def main():
         print(f"skip: data/line{args.line}.json missing (python -I tools/snapshot.py data-fetch)")
         return
     faulthandler.dump_traceback_later(600, exit=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fails, r = [], {}
     try:

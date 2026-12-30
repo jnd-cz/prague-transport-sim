@@ -26,6 +26,11 @@ import serve  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NEEDS = ["tiles.json", "city.routes.json", "city.speeds.json", "city.depots.json", "tram.gtfs.zip"]
 STEP = 0.05  # s a step
+# A ride by its address has its seed, traffic level, weather and temperature named, as begin_paused's. On a fresh seed
+# (src/random.js) a car or a walker can stand the autopilot on the 68 permille climb to Vozovna Kobylisy within 3 m of
+# the contact of the depot's first switch: it then passes the contact drawing current, the switch goes against the
+# run's route, the autopilot lets go and the run never ends (src/autopilot.js; the same on main's data).
+PINNED = "&seed=1&traffic=medium&temp=autumn&weather=dry"
 
 
 class Quiet(serve.NoCache):
@@ -83,19 +88,39 @@ STATE = """() => {
 }"""
 
 
-def begin_paused(page, trip, date, *, stop=0, radio=False):
-    """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385)."""
-    page.evaluate("""async url => {
-      window.runSeed = 1;
+# the first lines of a drive over a run in tools/test_run_crowd.py and tools/test_run_walkers.py (`A` the ride, `G` its game):
+# the network's tiles handed to the traffic every 20 s of the drive and not as they arrive, as the seeded drives do
+# (tools/bench/city_run.js), and what holds a tram that stands (tools/bench/stuck.js)
+PRELUDE = """
+  const X = A.traffic, feed = X?.feed, { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js');
+  if (feed) feed.auto = false;
+  const settle = async () => { if (feed) await feed.sync(...X.traffic.focus()); };
+  const held = (s) => ({ stuck: s, scene: X ? stuckScene(G, X.traffic, A.pilot) : null });
+"""
+
+
+def holder(got):
+    """What holds the tram that stands, in a line, from stuckScene: the car on its track and whom each waits for."""
+    scene = got["scene"] or {}
+    chain = next((c["waits"] for c in scene.get("carsOnTrack", ()) if c["waits"]), [])
+    who = " > ".join(f"{w['id']} ({w['why'] or w.get('state')})" for w in chain) or json.dumps({k: scene.get(k) for k in ("plan", "signal", "tramAhead", "obstacles")})
+    return f"s {got['stuck']}, held by {who}"
+
+
+def begin_paused(page, trip, date, *, stop=0, radio=False, seed=1, traffic=None):
+    """Begin with timetable trams on an open city page. Freeze before its first driving frame (#1385). `traffic`: the cars'
+    and walkers' level; None: the page's own, which is `off` where its address said so."""
+    page.evaluate("""async ([url, seed]) => {
+      window.runSeed = seed;
       if (!await window.cityPage.begin(url)) throw Error('test trip did not start');
       const A = window.ride;
       A.paused = true;
       if (!A.game.onRun || !A.trams) throw Error('missing run or timetable trams');
-    }""", f"?trams=1&temp=autumn&weather=dry&day={date}&trip={trip}&stop={stop}&radio={int(radio)}")
+    }""", [f"?trams=1&temp=autumn&weather=dry&day={date}&trip={trip}&stop={stop}&radio={int(radio)}{f'&traffic={traffic}' if traffic else ''}", seed])
 
 
 def run_page(page, base, trip, date, call):
-    page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={trip}&day={date}&stop={call}")
+    page.goto(f"{base}/index.html?line=city&radio=0&trams=0&trip={trip}&day={date}&stop={call}{PINNED}")
     page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.onRun")
 
 

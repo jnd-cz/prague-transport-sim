@@ -175,7 +175,7 @@ export function initRunPicker({ vehicleRuns, lines = [], routeFile = null, graph
         : `${time} ${r.line.padStart(3)} ${run.padEnd(6)} ${r.from} → ${r.to}`;
       const end = w.city ? endsOf.get(r.id) : null;
       const why = w.here !== undefined ? '' : w.line ? ` — ${t('pick.otherLine', { line: w.line })}`
-        : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(w.why ? (line ? 'pick.offTrack' : 'pick.offGraph') : 'pick.notBuilt')}`;
+        : w.city ? ` — ${t('pick.city')}${end ? ` ⚠ ${t('pick.endsAt', { at: end })}` : ''}` : ` — ${t(line ? 'pick.offTrack' : 'pick.offGraph')}`;
       const o = new Option(text + why, n);
       if (w.why) o.title = w.why; // (where its route leaves the drawn one or the graph does not cover it, src/routeFile.js)
       if (end) o.title = t('run.stubEnd', { at: end }); // (a track's end the one-ended car cannot turn at)

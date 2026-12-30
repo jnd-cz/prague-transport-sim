@@ -22,7 +22,7 @@ tools/review_sets.py checks it):
                 {"class": "far/2", "parent": "far", ...}, ...]
 
 and each card its class: `"class": "osm"`. A class that was split (`into`) has no cards of its own; its parts do. In
-every other class members = answered + cards + byRule (`check`). city_stops_review.py wrote the first such set
+every other class members = answered + cards + byRule (`check`), and `elsewhere` where another set holds some of its cards (#1545). city_stops_review.py wrote the first such set
 (`stops` for `members`, no `byRule`; the page reads both).
 """
 import hashlib
@@ -35,7 +35,7 @@ def order(keys):
     return sorted(keys, key=lambda k: hashlib.sha1(str(k).encode("utf-8")).hexdigest())
 
 
-def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None, rounds=None):
+def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None, rounds=None, must=(), ruled=()):
     """(the classes for the set's file, {key: class} of the members that get a card, {key: class} of those the rule
     decides).
 
@@ -44,8 +44,10 @@ def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None, rounds
     key -> part)]}, coarse to fine, tried in turn where an answer goes against the rule; leaf: a dict that gets every
     member's class (the part it ended in), for `restrict`; rounds: {class: n}: where every member of a part of that
     class is to be asked (answers against its rule, no key left to part it), at most n get a card this round, in the
-    sample's order, and the rest wait for those answers (`later` in its entry, neither carded nor the rule's)."""
-    verdicts, splits = verdicts or {}, splits or {}
+    sample's order, and the rest wait for those answers (`later` in its entry, neither carded nor the rule's); must: the keys that
+    get a card whatever the sample holds: asked before and still without an answer, so an answer elsewhere in the class does not
+    take their card (#1545); ruled: those the maintainer's word on the whole class decides: no card, and no proof of the rule."""
+    verdicts, splits, must, ruled = verdicts or {}, splits or {}, set(must), set(ruled)
     classes, cards, by_rule = [], {}, {}
 
     def one(name, keys, rule, ways, parent=None):
@@ -67,12 +69,12 @@ def plan(members, rules, verdicts=None, splits=None, n=SAMPLE, leaf=None, rounds
                     return
         cap = next((v for c, v in (rounds or {}).items() if name == c or name.startswith(c + "/")), None)
         later = []
-        if rule is None or against:
-            ask = open_
-            if cap is not None and rule is not None:
-                ask, later = order(open_)[:cap], order(open_)[cap:]
-        else:
-            ask = order(open_)[:max(0, n - kept)]
+        ask = [k for k in open_ if k not in ruled]
+        if cap is not None and rule is not None and against:
+            ask, later = order(ask)[:cap], order(ask)[cap:]
+        elif rule is not None and not against:
+            due = [k for k in order(ask) if k in must]
+            ask = due + [k for k in order(ask) if k not in must][:max(0, n - kept - len(due))]
         chosen, wait = set(ask), set(later)
         if leaf is not None:
             leaf.update(dict.fromkeys(keys, name))
@@ -129,8 +131,8 @@ def check(doc):
                 out.append(f"{c['class']}: its parts {missing} are not classes")
             elif m is not None and sum(names[p].get("members", 0) for p in c["into"]) != m:
                 out.append(f"{c['class']}: its parts' members do not add up to its {m}")
-        elif "byRule" in c and m != c.get("answered", 0) + c.get("cards", 0) + c["byRule"] + c.get("later", 0):
-            out.append(f"{c['class']}: {m} members, not answered + cards + byRule + later")
+        elif "byRule" in c and m != c.get("answered", 0) + c.get("cards", 0) + c["byRule"] + c.get("later", 0) + c.get("elsewhere", 0):
+            out.append(f"{c['class']}: {m} members, not answered + cards + byRule + later + elsewhere")
     leaves = {c["class"] for c in cs if not c.get("into")}
     for f in doc.get("findings") or []:
         k = f.get("class") if isinstance(f, dict) else None

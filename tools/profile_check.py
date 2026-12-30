@@ -18,6 +18,7 @@ import time
 from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gpu  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from headless import ARGS, CALLS, serve, stop_server  # noqa: E402
 
@@ -71,7 +72,7 @@ def main():
     raw = {}
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True, args=ARGS)
+            browser = gpu.in_english(pw.chromium.launch(headless=True, args=ARGS))
             page = browser.new_page(viewport={'width': 960, 'height': 540})
             page.add_init_script(COUNT_FRAMES)
             cdp = page.context.new_cdp_session(page)

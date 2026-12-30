@@ -4,6 +4,8 @@ python -P -E tools/test_drive_screen.py [--pictures DIR]   (its own server on a 
 
 - The bound: on a phone in both orientations and at 1280 x 800 the top bar, the chips, the messages and the hint cover at most
   BOUND % of the screen at the busiest moment of the reference test's ride and MEAN % over it (tools/drive_screen.py).
+  On the phone on its side once more with the top bar's and the messages' letters WIDER apart: the bound is held in a wider
+  font than this system's too (#1600: the start's message broke into a second line in Noto Sans, and the test failed).
 - The chips, every one wanted at once, in both languages: in one row, on a narrow screen two; a signal at stop and a wrong
   switch in every width, first; what needs an action before what informs; no key named on a touch screen, and the
   table's key elsewhere.
@@ -32,6 +34,9 @@ from shot import site  # noqa: E402
 # 18.6 and 11.5, 8.3 and 5.4 (2026-12-22). The busiest moment is the ride's start, its two messages half of it
 BOUND = {"portrait": 15, "landscape": 20, "desktop": 10}
 MEAN = {"portrait": 7, "landscape": 13, "desktop": 7}
+# 0.04 of their size between the letters: about 8 % on a text's width, Noto Sans over Segoe UI 7 % (docs/text-fonts.md). The
+# chips are fitted by their measured widths whatever the font (src/chips.js widthOf), which a letter spacing would belie
+WIDER = "#top, #msgs { letter-spacing: 0.04em !important }"
 NEED = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
 
 # every chip at once, by what the driver must do; then all as it should be
@@ -215,6 +220,13 @@ def main():
             check(not h["open"] and h["paused"], f"{size}: shut by a tap, still in the pause")
             check(page.errors == [], f"{size}: no page errors: {page.errors[:3]}")
             ctx.close()
+        # ---------------------------------------------------------------- the same in a wider font
+        ctx, page = drive_screen.open_page(browser, url, "landscape", "cs")
+        page.add_style_tag(content=WIDER)
+        r = drive_screen.drive(page, 5)  # (the ride's start is its busiest moment)
+        print(drive_screen.row("landscape, wider letters", r), flush=True)
+        check(r["most"]["hud"] <= BOUND["landscape"] and r["most"]["messageTexts"], f"landscape, wider letters: at most {BOUND['landscape']} %: {r['most']['hud']} %, {r['most']['messageTexts']}")
+        ctx.close()
         # ---------------------------------------------------------------- the hint tapped, at a ride's start
         ctx, page = drive_screen.open_page(browser, url, "portrait", "en")
         page.wait_for_selector("#helpHint:not(.hidden)")

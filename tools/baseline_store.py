@@ -95,8 +95,10 @@ def _put(files):
 
 
 def publish(k, base, places):
-    """Upload one baseline (counts and places) under its key."""
-    _put({f"{k}.json": base, f"{k}.places.json": places})
+    """Upload one baseline (counts and places) under its key, beside the runs it already holds there: the nightly
+    publishes the city's half and the line games' one after the other (#1512)."""
+    held, held_places = fetch(k)
+    _put({f"{k}.json": {**(held or {}), **base}, f"{k}.places.json": {**(held_places or {}), **places}})
 
 
 def fetch(k):
@@ -117,8 +119,10 @@ def fetch(k):
         os.rmdir(d)
 
 
-def published(k):
-    return fetch(k)[0] is not None
+def halves(k):
+    """Which halves of a night's baseline are published under this key: "city" (the routes on the city's page, `linecity…`)
+    and "lines" (the line games', `line17-…`)."""
+    return {"city" if name.startswith("linecity") else "lines" for name in fetch(k)[0] or {}}
 
 
 WORLD = re.compile(r"W(\d+)$")  # (a world checkpoint; any other name is a test's and is never the latest)

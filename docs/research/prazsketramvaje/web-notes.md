@@ -587,4 +587,5 @@ Plans (PDF, not fetched): `obrazky/letenskytunel/k-letenskytunel-plan-01.pdf`,
 - PDFs of DP orders linked from [2017080101]: `clanky/odr_2012_028.pdf` (operation on electric switch
   044), `clanky/odr_2011_317-04.pdf`.
 - Line articles for timetables and consists: [2019100701] line 9, [2011060202] line 22,
-  [2012122501] line 23 (read only their ends; history-heavy).
+  [2012122501] line 23. Read to the end on 24 December 2026: routes and car numbers by year, nothing for the
+  simulation.

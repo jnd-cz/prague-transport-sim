@@ -882,7 +882,7 @@ def by_place(plan, out=OUT, log=print):
         r, v, lines = records[0][1], view_of(p), {"lines": p["lines"], "picture": p["n"]}
         n[p["set"], "read"] += 1
         if p["set"] == "wire":
-            for s, who, of in SR.settled(records)[0]:
+            for s, who, of, _ in SR.settled(records):
                 row = {"at": located(v, s["at"]), "k": s["k"], "hold": s["hold"], "by": s["by"], "sure": s["sure"], "with": s.get("with", []), "read": [len(who), of],
                        "pictures": [p["n"]], "lines": p["lines"], "edge": min(s["at"][0], WIDE - s["at"][0], HIGH / 2 - abs(s["at"][1]))}
                 if s["k"] == "gate":

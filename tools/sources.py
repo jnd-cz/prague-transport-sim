@@ -46,6 +46,7 @@ class Source:
     # records (no date of its own: each record says when and where it was said, data/truth.json's `source`)
     datum: str = ""  # height sources: what their heights are
     licence: str = "cc-by-4.0"  # LICENCES' key
+    note: str = ""  # what a tool must know before it reads the source (a reading: what its blind re-read found, READINGS)
 
 
 @dataclass(frozen=True)
@@ -108,9 +109,11 @@ RAW = {
     "ortho": (True, "CC BY 4.0 open data"),
     "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "street-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "junction-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
-    "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "trolleybus-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
@@ -165,6 +168,10 @@ SOURCES = {
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
                          "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state",
                          licence="unstated"),
+    # the times and stops of one car's day, read off two published sheets: the facts are kept, not the sheets (#1554)
+    "greasing-runs": Source("Dopravní podnik hl. m. Prahy, the two run sheets of the Christmas greasing car 5572", "reference",
+                            "Christmas greasing car's run: Dopravní podnik hl. m. Prahy, dpp.cz/vanoce",
+                            "sheets of 23 and 25 December 2026, read 2026-12-24", "state", licence="unstated"),
     # TSK's open data on IPR's portal (tools/ipr_layers.py, #556)
     "tsk-parking": Source("TSK Praha, parking sections of the paid zones and reserved stalls", "ipr-layers",
                           "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched", licence="cc-by"),
@@ -174,6 +181,19 @@ SOURCES = {
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
+    # the bus routes' stops, read off both flights (#1603; the tool, tools/trolleybus_reading.py --bus, and the reading's note come
+    # with PR #1604: this entry went ahead of them so that a snapshot can pin the files). No layer reads them yet. A tool that
+    # does takes each record through unfit() below: the blind re-read (PR #1628) found two things in them not fit to build from
+    "bus-stops-read": Source("the bus routes' stops (how the bus stands, the bay, the kerb, the stop's paint, shelters, the sign post, a bus "
+                             "lane before and after), read from IPR Praha's orthophotos of both flights (tools/trolleybus_reading.py --bus)",
+                             "bus-stop-reading", f"Bus stops read (orthophoto): {IPR}",
+                             "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12-28 and 29", "capture",
+                             note="NOT FIT to build from, by the blind re-read of 100 stops (PR #1628, 2026-12-29): a sign post read `low` "
+                                  "(the same post at 14 of 19) and a bus lane's `yes` (right at 1 of 4 before the stop). unfit() names them "
+                                  "per record. Fit: how the bus stands, a bay or an island, the paint, a shelter read and its length, a post "
+                                  "read `high` or `medium`. Weak: no shelter read (4 of 49 have one), a bus lane's `no` (OSM has a lane at 7 of "
+                                  "the 100, the reading at 5), no change between the flights (3 of 6 missed). Not read again: the kerb's line "
+                                  "and the bay's ends. docs/research/bus-stop-reading-2026-12.md (#1604)"),
     "streets-read": Source("the tram streets' strips and marks, read from IPR Praha's leaf-off orthophoto (tools/street_reading.py)",
                            "street-reading", f"Streets read (orthophoto): {IPR}",
                            "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12-23", "capture"),
@@ -199,6 +219,37 @@ SOURCES = {
                            None, "", "", "", licence="project"),
 }
 
+# The project's own readings that were read again blind before any use (AGENTS.md: calibrate by case against independent evidence), each held
+# to the files it was handed over as (tools/test_sources.py): `files` {path: (bytes, SHA-256)} as the snapshot pins them; `pack` the hand-over in
+# the store's hand-off folder and the file here that it is, byte for byte; `checked` where the re-read and the decision on it are written;
+# `unfit` {field of a record: (whether this record's value is one a build leaves out, why)}. A tool reads a record through unfit(), so that what
+# is not fit reaches no build unawares; it may still show such a value as a guess, never build from it alone.
+READINGS = {
+    "bus-stops-read": {
+        "files": {"raw/bus-stop-reading/readings.json.gz": (604053, "31aa452c6cfa9602b0bfdb209392ee92efbeb346922029f6a5b1e295c4674207"),
+                  "raw/bus-stop-reading/readers.json.gz": (1270466, "9c9bbd6f7a4fffe1455478be259d42fd30b157307650ab18c6e5861b296bc916")},
+        "pack": ("bus-stop-reading-laptop-2026-12-29a.json.gz", "raw/bus-stop-reading/readers.json.gz"),
+        "checked": "PR #1628: 100 stops read again blind, seed 20261229; the maintainer's decision of 2026-12-29 on it (PR #1604): a build may "
+                   "use the fields as the re-read's table says, a `low` post and a bus lane's `yes` left out; the `low` posts are not read "
+                   "again; the pictures with a bus lane's `yes` are looked at again only when a build is to draw bus lanes",
+        "unfit": {
+            "sign": (lambda r: bool(r.get("sign")) and r["sign"][-1] == "low",
+                     "a post read `low` is a guess: the blind reader had the same post within 1.5 m at 14 of 19 (74 %, the limit is 80 %); "
+                     "the city's archive map has it within 1.5 m at 22 of 37"),
+            "buslane": (lambda r: "yes" in (r.get("buslane") or ()),
+                        "a bus lane's `yes` does not stand alone: the blind reader agreed at 1 of 4 before the stop and 3 of 4 after it; "
+                        "a cycle strip or the stop's own strip is taken for one"),
+        },
+    },
+}
+
+
+def unfit(sid, record):
+    """The fields of one record of a reading that a build leaves out, by the reading's blind re-read: {field: why}. Empty: all of it may be used
+    as the source's note says. A source that is no reading of READINGS has no such verdict: KeyError, so that none passes for checked."""
+    return {field: why for field, (bad, why) in READINGS[sid]["unfit"].items() if bad(record)}
+
+
 # Each layer's sources, preferred first. Levels not built yet stay in the chain: a file's counts show
 # them as 0, so the report says what the layer still falls back to.
 LAYERS = {
@@ -212,8 +263,9 @@ LAYERS = {
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
     # nothing else has a height (#202), the curve across a short hold; where none, the game's surface profile
     "heights": ("dtm-di", "dtmp-tracks", "truth", "zps", "ipr-dtm", "rule:curve", "rule:surface"),
-    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112)
-    "trackSurface": ("ipr-scheme",),
+    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112), and where
+    # the scheme does not say either, what was read on the orthophoto (tools/style_reading.py `settled`, #1114)
+    "trackSurface": ("ipr-scheme", "ortho"),
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules
@@ -516,3 +568,6 @@ if __name__ == "__main__":
     for sid, s in SOURCES.items():
         if s.group or s.attribution:
             print(f"{sid:12} {dated(sid)[:60]:60} {s.title}")
+    for sid, s in SOURCES.items():
+        if s.note:
+            print(f"\n{sid}: {s.note}")

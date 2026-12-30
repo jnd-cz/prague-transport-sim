@@ -46,27 +46,13 @@ export function shownSize(sign, scale = SIGN_SCALE) {
 // as high, the photos' 0.86-1.01. Narrowed to 0.8 of its width to look close to the real signs (maintainer), it matches the photos side by side, the vertical strokes as heavy as theirs; at its own width it looked too
 // wide. The figures are the photos' size, 0.47 of the panel's height.
 // Where Bahnschrift is missing (macOS, Linux, phones), D-DIN Condensed Bold: a DIN 1451 recreation by Datto under the SIL
-// Open Font License, loaded from its repository through jsDelivr, pinned to a commit (maintainer,
-// 2026-11-08). `loadFigureFont` must have settled before faces are drawn.
+// Open Font License (maintainer, 2026-11-08), from the game's own host (#1600; src/fonts.js, which whoever draws a face
+// awaits first).
 const FIGURES = '"Bahnschrift Condensed", "D-DIN Condensed", "Bahnschrift SemiCondensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", sans-serif';
-export const DDIN_URL = 'https://cdn.jsdelivr.net/gh/amcchord/datto-d-din@e199c8441e758d6e492cd01ef52c3c67ba4bae26/D-DINCondensed-Bold.woff2';
 const FIGURE_H = 0.113;        // m: the speed signs' figures, the same on every plate
 const FIGURE_W = 0.86;         // the most of a panel's width the figures take
 const TWO_FIGURES = 0.94;      // two figures' width over their height on the photos (0.86-1.01): each font is narrowed to it
                                // (Bahnschrift to 0.79 of its width, D-DIN to 0.88)
-
-let fontLoad = null;
-// Resolves true once D-DIN is there, false if it could not load in `wait` ms (offline, the host down): then the next face
-// in FIGURES draws, and the game starts anyway.
-export function loadFigureFont(wait = 4000) {
-  if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts) return Promise.resolve(false);
-  if (!fontLoad) {
-    const face = new FontFace('D-DIN Condensed', `url(${DDIN_URL}) format('woff2')`, { weight: '700' });
-    document.fonts.add(face);
-    fontLoad = Promise.race([face.load().then(() => true, () => false), new Promise((done) => setTimeout(() => done(false), wait))]);
-  }
-  return fontLoad;
-}
 
 // White text on black filling a W x H plate: the speed switch's number plate ("R 07", D 1/2 § 46.1, p. 45).
 export function drawNumberPlate(g, text, W, H) {
