@@ -84,6 +84,14 @@ corroborates the padded leatherette seats fitted to early T3 cars 6102–6323.
 The revised shells have a longer plan taper and rounder end sections with matching domed caps.
 Long faces are split at both shoulders before tapering, so the central walls and floor keep their
 full width. The seat-frame check measures clearance against the actual side panels.
+The floor deck reaches the side walls and curved end mouldings, and the underframe spine and end
+supports meet its underside (#1250). The deck is cut around all three stairwells. The floor checks
+probe those joins in the studio and after GLB re-import. [Cab and rear platform comparison](floor-comparison.jpg).
+The 6312 cab photo (`18532.jpg`, maintainer, #1250) shows a short panel behind the driver,
+a glazed gate angled forward and a short fixed panel beside the front jamb. Both models follow that
+outline. Its dimensions are estimated, and the 6892 fit uses the 6312 reference. Both cars have two
+44 cm front-door lanes checked at 92% opening and a 56 cm corridor into the aisle. The complete standing layouts still
+need to be measured for each car. [Front entrance comparison](front-access.jpg).
 The view down through the end window (`20261121_124445.jpg`) supplies the broad centre bow before
 the tighter corners. The stair photograph (`20261122_121753.jpg`) shows a projecting middle tread
 with clipped corners. Both cars use that profile. Door tops align with the 2.63 m window heads.
@@ -157,7 +165,7 @@ then hides the car and subtracts the empty studio's draw calls to measure the ca
 For the full render sweep, use the shared queue:
 `python -I tools/heavy.py "T3 photo render sweep" -- python -P -E tools/test_t3photo.py --export --screenshots`.
 
-Uses the project's existing Python/Playwright and pinned Three.js 0.160.0, with its own server on a
+Uses the project's existing Python/Playwright and pinned three.js (`index.html`'s import map), with its own server on a
 free port and a whole-test timeout. It verifies physical dimensions, independent door movement,
 wheel/bogie/coupler poses, folded and raised collector linkage closure, finite geometry, and a GLB
 export/import round-trip retaining the hierarchy, materials and embedded lettering and rubber textures.
@@ -171,7 +179,7 @@ The studio works without world data. Its first load needs the same CDN as the ga
 | Files | Author / origin | Licence |
 |---|---|---|
 | `tatra-t3-6312.glb`, `tatra-t3-6892.glb`, generated lettering | Original models made for this project by Codex, revised 2026-11-23 | AGPL-3.0-or-later |
-| `rig-6312.json`, `rig.json`, `fleet-comparison.jpg`, `preview.png`, `doors-open.png` | Rig manifests and original studio renders | AGPL-3.0-or-later |
+| `rig-6312.json`, `rig.json`, `fleet-comparison.jpg`, `floor-comparison.jpg`, `front-access.jpg`, `preview.png`, `doors-open.png` | Rig manifests and original studio renders | AGPL-3.0-or-later |
 | `../../src/t3photo.js` | Reproducible geometry and pose source | AGPL-3.0-or-later |
 
 Own-model licence follows the maintainer's 2026-11-12 change recorded in

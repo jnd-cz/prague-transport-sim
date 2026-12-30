@@ -64,6 +64,7 @@ export function fileFindings(json, label) {
         ...(places && Object.keys(places).length ? { placeOptions: places } : {}),
         ...(typeof o.title === 'string' ? { title: o.title } : {}), // (the list's name for it: a stop, #967)
         ...(typeof o.class === 'string' && ruled?.classes[o.class] ? { cls: ruled.classes[o.class] } : {}), // (its class's rule, #729)
+        ...(o.flat === true ? { flat: true } : {}), // (opens on the flat photo: a surface read on it, #1114)
         ...(marks?.length ? { marks } : {}), ...(lines?.length ? { lines } : {}), ...(o.pick ? { pick: true } : {}), ...(o.id ? { id: String(o.id), ...(byId ? { byId } : {}) } : {}),
         ...(o.recorded?.v ? { recorded: o.recorded } : {}),
         // (z: the place's own height, a rail's top from the build: the pin stands on it, not on the ground read later)
@@ -72,7 +73,8 @@ export function fileFindings(json, label) {
         ...(o.chart && Array.isArray(o.chart.x) && Array.isArray(o.chart.series) ? { chart: o.chart } : {}) });
       return;
     }
-    for (const [k, v] of Object.entries(o)) walk(v, skip.has(k) ? kind : k);
+    // (settled: cards withdrawn with their evidence, read on the photo: kept in the file, asked no more, #1487, #1545)
+    for (const [k, v] of Object.entries(o)) if (k !== 'settled') walk(v, skip.has(k) ? kind : k);
   };
   walk(json, '');
   return out;

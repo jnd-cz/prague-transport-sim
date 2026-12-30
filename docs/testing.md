@@ -21,7 +21,9 @@ Start with the [command guide](../DEVELOPING.md#page-checks-and-tests). The sele
 
 - For the first checks (#1385), `python -I tools/test_all.py --quick --list` explains the diff against
   `origin/main` (or `--base BRANCH`), focused files, missing inputs and wider checks. Omit `--list` to run the
-  selection. It includes the smoke drives for game changes. The quick people and ground mesh checks use synthetic
+  selection. It includes the smoke drives for game changes: a line game's drive, the city's free ride and the city's
+  ride among cars and walkers (#1512). Without `data/line37.json` the line game's is reported as skipped and the
+  city's still run. The quick people and ground mesh checks use synthetic
   fixtures. Quick page checks cover a boarding transfer, signal controllers and reference heads, and a phone
   drive. The full rides, device matrix and all-line ground audit have separate result keys. The printed
   follow-up commands include every affected full page test.
@@ -87,6 +89,13 @@ add its focused selection and keep its full coverage.
 - A test that drives a page limits the whole test (`faulthandler.dump_traceback_later`, as `tools/test_review.py`):
   Playwright's `page.evaluate` has no limit, and a promise that never resolves hangs the run without output.
 - A test that needs `data/` or `raw/` skips without them, saying what to fetch.
+- A test that measures the page's text measures the system's font (#1600): the game brings only the panel's and the
+  boards' face and the speed signs' figures (`src/fonts.js`), and any other stack gets another font on each system and
+  sometimes in each browser. `tools/test_game_fonts.py` fails where a text is drawn in a font the decision does not name. [Text and its fonts](text-fonts.md) lists every place that asks for
+  a font and what the measured systems give it. `python -P -E tools/text_fonts.py --measure` adds the system it runs
+  on (a blank page of its own server, no game loaded), `python -I tools/text_fonts.py --serve --bind 0.0.0.0` a
+  phone's browser, and `--live`, in a turn of the heavy queue, the fonts the game's own pages compute to. State a
+  bound on a text's box with the font it was measured in, and prefer one that holds in a wider font too.
 
 ## Headless checks
 
@@ -102,13 +111,23 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks canted
 python -P -E tools/headless.py --lines 9,17,22,23,37 --checks crossing
 ```
 
+**Which page a change belongs to** (#1512) is read by `tools/tiers.py` from the pages' imports: what the city's ride
+steps asks for the city's routes (`--lines city`, seeds 1-5), what a line's page loads for the five lines, what both
+load for both, each with the checks its page has. A script the city's ride imports counts as stepped until a row of
+`tools/tiers.py` or its `CITY_SHOWN` says it is only drawn. By day run one route (`--lines city17`), the five at night.
+
 `crossing` counts 20 m route sections where a drawn pedestrian surface is above a sampled rail head;
 it also reports missing rail samples and the independently mapped evidence for survey adjustments.
 
-**On the city's page** (#1308): `--lines city17` is line 17's route as a run of the timetable over the city's graph, and
-`--lines city` the five lines' routes, a matrix of its own beside the line game's (keyed `linecity17-…` in the
-baselines, the same judge and `--compare`). Its checks are those its page has: `u3` (our collisions with the
-timetable's trams, our heads passed at stop, two trams one inside another, conflicting groups open together),
+**On the city's page** (#1308): `--lines city17` is line 17's drive in the line game as a run of the timetable over the
+city's graph, and `--lines city` the five lines' drives, a matrix of its own beside the line game's (keyed
+`linecity17-…` in the baselines, the same judge and `--compare`). A line's drive is its trip 40 in the line game (0 on
+line 23, which has fewer) as the pinned feed has it, through the run's trips to the line file's last stop: on line 9
+two, out as `9_30679_261012` and back as line 10's `10_16921_261012`, as its line file's round trip (the user's word,
+2026-12-21; before, `cityN` took the trip leaving nearest 08:00, another trip at another hour). Its checks are those
+its page has: `u3` (our collisions with the timetable's trams, our heads passed at stop, two trams one inside another,
+conflicting groups open together, and where the ride has cars the line game's car counts on our track: red entries,
+yielded, cut-ins, inside our tram, in its way, chains and circles; the city has no opposite track),
 `redruns` (the timetable's trams past a head at stop), `stops`, `load10` and `load90`; and of its cars and walkers
 (#1193, at Low as the line game's benches): `traffic` (the line game's watcher, the timetable's trams among the
 vehicles it looks at; it rides on the drive), `giveway` (the line game's bench on the city's lanes against the run's
@@ -122,15 +141,13 @@ place a run reports (m along its route) is replayed on the page by the run's add
 mode (`tools/bench/city_run.js`).
 
 **A run named by its trip** (#1308): `--lines city@TRIP` drives that trip of the pinned feed on its first day (the line
-game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, keyed `linecity@TRIP…`. `city17` is not the
-line game's trip: it takes the 07:57 from Levského on shape L17V18, where the line game's drive (trip 40) is the 12:49 on
-L17V13, `city@17_39061_261007` (`lineGameTrip('17', 40)` in `tools/bench/city_run.js` finds it for any line; line 9's
-file is a round trip, and its trip is the way out alone, as far as a run on the city's page drives). Asked
-together, the line game's line and the city's run of it are set side by side seed by seed, each count both keep with
-the same meaning (`reports/headless/beside.md`):
+game's service date), `city@TRIP@YYYY-MM-DD` on another day of the feed, its first trip alone, keyed
+`linecity@TRIP…`. `city@17_39061_261007` is `city17`'s trip (`lineGameTrip('17', 40)` in `tools/bench/city_run.js`
+finds a line's). Asked together, the line game's line and the city's run of it are set side by side seed by seed, each
+count both keep with the same meaning (`reports/headless/beside.md`):
 
 ```bash
-python -P -E tools/headless.py --lines 17,city@17_39061_261007 --checks u3,stops --seeds 1-3
+python -P -E tools/headless.py --lines 17,city17 --checks u3,stops --seeds 1-3
 ```
 
 **A player's trip on its day** (#1471): the trip and date of a note's `run` with `--timetables alpha`, this machine's copy of
@@ -155,13 +172,42 @@ The pages draw nothing (#411): a page takes ~2 cores instead of ~12, with the sa
 once a second in software as before; `--gpu` puts the pages' WebGL on the machine's GPU. Tools that need
 pictures (`tools/shot.py`, the mirror's screenshots, `tools/frametime.py --headless`) and every page test
 (`tools/test_*.py`, `browser = gpu.launch(p)[0]`, #463) draw on the GPU through `tools/gpu.py`, and fall back to
-SwiftShader, saying so, where there is none.
+SwiftShader, saying so, where there is none. On Windows that is ANGLE's Direct3D 11; on Linux Vulkan, then OpenGL
+(`gpu.backends`): a Linux machine with a GPU draws on it, one without (the build host) in software.
+
+On a machine with two GPUs `TRAM_GPU` names the backends to try instead, in order: `TRAM_GPU=vulkan` (Vulkan's first
+device: the card of a laptop with one), `TRAM_GPU=gl-egl` (OpenGL's default: there the processor's own chip),
+`TRAM_GPU=software`. Set it for one command, or for the machine in `~/.config/environment.d/`. The tools that measure
+in a window (`frametime.py`, `cityframe.py`, `test_perf.py`, `test_city_perf.py`, `headless.py --gpu --headed`) take
+the same choice through `gpu.window` and `gpu.launch(headless=False)`. A window on Linux's Vulkan also needs
+`--enable-features=Vulkan,DefaultANGLEVulkan,VulkanFromANGLE --ozone-platform=x11` (`gpu.WINDOW`): without them WebGL
+names the card and then loses its context, which `gpu.renderer` finds by drawing a pixel and reading it back.
+`TRAM_GPU=gl` is OpenGL through GLX, which reaches an NVIDIA card with `__NV_PRIME_RENDER_OFFLOAD=1` and
+`__GLX_VENDOR_LIBRARY_NAME=nvidia` set. A window's frame rate is capped at the display's unless the tool passes its
+vsync switches: 165 fps on a 165 Hz panel, not the 60 of the reference machine.
+A browser started the usual way on such a laptop draws on the processor's own chip, not on the card (the maintainer's
+Firefox on the Arch laptop, 2026-12-28): what a player with two GPUs gets unless they choose the card for the browser
+themselves, and the reason to measure with `TRAM_GPU=gl-egl` as well.
+
+The pages are in English on a system in any language: `gpu.launch` gives each new page and context `locale="en-US"`. A
+browser launched another way goes through `gpu.in_english(pw.firefox.launch())` (`tools/test_test_all.py` holds it). A
+test of the Czech texts asks for them: `browser.new_page(locale="cs-CZ")`.
 
 The pages carry a Content-Security-Policy (#713, `tools/test_csp.py`): no inline code and no `eval`. A tool's
 `page.wait_for_function` therefore takes a function, `"() => window.game"`: an expression string, `"window.game"`, is
 evaluated with `eval` once it has to poll, and the page refuses it (true at its first check it passes, so a slow load
-fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A new inline script in
-a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
+fails it). `tools/test_page_waits.py` holds every tool's waits to it (#1014). `page.evaluate` takes either. A page that says "Cannot start" ends any such wait
+after about 5 s, with its reason and the requests that failed, and a wait that reaches its limit names the requests still
+open (`tools/page_start.py`, which `gpu.launch` calls, #1590). A new inline script in a page fails `test_csp`; the importmap is allowed by its hash, which changes with it.
+
+Another three.js version (#1006): change it in `index.html`'s importmap and policy and in the pages of `tools/` that
+name it (`git grep "three@0"`), with the importmap's `integrity` addresses. `test_csp` then names each file the game
+loads without a hash, with the sha384 of what jsDelivr served, and the importmap's new sha256 is the policy's; compare
+the files with npm's package before trusting them. The shaders the game changes (`onBeforeCompile`) name pieces of
+three.js's own: `tools/test_standard_light.py` holds `src/standardLight.js`, the pictures hold the rest.
+That file keeps r160's light only until the colours are tuned for three.js's own (#734). If they are by then, delete it
+and its test and do not mend it. A bench page that judges a standard material imports the file first: it holds for the
+game's page alone, and three.js's own light is another.
 
 The harness verifies its own server before launching a job. An occupied `--port` fails without using
 or stopping the existing listener; use `--port 0` to allocate a free port atomically. `--url` explicitly
@@ -193,7 +239,8 @@ python -P -E tools/headless.py --lines 9,17,22,23,37 --checks u3,redruns,traffic
   (`tools/baseline_store.py` `MEASURED`: `src/`, `index.html`, the in-page checks, `data/MANIFEST.json`,
   `data/truth.json`), in the data store.
 - **Who measures main:** the deploy PC, at night, after a merge that changes one of those (`tools/autodeploy.py`,
-  2 pages at once, not while a heavy job runs). A PR does not refresh the baseline. `--baseline` stores a run as
+  2 pages at once, not while a heavy job runs): the city's routes, then the line games, each half published as it
+  ends (#1512). A half that fails leaves the other published, and is measured again the next night. A PR does not refresh the baseline. `--baseline` stores a run as
   one (it needs the game, the checks and `data/MANIFEST.json` committed and `data/` matching the manifest) and
   keeps a local copy in `reports/baseline/`.
 - **`--compare`** takes the baseline of the branch's merge base and prints baseline → now per run (also in
@@ -280,6 +327,10 @@ first, then on the lines: `S.play('name', args)` in a page that imports the modu
   writes `reports/place_watch/*.json` and `.svg`: a time-distance strip per lane, under it a bar of what heads its queue,
   over it the lane's light. In the page: with F8 on, Alt+click on the ground watches that place live in a panel, which
   saves the same record and picture.
+- **What holds the tram before a stop** on a city run (#556): `python -P -E tools/bench/queue_trace.py --route 23 --before Újezd
+  --seeds 1-5 --json OUT`, in the queue. On the `stops` check's own drive, every second it counts as held goes to the head of the
+  queue: the car, its edge, lane and connector, why it stands, its light, and where it came in. `--read OUT --against OTHER`
+  sets two builds' traces side by side.
 
 Mirror rendering cost (#79): `python -P -E tools/mirror_bench.py --line 17 --s 5064 --headed`.
 Keep its game window in front until it closes: the report records the graphics backend, focus,

@@ -152,6 +152,7 @@ def menu(browser, site, locale, tag, title):
 
 def live(site, tag, commit, transport):
     from playwright.sync_api import sync_playwright
+    import gpu
     import headless
     base = transport(site, tag)
     version = json.loads(base.get("version.json"))
@@ -160,7 +161,7 @@ def live(site, tag, commit, transport):
     if b"ODbL" not in base.get("data/LICENCES.md"):
         raise ValueError("missing live ODbL notice")
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=headless.ARGS)
+        browser = gpu.in_english(pw.chromium.launch(headless=True, args=headless.ARGS))
         try:
             for locale, path in (("cs-CZ", "CHANGELOG.md"), ("en-US", "CHANGELOG.en.md")):
                 news = data_release.section(tagged(commit, path).decode("utf-8"), tag)

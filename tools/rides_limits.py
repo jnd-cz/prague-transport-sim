@@ -158,12 +158,13 @@ def compare(lim, real):
 
 def dump_limits(lines):
     from playwright.sync_api import sync_playwright
+    import gpu
     import headless
     server, url = headless.serve(0)
     out = {}
     try:
         with sync_playwright() as pw:
-            b = pw.chromium.launch()
+            b = gpu.in_english(pw.chromium.launch())
             for line in lines:
                 page = b.new_page()
                 page.add_init_script("window.headlessDraw = false")

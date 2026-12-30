@@ -28,6 +28,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -102,6 +103,25 @@ SYNTH = """async () => {
     for (const type of [T3, TYPES.KT8D5]) for (const at of [own, into]) for (let s = -30; s < 90; s += 0.37) {
       const q = A.placeUnit(type, s, at).sections[0]; A.placeBody(type, s, at, b); out.body.n++;
       if (b.x !== q.p[0] || b.y !== q.p[1] || b.z !== q.p[2] || b.yaw !== q.yaw) out.body.off++;
+    } }
+  // one section on two supports (placeOne, #1495) against the sums for any type (placeAny), to the bit: the T3, and one
+  // with its bogies' pivots off their middles and a second bogie of each kind of turn; a new pose and one written over
+  { const R = 40, own = (s) => [R * Math.sin(s / R), 7 + R * Math.cos(s / R), 0.03 * s + Math.sin(s / 9), 0.02 * Math.sin(s / 7)];
+    const into = (s, o) => { const p = own(s); if (!o) return p; for (let i = 0; i < 4; i++) o[i] = p[i]; return o; };
+    const one = (...bogies) => ({ sections: [{ from: 0.4, to: 14.6, bogies }], joints: [] });
+    const types = { T3, offPivots: one(free(4.2, 4.0), free(10.8, 11.1)), limited: one(free(4.2), limited(10.8, 1.8)) };
+    out.one = { n: 0, off: [], reused: true };
+    for (const [name, type] of Object.entries(types)) {
+      const problems = A.gearProblems(type);
+      if (problems.length) { out.one.off.push([name, ...problems]); continue; }
+      let kept = null;
+      for (const at of [own, into]) for (let s = -30; s < 90; s += 0.37) {
+        const want = JSON.stringify(A.placeAny(type, s, at)), was = kept;
+        kept = A.placeUnit(type, s, at, kept);
+        if (was && kept !== was) out.one.reused = false;
+        out.one.n++;
+        if ((JSON.stringify(A.placeUnit(type, s, at)) !== want || JSON.stringify(kept) !== want) && out.one.off.length < 3) out.one.off.push([name, s, want, JSON.stringify(kept)]);
+      }
     } }
   // every type on a 25 m curve, all of it in the curve
   out.types = {};
@@ -191,7 +211,7 @@ def main():
         print(f"lines {','.join(missing)}: no data/lineN.json (python -I tools/snapshot.py data-fetch); their routes are left out")
         lines = [x for x in lines if x not in missing]
     faulthandler.dump_traceback_later(900, exit=True)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fails = []
     try:
@@ -219,6 +239,8 @@ def main():
         fails.append(f"the T3 over a 200 m crest: {k}")
     if r["body"]["off"] or r["body"]["n"] < 1000:
         fails.append(f"placeBody is not placeUnit's first section: {r['body']}")
+    if r["one"]["off"] or r["one"]["n"] < 1000 or not r["one"]["reused"]:
+        fails.append(f"one section on two supports is not placed as any type is, or its kept pose not written over: {r['one']}")
     for name, q in r["types"].items():
         if q["problems"]:
             fails.append(f"{name}: its running gear refused: {q['problems']}")

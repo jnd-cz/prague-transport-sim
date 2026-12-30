@@ -23,6 +23,20 @@ for the city, not per line, part of the baseline every line is driven on).
   (`kind` road); each with its `control` (signals, zebra, none, unknown: OSM's crossing tags) and its places on each
   graph it lies on: `track` [edge, mm along it] (the track graph's edge of `graph`), `road` [edge, mm], `foot` the
   footway graph's node. One record a crossing: trams, cars and walkers read the same identity (the maintainer, #16).
+- **over a track's tunnel** (#449): a way OSM puts at the street's level that crosses a track inside its tunnel
+  (data/city.structures.json `tunnels` of kind `tube`) passes over it: no crossing, no node there, no car or walker
+  meets the tram. Not where OSM has the way and a tram way of the tunnel share the crossing's node (they meet at the
+  rails, the way tagged a tunnel itself or not), nor in a `hall` (a depot's, a building's passage: the street runs in
+  under the same roof). One decision (`OverTunnels`) for a way across the track and a street ending at it (`touch`). Where the survey has a deck over the crossing
+  (data/city.dtm.json, level 1 and up), or the maintainer says the way lies on one (data/truth.json `tunnelRoads`),
+  the ground under the way is the tunnel's floor: over the cut and along that deck a road's edges are a bridge's
+  (`level` 1, `deck_stretches`), split where it comes onto it; a walked way stays whole at the street's level, its
+  heights the deck's by tools/tile_network.py `over_decks` (a footway on a bridge has none and is walked unseen).
+  Elsewhere the ground over the tunnel is the street and the way stays on it. A
+  fact also says where a way does run through the tunnel at the rails (`passes` "through"): that crossing stays. A fact
+  holds within FACT_AT m of its place, not along the whole way, and before OSM's nodes, tags and tunnels. Each such place
+  is in the roads file's `over`: [{way, on: road or foot, track: [edge, mm], xy, by: deck, fact or ground}], a street's
+  end with `touch` 1.
 - **junctions** (roads file): the road graph's nodes where three edges or more meet, joined into one junction where
   an edge of at most JOIN m links two of them, JOIN_ONE m where it is one-way or a link (a dual carriageway's crossing
   is four of OSM's nodes; a bridge's edge or a motorway's joins none: an interchange's ramps meet it at merges; nor
@@ -43,8 +57,8 @@ for the city, not per line, part of the baseline every line is driven on).
 frame, `n` the edges meeting there), `edges` (`a`, `b`, `way` OSM's way ID, `length` mm, `xy` its points flat in mm,
 each after the first as the difference from the one before, and per graph its attributes below), `build` the CRC-32 of
 the file's own lists, `graph` the track graph's build the track places are of. Roads' edges: `cls` (CLASSES index),
-`oneway` (1 the way from a to b, -1 back, 0 both), `lanes` [that way, back] (0 not tagged), `level` (1 on a bridge,
--1 in a tunnel, else 0, as placement.separated), `car` (1 open to cars: placement.road's `c`), `psv` (1 open to
+`oneway` (1 the way from a to b, -1 back, 0 both), `lanes` [that way, back] (0 not tagged), `level` (1 on a bridge
+or a deck over a track's tunnel, -1 in a tunnel, else 0, as placement.separated), `car` (1 open to cars: placement.road's `c`), `psv` (1 open to
 buses: a bus lane or a street closed to the rest is a road too). Footways' edges: `cls`
 (FOOT_CLASSES), `on` (0 its own way, 1 a sidewalk tagged on the street, 2 the street's carriageway, 3 the survey's
 sidewalk along a street OSM tags none on), `level`, `walk` (0 a cycleway closed to walkers), `side` (on 1 and 3: [left,
@@ -71,6 +85,7 @@ import zlib
 from collections import Counter, defaultdict
 
 import shapely
+import shapely.ops
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 from atomic import replacing  # noqa: E402
@@ -100,6 +115,14 @@ JOIN = 15.0      # m: a road edge this short between two nodes of three edges or
 JOIN_ONE = 28.0  # m: a one-way or link edge this short does (a dual carriageway's two halves, a turning lane); the
 #                  maintainer's cards (#16, 2026-12-07): one-way or link edges up to 20 m one junction 14 of 16, 20-28
 #                  m 11 of 12, 28-30 m 0 of 2 (two-way edges stay at JOIN: over 15 m one 3 of the sample's 14)
+DECK_BY = 3.0    # m: a survey's deck this near where a way crosses over a track's tunnel is the one it lies on
+FACT_AT = 10.0   # m: a fact's place (tunnelRoads `at`) speaks for the tracks its way crosses this near it (a pair, 3-5 m)
+CUT = 4.0        # m either side of a tunnel's track the ground is its floor, not the street's
+LANE = 3.5       # m: a lane's width, for the strip of a road that is over the cut
+ABUT = 5.0       # m past a deck's end the ground may still be the cutting's slope: the span stands on the ground there
+PIECE = 10.0     # m: a shorter piece of a way beside or between its stretches on a deck is the deck's
+PIECE_END = 25.0  # m: and one this short up to the way's end (the division reads the ground by a station each 10 m: at
+#                  Těšnov 20 m between the deck and the merge lost one of its two lanes)
 STOP_REACH = 40.0  # m before a junction where an approach's mapped stop line is looked for
 CLEAR = 1.5      # m: the least a stop line stands from the street's start (another junction)
 # m before a zebra's crossing node (mid-crosswalk) the stop line stands where none is mapped: OSM's own signal stop
@@ -385,10 +408,150 @@ def edge_lines(g):
     return [shapely.LineString(track_graph.edge_points(g, i)) for i in range(len(g["edges"]["a"]))]
 
 
-def track_crossings(ways, tracks, tram_nodes):
+def tubes(structures):
+    """Per track edge its tunnels of their own [(from, to)] in m (data/city.structures.json; not a `hall`)."""
+    return [[tuple(r) for r, k in zip(rs, ks) if k == "tube"]
+            for rs, ks in zip(structures["tunnels"], structures["tunnel_kinds"])]
+
+
+def tunnel_facts(root=ROOT):
+    """The maintainer's word on ways at a track's tunnel (data/truth.json tunnelRoads): {way: [("over" or "through",
+    (x, y)), ...]}."""
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        truth = json.load(f)
+    out = defaultdict(list)
+    for f in truth.get("tunnelRoads", {}).get("facts", []):
+        out[f["way"]].append((f["passes"], tuple(f["at"])))
+    return dict(out)
+
+
+class OverTunnels:
+    """Whether a way that comes to a track passes over the track's tunnel or meets its rails (#449), one decision for a
+    way across the track (`track_crossings`) and a street's end at it (`touch`). `spans`: `tubes`; `facts`:
+    `tunnel_facts`; `tube_nodes`: OSM's nodes of the tram ways in a tunnel of their own."""
+
+    def __init__(self, spans=None, facts=None, tube_nodes=()):
+        self.spans, self.facts, self.tube_nodes, self.used = spans, facts or {}, tube_nodes, set()
+
+    def said(self, ways, xy):
+        """The fact on any of `ways` within FACT_AT m of xy: "through", "over" or None (the nearest fact's)."""
+        near = [(math.dist(at, xy), w, k) for w in ways for k, (_, at) in enumerate(self.facts.get(w, ()))]
+        d, w, k = min(near, default=(math.inf, 0, 0))
+        if d > FACT_AT:
+            return None
+        self.used.add((w, k))
+        return self.facts[w][k][0]
+
+    def tube(self, ti, m):
+        """Whether the track's place is in a tunnel of its own."""
+        return bool(self.spans) and any(a <= m <= b for a, b in self.spans[ti])
+
+    def meets(self, ways, xy, ti, m, nid=0):
+        """Whether the ways are at the rails in the tunnel whatever their own level: a fact's word, else OSM's node
+        `nid` the way shares with a tram way of the tunnel."""
+        said = self.said(ways, xy)
+        return said == "through" if said else nid in self.tube_nodes and self.tube(ti, m)
+
+    def over(self, ways, xy, ti, m, nid=0):
+        """Whether ways at the street's level pass over the track there: a fact's word, else in a tunnel where they
+        share no node with it."""
+        said = self.said(ways, xy)
+        return said == "over" if said else self.tube(ti, m) and nid not in self.tube_nodes
+
+    def unused(self):
+        """The facts [(way, passes, at)] no way was asked about: the way, the track or OSM moved from the place."""
+        return [(w, *f) for w, fs in self.facts.items() for k, f in enumerate(fs) if (w, k) not in self.used]
+
+
+def survey_decks(root=ROOT):
+    """The survey's decks a way may lie on (data/city.dtm.json, level 1 and up, no roof) as polygons."""
+    with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
+        areas = json.load(f)["areas"]
+    out = [shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h") or () if len(h) > 2])
+           for a in areas if (a.get("l") or 0) > 0 and a["c"] != "roof" and len(a.get("r") or ()) > 2]
+    return [p if p.is_valid else p.buffer(0) for p in out]
+
+
+def deck_near(tree, at):
+    """The survey's decks (an STRtree of them, or None) a way at the point `at` lies on: within DECK_BY m."""
+    return [int(i) for i in tree.query(at, predicate="dwithin", distance=DECK_BY)] if tree is not None else []
+
+
+def deck_stretches(ways, passed, tracks, rule, decks=()):
+    """The stretches of the ways that lie on a deck over a track's tunnel: ({way index: [(from, to)] m along it}, what
+    each of `passed` stands on: "deck", "fact" or "ground"). `passed`: track_crossings' crossings over a tunnel;
+    `rule`: OverTunnels. On a deck where the survey has one within DECK_BY m of the crossing, or a fact says "over". The
+    stretch: where the way's strip (its lanes) is over the cut (CUT m either side of the tunnel's tracks), and on along
+    the survey's deck as long as the way's line lies on it, and ABUT m more at both ends; one less than PIECE_END m from
+    the way's end or PIECE m from the next stretch runs on to it."""
+    found, by = defaultdict(list), []
+    tree = shapely.STRtree(decks) if len(decks) else None
+    open_ = {(ti, max(0.0, m - FACT_AT), min(tracks[ti].length, m + FACT_AT)) for _, _, ti, m in passed if not rule.tube(ti, m)}
+    cuts = [(e, a, b) for e, rs in enumerate(rule.spans or ()) for a, b in rs] + sorted(open_)    # (a fact's, no tunnel known)
+    cuts = [shapely.ops.substring(tracks[e], a, b).buffer(CUT, cap_style="flat") for e, a, b in cuts]
+    cut = shapely.STRtree(cuts) if cuts else None
+    for wi, xy, ti, m in passed:
+        wid, P, _, attrs = ways[wi]
+        at, line = shapely.Point(xy), shapely.LineString(P)
+        near = deck_near(tree, at)
+        said = rule.said([wid], xy) == "over"
+        by.append("fact" if said else "deck" if near else "ground")
+        if by[-1] == "ground":
+            continue
+        half = (sum(attrs.get("lanes") or ()) or 2) * LANE / 2 if "lanes" in attrs else LANE / 2
+        strip = line.buffer(half, cap_style="flat").intersection(shapely.union_all([cuts[int(i)] for i in cut.query(at, predicate="dwithin", distance=CUT)]))
+        part = min(shapely.get_parts(strip), key=lambda g: g.distance(at))
+        s = [line.project(shapely.Point(q)) for q in part.exterior.coords]
+        lo, hi = min(s), max(s)
+        if near:
+            on = line.intersection(shapely.union_all([decks[int(i)].buffer(0.05) for i in tree.query(line, predicate="intersects")]))
+            runs = sorted(sorted(line.project(shapely.Point(g.coords[k])) for k in (0, -1)) for g in shapely.get_parts(on) if g.length > 0)
+            for a, b in runs + runs[::-1]:    # (a deck's areas one after the other, either way from the cut)
+                if a <= hi and b >= lo:
+                    lo, hi = min(lo, a), max(hi, b)
+        found[wi].append((max(0.0, lo - ABUT), min(line.length, hi + ABUT)))
+    out, ends = {}, set()
+    # (the ways of the most lanes first: only one runs on to a node by PIECE_END, two there would be one span turned back)
+    for wi, v in sorted(found.items(), key=lambda q: (-sum(ways[q[0]][3].get("lanes") or ()), q[0])):
+        L, ids, keep = shapely.LineString(ways[wi][1]).length, ways[wi][2], []
+        for lo, hi in sorted(v):
+            lo = 0.0 if lo < (PIECE if ids[0] in ends else PIECE_END) else lo
+            hi = L if L - hi < (PIECE if ids[-1] in ends else PIECE_END) else hi
+            if keep and lo - keep[-1][1] < PIECE:
+                keep[-1] = (keep[-1][0], max(hi, keep[-1][1]))
+            else:
+                keep.append((lo, hi))
+        ends |= {ids[0]} if keep[0][0] == 0 else set()
+        ends |= {ids[-1]} if keep[-1][1] == L else set()
+        out[wi] = keep
+    return out, by
+
+
+def cut_at(P, m):
+    """((segment, t), (x, y)) of the place `m` m along a way's points: Graph's `split`."""
+    for k in range(len(P) - 1):
+        L = math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1])
+        if m < L or k == len(P) - 2:
+            t = min(1.0, m / L) if L else 0.0
+            return (k, t), (P[k][0] + (P[k + 1][0] - P[k][0]) * t, P[k][1] + (P[k + 1][1] - P[k][1]) * t)
+        m -= L
+
+
+def lifted(G, stretches):
+    """Graph G's edges on a deck over a track's tunnel (deck_stretches): a bridge's (`level` 1), `over` True."""
+    for e in G.edges:
+        mid = e["s0"] + e["length"] / 2
+        if any(lo <= mid <= hi for lo, hi in stretches.get(e["wi"], ())):
+            e["level"], e["over"] = 1, True
+
+
+def track_crossings(ways, tracks, tram_nodes, rule=None, passed=None):
     """Where each way at the street's level crosses a track of the graph: {way index: [((segment, t), (x, y), OSM
     node or 0, track edge, m along it)]}. A way's node on a tram way within SNAP m is the crossing's (OSM's crossing);
-    where the way runs along the track (|cos| over ALONG) it crosses nothing there."""
+    where the way runs along the track (|cos| over ALONG) it crosses nothing there. Nor where it
+    passes over the track's tunnel (`rule`: OverTunnels): (way index, (x, y), track edge, m along it) goes to `passed`.
+    A way on a bridge or in a tunnel crosses only where that rule has it at the rails."""
+    rule = rule or OverTunnels()
     out = defaultdict(list)
     if not ways or not tracks:
         return out
@@ -397,8 +560,6 @@ def track_crossings(ways, tracks, tram_nodes):
     for wi, ti in zip(*tree.query(lines, predicate="intersects")):
         wi, ti = int(wi), int(ti)
         way, P, ids, attrs = ways[wi]
-        if attrs.get("level"):
-            continue
         T = tracks[ti]
         for k in range(len(P) - 1):
             seg = shapely.LineString([P[k], P[k + 1]])
@@ -424,6 +585,14 @@ def track_crossings(ways, tracks, tram_nodes):
                         dd = math.hypot(P[j][0] - x, P[j][1] - y)
                         if dd < best:
                             best, nid, at = dd, ids[j], j
+                if attrs.get("level"):
+                    if not rule.meets([way], (x, y), ti, m, nid):
+                        continue
+                elif rule.over([way], (x, y), ti, m, nid):
+                    # (once a way and track, as a crossing: a node on the track is on two segments)
+                    if passed is not None and not any(q[0] == wi and q[2] == ti and math.dist(q[1], (x, y)) < SNAP for q in passed):
+                        passed.append((wi, (x, y), ti, m))
+                    continue
                 if nid:
                     xy, where = P[at], ((at, 0.0) if at < len(P) - 1 else (at - 1, 1.0))
                     m = T.project(shapely.Point(xy))
@@ -623,7 +792,7 @@ def crossing_ways(osm_ways, R, places):
         w = shapely.LineString(P)
         for ei in tree.query(w, predicate="crosses"):
             ei = int(ei)
-            if R.edges[ei]["level"] != level(t):
+            if (0 if R.edges[ei].get("over") else R.edges[ei]["level"]) != level(t):
                 continue    # (a footbridge's or an underpass's crossing over another level, #1035's orthophoto)
             hit = w.intersection(lines[ei])
             for pt in getattr(hit, "geoms", [hit]):
@@ -796,9 +965,10 @@ def junction_stops(root=ROOT):
 
 
 def read_osm(cells, xy, src=None):
-    """OSM's highway ways touching the tiles `cells`, the tram ways' nodes, and the tagged nodes of the highways (stop
-    lines, crossings): (ways, tram_nodes, tagged {id: tags})."""
+    """OSM's highway ways touching the tiles `cells`, the tram ways' nodes {id: whether a way of a tunnel of its own
+    has it}, and the tagged nodes of the highways (stop lines, crossings): (ways, tram_nodes, tagged {id: tags})."""
     import geo
+    import graph_structures as gs
     import osm_local
     hw = osm_local.ways(lambda t: "highway" in t and t.get("area") != "yes", src=src)
     keep = []
@@ -811,16 +981,21 @@ def read_osm(cells, xy, src=None):
                 continue
             keep.append((w["id"], list(zip(map(float, x), map(float, y))), w["nodes"], w["tags"]))
     tram = osm_local.ways(lambda t: t.get("railway") in ("tram", "light_rail"), src=src)
-    tram_nodes = {n for w in tram for n in w["nodes"]}
+    tram_nodes = {n: False for w in tram for n in w["nodes"]}
+    tram_nodes.update((n, True) for w in tram if gs.in_tunnel(w["tags"]) and gs.tunnel_kind(w["tags"]) == "tube" for n in w["nodes"])
     tagged = {n["id"]: n["tags"] for n in osm_local.nodes(
         lambda t: t.get("highway") in ("crossing", "traffic_signals", "stop", "give_way")
         or t.get("railway") in ("tram_crossing", "level_crossing", "crossing"), src=src)}
     return keep, tram_nodes, tagged
 
 
-def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_facts=None, junction_stops=None):
+def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_facts=None, junction_stops=None,
+          structures=None, decks=(), tunnel_facts=None):
     """The two graphs and the crossings from OSM's ways [(id, pts m, node ids, tags)] and the track graph `g`; `survey`
-    the survey's walking areas (read_survey), which give the streets their sidewalks (`on` 1 or 3, the edges' `side`)."""
+    the survey's walking areas (read_survey), which give the streets their sidewalks (`on` 1 or 3, the edges' `side`);
+    `structures` OSM's structures along the tracks (data/city.structures.json), `decks` survey_decks, `tunnel_facts`
+    tunnel_facts(): the ways over a track's tunnel (OverTunnels, deck_stretches). `tram_nodes`: read_osm's, or a set of
+    nodes none of which is in a tunnel."""
     t0 = time.time()
     roads, foot = [], []
     # (the survey's sidewalks along the streets: OSM's own footways beside them are those sidewalks, mapped apart)
@@ -854,13 +1029,29 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
             foot.append((wid, P, ids, {"cls": FOOT_CLASSES.index(cls), "on": on, "level": level(t), "walk": walk,
                                        "bike": bike, "seg": seg}))
     tracks = edge_lines(g)
-    xr = track_crossings(roads, tracks, tram_nodes)
-    xf = track_crossings(foot, tracks, tram_nodes)
+    spans = tubes(structures) if structures else [[] for _ in tracks]
+    rule = OverTunnels(spans, tunnel_facts, {n for n, v in tram_nodes.items() if v} if isinstance(tram_nodes, dict) else ())
+    pr, pf = [], []
+    xr = track_crossings(roads, tracks, tram_nodes, rule, pr)
+    xf = track_crossings(foot, tracks, tram_nodes, rule, pf)
+    (dr, br), (_, bf) = (deck_stretches(w, p, tracks, rule, decks) for w, p in ((roads, pr), (foot, pf)))
+    over = [{"way": ways[wi][0], "on": on, "track": [ti, mm(m)], "xy": xy, "by": by}
+            for on, ways, p, bs in (("road", roads, pr, br), ("foot", foot, pf, bf)) for (wi, xy, ti, m), by in zip(p, bs)]
     log(f"OSM: {len(roads)} road ways, {len(foot)} walked ways; over the track: {sum(map(len, xr.values()))} road "
         f"crossings, {sum(map(len, xf.values()))} footway crossings ({time.time() - t0:.0f} s)")
-    R = Graph(roads, {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xr.items()})
+    log(f"over a track's tunnel: {len(pr)} places of roads, {len(pf)} of footways ({dict(Counter(q['by'] for q in over))}); "
+        f"{len(dr)} road ways on a deck there")
+
+    def splits(ways, xs, ds):
+        out = {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xs.items()}
+        for wi, v in ds.items():
+            L = shapely.LineString(ways[wi][1]).length
+            out.setdefault(wi, []).extend((*cut_at(ways[wi][1], m), 0) for r in v for m in r if 0 < m < L)
+        return out
+    R = Graph(roads, splits(roads, xr, dr))
+    lifted(R, dr)
     on_road = {n for _, _, ids, _ in roads for n in ids if tagged.get(n, {}).get("highway") == "crossing"}
-    Fg = Graph(foot, {wi: [(q[0], q[1], q[2]) for q in v] for wi, v in xf.items()}, force=on_road)
+    Fg = Graph(foot, splits(foot, xf, {}), force=on_road)    # (none lifted: tile_network over_decks)
     for e in Fg.edges:
         e["side"] = edge_sides(e, side_of[e["way"]]) if e["on"] in (1, 3) and e["way"] in side_of else None
     # (the crossings: one record each, its places on the graphs it lies on)
@@ -895,7 +1086,11 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
             lvl[e["a"]] += 1
             lvl[e["b"]] += 1
     heads = defaultdict(list)    # node: the ways out of it along its edges (the first 3 m)
+    ways_at = defaultdict(set)   # node: OSM's ways there
+    deck_tree, touched = shapely.STRtree(decks) if len(decks) else None, Counter()
     for e in R.edges:
+        ways_at[e["a"]].add(e["way"])
+        ways_at[e["b"]].add(e["way"])
         P = e["pts"]
         heads[e["a"]].append((point_at(e, min(3.0, e["length"])), P[0]))
         heads[e["b"]].append((point_at(e, max(0.0, e["length"] - 3.0)), P[-1]))
@@ -903,19 +1098,30 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
     for k, ti in zip(*tree.query(pts, predicate="dwithin", distance=TOUCH)):
         i, ti = ends[int(k)], int(ti)
         xy = R.nodes[i]["xy"]
-        if lvl[i] or any(math.dist(q, xy) < SNAP for q in near[ti]):
-            continue    # (a bridge's or a tunnel's end; a crossing of that track at the node or beside it)
-        T = tracks[ti]
+        T, here = tracks[ti], sorted(ways_at[i])
         m = T.project(shapely.Point(xy))
+        if (lvl[i] and not rule.meets(here, xy, ti, m, R.nodes[i]["id"])) or any(math.dist(q, xy) < SNAP for q in near[ti]):
+            continue    # (a bridge's or a tunnel's end; a crossing of that track at the node or beside it)
         p0, p1 = T.interpolate(max(0.0, m - 0.5)), T.interpolate(min(T.length, m + 0.5))
         tx, ty = p1.x - p0.x, p1.y - p0.y
         if not any(abs((q[0] - o[0]) * tx + (q[1] - o[1]) * ty) < ALONG * math.hypot(q[0] - o[0], q[1] - o[1])
                    * math.hypot(tx, ty) for q, o in heads[i]):
             continue    # (every way out of it runs along the track: a bus on the tram's track, the street beside it)
+        if rule.over(here, xy, ti, m, R.nodes[i]["id"]):
+            # (its edges stay on the ground, a deck there or not: none of the city's ends on one; the log says)
+            if any(o["track"][0] == ti and o["on"] == "road" and math.dist(o["xy"], xy) < SNAP for o in over):
+                continue    # (a way across it there says it already)
+            by = "fact" if rule.said(here, xy) else "deck" if deck_near(deck_tree, shapely.Point(xy)) else "ground"
+            over.append({"way": here[0], "on": "road", "track": [ti, mm(m)], "xy": xy, "by": by, "touch": 1})
+            touched[by] += 1
+            continue
         near[ti].append(xy)
         crossings.append({"id": R.nodes[i]["id"], "xy": xy, "kind": "level", "touch": 1,
                           "control": control(tagged.get(R.nodes[i]["id"], {})),
                           "track": [ti, mm(tracks[ti].project(shapely.Point(xy)))], "road": i})
+    log(f"streets ending over a track's tunnel: {sum(touched.values())} ({dict(touched)})")
+    for w, passes, at in rule.unused():
+        log(f"WARNING: the tunnelRoads fact on way {w} (\"{passes}\" at {at[0]:g}, {at[1]:g}) meets no track within {FACT_AT:g} m")
     # (a footway over a road at OSM's crossing node: on the road graph a place on its edge, on the footway graph the node)
     road_nodes = defaultdict(list)    # OSM node: [(edge, m)]
     for ei, e in enumerate(R.edges):
@@ -952,7 +1158,7 @@ def build(osm_ways, tram_nodes, tagged, g, log=print, survey=None, junction_fact
         f"footways {len(Fg.nodes)} nodes, {len(Fg.edges)} edges; crossings {len(crossings)} "
         f"({time.time() - t0:.0f} s)")
     return {"roads": R, "foot": Fg, "crossings": crossings, "junctions": groups, "of": of, "approaches": app,
-            "places": places, "held": held}
+            "places": places, "held": held, "over": over}
 
 
 def point_at(e, m):
@@ -1016,13 +1222,14 @@ def write(res, g, roads_out=ROADS_OUT, foot_out=FOOT_OUT):
     xs = [{k: (([mm(v[0]), mm(v[1])] if k == "xy" else v)) for k, v in c.items()} for c in res["crossings"]]
     app = [{**a, "stop": mm(a["stop"])} for a in res["approaches"]]
     jn = res["junctions"]
+    ov = [{**c, "xy": [mm(v) for v in c["xy"]]} for c in res["over"]]
     fb = crc(fn, fe)
-    rb = crc(rn, re_, xs, jn, app, fb)
+    rb = crc(rn, re_, xs, jn, app, fb, ov)
     prov = sources.stamp("street_graph.py", {
         "edges": sources.single("streets", "osm", len(R.edges), "edges"),
         "crossings": sources.single("crossings", "osm", len(xs), "crossings")})
     out = {"format": FORMAT, "build": rb, "graph": g["build"], "footways": fb, "classes": list(CLASSES),
-           "nodes": rn, "edges": re_, "junctions": jn, "approaches": app, "crossings": xs,
+           "nodes": rn, "edges": re_, "junctions": jn, "approaches": app, "crossings": xs, "over": ov,
            "provenance": prov, "attribution": sources.attribution(prov)}
     with replacing(roads_out, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
@@ -1180,8 +1387,12 @@ def main():
     print(f"OSM read: {len(osm_ways)} highway ways in the city's {len(cells)} tiles ({time.time() - t0:.0f} s)")
     survey = read_survey()
     print(f"survey: {len(survey)} sidewalk and cycle areas ({time.time() - t0:.0f} s)")
+    structures = json.load(open(os.path.join(ROOT, "data", "city.structures.json"), encoding="utf-8"))
+    if structures["graph"] != g["build"]:
+        sys.exit(f"data/city.structures.json is of graph {structures['graph']}, data/city.graph.json is {g['build']}: "
+                 "tools/graph_structures.py first")
     res = build(osm_ways, tram_nodes, tagged, g, survey=survey, junction_facts=junction_facts(),
-                junction_stops=junction_stops())
+                junction_stops=junction_stops(), structures=structures, decks=survey_decks(), tunnel_facts=tunnel_facts())
     if a.stats:
         routes = json.load(open(os.path.join(ROOT, "data", "city.routes.json"), encoding="utf-8"))["routes"]
 

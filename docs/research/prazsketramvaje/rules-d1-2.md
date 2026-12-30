@@ -8,7 +8,8 @@ regulation is DP's internal document ("for work use only"), so the text is not c
 Signals are in [signals.md](signals.md), switches in [switches.md](switches.md).
 
 Status against the game (main at 7cac287): **in game**, **differs** (the game does it otherwise),
-**missing**, **n/a** (outside what the game simulates). IDs (`D12-…`) are used by
+**missing**, **n/a** (outside what the game simulates). The speeds' statuses are out of date, see
+[Read again in full](#read-again-in-full-2026-12-24-1531) at the end. IDs (`D12-…`) are used by
 [truth-candidates.md](truth-candidates.md).
 
 ## Terms worth keeping
@@ -131,3 +132,23 @@ Q64 (15 facing straight), Q65 (15 over crossings), Q68 and Q80 (15 trailing dive
 § 3–12 (staff, documents, the driver's kit: whistle, universal crank, ID card), § 15 (dispatching),
 § 18–21 (special trains, orders, work sites, inspection), § 31 (shift start and handover), § 37
 (heating standards: the dispatcher declares heating on and off), § 39–40 (towing, pulling in).
+
+## Read again in full (2026-12-24, #1531)
+
+All 62 pages were read again. The tables above hold. What the edition of 2025 adds or they left out:
+
+- **Stops behind other vehicles** (§ 27.7, p. 25): where cars stand on the tram belt in the stop, the train may stop behind them and
+  serve the stop if its rear is inside the stop area too.
+- **A bus or trolleybus standing in a shared stop counts as a train** (§ 27.8, p. 25), so the rules for the second and third train hold.
+- **A third train stops again** at the sign (§ 27.5, p. 24) after it has served the stop together with the others.
+- **No announcement, no passing** (§ 27.3, p. 24): when the inside display and sound cannot tell the stop's name, the driver says it and
+  stops at request stops as well.
+- **One receiver may serve one or two switches** (§ 45.1, p. 43). The lamp stays valid when only the radio is out (§ 45.3, p. 44).
+- **The points' lamp must be visible both from the receiver and from the place where the points are set by hand**; where it is not, a
+  second, auxiliary lamp is added (§ 45.7, p. 45). Of two lamps together the lower is for the first switch (§ 45.6, p. 44).
+- The edition replaces the one approved on 2 December 2011 (§ 55, p. 62).
+
+**Statuses today** (main at 0347559b): V1 (50 km/h), V7 (15 km/h over facing points, crossings, loops and trailing from the
+branch), V8 (30 km/h trailing from the straight, and past a stop's sign) and V9 (15 km/h under 25 m) are **in game** by
+`tools/edge_limits.py` and `src/speedRules.js` (#211, #1056). What still differs, rule by rule, is in
+[infrastructure-operation-vs-ours.md](../infrastructure-operation-vs-ours.md).

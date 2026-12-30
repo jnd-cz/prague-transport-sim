@@ -137,6 +137,19 @@ class HeightStyles(unittest.TestCase):
         finally:
             page.close()
 
+    def test_a_truth_file_whose_connection_is_refused_says_network_error(self):
+        page = self.browser.new_page()
+        asked = []
+        try:
+            page.add_init_script('window.patience = { pauses: [0.1, 0.1] }')  # (src/patient.js: asked for three times, #1590)
+            page.route('**/data/truth.json',lambda route:(asked.append(1),route.abort('connectionrefused')))
+            page.goto(self.url+'/?line=37')
+            page.wait_for_function("() => document.getElementById('loadPct')?.textContent==='Cannot start'",timeout=30000)
+            self.assertIn('data/truth.json, network error',page.locator('#loadStep').inner_text())
+            self.assertEqual(len(asked),3)
+        finally:
+            page.close()
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
