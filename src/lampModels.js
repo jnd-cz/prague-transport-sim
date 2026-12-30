@@ -9,6 +9,8 @@
 // on are the records' (tools/lamp_types.py), never decided here.
 import * as THREE from 'three';
 import { ShineSolid, uLit } from './shine.js';
+import { GLOW, lampMaterial } from './lampMaterials.js';
+export { GLOW, uLit as lampLevel, lampMaterial };
 
 // m; each with its source in docs/research/street-lamps.md, which tools/test_street_lamps.py reads against the geometry
 export const DIM = {
@@ -35,9 +37,13 @@ export const DIM = {
 
 // the instances' colours
 export const PAINTS = { grey: 0xa3a8aa, green: 0x3f5a4c, black: 0x2f3234, light: 0xc3c8c9 };
-export const GLOW = 0xffb060; // the light on the maintainer's night photos: warm, sodium's
 // the lights' kinds: the glow round one, its colour and width (m), and what it throws on the street (src/nightLight.js)
-const KINDS = { lamp: { colour: GLOW, size: 3.2, power: 1.25 }, rope: { colour: 0xffc850, size: 0.7 }, figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 } };
+const KINDS = {
+  lamp: { colour: GLOW, size: 3.2, power: 1.25 },
+  led: { colour: 0xe7eeff, size: 2.4, power: 1.1 },
+  rope: { colour: 0xffc850, size: 0.7 },
+  figure: { colour: 0xffd070, size: 4.5, power: 0.22, glow: 0.2 },
+};
 const UNDER = 6; // m: a light under a roof is reckoned from ground so much lower (LampField.cast)
 export const ROPE = 170, COLD = 85; // (the fourth byte of a face of light rope, of a small white lamp; a luminaire's is 255)
 const WHITE = 0xffffff, SHELL = 0x3b3f41, BOWL = 0xc9cdcc, GLOBE = 0xd9dad4, CONCRETE = 0xb4b2ab, CAST = 0xb8bbba;
@@ -265,23 +271,6 @@ export function lampPart(key, lv = 'near') {
   return made.get(k);
 }
 
-// one material for all: a shining face keeps its own colour whatever the paint, and gives light by uLit (0 day, 1 night)
-let material = null;
-export function lampMaterial() {
-  if (material) return material;
-  material = new THREE.MeshLambertMaterial({ vertexColors: true });
-  material.onBeforeCompile = (s) => {
-    s.uniforms.uLit = uLit;
-    s.uniforms.uGlow = { value: new THREE.Color(GLOW) };
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float lit;\nvarying float vLit;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvLit = lit;\nif (lit > 0.1) vColor.rgb = color.rgb;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLit;\nuniform vec3 uGlow;\nvarying float vLit;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLit * (vLit > 0.9 ? uGlow * 1.6 : vLit > 0.5 ? vec3(1.25, 0.72, 0.09) : vLit > 0.1 ? vec3(0.9, 1.0, 1.25) : vec3(0.0));');
-  };
-  material.customProgramCacheKey = () => 'street-lamps';
-  return material;
-}
-
 // the glow round a lit luminaire: one set of points for every lamp, added over the picture, no light on what is near
 function glowMaterial() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -317,14 +306,14 @@ export const partOf = (r) => {
   const t = r.lamp?.split(':')[0], k = r.mast ? { crook: 'head', level: 'head', park: 'head', lantern: 'lantern-head' }[t] ?? t : t;
   return MAKE[k] ? k : null;
 };
-const paintOf = (r, part) => PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
+const paintOf = (r, part) => r.paint ?? PAINTS[r.mast ? PAINT[part] : r.lamp.split(':')[1] ?? PAINT[part]];
 
 // The lamps of the tiles held, drawn as one mesh a part and level for the whole page (a mesh a tile, part and level was
 // 5 to 9 draw calls a tile): refilled when a tile comes or goes and when the camera has moved a tenth of SWITCH.
 export class LampField {
   // `days`: drawn by day too, not after dark only
-  constructor(group, { days = true } = {}) {
-    Object.assign(this, { group, days, level: 0, standing: false, light: null, tiles: new Map(), roofs: new Map(), meshes: new Map(), wires: null, at: null, dirty: false });
+  constructor(group, { days = true, bridgeDays = true } = {}) {
+    Object.assign(this, { group, days, bridgeDays, level: 0, standing: false, light: null, tiles: new Map(), roofs: new Map(), meshes: new Map(), wires: null, at: null, dirty: false });
     this.drawn = { near: 0, far: 0, glow: 0, roofs: 0, unseen: 0, wires: 0, triangles: 0, calls: 0, refills: 0, ms: 0 };
     uLit.value = 0;
   }
@@ -364,8 +353,9 @@ export class LampField {
       _q.setFromAxisAngle(Y, ((90 - (r.heading ?? 0)) * Math.PI) / 180);
       _m.compose(_v.set(x, z, -y), _q, ONE);
       const add = (key, hex) => {
-        if (!by.has(key)) by.set(key, { m: [], c: [], g: [] });
+        if (!by.has(key)) by.set(key, { m: [], c: [], g: [], day: [] });
         const b = by.get(key);
+        if (this.bridgeDays && r.day && key === part) b.day.push(b.g.length);
         b.m.push(..._m.elements); b.c.push(..._c.set(hex).toArray()); b.g.push(p ? p.zg : r.gz);
       };
       add(part, part === 'post' ? PAINTS.grey : paintOf(r, part));
@@ -385,7 +375,7 @@ export class LampField {
   // the lamps of a wire across the street, over the ground at the record's point, and the wire from house to house
   _hang(r, by, wires, hex) {
     const [ax, ay, bx, by1, ...at] = r.wire, h = r.gz + DIM.spanHigh + DIM.spanBar[2], line = [ax, h + DIM.spanSag, -ay];
-    if (!by.has('span')) by.set('span', { m: [], c: [], g: [] });
+    if (!by.has('span')) by.set('span', { m: [], c: [], g: [], day: [] });
     const b = by.get('span');
     _q.setFromAxisAngle(Y, Math.atan2(by1 - ay, bx - ax));
     _c.set(hex);
@@ -431,10 +421,11 @@ export class LampField {
     this.at = [x, z, fog]; this.dirty = false;
     const t0 = performance.now(), lit = this.level > 0, up = lit || this.standing, reach = Math.min(REACH, fog) + SWITCH / 10, fill = new Map(), glow = [], street = [], wires = [];
     let unseen = 0;
-    if (up || this.days) for (const t of this.tiles.values()) {
+    if (up || this.days || this.bridgeDays) for (const t of this.tiles.values()) {
       const [x0, x1, z0, z1] = t.box, all = lit ? fog : reach;
       if (x < x0 - all || x > x1 + all || z < z0 - all || z > z1 + all) continue;
-      for (const [part, b] of t.by) if (up || part !== 'post') for (let i = 0; i < b.m.length / 16; i++) {
+      for (const [part, b] of t.by) if (up || part !== 'post') for (let j = 0, n = up || this.days ? b.g.length : b.day.length; j < n; j++) {
+        const i = up || this.days ? j : b.day[j]; // the bridge silhouettes stand even with the street-wide detail off
         const d2 = (b.m[i * 16 + 12] - x) ** 2 + (b.m[i * 16 + 14] - z) ** 2;
         if (d2 < all * all && lit) for (const l of lampPart(part, d2 < SWITCH * SWITCH ? 'near' : 'far').userData.lights) {
           const kind = KINDS[l[3] ?? 'lamp'];
@@ -449,7 +440,7 @@ export class LampField {
         if (!f) fill.set(k, f = []);
         f.push(b, i);
       }
-      for (const w of t.wires) if ((w[3] - x) ** 2 + (w[5] - z) ** 2 < WIRES * WIRES) wires.push(w);
+      if (up || this.days) for (const w of t.wires) if ((w[3] - x) ** 2 + (w[5] - z) ** 2 < WIRES * WIRES) wires.push(w);
       if (lit) for (let i = 0, u = t.unseen; i < u.length; i += 3) {
         const d2 = (u[i] - x) ** 2 + (u[i + 1] - z) ** 2;
         if (d2 < 250 * 250) { street.push([u[i], u[i + 1], u[i + 2], UNSEEN, KINDS.lamp.colour, KINDS.lamp.power * POWER.span, d2]); unseen++; }

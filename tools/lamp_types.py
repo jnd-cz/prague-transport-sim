@@ -9,6 +9,8 @@ tools/tile_features.py calls assign() and cuts its columns into the tiles; src/l
 points that have the field, and its "decorative" code (606570) stands on plain lamps along Bělohorská and not on the
 historic ones of most Legií. So the type is a decision (`lampBy` names the rule, F8 paints it), in this order:
 
+- `bridge`  after fitting to decks in tile_features, the crossing's photographed head on a shared mast
+- `hanger`  converging light points under an arch where a column would foul the track, kept without columns
 - `gone`, `off`, `read`, `wall`, `hook`, `photo`, `roadway`, `nowire`: a lamp over a roadway. It hangs on a wire between the houses, `span`, with its
             `wire`, or is left out: no column stands in a roadway unless the orthophoto's reading saw it (tools/lamp_wires.py). One left
             out is `light`, nothing drawn and its light kept, but where the reading shows no lamp: `none`
@@ -39,13 +41,13 @@ from scipy.spatial import cKDTree
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 KINDS = ("light_on_pole", "decorative_light_on_pole")
+ON_MAST = ("twin", "quad", "head", "pendants", "column", "short", "flat")  # require a placed support
+TYPES = ("crook", "crook:green", "level", "lantern", "park", *ON_MAST, "span")
 WALL = "light_on_building"
 SUPPORTS = ("catenary_pole", "wall_rosette")
-TYPES = ("crook", "crook:green", "level", "lantern", "park", "twin", "quad", "span")   # (src/lampModels.js PARTS and paints)
 UNDRAWN = ("none", "light")   # no lamp is drawn: none there, or one nobody has seen whose light is kept (tools/lamp_wires.py UNSEEN)
 FIGURES = ("star", "comet", "angel", "girl", "bell")   # (src/xmasModels.js)
 HERE = 3.0       # m from a fact's place to its lamp
-ON_MAST = ("twin", "quad")   # (known on overhead masts only: a lamp of such a street with no mast is a crook)
 ROAD = 12.0      # m from a carriageway's middle: 39,434 of the 59,898 lamps
 TURN = 40.0      # m: a lamp farther from any road turns nowhere
 SAME = 1.6       # m: two records of one lamp
@@ -89,6 +91,8 @@ def fact_types(facts, names, xy):
     for f in facts:
         if f["lamp"] not in TYPES:
             raise ValueError(f"streetLamps {f['id']}: {f['lamp']!r} is not one of {TYPES}")
+        if f.get("bridgeOnly"):
+            continue  # the selected deck alone, after cutting the tiles
         P, _ = line_points([(s["p"], 0) for s in names if s["n"] == f["street"]])
         if not len(P):
             raise ValueError(f"streetLamps {f['id']}: no street {f['street']!r} in data/city.names.json")
@@ -209,6 +213,139 @@ def assign(features, roads, names, facts, xmas=(), streets=None):
     for f in hung.values():
         log["xmas"] += 1
         log["xmas " + f] += 1
+    return log
+
+
+def bridge_lamps(out, profiles):
+    """Fit the photographed heads to the *placed* supports after tile_features.cut (#1573).
+    A crossing's extend fact licenses a missing lamp record, never another support. Follow an
+    explicit mast link before looking for an unassigned point on the same level."""
+    from tile_decks import bridge_frame
+    points = [(key, g, i) for key, groups in out.items() for g in groups
+              if g["kind"] in (*KINDS, "catenary_pole") for i, z in enumerate(g["gz"])
+              if (z is not None or (g["kind"] in KINDS and g["mast"][i])) and not (g.get("wire") and g["wire"][i])]
+    if not points:
+        return
+    xy = np.array([g["xy"][2*i:2*i+2] for _, g, i in points])
+    tree = cKDTree(xy)
+    # A lamp's survey point may be on the ground below its own mast (Trojský most).
+    linked = {tuple(g["mast"][i]): j for j, (_, g, i) in enumerate(points)
+              if g["kind"] in KINDS and g["mast"][i] and g["lamp"][i] != "none"}
+    used, moved, added = set(), {}, {}
+    for r in profiles:
+        if not (head := r.get("head")):
+            continue
+        if head not in TYPES:
+            raise ValueError(f"{r['id']}: unknown bridge lamp {head!r}")
+        origin, axes = bridge_frame(r)
+        along = math.degrees(math.atan2(*axes[0]))
+        lo, hi = r.get("mastRange", (r["level"][0][0] - 1, r["level"][-1][0] + 1))
+        spans = {side: [(run[0][0] - 1, run[-1][0] + 1, max(abs(row[1]) for row in run) + 1)
+                        for run in r[side]] for side in ("left", "right")}
+        width = max(w for runs in spans.values() for _, _, w in runs)
+        grade = tuple(zip(*r["level"]))
+        arch = r.get("hangers")
+        # A mast may sit on the outer face of a post. The deck, not the quay's road,
+        # gives the height. Only an explicit end range admits a free-standing column.
+        for j in sorted(tree.query_ball_point(origin, math.hypot(max(abs(lo), abs(hi)), width))):
+            key, g, i = points[j]
+            s, l = axes @ (xy[j] - origin)
+            runs = spans["left" if l > 0 else "right"]
+            if j in used or not lo <= s <= hi or not any(p <= s <= q and abs(l) <= w for p, q, w in runs):
+                continue
+            z = g["gz"][i]
+            if z is None or abs(z - np.interp(s, *grade)) > 1.5:
+                continue
+            mast = None
+            if g["kind"] == "catenary_pole":
+                if g["hz"][i] is None or abs(l) < r.get("minOffset", 3.5):
+                    continue
+                if arch and arch["median"][0] <= s <= arch["median"][1]:
+                    continue
+                mast = xy[j].tolist()
+                # Two surveyed pier lamps on Hlávkův are 1.9 and 2.0 m along the
+                # parapet from the placed masts. Keep the one of a double that draws.
+                k = linked.get(tuple(mast))
+                if k is None:
+                    matches = []
+                    for candidate in tree.query_ball_point(mast, 2.1):
+                        _, q, n = points[candidate]
+                        if candidate in used or q["kind"] not in KINDS or q["mast"][n] or q["lamp"][n] == "none":
+                            continue
+                        if abs(q["gz"][n] - z) < 1.6:
+                            matches.append((math.dist(xy[candidate], mast), candidate))
+                    if matches:
+                        _, k = min(matches)
+                if k in used:
+                    continue
+                if k is not None:
+                    used.add(k)
+                    owner, g, i = points[k]
+                    if g["gz"][i] is None:
+                        g["gz"][i] = z
+                    if owner != key:
+                        moved[k] = key
+                elif r.get("extend"):
+                    # Stable identity follows the support even when a new fit moves it.
+                    support = g["id"][i]
+                    if key not in added:
+                        added[key] = {"kind": "light_on_pole", "source": "rule:bridge", "mount": "ground",
+                                      "id": [], "xy": [], "gz": [], "fixed": [], "lamp": [], "lampBy": [],
+                                      "mast": [], "heading": [], "headingFrom": []}
+                        out[key].append(added[key])
+                    g = added[key]
+                    i = len(g["id"])
+                    g["id"].append("light:" + support)
+                    g["xy"].extend(mast)
+                    g["gz"].append(z)
+                    g["fixed"].append("added")
+                    for col in ("lamp", "lampBy", "mast", "heading", "headingFrom"):
+                        g[col].append(None)
+                else:
+                    continue
+            elif g["mast"][i] or g["lamp"][i] == "none":
+                continue
+            elif arch and arch["ends"][0] - 1 <= s <= arch["ends"][1] + 1 and abs(l) < arch["lateral"]:
+                # Preserve the survey IDs in the inspector. Those converging rows
+                # under the arch have no clearance for independent street columns.
+                # Keep their light as for other omitted columns (lamp_wires, 28 December).
+                g["lamp"][i], g["lampBy"][i] = "light", "hanger"
+                continue
+            elif not ("standalone" in r and r["standalone"][0] <= s <= r["standalone"][1]):
+                continue
+            used.add(j)
+            turn = 0 if head == "pendants" else math.copysign(90, l) * (-1 if head == "short" else 1)
+            g["lamp"][i], g["lampBy"][i], g["mast"][i] = head, "bridge", mast
+            g["heading"][i] = round((along + turn) % 360, 3)
+            if not isinstance(g.get("headingFrom"), list):
+                g["headingFrom"] = [g.get("headingFrom")] * len(g["id"])
+            g["headingFrom"][i] = r["id"]
+    # One owner even when the lamp point and mast straddle a seam.
+    for k in sorted(moved, reverse=True):
+        owner, g, i = points[k]
+        n = len(g["id"])
+        row = {c: [v.pop(i)] if isinstance(v, list) and len(v) == n else v for c, v in g.items() if c != "xy"}
+        del g["xy"][2*i:2*i+2]
+        row["xy"] = row["mast"][0]
+        out[moved[k]].append(row)
+        if not g["id"]:
+            out[owner].remove(g)
+
+
+def tile_counts(out):
+    """The final count after deck matches and inferred placements."""
+    log = Counter()
+    for groups in out.values():
+        for g in groups:
+            if g["kind"] not in (*KINDS, WALL) or "lamp" not in g:
+                continue
+            log.update((t, by) for t, by in zip(g["lamp"], g["lampBy"]) if t)
+            log["mast"] += sum(p is not None for p in g.get("mast", ()))
+            log["wired"] += sum(len(w) - 4 for w in g.get("wire", ()) if w)
+            for f in g.get("xmas", ()):
+                if f:
+                    log["xmas"] += 1
+                    log["xmas " + f] += 1
     return log
 
 

@@ -59,6 +59,7 @@
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
   "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
+  "bridgeEdges": "tools/tile_decks.py, tools/tile_objects.py, tools/tile_features.py, tools/bridge_ways.py and tools/tile_network.py: bridge limits, posts, openings, paving and lamp references (#1573)",
   "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
   "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)",
@@ -52711,8 +52712,90 @@
    }
   ]
  },
+ "bridgeEdges": {
+  "note": "Maintainer photos, 2026-12-27 (#1573). Lengths in metres. axis is a city-frame baseline [x,y,x,y] on fitted ZPS, graph dc3f5662. spans are the station limits to dress either side, with separate runs at openings. posts mark special supports by station. The build obtains offsets and heights from the fitted survey. lamps refers to streetLamps. The overhead placements supply existing masts.",
+  "crossings": [
+   {
+    "id": "cechuv-most", "profile": "iron", "axis": [-190,570,-239,747], "pitch": 2.95,
+    "spans": {"left":[[10.3,180.9]],"right":[[11.4,182]]},
+    "arches": [[13,59,2.7],[65,115,3.8],[123,180.8,4.6]],
+    "mastRange": [20,170], "lamps": "lamps-cechuv-most",
+    "estimated": ["pitch","profile","arches"],
+    "source": "Paired hanging globes and open iron circles. Three arch intervals from the Mosty 3D soffit at the two piers. Warm globes and cool struts after dark. North approach stops short of the stairs."
+   },
+   {
+    "id": "most-legii", "profile": "balusters", "axis": [-1041,-542,-683,-577], "pitch": 2.35,
+    "spans": {"left":[[11.6,149.3],[151.4,319],[324.2,351.5]],"right":[[11.6,319],[324.2,351.5]]},
+    "posts": {"kind":"cap","left":[37.6,39.9,42,72.2,74.4,76.5,235,237,239,279.4,281.3,283.3],"right":[37.8,40,42.1,72.1,74.4,76.7,235,237,239,279.5,281.4,283.3]},
+    "standalone": [334,345], "lamps": "lamps-most-legii",
+    "estimated": ["pitch","profile"],
+    "source": "Four semicircular projections per side carry three capped posts apiece and four balusters per curved return. The island stair interrupts the left at 149–151 m. Pavilions interrupt both sides at 319–324 m. The outer paving of the island stair lies separately beyond the bridge."
+   },
+   {
+    "id": "stefanikuv-most", "profile": "bars", "axis": [507,558,504,790], "pitch": 1.8,
+    "spans": [4.5,247],
+    "posts": {"kind":"block","left":[4.5,51.4,113.8,179.8],"right":[4.5,48.6,112.8,179.7]},
+    "completeWalk": "right",
+    "lamps": "lamps-stefanikuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "The flared mast bases and rail ends meet on concrete blocks at the survey projections. Keep the existing kerb and road joints. Fill the missing right path between the surveyed road edge and outer paving, using the opposite sidewalk elevation."
+   },
+   {
+    "id": "hlavkuv-most-south", "profile": "inserts", "axis": [1222,575,1223,674], "pitch": 3,
+    "spans": [5,103],
+    "minOffset": 12, "lamps": "lamps-hlavkuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Quad heads and closed panels alternating with open metal inserts. Stop before the island."
+   },
+   {
+    "id": "hlavkuv-most-north", "profile": "inserts", "axis": [1236,748,1269,948], "pitch": 3,
+    "spans": {"left":[[5.5,199.8]],"right":[[12,204]]},
+    "posts": {"kind":"pier","left":[42.9,83.3,123.8,166.8],"right":[52,94.5,135,178]},
+    "minOffset": 12, "lamps": "lamps-hlavkuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Paired medallions flanking the projecting plinths. The two outer pier rows are staggered. The straight rail meets the projecting plinths at their inner edge."
+   },
+   {
+    "id": "manesuv-most", "profile": "panels", "axis": [-736,394,-471,275], "pitch": 2.2,
+    "spans": {"left":[[94,267]],"right":[[93,267]]},
+    "lamps": "lamps-manesuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Continuous coping and solid inset panels. Stop at the west stair. Short glazed caps on the three pairs of tall surveyed lamp columns."
+   },
+   {
+    "id": "palackeho-most", "profile": "lattice", "axis": [-1004,-1512,-761,-1509], "pitch": 2.2,
+    "spans": [20,240],
+    "lamps": "lamps-palackeho-most",
+    "estimated": ["pitch","profile"],
+    "source": "Bent single heads on existing supports and deep coping along the narrow pavement. Six carved balusters per nominal 2.2 m bay estimated from the April 2026 close view."
+   },
+   {
+    "id": "dvorecky-most", "profile": "white", "axis": [-1364,-3980,-975,-4031], "pitch": 2,
+    "spans": [6,336],
+    "markings": {"origin":0.75,"drift":-0.001,"kerbs":[2.78,3.565]},
+    "path": [135,74,63], "pathInfill": [[-7.9,-3.3],[4.7,9]],
+    "minOffset": 6.7, "lamps": "lamps-dvorecky-most",
+    "estimated": ["pitch","profile"],
+    "source": "April finished layout. White close-set bars over red paths including the deck infill outside the track bed. Flat lamps on rectangular shafts at the existing independent mast offsets. End the runs before the divergent paths."
+   },
+   {
+    "id": "trojsky-most", "profile": "steel", "axis": [1439,2496,1401,2747], "pitch": 2.3,
+    "spans": [2,255],
+    "hangers": {"ends":[23,191.6],"pairs":49,"origin":0.4,"drift":-0.003,"lateral":5.3,"median":[10,205],"inset":0.8},
+    "minOffset": 4.65, "lamps": "lamps-trojsky-most",
+    "estimated": ["pitch","profile","hangerSpacing","hangerRake","hangerInset","median"],
+    "source": "Mosty 3D carries the arch without the diagonals visible in the photos. The light points converge inside the tram envelope. Use their longitudinal rhythm only, with the feet in the median strips between tracks and roads. Dark short heads at the ends."
+   },
+   {
+    "id": "krejcarek", "profile": "recesses", "axis": [4090,290,3790,870], "pitch": 0.66,
+    "spans": [144,580],
+    "estimated": ["pitch","profile"],
+    "source": "Follow each existing track-only wall top around the curve. Preserve the portals, wall faces and the protection below the fine handrail."
+   }
+  ]
+ },
  "streetLamps": {
-  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only.",
+  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only. bridgeOnly uses the linked bridgeEdges span instead of a street name search. extend infers a missing head on an eligible overhead mast from the photographed pattern (#1573).",
   "streets": [
    {
     "id": "lamps-na-porici",
@@ -52727,6 +52810,36 @@
     "source": "the maintainer's photo of 2026-11-14: dark green columns with a level arm"
    },
    {
+    "id": "lamps-cechuv-most",
+    "street": "Čechův most",
+    "lamp": "pendants", "bridgeOnly": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Paired suspended globes on six pairs of masts."
+   },
+   {
+    "id": "lamps-manesuv-most",
+    "street": "Mánesův most",
+    "lamp": "column", "bridgeOnly": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Glazed caps on the three pairs of surveyed columns."
+   },
+   {
+    "id": "lamps-palackeho-most",
+    "street": "Palackého most",
+    "lamp": "head", "bridgeOnly": true, "extend": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Bent single heads. Infer the western pairs from the six surveyed lamps on matching outer masts to the east."
+   },
+   {
+    "id": "lamps-dvorecky-most",
+    "street": "Dvorecký most",
+    "lamp": "flat", "bridgeOnly": true, "extend": true,
+    "source": "April finished layout reviewed 2026-12-27 (#1573). Infer one flat head on each surveyed rectangular outer shaft."
+   },
+   {
+    "id": "lamps-trojsky-most",
+    "street": "Trojský most",
+    "lamp": "short", "bridgeOnly": true, "extend": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Short outward heads beyond the arch. The converging points under the arch follow the hanger rows and leave no clearance for street columns."
+   },
+   {
     "id": "lamps-stefanikuv-most",
     "street": "Štefánikův most",
     "lamp": "twin",
@@ -52735,14 +52848,14 @@
    {
     "id": "lamps-hlavkuv-most",
     "street": "Hlávkův most",
-    "lamp": "quad",
+    "lamp": "quad", "extend": true,
     "source": "the maintainer's photos of 2026-11-07: four luminaires on every overhead mast"
    },
    {
     "id": "lamps-most-legii",
     "street": "most Legií",
-    "lamp": "lantern",
-    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative"
+    "lamp": "lantern", "extend": true,
+    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative. Infer the missing lanterns along both rows of ornate masts from the photos reviewed 2026-12-27 (#1573)"
    },
    {
     "id": "lamps-vitezna",

@@ -813,6 +813,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   const chaseWas = view.chase;
   game.trams = trams;
+  game.bridgeEdges = objects?.bridgeEdges;
   if (objects) game.pidBoards = objects.pid.placements;
   if (objects) Object.assign(objects.pid, { game, day: dayCtx?.day, date: lookDate });
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
@@ -1102,7 +1103,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // too: each compiled in the frame its material first showed in, 11 to 41 ms of it at half this processor's rate, #908;
   // the samples: the walkers' and the tiles' that are not in the scene yet)
   const compiled = performance.now(), samples = new THREE.Group();
-  for (const m of [...(objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
+  for (const m of [...(await objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
   const board = await objects?.pidSample();
   if (board) samples.add(board);
   if (daylight) daylight.samples = samples;
