@@ -607,28 +607,42 @@ class TrafficScenes(unittest.TestCase):
 
     def test_a_car_is_judged_once_where_two_lanes_show_one_light(self):
         # (#1607: the drive's count, tools/bench/u3.js carsWatch, on the lanes of the test above: over the line on green or
-        # on amber, red by the time it leaves the short lane past it, is no red run, and one car is counted once)
+        # on amber, red by the time it leaves the short lane past it, is no red run, and one car is counted once; so too where
+        # a lane touches the next with no path between them, as past the light by Palmovka, line 37: `touch`, the lanes that do)
         r = self.page.evaluate('''async () => {
           const { build, addCar, laneOf, run } = window.S, { carsWatch } = await import('/tools/bench/u3.js');
-          const drive = (first, at, group) => {
+          const drive = (first, at, group, {touch = [], stop = -5000, then = 'red', lit = [0, 1], again = 0} = {}) => {
             const T = build({roads: [[-60, 0], [0, 12], [12, 300]].map(([a,b]) => ({p:[[a,0],[b,0]],o:1})), track: [[0, 200], [300, 200]], format:'city'});
             const lanes = [laneOf(T, 0), laneOf(T, 1)];
-            let aspect = 'green';
+            for (const k of touch) T.connectors.set(`${laneOf(T, k).id}>${laneOf(T, k + 1).id}`, null);
+            let aspect = 'green', past = again ? 'green' : then;
             const J = {aspect: () => aspect};
             T.game.junctions = {carGroups: () => new Map([['g', J], ['h', J]])};
             T.pedCross = []; T.pedHeads = [];
-            T._cityLights({groups: ['g', group], group: lanes.map((l, i) => [l.ln, i]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, -5000]]}, {heads: []});
+            T._cityLights({groups: ['g', group], group: lit.map((i) => [lanes[i].ln, i]), stops: [[lanes[0].ln, 55000], [lanes[1].ln, stop]]}, {heads: []});
             const c = addCar(T, {road:0, s:30, v:8, vNow:8, id:1}), nose = () => c.path.at(c.s).x + c.half;
             const w = carsWatch(T, {route: T.route, height: () => 0, tram: T.game.tram, crossing: () => [], clock: () => T.game.clock});
             w.before();
-            run(T, {t:20, each: () => { w.after(); aspect = nose() > 1 ? 'red' : nose() > -5 - at ? first : 'green'; w.before(); }});
+            run(T, {t:20, each: () => {
+              w.after();
+              // (`again`: another car in its slot, once its front is there, which finds red past the line)
+              if (again && nose() > again) { again = 0; past = then; Object.assign(c, {id:2, lane:lanes[0], path:lanes[0].path, road:lanes[0].road, conn:null, next:undefined, next2:undefined, next2From:null, lightGo:null, s:30}); }
+              aspect = nose() > 1 ? past : nose() > -5 - at ? first : 'green';
+              w.before();
+            }});
             return w.result().carsIntoJunctions;
           };
-          return {green: drive('green', 0, 'g'), amber: drive('amber', 3, 'g'), two: drive('green', 0, 'h')};
+          return {green: drive('green', 0, 'g'), amber: drive('amber', 3, 'g'), two: drive('green', 0, 'h'),
+            touching: [[0], [1], [0, 1]].map((touch) => [drive('green', 0, 'g', {touch}), drive('amber', 3, 'g', {touch})]),
+            far: drive('green', 0, 'g', {stop: 10000, then: 'green'}), again: [40, 7].map((again) => drive('green', 0, 'g', {lit: [1], again}))};
         }''')
         self.assertEqual(r["green"], {"green": 1, "amber": 0, "red": 0})
         self.assertEqual(r["amber"], {"green": 0, "amber": 1, "red": 0})
         self.assertEqual(r["two"], {"green": 1, "amber": 0, "red": 1})   # (two lights: each judged as its own)
+        for got in r["touching"]:
+            self.assertEqual(got, [{"green": 1, "amber": 0, "red": 0}, {"green": 0, "amber": 1, "red": 0}])
+        self.assertEqual(r["far"], {"green": 2, "amber": 0, "red": 0})   # (two lines of one light, 15 m apart: each judged)
+        self.assertEqual(r["again"], [{"green": 1, "amber": 0, "red": 1}, {"green": 0, "amber": 0, "red": 1}])   # (gone on the lane: not counted)
 
     def test_car_looks_through_both_tracks_and_keeps_its_choice(self):
         # A fork on the opposite track. The first look must include the turn onto our track.
