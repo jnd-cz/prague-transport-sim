@@ -89,7 +89,7 @@ KINDS = [
                         "src/features.js", "src/heights.js", "src/platforms.js", "src/pedestrianCrossings.js", "src/structures.js",
                         "src/gameView.js", "src/platformRules.js", "tools/lint.js"),
      f"--checks {DRAWN} on every line; every seedless move needs a reason", "seeded checks"),
-    ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
+    ("drawing", ("src/models.js", "src/buildings.js", "src/wallRuns.js", "tools/test_wall_windows.py", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/farTrams.js", "src/nearTrams.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
                  "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js", "src/shine.js",

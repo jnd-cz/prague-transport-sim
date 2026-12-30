@@ -2854,6 +2854,12 @@ footprints include abutments on land (top within 1.5 m of the lidar terrain): 10
     Mánesův most 6 of 6; Trojský most 3 of 48 lamp posts and 3 of 30 supports; 58 of 160 on ten bridges. The
     pole-like rule keeps 20 of the 58: a deck's railing and its posts make a spike's ring busy.
   - **Not measured yet:** its edges (walls, kerbs: the 1 m cells straddle them), water, and under trees.
+- **A wall of the LOD2 is many triangles, and none of them knows its direction** (#732, data 2026-12-28): on the tiles'
+  5 cm grid a face 1 m long is turned by up to 4 degrees. Windows laid along each face's own direction from the tile's
+  middle were over 0.5 m apart at 142,569 of the 884,765 edges two faces of a wall share, and 24,831 of 41,695
+  buildings had torn windows. One direction and one origin for a wall (`src/wallRuns.js`) leaves 293, where a ring of
+  faces closes on itself (round towers, spires). About one edge in fifteen has its two faces wound opposite ways, so a
+  face's normal does not say which side is out: the wall's larger part does. `tools/test_wall_windows.py --count` measures it.
 - **A building's ground height** (#507, `ground_partition.py --calibrate`): the survey's 3D building outlines (ZPS KR
   `Hranice_budovy`) against IPR's ground 0.5 m outside the OSM footprint, 17,240 buildings on the five lines: IPR's
   median along the footprint is off by 0.29 m (median |error|, p90 1.42 m, mean +0.08 m); its 10th percentile 0.49 /
