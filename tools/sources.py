@@ -112,6 +112,7 @@ RAW = {
     "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "street-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -191,6 +192,9 @@ SOURCES = {
                                   "read `high` or `medium`. Weak: no shelter read (4 of 49 have one), a bus lane's `no` (OSM has a lane at 7 of "
                                   "the 100, the reading at 5), no change between the flights (3 of 6 missed). Not read again: the kerb's line "
                                   "and the bay's ends. docs/research/bus-stop-reading-2026-12.md (#1604)"),
+    "streets-read": Source("the tram streets' strips and marks, read from IPR Praha's leaf-off orthophoto (tools/street_reading.py)",
+                           "street-reading", f"Streets read (orthophoto): {IPR}",
+                           "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12-23", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),
@@ -245,9 +249,9 @@ def unfit(sid, record):
 LAYERS = {
     "terrain": ("ipr-dtm", "dmr5g", "coarse"),
     "streets": ("zps", "dtmp", "osm"),  # areas and kerbs; OSM: road centre lines with widths
-    # where a lane's edges lie (tools/carriageway.py): on the photo's painted lines, by the rules between the
-    # survey's kerbs, about OSM's line
-    "lanes": ("paint", "zps", "osm"),
+    # where a lane's edges lie (tools/carriageway.py): as the street's picture was read (#556), on the photo's painted
+    # lines, by the rules between the survey's kerbs, about OSM's line
+    "lanes": ("streets-read", "paint", "zps", "osm"),
     "tracks": ("ortho", "dtm-di", "dtmp-tracks", "osm"),  # centrelines (#20); the orthophoto only where the maintainer took
                                                           # it (truth.json photoTracks, #204); OSM reviewed gaps only
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
@@ -275,7 +279,7 @@ LAYERS = {
     "crossings": ("osm",),  # where roads and paths cross the tracks (#24)
     "areas": ("osm",),  # water, green, landuse
     # the carriageway's division (#556, tools/carriageway.py): where cars park at the kerb, and the class that caps a lane
-    "parking": ("zps", "tsk-parking", "osm", "rule:parking"),
+    "parking": ("streets-read", "zps", "tsk-parking", "osm", "rule:parking"),
     "roadclass": ("tsk-streets", "osm"),
 }
 

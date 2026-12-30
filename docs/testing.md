@@ -327,6 +327,10 @@ first, then on the lines: `S.play('name', args)` in a page that imports the modu
   writes `reports/place_watch/*.json` and `.svg`: a time-distance strip per lane, under it a bar of what heads its queue,
   over it the lane's light. In the page: with F8 on, Alt+click on the ground watches that place live in a panel, which
   saves the same record and picture.
+- **What holds the tram before a stop** on a city run (#556): `python -P -E tools/bench/queue_trace.py --route 23 --before Újezd
+  --seeds 1-5 --json OUT`, in the queue. On the `stops` check's own drive, every second it counts as held goes to the head of the
+  queue: the car, its edge, lane and connector, why it stands, its light, and where it came in. `--read OUT --against OTHER`
+  sets two builds' traces side by side.
 
 Mirror rendering cost (#79): `python -P -E tools/mirror_bench.py --line 17 --s 5064 --headed`.
 Keep its game window in front until it closes: the report records the graphics backend, focus,

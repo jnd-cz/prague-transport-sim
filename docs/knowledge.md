@@ -3560,6 +3560,11 @@ Review these when realism matters; most move into the build in M2.
   and signals' standing zones) are the menu's other mode, which keeps its own way of setting a switch; the city's
   trams use the receiver in both. On the radio the player's switch key picks the way out of the corner ahead (the
   route's by default) until its receiver sends it, the minimap drawing the way picked (src/rideGame.js _choose).
+- **The division against the photo** (#556): 49 stations read blind, the build right in every respect at 19 of 46;
+  each fault's rule, among them OSM's `cycleway=soft_lane` (721 ways), unread until then. Then every tram street was read
+  from its picture and is divided so: how far that can be trusted, and why an edge keeps one count of lanes, but for
+  the lanes that begin before its junction:
+  [docs/research/lane-reading-2026-12.md](research/lane-reading-2026-12.md).
 - **The carriageway's division** (`tools/carriageway.py`, #556; rules of `docs/research/profily-ulic/rules.md`):
   what a street's width is used for is not surveyed, so it is divided by rule at stations every 10 m of the city's
   road edges. Measured on the city (main `27342369`, data 2026-12-09a; 54,379 edges, 307,261 stations, 3,044 km):
@@ -3944,6 +3949,10 @@ Review these when realism matters; most move into the build in M2.
     three lanes towards the junction where OSM counts one. Built in a box there (2026-12-14) the three lie on the
     photo's three; the lane from the junction lies 3.5 m too far towards the kerb, in the bus bay's strip: the
     division knows no bus bay (OSM tags `bus_bay` on 21 ways of the city; this one has none).
+    A bus lane OSM tags and the street has not goes the same way (`osm_tags`, #556, 2026-12-28): `bus:lanes` without
+    `designated` and `busway:right=no`. The first is Modřanská's (ways 955615706, 521531708, 531 m), with no BUS on
+    either flight of 2026 and its marks painted out: built in a box there, its 5 edges' bus lane is a driving lane and
+    no other edge changes kind.
   - *A bus bay is a strip at its kerb* (`carriageway.with_bays`, `bus_stops`, `stops_on_edges`, #1298; measured
     2026-12-14 on the pack's data acc3ef46). Neither the survey nor TSK draws a bay (Ohrada's is plain road in both)
     and OSM tags `bus_bay` on 21 ways, so the source is the timetable: the posts of the stops buses and trolleybuses
