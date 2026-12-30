@@ -20,7 +20,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
-from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
+from test_run_end import NEEDS, PICK, PRELUDE, Quiet, begin_paused, holder  # noqa: E402
 
 STEP = 0.05
 # The ride's seed. The test is of the crowd, not of the traffic's luck, and the traffic can jam for good: at s 342.5 of this run,
@@ -30,15 +30,6 @@ STEP = 0.05
 # 12, 14, 18 and 23 all come to their stop (3 only after minutes in that jam). 5 has a short way, 7 waiting and 5 aboard. A
 # seed that hangs after a change of the data or the traffic ends the test within minutes, with what holds the tram.
 SEED = 5
-
-# what both drives below take: the network's tiles handed to the traffic every 20 s of the drive and not as they arrive, as
-# the seeded drives do (tools/bench/city_run.js), and what holds a tram that stands (tools/bench/stuck.js)
-DRIVE = """
-  const X = A.traffic, feed = X?.feed, { stuckWatch, stuckScene } = await import('/tools/bench/stuck.js');
-  if (feed) feed.auto = false;
-  const settle = async () => { if (feed) await feed.sync(...X.traffic.focus()); };
-  const held = (s) => ({ stuck: s, scene: X ? stuckScene(G, X.traffic, A.pilot) : null });
-"""
 
 # to the approach of the first stop of the first trip where `min` or more wait, `before` m short of it, by the autopilot
 TO = """async ([dt, min, before]) => {
@@ -53,7 +44,7 @@ TO = """async ([dt, min, before]) => {
     A.step(dt);
   }
   return { name: st.name, i: st.i, waiting: st.waiting, alightFrac: st.alightFrac, band: st.band, vienna: st.vienna, d: +(st.target - T.s).toFixed(1), aboard: G.pax.aboard };
-}""" % DRIVE
+}""" % PRELUDE
 
 # on through the stop with the frames drawing: `per` s of the game a frame, a record of what is drawn each frame
 ON = """async ([dt, per, i, max]) => {
@@ -84,15 +75,7 @@ ON = """async ([dt, per, i, max]) => {
       used: C.pax.usedAt(st)?.size ?? 0, ghosts: C.pax.ghosts.size, aboard: G.pax.aboard, alight: st.alight ?? null });
   }
   return { places, frames: out };
-}""" % DRIVE
-
-
-def holder(got):
-    """What holds the tram that stands, in a line, from stuckScene: the car on its track and whom each waits for."""
-    scene = got["scene"] or {}
-    chain = next((c["waits"] for c in scene.get("carsOnTrack", ()) if c["waits"]), [])
-    who = " > ".join(f"{w['id']} ({w['why'] or w.get('state')})" for w in chain) or json.dumps({k: scene.get(k) for k in ("plan", "signal", "tramAhead", "obstacles")})
-    return f"s {got['stuck']}, held by {who}"
+}""" % PRELUDE
 
 
 def main_test(base):

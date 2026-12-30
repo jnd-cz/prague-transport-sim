@@ -15,7 +15,9 @@ living street's only where OSM maps its signal or a zebra there, MAPPED_ONLY), k
 approach's OSM way, the way it runs along it and the OSM node it enters the junction by (`car@{way}{+|-}>{node}`): its stop line `stop` [edge, mm,
 dir] on the road graph (the approach's stop place, street_graph.approaches: OSM's signal, else ZEBRA_CLEAR before the zebra,
 on its edge or back along the street, else the junction's edge; `stopSrc` osm, zebra or edge; `fact` where the
-maintainer placed it, the street's edge nearest within STOP_FACT_REACH m), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
+maintainer placed it, the street's edge nearest within STOP_FACT_REACH m; `survey` where it stood in the junction's mouth
+with the survey's signal before it and went back to it, `stopWas` what it was: to_signals; `app` [edge, dir] the approach
+where the stop line lies on another edge), its lanes, the exits its movements lead to (`exits` [[edge, dir]], the junction's
 edges out, until #556's lanes turn them), and its pole: the archive survey's signal point on the kerb's side nearest
 the spot CAR_AHEAD m past the stop line and CAR_KERB m beyond the carriageway's edge (its lanes that way LANE m each;
 a one-way street's half), within CAR_REACH m of it, else that spot.
@@ -80,6 +82,14 @@ INNER = 40.0    # m: an approach whose street runs from another signalled juncti
 #                no head there (city_heads.py), the maintainer's cards 10 of 10 none, one with OSM's signal mapped
 ARM = 8.0    # m from its pole a head hangs on a signal arm over the lane: the maintainer's arm heads stood 2.1-7.3 m
 #              from the survey's point on 14 cards (#1035, 2026-12-07)
+# a car's stop line set too far on, in the junction's mouth, goes back to the survey's signal before it (`to_signals`, #1035)
+LINE_MOUTH = 16.5    # m before its junction's node at most such a line stands (street_graph.EDGE_AT's 13 and 16 m)
+LINE_BACK = 20.0     # m along its street before it the signal is looked for (of 21 read on the orthophoto at most 16.4)
+LINE_OUT = (1.0, 10.5)    # m right of its street's line that signal stands (tools/signal_carriers.py CAR_FAR)
+LINE_AHEAD = 10.0    # m past a line a signal is its own head: the line stays (signal_carriers.AHEAD)
+LINE_GROUP = 5.0     # m: signals this near one another are one place, its first the line's (either side of a zebra)
+LINE_ROOM = 1.5      # m from its street's start a line stands at least (street_graph.CLEAR)
+TRACK_CLEAR = 1.6    # m from every track's centreline a signal's pole stands at least (signal_carriers.TRACK_CLEAR)
 STOP_FACT_REACH = 10.0    # m from the street's line a stop line the maintainer placed is taken onto it
 CTL_REACH = 40.0   # m along its road from a signalled junction's node: a signalled crossing is that junction's
 
@@ -225,8 +235,68 @@ def car_heads(R, junctions, of, approaches, signalled, ctl, S, tree):
         out.append({"id": hid, "kind": "car", "ctl": ctl[j], "group": hid, "stop": [q, a["stop"], dq],
                     "stopSrc": a["src"], "lanes": a.get("lanes") or 0, "exits": sorted(exits), "cls": cls,
                     "pole": pole, "poleSrc": "survey" if got else "rule",
-                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d)})
+                    **({"poleId": int(got[0])} if got else {}), "_at": (x, y, hx, hy), "_app": (a["edge"], d), "_osm": a.get("kind")})
     return out
+
+
+def to_signals(R, of, cars, S, net=None, keep=(), walked=()):
+    """The car heads whose stop line stands in the junction's mouth (LINE_MOUTH m before its node at most) with no signal of
+    the survey's at its spot nor on the right within LINE_AHEAD m past it, but one up to LINE_BACK m before it along the
+    approach's own street: the line goes CAR_AHEAD m before that signal, its pole onto it (`stopSrc` survey; `stopWas` the
+    source it had). Not onto a signal another car head stands on, nor past the street's start, where the road graph
+    parts the street at another junction's node. `keep`: the heads whose line the maintainer placed. `walked`: the poles
+    [(x, y)] the walkers' heads stand on. A car head may share one, but where OSM maps no signal on the approach (`kind`
+    none) such a pole is no sign of one: car@1343045353+>1826343255 is the road out of its junction, the pole its slip
+    road's walkers'. A tram head's pole is: a bus lane on the track has the tram's signal (car@1333010641+>11299877819).
+    [(id, m moved)]."""
+    import street_graph as sg
+    pts = shapely.points(np.asarray(S, float).reshape(-1, 2))
+    clear = np.ones(len(pts), bool)
+    if net is not None and len(pts):
+        i, e = net.tree.query_nearest(pts, all_matches=False)
+        clear[i] = shapely.distance(pts[i], np.asarray(net.lines, dtype=object)[e]) >= TRACK_CLEAR
+    tree = shapely.STRtree(pts) if len(pts) else None
+    taken, moved = {h["poleId"] for h in cars if "poleId" in h}, []
+    shared = {(round(float(x), 2), round(float(y), 2)) for x, y in walked}
+    shared = {i for i, q in enumerate(S) if (round(float(q[0]), 2), round(float(q[1]), 2)) in shared}
+    for h in cars if tree is not None else ():
+        if "poleId" in h or h["cls"] == "inner" or h["id"] in keep:
+            continue
+        P, ends, s = [], [], 0.0    # (the street the way it is driven, [(edge, dir, its start, its end)] along it)
+        for q, dq, _ in reversed(sg.street_back(R, R.at, of, *h["_app"], reach=80.0)):
+            e = R.edges[q]
+            P.extend(e["pts"][::dq][1:] if P else e["pts"][::dq])
+            ends.append((q, dq, s, s + e["length"]))
+            s += e["length"]
+        line, (q0, mm, d0) = shapely.LineString(P), h["stop"]
+        a, b = next((a, b) for q, dq, a, b in ends if (q, dq) == (q0, d0))
+        at = a + mm / 1000.0 if d0 > 0 else b - mm / 1000.0
+        if s - at > LINE_MOUTH:
+            continue
+        near = []
+        for i in tree.query(shapely.Point(h["_at"][:2]), predicate="dwithin", distance=LINE_BACK + LINE_OUT[1]).tolist():
+            v = line.project(pts[i])
+            c, u, w = line.interpolate(v), line.interpolate(max(0.0, v - 0.5)), line.interpolate(min(line.length, v + 0.5))
+            n = math.dist((u.x, u.y), (w.x, w.y)) or 1.0
+            right = ((S[i][0] - c.x) * (w.y - u.y) - (S[i][1] - c.y) * (w.x - u.x)) / n
+            if clear[i] and LINE_OUT[0] <= right <= LINE_OUT[1] and abs(c.distance(pts[i]) - right) < 0.5:
+                near.append((v, i))
+        if any(at < v <= at + LINE_AHEAD for v, _ in near):
+            continue
+        used = taken | shared if h["_osm"] == "none" else taken
+        back = sorted((v, i) for v, i in near if at - LINE_BACK <= v <= at and i not in used)
+        first = next(((v, i) for v, i in back if back[-1][0] - v <= LINE_GROUP), None)
+        if first is None or first[0] - CAR_AHEAD < LINE_ROOM:
+            continue
+        to = first[0] - CAR_AHEAD
+        q, dq, a, b = next(z for z in ends if z[2] <= to <= z[3])
+        h["stop"] = [q, round((to - a if dq > 0 else b - to) * 1000), dq]
+        x, y, hx, hy = R.point(q, h["stop"][1] / 1000.0)
+        h.update(stopWas=h["stopSrc"], stopSrc="survey", pole=[round(float(v), 2) for v in S[first[1]]], poleSrc="survey",
+                 poleId=first[1], cls="survey", _at=(x, y, hx * dq, hy * dq))
+        taken.add(first[1])
+        moved.append((h["id"], round(at - to, 1)))
+    return moved
 
 
 def stop_on(R, of, edge, d, xy, reach=STOP_FACT_REACH):

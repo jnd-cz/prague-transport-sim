@@ -8,8 +8,10 @@
 // turn: the browser asks for a few at once, so a file's quiet time begins when those asked for before it bring no more
 // bytes. The time the page's own work blocks its thread is not the server's: a look counts 2 s at the most.
 // (src/loading.js) again: the first and the longest pause before a file the page went on without is asked for once more;
-// anew: how long after its last try a file lost for good is asked for afresh when it is needed again
-export const patience = { quiet: 20, tries: 3, pauses: [1, 3], again: [30, 480], anew: 60, ...globalThis.patience }; // (s; the tests shorten it)
+// anew: how long after its last try a file lost for good is asked for afresh when it is needed again;
+// (src/later.js) code: how long a script fetched after the start may take; (src/groundFile.js) work: how long a worker with
+// tiles to decode may say nothing
+export const patience = { quiet: 20, tries: 3, pauses: [1, 3], again: [30, 480], anew: 60, code: 60, work: 30, ...globalThis.patience }; // (s; the tests shorten it)
 
 // the losses since the page opened: { t: s since then, file, why, n: which try } and, when the file came after all,
 // { t, file, why: 'came', n }; the newest KEEP
@@ -17,7 +19,7 @@ export const lost = [];
 const KEEP = 40;
 const LATER = new Set([408, 429]);
 const fileOf = (url) => String(url).split('?')[0].replace(/^(https?:\/\/[^/]+)?\//, '');
-function note(url, why, n) {
+export function note(url, why, n) {
   if (lost.length >= KEEP) lost.shift();
   lost.push({ t: Math.round(performance.now() / 100) / 10, file: fileOf(url), why, n });
 }

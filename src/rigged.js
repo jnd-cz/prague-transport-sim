@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { CAR_PITCH } from './tram.js';
 import { beamsMesh, updateLights, lightsForCar, carLamps, setLamps, mergeLamps } from './lamps.js';
 import { liveriesFor } from './vehicles.js';
+import { gltfLoader, geometryUtils } from './later.js';
 
 const PLANE = CAR_PITCH / 2;    // the plane two coupled heads meet in, from the car centre
 const GLASS_FAR = 0.85;         // the glass's opacity on the lighter level (no saloon behind it)
@@ -83,8 +84,7 @@ export function rigProblems(rig, moves, has, clips) {
 // collector). Throws with the rig's missing names when it lacks what its `moves` claim.
 export async function loadRigged(v, glbR, rigR, type, contact, slots = false) {
   if (!glbR?.ok || !rigR?.ok) throw new Error(`vehicle ${v.id}: model or rig missing`);
-  const [{ GLTFLoader }, { mergeGeometries }] = await Promise.all([
-    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/BufferGeometryUtils.js')]);
+  const [GLTFLoader, { mergeGeometries }] = await Promise.all([gltfLoader(), geometryUtils()]);
   const rig = await rigR.json(), glb = await glbR.arrayBuffer();
   const gl = await new GLTFLoader().parseAsync(glb, '');
   const src = gl.scene;

@@ -93,6 +93,7 @@ function body(buf, url) {
 
 export class Loader {
   constructor() {
+    window.loadingBegan = true; // (src/boot.js: the game's code runs)
     this.files = new Map();
     this.steps = [];      // build steps: { key, weight, done }
     this.step = null;
@@ -114,9 +115,15 @@ export class Loader {
     $('loadPct').textContent = t('load.cannot');
     $('loadBytes').textContent = '';
     const step = $('loadStep'), what = `${error.message || error}. `;
-    // on plain http browsers refuse the host's packed files or hand over their raw bytes (#275); not on this machine,
-    // where http counts as secure
-    if (error.packed && !isSecureContext) {
+    // (`player`: said in a player's words, with what to try, in place of the message, which goes with the report: src/graphics.js)
+    if (error.player) {
+      const tries = document.createElement('ol');
+      tries.id = 'loadTries';
+      tries.append(...error.player.tries.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+      step.replaceChildren(error.player.say, tries);
+    } else if (error.packed && !isSecureContext) {
+      // on plain http browsers refuse the host's packed files or hand over their raw bytes (#275); not on this machine,
+      // where http counts as secure
       const a = document.createElement('a');
       a.href = `https://${location.host}${location.pathname}${location.search}`;
       a.textContent = t('load.https');
@@ -129,7 +136,7 @@ export class Loader {
     }, () => {});
     // (a host in the middle of an update, or serving another commit by now: the player told so in place of the
     // developer's message, which goes to the console, #1459; loaded only now, as report.js)
-    import('./deployState.js').then((m) => m.playerMessage(error)).then((msg) => { if (msg) step.textContent = msg; }, () => {});
+    if (!error.player) import('./deployState.js').then((m) => m.playerMessage(error)).then((msg) => { if (msg) step.textContent = msg; }, () => {});
     this.render(true);
   }
 

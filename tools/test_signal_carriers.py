@@ -213,7 +213,19 @@ class Where(unittest.TestCase):
         points = [(-8.0, -3.0), (-15.0, -4.0), (-20.0, -3.0), (-8.0, 3.0), (6.0, -3.0), (-40.0, -3.0)]
         (h, near), = sc.waiting([lost, other], [WAY, WAY], sc.Points(points))    # (used, left, past the line, too far)
         self.assertIs(h, lost)
-        self.assertEqual([q for _, _, q in near], points[:2])
+        self.assertEqual([(q, on) for _, _, q, on in near], [(points[0], []), (points[1], [])])
+        # (a walker's head stands on the first: it may be the tram's pole too, and the list says whose it is already)
+        walk = {**tram(points[0]), "id": "walk", "kind": "walk", "carrier": {"kind": "post"}}
+        (_, near), = sc.waiting([lost, other, walk], [WAY, WAY, WAY], sc.Points(points))
+        self.assertEqual([(q, on) for _, _, q, on in near], [(points[0], ["walk"]), (points[1], [])])
+
+    def test_the_review_list_is_strictly_before_the_line_and_knows_a_pole_to_the_centimetre(self):
+        # (the cases of #1630: a car head's arm hangs from the first pole, not where the head is; at the line; 0.5 m past it)
+        lost = tram(carrier={"kind": "none"})
+        other = car((5.0, -3.0), carrier={"kind": "arm", "pole": [-8.0, -3.0]})
+        points = [(-8.004, -3.003), (-8.01, -3.0), (0.0, -3.0), (0.5, -3.0)]
+        (_, near), = sc.waiting([lost, other], [WAY, WAY], sc.Points(points))
+        self.assertEqual([(q, on) for _, _, q, on in near], [(points[0], [other["id"]]), (points[1], [])])
 
     def test_the_check_counts_before_and_after_and_fails_on_what_nothing_accounts_for(self):
         g = sc.Ground(STREET, [TRACK])

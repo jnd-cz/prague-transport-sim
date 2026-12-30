@@ -32,7 +32,9 @@ import { signalsAt, tramLights } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
 import { startCity } from './cityMain.js';
-import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
+import { Reporter, canvasShot, place, addFacts } from './report.js';
+import { graphics, makeRenderer, onLost } from './graphics.js';
+import { keepAwake } from './awake.js';
 import { PerfLog, machine, frameParts as P, GpuPasses, watchCompiles } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
@@ -196,7 +198,7 @@ route.ground = ground;
 // ------------------------------------------------------------------ renderer & scene
 const canvas = $('gl');
 // (GFX: the menu's drawing settings and the address's switches, src/gfx.js, #705)
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+const renderer = makeRenderer(canvas, { antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
 // (the programs compiled, from the first; the GPU's time per pass: src/perf.js, #1225 step 6)
 watchCompiles(renderer.getContext());
 const gpu = new GpuPasses(renderer.getContext());
@@ -216,30 +218,17 @@ function applyScale() {
 applyScale();
 window.renderer = renderer; // (from the start, also in the menu: performance checks, tools/test_idle.py)
 window.gfx = GFX; // (what the page draws with and what the automatic scale decided; a bench sets .fixed: no scale steps)
-// Out of GPU memory (or the GPU reset), the browser drops the WebGL context. The world's geometry is no
-// longer kept in JS after upload (uploadWorld), so it cannot be rebuilt here: say so and offer a reload
-// instead of a frozen black screen.
-// Leaving the page (another line from the menu, a reload, a link): the graphics memory goes back at once instead of
-// whenever the browser collects the old page, and a page the browser kept for Back (its back/forward cache) loads
-// afresh rather than resuming without it (#350). Not on a hidden tab: that is visibilitychange, and the world stays.
-let leaving = false;
-addEventListener('pagehide', () => {
-  leaving = true;
-  try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* (already lost) */ }
-});
-addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
-  if (leaving) return; // (our own release above, not the browser's)
-  // (window.game, not game: the context can be lost while the world uploads, before `let game` below
-  // is reached, and reading it then threw instead of showing this card)
-  if (window.game) window.game.paused = true;
-  const card = $('resultsCard');
-  card.innerHTML = `<h1>${t('gl.lost')}</h1><p>${t('gl.lostWhy')}</p><button class="primary" id="glReload">${t('gl.reload')}</button>`;
-  $('results').classList.remove('hidden');
-  $('glReload').onclick = () => location.reload();
-  noteError('contextlost', 'WebGL context lost');
-  failNote('contextlost', card);
+// A lost graphics context (src/graphics.js): the shift stands, and the reload opens the menu on its trip from its next stop
+onLost(() => {
+  // (window.game, not game: the context can be lost while the world uploads, before `let game` below is reached)
+  if (!window.game) return null;
+  keepAwake(false);
+  audio.setActive(false);
+  if (game.finished) return null;
+  game.paused = true;
+  const k = Math.min(game.nextStop, data.stops.length - 2), q = new URLSearchParams(location.search), stop = data.stops[k].name;
+  for (const [name, v] of [['line', data.line], ['from', stop], ['stop', k], ['dep', data.timetable[game.opts.tripIndex][0]]]) q.set(name, v);
+  return { say: t('gl.keptTrip', { stop }), url: `${location.pathname}?${q}` };
 });
 const scene = new THREE.Scene();
 const debugOverlay = createDebugOverlay(scene);
@@ -452,9 +441,11 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
-// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>
+// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>;
+// &stop=<its index> where the line calls there twice (a lost context's reload, #1605)
 if (params.has('from')) {
-  const si = data.stops.slice(0, -1).findIndex((st) => st.name === params.get('from'));
+  const stops = data.stops.slice(0, -1), from = params.get('from'), k = params.has('stop') ? +params.get('stop') : -1;
+  const si = stops[k]?.name === from ? k : stops.findIndex((st) => st.name === from);
   if (si >= 0) { selStop.value = si; fillTrips(); }
 }
 if (params.has('dep')) {
@@ -619,6 +610,7 @@ async function start(extra = {}, o = menuOpts()) {
   hud.show(true);
   $('mirror').classList.remove('hidden');
   game.msg(t(document.body.classList.contains('touch') ? 'msg.shiftStartTouch' : 'msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
+  if (audio.tellLate()) game.msg(t('msg.soundsLate'), 'info', 7);
   if (params.has('bot')) streetBot();
   if (params.has('inspect')) inspect.toggle(true);
   if (params.has('debug')) debugOverlay.toggle(game, traffic, run.gameView);
@@ -863,6 +855,7 @@ function idle() {
 window.drawCount = 0; // (draws so far: tools/test_idle.py)
 
 function frame(now) {
+  if (graphics.lost !== null) return; // (nothing is drawn or stepped any more: src/graphics.js)
   requestAnimationFrame(frame); // first, so an exception in one frame can't stop the loop
   // (the page's own time in this frame, and of it the game's steps and the draws' calls, for the frame log: src/perf.js)
   const began = performance.now();
@@ -879,6 +872,7 @@ function frame(now) {
     // (the tiles' network layers round the tram as it goes, as they come: no check reads a frame's, src/networkFeed.js)
     if (ground.network) { const q = route.at(tram.s); ground.network.frame(q.x, q.y); }
     const sounding = !inMenu && !game.paused && !game.finished && !(inspect.active && inspect.paused);
+    keepAwake(sounding); // (a ride that runs: src/awake.js)
     audio.setActive(sounding, !inMenu && !game.paused && game.finished && !(inspect.active && inspect.paused));
     // (inspecting: several game steps per frame, or none while paused)
     const steps = inspect.active ? inspect.steps(span) : fixedSteps(span);

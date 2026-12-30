@@ -484,6 +484,10 @@ def loop_tracks(truth=None):
         for t in x.get("tracks", ()):   # (a place may give only crossings OSM lacks, tools/loop_rests.py)
             lines = {str(v) for v in t.get("lines", ())} | {str(v["line"]) for v in t.get("diverted", ())
                                                             if str(v["line"]) not in regular}
+            # (not one of no line's own, another's overflow; nor one reached from another platform than the timetable's routes
+            # end at: no way round from their ends passes it but by another lap; tools/loop_rests.py has both, #1608)
+            if not lines or t.get("arrives"):
+                continue
             out.append({"terminus": x["terminus"], "arrive": x.get("arrive", x["terminus"]), "lines": lines,
                         "points": [tuple(map(float, f.xy(la, lo))) for la, lo in t["at"]]})
     return out

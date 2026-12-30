@@ -4,15 +4,20 @@
 Made-up points in metres round a head on a straight track along x: the pole in the window, the right side first;
 the crossings a head guards along a route to past its junction's middle; an answer made a fact, kept or against."""
 import contextlib
+import io
+import json
 import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import city_heads as ch  # noqa: E402
+import review_rule  # noqa: E402
 import street_heads as sh  # noqa: E402
 from test_ties import other_order  # noqa: E402
 
@@ -173,6 +178,36 @@ class WalkAnswers(unittest.TestCase):
         self.assertEqual(ch.street_fact(c, {"v": ch.WALK_ELSE, "px": 0.5, "py": -3.5}, "d"),
                          "its two heads were not both placed")
 
+
+
+class NamedPlaces(unittest.TestCase):
+    def test_the_named_places_go_into_the_set_and_its_counts_hold(self):
+        a, b, c = sorted(ch.STREET_PLACES)[:3]
+        street = ch.sg.CLASSES.index("residential")
+        head = lambda i, cls: {"id": i, "kind": "car", "ctl": "j1", "_app": (0, 1), "_rule": (cls, [0, 0])}  # noqa: E731
+        res = {"cars": [head(a, "edge"), head(b, "edge"), head(c, "survey"), head("car@1+>2", "edge")], "walkers": [],
+               "points": np.array([[3.0, 4.0], [90.0, 0.0]]), "R": mock.Mock(edges=[{"cls": street}])}
+        part = "car/edge/minor"
+        classes = [{"class": "car/edge", "rule": "r", "members": 3, "splitBy": "street", "into": [part]},
+                   {"class": part, "rule": "r", "members": 3, "answered": 0, "cards": 1, "byRule": 0, "later": 2},
+                   {"class": "car/survey", "rule": "r", "members": 1, "answered": 0, "cards": 0, "byRule": 1}]
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "reports", "review", ch.STREET_SET)
+            os.makedirs(os.path.dirname(path))
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"classes": classes, "findings": [{"id": a, "class": part, "old": 1},
+                                                            {"id": "walk@9", "class": part, "old": 1}]}, fh)
+            card = lambda res, h, cls, n: {"id": h["id"], "class": cls, "info": f"{n}", "marks": [{"x": 0.0, "y": 0.0}]}  # noqa: E731
+            with mock.patch.object(ch, "street_card", card), contextlib.redirect_stdout(io.StringIO()):
+                ch.write_street_places(res, root)
+            with open(path, encoding="utf-8") as fh:
+                doc = json.load(fh)
+        self.assertEqual(review_rule.check(doc), [])
+        self.assertEqual(doc["classes"], classes)
+        self.assertEqual([(f["id"], f["class"], f.get("named")) for f in doc["findings"]],
+                         [(a, part, None), ("walk@9", part, None), (b, part, True), (c, "car/survey", True)])
+        self.assertEqual(doc["findings"][1], {"id": "walk@9", "class": part, "old": 1})    # (another card, as it was)
+        self.assertEqual([(m["x"], m["y"]) for m in doc["findings"][0]["marks"][1:]], [(3.0, 4.0)])    # (within SURVEY_SHOWN)
 
 
 class SharePoles(unittest.TestCase):

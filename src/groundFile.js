@@ -16,7 +16,7 @@
 import { farTile } from './farGround.js';
 import { FAR_MARGIN } from './weather.js';
 import { failed } from './deployState.js';
-import { patient } from './patient.js';
+import { patient, patience, note } from './patient.js';
 
 export const LOOKUP_CELL = 16; // m: a tile's lookup grid
 export const WINDOW_NEAR = 400; // m: the detail round the camera and the route ahead; past it the far ground (#30)
@@ -74,23 +74,51 @@ export function windowPoints(at, route, s) {
   return pts;
 }
 
-// A few workers, each job to the least busy (src/groundWorker.js)
+// A few workers, each job to the least busy (src/groundWorker.js). One that broke, whose script did not come, or that has
+// jobs and says nothing for `patience.work` s (#1590: the system may end a worker without a word, and its jobs were waited
+// for in vain) is replaced, and its jobs fail as `again`: a tile's is done once more (_want)
 class Pool {
   constructor(n, init) {
     this.wait = new Map();
     this.id = 0;
-    this.ws = Array.from({ length: n }, () => {
-      const w = new Worker(new URL('./groundWorker.js', import.meta.url), { type: 'module' });
-      w.busy = 0;
-      w.onmessage = ({ data }) => { const j = this.wait.get(data.id); this.wait.delete(data.id); w.busy--; j.res(data); };
-      w.onerror = (e) => { for (const [id, j] of this.wait) if (j.w === w) { this.wait.delete(id); j.rej(e); } };
-      w.postMessage({ init });
-      return w;
-    });
+    this.init = init;
+    this.replaced = 0;
+    this.ws = Array.from({ length: n }, () => this.hire());
+  }
+  hire() {
+    const w = new Worker(new URL('./groundWorker.js', import.meta.url), { type: 'module' });
+    w.busy = 0;
+    w.quiet = 0; // (ms since its last answer while it has jobs)
+    w.onmessage = ({ data }) => { const j = this.wait.get(data.id); if (!j) return; this.wait.delete(data.id); w.busy--; w.quiet = 0; j.res(data); };
+    w.onerror = (e) => { e.preventDefault?.(); w.dead = true; if (w.busy) this.replace(w, e.message || 'its script did not come'); };
+    w.postMessage({ init: this.init });
+    return w;
+  }
+  replace(w, why) {
+    const i = this.ws.indexOf(w);
+    if (i < 0) return;
+    w.terminate();
+    this.ws[i] = { busy: 0, dead: true }; // (the next job hires: run)
+    this.replaced++;
+    note('src/groundWorker.js', why, this.replaced);
+    for (const [id, j] of this.wait) if (j.w === w) { this.wait.delete(id); j.rej(Object.assign(new Error(`the ground's worker: ${why}`), { again: true })); }
+  }
+  // (a look counts 2 s at the most, as the files' clock: the page's own work is not the worker's silence)
+  watch() {
+    if (this.clock) return;
+    let last = performance.now();
+    this.clock = setInterval(() => {
+      const now = performance.now(), dt = Math.min(now - last, 2000);
+      last = now;
+      if (!this.wait.size) { clearInterval(this.clock); this.clock = null; return; }
+      for (const w of [...this.ws]) if (w.busy && (w.quiet += dt) > 1000 * patience.work) this.replace(w, `no answer for ${patience.work} s`);
+    }, 1000);
   }
   run(msg, transfer) {
-    const w = this.ws.reduce((a, b) => (b.busy < a.busy ? b : a));
-    w.busy++;
+    let w = this.ws.reduce((a, b) => (b.busy < a.busy ? b : a));
+    if (w.dead) w = this.ws[this.ws.indexOf(w)] = this.hire();
+    if (!w.busy++) w.quiet = 0;
+    this.watch();
     msg.id = ++this.id;
     return new Promise((res, rej) => { this.wait.set(msg.id, { res, rej, w }); w.postMessage(msg, transfer); });
   }
@@ -253,7 +281,7 @@ export class GroundTiles {
   // window asks for it again only after a pause that doubles with each failure (it was asked for every 250 ms, #711)
   _want(key, meshes) {
     if (this.busy.has(key)) return this.busy.get(key);
-    const p = this._job(key, meshes).then(() => { this.failed.delete(key); }, (e) => this._fail(key, e))
+    const p = this._job(key, meshes).catch((e) => { if (e.again) return this._job(key, meshes); throw e; }).then(() => { this.failed.delete(key); }, (e) => this._fail(key, e))
       .finally(() => this.busy.delete(key));
     this.busy.set(key, p);
     return p;

@@ -268,7 +268,112 @@ class Tool(unittest.TestCase):
         self.assertEqual(lane_group, {into[(0, 1)][0]: "g"})
         self.assertEqual(unlit, {into[(1, 1)][0]: "side"})   # (signalled by OSM, no head: it gives way)
         self.assertEqual(stops[into[(0, 1)][0]], 45000)
+        # (its head's line moved to the survey's signal or by the maintainer: the lane's too; a rule's is the approach's)
+        for src, mm in (("survey", 38000), ("fact", 38000), ("edge", 45000)):
+            H["heads"][0].update(stop=[0, 38000, 1], stopSrc=src)
+            got = T.lights(R, H, {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}, into, head)[3]
+            self.assertEqual(got[into[(0, 1)][0]], mm)
+
+    def test_a_head_whose_line_lies_on_the_edge_before_is_still_its_approachs(self):
+        R = {"junctions": [[1]], "classes": ["residential"], "edges": {"cls": [0, 0], "a": [0, 2], "b": [2, 1], "length": [40000, 11000],
+                                                                                  "oneway": [0, 0], "car": [1, 1], "psv": [1, 1]},
+             "approaches": [{"edge": 1, "dir": 1, "junction": 0, "kind": "signals", "stop": 9000}]}
+        h = {"kind": "car", "stop": [0, 38000, 1], "stopSrc": "survey", "app": [1, 1], "group": "g", "exits": []}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        into = {(0, 1): [4], (1, 1): [7]}
+        head = T.heads_by_approach({"heads": [h]})
+        st, lane_group, _, stops, unlit = T.lights(R, {"heads": [h]}, J, into, head)
+        # (one line, 2 m before the approach's own edge: its lane there keeps the light and has no second line at 9 m)
+        self.assertEqual((lane_group, stops, unlit), ({4: "g", 7: "g"}, {4: 38000, 7: -2000}, {}))
+        # (run the other way, the line lies past the edge's end)
+        turned = {**R, "edges": {**R["edges"], "a": [2, 1], "b": [0, 2]}, "approaches": [{**R["approaches"][0], "dir": -1, "stop": 2000}]}
+        k = {**h, "stop": [0, 2000, -1], "app": [1, -1]}
+        got = T.lights(turned, {"heads": [k]}, J, {(0, -1): [4], (1, -1): [7]}, T.heads_by_approach({"heads": [k]}))
+        self.assertEqual(got[3], {4: 2000, 7: 13000})
+        # (two streets come together between the line and the approach: no such distance, its place stays, and is counted)
+        both = {**R, "edges": {k: [*v, v[0]] for k, v in R["edges"].items()}}
+        both["edges"]["a"][2], both["edges"]["b"][2] = 5, 2
+        self.assertEqual(T.line_before(both, {2: [0, 1, 2]}, 1, 1, [0, 38000, 1]), 2.0)
+        self.assertIsNone(T.line_before(both, {2: [0, 1, 2]}, 1, 1, [9, 38000, 1]))
+        # (the approach's own edge has no lane, in the junction's mouth: the light is where the line is)
+        st, lane_group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(0, 1): [4]}, head)
+        self.assertEqual((lane_group, stops), ({4: "g"}, {4: 38000}))
+        # (no lane on that edge: the approach's own place)
+        st, lane_group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(1, 1): [7]}, head)
+        self.assertEqual((lane_group, stops, st["placed stop lines on an edge with no lane"]), ({7: "g"}, {7: 9000}, 1))
         self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
+
+    def test_an_approach_inside_its_junction_gives_its_light_to_the_lanes_before_it(self):
+        # (#1160: the edge between a stop line and its junction is the junction's inside, `before_stop`, and has no lanes:
+        # 504 of the city's 1,921 car heads were on no lane. Nodes 5 > 4 > 1 > 0: the approach's own edge 2 from 1, the
+        # stop line on edge 0 or on edge 1 past it)
+        K = {"cls": [0] * 5, "length": [40000, 12000, 9000, 50000, 20000], "oneway": [1, 1, 1, 0, 1], "car": [1] * 5, "psv": [1] * 5}
+        R = {"classes": ["residential"], "junctions": [[0]], "edges": {"a": [5, 4, 1, 0, 6], "b": [4, 1, 0, 2, 7], **K},
+             "approaches": [{"edge": 2, "dir": 1, "junction": 0, "kind": "signals", "stop": 38000, "stopEdge": [0, 1]}]}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        into = {(0, 1): [7, 8], (3, 1): [9], (4, 1): [10]}
+
+        def run(stop, **more):
+            R["approaches"][0].update(stopEdge=list(stop[:2]), stop=stop[2])
+            h = {"kind": "car", "stop": [stop[0], stop[2], stop[1]], "group": "g"}
+            return T.lights({**R, "edges": {**R["edges"], **more}}, {"heads": [h]}, J, into, {tuple(stop[:2]): h})
+        st, group, _, stops, _ = run((0, 1, 38000))     # the lanes end at the stop line
+        self.assertEqual((group, stops, st.get("car heads on no lane", 0)), ({7: "g", 8: "g"}, {7: 38000, 8: 38000}, 0))
+        st, group, _, stops, _ = run((1, 1, 3000))      # the stop line lies inside too: the lanes before it, to their end
+        self.assertEqual((group, stops), ({7: "g", 8: "g"}, {}))
+        # a second street comes in before the stop line, or the lanes end too far back: no light, and counted
+        self.assertEqual(run((1, 1, 3000), b=[4, 1, 0, 2, 4])[0]["car heads on no lane"], 1)
+        self.assertEqual(run((1, 1, 3000), length=[40000, 70000, 9000, 50000, 20000])[1], {})
+        # an approach inside with no head, its line on an edge whose lanes have their own: they keep it; with a head, the
+        # light's line is theirs
+        R["approaches"] = [{"edge": 0, "dir": 1, "junction": 0, "kind": "none", "stop": 39000},
+                           {"edge": 2, "dir": 1, "junction": 0, "kind": "none", "stop": 5000, "stopEdge": [0, 1]}]
+        self.assertEqual(T.lights(R, {"heads": []}, J, into, {})[3], {7: 39000, 8: 39000})
+        h = {"kind": "car", "stop": [2, 5000, 1], "group": "g"}
+        self.assertEqual(T.lights(R, {"heads": [h]}, J, into, {(2, 1): h})[1::2], ({7: "g", 8: "g"}, {7: 5000, 8: 5000}))
+
+    def test_lanes_lit_from_further_back_stop_at_their_end_not_where_another_approach_would(self):
+        # (#1035: car@1250921951+>21598269's line lies on an edge with no lane; its cars stopped 16 m before the end of the
+        # lanes before it, where the rule had put the line of those lanes' own approach, one with no head)
+        K = {"cls": [0] * 3, "length": [40000, 27000, 8000], "oneway": [1] * 3, "car": [1] * 3, "psv": [1] * 3}
+        R = {"classes": ["residential"], "junctions": [[1], [3]], "edges": {"a": [0, 1, 2], "b": [1, 2, 3], **K},
+             "approaches": [{"edge": 0, "dir": 1, "junction": 0, "kind": "none", "stop": 24000},
+                            {"edge": 2, "dir": 1, "junction": 1, "kind": "signals", "stop": 24100, "stopEdge": [1, 1]}]}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        for src in ("fact", "osm"):
+            h = {"kind": "car", "stop": [1, 24000, 1], "stopSrc": src, "app": [2, 1], "group": "g"}
+            _, group, _, stops, _ = T.lights(R, {"heads": [h]}, J, {(0, 1): [5]}, T.heads_by_approach({"heads": [h]}))
+            self.assertEqual((group, stops), ({5: "g"}, {}))
+        # (no head there: the lanes keep their own approach's place)
+        self.assertEqual(T.lights(R, {"heads": []}, J, {(0, 1): [5]}, {})[3], {5: 24000})
+
+    def test_a_lane_that_turns_off_before_a_stop_line_does_not_get_its_light(self):
+        # (the review of #1617. Lane 7 and 8 end at node 1; the edges past it have no lanes. Straight on 1 > 2 > 3 with the
+        # stop line on edge 1, the way out edge 3; a slip road, edge 4, leaves at node 1 before the line)
+        K = {"cls": [0] * 5, "length": [40000, 12000, 9000, 50000, 20000], "oneway": [1] * 5, "car": [1] * 5, "psv": [1] * 5}
+        E = {"a": [0, 1, 2, 3, 1], "b": [1, 2, 3, 4, 5], **K}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}, {"id": "f", "kind": "car"}]}]}
+        into = {(0, 1): [7, 8], (3, 1): [9], (4, 1): [10]}
+
+        def near(edge, line, g):
+            return ({"edge": edge, "dir": 1, "junction": 0, "kind": "signals", "stop": 3000, "stopEdge": [line, 1]},
+                    {"kind": "car", "stop": [line, 3000, 1], "group": g})
+
+        def lit(leads, *found):
+            R = {"classes": ["residential"], "junctions": [[3]], "edges": E, "approaches": [a for a, _ in found]}
+            H = {"heads": [h for _, h in found]}
+            st, group, *_ = T.lights(R, H, J, into, {(h["stop"][0], 1): h for h in H["heads"]}, leads)
+            return group, st.get("car heads on no lane", 0)
+        on, off = {(3, 1)}, {(4, 1)}
+        one = near(1, 1, "g")
+        self.assertEqual(lit({7: on, 8: on}, one), ({7: "g", 8: "g"}, 0))
+        self.assertEqual(lit({7: on, 8: off}, one), ({7: "g"}, 0))
+        self.assertEqual(lit({7: off, 8: off}, one), ({}, 1))
+        self.assertEqual(lit({7: on | off, 8: off}, one), ({7: "g"}, 0))     # (one that may do either has it)
+        # two stop lines on the way, whichever the file has first: the light of the nearer one
+        far = near(2, 2, "f")
+        for found in ((one, far), (far, one)):
+            self.assertEqual(lit({7: on, 8: on}, *found)[0], {7: "g", 8: "g"})
 
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import unittest.mock
