@@ -23,7 +23,8 @@ As the page comes, with the plates (src/signPlates.js, #1521), at the same place
 - R07's plate hangs ahead on the right as without the plates, each plate's rod ends on the rope the tiles draw, and the
   signs take fewer draw calls of a frame;
 - what the page fetches for the plates alone (`fetched`: the files a fresh page asks for with them and not without, bytes
-  as sent and as read) is printed.
+  as sent and as read; `all`: every file but the tiles' of the page without and with them, their number and bytes) is
+  printed.
 `--shots DIR`: a picture from the cab at R07's plate and at three boards (a restriction, a warning, a higher speed), and
 at PLATES without and with the plates, with the signs' draw calls (none where the data has no sign near).
 """
@@ -218,7 +219,8 @@ def main():
                 files[gfx] = fresh.evaluate(FETCHED)
                 ctx.close()
             own = {k: v for k, v in files[""].items() if k not in files["nosigns"]}
-            out["fetched"] = {"files": own, "sent": sum(v[0] for v in own.values()), "read": sum(v[1] for v in own.values())}
+            out["fetched"] = {"files": own, "sent": sum(v[0] for v in own.values()), "read": sum(v[1] for v in own.values()),
+                              "all": {gfx or "signs": [len(f), sum(v[0] for v in f.values()), sum(v[1] for v in f.values())] for gfx, f in files.items()}}
             if args.shots:
                 os.makedirs(args.shots, exist_ok=True)
                 for name, at in SHOTS.items():
