@@ -6,6 +6,8 @@
 //   jump   - a visible car or walker that teleports between two samples
 //   overlap- two vehicles intersecting (car/car, car/tram, tram/tram), once per episode
 //   walker - a walker inside a vehicle
+//   laneGap- a car changing lane where an island, a platform or nothing lies between the two lanes' strips, once per change
+//            (the city's lanes, #1508: an own measure of the strips, not the rule's)
 //   walkerStuck - a walker that keeps within STILL_R of one place for STILL_T while not waiting at a kerb or in a door,
 //            once per episode: 'turning' (its way flips), 'loop' (its walks change), 'still' (neither) (#366, #269, #393)
 // Used by tools/lint.js ({ traffic: true }); returns checks in the same shape.
@@ -15,6 +17,7 @@ const CAR = [4.3, 1.8], TRAM = [14.0, 2.5]; // (a car of no type: the box car; e
 const TOP = 12;
 // a walker walks 1.1-1.6 m/s: one that stays within 2 m of a place for 30 s without a reason is caught (#393's measure)
 const STILL_R = 2, STILL_T = 30;
+const GAP = 0.75; // m between two lanes' strips: more is no paint and no rounding of the build's cm
 const AT_MAX = 2000; // every place as [x, y, s] up to this many (headless.py keeps them in the baseline, #157)
 export const placesAt = (items) => (items.length <= AT_MAX ? { at: items.map((i) => [i.x == null ? null : Math.round(i.x), i.y == null ? null : Math.round(i.y), i.s == null ? null : Math.round(i.s)]) } : {});
 
@@ -87,7 +90,8 @@ function snapshot(g, tr, view, more) {
 // and seed once. It only reads. Every `sample` s of game time it records what the player would see (snapshot).
 // (view: the run's traffic as drawn, src/trafficView.js; more: the snapshot's other vehicles, as snapshot's)
 export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.run?.trafficView, more = null } = {}) {
-  const slides = [], jumps = [], overlaps = [], hits = [], knobs = [], redRuns = [], stuckWalkers = [];
+  const slides = [], jumps = [], overlaps = [], hits = [], knobs = [], redRuns = [], stuckWalkers = [], laneGaps = [];
+  const changes = new Map(); // a car's change under way -> its record in laneGaps, or null
   const still = new Map(); // walker -> { x, y, t: since when within STILL_R of (x, y), flips, walks, dir, walk, rec }
   const lastS = new Map(); // oncoming tram -> its position at the previous step
   let heat = null; // last heating setting: saloon / cab / flap, to count the autopilot's knob changes
@@ -119,6 +123,18 @@ export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.r
       nextSample = T + step;
       samples++;
       const snap = snapshot(g, tr, view, more);
+      for (const car of tr.cars) {
+        const ch = car.active && car.change, A = car.lane, B = ch && ch.to;
+        if (!B || !B.wAt || !A.wAt) continue;
+        const m = tr._mOf(A, car.s), sB = B.sOf(m), p = A.path.at(car.s), q = B.path.at(sB);
+        const gap = m < B.m0 - 0.1 || m > B.m1 + 0.1 ? 9 : Math.hypot(q.x - p.x, q.y - p.y) - (A.wAt(car.s) + B.wAt(sB)) / 2;
+        const rec = changes.get(ch);
+        if (!(gap > GAP)) { if (!rec) changes.set(ch, null); continue; }
+        if (rec) { rec.mag = Math.max(rec.mag, gap); continue; }
+        const it = { kind: ch.why, x: p.x, y: p.y, mag: gap, s: Math.round(g.tram.s), info: `car changes lane (${ch.why}) over ${gap === 9 ? 'a lane not there' : `${gap.toFixed(1)} m between the strips`}, edge ${A.k}` };
+        changes.set(ch, it);
+        laneGaps.push(it);
+      }
       seenVeh += snap.veh.length; seenWalk += snap.walk.length;
       const now = new Map();
       // slide / jump: motion between two samples of the same visible object
@@ -206,6 +222,8 @@ export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.r
           // (the waits-for graph, #560: the heads of chains standing a minute or more by kind, and the circles by class,
           // with the last of each)
           chainHeads: tr.longChainCount || {}, waitCircles: tr.waitCircleCount || {}, longChains: (tr.longChains || []).slice(-20), circlesSeen: (tr.waitCircles || []).slice(-20),
+          // (the cars that change lane to reach their turn, where the page has them on, #1508: src/laneChange.js counts)
+          laneChanges: tr.laneChanges || 0, laneTurns: tr.turns ? tr.turns.counts : null,
           walkersLeft: leaves.reduce((n, [, c]) => n + c, 0), walkLeaves: Object.fromEntries(leaves.slice(0, TOP)),
           // (a run that did not get through: what held the tram at the end, as u3 and redruns report it)
           ...(stuck === null ? {} : { stuck, stuckScene: scene }) },
@@ -216,6 +234,7 @@ export function trafficWatch(g, tr, { sample = 0.2, dt = 1 / 30, view = window.r
           walkerHit: pick('traffic-walkers-clear-of-vehicles', hits, Math.round(minutes)),
           walkerStuck: pick('traffic-walkers-keep-walking', stuckWalkers, Math.round(minutes)),
           heatingKnobs: pick('autopilot-calm-heating', knobs, Math.round(minutes)),
+          laneGap: pick('cars-change-lane-side-by-side', laneGaps, changes.size),
           redRuns: pick('trams-obey-junction-signals', redRuns, Math.round(minutes)),
         },
       };

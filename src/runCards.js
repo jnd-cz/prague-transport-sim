@@ -31,7 +31,7 @@ export function cardsFor(trips, runs, line, firstStop, timetable) {
 // (`layouts`: run orders the day may borrow, src/timetables.js layoutsFor; the answer's `layout` names the one taken)
 // (`buffer` may be the host's timetable pack instead, { network, timetable } ArrayBuffers, #1210)
 // (`shapes`: the day's tram shapes too, their stops' places and names: src/gtfsRuns.js dayShapes, #1017)
-export function readRuns(buffer, facts, date = null, { calls = false, ids = false, shapes = false, layouts = [] } = {}) {
+export function readRuns(buffer, facts, date = null, { calls = false, ids = false, shapes = false, layouts = [], boardStops = [] } = {}) {
   return new Promise((resolve, reject) => {
     const w = new Worker(new URL('./gtfsRunsWorker.js', import.meta.url), { type: 'module' });
     w.onmessage = ({ data }) => {
@@ -40,8 +40,8 @@ export function readRuns(buffer, facts, date = null, { calls = false, ids = fals
       else resolve(data);
     };
     w.onerror = (e) => { w.terminate(); reject(new Error(e.message || 'the timetable worker failed')); };
-    if (buffer.network) w.postMessage({ id: 1, pack: buffer, date, calls, ids, shapes }, [buffer.network, buffer.timetable]);
-    else w.postMessage({ id: 1, buffer, date, orFirstDay: true, facts, calls, ids, shapes, layouts }, [buffer]);
+    if (buffer.network) w.postMessage({ id: 1, pack: buffer, date, calls, ids, shapes, boardStops }, [buffer.network, buffer.timetable]);
+    else w.postMessage({ id: 1, buffer, date, orFirstDay: true, facts, calls, ids, shapes, layouts, boardStops }, [buffer]);
   });
 }
 

@@ -1,6 +1,7 @@
 {
  "note": "Facts from the user and from sources, each citing where it came from: what checks score the game against and what the build obeys. Add facts here, not special cases in code. Every section has a reader, or says in `readers` that it is reference only (AGENTS.md, #224).",
  "readers": {
+  "pidBoards": "tools/tile_platforms.py, src/pidBoards.js and src/pidDepartures.js (#1572): verified LED boards by GTFS platform ID. The build estimates mast locations within the platform band. Arrows keyed by next stop, optionally restricted to an observed destination.",
   "junctionPrograms": "tools/junction_plan.py programs: a street's left turns on a green of their own (`own`) or on the full green, giving way to the trams and the street opposite (`full`), or on it but red while a tram goes the same way (`held`), by its car group; `apart`, the controllers of today that are each junction of a square; `together`, those that are one; `prefer` 0, the controllers with no tram preference; `lead`, the tram groups of two neighbours timed for one go (#33)",
   "roadLanes": "tools/carriageway.py lane_facts: a way's lanes in OSM's own keys over the way's tags; turn_counts there (the lanes each way, the division's) and tools/city_lanes.py turn_tags (each lane's turns) read it (#1188)",
   "carriageway": "tools/carriageway.py truth_half: the tram's space either side of a track's axis in a carriageway (#556)",
@@ -59,6 +60,7 @@
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
   "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
+  "bridgeEdges": "tools/tile_decks.py, tools/tile_objects.py, tools/tile_features.py, tools/bridge_ways.py and tools/tile_network.py: bridge limits, posts, openings, paving and lamp references (#1573)",
   "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
   "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)",
@@ -66,7 +68,9 @@
   "supportArms": "tools/support_fit.py: these supports carry an arm, no span to anything across (#1234)",
   "overheadWebs": "tools/overhead_webs.py: the ropes, knots and supports of the junctions read, in the place of the rule's spans there (#1234)",
   "deckPoints": "tools/tile_features.py on_decks: a survey point inside a deck's outline lies on the deck (`deck`) or on the ground under it (`ground`) as the maintainer answered, over any rule; tools/deck_points_review.py --import writes it (#1174)",
-  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks, within 10 m of `at` (OverTunnels, #449)"
+  "tunnelRoads": "tools/street_graph.py tunnel_facts: a road or footway at a track's tunnel passes over it on a deck, or through it at the rails, over OSM's tags and the survey's decks, within 10 m of `at` (OverTunnels, #449)",
+  "buildingPassages": "tools/tile_vaults.py facts (tools/tile_passages.py): `openings`, the shape of a passage through a building where somebody has looked at it; `closed`, OSM's passages that are indoors: the building stays whole (#199)",
+  "canopies": "tools/tile_passages.py looks (tools/tile_canopies.py): the colours of a roof on posts, its frame and its low wall (#199)"
  },
  "t3PhotoModel": [
   {
@@ -341,6 +345,36 @@
    "source": "user 2026-11-09 (session on #22)"
   }
  ],
+ "pidBoards": {
+  "U20Z1P": {"source": "Královský letohrádek A, maintainer observation 2026-12-06 (#1572)"},
+  "U20Z2P": {"source": "Královský letohrádek B, maintainer observation 2026-12-06 (#1572)"},
+  "U118Z2P": {"source": "Flora B, maintainer observation 2026-04-12 (#1572)"},
+  "U134Z1P": {"source": "Nádraží Libeň A, maintainer observation 2026-12-03 (#1572)"},
+  "U142Z2P": {"source": "Hlavní nádraží B, maintainer observation 2026-09-17 (#1572)"},
+  "U203Z2P": {"source": "Jindřišská B, maintainer observation 2026-12-24 (#1572)"},
+  "U237Z7P": {"source": "Palackého náměstí I, maintainer observation 2026-12-23 (#1572)"},
+  "U337Z12P": {"arrows": {"Kublov": "left", "Dvorce": "right"}, "source": "Lihovar D, maintainer observation 2026-07-13 (#1572)"},
+  "U400Z1P": {"source": "Muzeum A, maintainer observation 2026-09-04 (#1572)"},
+  "U400Z2P": {"source": "Muzeum B, maintainer observation 2026-09-04 (#1572)"},
+  "U469Z3P": {"source": "Nákladové nádraží Žižkov C, maintainer observation 2026-12-06 (#1572)"},
+  "U469Z4P": {"source": "Nákladové nádraží Žižkov D, maintainer observation 2026-09-12 (#1572)"},
+  "U474Z3P": {"source": "Nádraží Vysočany H, maintainer observation 2025-01-17 (#1572)"},
+  "U474Z8P": {"source": "Nádraží Vysočany I, maintainer observation 2026-07-02 (#1572)"},
+  "U480Z1P": {"source": "Náměstí Republiky A, maintainer observation 2026-11-08 (#1572)"},
+  "U480Z4P": {"arrows": {"Bílá labuť": "right", "Náměstí Republiky": "left"}, "source": "Masarykovo nádraží D, maintainer observation 2025-10-24 (#1572)"},
+  "U484Z2P": {"source": "Vodičkova B, maintainer observation 2026-11-21 (#1572)"},
+  "U514Z1P": {"source": "Okrouhlická A, maintainer observation 2026-11-08 (#1572)"},
+  "U529Z2P": {"source": "Palmovka C, maintainer observation 2026-11-08 (#1572)"},
+  "U675Z1P": {"source": "Kobylisy A, maintainer observation 2026-11-27 (#1572)"},
+  "U675Z2P": {"arrows": {"Březiněveská": "up", "Střelničná": "right"}, "source": "Kobylisy B, maintainer observation 2026-10-30 (#1572)"},
+  "U717Z2P": {"source": "Strossmayerovo náměstí B, maintainer observation 2026-11-08 (#1572)"},
+  "U805Z1P": {"source": "U Zvonu A, maintainer observation 2026-06-25 (#1572)"},
+  "U837Z1P": {"source": "Vozovna Žižkov A, maintainer observation 2026-08-06 (#1572)"},
+  "U921Z3P": {"source": "Želivského C, maintainer observation 2026-09-19 (#1572)"},
+  "U997Z2P": {"source": "Lazarská B, maintainer observation 2026-02-22 (#1572)"},
+  "U1040Z2P": {"source": "Anděl B, maintainer observation 2026-07-02 (#1572)"},
+  "U1040Z4P": {"arrows": {"Na Knížecí": {"destination": "Na Knížecí", "arrow": "right"}}, "source": "Anděl D, maintainer observation 2025-07-21 (#1572)"}
+ },
  "announcementPlatforms": {
   "Nákladové nádraží Žižkov": [
    {
@@ -16817,6 +16851,16 @@
      "y": -1596.36
     },
     "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
+   },
+   {
+    "id": "shelter:zps:-744384,-1044574",
+    "place": "the plaza by Anděl's stops G and F, south of the metro's glass roof",
+    "drop": true,
+    "was": {
+     "x": -1578.84,
+     "y": -1550.02
+    },
+    "source": "IPR Praha's leaf-off orthophoto of 2026 read at the footprint (#889, 2026-12-30): a flush glazed panel in the paving, with no shadow and no kerb or lane beside it; stop G's shelter stands on the pavement about 35 m south-east"
    }
   ]
  },
@@ -24731,6 +24775,13 @@
     "y": -1423.51,
     "how": "read on the orthophoto",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/pole_review.py --photo), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "poles@-745651,-1044447",
+    "x": -2844.7,
+    "y": -1422.5,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, its arm over both tracks and a lamp on it, 2026-12-30 (#1545)"
    },
    {
     "id": "poles@-745816,-1044494",
@@ -52992,8 +53043,90 @@
    }
   ]
  },
+ "bridgeEdges": {
+  "note": "Maintainer photos, 2026-12-27 (#1573). Lengths in metres. axis is a city-frame baseline [x,y,x,y] on fitted ZPS, graph dc3f5662. spans are the station limits to dress either side, with separate runs at openings. posts mark special supports by station. The build obtains offsets and heights from the fitted survey. lamps refers to streetLamps. The overhead placements supply existing masts.",
+  "crossings": [
+   {
+    "id": "cechuv-most", "profile": "iron", "axis": [-190,570,-239,747], "pitch": 2.95,
+    "spans": {"left":[[10.3,180.9]],"right":[[11.4,182]]},
+    "arches": [[13,59,2.7],[65,115,3.8],[123,180.8,4.6]],
+    "mastRange": [20,170], "lamps": "lamps-cechuv-most",
+    "estimated": ["pitch","profile","arches"],
+    "source": "Paired hanging globes and open iron circles. Three arch intervals from the Mosty 3D soffit at the two piers. Warm globes and cool struts after dark. North approach stops short of the stairs."
+   },
+   {
+    "id": "most-legii", "profile": "balusters", "axis": [-1041,-542,-683,-577], "pitch": 2.35,
+    "spans": {"left":[[11.6,149.3],[151.4,319],[324.2,351.5]],"right":[[11.6,319],[324.2,351.5]]},
+    "posts": {"kind":"cap","left":[37.6,39.9,42,72.2,74.4,76.5,235,237,239,279.4,281.3,283.3],"right":[37.8,40,42.1,72.1,74.4,76.7,235,237,239,279.5,281.4,283.3]},
+    "standalone": [334,345], "lamps": "lamps-most-legii",
+    "estimated": ["pitch","profile"],
+    "source": "Four semicircular projections per side carry three capped posts apiece and four balusters per curved return. The island stair interrupts the left at 149–151 m. Pavilions interrupt both sides at 319–324 m. The outer paving of the island stair lies separately beyond the bridge."
+   },
+   {
+    "id": "stefanikuv-most", "profile": "bars", "axis": [507,558,504,790], "pitch": 1.8,
+    "spans": [4.5,247],
+    "posts": {"kind":"block","left":[4.5,51.4,113.8,179.8],"right":[4.5,48.6,112.8,179.7]},
+    "completeWalk": "right",
+    "lamps": "lamps-stefanikuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "The flared mast bases and rail ends meet on concrete blocks at the survey projections. Keep the existing kerb and road joints. Fill the missing right path between the surveyed road edge and outer paving, using the opposite sidewalk elevation."
+   },
+   {
+    "id": "hlavkuv-most-south", "profile": "inserts", "axis": [1222,575,1223,674], "pitch": 3,
+    "spans": [5,103],
+    "minOffset": 12, "lamps": "lamps-hlavkuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Quad heads and closed panels alternating with open metal inserts. Stop before the island."
+   },
+   {
+    "id": "hlavkuv-most-north", "profile": "inserts", "axis": [1236,748,1269,948], "pitch": 3,
+    "spans": {"left":[[5.5,199.8]],"right":[[12,204]]},
+    "posts": {"kind":"pier","left":[42.9,83.3,123.8,166.8],"right":[52,94.5,135,178]},
+    "minOffset": 12, "lamps": "lamps-hlavkuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Paired medallions flanking the projecting plinths. The two outer pier rows are staggered. The straight rail meets the projecting plinths at their inner edge."
+   },
+   {
+    "id": "manesuv-most", "profile": "panels", "axis": [-736,394,-471,275], "pitch": 2.2,
+    "spans": {"left":[[94,267]],"right":[[93,267]]},
+    "lamps": "lamps-manesuv-most",
+    "estimated": ["pitch","profile"],
+    "source": "Continuous coping and solid inset panels. Stop at the west stair. Short glazed caps on the three pairs of tall surveyed lamp columns."
+   },
+   {
+    "id": "palackeho-most", "profile": "lattice", "axis": [-1004,-1512,-761,-1509], "pitch": 2.2,
+    "spans": [20,240],
+    "lamps": "lamps-palackeho-most",
+    "estimated": ["pitch","profile"],
+    "source": "Bent single heads on existing supports and deep coping along the narrow pavement. Six carved balusters per nominal 2.2 m bay estimated from the April 2026 close view."
+   },
+   {
+    "id": "dvorecky-most", "profile": "white", "axis": [-1364,-3980,-975,-4031], "pitch": 2,
+    "spans": [6,336],
+    "markings": {"origin":0.75,"drift":-0.001,"kerbs":[2.78,3.565]},
+    "path": [135,74,63], "pathInfill": [[-7.9,-3.3],[4.7,9]],
+    "minOffset": 6.7, "lamps": "lamps-dvorecky-most",
+    "estimated": ["pitch","profile"],
+    "source": "April finished layout. White close-set bars over red paths including the deck infill outside the track bed. Flat lamps on rectangular shafts at the existing independent mast offsets. End the runs before the divergent paths."
+   },
+   {
+    "id": "trojsky-most", "profile": "steel", "axis": [1439,2496,1401,2747], "pitch": 2.3,
+    "spans": [2,255],
+    "hangers": {"ends":[23,191.6],"pairs":49,"origin":0.4,"drift":-0.003,"lateral":5.3,"median":[10,205],"inset":0.8},
+    "minOffset": 4.65, "lamps": "lamps-trojsky-most",
+    "estimated": ["pitch","profile","hangerSpacing","hangerRake","hangerInset","median"],
+    "source": "Mosty 3D carries the arch without the diagonals visible in the photos. The light points converge inside the tram envelope. Use their longitudinal rhythm only, with the feet in the median strips between tracks and roads. Dark short heads at the ends."
+   },
+   {
+    "id": "krejcarek", "profile": "recesses", "axis": [4090,290,3790,870], "pitch": 0.66,
+    "spans": [144,580],
+    "estimated": ["pitch","profile"],
+    "source": "Follow each existing track-only wall top around the curve. Preserve the portals, wall faces and the protection below the fine handrail."
+   }
+  ]
+ },
  "streetLamps": {
-  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only.",
+  "note": "The street lamps' type (tools/lamp_types.py TYPES) along a street, `street` its name in data/city.names.json, where a photo shows it; the archive's points name no type (#1089). `within` [x0, y0, x1, y1] (city frame, m): the part of the street the photo speaks for. `twin` and `quad` hold for the lamps on overhead masts only. bridgeOnly uses the linked bridgeEdges span instead of a street name search. extend infers a missing head on an eligible overhead mast from the photographed pattern (#1573).",
   "streets": [
    {
     "id": "lamps-na-porici",
@@ -53008,6 +53141,36 @@
     "source": "the maintainer's photo of 2026-11-14: dark green columns with a level arm"
    },
    {
+    "id": "lamps-cechuv-most",
+    "street": "Čechův most",
+    "lamp": "pendants", "bridgeOnly": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Paired suspended globes on six pairs of masts."
+   },
+   {
+    "id": "lamps-manesuv-most",
+    "street": "Mánesův most",
+    "lamp": "column", "bridgeOnly": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Glazed caps on the three pairs of surveyed columns."
+   },
+   {
+    "id": "lamps-palackeho-most",
+    "street": "Palackého most",
+    "lamp": "head", "bridgeOnly": true, "extend": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Bent single heads. Infer the western pairs from the six surveyed lamps on matching outer masts to the east."
+   },
+   {
+    "id": "lamps-dvorecky-most",
+    "street": "Dvorecký most",
+    "lamp": "flat", "bridgeOnly": true, "extend": true,
+    "source": "April finished layout reviewed 2026-12-27 (#1573). Infer one flat head on each surveyed rectangular outer shaft."
+   },
+   {
+    "id": "lamps-trojsky-most",
+    "street": "Trojský most",
+    "lamp": "short", "bridgeOnly": true, "extend": true,
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Short outward heads beyond the arch. The converging points under the arch follow the hanger rows and leave no clearance for street columns."
+   },
+   {
     "id": "lamps-stefanikuv-most",
     "street": "Štefánikův most",
     "lamp": "twin",
@@ -53016,14 +53179,14 @@
    {
     "id": "lamps-hlavkuv-most",
     "street": "Hlávkův most",
-    "lamp": "quad",
+    "lamp": "quad", "extend": true,
     "source": "the maintainer's photos of 2026-11-07: four luminaires on every overhead mast"
    },
    {
     "id": "lamps-most-legii",
     "street": "most Legií",
-    "lamp": "lantern",
-    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative"
+    "lamp": "lantern", "extend": true,
+    "source": "the maintainer's photo of 2026-11-22: hanging glass lanterns on ornate masts; four of the bridge's six lit masts are not coded decorative. Infer the missing lanterns along both rows of ornate masts from the photos reviewed 2026-12-27 (#1573)"
    },
    {
     "id": "lamps-vitezna",
@@ -53669,6 +53832,13 @@
     "x": 2980.3,
     "y": 3525.8,
     "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
+   },
+   {
+    "sid": "ti:1000424942137",
+    "label": "ÚD 108",
+    "x": -2858.67,
+    "y": -1423.49,
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, its arm over both tracks with an insulator over each, 2026-12-30 (#1545); the maintainer, 2026-12-30: the insulator's support and the regular one beside it both stay"
    }
   ]
  },
@@ -62693,6 +62863,494 @@
     },
     "place": "the three-lane ramp beside the Magistrála over the tram cutting east of the stop Hlavní nádraží",
     "source": "maintainer 2026-12-24 (#449): the road is the three-lane one on top, its cars must not meet the tracks at the lower level; the same on IPR Praha's leaf-off orthophoto of 7-8 April 2026: three lanes and their arrows on the deck, no road in the cutting"
+   }
+  ]
+ },
+ "buildingPassages": {
+  "note": "The passages through buildings as they are, over the box tools/tile_passages.py takes out of a model for a tram or a street (#199, the maintainer 2026-12-30: a cited fact a place, flat where nobody has looked). An opening: `from` and `to`, the middle of it at its two mouths (x, y in the city frame), `wide` m, `shape` (`arch` an ellipse, `pointed`, `flat`), `spring` and `crown`, m over the rails or the street where the arch starts and where it is highest; `columns`: the survey's columns stand in it. A track's crown is raised where the wire needs it. `closed`: OSM's `building_passage` ways (`ways`) that run indoors.",
+  "openings": [
+   {
+    "id": "karlovy-lazne-east",
+    "place": "Smetanovo nábřeží by Karlovy lázně, the east track",
+    "from": [
+     -517.8,
+     -94.7
+    ],
+    "to": [
+     -508.4,
+     -79.1
+    ],
+    "wide": 5.25,
+    "shape": "arch",
+    "spring": 2.4,
+    "crown": 5.9,
+    "source": "two broad low arches side by side, one a track each, with a heavy pier between them: Google Street View at 50.08581,14.41427, heading 31, seen 2026-12-29, and Wikimedia Commons, Smetanovo nábřeží 7, průjezd na Křižovnické náměstí; outer sides from the survey, the pier 1.6 m by eye"
+   },
+   {
+    "id": "karlovy-lazne-west",
+    "place": "Smetanovo nábřeží by Karlovy lázně, the west track",
+    "from": [
+     -523.8,
+     -91.8
+    ],
+    "to": [
+     -515.5,
+     -76.1
+    ],
+    "wide": 5.25,
+    "shape": "arch",
+    "spring": 2.4,
+    "crown": 5.9,
+    "source": "two broad low arches side by side, one a track each, with a heavy pier between them: Google Street View at 50.08581,14.41427, heading 31, seen 2026-12-29, and Wikimedia Commons, Smetanovo nábřeží 7, průjezd na Křižovnické náměstí; outer sides from the survey, the pier 1.6 m by eye"
+   },
+   {
+    "id": "malostranske-tram",
+    "place": "Malostranské náměstí to Letenská, the gauntlet track",
+    "from": [
+     -1082.3,
+     287.6
+    ],
+    "to": [
+     -1062.0,
+     286.7
+    ],
+    "wide": 5.3,
+    "shape": "arch",
+    "spring": 2.8,
+    "crown": 5.8,
+    "source": "three round arches, for the trams, the road and the walkers: Google Street View at 50.08859,14.40565, heading 93, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the arches' heights by eye against the trolley wire"
+   },
+   {
+    "id": "malostranske-road",
+    "place": "Malostranské náměstí to Letenská, the road",
+    "from": [
+     -1100.8,
+     282.8
+    ],
+    "to": [
+     -1064.8,
+     279.4
+    ],
+    "wide": 5.3,
+    "shape": "arch",
+    "spring": 2.0,
+    "crown": 4.2,
+    "source": "three round arches, for the trams, the road and the walkers: Google Street View at 50.08859,14.40565, heading 93, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the arches' heights by eye against the trolley wire"
+   },
+   {
+    "id": "malostranske-walk",
+    "place": "Malostranské náměstí to Letenská, the footway",
+    "from": [
+     -1078.1,
+     274.3
+    ],
+    "to": [
+     -1065.5,
+     272.5
+    ],
+    "wide": 4.3,
+    "shape": "arch",
+    "spring": 2.0,
+    "crown": 3.6,
+    "source": "three round arches, for the trams, the road and the walkers: Google Street View at 50.08859,14.40565, heading 93, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the arches' heights by eye against the trolley wire"
+   },
+   {
+    "id": "narodni-obrany",
+    "place": "Národní obrany at its north end",
+    "from": [
+     -1500.6,
+     2014.8
+    ],
+    "to": [
+     -1498.0,
+     1985.6
+    ],
+    "wide": 12.1,
+    "shape": "flat",
+    "crown": 4.8,
+    "columns": true,
+    "source": "the house stands over the whole street on a row of columns at each side: Google Street View at 50.10356,14.39667, heading 175, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), its columns too"
+   },
+   {
+    "id": "kapucinska-1",
+    "place": "Kapucínská, arch 1 from the north",
+    "from": [
+     -2088.0,
+     542.0
+    ],
+    "to": [
+     -2070.0,
+     542.0
+    ],
+    "wide": 3.9,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "kapucinska-2",
+    "place": "Kapucínská, arch 2 from the north",
+    "from": [
+     -2088.0,
+     537.0
+    ],
+    "to": [
+     -2070.0,
+     537.0
+    ],
+    "wide": 3.35,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "kapucinska-3",
+    "place": "Kapucínská, arch 3 from the north",
+    "from": [
+     -2088.0,
+     532.4
+    ],
+    "to": [
+     -2070.0,
+     532.4
+    ],
+    "wide": 4.15,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "kapucinska-4",
+    "place": "Kapucínská, arch 4 from the north",
+    "from": [
+     -2088.0,
+     527.9
+    ],
+    "to": [
+     -2070.0,
+     527.9
+    ],
+    "wide": 3.5,
+    "shape": "arch",
+    "spring": 1.6,
+    "crown": 3.4,
+    "source": "the corridor over the street stands on four round arches: Google Street View at 50.08955,14.39126, heading 90, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "koterova-cinska",
+    "place": "Kotěrova by Čínská",
+    "from": [
+     -1740.3,
+     2602.4
+    ],
+    "to": [
+     -1738.3,
+     2620.9
+    ],
+    "wide": 3.1,
+    "shape": "arch",
+    "spring": 2.3,
+    "crown": 4.0,
+    "source": "one round arch: Google Street View at 50.10832,14.39227, heading 6, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "koterova-cinska-door",
+    "place": "Kotěrova by Čínská, the door beside the arch",
+    "from": [
+     -1743.0,
+     2602.7
+    ],
+    "to": [
+     -1741.0,
+     2621.2
+    ],
+    "wide": 1.3,
+    "shape": "flat",
+    "crown": 2.6,
+    "source": "a small door beside the arch: Google Street View at 50.10832,14.39227, heading 6, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "koterova-zelena",
+    "place": "Kotěrova by Zelená",
+    "from": [
+     -1755.2,
+     2468.5
+    ],
+    "to": [
+     -1752.9,
+     2488.9
+    ],
+    "wide": 6.1,
+    "shape": "flat",
+    "crown": 4.3,
+    "source": "flat, between shop fronts: Google Street View at 50.10711,14.39232, heading 6, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "pikrtova",
+    "place": "Pikrtova by Na Pankráci",
+    "from": [
+     831.0,
+     -4234.9
+    ],
+    "to": [
+     853.6,
+     -4233.0
+    ],
+    "wide": 12.1,
+    "shape": "flat",
+    "crown": 5.7,
+    "source": "a high flat gap under a glass office: Google Street View at 50.05063,14.44075, heading 85, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026)"
+   },
+   {
+    "id": "ke-dvoru",
+    "place": "Ke Dvoru, Vokovice",
+    "from": [
+     -5322.2,
+     1695.1
+    ],
+    "to": [
+     -5345.4,
+     1713.2
+    ],
+    "wide": 12.0,
+    "shape": "flat",
+    "crown": 3.4,
+    "columns": true,
+    "source": "the house stands on columns: Google Street View at 50.09588,14.34453, heading 308, seen 2026-12-29, and Wikimedia Commons, Vokovice, Ke dvoru 6 a 1, průjezd; the width from the survey (DTM ZPS, October 2026), its columns too"
+   },
+   {
+    "id": "pod-zvonarkou",
+    "place": "Pod Zvonařkou",
+    "from": [
+     608.7,
+     -2230.8
+    ],
+    "to": [
+     609.2,
+     -2215.3
+    ],
+    "wide": 7.0,
+    "shape": "flat",
+    "crown": 4.4,
+    "source": "flat: Google Street View at 50.06816,14.43402, heading 2, seen 2026-12-29; the width by eye, the survey has no line there"
+   },
+   {
+    "id": "celjabinska",
+    "place": "Čeljabinská",
+    "from": [
+     3177.4,
+     -2421.9
+    ],
+    "to": [
+     3181.2,
+     -2441.1
+    ],
+    "wide": 8.8,
+    "shape": "flat",
+    "crown": 3.6,
+    "columns": true,
+    "source": "flat over the whole street, columns in the middle: Google Street View at 50.06976,14.46985, heading 169, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), its columns too"
+   },
+   {
+    "id": "old-town-bridge-tower",
+    "place": "the Old Town Bridge Tower",
+    "from": [
+     -571.7,
+     -54.3
+    ],
+    "to": [
+     -558.7,
+     -59.4
+    ],
+    "wide": 7.2,
+    "shape": "pointed",
+    "spring": 2.8,
+    "crown": 8.2,
+    "source": "a tall pointed arch: Google Street View at 50.08621,14.41338, heading 111, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "prasna-brana",
+    "place": "Prašná brána, Celetná",
+    "from": [
+     447.2,
+     -73.6
+    ],
+    "to": [
+     461.7,
+     -80.3
+    ],
+    "wide": 7.6,
+    "shape": "pointed",
+    "spring": 3.0,
+    "crown": 8.5,
+    "source": "a tall pointed arch: Google Street View at 50.08729,14.42752, heading 115, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "jirska-east-gate",
+    "place": "Jiřská, the Castle's east gate",
+    "from": [
+     -1064.8,
+     641.8
+    ],
+    "to": [
+     -1074.0,
+     644.3
+    ],
+    "wide": 4.3,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 4.2,
+    "source": "a round portal: a visitor's panorama in Google Street View at 50.09178,14.40552, heading 278, seen 2026-12-29; the width from the survey's lines (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "vratislavova-north",
+    "place": "Vratislavova, Vyšehrad, the north arch",
+    "from": [
+     -505.0,
+     -2312.3
+    ],
+    "to": [
+     -507.1,
+     -2304.1
+    ],
+    "wide": 3.6,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 3.9,
+    "source": "two round arches one behind the other: Google Street View at 50.06634,14.41865, heading 158, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "vratislavova-south",
+    "place": "Vratislavova, Vyšehrad, the south arch",
+    "from": [
+     -503.3,
+     -2323.6
+    ],
+    "to": [
+     -504.9,
+     -2314.3
+    ],
+    "wide": 3.1,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 3.9,
+    "source": "two round arches one behind the other: Google Street View at 50.06634,14.41865, heading 158, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
+   },
+   {
+    "id": "na-florenci-east",
+    "place": "by Na Florenci, the eastern passage",
+    "from": [
+     944.8,
+     41.9
+    ],
+    "to": [
+     946.9,
+     22.4
+    ],
+    "wide": 3.0,
+    "shape": "arch",
+    "spring": 2.2,
+    "crown": 3.7,
+    "source": "a round portal: Google Street View at 50.08865,14.43440, heading 346, seen 2026-12-29; the width and the height by eye"
+   }
+  ],
+  "closed": [
+   {
+    "id": "vaclavska-pasaz",
+    "ways": [
+     31573711
+    ],
+    "place": "Václavská pasáž",
+    "why": "a shopping arcade behind glass doors",
+    "source": "the arcade's glazed front: Google Street View at 50.07453,14.41887, heading 274, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+   },
+   {
+    "id": "pasaz-charitas",
+    "ways": [
+     326324112
+    ],
+    "place": "pasáž Charitas",
+    "why": "a shopping arcade behind glass doors",
+    "source": "the arcade's front, behind scaffolding: Google Street View at 50.07434,14.41883, heading 266, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+   },
+   {
+    "id": "cnb",
+    "ways": [
+     1118866515,
+     27124285
+    ],
+    "place": "the passage of Česká národní banka, Na Příkopě",
+    "why": "an indoor passage",
+    "source": "the maintainer 2026-12-30 (#199): closed again; its mouths were not seen"
+   },
+   {
+    "id": "na-florenci-west",
+    "ways": [
+     73531535
+    ],
+    "place": "by Na Florenci, the western passage",
+    "why": "a roller gate closes it",
+    "source": "the gate down: Google Street View at 50.08864,14.43397, heading 358, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+   }
+  ]
+ },
+ "canopies": {
+  "note": "The colours of the roofs on posts and of the metro's glass entrances by a track (#199), where somebody has looked: `at` and `reach` (m) say which roofs, `roof`, `frame` (the posts and the glass's frames) and `wall` (the low wall) are sRGB. What stands under a roof is a rule over the survey (tools/tile_canopies.py), no fact.",
+  "looks": [
+   {
+    "id": "vltavska",
+    "place": "Vltavská, both platforms",
+    "at": [
+     1390,
+     1117
+    ],
+    "reach": 40,
+    "roof": "#8f7354",
+    "frame": "#4a72a6",
+    "wall": "#d5d3ca",
+    "source": "timber-brown fascia, blue steel posts, light panelled low walls: Google Street View at 50.09882,14.43817, heading 45, seen 2026-12-30; the colours by eye"
+   },
+   {
+    "id": "smichovske-nadrazi",
+    "place": "Smíchovské nádraží, both platforms",
+    "at": [
+     -1248,
+     -2770
+    ],
+    "reach": 60,
+    "roof": "#8f8f8c",
+    "frame": "#3a3d40",
+    "wall": "#8f8f8c",
+    "source": "grey stone fascia and low walls, dark frames: Google Street View at 50.06122,14.40915, heading 60, seen 2026-12-30; the colours by eye"
+   },
+   {
+    "id": "palmovka",
+    "place": "Palmovka, the four entrances round the junction",
+    "at": [
+     3930,
+     1270
+    ],
+    "reach": 70,
+    "roof": "#e8e4d8",
+    "frame": "#d65c2e",
+    "wall": "#aaa69c",
+    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View at 50.10349,14.47312, heading 350, seen 2026-12-30; the colours by eye"
+   },
+   {
+    "id": "palmovka-na-zertvach",
+    "place": "Palmovka, the entrance in Na Žertvách",
+    "at": [
+     4166,
+     1340
+    ],
+    "reach": 20,
+    "roof": "#e8e4d8",
+    "frame": "#d65c2e",
+    "wall": "#aaa69c",
+    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View at 50.10447,14.47652, heading 315, seen 2026-12-30; the colours by eye"
    }
   ]
  }

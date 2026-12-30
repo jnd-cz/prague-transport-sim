@@ -831,12 +831,23 @@ def to_lay(p, reading, table):
     return out if any(out) else None
 
 
+def defaults(ps):
+    """The pieces the default panels laid, of MIN_CARD m and more. An exact piece of panels within one (data/truth.json
+    `trackPieces`: a crossing's 3.5 m between ballast and ballast at Nadrazi Modrany) neither ends it nor counts as what
+    laid it: the default's metres either side are judged as they were without it, and only they are laid (`on_edges`).
+    As another source's panels it took the photo's ballast off 160 m of track there (#1545). The default's own metres are
+    MIN_CARD and more: a sliver beside a long exact piece goes with it, as a short piece goes with its neighbours."""
+    return [{**p, "by": {"default": p["by"]["default"]}} for p in ps
+            if p["by"].get("default", 0.0) >= SP.MIN_CARD and set(p["by"]) <= {"default", *SP.PINNED}]
+
+
 def settled(T, styles, truth, root=ROOT, frame=None, log=print):
     """The pieces of track only the default laid (`panels` where no fact, source or rule says) that the readings settle
     (the maintainer, 2026-12-24, #1114): [(piece, its comparison, `to_lay`)]. What a card would offer "as read"
     (tools/style_pieces.py `group`: every style read against the built one read for sure and trusted, the other track of
     a double track seen the same, nothing against an answer of the maintainer) on a piece of MIN_CARD m and more, no metre of
-    which anything but the default laid; and not where only the track beside it was looked at (`seen_on`)."""
+    which anything but the default and an exact piece's panels laid (`defaults`); and not where only the track beside it
+    was looked at (`seen_on`)."""
     got = kept(root)
     if got is None:
         return []
@@ -844,7 +855,7 @@ def settled(T, styles, truth, root=ROOT, frame=None, log=print):
         from geo import Frame
         frame = Frame()
     reading, table = got[0], got[1]["agreement"]
-    ps = [p for p in SP.pieces(T, styles) if p["length"] >= SP.MIN_CARD and set(p["by"]) == {"default"}]
+    ps = defaults(SP.pieces(T, styles))
     ev, out, beside = evidence(T, truth, frame, root, notes=True), [], []
     for p, c in zip(ps, compared(ps, reading)):
         if SP.group(p, c, table, SP.answers_at(p, ev, c)) != "offered":

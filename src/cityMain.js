@@ -19,7 +19,7 @@ import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
-import { TileObjects } from './tileObjects.js';
+import { boardPlacement, TileObjects } from './tileObjects.js';
 import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
@@ -78,7 +78,9 @@ export async function startCity(load, params, lines = []) {
   attachGround(world, tiles);
   const ground = cityGround(tiles);
   // (what stands on a tile comes and goes with it: the buildings and trees of the tiles' files, where the build has them)
-  const objects = (file.index.layers.buildings || file.index.layers.tracks || file.index.layers.features) && !params.has('bare') ? new TileObjects(world, file.index, tiles, { lookup: tiles.lookup }) : null;
+  const objects = (file.index.layers.buildings || file.index.layers.tracks || file.index.layers.features) && !params.has('bare') ? new TileObjects(world, file.index, tiles, {
+    lookup: tiles.lookup,
+  }) : null;
   window.tileObjects = objects;
   await load.begin('world');
   // every edge of the city (2,393: one mesh of two rails each)
@@ -130,6 +132,15 @@ export async function startCity(load, params, lines = []) {
   } catch (e) { console.warn('the city\'s landmarks not read', e); }
   // (the historic trams standing and running by the Castle, a prototype: loaded only when asked for, #1519)
   const trackGraph = new TrackGraph(graph);
+  if (objects) {
+    objects.pid.graph = trackGraph;
+    objects.pid.placement = boardPlacement(load);
+    // On the review page there is no ride to supply installation facts.
+    if (params.has('review')) {
+      const facts = await load.get('data/truth.json');
+      if (facts.ok) objects.pid.sites = (await facts.json()).pidBoards;
+    }
+  }
   if (params.has('historic')) import('./historicShow.js').then((m) => m.startHistoric({ load, params, scene, camera, renderer, graph: trackGraph, tracks, step: heights.step, objects }))
     .then((show) => { window.historic = show; }, (e) => console.warn('the historic trams not shown', e));
   if (!params.has('review')) {

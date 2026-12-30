@@ -586,18 +586,27 @@ def main():
         sys.exit(f"data/city.heights.json is of graph {heights.get('graph')}, data/tiles.json of {index.get('graph')}: python -P -E tools/rebuild.py")
     with open(os.path.join(ROOT, "data", "city.dtm.json"), encoding="utf-8") as f:
         areas = json.load(f)["areas"]
-    decks = Decks(areas)
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
-        facts = {x["id"]: x["on"] for x in json.load(f).get("deckPoints", {}).get("facts", []) if x.get("on")}
+        truth = json.load(f)
+        facts = {x["id"]: x["on"] for x in truth.get("deckPoints", {}).get("facts", []) if x.get("on")}
     import lamp_types
     import lamp_wires
+    import tile_decks
+    fitted = tile_decks.Decks(areas)
+    added = tile_decks.complete_walks(fitted, tile_decks.bridge_walks(truth))
+    profiles = tile_decks.bridge_profiles(truth, fitted)
+    del fitted
+    decks = Decks(areas + added)
     ground, walls = CityGround(index), lamp_wires.Walls(index)
-    lamps = lamp_types.of_city(features, areas=areas, walls=walls, ground=ground)   # (each street lamp's type, mast, way and wire: #1089)
+    lamp_types.of_city(features, areas=areas, walls=walls, ground=ground)   # (each street lamp's type, mast, way and wire: #1089)
+    del areas
     log = Counter()
     graph = _load("city.graph.json")
     wire = _load("city.wire.json")
     out = cut(features, ground, T, E0, N0, names, rails(heights), log, decks, facts, under_of(graph, wire),
               drawn_rails(heights, graph) if graph else None, wire_over(graph, wire) if graph and wire else None)
+    lamp_types.bridge_lamps(out, profiles)
+    lamps = lamp_types.tile_counts(out)
     air = lamp_wires.faults([r for groups in out.values() for r in lamp_wires.on_wires(groups)], walls)
     if air:
         sys.exit("wires of street lamps that hang in the air or run through a house (tools/lamp_wires.py):\n  " + "\n  ".join(air))
