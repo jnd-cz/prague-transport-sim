@@ -9,9 +9,9 @@ Rules: DPP's regulation **D 1/2**, in force from 1 September 2025, part VIII. It
 marked *est.* are read from the drawings' proportions, the family's stated 200 × 300 mm
 ([signals.md](prazsketramvaje/signals.md), Speed signs) and the photos.
 
-**Drawn** says what a player sees: *yes* on the city's page as it is; *switch* with `?gfx=signs` only (`src/signPlates.js`,
-faces of `assets/signs/atlas.png`); *face* the face is in the atlas and nothing places it yet; *no*. With the switch every
-sign that is *yes* comes from the atlas too.
+**Drawn** says what a player sees: *yes* on the city's page as it is; *switch* as a plate only (`src/signPlates.js`,
+faces of `assets/signs/atlas.png`), so not with `?gfx=nosigns` or the menu's tick off; *face* the face is in the atlas and
+nothing places it yet; *no*. With the plates, the default, every sign that is *yes* comes from the atlas too.
 
 **Acts** says what the simulation does: *limit* (the timetable's trams, the autopilot and the driver's score keep it),
 *contact* (something happens there), *information* (nothing depends on it).
