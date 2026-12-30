@@ -142,6 +142,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `kerbs.py` (-P -E): Kerbs for the surveyed street areas (#21): one height becomes two. · docs/review.md › Review mode
 - `lamp_levels.py` (-P -E): Which lamps of the archive the orthophoto cannot show, because another level lies over them (#1542).
 - `lamp_reading.py` (-P -E): The street lamps within 150 m of a tram track read from the orthophoto: which stand, their form, height and family (#1542).
+- `lamp_search.py` (-P -E): Street lamps the archive lacks, looked for on IPR Praha's orthophotos of April and August 2026 (#1542; the maintainer, 30 December…
 - `lamp_types.py` (-P -E): Which street lamp stands at each of the city archive's lamp points, by what it hangs and which way it turns (#1089).
 - `lamp_wires.py` (-P -E): Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
