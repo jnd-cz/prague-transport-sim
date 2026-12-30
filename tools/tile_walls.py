@@ -16,6 +16,8 @@ least. So the wall under the eaves runs along the one over them, with a corner w
 - a model with no surveyed building under it, or none of the survey's streets beside it (`no outline`, `no street`);
 - a facade whose piece stands more than DEEP m behind the model's (`deep pieces`): that is no cornice, but an arcade, a
   passage or a house the two sources know differently;
+- a turret, an oriel or a corner over its entrance (a short side that stands out more than the house's cornice, `bay
+  sides`): only its ground floor goes, it stands out from the first floor up as it does over the sidewalk;
 - a model that would lose more than MOST of its plan (`mostly outside`);
 - a floor the model itself has over the street, a wall of its own standing under it (`overhang pieces`);
 - where the survey has the building on level 1 (`UrovenUmisteniObjektuZPS`) or a roof over the street, the building is
@@ -47,6 +49,9 @@ DEEP = 2.5         # m
 HALF = 0.5         # of a piece's readings: they find the building behind the facade
 RAY = 6.0          # m behind a facade the outline is looked for
 EAVES_JUMP = 1.5   # m: two heights of the roof's edge this far apart are two parts of a house
+BAY = 0.6          # m a short side stands out over the house's cornice: a turret, an oriel, a corner over its entrance
+BAY_LONG = 6.0     # m: a longer side is a facade
+BAY_FOOT = 4.5     # m over the model's foot, about 3.5 over the ground: a bay's underside
 LEVELS = 1.0       # m: eaves this near one another take the lowest's height
 MOST = 0.5         # of the plan: a model that would lose more is not the survey's building
 SPLINTER = 0.6     # m2: what a cut leaves of the house's plan under this goes with it
@@ -251,7 +256,7 @@ class Facade:
         self.a, self.long = a, float(np.hypot(*(b - a)))
         self.t = (b - a) / max(self.long, 1e-9)
         self.n = np.array([-self.t[1], self.t[0]])
-        self.runs = []
+        self.runs, self.bay = [], False
 
     def depth(self, end):
         """How deep its piece at its start (0) or its end (1) is set back."""
@@ -525,6 +530,21 @@ class Walls:
                 out.append((s0, s1, d0, d1, top))
         return out
 
+    def bays(self, facades, foot):
+        """A turret or an oriel: a short side that stands out BAY m more than the house's cornice (the median depth of
+        its longer sides) is free of the street under its first floor alone."""
+        long = [((d0 + d1) / 2, s1 - s0) for f in facades for s0, s1, d0, d1, _ in f.runs if f.long > BAY_LONG]
+        if not long:
+            return
+        d, w = np.array(long).T
+        order = np.argsort(d)
+        cornice = float(d[order][np.searchsorted(np.cumsum(w[order]), w.sum() / 2)])
+        for f in facades:
+            if f.long <= BAY_LONG and any((d0 + d1) / 2 > cornice + BAY and top > foot + BAY_FOOT + LEVELS for _, _, d0, d1, top in f.runs):
+                f.bay = True
+                f.runs = [(s0, s1, d0, d1, min(top, foot + BAY_FOOT)) for s0, s1, d0, d1, top in f.runs]
+                self.counts["bay sides"] += 1
+
     @staticmethod
     def region(ring):
         """What the facades of one ring of the plan take from it: [(polygon, height)]."""
@@ -541,6 +561,8 @@ class Walls:
                         short += ring[j % n].long
                         j += 1 if end else -1
                     g = ring[j % n]
+                    if g.bay and not f.bay:      # (the wall behind a bay is the house's)
+                        continue
                     turn = float(f.t[0] * g.t[1] - f.t[1] * g.t[0]) * (1 if end else -1)
                     own, its = (d1 if end else d0), g.depth(1 - end)
                     c = float(f.t @ g.t)
@@ -561,7 +583,7 @@ class Walls:
         solid, free, street = found
         foot = float(P[:, 2].min())
         T = P.reshape(-1, 3, 3)
-        roof, stands, strips = Roof(T), Stands(T), []
+        roof, stands, rings, strips = Roof(T), Stands(T), [], []
         for g in polygons(plan):
             g = shapely.orient_polygons(g).simplify(PLANE)
             for r in (g.exterior, *g.interiors):
@@ -570,7 +592,10 @@ class Walls:
                 for f in ring:
                     if f.long >= FACADE:
                         f.runs = self.runs(f, *self.read(f, solid, free, street), roof, stands, foot)
-                strips += self.region(ring)
+                rings.append(ring)
+        self.bays([f for ring in rings for f in ring], foot)
+        for ring in rings:
+            strips += self.region(ring)
         if not strips:
             return []
         tops = []
