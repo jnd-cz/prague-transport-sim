@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Browser regression tests for #111: python -P -E tools/test_headless_timeout.py."""
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 import sys
 from threading import Event, Thread
@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import headless
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 
 
 HTML = """<!doctype html><title>9</title><div id="loading" class="hidden"><span id="loadPct">45 %</span><span id="loadStep">Building the city</span></div>
@@ -76,7 +77,7 @@ class Handler(BaseHTTPRequestHandler):
 class TimeoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        cls.server = serve.Server(('127.0.0.1', 0), Handler)
         cls.thread = Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.url = f'http://127.0.0.1:{cls.server.server_port}'

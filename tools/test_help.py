@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
+import serve  # noqa: E402
 import menu_ui  # noqa: E402  (the menu's controls in their tabs, #896)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +58,7 @@ class Help(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         faulthandler.dump_traceback_later(600, exit=True)
-        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+        cls.server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.url = f"http://127.0.0.1:{cls.server.server_port}"
         cls.pw = sync_playwright().start()

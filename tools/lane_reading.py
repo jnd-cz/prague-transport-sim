@@ -396,7 +396,7 @@ def pictures(net, doc, only=None, fetch=False, lift=False, out=OUT, log=print):
 
 def longs(net, doc, only, fetch=False, out=OUT, log=print):
     """NNN.long.jpg: the street over LONG m either way in three columns, the earlier part left, the dark lifted. A bus
-    lane's word stands every 50 to 150 m, so a picture of 112 m shows a bus lane and no word as often as not."""
+    lane's word stands 20 to 60 m apart on most lanes, but may be worn, in the shade or further on (tools/bus_words.py)."""
     from PIL import Image
 
     import lane_marks

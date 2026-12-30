@@ -102,7 +102,11 @@ export class Autopilot {
       // (once the doorway is clear, #942: everyone boarding past the leaves' line, everyone alighting past it outward, those on the
       // steps finishing while the doors close; before, once the last one was on the floor; and nobody is still running for it)
       const clear = g.doorwayClear ? g.doorwayClear(st) : st.served && st.waiting === 0 && st.alight === 0; // (tools/test_drives.py's stand-in game)
-      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && (st.last || g.clock >= st.sched)) g.toggleDoors();
+      // (a stop with no departure, a ride by its platforms, #1450: once nobody is left to get on or off. Its first
+      // stop is served before anyone has begun to walk to the doors, so the clear doorway alone shut them on the
+      // first step and the tram left empty)
+      const due = st.sched == null ? !st.waiting && !st.alight : g.clock >= st.sched;
+      if (atStop && clear && !g.runnersFor?.(st) && g.doorState === 'open' && (st.last || due)) g.toggleDoors();
     }
 
     // target speed: line speed, upcoming restrictions, then everything we must stop for
@@ -184,6 +188,8 @@ export class Autopilot {
     // (a signal is ahead until the front is past its head: within 0.2 m of it, standing behind a car in the junction, it counted
     // as passed, and the tram followed the car over the line on red at 0.3 m/s, line 9 seed 4 s 22350, #408's third case)
     const sig = g.signals.find((x) => x.s > tr.s);
+    // (a stop decided for it while it was still the second signal ahead stays one: stopNext, below)
+    if (sig && this.stopNext === sig) this.stopFor = sig;
     if (this.stopFor && (this.stopFor !== sig || sig.state === 'go')) this.stopFor = null;
     if (sig && sig.state !== 'go') {
       // (3 m before its head; where the next stop's sign lies within those 3 m, the head hung just past the platform's
@@ -217,8 +223,15 @@ export class Autopilot {
     }
     // (and a red one after it within sight: two signals 53 m apart, the second came into view only past the first, at 12.7 m/s
     // with 44 m left, and the tram crossed it on red at 6.9 m/s, line 17 seed 4 s 19808; the driver sees both)
+    // (and one after it blinking its go off, where stopping for it is still comfortable: decided as for the next signal, and
+    // kept when it becomes the next one. Two signals 29 m apart under the railway bridge at Výtoň, the second new on line 17's
+    // way with #1580: its warning came 99 m out at 11.5 m/s, was first looked at past the first head, 29 m out and too close,
+    // so the tram went on, slowed for the junction's 15 km/h, spent the controller's 10 s and crossed at stop at 3.6 m/s,
+    // line 17 seed 1 s 10084, #1599)
     const sig2 = sig && g.signals.find((x) => x.s > sig.s);
-    if (sig2 && sig2.state === 'stop' && sig2.s - tr.s < 150) consider(sig2.s - 3, true, 'signal');
+    if (this.stopNext && (this.stopNext !== sig2 || sig2.state === 'go')) this.stopNext = null;
+    if (sig2 && sig2.state === 'warn' && sig2.s - tr.s < 150 && tr.v > 1 && sig2.s - 3 - tr.s >= (tr.v * tr.v) / 1.8 + tr.v) this.stopNext = sig2;
+    if (sig2 && (sig2.state === 'stop' || this.stopNext === sig2) && sig2.s - tr.s < 150) consider(sig2.s - 3, true, 'signal');
     // past a signal, its crossing still ahead (stopped in the junction behind something): the driver no
     // longer sees the signal, and the cross street gives way to a tram in the junction; cars already on
     // the crossing drive off it first, the tram waits until the tracks clear (#268)

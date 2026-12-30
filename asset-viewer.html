@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The asset viewer (#726, src/assetViewer.js): a contributor's model beside the game's own, no city loaded. The model
+     comes from the visitor's disk and stays in the page: the policy lets it ask only this site and three.js's, refuses every
+     kind of content it does not name, and the importmap is index.html's (tools/test_csp.py holds both). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net/npm/three@0.188.0/ 'sha256-WuiQfPZa/J1hRZyihfkNgvJ5u5Y9YHbgZtzJJ7V768Q='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+<title>Asset viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14171c; color: #eee; font: 14px/1.45 system-ui, sans-serif; }
+  body { display: flex; }
+  #view { flex: 1; min-width: 0; position: relative; }
+  #view canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #drop { position: absolute; inset: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; background: rgba(20, 23, 28, .75); border: 3px dashed #8fb4ff; border-radius: 12px; pointer-events: none; }
+  #side { width: 400px; box-sizing: border-box; overflow-y: auto; padding: 14px 16px 24px; background: #1d2026; }
+  @media (max-width: 800px) { body { flex-direction: column; } #view { flex: 0 0 55%; } #side { width: auto; flex: 1; } }
+  h1 { font-size: 18px; margin: 0; } h2 { font-size: 15px; margin: 18px 0 6px; } h3 { font-size: 13px; margin: 10px 0 2px; opacity: .8; }
+  p { margin: 6px 0; } .dim { opacity: .7; font-size: 12.5px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  button, select { font: inherit; color: #eee; background: #2c313a; border: 1px solid #4a505c; border-radius: 6px; padding: 5px 10px; max-width: 100%; box-sizing: border-box; }
+  button { cursor: pointer; } button.main { background: #2f5fb3; border-color: #5b86d1; }
+  #language { margin-left: auto; padding: 2px 8px; } #ours, #models, #time { width: 100%; margin-left: 0; margin-right: 0; }
+  table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 3px 8px 3px 0; border-bottom: 1px solid #30353f; vertical-align: top; overflow-wrap: anywhere; } th { font-weight: 600; }
+  #parts th:nth-child(-n+2), #parts td:nth-child(-n+2) { width: 58px; text-align: center; }
+  #warnings { margin: 0; padding-left: 18px; } #warnings li { margin: 5px 0; } #warnings li.bad { color: #ffcf70; }
+  #summaryText { width: 100%; box-sizing: border-box; font: 12.5px/1.4 ui-monospace, Consolas, monospace; color: #eee; background: #14171c; border: 1px solid #4a505c; border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  button:disabled { opacity: .5; cursor: default; }
+  .verdict { font-weight: 600; border-left: 4px solid #6fcf7f; padding-left: 10px; } .verdict.look { border-color: #ffcf70; } .verdict.stop { border-color: #ff8a7a; }
+  #pack ul { margin: 0; padding-left: 18px; } #pack li { margin: 4px 0; overflow-wrap: anywhere; } #pack li[data-level=stop] { color: #ffb0a4; } #pack li[data-level=look] { color: #ffcf70; }
+  #pack h3 { opacity: 1; margin-top: 14px; overflow-wrap: anywhere; } #pack h4 { font-size: 12.5px; margin: 6px 0 0; opacity: .8; } #pack h3 button { font-weight: 400; padding: 1px 8px; }
+  #pack .model { border-top: 1px solid #30353f; } #pack details { margin: 12px 0; } #packBox hr { border: 0; border-top: 2px solid #4a505c; margin: 16px 0; }
+  #about { margin-top: 18px; border-top: 1px solid #30353f; } #about a { color: #a9c4ff; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="gl"></canvas><div id="drop" class="hidden" data-say="dropNow"></div></div>
+<div id="side">
+  <div class="row"><h1 data-say="title"></h1><button id="language" type="button" data-say="language"></button></div>
+  <p data-say="lead"></p>
+  <div class="row"><button id="pick" class="main" type="button" data-say="pick"></button><span class="dim" data-say="drop"></span></div>
+  <input id="file" type="file" multiple accept=".glb,.gltf,.bin,image/*" class="hidden">
+  <div class="row"><button id="folder" type="button" data-say="folder"></button><span class="dim" data-say="folderHelp"></span></div>
+  <input id="files" type="file" webkitdirectory multiple class="hidden">
+  <div id="packBox" class="hidden"><div id="pack"></div><hr></div>
+  <div class="row"><button id="ourPack" type="button" data-say="ourPack"></button><span class="dim" data-say="ourPackHelp"></span></div>
+  <p id="status" role="status"></p>
+  <div id="modelsBox" class="hidden">
+    <label for="models" data-say="models"></label>
+    <select id="models" size="9"></select>
+    <p class="dim" id="modelsHelp"></p>
+    <p class="dim" id="credit"></p>
+  </div>
+  <label for="ours" data-say="beside"></label>
+  <select id="ours"></select>
+  <div class="row" id="sizeRow"><label for="size" data-say="sizes"></label><select id="size"><option value="game"></option><option value="real"></option></select><span class="dim" id="sizeHelp"></span></div>
+  <div class="row" id="aspectRow"><label for="aspect" data-say="shows"></label><select id="aspect"></select></div>
+  <label for="time" data-say="time"></label>
+  <input id="time" type="range" min="0" max="1435" step="5" value="720">
+  <div class="dim" id="light"></div>
+  <div class="row"><label><input id="tram" type="checkbox"> <span data-say="tram"></span></label></div>
+  <div class="row"><button id="turn" type="button" data-say="turn"></button><button id="reset" type="button" data-say="reset"></button><button id="save" type="button" data-say="save"></button></div>
+  <p class="dim" data-say="help"></p>
+  <h2 data-say="warnings"></h2>
+  <ul id="warnings"></ul>
+  <h2 data-say="report"></h2>
+  <table id="report"></table>
+  <h2 data-say="summary"></h2>
+  <p class="dim" data-say="summaryHelp"></p>
+  <div class="row"><button id="copy" type="button" data-say="copy" disabled></button><span class="dim" id="copied" role="status"></span></div>
+  <textarea id="summaryText" readonly rows="9"></textarea>
+  <div id="partsBox" class="hidden">
+    <h2 data-say="parts"></h2>
+    <p class="dim" data-say="partsHelp"></p>
+    <div id="parts"></div>
+  </div>
+  <footer id="about" class="dim"><p data-say="stays"></p><p><span id="version"></span> · <a id="licence" target="_blank" rel="noopener" data-say="about.licence"></a> · <a id="source" target="_blank" rel="noopener" data-say="about.source"></a> · <a id="game" href="./" data-say="about.game"></a></p></footer>
+</div>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/" },
+  "integrity": {
+    "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js": "sha384-9vh2m9jxTBz7Nzrn3F+w6G9U6cEKYWz38+lP7eUnwU1v/P+0IOKINWHo2k8Q4SnX",
+    "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.js": "sha384-VLRUfTdVxHZhG/FAIK9aHlL1CRYMWaGD5M8ifi/oH8xU4OLsSkV+BmRK97htvynD",
+    "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/loaders/GLTFLoader.js": "sha384-K9NJDXbqsc0eNF4aM7pRZbnfuDCdqFY2ks2a5S1xPVR/vz4n+EPRhOF4K4+V352r",
+    "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/BufferGeometryUtils.js": "sha384-65p+GPQcBt/f6G9qP+LWQ5IX0YnfcR8fYP/cmA/jfQZdLl4vyNHljgic0CpKDABy",
+    "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/utils/SkeletonUtils.js": "sha384-Pozn8j5+YFr3ak8Pm90ayqDrGYn/DV7vVs/YIIqzJhzeJT0LQksoS1fZQ5lfsYlw"
+  } }
+</script>
+<script type="module" src="src/assetViewer.js"></script>
+</body>
+</html>

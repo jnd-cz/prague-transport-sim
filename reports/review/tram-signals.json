@@ -3515,7 +3515,7 @@
    "place_options": {
     "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines 20, 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
+   "info": "A head this change adds (lines 20, 22, 25, 97; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light). Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"one\", too little for an answer."
   },
   {
    "kind": "tram signal",
@@ -4753,7 +4753,7 @@
    "place_options": {
     "wrong position: click its stop line, then the head": 2
    },
-   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light)."
+   "info": "A head this change adds (lines none; the rule: OSM's head on the tram way (railway=signal or a traffic signal there) is a head, where it is mapped; 44 such heads, the rest follow your answers here). Is there a tram head here, for a tram running along the blue line, and where are its stop line and the head itself? Placing them: first the stop line on the track, then the head (its pole, or the mast's light). Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both \"one\", too little for an answer."
   },
   {
    "kind": "tram signal",

@@ -30,6 +30,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 BLUE, GREEN = "sample.t3h-blue", "sample.t3simple-green"
 LICENCE = {"spdx": "CC0-1.0", "commercial": True, "authors": ["the test"], "sources": ["tools/test_liveries.py"], "credit": ""}
@@ -179,7 +180,7 @@ def main():
         print(f"skipped: no data/line{args.line}.json (python -I tools/snapshot.py data-fetch)")
         return 0
     faulthandler.dump_traceback_later(1200, exit=True)  # the whole test: page.evaluate has no time limit
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}"
     fails = []

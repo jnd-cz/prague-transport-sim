@@ -137,14 +137,54 @@ class Two(unittest.TestCase):
         self.assertEqual([s["id"] for s in S.stands(record(supports=[mast(1, 5, 4), mast(2, 30, 4)], withdrawn=[2]))], [1])
 
     def test_settled(self):
-        sups, words = S.settled([("A", record(supports=[mast(1, 5, 4)], build={"1": "there"})),
-                                 ("B", record(supports=[mast(1, 5.5, 4), mast(2, 30, 4)], build={"1": "none"}))])
-        self.assertEqual([(s["at"], who, of) for s, who, of in sups], [([5, 4], ["A", "B"], 2), ([30, 4], ["B"], 2)])
-        self.assertEqual(words["1"], ["there", "none"])
+        sups = S.settled([("A", record(supports=[mast(1, 5, 4)])),
+                          ("B", record(supports=[mast(1, 5.5, 4), mast(2, 30, 4, by=["foot", "august"])]))])
+        self.assertEqual([(s["at"], who, of, second) for s, who, of, second in sups], [([5, 4], ["A", "B"], 2, False), ([30, 4], ["B"], 2, True)])
 
-    def test_verdict(self):
-        self.assertEqual([S.verdict(w) for w in (["?"], ["?", "none"], ["none", "there"], ["none", ["off", 1, 2], "none"], [])],
-                         ["?", "none", None, "none", "?"])
+    def test_a_sources_pole_goes_on_nobodys_none(self):
+        self.assertEqual(S.of_a_source("none", None), {"said": "none", "mark": "to look at"})
+        self.assertEqual(S.of_a_source(None, None), {"said": "at odds", "mark": "to look at"})
+        self.assertEqual(S.of_a_source("off", {"is": "there", "note": "a deck"}), {"said": "off", "mark": "there", "note": "a deck"})
+
+    def test_whose_places_count(self):
+        self.assertEqual([S.firm(*q, {7}) for q in (("A", 6), ("A", 7), ("E", 7), ("B", 6))], [True, False, True, False])
+
+
+class Vote(unittest.TestCase):
+    """What the readers' words say of a mark at (0, 0), the shadows falling north."""
+
+    def told(self, *said):
+        rows = []
+        for w in said:
+            w = (w,) if isinstance(w, str) else w
+            rows.append({"word": w[0], "edge": w[1] if len(w) > 1 else 10.0, "at": w[2] if len(w) > 2 else None, "backed": w[3] if len(w) > 3 else True})
+        return S.verdict(rows, (0.0, 0.0), 0.0, False)
+
+    def test_there_against_not_there(self):
+        self.assertEqual([self.told(*w)[0] for w in (["?"], ["?", "none"], ["none", "there"], ["there", "there", "none"], [])], ["?", "none", None, "there", "?"])
+
+    def test_the_tolerance_comes_first(self):
+        self.assertEqual(self.told(("off", 10, [1.0, 0.0]), "there"), ("there", None))
+        self.assertEqual(self.told(("off", 10, [0.0, 2.0])), ("there", None))      # (along the shadow)
+        self.assertEqual(self.told(("off", 10, [2.0, 0.0]))[0], "off")
+
+    def test_none_and_off_are_not_rivals(self):
+        self.assertEqual(self.told("none", ("off", 10, [3.0, 0.0])), ("off", [3.0, 0.0]))
+        self.assertEqual(self.told("none", ("off", 10, [3.0, 0.0]), "there")[0], "off")
+
+    def test_none_at_the_edge_says_nothing(self):
+        self.assertEqual(self.told(("none", 1.4)), ("?", None))
+        self.assertEqual(self.told(("none", 1.4), "there"), ("there", None))
+        self.assertEqual(self.told(("none", 1.5)), ("none", None))
+
+    def test_a_place_needs_the_inside_or_a_second_word(self):
+        self.assertEqual(self.told(("off", 3, [3.0, 0.0])), ("off", None))
+        self.assertEqual(self.told(("off", 3, [3.0, 0.0]), ("off", 2, [3.5, 0.0])), ("off", [3.0, 0.0]))
+        self.assertEqual(self.told(("off", 3, [3.0, 0.0]), ("off", 2, [-3.0, 0.0])), ("off", None))
+
+    def test_a_place_nobody_backs_is_no_word(self):
+        self.assertEqual(self.told(("off", 10, [3.0, 0.0], False)), ("?", None))
+        self.assertEqual(self.told(("off", 10, [3.0, 0.0], False), "there"), ("there", None))
 
 
 class Places(unittest.TestCase):
@@ -160,9 +200,9 @@ class Places(unittest.TestCase):
                          [False, True, True, False, True])
 
     def test_table_by_line(self):
-        rows = S.table({"lines": {"22": {"there": 3, "none": 2, "none, rule's": 2, "?": 1, "wall": 5, "not on a picture": 4}, "no line": {"missing": 2, "missing, archive": 1}, "3": {"off": 1}}}).splitlines()
+        rows = S.table({"lines": {"22": {"there": 3, "none": 1, "off": 1, "none or off, rule's": 2, "placed, rule's": 1, "bare": 1, "none or off, source's": 1, "another post": 1, "?": 1, "to look at": 1, "wall": 5, "not on a picture": 4}, "no line": {"missing": 2, "missing, archive": 1}, "3": {"off": 1, "none or off, rule's": 1}}}).splitlines()
         self.assertEqual([x.split(" | ")[0] for x in rows[2:]], ["| 3", "| 22", "| no line"])
-        self.assertEqual(rows[3], "| 22 | 10 | 6 | 3 | 0 | 2 | 0 | 0 | 1 | 0 | 0 |")
+        self.assertEqual(rows[3], "| 22 | 13 | 9 | 3 | 2 | 1 | 1 | 1 | 2 | 0 | 0 |")
         self.assertEqual(rows[4], "| no line | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 1 |")
 
     def test_walls_are_not_read(self):

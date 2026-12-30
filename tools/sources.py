@@ -109,11 +109,12 @@ RAW = {
     "ortho": (True, "CC BY 4.0 open data"),
     "ortho-tiles": (True, "CC BY 4.0 open data (2.1 GB; kept in the store on the maintainer's word, 2026-12-11)"),
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "street-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "junction-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
-    "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "trolleybus-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
-    "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "proj": (True, "CC BY 4.0, ČÚZK, through PROJ-data"),
     "reference": (False, "manuals, theses, papers, drawings and recordings kept for private reference, no licence "
                          "cleared (raw/reference/SOURCES.md)"),
@@ -167,6 +168,10 @@ SOURCES = {
     "ipr-scheme": Source("IPR Praha, Standardy tramvajových tratí: the network scheme of track surfaces (pp. 18-19)", "reference",
                          "Track surfaces: IPR Praha, Standardy tramvajových tratí", "the network at 2025-12-31", "state",
                          licence="unstated"),
+    # the times and stops of one car's day, read off two published sheets: the facts are kept, not the sheets (#1554)
+    "greasing-runs": Source("Dopravní podnik hl. m. Prahy, the two run sheets of the Christmas greasing car 5572", "reference",
+                            "Christmas greasing car's run: Dopravní podnik hl. m. Prahy, dpp.cz/vanoce",
+                            "sheets of 23 and 25 December 2026, read 2026-12-24", "state", licence="unstated"),
     # TSK's open data on IPR's portal (tools/ipr_layers.py, #556)
     "tsk-parking": Source("TSK Praha, parking sections of the paid zones and reserved stalls", "ipr-layers",
                           "Parking: TSK hl. m. Prahy, Geoportál Praha (CC BY)", "fetched 2026-12-10", "fetched", licence="cc-by"),
@@ -176,13 +181,6 @@ SOURCES = {
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
-    "streets-read": Source("the tram streets' strips and marks, read from IPR Praha's leaf-off orthophoto (tools/street_reading.py)",
-                           "street-reading", f"Streets read (orthophoto): {IPR}",
-                           "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12-23", "capture"),
-    "junctions-read": Source("the lanes, arrows, stop lines and ways of the junctions at the tram's tracks and on the main and bus streets by them, "
-                             "read from IPR Praha's leaf-off orthophoto (tools/junction_reading.py, tools/junction_corridors.py)",
-                             "junction-reading", f"Junctions read (orthophoto): {IPR}",
-                             "flown 7 and 8 April 2026, 7 cm a pixel, and 12-13 August 2026 where shade hid it; read 2026-12-24", "capture"),
     # the bus routes' stops, read off both flights (tools/trolleybus_reading.py --bus, #1603). No layer reads them yet. A tool that
     # does takes each record through unfit() below: the blind re-read (PR #1628) found two things in them not fit to build from
     "bus-stops-read": Source("the bus routes' stops (how the bus stands, the bay, the kerb, the stop's paint, shelters, the sign post, a bus "
@@ -194,7 +192,14 @@ SOURCES = {
                                   "per record. Fit: how the bus stands, a bay or an island, the paint, a shelter read and its length, a post "
                                   "read `high` or `medium`. Weak: no shelter read (4 of 49 have one), a bus lane's `no` (OSM has a lane at 7 of "
                                   "the 100, the reading at 5), no change between the flights (3 of 6 missed). Not read again: the kerb's line "
-                                  "and the bay's ends. docs/research/bus-stop-reading-2026-12.md"),
+                                  "and the bay's ends. docs/research/bus-stop-reading-2026-12.md (#1604)"),
+    "streets-read": Source("the tram streets' strips and marks, read from IPR Praha's leaf-off orthophoto (tools/street_reading.py)",
+                           "street-reading", f"Streets read (orthophoto): {IPR}",
+                           "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12-23", "capture"),
+    "junctions-read": Source("the lanes, arrows, stop lines and ways of the junctions at the tram's tracks and on the main and bus streets by them, "
+                             "read from IPR Praha's leaf-off orthophoto (tools/junction_reading.py, tools/junction_corridors.py)",
+                             "junction-reading", f"Junctions read (orthophoto): {IPR}",
+                             "flown 7 and 8 April 2026, 7 cm a pixel, and 12-13 August 2026 where shade hid it; read 2026-12-24", "capture"),
     # open data
     "osm": Source("OpenStreetMap, Geofabrik extract", "osm", "Map data: © OpenStreetMap contributors (ODbL)", "@osm", "state",
                   licence="odbl-1.0"),
@@ -257,8 +262,9 @@ LAYERS = {
     # top of rail (#197): numeric DI, the archive, the maintainer's reviewed spans, survey plus the style fact, the lidar where
     # nothing else has a height (#202), the curve across a short hold; where none, the game's surface profile
     "heights": ("dtm-di", "dtmp-tracks", "truth", "zps", "ipr-dtm", "rule:curve", "rule:surface"),
-    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112)
-    "trackSurface": ("ipr-scheme",),
+    # what a track is laid in where no fact, list, survey or lidar says (tools/track_styles.py `Scheme`, #1112), and where
+    # the scheme does not say either, what was read on the orthophoto (tools/style_reading.py `settled`, #1114)
+    "trackSurface": ("ipr-scheme", "ortho"),
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules

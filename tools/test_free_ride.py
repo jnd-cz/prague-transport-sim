@@ -114,15 +114,24 @@ DRIVE = """async () => {
       { kind: 'catenary_node', x: 18, y: -3, gz: 200, edge: 7, span: 18, side: -1, lat: 3, hz: 206.74, ties: [[6, -5], [30, -5]] }]);
     const seg = ys(air), tie = (x0, y0, x1, y1) => seg.some((v, i) => i % 2 === 0 && v[0] === x0 && v[2] === -y0 && seg[i + 1][0] === x1 && seg[i + 1][2] === -y1);
     out.overheadWire.air = { spans: air.spans, poles: air.poles, ties: [tie(18, 3, 6, 5), tie(18, 3, 30, 5), tie(18, -3, 6, -5), tie(18, -3, 30, -5)] };
-    // (one span over two tracks 5 cm apart in height, recorded for each, #1174: one wire between its anchors, a delta
-    // over each track; it was a wire a track)
+    // (one span over two tracks 5 cm apart in height, recorded for each, #1174: one rope between its anchors, down to 0.30 m
+    // over each track's wire (#1234); it was a wire a track)
     const two = [];
     for (const [yy, zz] of [[0, 0], [-3, 0.05]]) for (let i = 0; i <= 20; i++) two.push(i * 2, yy, zz, 0, 0);
     const P2 = pieces({ o: [0, 0, 200], pieces: [[7, 21, 0, 0], [8, 21, 0, 0]] }, Float32Array.from(two));
     const both = buildOverhead(P2, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.79, also: [[8, 10, 1, 8, 206.79]] },
       { kind: 'catenary_pole', x: 10, y: -8, gz: 200, edge: 7, span: 10, side: -1, lat: 8, hz: 206.79, also: [[8, 10, -1, 5, 206.79]] }]);
     const sb = ys(both);
-    out.overheadWire.both = { spans: both.spans, across: sb.filter((v, i) => i % 2 === 0 && v[0] === 10 && Math.abs(v[2] + 5) < 1e-6 && sb[i + 1][0] === 10 && Math.abs(sb[i + 1][2] - 8) < 1e-6).length };
+    out.overheadWire.both = { spans: both.spans, rope: sb.flatMap((v, i) => (i % 2 === 0 && Math.abs(v[2] - sb[i + 1][2]) > 1 ? [[v, sb[i + 1]].map((p) => [Math.round(-p[2]), +p[1].toFixed(2)])] : [])) };
+    // (a junction's web, #1234, tools/overhead_webs.py: a rope from a pole over the wire at 10 m to a knot, one from the
+    // knot to a wall in another tile's stretch, whose wire's height the build gives)
+    const web = buildOverhead(P5, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, rope: 206.74 }], null, null, null, [
+      { id: 'a', p: [10, 5, 206.74, 10, 0, 205.64, 10, -3, 206], hung: [[1, 7, 10, 205.34, 1, 0]], tied: ['pole', 'knot'] },
+      { id: 'b', p: [10, -3, 206, 60, -3, 205.64, 90, -3, 206.74], hung: [[1, 9, 5, 205.34, 0, 1]], tied: ['knot', 'wall'] }]);
+    const wb = ys(web), has = (a, b) => wb.some((v, i) => i % 2 === 0 && [...a, ...b].every((q, k) => Math.abs(q - [...v, ...wb[i + 1]][k]) < 0.01));
+    out.overheadWire.web = { spans: web.spans, poles: web.poles, ropes: web.ropes.length, light: web.light,
+      over: has([10, 206.74, -5], [10, 205.64, 0]), on: has([10, 205.64, 0], [10, 206, 3]),
+      vee: has([10, 205.64, 0], [11.5, 205.34, 0]), far: has([60, 205.64, 3], [60, 205.34, 1.5]) };
     // (a bracket's pole by its style, #1234: the lighter pole, its arm a tube with a stay, the pole up to the stay; the
     // span's poles of data without styles the heavier)
     const br = buildOverhead(P5, [{ kind: 'catenary_pole', x: 10, y: 5, gz: 200, edge: 7, span: 10, side: 1, lat: 5, hz: 206.74, style: 'arm' }]);
@@ -356,6 +365,14 @@ def main():
         # (the city's lanes and their connectors, #1188: where the build's file is there)
         if os.path.exists(os.path.join(serve.ROOT, "data", "city.lanes.json")):
             check(o.get("lane", 0) > 0 and o.get("connector", 0) > 0, f"the dev overlay draws no lane or no connector of the city's: {o}")
+        # (what carries the signal heads, #1035: where the build's file says it)
+        with open(os.path.join(serve.ROOT, "data", "city.heads.json"), encoding="utf-8") as f:
+            carried = any("carrier" in h for h in json.load(f)["heads"])
+        check(o.get("carrier", 0) > 0 if carried else not o.get("carrier"), f"the dev overlay draws no head's carrier: {o}")
+        # (the supplied heights the build left out, #1510: where the build's file lists them)
+        with open(os.path.join(serve.ROOT, "data", "city.heights.json"), encoding="utf-8") as f:
+            left_out = len(json.load(f).get("rejected", []))
+        check(o.get("rejected", 0) == left_out, f"the dev overlay marks {o.get('rejected', 0)} of the {left_out} heights left out")
         check(not r["overlayOff"] and r["overlayAgain"] == o, f"F8 off and on: {r['overlayOff']}, then {r['overlayAgain']} (first {o})")
         # (ground come after a tile's markers were made: they are made again, so the counts keep no trace of the order)
         seam = r["overlaySeam"]
@@ -403,9 +420,12 @@ def main():
               f"a span the build gives no height (under a structure) left out with its poles: {w}")
         check(all(abs(a - b) < 1e-4 for a, b in zip(w["hill"], (211.5, 206.74))), f"a span from a pole on a slope hangs at the build's height there: {w['hill']}")
         check(w["air"] == {"spans": 3, "poles": 4, "ties": [True] * 4}, f"a span between air nodes, no pole, each node held by its wire (#1174): {w['air']}")
-        check(w["both"] == {"spans": 2, "across": 1}, f"one wire for a span over two tracks, a delta over each (#1174): {w['both']}")
+        check(w["both"] == {"spans": 2, "rope": [[[5, 206.79], [0, 205.64]], [[0, 205.64], [-3, 205.69]], [[-3, 205.69], [-8, 206.79]]]},
+              f"one rope for a span over two tracks, down to each wire's V (#1174, #1234): {w['both']}")
+        check(w["web"] == {"spans": 2, "poles": 1, "ropes": 2, "light": 0, "over": True, "on": True, "vee": True, "far": True},
+              f"a junction's web: its ropes through their points, a V to each wire, the pole at their height (#1234): {w['web']}")
         b = w["bracket"]
-        check((b["arms"], b["tubes"], b["light"], b["poles"], b["heavy5"]) == (1, 2, 1, 1, 0) and abs(b["top"] - (206.74 + 1.1 + 0.2)) < 1e-3,
+        check((b["arms"], b["tubes"], b["light"], b["poles"], b["heavy5"]) == (1, 2, 1, 1, 0) and abs(b["top"] - (205.34 + 0.55 + 1.1 + 0.2)) < 1e-3,
               f"a bracket's pole by its style: the lighter pole, an arm and its stay, up to the stay's top (#1234): {b}")
         if r.get("objects0") and r["objects0"].get("zebraTiles"):
             # (the crossings' paint, where the tiles have it: a mesh for each held tile with bars, tools/tile_zebras.py)

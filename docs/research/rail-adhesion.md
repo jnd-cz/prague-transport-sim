@@ -1,12 +1,13 @@
 # Wheel–rail adhesion by weather, sand and the T3's sanders (research for #266)
 
-Researched 2026-11-04. **M** marks a measured value, with the source and the place in it. **E** marks an estimate or a value from a review or textbook that gives no primary measurement. Where a page was bot-checked, behind a login or paywalled, the link is listed under "Not read" at the end.
+Researched 2026-11-04; the twelve documents in `raw/reference/adhesion/` read in full on 2026-12-24 (#1533), which corrected five places
+here and added [§ 6](#6-what-the-full-reading-added-2026-12-24-1533). **M** marks a measured value, with the source and the place in it. **E** marks an estimate or a value from a review or textbook that gives no primary measurement. Where a page was bot-checked, behind a login or paywalled, the link is listed under "Not read" at the end.
 
 ## 0. Where the current game values probably came from
 
 The game's set (dry 0.30, sand cap 0.33, snow ~0.1) matches a widely reprinted textbook table almost exactly:
 
-- **Moore, D.F., *Principles and Applications of Tribology*** (Pergamon 1975; Elsevier 1998), reproduced as Table 3 in Zhu, Y., *Adhesion in the wheel–rail contact under contaminated conditions*, licentiate thesis, KTH 2011 (TRITA-MMK 2011:15), p. 9. PDF: https://byv.kth.se/polopoly_fs/1.266908.1600689744!/Menu/general/column-content/attachment/Zhu_licentiate_thesis.pdf
+- **Moore, D.F., *Principles and Applications of Tribology*** (Elsevier 1998, the edition Zhu cites), reproduced as Table 3 in Zhu, Y., *Adhesion in the wheel–rail contact under contaminated conditions*, licentiate thesis, KTH 2011 (TRITA-MMK 2011:15), p. 9. PDF: https://byv.kth.se/polopoly_fs/1.266908.1600689744!/Menu/general/column-content/attachment/Zhu_licentiate_thesis.pdf
 
 | Rail condition (Moore) | μ |
 |---|---|
@@ -54,9 +55,10 @@ The maintainer's observation is well documented. A small amount of water mixed w
 - **E** RAIB 2007, paras 29–31, quoting the Adhesion Working Group manual (2004):
   - causes listed include "light rain/drizzle after a dry period mixed with contaminants";
   - the University of Sheffield research finds "heavy rain will clean the rail";
-  - "water on clean rail does not create adhesion problems … but a small amount of water in combination with contamination does".
+  - "water on clean rail does not create adhesion problems … but a small amount of water in combination with contamination does". RAIB
+    says this of braking only (p. 12); for traction clean wet rail is still about 0.2.
 - **E** Moore: moisture 0.09–0.15.
-- **E** Incident timing: most UK wet-rail incidents fall at **morning and evening dew point** (Buckley-Johnstone 2020 §1). Leaf incidents peak **05:00–10:00 and 20:00–24:00** (Ishizaka, Lewis & Lewis 2017, Figs 3–4; full reference under Leaves).
+- **E** Incident timing: most UK wet-rail incidents fall at **morning and evening dew point** (Buckley-Johnstone 2020 §1). All overruns and passed signals in the autumns of 2010–2014 peak **05:00–10:00 and 20:00–24:00**, but those put down to leaves only **06:00–09:00**, at twice the rate of the rest of the day (Ishizaka, Lewis & Lewis 2017, p. 6, Figs 3 and 4; full reference under Leaves).
 - **No measured duration** was found for how long the first-minutes effect lasts. It is governed by water rate, not time: on the rig the transition is complete between 25 and 60 µL/s. How long a real rail takes to rinse is an estimate (below).
 
 ### Steady rain on rinsed rail
@@ -67,9 +69,9 @@ The maintainer's observation is well documented. A small amount of water mixed w
 
 ### Leaves
 - **M (field)** Arias-Cuevas & Li (2011), *Field investigations into the adhesion recovery in leaf-contaminated wheel–rail contacts with locomotive sanders*, Proc IMechE F 225(5) 443–456. With a locomotive (21.5 t axle load) on a leaf layer, the mean in the first run was **0.06 dry and 0.04 wet**. Tabulated in Ishizaka, Lewis & Lewis (2017), *The low adhesion problem due to leaf contamination in the wheel/rail contact*, Wear 378–379, 183–197, Table 1. https://eprints.whiterose.ac.uk/112791/
-- **M (field)** Nagase, test bogie, pine needles: minimum **0.05** dry and wet (Ishizaka 2017, Table 1).
+- **M (field)** Nagase, test bogie, pine needles: up to 20 km/h: minimum **0.05** dry and wet (Ishizaka 2017, Table 1).
 - **M (field)** BR 1973: leaves as low as **0.02** (Lewis 2018 §1).
-- **M (lab)** Twin disc with a leaf layer: **< 0.05 dry and < 0.02 wet** (Gallardo-Hernández & Lewis 2008, Tribology Letters; Ishizaka Table 1). The crushed "black layer" gives **~0.1, or 0.05 or less with a little moisture** (Fulford 2004, RSSB *Review of low adhesion research*, as summarised in Zhu 2011 p. 11).
+- **M (lab)** Twin disc with a leaf layer: **< 0.05 dry and < 0.02 wet** (Gallardo-Hernández & Lewis 2008, Wear 265, 1309–1316; Ishizaka Table 1). The crushed "black layer" gives **~0.1, or 0.05 or less with a little moisture** (Fulford 2004, RSSB *Review of low adhesion research*, as summarised in Zhu 2011 p. 11).
 - **E** Moore: wet leaves **0.07**. Classification used in UK research (Vasić et al., in Ishizaka 2017 §2):
   - medium low 0.10–0.15;
   - low 0.05–0.10;
@@ -137,7 +139,7 @@ The maintainer's observation is well documented. A small amount of water mixed w
   - wet 0.18–0.20 → 0.22–0.25 (≈ +0.04 to 0.05);
   - light snow 0.10 → 0.15 (+0.05).
 - **M (lab)** In a **dry** contact sand *reduced* adhesion at all densities, 0.75–7.5 g/m (Arias-Cuevas et al.; Skipper, Chalisey & Lewis 2018, *A review of railway sanding system research: adhesion restoration and leaf layer removal*, Tribology – Materials, Surfaces & Interfaces 12(4), §4.1.1). https://eprints.whiterose.ac.uk/139102/ So sanding dry rail should give no gain, not +0.1.
-- **M (lab)** On leaves, sand restores adhesion to the level without leaves (Gallardo-Hernández & Lewis 2008, Tribology Letters 33, 97–109; and Skipper 2018 §5). Recovery grows with more sanding axles, more slip and medium grains of 0.3–0.6 mm.
+- **M (lab)** On leaves, sand restores adhesion to the level without leaves (Gallardo-Hernández & Lewis 2008, Wear 265, 1309–1316; and Skipper 2018 §5). Recovery grows with more sanding axles, more slip and medium grains of 0.3–0.6 mm.
 - **M (full-scale rig)** On wet paper tape the minimum effective density was **7.5 g/m**. At 106 g/m recovery was lower, because sand plus contaminant makes a paste (Lewis et al. in Skipper 2018 §4.1.2).
 - **M (field, braking)** From Skipper 2018 §4.1.3:
   - Waring, sanding at **2 kg/min/rail**: retardation **1.5 %g → 4.5 %g**; at **5 kg/min/rail**: **2 %g → 9 %g**;
@@ -146,7 +148,7 @@ The maintainer's observation is well documented. A small amount of water mixed w
 - **M (field)** Southern Railway tests, from 60 mph: stopping distance improved **~33 %** with sand against none, and 3 kg/min was ~10 % better than 2 kg/min (RAIB 2007 para 180).
 
 ### Persistence for trailing axles
-- **M (field)** Arias-Cuevas & Li 2011: "sanding was effective for the wheelsets after the sanding axle, showing the sand was staying indented into the leaf layer". The improvement reached even non-sanded axles because the leaf film was removed (Skipper 2018 §5.1.3; Ishizaka 2017 §3).
+- **M (field)** Arias-Cuevas & Li 2011: "sanding was effective for the wheelsets after the sanding axle, showing the sand was staying indented into the leaf layer". The improvement reached even non-sanded axles, which Ishizaka 2017 (p. 9) puts down to the leaf film being removed; Skipper 2018 (p. 21) says only that the sand stayed indented in the layer.
 - **E** UK standard GM/RT2461: at most **7.5 g/m** under the last two axles, and units with **fewer than 6 axles behind the sander** may not have sanders, because the following wheels must clear the sand off the rail for track circuits (RAIB 2007 para 177). This implies the wheels behind clean the sand off within a few axles.
 - No measured distance or time for how long sand stays on the rail was found. Estimate: sand laid at the front axle helps all four axles of a T3 (about 8.6 m of wheelbase span) while sanding and for a few seconds after. A leaf patch that has been sanded stays improved for the following axles.
 
@@ -233,11 +235,64 @@ Sand, replacing "+0.1, cap 0.33":
 - **E** Model "rain starts" as the damp value until the water rate is high enough, then rinsed wet. The time to rinse is unmeasured: assume a few minutes in steady rain, longer in drizzle.
 - **E** When rain stops, pass through the damp value again before dry. Dew mornings use the damp value.
 
+## 6. What the full reading added (2026-12-24, #1533)
+
+Pages are the PDF's; Zhu 2011 and Arias-Cuevas 2010 are held as text and cited by its line. Files: `raw/reference/adhesion/`, all twelve
+read whole.
+
+**A tram's sander, from Czech theses** (Matečka 2015, `matecka-2015-piskovaci-jednotky.pdf`; Jisa 2014,
+`jisa-2014-davkovac-pisku.pdf`, VUT Brno):
+
+| quantity | value | where |
+|---|---|---|
+| Dose of one sander, by the standard | 400 g in 30 s below 140 km/h, tolerance +100 g (Matečka p. 14) or ±50 g (Jisa p. 35): **13–17 g/s** | read by both from the same rule |
+| Dose measured with a tram's own blower | 467 g in 30 s, 15.6 g/s; another doser up to 860 g (**M**) | Matečka pp. 60, 65 |
+| Box | at least **17 dm³** and heated; new designs 26–27 dm³ with a sensor at a third left | pp. 16, 71–72 |
+| Steps | one dose or two; no dose that follows the slip is in use in the Czech Republic | p. 34 |
+| Nozzle | at least 60 mm above the rail head | p. 16 |
+| Control | automatic and by hand; the driver may start it at any time | p. 14 |
+| Where not | on switches and crossings, and when braking below 20 km/h, unless in danger | p. 14; Skorus p. 16 for switches |
+
+So 25 minutes a filling (`sandSecs`) is right for one box at the rule's dose: 17 dm³ is about 25 kg, at 15.6 g/s 27 minutes [calc]. These
+are blown sanders. The T3SUCS's gravity flap still has no measured dose.
+
+**How much sand works.**
+- Only **7 %** of the sand leaving a plain hose passed between wheel and rail, 12 % with a nozzle, and none in a 64 km/h wind from the
+  side (**M**, rig: Lewis 2018 pp. 14, 19).
+- What counts is grams per metre: under 7.5 g/m no effect, 106 g/m worse than less (Skipper 2020 p. 24). At 15 g/s a rail gets that only
+  under 7 km/h; at 30 km/h it gets 1.9 g/m [calc]. **Sand works at a crawl and thins out with speed**, which the game's fixed gain does
+  not have.
+- Stops on treated rail, main line: 33 % shorter from 97 km/h with sand; from 145 km/h 11 % when it came at three quarters of the brake
+  demand and 27 % when it came at 40 % (RAIB pp. 52–53). **Sand early is worth more than sand hard.**
+- British units meter 1.15 kg/min on average, 330 tests, for a rule of 2 (Lewis 2018 p. 3).
+
+**How long it lasts.** No source gives seconds. What there is counts wheels: sand helps the wheelsets behind the sander (Skipper 2018
+p. 21), and a sand gel laid by a train is good for about 100 axles (RAIB p. 37). The game's 60 s (`SAND_LIFE`, `src/tram.js`) has no
+source; a trail that later axles wear off would have one.
+
+**The damp state** (WILAC 2017, Buckley-Johnstone 2020, tram wheel, 4 kN, 5 m/s; **M**):
+- By water: under about 15 µL/s dry, 15–30 the collapse, 30–50 a flat curve at about 0.15, above it wet, 0.2 (WILAC postprint p. 10).
+- A slide on the rig lasted about 5 s (p. 6). It goes on when the torque is taken off, for two reasons: less rubbing to clean the rail
+  (Buckley-Johnstone p. 15), and forces too small to spin the wheel up again (WILAC p. 13).
+- It ends within a few turns when the water dries (Buckley-Johnstone p. 14), or with more water.
+- The game has no such state: rain and leaves are fixed values, and a wheel is rolling again as soon as the force is off.
+- One drop of water brings bare steel to about 0.2. The dry value is back after 316, 190 and 103 turns at 0.5, 1 and 2 % slip
+  (Arias-Cuevas 2010, lines 575, 671): **slip dries the rail**.
+
+**Slip.** The peak is at about 1 % (RAIB p. 46) or 2 % (Arias-Cuevas line 247), on rigs; the game has 3 % (`CREEP_PEAK`). Slide
+protection holds 17–20 % on purpose, since a sliding wheel cleans the rail for the next one (RAIB pp. 14, 23, 46). The clean-up is less
+the slipperier the rail (p. 44).
+
+**What drivers are told** (RAIB pp. 17, 60–61, 71): brake light and early. If the first step does nothing, go up at once, because sand
+comes with the higher steps. Without slide protection, release and apply again. The stop often ends with a jolt, where the rail is clean.
+To brake at *a* a train needs an adhesion of about *a* / 9.81: 0.03 for 0.3 m/s², 0.12 for 1.2 (pp. 6, 40).
+
+**Still not found:** any measurement on grooved street rail, frost and ice on a rail, how long a real rail takes to rinse, Polach's A and
+B (no held paper prints them), a T3 sander's dose.
+
 ## Not read (blocked, login or paywall; links for the maintainer)
-- VUT Brno theses on sanding units, bot-checked (Anubis):
-  - https://dspace.vut.cz/items/cc025f0f-8b2b-4c50-b672-34ce75aefad3 (*Vývoj pískovacích jednotek pro kolejová vozidla*; tested for tram conditions);
-  - https://dspace.vut.cz/items/2b37cb9b-b5c4-4dec-a509-bc8a3176562e (*Koncepční návrh dávkovače písku*);
-  - https://dspace.vut.cz/items/2e2bcce8-ca63-4988-9571-adbb08ac670a
+- A VUT Brno thesis on sanding units, bot-checked (Anubis): https://dspace.vut.cz/items/2e2bcce8-ca63-4988-9571-adbb08ac670a.
+  (Two others are held now and read: Matečka 2015 and Jisa 2014, § 6.)
 - Arias-Cuevas & Li 2011 field paper (TU Delft repository refused the connection): https://repository.tudelft.nl/record/uuid:99eef3ee-b084-46bc-8047-00fd1dcf9acd
 - Fulford 2004, *Review of Low Adhesion Research* (RSSB SPARK, login): https://www.rssb.co.uk/spark/sparkitem/pb022135 ; RSSB T354 leaf characteristics: https://www.rssb.co.uk/research-catalogue/CatalogueItem/T354
 - Polach 2005, *Creep forces in simulations of traction vehicles running on adhesion limit*, Wear 258 (paywall), for the dry and wet A and B parameters: doi 10.1016/j.wear.2004.03.046
@@ -252,17 +307,18 @@ The maintainer ran a Gemini query that gave estimates but no links. The figures 
 - **Sand:** dry quartz of 0.4–1.2 mm weighs 1.4–1.6 kg/l, so a hopper holds 17–24 kg.
 - **Pneumatic sanders:** metered at 1.0–2.5 kg/min per rail. The answer cites "EN 15594 / VDV 154"; which standard actually covers sanders is not checked.
 
-Together: 2 hoppers last about 3–8 min of continuous sanding. The game uses 5 min per filling (`src/tram.js` `SAND_TIME`).
+Together: 2 hoppers last about 3–8 min of continuous sanding. The game used 5 min per filling then; now 25 (`src/tram.js` `sandSecs`).
 
 The maintainer, on practice (2026-11-04): "Sand can be refilled at each terminus, starts with full from the depot." A run in the game is one trip, so it starts full.
 
 ## Used in the game (#265, #266)
 
 `src/tram.js` holds the values; this note gives their sources:
-- `ADHESION` (dry 0.30, rain 0.18, leaves 0.22 between the patches, snow 0.10);
+- `ADHESION` (dry 0.30, rain 0.17, leaves 0.15 between the patches, snow 0.12: the maintainer kept these on 2026-11-11 over the
+  0.18, 0.22 and 0.10 proposed above);
 - `muSpeed` (Curtius–Kniffler);
 - `sandedMu`;
 - the creep curve (`CREEP_PEAK`, `SPIN_LEFT`);
-- `SAND_TIME`.
+- `sandSecs`, 1,500 s a filling since PR #363 (§ 6).
 
 `src/game.js` `muAt` sets leaf patches at 0.06 and icy crossings at 0.08; the latter is still an assumption.

@@ -11,7 +11,7 @@ or car head alone until the turns and #556's lanes part them, a crossing's two w
 
 **A group's movements** are its paths from its stop line, in metres of the city frame:
 - a tram head's: from `stop` [edge, mm, dir] along the track graph (data/city.graph.json) to each of its `exits`, then
-  EXIT_IN m into the exit, the shortest way;
+  EXIT_IN m into the exit, the shortest way (STRAIGHT m in all where the stop line stands within AT_FORK m before a fork);
 - a car head's: from `stop` along its approach on the road graph (data/city.roads.json) to the junction's node, and on
   to each of its `exits` and EXIT_IN m into it, the shortest way through the junction's nodes; never back the way it
   came;
@@ -77,6 +77,7 @@ OUT = os.path.join(ROOT, "data", "city.junctions.json")
 FORMAT = 1
 EXIT_IN = 20.0     # m into an exit a movement's path runs
 REACH = 120.0      # m: the longest way from a stop line to an exit looked for
+AT_FORK = 3.0      # m before a fork a tram head stands at it: its paths run STRAIGHT m past its stop line on every leg, as a head's on one
 STRAIGHT = 60.0    # m on along its own edge where a movement's exit is the edge it stops on
 ALONG = 0.9        # |cos| of two paths' headings where they meet: side by side (one queue, a street shared), no conflict
 STEP = 0.5         # m between a path's samples
@@ -171,10 +172,11 @@ class Edges:
                 out.append((k, -1))
         return out
 
-    def path(self, stop, exits, avoid_back=False, nodes=None):
+    def path(self, stop, exits, avoid_back=False, nodes=None, at_fork=0.0):
         """From `stop` (edge, m, dir) to each exit (edge, dir), the shortest way within REACH m, then EXIT_IN m into the
         exit: {exit: [(x, y)]}. `nodes`: the only nodes it may pass (a junction's); `avoid_back`: not out along the
-        stop's own edge the other way."""
+        stop's own edge the other way; `at_fork`: from a stop line this near before the exits' fork the path runs STRAIGHT m
+        in all, not EXIT_IN m into the exit (Výtoň under the bridge, #1487: a zebra 32 m past the fork on one leg)."""
         e0, m0, d0 = stop
         out = {}
         for ex, dx in exits:
@@ -203,7 +205,7 @@ class Edges:
                     for k2, d2 in reversed(seq):
                         pts += piece(self.pts[k2], self.cum[k2], 0.0, self.length(k2)) if d2 > 0 else \
                             piece(self.pts[k2], self.cum[k2], self.length(k2), 0.0)
-                    L = min(EXIT_IN, self.length(k))
+                    L = min(max(EXIT_IN, STRAIGHT - d) if d <= at_fork else EXIT_IN, self.length(k))
                     pts += piece(self.pts[k], self.cum[k], 0.0, L) if dk > 0 else \
                         piece(self.pts[k], self.cum[k], self.length(k), self.length(k) - L)
                     out[(k, dk)] = pts
@@ -473,7 +475,7 @@ def record(ctl, heads, track, roads, junction_nodes, routes, sections=()):
         g = {"id": gid, "kind": h["kind"], "heads": sorted(x["id"] for x in hs)}
         if h["kind"] == "tram":
             e, mm, d = h["stop"]
-            paths = track.path((e, mm / 1000.0, d), [tuple(x) for x in h.get("exits", ())])
+            paths = track.path((e, mm / 1000.0, d), [tuple(x) for x in h.get("exits", ())], at_fork=AT_FORK)
             g["before"] = stops_before(h, routes, track)
         elif h["kind"] == "car":
             e, mm, d = h["stop"]

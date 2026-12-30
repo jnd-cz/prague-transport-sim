@@ -325,6 +325,21 @@ class Upload(Fixture):
         self.assertEqual(self.run_once(overview.RETRY), 2)
         self.assertTrue(os.path.exists(os.path.join(self.server, "overview.json")))
 
+    def test_a_run_stopped_before_the_login_is_logged_and_waits_an_hour(self):
+        # (deploy.connect's refused certificate, deploy.password's missing one: a SystemExit, which main() does not log)
+        def connect(cfg, pw):
+            self.connects += 1
+            raise SystemExit('"host" in deploy.local.json must be the server\'s own name')
+
+        with mock.patch.object(self, "connect", connect):
+            self.assertEqual(self.run_once(0), 1)
+            self.github[2].append({"number": 804, "title": "New", "labels": [{"name": "needs-user"}]})
+            self.assertEqual(self.run_once(60), 1)
+        with open(self.log.name, encoding="utf-8") as f:
+            self.assertEqual(f.read().count("must be the server's own name; next try in 60 min"), 1)
+        self.assertEqual(self.run_once(overview.RETRY), 2)
+        self.assertTrue(os.path.exists(os.path.join(self.server, "overview.json")))
+
     def test_never_a_public_target(self):
         with open(self.cfg, "w", encoding="utf-8") as f:
             json.dump({"host": "ftp.example", "user": "u", "public": True}, f)
@@ -544,7 +559,7 @@ class Deploy(unittest.TestCase):
     def test_the_page_is_no_public_targets(self):
         for f in ("overview.html", "src/overview.js"):
             self.assertTrue(f.startswith(deploy.REVIEW_TOOLS), f)
-        bad = deploy.public_ok("https://x/", get=lambda url, p: 200 if p in ("", "version.json", "overview.html") else
+        bad = deploy.public_ok("https://x/", get=lambda url, p: 200 if p in ("", "version.json", "asset-viewer.html", "overview.html") else
                                403 if p.endswith("/") else 404)
         self.assertEqual(bad, ["/overview.html answers 200, wants 404"])
 

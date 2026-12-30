@@ -1196,7 +1196,8 @@ class GraphHeights(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src, dst = Path(d) / "city.graph.json", Path(d) / "city.heights.json"
             src.write_text(json.dumps(g), encoding="utf-8")
-            out = quiet(lh.write_graph_heights, lookup, src, dst, lambda xy: None)  # (no surface there either)
+            wrong = [{"xy": [50.04, 0.0], "z": 201.5, "line": 200.5, "dataset": d} for d in ("archive", "di")]
+            out = quiet(lh.write_graph_heights, lookup, src, dst, lambda xy: None, wrong)  # (no surface there either)
             back = json.loads(dst.read_text(encoding="utf-8"))
         self.assertEqual(back["graph"], "0badc0de")
         self.assertEqual(back["step"], lh.OUT_STEP)
@@ -1206,6 +1207,7 @@ class GraphHeights(unittest.TestCase):
         self.assertTrue(all(abs(z - (201500 - 10 * 2 * k)) <= 1 for k, z in enumerate(z1)), z1[:5])  # (from x = 150 down)
         self.assertTrue(all(z is None for z in z2))
         self.assertEqual(back["src"][2], [[0.0, 60.0, "surface"]])
+        self.assertEqual(back["rejected"], [[50.0, 0.0, 201.5, 200.5]])  # (one point, whichever records carry it: #1510)
         self.assertEqual(out["z"], back["z"])
 
     def test_a_sample_no_chain_gives_takes_the_surface_and_edges_meet_at_their_node(self):

@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 import serve  # noqa: E402
 from test_run_end import NEEDS, PICK, Quiet, begin_paused  # noqa: E402
+from test_touch import until  # noqa: E402
 
 STEP = 0.05
 REST_TRIP = "1_14506_260629"  # line 1's run 1/5, its third trip, into Výstaviště's loop (test_run_turns.py TRIP)
@@ -91,6 +92,12 @@ PULL = """async () => {
 }""" % STEP
 
 
+OFFERED = """() => {
+  const b = document.getElementById('skipWait');
+  return !window.ride.fast && !b.hidden && !b.classList.contains('on');
+}"""
+
+
 def main_test(base):
     errors, fails = [], []
 
@@ -100,7 +107,7 @@ def main_test(base):
             fails.append(what)
 
     with sync_playwright() as p:
-        browser = gpu.launch(p)[0]
+        browser, drawn_by = gpu.launch(p)
         ctx = browser.new_context(viewport={"width": 1100, "height": 700}, locale="en-US")
         ctx.add_init_script("try { localStorage.setItem('tram.lang', 'en'); } catch {}")
         page = ctx.new_page()
@@ -108,6 +115,10 @@ def main_test(base):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(f"{base}/index.html?line=city&trams=0")
         page.wait_for_function("() => window.ride")
+        if gpu.software(drawn_by):
+            # (Without a GPU this scene draws about a frame a second, at any size of the window, and each frame moves the
+            # clock by one step: skipping the 19 minutes would take over an hour. Nothing checked here is drawn.)
+            page.evaluate("() => { window.renderer.render = () => {}; }")
         pick = page.evaluate(PICK, REST_TRIP)
         print(json.dumps(pick))
         assert pick, "no vehicle of two trips chained to its last"
@@ -122,7 +133,7 @@ def main_test(base):
 
         # in the page's own frames, the player driving: offered
         page.evaluate("() => { window.ride.pilot = null; window.ride.paused = false; }")
-        page.wait_for_timeout(300)
+        until(page, OFFERED)
         a = page.evaluate(STATE)
         check(a["button"] and a["button"].startswith("Skip the wait") and not a["fast"], f"offered: {a['button']}")
 
@@ -133,16 +144,14 @@ def main_test(base):
         b = page.evaluate(STATE)
         pace = (b["clock"] - s0["clock"]) / (time.monotonic() - t0)
         check(b["fast"] and b["pilot"] and b["on"] and "×" in (b["button"] or ""), f"T: skipping, the autopilot on: {b['button']}")
-        check(pace > 8 and abs(b["time"] - b["clock"]) < 1, f"the clock {pace:.1f}x its pace over 4 s, the trams' clock with it ({b['time'] - b['clock']:+.2f} s)")
+        least = 1 if gpu.software(drawn_by) else 8  # (how far above its own pace is the machine's: skipRules.js BUDGET, 1.8 without a GPU)
+        check(pace > least and abs(b["time"] - b["clock"]) < 1, f"the clock {pace:.1f}x its pace over 4 s, the trams' clock with it ({b['time'] - b['clock']:+.2f} s)")
 
         # At four seconds the autopilot may still be pulling up. A moving tram cannot start
         # another skip (skipWait.js waitFor). Take over at a stand, then wait for the fresh offer.
-        page.wait_for_function("() => window.ride.fast && Math.abs(window.ride.tram.v) < 0.05", timeout=30000)
+        page.wait_for_function("() => window.ride.fast && Math.abs(window.ride.tram.v) < 0.05", timeout=120000)
         page.keyboard.press("n")
-        page.wait_for_function("""() => {
-          const b = document.getElementById('skipWait');
-          return !window.ride.fast && !b.hidden && !b.classList.contains('on');
-        }""", timeout=10000)
+        until(page, OFFERED)
         c = page.evaluate(STATE)
         check(not c["fast"] and not c["pilot"] and any("Back at" in m for m in c["said"]), f"N: back at x1, the autopilot off: {c['fast']}, {c['pilot']}")
 
@@ -168,7 +177,7 @@ def main_test(base):
         check(r.get("offered"), f"standing on the plan's resting track before {r.get('stop')}, {r.get('gap', 0):.0f} m from it, {r.get('wait', 0):.0f} s to its departure: offered")
         if r.get("offered"):
             page.evaluate("() => { window.ride.pilot = null; window.ride.paused = false; }")
-            page.wait_for_timeout(300)
+            until(page, OFFERED)
             e = page.evaluate(STATE)
             check(e["button"] and e["button"].startswith("Skip the wait") and not e["fast"], f"the button there: {e['button']}")
             page.keyboard.press("t")

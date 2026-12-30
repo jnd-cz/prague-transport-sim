@@ -29,6 +29,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))  # (python -P leaves it out)
 import gpu  # noqa: E402
+import serve  # noqa: E402
 
 NEEDS = ["tiles.json", "city.graph.json", "city.routes.json", "city.placement.json", "tram.gtfs.zip"]
 FROM = "U237Z7P"  # Palackého náměstí, platform I
@@ -51,7 +52,7 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
             vehicle=None):
     """A row per case and slowing. cases: "free" and/or ("run", line). vehicle: the menu's tram model (assets/vehicles.json
     id), kept as the menu keeps it; since #1202 the timetable's trams wear it too. None: the menu's default."""
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+    server = serve.Server(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}/?line=city"
     extra = "".join(f"&{q}" for q in params.split("&") if q)
@@ -62,7 +63,7 @@ def measure(cases, frames=100000, seconds=60, warm=120, cpus=(1,), params="", he
             if headless:
                 browser = gpu.launch(p)[0]
             else:
-                browser = p.chromium.launch(headless=False, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
+                browser = gpu.window(p, args=["--disable-gpu-vsync", "--disable-frame-rate-limit"])
 
             def open_page(query):
                 page = browser.new_page(viewport={"width": size[0], "height": size[1]}, device_scale_factor=1)
