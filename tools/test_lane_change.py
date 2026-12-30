@@ -21,9 +21,11 @@ ROOT = Path(__file__).resolve().parent.parent
 # a rule -> the text of src/laneChange.js that is it, and the text without it
 WITHOUT = {
     "the car behind": ("roomBehind(v, vo, k)", "-1e9"),
-    "a full lane": ("if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side)) return", "if (false) return"),
-    "what stands in its way": ("ob.gap < roomOver(long, ob.v)", "false"),
-    "a queue on the other lane": ("over - (vo * vo) / (2 * EASE)", "0"),
+    "a full lane": ("if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side, long)) return", "if (false) return"),
+    "what stands in its way": ("ob.gap < roomOver(first, ob.v)", "false"),
+    "a queue on the other lane": ("roomOver(long, vo, HALT)", "0"),
+    "the old half change": ("roomOver(long, vo, HALT)", "taperOf(v, 3.2) / 2 + 8 - vo * vo / 4"),
+    "holding speed": ("return c.change.limit;", "return Infinity;"),
     "giving up": ("w.dist < w.n * WIDE * SLOW + CLEAR && !c.change", "false"),
     "the island": ("if (!(g0 <= ADJOIN &&", "if (false && !(g0 <= ADJOIN &&"),
     "the tram": ("const rails = this._trams(c, x, y);", "const rails = 0;"),
@@ -109,7 +111,9 @@ class LaneChange(unittest.TestCase):
         self.clean(r)
         self.assertEqual((r["took"], r["counts"]["made"], r["counts"]["missed"]), (AHEAD, 0, 1))
         self.assertGreater(r["slowest"], 3)
-        self.assertGreater(self.play("full", without="a full lane")["counts"]["made"], 0)
+        # Without the rule it starts into the queue and can stall before handover.
+        self.assertEqual(r["counts"]["started"], 0)
+        self.assertGreater(self.play("full", without="a full lane")["counts"]["started"], 0)
         self.assertEqual(self.play("full", without="giving up")["counts"]["missed"], 0)
 
     def test_it_goes_over_neither_into_the_car_ahead_nor_half_across_behind_a_queue(self):
@@ -120,6 +124,53 @@ class LaneChange(unittest.TestCase):
         # (without: round the corner of the one on its own lane, into it; 15 s across both behind the one on the other)
         self.assertNotEqual(self.play("queue", without="what stands in its way")["overlaps"], [])
         self.assertGreater(self.play("queue", without="a queue on the other lane", other=True)["across"], 100)
+
+    def test_slow_approach_to_a_standing_queue(self):
+        for gap, speed in ((12, 2.5), (12.01, 2.5), (14, 3.5), (15, 2.5)):
+            with self.subTest(gap=gap, speed=speed):
+                args = dict(other=True, gap=gap, speed=speed)
+                r = self.play("queue", **args)
+                self.clean(r)
+                self.assertEqual(r["across"], 0)
+                # It may pass the standing car before moving over.
+                self.assertGreater(r["beganAt"], -60)
+                self.assertEqual(r["counts"]["refused"]["car"], 1)
+                # Exactly 12 m can round either way in the projection onto the other lane.
+                if gap > 12:
+                    old = self.play("queue", without="the old half change", **args)
+                    self.assertGreater(old["across"], 100, old)
+        # With enough room it may go over before the queue moves.
+        room = self.play("queue", other=True, gap=26, speed=2.5)
+        self.assertLess(room["began"], 1)
+        self.assertEqual(room["across"], 0)
+
+    def test_speed_until_handover_and_count_only_actual_transfers(self):
+        for rule, expected in ((None, True), ("holding speed", False)):
+            r = self.play("shortEdge", without=rule)
+            self.assertTrue(r["began"])
+            self.assertEqual(r["counts"]["started"], 1)
+            self.assertEqual(r["countedAtStart"], 0)
+            self.assertEqual(r["transferred"], expected)
+            self.assertEqual(r["counts"]["made"], int(expected))
+
+    def test_passing_respects_both_physical_ends_of_the_strip(self):
+        for direction in (1, -1):
+            got = self.page().evaluate("dir => L.passingRoom(dir)", direction)
+            self.assertEqual(got, [False, True, False])
+
+    def test_tram_behind_on_the_second_pass_of_the_same_track(self):
+        got = self.page().evaluate("""async () => {
+          const { lineGraph, trackView } = await import('/src/trackView.js');
+          const { graph, routes } = lineGraph([[[0,0],[100,0]]]);
+          const piece = routes[0].pieces[0];
+          const r = {pieces: [piece, {...piece, s0: 2000, s1: 2100}]};
+          const rt = trackView(graph, () => r), { T } = L.SCENES.free();
+          const c = T.cars[0];
+          c.bold = false;
+          const check = s => T.turns._tram(c, 80, 0, rt, {s, v: 8, length: 15}, []);
+          return [rt.nearest(80, 0).s, check(2060), check(2010), check(60)];
+        }""")
+        self.assertEqual(got, [80, -1, 1, -1])
 
     def test_it_does_not_go_over_round_a_car_half_in_its_strip(self):
         r = self.play("half")

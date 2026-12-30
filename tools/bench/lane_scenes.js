@@ -90,6 +90,22 @@ function follow(T, c) {
 const RAIL = 1.6; // (the left lane of two, y)
 const track = (y) => [[-400, y], [300, y]];
 
+// The left strip exists only on the middle 190 m, in either driving direction.
+// Passing with both switches off must respect the real ends even if the lane file's
+// from/to cover the entire edge.
+export function passingRoom(dir) {
+  const given = street({ turns: [[], []] }), L = given.C.lanes;
+  L.dir[0] = L.dir[1] = dir;
+  L.off[0] = Array.from({ length: 29 }, (_, k) => k < 5 || k >= 24 ? null : -160 * dir);
+  L.off[1] = 160 * dir;
+  const T = build({ given }), c = addCar(T, { road: 0, dir, sel: 1, s: 0, v: 10, vNow: 10, id: 1 });
+  return [40, 100, 250].map(m => {
+    c.s = c.lane.sOf(m);
+    c.toEnd = c.path.length - c.s;
+    return !!T._wantChange(c, { vNow: 0 }, 15, [c]);
+  });
+}
+
 export const SCENES = {
   // a free road: a car in the right lane that wants to the left goes over and turns left
   free() {
@@ -111,13 +127,33 @@ export const SCENES = {
   },
   // a car standing in its own lane (`other`: in the left one) close ahead for 15 s: it does not go over round its corner, nor
   // halt across both lanes behind it
-  queue({ other = false } = {}) {
-    const T = make(), lead = aim(T, put(T, { sel: other ? 0 : 1, x: -60, v: 0, id: 2 }), other ? LEFT : AHEAD), c = aim(T, put(T, { sel: 1, x: other ? -71.5 : -68, v: 2, id: 1 }), LEFT), f = follow(T, c);
+  queue({ other = false, gap = null, speed = 2 } = {}) {
+    const T = make(), lead = aim(T, put(T, { sel: other ? 0 : 1, x: -60, v: 0, id: 2 }), other ? LEFT : AHEAD), c = aim(T, put(T, { sel: 1, x: other ? -71.5 : -68, v: speed, id: 1 }), LEFT), f = follow(T, c);
+    if (gap !== null) c.s = lead.s - lead.half - c.half - gap;
     c.want.since = -10; // (it has signalled)
     T.switchedOff = new Set(['change']); // (no passing the one that stands, #1191: that is not for its turn)
-    let across = 0;
-    return { T, t: 60, each: (_, clock) => { f.each(_, clock); if (clock > 15) { lead.v = 10; c.v = 10; } if (c.change && c.vNow < 0.1) across++; },
-      report: () => ({ ...f.o, across, counts: made(T) }) };
+    let across = 0, stopped = null;
+    return { T, t: 60, each: (_, clock) => {
+      f.each(_, clock);
+      if (clock > 15) { lead.v = 10; c.v = 10; }
+      if (c.vNow < 0.1 && (c.change || Math.abs(c.d) + c.halfW > W / 2)) {
+        across++;
+        stopped ??= { d: c.d, gap: lead.s - c.s - lead.half - c.half };
+      }
+    }, report: () => ({ ...f.o, across, stopped, counts: made(T) }) };
+  },
+  // Five metres left on this edge but another 100 m before the junction. At 2.5 m/s
+  // it can reach halfway in 4 m only if it holds its speed until handover.
+  shortEdge() {
+    const T = make(), c = aim(T, put(T, { sel: 1, x: -5, v: 2.5, id: 1 }), LEFT);
+    T.turns.of(c.lane).run = 100;
+    c.want.since = -10;
+    c.v = 12;
+    let began = false, countedAtStart = null, transferred = false;
+    return { T, t: 3, each: () => {
+      if (c.change) { began = true; countedAtStart ??= T.turns.counts.made; }
+      if (c.lane.k === 0 && c.lane.sel === 0) transferred = true;
+    }, report: () => ({ began, countedAtStart, transferred, counts: made(T) }) };
   },
   // a car standing in its strip, half over from the lane on its left, for 15 s, and it wants to the right: it waits behind that
   // one and goes over once it is gone, not round it

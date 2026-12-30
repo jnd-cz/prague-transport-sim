@@ -15,13 +15,14 @@
 //   `change`. What is counted: `counts`.
 //
 // It reads the traffic's state alone (lanes, cars, trams' places on their routes), nothing of the scene, and draws from the
-// traffic's stream (Traffic.rand). Nothing is allotted in a step but the change itself.
+// traffic's stream (Traffic.rand). Track views report every pass of a tram near the destination lane.
 
 // When a car starts to look for its lane: this far before the stop line (m, its front), after signalling SIGNAL s
 export const EARLY = 150, SIGNAL = 1.5;
 // CLEAR m before the stop line it is straight in its lane; a lane is WIDE m; it goes over 1 m across per TAPER m along at
 // speed, TIGHT m at a crawl (src/traffic.js CHANGE_TAPER, CHANGE_TIGHT); it slows for the room it has, never under SLOW m/s
 export const CLEAR = 5, WIDE = 3.2, TAPER = 8, TIGHT = 2.5, SLOW = 4;
+export const ACROSS_TAPER = 6; // m along per metre across after the handover (Traffic._updateRoadCars)
 // The gap it takes in the other lane: AHEAD m and s of its own speed, BEHIND m, s of the other's speed and CLOSING s of
 // what the other gains on it; PRESSED of them within PRESS m of the line, and a bold driver BOLD of them
 export const AHEAD = [4, 0.7], BEHIND = [5, 1.2], CLOSING = 2, PRESS = 60, PRESSED = 0.8, BOLD = 0.75;
@@ -31,10 +32,11 @@ export const TRAM_BEHIND = 12, TRAM_SECS = 6, TRAM_BOLD = 3, TRAM_AHEAD = 6;
 // Two strips adjoin where no more than ADJOIN m lies between their edges (tools/lane_reach.py the same), for OPEN m at least
 export const ADJOIN = 0.6, OPEN = 15;
 // It goes over with STAND m to what stands on its own way, and HALT m behind one on the other, where the traffic halts
-// behind a car that stands (src/traffic.js following); one ahead that brakes does so at EASE m/s2
-export const STAND = 2, HALT = 8, EASE = 2;
+// behind a car that stands. The box scan subtracts 2.6 m before following() applies its 8 m stop.
+// Credit a moving leader only the distance it needs at Traffic._approach's maximum braking.
+export const STAND = 2, HALT = 8 + 2.6, BRAKE = 5;
 export const LATE = 30;          // m before the line: a change begun nearer is counted as late
-export const DROP = 2;           // m/s slower than a car beside it that has the place: it falls in behind that one
+export const DROP = 3;           // m/s slower than a car beside it that has the place: it falls in behind that one
 export const THROUGH = 2;        // cars going straight on from a lane for each that turns from it
 const BACK_SHARE = 0.1, STRAIGHT = Math.cos(Math.PI * 40 / 180), BACK = Math.cos(Math.PI * 150 / 180);
 const BESIDE = 1.25 + 0.3;       // m from a track's centre a tram's body and a margin reach (src/traffic.js BODY_W)
@@ -46,10 +48,9 @@ export const roomAhead = (v, k = 1) => k * Math.max(AHEAD[0], AHEAD[1] * v);
 export const roomBehind = (v, vo, k = 1) => k * Math.max(BEHIND[0], BEHIND[1] * vo + CLOSING * Math.max(0, vo - v));
 // m along the lane a car at v needs to go `across` m over
 export const taperOf = (v, across) => Math.abs(across) * Math.max(TIGHT, Math.min(TAPER, v));
-// the room to what is ahead going vo that takes a car halfway over (`long` m along for the whole of it) even if that one stops
-// now: on its own lane it would clip that car's corner (it follows the other lane's from when it begins), on the other lane it
-// would halt across both (`stand` HALT)
-export const roomOver = (long, vo, stand = STAND) => long / 2 + stand - (vo * vo) / (2 * EASE);
+// On the original lane clear the leader's corner by handover. On the destination lane
+// leave room to centre the car before it halts behind the queue.
+export const roomOver = (distance, vo, stand = STAND) => distance + stand - (vo * vo) / (2 * BRAKE);
 // how a tram going vt, its front `behind` m behind the car's rear, leaves room for it on the rails
 export const tramLeavesRoom = (behind, vt, bold) => behind >= Math.max(TRAM_BEHIND, vt * (bold ? TRAM_BOLD : TRAM_SECS));
 
@@ -67,10 +68,10 @@ export class LaneTurns {
     this.apart = apart;
     this.groups = new Map(); // lane -> its group
     this.ahead = new Map();  // lane -> the paths a car on it drives into next, and how far on
-    // wanted: approaches a car came to in a lane without its way; made: lanes gone over for it (late: begun within LATE m of
+    // wanted: approaches in a lane without its way; started: changes begun; made: handovers (late: begun within LATE m of
     // the line, rails: onto the rails); missed: gave up, too near the line (it takes a way its lane has); lost: no lane
     // of its approach leads there any more; refused: wishes held back at least once, by what
-    this.counts = { decided: 0, wanted: 0, made: 0, late: 0, rails: 0, missed: 0, lost: 0, refused: { car: 0, tram: 0, stop: 0, kerb: 0 } };
+    this.counts = { decided: 0, wanted: 0, started: 0, made: 0, late: 0, rails: 0, missed: 0, lost: 0, refused: { car: 0, tram: 0, stop: 0, kerb: 0 } };
     this.missedAt = []; // (the last 50 places of the missed, [x, y])
   }
 
@@ -240,6 +241,7 @@ export class LaneTurns {
   // go over for)
   cap(c) {
     const w = c.want;
+    if (c.change?.why === 'turn') return c.change.limit;
     return w?.side && !c.conn && !c.change && w.dist < EARLY ? Math.max(SLOW, Math.min(w.slow, (w.dist - CLEAR) / (w.n * WIDE))) : Infinity;
   }
   // whether a change to pass a slow car (#1191) may take it to lane `to`: not away from its way near the line
@@ -265,23 +267,23 @@ export class LaneTurns {
     const v = c.vNow ?? 0, A = c.lane, B = w.side < 0 ? A.left : A.right;
     // (signalled first; moving: a car standing cannot go sideways; the last change done)
     if (clock - w.since < SIGNAL || v < 1 || Math.abs(c.d || 0) > 0.6) return null;
-    const long = taperOf(v, WIDE);
-    if (w.dist < long + CLEAR) return null; // (it slows: cap)
-    // (it is on the other lane from halfway: that much of both before their edge's end; the rest on the next edge)
-    const half = long / 2 + 1, L = A.path.length;
-    if (c.s + half > L) return null;
+    const L = A.path.length;
     const g0 = this.between(A, B, c.s), sB = B.sOf(T._mOf(A, c.s));
     if (Number.isNaN(g0)) return null; // (the other lane begins further on)
     const x = PB.x, y = PB.y, hx = PB.hx, hy = PB.hy, d = (x - PA.x) * PA.hy - (y - PA.y) * PA.hx;
-    if (sB + half > B.path.length) return null;
+    // Reserve the first half on this edge at the speed we actually hold until handover.
+    // After that Traffic centres the car at ACROSS_TAPER, even at a crawl.
+    const first = taperOf(v, d / 2 - (c.d || 0)), half = first + 1;
+    const long = first + Math.max(taperOf(v, d / 2), Math.abs(d / 2) * ACROSS_TAPER);
+    if (w.dist < long + CLEAR || c.s + half > L || sB + half > B.path.length) return null;
     if (!(g0 <= ADJOIN && this.between(A, B, c.s + half) <= ADJOIN && !(this.between(A, B, Math.min(L, c.s + long)) > ADJOIN))) return this._refuse(w, R_KERB, 'kerb');
     const k = (w.dist < PRESS ? PRESSED : 1) * (c.bold ? BOLD : 1);
     // (whatever its own way meets first, a car of another lane half in its strip too: once it goes over it looks along the
     // other lane alone, and would go round that one's corner through it. Nothing seen where the traffic lets it through a
     // circle of waits, Traffic._letGo: that one goes over, further from what it passes)
     const ob = c.seen;
-    if (ob && ob.gap < roomOver(long, ob.v)) return this._refuse(w, ob.tram || ob.what === 'our tram' ? R_TRAM : R_CAR, ob.tram || ob.what === 'our tram' ? 'tram' : 'car');
-    if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side)) return this._refuse(w, R_CAR, 'car');
+    if (ob && ob.gap < roomOver(first, ob.v)) return this._refuse(w, ob.tram || ob.what === 'our tram' ? R_TRAM : R_CAR, ob.tram || ob.what === 'our tram' ? 'tram' : 'car');
+    if (!this._carsLeaveRoom(c, B, sB, v, k, live, w.side, long)) return this._refuse(w, R_CAR, 'car');
     if (this._stopHeld(c, B, sB)) return this._refuse(w, R_STOP, 'stop');
     const rails = this._trams(c, x, y);
     if (rails < 0) return this._refuse(w, R_TRAM, 'tram');
@@ -291,16 +293,21 @@ export class LaneTurns {
       if (o.car === c || Math.abs(o.x - x) > 15 || Math.abs(o.y - y) > 15 || Math.abs(o.z - (c.z ?? NaN)) > LEVEL) continue;
       if (this.apart(BOX, o) < 0) return this._refuse(w, o.tram || o.what === 'our tram' ? R_TRAM : R_CAR, o.tram || o.what === 'our tram' ? 'tram' : 'car');
     }
-    if (w.dist < LATE) this.counts.late++;
-    if (rails) this.counts.rails++;
+    this.counts.started++;
+    return { to: B, from: A, d, why: 'turn', limit: v, late: w.dist < LATE, rails };
+  }
+
+  // A proposal can still be abandoned if the lane ends. Count only the actual transfer.
+  handedOver(change) {
     this.counts.made++;
-    return { to: B, from: A, d, why: 'turn' };
+    if (change.late) this.counts.late++;
+    if (change.rails) this.counts.rails++;
   }
 
   // the cars on lane B, on the lanes it leads into and coming to it: their gaps to a car at sB. One beside it or just ahead
   // that drives on: the car slows to fall in behind it (slow); beside a standing queue it drives on
-  _carsLeaveRoom(c, B, sB, v, k, live, side) {
-    const ahead = roomAhead(v, k), over = roomOver(taperOf(v, WIDE), 0, HALT), on = this._ahead(B), far = side < 0 ? B.left : B.right;
+  _carsLeaveRoom(c, B, sB, v, k, live, side, long) {
+    const ahead = roomAhead(v, k), on = this._ahead(B), far = side < 0 ? B.left : B.right;
     let ok = true;
     for (let i = 0; i < live.length; i++) {
       const o = live[i];
@@ -316,7 +323,7 @@ export class LaneTurns {
       if (Number.isNaN(at)) for (let j = 0; j < on.length; j++) if (o.path === on[j][0]) { at = on[j][1] + o.s; break; }
       if (Number.isNaN(at)) continue;
       const gap = Math.abs(at - sB) - o.half - c.half, vo = o.vNow ?? 0;
-      if (gap >= (at >= sB ? Math.max(ahead + Math.max(0, v - vo), over - (vo * vo) / (2 * EASE)) : roomBehind(v, vo, k))) continue;
+      if (gap >= (at >= sB ? Math.max(ahead + Math.max(0, v - vo), roomOver(long, vo, HALT)) : roomBehind(v, vo, k))) continue;
       ok = false;
       if (vo > SLOW && at + o.half > sB - c.half) c.want.slow = Math.min(c.want.slow, vo - DROP);
     }
@@ -366,8 +373,12 @@ export class LaneTurns {
     const n = rt?.nearest(x, y, NEAR, BESIDE + c.halfW);
     if (!n || n.d > BESIDE + c.halfW) return 0;
     if (boxes?.length && c.z !== undefined && Math.abs(boxes[0].z - c.z) > LEVEL) return 0;
-    const behind = n.s - t.s;
-    if (behind > 0) return tramLeavesRoom(behind - c.half, t.v, c.bold) ? 1 : -1;
-    return -behind - t.length - c.half >= Math.max(TRAM_AHEAD, c.vNow ?? 0) ? 1 : -1;
+    // A second pass on the same street can be kilometres away in route distance.
+    for (const p of rt.passes ? rt.passes(x, y, BESIDE + c.halfW) : [n]) {
+      const behind = p.s - t.s;
+      if (behind > 0 ? !tramLeavesRoom(behind - c.half, t.v, c.bold)
+          : -behind - t.length - c.half < Math.max(TRAM_AHEAD, c.vNow ?? 0)) return -1;
+    }
+    return 1;
   }
 }

@@ -17,7 +17,7 @@ import { TrackPlace } from './trackPlace.js';
 import { carTypeOf } from './carTypes.js';
 import { circles, anyCircle, chainHead, kindOf, whyOf, speedOf, fromRight, STAND_V } from './waits.js';
 import { smoothPolyline } from './route.js';
-import { LaneTurns } from './laneChange.js';
+import { LaneTurns, ACROSS_TAPER, BRAKE as CAR_BRAKE } from './laneChange.js';
 
 // a chain of agents standing behind one head this long (s) is listed with its head (this.longChains, #560; openOMSI's
 // stats name every car standing over a minute with its chain's head)
@@ -440,7 +440,7 @@ const WAY_CLEAR = 0.3; // m a walker keeps from a timetable tram's body for it t
 // edge, and moves 1 m across over ACROSS_TAPER m along (none standing); it moves before it gets there, over the stretch it
 // reaches within ACROSS_LOOK m and 2 s. A lane's tracks are read every ACROSS_STEP m, those along it (within ACROSS_ALIGN
 // of its heading) within ACROSS_NEAR of its middle; one on the rails (a shared lane, within RAILS) stays on them
-const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_TAPER = 6, ACROSS_LOOK = 8, ACROSS_STEP = 2, ACROSS_ALIGN = 0.9, ACROSS_NEAR = 4.5;
+const ACROSS_CLEAR = 0.3, KERB_GAP = 0.15, ACROSS_LOOK = 8, ACROSS_STEP = 2, ACROSS_ALIGN = 0.9, ACROSS_NEAR = 4.5;
 // #1191, a lane change: to the lane beside it on the same edge and way (lane.left, lane.right), passing a car ahead that
 // stands STOPPED s or more for nothing on its way (a broken-down car) or to turn at a junction, or one much slower ahead
 // (FASTER m/s, within FASTER_GAP m) where the lane beside it leaves more room. Where the car ahead there leaves 6 m and a
@@ -1566,7 +1566,7 @@ export class Traffic {
 
   // speed change with car-like acceleration (2 m/s2) and braking (up to 5 m/s2)
   _approach(v, vt, dt) {
-    return vt > v ? Math.min(vt, v + 2 * dt) : Math.max(vt, v - 5 * dt);
+    return vt > v ? Math.min(vt, v + 2 * dt) : Math.max(vt, v - CAR_BRAKE * dt);
   }
 
   // where a car stands: c.pose { x, y, hx, hy, hf, z, pitch, roll, n } on the surface hf (ground level without one); one
@@ -1969,6 +1969,7 @@ export class Traffic {
         if (this.turns) {
           if (P.change && !this.turns.allows(c, P.change.to)) P.change = null;
           if (!P.change && !c.change && xGap === null && sHold === null) P.change = this.turns.change(c, live);
+          if (P.change?.why === 'turn') P.vt = Math.min(P.vt, P.change.limit);
         }
       }
     }
@@ -2989,7 +2990,7 @@ export class Traffic {
     if (!why) return null;
     const m = this._mOf(A, c.s), pA = A.path.at(c.s);
     for (const B of [A.left, A.right]) {
-      if (!B || m < Math.max(B.lo, B.m0) + 1 || m > B.hi - CHANGE_ROOM) continue; // (m0: where a lane begins along its edge)
+      if (!B || m < Math.max(B.lo, B.m0) + 1 || m > Math.min(B.hi, B.m1) - CHANGE_ROOM) continue;
       const sB = B.sOf(m);
       let ahead = Infinity, ok = true;
       for (const o of live) {
@@ -3024,6 +3025,7 @@ export class Traffic {
   // car c onto the lane it changes to, at the same place along their edge, its place across kept (#1191)
   _changeLane(c) {
     const { to: B, d } = c.change;
+    if (c.change.why === 'turn') this.turns.handedOver(c.change);
     c.s = Math.max(0, Math.min(B.path.length, B.sOf(this._mOf(c.lane, c.s))));
     c.d -= d;
     c.lane = B; c.path = B.path; c.road = B.road; c.dir = B.dir;
