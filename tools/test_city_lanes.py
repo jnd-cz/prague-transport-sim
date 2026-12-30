@@ -227,6 +227,63 @@ class Tool(unittest.TestCase):
         self.assertEqual(stops[into[(0, 1)][0]], 45000)
         self.assertEqual(st["lanes at a signalled approach with neither a group nor a reason"], 0)
 
+    def test_an_approach_inside_its_junction_gives_its_light_to_the_lanes_before_it(self):
+        # (#1160: the edge between a stop line and its junction is the junction's inside, `before_stop`, and has no lanes:
+        # 504 of the city's 1,921 car heads were on no lane. Nodes 5 > 4 > 1 > 0: the approach's own edge 2 from 1, the
+        # stop line on edge 0 or on edge 1 past it)
+        K = {"cls": [0] * 5, "length": [40000, 12000, 9000, 50000, 20000], "oneway": [1, 1, 1, 0, 1], "car": [1] * 5, "psv": [1] * 5}
+        R = {"classes": ["residential"], "junctions": [[0]], "edges": {"a": [5, 4, 1, 0, 6], "b": [4, 1, 0, 2, 7], **K},
+             "approaches": [{"edge": 2, "dir": 1, "junction": 0, "kind": "signals", "stop": 38000, "stopEdge": [0, 1]}]}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}]}]}
+        into = {(0, 1): [7, 8], (3, 1): [9], (4, 1): [10]}
+
+        def run(stop, **more):
+            R["approaches"][0].update(stopEdge=list(stop[:2]), stop=stop[2])
+            h = {"kind": "car", "stop": [stop[0], stop[2], stop[1]], "group": "g"}
+            return T.lights({**R, "edges": {**R["edges"], **more}}, {"heads": [h]}, J, into, {tuple(stop[:2]): h})
+        st, group, _, stops, _ = run((0, 1, 38000))     # the lanes end at the stop line
+        self.assertEqual((group, stops, st.get("car heads on no lane", 0)), ({7: "g", 8: "g"}, {7: 38000, 8: 38000}, 0))
+        st, group, _, stops, _ = run((1, 1, 3000))      # the stop line lies inside too: the lanes before it, to their end
+        self.assertEqual((group, stops), ({7: "g", 8: "g"}, {}))
+        # a second street comes in before the stop line, or the lanes end too far back: no light, and counted
+        self.assertEqual(run((1, 1, 3000), b=[4, 1, 0, 2, 4])[0]["car heads on no lane"], 1)
+        self.assertEqual(run((1, 1, 3000), length=[40000, 70000, 9000, 50000, 20000])[1], {})
+        # an approach inside with no head, its line on an edge whose lanes have their own: they keep it; with a head, the
+        # light's line is theirs
+        R["approaches"] = [{"edge": 0, "dir": 1, "junction": 0, "kind": "none", "stop": 39000},
+                           {"edge": 2, "dir": 1, "junction": 0, "kind": "none", "stop": 5000, "stopEdge": [0, 1]}]
+        self.assertEqual(T.lights(R, {"heads": []}, J, into, {})[3], {7: 39000, 8: 39000})
+        h = {"kind": "car", "stop": [2, 5000, 1], "group": "g"}
+        self.assertEqual(T.lights(R, {"heads": [h]}, J, into, {(2, 1): h})[1::2], ({7: "g", 8: "g"}, {7: 5000, 8: 5000}))
+
+    def test_a_lane_that_turns_off_before_a_stop_line_does_not_get_its_light(self):
+        # (the review of #1617. Lane 7 and 8 end at node 1; the edges past it have no lanes. Straight on 1 > 2 > 3 with the
+        # stop line on edge 1, the way out edge 3; a slip road, edge 4, leaves at node 1 before the line)
+        K = {"cls": [0] * 5, "length": [40000, 12000, 9000, 50000, 20000], "oneway": [1] * 5, "car": [1] * 5, "psv": [1] * 5}
+        E = {"a": [0, 1, 2, 3, 1], "b": [1, 2, 3, 4, 5], **K}
+        J = {"junctions": [{"ctl": "j", "groups": [{"id": "g", "kind": "car"}, {"id": "f", "kind": "car"}]}]}
+        into = {(0, 1): [7, 8], (3, 1): [9], (4, 1): [10]}
+
+        def near(edge, line, g):
+            return ({"edge": edge, "dir": 1, "junction": 0, "kind": "signals", "stop": 3000, "stopEdge": [line, 1]},
+                    {"kind": "car", "stop": [line, 3000, 1], "group": g})
+
+        def lit(leads, *found):
+            R = {"classes": ["residential"], "junctions": [[3]], "edges": E, "approaches": [a for a, _ in found]}
+            H = {"heads": [h for _, h in found]}
+            st, group, *_ = T.lights(R, H, J, into, {(h["stop"][0], 1): h for h in H["heads"]}, leads)
+            return group, st.get("car heads on no lane", 0)
+        on, off = {(3, 1)}, {(4, 1)}
+        one = near(2, 1, "g")
+        self.assertEqual(lit({7: on, 8: on}, one), ({7: "g", 8: "g"}, 0))
+        self.assertEqual(lit({7: on, 8: off}, one), ({7: "g"}, 0))
+        self.assertEqual(lit({7: off, 8: off}, one), ({}, 1))
+        self.assertEqual(lit({7: on | off, 8: off}, one), ({7: "g"}, 0))     # (one that may do either has it)
+        # two stop lines on the way, whichever the file has first: the light of the nearer one
+        far = near(2, 2, "f")
+        for found in ((one, far), (far, one)):
+            self.assertEqual(lit({7: on, 8: on}, *found)[0], {7: "g", 8: "g"})
+
     def test_a_way_s_turn_lanes_by_the_maintainer_s_word_over_osm_s_tags(self):
         import unittest.mock
         import osm_local
