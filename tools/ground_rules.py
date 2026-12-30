@@ -124,7 +124,7 @@ RULES = {
         "places": ["hlavni-nadrazi-under-the-magistrala", "vysehrad-tunnel-mouths", "street-over-an-underpass",
                    "krejcarek-abutment", "krejcarek-road-bridge-end", "modrany-viaduct-ramps",
                    "slanska-street-under-a-bridge", "narodni-divadlo-bridgehead", "motol-bridge-parapets",
-                   "stairs-well-beside-a-cover"],
+                   "stairs-well-beside-a-cover", "modrany-underpass", "generala-sisky-underpass"],
     },
     "plots": {
         "what": "plots, lawns, yards and beds in a sidewalk: their heights, terraces, pits and thin strips, a lawn at a raised edge (#638, #663, #696, #738, #764, #770)",
