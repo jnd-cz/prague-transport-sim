@@ -347,6 +347,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `ground_cut.py` (-P -E): The terrain mesh cut by the survey's ground areas (#276, T1-T3 of docs/research/osm2world/terrain.md).
 - `ground_inside.py` (-P -E): The inside of the survey's level-0 areas against IPR's lidar, per line and class (#444). · docs/review.md › Survey ground
 - `ground_tiles.py` (-P -E, browser): The ground's tiles along a drive (#30): a line loaded as a player loads i… · docs/world-build.md › Line files and network
+- `head_calls.py` (-P -E, browser): Whether a tram that comes to a signal head off any timetabled route is given it and its call is taken (#1607): a
 - `heads.js` (page): Dev prototype (not part of the game): what the surveyed traffic signal heads of Prague's technical map
 - `heights.js` (page): Top of rail in the game against the staged heights (#197): our route as driven (the profile) and the opposite track
 - `historic_trams.js` (page): Prague's historic trams drawn alone (#1519), for tools/historic_trams.py and its test: contact sheets by day and by
@@ -388,6 +389,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `survey_ground.py` (-P -E): The street survey's ground-level areas against IPR's lidar and the surveyed rails, as built (#4… · docs/review.md › Survey ground
 - `survey_planes.py` (-P -E): The survey's street surface against IPR's lidar on solid ground (#1018): where the survey's planes may carry the street.
 - `switch_legs.py` (-P -E): The city graph's switches: do a switch's two tracks have one height while they share their rails? (#971)
+- `terminus_tracks.js` (page): Dev check (not part of the game): whose track the day's trams rest on at each terminus, and in what order (#1608).
 - `terrain_city.py` (-P -E): The whole city's terrain as one greedy mesh: what it costs (#276). Waits its turn among the heavy jobs.
 - `terrain_compare.py` (-P -E): IPR's 1 m terrain against ČÚZK DMR 5G: where the two lidar models disagree, and what the passages rule takes (#428).
 - `terrain_mesh.py` (-P -E): Terrain meshes from IPR's 1 m lidar, simplified by an error that grows with distance from the tracks (#276).

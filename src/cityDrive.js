@@ -125,7 +125,9 @@ import { showWelcome, wantsWelcome, readWelcome, rideNames, keepLesson } from '.
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
 import { t, onLangChange } from './i18n.js';
-import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
+import { Reporter, canvasShot, place, addFacts } from './report.js';
+import { graphics, onLost } from './graphics.js';
+import { keepAwake } from './awake.js';
 import { RunEnd } from './runEnd.js';
 import { playerMessage } from './deployState.js';
 import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
@@ -280,25 +282,15 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the kept ride Continue begins, or null (none, or only a place kept before #1261)
   const keptRec = () => { try { const k = JSON.parse(localStorage.getItem(KEPT) || 'null'); return k && typeof k.url === 'string' ? k : null; } catch { return null; } };
   addEventListener('pagehide', () => keep());
-  // Leaving the page: the graphics memory goes back at once, and a page the browser kept for Back loads afresh rather
-  // than resuming without it; out of GPU memory (or the GPU reset), the browser drops the WebGL context: a card says so
-  // and offers a reload, not a frozen black screen (as the line game's, src/main.js, #350; on this page #1313)
-  let leaving = false;
-  addEventListener('pagehide', () => {
-    leaving = true;
-    try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* (already lost) */ }
-  });
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-  renderer.domElement.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    if (leaving) return; // (our own release above, not the browser's)
-    cur?.send('pause', true);
-    const card = $('resultsCard');
-    card.innerHTML = `<h1>${t('gl.lost')}</h1><p>${t('gl.lostWhy')}</p><button class="primary" id="glReload">${t('gl.reload')}</button>`;
-    $('results').classList.remove('hidden');
-    $('glReload').onclick = () => location.reload();
-    noteError('contextlost', 'WebGL context lost');
-    failNote('contextlost', card);
+  // a lost graphics context (src/graphics.js): the ride stands and is kept now, not only as the page goes (a phone short
+  // of memory may end the page first), and after the reload the menu's Continue goes on with it
+  onLost(() => {
+    keepAwake(false);
+    audio.setActive(false);
+    if (!cur || cur.backdrop) return null;
+    cur.send('pause', true);
+    keep();
+    return keptRec()?.id === cur.id ? { say: t('gl.keptRide') } : null;
   });
   fetchForecast(); // the outdoor temperature by the timetable clock (src/weather.js)
   // (the address's other switches, `trams`, `time`, `seed`, `controls`, `debug` …, go on with each ride from the menu)
@@ -1185,7 +1177,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     return s;
   };
   const frame = (now) => {
-    if (!live) return; // (the ride stopped: the next one's frames go on)
+    if (!live || graphics.lost !== null) return; // (the ride stopped: the next one's frames go on; no graphics: none do)
     requestAnimationFrame(frame);
     // (a dev tool steps the ride itself, tools/bench/city_run.js: drawn once a second, none with headlessDraw false, as
     // src/main.js; the frame steps nothing then, #1308)
@@ -1217,6 +1209,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (menuOn && page.inspect.active) page.inspect.toggle(false);
     const insp = page.inspect.active;
     if (core.fast && (api.paused || game.paused || menuOn || insp)) send('unskip');
+    keepAwake(!game.paused && !menuOn && !S.ends.shown && !(insp && page.inspect.paused)); // (a ride that runs: src/awake.js)
     audio.setActive(!game.paused && !menuOn && !core.fast && !(insp && page.inspect.paused)); // (no sound while a wait is skipped)
     if (!api.paused && !game.paused && !menuOn && insp) {
       tell();
@@ -1363,6 +1356,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (their requests of the switches let go: the switches stay as they lie), what it stood in the world
   const stop = () => {
     live = false;
+    keepAwake(false);
     if (page.inspect.active) page.inspect.toggle(false);
     audio.setActive(false);
     hud.releaseRide();
@@ -1432,6 +1426,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, guest: !!(run && intro), record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
   if (params.has('inspect') && !backdrop && !page.inspect.active) page.inspect.toggle(true); // (`?inspect`: begun in it)
+  if (!backdrop && audio.tellLate()) send('say', t('msg.soundsLate'), 'info', 7);
   window.ride = api;
   requestAnimationFrame(frame);
 }
@@ -1514,11 +1509,11 @@ async function greasingOf(ctx, look, graph) {
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
 // takes its vehicle's turns, and the others plan their tracks with it there; planned again for the player's vehicle,
-// `ours` by its first trip, where the plan gave that one a spare track: Fleet's `ours`, #1017)
+// `ours` by its first trip, where the plan gave that one a spare track or one not its line's by a fact: Fleet's `ours`, #1017, #1608)
 function dayFleet(ctx, greasing, ours = null) {
   const G = greasing?.make ? greasing : null, kept = G ?? ctx;
-  const spare = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare));
-  if (kept.fleet && (!ours || kept.fleet.ours === ours || !spare(kept.fleet))) return kept.fleet;
+  const other = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare || m.whose?.by === 'fact' && !m.whose.own));
+  if (kept.fleet && (!ours || kept.fleet.ours === ours || !other(kept.fleet))) return kept.fleet;
   if (!kept.fleet && ours) { dayFleet(ctx, G); return dayFleet(ctx, G, ours); }
   const { routes, truth, day, rests, ways, limits } = ctx;
   // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)
