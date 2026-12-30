@@ -250,6 +250,8 @@ def compare(folder, out=R.OUT, log=print):
     def tell(what, p, k, v):
         def note(side, sure, has, q):
             n[f"{what}: {said[side]}, {sure}"][has] += 1
+            if what.endswith("signals"):
+                n[f"signals by kind: {q[2]}, {said[side]}, {sure}"][has] += 1
             if not has:
                 differ.append({"what": what, "picture": p["n"], "row": k, "of": "AR"[side], "uv": q[:2], "at": R.located(v, q), "word": q[2], "sure": sure})
         return note
@@ -295,7 +297,7 @@ def compare(folder, out=R.OUT, log=print):
             got, who = seen[p["n"]]["places"][k], "the detector" if m["by"] == "photo" else "a reader" if m["by"] else "nobody"
             mid = [] if got == "hidden" else got
             if got == "hidden" or m["by"] is None:
-                n[f"markers: hidden to the blind reader, {who} had said"][got == "hidden" and m["by"] is None] += 1
+                n[f"markers: hidden to the blind reader or to the first, {who} had {'one' if m['at'] else 'none'} (a count)"][True] += 1
             elif m["at"]:
                 has = any(math.dist(v.uv(*m["at"]), q[:2]) <= SAME_MARK for q in mid)
                 n[f"markers: one by {who}, the blind reader has it"][has] += 1

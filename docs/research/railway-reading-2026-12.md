@@ -1,6 +1,6 @@
 # Prague's railways read from the orthophoto: platforms, contact wire supports, sleepers, crossings, and how far they can be trusted (#1619)
 
-Records for later, asked by the maintainer on 29 December 2026. **No build reads them, and none should before an independent blind re-read**.
+Records for later, asked by the maintainer on 29 December 2026. **No build reads them yet. An independent blind re-read on 30 December says what is fit to build from: [below](#the-blind-re-read-of-30-december-2026).**
 Read from IPR Praha's two flights of 7 and 8 April and 12 and 13 August 2026, by the method of the trolleybus routes ([trolleybus-reading-2026-12.md](trolleybus-reading-2026-12.md), #1543)
 and the bus stops ([bus-stop-reading-2026-12.md](bus-stop-reading-2026-12.md), #1603). Tool: `tools/railway_reading.py`. What each reader was told: [railway-reading.md](railway-reading.md).
 Where the tracks lie and how high is not read: [railways.md](railways.md) has that from the pinned sources.
@@ -148,7 +148,7 @@ reader found (`at`, `k`, `shadow`, `sure`; `at` null where none did), and after 
 ## What a later user must know
 
 1. **A foot is a foot, not where the arm or the beam appears.** The beams lie high and stand aside of their feet by a metre or more on the photo; the readers were told so and the feet agree with OSM's by 0.6 m in the middle.
-2. **`low` supports are guesses**; so are `low` sleepers. The rest can be used after the blind re-read.
+2. **`low` sleepers, `low` signals and all dwarfs are guesses.** `low` supports turned out better than their readers thought (44 of 49). The rest can be used as the blind re-read's table says.
 3. **A pair of records of one portal does not exist**: a support two rows show is kept once (`one_support`), from the row where it stands further from the edge. A portal over three feet is two records that share the middle one.
 4. **Do not take a gap between two masts for a missing one.** Readers were told never to write one because it is due; a partly hidden row (`q`, `why`) may lack some.
 5. **`tracks` are places at a row's middle**, one cross-section each 115 m. The line between them is OSM's or the archive map's, not this reading's.
@@ -158,9 +158,58 @@ reader found (`at`, `k`, `shadow`, `sure`; `at` null where none did), and after 
 9. **`supports` are not all the masts beside a railway.** Feeder masts are left out and stand in the row's `note` only; OSM has them.
 10. **The plan holds what OSM has** (`osm`: ends, tags, ids, ways onto the platform) and was made from the pinned extract. A new extract does not change a record.
 
-## Before any use: a blind re-read
+## The blind re-read of 30 December 2026
 
-An independent session, on a machine with the tiles or the right to fetch them:
+**The reading holds, but for four things.** Not fit to build from: dwarf signals, signals read `low`, sleepers read `low`, and plates only one flight shows. A session that had not seen the first reading had 27 readers (Opus 5.6, medium effort, as the first) read 45 platforms, 75 pictures of main tracks,
+30 of yards and 30 crossings again, plates on 45 of these pictures, and 144 turnouts. Seed 1463476039, the first eight digits of the first pack's SHA-256. The package (`tools/railway_blind.py --package`) had no answer, no place and nothing of OSM's in it; the answers were sealed before they were compared (`--compare`).
+
+The bar was [posted](https://github.com/jnd-cz/prague-transport-sim/pull/1621#issuecomment-8217868627) before any answer: fit from 90 %, with a caveat from 80 %, not fit under that, too small to say under 20 cases. The split of the signals by kind was made afterwards.
+
+| | Alike | |
+|---|---:|---|
+| **Platforms**: both ends within 2 m | 81 of 82 | fit |
+| sides with a track; a roof or none; as many roofs; surface | 45, 45, 42 and 41 of 45 | fit |
+| as many ways onto it | 29 of 45 | not fit; OSM is the source |
+| **Main tracks**: as many tracks; in use; a wire; things over them | 215 of 225; 563 of 563; 224 of 224; 225 of 225 | fit |
+| sleepers read `high` or `medium` | 463 of 475 | fit; wood read `medium` 27 of 31, a caveat |
+| sleepers read `low` | 55 of 80 | **not fit** |
+| **Yards**: as many tracks; things over them | 78 of 88; 77 of 88 | a caveat |
+| in use; a wire | 323 of 323; 81 of 83 | fit |
+| sleepers read `high` or `medium` | 179 of 196 | fit; wood read `medium` 44 of 52, a caveat |
+| sleepers read `low` | 53 of 95 | **not fit** |
+| **Crossings**: road or foot; barrier; deck | 29 of 30; 28 of 29; 28 of 29 | fit |
+| how many tracks it crosses | 26 of 30 | a caveat: at stations it depends on where the crossing is taken to end |
+| **Supports, main tracks**: the blind reader has the first one's foot; the reverse | 658 of 665; 658 of 677 | fit, `low` too (35 of 37) |
+| **Supports, yards**: the same | 212 of 219; 212 of 232 | fit; `low` 9 of 12, too small to say |
+| **Signals on masts and gantries** read `high` or `medium` | 202 of 205 | fit |
+| the reverse | 201 of 207 | fit |
+| the same read `low` | 23 of 35 | **not fit** |
+| **Dwarf signals** | 11 of 34 | **not fit** |
+| **Plates** both flights show | 35 of 35 | fit |
+| plates one flight shows | 15 of 19 | too small to say; four of them are trains' roofs: not to be used |
+| plates the blind reader has as `high` or `medium`, found | 50 of 60 | a caveat: the detector misses some |
+| **Fouling point markers** by the detector | 93 of 96 | fit |
+| by a reader | 33 of 35 | fit |
+| none by a reader | 7 of 7 | too small to say |
+
+How far apart, median and 90 %, m: a platform's end 0.0 and 0.2; a support's foot 0.14 and 0.42 (yards 0.22 and 0.95); a signal's foot 0.14 and 0.41 (yards 0.22 and 0.58).
+
+**What the photo says of the differences.** Looked at by the first reading's own session, so no independent word:
+
+- The detector's three markers the blind reader lacks are none: a heap, a yellow box, and a blurred spot beside a turnout whose marker stands 16 m further on.
+- The four plates of one flight that nobody else has lie on trains' roofs in yards. Of the ten the detector missed nine were looked at, and all are plates: four in deep shade, four narrow and nearly white, one in plain sight.
+- **The dwarfs looked at are there.** Eight of those the blind reader lacks, all on picture 1095, show a small pale box with a short dark shadow, and OSM has a signal at 12 of the 13 read `medium`. The blind reader left them out, as the instructions ask for sure ones only. So a dwarf's foot at a dwarf of OSM's is likelier right than 11 of 34 says, but that is not shown by an independent reader.
+- At 3095 the first reading has a foot crossing with a gate, the blind one none: a pale strip leads across both tracks in the woods, with no path seen to it.
+
+Two readers of one model agree more easily than two people would. The masts' check against OSM stands beside it.
+
+What came of it, for a tool that reads the records: of 7,737 places of a track 1,828 have a bed read `low`; 412 of 1,509 signals' feet are a dwarf's or `low`; 479 of 1,531 plates are of one flight; 64 supports in yards are `low`.
+
+The answers, the seal, the key and the comparison: `store/handoff/railway-reading-blind-laptop-2026-12-30a.json.gz`, 57,718 bytes, SHA-256 `fe333fe4737374e28290fb64e7583cbac4e9d31059b5c26d1a9ce0d35ba2ff7d`. Readers' tokens: 3.07 million.
+
+## How another blind re-read is drawn
+
+`tools/railway_blind.py --package DIR --seed N` makes a folder to hand to a session that has not seen the reading, as on 30 December. By hand, on a machine with the tiles or the right to fetch them:
 
 ```
 python -P -E tools/railway_reading.py --unpack railway-reading-laptop-2026-12-29a.json.gz --blind   # the plan and the draws, no reading
@@ -179,7 +228,7 @@ It also writes `marks.json`, with the plates and the markers and what a reader s
 detectors (`marks.json`) and the marker readers found, and the readings by place. `--same FILE` unpacks it into an empty folder and gets the same readings back; it did so here and again on the copy fetched back from the store. `--unpack`, then `--gather`, make on another machine:
 
 - `raw/railway-reading/readings.json.gz`, city frame, m: `platforms` 122, `rows` 2,461, `supports` 4,544, `over` 360, `crossings` 95, `signals` 2,376, `plates` 1,531, `markers` 1,222, `flights` 22. Each record has its `picture`, `reader` and `model`.
-- Not registered in `tools/sources.py` and not in the data snapshot: that waits for the maintainer's word and the blind re-read.
+- Not registered in `tools/sources.py` and not in the data snapshot: that waits for the maintainer's word. What no build should take from it stands in the blind re-read's table.
 
 Orthophoto: IPR Praha, CC BY 4.0. 5,664 tiles asked for, 4.11 GB, one request at a time under the cache's lock, on 29 December from 16:07 to 22:21; no refusal. They stay in the machine's cache.
 
