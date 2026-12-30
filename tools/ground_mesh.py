@@ -1860,7 +1860,7 @@ def lands(deck, x, y, tx, ty, z, lidar):
     return out
 
 
-def lands_inside(D, deck, x, y, area, z, lidar):
+def lands_inside(D, deck, x, y, area, z, lidar, outline):
     """Which corners (x, y) under a deck, of survey areas `area` (indexes), belong to a street that comes to the deck at
     its height z and whose outline runs on under it: at a side of the deck within LAND_IN m, the corner's own area lies
     off the deck there too, and the lidar DECK_EDGE out from the edge, or twice that, is less than BED_OVER under z.
@@ -1868,7 +1868,11 @@ def lands_inside(D, deck, x, y, area, z, lidar):
     The survey's deck over a passage is wider than the passage: Modřanská's road by Generála Šišky, line 17 (-2470,
     -8569), ends 1.5 m in under the deck, at the passage's wall. On the passage's floor, 194.5 m, those corners drew
     the road down from 197.5 m before the deck, a pit 1.3 m deep in its lane (#1638). A street that passes under the
-    deck is off it only where the lidar has the low street's own level."""
+    deck is off it only where the lidar has the low street's own level. And where the area's own surveyed height
+    (outline(k) of the corners k, NaN: says nothing) is nearer the lidar at the corner than z, the street is the low one
+    and z the deck's: the road under Wilsonova by Hlavní nádraží, (1099.6, -323.1), surveyed at 198.5 m on a lidar of
+    198.3, rose to 202.5 m, and the one under Libeňský most, (3425.7, 1333.4), from 189.0 to 192.0 m: the embankment beside
+    the bridge is within reach of both."""
     x, y, z = (np.asarray(v, float) for v in (x, y, z))
     area = np.asarray(area, int)
     out = np.zeros(len(x), bool)
@@ -1899,6 +1903,11 @@ def lands_inside(D, deck, x, y, area, z, lidar):
         zl = np.asarray(lidar(at[:, 0] + far * n[:, 0], at[:, 1] + far * n[:, 1]), float)
         with np.errstate(invalid="ignore"):
             out[k[mine & (z[k] - zl < BED_OVER)]] = True
+    k = np.flatnonzero(out)
+    if len(k):
+        zs, zl = np.asarray(outline(k), float), np.asarray(lidar(x[k], y[k]), float)
+        with np.errstate(invalid="ignore"):
+            out[k[np.abs(zs - zl) < np.abs(zs - z[k])]] = False
     return out
 
 
@@ -3633,7 +3642,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     if len(k):
         c3 = fc[m[k] // 3].mean(1)
         up = (lands(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], lidar_)
-              | lands_inside(D, deck_up, cx[m][k], cy[m][k], sa[k], zs[k], lidar_))
+              | lands_inside(D, deck_up, cx[m][k], cy[m][k], sa[k], zs[k], lidar_, lambda q: surveyed(k[q])))
         under_deck[k[up]] = False
         n_lands = int(up.sum())
     if (under_span | under_deck).any():

@@ -1536,10 +1536,15 @@ class UnderADeck(unittest.TestCase):
             x, y = np.asarray(x, float), np.asarray(y, float)
             return np.where((y > -0.5) & (y < 12.5) | (np.abs(x) > 20), 194.2, 197.4)
         x, y = np.array([0.0, 0.0, -19.0, 0.0, 19.0, 0.0]), np.array([2.0, 2.0, 5.0, 6.0, 2.0, -1.0])
-        got = gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar)
+        survey = np.array([197.5, 194.2, 194.2, 194.2, 197.5, 197.5])
+        got = gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: survey[k])
         # (the road's corner at the wall; the walk's there, by its end and in its middle not; off the deck: lands)
         self.assertEqual(got.tolist(), [True, False, False, False, True, False])
-        self.assertFalse(gm.lands_inside(D, None, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar).any())
+        self.assertFalse(gm.lands_inside(D, None, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: survey[k]).any())
+        # (the road by Hlavní nádraží and the one under Libeňský most: the embankment beside the deck is at the deck's level
+        # and the street surface follows it, but the survey has this road on the passage's floor. No survey: as before)
+        self.assertFalse(gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: np.full(len(k), 194.4)).any())
+        self.assertEqual(gm.lands_inside(D, deck, x, y, [0, 1, 1, 1, 0, 0], np.full(6, 197.5), lidar, lambda k: np.full(len(k), np.nan)).tolist(), got.tolist())
 
     def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
         # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)
