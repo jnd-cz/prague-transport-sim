@@ -538,15 +538,24 @@ class Walls:
                 out.append((s0, s1, d0, d1, top))
         return out
 
+    def at_street(self, f):
+        """Whether the ground before the middle of facade f is a street."""
+        p = shapely.Point(f.a + f.t * f.long / 2 - f.n * 0.5)
+        return bool(self.street[self.gtree.query(p, predicate="intersects")].any())
+
     def bays(self, facades, foot):
         """A turret or an oriel: a short side that stands out BAY m more than the house's cornice (the median depth of
-        its longer sides) is free of the street under its first floor alone."""
+        its longer sides; none where they are on the outline, one of them at a street) is free of the street under its
+        first floor alone."""
         long = [((d0 + d1) / 2, s1 - s0) for f in facades for s0, s1, d0, d1, _ in f.runs if f.long > BAY_LONG]
-        if not long:
+        if long:
+            d, w = np.array(long).T
+            order = np.argsort(d)
+            cornice = float(d[order][np.searchsorted(np.cumsum(w[order]), w.sum() / 2)])
+        elif any(self.at_street(f) for f in facades if f.long > BAY_LONG):
+            cornice = 0.0
+        else:                                    # (a narrow front between its neighbours)
             return
-        d, w = np.array(long).T
-        order = np.argsort(d)
-        cornice = float(d[order][np.searchsorted(np.cumsum(w[order]), w.sum() / 2)])
         for f in facades:
             if f.long <= BAY_LONG and any((d0 + d1) / 2 > cornice + BAY and top > foot + BAY_FOOT + LEVELS for _, _, d0, d1, top in f.runs):
                 f.bay = True
