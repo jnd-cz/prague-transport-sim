@@ -10,7 +10,8 @@
 //   far from the player) shows go: no tram is driven near it.
 // - **Calls:** a tram's pantographs (PANTO_FROM_FRONT behind its front, one a car, a T3's length apart) passing a
 //   trolley wire contact of the junction pulse it, each one call or check-out. A group with no contact on the route is
-//   called CALL m before its stop line and checked out CLEAR m past the junction's far side. A check-in with a stop
+//   called CALL m before its stop line and checked out CLEAR m past the junction's far side: so is a tram off any
+//   timetabled route (a head stands for all that pass its stop line, #1607; F8's signal line says which, `describe`). A check-in with a stop
 //   between it and the stop line says when the tram is ready there (`ready`: its departure, or late, once its
 //   passengers are off and on; the maintainer on #33, 2026-11-26 and 2026-12-08); ready() brings it forward when the
 //   tram moves off sooner. A tram first seen, or a controller made after the tram passed its check-in, is called where
@@ -285,6 +286,10 @@ export class CityJunctions {
       const [rec, g] = hit;
       const sig = { s: d.s, key: d.key, cross: d.cross ?? d.s + 10, goDir: d.goDir || 'straight', distant: d.distant ?? null, ctl: rec.ctl, g,
         section: !!rec.sections?.some((x) => x.groups.includes(g)) };
+      // (what was decided for missing data, F8 and window.ride: the head found by its stop line, no way on record for the
+      // leg the route takes, `contact` the check-in's contact on this route or null)
+      if (d.by) sig.by = d.by;
+      if (d.leg) sig.leg = d.leg;
       signals.push(sig);
       this._points(points, along, rec, sig);
     }
@@ -309,6 +314,7 @@ export class CityJunctions {
         if (c.kind === 'enter' && s > sig.s && (!enter || s < enter.s)) enter = { s, cid: c.id };
       }
     }
+    sig.contact = inn?.cid ?? null;
     list.push({ s: inn ? inn.s : sig.s - CALL, kind: 'in', cid: inn?.cid ?? null, sig });
     if (enter && (!out || enter.s < out.s)) list.push({ s: enter.s, kind: 'enter', cid: enter.cid, sig });
     list.push({ s: out ? out.s : Math.max(sig.cross, sig.s) + CLEAR, kind: 'out', cid: out?.cid ?? null, sig });
@@ -465,6 +471,8 @@ export class CityJunctions {
     const other = J.sect.get(sig.g);
     return `${sig.ctl} stage ${J.stage + 1}/${J.stages.length}${J.next !== null ? `→${J.next + 1}` : ''} [${st.groups.map((id) => (id === sig.g ? 'this' : J.byId.get(id).kind)).join(' ')}], ` +
       `${this.aspect(sig)}${J.waiting(sig.g) ? `, ${J.waiting(sig.g)} called` : ''}` +
+      (sig.contact === null ? `, no contact on this route: called ${CALL} m before` : '') +
+      (sig.leg ? ', its leg not on record' : sig.by ? ', by its stop line' : '') +
       (other === undefined ? '' : `, shared section: ${J.inside.get(sig.g).length} collectors in from here, ${J.inside.get(other).length} from the other end`);
   }
 }
