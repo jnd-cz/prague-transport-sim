@@ -203,9 +203,9 @@ def due():
     return spots(Net([list(shapely.get_coordinates(g)) for g in lines]), points)
 
 
-def as_pictures(places):
+def as_pictures(places, first=7001):
     """The places as pictures of SHEET rows each, for the tiles and the sheets."""
-    return [{"n": 7001 + i // SHEET, "set": "marks", "late": False, "row": list(SPOT), "rows": [{"at": p["at"], "heading": p["heading"]} for p in places[i:i + SHEET]]} for i in range(0, len(places), SHEET)]
+    return [{"n": first + i // SHEET, "set": "marks", "late": False, "row": list(SPOT), "rows": [{"at": p["at"], "heading": p["heading"]} for p in places[i:i + SHEET]]} for i in range(0, len(places), SHEET)]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -281,11 +281,10 @@ Answer at the end in one line of at most 15 words.
 """
 
 
-def sheets(places, out, batch=6):
-    """The places left open drawn SHEET to a picture, both flights, and their readers' tasks. The sheets' places are kept in marks/sheets.json."""
+def draw(made, out):
+    """Sheets of places (as_pictures) as files, both flights."""
     from PIL import Image, ImageDraw
     photos, _ = held()
-    made = as_pictures(places)
     wide, high, px = SPOT
     W, H = int(wide * px) + 50, int(high * px) + 40
     big, small = SR.font(26), SR.font(16)
@@ -303,6 +302,13 @@ def sheets(places, out, batch=6):
                 for w in (-4, 0, 4):
                     d.text((x - 4, y + (high / 2 - w) * px), str(w), fill=(255, 60, 255), font=small, anchor="rm")
             sheet.save(os.path.join(out, f"{p['n']}{end}.jpg"), quality=90)
+
+
+def sheets(places, out, batch=6):
+    """The places left open drawn SHEET to a picture, both flights, and their readers' tasks. The sheets' places are kept in marks/sheets.json."""
+    made = as_pictures(places)
+    wide, high, _ = SPOT
+    draw(made, out)
     SR.save(os.path.join(out, "sheets.json"), made)
     names = []
     for i in range(0, len(made), batch):

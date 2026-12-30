@@ -989,14 +989,14 @@ def same(path, log=print):
 BLIND = {"platform": 15, "track": 25, "crossing": 10, "yard": 10}     # pictures of an independent check's sample
 
 
-def sample(plan, held, read, seed):
+def sample(plan, held, read, seed, times=1):
     """What an independent reader reads again before any use: {set: [numbers]}, by a seed of the check's own, of the pictures that were read (`read`)
-    and that neither the calibration nor the second reader had."""
+    and that neither the calibration nor the second reader had; `times` BLIND's numbers."""
     rnd, out = random.Random(seed), {}
     for which, k in BLIND.items():
         done = {n for v in held[which].values() for n in v}
         left = [p["n"] for p in plan["pictures"] if p["set"] == which and p["n"] not in done and p["n"] in read and "same" not in p]
-        out[which] = sorted(rnd.sample(left, min(k, len(left))))
+        out[which] = sorted(rnd.sample(left, min(k * times, len(left))))
     return out
 
 
