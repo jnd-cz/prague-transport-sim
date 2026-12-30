@@ -4712,10 +4712,18 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
   number is enough for most of the files: a footway edge 7.889 m long on one machine and 7.888 on the other changed the
   build IDs of `city.footways.json`, `city.roads.json` and `city.lanes.json`, and with them the header of all 865 tiles'
   objects files, 721 of them otherwise the same. So: coordinates from `Frame.xy`, the first of equally near through
-  `ties.STRtree` or `ties.rank`, `kind="stable"`, and the input of a triangulation on a grid where its shape is
-  symmetric. A length is `ties.hypot` (a product, a sum and a root, which IEEE 754 rounds one way), a square a product
-  and not a number's `**`, which is C's `pow`. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints a hash of what
-  each library answers here, to hold against another machine's.
+  `ties.STRtree` (its hits come in the given order) or `ties.rank`, `kind="stable"`, and the input of a triangulation on
+  a grid where its shape is symmetric. A length is `ties.hypot` (a product, a sum and a root, which IEEE 754 rounds one
+  way), a square a product and not a number's `**`, which is C's `pow`. A value midway between two steps of its rounding
+  goes through `ties.whole`. `tools/other_machine.py` runs a step on a machine made to differ so; its `--versions` prints
+  a hash of what each library answers here, to hold against another machine's.
+- **Ties that look like none** (#1618). In a regular ring the vertex right across lies half the outline away both ways:
+  the last bit of the summed lengths said left or right, and a tree pit of six sides gave a sidewalk's corner 218.31 m
+  on one machine and 218.20 on the other. Two changes of a junction path's curve, (2, 1.4) and (2.8, 1), are the same
+  change, and a logarithm's last bit chose between them on 112 of 107,761 paths. Round before comparing, then let the
+  given order decide.
+- A built file holds no time of its own build: `counts.seconds` made `city.carriageway.json` and `city.lanes.json` other
+  files in every build, on one machine too (#1618). Times go to the log.
 - Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and
   `tools/test_all.py` runs each test with `-X utf8` (#891).
 - Shell heredocs with quotes or backticks break: write scripts to a file.
