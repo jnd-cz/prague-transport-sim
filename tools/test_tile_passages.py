@@ -225,6 +225,9 @@ class Buildings(unittest.TestCase):
         P = box(-10, -8, 10, 8, 197.5, 215.0)
         self.assertEqual(openings((500.0,), [road]).one(P)[2]["kinds"], ["road"])
         self.assertIsNone(openings((500.0,), [road], closed={7: "arcade"}).one(P)[2])
+        # (OSM's way split since: the build stops, it does not open the piece with the new number)
+        with self.assertRaisesRegex(ValueError, "arcade .way 8"):
+            openings((500.0,), [road], closed={7: "arcade", 8: "arcade"})
 
     def test_a_model_the_survey_does_not_have_is_no_more(self):
         P, walk = box(-10, 1.0, 10, 12, 197.5, 215.0), shapely.box(-30, 12.5, 30, 14)

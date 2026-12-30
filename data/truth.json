@@ -62672,7 +62672,7 @@
     "shape": "arch",
     "spring": 2.2,
     "crown": 4.2,
-    "source": "a round portal, seen 2026-12-29 on photographs; the width from the survey's lines (DTM ZPS, October 2026), the height by eye"
+    "source": "a round portal: a visitor's panorama in Google Street View at 50.09178,14.40552, heading 278, seen 2026-12-29; the width from the survey's lines (DTM ZPS, October 2026), the height by eye"
    },
    {
     "id": "vratislavova-north",
@@ -62689,7 +62689,7 @@
     "shape": "arch",
     "spring": 2.2,
     "crown": 3.9,
-    "source": "two round arches one behind the other, seen 2026-12-29 on photographs; the width from the survey (DTM ZPS, October 2026), the height by eye"
+    "source": "two round arches one behind the other: Google Street View at 50.06634,14.41865, heading 158, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
    },
    {
     "id": "vratislavova-south",
@@ -62706,7 +62706,7 @@
     "shape": "arch",
     "spring": 2.2,
     "crown": 3.9,
-    "source": "two round arches one behind the other, seen 2026-12-29 on photographs; the width from the survey (DTM ZPS, October 2026), the height by eye"
+    "source": "two round arches one behind the other: Google Street View at 50.06634,14.41865, heading 158, seen 2026-12-29; the width from the survey (DTM ZPS, October 2026), the height by eye"
    },
    {
     "id": "na-florenci-east",
@@ -62723,7 +62723,7 @@
     "shape": "arch",
     "spring": 2.2,
     "crown": 3.7,
-    "source": "a round portal, seen 2026-12-29 on photographs; the width and the height by eye"
+    "source": "a round portal: Google Street View at 50.08865,14.43440, heading 346, seen 2026-12-29; the width and the height by eye"
    }
   ],
   "closed": [
@@ -62734,7 +62734,7 @@
     ],
     "place": "Václavská pasáž",
     "why": "a shopping arcade behind glass doors",
-    "source": "photographs and street-level pictures looked at 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+    "source": "the arcade's glazed front: Google Street View at 50.07453,14.41887, heading 274, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
    },
    {
     "id": "pasaz-charitas",
@@ -62743,7 +62743,7 @@
     ],
     "place": "pasáž Charitas",
     "why": "a shopping arcade behind glass doors",
-    "source": "photographs and street-level pictures looked at 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+    "source": "the arcade's front, behind scaffolding: Google Street View at 50.07434,14.41883, heading 266, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
    },
    {
     "id": "cnb",
@@ -62752,8 +62752,8 @@
      27124285
     ],
     "place": "the passage of Česká národní banka, Na Příkopě",
-    "why": "an indoor passage; not seen from outside",
-    "source": "photographs and street-level pictures looked at 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+    "why": "an indoor passage",
+    "source": "the maintainer 2026-12-30 (#199): closed again; its mouths were not seen"
    },
    {
     "id": "na-florenci-west",
@@ -62762,7 +62762,7 @@
     ],
     "place": "by Na Florenci, the western passage",
     "why": "a roller gate closes it",
-    "source": "photographs and street-level pictures looked at 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
+    "source": "the gate down: Google Street View at 50.08864,14.43397, heading 358, seen 2026-12-29; the maintainer 2026-12-30 (#199): closed again"
    }
   ]
  },
@@ -62780,7 +62780,7 @@
     "roof": "#8f7354",
     "frame": "#4a72a6",
     "wall": "#d5d3ca",
-    "source": "timber-brown fascia, blue steel posts, light panelled low walls: Google Street View and Wikimedia Commons, looked at 2026-12-30; the colours by eye"
+    "source": "timber-brown fascia, blue steel posts, light panelled low walls: Google Street View at 50.09882,14.43817, heading 45, seen 2026-12-30; the colours by eye"
    },
    {
     "id": "smichovske-nadrazi",
@@ -62793,7 +62793,7 @@
     "roof": "#8f8f8c",
     "frame": "#3a3d40",
     "wall": "#8f8f8c",
-    "source": "grey stone fascia and low walls, dark frames: Google Street View and Wikimedia Commons, looked at 2026-12-30; the colours by eye"
+    "source": "grey stone fascia and low walls, dark frames: Google Street View at 50.06122,14.40915, heading 60, seen 2026-12-30; the colours by eye"
    },
    {
     "id": "palmovka",
@@ -62806,7 +62806,7 @@
     "roof": "#e8e4d8",
     "frame": "#d65c2e",
     "wall": "#aaa69c",
-    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View and Wikimedia Commons, looked at 2026-12-30; the colours by eye"
+    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View at 50.10349,14.47312, heading 350, seen 2026-12-30; the colours by eye"
    },
    {
     "id": "palmovka-na-zertvach",
@@ -62819,7 +62819,7 @@
     "roof": "#e8e4d8",
     "frame": "#d65c2e",
     "wall": "#aaa69c",
-    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View and Wikimedia Commons, looked at 2026-12-30; the colours by eye"
+    "source": "pale fascia, orange-red steel frames, concrete low walls: Google Street View at 50.10447,14.47652, heading 315, seen 2026-12-30; the colours by eye"
    }
   ]
  }

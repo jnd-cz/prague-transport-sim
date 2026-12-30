@@ -234,8 +234,8 @@ def cut(geo, blob, ground, kind_at, T, E0, N0, log=print, plant=None, bridges=No
             roofs += [q for q in (P2, *(p[0] for p in parts)) if len(q)]
             continue
         if len(P2):
-            # (one that lost corners keeps the colours of its whole model: `was`)
-            out[key]["buildings"].append((P2, cls, kind, {"was": P[:, :2]} if kind != 1 and len(P2) != len(P) else None))
+            # (one whose plan was cut or set back keeps the colours of its whole model: `was`)
+            out[key]["buildings"].append((P2, cls, kind, {"was": P[:, :2]} if kind != 1 and not np.array_equal(P2[:, :2], P[:, :2]) else None))
         for q, k, colour in parts:
             out[key]["buildings"].append((q, cls, k, {"paint": colour} if colour else None))
         P2 = np.concatenate([P2, *(p[0] for p in parts)])

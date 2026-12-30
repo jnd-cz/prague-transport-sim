@@ -387,6 +387,11 @@ class Openings:
         self.roofs = shapely.STRtree(list(roofs))
         self.survey, self.facts, self.looks = survey, list(facts), list(looks)
         self.fact_tree = shapely.STRtree([tile_vaults.corridor(f) for f in self.facts])
+        lost = {w: closed[w] for w in closed if w not in {q[4] for q in ways}} if closed else {}
+        if lost:
+            # (OSM split or redrew it: the piece with a new number would be opened again, and nobody would know)
+            raise ValueError("data/truth.json buildingPassages closed: not among OSM's passages any more, give its new ways: "
+                             + ", ".join(f"{p} (way {w})" for w, p in lost.items()))
         self.tracks, self.ways, self.ground = tracks, [w for w in ways if w[4] not in closed], ground
         self.edges = list(tracks.E)
         self.tree = shapely.STRtree(tracks.lines())
@@ -569,9 +574,13 @@ class Openings:
                 q = shapely.LineString(E["p"]).intersection(way)
                 if q.length < axis.length / 2:
                     continue
-                on = [j for j, p in enumerate(E["p"]) if way.buffer(1.0).contains(shapely.Point(p[:2]))] or [0]
-                rails += [E["z"][j] for j in on]
-                wire = max(E["z"][j] + E["wire"][j] for j in on)
+                # (read along the line: a long straight track may have no point of its own in the passage)
+                line = shapely.LineString([p[:2] for p in E["p"]])
+                along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(np.array([p[:2] for p in E["p"]], float), axis=0).T))])
+                at = [line.project(shapely.Point(c[:2])) for c in shapely.get_coordinates(shapely.segmentize(q, 2.0))]
+                z = np.interp(at, along, E["z"])
+                rails += z.tolist()
+                wire = float((z + np.interp(at, along, E["wire"])).max())
                 heads += [(float((c - a) @ np.array([-u[1], u[0]])), wire) for c in shapely.get_coordinates(q)]
             if rails:
                 floor = float(np.median(rails))
