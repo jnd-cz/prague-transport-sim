@@ -39,7 +39,7 @@
   "trackSurfaceReview": "tools/surface_review.py (an answered place gets no card); tools/track_styles.py's setts (#574) once it reads them",
   "bedTroughReview": "tools/bed_troughs.py (an answered place gets no card); reference for the walls step (`wall`) until an issue reads it",
   "groundRules": "reference: the rules tools/ground_mesh.py holds (crossing_pieces, rail_band, on_rails) and checks (heads_check)",
-  "streetsOverPassages": "tools/bench/street_over_decks.py --places: the street over each of these passages has a surface; `open`: the m2 that had none before (#1638)",
+  "streetsOverPassages": "tools/bench/street_over_decks.py --places: the street over each of these passages has a surface (#1638)",
   "groundPlaces": "tools/ground_place.py: the places a ground change is built and measured at (#757); `over`: tools/bench/street_over_decks.py --places, lines along the street over a passage, on the ground and the decks as drawn (#1638)",
   "openTrackReview": "tools/track_styles.py (open_answers: the style between the two points); tools/open_track.py (no card again)",
   "stairsReview": "tools/stairs_review.py (an answered place gets no card); reference for the stairs rules of #447 in tools/ground_mesh.py until they read it",
@@ -12379,7 +12379,7 @@
   }
  },
  "streetsOverPassages": {
-  "source": "measured 2026-12-30 on the data of 2026-12-28a and on #1638's tiles: the upper streets, walks and tracks of the survey (level 1 and above) within 40 m of each passage that have no surface at their height; none but at Na Veselí, both times",
+  "source": "measured 2026-12-30 on the data of 2026-12-28a and on #1638's tiles: passages with a street, walk or track of the survey's level 1 or above over them. Two more of #1638's, (-3922, 1845) and (-5439, 782), have only planting over them",
   "places": {
    "Divadelní under Národní": {
     "at": [
@@ -12399,7 +12399,7 @@
      958.0
     ]
    },
-   "Voctářova under Libeňský most": {
+   "under Libeňský most, west": {
     "at": [
      3284.0,
      1350.0
@@ -12465,18 +12465,6 @@
      -9066.0
     ]
    },
-   "(-3922, 1845)": {
-    "at": [
-     -3922.0,
-     1845.0
-    ]
-   },
-   "(-5439, 782)": {
-    "at": [
-     -5439.0,
-     782.0
-    ]
-   },
    "(-2497, -7871)": {
     "at": [
      -2497.0,
@@ -12517,9 +12505,7 @@
     "at": [
      735.0,
      -3789.0
-    ],
-    "open": 274.5,
-    "why": "roads 371 and 372 and their sidewalks at 257 m have no surface over the lidar's 251.8 m in the data of 2026-12-28a too: older than #1638"
+    ]
    },
    "K Žižkovu": {
     "at": [
@@ -12531,6 +12517,12 @@
     "at": [
      -1722.0,
      -4818.0
+    ]
+   },
+   "Voctářova's bridge": {
+    "at": [
+     3610.0,
+     1311.0
     ]
    }
   }
@@ -13745,6 +13737,21 @@
       "largest step m": 0.2
      },
      "why": "the rails run at 197.4 m under the upper street's cover; the tram's own area `tram` 253 took the street surface, which read the cover in IPR: the written file has the ground at 201-204.4 m on the axis, closed over the track"
+    },
+    {
+     "name": "along the road under the Magistrála by the abutment, from (1090, -325.3)",
+     "from": [
+      1090.0,
+      -325.3
+     ],
+     "to": [
+      1095.0,
+      -323.1
+     ],
+     "expect": {
+      "off the lidar m": 0.75
+     },
+     "why": "road 185 passes under the deck (203.8 m) at 197.6-198.4 m on the lidar, the published ground within 0.6 m of it. Its outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m; on a trial build of #1638 (810ecda5) the road rose to 199.5-200.8 m here, since ground_mesh.lands_inside read the height between the two"
     }
    ]
   },

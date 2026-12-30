@@ -2143,7 +2143,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     has its level, and the lowest of the area's own surveyed points round it is not nearer the lidar under the deck. Without the last it raised
     the road under Wilsonova by Hlavní nádraží, (1099.6, -323.1), from 198.4 to 202.5 m, and the one under Libeňský most,
     (3425.7, 1333.4), from 189.0 to 192.0 m: the embankment beside both bridges is at the deck's level. (Its points, not the height between
-    them: at (1090, -324.5) the outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m.)
+    them: at (1090, -324.5) the outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m. The price is Voctářova's bridge, (3617.9, 1309.0): one outline point of its east approach lies on the
+    passage's floor, 183.7 m, and the approach has the pit at the deck's edge there that the data had before.)
   - **What stands in a passage.** The survey's points carry no level. The lamps on the outlines of Generála Šišky's and
     Nádraží Modřany's passages lie in the driving lanes over them on the orthophoto, where nothing stands: they are the
     passage's, and `tile_features.on_decks` leaves them on its floor. The manholes and valve caps between Divadelní

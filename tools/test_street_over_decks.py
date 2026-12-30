@@ -66,16 +66,34 @@ class Whole(unittest.TestCase):
     PLACE = {"at": [0, 0], "reach": 8, "over": [{"name": "along", "from": [-8, 0], "to": [8, 0]}]}
 
     def test_a_whole_street_and_one_with_a_gap(self):
-        self.assertEqual(sod.whole(self.PLACE, self.Drawn((9, 9)), self.Decks()), ({"along": 0.0}, 0.0))
-        steps, m2 = sod.whole(self.PLACE, self.Drawn((-1, 1)), self.Decks())
+        self.assertEqual(sod.whole(self.PLACE, self.Drawn((9, 9)), self.Decks()), ({"along": 0.0}, 0.0, sod.whole(self.PLACE, self.Drawn((9, 9)), self.Decks())[2]))
+        steps, m2, seen = sod.whole(self.PLACE, self.Drawn((-1, 1)), self.Decks())
         self.assertAlmostEqual(steps["along"], 5.0)
         self.assertGreater(m2, 25)
+        self.assertGreater(seen, m2)
         # (the hairline where the deck meets the ground is no gap)
         self.assertEqual(sod.whole(self.PLACE, self.Drawn((-0.01, 0.01)), self.Decks())[0], {"along": 0.0})
 
     @unittest.skipUnless(os.path.exists(os.path.join(sod.ROOT, "data", "tiles.json")), "no data/tiles.json")
     def test_the_streets_over_the_citys_passages_are_whole(self):
         self.assertEqual(sod.check_places(log=lambda *a: None), [])
+
+    def test_a_place_with_no_street_and_a_known_gap(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "data"))
+            with open(os.path.join(d, "data", "truth.json"), "w", encoding="utf-8") as f:
+                json.dump({"groundPlaces": {"a": {"at": [0, 0], "reach": 8, "over": []}, "b": self.PLACE},
+                           "streetsOverPassages": {"places": {"p": {"at": [0, 0]}}}}, f)
+            with open(os.path.join(d, "data", "city.dtm.json"), "w", encoding="utf-8") as f:
+                json.dump({"areas": []}, f)
+            for hole, seen, known, said in ((0, 9, {}, None), (0, 0, {}, "nothing was checked"), (9, 99, {}, "limit 3"),
+                                            (9, 99, {"p": (9, "#1")}, None), (15, 99, {"p": (9, "#1")}, "limit 12"),
+                                            (0, 99, {"p": (9, "#1")}, "take it out")):
+                got = lambda place, drawn, decks: ({}, 0, 1) if place["over"] else ({}, hole, seen)  # noqa: B023, E731
+                with unittest.mock.patch.multiple(sod, ROOT=d, whole=got, Drawn=lambda root: None, KNOWN=known):
+                    bad = sod.check_places(d, log=lambda *a: None)
+                self.assertEqual(len(bad), int(said is not None), (hole, seen, known, bad))
+                self.assertIn(said or "", "".join(bad))
 
     def test_no_places_is_a_fault(self):
         with tempfile.TemporaryDirectory() as d:

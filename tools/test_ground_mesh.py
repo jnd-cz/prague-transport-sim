@@ -1556,6 +1556,15 @@ class UnderADeck(unittest.TestCase):
         self.assertGreater(s.at(0, x[:1], y[:1])[0], 200)
         np.testing.assert_allclose(s.low(0, x, y), [197.8, 197.8, np.nan])
         np.testing.assert_allclose(s.low(1, np.array([30.0, 6.0]), np.array([5.0, 5.0])), [197.4, np.nan])
+        # (both through lands_inside, corners on the decks' edges y = 10 over a lidar of the low street under them: the
+        # first comes down, though the height between its points would keep it, the second stays. Its build: groundPlaces
+        # hlavni-nadrazi-under-the-magistrala and generala-sisky-underpass)
+        deck, cx, cy = shapely.union_all([shapely.box(0, 8.5, 12, 20), shapely.box(20, 8.5, 40, 20)]), np.array([6.0, 30.0]), np.array([9.0, 9.0])
+        lidar = lambda x, y: np.where(np.asarray(y) > 8.2, np.where(np.asarray(x) < 15, 197.6, 194.2), np.where(np.asarray(x) < 15, 201.0, 197.4))  # noqa: E731
+        z, own = np.array([201.0, 197.5]), np.array([0, 1])
+        by = lambda f: lambda k: np.concatenate([f(int(own[i]), cx[[i]], cy[[i]]) for i in k])  # noqa: E731
+        self.assertEqual(gm.lands_inside(D, deck, cx, cy, own, z, lidar, by(s.at)).tolist(), [True, True])
+        self.assertEqual(gm.lands_inside(D, deck, cx, cy, own, z, lidar, by(s.low)).tolist(), [False, True])
 
     def test_a_square_on_the_lidar_comes_up_to_the_deck(self):
         # (#733: the square by Divadlo pod Palmovkou, the raster's cells at the deck's edge half the brook's)

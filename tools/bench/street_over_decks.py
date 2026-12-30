@@ -48,6 +48,9 @@ STEP_UP = 0.5   # m: --places: from one point of a line to the next, LINE m on (
 CRACK = 0.03   # m: beside a line's point (the hairline where a deck meets the ground is no hole)
 LINE = 0.25    # m
 HOLES = 3.0    # m2: --places: no more of a place's upper streets without a surface
+# --places: gaps that are known faults, {place: (m2, where it is logged)}: the check names them, and fails when one has
+# grown, or has closed and is still listed here
+KNOWN = {"Na Veselí": (274.5, "roads 371 and 372 with their sidewalks at 257 m, over a ground of 251.8 m: #732")}
 PLACE = 40.0   # m: faults this near are one place
 KIND = {"road": "road", "parking": "road", "sidewalk": "walk", "cycle": "walk", "paved": "walk", "island": "walk",
         "platform": "walk", "median": "walk", "tram": "track", "rail": "track"}
@@ -186,7 +189,8 @@ class Drawn:
 
 
 def whole(place, drawn, decks):
-    """(the lines' largest steps {name: m}, the m2 of upper street with nothing drawn at its height) of a place."""
+    """(the lines' largest steps {name: m}, the m2 of upper street with nothing drawn at its height, the m2 of upper street
+    looked at) of a place."""
     steps = {}
     for q in place["over"]:
         a, b = np.asarray(q["from"], float), np.asarray(q["to"], float)
@@ -205,7 +209,7 @@ def whole(place, drawn, decks):
     pi, z = pi[up], z[up]
     have = drawn.heights(X, Y)
     hole = {p for p, h in zip(pi.tolist(), z.tolist()) if not any(abs(v - h) <= SAME for v in have[p])}
-    return steps, len(hole) * STEP * STEP
+    return steps, len(hole) * STEP * STEP, len(set(pi.tolist())) * STEP * STEP
 
 
 def check_places(root=ROOT, log=print):
@@ -221,16 +225,21 @@ def check_places(root=ROOT, log=print):
         decks = tile_decks.Decks(json.load(f)["areas"])
     drawn, bad = Drawn(root), []
     for k, v in P.items():
-        steps, m2 = whole(v, drawn, decks)
+        steps, m2, _ = whole(v, drawn, decks)
         log(f"  {k}: " + ", ".join(f"{n}: largest step {m:.2f} m" for n, m in steps.items()) + f"; {m2:g} m2 of upper street with no surface")
         bad += [f"{k}, {n}: a step of {m:.2f} m (limit {STEP_UP})" for n, m in steps.items() if not m <= STEP_UP]
         if m2 > HOLES:
             bad.append(f"{k}: {m2:g} m2 of the street over the passage with no surface (limit {HOLES:g})")
     for k, v in S.items():
-        _, m2 = whole({"at": v["at"], "reach": PLACE, "over": []}, drawn, decks)
-        log(f"  {k}: {m2:g} m2 of upper street with no surface")
-        if m2 > v.get("open", 0) + HOLES:
-            bad.append(f"{k}: {m2:g} m2 of the street over the passage with no surface (limit {v.get('open', 0) + HOLES:g})")
+        _, m2, seen = whole({"at": v["at"], "reach": PLACE, "over": []}, drawn, decks)
+        known, where = KNOWN.get(k, (0, ""))
+        log(f"  {k}: {m2:g} of {seen:g} m2 of upper street with no surface" + (f", a known fault ({where})" if known else ""))
+        if not seen:
+            bad.append(f"{k}: no upper street within {PLACE:g} m: nothing was checked")
+        elif m2 > known + HOLES:
+            bad.append(f"{k}: {m2:g} m2 of the street over the passage with no surface (limit {known + HOLES:g})")
+        elif m2 < known - HOLES:
+            bad.append(f"{k}: {m2:g} m2 with no surface, {known:g} in KNOWN: take it out or down there")
     return bad
 
 
