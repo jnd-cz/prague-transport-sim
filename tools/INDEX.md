@@ -263,6 +263,7 @@ what it says of itself, and the section of the developer guides that tells more.
 - `tile_trees.py` (-P -E): The city's trees as they are drawn, decided in the build (#31, #715 stage D; the rules of src/t… · docs/world-build.md › Tile layers
 - `tile_tunnels.py` (-P -E): The trams' tunnels for the city's tiles: the tube, the floor and the portal faces (#1059, #31… · docs/world-build.md › Tile layers
 - `tile_vaults.py` (-P -E): A passage of a known shape through a building: an arch, a pointed one or a flat ceiling on col… · docs/world-build.md › Tile layers
+- `tile_walls.py` (-P -E): A building's walls on the survey's ground outline, set back under its eaves in the build (#984). · docs/world-build.md › Tile layers
 - `tile_zebras.py` (-P -E): The pedestrian crossings' zebra paint cut to the city's 500 m tiles, each bar on the tiles' ground (#1059,… · DATA.md › Publishing
 - `timetable.php` (host): The timetable archive on the web host (#1201): tools/deploy.py uploads this as /timetable.p… · docs/deployment.md › Timetable archive
 - `timetable_archive.py` (-P -E): The hosts' nightly timetable archives on this machine (#1471), so a player's day ca… · docs/deployment.md › Timetable archive
@@ -404,3 +405,4 @@ what it says of itself, and the section of the developer guides that tells more.
 - `tram_models.js` (page): The timetable's modern trams drawn alone (#1520), for tools/tram_models.py and tools/test_tram_models.py: sheets from
 - `u3.js` (page): Dev check (not part of the game): cars turning across our track in front of the tram (PLAN U3). · docs/testing.md › Lints
 - `walkers.js` (page): Dev check (not part of the game): pedestrians on the footway network. In the page, after a shift
+- `walls.py` (-P -E): How far the buildings' walls stand over the survey's streets at a walker's height (#984), per line and for the city.

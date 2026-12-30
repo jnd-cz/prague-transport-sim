@@ -392,6 +392,7 @@ class Openings:
         self.tree = shapely.STRtree(tracks.lines())
         self.way_tree = shapely.STRtree([w[0] for w in self.ways])
         self.log = []
+        self.taken = None
 
     def _strip(self, e, near, side):
         """Edge e's trams' space in plan and `side` m, over its segments that reach `near`; its rails and its wire there:
@@ -419,7 +420,7 @@ class Openings:
         ways = self.way_tree.query(box, predicate="intersects") if self.ways else []
         if not len(near) and not len(ways):
             return [], 0.0, None
-        plan = footprint(P)
+        plan = self.stood_on(P)
         core, reach = plan.buffer(-INSET), plan.buffer(REACH)
         out, inside, through, beside, zs, wires = [], 0.0, [], [], [], []
         for k in sorted(near.tolist()):
@@ -589,6 +590,11 @@ class Openings:
                 did.append((f, way))
         return T, parts, cuts, did
 
+    def stood_on(self, P):
+        """A model's plan at the street: its footprint, but for what hangs over walls set back."""
+        plan = footprint(P)
+        return plan if self.taken is None else plan.difference(self.taken.buffer(0.02, join_style="mitre"))
+
     def _said(self, P, kinds, inside, cuts, **more):
         what = {"x": round(float(P[:, 0].mean()), 1), "y": round(float(P[:, 1].mean()), 1), "kinds": sorted(set(kinds)),
                 "inside": round(inside, 1), "cut": cuts, **more}
@@ -600,7 +606,9 @@ class Openings:
         c = plan.centroid
         return next((k for k in self.looks if math.dist(k["at"], (c.x, c.y)) <= k["reach"]), None)
 
-    def cut(self, P):
+    def cut(self, P, taken=None):
+        """`taken`: the part of the model's plan its walls no longer stand on under the eaves (tools/tile_walls.py)."""
+        self.taken = taken
         none = np.zeros((0, 3))
         got = self.canopy(P)
         under, stands = None, []
@@ -624,7 +632,7 @@ class Openings:
             return none, [(P, tile_canopies.PLAIN, colour), *parts, *stands], self._said(P, kinds + ["roof"], inside, cuts, **more)
         T, plain, cuts, vaults = P.reshape(-1, 3, 3), [], 0, []
         if under is None and self.facts and len(self.fact_tree.query(shapely.box(*P[:, :2].min(axis=0), *P[:, :2].max(axis=0)))):
-            plan = footprint(P)
+            plan = self.stood_on(P)
             T, plain, cuts, vaults = self.vaults(T, plan)
         ways = shapely.union_all([w for _, w in vaults]).buffer(IN_FACT) if vaults else None
         spaces, inside, plan = self.spaces(P, ways)

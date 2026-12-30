@@ -10,6 +10,8 @@ Mosty 3D within 220 m of a track, the retaining walls' lines, the city's tree re
 data/city.graph.json and OSM's building footprints round them (tools/city_osm.py city_buildings).
 
 **What the build now gives, that the page derived per object at load** (src/buildings.js buildLod2, src/trees.js):
+- a building's **walls on the survey's outline** under its eaves, where the model dropped them from the roof's edge into
+  the street (tools/tile_walls.py, #984);
 - its **sunk foundation**: its points within SINK_FROM m of its lowest come down SINK m (the model's own, no ground);
 - the **openings** a track or a street has through it, cut out of the model and lined (tools/tile_passages.py, #199;
   before, every building with a corner within 2.5 m of a track lost its whole ground floor);
@@ -52,6 +54,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import tile_file  # noqa: E402
+import tile_walls  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LAYERS = ("buildings", "trees", "walls")
@@ -160,23 +163,32 @@ def surrogate(P, shelters):
     return False
 
 
-def place_building(P, kind, kind_at, bridges=None, openings=None):
+def sunk(P):
+    """A model's points with its foundation SINK m deeper."""
+    P = P.copy()
+    P[P[:, 2] < float(P[:, 2].min()) + SINK_FROM, 2] -= SINK
+    return P
+
+
+def place_building(P, kind, kind_at, bridges=None, openings=None, walls=None):
     """A building's points with the foundation sunk and its openings cut, its class and its other parts: (P, class,
     [(corners (n, 3), k, colour)]). `kind_at(x, y)`: OSM's kind; `bridges`: the bridge models' cutter
     (tools/tile_bridges.py Cutter), without it a model stays as it is; `openings`: tools/tile_passages.py Openings,
-    without it none is cut."""
+    without it none is cut; `walls`: tools/tile_walls.py Walls, without it no wall is set back."""
     if kind == 1:
         return bridges.cut(P) if bridges is not None else P.copy(), "bridge", []
-    P = P.copy()
-    zmin = float(P[:, 2].min())
-    P[P[:, 2] < zmin + SINK_FROM, 2] -= SINK
-    # (its class by the whole model: an opening makes no other building of it)
-    cx, cy = float(P[:, 0].mean()), float(P[:, 1].mean())
+    model, taken = P, None    # (its class is the whole model's, whatever is cut out of it)
+    zmin = float(model[:, 2].min())
+    P = sunk(model)
+    if walls is not None and (openings is None or openings.canopy(P) is None):    # (a roof on posts has no walls)
+        P = sunk(walls.push(model)[0])
+        taken = walls.taken
+    cx, cy = float(model[:, 0].mean()), float(model[:, 1].mean())
     area = float((P[:, 0].max() - P[:, 0].min()) * (P[:, 1].max() - P[:, 1].min()) * 0.6)
-    cls = building_class(kind_at(cx, cy), flat_share(P), float(P[:, 2].max()) - zmin, area)
+    cls = building_class(kind_at(cx, cy), flat_share(model), float(P[:, 2].max()) - zmin, area)
     parts = []
     if openings is not None:
-        P, parts, _ = openings.cut(P)
+        P, parts, _ = openings.cut(P, taken)
     return P, cls, parts
 
 
@@ -190,7 +202,7 @@ def near_tiles(only, T, E0, N0, margin):
 
 
 def cut(geo, blob, ground, kind_at, T, E0, N0, log=print, plant=None, bridges=None, shelters=(), only=None,
-        margin=0.0, openings=None):
+        margin=0.0, openings=None, walls=None):
     """Every object of the city to its tile: {tile (e, n): {layer: [records]}}, and the measure's counts.
     `plant(trees, placed buildings, keep)`: the trees' records and what became of each (tools/tile_trees.py), `keep(x,
     y)` the woods' trees it plants; without it a tree is its place and its ground alone. `shelters`: shelter_boxes(); a
@@ -214,7 +226,7 @@ def cut(geo, blob, ground, kind_at, T, E0, N0, log=print, plant=None, bridges=No
         if kind != 1 and shelters and surrogate(P, shelters):
             surrogates += mine
             continue
-        P2, cls, parts = place_building(P, kind, kind_at, bridges, openings)
+        P2, cls, parts = place_building(P, kind, kind_at, bridges, openings, walls)
         parts = [p for p in parts if len(p[0])]
         if not len(P2) and not parts:
             continue     # (a model the cuts left nothing of)
@@ -358,8 +370,8 @@ def write(out, graph, q, index, root=ROOT, bridges_cut=False, kept=None, bridges
         bridges = sum(1 for layers in out.values() for _, c, _, _ in layers.get("buildings", ()) if c == "bridge")
     import sources
     index["provenance"] = sources.stamp("tile_objects.py", prev=index.get("provenance"), lists={
-        "buildings": sources.single("buildings", "lod2", n["buildings"] - bridges, "models: the foundation sunk, "
-                                    "a passage's openings cut and lined, classed, cut to the tiles"),
+        "buildings": sources.single("buildings", "lod2", n["buildings"] - bridges, "models: walls on the survey's outline, the "
+                                    "foundation sunk, a passage's openings cut and lined, classed, cut to the tiles"),
         "buildings[k=1]": sources.single("structures", "mosty3d", bridges, "models"),
         "trees": sources.single("trees", "trees", n["trees"], "features, on the tiles' ground"),
         "walls": sources.single("walls", "walls", n["walls"], "features, on the tiles' ground")}, root=root)
@@ -581,9 +593,7 @@ def building_openings(ground, root=ROOT, log=print):
     known = [q for q in (shapely.Polygon(b["p"]) for b in city_osm.city_buildings(root)) if q.is_valid] + roofs
     facts, closed = tile_vaults.facts(root)
     log(f"the passages that are facts: {len(facts)}, OSM's that are indoors: {', '.join(sorted(set(closed.values())))}")
-    # (a fact's place may lie farther from a track than the pieces are read)
-    near = [*tracks.lines(), *(shapely.LineString([f["from"], f["to"]]) for f in facts)]
-    return tile_passages.Openings(tracks, ways, ground, roofs, known, zps_pieces.read(near, root, log), facts, closed,
+    return tile_passages.Openings(tracks, ways, ground, roofs, known, zps_pieces.city(root, log), facts, closed,
                                   tile_passages.looks(root))
 
 
@@ -772,10 +782,10 @@ def main():
     T, (E0, N0) = index["tile"], index["origin"]
     only = {c for c in cells if names[c] in stale}
     out, counts, graph, bridges, shelters = {}, {"buildings": 0, "trees": 0, "walls": 0, "surrogates": 0, "span": {}}, index.get("graph"), None, ()
-    openings = None
+    openings = walls = None
     if only:
         geo, blob, ground, kind_at, index, graph = city_inputs()
-        bridges, openings = bridge_cutter(ground), building_openings(ground)
+        bridges, openings, walls = bridge_cutter(ground), building_openings(ground), tile_walls.city()
         # (the stops' shelters of the feature layer: a solid of IPR's that is one of them is not drawn twice)
         try:
             import features
@@ -785,7 +795,7 @@ def main():
             print(f"the feature layer not read ({e}): no solid left out for a shelter")
         whole = len(only) == len(cells)
         out, counts = cut(geo, blob, ground, kind_at, T, E0, N0, plant=tree_planter(ground), bridges=bridges, openings=openings,
-                          shelters=shelters, only=None if whole else only, margin=layer_keys.MARGIN)
+                          shelters=shelters, only=None if whole else only, margin=layer_keys.MARGIN, walls=walls)
     # (the tiles not built: their files as the run that built them wrote them, from the keys' store)
     kept, nb = {}, 0
     for c in cells:
@@ -825,6 +835,9 @@ def main():
             print(f"  ({o['x']}, {o['y']}): {'+'.join(o['kinds'])}, {o['inside']} m of track inside, {o['cut']} faces cut"
                   + (f", {' '.join(o['facts'])}" if o.get("facts") else "") + (f", {o['stands']}" if o.get("stands") else ""))
     print(f"solids left out for the stop's shelter standing there: {counts['surrogates']} of {len(shelters)} shelters")
+    if walls is not None:
+        print("the buildings' walls against the survey's outline:", dict(walls.counts.most_common()),
+              f"({sum(o['area'] for o in walls.log):.0f} m2 of ground freed, {sum(o['faces'] for o in walls.log)} faces more)")
     if bridges is not None:
         print("the bridge models, cut for the tiles:", bridges.counts)
     if counts.get("planted"):

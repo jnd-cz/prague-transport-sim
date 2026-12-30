@@ -105,6 +105,16 @@ def read(lines, root=ROOT, log=print):
     return Pieces(**out)
 
 
+def city(root=ROOT, log=print):
+    """The Pieces by the city's tracks and by the passages that are facts (one may lie farther from a track than the
+    pieces are read); None where there are no tracks yet or no packages."""
+    import tile_decks
+    import tile_vaults
+    tracks = tile_decks.city_tracks(root)
+    if tracks is None:
+        return None
+    return read([*tracks.lines(), *(shapely.LineString([f["from"], f["to"]]) for f in tile_vaults.facts(root)[0])], root, log)
+
+
 if __name__ == "__main__":
-    import city_osm
-    read(city_osm.city_tracks(ROOT)[1])
+    city()
