@@ -144,6 +144,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `lamp_types.py` (-P -E): Which street lamp stands at each of the city archive's lamp points, by what it hangs and which way it turns (#1089).
 - `lamp_wires.py` (-P -E): Which of the archive's lamps hang on a wire across the street, and which would stand as a column in the roadway (#1089).
 - `lane_marks.py` (-P -E): The painted lines along the city's streets, read from IPR's orthophoto (#556): what tools/carria… · docs/review.md › Loops and lanes
+- `lane_reach.py` (-P -E): Which turns the city's cars can reach from the lane they are in (#1508): counted in the lane gra… · docs/testing.md › Traffic scenes
+- `lane_turns.py` (-P -E, browser): The turns the cars make on a city route, without and with their lane changes before a j… · docs/testing.md › Traffic scenes
 - `layer_keys.py` (-P -E): A tile's layers keyed by tile (#1243): what a tile's objects read, kept with the layers' files it built, so… · DATA.md › Publishing
 - `line_heights.py` (-P -E): Top-of-rail heights for the game (#197): one vertical profile per track of the network… · docs/heavy-jobs.md › Choose a queue turn
 - `line_structures.py` (-P -E): The route's structures for the game (#480, #276 step 2): where it runs on a bridge, w… · docs/world-build.md › The single steps
@@ -354,6 +356,8 @@ what it says of itself, and the section of the developer guides that tells more.
 - `junction_core.js` (page): Runs junction plans (tools/junction_plan.py) through an hour of trams and walkers, on src/junctionCore.js or on
 - `junction_core.py` (-P -E, browser): One controller per junction area (#33) measured beside today's: every area of the city for an hour of its timetable's
 - `kerb_causes.py` (-P -E): A checks folder's flat kerb samples sorted by what each source has across the kerb there (#800). · docs/review.md › Survey ground
+- `lane_scenes.js` (page): Streets of several lanes a way before a junction, for the cars that change lane to reach their turn (#1508,
+- `lane_turns.js` (page): What the cars of a drive on the city's page did at each junction (#1508, tools/lane_turns.py): the drive is
 - `lanes.js` (page): The cars' lanes as drawn (#1018): every lane of the network (src/traffic.js, tools/network.py) and every connector
 - `load_times.py` (-P -E, browser): A line's load by part and its download, in headless Chromium on the GPU (#509: the load before -> after).
 - `mirror.js` (page): Mirror rendering cost, at a fixed line position, on a foreground page (#79).

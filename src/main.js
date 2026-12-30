@@ -501,6 +501,8 @@ function menuOpts() {
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
     traffic: levelFor($('optTraffic').value, { city: false }), // ("automatic" is Medium here: src/trafficAuto.js)
+    compactQueue: params.get('compactqueue') === '1',
+    laneChange: params.get('lanechange') === '1', // (the cars change lane for their turn, #1508: src/laneChange.js)
   };
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
