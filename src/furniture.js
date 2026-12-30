@@ -9,6 +9,9 @@
 import * as THREE from 'three';
 import { makeIprBench } from './benches.js';
 import { yaw } from './features.js';
+import { patient } from './patient.js';
+import { missing, came } from './missing.js';
+import { gltfLoader } from './later.js';
 
 const LEVEL = 'middle';
 const STAND_GAP = 1.0; // m between a bicycle parking's stands, side by side (docs/research/osm2world/objects.md, idea 8)
@@ -22,14 +25,17 @@ const KINDS = {
   railing: { scene: (o) => o.variant || 'railing-glass', size: 1.1 },
 };
 
-// The pack's scenes by name (`<kind>--<level>`), loaded once.
+// The pack's scenes by name (`<kind>--<level>`), loaded once; one that got lost is fetched anew when it is asked for again
+// (kept as a failure, it left every tile of the city without its buildings too, #1590)
 let pack = null;
 export function loadFurniturePack(url = 'assets/furniture/ipr-street.glb') {
-  pack ||= import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(url)).then((gltf) => {
-    const out = new Map();
+  pack ||= Promise.all([gltfLoader(), patient(url)]).then(async ([GLTFLoader, r]) => {
+    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+    const gltf = await new GLTFLoader().parseAsync(r.bytes.buffer, url.slice(0, url.lastIndexOf('/') + 1)), out = new Map();
     for (const s of gltf.scenes) for (const root of s.children) out.set(root.name, root);
+    came(url);
     return out;
-  });
+  }).catch((e) => { pack = null; missing(url); throw e; });
   return pack;
 }
 

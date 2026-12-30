@@ -20,7 +20,7 @@ import { fetchLandmarks } from './cityLandmarks.js';
 import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
-import { TramAudio } from './audio.js';
+import { TramAudio, takeSounds } from './audio.js';
 import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
@@ -32,7 +32,9 @@ import { signalsAt, tramLights } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
 import { startCity } from './cityMain.js';
-import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
+import { Reporter, canvasShot, place, addFacts } from './report.js';
+import { graphics, makeRenderer, onLost } from './graphics.js';
+import { keepAwake } from './awake.js';
 import { PerfLog, machine, frameParts as P, GpuPasses, watchCompiles } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
@@ -133,7 +135,7 @@ const { data, built, lineBuild } = await loadLine(load, lineId, params); // (the
 const saloon = await (await load.get(SALOON)).json();
 // wait for the rest before the build steps, which block the page
 // the maintainer's facts (data/truth.json): track styles set how high top of rail stands over the surface
-const truth = await loadHeightFacts();
+const truth = await loadHeightFacts((u) => load.get(u));
 // the prebuilt ground (tools/ground_mesh.py, #509): its tiles' lookups decoded in workers while the page goes on (#30).
 // Every line has it: the layers the page built without it went, #510. ?keepgeo and ?bot keep every tile (the checks).
 // (each tile from the city's tile files as the window asks for it, #715 stage D step 2)
@@ -142,12 +144,14 @@ built[`line${lineId}.ground.json`] = groundFile.lineLayout || groundFile.layout;
 checkBuild(lineId, lineBuild, built); // (a file of another build stops the load, naming the rebuild, #702)
 // (the city's far ground: a file of another graph build than the line's route is not used, #702; the worker then makes
 // the far ground from each tile as before)
+const farOf = (f) => {
+  if (!f || !data.route?.graph || f.graph === data.route.graph) return f;
+  console.warn(`data/tiles/far.bin: graph build ${f.graph}, the line's route ${data.route.graph}: not used`);
+  return null;
+};
 let far = null;
-try { far = await fetchFar(load); } catch (e) { console.warn('the city\'s far ground not read', e); }
-if (far && data.route?.graph && far.graph !== data.route.graph) {
-  console.warn(`data/tiles/far.bin: graph build ${far.graph}, the line's route ${data.route.graph}: not used`);
-  far = null;
-}
+// (one that comes after the start: the window makes its tiles as it does the others, farUpdate, #1590)
+try { far = farOf(await fetchFar(load, (f) => { groundTiles.far = farOf(f); })); } catch (e) { console.warn('the city\'s far ground not read', e); }
 const groundTiles = new GroundTiles(groundFile, groundStyles(groundFile.layout), params.has('bot') || params.has('keepgeo'), far);
 window.groundTiles = groundTiles; // (what is held: tools/bench/tiles.js)
 groundTiles.onMade = (kind, key, ms) => P.event(kind, key, ms); // (the frame log's events: a hitch names them, #1225)
@@ -194,7 +198,7 @@ route.ground = ground;
 // ------------------------------------------------------------------ renderer & scene
 const canvas = $('gl');
 // (GFX: the menu's drawing settings and the address's switches, src/gfx.js, #705)
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+const renderer = makeRenderer(canvas, { antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
 // (the programs compiled, from the first; the GPU's time per pass: src/perf.js, #1225 step 6)
 watchCompiles(renderer.getContext());
 const gpu = new GpuPasses(renderer.getContext());
@@ -214,30 +218,17 @@ function applyScale() {
 applyScale();
 window.renderer = renderer; // (from the start, also in the menu: performance checks, tools/test_idle.py)
 window.gfx = GFX; // (what the page draws with and what the automatic scale decided; a bench sets .fixed: no scale steps)
-// Out of GPU memory (or the GPU reset), the browser drops the WebGL context. The world's geometry is no
-// longer kept in JS after upload (uploadWorld), so it cannot be rebuilt here: say so and offer a reload
-// instead of a frozen black screen.
-// Leaving the page (another line from the menu, a reload, a link): the graphics memory goes back at once instead of
-// whenever the browser collects the old page, and a page the browser kept for Back (its back/forward cache) loads
-// afresh rather than resuming without it (#350). Not on a hidden tab: that is visibilitychange, and the world stays.
-let leaving = false;
-addEventListener('pagehide', () => {
-  leaving = true;
-  try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* (already lost) */ }
-});
-addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
-  if (leaving) return; // (our own release above, not the browser's)
-  // (window.game, not game: the context can be lost while the world uploads, before `let game` below
-  // is reached, and reading it then threw instead of showing this card)
-  if (window.game) window.game.paused = true;
-  const card = $('resultsCard');
-  card.innerHTML = `<h1>${t('gl.lost')}</h1><p>${t('gl.lostWhy')}</p><button class="primary" id="glReload">${t('gl.reload')}</button>`;
-  $('results').classList.remove('hidden');
-  $('glReload').onclick = () => location.reload();
-  noteError('contextlost', 'WebGL context lost');
-  failNote('contextlost', card);
+// A lost graphics context (src/graphics.js): the shift stands, and the reload opens the menu on its trip from its next stop
+onLost(() => {
+  // (window.game, not game: the context can be lost while the world uploads, before `let game` below is reached)
+  if (!window.game) return null;
+  keepAwake(false);
+  audio.setActive(false);
+  if (game.finished) return null;
+  game.paused = true;
+  const k = Math.min(game.nextStop, data.stops.length - 2), q = new URLSearchParams(location.search), stop = data.stops[k].name;
+  for (const [name, v] of [['line', data.line], ['from', stop], ['stop', k], ['dep', data.timetable[game.opts.tripIndex][0]]]) q.set(name, v);
+  return { say: t('gl.keptTrip', { stop }), url: `${location.pathname}?${q}` };
 });
 const scene = new THREE.Scene();
 const debugOverlay = createDebugOverlay(scene);
@@ -276,7 +267,7 @@ const view = makeView(); // (the cab's or the outside view, where the head is tu
 // precipitation and the materials' state (src/weather.js): instant, so it could change during a shift.
 async function buildCity() {
   await load.parts(PARTS);
-  loadFurniturePack(); // (the tiles draw the furniture, #1145)
+  loadFurniturePack().catch(() => {}); // (the tiles draw the furniture, #1145; where it is lost, without it: src/tileObjects.js)
   // (what the tiles of this build hold in the line's place: the buildings and trees, the bridge models as the build cut
   // them for the tiles, the zebras' paint, the survey's decks, the stops' platforms and signs, the street detail,
   // furniture, shelters and the overhead line over the tracks; the spans the game hangs its signs from are the city's
@@ -308,14 +299,16 @@ async function buildCity() {
   if (params.has('bot') || params.has('keepgeo')) await objects.whole(); // (the checks read the whole line)
   window.nearBatches = world.userData.near; // (what the distance rules leave out: .log)
   // (the city's landmarks and silhouette past the far plane, #715 stage D step 4)
-  let lm = null;
-  try { lm = await fetchLandmarks(load); } catch (e) { console.warn('the city\'s landmarks not read', e); }
-  if (lm) {
+  const stand = (lm) => {
     landmarks = window.landmarks = new Landmarks(lm.pos, lm.nor, lm.col, [hemi, sun], lm.list, lm.geoms, lm.occluders);
     landmarks.source = 'city';
     landmarks.base = lm.base; // (the ground the rule's "high" stands over)
     landmarks.ids = lm.ids || null; // (b3d:N a building of the rule, dsm@E,N a structure the review made one)
-  }
+  };
+  try {
+    const lm = await fetchLandmarks(load, stand); // (late ones stand as they come, #1590)
+    if (lm) stand(lm);
+  } catch (e) { console.warn('the city\'s landmarks not read', e); }
   ground.dtm?.seal(); // (the survey's heights are final now: faster lookups for the simulation, #245)
   window.world = world; // read by the lints (tools/lint.js)
 }
@@ -448,9 +441,11 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
-// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>
+// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>;
+// &stop=<its index> where the line calls there twice (a lost context's reload, #1605)
 if (params.has('from')) {
-  const si = data.stops.slice(0, -1).findIndex((st) => st.name === params.get('from'));
+  const stops = data.stops.slice(0, -1), from = params.get('from'), k = params.has('stop') ? +params.get('stop') : -1;
+  const si = stops[k]?.name === from ? k : stops.findIndex((st) => st.name === from);
   if (si >= 0) { selStop.value = si; fillTrips(); }
 }
 if (params.has('dep')) {
@@ -533,7 +528,7 @@ async function start(extra = {}, o = menuOpts()) {
   if (fresh) await load.show(t('load.tram'));
   audio.start();
   // the sound pack picked for the vehicle (#528, #636), the built-in sounds where none is
-  try { await audio.usePack(soundsFor(pickVehicle(o.vehicle), o.sounds)); } catch (e) { console.warn('sound pack not loaded: the built-in sounds play', e); await audio.usePack(null); }
+  await takeSounds(audio, soundsFor(pickVehicle(o.vehicle), o.sounds));
   const { cars, vehicle } = o;
   view.zoom = view.zoomTarget = 1;
   // the run's seed: the bench's, else ?seed=N, window.runSeed or a fresh one (src/random.js)
@@ -615,6 +610,7 @@ async function start(extra = {}, o = menuOpts()) {
   hud.show(true);
   $('mirror').classList.remove('hidden');
   game.msg(t(document.body.classList.contains('touch') ? 'msg.shiftStartTouch' : 'msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
+  if (audio.tellLate()) game.msg(t('msg.soundsLate'), 'info', 7);
   if (params.has('bot')) streetBot();
   if (params.has('inspect')) inspect.toggle(true);
   if (params.has('debug')) debugOverlay.toggle(game, traffic, run.gameView);
@@ -859,6 +855,7 @@ function idle() {
 window.drawCount = 0; // (draws so far: tools/test_idle.py)
 
 function frame(now) {
+  if (graphics.lost !== null) return; // (nothing is drawn or stepped any more: src/graphics.js)
   requestAnimationFrame(frame); // first, so an exception in one frame can't stop the loop
   // (the page's own time in this frame, and of it the game's steps and the draws' calls, for the frame log: src/perf.js)
   const began = performance.now();
@@ -875,6 +872,7 @@ function frame(now) {
     // (the tiles' network layers round the tram as it goes, as they come: no check reads a frame's, src/networkFeed.js)
     if (ground.network) { const q = route.at(tram.s); ground.network.frame(q.x, q.y); }
     const sounding = !inMenu && !game.paused && !game.finished && !(inspect.active && inspect.paused);
+    keepAwake(sounding); // (a ride that runs: src/awake.js)
     audio.setActive(sounding, !inMenu && !game.paused && game.finished && !(inspect.active && inspect.paused));
     // (inspecting: several game steps per frame, or none while paused)
     const steps = inspect.active ? inspect.steps(span) : fixedSteps(span);

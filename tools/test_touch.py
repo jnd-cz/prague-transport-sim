@@ -14,6 +14,7 @@ import os
 import sys
 import threading
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves tools/ out)
@@ -28,6 +29,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+WAIT = 60000  # ms the page has for a thing (a limit alone: a frame right after the start took over 5 s without a GPU)
 FULL_IS = "!!(document.fullscreenElement || document.webkitFullscreenElement)"
 FULL, NOT_FULL = f"() => {FULL_IS}", f"() => !{FULL_IS}"  # (functions: the page's policy runs no eval, #713)
 # (Safari on an iPhone: a page has no Fullscreen API)
@@ -82,6 +84,44 @@ def layout(page):
     }""")
 
 
+def until(page, what, arg=None, limit=WAIT):
+    """Wait for `what` (a function's source) in the page, at most `limit` ms; the check after it says what is missing."""
+    try:
+        page.wait_for_function(what, arg=arg, timeout=limit)
+    except PlaywrightTimeout:
+        pass
+
+
+# the boxes layout() checks, with the window's size
+BOXES = """() => [innerWidth, innerHeight, ...[...document.querySelectorAll('#touch button, #touchDesk button, #touchDesk .ctl, #mirror, #top > div, #cab .roof')]
+  .map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); })]"""
+
+
+def still(page, read, limit=20):
+    """What `read` (a function's source) gives once it is the same, and not null, twice four drawn frames apart: what a
+    change set off in the page is over then. (A fixed 0.3 s is one frame without a GPU.) After `limit` s its last
+    answer: the check that follows says what is wrong."""
+    return page.evaluate("""async (limit) => {
+      const read = %s, end = performance.now() + limit * 1000;
+      for (let was = null; ;) {
+        for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+        await new Promise((ok) => setTimeout(ok, 50)); // (the panel follows 30 times a second, a screen may be faster)
+        const now = await read(), text = JSON.stringify(now);
+        if (now !== null && text === was || performance.now() > end) return now;
+        was = text;
+      }
+    }""" % read, limit)
+
+
+def laid_out(page, w=None, h=None):
+    """layout() of the page, its window first made w x h: read once the boxes stand still."""
+    if w:
+        page.set_viewport_size({"width": w, "height": h})
+        page.wait_for_function("([w, h]) => innerWidth === w && innerHeight === h", arg=[w, h], timeout=WAIT)
+    still(page, BOXES)
+    return layout(page)
+
+
 def outside(page):
     page.tap("#touchDesk [data-more]")
     page.tap("#pSheet [data-key='v']")
@@ -90,7 +130,7 @@ def outside(page):
 def paused(page):
     """Paused by II: what's wrong with the pause panel's place, [] when nothing."""
     page.tap("#touch button[data-k='p']")
-    page.wait_for_selector("#pausePanel.show", timeout=10000)
+    page.wait_for_selector("#pausePanel.show", timeout=WAIT)
     return page.evaluate("""() => {
       const box = (e) => e.getBoundingClientRect(), bad = [];
       const touch = [...document.querySelectorAll('#touch button')].filter((e) => e.offsetParent);
@@ -206,7 +246,7 @@ def main():
                 page.tap("#fsAsk button[data-a='0']")
             ctx, page, errors = shift(browser, port, args.line, (390, 844), True, no, dpr=3)
             r["noFull"] = [page.evaluate(FULL), page.evaluate("localStorage.getItem('tram-fullscreen')")]
-            r["layout"] = {"390x844@3": layout(page)}
+            r["layout"] = {"390x844@3": laid_out(page)}
             page.tap("#mirror")
             r["mirrorTap"] = [page.locator("#mirror").bounding_box()["width"]]
             page.tap("#mirror")
@@ -216,17 +256,17 @@ def main():
             # the finger as the contact passes and let go even when it is no longer needed.
             page.evaluate("window.game.nextContact = () => ({contact: window.game.tram.panto + 50, required: 'diverging'})")
             switch = page.locator("#touch [data-k=y]")
-            switch.wait_for(state="visible", timeout=5000)
+            switch.wait_for(state="visible", timeout=WAIT)
             box = switch.bounding_box()
             page.mouse.move(box["x"] + 20, box["y"] + 20)
             page.mouse.down()
-            page.wait_for_function("() => window.game.input?.switchBtn", timeout=5000)
+            page.wait_for_function("() => window.game.input?.switchBtn", timeout=WAIT)
             page.evaluate("window.game.nextContact = () => null")
             page.wait_for_timeout(300)
             r["switchHeld"] = switch.is_visible()
             page.mouse.up()
-            page.wait_for_function("() => !window.game.input.switchBtn", timeout=5000)
-            switch.wait_for(state="hidden", timeout=5000)
+            page.wait_for_function("() => !window.game.input.switchBtn", timeout=WAIT)
+            switch.wait_for(state="hidden", timeout=WAIT)
             page.evaluate("delete window.game.nextContact")
             # (headless software WebGL draws line 17 at ~2.5 fps, so game time crawls: the test steps it)
             step = lambda sec: page.evaluate(f"for (let i = 0; i < {int(sec / 0.05)}; i++) window.game.update(0.05, {{}})")  # noqa: E731
@@ -303,10 +343,10 @@ def main():
             page.mouse.move(160, 300)
             page.mouse.down()
             page.mouse.move(250, 420, steps=6)
-            page.wait_for_timeout(650)
+            until(page, "([x, y]) => Math.min(camera.rotation.x - x, camera.rotation.y - y) >= .1", start)
             r["look"] = page.evaluate("([x,y])=>[camera.rotation.x-x,camera.rotation.y-y]", start)
             page.mouse.up()
-            page.wait_for_timeout(900)
+            until(page, "([x, y]) => Math.max(Math.abs(camera.rotation.x - x), Math.abs(camera.rotation.y - y)) <= .08", start)
             r["forward"] = page.evaluate("([x,y])=>[camera.rotation.x-x,camera.rotation.y-y]", start)
             outside(page)
             page.wait_for_timeout(600)
@@ -319,19 +359,19 @@ def main():
             b = page.evaluate("[camera.position.x, camera.position.z]")
             r["orbit"] = round(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5, 1)
             outside(page)
-            page.set_viewport_size({"width": 844, "height": 390})
-            page.wait_for_timeout(300)
-            r["layout"]["844x390@3"] = layout(page)
-            page.set_viewport_size({"width": 390, "height": 844})
-            page.wait_for_timeout(300)
+            r["layout"]["844x390@3"] = laid_out(page, 844, 390)
+            laid_out(page, 390, 844)
             # ⛶ on the pause panel (#691): in, then out
             r["pause"] = {"390x844": paused(page)}
             fs = {"label": page.text_content("#btnFs")}
             page.tap("#btnFs")
-            page.wait_for_function(FULL, timeout=5000)
-            fs["in"], fs["leave"] = page.evaluate(FULL), page.text_content("#btnFs")
+            page.wait_for_function(FULL, timeout=WAIT)
+            fs["in"] = page.evaluate(FULL)
+            # (the page writes the label at the browser's fullscreenchange, a frame after full screen is there)
+            until(page, "(was) => document.getElementById('btnFs').textContent !== was", fs["label"])
+            fs["leave"] = page.text_content("#btnFs")
             page.tap("#btnFs")
-            page.wait_for_function(NOT_FULL, timeout=5000)
+            page.wait_for_function(NOT_FULL, timeout=WAIT)
             fs["out"] = not page.evaluate(FULL)
             r["pauseFs"] = fs
             r["phoneErrors"] = errors[:3]
@@ -348,27 +388,20 @@ def main():
             def yes(page):
                 r["askedL"] = page.is_visible("#fsAsk")
                 page.tap("#fsAsk button[data-a='1']")
-                page.wait_for_function(FULL, timeout=5000)
+                page.wait_for_function(FULL, timeout=WAIT)
                 page.evaluate("document.exitFullscreen()")
-                page.wait_for_function(NOT_FULL, timeout=5000)
+                page.wait_for_function(NOT_FULL, timeout=WAIT)
             ctx, page, errors = shift(browser, port, args.line, (844, 390), True, yes, dpr=2)
-            page.wait_for_function(FULL, timeout=5000)
+            page.wait_for_function(FULL, timeout=WAIT)
             r["fullAgain"] = page.evaluate(FULL)
-            page.wait_for_timeout(300)
-            r["layout"]["844x390@2"] = layout(page)
+            r["layout"]["844x390@2"] = laid_out(page)
             page.evaluate("document.exitFullscreen()")  # (a full-screen window can't be resized)
-            page.wait_for_function(NOT_FULL, timeout=5000)
-            page.set_viewport_size({"width": 360, "height": 740})
-            page.wait_for_timeout(300)
-            r["layout"]["360x740@2"] = layout(page)
-            page.set_viewport_size({"width": 740, "height": 360})
-            page.wait_for_timeout(300)
-            r["layout"]["740x360@2"] = layout(page)
+            page.wait_for_function(NOT_FULL, timeout=WAIT)
+            r["layout"]["360x740@2"] = laid_out(page, 360, 740)
+            r["layout"]["740x360@2"] = laid_out(page, 740, 360)
             r["pause"]["740x360"] = paused(page)
             page.tap("#btnResume")
-            page.set_viewport_size({"width": 640, "height": 360})
-            page.wait_for_timeout(300)
-            r["layout"]["640x360"] = layout(page)
+            r["layout"]["640x360"] = laid_out(page, 640, 360)
             r["pause"]["640x360"] = paused(page)
             r["landscapeErrors"] = errors[:3]
             ctx.close()
@@ -378,9 +411,7 @@ def main():
                     page.tap("#fsAsk button[data-a='0']")
             ctx, page, errors = shift(browser, port, args.line, (768, 1024), True, no_full)
             for w, h in [(768, 1024), (1024, 768), (360, 740), (800, 600), (568, 320), (768, 1024)]:
-                page.set_viewport_size({"width": w, "height": h})
-                page.wait_for_timeout(300)
-                r["layout"][f"{w}x{h}"] = layout(page)
+                r["layout"][f"{w}x{h}"] = laid_out(page, w, h)
             outside(page)
             page.wait_for_timeout(600)
             page.evaluate(COUNT)

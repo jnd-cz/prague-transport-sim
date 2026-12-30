@@ -27,9 +27,10 @@ import gpu  # noqa: E402  (Chromium on the GPU where it has one, #463)
 
 FIXTURE = '''async () => {
   const {Traffic} = await import('/src/traffic.js');
-  // a straight walk from (x0, y0) along (hx, hy), L long
+  // a straight walk from (x0, y0) along (hx, hy), L long (its point written into the one given, as Path.at does: the way a
+  // walker goes is read from there)
   window.walk = (x0, y0, hx, hy, L) => ({ off: 0, links: [[], []], doors: [], path: { length: L,
-    at: (s) => { s = Math.max(0, Math.min(L, s)); return { x: x0 + hx * s, y: y0 + hy * s, hx, hy }; } } });
+    at: (s, q = {}) => { s = Math.max(0, Math.min(L, s)); return Object.assign(q, { x: x0 + hx * s, y: y0 + hy * s, hx, hy }); } } });
   // tracks: the y of each track's centre line (along x); lane(x, y): in a car lane; red: the walkers' light at a kerb
   window.fixture = ({ tracks = [], lane = () => false, red = false, walk, w = {} } = {}) => {
     const tr = Object.create(Traffic.prototype);
@@ -198,6 +199,24 @@ class Walkers(unittest.TestCase):
         self.assertTrue(r['c']['gone'], r)
         self.assertEqual([k.split(' ')[0] for k in r['c']['leaves']], ['stuck'])
 
+    def test_pacing_between_a_held_car_and_a_blind_end_it_leaves_also_over_two_walks(self):
+        # (#1160, line 23 at Vodičkova, seed 6: 9 m from the car to a blind end by the rails, the way there cut into two
+        # walks; the car stood for it 225 s.) One whose car walkers have not held for long goes on pacing
+        r = self.run_js('''
+          const mk = (kerbTurn, back) => {
+            const A = walk(0, 50, 1, 0, 14), B = walk(0, 50, -1, 0, 2.6);
+            A.links[0] = [{ walk: B, s: 0 }]; B.links[0] = [{ walk: A, s: 0 }];
+            if (back) B.links[1] = [{ walk: walk(-2.6, 50, 1, 0.1, 9), s: 0 }]; // (one that leads back beside it: no way on)
+            const tr = fixture({ lane: () => true, walk: A, w: { s: 6 } });
+            tr.cars = [{ id: 7, active: true, kind: 'road', kerbTurn, pose: { x: 12, y: 50, hx: -1, hy: 0 }, half: 2.2, halfW: 0.9 }];
+            return tr;
+          };
+          return [mk(true), mk(true, true), mk(false)].map((tr) => run(tr, 16));''')
+        for a in r[:2]:
+            self.assertTrue(a['gone'] or a['leave'], r)
+            self.assertEqual(a['leaves'], ['turns -3,50'], r)
+        self.assertFalse(r[2]['gone'] or r[2]['leave'], r)
+
     def test_waiting_at_the_kerb_for_its_red_is_a_reason(self):
         # the lane starts at x 12; its red holds the walker at the kerb for 30 s
         r = self.run_js('''
@@ -304,6 +323,40 @@ class Walkers(unittest.TestCase):
         self.assertGreaterEqual(r['a']['lo'], 1.6, r)  # (where the crossing begins, off the first track's rails)
         self.assertFalse(r['a']['gone'] or r['a']['leave'], r)
         self.assertLess(r['b']['lo'], -6, r)  # (over both and on)
+
+    def test_a_crossing_over_road_and_tracks_is_waited_for_at_the_kerb_not_on_the_road(self):
+        # (#1160, line 1 before Líbeznická, seed 11) one crossing over the roadway (a junction's connector at y 6, past the
+        # lanes' ends) and a track (y 0): at red the walker waits at the kerb; one the red comes to on the roadway goes on
+        # over the tracks. It stopped at the tracks' edge, 2.8 m from them, in the way of a car our tram stood behind.
+        # With a tram coming it waits for that there
+        r = self.run_js('''
+          const mk = (s, tram, green) => {
+            const C = walk(20, 14, 0, -1, 24);
+            C.cross = { k: 'zebra', src: 'osm', trk: true, groups: ['w'], r: [] };
+            const tr = fixture({ tracks: [0], walk: C, w: { s } });
+            tr.inConnector = (x, y, radius = 1.6) => Math.abs(y - 4) <= radius;
+            tr.foot = { cellAt: () => [] }; tr.cars = [];
+            tr.route = { nearest: (x, y, out) => Object.assign(out || {}, { d: Math.abs(y), s: x }) };
+            tr.back = null; tr.ahead = []; tr.oncoming = [];
+            const light = { green };
+            tr.game = { tram: { length: 15, v: 0, s: -500, ...tram }, junctions: { walkGroup: () => ({ aspect: () => (light.green ? 'green' : 'red') }) } };
+            return [tr, light];
+          };
+          const [tr, light] = mk(4, {}, false), kerb = run(tr, 8), why = tr.slots[0]?.why;
+          light.green = true;
+          const over = run(tr, 12);
+          const [t2, l2] = mk(4, {}, true);
+          for (let k = 0; k < 600 && t2.slots[0] && 14 - t2.slots[0].s > 4.5; k++) run(t2, 1 / 30);
+          l2.green = false;
+          const caught = run(t2, 10);
+          const [t3] = mk(10, { s: 0, v: 10 }, false), forTram = run(t3, 1.5), whyTram = t3.slots[0]?.why;
+          return { kerb, why, over, caught, forTram, whyTram };''')
+        self.assertEqual(r['why'], 'light', r)
+        self.assertGreaterEqual(r['kerb']['lo'], 5.1, r)     # (off the cars' way)
+        self.assertLess(r['over']['lo'], -2.8, r)
+        self.assertLess(r['caught']['lo'], -2.8, r)          # (the red came while it was on the roadway)
+        self.assertEqual(r['whyTram'], 'tram', r)
+        self.assertGreaterEqual(r['forTram']['lo'], 2.7, r)
 
     def test_none_appears_between_the_tracks(self):
         r = self.run_js('''

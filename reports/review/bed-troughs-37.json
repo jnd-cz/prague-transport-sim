@@ -9,89 +9,31 @@
    "class": "wall",
    "rule": "the ground 4 m out stands 1 m or more over the bed's edge: a retaining wall is missing there",
    "members": 1,
-   "answered": 0,
-   "against": 0,
-   "cards": 1,
+   "answered": 1,
+   "against": 1,
+   "cards": 0,
    "byRule": 0
   },
   {
    "class": "level",
    "rule": "the ground 4 m out within 50 cm of the bed's edge: no ditch, our ground is sunk around the bed",
    "members": 2,
-   "answered": 0,
+   "answered": 1,
    "against": 0,
-   "cards": 2,
+   "cards": 1,
    "byRule": 0
   },
   {
    "class": "other",
    "rule": null,
    "members": 2,
-   "answered": 0,
+   "answered": 1,
    "against": 0,
-   "cards": 2,
+   "cards": 1,
    "byRule": 0
   }
  ],
  "findings": [
-  {
-   "kind": "bed trough",
-   "id": "trough-50.10933-14.49613",
-   "line": "37",
-   "x": 5633.9,
-   "y": 1692.2,
-   "mag": 79,
-   "status": "review",
-   "place": [
-    50.109325,
-    14.496131
-   ],
-   "marks": [
-    {
-     "x": 5633.9,
-     "y": 1692.2,
-     "label": "the trough",
-     "color": "#3e9dff"
-    }
-   ],
-   "options": [
-    "a ditch or a cutting: the ground is right",
-    "a retaining wall is missing here",
-    "our ground is wrong here (sunk around the bed)",
-    "unsure"
-   ],
-   "info": "near Arena Libeň jih (route s 5613, 730 m off the route): beside track 3's bed the ground 1 m past its edge lies 79 cm under the edge and under the ground 4 m out (the ground 4 m out lies 251 cm under the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
-   "class": "other"
-  },
-  {
-   "kind": "bed trough",
-   "id": "trough-50.10672-14.47252",
-   "line": "37",
-   "x": 3921.1,
-   "y": 1634,
-   "mag": 62,
-   "status": "review",
-   "place": [
-    50.10672,
-    14.472516
-   ],
-   "marks": [
-    {
-     "x": 3921.1,
-     "y": 1634,
-     "label": "the trough",
-     "color": "#3e9dff"
-    }
-   ],
-   "options": [
-    "a ditch or a cutting: the ground is right",
-    "a retaining wall is missing here",
-    "our ground is wrong here (sunk around the bed)",
-    "unsure"
-   ],
-   "info": "near Palmovka (route s 4049, 350 m off the route): beside track 2's bed the ground 1 m past its edge lies 62 cm under the edge and under the ground 4 m out (the ground 4 m out lies 33 cm under the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
-   "class": "level"
-  },
   {
    "kind": "bed trough",
    "id": "trough-50.10070-14.47298",
@@ -118,7 +60,7 @@
     "our ground is wrong here (sunk around the bed)",
     "unsure"
    ],
-   "info": "near Palmovka (route s 3637, 8 m off the route): beside track 23's bed the ground 1 m past its edge lies 61 cm under the edge and under the ground 4 m out (the ground 4 m out stands 21 cm over the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
+   "info": "near Palmovka (route s 3637, 8 m off the route): beside track 23's bed the ground 1 m past its edge lies 61 cm under the edge and under the ground 4 m out (the ground 4 m out stands 21 cm over the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both could not tell.",
    "class": "level"
   },
   {
@@ -147,8 +89,50 @@
     "our ground is wrong here (sunk around the bed)",
     "unsure"
    ],
-   "info": "near Krejcárek (route s 2611, 3 m off the route): beside track 24's bed the ground 1 m past its edge lies 51 cm under the edge and under the ground 4 m out (the ground 4 m out stands 60 cm over the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
+   "info": "near Krejcárek (route s 2611, 3 m off the route): beside track 24's bed the ground 1 m past its edge lies 51 cm under the edge and under the ground 4 m out (the ground 4 m out stands 60 cm over the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed? Tried (#1545): two readers looked at it on IPR's orthophotos of 7-8 April and 12-13 August 2026: both could not tell.",
    "class": "other"
+  }
+ ],
+ "settled": [
+  {
+   "kind": "bed trough",
+   "id": "trough-50.10933-14.49613",
+   "line": "37",
+   "x": 5633.9,
+   "y": 1692.2,
+   "mag": 79,
+   "place": [
+    50.109325,
+    14.496131
+   ],
+   "info": "near Arena Libeň jih (route s 5613, 730 m off the route): beside track 3's bed the ground 1 m past its edge lies 79 cm under the edge and under the ground 4 m out (the ground 4 m out lies 251 cm under the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
+   "class": "other",
+   "v": "our ground is wrong here (sunk around the bed)",
+   "by": "photo",
+   "look": "a painted hatched strip between the paved tram bed and the road lanes at the ticks; all at one level",
+   "look1": "painted hatching between the tram strip and the road lanes, all flush",
+   "seen": "april 2026, august 2026",
+   "readers": 2
+  },
+  {
+   "kind": "bed trough",
+   "id": "trough-50.10672-14.47252",
+   "line": "37",
+   "x": 3921.1,
+   "y": 1634,
+   "mag": 62,
+   "place": [
+    50.10672,
+    14.472516
+   ],
+   "info": "near Palmovka (route s 4049, 350 m off the route): beside track 2's bed the ground 1 m past its edge lies 62 cm under the edge and under the ground 4 m out (the ground 4 m out lies 33 cm under the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
+   "class": "level",
+   "v": "our ground is wrong here (sunk around the bed)",
+   "by": "photo",
+   "look": "a sidewalk's kerb at an asphalt lane with a stop line and a red cycle box, the tram rails in the street 2 m E; all at one level",
+   "look1": "sidewalk kerb and advanced stop box beside the street rails; flush paving",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   },
   {
    "kind": "bed trough",
@@ -157,27 +141,18 @@
    "x": 9275.2,
    "y": 915.5,
    "mag": 50,
-   "status": "review",
    "place": [
     50.106825,
     14.548038
    ],
-   "marks": [
-    {
-     "x": 9275.2,
-     "y": 915.5,
-     "label": "the trough",
-     "color": "#3e9dff"
-    }
-   ],
-   "options": [
-    "a ditch or a cutting: the ground is right",
-    "a retaining wall is missing here",
-    "our ground is wrong here (sunk around the bed)",
-    "unsure"
-   ],
    "info": "near Lehovec (route s 9516, 5 m off the route): beside track 133's bed the ground 1 m past its edge lies 50 cm under the edge and under the ground 4 m out (the ground 4 m out stands 242 cm over the bed's edge). What is there in reality: a ditch or a cutting's side, a retaining wall, or is our ground sunk around the bed?",
-   "class": "wall"
+   "class": "wall",
+   "v": "a retaining wall is missing here",
+   "by": "photo",
+   "look": "a stairwell going down to an underpass right beside the track's S side, with white-topped walls and the N wall's shadow on the side of the track, steps seen between them; the track itself is in level paving",
+   "look1": "walled stairwell going down to an underpass between the track and the road: light parapet tops, steps seen, 1 m shadow on the north side; the road's retaining wall shadow further south; stop paving west of it is level",
+   "seen": "april 2026, august 2026",
+   "readers": 2
   }
  ]
 }
