@@ -1773,16 +1773,23 @@ def deck_edges(deck):
     return e[np.hypot(*(e[:, 1] - e[:, 0]).T) > 1e-6]
 
 
-def off_the_edge(edges, x, y, tx, ty, z, own):
+def off_the_edge(edges, x, y, tx, ty, z, own, outline):
     """Heights z of a street's corners (x, y), each in a triangle centred at (tx, ty), with those by a deck's edge (edges:
-    deck_edges) that stand DECK_MEETS or more off the street's surface on their own side set to it (own_side): (z,
-    which ones). Where a passage runs under a street the two end on one line, the deck's edge, metres apart in height,
+    deck_edges) that stand DECK_MEETS or more off the street's surface on their own side set to it (own_side), where that
+    is nearer their area's surveyed heights (outline(k) of the corners k, NaN: left): (z, which ones). Where a passage runs under a street the two end on one line, the deck's edge, metres apart in height,
     and a corner there reads the street surface between the cells of both. By the stairs at line 37's east end,
     (9265.5, 958.1), the sidewalk of 239.7 m ended at 237.2 m, halfway down to the passage's 235.4 m (#1638). A
-    street that only slopes at a deck's edge keeps its corners."""
+    street that only slopes at a deck's edge keeps its corners. The survey is asked because the raster can be wrong out
+    there: before Divadelní's passage, (-625, -601), the lidar has 193.2 m over a road surveyed at 187.9 m, and its
+    corners at the deck rose to that and closed the passage."""
     z = np.asarray(z, float)
     zo, held = own_side(edges, x, y, tx, ty, z, own)
     held &= np.abs(zo - z) >= DECK_MEETS
+    k = np.flatnonzero(held)
+    if len(k):
+        zs = np.asarray(outline(k), float)
+        with np.errstate(invalid="ignore"):
+            held[k] = np.abs(zo[k] - zs) < np.abs(z[k] - zs)
     return np.where(held, zo, z), held
 
 
@@ -3551,8 +3558,16 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         mm = np.isin(sc, list(cls)) & ~on_span & ~on_terrace
         if len(at_deck) and mm.any():
             c3 = fc[m[mm] // 3].mean(1)
+            corners = np.flatnonzero(mm)
+
+            def surveyed(k, at=corners):
+                out = np.full(len(k), np.nan)
+                for a in np.unique(sa[at[k]]).tolist():
+                    of = sa[at[k]] == a
+                    out[of] = surface.at(a, cx[m][at[k][of]], cy[m][at[k][of]])
+                return out
             zs[mm], sided = off_the_edge(at_deck, cx[m][mm], cy[m][mm], c3[:, 0], c3[:, 1], zs[mm],
-                                         lambda px, py, kd=kd: streets.at(kd, px, py))
+                                         lambda px, py, kd=kd: streets.at(kd, px, py), surveyed)
             n_edge += int(sided.sum())
     # (a tree pit or a small bed in a sidewalk lies flush with it, on the sidewalk's street surface: pits, #696)
     in_pit = np.isnan(zs) & ~on_terrace & ~on_span & np.isin(sa, sorted(pits(D, np.unique(sa).tolist())))
