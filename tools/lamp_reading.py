@@ -47,6 +47,7 @@ import shapely
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
+import lamp_levels  # noqa: E402
 import support_reading as SR  # noqa: E402
 from atomic import replacing  # noqa: E402
 
@@ -101,6 +102,7 @@ CURVED = 25.0      # ... of a column that itself curves over the road, which the
 DARK = 0.45        # share of shade from which a panel shows little of a column: `none` there says in the note why a lamp would show
 CHECKED = (1,)     # the tiers a blind check has found fit for a build; lamps of the others are marked `unchecked`
 PAIR = 2.0         # m: two standing lamps this near, one of them read off its point, may be one
+ROW = ("n", "id", "at", "tier", "track", "stands", "readers", "unchecked", "was", "level")     # what a lamp's row keeps when no reader's lamp counts
 KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
 
 
@@ -768,6 +770,8 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         ground = IprDtm()
     path = os.path.join(out, "checked.json")
     settled = SR.load(path) if os.path.exists(path) else {}   # ({n: {"stands", "why"}}: what the blind check says of a record goes before every reader)
+    path = os.path.join(out, lamp_levels.FILE)
+    level = SR.load(path) if os.path.exists(path) else {}     # ({n: [kind, source]}: another level lies there, tools/lamp_levels.py)
     rows, more, n = [], [], Counter()
     for p in plan["lamps"]:
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
@@ -811,6 +815,15 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
                 if d <= KNOWN and points[i][3] not in (p["id"], *p["also"]):
                     row["is"] = points[i][3]      # (the archive has that lamp too: this one is gone, or was moved there)
                     n["off, another lamp's foot"] += 1
+        if str(p["n"]) in level and (first["stands"] in ("none", "?") or "is" in row):     # (the photo shows the top level only)
+            row["level"] = level[str(p["n"])]
+            if first["stands"] != "?":
+                n["... may stand on a level under what the photo shows"] += 1
+                n[word(first)] -= 1
+                n["?"] += 1
+                n["off, another lamp's foot"] -= "is" in row
+                first = {"stands": "?", "note": f"not readable from above, {lamp_levels.KINDS[row['level'][0]]}; the reader: {first.get('note', '')}"}
+                row = {k: row[k] for k in ROW if k in row} | {"stands": "?"}
         if first.get("note"):
             row["note"] = first["note"]
             if word(first) not in ("none", "?") and WIRED.search(first["note"].lower()):
@@ -825,7 +838,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     return {"lamps": rows, "extra": extra}
 
 
-PACKED = ("plan.json", "sample.json", "order.json", "checked.json", *SR.SUN_FILE.values())
+PACKED = ("plan.json", "sample.json", "order.json", "checked.json", lamp_levels.FILE, *SR.SUN_FILE.values())
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):

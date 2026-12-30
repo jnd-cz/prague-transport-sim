@@ -167,6 +167,26 @@ class Records(unittest.TestCase):
         self.assertEqual([r["stands"] for r in rows], ["?", "none", "?"])
         self.assertEqual([r.get("was") for r in rows], ["none", None, "?"])      # (3: an earlier second look is the word before)
 
+    def test_a_lamp_that_may_stand_on_a_level_below_is_not_gone(self):
+        said = {1: "none", 2: "none", 3: "?", 4: "there", 5: ["off", 3.0, 0.0]}
+        with tempfile.TemporaryDirectory() as out:
+            os.makedirs(os.path.join(out, "read"))
+            with open(os.path.join(out, "read", "R-0001.json"), "w", encoding="utf-8") as f:
+                json.dump({"reader": "R", "batch": "0001", "lamps": [{"n": n, "stands": v, "others": [], "note": "bare road", "form": "top", "family": "street", "sure": "high",
+                                                                                "by": ["foot"], "shadow": {}} for n, v in said.items()]}, f)
+            with open(os.path.join(out, L.lamp_levels.FILE), "w", encoding="utf-8") as f:
+                json.dump({str(n): ["deck", "OSM way 1: primary"] for n in (2, 3, 4, 5)}, f)
+            plan = {"lamps": [{"n": n, "id": f"dtmp:{n}", "at": [50.0 * n, 0.0], "tier": 1, "track": 5.0, "kind": "lamp", "also": []} for n in said]}
+            legend = {n: {"apr": {"way": 0.0, "shaded": 0.0}} for n in said}
+            foot = L.place(L.panel([250.0, 0.0], 0.0), 3.0, 0.0)
+            with mock.patch.object(L, "archive", lambda: [(*foot, "pole", "dtmp:9")]):
+                rows = L.by_lamp(plan, legend, out, log=lambda *a: None, ground=object())["lamps"]
+        self.assertEqual([r["stands"] for r in rows], ["none", "?", "?", "there", "?"])
+        self.assertEqual(["level" in r for r in rows], [False, True, True, False, True])
+        self.assertEqual(rows[1]["readers"], ["none"])      # (what was read stays)
+        self.assertTrue(rows[1]["note"].startswith("not readable from above, under a bridge") and rows[1]["note"].endswith("bare road"))
+        self.assertFalse({"is", "foot", "form"} & set(rows[4]))
+
     def test_a_lamp_near_one_off_its_point_is_marked(self):
         rows = [{"id": "a", "at": [0, 0], "stands": "there"}, {"id": "b", "at": [4, 0], "stands": ["off", 1, 1], "foot": [1.5, 0]}, {"id": "c", "at": [1, 1], "stands": "none"},
                 {"id": "d", "at": [20, 0], "stands": "there"}, {"id": "e", "at": [21, 0], "stands": "there"}]
