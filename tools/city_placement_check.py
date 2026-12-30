@@ -63,17 +63,23 @@ class LineMap:
         return self.w.s_of(e, f + (t - f) * u, d)
 
 
-def resolve(rec, w):
+def resolve(rec, w, at=None):
     """The record as the route of walk w reads it: the way out its route takes, if listed; None where it has none. A
-    signal is looked for by its s0 either way, a switch (`trunk`) by its fork the way it is faced."""
+    signal is looked for by its s0 either way (or by the place `at`), a switch (`trunk`) by its fork the way it is faced."""
     ways = rec.get("ways")
     if not ways:
         return rec
-    e, m = rec["s0"] if "s0" in rec else rec["at"]
+    e, m = at or (rec["s0"] if "s0" in rec else rec["at"])
     seq = back = None
     for dd in ((rec["dir"], -rec["dir"]) if "trunk" in rec else (1, -1)):
         if any(min(w.pieces[k][2:4]) - 1e-6 <= m <= max(w.pieces[k][2:4]) + 1e-6 for k in w.on.get((e, dd), ())):
-            seq, back = set(cp.ahead(w, e, dd, m)), set(cp.behind(w, e, dd, m))
+            # (up to the head's next pass: its lines, and the piece of the one this s0 speaks for)
+            lines = [] if "trunk" in rec else [(*rec["at"], rec["dir"]), *map(tuple, rec.get("lines", ()))]
+            s, near = w.s_of(e, m, dd), [(LINE_NEAR + 1e-6, None)]
+            for le, lm, ld in lines:
+                near += [(abs(w.pieces[k][4] + abs(lm - w.pieces[k][2]) - s), k) for k in w.on.get((le, ld), ())]
+            own = {"lines": {(le, ld) for le, _, ld in lines}, "line": min(near, key=lambda q: q[0])[1]}
+            seq, back = set(cp.ahead(w, e, dd, m, **own)), set(cp.behind(w, e, dd, m, **own))
             break
     for wy in ways:
         if "leg" in wy and (wy["leg"] is not None and seq and wy["leg"] in seq or wy["leg"] is None and not seq)                 or "from" in wy and back and wy["from"] in back:
@@ -113,24 +119,49 @@ def walk_switches(w, switches):
     return sorted(out, key=lambda q: q[0])
 
 
+# m: a head's s0 and the stop line it gives lie on one pass within this (src/placementAlong.js; 80 m apart at most on
+# the timetable's routes): further, the line is another pass's
+LINE_NEAR = 100.0
+
+
 def walk_signals(w, signals):
-    """The merged signals on the walk, read as its route reads them: [(s0, at, record)] by s0."""
+    """The merged signals on the walk, read as its route reads them: [(s0, at, record)] by s0. A head stands for every
+    route that passes its stop line its way (src/placementAlong.js signalRecords, the maintainer, 2026-12-24, #1607):
+    where the walk's s0 speaks for no pass of it (past a fork, on another leg, or on another lap), it is read by its
+    stop line, its s0 then that. `lines` are its stop lines on the other tracks that join at its fork
+    (city_placement.one_head)."""
     out = []
     for rec in signals:
-        s0 = w.s_of(rec["s0"][0], rec["s0"][1], 1)
-        s0 = s0 if s0 is not None else w.s_of(rec["s0"][0], rec["s0"][1], -1)
-        if s0 is None:
-            continue
-        r = resolve(rec, w)
-        if r is None:
-            continue
-        at = on_walk(w, r["at"])
-        if at is None:
-            continue
-        # (the record is for the way it was placed: the walk passes its stop line that way)
-        if w.s_of(r["at"][0], r["at"][1], r["dir"]) is None:
-            continue
-        out.append((s0, at, r))
+        s0 = on_walk(w, rec["s0"])
+        own = sorted((v, (e, m)) for e, m, d in ([*rec["at"], rec["dir"]], *rec.get("lines", ()))
+                     if (v := w.s_of(e, m, d)) is not None)
+        given, decided = None, None
+
+        def stands(r, s):   # (the stop line of the way read, on this pass; None: it has another)
+            at = on_walk(w, r["at"])
+            # (the record is for the way it was placed: the walk passes its stop line that way)
+            return at if at is not None and abs(at - s) <= LINE_NEAR and w.s_of(r["at"][0], r["at"][1], r["dir"]) is not None else None
+        if s0 is not None:
+            line = min(own, key=lambda q: abs(q[0] - s0))[0] if own else None
+            line = line if line is not None and abs(line - s0) <= LINE_NEAR else None
+            r = resolve(rec, w)
+            if r is None:
+                decided = line
+            else:
+                given = stands(r, s0)
+                if given is None and rec.get("lines"):
+                    given = line    # (it comes by another of its lines: the head's there)
+                if given is not None:
+                    decided = line
+                    out.append((s0, given, r))
+        if own and own[0][0] != decided:
+            s, place = own[0]
+            r = resolve(rec, w, place)
+            if r is not None and not r.get("drop"):
+                at = stands(r, s)
+                at = s if at is None else at
+                if given is None or abs(at - given) > 0.05:
+                    out.append((s, at, r))
     return sorted(out, key=lambda q: q[0])
 
 

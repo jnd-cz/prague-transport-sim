@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Sky, WEATHER_LOOK, WEATHER_UNIFORMS } from './weather.js';
 import { GFX } from './gfx.js';
+import { graphics, makeRenderer } from './graphics.js';
 import { fetchGroundTiles, GroundTiles } from './groundFile.js';
 import { attachGround, groundStyles } from './groundDraw.js';
 import { fetchFar } from './farGround.js';
@@ -56,7 +57,7 @@ export async function startCity(load, params, lines = []) {
   window.groundTiles = tiles;
   await load.begin('terrain');
   const canvas = $('gl');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+  const renderer = makeRenderer(canvas, { antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
   watchCompiles(renderer.getContext()); // (the programs compiled, from the first: src/perf.js, #1225 step 6)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, GFX.maxPixelRatio));
   window.renderer = renderer;
@@ -177,6 +178,7 @@ export async function startCity(load, params, lines = []) {
   load.finish();
   let then = performance.now();
   const frame = (now) => {
+    if (graphics.lost !== null) return; // (src/graphics.js)
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - then) / 1000);
     then = now;

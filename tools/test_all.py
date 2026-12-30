@@ -89,6 +89,7 @@ NEEDS = {
     "test_city_queue.py": "data/tram.gtfs.zip",
     "test_city_fleet.py": "data/tram.gtfs.zip",
     "test_run_turns.py": "data/tram.gtfs.zip",
+    "test_terminus_tracks.py": "data/tram.gtfs.zip",
     "test_run_depot.py": "data/tram.gtfs.zip",
     "test_run_passes.py": "data/tram.gtfs.zip",
     "test_run_termini.py": "data/tram.gtfs.zip",
@@ -260,7 +261,7 @@ PAGE_PAIRS = tuple(f"test_{name}.py" for name in """
     height_styles junction lanes line_junctions lint_decks network_layer
     off_route passengers pedestrian_crossings people placement_along placement_page
     road_heights route_direction route_match route_ride stop_signs surfaces_check switch_blocked
-    tile_network_page tile_shelters track_height_profile traffic_scenes tram_cycles walkers wire_build
+    terminus_tracks tile_network_page tile_shelters track_height_profile traffic_scenes tram_cycles walkers wire_build
 """.split())
 
 
