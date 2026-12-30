@@ -17,7 +17,9 @@ import shapely
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
+import tile_bridges  # noqa: E402
 import tile_objects  # noqa: E402
+import tile_passages  # noqa: E402
 import tile_walls as tw  # noqa: E402
 import walls as bench  # noqa: E402
 
@@ -173,16 +175,17 @@ class Push(unittest.TestCase):
 
 
 class Placed(unittest.TestCase):
-    def test_the_class_is_the_whole_models_and_a_cornice_over_a_track_is_no_passage(self):
+    def test_the_class_is_the_whole_models_and_a_cornice_by_a_track_is_no_recess(self):
         w = tw.Walls([(shapely.box(0, 0.6, 20, 12), False)], [("sidewalk", EVERYWHERE)])
         P = house(BLOCK)
-        ground = lambda x, y: np.full(len(x), 200.0)  # noqa: E731
-        track = lambda x, y: np.asarray(y) < 0.3      # noqa: E731  (the trams reach the cornice, not the wall)
         kind = lambda x, y: "apartments"              # noqa: E731
-        _, cls0, lift0 = tile_objects.place_building(P, 0, ground, track, kind)
-        Q, cls, lift = tile_objects.place_building(P, 0, ground, track, kind, walls=w)
-        self.assertGreater(lift0, 0)
-        self.assertEqual((cls, lift), (cls0, 0.0))
+        rail = [(-30.0, -1.2, 200.0), (50.0, -1.2, 200.0)]      # (the trams reach the cornice, not the wall)
+        tracks = tile_bridges.Tracks([(1, [q[:2] for q in rail], [200.0, 200.0], [5.5, 5.5])])
+        openings = tile_passages.Openings(tracks)
+        _, cls0, _ = tile_objects.place_building(P, 0, kind, openings=openings)
+        self.assertEqual([o["kinds"] for o in openings.log], [["beside"]])
+        Q, cls, parts = tile_objects.place_building(P, 0, kind, openings=openings, walls=w)
+        self.assertEqual((cls, parts, len(openings.log)), (cls0, [], 1))
         self.assertAlmostEqual(float(Q[:, 2].min()), 199.0 - tile_objects.SINK)
         self.assertEqual(float(Q[:, 1].min()), 0.0)
 
