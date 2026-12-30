@@ -228,7 +228,7 @@ It also writes `marks.json`, with the plates and the markers and what a reader s
 detectors (`marks.json`) and the marker readers found, and the readings by place. `--same FILE` unpacks it into an empty folder and gets the same readings back; it did so here and again on the copy fetched back from the store. `--unpack`, then `--gather`, make on another machine:
 
 - `raw/railway-reading/readings.json.gz`, city frame, m: `platforms` 122, `rows` 2,461, `supports` 4,544, `over` 360, `crossings` 95, `signals` 2,376, `plates` 1,531, `markers` 1,222, `flights` 22. Each record has its `picture`, `reader` and `model`.
-- Not registered in `tools/sources.py` and not in the data snapshot: that waits for the maintainer's word. What no build should take from it stands in the blind re-read's table.
+- Registered as `railways-read` in `tools/sources.py` and pinned in snapshot `2026-12-30a` with `readers.json.gz`, the hand-over pack byte for byte, on the maintainer's word of 30 December 2026 (#1641, on main with #1648). What no build should take from it stands in the blind re-read's table; `unfit()` there names it record by record.
 
 Orthophoto: IPR Praha, CC BY 4.0. 5,664 tiles asked for, 4.11 GB, one request at a time under the cache's lock, on 29 December from 16:07 to 22:21; no refusal. They stay in the machine's cache.
 
