@@ -83,6 +83,7 @@ function join(a, b, c) {
 // `repeat`: the texture's width (m). Into `out`, three numbers a face: its wall's direction (east, north),
 // left to right as seen from outside, and its offset (m): a corner at (x, y) m lies x * out[0] + y * out[1] + out[2] along it.
 export function wallRuns(xyz, faces, normals, n, q, repeat, out) {
+  if (!n) return;   // (a building of roofs alone, met before any wall: the tables are not made yet)
   if (n > room) grow(n);
   const line = LINE / q, short = SHORT / q;
   nCorner = nStretch = nWall = nNote = 0;

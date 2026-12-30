@@ -183,6 +183,15 @@ class Walls(unittest.TestCase):
         if sense is not None:
             self.assertEqual(spread[0] < spread[1], sense, f"{name}: its texture is laid from the wrong side")
 
+    def test_a_building_without_walls_met_first(self):
+        # (a page of its own: the tables are made by the first building that has a wall)
+        page = Page()
+        try:
+            self.assertEqual(page.made([], self.W), [])
+            self.assertEqual(len(page.made(stand(panel(0, 8, 200, 212), 0), self.W)), 6)
+        finally:
+            page.close()
+
     def test_a_wall_in_small_pieces(self):
         for degrees in (0, 17, 45, 73, 161):
             c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
