@@ -3,11 +3,10 @@
 python -P -E tools/test_gfx_menu.py [--line 17] [--shots DIR] [--part city|looks|line]
 (tools/serve.py's handler on a free port; needs data/ with the city's files and the line game's).
 
-- The city's page offers four, off, in English and in Czech; no experiment's module is fetched. The drivers' signs are a tick of their own above them, on (#1521): off, the page says
-  `nosigns` and does not fetch their plates.
+- The city's page offers four, off, in English and in Czech; no experiment's module is fetched. The
+  drivers' signs are a tick of their own above them, on (#1521): off, the page says `nosigns` and does not fetch their plates.
 - A tick loads the page again with the menu on the same tab, ticked, and the page draws with it: its module fetched, its
   name in GFX.key. The antialiasing keeps the tab too, and a reload of the player's own opens on Drive.
-- The lamps off take the Christmas lights with them, kept for the lamps' return.
 - An address with gfx= draws what it names and nothing else (gfx=nosigns, gfx=pr1, a bare gfx=): the ticks show it and
   cannot be changed, and those kept apply again without it. Review mode ignores the kept ones.
 - With the browser's storage full a tick goes back and a line under it says why, in both languages.

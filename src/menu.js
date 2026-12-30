@@ -63,9 +63,9 @@ export function reloadMenu() {
 }
 
 // The experiments of src/gfx.js as ticks under the Graphics tab's settings (#1583), each with what it shows; the driver's
-// signs, on by default (#1521), above them on the city's page. Where the address names the switches it decides: the ticks then show what it drew with and cannot be
-// changed, since a change would do nothing. A browser that keeps nothing (its storage blocked or full) cannot have one
-// ticked: the tick goes back, with a line under it that says why.
+// signs, on by default (#1521), above them on the city's page. Where the address names the switches it decides: the ticks
+// then show what it drew with and cannot be changed, since a change would do nothing. A browser that keeps nothing (its
+// storage blocked or full) cannot have one ticked: the tick goes back, with a line under it that says why.
 function drawTicks() {
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const said = (tag, key, className = '') => { const e = el(tag, { className, textContent: t(key) }); e.dataset.i18n = key; return e; };
@@ -86,7 +86,7 @@ function drawTicks() {
     return el('label', {}, box, ' ', said('span', `gfx.${name}`), el('br'), said('span', `gfx.${name}Help`, 'dim'));
   };
   if (CITY_PAGE) $('optAA').closest('.checks').append(tick('signs', GFX.signs));
-  for (const name of TICKS) if (name !== 'xmas' || on.includes('lamps')) list.append(tick(name, on.includes(name)));
+  for (const name of TICKS) list.append(tick(name, on.includes(name)));
   document.querySelector('[data-panel=graphics] .btns').before(said('h3', 'gfx.title'), said('p', BY_ADDRESS ? 'gfx.byAddress' : 'gfx.help', 'dim'), list);
 }
 
