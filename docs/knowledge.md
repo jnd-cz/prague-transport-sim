@@ -102,8 +102,8 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   31.8 km of tunnel road belong to chains with an end at an underground fork (Blanka, Mrázovka, Strahov), so a line
   from end to end climbs to the street above there. `tools/road_tunnels.py` takes only the portals for known heights.
 - **A road tagged `tunnel` under a street or a railway on a deck has a height: the ground's** (#1638, measured
-  2026-12-30). The tiles' ground is the passage's own floor there, and as a tunnel's cover it held 20 road edges in
-  19 passages 0.4 to 5.1 m under it, most of them before #1638 too: Na Veselí 5.0 m, K Žižkovu 4.8, Průběžná 2.7, nábřeží
+  2026-12-30). The tiles' ground is the passage's own floor there, and as a tunnel's cover it held 19 road edges in
+  12 passages, and an open one beside them, 0.4 to 5.1 m under it, most of them before #1638 too: Na Veselí 5.0 m, K Žižkovu 4.8, Průběžná 2.7, nábřeží
   Edvarda Beneše 2.5, Divadelní 1.6. `road_tunnels.Tunnels` lays them on it where the survey has a surface of level 1
   or above over the way.
 - **OSM tags the metro's vestibules and some passages with `level` alone** (`level=-1`, no `tunnel` or `layer`; #1244):
@@ -2140,9 +2140,10 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     beside it ends under the deck, at the wall: Modřanská by Generála Šišky (line 17 (-2470, -8569)), 1.5 m in. Laid on the
     lidar as what is under a deck, that end drew the lane down 1.3 m before the deck. `ground_mesh.lands_inside` keeps
     it at its height: at a side of the deck within 3 m, where the same area goes on off the deck and the lidar there
-    has its level, and the area's own surveyed height is not nearer the lidar under the deck. Without the last it raised
+    has its level, and the lowest of the area's own surveyed points round it is not nearer the lidar under the deck. Without the last it raised
     the road under Wilsonova by Hlavní nádraží, (1099.6, -323.1), from 198.4 to 202.5 m, and the one under Libeňský most,
-    (3425.7, 1333.4), from 189.0 to 192.0 m: the embankment beside both bridges is at the deck's level.
+    (3425.7, 1333.4), from 189.0 to 192.0 m: the embankment beside both bridges is at the deck's level. (Its points, not the height between
+    them: at (1090, -324.5) the outline runs from the foot of the embankment's face, 197.8 m, to its top, 203.3 m.)
   - **What stands in a passage.** The survey's points carry no level. The lamps on the outlines of Generála Šišky's and
     Nádraží Modřany's passages lie in the driving lanes over them on the orthophoto, where nothing stands: they are the
     passage's, and `tile_features.on_decks` leaves them on its floor. The manholes and valve caps between Divadelní

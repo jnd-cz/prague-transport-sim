@@ -2,9 +2,12 @@
 """tools/bench/street_over_decks.py: what counts as a lower road drawn on the surface over it (#1638).
 
     python -P -E tools/test_street_over_decks.py"""
+import json
 import os
 import sys
+import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench"))
 import street_over_decks as sod  # noqa: E402
@@ -73,6 +76,15 @@ class Whole(unittest.TestCase):
     @unittest.skipUnless(os.path.exists(os.path.join(sod.ROOT, "data", "tiles.json")), "no data/tiles.json")
     def test_the_streets_over_the_citys_passages_are_whole(self):
         self.assertEqual(sod.check_places(log=lambda *a: None), [])
+
+    def test_no_places_is_a_fault(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "data"))
+            for truth in ({}, {"groundPlaces": {"a": {"at": [0, 0]}}, "streetsOverPassages": {"places": {"b": {"at": [0, 0]}}}}):
+                with open(os.path.join(d, "data", "truth.json"), "w", encoding="utf-8") as f:
+                    json.dump(truth, f)
+                with unittest.mock.patch.object(sod, "ROOT", d):
+                    self.assertIn("nothing was checked", sod.check_places(log=lambda *a: None)[0])
 
 
 if __name__ == "__main__":

@@ -25,7 +25,8 @@ Exit 0: a measure.
 --places: whether the street over a passage is whole, at data/truth.json's groundPlaces with `over` lines (from, to,
 `why`), on the built tiles, what the page draws: along each line the highest of the ground and the decks' tops
 (data/tiles/TILE.objects.bin) stays within STEP_UP m from point to point, and within REACH of the place no more than
-HOLES m2 of the survey's streets and tracks of level 1 and above have neither within SAME m of their height. The old
+HOLES m2 of the survey's streets and tracks of level 1 and above have neither within SAME m of their height. The same
+m2 within PLACE m of every passage of data/truth.json's streetsOverPassages. The old
 cover (#824) was a stop-gap for a street with such a gap, over Divadelní and at Slánská; #1638 removed it.
 tools/test_street_over_decks.py runs it. Exit 1 where one fails."""
 import argparse
@@ -211,7 +212,11 @@ def check_places(root=ROOT, log=print):
     """--places: the faults, as text."""
     import tile_decks
     with open(os.path.join(ROOT, "data", "truth.json"), encoding="utf-8") as f:
-        P = {k: v for k, v in json.load(f)["groundPlaces"].items() if isinstance(v, dict) and v.get("over")}
+        T = json.load(f)
+    P = {k: v for k, v in T.get("groundPlaces", {}).items() if isinstance(v, dict) and v.get("over")}
+    S = T.get("streetsOverPassages", {}).get("places", {})
+    if not P or not S:
+        return ["data/truth.json has no `over` lines in groundPlaces or no streetsOverPassages: nothing was checked"]
     with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
         decks = tile_decks.Decks(json.load(f)["areas"])
     drawn, bad = Drawn(root), []
@@ -221,6 +226,11 @@ def check_places(root=ROOT, log=print):
         bad += [f"{k}, {n}: a step of {m:.2f} m (limit {STEP_UP})" for n, m in steps.items() if not m <= STEP_UP]
         if m2 > HOLES:
             bad.append(f"{k}: {m2:g} m2 of the street over the passage with no surface (limit {HOLES:g})")
+    for k, v in S.items():
+        _, m2 = whole({"at": v["at"], "reach": PLACE, "over": []}, drawn, decks)
+        log(f"  {k}: {m2:g} m2 of upper street with no surface")
+        if m2 > v.get("open", 0) + HOLES:
+            bad.append(f"{k}: {m2:g} m2 of the street over the passage with no surface (limit {v.get('open', 0) + HOLES:g})")
     return bad
 
 
