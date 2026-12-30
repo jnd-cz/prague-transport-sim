@@ -11,6 +11,7 @@ import math
 import os
 import sys
 import unittest
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catenary as C  # noqa: E402
@@ -472,6 +473,11 @@ class Surveyed(unittest.TestCase):
         # (another's label: the nearer one carries, as before; an insulator's that carries already changes nothing)
         self.assertEqual(run(*lamps, pair[0], (107, -10.5, False, "nb", "NB 198")), [(100.0, ["l1", "l2"])])
         self.assertEqual(run((100, 8, False, "ud", "ÚD 1"), (107, 9, False, "p")), [(100.0, ["ud"])])
+        # (a route out and back passes the pole twice: held on the way back, it is not left out on the way there, ÚD 29)
+        read, ud = (0, 0, False, {"sid": "read"}), (0, 0, False, {"sid": "ud", "label": "ÚD 29"})
+        twice = SimpleNamespace(along=lambda route, reach: [(100, -8, read), (110, -8.5, ud), (170, 9.4, ud)])
+        self.assertEqual([(s, [a[4]["sid"] for a in sides.values()]) for s, sides in C.Rule(line()).surveyed(twice)],
+                         [(100, ["read"]), (110, ["ud"]), (170, ["ud"])])
 
     def test_a_pole_past_the_corridors_outer_track_carries(self):
         # (#1332: a pole 25 m left of our track, 3 m past SURVEY_LAT: with a track 4 m left beside ours, its corridor,

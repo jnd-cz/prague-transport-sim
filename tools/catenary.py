@@ -414,8 +414,8 @@ class Rule:
         12 m, and SURVEY_PAIR took the next pole of the side for a pair's, so it stood by (Sídliště Ďáblice's loop, 137 31
         and 137 36; 422 of DPP's poles and 860 rosettes stood by so in the city, #1332). A section insulator's pole
         (INSULATOR) never stands by: an insulator hangs from a support of its own between the others, 7 and 12 m from the
-        next by Michelska and U Zvonu, and where a nearer pole took its place its diamond went with it (12 of the city's
-        264, #1545). It is a station with the nearest support across within SURVEY_PAIR, the rest as without the two."""
+        next by Michelska and U Zvonu, and where a nearer pole took its place its diamond went with it (13 of the city's
+        265, #1545). It is a station with the nearest support across within SURVEY_PAIR, the rest as without the two."""
         got = survey.along(self.route, CENTRE_R + CENTRE_PAST) if survey is not None else []
         # (a loop's centre pole holds a radial span at every station of its curve, not at its nearest point alone: every
         # pole as far as a centre may be, each station's normal tested, `centre_at`)
@@ -425,8 +425,10 @@ class Rule:
                     or self.centre(g[0], g[1]))]
         got.sort(key=lambda g: g[0])
         out = self.grouped(got)
-        held = {id(a[4]) for _, sides, _, _ in out for a in sides.values()}
-        lost = [g for g in got if g[2][3].get('label', '').startswith(INSULATOR) and id(g[2][3]) not in held]
+        # (by its place along: a route out and back passes one pole twice, and held on the one pass it may be lost on the
+        # other, ÚD 29 by Prazske Jezulatko)
+        held = {(id(a[4]), at[side]) for _, sides, _, at in out for side, a in sides.items()}
+        lost = [g for g in got if g[2][3].get('label', '').startswith(INSULATOR) and (id(g[2][3]), g[0]) not in held]
         if lost:
             own, used = [], set()
             for g in lost:

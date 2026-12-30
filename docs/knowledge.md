@@ -4422,8 +4422,10 @@ Review these when realism matters; most move into the build in M2.
   them two poles), so a row of poles 5–6 m apart on a tight curve gives one station and the rule's station may fall
   beside one that stands by. **A section insulator's pole never stands by** (`INSULATOR`, #1545, 2026-12-30): it is a support of its
   own between the others, 7 m from the next by Michelská (ÚD 198) and 12 m by U Zvonu (ÚD 108), and where a nearer pole took
-  its place its diamond on the wire went too, at 12 of the city's 264 labels. Of the 15 poles it brings back 14 are seen
-  on the flights of April or August 2026 where DPP's survey has them, the last lies in the shade.
+  its place its diamond on the wire went too, at 13 of the city's 265 labels. Of the 16 poles it brings back 14 are seen
+  on the flights of April or August 2026 where DPP's survey has them, the other two lie in the shade. The maintainer,
+  2026-12-30, on both places: "we should keep both, the section divider appears as additional span and the regular one
+  should be kept as well". A route out and back passes one pole twice, so what holds it is told by the pass (ÚD 29).
 - **A cover on a bridge over the water lies on the deck** (#1138, `ground.deckOver`, `src/streets.js`): the archive's
   points have no height, so a cover or hydrant goes onto a surveyed deck only where the ground under it is the water or
   has no surveyed surface; under a viaduct over a street it stays on the street. Trojský most's manholes lay on the
