@@ -27,6 +27,9 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = ("city.junctions.json", "city.graph.json", "city.roads.json", "city.heads.json", "city.routes.json", "city.lanes.json", "city.limits.json")
 CITY = all((ROOT / "data" / f).exists() for f in FILES)
 SECS = 900          # s each plan runs
+CAPS = {"tram": 115, "walk": 110, "car": 125}    # s nobody waits longer than, in a junction of FEW stages or fewer
+FEW, MORE = 5, 10    # s each stage more may add: its least green and the seconds between. Five of the city's areas have six or seven
+#                      since #1160 lit the lanes of car heads that had no way before, so no conflict to work out (2026-12-30)
 LIDICKA = (-1138.0, -1508.0)    # Lidická and Zborovská in the city's frame
 
 # (TP 81, 12/2015, table J4, p. 163-164: m cleared and entered, m/s, the seconds worked out)
@@ -98,11 +101,13 @@ DRIVE = """async ([plans, opts, broken]) => {
       out.held = Math.max(out.held, r.held);
       out.puts += r.puts;
       for (const k in r.waits) out.waits[k] += r.waits[k].length;
-      for (const k in r.worst) if (r.worst[k][0] > (out.worst[k]?.[0] ?? -1)) out.worst[k] = [...r.worst[k], p.ctl];
+      // (the longest wait by what its junction's stages leave of it: [s, group, junction, s its stages may add])
+      const more = MORE * Math.max(0, p.stages.length - FEW);
+      for (const k in r.worst) if (r.worst[k][0] - more > (out.worst[k] ? out.worst[k][0] - out.worst[k][3] : -Infinity)) out.worst[k] = [...r.worst[k], p.ctl, more];
     }
   } finally { Object.assign(P, was); }
   return out;
-}""".replace("PEAK", str(jp.PEAK))
+}""".replace("PEAK", str(jp.PEAK)).replace("MORE", str(MORE)).replace("FEW", str(FEW))
 
 # One plan stepped by hand: `asks` [[t, id, ready, who]], `leaves` [[t, id, who]], `blocks` [[t, id, on]], `holds`
 # [[from, to, id]]; `putsOff` [id, t]: from t on, a tram says before every update that it is ready in a second; every change of a group's aspect, the log, the aspects at `probes`.
@@ -775,8 +780,8 @@ class Core(unittest.TestCase):
         self.assertEqual(r["n"], n)
         self.assertTrue(all(r["waits"].values()))
         # (the limits themselves, not by the core's word: s nobody waits longer than, but for trams that stand in the junction)
-        for k, (s, *_who) in r["worst"].items():
-            self.assertLessEqual(s, {"tram": 115, "walk": 110, "car": 125}[k] + (10 if flood else 0), r["worst"])
+        for k, (s, _id, _ctl, more) in r["worst"].items():
+            self.assertLessEqual(s, CAPS[k] + more + (10 if flood else 0), r["worst"])
         self.assertLessEqual(r["held"], 10 if flood else 0)
 
     @unittest.skipUnless(CITY, "no city files in data/ (python -I tools/fetch_data.py)")
