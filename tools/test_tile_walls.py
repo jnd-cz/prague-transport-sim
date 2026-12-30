@@ -157,6 +157,9 @@ class Push(unittest.TestCase):
             self.assertIsNone(eaves, want)
             np.testing.assert_array_equal(P, Q)
             self.assertGreater(w.counts[want], 0, w.counts)
+            # (one that is off its outline and stays is not counted as on it, #1636's review)
+            self.assertEqual(w.counts["on its outline"], int(want == "on its outline"), w.counts)
+            self.assertEqual(w.counts["off its outline, left"], int(want in ("mostly outside", "deep pieces")), w.counts)
 
     def test_each_part_of_a_house_up_to_its_own_eaves(self):
         # (a low wing beside a tall house, one model: a wall 0.6 m out along both)

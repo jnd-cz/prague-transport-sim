@@ -645,9 +645,11 @@ class Walls:
         if isinstance(found, str):
             self.counts[found] += 1
             return P, None
+        before = self.counts.total()
         layers = self.cuts(P, plan, found)
         if not layers:
-            self.counts["on its outline"] += 1
+            # (on it where nothing was to go; else the reasons counted say why it stays off it)
+            self.counts["on its outline" if self.counts.total() == before else "off its outline, left"] += 1
             return P, None
         T = P.reshape(-1, 3, 3)
         out = self.close(T, plan, layers)
