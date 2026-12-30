@@ -114,6 +114,22 @@ class Push(unittest.TestCase):
         self.assertLess(bench.section(Q, 210.0, tw.plan_of(P)).symmetric_difference(up).area, 0.05)
         self.assertGreater(w.counts["bay sides"], 0)
 
+    def test_a_turret_on_a_house_without_a_cornice(self):
+        # (the long sides are on the outline, the turret alone stands out)
+        plan = [(0, 0), (8, 0), (8, -1.5), (11, -1.5), (11, 0), (20, 0), (20, 12), (0, 12)]
+        P, w = house(plan), self.walls(shapely.box(0, 0, 20, 12))
+        Q, eaves = w.push(P)
+        self.assertAlmostEqual(eaves, 199.0 + tw.BAY_FOOT)
+        self.assertLess(at_street(Q).symmetric_difference(shapely.box(0, 0, 20, 12)).area, 0.05)
+        self.assertGreater(w.counts["bay sides"], 0)
+
+    def test_a_narrow_front_is_no_turret(self):
+        # (a house 5 m wide, its long sides at its neighbours: no street there)
+        w = tw.Walls([(shapely.box(0, 1, 5, 12), 0)], [("sidewalk", shapely.box(0, -5, 5, 1))])
+        Q, eaves = w.push(house([(0, 0), (5, 0), (5, 12), (0, 12)]))
+        self.assertGreater(eaves, 199.0 + tw.BAY_FOOT + 1)
+        self.assertEqual(w.counts["bay sides"], 0)
+
     def test_an_upper_floor_the_model_has_over_the_street_stays(self):
         # (the ground floor's wall 1 m behind the upper floors' and a soffit between: the model's own shape)
         low, up = house([(0, 1), (20, 1), (20, 12), (0, 12)], z1=204.0), house(BLOCK, z0=204.0)

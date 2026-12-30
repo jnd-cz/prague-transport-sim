@@ -168,8 +168,8 @@ def stand(plan, under, survey, ground, tracks=None, look=None):
     at = [np.array(g.centroid.coords[0]) for g in survey.near("pillars", plan)
           if OWN_POST[0] < g.area < OWN_POST[1] and plan.contains(g.centroid) and not round_stairs.contains(g.centroid)]
     surveyed, bases = len(at), 0
-    for g in survey.near("plinths", plan):
-        for g in shapely.get_parts(g.intersection(plan).difference(round_stairs)):
+    for plinth in survey.near("plinths", plan):
+        for g in shapely.get_parts(plinth.intersection(plan).difference(round_stairs)):
             if g.geom_type != "Polygon" or g.area < 0.2:
                 continue
             r = shapely.get_coordinates(g.minimum_rotated_rectangle.exterior)[:4]

@@ -89,7 +89,7 @@ def cut(T, plan, f, floor, heads=(), columns=()):
     u = (b - a) / long
     n = np.array([-u[1], u[0]])
     prof = np.array([(o, z + floor) for o, z in profile(f, heads)])
-    o0, o1, top, z0 = prof[0, 0], prof[-1, 0], prof[:, 1].max(), floor - 1.0
+    o0, o1, z0 = prof[0, 0], prof[-1, 0], floor - 1.0
     region = corridor(f)
     size = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     length = np.linalg.norm(size, axis=1)
@@ -145,7 +145,7 @@ def cut(T, plan, f, floor, heads=(), columns=()):
     for (oa, za), (ob, zb) in zip(prof[:-1], prof[1:]):
         band = shapely.Polygon([a + n * oa, a + n * ob, b + n * ob, b + n * oa]).intersection(inner)
         down = np.array([*(n * (zb - za)), -(ob - oa)])
-        parts += tp.triangles(band, lambda q: np.column_stack([q, za + (zb - za) * ((q - a) @ n - oa) / (ob - oa)]), down / np.linalg.norm(down))
+        parts += tp.triangles(band, lambda q, oa=oa, za=za, ob=ob, zb=zb: np.column_stack([q, za + (zb - za) * ((q - a) @ n - oa) / (ob - oa)]), down / np.linalg.norm(down))
     for k, z, sign in ((o0, prof[0, 1], 1), (o1, prof[-1, 1], -1)):
         for g in shapely.get_parts(shapely.LineString([a + n * k, b + n * k]).intersection(inner)):
             if g.length > 0.05:
