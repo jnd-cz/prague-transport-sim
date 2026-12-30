@@ -127,8 +127,8 @@ def city(browser, base, check, args):
 
 def looks(browser, base, check, args):
     # (one page of each language, narrowed to a phone's width: a load less than a phone of its own)
-    for lang, full, words in (("en", "storage is blocked or full", ("Experimental", "Stop furniture", "Shows nothing by day yet", "Christmas lights by day")),
-                              ("cs", "Úložiště má zakázané nebo plné", ("Na zkoušku", "Vybavení zastávek", "Ve dne zatím nic neukáže", "Vánoční ozdoby ve dne"))):
+    for lang, full, words in (("en", "storage is blocked or full", ("Experimental", "Stop furniture", "lamps by their types, by day too", "Christmas lights by day")),
+                              ("cs", "Úložiště má zakázané nebo plné", ("Na zkoušku", "Vybavení zastávek", "Lampy ve městě podle svých typů, i ve dne", "Vánoční ozdoby ve dne"))):
         p = Page(browser, base, lang, kept={"stops": "on", "lamps": "on"})
         p.open()
         p.page.click("#tabGraphics")
