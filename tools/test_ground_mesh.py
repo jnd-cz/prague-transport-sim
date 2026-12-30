@@ -1460,6 +1460,19 @@ class UnderADeck(unittest.TestCase):
         self.assertEqual(low.tolist(), [True, False, False, False])
         self.assertEqual(z.tolist(), [191.8, 193.0, 193.0, 192.2])
 
+    def test_a_street_under_a_decks_edge_does_not_take_the_decks_top(self):
+        # (#1638, Modřany (-2495.6, -9064.9): the strip under the bridge's edge has one corner on the bridge's top, where
+        # the road going on from it has 191.7 m. The strip takes the road's; the lidar at the top's level, nothing)
+        D = {"areas": [{"c": "road", "l": 0, "r": [[8, 0, 191.8], [10, 0, 196.6], [10, 6, 191.7], [8, 6, 192.0]]},
+                       {"c": "road", "l": 0, "r": [[10, 0, 191.7], [40, 0, 192.0], [40, 6, 192.0], [10, 6, 191.7]]},
+                       {"c": "road", "l": 1, "r": [[0, 0, 196.7], [10, 0, 196.6], [10, 6, 196.6], [0, 6, 196.7]]}]}
+        deck = shapely.box(0, 0, 10, 6)
+        tops = gm.off_the_tops(D, [0, 1, 2], deck, lambda x, y: np.full(len(x), 191.7))
+        self.assertEqual({a: [q[2] for q in A["r"]] for a, A in tops.items()}, {0: [191.8, 191.7, 191.7, 192.0]})
+        self.assertEqual(D["areas"][0]["r"][1][2], 196.6)
+        self.assertEqual(gm.off_the_tops(D, [0, 1, 2], deck, lambda x, y: np.full(len(x), 196.0)), {})
+        self.assertEqual(gm.off_the_tops(D, [0, 1, 2], None, None), {})
+
     def test_a_deck_that_is_not_ours_is_any_survey_area_over_level_0_but_a_roof(self):
         # (#824: Slánská's road bridge, line 9 (-8253, -1375), the survey's deck and road at level 1; a shelter's roof
         # over a sidewalk is none, nor a level-0 area)

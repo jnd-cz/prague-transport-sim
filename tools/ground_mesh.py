@@ -1771,6 +1771,36 @@ def yard_at_deck(D, deck, x, y, tx, ty, z, lidar):
     return z, up
 
 
+def off_the_tops(D, areas, deck, lidar):
+    """The level-0 streets among the survey's `areas` whose outline takes a deck's top at a point by the deck: {area: a
+    copy of it with those points on the other street's height there}. Such a point stands BED_OVER or more over the same
+    point (1 cm) of another level-0 street, and the lidar is nearer to that one. U Kina's road has (-2495.6, -9064.9) at
+    191.7 and 191.9 m in two areas and at 196.6 m, the road bridge's top, in the strip under the bridge's edge (#1638)."""
+    if deck is None:
+        return {}
+    at = {}
+    near = deck.buffer(DECK_EDGE)
+    shapely.prepare(near)
+    kinds = STREETS_ROAD | STREETS_WALK
+    for a in sorted(set(areas)):
+        A = D["areas"][a]
+        if A["c"] in kinds and A.get("l", 0) == 0 and all(q[2] is not None for q in A["r"]):
+            r = np.array([q[:3] for q in A["r"]], float)
+            for i in np.flatnonzero(shapely.contains_xy(near, r[:, 0], r[:, 1])).tolist():
+                at.setdefault((round(r[i, 0], 2), round(r[i, 1], 2)), []).append((a, i, r[i, 2]))
+    out = {}
+    for (x, y), have in at.items():
+        low = min(z for _, _, z in have)
+        up = [(a, i, z) for a, i, z in have if z - low >= BED_OVER]
+        if up:
+            zl = float(np.asarray(lidar(np.array([x]), np.array([y])))[0])
+            for a, i, z in up:
+                if abs(zl - low) < abs(zl - z):
+                    A = out.setdefault(a, {**D["areas"][a], "r": [list(q) for q in D["areas"][a]["r"]]})
+                    A["r"][i][2] = low
+    return out
+
+
 def deck_edges(deck):
     """The edges (n, 2, 2) of a deck (deck_area's geometry or None): off_the_edge."""
     rings = [] if deck is None else [shapely.get_coordinates(r) for r in shapely.get_parts(shapely.boundary(deck))]
@@ -3561,12 +3591,13 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     at_deck = deck_edges(deck_up)
     n_edge = 0
 
-    def surveyed(k):
-        """The survey's own height at the corners k (of m): their area's outline, triangulated."""
+    def surveyed(k, tops=()):
+        """The survey's own height at the corners k (of m): their area's outline, triangulated (tops: off_the_tops)."""
         out = np.full(len(k), np.nan)
         for a in np.unique(sa[k]).tolist():
             of = sa[k] == a
-            out[of] = surface.at(a, cx[m][k[of]], cy[m][k[of]])
+            own = SurveySurface({"areas": {a: tops[a]}}, [a]) if a in tops else surface
+            out[of] = own.at(a, cx[m][k[of]], cy[m][k[of]])
         return out
     for kd, cls in (("road", STREETS_ROAD), ("sidewalk", STREETS_WALK)):
         mm = np.isin(sc, list(cls)) & ~on_span & ~on_terrace
@@ -3593,8 +3624,9 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         n_lands = int(up.sum())
     if (under_span | under_deck).any():
         k = np.flatnonzero((under_span | under_deck) & np.isfinite(zs))
+        tops = off_the_tops(D, np.unique(sa).tolist(), deck_up, lidar_)
         zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]),
-                                  lambda q: np.where(under_deck[k[q]], surveyed(k[q]), np.nan))
+                                  lambda q: np.where(under_deck[k[q]], surveyed(k[q], tops), np.nan))
         n_under = int(low.sum())
     # (a lawn, a yard, a railway yard on the lidar ground (`g`, tools/zps_inside.py) has surveyed heights on its outline
     # only, and the page laid it on the lidar inside (src/terrain.js DtmSurface, #444): here the city mesh's, its outline
