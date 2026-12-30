@@ -83,7 +83,8 @@ FLIGHTS = {
                 "IPR Praha, leaf-off orthophoto, flown 7 and 8 April 2026 at 7 cm a pixel (IPR's archive layer of 2026, which the "
                 "service's sheets are), asked at 0.05 m"),
     "summer": ("https://gs-pub.praha.eu/imgs/rest/services/ort/letecke_snimkovani/ImageServer",
-               "IPR Praha, orthophoto, 0.1 m a pixel (the service's description: flown 8 June 2024)"),
+               "IPR Praha, orthophoto, 0.1 m a pixel (flown 12 and 13 August 2026; the service's own description is stale: it says "
+               "8 June 2024)"),
     # the archive's leaf-off flights, for a second look at what 2026 does not tell (#1545): `older2025` and the like; 2024 is `leafoff2024`
     **{f"older{y}": (f"https://gp-dc.iprpraha.cz/arcgis/rest/services/ort/ort_hist_{y}_mimoveget/ImageServer",
                      f"IPR Praha, leaf-off orthophoto of {y} from the archive (the service names no day), 0.05 m a pixel")

@@ -129,7 +129,7 @@ lines were taken back by their own reader. So the line is out of the rule (`CLOS
 **An arrow closes only what the arrows read bear out** (`arrows_close`): one read on every car lane in of the arm, and none that leads that way by the arms' directions. 93 of the 116 ways given as closed by an arrow held; 23 did not: in 19 a lane's arrow
 is hidden or was not there (806 B→C, given for a solid line, and 47 C→D and C→E, a queue on the third lane, among them), in 4 an arrow leads that way (1 J→B, 460 A→B, 461 A→B, 475 A→C).
 
-Those 22 arms were then read again by five readers who were not told the first answer, on pictures twice as large and with the summer flight of 2024 beside the April one, where other cars stand (`again` in the records). An arrow then seen on every lane and none leading there closes the way after all:
+Those 22 arms were then read again by five readers who were not told the first answer, on pictures twice as large and with the summer flight beside the April one, where other cars stand (`again` in the records). An arrow then seen on every lane and none leading there closes the way after all:
 
 - **closed, 12**: 17 B→D, 18 F→A, 28 D→C, 47 C→D and C→E (the hidden lane turns right), 108 B→C, 125 B→C, 183 A→B, 206 E→B, 333 A→B, 369 C→A, 630 A→B;
 - **open, 11**: the second reader has 33 D→C and 316 C→D open and leaves 460 A→B, 461 A→B and 475 A→C undecided; has 1 J→B and 806 B→C closed by an island, not by an arrow (for 806 its note says that no sign or line shows it); has 67 A→B, 183 B→C, 200 C→D and 304 B→C closed, but one lane has no arrow it could read.
@@ -171,7 +171,7 @@ For the same reason the 1,123 arms read again hardly move the build: 548 → 569
 ## The arms read again, alone and on two flights
 
 On 24 December, up to 10:25, 1,123 arms were read again by readers who did not know there was a first answer: the 656 whose lanes were all a guess, 132 unreadable, 325 partly guessed and 10 with a way still open. Each arm had its own picture, 48 m long,
-the leaf-off flight of April 2026 beside the summer flight of June 2024 (`junction_reading.py --arms`). IPR's public service has only these two. The tiles of the summer flight are about 700 MB.
+the leaf-off flight of April 2026 beside the summer flight, then taken for one of June 2024 (`junction_reading.py --arms`). IPR's public service has only these two. The tiles of the summer flight are about 700 MB.
 
 | arms | first reading | now |
 |---|---|---|
@@ -213,8 +213,8 @@ The reading of 30 junctions beyond the tram streets (PR #1524) showed two kinds 
 | of them whole: no lane left out as a guess, every way told | 2,901 (2,919 before) |
 | kept, without the lanes that run against the one way | 63 |
 
-**Road works.** Readers wrote them in a record's words (`why`, an arm's note), and `gather` dropped `why`. It now keeps it, and marks the arm (`works`): 124 arms at 62 junctions. New records have a field for it; the older ones are held to their words (`under_works`). That errs to the side of leaving out: works on the
-sidewalk count too, and where `why` names no arm all the junction's arms do. Works that only the summer flight of 2024 shows are over and do not count. 28 of the marked arms have a painted arrow; those arrows, and the ways such an arm has closed, no longer go into the lanes' build either.
+**Road works.** Readers wrote them in a record's words (`why`, an arm's note), and `gather` dropped `why`. It now keeps it, and marks the arm (`works`): 124 arms at 62 junctions, and three more by hand since (23 A, 311 B, 420 A: [lanes shut by works](junction-reading-beyond-2026-12.md#lanes-shut-by-works)). New records have a field for it; the older ones are held to their words (`under_works`). That errs to the side of leaving out: works on the
+sidewalk count too, and where `why` names no arm all the junction's arms do. Works that only the summer flight shows do not count: the lanes are April's. 28 of the marked arms have a painted arrow; those arrows, and the ways such an arm has closed, no longer go into the lanes' build either.
 
 **Against the one way.** At 98 street ends a seen lane ran against OSM's one-way street. A lane of the carriageway or street beside it, or on the tram's other track, is left out and the rest handed over (63). Where such a lane touches the street's own and the street's line lies between them, the reader saw this very road as two-way: neither half is its lane, so
 nothing is handed over. The same where the only lane was seen the other way. Whether OSM or the picture is right there is not settled; OSM's `oneway` stands ("One-way streets the readers see otherwise", below). At 6 of the 31 the lane against it was only a guess. A cycle strip against the one way stays. An only lane whose way was not told, or read as both ways, has OSM's one way (106 ends).

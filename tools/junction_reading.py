@@ -321,7 +321,7 @@ def faults(city, log=print):
             junction[k] = j
     tree = shapely.STRtree(np.asarray([shapely.LineString(p) for p in city.tracks.values()], dtype=object))
     got, seen = jp.check(lines, carriageway.Surface(), tree, jp.outlines(city.load("city.platforms.json")), skip)
-    n = jp.tally(got, seen, junction, {r["id"]: ln for r, (_, _, ln) in zip(recs, near)})
+    n = jp.tally(got, seen, junction, {r["id"]: ln for r, (_, _, ln) in zip(recs, near)}, beyond=jp.read_beyond(cl.junctions_read(), recs, city.R["nodes"].get("id")))
     log(json.dumps({k: v for k, v in n.items() if not k.startswith("places")}, ensure_ascii=False))
     return n, got
 
@@ -537,7 +537,7 @@ class Drawer:
             shots = [(name, v.lifted(), " (shade lifted)") if share > SHADE_SHARE else (name, None, "")]
             w = View(self.other, leg["centre"], b, sc) if self.other and not name and share > DEEP_SHARE else None
             if w is not None and w.a is not None:
-                shots.append((".summer", w.a, " (summer 2024: older paint, trees in leaf)"))
+                shots.append((".summer", w.a, " (August 2026: newer paint, trees in leaf)"))
             for nm, a, say in shots:
                 im, d, f = v.sheet(f"{n}{nm}{say}", a)
                 arm_rulers(v, d, f, big, leg)
@@ -721,6 +721,9 @@ def ranged(text):
 QUALITY = ("clear", "partly", "unreadable")
 KINDS = ("drive", "bus", "rails", "tram", "cycle", "parking", "shoulder", "median", "platform")
 DRIVEN = ("drive", "bus", "rails")
+AUGUST = "2026-08-12/13"   # the summer flight
+COMPARED = "august: same or changed, by reader"   # of draws.json
+SHUT = 2.5           # m: a strip no car drives that is as wide as a lane
 WAYS = ("in", "out", "both", "-", "?")   # "?": a lane whose way is not seen
 BASIS = ("paint", "kerb", "cars", "rails", "guess")
 ARROWS = ("left", "through", "right", "left+through", "through+right", "left+right", "all", "none", "?")
@@ -1140,7 +1143,7 @@ def lefts(doc, plan, log=print):
     return "\n".join(rows) + "\n", dict(n)
 
 
-PACKED = ("plan.json", "draws.json")
+PACKED = ("plan.json", "draws.json", "works.json")
 
 
 def pack(out=OUT, path=READERS, log=print):
@@ -1240,7 +1243,8 @@ OVER = re.compile(r"\bgone in\b", re.I)
 
 
 def works_in(text):
-    """The parts of a reader's sentence(s) that speak of works or temporary marking, but of the older flight's alone (summer 2024): those are over."""
+    """The parts of a reader's sentence(s) that speak of works or temporary marking, but of the summer
+    flight's alone: the lanes are read on the April one. (The readers were told that the summer flight was the older, of 2024; it is of August 2026.)"""
     return [c for c in re.split(r"[.;]\s|[.;]$", text or "") if WORKS.search(c)
             and not ("summer" in c.lower() and (OVER.search(c) or not LASTING.search(c)))]
 
@@ -1270,6 +1274,13 @@ def bears(first, second):
     """Whether each car lane seen in one reading of an arm is seen in another, within 0.8 m and with the same way."""
     seen = [t for t in seen_lanes(second)[0] if t[4] != "guess"]
     return all(any(t[1] == s[1] and abs(t[2] + t[3] - s[2] - s[3]) <= 1.6 for t in seen) for s in seen_lanes(first)[0] if s[4] != "guess")
+
+
+def alike(one, two):
+    """Whether two readings of an arm saw the same car lanes (`bears`, either way), each a bus lane in both or in neither."""
+    buses = lambda a: [s for s in seen_lanes(a)[0] if s[0] == "bus" and s[4] != "guess"]   # noqa: E731
+    only = [{"strips": buses(a)} for a in (one, two)]
+    return bears(one, two) and bears(two, one) and bears(*only) and bears(*only[::-1])
 
 
 def anew(r, looks, casting=None):
@@ -1306,15 +1317,110 @@ def anew(r, looks, casting=None):
         else:
             told[k] = "seen now" if sees == len(two) else "seen in part"
             arms[k] = second
+    return with_arms(r, arms), told
+
+
+def with_arms(r, arms, fresh=()):
+    """A record with its `arms` as read since. A way whose lanes changed in number, or that is an arm's of `fresh` (its first lanes were
+    not the lasting ones), names no lane there any more (0); it goes only where no lane is left for it."""
     n = {k: [[len(lanes_read(a.get(k, {}), w)) for w in ("in", "out")] for a in (r["arms"], arms)] for k in arms}
-    names = lambda k, w, lane: lane if n[k][0][w] == n[k][1][w] else 0  # noqa: E731
+    names = lambda k, w, lane: lane if n[k][0][w] == n[k][1][w] and k not in fresh else 0  # noqa: E731
     moves = []
     for m in r.get("moves", ()):
         way = [m[0], names(m[0], 0, m[1]), m[2], names(m[2], 1, m[3]), m[4]]
         if n[m[0]][1][0] and n[m[2]][1][1] and way not in moves:
             moves.append(way)
     pairs = {(m[0], m[2]) for m in moves}
-    return {**r, "arms": arms, "moves": moves, "missing": [m for m in r.get("missing", ()) if (m[0], m[2]) in pairs]}, told
+    return {**r, "arms": arms, "moves": moves, "missing": [m for m in r.get("missing", ()) if (m[0], m[2]) in pairs]}
+
+
+def by_august(r, looks, works, second=None, same=()):
+    """A record held to the looks at some of its arms with August's picture as the newer (`alone`: {arm: record}, `works` said in each), the
+    arms still left out for works and what became of each: (record, works, {arm: word}). works: the arms under works in April. second: the
+    looks of a second reader who knew nothing of the first; then August's lanes are taken only where both saw the same ones (`alike`), and one reader alone changes nothing. None: one reader is enough where April saw no lane or only the works' own.
+    What is built is the street as it lasts, by the last picture that shows it clear:
+      clear in August, works in April: August's lanes take the arm's place whole, and what the works' lanes closed goes with them;
+      works in August, clear in April: April's lanes stand, the works are a dated note (`august: "works"`);
+      works in both: left out;
+      clear in both: a guess is filled in; lanes both readers saw otherwise, every one of them, on August's picture are taken, and so are the arrows
+      both read otherwise; else April's stand.
+    same: the arms found the same on small pictures of both flights. `august` on an arm: "read" (its lanes were seen on August's picture, close
+    up), "same", "works", "disputed" (a reader saw them otherwise there: April's stand); none: April's picture alone, and the street may
+    have been painted or dug up since."""
+    arms, told, fresh, left = dict(r["arms"]), {}, set(), set(works)
+    for k in same:
+        if k in arms and k not in works and k not in looks and seen_lanes(arms[k])[1]:
+            arms[k] = {**arms[k], "august": "same"}
+    for k, x in looks.items():
+        april, y = arms[k], (second or {}).get(k)
+        both = [x, y] if y else [x]
+        (_, had), (two, sees) = seen_lanes(april), seen_lanes(x)
+        agreed = second is None or bool(y) and x["works"] == y["works"] and alike(x, y)
+        newer = sees and all(z["by"] != "leafoff" for z in both)
+        look = {f: v for f, v in x.items() if f not in ("n", "arm", "works")} | ({"august": "read"} if newer else {})
+        if any(z["works"] for z in both):
+            sure = all(z["works"] for z in both)
+            if k in works:
+                told[k] = "still under works in August"
+            else:
+                told[k] = "under works in August, April's lanes stand" if sure else "under works in August to one of two, April's lanes stand"
+                arms[k] = {**april, "august": "works" if sure else "disputed"}
+        elif k in works:
+            told[k] = "open in August to one reader or otherwise to two, left out"
+            if agreed:
+                told[k] = "open in August, " + ("every lane seen" if len(two) == sees and sees else "some lanes seen" if sees else "no lane seen")
+                arms[k] = look
+                fresh.add(k)
+                left.discard(k)
+        elif not sees:
+            told[k] = "none seen again"
+            if not had and seen_lanes(april)[0]:
+                arms[k] = {**april, "hid": x["hid"]}
+        elif not had or sees > had and bears(april, x):
+            told[k] = "seen to one reader or otherwise to two, April's stand"
+            if agreed:
+                told[k] = "seen now" if sees == len(two) else "seen in part"
+                arms[k] = look
+            elif had:
+                arms[k] = {**april, "august": "disputed"}
+        elif all(alike(april, z) for z in both):
+            told[k] = "the same"
+            words = [[s[5] for s in lanes_read(z, "in")] for z in (april, *both)]
+            if second is not None and agreed and newer and words[1] == words[2] != words[0] and "?" not in words[1] and len(words[0]) == len(words[1]):
+                told[k] = "other arrows in August"
+                arms[k] = look
+                fresh.add(k)
+            elif newer:
+                arms[k] = {**april, "august": "read"}
+        elif second is not None and agreed and newer and all(len(a) == n for a, n in map(seen_lanes, both)):
+            told[k] = "other lanes in August"
+            arms[k] = look
+            fresh.add(k)
+        elif all(bears(z, april) and sum(s[0] == "bus" for s in seen_lanes(z)[0]) <= sum(s[0] == "bus" for s in seen_lanes(april)[0]) and not bears(april, z) for z in both):
+            told[k] = "some of April's lanes seen, April's stand"
+        else:
+            told[k] = "seen otherwise, April's stand"
+            arms[k] = {**april, "august": "disputed"}
+    got = with_arms(r, arms, fresh)
+    if fresh:
+        got["never"] = [m for m in got.get("never", ()) if m[0] not in fresh]
+        if "borne" in got:
+            got["borne"] = [w for w in got["borne"] if w.split("-")[0] not in fresh]
+    return got, left, told
+
+
+def same_in_august(path):
+    """{junction: {arms}} of draws.json that every reader who held them to small pictures of both flights found the same."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        rows = [row for got in json.load(f).get(COMPARED, {}).values() for row in got]
+    other = {(n, k) for n, k, word, *_ in rows if word != "same"}
+    out = defaultdict(set)
+    for n, k, *_ in rows:
+        if (n, k) not in other:
+            out[n].add(k)
+    return out
 
 
 def network():
@@ -1323,16 +1429,52 @@ def network():
         return {k: cl.points(xy) for k, xy in enumerate(json.load(f)["edges"]["xy"])}
 
 
-def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=None):
+MARKS = {"temporary": "its lanes are those of the works' own paint, not the lasting ones", "closed": "dug up or shut off, its lasting lanes not seen",
+         "part": "some of its lanes lie under the works", "lasting": "read by the lasting paint, which the works overrule for now: left as it is"}
+
+
+def works_of(path, doc):
+    """{junction: {arm: word}} of works.json ({} without one), each held to the plan's numbers and to MARKS."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        got = {int(n): arms for n, arms in json.load(f).items()}
+    known = {j["n"] for j in doc["junctions"]}
+    bad = [f"{n} {a} {w}" for n, arms in got.items() for a, w in arms.items() if n not in known or w not in MARKS]
+    if bad:
+        raise SystemExit(f"junction_reading: works.json: {bad}")
+    return got
+
+
+def shut_perhaps(doc):
+    """[(junction's id, arm, m wide)]: the arms whose lanes are handed on with a strip a lane wide (SHUT m) beside a lane in that the
+    reader took for no lane by guess. A lane shut by works looks like it, and so do a bus stop's bay and parking without paint:
+    the list is to look at on both flights (--arms), it decides nothing (#1505)."""
+    out = []
+    for j in doc["junctions"]:
+        for k, a in j["arms"].items():
+            s = sorted(a.get("strips") or (), key=lambda x: x[2])
+            of_in = lambda x: x[0] in DRIVEN and x[1] in ("in", "both") and x[4] != "guess"   # noqa: E731
+            wide = [x[3] - x[2] for i, x in enumerate(s) if x[0] == "shoulder" and x[4] == "guess" and x[3] - x[2] >= SHUT
+                    and any(of_in(y) and gap < 0.6 for y, gap in ([(s[i - 1], x[2] - s[i - 1][3])] if i else []) + ([(s[i + 1], s[i + 1][2] - x[3])] if i + 1 < len(s) else []))]
+            if wide and not a.get("works"):
+                out.append((j["id"], k, round(max(wide), 1)))
+    return out
+
+
+def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=None, august=None):
     """The build's file: each junction's first valid record of the readers `names`, its arms' places in the city's frame, and where
     the network's `tracks` cross each arm's ruler (`junction_paths.tracks_at`).
     A record `problems` refuses is left out and counted, what its reader withdrew too (`stood_by`). `why` goes with it, and an arm read under
-    road works or temporary marking is marked (`works`, `under_works`): nothing is built from its lanes. second: the reader of the
-    arms read again alone (`anew`), third: the one who read those where the two differ; a junction unreadable as a whole is there with the arms seen since."""
+    road works or temporary marking is marked (`works`: `under_works`, and by hand those of works.json, `works_of`): nothing is built from its lanes. second: the reader of the
+    arms read again alone (`anew`), third: the one who read those where the two differ; a junction unreadable as a whole is there with the arms seen since.
+    august: (the reader of arms read again with August's picture as the newer, their second reader or None: `by_august`), after all of that; a record of theirs that does not
+    say in its field `works` whether August shows the arm under works is refused: the first readers, and `second`, held April's to be the newer."""
     with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
         plan = json.load(f)
     of = {j["n"]: j for j in plan["junctions"]}
     done, bad, gone, became = {}, Counter(), Counter(), Counter()
+    marked = works_of(os.path.join(out, "works.json"), plan)
     looks, casting = defaultdict(dict), defaultdict(dict)
     for name, into in ((second, looks), (third, casting)):
         got, refused = alone(name, out) if name else ({}, {})
@@ -1340,11 +1482,21 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=
             bad[name] += len(refused)
         for (n, k), x in got.items():
             into[n][k] = x
+    since, since2 = defaultdict(dict), defaultdict(dict)
+    for name, into in zip(august or (), (since, since2)):
+        got, refused = alone(name, out) if name else ({}, {})
+        if name:
+            bad[name] += len(refused) + sum("works" not in x for x in got.values())
+        for (n, k), x in got.items():
+            if "works" in x:
+                into[n][k] = x
+    twice = bool(august) and len(august) > 1 and bool(august[1])
+    same = same_in_august(os.path.join(out, "draws.json")) if august else {}
     for name in names:
         got, refused = reader(name, out)
         bad[name] += len(refused)
         for n, r in got.items():
-            if n not in done and r["quality"] == "unreadable" and looks.get(n):
+            if n not in done and r["quality"] == "unreadable" and (looks.get(n) or any(seen_lanes(x)[1] and not x["works"] and (not twice or k in since2[n]) for k, x in since.get(n, {}).items())):
                 r = {**r, "quality": "partly", "moves": [], "never": [], "missing": [], "again": {}, "withdrawn": [], "paths": {k: "?" for k in r["paths"]},
                      "arms": {k: {"q": "unreadable", "strips": []} for k in legend_of(n, out)["arms"]}}
             if n not in done and r["quality"] != "unreadable":
@@ -1354,6 +1506,12 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=
                 r, told_ = anew(stood_by(looked_again(r)), looks.get(n), casting.get(n))
                 became.update(told_.values())
                 works |= {k for k, x in looks.get(n, {}).items() if x.get("works", bool(works_in(x.get("note"))))}
+                by_hand = {k for k, word in marked.get(n, {}).items() if word != "lasting"} - works
+                gone["arms under road works by works.json alone"] += len(by_hand)
+                works |= by_hand
+                if n in since or n in same:
+                    r, works, told_ = by_august(r, since.get(n, {}), works, since2.get(n, {}) if twice else None, same.get(n, ()))
+                    became.update(told_.values())
                 r = {**r, "arms": {k: {**a, "works": 1} if k in works else a for k, a in r["arms"].items()}}
                 gone["arms under road works or temporary marking"] += len(works)
                 leg = legend_of(n, out)
@@ -1361,7 +1519,7 @@ def gather(names, out=OUT, path=RAW, log=print, tracks=None, second=None, third=
                            **{k: r[k] for k in ("quality", "why", "arms", "islands", "moves", "never", "borne", "note") if k in r},
                            "paths": {str(k): r["paths"][str(p[0])] for p, k in zip(leg["paths"], leg["k"]) if r["paths"][str(p[0])]},
                            "missing": r.get("missing", [])}
-    doc = {"format": 1, "flight": plan.get("flight", "leafoff"), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}
+    doc = {"format": 1, "flight": plan.get("flight", "leafoff"), **({"august": AUGUST} if august else {}), "lanes": plan["lanes"], "junctions": [done[n] for n in sorted(done)]}
     if tracks:
         log(json.dumps(jp.tracks_at(doc, tracks)))
     squeezed(path, doc)
@@ -1391,6 +1549,7 @@ def main(argv=None):
     ap.add_argument("--faults", metavar="JSON", help="the lanes' paths held to the survey (tools/junction_paths.py), the counts and each path's written there")
     ap.add_argument("--pictures", help="1-40,77: the junctions drawn")
     ap.add_argument("--arms", help="1B,12C or a file of them: single arms drawn large on both flights, for a second reading")
+    ap.add_argument("--shut", action="store_true", help="the arms with a strip a lane wide beside a lane in that may be a lane shut by works, for --arms")
     ap.add_argument("--fetch", action="store_true", help="ask IPR for a tile the cache does not have")
     ap.add_argument("--draw", type=int, help="that many junctions of the plan by --seed, but for --leave")
     ap.add_argument("--seed", type=int, default=1505)
@@ -1403,6 +1562,7 @@ def main(argv=None):
     ap.add_argument("--seams", nargs="+", metavar=("JSON", "READER"), help="each arm's lanes held to its street's readings, and to the reader's")
     ap.add_argument("--gather", nargs="+", metavar="READER")
     ap.add_argument("--anew", nargs="+", metavar="READER", help="with --gather: the reader of the arms read again alone, and the one of those where the two differ")
+    ap.add_argument("--august", nargs="+", metavar="READER", help="with --gather: the reader of arms read again with August's picture as the newer, and their second reader: then only what both saw is taken")
     ap.add_argument("--lefts", metavar="TSV", help="of the gathered readings: each arm's left turns, stop line and signal (#33)")
     ap.add_argument("--pack", action="store_true")
     ap.add_argument("--unpack", action="store_true")
@@ -1455,8 +1615,13 @@ def main(argv=None):
         for name in a.seams[1:]:
             read = {**reader(name, a.out)[0], **read}
         save(a.seams[0], seams(City(a.data), doc, carriageway.read_streets(), read))
+    if a.shut:
+        with open(os.path.join(a.out, "plan.json"), encoding="utf-8") as f:
+            n = {j["id"]: j["n"] for j in json.load(f)["junctions"]}
+        print(",".join(f"{n[i]}{k}" for i, k, _ in shut_perhaps(cl.junctions_read()) if i in n))
     if a.gather:
-        gather(a.gather, a.out, tracks=network(), second=(a.anew or [None])[0], third=(a.anew or [None])[-1] if len(a.anew or ()) > 1 else None)
+        gather(a.gather, a.out, tracks=network(), second=(a.anew or [None])[0], third=(a.anew or [None])[-1] if len(a.anew or ()) > 1 else None,
+               august=a.august)
     if a.lefts:
         with gzip.open(RAW, "rt", encoding="utf-8") as f:
             doc = json.load(f)

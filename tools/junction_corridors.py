@@ -17,7 +17,7 @@ largest first, numbered from FIRST on, so no number is one of the tram set's.
 
 **Works**: a photo shows the paint of its day. A reader names the arms read during road works (`works`), and `junction_reading.under_works`
 finds them in the words of the records from before that field. works.json beside the plan ({"3073": {"A": "temporary"}}, by hand from the
-readers' notes, a word of WORKS an arm) adds those neither has: --keep marks them the same way, and nothing is built from them.
+readers' notes, a word of `junction_reading.MARKS` an arm) adds those neither has: --keep marks them the same way, and nothing is built from them.
 
 **Bus trips** are the timetable's (raw/PID_GTFS.zip) on the Wednesday that has the most of them, by the shapes within BESIDE m of the
 junction's hull. **An edge is a bus street** where one shape passes both its ends and its middle within BESIDE m.
@@ -48,8 +48,6 @@ KEPT = os.path.join(ROOT, "raw", "junction-reading", "corridors.json.gz")
 KEPT_READERS = os.path.join(ROOT, "raw", "junction-reading", "corridors-readers.json.gz")
 FIRST = 2001
 MAIN = ("motorway", "trunk", "primary", "secondary", "tertiary")   # (and their links)
-WORKS = {"temporary": "its lanes are those of the works' own paint, not the lasting ones", "closed": "dug up or shut off, its lasting lanes not seen",
-         "part": "some of its lanes lie under the works", "lasting": "read by the lasting paint, which the works overrule for now: left as it is"}
 BUS_TRIPS = 20       # bus trips a working day, both ways together, from which a street is a bus street
 BESIDE = 10.0        # m from a bus shape to the street it runs in
 ALONG = 800.0        # m along the corridors from a junction of the tram's set
@@ -226,37 +224,12 @@ def tiles(city, doc, only, flights=("leafoff",)):
     return out
 
 
-def works_of(path, doc):
-    """{junction: {arm: word}} of works.json ({} without one), each held to the plan's numbers and to WORKS."""
-    if not os.path.exists(path):
-        return {}
-    with open(path, encoding="utf-8") as f:
-        got = {int(n): arms for n, arms in json.load(f).items()}
-    known = {j["n"] for j in doc["junctions"]}
-    bad = [f"{n} {a} {w}" for n, arms in got.items() for a, w in arms.items() if n not in known or w not in WORKS]
-    if bad:
-        raise SystemExit(f"junction_corridors: works.json: {bad}")
-    return got
-
-
-def keep(names, out):
-    """The readers' records so far into raw/: gathered by place with their works, and every reader's file."""
-    with open(os.path.join(out, "plan.json"), encoding="utf-8") as f:
-        plan = json.load(f)
-    works = works_of(os.path.join(out, "works.json"), plan)
-    doc = jr.gather(names, out, KEPT, tracks=jr.network())
-    n = {j["id"]: j["n"] for j in plan["junctions"]}
-    added = 0
-    for j in doc["junctions"]:
-        for arm, word in works.get(n[j["id"]], {}).items():
-            if word != "lasting" and not j["arms"][arm].get("works"):
-                j["arms"][arm]["works"] = 1
-                added += 1
-    jr.squeezed(KEPT, doc)
-    jr.PACKED = tuple(dict.fromkeys((*jr.PACKED, "works.json")))   # (packed and unpacked beside the plan)
+def keep(names, out, august=None):
+    """The readers' records so far into raw/: gathered by place with their works, and every reader's file. august: `junction_reading.gather`'s."""
+    doc = jr.gather(names, out, KEPT, tracks=jr.network(), august=august)
     jr.pack(out, KEPT_READERS)
     marked = [j["id"] for j in doc["junctions"] for arm in j["arms"].values() if arm.get("works")]
-    print(f"arms under road works: {len(marked)} at {len(set(marked))} junctions, {added} of them by works.json alone")
+    print(f"arms under road works: {len(marked)} at {len(set(marked))} junctions")
 
 
 def main(argv=None):
@@ -267,6 +240,7 @@ def main(argv=None):
     ap.add_argument("--along", type=float, default=ALONG)
     ap.add_argument("--tiles", metavar="2001-2030")
     ap.add_argument("--keep", nargs="+", metavar="READER", help="the readers' records so far, gathered by place, and every reader's file, into raw/")
+    ap.add_argument("--august", nargs="+", metavar="READER", help="with --keep: `junction_reading.py --gather`'s")
     ap.add_argument("--unpack", metavar="GZ", help="a pack of --keep, wherever it lies, written back into --out")
     a = ap.parse_args(argv)
     path = os.path.join(a.out, "plan.json")
@@ -281,7 +255,7 @@ def main(argv=None):
     if a.unpack:
         jr.unpack(a.out, a.unpack)
     if a.keep:
-        keep(a.keep, a.out)
+        keep(a.keep, a.out, a.august)
     return 0
 
 
