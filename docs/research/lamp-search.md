@@ -20,8 +20,10 @@ eye, to about 0.5 m. No scripts, no crops, no enlargements; do not look into the
 - In a street's shade there is no shadow: only the streak or the light blob. A light dot alone, on one flight, is `low`.
 - **A lamp on a wall** is a short streak or blob out from a house's edge. **A lamp on a wire** hangs over the middle of a narrow street, a light blob with hairlines to the houses on either side; its `at` is the point of the street under it.
 - A bollard lamp is a post of about 1 m by a path, with a short thick shadow. Mark it only in a row of the same, or with a light top.
-- **Not lamps:** overhead masts of the tram and the railway without a luminaire: a thick shadow that ends bluntly or fades, often with wires or a bracket across the track. Do not mark them at all, not even `low`: only a luminaire at the end makes one a lamp. Nor traffic signals (boxes low on the column, by a stop line); signs (short, a flat plate); flagpoles; trees'
-  trunks (their shadow branches); cars' aerials, chimneys and roofs' vents. A mast that carries a street lamp as well is a lamp, `hang` `mast`.
+- **Overhead masts** of the tram and the railway are thick, often with wires or a bracket across the track. Many carry a street lamp too: a thin arm or a blob beyond the thick end, on the streak or on the shadow, on either flight. Look for it at every mast.
+  With one: a lamp, `hang` `mast`. Where you cannot tell whether there is one: mark it `low`, a closer reading settles it. A mast that plainly ends bluntly on both flights: leave it out.
+- **Not lamps:** traffic signals (boxes low on the column, by a stop line); signs (short, a flat plate); flagpoles; trees'
+  trunks (their shadow branches); cars' aerials, chimneys and roofs' vents.
 - Lamps stand in rows, 20 to 40 m apart, along one side of a street. Where you see one, look for the next at the same distance from the kerb.
 
 ## The record
