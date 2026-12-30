@@ -11,7 +11,8 @@ export function loadSignFont() {
   return loading ??= import('./tramMatrix.js').then((m) => {
     tramMatrix = m.tramMatrix;
   }, (e) => {
-    loading = null;
+    // _display checks on every frame. Share the failure for a while too.
+    setTimeout(() => { loading = null; }, 30000);
     console.warn('Could not load tram display lettering', e);
   });
 }

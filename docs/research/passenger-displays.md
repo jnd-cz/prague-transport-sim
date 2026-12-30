@@ -85,7 +85,16 @@ setback, reason, estimated status and which path supplied the mast.
 ## Rendering and checks
 
 The first T3M canvas or detailed tram sign requests the tram matrix and
-glyph tables. The compile samples use a tiny blank PID material. Each board
+glyph tables. A failed font request is shared for 30 seconds before another
+attempt. During loading, a blank 2 × 1 PID face and an instanced housing
+prepare both programs for the canvas and the mirror. Both housing detail
+levels share one material. The city also includes these samples when it
+prepares the street lighting at dusk. On a missing or silent board script,
+the ride continues without the affected display. A failed placement read
+can be retried on a later tile after the loader’s retry delay. Rebuilt tiles
+carry the full placement.
+
+Each board
 shares one 256 × 128 R8 texture across its two opposing faces (42.7 KiB
 including mipmaps). Between 48 and 60 m the image blends into its last mip.
 Beyond 60 m a populated board keeps its mean light and skips timetable
@@ -93,7 +102,12 @@ refreshes until the viewer returns.
 
 The fleet reuses the body draw. Three padded masks per car occupy a shared
 160 × 96 × 128 single-channel array (1.875 MiB before mipmaps). Upload the
-changed car layer on a destination, call or page change. The platform faces
+changed car layer on a destination, call or page change. Each layer is 15,360
+bytes. WebGL regenerates the mipmaps of the entire array after an update.
+The four run offsets can spread page changes across four frames every two
+seconds. Check frame times on the N100 before enabling `tramtypes` by default.
+
+The platform faces
 refresh on render, at most once per simulation second, and only rewrite a
 texture when its visible fields change. There are no individual diode meshes,
 lights or post-processing passes.

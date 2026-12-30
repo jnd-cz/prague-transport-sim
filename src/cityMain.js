@@ -19,7 +19,7 @@ import { cityTracks } from './cityTracks.js';
 import { TrackGraph } from './trackGraph.js';
 import { Review, parseAt } from './review.js';
 import { driveCity } from './cityDrive.js';
-import { TileObjects } from './tileObjects.js';
+import { boardPlacement, TileObjects } from './tileObjects.js';
 import { still } from './settle.js';
 import { buildCityRails } from './cityRails.js';
 import { credits } from './provenance.js';
@@ -132,8 +132,7 @@ export async function startCity(load, params, lines = []) {
   const trackGraph = new TrackGraph(graph);
   if (objects) {
     objects.pid.graph = trackGraph;
-    let placement;
-    objects.pid.placement = () => placement ??= load.get('data/city.placement.json').then((r) => r.json());
+    objects.pid.placement = boardPlacement(load);
     // On the review page there is no ride to supply installation facts.
     if (params.has('review')) {
       const facts = await load.get('data/truth.json');

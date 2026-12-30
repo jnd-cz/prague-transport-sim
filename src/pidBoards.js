@@ -104,9 +104,11 @@ function faces(g, site, state, centre, turn, placement) {
 export async function boardThings(records, state, near, lookup, decks) {
   const kit = new StopKit(), out = [];
   state.placements ??= new Map();
-  for (const rec of records) {
-    const legacy = rec.across == null, site = state.sites?.[rec.id] ?? {};
-    const g = legacy ? legacyMast(rec, state.graph, await state.placement(), lookup, decks) : rec;
+  // Check all legacy positions before registering any faces or near batches.
+  const source = records.some((r) => r.across == null) ? await state.placement() : null;
+  const placed = records.map((r) => r.across == null ? legacyMast(r, state.graph, source, lookup, decks) : r);
+  for (const [i, g] of placed.entries()) {
+    const legacy = records[i].across == null, site = state.sites?.[g.id] ?? {};
     const { x, y, z, h, back, across } = g, c = Math.cos(h), s = Math.sin(h);
     const mast = DIM.board[0] / 2 - 0.08; // right end towards the road
     const centre = new THREE.Vector3(x - s * mast, z, -y - c * mast);

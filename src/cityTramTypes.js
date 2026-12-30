@@ -278,10 +278,7 @@ export class TramTypes {
 
   _display(r) {
     if (r.line == null) return;
-    if (!tramMatrix) {
-      if (!this.lettering) this.lettering = loadSignFont().then(() => { this.lettering = null; });
-      return;
-    }
+    if (!tramMatrix) { loadSignFont(); return; }
     const i = nextCall(r.calls, r.distance ?? 0);
     const changed = i !== r.stop;
     if (changed) {

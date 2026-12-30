@@ -10,7 +10,7 @@ import { loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
-import { TileObjects } from './tileObjects.js';
+import { boardPlacement, TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
 import { NetworkFeed } from './networkFeed.js';
 import { Footways } from './footways.js';
@@ -293,9 +293,7 @@ async function buildCity() {
   world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
-  let boardPlacement;
-  Object.assign(objects.pid, { sites: truth.pidBoards, graph: data.trackGraph,
-    placement: () => boardPlacement ??= load.get('data/city.placement.json').then((r) => r.json()) });
+  Object.assign(objects.pid, { sites: truth.pidBoards, graph: data.trackGraph, placement: boardPlacement(load) });
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
@@ -602,8 +600,7 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  const sample = objects ? new THREE.Group().add(await objects.pidSample()) : null;
-  await compileAhead(renderer, scene, camera, 5000, [null], sample);
+  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], await objects?.pidSample());
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');
