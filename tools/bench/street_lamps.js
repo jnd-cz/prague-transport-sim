@@ -161,6 +161,10 @@ export async function bridgeCheck() {
   const supports = [6, 0].map((y) => ({ kind: 'catenary_pole', x: 6, y, gz: 200.35, rope: 207.55 }));
   const overhead = (replace) => buildOverhead([], supports, null, null, null, [], true, replace);
   const blade = { ...point, lamp: 'flat', heading: 180, fixed: 'added' };
+  const ordinary = { ...point, lamp: 'lantern', lampBy: 'fact', mast: [6, 0] };
+  const mixed = field.paints(paintRecords([blade, ordinary], true));
+  if (mixed.get('6,0') !== PAINTS.green || mixed.get('6,6') !== paintRecords([blade])[0].paint ||
+      field.paints(paintRecords([blade, ordinary])).has('6,0')) throw new Error('lost or exposed street mast paint beside a bridge');
   const a = overhead(null), b = overhead(replacesShaft([blade]));
   const count = (o) => o.meshes.reduce((n, m) => n + (m.isInstancedMesh ? m.count : 0), 0);
   if (count(a) !== 2 || count(b) !== 1 || JSON.stringify([...a.masts]) !== JSON.stringify([...b.masts])) {
@@ -184,8 +188,13 @@ export async function bridgeCheck() {
   }
   const steel = { ...r, profile: 'steel', head: 'short',
     hangers: { ends: [1, 11], pairs: 5, lateral: 5.3, origin: 0, drift: 0, crown: [[0, 3, 210, 210], [12, 3, 211, 211]] } };
-  const hanger = { id: 'hanger', x: 6, y: 1.8, gz: 201, lamp: 'none', lampBy: 'hanger' };
+  const hanger = { id: 'hanger', x: 6, y: 1.8, gz: 201, lamp: 'light', lampBy: 'hanger' };
   const rods = whole(steel, ends.masts, [{ ...point, lamp: 'short', heading: 0 }, hanger]);
+  const arch = new LampField(new THREE.Group());
+  arch.set('arch', [hanger]);
+  arch.shine(1); arch.update(cam, 950);
+  if (arch.drawn.unseen !== 1 || arch.drawn.near || arch.drawn.glow) throw new Error('an arch light needs no column or glow');
+  arch.shine(0);
   const beam = rods.meshes.find((m) => m.name === 'bridge:hanger/near');
   if (rods.lamps.length !== 2 || rods.lamps[1] !== hanger || partOf(hanger) || rods.lamps[0].heading !== 0 || !beam || beam.userData.total !== 10) {
     throw new Error('extra pole in the track bed, wrong lamp direction or missing hanger');
@@ -317,7 +326,7 @@ export function fieldCheck(types) {
 export async function tileCost(name) {
   const f = readObjects(await (await fetch(`/data/tiles/${name}.objects.bin`)).arrayBuffer()), feats = new Features(f.layer('features').header);
   const records = lampsOf(feats);
-  const rec = [...records.filter((q) => q.lampBy !== 'bridge'), ...paintRecords(records)], t = { near: 0, far: 0 }, parts = {};
+  const rec = paintRecords(records, true), t = { near: 0, far: 0 }, parts = {};
   const drawn = rec.filter((r) => partOf(r) && r.gz !== undefined);
   for (const r of drawn) { const p = partOf(r); parts[p] = (parts[p] || 0) + 1; for (const lv of ['near', 'far']) t[lv] += lampPart(p, lv).index.count / 3; }
   const field = new LampField(new THREE.Group()), views = [], t0 = performance.now();

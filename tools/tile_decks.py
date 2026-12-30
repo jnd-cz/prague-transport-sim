@@ -736,6 +736,15 @@ def bridge_walks(truth):
             for r in truth.get("bridgeEdges", {}).get("crossings", []) if r.get("completeWalk")]
 
 
+def city_decks(root=ROOT):
+    """Use the same completed walks for the network and the bridge ways as for the drawn decks."""
+    with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
+        decks = Decks(json.load(f)["areas"], city_tracks(root))
+    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
+        complete_walks(decks, bridge_walks(json.load(f)))
+    return decks
+
+
 def complete_walks(decks, walks):
     """Between a surveyed kerb and its outer apron, use the opposite walk's elevation. Build a
     normal sidewalk so the shell cutter, fitted levels, top, ends and underside agree.

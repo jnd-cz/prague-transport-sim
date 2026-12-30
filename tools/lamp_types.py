@@ -218,16 +218,19 @@ def assign(features, roads, names, facts, xmas=(), streets=None):
 
 def bridge_lamps(out, profiles):
     """Fit the photographed heads to the *placed* supports after tile_features.cut (#1573).
-    A crossing's extend fact licenses a missing lamp record, never another support. Reuse an
-    archive point on the same level first, even just beyond a span end or tile boundary."""
+    A crossing's extend fact licenses a missing lamp record, never another support. Follow an
+    explicit mast link before looking for an unassigned point on the same level."""
     from tile_decks import bridge_frame
     points = [(key, g, i) for key, groups in out.items() for g in groups
               if g["kind"] in (*KINDS, "catenary_pole") for i, z in enumerate(g["gz"])
-              if z is not None and not (g.get("wire") and g["wire"][i])]
+              if (z is not None or (g["kind"] in KINDS and g["mast"][i])) and not (g.get("wire") and g["wire"][i])]
     if not points:
         return
     xy = np.array([g["xy"][2*i:2*i+2] for _, g, i in points])
     tree = cKDTree(xy)
+    # A lamp's survey point may be on the ground below its own mast (Trojský most).
+    linked = {tuple(g["mast"][i]): j for j, (_, g, i) in enumerate(points)
+              if g["kind"] in KINDS and g["mast"][i] and g["lamp"][i] != "none"}
     used, moved, added = set(), {}, {}
     for r in profiles:
         if not (head := r.get("head")):
@@ -251,7 +254,7 @@ def bridge_lamps(out, profiles):
             if j in used or not lo <= s <= hi or not any(p <= s <= q and abs(l) <= w for p, q, w in runs):
                 continue
             z = g["gz"][i]
-            if abs(z - np.interp(s, *grade)) > 1.5:
+            if z is None or abs(z - np.interp(s, *grade)) > 1.5:
                 continue
             mast = None
             if g["kind"] == "catenary_pole":
@@ -262,15 +265,24 @@ def bridge_lamps(out, profiles):
                 mast = xy[j].tolist()
                 # Two surveyed pier lamps on Hlávkův are 1.9 and 2.0 m along the
                 # parapet from the placed masts. Keep the one of a double that draws.
-                matches = []
-                for k in tree.query_ball_point(mast, 2.1):
-                    _, q, n = points[k]
-                    if k not in used and q["kind"] in KINDS and q["lamp"][n] != "none" and abs(q["gz"][n] - z) < 1.6:
-                        matches.append((math.dist(xy[k], mast), k))
-                if matches:
-                    _, k = min(matches)
+                k = linked.get(tuple(mast))
+                if k is None:
+                    matches = []
+                    for candidate in tree.query_ball_point(mast, 2.1):
+                        _, q, n = points[candidate]
+                        if candidate in used or q["kind"] not in KINDS or q["mast"][n] or q["lamp"][n] == "none":
+                            continue
+                        if abs(q["gz"][n] - z) < 1.6:
+                            matches.append((math.dist(xy[candidate], mast), candidate))
+                    if matches:
+                        _, k = min(matches)
+                if k in used:
+                    continue
+                if k is not None:
                     used.add(k)
                     owner, g, i = points[k]
+                    if g["gz"][i] is None:
+                        g["gz"][i] = z
                     if owner != key:
                         moved[k] = key
                 elif r.get("extend"):
@@ -291,12 +303,15 @@ def bridge_lamps(out, profiles):
                         g[col].append(None)
                 else:
                     continue
+            elif g["mast"][i] or g["lamp"][i] == "none":
+                continue
             elif arch and arch["ends"][0] - 1 <= s <= arch["ends"][1] + 1 and abs(l) < arch["lateral"]:
                 # Preserve the survey IDs in the inspector. Those converging rows
                 # under the arch have no clearance for independent street columns.
-                g["lamp"][i], g["lampBy"][i], g["mast"][i] = "none", "hanger", None
+                # Keep their light as for other omitted columns (lamp_wires, 28 December).
+                g["lamp"][i], g["lampBy"][i] = "light", "hanger"
                 continue
-            elif not ("standalone" in r and r["standalone"][0] <= s <= r["standalone"][1] and g["lamp"][i] != "none"):
+            elif not ("standalone" in r and r["standalone"][0] <= s <= r["standalone"][1]):
                 continue
             used.add(j)
             turn = 0 if head == "pendants" else math.copysign(90, l) * (-1 if head == "short" else 1)

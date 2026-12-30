@@ -136,6 +136,16 @@ class BridgeLights(unittest.TestCase):
                 a = out[0][-1]
                 self.assertEqual((a["id"], a["fixed"], a["heading"]), (["light:p0"], ["added"], [180]))
 
+    def test_mast_link_beats_the_ground_below_and_a_closer_unassigned_point(self):
+        g, p = self.fixtures([(10, 7, 196), (13, 7, 200), (21, -7, 200), (40, 7, None)], [(13, 7), (20, -7), (40, 7)])
+        g["mast"] = [[13, 7], None, [22, -7], [40, 7]]
+        out = {0: [g, p]}
+        lt.bridge_lamps(out, [dict(self.profile, head="short", extend=True)])
+        self.assertEqual(g["lamp"], ["short", "crook:green", "crook:green", "short"])
+        self.assertEqual(g["mast"], [[13, 7], None, [22, -7], [40, 7]])
+        self.assertEqual(g["gz"][3], p["gz"][2])
+        self.assertEqual(out[0][-1]["id"], ["light:p1"])
+
     def test_mast_owns_a_light_across_a_seam(self):
         g, p = self.fixtures([(49.99, 7, 200), (49.99, -7, 200)], [(50, 7), (50, -7)])
         out = {0: [g], 1: [p]}
@@ -145,12 +155,14 @@ class BridgeLights(unittest.TestCase):
         self.assertTrue(all(row["xy"] == row["mast"][0] and row["heading"] == [90] for row in out[1][1:]))
 
     def test_no_columns_under_the_arch_and_short_heads_turn_out(self):
-        g, p = self.fixtures([(30, 2, 200), (30, -3, 200)], [(25, 6), (90, 6), (90, -6)])
+        g, p = self.fixtures([(30, 2, 200), (30, -3, 200), (45, -2, 200)], [(25, 6), (90, 6), (90, -6)])
         out = {0: [g, p]}
+        g["lamp"][1:], g["lampBy"][1:] = ["light", "none"], ["roadway", "gone"]
         arch = {"median": [10, 80], "ends": [12, 78], "lateral": 5.3}
         lt.bridge_lamps(out, [dict(self.profile, head="short", hangers=arch, extend=True)])
-        self.assertEqual((g["id"], g["lamp"]), (["0", "1"], ["none", "none"]))
-        self.assertEqual(lt.tile_counts(out)["none", "hanger"], 2)
+        self.assertEqual((g["id"], g["lamp"]), (["0", "1", "2"], ["light", "light", "none"]))
+        self.assertEqual(g["lampBy"], ["hanger", "hanger", "gone"])
+        self.assertEqual(lt.tile_counts(out)["light", "hanger"], 2)
         a = out[0][-1]
         self.assertEqual((a["mast"], a["heading"]), ([[90, 6], [90, -6]], [0, 180]))
 

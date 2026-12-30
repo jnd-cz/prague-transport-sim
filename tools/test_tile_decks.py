@@ -463,7 +463,12 @@ class Keyed(unittest.TestCase):
         decks = td.Decks([area("sidewalk", 230, 270, 4, 6, z=lambda x, y: 210.15),
                           area("paved", 230, 270, -7, -6.5), area("road", 230, 270, -4, 4)])
         self.assertFalse(len(decks.levels([249], [-5])[0]))
-        td.complete_walks(decks, [r])
+        import tile_features
+        added = td.complete_walks(decks, [r])
+        covers = {"kind": "manhole", "id": ["cover"]}
+        h, on = tile_features.on_decks(covers, np.array([[249, -5]]), [200], tile_features.Decks(added))
+        self.assertEqual(on, ["deck"])
+        self.assertAlmostEqual(h[0], 210.15 + tile_features.DECK_LIFT)
         _, z, _, cls = decks.levels([249, 251], [-5, -5])
         self.assertEqual(cls.tolist(), ["sidewalk", "sidewalk"])
         np.testing.assert_allclose(z, 210.15)

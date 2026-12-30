@@ -35,8 +35,8 @@ Station increases along the recorded axis in both driving directions.
 * At Dvorecký most compare the white blade railings and rectangular masts on
   both paths. The two left supports at stations 14.29 and 30.32 m have surveyed
   ties on the other side of a tile boundary from their track. With both ordinary
-  supports and `?gfx=supports` there should be 35 fitted shafts, one short lamp
-  per shaft. Wire geometry stays unchanged. Deck triangles between red sidewalk
+  supports and `?gfx=supports` there should be 34 fitted shafts, one short lamp
+  per shaft. The right support at station 6.7 m has no tie height and stays unlit. Wire geometry stays unchanged. Deck triangles between red sidewalk
   pieces receive the same colour. White stripes follow the actual bed triangles
   and inner sidewalk edges. No rail, bed or sidewalk vertex changes.
 * At Trojský most inspect the diagonal stays from across the carriageway.
@@ -63,13 +63,14 @@ The fitted footway supplies the height, tied at tile seams to the measured
 grade. Krejcárek follows the existing wall tops instead. The detailed ironwork
 switches to a simpler silhouette at 70 m, the balusters at 42 m. The bridge
 heads stay on by day even with the
-optional street detail off. The build matches archive light records to
-supports on the same level. Only crossings with evidence for a repeating
+optional street detail off. The build follows each archive lamp’s recorded mast first.
+Only unassigned lamps need a nearby support on the same level. Only crossings with evidence for a repeating
 installation allow the build to fill a missing record. Look for
-`sources[].inferred` in the inspector. On graph `dc3f5662` the local
-preview has 54 matched and 63 inferred mast heads and two free-standing
-lights. The 98 converging survey points at Troja keep their IDs with
-`lampBy: hanger`. They cannot support free-standing columns in the tram path.
+`sources[].inferred` in the inspector. On graph `dc3f5662` the fit against the published
+28 December features has 55 matched and 53 inferred mast heads and two
+free-standing lights. The 98 converging survey points at Troja keep their IDs with
+`lampBy: hanger` and light the road at night without columns in the tram path.
+All six outer heads use archive lamps, including the final pair at station 249.6 m.
 
 Turn on `?gfx=lamps` and repeat after dark to spot duplicates. Check in both
 directions and reload on each side of the Čechův boundary at city x = −194 m.

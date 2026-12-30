@@ -58,6 +58,11 @@ import { cellKey } from './cityLandmarks.js';
 import { readNetwork } from './tileNetwork.js';
 import { failed } from './deployState.js';
 import { patient, patience } from './patient.js';
+import { within } from './later.js';
+
+// One bounded wait per optional module. The browser keeps even a stalled import for this page.
+let bridges, materials, lampModels, figuresModule;
+const optional = (promise, file) => within(promise, file).catch((e) => { console.warn('without', file, e); return null; });
 
 const MAGIC = 0x4c544754; // "TGTL", little-endian (tools/tile_file.py)
 const ROAD = new Set(['road', 'parking']); // (the survey's classes a carriageway has: src/trees.js onRoad)
@@ -311,10 +316,11 @@ export class TileObjects {
   // a mesh of each material the tiles share, for the programs' compile ahead (src/compileAhead.js): the first tile with a
   // plant in a pot, a deck or a tunnel may come in as the tram drives (#908)
   async samples() {
-    const bridges = this.hasEdges ? (await import('./lampMaterials.js')).bridgeSamples(this.potGeo, this.deckMats.other) : [];
+    const lamps = this.hasEdges ? await (materials ??= optional(import('./lampMaterials.js'), 'lampMaterials.js')) : null;
+    const samples = lamps?.bridgeSamples(this.potGeo, this.deckMats.other) ?? [];
     const crown = new THREE.InstancedMesh(this.crownGeo, this.leaf, 1);
     crown.setColorAt(0, new THREE.Color());
-    return [...bridges, crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
+    return [...samples, crown, new THREE.InstancedMesh(this.trunkGeo, this.bark, 1), new THREE.InstancedMesh(this.potGeo, this.potMat, 1),
       ...[this.tunnelIn, this.tunnelOut, ...Object.values(this.deckMats), this.platformMat, this.paint].map((m) => new THREE.Mesh(this.potGeo, m))];
   }
 
@@ -386,7 +392,7 @@ export class TileObjects {
       if (this.held.has(key) || this.busy.has(key) || !this.at.has(key) || (this.failed.get(key) || 0) > now) continue;
       this.busy.add(key);
       this._load(key).then((ms) => { if (wanted(key) || this.tiles.drawn.has(key) || this.want?.has(key)) this.held.set(key, ms); else { this._drop(ms); this._forget(key); } })
-        .catch((e) => { this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
+        .catch((e) => { this._forget(key); this.failed.set(key, performance.now() + 30000); console.warn(`tile ${key}: its objects not read`, e); failed('tile'); })
         .finally(() => this.busy.delete(key));
     }
     for (const [key, ms] of this.held) if (!wanted(key)) { this._drop(ms); this.held.delete(key); this.littered.delete(key); this._forget(key); }
@@ -486,8 +492,10 @@ export class TileObjects {
   // The street lamps of the tiles held and to come, fetched once: by ?gfx=lamps with the first tile, else when a ride
   // comes into the dark (src/daylight.js), and then drawn after dark only. `figures`: the Christmas ones with them
   async standLamps(figures = GFX.xmas) {
-    const L = await import('./lampModels.js');
-    if (figures) await import('./xmasModels.js');
+    // lampModels also depends on lampMaterials, including at the first dusk.
+    const L = await (lampModels ??= optional(import('./lampModels.js'), 'lampModels.js'));
+    if (!L) return null;
+    if (figures) await (figuresModule ??= optional(import('./xmasModels.js'), 'xmasModels.js'));
     if (this.lamps) return this.lamps;
     this.lamps = new L.LampField(this.group, { days: GFX.lamps, bridgeDays: false });
     for (const key of this.feats.keys()) this._lampsOf(key);
@@ -520,11 +528,11 @@ export class TileObjects {
     const feats = ft ? new Features(ft.header) : null;
     const models = GFX.supports && rails ? await import('./supportModels.js') : null;
     const edges = dk?.header.edges;
-    const bridge = edges?.length ? await import('./bridgeModels.js') : null;
-    if (GFX.lamps && feats) await this.standLamps();
-    if (bridge && !GFX.lamps) this.bridgeHeads ??= bridge.daylightHeads(this.group);
+    const bridge = edges?.length ? await (bridges ??= optional(import('./bridgeModels.js'), 'bridgeModels.js')) : null;
+    const street = GFX.lamps && feats ? await this.standLamps() : null;
+    if (bridge && !street) this.bridgeHeads ??= bridge.daylightHeads(this.group);
     if (feats) this.feats.set(key, feats);
-    const lamps = feats && (GFX.lamps || bridge) ? lampsOf(feats) : null;
+    const lamps = feats && (street || bridge) ? lampsOf(feats) : null;
     const t0 = performance.now();
     out.push(...placed);
     if (rails && this.rails) out.push(...this._tracks(rails));
@@ -536,7 +544,7 @@ export class TileObjects {
       for (const pc of P) { if (!byEdge.has(pc.edge)) byEdge.set(pc.edge, []); byEdge.get(pc.edge).push(pc); }
       this.wires.set(key, byEdge);
       // (?gfx=supports: the masts and arms as Prague has them, fetched with the first tile that has any, #1234)
-      const painted = lamps && bridge ? bridge.paintRecords(lamps) : lamps;
+      const painted = lamps && bridge ? bridge.paintRecords(lamps, GFX.lamps) : lamps;
       const oh = buildOverhead(P, supports, models, this.near ?? (models && (this.levels ??= new NearBatches())), painted && (this.bridgeHeads ?? this.lamps).paints(painted), webs, !!bridge, bridge?.replacesShaft(painted));
       out.push(...oh.meshes);
       this.masts.set(key, oh.masts);

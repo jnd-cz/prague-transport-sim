@@ -593,10 +593,10 @@ def main():
     import lamp_wires
     import tile_decks
     fitted = tile_decks.Decks(areas)
-    tile_decks.complete_walks(fitted, tile_decks.bridge_walks(truth))
+    added = tile_decks.complete_walks(fitted, tile_decks.bridge_walks(truth))
     profiles = tile_decks.bridge_profiles(truth, fitted)
     del fitted
-    decks = Decks(areas)
+    decks = Decks(areas + added)
     ground, walls = CityGround(index), lamp_wires.Walls(index)
     lamp_types.of_city(features, areas=areas, walls=walls, ground=ground)   # (each street lamp's type, mast, way and wire: #1089)
     del areas

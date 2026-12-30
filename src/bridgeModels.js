@@ -779,7 +779,8 @@ function hangers(r, own, put, place, span) {
 const paints = { pendants: BRONZE, lantern: BRONZE, flat: WHITE, short: 0x383c41, column: 0x525b50 };
 const paintedHead = (q) => ({ ...q, day: true, paint: paints[q.lamp] });
 
-export function paintRecords(lamps) {
+export function paintRecords(lamps, streets = false) {
+  if (streets) return lamps.map((q) => q.lampBy === 'bridge' ? paintedHead(q) : q);
   return lamps.filter((q) => q.lampBy === 'bridge').map(paintedHead);
 }
 

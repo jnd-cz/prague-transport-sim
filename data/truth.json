@@ -58,7 +58,7 @@
   "switchLamps": "tools/city_placement.py hang_lamps: a switch's record `lampShows` (src/cityLamps.js draws its lamp so); tools/switch_lamps_review.py --import writes it",
   "switchNumbers": "tools/city_placement.py number_switches: a switch's record `number` (src/cityLamps.js: the plate under its lamp)",
   "christmasLights": "tools/lamp_types.py figures: the lamps that carry a Christmas figure, where a photo shows one (#1089)",
-  "bridgeEdges": "tools/tile_decks.py and tools/tile_objects.py: bridge limits, posts, openings, paving and lamp references (#1573)",
+  "bridgeEdges": "tools/tile_decks.py, tools/tile_objects.py, tools/tile_features.py, tools/bridge_ways.py and tools/tile_network.py: bridge limits, posts, openings, paving and lamp references (#1573)",
   "streetLamps": "tools/lamp_types.py fact_types: the lamp type along a street whose lamps a photo shows, before the rules by place (#1089)",
   "zebraTracks": "tools/tile_zebras.py painted_over: the crossings whose bars go over the tram tracks too; tools/route_review.py --import writes it (#1487)",
   "trackSigns": "tools/edge_limits.py: a speed plate's limit and its board (restriction, point, smallRadius, switchV); tools/track_plates.py: the other signs, and an insulator's kind by its support's label (#1521)",
@@ -52787,7 +52787,7 @@
     "id": "lamps-trojsky-most",
     "street": "Trojský most",
     "lamp": "short", "bridgeOnly": true, "extend": true,
-    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Short outward heads beyond the arch. Infer the last outer pair from the first two surveyed pairs. The converging points under the arch follow the hanger rows and leave no clearance for street columns."
+    "source": "Maintainer’s photos reviewed 2026-12-27 (#1573). Short outward heads beyond the arch. The converging points under the arch follow the hanger rows and leave no clearance for street columns."
    },
    {
     "id": "lamps-stefanikuv-most",
