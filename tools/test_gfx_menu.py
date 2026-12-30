@@ -39,6 +39,14 @@ STATE = """async () => { const $ = (s) => [...document.querySelectorAll(s)], g =
     kept: JSON.parse(localStorage.getItem('tram.gfx') || '{}') }; }"""
 
 
+def furnished(p):
+    """How many of the page's held tiles were built with the stops' furniture (src/tileObjects.js keeps a tile's shelter
+    lights only then). The fetch of src/stopModels.js no longer says it: the PID boards take their board from that module
+    without the experiment (#1572), so `got` may hold "stops" on any page that draws a board."""
+    p.page.wait_for_function("() => window.tileObjects?.settled", timeout=60000)
+    return p.page.evaluate("() => window.tileObjects.roofs.size")
+
+
 class Quiet(serve.NoCache):
     def log_message(self, *args):
         pass
@@ -88,10 +96,11 @@ class Page:
 def city(browser, base, check, args):
     p = Page(browser, base)
     s = p.open()
-    check(s["ticks"] == FIVE and not s["on"] and s["key"] == "" and not s["locked"] and not p.got, f"the city's menu: five, off, nothing fetched: {s['ticks']} {s['on']} {p.got}")
+    check(s["ticks"] == FIVE and not s["on"] and s["key"] == "" and not s["locked"] and p.got <= {"stops"} and not furnished(p),
+          f"the city's menu: five, off, nothing fetched but the boards' stop models, no furniture: {s['ticks']} {s['on']} {p.got}")
     check("Experimental" in s["text"] or "Experimental" in p.page.text_content("[data-panel=graphics]"), "the group's name in English")
     s = p.tick("#optGfx-stops")
-    check(s["tab"] == "graphics" and s["on"] == ["stops"] and s["key"] == "stops" and s["kept"].get("stops") == "on" and p.got == {"stops"},
+    check(s["tab"] == "graphics" and s["on"] == ["stops"] and s["key"] == "stops" and s["kept"].get("stops") == "on" and p.got == {"stops"} and furnished(p) > 0,
           f"the stops ticked: the page again, on Graphics, drawn with them: {s['tab']} {s['on']} {s['key']!r} {p.got}")
     s = p.tick("#optGfx-lamps")
     check(s["ticks"] == [*FIVE, "xmas"] and s["key"] == "stops,lamps", f"the lamps ticked: the Christmas lights offered: {s['ticks']} {s['key']!r}")
@@ -111,7 +120,7 @@ def city(browser, base, check, args):
     # the address over those kept
     for address, key, on in (("?gfx=signs", "signs", ["signs"]), ("?gfx=pr1", "pr1", []), ("?gfx=", "", [])):
         s = p.open(address)
-        check(s["key"] == key and s["on"] == on and s["locked"] and s["kept"].get("stops") == "on" and s["query"] == f"&gfx={key}" and "stops" not in p.got,
+        check(s["key"] == key and s["on"] == on and s["locked"] and s["kept"].get("stops") == "on" and s["query"] == f"&gfx={key}" and p.got <= {"stops", *on} and not furnished(p),
               f"{address}: exactly what it names, the ticks locked: {s['key']!r} {s['on']} {s['locked']} {s['query']!r} {p.got}")
         check("gfx=" in p.page.text_content("[data-panel=graphics]"), f"{address}: the menu says the address decides")
     p.page.evaluate("window.menu.open({ midShift: true }); window.menu.back()")
@@ -159,7 +168,8 @@ def line_game(browser, base, check, args):
     p = Page(browser, base)
     s = p.open(f"?line={line}")
     plain = p.page.evaluate("window.tileObjects.fetched.tiles")
-    check(s["ticks"] == ["stops", "supports"] and s["key"] == "" and plain > 0 and not p.got, f"line {line}: the two that change it, off: {s['ticks']} {s['key']!r} {p.got}")
+    check(s["ticks"] == ["stops", "supports"] and s["key"] == "" and plain > 0 and p.got <= {"stops"} and not furnished(p),
+          f"line {line}: the two that change it, off: {s['ticks']} {s['key']!r} {p.got}")
     p.keep({k: "on" for k in MODULES})
     s = p.open(f"?line={line}")
     p.page.wait_for_function("() => window.tileObjects.settled", timeout=60000)
