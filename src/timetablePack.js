@@ -174,7 +174,7 @@ export function packDays(tt) {
 // names and calls; with `ids`, stopIds and callStops; with `shapes`, the day's tram shapes, the trams' stops' places
 // and names (src/gtfsRuns.js dayShapes; the network read with its geometry) (src/gtfsRunsWorker.js). `date`
 // (YYYY-MM-DD) outside the pack: its first day. The trams only (mode 0), as the GTFS reading.
-export function packDay(net, tt, date, { calls = false, ids = false, shapes = false } = {}) {
+export function packDay(net, tt, date, { calls = false, ids = false, shapes = false, boardStops = [] } = {}) {
   const { meta } = tt;
   let di = date ? dayIndex(meta.first, date) : 0;
   if (!(di >= 0 && di < meta.days)) di = 0;
@@ -192,14 +192,30 @@ export function packDay(net, tt, date, { calls = false, ids = false, shapes = fa
     rp += n - 1; dp += n;
   }
   const idOf = (k) => (tr.idKind[k] === 1 ? `${tr.idLine[k]}_${tr.idNumber[k]}_${tr.idDate[k]}` : tr.idText[k]);
+  // The host pack includes all modes. Keep the tram simulation unchanged. Only decode other
+  // trips that actually call at a platform with a board (#1572), in this same worker pass.
+  const signIcons = new Map(), headIcons = new Map();
+  const boards = new Map(boardStops.map((id) => [id, []])), atBoard = new Set();
+  if (boards.size) {
+    for (let si = 0; si < q.route.length; si++) {
+      for (let j = seqAt[si]; j < seqAt[si] + q.stops[si] - 1; j++) {
+        if ((q.flags[j] & 3) !== 1 && boards.has(S.id[q.stop[j]])) {
+          atBoard.add(si);
+          break;
+        }
+      }
+    }
+  }
   const trips = [], tripCalls = [], lineOf = new Map(), byShape = new Map();
   for (let k = 0; k < tr.profile.length; k++) {
     if (!on(masks[tr.calendar[k]])) continue;
     const pi = tr.profile[k], si = pr.sequence[pi], route = q.route[si];
-    if (R.mode[route] !== 0) continue;
+    const tram = R.mode[route] === 0, board = atBoard.has(si);
+    if (!tram && !board) continue;
     const u = units[String(R.mode[route])], n = q.stops[si], s0 = seqAt[si], rp = profAt[2 * pi], dp = profAt[2 * pi + 1];
     let t = tr.start[k] * u;
-    const cs = [];
+    const cs = [], id = idOf(k), line = R.short[route], low = lowFloor(tr.flags[k] >> 1 & 3);
+    if (boards.size && tram && tr.icons?.[k]) headIcons.set(id, tr.icons[k]);
     let dep0 = 0, arrN = 0;
     for (let i = 0; i < n; i++) {
       if (i) t += pr.run[rp + i - 1] * u;
@@ -207,12 +223,17 @@ export function packDay(net, tt, date, { calls = false, ids = false, shapes = fa
       t += pr.dwell[dp + i] * u;
       if (i === 0) dep0 = t;
       if (i === n - 1) arrN = arr;
-      cs.push(q.stop[s0 + i], t);
+      if (tram) cs.push(q.stop[s0 + i], t);
+      if (boards.size && tram && q.icons?.[s0 + i]) signIcons.set(S.id[q.stop[s0 + i]], q.icons[s0 + i]);
+      if (board && i < n - 1 && (q.flags[s0 + i] & 3) !== 1) {
+        const calls = boards.get(S.id[q.stop[s0 + i]]);
+        if (calls) calls.push([id, t, line, q.headsign[s0 + i] || tr.headsign[k] || S.name[q.stop[s0 + n - 1]], low, S.name[q.stop[s0 + i + 1]]]);
+      }
     }
-    const id = idOf(k), line = R.short[route];
+    if (!tram) continue;
     lineOf.set(id, line);
     trips.push([id, line, S.name[cs[0]], dep0, S.name[cs[cs.length - 2]], arrN, tr.headsign[k],
-      q.shape[si] >= 0 ? net.shapes.id[q.shape[si]] : '', lowFloor(tr.flags[k] >> 1 & 3)]);
+      q.shape[si] >= 0 ? net.shapes.id[q.shape[si]] : '', low]);
     tripCalls.push(cs);
     if (shapes && q.shape[si] >= 0) { // (its shape: its line, direction and pull-in or pull-out by the calls' operation types)
       let s = byShape.get(q.shape[si]);
@@ -249,6 +270,7 @@ export function packDay(net, tt, date, { calls = false, ids = false, shapes = fa
   const ymd = day.replaceAll('-', '');
   const src = (meta.sources || []).filter((x) => !x.layout && x.first <= ymd && ymd <= x.last).sort((a, b) => b.first.localeCompare(a.first))[0];
   const out = { date: day, runs, trips, layout, pack: true, source: src ? src.released || src.first : null };
+  if (boards.size) out.boards = boards;
   if (shapes) Object.assign(out, packShapes(net, q, seqAt, byShape));
   if (calls) {
     const index = new Map(), names = [];
@@ -259,6 +281,7 @@ export function packDay(net, tt, date, { calls = false, ids = false, shapes = fa
       const at = new Map(), stopIds = [];
       const iy = (s) => { if (!at.has(s)) { at.set(s, stopIds.length); stopIds.push(S.id[s]); } return at.get(s); };
       out.stopIds = stopIds;
+      if (boards.size) { out.signIcons = signIcons; out.headIcons = headIcons; }
       out.callStops = tripCalls.map((cs) => Int32Array.from({ length: cs.length / 2 }, (_, i) => iy(cs[2 * i])));
     }
   }

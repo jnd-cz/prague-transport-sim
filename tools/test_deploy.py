@@ -1149,6 +1149,12 @@ class DataMatches(unittest.TestCase):
 
 
 class SiteFiles(unittest.TestCase):
+    def test_tram_led_font_ships_only_with_the_game(self):
+        import make_dist
+        font = {"src/tramMatrix.js", "src/tramGlyphs.js"}
+        self.assertTrue(font.issubset(make_dist.files()))
+        self.assertTrue(font.isdisjoint(make_dist.viewer_files()))
+
     def test_build_only_files_stay_home(self):
         import make_dist
         with tempfile.TemporaryDirectory() as root:

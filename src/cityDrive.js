@@ -78,7 +78,7 @@
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { fontsMissing } from './fonts.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
 import { StopAccess } from './stopAccess.js';
 import { soundsFor } from './vehicles.js';
@@ -531,6 +531,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // a platform and an end stop from the menu (`&from`, `&to`): the city's platforms, read once
   const params0 = q, fromId = params0.get('from'), toName = params0.get('to');
   let placement = null, platforms = null, platform = null;
+  // Keep this closure local to the ride. Tiles outlive it and have their own reader in cityMain (#1572).
   const readPlacement = async () => {
     if (placement) return placement;
     const r = await load.get('data/city.placement.json');
@@ -642,11 +643,14 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const model = makeT3({ line: line ? line.route : '', cars: tram.cars, vehicle, dealt: ourSet(dealer, vehicle, tram.cars) });
   world.add(model);
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
+  if (objects && dayCtx?.truth.pidBoards) objects.pid.sites = dayCtx.truth.pidBoards;
   let lists = null;
   try {
     // (the placement as the menu read it, #1146; the limits' file per edge and direction, #1056)
     const [tr, lm] = await Promise.all(['truth.json', 'city.limits.json'].map((f) => load.get(`data/${f}`)));
-    if (tr.ok && lm.ok) lists = new RideLists(ride, await readPlacement(), speedFacts(await tr.json()), await lm.json());
+    const truth = tr.ok ? await tr.json() : null;
+    if (objects && truth?.pidBoards) objects.pid.sites = truth.pidBoards;
+    if (truth && lm.ok) lists = new RideLists(ride, await readPlacement(), speedFacts(truth), await lm.json());
   } catch (e) { console.warn('free ride: the stops, signals and limits not read', e); }
   // the junctions' controllers (#1195): the build's records, where the data has them and the placement
   let junctions = null;
@@ -809,6 +813,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const chaseWas = view.chase;
   game.trams = trams;
   game.bridgeEdges = objects?.bridgeEdges;
+  if (objects) game.pidBoards = objects.pid.placements;
+  if (objects) Object.assign(objects.pid, { game, day: dayCtx?.day, date: lookDate });
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
   let farTrams = null;
   if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }
@@ -973,6 +979,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const lights = tramLights(tram, lamps);
     headsOn = lights.highBeam ? 2 : lights.head ? 1 : 0;
     if (core.pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, s, tram.v, lights.braking); // (src/main.js placeTram)
+    setNextStop(model, game.stops[game.nextStop]?.name ?? null);
     poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights,
       collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock });
     // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
@@ -1094,6 +1101,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // the samples: the walkers' and the tiles' that are not in the scene yet)
   const compiled = performance.now(), samples = new THREE.Group();
   for (const m of [...(await objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
+  const board = await objects?.pidSample();
+  if (board) samples.add(board);
+  if (daylight) daylight.samples = samples;
   await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], samples);
   S.compiledAhead = { ms: Math.round(performance.now() - compiled), programs: renderer.info.programs.length };
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
@@ -1267,6 +1277,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       }
       farTrams?.sync(trams.near.values(), camera, k, rear, rearK);
       nearTrams?.sync(camera, rear, model); // (ours in the mirror's picture as one of them)
+      trams.types?.night(daylight?.lit ?? 0);
       trams.types?.sync(camera, k);
       P.end();
     }
@@ -1395,6 +1406,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       root.removeFromParent();
       disposeModel(root);
     }
+    if (objects?.pid.game === game) Object.assign(objects.pid, { game: null, day: null });
     if (window.ride === api) window.ride = null;
   };
   core.begun();
@@ -1470,7 +1482,7 @@ async function readDay(load, graph, date) {
     if (its !== now) standIn = its;
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts, boardStops: Object.keys(truth.pidBoards ?? {}) });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
   // (the day's routes, #1017: the file's that calls at a shape's trips' stops and runs its way, under whatever ID, the
   // others matched over the graph in the page; where that cannot be, the file's by the stops alone, else a stand-in that
