@@ -49,6 +49,10 @@ PROBE = r"""async () => {
   if (left.found.join() !== '0' || right.found.join() !== '1' || lower.found.length ||
       right.lm.walls.panel?.pos.length !== 18 || right.lm.roof.pos.length !== 18 || lower.roof.pos.length !== 18)
     throw Error('shared corners must hide only the matching plain copy and keep both roofs and textured walls');
+  // (walls set back under the eaves by the build give it corners the landmark has not, #984: it is the landmark still)
+  const wall = [2,2,0, 8,2,0, 8,2,20, 2,2,0, 8,2,20, 2,2,20, 2,2,0, 2,8,0, 2,8,20, 2,2,0, 2,8,20, 2,2,20];
+  const back = buildingArrays({q:1, o:[0,0,0], b:[24], c:[0]}, [...block, ...wall], ['panel'], {panel:{w:3.6,h:2.8}}, false, index);
+  if (back.found.join() !== '1') throw Error('a landmark with its walls set back must stay one');
   const L = window.landmarks, meshes = [];
   window.world.traverse((o) => { if (o.isMesh && o.userData.landmark) meshes.push({ part: o.userData.part, building: !!o.userData.building }); });
   // (the rule's buildings only: a structure the review made a landmark, dsm@E,N, is no building of the rule)

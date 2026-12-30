@@ -30,7 +30,7 @@ import { rng } from './random.js';
 import { RailRecord } from './rail.js';
 import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
-import { carTypeOf } from './carTypes.js';
+import { carTypeOf, CROSS_CLEAR } from './carTypes.js';
 import { Feeding } from './electric.js';
 import { platformsOf, stopOf } from './platformRules.js';
 import { CrowdWalk } from './crowdWalk.js';
@@ -1709,13 +1709,20 @@ export class Game {
       // cars wait at their stop line, and always give way to a tram on the crossing
       // (the cross street has green only in its own phase of the cycle)
       const red = sig.jn ? this.junctions.carAspect(sig, 'cross') !== 'green' : sig.t < sig.cycle.cross || sig.t > sig.cycle.C - 3;
-      const waiting = toX > 3.5 && toX < 12 && (red || tramComing);
+      // Reference the nose. A 4.4 m car still starts braking 12 m from the
+      // centre. Once over the line it must finish crossing, even on red.
+      const line = X.sX - car.dir * (car.half + CROSS_CLEAR);
+      const left = (line - car.s) * car.dir;
+      const waiting = left >= 0 && toX - car.half < 9.8 && (red || tramComing);
       // queue behind the car in front
       let gap = Infinity;
       for (const o of sig.cars) if (o !== car && o.dir === car.dir && (o.s - car.s) * car.dir > 0) gap = Math.min(gap, (o.s - car.s) * car.dir - o.half - car.half);
       const vt = waiting ? 0 : Math.min(9, Math.max(0, (gap - 3) * 0.9));
       car.v = vt > car.v ? Math.min(vt, car.v + dt * 2.5) : Math.max(vt, car.v - dt * 6);
-      car.s += car.dir * car.v * dt;
+      // A late change after a brief green can leave less than a braking
+      // distance. Stop on the line without stepping past it and starting again.
+      if (waiting && car.v * dt >= left) { car.s = line; car.v = 0; }
+      else car.s += car.dir * car.v * dt;
       // a hit: the car inside the tram's body on the crossing (its front plus the car's half width), not
       // the 4 m ahead in which drivers see it coming (a car 4 m ahead counted, line 9 seed 7, #268); within its half
       // length and 0.1 m of the crossing point (2.3 m for every car before #250)

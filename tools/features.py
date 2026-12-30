@@ -451,23 +451,33 @@ def nearest_on(lines):
     return near
 
 
+# Whose a shelter is (#889, read on the orthophoto at 53 of the 298): a tram platform's within TRAM_PLATFORM of its
+# outline (from 2.5 to 5 m the same shelters turn), else a bus stop's, on a road whose centre line is within BUS_ROAD
+# (from 12 to 30 m the same). `tram` False is no proof of a bus stop: some shelters named by a tram platform stand 3.6 to
+# 6.6 m from its outline, and a bus stop's (Černý kůň C) 5.1 m, so no distance parts them. Those are right because the
+# road by them lies on the track's side or none is within reach.
+TRAM_PLATFORM, BUS_ROAD = 3.0, 20.0  # m
+
+
 def shelters(footprints, tracks, roads=()):
-    """The surveyed shelter footprints (dtm.json `shelters`) as records. The front faces the nearer track: of the two
+    """The surveyed shelter footprints (dtm.json `shelters`) as records. The front faces where people board: of the two
     ways across the footprint's long side, the one towards the nearest point of `tracks` (polylines of [x, y]), on
-    their segments (nearest_on). One no tram platform names (`stop`) faces the nearest of `tracks` and `roads` (the
-    carriageways: a bus stop's): a tram platform's shelter faces its track though a road runs nearer behind it (#1399:
-    Kubánské náměstí A, its track 3.9 m before it, the road's centre line 3.3 m behind)."""
-    near = nearest_on(tracks)
-    near_any = nearest_on(list(tracks) + list(roads)) if roads else near
+    their segments (nearest_on). One away from every tram platform (`tram` False, hole_shelters) is a bus stop's: it
+    faces the nearest of `roads` (where buses run) within BUS_ROAD, and a track only where there is none. A tram
+    platform's faces its track though a road runs nearer behind it (#1399: Kubánské náměstí A, its track 3.9 m before
+    it, the road's centre line 3.3 m behind); a bus stop's its road though a track runs nearer behind it (#889: Černý
+    kůň C, the track 8.4 m behind over a wall, the road's centre line 10 m before)."""
+    track, road = nearest_on(tracks), nearest_on(roads)
     out = []
     for s in footprints:
         along = math.radians(s['bearing'])  # (the long side, from the x axis)
         nx, ny = -math.sin(along), math.cos(along)
-        n = near if s.get('stop') else near_any
-        if n:
-            px, py = n(s['x'], s['y'])
-            if (px - s['x']) * nx + (py - s['y']) * ny < 0:
-                nx, ny = -nx, -ny
+        at = (s['x'], s['y'])
+        q = road(*at) if road and not s.get('tram', True) else None
+        if q is None or math.dist(q, at) > BUS_ROAD:
+            q = track(*at) if track else None
+        if q and (q[0] - at[0]) * nx + (q[1] - at[1]) * ny < 0:
+            nx, ny = -nx, -ny
         e, n = round((s['x'] + ORIGIN[0]) / 2) * 2, round((s['y'] + ORIGIN[1]) / 2) * 2  # (S-JTSK, to 2 m: no source ID)
         out.append({'id': f'shelter:zps:{e},{n}', 'kind': 'shelter', 'x': s['x'], 'y': s['y'],
                     'heading': round(math.degrees(math.atan2(nx, ny)) % 360, 1), 'headingFrom': 'footprint',
@@ -499,14 +509,16 @@ def _near(points, cell=50.0):
 def hole_shelters(areas, stops, osm_shelters, tracks, platforms=(), roads=()):
     """(records, a count of the holes passed over): the shelter-sized holes of the survey's `areas` (dtm.json, rings of
     [x, y, z]) where OSM has a stop (`stops`, [x, y]) or a shelter (`osm_shelters`) near. `platforms` (line.json's) name
-    the stop; the front faces the nearest of `tracks` (polylines), or for one no platform names, of `tracks` and `roads`
-    (the carriageways; shelters)."""
+    the stop, and tell a tram platform's shelter, which faces the nearest of `tracks` (polylines), from a bus stop's,
+    which faces the nearest of `roads` (shelters)."""
     from shapely.geometry import LineString, Point, Polygon
     from zps_shelters import _rect
     near_stop, near_shelter = _near(stops), _near(osm_shelters)
     # (a platform OSM draws as a line, as Vozovna Žižkov's, has its stop point named from further)
     named = [((Polygon(p['p']) if len(p['p']) > 2 else LineString(p['p'])) if len(p.get('p') or ()) > 1 else None,
               Point(p['stop']) if p.get('stop') else None, p['id']) for p in platforms if p.get('id')]
+    outlines = [g for g, _, _ in named if g is not None] + [Polygon(p['p']) if len(p['p']) > 2 else LineString(p['p'])
+                                                            for p in platforms if not p.get('id') and len(p.get('p') or ()) > 1]
     out, skipped = [], 0
     for a in areas:
         if a['c'] not in HOLE_AREAS:
@@ -529,7 +541,8 @@ def hole_shelters(areas, stops, osm_shelters, tracks, platforms=(), roads=()):
                          poly.distance(q) if q is not None and poly.distance(q) < HOLE_NAMED_STOP else 1e9, i) for g, q, i in named),
                        default=(1e9, None))
             out.append({'x': round(c.x, 2), 'y': round(c.y, 2), 'length': round(ln, 2), 'width': round(wd, 2), 'bearing': round(brg, 1),
-                        'z': round(sum(zs) / len(zs), 2) if zs else None, 'stop': {'id': stop[1]} if stop[0] < 1e9 else None})
+                        'z': round(sum(zs) / len(zs), 2) if zs else None, 'stop': {'id': stop[1]} if stop[0] < 1e9 else None,
+                        'tram': any(g.distance(c) <= TRAM_PLATFORM for g in outlines)})
     return shelters(out, tracks, roads), skipped
 
 
@@ -785,12 +798,12 @@ def records(groups):
     return out
 
 
-def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), ()), railings=(), supports=(),
+def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(), transit=((), (), ()), railings=(), supports=(),
                  ground=None):
     """A line's file (without its provenance), the count per level of the furniture chain and the facts' states:
     raw/dtmpoints' answer, data/lineN.json, data/lineN.dtm.json or None, OSM's nodes (osm_local.nodes) with
     inside(lat, lon) the line's corridor, data/truth.json's `features` facts, `transit` OSM's stops and shelters ([x, y]
-    each) that confirm a shelter's hole in the survey's sidewalks, `railings` the survey's (survey_railings), the
+    each) that confirm a shelter's hole in the survey's sidewalks and the roads buses run on (polylines) it may face, `railings` the survey's (survey_railings), the
     catenary's supports by the game's rule (tools/catenary.py records), `ground` the lidar's (lidar_ground)."""
     pts, twin = twins(survey_points(raw, to_xy))
     pts, dropped = merge(pts)
@@ -801,7 +814,7 @@ def compile_line(raw, line, dtm=None, to_xy=None, osm=(), inside=None, facts=(),
     paths = line.get('paths') or [line['path'], line.get('pathBack') or []]  # (the city's: every edge of the graph)
     shel = shelters((dtm or {}).get('shelters', ()), paths)
     holes, passed = hole_shelters((dtm or {}).get('areas', ()), transit[0], transit[1], [t['p'] for t in line.get('tracks', [])],
-                                  line.get('platforms', ()), [r['p'] for r in line['roads'] if r.get('c') and not r.get('f')])
+                                  line.get('platforms', ()), transit[2])
     have = {o['id'] for o in shel}
     shel += [o for o in holes if o['id'] not in have]
     shel += railing_modules(railings, (dtm or {}).get('areas', ()), [t['p'] for t in line.get('tracks', [])], ground)
@@ -829,7 +842,13 @@ def geojson(recs, line):
 
 def transit(frame):
     """OSM's stops (bus stops, platforms, stop positions, tram stops) and public transport shelters (nodes, and ways'
-    middles), [x, y] each: what confirms a shelter's hole in the survey's sidewalks (hole_shelters)."""
+    middles), [x, y] each: what confirms a shelter's hole in the survey's sidewalks (hole_shelters); and the roads a
+    bus stop's shelter faces, polylines: every carriageway but a tunnel's or a motorway's or trunk's slip road
+    (Hradčanská's shelters stand over the one, their backs to the other, 4 and 7 m off), and the busways, which the
+    build's roads leave out (Dejvická's), and the streets closed to cars but not to buses, whole, not only round the
+    tracks (Na Míčánkách's shelter is 313 m from one).
+    A service road is none, though buses may use it: a depot's runs behind Nádraží Hostivař F's shelter."""
+    import city_osm
     import osm_local
     stop = lambda t: t.get('highway') == 'bus_stop' or t.get('public_transport') in ('platform', 'stop_position') or t.get('railway') == 'tram_stop'  # noqa: E731
     shelter = lambda t: t.get('amenity') == 'shelter' and t.get('shelter_type') in (None, 'public_transport')  # noqa: E731
@@ -841,7 +860,14 @@ def transit(frame):
         xy = [frame.xy(*at[i]) for i in w['nodes'] if i in at]
         if xy:
             sh.append((sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)))
-    return stops, sh
+    # (closed to cars but not to buses: U Výstaviště, `motor_vehicle` no and `psv` yes; `road` has no `c` for it)
+    bus_street = lambda t: (t.get('highway') in city_osm.CAR and t.get('service') is None  # noqa: E731
+                            and any(t.get(k) in ('yes', 'designated') for k in ('bus', 'psv')))
+    ways = osm_local.ways(lambda t: t.get('tunnel') != 'yes' and t.get('highway') not in ('motorway_link', 'trunk_link')
+                          and (t.get('highway') == 'busway' or bool(city_osm.road(t, ())['c']) or bus_street(t)))
+    at = osm_local.node_coords([i for w in ways for i in w['nodes']]) if ways else {}
+    roads = [[frame.xy(*at[i]) for i in w['nodes'] if i in at] for w in ways]
+    return stops, sh, [r for r in roads if len(r) > 1]
 
 
 CITY_OUT = 'city.features.json'

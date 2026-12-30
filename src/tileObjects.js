@@ -40,6 +40,7 @@
 // overhead line's anchors read.)
 import * as THREE from 'three';
 import { rng } from './random.js';
+import { wallRuns } from './wallRuns.js';
 import { weatherize, wetFactor, crownColor, crownThinning, leafTexture } from './weather.js';
 import { lod2Materials, CLASS_COLORS, FACADE_COLORS, ROOF_COLORS } from './buildings.js';
 import { RAIL_HEAD, BED_BELOW } from './heights.js';
@@ -137,6 +138,7 @@ class Corners {
   }
 }
 const parts = new Map(); // a mesh's name in buildingArrays -> its Corners
+let wallFaces = new Int32Array(1024), wallNormals = new Float64Array(4096), wallLines = new Float64Array(3072); // (a building's walls: each face's first corner, its normal, its line)
 const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Corners(uv)); return c; };
 
 // A tile's buildings as arrays, about the tile's origin `o` (three.js axes: x east, y up, z south): per class the
@@ -144,8 +146,8 @@ const part = (k, uv) => { let c = parts.get(k); if (!c) parts.set(k, c = new Cor
 // texture metres { w, h }. `cut`: the bridge models (`k` 1) are cut for the tiles by the build (tools/tile_bridges.py:
 // the trams' space out of them, their tops under the ground), and are drawn as they are, in concrete with the roofs;
 // without it they are left out, as the page cuts them along a route only (src/buildings.js). `lm`: the landmarks'
-// corners by plan to all their buildings (src/cityLandmarks.js landmarkCorners): a building with LANDMARK_SHARE of its
-// corners in one landmark's is that landmark's, its walls and roofs apart in `lm` ({ walls, roof }) to take the
+// corners by plan to all their buildings (src/cityLandmarks.js landmarkCorners): a building with corners in LANDMARK_SHARE
+// of one landmark's cells is that landmark's, its walls and roofs apart in `lm` ({ walls, roof }) to take the
 // landmarks' haze, the landmarks' indices in `found` (#1320).
 export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = null) {
   for (const c of parts.values()) c.n = 0;
@@ -154,23 +156,24 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   // (the landmark the building is, or -1)
   const landmarkOf = (v0, count) => {
     if (!lm || ![0, 1, 2].some((k) => k < count && lm.has(cell(v0 + k)))) return -1;
-    const votes = new Map();
+    const votes = new Map(), cells = new Set();
     let top = -Infinity;
     for (let i = v0; i < v0 + count; i++) {
       top = Math.max(top, xyz[i * 3 + 2]);
-      const owners = lm.get(cell(i));
-      if (owners) for (const l of owners) votes.set(l, (votes.get(l) || 0) + 1);
+      cells.add(cell(i));
     }
+    for (const c of cells) for (const l of lm.get(c) || []) votes.set(l, (votes.get(l) || 0) + 1);
     // A low annex can share most of its corners with a tower. The tiles sink the foot, but
     // both files keep the roof (allow for rounding the model and the tile separately).
     top = header.o[2] + top * q;
     let best = -1, n = 0;
-    for (const [l, k] of votes) {
+    for (const [l, met] of votes) {
+      const k = met / l.cells;
       if (Math.abs(l.top - top) > 2 * q) continue;
       if (k > n) { best = l.index; n = k; }
       else if (k === n) best = -1;
     }
-    return n >= LANDMARK_SHARE * count ? best : -1;
+    return n >= LANDMARK_SHARE ? best : -1;
   };
   let v = 0, drawn = 0, bridges = 0, landmarks = 0;
   for (let bi = 0; bi < header.b.length; bi++) {
@@ -207,6 +210,7 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
     const wk = `${own ? 'mark ' : ''}walls ${cls}`, S = sizes[cls];
     if (!used.has(wk)) used.set(wk, [own, cls, part(wk, true)]);
     const W = used.get(wk)[2];
+    let n = 0;
     for (let t = v0; t < v0 + count; t += 3) {
       const ax = xyz[t * 3] * q, ay = xyz[t * 3 + 1] * q, az = xyz[t * 3 + 2] * q;
       const bx = xyz[t * 3 + 3] * q, by = xyz[t * 3 + 4] * q, bz = xyz[t * 3 + 5] * q;
@@ -219,11 +223,15 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
         const c = Math.abs(nz) > 0.97 ? ROOF_FLAT : tile;
         RF.tri(xyz, t, q, nx, ny, nz, c.r, c.g, c.b);
       } else {
-        const hl = Math.hypot(nx, ny) || 1, tx = -ny / hl, ty = nx / hl;
-        const u = 2 * W.tri(xyz, t, q, nx, ny, nz, facade.r, facade.g, facade.b), U = W.uv;
-        U[u] = (ax * tx + ay * ty) / S.w; U[u + 1] = (az - foot - 0.4) / S.h; U[u + 2] = (bx * tx + by * ty) / S.w; U[u + 3] = (bz - foot - 0.4) / S.h;
-        U[u + 4] = (ex * tx + ey * ty) / S.w; U[u + 5] = (ez - foot - 0.4) / S.h;
+        if (n === wallFaces.length) { const f = wallFaces, m = wallNormals; wallFaces = new Int32Array(2 * n); wallFaces.set(f); wallNormals = new Float64Array(8 * n); wallNormals.set(m); wallLines = new Float64Array(6 * n); }
+        wallFaces[n] = t; wallNormals[4 * n] = nx; wallNormals[4 * n + 1] = ny; wallNormals[4 * n + 2] = nz; wallNormals[4 * n + 3] = l; n++;
       }
+    }
+    wallRuns(xyz, wallFaces, wallNormals, n, q, S.w, wallLines);
+    for (let f = 0; f < n; f++) {
+      const t = wallFaces[f], tx = wallLines[3 * f], ty = wallLines[3 * f + 1], c = wallLines[3 * f + 2];
+      const u = 2 * W.tri(xyz, t, q, wallNormals[4 * f], wallNormals[4 * f + 1], wallNormals[4 * f + 2], facade.r, facade.g, facade.b), U = W.uv;
+      for (let k = 0; k < 3; k++) { const v = 3 * (t + k); U[u + 2 * k] = (xyz[v] * q * tx + xyz[v + 1] * q * ty + c) / S.w; U[u + 2 * k + 1] = (xyz[v + 2] * q - foot - 0.4) / S.h; }
     }
     drawn++;
   }
@@ -231,7 +239,9 @@ export function buildingArrays(header, xyz, classes, sizes, cut = false, lm = nu
   for (const [own, cls, c] of used.values()) (own ? mark.walls : walls)[cls] = c.take();
   return { walls, roof: roof.take(), drawn, bridges, lm: mark, landmarks, found: [...found] };
 }
-// (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then)
+// (all but a few: the two files' corners lie up to 5 cm apart, a metre cell's edge between them now and then. Of the
+// landmark's cells, not of the building's corners: the build gives it more where its walls are set back, #984. In data
+// 2026-12-28 the 405 landmarks' buildings meet 0.94 or more, the next building 0.5.)
 const LANDMARK_SHARE = 0.75;
 
 // (a tile's records carry the build's ground under them: nothing is asked)

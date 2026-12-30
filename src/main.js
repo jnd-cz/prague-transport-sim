@@ -503,6 +503,8 @@ function menuOpts() {
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
     traffic: levelFor($('optTraffic').value, { city: false }), // ("automatic" is Medium here: src/trafficAuto.js)
+    compactQueue: params.get('compactqueue') === '1',
+    laneChange: params.get('lanechange') === '1', // (the cars change lane for their turn, #1508: src/laneChange.js)
   };
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
@@ -952,7 +954,7 @@ function frame(now) {
     if (people && game) people.sync(camera, run.trafficView, run.gameView, mirrorCam,
       paxView.sync(game, tramModel, run.gameView, !!pickVehicle(tramModel.userData.vehicle)?.passengers));
     P.end();
-    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam); P.end();
+    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam, renderer.domElement.height, mirror.target.height); P.end();
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
     placeLive?.tick(); // (F8's place watch, Alt+click: tools/bench/placeWatch.js, #1338)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its

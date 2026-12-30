@@ -20,7 +20,8 @@ CLASSES = {
 
 # the layers left out, as dtm.py has left them; a reason that names an issue is a layer to take in there
 LEFT_OUT = {
-    "010000000103": "Budova: buildings come from IPR's LOD2 (tools/geoportal.py)",
+    "010000000103": "Budova: buildings come from IPR's LOD2 (tools/geoportal.py), their walls' line at the street from here "
+                    "(tools/tile_walls.py)",
     "010000002803": "Pozemní lanová dráha: the funicular, no tram runs on it",
     "010000003503": "Speciální dráha: not ground the tram world draws yet",
     "010000005103": "Příkop, násep, zářez dopravní stavby: ditches and embankments of roads and tracks; the lidar has "

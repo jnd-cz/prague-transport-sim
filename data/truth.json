@@ -16518,6 +16518,16 @@
      "y": -1596.36
     },
     "source": "maintainer, #916 (2026-11-29): the P.12 with the compact integrated bench (first in #889, from #252: the seat on the newer Street View image); the survey's footprint is 3.9 × 1.29 m"
+   },
+   {
+    "id": "shelter:zps:-744384,-1044574",
+    "place": "the plaza by Anděl's stops G and F, south of the metro's glass roof",
+    "drop": true,
+    "was": {
+     "x": -1578.84,
+     "y": -1550.02
+    },
+    "source": "IPR Praha's leaf-off orthophoto of 2026 read at the footprint (#889, 2026-12-30): a flush glazed panel in the paving, with no shadow and no kerb or lane beside it; stop G's shelter stands on the pavement about 35 m south-east"
    }
   ]
  },
@@ -24432,6 +24442,13 @@
     "y": -1423.51,
     "how": "read on the orthophoto",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/pole_review.py --photo), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "poles@-745651,-1044447",
+    "x": -2844.7,
+    "y": -1422.5,
+    "how": "read on the orthophoto",
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, its arm over both tracks and a lamp on it, 2026-12-30 (#1545)"
    },
    {
     "id": "poles@-745816,-1044494",
@@ -53482,6 +53499,13 @@
     "x": 2980.3,
     "y": 3525.8,
     "source": "maintainer, 2026-12-23, #1234; seen on the maintainer's photo 20261211_085914"
+   },
+   {
+    "sid": "ti:1000424942137",
+    "label": "ÚD 108",
+    "x": -2858.67,
+    "y": -1423.49,
+    "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, its arm over both tracks with an insulator over each, 2026-12-30 (#1545); the maintainer, 2026-12-30: the insulator's support and the regular one beside it both stay"
    }
   ]
  },

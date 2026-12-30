@@ -143,13 +143,14 @@ export function landmarkCorners(f) {
   for (let i = 0; i < head.ids.length; i++) {
     if (head.ids[i].startsWith('b3d:')) {
       const ox = head.o[3 * i], oy = head.o[3 * i + 1], oz = head.o[3 * i + 2];
-      const building = { index: i, top: -Infinity };
+      const building = { index: i, top: -Infinity, cells: 0 };
       for (let k = 0; k < head.nv[i]; k++) {
         const j = 3 * (vo + k), c = cellKey(ox + v[j] * q, oy + v[j + 1] * q);
         building.top = Math.max(building.top, oz + v[j + 2] * q);
         const owners = out.get(c);
-        if (!owners) out.set(c, [building]);
-        else if (owners[owners.length - 1] !== building) owners.push(building);
+        if (owners && owners[owners.length - 1] === building) continue;
+        building.cells++;
+        if (owners) owners.push(building); else out.set(c, [building]);
       }
     }
     vo += head.nv[i];

@@ -137,6 +137,26 @@ class Readings(unittest.TestCase):
             self.assertIn("a sign post read `low`", words)
             self.assertIn("a bus lane's `yes`", words)
 
+        for words in (S.SOURCES["railways-read"].note, groups["railway-reading"]["source"]):
+            for what in ("dwarf signal", "read `low`", "only one flight shows", "the reader alone has"):
+                self.assertIn(what, words)
+
+    def test_what_is_not_fit_is_named_for_each_list_of_the_railways(self):
+        named = lambda **r: sorted(S.unfit("railways-read", r))  # noqa: E731
+        track = lambda sure: [1.0, 2.0, "wood", "used", sure]  # noqa: E731
+        self.assertEqual(named(tracks=[track("high"), track("medium")]), [])
+        self.assertEqual(named(tracks=[track("high"), track("low")]), ["bed"])
+        self.assertEqual(named(tracks=2, way="road", barrier="none"), [])      # (a crossing's count of tracks)
+        self.assertEqual(named(k="mast", sure="low", at=[1.0, 2.0]), [])       # (a support)
+        self.assertEqual(named(k="mast", sure="low", at=[1.0, 2.0], faces="?"), ["signal"])
+        self.assertEqual(named(k="mast", sure="medium", at=[1.0, 2.0], faces="?"), [])
+        self.assertEqual(named(k="dwarf", sure="high", at=[1.0, 2.0], faces="?"), ["signal"])
+        self.assertEqual(named(id=1, node=[1.0, 2.0], at=None), [])             # (OSM's signal without a foot)
+        self.assertEqual(named(k="plate", flights="both"), [])
+        self.assertEqual(named(k="plate", flights="april"), ["plate"])
+        self.assertEqual(named(access=[{"kind": "stairs"}], access_read_alone=[]), [])
+        self.assertEqual(named(access=[], access_read_alone=[{"kind": "ramp"}]), ["access_read_alone"])
+
     def test_what_is_not_fit_is_named_record_by_record(self):
         named = lambda **r: sorted(S.unfit("bus-stops-read", r))  # noqa: E731
         self.assertEqual(named(sign=[1.0, 2.0, "high"], buslane=["no", "?"]), [])
@@ -181,6 +201,23 @@ class Readings(unittest.TestCase):
             for field in S.unfit("bus-stops-read", r):
                 n[field] += 1
         self.assertEqual(n, {"sign": 638, "buslane": 185})      # (stop points whose post, or bus lane, no build takes from the reading)
+
+    @unittest.skipUnless((RAW / "railway-reading/readings.json.gz").exists() and (RAW / "railway-reading/readers.json.gz").exists(),
+                         "gather or fetch raw/railway-reading/")
+    def test_the_railways_records_have_the_form_the_verdict_reads(self):
+        load = lambda name: json.loads(gzip.decompress((RAW / "railway-reading" / name).read_bytes()))  # noqa: E731
+        doc = load("readings.json.gz")
+        self.assertEqual(load("readers.json.gz")["readings"], doc)      # (the hand-over holds the very records by place)
+        lists = {k: v for k, v in doc.items() if isinstance(v, list)}
+        self.assertEqual({k: len(v) for k, v in lists.items()}, {"platforms": 122, "rows": 2461, "supports": 4544, "over": 360, "crossings": 95, "signals": 2376,
+                                                                 "plates": 1531, "markers": 1222})
+        n = {}
+        for name, them in lists.items():
+            for r in them:
+                for field in S.unfit("railways-read", r):
+                    n[name, field] = n.get((name, field), 0) + 1
+        self.assertEqual(n, {("rows", "bed"): 868, ("signals", "signal"): 412, ("plates", "plate"): 479, ("platforms", "access_read_alone"): 36})
+        self.assertEqual(sum(t[-1] == "low" for r in doc["rows"] for t in r["tracks"]), 1828)
 
 
 class Stamp(unittest.TestCase):

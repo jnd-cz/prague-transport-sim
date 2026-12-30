@@ -11,6 +11,7 @@ import math
 import os
 import sys
 import unittest
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import catenary as C  # noqa: E402
@@ -466,6 +467,42 @@ class Surveyed(unittest.TestCase):
         self.assertEqual([sorted(a[4]["sid"] for a in sides.values()) for _, sides in straight], [["near"]])
         curve = C.Rule(line(curv=int(1 / 40 / 1e-9))).surveyed(pts)
         self.assertEqual([[a[4]["sid"] for a in sides.values()] for _, sides in curve], [["near"], ["next"]])
+
+    def test_a_section_insulators_pole_no_track_hangs_from_is_a_station_of_its_own(self):
+        # (#1545: U Zvonu, a pole read 12 m before the insulator's and nearer the track, a rosette across from the
+        # insulator's; Michelska, a pair of lamp posts 7 m before the insulator's pair, nearer on both sides)
+        def run(*pts, own=("ud",)):
+            v = sv(*pts)
+            v.own = {sid: 15.0 for sid in own}
+            return [(round(s, 1), sorted(a[4]["sid"] for a in sides.values())) for s, sides in C.Rule(line()).surveyed(v)]
+        zvon = [(100, -8, False, "read"), (111.9, -8.5, False, "ud", "ÚD 108"), (112.5, 11, True, "wall")]
+        self.assertEqual(run(*zvon), [(100.0, ["read"]), (112.2, ["ud", "wall"])])
+        lamps = [(100, 8, False, "l1"), (100, -10.4, False, "l2")]
+        pair = [(107, 9, False, "p", "125 26"), (107, -10.5, False, "ud", "ÚD 198")]
+        self.assertEqual(run(*lamps, *pair), [(100.0, ["l1", "l2"]), (107.0, ["p", "ud"])])
+        # (not asked for, the nearer one carries as before; nor from a track farther off than asked)
+        self.assertEqual(run(*lamps, *pair, own=()), [(100.0, ["l1", "l2"])])
+        self.assertEqual(run((100, -10, False, "near"), (107, -15.5, False, "ud", "ÚD 1")), [(100.0, ["near"])])
+        # (a route out and back passes the pole twice: held on the way back, it is not left out on the way there, ÚD 29)
+        read, ud = (0, 0, False, {"sid": "read"}), (0, 0, False, {"sid": "ud", "label": "ÚD 29"})
+        twice = SimpleNamespace(own={"ud": 15.0}, along=lambda route, reach: [(100, -8, read), (110, -8.5, ud), (170, 9.4, ud)])
+        self.assertEqual([(s, [a[4]["sid"] for a in sides.values()]) for s, sides in C.Rule(line()).surveyed(twice)],
+                         [(100, ["read"]), (110, ["ud"]), (170, ["ud"])])
+
+    def test_the_city_asks_for_an_insulators_pole_only_where_none_of_its_tracks_has_the_number(self):
+        # (#1545, the review of 2026-12-30: asked of each run of track alone, ÚD 45 at 3.5 m from its track was hung from
+        # tracks 16-21 m off too, and ÚD 64 with two poles 3 m apart hung two insulators)
+        g = graph((0, 1, [(0, 0), (200, 0)]), (2, 3, [(0, 24), (200, 24)]))
+        def got(*pts):  # noqa: E301
+            recs = C.city_records(g, flat(g), [], survey=sv(*pts))
+            return {o["id"].split(":")[1]: sorted({o["edge"], *(q[0] for q in o.get("also") or ())}) for o in recs if o["source"] == "dtm-ti-wms"}
+        # (its own track has it: the other track, 17 m off with a nearer pole, is left as it was)
+        self.assertEqual(got((100, 7, False, "ud", "ÚD 45"), (105, 18, False, "p")), {"ud": [0], "p": [1]})
+        # (no track has it: a station of its own, on the track it stands by alone)
+        self.assertEqual(got((100, -7, False, "ud", "ÚD 45"), (107, -6, False, "p")), {"ud": [0], "p": [0]})
+        # (its number's other pole stands: the second one stands by, as any other's)
+        self.assertEqual(got((100, -7, False, "ud", "ÚD 64"), (103, -6, False, "ud2", "ÚD 64")), {"ud2": [0]})
+        self.assertEqual(got((100, -7, False, "x", "074 38"), (107, -6, False, "p")), {"p": [0]})
 
     def test_a_pole_past_the_corridors_outer_track_carries(self):
         # (#1332: a pole 25 m left of our track, 3 m past SURVEY_LAT: with a track 4 m left beside ours, its corridor,

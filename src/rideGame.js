@@ -129,6 +129,7 @@ export class RideGame {
     this.came = { aboard: 0, left: 0, ran: 0, waited: 0 }; // (of those coming: boarded, left behind, ran, waited for and got on)
     this.stopAccess = null; // (the run stops' accesses with the city's walkers, src/stopAccess.js: src/cityDrive.js sets it)
     this.carsOnTrack = [];
+    this.putRight = null; // (where a switch stands that its contact threw against the run's route under the autopilot, which has it set back: src/cityStep.js _work)
     this.line = '';
     this.profile = ride; // (its height(s))
     this.messages = [];
@@ -698,7 +699,11 @@ export class RideGame {
     if (!L || L.made !== R.made) return;
     const P = R.route.pieces, s = this.tram.s, on = new Set();
     for (const w of L.switches) {
-      if (!w.speed || s - this.tram.length > w.s + (w.speed.frog ?? FROG)) continue;
+      // (held while the rear is in the metre where its stretch of the limits ends: they are read in whole metres,
+      // src/edgeLimits.js. Let go at the frog itself, the last part of it was the facing switch's 15 km/h again, with the
+      // tram at 28-30 on every run of line 17, #1607)
+      const rear = s - this.tram.length, frog = w.s + (w.speed?.frog ?? FROG);
+      if (!w.speed || Math.floor(rear) > Math.floor(frog)) continue;
       const p = P[w.pieces[0]], sw = p.facing, st = this._fast(sw.trunk), plate = this._plate(w);
       on.add(sw.trunk);
       if (!st.registered && prevS < plate && s >= plate) {
@@ -715,7 +720,7 @@ export class RideGame {
       }
       const open = st.leg !== null && sw.set === st.leg;
       st.open = open;
-      st.number = open && s >= (w.speed.entry ?? w.s - ENTRY_BACK) ? shownNumber(st.v, this.tram.eq.mode === 'arcade') : null;
+      st.number = open && rear <= frog && s >= (w.speed.entry ?? w.s - ENTRY_BACK) ? shownNumber(st.v, this.tram.eq.mode === 'arcade') : null;
     }
     for (const trunk of [...this.fast.keys()]) if (!on.has(trunk)) this.fast.delete(trunk);
     for (const q of L.lim.speedSwitches || []) { const st = this.fast.get(q.trunk); q.open = !!st?.open && st.leg === q.leg; }
