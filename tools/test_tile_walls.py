@@ -51,9 +51,9 @@ BLOCK = [(0, 0), (20, 0), (20, 12), (0, 12)]
 
 
 class Push(unittest.TestCase):
-    def walls(self, *solid, over=(), streets=None, kept=()):
+    def walls(self, *solid, over=(), streets=None):
         return tw.Walls([(g, False) for g in solid] + [(g, True) for g in over],
-                        [("sidewalk", EVERYWHERE)] if streets is None else streets, kept)
+                        [("sidewalk", EVERYWHERE)] if streets is None else streets)
 
     def test_a_cornice_is_set_back_and_the_roof_stays(self):
         P, w = house(BLOCK), self.walls(shapely.box(0, 0.6, 20, 12))
@@ -101,14 +101,23 @@ class Push(unittest.TestCase):
         self.assertLess(at_street(Q).symmetric_difference(shapely.box(0, 0.5, 20, 12)).area, 0.01)
         self.assertEqual(w.counts["over a street"], 1)
 
+    def test_an_upper_floor_the_model_has_over_the_street_stays(self):
+        # (the ground floor's wall 1 m behind the upper floors' and a soffit between: the model's own shape)
+        low, up = house([(0, 1), (20, 1), (20, 12), (0, 12)], z1=204.0), house(BLOCK, z0=204.0)
+        w = self.walls(shapely.box(0, 1, 20, 12))
+        P = np.concatenate([low, up])
+        Q, eaves = w.push(P)
+        self.assertIsNone(eaves)
+        np.testing.assert_array_equal(P, Q)
+        self.assertEqual(w.counts["overhang pieces"], 1)
+
     def test_what_stays_as_the_model_has_it(self):
         P = house(BLOCK)
         back, away = shapely.box(0, 0.6, 20, 12), shapely.box(60, 0, 80, 12)
         for want, w in (("no outline", self.walls(away)),
                         ("no street", self.walls(back, streets=[("green", EVERYWHERE)])),
                         ("on its outline", self.walls(shapely.box(0, 0.05, 20, 12))),
-                        ("deep pieces", self.walls(shapely.box(0, 4, 20, 12))),
-                        ("kept as modelled (data/truth.json)", self.walls(back, kept=[{"x": 10, "y": 0, "reach": 1}]))):
+                        ("deep pieces", self.walls(shapely.box(0, 4, 20, 12)))):
             Q, eaves = w.push(P)
             self.assertIsNone(eaves, want)
             np.testing.assert_array_equal(P, Q)

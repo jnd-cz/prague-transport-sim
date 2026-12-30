@@ -14,12 +14,12 @@ least. So the wall under the eaves runs along the one over them, with a corner w
 
 **What is not moved**, each counted (`counts`):
 - a model with no surveyed building under it, or none of the survey's streets beside it (`no outline`, `no street`);
-- a facade whose piece stands more than DEEP m behind the model's (`deep`): that is no cornice, but an arcade, a
+- a facade whose piece stands more than DEEP m behind the model's (`deep pieces`): that is no cornice, but an arcade, a
   passage or a house the two sources know differently;
+- a floor the model itself has over the street, a wall of its own standing under it (`overhang pieces`);
 - where the survey has the building on level 1 (`UrovenUmisteniObjektuZPS`) or a roof over the street, the building is
   over the street indeed (a passage, an arcade, an upper floor). Its outline there is the building's, so a cornice
-  comes back to the upper floor's wall and nothing under that floor is touched (`over a street`);
-- a place of data/truth.json `modelledWalls`: a facade that leans or stands out as the model has it.
+  comes back to the upper floor's wall and nothing under that floor is touched (`over a street`).
 
 The parts are cut on the tile files' grid (GRID m), the same grid for a wall's cut and the faces that close it.
 """
@@ -100,11 +100,9 @@ def city(root=ROOT, log=print):
         return None
     with open(os.path.join(root, "data", "city.dtm.json"), encoding="utf-8") as f:
         areas = [a for a in json.load(f)["areas"] if not a.get("l") and a["c"] in OPEN and len(a["r"]) >= 3]
-    with open(os.path.join(root, "data", "truth.json"), encoding="utf-8") as f:
-        kept = (json.load(f).get("modelledWalls") or {}).get("places") or []
     streets = [(a["c"], shapely.Polygon([q[:2] for q in a["r"]], [[q[:2] for q in h] for h in a.get("h") or [] if len(h) >= 3])) for a in areas]
     log(f"the survey's buildings: {len(recs)} outlines, {len(streets)} areas of open ground")
-    return Walls([(shapely.Polygon(r[0], r[1:]), kind != "building" or level > 0) for kind, level, r in recs], streets, kept)
+    return Walls([(shapely.Polygon(r[0], r[1:]), kind != "building" or level > 0) for kind, level, r in recs], streets)
 
 
 # ---------------------------------------------------------------- geometry
@@ -156,6 +154,31 @@ def to_corners(R, plan):
         if rings[0] is not None:
             out.append(shapely.make_valid(shapely.Polygon(rings[0], [r for r in rings[1:] if r is not None])))
     return shapely.union_all([q for g in out for q in polygons(g)])
+
+
+class Stands:
+    """The model's walls as lines in plan with their heights: what a facade stands on."""
+
+    def __init__(self, T):
+        n, size = normals(T)
+        T = T[(np.abs(n[:, 2]) < UPRIGHT * np.maximum(size, 1e-9)) & (size > 1e-9)]
+        i, j = np.array([0, 1, 2]), np.array([1, 2, 0])
+        far = np.argmax(((T[:, i, :2] - T[:, j, :2]) ** 2).sum(axis=2), axis=1)
+        k = np.arange(len(T))
+        self.a, self.b = T[k, i[far], :2], T[k, j[far], :2]
+        self.lo, self.hi = T[:, :, 2].min(axis=1), T[:, :, 2].max(axis=1)
+
+    def overhang(self, f, s0, s1):
+        """Whether facade f stands between s0 and s1 on a floor of the model's with a wall of its own under it."""
+        u = np.stack([(q - f.a) @ f.t for q in (self.a, self.b)])
+        v = np.stack([(q - f.a) @ f.n for q in (self.a, self.b)])
+        along = (np.minimum(u.max(axis=0), s1) - np.maximum(u.min(axis=0), s0)) > 0.5 * (s1 - s0)
+        own = along & (np.abs(v).max(axis=0) < PLANE)
+        if not own.any():
+            return False
+        foot = self.lo[own].min()
+        under = along & (v.min(axis=0) > PLANE) & (v.max(axis=0) < RAY) & (np.ptp(v, axis=0) < 0.2 * (s1 - s0))
+        return bool((under & (np.abs(self.hi - foot) < 2 * GRID) & (self.lo < foot - LOW)).any())
 
 
 class Roof:
@@ -408,17 +431,15 @@ def low_corners(P, eaves):
 class Walls:
     """`push(P)`: a building's corners (n, 3), three a triangle, with its walls on the survey's outline: (its corners,
     the lowest height a wall of it is set back to, or None where it is as it was). `buildings`: [(polygon, whether it is
-    over the ground)] of the survey; `streets`: [(class, polygon)] of the ground's level; `kept`: data/truth.json's
-    places [{x, y, reach}]. `counts` says what became of the models, `log` holds each one changed."""
+    over the ground)] of the survey; `streets`: [(class, polygon)] of the ground's level. `counts` says what became of the models, `log` holds each one changed."""
 
-    def __init__(self, buildings, streets, kept=()):
+    def __init__(self, buildings, streets):
         self.solid = _valid([g for g, _ in buildings])
         self.over = np.array([bool(o) for _, o in buildings], bool)
         self.tree = shapely.STRtree(self.solid)
         self.ground = _valid([g for _, g in streets])
         self.street = np.array([c in STREETS for c, _ in streets], bool)
         self.gtree = shapely.STRtree(self.ground)
-        self.kept = list(kept)
         self.counts, self.log = Counter(), []
 
     def around(self, P, plan):
@@ -464,7 +485,7 @@ class Walls:
         mid = o + f.n * np.minimum(d / 2, 0.3)[:, None]
         return s, d, (d > 0) & shapely.contains_xy(street, mid[:, 0], mid[:, 1])
 
-    def runs(self, f, s, d, street, roof, foot):
+    def runs(self, f, s, d, street, roof, stands, foot):
         """The pieces of facade f that are set back (Facade.runs)."""
         step = f.long / len(s)
         k = 2 * int(round(SMOOTH / step / 2)) + 1
@@ -489,6 +510,9 @@ class Walls:
                     continue
                 if (d0 + d1) / 2 > DEEP:
                     self.counts["deep pieces"] += 1
+                    continue
+                if stands.overhang(f, s0, s1):
+                    self.counts["overhang pieces"] += 1
                     continue
                 top = float(z[i:j].min()) - BELOW
                 if top - foot < LOW:
@@ -532,7 +556,8 @@ class Walls:
         """The parts of the plan that go, lowest height first: [(region on the grid, z0, z1)]."""
         solid, free, street = found
         foot = float(P[:, 2].min())
-        roof, strips = Roof(P.reshape(-1, 3, 3)), []
+        T = P.reshape(-1, 3, 3)
+        roof, stands, strips = Roof(T), Stands(T), []
         for g in polygons(plan):
             g = shapely.orient_polygons(g).simplify(PLANE)
             for r in (g.exterior, *g.interiors):
@@ -540,7 +565,7 @@ class Walls:
                 ring = [Facade(a, b) for a, b in zip(c[:-1], c[1:])]
                 for f in ring:
                     if f.long >= FACADE:
-                        f.runs = self.runs(f, *self.read(f, solid, free, street), roof, foot)
+                        f.runs = self.runs(f, *self.read(f, solid, free, street), roof, stands, foot)
                 strips += self.region(ring)
         if not strips:
             return []
@@ -567,10 +592,6 @@ class Walls:
         plan = plan_of(P)
         if plan.is_empty:
             return P, None
-        for k in self.kept:
-            if plan.distance(shapely.Point(k["x"], k["y"])) <= k.get("reach", 0.0):
-                self.counts["kept as modelled (data/truth.json)"] += 1
-                return P, None
         found = self.around(P, plan)
         if isinstance(found, str):
             self.counts[found] += 1
