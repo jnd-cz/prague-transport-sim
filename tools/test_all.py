@@ -67,7 +67,7 @@ NEEDS = {
     "test_cab_view.py": "data/line17.json",
     "test_panel.py": "data/line17.json",
     "test_gamepad.py": "data/line17.json",
-    "test_run_picker.py": "data/line23.json",
+    "test_run_picker.py": "data/line22.json",
     "test_run_ride.py": "data/tram.gtfs.zip",
     "test_run_end.py": "data/tram.gtfs.zip",
     "test_city_continue.py": "data/tram.gtfs.zip",
