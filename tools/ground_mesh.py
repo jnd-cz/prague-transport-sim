@@ -1716,6 +1716,7 @@ DECK_MEETS = 0.5  # m: the ground this near a deck's level comes to it (yard_at_
 LAND_IN = 3.0  # m in from a deck's edge: a street's outline runs on under the deck this far (lands_inside)
 OFF_EDGE = 0.3  # m out from a deck's edge: whether a street's area lies off the deck there (lands_inside)
 FLOOR_REACH = 4.0  # m from a deck: the street surface's fill runs down to a passage's floor over this (off_the_floor)
+FLOOR_PIT = 2.0    # m out from a deck's edge that the raster's cells can have the passage's floor in them (off_the_floor)
 FLOOR_CLEAR = 2.5  # m out from a deck's edge: IPR's 1 m raster is past the passage's cells there (off_the_floor)
 FLOOR_SAME = 0.3  # m between the survey and the lidar out there: the street's own level, no wall's top (off_the_floor)
 DECK_EDGE = 1.5  # m round a deck that is not ours: still under its edge (under_decks; a wall's hold, wall_lines.HOLD)
@@ -1893,9 +1894,13 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     i, n, _ = out_from(deck, x[k], y[k], tx[k], ty[k])
     c = np.column_stack([tx[k[i]] - x[k[i]], ty[k[i]] - y[k[i]]])
     c /= np.maximum(np.hypot(*c.T), 1e-9)[:, None]
-    into = (c * n).sum(axis=1) >= 0      # (not back towards the passage)
+    # (back towards the passage only where that is still off its floor's cells: the far kerb of the low walk across the
+    # underpass's mouth by line 17, (-2490, -7875), has the street's height in the outline, 192.7 m, and the walk's in all
+    # of its triangle, 190.5 m)
+    into = [((c * n).sum(axis=1) >= 0)
+            | ~shapely.dwithin(deck, shapely.points(x[k[i]] + far * c[:, 0], y[k[i]] + far * c[:, 1]), FLOOR_PIT) for far in (1.0, 2.0)]
     street = np.zeros(len(k), bool)
-    for way, far, of in ((n, 1.0, slice(None)), (n, 2.0, slice(None)), (n, 3.0, slice(None)), (c, 1.0, into), (c, 2.0, into)):
+    for way, far, of in ((n, 1.0, slice(None)), (n, 2.0, slice(None)), (n, 3.0, slice(None)), (c, 1.0, into[0]), (c, 2.0, into[1])):
         j = i[of]
         on = np.asarray(lidar(x[k[j]] + far * way[of, 0], y[k[j]] + far * way[of, 1]), float)
         with np.errstate(invalid="ignore"):

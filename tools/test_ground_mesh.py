@@ -1390,6 +1390,11 @@ class BesideAStrip(unittest.TestCase):
         for lane in (lambda px, py: np.where(np.asarray(px) > 11.5, 188.0, 193.3), lambda px, py: np.where(np.asarray(py) > 10.8, 188.0, 193.3)):
             foot = gm.off_the_floor(deck, x[1:2], y[1:2], tx[1:2], y[1:2] + 0.5, np.array([188.0]), np.array([191.0]), lane)
             self.assertFalse(foot[1].any())
+        # (nor the far kerb of a low walk across the passage's mouth, its triangle back towards the deck but 2 m off it: the
+        # outline and the raster have the street behind it, the walk is low)
+        def mouth(px, py):
+            return np.where(np.asarray(px) > 13.2, 193.3, 188.0)
+        self.assertFalse(gm.off_the_floor(deck, x[3:4], y[3:4], tx[3:4] - 1.1, y[3:4], np.array([188.0]), np.array([193.3]), mouth)[1].any())
         # (under the deck nothing is raised, whatever the two have there)
         self.assertFalse(gm.off_the_floor(deck, x[5:], y[5:], tx[5:], y[5:], z[5:], np.array([193.3]), lambda px, py: np.full(len(px), 193.3))[1].any())
         # (never down, and nothing without a deck or a survey)
