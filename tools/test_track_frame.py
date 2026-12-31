@@ -235,6 +235,14 @@ class File(unittest.TestCase):
         self.assertEqual(f.rails([0], [500]).tolist(), [[-1, -1]])
         self.assertEqual(f.field([0], [500]).tolist(), [-1])
 
+    def test_a_track_laid_elsewhere_names_no_run_anew(self):
+        far = [[x, 900] for x in range(0, 401, 5)]      # (the longest of all)
+        a, b = (tf.document(*net(*n)) for n in (SWITCH, [*SWITCH, far]))
+        self.assertEqual(a["run"], b["run"][:len(SWITCH)])
+        self.assertEqual(a["ph"], b["ph"][:len(SWITCH)])
+        self.assertLess(b["run"][-1], min(a["run"]))    # (and the longer comes first)
+        self.assertLess(max(b["run"]), 1 << 53)         # (a number JSON's readers hold)
+
 
 if __name__ == "__main__":
     unittest.main()

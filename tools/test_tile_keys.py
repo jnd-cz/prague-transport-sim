@@ -195,6 +195,24 @@ class Places(unittest.TestCase):
         self.assertNotEqual(b[near]["edges"], d[near]["edges"])
         self.assertEqual(b[far], d[far])
 
+    def test_the_tracks_frame_by_place(self):
+        # (#1407: an edge's run and s with its stretch, a junction's area by its outline)
+        x0, y0, x1, _ = box(E0, N0)
+        c = city(self.edges, self.heights, self.passes)
+        ring = lambda x: {"p": [[x, y0 + 5], [x + 9, y0 + 5], [x + 9, y0 + 9]], "h": []}  # noqa: E731
+        n = len(self.edges)
+        c["city.trackframe.json"] = {"format": 1, "graph": 1, "unit": 0.0001, "run": [7] * n, "dir": [1] * n, "ph": [[0, 5]] * n, "junction": [[]] * n,
+                                     "areas": [ring(x0 + 20), ring(x1 + 1050)]}
+        a = K.places_of(c, self.cells)
+        near, far = K.geo.tile_name(*self.cells[0]), K.geo.tile_name(*self.cells[1])
+        c["city.trackframe.json"]["areas"][1] = ring(x1 + 1051)
+        b = K.places_of(c, self.cells)
+        self.assertEqual(a[near], b[near])
+        self.assertNotEqual(a[far]["areas"], b[far]["areas"])
+        c["city.trackframe.json"]["run"] = [8] + [7] * (n - 1)
+        d = K.places_of(c, self.cells)
+        self.assertNotEqual(b[near]["edges"], d[near]["edges"])
+
     def test_the_survey_by_place_and_a_line_of_no_place_everywhere(self):
         x0, y0, _, _ = box(E0, N0)
         c = city(self.edges, self.heights, self.passes)

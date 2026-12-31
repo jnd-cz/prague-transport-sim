@@ -21,7 +21,8 @@ result; docs/decisions/2026-12-23-track-surface.md):
 Edges and runs that tie go by where they lie (tools/ties.py), never by their number: the same net in another order has
 the same frame. `order="file"` takes the numbers, as the page's prototype does: only to compare the two.
 
-data/city.trackframe.json: {format, graph, unit, run, dir, ph, junction: per edge its run, 1 or -1 (its s and left as drawn, or turned),
+data/city.trackframe.json: {format, graph, unit, run, dir, ph, junction: per edge its run (run_names(): one number a run, the longer the
+lower), 1 or -1 (its s and left as drawn, or turned),
 the s of each of its points in `unit` m, and [[from, to] m] of its setts laid as a junction's; areas: the junctions' setts as whole
 areas (tools/junction_setts.py), [{p: the outline, h: [holes]}]}. The ground's build reads it (tools/track_pattern.py). The page never does.
 """
@@ -348,11 +349,25 @@ def junction_parts(styles):
     return [[float(r[0]), float(r[1])] for r in styles if r[2] == "setts" and len(r) > 3 and r[3] in JUNCTION]
 
 
+def run_names(E):
+    """A number for each edge's run, in the runs' order (the longest first) and of the run's own length alone: with their places in that
+    order, a track laid anywhere would name every shorter run anew and every tile of the city would be built again (tools/tile_keys.py)."""
+    mm = {}
+    for q in E:
+        mm[q["run"]] = mm.get(q["run"], 0.0) + float(q["acc"][-1])
+    name, last, same = {}, None, 0
+    for r in sorted(mm):
+        whole = int(mm[r] * 1000)
+        same = same + 1 if whole == last else 0
+        name[r], last = ((1 << 30) - whole) * 1000 + same, whole
+    return [name[q["run"]] for q in E]
+
+
 def document(graph, styles, areas=(), order=None):
     """The file (the module's text)."""
     E = of_city(graph, styles, order)
     ring = lambda r: [[round(float(x), 3), round(float(y), 3)] for x, y in np.asarray(r.coords)[:-1]]  # noqa: E731
-    return {"format": FORMAT, "graph": graph["build"], "unit": UNIT, "run": [q["run"] for q in E], "dir": [q["dir"] for q in E],
+    return {"format": FORMAT, "graph": graph["build"], "unit": UNIT, "run": run_names(E), "dir": [q["dir"] for q in E],
             "ph": [np.round(q["ph"] / UNIT).astype(np.int64).tolist() for q in E],
             "junction": [junction_parts(q["styles"]) for q in E],
             "areas": [{"p": ring(a.exterior), "h": [ring(h) for h in a.interiors]} for a in areas]}
@@ -375,7 +390,8 @@ class Frame:
         self.S = S = Segments([pts[e] for e in use])
         E = [{"acc": edge_length(pts[e]), "ph": np.asarray(doc["ph"][e], float) * doc["unit"]} for e in use]
         self.acc0, self.ph0, self.ph1 = flat(E)
-        self.run = np.array([doc["run"][e] for e in use], int)[S.edge] if use else np.zeros(0, int)
+        # (numbered 0, 1, ... within the box, in the same order)
+        self.run = np.unique(np.array([doc["run"][e] for e in use], np.int64), return_inverse=True)[1].reshape(-1)[S.edge] if use else np.zeros(0, int)
         self.dir = np.array([doc["dir"][e] for e in use], float)[S.edge] if use else np.zeros(0)
         self.trees = {}     # (per run its own segments')
         self.junction = [doc["junction"][e] for e in use]
@@ -520,7 +536,7 @@ def main(argv=None):
                                      junction_setts.streets(read("dtm")))
     areas = junction_setts.areas_of(found)
     doc = document(graph, styles["styles"], areas)
-    runs = np.bincount(doc["run"])
+    runs = np.unique(doc["run"], return_counts=True)[1]
     print(f"{len(doc['run'])} edges in {len(runs)} runs, the longest of {runs[0]} edges; {len(areas)} areas of junctions' setts, "
           f"{sum(q.area for q in areas):.0f} m2")
     if not a.check:
