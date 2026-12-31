@@ -180,18 +180,18 @@ Two records (24014, 19307) keep the check's flag: columns of 18 and 16 m by thei
 
 ### Gone lamps have a second, blind reading
 
-A second reader had the gone lamps again (batches 5047 to 5049 and 5054 to 5077), with places that stand or cannot be told mixed among them, and did not know which was which.
+A second reader had the gone lamps again (batches 5047 to 5049 and 5054 to 5079), with places that stand or cannot be told mixed among them, and did not know which was which.
 
-| gone for the first reader | lamps | gone for both | the other cannot tell | the other sees a lamp | one reader only |
-|---|---:|---:|---:|---:|---:|
-| tier 1, up to 20 m | 995 | 709 | 51 | 89 | 146 |
-| 20 to 40 m | 283 | 239 | 22 | 22 | 0 |
-| 40 to 80 m | 427 | 356 | 36 | 35 | 0 |
-| 80 to 150 m | 553 | 432 | 65 | 56 | 0 |
-| **all** | **2,258** | **1,736** | 174 | 202 | 146 |
+| gone for the first reader | lamps | gone for both | the other cannot tell | the other sees a lamp |
+|---|---:|---:|---:|---:|
+| tier 1, up to 20 m | 995 | 825 | 67 | 103 |
+| 20 to 40 m | 283 | 239 | 22 | 22 |
+| 40 to 80 m | 427 | 356 | 36 | 35 |
+| 80 to 150 m | 553 | 432 | 65 | 56 |
+| **all** | **2,258** | **1,852** | 190 | 216 |
 
-**A removal list should take the 1,736 gone for both.** The row's `readers` has both words; `stands` keeps the first's. Where the second sees a lamp it is often a mast near the track with its tip lost in a tree, a lamp seen in April and not in August, a garden light under 1 m, a sign post or a lamp hung on a wire;
-who is right is not settled. Of tier 1's 995 the 146 with one reader lack 148 tiles of the closer sheets; nothing was fetched for them. Both readers are one model on one picture: agreement, not proof.
+**A removal list should take the 1,852 gone for both.** The row's `readers` has both words; `stands` keeps the first's. Where the second sees a lamp it is often a mast near the track with its tip lost in a tree, a lamp seen in April and not in August, a garden light under 1 m, a sign post or a lamp hung on a wire;
+who is right is not settled. The last 146 of tier 1 lacked 148 tiles of the closer sheets, fetched on the maintainer's word of 31 December. Both readers are one model on one picture: agreement, not proof.
 
 ## Another level: not readable from above
 
