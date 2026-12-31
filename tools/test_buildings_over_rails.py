@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""tools/bench/buildings_over_rails.py: a building's face low over a track is found (#199).
+
+    python -P -E tools/test_buildings_over_rails.py"""
+import os
+import sys
+import types
+import unittest
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "bench")]
+import buildings_over_rails as bor  # noqa: E402
+
+
+def plate(x0, y0, x1, y1, z):
+    """A level rectangle as two triangles."""
+    a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
+    return np.array([[a, b, c], [a, c, d]], float)
+
+
+class Lowest(unittest.TestCase):
+    def test_the_lowest_face_over_the_rail_not_the_floor(self):
+        faces = np.concatenate([plate(-10, -5, 10, 5, 200.0), plate(-10, -5, 10, 5, 205.0), plate(-10, -5, 0, 5, 203.0)])
+        got = bor.lowest(faces, np.array([[-5.0, 0.5], [5.0, 0.5], [50.0, 0.0]]), np.full(3, 200.0))
+        np.testing.assert_allclose(got, [3.0, 5.0, np.inf])
+
+    def test_an_upright_face_is_over_nothing(self):
+        wall = np.array([[[0, -5, 200], [0, 5, 200], [0, 5, 210]]], float)
+        self.assertEqual(bor.lowest(wall, np.array([[0.0, 0.0]]), np.array([200.0])).tolist(), [np.inf])
+
+
+class Samples(unittest.TestCase):
+    def test_the_axis_and_both_sides_on_the_rails_own_height(self):
+        tracks = types.SimpleNamespace(E={0: {"p": [(0.0, 0.0), (10.0, 0.0)], "z": [200.0, 201.0]}})
+        P, Z = bor.samples(tracks)
+        self.assertEqual(len(P), 18)
+        self.assertEqual(sorted(set(np.round(P[:, 1], 3).tolist())), [-bor.SIDE, 0.0, bor.SIDE])
+        np.testing.assert_allclose(Z, 200.0 + P[:, 0] / 10)
+
+
+class Faults(unittest.TestCase):
+    # (a hall as #1633 built Žižkov's: the rails climb 3.3 m inside, the ceiling is level, 5 m over them at the doors)
+    x = np.arange(0.0, 80.0, 2.0)
+    P = np.column_stack([x, 0 * x])
+    rail = 200.0 + 3.3 * x / 78.0
+
+    def rows(self, z):
+        return bor.places(self.P, bor.lowest(plate(-1, -5, 81, 5, z), self.P, self.rail))
+
+    def test_a_ceiling_the_rails_climb_towards(self):
+        rows = self.rows(205.0)
+        self.assertEqual(len(rows), 1)
+        self.assertAlmostEqual(rows[0][2], 1.7, places=2)
+        self.assertEqual(len(bor.faults(rows)), 1)
+        self.assertEqual(self.rows(208.3), [])
+
+    def test_a_known_place_may_not_grow(self):
+        rows = self.rows(205.0)
+        at, n, _ = rows[0]
+        self.assertEqual(bor.faults(rows, {"a": (tuple(at), n, "why")}), [])
+        self.assertIn("are known (why)", bor.faults(rows, {"a": (tuple(at), n - 1, "why")})[0])
+        self.assertEqual(len(bor.faults(rows, {"a": (tuple(at + 500), n, "why")})), 1)
+
+
+class Built(unittest.TestCase):
+    @unittest.skipUnless(os.path.exists(os.path.join(bor.ROOT, "data", "tiles.json")), "no data/tiles.json")
+    def test_no_building_of_the_built_tiles_stands_in_a_trams_way(self):
+        self.assertEqual(bor.faults(bor.places(*bor.measure())), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
