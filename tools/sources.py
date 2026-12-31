@@ -225,14 +225,16 @@ READINGS = {
         "pack": ("bus-stop-reading-laptop-2026-12-29a.json.gz", "raw/bus-stop-reading/readers.json.gz"),
         "checked": "PR #1628: 100 stops read again blind, seed 20261229; the maintainer's decision of 2026-12-29 on it (PR #1604): a build may "
                    "use the fields as the re-read's table says, a `low` post and a bus lane's `yes` left out; the `low` posts are not read "
-                   "again; the pictures with a bus lane's `yes` are looked at again only when a build is to draw bus lanes",
+                   "again. The bus lanes were read again on 2026-12-31 (175 of 189 confirmed); the maintainer's decision of that day (PR #1628): "
+                   "a build may use a bus lane's `yes` where that reading confirms it",
         "unfit": {
             "sign": (lambda r: bool(r.get("sign")) and r["sign"][-1] == "low",
                      "a post read `low` is a guess: the blind reader had the same post within 1.5 m at 14 of 19 (74 %, the limit is 80 %); "
                      "the city's archive map has it within 1.5 m at 22 of 37"),
             "buslane": (lambda r: "yes" in (r.get("buslane") or ()),
                         "a bus lane's `yes` does not stand alone: the blind reader agreed at 1 of 4 before the stop and 3 of 4 after it; "
-                        "a cycle strip or the stop's own strip is taken for one"),
+                        "a cycle strip or the stop's own strip is taken for one. A build may use it where the reading of 2026-12-31 confirms it: "
+                        "those answers are in bus-stop-lanes-shelters-laptop-2026-12-31a.json.gz (`result`), not registered yet"),
         },
     },
 }

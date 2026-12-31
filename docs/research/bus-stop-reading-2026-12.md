@@ -134,7 +134,7 @@ Each of the 58 differences was then looked at on both flights with the two readi
 | a shelter's length within 1 m | 48 of 49 (0.1 m in the middle, 0.3 m at 90 %) | 0 / 1 / 0 | fit |
 | a post written or none | 91 of 97 | 2 / 2 / 2 | with the next line |
 | the same post within 1.5 m, where both wrote one | 80 of 82 (0.1 m, 0.5 m) | 1 / 1 / 0 | `high` and `medium` fit, `low` not |
-| a bus lane before / after | 86 of 90 / 88 of 89 | 1 / 2 / 1, and 1 / 0 / 0 | `no`: fit with the caveat below. `yes`: not fit alone |
+| a bus lane before / after | 86 of 90 / 88 of 89 | 1 / 2 / 1, and 1 / 0 / 0 | `no`: fit with the caveat below. `yes`: not fit alone, fit where [read again](#bus-lanes-and-shelters-read-again) |
 | the flight gone by | 92 of 97 | 2 / 0 / 3 | fit |
 | the two flights differ or not | 83 of 86 | 0 / 3 / 0 | a change told: fit, though only 4 in the sample; `no` weak (3 of 6 changes were missed) |
 
@@ -145,7 +145,7 @@ Each of the 58 differences was then looked at on both flights with the two readi
 
 ## Bus lanes and shelters, read again
 
-**A bus lane's `yes` holds in this reading: 175 of 189.** Whether a build may use it is the maintainer's decision, still open. On 31 December the two weak fields were asked for alone, on the same pictures: 52 runs (Opus 5.6, high effort), 14.5 million tokens. No reader knew the first answer or why a picture was asked for.
+**A bus lane's `yes` holds in this reading: 175 of 189.** A build may use it where this reading confirms it (`lane` in the pack's `result`; the maintainer's decision of 31 December 2026). The registered file does not say which are confirmed, so `sources.unfit` goes on naming every `yes` until the pack is registered too. On 31 December the two weak fields were asked for alone, on the same pictures: 52 runs (Opus 5.6, high effort), 14.5 million tokens. No reader knew the first answer or why a picture was asked for.
 
 - **P and Q**, 591 pictures each: every stop where the first reading has a bus lane, where local OSM and the first reading differ on the lane or on the shelter, where its two readers differed, and 60 controls (seed 20261231).
 - **X**: the 108 of them where P and Q differ, mixed with 16 where they agree.
