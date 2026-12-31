@@ -37,7 +37,9 @@ import track_graph  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "raw", "reference", "dpp", "vanoce-2026", "Mazacka")
 OUT = os.path.join(ROOT, "src", "greasingRun.json")
-SHEETS = {"workday": ("mazacka_PD_23.12.2026.pdf", "2026-12-23"), "weekend": ("mazacka_SONE_25.12.2026.pdf", "2026-12-25")}
+# (the working days' sheet of 4 January 2027 took the place of the one of 23 December, a holiday-timetable day: the same
+# 238 stops, 97 of them at other minutes; read 2026-12-31, #1436)
+SHEETS = {"workday": ("mazacka_PD_4.1.2027.pdf", "2027-01-04"), "weekend": ("mazacka_SONE_25.12.2026.pdf", "2026-12-25")}
 HOP = 60.0      # m: how much further a leg of the timetable's may be than one no line drives
 BOUND = 9000.0  # m: the longest leg looked for
 SAME = 1.0      # m: a place this little behind the start is where it stands (src/cityRuns.js SAME)
@@ -153,7 +155,7 @@ def rows(lines):
             sys.exit(f"greasing_run.py: the sheet's times run back at {m[1]} {m[2]}:{m[3]}")
         out.append((m[1], t[0], t[-1]))
     if len(out) < 2:
-        sys.exit("greasing_run.py: no stops read: the sheet is not written as the two of December 2026")
+        sys.exit("greasing_run.py: no stops read: the sheet is not written as the two of the season 2026/27")
     return out
 
 
@@ -282,7 +284,7 @@ def build(raw, city, facts):
     way = match(names, city, places, facts["depot"])
     doc = {"format": 1, "car": facts["car"], "depot": facts["depot"],
            "about": "Written by tools/greasing_run.py from the operator's run sheets of the Christmas greasing car (#1554); do not edit.",
-           "source": "Dopravní podnik hl. m. Prahy, run sheets of car 5572 linked from https://www.dpp.cz/vanoce, read 2026-12-24",
+           "source": "Dopravní podnik hl. m. Prahy, run sheets of car 5572 linked from https://www.dpp.cz/vanoce, read 2026-12-31",
            "sheets": {k: date for k, (_, date) in SHEETS.items()},
            "places": {p["id"]: {"stop": p["stop"], "name": p["name"], "at": p["at"]} for p in facts["places"]},
            "columns": ["platform", "workday arrives", "workday leaves", "weekend arrives", "weekend leaves"],

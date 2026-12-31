@@ -271,7 +271,7 @@ pinned GTFS, including eligible pairs omitted from both the log and timetable:
 python -I tools/audit_run_timetable.py --line 9 --log reports/rebuild/line9.build_line.log
 ```
 
-The audit takes the service date from the build log (`service date …`, `SERVICE_DATE` in
+The audit takes the service date from the build log (`service date …`, `service_date` in
 `tools/build_line.py`).
 
 `tools/autopilot.js` drives the game headlessly to check the rules. In the browser console:

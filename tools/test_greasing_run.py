@@ -131,7 +131,7 @@ class TheFile(unittest.TestCase):
         self.assertEqual((d["car"], d["depot"]), (facts["car"], facts["depot"]))
 
     def test_its_times(self):
-        for col, out, back in ((1, "15:10", "23:32"), (3, "15:12", "23:05")):
+        for col, out, back in ((1, "15:12", "23:32"), (3, "15:12", "23:05")):
             t = [x for r in self.doc["rows"] for x in r[col:col + 2]]
             self.assertEqual(t, sorted(t))
             self.assertEqual([f"{x // 60}:{x % 60:02d}" for x in (t[0], t[-1])], [out, back])

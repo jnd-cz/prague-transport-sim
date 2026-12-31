@@ -143,7 +143,7 @@ class Page(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(PINNED), "needs raw/PID_GTFS.zip (python -I tools/snapshot.py fetch)")
     def test_every_timetable_trip_of_the_five_lines_gets_its_card(self):
-        # (the built lines' timetables are the pinned feed's of 2026-10-21, tools/build_line.py SERVICE_DATE)
+        # (the built lines' timetables are the pinned feed's of 2026-10-21, tools/build_line.py service_date)
         date = dt.date(2026, 10, 21)
         trips, stops, _ = V.load(PINNED, date)
         res, *_ = V.runs(trips, stops, V.places(stops), V.read_facts())

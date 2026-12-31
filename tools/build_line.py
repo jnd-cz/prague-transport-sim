@@ -52,7 +52,7 @@ THEN = _arg("--then", None)  # the vehicle continues as this line at the terminu
 GTFS_ONLY = "--gtfs" in sys.argv
 GTFS_ROUTE = f"L{LINE}"
 GTFS_DIRECTION = "0"
-SERVICE_DATE = dt.date(2026, 10, 21)
+SERVICE_DATE = None  # the day of the timetable built from, where it is not the feed's first (service_date)
 GTFS_ZIP = os.path.join(RAW, "PID_GTFS.zip")
 # per-line download cache (line 22 keeps the original location)
 if THEN:
@@ -90,6 +90,7 @@ from gtfs_runs import pair_continuations  # noqa: E402
 from route import path_ext  # noqa: E402
 import placement  # noqa: E402
 import sources  # noqa: E402
+from vehicle_runs import feed_dates  # noqa: E402
 from stop_signs_review import pole, sign_state  # noqa: E402  (a stop sign fact's state, #670; its pole, #685)
 try:
     import osm_local
@@ -142,13 +143,25 @@ def pick_relations(headsign):
     return main["id"], back["id"] if back else None
 
 
+def service_date():
+    """The day the build takes its trips from: the pinned feed's first (feed_info.txt), its release day, the one the feed
+    lays out run by run (tools/vehicle_runs.py rule 1), so a new pin moves it (#1436); SERVICE_DATE where that is set."""
+    if SERVICE_DATE:
+        return SERVICE_DATE
+    with zipfile.ZipFile(GTFS_ZIP) as z:
+        first = feed_dates(z)
+    if not first:
+        raise SystemExit("raw/PID_GTFS.zip names no first day (feed_info.txt): set SERVICE_DATE in tools/build_line.py")
+    return dt.datetime.strptime(first[0], "%Y%m%d").date()
+
+
 def gtfs_headsign():
     """Direction-0 headsign with the most trips on the service date (or --headsign)."""
     if "--headsign" in sys.argv:
         return _arg("--headsign", "")
     z = zipfile.ZipFile(GTFS_ZIP)
     rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))
-    ymd, wd = SERVICE_DATE.strftime("%Y%m%d"), SERVICE_DATE.strftime("%A").lower()
+    ymd, wd = service_date().strftime("%Y%m%d"), service_date().strftime("%A").lower()
     active = {c["service_id"] for c in rd("calendar.txt") if c["start_date"] <= ymd <= c["end_date"] and c[wd] == "1"}
     for c in rd("calendar_dates.txt"):
         if c["date"] == ymd:
@@ -454,7 +467,7 @@ def fetch_terrain(P, x_min, x_max, y_min, y_max):
 def gtfs_open():
     z = zipfile.ZipFile(GTFS_ZIP)
     rd = lambda n: csv.DictReader(io.TextIOWrapper(z.open(n), encoding="utf-8-sig"))
-    ymd, wd = SERVICE_DATE.strftime("%Y%m%d"), SERVICE_DATE.strftime("%A").lower()
+    ymd, wd = service_date().strftime("%Y%m%d"), service_date().strftime("%A").lower()
     active = {c["service_id"] for c in rd("calendar.txt") if c["start_date"] <= ymd <= c["end_date"] and c[wd] == "1"}
     for c in rd("calendar_dates.txt"):
         if c["date"] == ymd:
@@ -498,7 +511,7 @@ def plan_run(first, then):
     ta = sorted(by[(first, pa)], key=lambda t: secs(st[t][-1]["arrival_time"]))
     tb = sorted(by[(then, pb)], key=lambda t: secs(st[t][0]["departure_time"]))
     pairs, rejected, unused = pair_continuations(trips, st, ta, tb)
-    print(f"service date {SERVICE_DATE.isoformat()}")  # (read by tools/audit_run_timetable.py)
+    print(f"service date {service_date().isoformat()}")  # (read by tools/audit_run_timetable.py)
     for a, b, gap in pairs:
         print(f"paired {a} {st[a][-1]['arrival_time']} -> {b} {st[b][0]['departure_time']} "
               f"block {trips[a]['block_id']}, gap {gap}s")
@@ -1010,8 +1023,8 @@ def main():
     def rd(name):
         return csv.DictReader(io.TextIOWrapper(z.open(name), encoding="utf-8-sig"))
 
-    ymd = SERVICE_DATE.strftime("%Y%m%d")
-    wd = SERVICE_DATE.strftime("%A").lower()
+    ymd = service_date().strftime("%Y%m%d")
+    wd = service_date().strftime("%A").lower()
     active = set()
     for c in rd("calendar.txt"):
         if c["start_date"] <= ymd <= c["end_date"] and c[wd] == "1":

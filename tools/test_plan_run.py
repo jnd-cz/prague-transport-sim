@@ -60,16 +60,14 @@ class PlanRun(unittest.TestCase):
             'trips.txt': (['trip_id', 'route_id', 'service_id', 'block_id', 'shape_id'], trips),
             'stop_times.txt': (['trip_id', 'stop_id', 'stop_sequence', 'arrival_time', 'departure_time', 'pickup_type', 'drop_off_type'], times),
             'stops.txt': (['stop_id', 'stop_name'], [{'stop_id': x, 'stop_name': x} for x in ('A', 'B', 'C')]),
+            'feed_info.txt': (['feed_start_date', 'feed_end_date'], [{'feed_start_date': '20261021', 'feed_end_date': '20261103'}]),
         }
         with zipfile.ZipFile(archive, 'w') as z:
             for name, (fields, rows) in files.items():
                 z.writestr(name, csv_text(fields, rows))
         self.feed = patch.object(build_line, 'GTFS_ZIP', archive)
-        self.date = patch.object(build_line, 'SERVICE_DATE', datetime.date(2026, 10, 21))
         self.feed.start()
-        self.date.start()
         self.addCleanup(self.feed.stop)
-        self.addCleanup(self.date.stop)
 
     def test_planner_preserves_only_verified_connection(self):
         output = io.StringIO()
@@ -84,6 +82,15 @@ class PlanRun(unittest.TestCase):
         self.assertIn('unmatched arrival a3 10:10:00: missing block_id', output.getvalue())
         self.assertIn('unmatched departure b2 09:15:00', output.getvalue())
         self.assertIn('unmatched departure b3 10:10:00', output.getvalue())
+
+    def test_the_service_date_is_the_feeds_first_day_unless_set(self):
+        """A new pin moves the build's day with it (#1436); SERVICE_DATE names another day of the feed."""
+        self.assertIsNone(build_line.SERVICE_DATE)
+        self.assertEqual(build_line.service_date(), datetime.date(2026, 10, 21))
+        with patch.object(build_line, 'SERVICE_DATE', datetime.date(2026, 10, 23)):
+            self.assertEqual(build_line.service_date(), datetime.date(2026, 10, 23))
+        with patch.object(build_line, 'feed_dates', lambda z: None), self.assertRaisesRegex(SystemExit, 'names no first day'):
+            build_line.service_date()
 
     def test_planner_fails_closed_when_no_block_proves_a_pair(self):
         # An intervening trip also invalidates the only otherwise valid block.

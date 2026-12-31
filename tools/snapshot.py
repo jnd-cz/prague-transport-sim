@@ -76,7 +76,7 @@ SOURCES = [
     {"name": "gtfs", "globs": ["raw/PID_GTFS.zip"],
      "source": "PID open data, https://data.pid.cz/PID_GTFS.zip",
      "licence": "CC BY 4.0, ROPID",
-     "refresh": "download the zip; tools/build_line.py's SERVICE_DATE must fall inside the feed"},
+     "refresh": "download the zip on the working day it is to be pinned for: its first day is the build's (tools/build_line.py service_date)"},
     {"name": "dtm", "globs": ["raw/dtm/*.zip", "raw/dtm/provenance.json"], "unzip": True,
      "source": "Prague digital technical map, ZPS district packages (isdtmk.dtm-praha-sck.cz, OPL + KR)",
      "licence": "CC BY 4.0, datový podklad © IPR Praha / DTM Praha",

@@ -61,7 +61,7 @@ def main():
             pairs.append(match.groups())
     if not pairs:
         raise SystemExit('no pairs in build log')
-    # The build's own date, not a copy of it here: a new GTFS snapshot moves SERVICE_DATE.
+    # The build's own date, not a copy of it here: a new GTFS snapshot moves it (build_line.service_date).
     if not (args.date or logged_date):
         raise SystemExit('the build log names no service date: pass --date')
     if args.date and logged_date and args.date != logged_date:

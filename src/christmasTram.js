@@ -13,9 +13,9 @@
 // scene's own light goes down (the maintainer, 25 December 2026: no precise pattern, no sharp points of light).
 //
 // Decisions made for missing data, said in the console at the start and held in `game.trams.festive`:
-// - the run: where the operator's list names the day's (LISTED below, 23 to 31 December 2026), that run of the day's
+// - the run: where the operator's list names the day's (LISTED below, 23 December 2026 to 6 January 2027), that run of the day's
 //   timetable, with every vehicle of it (a run cut at a depot break is two, one after the other). On the other days
-//   8083's is the operator's standing run (line 23: run 2 on working days, 13 on Saturdays and Sundays) and the pair's,
+//   8083's is the operator's standing run (line 23: run 2 on working days, 13 on Saturdays and Sundays, so on the holidays too) and the pair's,
 //   which changes daily on that list, a two-car run of line 9 picked by the date. Where the day's timetable has no
 //   such run, a run of the line picked by the date. A timetable's run numbers are the feed's order (docs/knowledge.md,
 //   PID timetable): the operator's only where the feed was released on the day's own type;
@@ -49,22 +49,25 @@ function mix(a) {
   return (a ^ (a >>> 15)) >>> 0;
 }
 
-// The operator's list of the decorated vehicles' runs (https://www.dpp.cz/vanoce, "Jízdní řády", read 2026-12-24: a
-// rolling list of about a week, each entry with its run sheet; the trams' 41 sheets are kept in
-// raw/reference/dpp/vanoce-2026/ and were read in full). The timetable's day -> [8083's, the pair's], each
+// The operator's list of the decorated vehicles' runs (https://www.dpp.cz/vanoce, "Jízdní řády", read 2026-12-24
+// and 2026-12-31: a rolling list of about a week, each entry with its run sheet; the trams' 41 sheets of the first
+// reading are kept in raw/reference/dpp/vanoce-2026/ and were read in full). The timetable's day -> [8083's, the pair's], each
 // 'line/run'; null where the page has 8083's standing entry alone. 24 December 2026 ran a Saturday's timetable, 25 to
-// 27 December a Sunday's. The season's other days (29 November to 22 December, 1 to 6 January) are not on the page.
+// 27 December a Sunday's. 1 January 2027 has a Sunday's too. The season's days before
+// 23 December are not on the page.
 export const LISTED = {
   20261223: ['23/2', '9/11'], 20261224: ['23/7', '9/4'], 20261225: ['23/10', '9/4'], 20261226: ['23/10', '9/4'],
   20261227: ['23/10', '9/4'], 20261228: [null, '9/26'], 20261229: [null, '21/5'], 20261230: [null, '9/14'],
-  20261231: [null, '21/3'],
+  20261231: [null, '21/3'], 20270101: [null, '9/4'], 20270102: [null, '9/4'], 20270103: [null, '9/4'], 20270104: [null, '15/13'],
+  20270105: [null, '9/7'], 20270106: [null, '9/11'],
 };
 const LIST = "the operator's list of the day", STANDING = "the operator's standing run", DATE = 'picked by the date';
 
 // The day's decorated trams: [{ vehicle, style: 'single' | 'pair', why }]. `vehicles`: the day's ({ line, run, cars }).
 function choose(vehicles, date) {
   const d = String(date).replace(/\D/g, ''), day = Number(d) || 0, out = [], taken = new Set();
-  const weekend = [0, 6].includes(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay());
+  // (the holidays run a Sunday's timetable: src/greasingCar.js sheetOf has the same three)
+  const weekend = [0, 6].includes(new Date(Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8))).getUTCDay()) || /(1225|1226|0101)$/.test(d);
   const of = (line) => vehicles.filter((v) => String(v.line) === line);
   const by = (list, salt) => (list.length ? [list[mix(day * 31 + salt) % list.length]] : []);
   // a run's vehicles ('line/run'): one, or one after the other where the run is cut at a depot break (src/cityRuns.js)

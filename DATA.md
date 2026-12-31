@@ -151,7 +151,8 @@ whole Budovy 3D layer, the surface and terrain rasters and `truth.json` `landmar
 **A new source snapshot** (new OSM, GTFS, survey packages, …), a deliberate step:
 1. Refresh the inputs in `raw/` (each group's `refresh` in the manifest; OSM: download Geofabrik's
    `czech-republic-latest.osm.pbf` + `.md5`, `python -P -E tools/osm_local.py cut <file>`, remove the old
-   files; GTFS: `https://data.pid.cz/PID_GTFS.zip`, and adjust `SERVICE_DATE` in `tools/build_line.py`).
+   files; GTFS: `https://data.pid.cz/PID_GTFS.zip`, downloaded on the working day to pin: the build takes the feed's
+   first day, `service_date` in `tools/build_line.py`).
    For a DTM refresh, remove the superseded month's ZIPs and extracted package folders for the replaced
    districts from `raw/dtm/` before rebuilding; an available snapshot pair keeps priority over a newer one.
 2. Rebuild with `tools/rebuild.py` and check the lines (lints, benches). `build_line.py` alone leaves a line without
