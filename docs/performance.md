@@ -141,8 +141,7 @@ come from it; `tools/feedback.py --perf` shows each):
 - **City traffic searches.** Cars refresh the list of possible obstacles at 15 Hz and pedestrians check clear
   pavement at 10 Hz, with early refreshes for motion. Both still move and decide at 60 Hz, and decide the same
   as with a full search in every step (#1429). The default since 2026-12-20; `?line=city&gfx=notrafficscan`
-  asks for the full searches, to measure against. The separate `&carHz=30&walkHz=15` experiment only affects
-  city performance tests. It changes interactions. Omit these parameters for the normal 60 Hz simulation.
+  asks for the full searches, to measure against.
 
 ### City profiling
 

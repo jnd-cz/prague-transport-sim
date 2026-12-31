@@ -91,7 +91,7 @@ import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
 import { compileAhead } from './compileAhead.js';
 import { Ways, Fleet, carsOf } from './cityRuns.js';
 import { fleetDealer, ourSet } from './vehicleMenu.js';
-import { CityTrams, timetableDetail } from './cityTrams.js';
+import { CityTrams } from './cityTrams.js';
 import { christmasSeason, lookDay } from './season.js';
 import { FarTrams } from './farTrams.js';
 import { NearTrams } from './nearTrams.js';
@@ -502,6 +502,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // wants a player's browser hides the flag: tools/test_christmas_tram.py PLAYER)
   const dayFixed = bench || benchmark || navigator.webdriver === true;
   const lookDate = lookDay({ asked: q.get('day'), day: dayCtx?.day.date, standIn: dayCtx?.standIn, fixed: dayFixed });
+  await objects?.dress(christmasSeason(lookDate));
   const greasing = dayCtx && wantTrams ? await greasingOf(dayCtx, lookDate, graph) : null;
   if (tripId) {
     try {
@@ -822,9 +823,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
   let farTrams = null;
   if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }
-  // (the nearer ones as instances too, their doors and gear moving: src/nearTrams.js; not with the levels of gfx=tramdetail)
+  // (the nearer ones as instances too, their doors and gear moving: src/nearTrams.js)
   let nearTrams = null;
-  if (trams && GFX.nearTrams && !GFX.tramDetail && trams.vehicle === 't3h') try { nearTrams = new NearTrams(world, trams.vehicle, renderer); } catch (e) { console.warn('the near trams drawn as their own models', e); }
+  if (trams && GFX.nearTrams && trams.vehicle === 't3h') try { nearTrams = new NearTrams(world, trams.vehicle, renderer); } catch (e) { console.warn('the near trams drawn as their own models', e); }
   // the cars and the walkers round our tram (#1193, src/cityTraffic.js): the city's lanes, read once a page, at the
   // menu's level (`&traffic=` over it; `off` or `&cars=0`: none)
   let traffic = null;
@@ -871,7 +872,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     touring, lesson, readLesson: mods?.readLesson ?? null, served: !!servedLine, // (the first rides', #1450)
     ways: () => (S.ways ??= new PlayerWays(graph, dayCtx.speeds.dir)), alternative: (rec, choice) => placement && dayCtx && alternative(rec, choice),
     keeps: !backdrop && !benchmark, taping: !!window.tape, // (window.tape: a test's, set before the ride begins)
-    parts: P, now: () => performance.now(), trafficClock: () => { const test = S.perfTest.test; return test?.game === game ? test.trafficClock : null; } });
+    parts: P, now: () => performance.now() });
   const send = (name, ...args) => { core.send(name, ...args); core.take(); hear(); };
   audio.watchEquipment(tram.eq, true);
   // (the menu's "Autopilot from the start", as the line game's: on a run, the only ride the autopilot drives, #1312)
@@ -1270,17 +1271,15 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (trams) {
       P.begin('trams pose');
       const k = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)), c = camera.position;
-      const trial = GFX.tramDetail && trams.vehicle === 't3h';
       // In the cab the cameras are a few metres apart. Protect both with the larger pixel scale.
-      const rearK = (trial || farTrams) && mirrorShown() && !insp ? mirror.target.height / (2 * Math.tan(mirror.camera.fov * Math.PI / 360)) : 0;
+      const rearK = farTrams && mirrorShown() && !insp ? mirror.target.height / (2 * Math.tan(mirror.camera.fov * Math.PI / 360)) : 0;
       for (const n of trams.near.values()) {
         const cars = n.model.userData.cars, a = cars[0].position, b = cars[cars.length - 1].position;
         const distance = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const px = Math.max(k, rearK) / Math.max(1, distance - CAR_PITCH / 2);
         if (farTrams) { trams.far(n, farTrams.wants(n, px)); if (n.far) continue; }
         if (nearTrams?.take(n)) continue;
-        if (trial && n.model.userData.rigged) timetableDetail(n, px);
-        else setConsistDetail(n.model, k / Math.max(1, distance));
+        setConsistDetail(n.model, k / Math.max(1, distance));
       }
       farTrams?.sync(trams.near.values(), camera, k, rear, rearK);
       nearTrams?.sync(camera, rear, model); // (ours in the mirror's picture as one of them)
