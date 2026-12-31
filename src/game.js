@@ -29,6 +29,7 @@ const PHASE_HOLD = 10;        // s: the most a junction holds its phase for each
 import { rng } from './random.js';
 import { RailRecord } from './rail.js';
 import { EXCHANGE, LineJunctions, STAND } from './lineJunctions.js';
+import { headShow } from './junction.js';
 import { createConsist, READY_DIST } from './passengers/consist.js';
 import { carTypeOf, CROSS_CLEAR } from './carTypes.js';
 import { Feeding } from './electric.js';
@@ -1602,11 +1603,7 @@ export class Game {
       }
       if (sig.jn) this._runJunction(sig, dt);
       else this._runController(sig, dt);
-      const blink = sig.state === 'warn' && Math.floor(this.clock * 2) % 2 === 0;
-      // call lamp: lit once the tram request is registered, blinking in the last 3 s before GO
-      let call = 'off';
-      if (sig.preferred && sig.state === 'stop') call = sig.timer < 3 && Math.floor(this.clock * 3) % 2 ? 'off' : 'on';
-      sig.show = { aspect: sig.state, goDir: sig.goDir, blink, call };
+      sig.show = headShow(sig.state, sig.goDir, this.clock, sig.preferred, sig.timer, this.opts.callBar);
 
       if (prevS < sig.s && tram.s >= sig.s && sig.state === 'stop' && this.clock - (sig.stopSince ?? -1e9) > 1.5) {
         this.penalty('signal', 200, t('msg.passedSignal'));

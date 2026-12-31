@@ -22,6 +22,7 @@ export class CoreProgram extends JunctionCore {
   constructor(plan, rec, options = {}) {
     super(plan, options);
     this.ctl = rec.ctl;
+    this.given = plan.prefer === 0 && this.prefer > 0;   // (no preference on record, and the menu's option gives it)
     this.contacts = new Map((rec.contacts ?? []).map((c) => [c.id, c]));
     this.entries = new Map();   // a shared section's entry group -> { g, inside: [{ who, key, at }], lastIn, was, other }
     this.first = null;          // the entry whose turn it is: it waited while the other had its go
@@ -179,7 +180,7 @@ export class CoreProgram extends JunctionCore {
       `${why ? ` (${why.why})` : ''} [${stages[stage].gs.map((x) => (x === g ? 'this' : x.kind)).join(' ')}], ${this.aspect(id)}` +
       (this.waiting(id) ? `, ${this.waiting(id)} called` : '') +
       (g.since !== null && g.since <= this.now ? `, waits ${s(this.now - g.since)} s of ${g.bound}` : '') +
-      (g.blocked ? ', its way on taken' : '') + (this.prefer ? '' : ', no preference here') +
+      (g.blocked ? ', its way on taken' : '') + (this.given ? ', preference by the option' : this.prefer ? '' : ', no preference here') +
       (this.groups.some((x) => x.assumed) ? ', its cross street or walkers assumed' : '');
   }
 

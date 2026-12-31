@@ -314,6 +314,50 @@ class Program(unittest.TestCase):
         self.assertEqual(r["shared"], "")
         self.assertRegex(r["text"], r"^core stage \d/2")
 
+    def test_preference_by_the_option(self):
+        """A place with no preference on record keeps its tram for its turn; the menu's option puts the tram in at once."""
+        rec = record({"t": "tram", "a": "car", "b": "car"}, [("t", "a"), ("t", "b"), ("a", "b")])
+        r = self.page.evaluate("""async ([rec, plan]) => {
+          const { CoreProgram } = await import('/src/coreProgram.js'), out = [];
+          for (const options of [{}, { prefer: 2 }]) {
+            const waits = [];
+            let text = '';
+            for (let at = 100; at < 200; at += 5) {
+              const J = new CoreProgram(plan, rec, options);
+              while (J.clock < at) J.update(0.1);
+              if (J.aspect('t') !== 'stop') continue;
+              J.request('t', J.clock, 'a');
+              const from = J.clock;
+              while (J.aspect('t') !== 'go' && J.clock < from + 300) J.update(0.1);
+              waits.push(J.clock - from);
+              text = J.describe('t');
+            }
+            out.push({ n: waits.length, mean: waits.reduce((a, b) => a + b, 0) / waits.length, most: Math.max(...waits), text });
+          }
+          return out;
+        }""", [rec, {**jp.from_record(rec), "prefer": 0}])
+        told, option = r
+        self.assertGreater(told["n"], 5)
+        self.assertLess(option["mean"], told["mean"], r)
+        self.assertLessEqual(option["most"], 90, r)
+        self.assertIn("no preference here", told["text"])
+        self.assertIn("preference by the option", option["text"])
+
+    def test_what_a_head_shows(self):
+        """The call bar before the go, and the end of go: told by the go itself, or with the menu's option by the bar."""
+        r = self.page.evaluate("""async () => { const { headShow } = await import('/src/junction.js');
+          const see = (...a) => { const s = new Set(); for (let t = 0; t < 4; t += 0.05) { const h = headShow(a[0], 'left', t, a[1], a[2], a[3]); s.add(`${h.blink ? 'dark' : 'lit'} ${h.call}`); } return [...s].sort(); };
+          return { called: see('stop', true, 20), soon: see('stop', true, 2), none: see('stop', false, 2), go: see('go', true, 0), goBar: see('go', true, 0, true),
+            soonBar: see('stop', true, 2, true), end: see('warn', true, 5), endBar: see('warn', false, 5, true), way: headShow('go', 'left', 0, true, 0) }; }""")
+        self.assertEqual(r["called"], ["lit on"])
+        self.assertEqual(r["soon"], ["lit off", "lit on"])
+        self.assertEqual(r["soonBar"], r["soon"])
+        self.assertEqual(r["none"], ["lit off"])
+        self.assertEqual((r["go"], r["goBar"]), (["lit off"], ["lit off"]))
+        self.assertEqual(r["end"], ["dark off", "lit off"])
+        self.assertEqual(r["endBar"], ["lit off", "lit on"])
+        self.assertEqual(r["way"], {"aspect": "go", "goDir": "left", "blink": False, "call": "off"})
+
     def test_plans_that_do_not_fit_are_not_run(self):
         rec = record({"t": "tram", "c": "car"}, [("t", "c")])
         J = {"graph": "g", "junctions": [rec]}

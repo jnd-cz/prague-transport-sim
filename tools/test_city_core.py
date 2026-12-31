@@ -200,5 +200,33 @@ class CityCore(unittest.TestCase):
             page.close()
 
 
+    def test_4_the_menu_s_options(self):
+        """Shown with `?core=1` alone: preference at every junction. On every page: the end of go on the call bar. Both off unless ticked."""
+        facts = [p["ctl"] for p in json.loads((ROOT / "data" / "city.plans.json").read_text(encoding="utf-8"))["plans"] if p.get("prefer") == 0]
+        self.assertTrue(facts)
+        look = """(none) => { const J = window.ride.junctions, row = (id) => !document.getElementById(id).closest('label').hidden, X = Object.create(J);
+          X.ctl = new Map(); X.walks = new Map();
+          const at = none.map((c) => J.file.junctions.find((r) => r.ctl === c)).filter(Boolean).map((r) => X._make(r).J.prefer);
+          return { shown: [row('optCallBar'), row('optPreferAll')], bar: J.callBar, all: J.program.preferAll ?? false, runs: J.program.runs, at: [...new Set(at)],
+            rest: [...new Set([...J.ctl.values()].map((c) => c.J.prefer))] }; }"""
+        for query, ticked, want in (("", True, {"shown": [True, False], "bar": True, "all": False, "runs": "today"}),
+                                    ("&core=1", False, {"shown": [True, True], "bar": False, "all": False, "runs": "core", "at": [0]}),
+                                    ("&core=1", True, {"shown": [True, True], "bar": True, "all": True, "runs": "core", "at": [2], "rest": [2]})):
+            with self.subTest(query=query, ticked=ticked):
+                ctx = self.browser.new_context(viewport={"width": 960, "height": 600}, locale="en-US")
+                page, errors = ctx.new_page(), []
+                page.set_default_timeout(300000)
+                page.on("pageerror", lambda e, errors=errors: errors.append(str(e)))
+                if ticked:
+                    page.add_init_script("localStorage.setItem('tram.settings', JSON.stringify({ trafficAuto: 1, values: { optCallBar: true, optPreferAll: true } }))")
+                page.goto(f"{self.url}/?line=city&seed=1&trams=0&traffic=off{query}")
+                page.wait_for_function("() => window.ride?.junctions && window.menu")
+                page.evaluate("() => window.ride.step(1 / 30, 30)")
+                r = page.evaluate(look, facts)
+                self.assertEqual(errors, [])
+                self.assertEqual({k: r[k] for k in want}, want)
+                ctx.close()
+
+
 if __name__ == "__main__":
     unittest.main()

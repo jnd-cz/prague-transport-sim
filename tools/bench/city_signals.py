@@ -6,7 +6,7 @@ line whose route the feed has no such trip of takes the trip of that line from t
 
     python -I tools/heavy.py --expect 25m "#1195 city signals" -- python -P -E tools/bench/city_signals.py --json OUT
     python -P -E tools/bench/city_signals.py [--lines 9,17,22,23,37] [--seeds 1] [--time 08:00] [--trams 0] [--in-back M] [--secs 7200]
-                                             [--junctions FILE] [--core]
+                                             [--junctions FILE] [--core [--prefer-all]]
 
 Per run: heads passed, heads the tram stood at and the seconds there, the seconds held by what the autopilot stopped
 for (as the line game's `stops` check counts `held.signal`: from moving off; with the stands at a head just past the stop
@@ -75,7 +75,7 @@ def moved_back(body, m):
     return json.dumps(d)
 
 
-def open_run(page, url, day, line, seed, at, trams=True, core=False):
+def open_run(page, url, day, line, seed, at, trams=True, core=False, prefer_all=False):
     """The page opened on the run over a line game's route; (the trip, whether it is the whole route) or (None, why)."""
     name, first, last = ends(line)
     trip, whole = pick(day["trips"], name, first, last, at)
@@ -86,6 +86,8 @@ def open_run(page, url, day, line, seed, at, trams=True, core=False):
     page.goto(f"{url}/?line=city&seed={seed}{'&core=1' if core else ''}")
     page.wait_for_function("() => window.cityPage?.ride && !document.getElementById('menu').classList.contains('hidden')",
                            timeout=600000)
+    if prefer_all:
+        page.evaluate("() => { document.getElementById('optPreferAll').checked = true; }")
     page.evaluate("""async url => {
       if (!await window.cityPage.begin(url)) throw Error('signal test trip did not start');
       const A = window.ride;
@@ -98,7 +100,7 @@ def open_run(page, url, day, line, seed, at, trams=True, core=False):
     return trip, whole
 
 
-def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None, core=False):
+def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None, core=False, prefer_all=False):
     from playwright.sync_api import sync_playwright
     from headless import serve, stop_server
     import gpu
@@ -124,7 +126,7 @@ def measure(lines, seeds, at, trams=True, in_back=0.0, opts=None, junctions=None
             out["date"] = day["date"]
             for line in lines:
                 for seed in seeds:
-                    trip, whole = open_run(page, url, day, line, seed, at, trams, core)
+                    trip, whole = open_run(page, url, day, line, seed, at, trams, core, prefer_all)
                     if not trip:
                         out["runs"].append({"line": line, "error": whole})
                         print(row(out["runs"][-1]), flush=True)
@@ -168,10 +170,11 @@ def main(argv=None):
     ap.add_argument("--secs", type=float, default=7200.0, help="s of the game's time a run may take (a run not done by then says so)")
     ap.add_argument("--junctions", help="a file the page reads for data/city.junctions.json (a local rebuild)")
     ap.add_argument("--core", action="store_true", help="the controller core runs the junctions (?core=1)")
+    ap.add_argument("--prefer-all", action="store_true", help="with --core: trams have preference at every junction (the menu's option)")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     hh, mm = a.time.split(":")
-    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs}, a.junctions, a.core)
+    out = measure([x for x in a.lines.split(",") if x], [int(x) for x in a.seeds.split(",")], int(hh) * 3600 + int(mm) * 60, a.trams != "0", a.in_back, {"secs": a.secs}, a.junctions, a.core, a.prefer_all)
     for e in out.get("errors", []):
         print("page error:", e)
     if a.json:

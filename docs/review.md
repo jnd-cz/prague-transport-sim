@@ -449,7 +449,9 @@ junctions on `src/junctionCore.js` with the build's plans (`data/city.plans.json
 `src/coreProgram.js`). Nobody then waits past a limit. Without the address part, or where the plans are missing or of another
 build than the junctions, today's program runs, and the console says once why. F8's signal line tells the program, its stage
 with the reason for the last change, the wait and its limit, and what was assumed; `window.ride.signal` has it whole for
-the next signal. `python -P -E tools/bench/city_signals.py --core` drives the same runs with it.
+the next signal. `python -P -E tools/bench/city_signals.py --core` drives the same runs with it. The menu's Gameplay
+tab then has one more tick: trams get preference at every junction, also at the 13 places where Prague gives them none
+(`truth.json` `prefer`; F8 says "preference by the option" there; `--prefer-all` drives with it).
 
 ### A track two directions share
 

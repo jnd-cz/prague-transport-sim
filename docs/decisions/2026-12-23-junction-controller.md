@@ -1,6 +1,6 @@
 # One controller per junction area: what the build supplies, what the page decides, and what it guarantees (#33)
 
-Status: **proposed**. It decides how signals work from here on: #33's controller, the signal part of #1160 (nobody
+Status: **accepted** (the maintainer, 2026-12-31, #1659). It decides how signals work from here on: #33's controller, the signal part of #1160 (nobody
 waits for good), #1195 (the city's heads) and the distant signals. A prototype is in this PR:
 `tools/junction_plan.py` makes the plans and `src/junctionCore.js` runs them. The city's page runs them behind `?core=1`
 (step 1); nothing else in the game reads either yet.
@@ -495,8 +495,15 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 - `test_city_give_way.py` and `test_city_queue.py` pass;
 - all cores together: at most 1 MB allocated and 5 ms taken for each second of the game.
 
-**To settle on the way:** the call bar. DPP's D 1/2 (§42.5) has it flash at go when the go is about to end. The game blinks
-the go head instead.
+**Settled on 2026-12-31** (the maintainer, #1659):
+
+- The 13 places without tram preference apply as recorded. A menu option, shown with `?core=1`, gives trams preference at
+  every junction.
+- Walkers at an on-demand crossing wait 90 s at most while trams keep coming.
+- Line 9 may be held longer than today while the core stays behind its switch. The goes a tram leaves unused are settled in
+  step 2, before the core becomes the default.
+- The call bar: DPP's D 1/2 (§42.5) has it flash at go when the go is about to end; the game blinks the go head. The bar is
+  built as a menu option, off for now, on every page.
 
 **Known gap:** 154 areas have walkers' heads only. Their cars have no head in the data, so the walkers are always at
 green, as today (#732).

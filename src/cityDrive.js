@@ -78,7 +78,7 @@
 //
 // `&core=1` runs the junctions on the controller core with the build's plans (data/city.plans.json, src/coreProgram.js; #33,
 // step 1 of docs/decisions/2026-12-23-junction-controller.md) instead of src/junction.js; without the plans of this build
-// today's program runs, and the console says why.
+// today's program runs, and the console says why. The menu then offers trams preference at every junction (optPreferAll).
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { fontsMissing } from './fonts.js';
@@ -668,8 +668,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (!jr.ok) throw new Error(`data/city.junctions.json: ${jr.status}`);
     // (`core=1`: the controller core on the build's plans, where they are of this junction file; else today's program, #33)
     const plans = async () => { const r = await load.get('data/city.plans.json'); return r.ok ? r.json().catch(() => ({})) : null; };
-    const asked = q.get('core') === '1' ? { plans: await plans().catch(() => null), bytes: jr.bytes } : null;
+    const asked = q.get('core') === '1' ? { plans: await plans().catch(() => null), bytes: jr.bytes, preferAll: $('optPreferAll').checked } : null;
     junctions = new CityJunctions(await jr.json(), placement, graph, runSeed(), {}, asked);
+    junctions.callBar = $('optCallBar').checked;
     console.log(`free ride: ${junctions.recs.length} junctions with a tram head (${junctions.byHead.size} heads)${junctions.plans ? ', run by the controller core (core=1)' : ''}`);
     if (junctions.program.why) console.warn(`core=1: today's signal program runs, ${junctions.program.why}`);
   } catch (e) { console.warn('free ride: the junctions not read, no signal shows an aspect', e); }

@@ -594,3 +594,14 @@ export class Junction {
     return this.green.has(id) || (this.ending.has(id) && this.byId.get(id).kind !== 'walk');
   }
 }
+
+// What a tram head shows (src/models.js makeTramSignal `set`) from its group's aspect: the way of its go, and the call bar
+// under it, lit from the tram's call to its go and blinking for the last 3 s before it (`toGo`, s). The end of go is told by
+// the go itself, blinking, or with `bar` (the menu's option, #33) as DPP's D 1/2 § 42.5 has it: the go stays, the bar blinks.
+export function headShow(aspect, goDir, clock, called, toGo, bar = false) {
+  const ends = aspect === 'warn', dark = Math.floor(clock * 3) % 2 === 1;
+  let call = 'off';
+  if (aspect === 'stop' && called) call = toGo < 3 && dark ? 'off' : 'on';
+  else if (ends && bar) call = dark ? 'off' : 'on';
+  return { aspect, goDir, blink: ends && !bar && Math.floor(clock * 2) % 2 === 0, call };
+}

@@ -72,8 +72,9 @@ function hash(s) {
 
 export class CityJunctions {
   // `file`: data/city.junctions.json; `placement`: data/city.placement.json; `graph`: src/trackGraph.js TrackGraph;
-  // `seed`: the run's; `junction`: src/junction.js Junction's options (the benches'); `core`: null, or { plans, bytes }: the
-  // built plans (data/city.plans.json, or null where there are none) and the junction file's own bytes, to run the core
+  // `seed`: the run's; `junction`: src/junction.js Junction's options (the benches'); `core`: null, or { plans, bytes, preferAll }: the
+  // built plans (data/city.plans.json, or null where there are none) and the junction file's own bytes, to run the core;
+  // preferAll: trams have preference at every junction, also where the plans give none (the menu's option)
   constructor(file, placement, graph, seed = 12345, junction = {}, core = null) {
     this.junction = junction;
     this.file = file;
@@ -109,8 +110,9 @@ export class CityJunctions {
       const demand = new Set([...this.demand].filter((c) => { const { rec } = this.recs.find((r) => r.rec.ctl === c); return alone(rec, true) !== rec; }));
       const { plans, why } = readPlans(core.plans, file, core.bytes, demand);
       this.plans = plans;
-      Object.assign(this.program, { runs: plans ? 'core' : 'today', why });
+      Object.assign(this.program, { runs: plans ? 'core' : 'today', why, ...(plans && core.preferAll ? { preferAll: true } : {}) });
     }
+    this.callBar = false;        // the end of go told by the call bar (the menu's option, src/junction.js headShow)
     this.ctl = new Map();        // ctl -> { J, born, rand, since: Map(group -> the clock its stop began), buttons }
     this.epoch = 0;              // counts the controllers made: a tram's memory knows which it has met
     this.routes = new WeakMap(); // a route -> { along, signals, points }
@@ -258,7 +260,7 @@ export class CityJunctions {
   // (a controller, its clock its own: it runs a random share of WARM s first, its phase when first read)
   _make(rec) {
     const rand = rng(this.seed ^ hash(rec.ctl));
-    const J = this.plans ? new CoreProgram(this.plans.get(rec.ctl), rec) : new Junction(alone(rec, this.demand.has(rec.ctl)), this.junction);
+    const J = this.plans ? new CoreProgram(this.plans.get(rec.ctl), rec, this.program.preferAll ? { prefer: 2 } : {}) : new Junction(alone(rec, this.demand.has(rec.ctl)), this.junction);
     for (let t = rand() * WARM; t > 0; t -= 0.5) J.update(0.5);
     const c = { J, rand, born: ++this.epoch, since: new Map(), buttons: J.groups.filter((g) => g.button).map((g) => g.id),
       trams: J.groups.filter((g) => g.kind === 'tram').map((g) => g.id), yields: J.groups.filter((g) => g.yields).map((g) => g.id) };
@@ -478,13 +480,9 @@ export class CityJunctions {
     return J ? { ...this.program, ctl: sig.ctl, group: sig.g, contact: sig.contact, text: this.describe(sig), ...(J.report ? { core: J.report() } : { stage: J.stage, next: J.next }) } : null;
   }
 
-  // what a head shows (src/models.js makeTramSignal `set`): the aspect, its direction, the blinking end of go, the call bar
+  // what a head shows (src/junction.js headShow)
   show(sig) {
-    const aspect = this.aspect(sig);
-    const blink = aspect === 'warn' && Math.floor(this.clock * 2) % 2 === 0;
-    let call = 'off';
-    if (aspect === 'stop' && this.called(sig)) call = this.toGo(sig) < 3 && Math.floor(this.clock * 3) % 2 ? 'off' : 'on';
-    return { aspect, goDir: sig.goDir, blink, call };
+    return headShow(this.aspect(sig), sig.goDir, this.clock, this.called(sig), this.toGo(sig), this.callBar);
   }
 
   // a controller's state in a line, for the overlay and the logs

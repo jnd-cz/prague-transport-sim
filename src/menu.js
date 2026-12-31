@@ -92,6 +92,7 @@ function drawTicks() {
 
 export function initMenu({ audio, city = false }) {
   drawTicks();
+  $('optPreferAll').closest('label').hidden = !(CITY_PAGE && new URLSearchParams(location.search).get('core') === '1'); // (the controller core's alone, #33)
   const menu = $('menu'), tabs = [...document.querySelectorAll('#menuTabs [role=tab]')];
   let current = 'drive';
 
