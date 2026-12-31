@@ -10,6 +10,7 @@ the letter. Ids before 2026-12-02 had none on a day's first snapshot, then `b`, 
 
 | id | note |
 |---|---|
+| `2026-12-31a` | `2026-12-30a` + what later readers and OSM's signals settled of the railways' weak records, kept for later builds and read by none yet (`raw/railway-reading/settled.json.gz`, `second-readers.json.gz`; 290 kB, #1619, registered by #1650, on the maintainer's word of 31 December). Published from the Arch laptop. |
 | `2026-12-30a` | `2026-12-28a` + two readings of the orthophoto by readers, kept for later builds and read by none yet: the bus stops' (`raw/bus-stop-reading/readings.json.gz`, `readers.json.gz`; 1.9 MB, #1603, registered by #1632) and the railways' (`raw/railway-reading/readings.json.gz`, `readers.json.gz`; 1.5 MB, #1619, registered by #1641, with four classes marked as not fit: dwarf signals, other signals read low, sleepers read low, plates seen in one flight). On the maintainer's word of 30 December. Published from the laptop (#1599). |
 | `2026-12-28a` | `2026-12-18a` + the lamp reading of the orthophoto (`raw/lamp-reading/readers.json.gz`, the readers' records as the server packed them on 25 December, and `lamps.json.gz`, made from it by `python -P -E tools/lamp_reading.py --unpack`; 2.5 MB, #1089, on the maintainer's word of 28 December). Published from the Arch laptop. |
 | `2026-12-18a` | `2026-12-14a` + N. Tanygin's textbook of 1993 on the T6B5's UB 26P equipment, from the maintainer, private reference only (`raw/reference/books/tanygin-1993-elektrooborudovanie-t3m.pdf`, 17 MB, #1420). |
