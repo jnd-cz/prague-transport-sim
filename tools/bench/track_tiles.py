@@ -100,7 +100,7 @@ def main():
                 with site(ROOT, over) as url:
                     for look in ("", "&bed=1"):
                         page, asked = br.new_page(viewport={"width": 1280, "height": 720}), []
-                        page.on("request", lambda r: asked.append(r.url.split("/", 3)[-1].split("?")[0]))
+                        page.on("request", (lambda to: lambda r: to.append(r.url.split("/", 3)[-1].split("?")[0]))(asked))
                         page.goto(f"{url}/?line=city&seed=158{look}&review&at=-2444,263,258,20,30", timeout=120000)
                         page.wait_for_function("() => window.review?.opened", timeout=120000)
                         got = page.evaluate(BENCH, [a.tiles, a.rounds])

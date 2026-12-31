@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ground_mesh as gm  # noqa: E402
 import track_frame as tf  # noqa: E402
 import track_pattern as tp  # noqa: E402
-from test_track_frame import BRANCH, SWITCH, line, net  # noqa: E402
+from test_track_frame import SWITCH, line, net  # noqa: E402
 
 BOX = (-194.0, -476.0, 306.0, 24.0)      # (a tile of the grid: tools/geo.py tile_box)
 SAY = lambda *a: None  # noqa: E731
