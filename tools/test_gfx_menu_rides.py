@@ -18,18 +18,18 @@ import test_gfx_menu as gfx_menu  # noqa: E402
 
 def results(browser, base, check, args):
     # what a note and a performance test say they ran with
-    p = gfx_menu.Page(browser, base, kept={"stops": "on", "supports": "on", "signs": "on", "tramtypes": "on"})
+    p = gfx_menu.Page(browser, base, kept={"stops": "on", "supports": "on", "signs": "off", "tramtypes": "on"})
     p.page.add_init_script("window.perfTestMs = 3000;")
     p.open()
     menu_ui.click(p.page, "#btnPerfTest")
     p.page.wait_for_function("() => window.perfTestResult")
     p.page.wait_for_selector("#ptMenu")
-    want = "signs,tramtypes,supports,stops"
+    want = "nosigns,tramtypes,supports,stops"
     r = p.page.evaluate("""async () => ({ result: window.perfTestResult.gfx, card: document.getElementById('resultsCard').textContent,
       note: (await import('/src/perf.js')).machine(window.renderer).gfx })""")
     names = {k: sorted((r[k] or "").split(",")) for k in ("result", "note")}
     check(names["result"] == names["note"] == sorted(want.split(",")) and f"gfx {r['result']}" in r["card"], f"a performance test's result, its card and a note name them: {r['result']!r} {r['note']!r}")
-    check({"stops", "supports", "signs", "tramtypes"} <= p.got, f"the ride draws with them: {p.got}")
+    check({"stops", "supports", "tramtypes"} <= p.got and not p.plates, f"the ride draws with them: {p.got} {p.plates}")
     check(not p.errors, f"page errors {p.errors[:3]}")
     p.ctx.close()
 

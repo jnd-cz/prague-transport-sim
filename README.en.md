@@ -372,6 +372,8 @@ In detail:
   first 15 seconds of driving with low traffic. Resolution and antialiasing stay the same.
 - Resolution stays at 100% by default. You can select 75%, 50% or automatic scaling when frames are slow.
   You can turn off antialiasing (the page reloads). The browser remembers both settings.
+- The drivers' signs in the city have their fixings and come in more kinds: section insulators, receivers of the radio
+  signal and signs added from photographs. The Graphics tab can turn them off; the game then shows the earlier boards.
 - The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser
   takes the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers
   Reload: in the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next
@@ -379,11 +381,11 @@ In detail:
   you will go on, or that the ride ends with the reload. After a wrong turn you go on from before it, and the card
   says so.
 - **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
-  supports, drivers' signs, low-floor trams and street lamps by day. The
+  supports, low-floor trams and street lamps by day. The
   lamps stand all over the city by their types, after dark without the choice too; from the first Sunday of
   Advent to 6 January Christmas lights hang on some of their masts, by day and after dark. A line game has the
   stops and the supports only. A change reloads the page, and Continue brings back a ride under way. The
-  browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,signs`; an empty `?gfx=` turns
+  browser remembers them. An address with `gfx=` applies instead of them (`?gfx=stops,supports`; an empty `?gfx=` turns
   on none), and a performance report says what was drawn with.
 - Tram model: detailed and animated (a hybrid of "Tatra T3" by SimonStrikesBack, CC BY 4.0, and "Tatra T3"
   by Jakub Vaja (conflig), CC BY-NC 4.0, both on Sketchfab; CC BY-NC 4.0): its doors, collector, brake lamps

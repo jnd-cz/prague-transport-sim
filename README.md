@@ -359,17 +359,19 @@ Podrobně:
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
   při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
+- Návěsti pro řidiče mají ve městě i uchycení a je jich víc druhů: úsekové děliče, přijímače rádiového signálu
+  a návěsti doplněné podle fotografií. Na kartě Grafika je lze vypnout, hra pak ukáže dřívější tabule.
 - Hra potřebuje WebGL 2; když ho prohlížeč nemá, hra při načítání řekne, co zkusit. Když prohlížeč za jízdy odebere hře
   grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
   městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
   Když se jízdu ve městě nepodařilo uložit (třeba je plné úložiště prohlížeče), karta řekne, odkdy budete pokračovat,
   nebo že jízda načtením skončí. Po špatném odbočení pokračujete z místa před ním, i to karta řekne.
 - **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
-  podpěry, návěsti pro řidiče, nízkopodlažní tramvaje a pouliční lampy ve dne. Lampy
+  podpěry, nízkopodlažní tramvaje a pouliční lampy ve dne. Lampy
   stojí po celém městě podle svých typů, po setmění i bez této volby; od první adventní neděle do 6. ledna visí
   na některých stožárech vánoční ozdoby, ve dne i po setmění. Hra na lince má jen zastávky a podpěry. Změna znovu
   načte stránku, rozjetou jízdu pak vrátí Pokračovat. Prohlížeč si volby pamatuje. Adresa s `gfx=`
-  platí místo nich (`?gfx=stops,signs`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede, s čím se kreslilo.
+  platí místo nich (`?gfx=stops,supports`; prázdné `?gfx=` nezapne nic) a hlášení o výkonu uvede, s čím se kreslilo.
 - Model tramvaje: podrobný a pohyblivý (spojení „Tatra T3“ od SimonStrikesBack, CC BY 4.0, a „Tatra T3“ od
   Jakuba Váji (conflig), CC BY-NC 4.0, obojí na Sketchfabu; celek CC BY-NC 4.0): dveře, sběrač, brzdová světla
   a čelisti kolejnicových brzd se řídí hrou, druhý vůz soupravy visí na spřáhle; podrobný klasický (samotný model
