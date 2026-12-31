@@ -773,7 +773,7 @@ class DeployTest(unittest.TestCase):
         for f in ("viewer/src/gone.js", "index.html"):
             open(os.path.join(self.server, *f.split("/")), "w").write("x")
         up, gone = self.viewer()
-        self.assertEqual((up[:1], gone), (["viewer/src/gfx.js.part"], ["viewer/src/gone.js"]))
+        self.assertEqual((up[:2], gone), ([f"viewer/{deploy.MANIFEST}.part", "viewer/src/gfx.js.part"], ["viewer/src/gone.js"]))
         self.assertTrue(os.path.exists(os.path.join(self.server, "index.html")))
         self.assertNotIn("index.html", json.load(open(path)))
 
@@ -1070,7 +1070,7 @@ class DeployTest(unittest.TestCase):
 
             def storbinary(s, cmd, fh):
                 Dead.stors += 1
-                if Dead.stors > 9:  # (the host gone for good; the first is the update mark, #1459)
+                if Dead.stors > 10:  # (the host gone for good; the first two are the manifest, #1654, and the update mark, #1459)
                     raise EOFError()
                 return super().storbinary(cmd, fh)
 
@@ -1082,6 +1082,8 @@ class DeployTest(unittest.TestCase):
             deploy.main(["--dirty"], connect=lambda cfg, pw: Dead(self.server))
         self.assertIn("run the deploy again", str(e.exception))
         man = json.load(open(os.path.join(self.server, deploy.MANIFEST)))
+        left = {r for r, h in man.items() if h == deploy.UNCERTAIN}  # (#1654: named before the first file went up)
+        man = {r: h for r, h in man.items() if r not in left}
         self.assertEqual(len(man), 6, "the record of the first 6 files, written after them")
         have = self.on_server()
         self.assertTrue(all(have.get(r) == h for r, h in man.items()), "the record says what is on the host")
@@ -1092,8 +1094,9 @@ class DeployTest(unittest.TestCase):
         with mock.patch.object(deploy, "files", lambda: iter(many)):
             up, _ = self.run_deploy()
         self.assertFalse({r + ".part" for r in man} & set(up), "nothing recorded as up goes up again")
+        self.assertEqual({r + ".part" for r in left} - set(up), set(), "what was uncertain does")
         self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
-        self.assertEqual(up[0], "version.json.part", "marked again first, as something was left to send")
+        self.assertEqual(up[:2], [deploy.MANIFEST + ".part", "version.json.part"], "marked again first, as something was left to send")
         self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark cleared")
 
     # two versions of a site: a file that stays, some that change, some only in the one or the other
@@ -1208,7 +1211,7 @@ class DeployTest(unittest.TestCase):
         self.ftp = Keeps(self.server)
         deploy.main(["--dirty"], connect=lambda cfg, pw: self.ftp)
         up = [r for op, r in self.ftp.log if op == "STOR"]
-        self.assertEqual(up[0], "version.json.part", "the mark before any file")
+        self.assertEqual(up[:2], [deploy.MANIFEST + ".part", "version.json.part"], "the mark before any file, after the manifest (#1654)")
         self.assertEqual(up[-2], "version.json.part", "the new version last, before the manifest")
         self.assertEqual(len(stored), 2)
         mark, final = stored

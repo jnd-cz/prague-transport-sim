@@ -2,7 +2,8 @@
 """Upload the game to the web host over FTPS (#131): python -P -E tools/deploy.py [--target NAME] [--dry-run] [--reports]
     python -P -E tools/deploy.py --target alpha --tag alpha-N [--yes] [--no-data]   # a release in one command (#721)
     python -P -E tools/deploy.py --pull [--target NAME]   # only fetch review verdicts, feedback notes, submissions,
-                                                          # and copy the host's timetable archive (#1471)
+                                                          # and copy the host's timetable archive (#1471); always live,
+                                                          # with --dry-run refused (#1654)
     python -P -E tools/deploy.py --review-set [FILE ...]  # a branch's review sets onto the test site (#1076)
     python -P -E tools/deploy.py --viewer [--target alpha] [--dry-run]   # the asset viewer alone, into viewer/ (#726)
 
@@ -48,7 +49,9 @@ fly. The server keeps .deploy-manifest.json (path -> sha256, of what is on the s
 changed files are uploaded (each to a .part name, then renamed), files no longer in the site are
 deleted, the manifest is written last, and every 20 files on the way of what is up by then. A connection the host
 drops is opened again and the step tried again (#861); a deploy that stops all the same is resumed by the next run.
-Before the first file a deploy that changes anything puts up the host's own version.json with "updating" (the
+A deploy that changes anything first writes "uncertain" into the manifest for every name it will change, so the next
+one, of this version or of another (a rollback), sends or deletes each of them wherever this one stopped (#1654).
+Then, before the first file, it puts up the host's own version.json with "updating" (the
 commit going up and since when, #1459): the page then tells its player the game is being updated. The new
 version.json replaces it last; a deploy that stops leaves the mark, and the next one clears it.
 A rollback is a deploy from the older commit.
@@ -525,21 +528,7 @@ def viewer_up(cfg, connect, dry_run=False):
                 for r in rels:
                     print(f"  {what}", r)
             return
-        made = set()
-        for i, r in enumerate(up, 1):
-            ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
-            print(f"  [{i}/{len(up)}] {r}", flush=True)
-
-        def delete(r):
-            try:
-                ftp.delete(r)
-            except ftplib.error_perm:
-                pass
-
-        for r in gone:
-            ftp.again(r, lambda r=r: delete(r))
-        body = json.dumps(hashes, indent=0).encode()
-        ftp.again(VIEWER + MANIFEST, lambda: upload(ftp, VIEWER + MANIFEST, body, made))
+        replace(ftp, local, hashes, remote, up, gone, VIEWER)
     finally:
         try:
             ftp.quit()
@@ -594,6 +583,9 @@ DROPS = (EOFError, OSError, ftplib.error_temp)
 TRIES, PAUSE = 4, 5
 # the manifest of what is up goes up every so many files, so a deploy that stops is resumed, not started over
 MANIFEST_EVERY = 20
+# what the manifest holds in place of a digest for a name a deploy is about to change: no file has it, so the next
+# deploy, of any version (an older deploy.py too), sends the file again or deletes it
+UNCERTAIN = "uncertain"
 
 
 class Host:
@@ -631,12 +623,17 @@ class Host:
 
 
 def remote_manifest(ftp, folder=""):
-    buf = io.BytesIO()
-    try:
-        ftp.retrbinary(f"RETR {folder}{MANIFEST}", buf.write)
-    except ftplib.error_perm:
-        return {}  # (a first deploy)
-    return json.loads(buf.getvalue() or b"{}")
+    raw = fetch(ftp, folder + MANIFEST)
+    if raw is None:  # (a first deploy, or one that stopped as it replaced the manifest: settle())
+        return as_json(fetch(ftp, f"{folder}{MANIFEST}.part")) or {}
+    return json.loads(raw or b"{}")
+
+
+def settle(ftp, folder=""):
+    """The manifest under its name again after a deploy that stopped, or was dropped, between the two halves of
+    upload()'s replacing: its .part is then the only copy, whole, and the next upload would write over it."""
+    if fetch(ftp, folder + MANIFEST) is None and as_json(fetch(ftp, f"{folder}{MANIFEST}.part")) is not None:
+        ftp.rename(f"{folder}{MANIFEST}.part", folder + MANIFEST)
 
 
 def upload(ftp, rel, value, made):
@@ -657,6 +654,48 @@ def upload(ftp, rel, value, made):
     except ftplib.error_perm:
         pass  # (new)
     ftp.rename(f"{rel}.part", rel)
+
+
+def replace(ftp, local, hashes, remote, up, gone, folder="", mark=None):
+    """The files `up` sent in their order and those `gone` deleted, with the host's manifest never behind them: before
+    the first of them it says UNCERTAIN for each name about to change, so wherever this stops, the next deploy, of this
+    version or another, puts every one of them right. `mark` is called between that manifest and the first file. With
+    nothing to change but version.json, which goes up every time, there is neither."""
+    made = set()
+
+    def record(m):
+        body = json.dumps(m, indent=0).encode()
+
+        def put():
+            settle(ftp, folder)
+            upload(ftp, folder + MANIFEST, body, made)
+        ftp.again(folder + MANIFEST, put)
+
+    # (what is on the host as it goes: a deploy that stops leaves it there, and the next one sends only the rest, #861)
+    now = dict(remote)
+    if gone or any(r != folder + "version.json" for r in up):
+        now.update(dict.fromkeys([*up, *gone], UNCERTAIN))
+        record(now)
+        if mark:
+            mark(made)
+    for i, r in enumerate(up, 1):
+        ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
+        now[r] = hashes[r]
+        print(f"  [{i}/{len(up)}] {r}", flush=True)
+        if i % MANIFEST_EVERY == 0 and i < len(up) - 1:
+            record(now)
+
+    def delete(r):
+        # (a name a stopped deploy left uncertain may have a .part there, never renamed)
+        for name in (r, f"{r}.part") if remote.get(r) == UNCERTAIN else (r,):
+            try:
+                ftp.delete(name)
+            except ftplib.error_perm:
+                pass
+
+    for r in gone:
+        ftp.again(r, lambda r=r: delete(r))
+    record(hashes)
 
 
 def listing(ftp, folder):
@@ -919,13 +958,14 @@ def main(argv=None, connect=connect, sync=sync_store):
     if hasattr(sys.stdout, "reconfigure"):  # (a Czech note in a report broke the print on cp1252 consoles, #258)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--dry-run", action="store_true", help="list what would change, write nothing")
+    ap.add_argument("--dry-run", action="store_true", help="list what would change, write nothing (not with --pull)")
     ap.add_argument("--reports", action="store_true", help="also upload reports/headless/*.json")
     ap.add_argument("--dirty", action="store_true", help="deploy with uncommitted changes (a test)")
     ap.add_argument("--target", help="the target in deploy.local.json (default: test, the top level)")
     ap.add_argument("--pull", "--pull-reviews", dest="pull", action="store_true",
                     help="only fetch the review verdicts, the feedback notes, the package submissions and the timetable "
-                         "archive (every target unless --target), then exchange notes and timetables with the data store")
+                         "archive (every target unless --target), then exchange notes and timetables with the data store; "
+                         "always live: the notes and submissions are moved off the host")
     ap.add_argument("--review-set", nargs="*", metavar="FILE",
                     help="only these review sets (default: the ones this branch changed) onto the test site, into its index")
     ap.add_argument("--viewer", action="store_true", help="only the asset viewer, into viewer/ on the target; nothing else is touched (#726)")
@@ -935,6 +975,8 @@ def main(argv=None, connect=connect, sync=sync_store):
     args = ap.parse_args(argv)
     if (args.yes or args.no_data) and not args.tag:
         raise SystemExit("--yes and --no-data go with --tag")
+    if args.pull and args.dry_run:
+        raise SystemExit("--pull has no dry run: it moves the notes and the submissions off the hosts, so nothing was asked of them")
     config = CONFIG
     if not os.path.exists(config) and (args.viewer or args.review_set is not None or (args.tag and not args.pull)):
         config = DEPLOY_CHECKOUT_CONFIG
@@ -1009,38 +1051,16 @@ def main(argv=None, connect=connect, sync=sync_store):
             for r in gone:
                 print("  del", r)
             return
-        made = set()
-        # (what is on the host as it goes: the old record with each file sent since; a deploy that stops leaves it
-        # there, and the next one sends only the rest, #861)
-        now = dict(remote)
-
-        def record(m):
-            body = json.dumps(m, indent=0).encode()
-            ftp.again(MANIFEST, lambda: upload(ftp, MANIFEST, body, made))
 
         # (the host marked as updating before anything of the new build goes up, #1459: the old version with
-        # "updating"; the new version.json below replaces it. Nothing to change: no mark. A deploy that stops leaves
+        # "updating"; the new version.json, last, replaces it. Nothing to change: no mark. A deploy that stops leaves
         # it, and the next run that ends clears it: every deploy ends with its version.json)
-        if up or gone:
-            mark = updating(ftp.again("version.json", lambda: fetch(ftp, "version.json")), commit)
-            ftp.again("the update mark", lambda: upload(ftp, "version.json", mark, made))
+        def mark(made):
+            body = updating(ftp.again("version.json", lambda: fetch(ftp, "version.json")), commit)
+            ftp.again("the update mark", lambda: upload(ftp, "version.json", body, made))
             print(f"  version.json: marked as updating to {commit[:7]}", flush=True)
-        for i, r in enumerate(up + ["version.json"], 1):
-            ftp.again(r, lambda r=r: upload(ftp, r, local[r], made))
-            now[r] = hashes[r]
-            print(f"  [{i}/{len(up) + 1}] {r}", flush=True)
-            if i % MANIFEST_EVERY == 0 and i < len(up):
-                record(now)
 
-        def delete(r):
-            try:
-                ftp.delete(r)
-            except ftplib.error_perm:
-                pass
-
-        for r in gone:
-            ftp.again(r, lambda r=r: delete(r))
-        record(hashes)
+        replace(ftp, local, hashes, remote, up + ["version.json"], gone, mark=mark)
     finally:
         try:
             ftp.quit()
