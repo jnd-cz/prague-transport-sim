@@ -63,6 +63,14 @@ for change, what in (({"mark": None}, "seen without a place"), ({"board": "none"
                      ({"mark": {**good["mark"], "row": "c"}}, "a row the picture has not"), ({"mark": {**good["mark"], "foot": [3.0, 20.0]}}, "a foot off the picture"), ({"look": ""}, "no word on what was seen")):
     check(bool(B.problems({**good, **change}, 2)), f"... {what} does not")
 
+one, near, far = (10.0, 5.0), (10.6, 5.8), (14.0, 5.0)
+check(B.verdict([("april", "seen", one), ("august", "seen", near)])[0] == "board", "two readings at one place are a board")
+check(B.verdict([("april", "seen", one), ("august", "seen", far)])[0] == "one" and B.unsettled([("april", "seen", one), ("august", "seen", far)]), "... at two places they are not settled")
+check(B.verdict([("april", "none", None), ("august", "seen", one)])[0] == "one" and B.verdict([("april", "none", None), ("august", "seen", one), ("august", "seen", near)])[0] == "board",
+      "a board of August alone wants a second reader")
+check(B.verdict([("april", "?", None), ("august", "none", None)])[0] == "none" and B.verdict([("april", "none", None), ("august", "?", None)])[0] == "?", "none is August's word: one may have been put up since April")
+check(not B.unsettled([("april", "none", None), ("august", "none", None)]) and B.unsettled([("april", "none", None), ("august", "?", None)]), "readings that differ are read again")
+
 check([B.osm_word(t) for t in ({"departures_board": "realtime"}, {"passenger_information_display": "yes"}, {"departures_board": "timetable"}, {"passenger_information_display": "no"}, {})]
       == ["yes", "yes", "no", "no", None], "OSM's timetable case is no display")
 check(math.isclose(B.length([(0, 0), (3, 4)]), 5.0), "a way's length")

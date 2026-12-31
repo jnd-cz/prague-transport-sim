@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which tram platforms have a PID departure board, read from the orthophoto by its shadow: the blind trial (#1572).
+"""Which tram platforms have a PID departure board, read from the orthophoto by its shadow (#1572).
 
     python -P -E tools/board_reading.py --plan             # the trial's platforms and their shuffled pictures: plan.json, batches.json
     python -P -E tools/board_reading.py --tiles            # the photo's tiles all 634 platforms need, and those not here (asks for none)
+    python -P -E tools/board_reading.py --fetch 33         # ... asks for those not here, if they are that many or fewer
+    python -P -E tools/board_reading.py --plan --rest reports/board-reading --out reports/board-reading/rest   # all other platforms
+    python -P -E tools/board_reading.py --again --out …    # a second pass over the platforms whose two readings differ
+    python -P -E tools/board_reading.py --boards FILE --out … --with …   # every platform's answer over several folders
     python -P -E tools/board_reading.py --pictures         # those not drawn yet (heavy queue, shared)
     python -P -E tools/board_reading.py --check FILE       # a reader's file held to the rules
     python -P -E tools/board_reading.py --score            # the readings against data/truth.json pidBoards, and against each other
@@ -13,7 +17,7 @@ What a reader is told: docs/research/board-reading.md. What was found: docs/rese
 Everything lies in reports/board-reading/. --tiles, --plan and --pictures want raw/ortho-tiles, --sources raw/osm, raw/proj and raw/PID_GTFS.zip. The two sun files there are tools/support_reading.py --sun's (sun.json, sun-august.json).
 
 **A picture** is one platform on one flight (7 and 8 April 2026, or 12 and 13 August 2026), the tram driving to the right, in rows of up to
-ROW m, two rows a file (NNN.1.jpg, NNN.2.jpg). April and August of a platform have unrelated numbers and are never in one batch, so that a
+ROW m, two rows a file (NNN.1.jpg, NNN.2.jpg, NNN.3.jpg). April and August of a platform have unrelated numbers and are never in one batch, so that a
 reader answers for each alone. Nothing says which stop it is, nor whether a board is known there. Where much of it lies in shade a twin
 with the shade taken out is beside it (NNN.1.lift.jpg).
 Beside the rows the shadow a board casts there on that day is drawn at the photo's own scale (`board_shadow`), with a stop post's.
@@ -50,6 +54,7 @@ LEFT, RIGHT = 2.5, 11.5          # m shown left and right of the track
 SCALE = 46                       # px a metre (the photo has 14; enlarged for the eye)
 SIDE = 250                       # px of the column with the shadows
 BATCH = 10
+LETTERS = "abcde"               # a picture's rows (the longest platform, Ústřední dílny DP H, is 127 m)
 READERS = ("A", "B")
 PANEL, LOW, TOP = 1.40, 2.55, 3.25     # m: the board of src/stopModels.js (width, lower and upper edge)
 POST, POST_TOP = 0.56, 3.45            # m: a stop's post
@@ -188,8 +193,9 @@ def chosen(stops, known, usable, seed=SEED):
     return out
 
 
-def shuffled(ids, seed=SEED, size=BATCH):
-    """The pictures' numbers and batches: ({n: (id, flight)}, {batch: [n]}), no platform twice in a batch."""
+def shuffled(ids, seed=SEED, size=BATCH, first_number=101):
+    """The pictures' numbers and batches: ({n: (id, flight)}, {batch: [n]}), no platform twice in a batch. The first half of the batches has
+    every platform once, the second half its other flight."""
     rnd = random.Random(seed + 1)
     ids = sorted(ids)
     halves = {i: rnd.random() < 0.5 for i in ids}
@@ -198,7 +204,7 @@ def shuffled(ids, seed=SEED, size=BATCH):
     rnd.shuffle(first)
     rnd.shuffle(second)
     order = first + second
-    numbers = list(range(101, 101 + len(order)))
+    numbers = list(range(first_number, first_number + len(order)))
     rnd.shuffle(numbers)
     pictures, batches = {}, {}
     for part, base in ((range(len(first)), 1), (range(len(first), len(order)), 1 + math.ceil(len(first) / size))):
@@ -250,13 +256,31 @@ def lacking(ways):
     return out
 
 
+def fetch(ways, most, log=print):
+    """The tiles `ways` lack, asked of the provider one after another into the machine's cache: none where they are more than `most`,
+    and no more once it refuses (lane_marks.Refused)."""
+    import lane_marks
+    want = [(name, q) for name, (_, no, _) in lacking(ways).items() for q in sorted(no)]
+    if len(want) > most:
+        sys.exit(f"{len(want)} tiles are not here, more than the {most} allowed: none asked for")
+    size = 0
+    for name, q in want:
+        photo = lane_marks.Photo(FLIGHTS[name], log=log)
+        if not photo.download(*q):
+            log(f"{name} {q}: not had")
+            continue
+        size += os.path.getsize(photo.path(*q))
+    log(f"{len(want)} tiles asked for, {size / 2**20:.1f} MB had")
+
+
 def pinned(name, tiles):
     """How many of the tiles the snapshot holds (the others are the machine's cache's alone)."""
     import lane_marks
     return sum(os.path.exists(os.path.join(lane_marks.RAW_TILES, FLIGHTS[name], f"{i}_{j}.jpg")) for i, j in tiles)
 
 
-def plan(out=OUT, log=print):
+def plan(out=OUT, rest=None, log=print):
+    """The trial's plan, or that of every platform the plan in the folder `rest` has not (numbers from 1001)."""
     c = City()
     ways = {s["id"]: c.way(s["id"]) for s in c.stops}
     ways = {i: w for i, w in ways.items() if w}
@@ -264,8 +288,13 @@ def plan(out=OUT, log=print):
     usable = {i for i in ways if not any(i in bad for _, _, bad in held.values())}
     for i in sorted(set(c.known) - usable):
         log(f"{i}: known, and not to be drawn on both flights")
-    kinds = chosen(c.stops, c.known, usable)
-    pictures, batches = shuffled(kinds)
+    if rest:
+        had = SR.load(os.path.join(rest, "plan.json"))["platforms"]
+        kinds = {i: "rest" for i in sorted(usable - set(had))}
+        pictures, batches = shuffled(kinds, first_number=1001)
+    else:
+        kinds = chosen(c.stops, c.known, usable)
+        pictures, batches = shuffled(kinds)
     SR.save(os.path.join(out, "plan.json"), {"platforms": kinds, "pictures": {str(n): v for n, v in sorted(pictures.items())}, "seed": SEED})
     SR.save(os.path.join(out, "batches.json"), batches)
     log(f"{len(kinds)} platforms {dict(Counter(kinds.values()))}, {len(pictures)} pictures in {len(batches)} batches")
@@ -287,7 +316,7 @@ def draw(photo, way, band, shadow, day, n, flight, lift=False):
         img.paste(Image.fromarray(SR.RR.lifted(got) if lift else SR.stretched(got)), (R, R))
         d = ImageDraw.Draw(img)
         X, Y = lambda u: R + u * SCALE, lambda q: R + (v.high / 2 - q) * SCALE   # noqa: E731, B023
-        d.text((R, 2), f"{n}   row {'abcd'[k]}   {flight.upper()} 2026   the tram drives to the right; u along, v up; metres{'   (shade taken out)' if lift else ''}", fill=YELLOW, font=f)
+        d.text((R, 2), f"{n}   row {LETTERS[k]}   {flight.upper()} 2026   the tram drives to the right; u along, v up; metres{'   (shade taken out)' if lift else ''}", fill=YELLOW, font=f)
         for m in range(int(v.wide) + 1):
             s = 10 if m % 5 == 0 else 5
             d.line((X(m), R + v.h, X(m), R + v.h + s), fill=YELLOW)
@@ -398,8 +427,8 @@ def problems(r, n_rows):
     if r.get("board") != "seen" and r.get("mark") is not None:
         out.append("mark only where a board is seen; a doubtful place goes in `also`")
     for m in marks:
-        if not isinstance(m, dict) or m.get("row") not in tuple("abcd"[:n_rows]) or not pair(m.get("foot")) or m.get("sure") not in SURE or m.get("panel") not in WAYS:
-            out.append(f"a mark has row (a to {'abcd'[n_rows - 1]}), foot [u, v], sure {SURE} and panel {WAYS}")
+        if not isinstance(m, dict) or m.get("row") not in tuple(LETTERS[:n_rows]) or not pair(m.get("foot")) or m.get("sure") not in SURE or m.get("panel") not in WAYS:
+            out.append(f"a mark has row (a to {LETTERS[n_rows - 1]}), foot [u, v], sure {SURE} and panel {WAYS}")
         elif not (-0.5 <= m["foot"][0] <= ROW + 0.5 and abs(m["foot"][1]) <= (LEFT + RIGHT) / 2 + 0.5):
             out.append("the foot is not on the picture")
     return out
@@ -438,7 +467,7 @@ def spots(c, p, got):
         for reader, recs in got.items():
             m = (recs.get(int(n)) or {}).get("mark")
             if m:
-                out[i][reader, flight] = rs["abcd".index(m["row"])][2].place(*m["foot"])
+                out[i][reader, flight] = rs[LETTERS.index(m["row"])][2].place(*m["foot"])
     return out
 
 
@@ -574,7 +603,7 @@ def score(out=OUT, log=print):
             at = None
             if rec["board"] == "seen":
                 m = rec["mark"]
-                at = to_platform(way, *rs["abcd".index(m["row"])][2].place(*m["foot"]))
+                at = to_platform(way, *rs[LETTERS.index(m["row"])][2].place(*m["foot"]))
             seen[i][r, flight] = rec["board"], at, (rec.get("mark") or {}).get("sure"), rec
     name = {s["id"]: f"{s['name']} {s['code']}" for s in c.stops}
     table = defaultdict(Counter)
@@ -615,17 +644,101 @@ def score(out=OUT, log=print):
         log(f"{x[0]:9s}{x[1]:10s}{x[2]:32s}{x[4]}  " + "  ".join(f"{k} {w}{'' if at is None else f' {at[0]:.1f} back {at[1]:.1f} right {s}'}" for k, (w, at, s) in x[3].items()))
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# every platform's answer
+
+def verdict(readings):
+    """What a platform's readings come to: (word, the readings at its place). A reading: (flight, word, (x, y) or None).
+    "board": two or more readings at one place; "one": a board read once, or at places that differ; "none": nobody read one and August's
+    flight, the later one, was seen well enough by somebody; "?": else."""
+    seen = [r for r in readings if r[1] == "seen"]
+    best = max(([r for r in seen if math.dist(r[2], q[2]) <= SAME] for q in seen), key=len, default=[])
+    if len(best) > 1:
+        return "board", best
+    if seen:
+        return "one", best
+    return ("none" if any(r[:2] == ("august", "none") for r in readings) else "?"), []
+
+
+def unsettled(readings):
+    """Whether a second pair of eyes is worth it: the two readings differ, or name two places."""
+    return len({r[1] for r in readings}) > 1 or verdict(readings)[0] == "one"
+
+
+def readings(c, folders):
+    """{platform: [(flight, word, (x, y) or None, sure, reader)]} of all the folders' plans."""
+    out = defaultdict(list)
+    for folder in folders:
+        p, got = SR.load(os.path.join(folder, "plan.json")), answers(folder)
+        for n, (i, flight) in p["pictures"].items():
+            out[i] += []
+            for reader, recs in got.items():
+                rec = recs.get(int(n))
+                if rec:
+                    m = rec.get("mark")
+                    at = rows(c.way(i))[LETTERS.index(m["row"])][2].place(*m["foot"]) if m else None
+                    out[i].append((flight, rec["board"], at, (m or {}).get("sure"), reader))
+    return out
+
+
+def again(out, log=print):
+    """Both pictures of every platform `unsettled` into further batches of the plan, from 201: for readers who have not seen them."""
+    c, p, batches = City(), SR.load(os.path.join(out, "plan.json")), SR.load(os.path.join(out, "batches.json"))
+    ids = {i for i, r in readings(c, [out]).items() if unsettled(r)}
+    if any(int(b) > 200 for b in batches):
+        sys.exit("the second pass is planned already")
+    nth, two, rnd = Counter(), ([], []), random.Random(SEED + 2)
+    for n, (i, _) in sorted(p["pictures"].items(), key=lambda q: rnd.random()):
+        if i in ids:
+            two[nth[i]].append(int(n))
+            nth[i] += 1
+    new = [half[k:k + BATCH] for half in two for k in range(0, len(half), BATCH)]
+    batches.update({str(201 + k): ns for k, ns in enumerate(new)})
+    SR.save(os.path.join(out, "batches.json"), batches)
+    log(f"{len(ids)} platforms again, {len(new)} batches from 201")
+
+
+def boards(folders, path, log=print):
+    """Every platform's answer over the folders' plans, as a table: {id: {name, board, ...}}. `at` is the mast in m of the city's frame: the
+    middle of August's readings where there are some, else of April's; `back` and `right` are from the platform's front end and the track."""
+    c, table, counts = City(), {}, Counter()
+    names = {s["id"]: f"{s['name']} {s['code']}" for s in c.stops}
+    for i, rs in sorted(readings(c, folders).items(), key=lambda q: names[q[0]]):
+        word, best = verdict([r[:3] for r in rs])
+        rec = {"name": names[i], "board": word, "known": i in c.known, "read": [f"{r[4]} {r[0]}: {r[1]}{' ' + r[3] if r[3] else ''}" for r in rs]}
+        counts[word, i in c.known] += 1
+        if best:
+            use = [r[2] for r in best if r[0] == "august"] or [r[2] for r in best]
+            x, y = (sum(q[k] for q in use) / len(use) for k in (0, 1))
+            back, right = to_platform(c.way(i), x, y)
+            rec.update(at=[round(x, 2), round(y, 2)], back=back, right=right, readings=len(best), flights=sorted({r[0] for r in best}),
+                       spread=round(max(math.dist(p[2], q[2]) for p in best for q in best), 2))
+        table[i] = rec
+    SR.save(path, table)
+    for word in ("board", "one", "none", "?"):
+        log(f"{word:6s}{counts[word, True] + counts[word, False]:4d} platforms, {counts[word, True]} of them among the {len(c.known)} known")
+    log(f"{len(table)} platforms in {os.path.relpath(path, ROOT)}")
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for k in ("plan", "tiles", "pictures", "score", "compare", "sources"):
         ap.add_argument(f"--{k}", action="store_true")
+    ap.add_argument("--rest", metavar="FOLDER", help="with --plan: every platform that folder's plan has not")
+    ap.add_argument("--fetch", type=int, metavar="MOST", help="ask the provider for the tiles --tiles names, if they are MOST or fewer (the maintainer's word first)")
     ap.add_argument("--check", metavar="FILE")
     ap.add_argument("--only", help="picture numbers, comma separated")
+    ap.add_argument("--again", action="store_true", help="plan a second pass over the platforms whose two readings differ")
+    ap.add_argument("--boards", metavar="FILE", help="every platform's answer over --out and the folders of --with, as a table")
+    ap.add_argument("--with", dest="others", nargs="*", default=[], metavar="FOLDER")
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args()
     if a.plan:
-        plan(a.out)
+        plan(a.out, a.rest)
+    if a.fetch:
+        c = City()
+        fetch({i: w for i, w in ((s["id"], c.way(s["id"])) for s in c.stops) if w}, a.fetch)
     if a.tiles:
         c = City()
         ways = {s["id"]: c.way(s["id"]) for s in c.stops}
@@ -642,6 +755,10 @@ def main():
         compare(a.out)
     if a.sources:
         sources(a.out)
+    if a.again:
+        again(a.out)
+    if a.boards:
+        boards([a.out, *a.others], a.boards)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ do not expect any share. An honest `?` is worth more than a guess, and a board n
 Read the pictures yourself with the Read tool and read the metres off the rulers by eye, to 0.3 m or so. No scripts, no crops, no enlargements. Do not look into the repository nor for other sources, and do not try
 to find out which stop it is. Open only the pictures named to you, this file and your own file.
 
-`NNN.1.jpg` (and `NNN.2.jpg` for a long platform) shows one platform from above on one day, in rows `a`, `b`, `c`, `d` from its rear end to its front end; the tram drives **to the right**. In each row `u` is metres from the
+`NNN.1.jpg` (and `NNN.2.jpg`, `NNN.3.jpg` for a long platform) shows one platform from above on one day, in rows `a`, `b`, `c` and so on from its rear end to its front end; the tram drives **to the right**. In each row `u` is metres from the
 left edge and `v` metres up from the row's middle. The track of this platform's trams is near v 4.5. The platform lies below it, roughly between the two rows of small cyan dots (they come from a map and can be off by a metre or two).
 `NNN.1.lift.jpg`, where there is one, is the same with the shade taken out (bluish, grainy): open it where the platform lies in shade.
 
