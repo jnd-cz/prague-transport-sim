@@ -6,6 +6,7 @@ import os
 import sys
 import types
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -18,6 +19,52 @@ def plate(x0, y0, x1, y1, z):
     """A level rectangle as two triangles."""
     a, b, c, d = (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)
     return np.array([[a, b, c], [a, c, d]], float)
+
+
+def block(x0, x1, z0=199.0, z1=208.0):
+    """A closed building over a track along y = 0."""
+    def wall(x):
+        a, b, c, d = (x, -5, z0), (x, 5, z0), (x, 5, z1), (x, -5, z1)
+        return np.array([[a, b, c], [a, c, d]], float)
+    return np.concatenate([wall(x0), wall(x1), plate(x0, -5, x1, 5, z1)])
+
+
+def measured(models, x0, x1):
+    """measure() on made-up tiles, each a list of buildings, and a level track from x0 to x1."""
+    import tile_decks
+    import tile_file
+    tracks = types.SimpleNamespace(E={0: {"p": [(x0, 0.0), (x1, 0.0)], "z": [200.0, 200.0]}})
+    tiles = [{"name": f"t{i}", "buildings": 1} for i in range(len(models))] + [{"name": "bare"}]
+    with mock.patch.object(tile_decks, "city_tracks", lambda root: tracks), mock.patch.object(tile_file, "load_index", lambda root: {"tiles": tiles}), \
+            mock.patch.object(bor, "models", lambda name, root: models[int(name[1:])]):
+        yield bor.measure("")
+        yield bor.check("", {}, 1)
+        yield bor.check("", {}, 1000)
+
+
+class Measure(unittest.TestCase):
+    def low(self, models, x0, x1):
+        return float(next(measured(models, x0, x1))[1].min())
+
+    def test_a_wall_is_found_whichever_way_the_track_runs(self):
+        for x0, x1 in ((-20.0, 30.0), (30.0, -20.0)):         # (the way in begins before the building)
+            self.assertEqual(self.low([[block(1.0, 41.0)]], x0, x1), 0.0)
+
+    def test_a_building_between_two_samples_and_a_wall_by_the_tracks_end(self):
+        self.assertEqual(self.low([[block(0.3, 1.8)]], -20.0, 30.0), 0.0)
+        self.assertEqual(self.low([[block(31.5, 60.0)]], -10.0, 31.9), 0.0)
+
+    def test_a_ceiling_and_every_tile_is_read(self):
+        self.assertAlmostEqual(self.low([[plate(-5, -5, 5, 5, 202.5)]], -20.0, 30.0), 2.5)
+        self.assertAlmostEqual(self.low([[plate(-5, -5, 5, 5, 206.0)], [plate(9, -5, 15, 5, 202.5)]], -20.0, 30.0), 2.5)
+        self.assertEqual(self.low([[plate(-5, 20, 5, 25, 202.5)]], -20.0, 30.0), np.inf)
+
+    def test_a_check_that_read_too_little_fails(self):
+        _, good, few = measured([[plate(-5, -5, 5, 5, 206.0)]], -20.0, 30.0)
+        self.assertEqual(good[3], [])
+        self.assertIn("not all was read", few[3][0])
+        _, none, _ = measured([[plate(-5, 20, 5, 25, 206.0)]], -20.0, 30.0)
+        self.assertEqual(len(none[3]), 1)
 
 
 class Lowest(unittest.TestCase):
@@ -46,6 +93,8 @@ class Samples(unittest.TestCase):
         self.assertEqual(len(P), 18)
         self.assertEqual(sorted(set(np.round(P[:, 1], 3).tolist())), [-bor.SIDE, 0.0, bor.SIDE])
         np.testing.assert_allclose(Z, 200.0 + P[:, 0] / 10)
+        tracks.E[0]["p"][1] = (11.0, 0.0)          # (its last metre too)
+        self.assertEqual(bor.samples(tracks)[0][:7, 0].tolist(), [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 11.0])
 
 
 class Faults(unittest.TestCase):
@@ -61,7 +110,7 @@ class Faults(unittest.TestCase):
         rows = self.rows(205.0)
         self.assertEqual(len(rows), 1)
         self.assertAlmostEqual(rows[0][2], 1.7, places=2)
-        self.assertEqual(len(bor.faults(rows)), 1)
+        self.assertEqual(len(bor.faults(rows, {})), 1)
         self.assertEqual(self.rows(208.3), [])
 
     def test_a_known_place_may_not_grow(self):
@@ -71,7 +120,8 @@ class Faults(unittest.TestCase):
         self.assertEqual(len(bor.faults(rows, {"a": (tuple(at), n, 2.0, "why")})), 1)            # (come lower)
         self.assertEqual(len(bor.faults(rows * 2, {"a": (tuple(at), n, 1.7, "why")})), 1)        # (a second place by it)
         self.assertIn("are known (why)", bor.faults(rows, {"a": (tuple(at), n - 1, 1.7, "why")})[0])
-        self.assertEqual(len(bor.faults(rows, {"a": (tuple(at + 500), n, 1.7, "why")})), 1)
+        self.assertEqual(len(bor.faults(rows, {"a": (tuple(at + 500), n, 1.7, "why")})), 2)      # (new, and one not found)
+        self.assertIn("mended, or not read", bor.faults([], {"a": (tuple(at), n, 1.7, "why")})[0])
 
 
 class Built(unittest.TestCase):

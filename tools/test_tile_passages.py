@@ -52,6 +52,20 @@ def area(P):
     return float(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2)
 
 
+def upright(x, z0, z1, y0=-11.0, y1=9.0):
+    """A wall across the hall at x."""
+    wall = [(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)]
+    return np.array([wall[i] for i in (0, 1, 2, 0, 2, 3)])
+
+
+def spanned(P, x, y, z0, z1):
+    """How much of the upright line at (x, y) from z0 to z1 the wall in the plane x covers, 0 to 1."""
+    T = P.reshape(-1, 3, 3)
+    T = T[(np.abs(T[:, :, 0] - x) < 0.06).all(axis=1)]
+    wall = shapely.union_all([p for p in (shapely.Polygon(t[:, 1:]) for t in T) if p.area > 1e-6])
+    return float(shapely.LineString([(y, z0), (y, z1)]).intersection(wall).length / (z1 - z0))
+
+
 def inside(P, x0, x1, y0, y1, z0, z1):
     """How many triangles have their middle in a box."""
     m = P.reshape(-1, 3, 3).mean(axis=1)
@@ -166,7 +180,7 @@ class Buildings(unittest.TestCase):
 
     def test_a_hall_whose_rails_climb_inside_has_its_ceiling_over_the_highest(self):
         """Žižkov's rails climb 3.3 m from the doors to the far end: the lintel is by the rails at the front, the ceiling by
-        the highest inside (samples of the city's hall tracks with a face under 3.2 m over the rail: 318, now 5)."""
+        the highest inside (samples of the city's hall tracks with a face under 3.2 m over the rail: 1,004, now 48)."""
         ys = (-6.4, -3.2, 1.8, 5.0)
         climb = [(e, [(-100.0, y), (-40.0, y), (30.0, y), (39.0, y)], [200.0, 200.0, 203.3, 203.3], [5.5] * 4) for e, y in enumerate(ys)]
         P = box(-40, -11, 40, 9, 197.5, 212.0)
@@ -179,10 +193,13 @@ class Buildings(unittest.TestCase):
         flat = np.abs(n[:, 2]) > 0.9 * np.linalg.norm(n, axis=1)
         self.assertTrue(flat.any())
         self.assertAlmostEqual(float(T[flat][:, :, 2].min()), 203.3 + tp.DOOR)      # (no part of it at the lintel's height)
-        # (the doors stay as high as they were, and over them the room is closed towards the wall)
+        # (the doors stay as high as they were, and over them is the building's own wall alone: a second one in its plane
+        # showed through it in patches)
         front = out[np.repeat(np.abs(out.reshape(-1, 3, 3)[:, :, 0].mean(axis=1) + 40) < 0.1, 3)]
         self.assertAlmostEqual(area(front), area(op_front(ys, P)), places=3)
-        self.assertGreater(inside(lining, -40, -39.9, -8, 7, 200.0 + tp.DOOR, 203.3 + tp.DOOR), 0)
+        self.assertGreater(spanned(out, -40.0, 0.0, 200.0 + tp.DOOR, 203.3 + tp.DOOR), 0.99)
+        for x in (-40.0, 40.0):
+            self.assertFalse((np.abs(T[~flat][:, :, 0] - x) < 0.1).all(axis=1).any())
         self.assertEqual(inside(lining, -39.4, 38.5, -7.0, 6.0, 199.5, 203.3 + tp.DOOR - 0.1), 0)
 
     def test_a_halls_partition_is_open_to_the_ceiling_and_its_sides_end_under_a_sloping_roof(self):
@@ -199,6 +216,63 @@ class Buildings(unittest.TestCase):
         self.assertGreater(inside(out, 29.9, 30.1, -10.9, -6.0, 199.5, 207.0), 0)    # (beside the tracks it stays)
         self.assertGreater(inside(out, -40.1, -39.9, -4.4, 3.0, 205.1, 207.0), 0)     # (and the front over its doors)
         self.assertLess(float((lining[:, 2] - (209.0 - 0.3 * lining[:, 1])).max()), 0.02)
+
+    def test_a_halls_posts_stand_clear_of_the_trams_at_its_doors_and_its_partition(self):
+        """Off the grid, a post ended up to INTO inside the trams' space: 1.17 m from a track's axis."""
+        a = np.radians(17.0)
+        turn = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+        ys, worst = (-6.4, -3.2, 1.8, 5.0), np.inf
+        P = np.concatenate([box(-40, -11, 40, 9, 197.5, 212.0), upright(10.0, 197.5, 212.0)])
+        for shift in np.arange(0.0, 0.05, 0.01):
+            def at(x, y, shift=shift):
+                return tuple((turn @ [x, y + shift]).tolist())
+            climb = [(e, [at(x, y) for x in (-100.0, -40.0, 30.0, 39.0)], [200.0, 200.0, 203.3, 203.3], [5.5] * 4) for e, y in enumerate(ys)]
+            Q = P.copy()
+            Q[:, :2] = np.round((turn @ P[:, :2].T).T / tp.GRID) * tp.GRID
+            out, _, what = Openings(tb.Tracks(climb), (), lambda xs, ys: np.full(len(xs), 200.0)).one(Q)
+            self.assertEqual(what["kinds"], ["track"])
+            back = (turn.T @ out[:, :2].T).T - [0.0, shift]
+            for x in (-40.0, 10.0):
+                q = back[(np.abs(back[:, 0] - x) < 0.3) & (out[:, 2] > 200.5) & (out[:, 2] < 208.2)]
+                self.assertGreater(len(q), 0)
+                worst = min(worst, float(np.abs(q[:, 1][:, None] - ys).min()))
+        self.assertGreater(worst, HW + tp.SIDE - tp.INTO_RECESS - 0.03)
+
+    def test_a_halls_wall_up_to_a_higher_roof_and_one_by_its_front_stay(self):
+        climb = [(e, [(-100.0, y), (-40.0, y), (30.0, y), (39.0, y)], [200.0, 200.0, 203.3, 203.3], [5.5] * 4) for e, y in enumerate((-3.2, 1.8))]
+        # (the back part's roof, 206 m, is under the ceiling, 208.3 m: the step up to it at x = 20 is the roof's)
+        P = np.concatenate([box(-40, -11, 20, 9, 197.5, 212.0), box(20, -11, 40, 9, 197.5, 206.0), upright(-39.4, 197.5, 212.0)])
+        out, _, what = Openings(tb.Tracks(climb), (), lambda xs, ys: np.full(len(xs), 200.0)).one(P)
+        self.assertEqual(what["kinds"], ["track"])
+        self.assertGreater(spanned(out, 20.0, 0.0, 206.1, 208.2), 0.9)
+        self.assertLess(spanned(out, 20.0, 0.0, 203.0, 205.2), 0.01)
+        self.assertGreater(spanned(out, -39.4, 0.0, 205.2, 208.2), 0.9)
+
+    def test_a_halls_room_goes_through_a_slit_between_its_parts(self):
+        ys = (-3.2, 1.8)
+        climb = [(e, [(-100.0, y), (-40.0, y), (30.0, y), (39.0, y)], [200.0, 200.0, 203.3, 203.3], [5.5] * 4) for e, y in enumerate(ys)]
+        P = np.concatenate([box(-40, -11, -0.2, 9, 197.5, 212.0), box(0.2, -11, 40, 9, 197.5, 212.0)])
+        out, lining, _ = Openings(tb.Tracks(climb), (), lambda xs, ys: np.full(len(xs), 200.0)).one(P)
+        for wall in (out, lining):
+            self.assertEqual(sum(spanned(wall, x, y, 200.0, 208.0) for x in (-0.2, 0.2) for y in ys), 0)
+
+    def test_a_halls_side_wall_follows_a_ridge_and_a_step(self):
+        P = box(-40, -11, 40, 9, 197.5, 203.0)
+        top = [(-40.0, 203.0), (0.0, 207.0), (40.0, 203.0)]
+        roof = [np.array([[x0, -11, z0], [x1, -11, z1], [x1, 9, z1], [x0, -11, z0], [x1, 9, z1], [x0, 9, z0]]) for (x0, z0), (x1, z1) in zip(top[:-1], top[1:])]
+        T = P.reshape(-1, 3, 3)
+        P = np.concatenate([T[~(T[:, :, 2] > 202).all(axis=1)].reshape(-1, 3), *roof])
+        _, lining, _ = openings((-3.2, 1.8)).one(P)
+        y = float(lining[:, 1].max())
+        for x, top in ((-39.0, 203.1), (-20.0, 205.0), (0.5, 205.0), (30.0, 204.0)):     # (up to the ceiling or the roof)
+            self.assertGreater(spanned(lining[:, [1, 0, 2]], y, x, 200.0, top), 0.99)
+        # (and a step of it, within FINE)
+        for step in (0.7, 1.3):
+            P = np.concatenate([box(-40, -11, step, 9, 197.5, 203.0), box(step, -11, 40, 9, 197.5, 207.0)])
+            _, lining, _ = openings((-3.2, 1.8)).one(P)
+            y = float(lining[:, 1].max())
+            self.assertLess(spanned(lining[:, [1, 0, 2]], y, step - 0.3, 203.0, 205.0), 0.01)
+            self.assertGreater(spanned(lining[:, [1, 0, 2]], y, step + 0.3, 200.0, 205.0), 0.99)
 
     def test_what_lies_over_or_under_the_tracks_level_is_not_touched(self):
         for z0, z1 in ((206.0, 215.0), (190.0, 199.0)):

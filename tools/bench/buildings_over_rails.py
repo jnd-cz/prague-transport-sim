@@ -11,9 +11,10 @@ track and SIDE m to either side of it, each STEP m, the lowest face more than FR
 (data/city.heights.json; under it are floors and thresholds), and the upright faces the track runs through on the way to
 the next sample: the lower edge of a wall that hangs over it, 0 for one that stands on the floor.
 
-A place is a fault where that face is under TRAM. The candidate of 31 December had 951 such samples in six halls, the
-data before #1633 had 18 at four places, walls right across a track. Exit 1 with one that is not in KNOWN, or with more
-samples or a lower face than it says there, or where no building stands over a track at all."""
+A place is a fault where that face is under TRAM. The candidate of 31 December had 1,004 such samples at six places, the
+data before #1633 had 18 or more at four, walls right across a track. Exit 1 with one that is not in KNOWN, or with more
+samples or a lower face than it says there, with one of KNOWN that is not found, or where fewer than SEEN samples lie
+under a building: then the tiles were not all read."""
 import argparse
 import os
 import sys
@@ -28,11 +29,12 @@ SIDE = 1.2    # m: about half a tram's width
 FROM = 0.3    # m
 TRAM = 3.2    # m over the rail: a tram's roof, its pantograph down
 PLACE = 80.0  # m: samples this near are one place (a hall)
+SEEN = 30000  # samples under a building at the least (32,573 on 31 December): with fewer, tiles were left out
 LOWER = 0.05  # m: a known place's lowest face may move this much, the tile files' step
 # {place: (its middle, samples, the lowest, why)}: no ceiling of ours: the model's own roof, or its step to the next
 KNOWN = {
-    "Vozovna Žižkov": ((4093, -227), 19, 2.99, "the hall's own roof and the step up to it, over rails that climb 3.3 m inside"),
-    "Vozovna Střešovice": ((-2275, 1055), 10, 2.73, "a low roof of the model's own, beside the track's axis only"),
+    "Vozovna Žižkov": ((4093, -227), 33, 2.97, "the hall's own roof and the step up to it, over rails that climb 3.3 m inside"),
+    "Vozovna Střešovice": ((-2275, 1055), 9, 2.73, "a low roof of the model's own, beside the track's axis only"),
     "Vozovna Strašnice": ((4485, -1839), 6, 3.07, "the hall's own roof"),
 }
 
@@ -90,12 +92,13 @@ def crossed(faces, xy, to, z):
 
 def samples(tracks):
     """(points (n, 2), the rail's height there, the next point of the same way) on every track's axis and SIDE to either
-    side, each STEP m."""
+    side, each STEP m and at the track's end."""
     P, Z, Q = [], [], []
     for E in tracks.E.values():
         p = np.asarray(E["p"], float)[:, :2]
         m = np.r_[0.0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
         s = np.arange(0.0, m[-1] + 0.01, STEP)
+        s = np.r_[s, m[-1]] if m[-1] - s[-1] > 0.01 else s
         def at(v, p=p, m=m):
             return np.column_stack([np.interp(v, m, p[:, 0]), np.interp(v, m, p[:, 1])])
         c, d = at(s), at(np.minimum(s + 0.5, m[-1])) - at(np.maximum(s - 0.5, 0.0))
@@ -121,19 +124,21 @@ def models(name, root):
 
 
 def measure(root=ROOT):
-    """(points, the lowest face over each)."""
+    """(points, the lowest face over each or across the way from it to the next). A way is asked of every building it
+    touches: one that begins before the wall runs through it too."""
     from scipy.spatial import cKDTree
     import tile_decks
     import tile_file
     P, Z, Q = samples(tile_decks.city_tracks(root))
     tree, low = cKDTree(P), np.full(len(P), np.inf)
+    lo, hi = np.minimum(P, Q), np.maximum(P, Q)
     for t in tile_file.load_index(root)["tiles"]:
         if "buildings" not in t:
             continue
         for T in models(t["name"], root):
             a, b = T[:, :, :2].min(axis=(0, 1)), T[:, :, :2].max(axis=(0, 1))
-            j = np.array(tree.query_ball_point((a + b) / 2, float(np.hypot(*(b - a))) / 2 + 0.1), int)
-            j = j[((P[j] >= a) & (P[j] <= b)).all(axis=1)] if len(j) else j
+            j = np.array(tree.query_ball_point((a + b) / 2, float(np.hypot(*(b - a))) / 2 + STEP + 0.1), int)
+            j = j[((hi[j] >= a) & (lo[j] <= b)).all(axis=1)] if len(j) else j
             if len(j):
                 low[j] = np.minimum(low[j], np.minimum(lowest(T, P[j], Z[j]), crossed(T, P[j], Q[j], Z[j])))
     return P, low
@@ -152,7 +157,8 @@ def places(P, low, under=TRAM, reach=PLACE):
 
 
 def faults(rows, known=None):
-    """What of places() is not in KNOWN, grew or came lower, as text. A known place stands for one."""
+    """What of places() is not in KNOWN, grew or came lower, and what of KNOWN is not there, as text. A known place stands
+    for one."""
     bad, left = [], list((KNOWN if known is None else known).values())
     for at, n, z in rows:
         k = next((v for v in left if np.hypot(*(np.asarray(v[0]) - at)) < PLACE), None)
@@ -161,14 +167,14 @@ def faults(rows, known=None):
         if k is None or n > k[1] or z < k[2] - LOWER:
             bad.append(f"({at[0]:.0f}, {at[1]:.0f}): {n} samples with a building's face under {TRAM} m over the rail, the lowest at {z:.2f} m"
                        + (f"; {k[1]} from {k[2]:.2f} m are known ({k[3]})" if k else ""))
-    return bad
+    return bad + [f"({k[0][0]}, {k[0][1]}): nothing under {TRAM} m, where {k[1]} samples are known: mended, or not read" for k in left]
 
 
-def check(root=ROOT):
+def check(root=ROOT, known=None, seen=SEEN):
     """(measure()'s points and heights, places(), the faults)."""
     P, low = measure(root)
-    rows = places(P, low)
-    return P, low, rows, faults(rows) if np.isfinite(low).any() else ["no building stands over a track: nothing was checked"]
+    rows, n = places(P, low), int(np.isfinite(low).sum())
+    return P, low, rows, faults(rows, known) + ([f"only {n:,} samples lie under a building, of {seen:,} at the least: not all was read"] if n < seen else [])
 
 
 def main(argv=None):

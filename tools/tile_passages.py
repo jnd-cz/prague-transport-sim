@@ -399,11 +399,12 @@ def sides(q, roof, z0, z1):
 def lining(region, z0, z1, plan, roof, high=None, cover=True):
     """An opening's side walls and ceiling inside a model: the edge of `region` within its `plan`, up to z1 or the roof
     where that is lower, and the region's part under the model at z1. The faces look into the opening. `high`: the room
-    behind a hall's doors goes on over their lintel z1 to there, closed over the doors too; `cover`: with the ceiling."""
+    behind a hall's doors goes on over their lintel z1 to there; over the doors the building's own wall closes it (a second
+    one 4 cm behind it fell into its plane on the GRID, and Pankrác's front showed both in patches); `cover`: with the
+    ceiling."""
     if high is not None and high > z1 + TINY:
         plan = unslit(plan)
-        room = region.intersection(plan.buffer(-0.04))
-        return np.concatenate([lining(region, z0, z1, plan, roof, cover=False), lining(room, z1, high, plan, roof)])
+        return np.concatenate([lining(region, z0, z1, plan, roof, cover=False), lining(region, z1, high, plan, roof)])
     out = []
     inner = plan.buffer(-0.03)
     for ring in polygons(region):
