@@ -27,11 +27,28 @@
 //   from the press), a tram's a tram standing at it;
 // - `caught`: when a group goes, the cars on their way through and the walkers on the crossing that a group it conflicts with let in,
 //   past the meeting point or not: { starts, car, walk, worst: [[controller, how many]] };
+// - `limits`, of the core alone (null on today's program, which has none): by kind the longest `wait` since it was asked (a tram's
+//   since it was ready) and the most anybody was `over` their own limit, each [s, controller, group]. A way on that is taken
+//   (`blocked`) is not counted: the core cannot shorten it. HOLD s over is what a tram still in the junction may cost;
+// - `ours`: our own waits of 5 s and more since ready, on the core: { g, ctl, s, why: the program as the wait began, then as the go came };
+// - `still`: the ten longest stands of a tram near, ours too, with 2 min and more held by something else than its stop: { who, s, from: the clock, x, y, why: s by
+//   reason (the timetable's own words, the autopilot's of ours), by: the trams it stood behind or for };
 // - `stepMs`: ms of the controllers' step for a second of the game.
 function signalWatch(A) {
   const J = A.junctions, T = A.trams, R = A.ride, X = A.traffic?.traffic, at = new Map(J.recs.map((r) => [r.rec.ctl, r]));
   const since = new Map(), open = new Map(), long = { car: [], walk: [], tram: [] }, stood = new Map(), were = new Map();
+  const limits = J.program?.runs === 'core' ? Object.fromEntries(['tram', 'car', 'walk'].map((k) => [k, { wait: [0], over: [0] }])) : null, ours = [];
+  let mine = null;
   const caught = { starts: 0, car: 0, walk: 0 }, where = new Map(), all = { passed: 0, stood: 0, over60: 0 };
+  const still = [], stands = new Map();
+  const stand = (who, name, x, y, v, why, by) => {
+    let k = stands.get(who);
+    if (v >= 0.1) { if (k?.s >= 120) still.push(k); stands.delete(who); return; }
+    if (!k) stands.set(who, k = { who: name, s: 0, from: Math.round(J.clock), x: Math.round(x), y: Math.round(y), why: {}, by: [] });
+    if (!why || why === 'stop' || why === 'rest') return;   // (at its stop or its terminus by the timetable)
+    k.s += 0.5; k.why[why] = (k.why[why] ?? 0) + 0.5;
+    if (by && !k.by.includes(by) && k.by.length < 5) k.by.push(by);
+  };
   let last = -Infinity, ms = 0, secs = 0;
   const keep = (kind, s, ctl, g) => {
     const L = long[kind], k = L.findIndex((x) => x[2] === g);
@@ -56,7 +73,20 @@ function signalWatch(A) {
       if (J.clock - last < 0.5 - 1e-9) return;
       last = J.clock;
       tram('us', R.route, R.s, A.tram.v);
+      const p = R.at(R.s);
+      stand('us', 'ours', p[0], p[1], A.tram.v, A.pilot?.stopWhy);
+      if (T) for (const [v, n] of T.near) { const q = T._xy(n.R, n.place.s); stand(v, `${v.line}/${v.run}`, q[0], q[1], n.v, n.why, n.by?.line ? `${n.by.line}/${n.by.run}` : n.by === 'us' ? 'ours' : null); }
       if (T) for (const [v, n] of T.near) tram(v, n.R, n.place.s, n.v);
+      if (limits) {
+        for (const c of J.ctl.values()) for (const g of c.J.groups) if (g.since !== null && !g.blocked && !g.assumed) {
+          const L = limits[g.kind], wait = c.J.now - g.since, over = c.J.now - g.due;
+          if (wait > L.wait[0]) L.wait = [wait, c.J.ctl, g.id];
+          if (over > L.over[0]) L.over = [over, c.J.ctl, g.id];
+        }
+        const x = J.bind(R.route).signals.find((q) => q.s > R.s), c = x && J.ctl.get(x.ctl), g = c?.J.byId.get(x.g), waits = g && g.since !== null && g.since <= c.J.now;
+        if (mine && (!waits || mine.g !== x.g)) { mine.why.push(mine.J.describe(mine.g)); delete mine.J; if (mine.s >= 5) ours.push(mine); mine = null; }
+        if (waits) { mine ??= { g: x.g, ctl: x.ctl, s: 0, why: [c.J.describe(x.g)], J: c.J }; mine.s = c.J.now - g.since; }
+      }
       for (const c of J.ctl.values()) for (const g of c.J.groups) {
         const key = `${c.born}|${g.id}`, on = c.J.open(g.id), a = c.J.aspect(g.id);
         if (g.kind !== 'tram' && at.has(c.J.ctl) && !g.id.includes('~')) {   // (a street or a crossing assumed has no head)
@@ -77,7 +107,7 @@ function signalWatch(A) {
     result() {
       J.step = step;
       for (const [who, k] of stood) { all.stood += k.s; if (k.s > 60) all.over60++; keep('tram', k.s, k.x.ctl, k.x.g); stood.delete(who); }
-      return { program: { ...J.program }, all, reds: long, caught: { ...caught, worst: [...where].sort((a, b) => b[1] - a[1]).slice(0, 5) }, stepMs: +(ms / Math.max(1, secs)).toFixed(2) };
+      return { program: { ...J.program }, all, reds: long, caught: { ...caught, worst: [...where].sort((a, b) => b[1] - a[1]).slice(0, 5) }, limits, ours, still: still.concat([...stands.values()].filter((k) => k.s >= 120)).sort((a, b) => b.s - a.s).slice(0, 10), stepMs: +(ms / Math.max(1, secs)).toFixed(2) };
     },
   };
 }
