@@ -262,9 +262,11 @@ The other way, the page's ground worker, would have cost no bytes, but its work 
 | with the pattern | 425 KB | 692 KB | 1,430 KB | 116.8 MB |
 | Compressed (brotli 9), before | 257 KB | 407 KB | 777 KB | 70.3 MB |
 | with the pattern | 266 KB | 437 KB | 875 KB | 72.5 MB |
-| More, compressed | 1.9 KB | 23.5 KB | 108.6 KB | 2.2 MB (+3.1 %) |
+| More, compressed | 1.9 KB | 23.5 KB | 108.4 KB | 2.2 MB (+3.1 %) |
 
-The other 606 tiles of the city have no bed and gain a few bytes of header. With today's look nobody sees the pattern but everybody loads it.
+The city's other 606 tiles have no bed, or beds in asphalt alone (31 tiles), which stay plain; they grow by 0.3 KB at the most of the 17 looked at.
+With today's look nobody sees the pattern but everybody loads it. The build of the ground takes about 15 minutes more over all its blocks (57 before)
+and no more memory (7 GB for the largest block).
 
 The areas in the build are those of `tools/junction_setts.py` without the orthophoto's readings, because those are in no pinned source: 59,847 m²
 against the prototype's 59,779, of which 56,186 are the same. At Otakarova a part of the junction (408 m²) stays asphalt that the prototype filled.
