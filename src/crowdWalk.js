@@ -158,7 +158,7 @@ export class CrowdWalk {
     const ux = (a.x - b.x) / l, uy = (a.y - b.y) / l, w = g.route.offset(p.along, p.lat), dx = w.x - (a.x + b.x) / 2, dy = w.y - (a.y + b.y) / 2;
     p.state = 'in';
     p.way = null;
-    g.pax.board(1, st.i, { car: p.car, door: p.door, soft: true, x: dx * ux + dy * uy, z: dx * uy - dy * ux, spot: p.j, person: p.person, pitch, approach: p.pace });
+    g.pax.board(1, st.i, { car: p.car, door: p.door, soft: true, x: dx * ux + dy * uy, z: dx * uy - dy * ux, spot: p.j, person: p.person, pitch, approach: p.pace, shutOn: p.shutOn });
   }
 }
 

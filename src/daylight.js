@@ -108,7 +108,7 @@ export class Daylight {
   // without it did, so that nothing shows which materials have it.
   async _lamps(beside) {
     const t0 = performance.now();
-    const [N] = await Promise.all([import('./nightLight.js'), this.objects?.standLamps(christmasSeason(this.date))]);
+    const [N] = await Promise.all([import('./nightLight.js'), this.objects?.standLamps()]);
     lamps ??= { N, light: new N.NightLight() };
     const code = N.NIGHT_CODE, field = this.objects?.lamps, light = lamps.light;
     let programs = 0;

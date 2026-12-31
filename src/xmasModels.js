@@ -2,7 +2,8 @@
 // The Christmas lights on Prague's lamp masts (#1089): a star with two tails, a comet with a face, a flying angel, a girl
 // angel and a bell, each of light rope on a frame of grey tube clamped to the mast. Drawn here afresh in the same kind and
 // size as the maintainer's photos of 2026-11-10 to 2026-12-12 show (docs/research/street-lamps.md), not traced from them.
-// Fetched only with ?gfx=xmas. Which lamp carries which is the records' `xmas` (tools/lamp_types.py).
+// Fetched on a day of the season alone, once lamps stand (src/tileObjects.js dress, standLamps). Which
+// lamp carries which is the records' `xmas` (tools/lamp_types.py).
 //
 // A figure stands on y 0 at its mast's foot and hangs out along +x, the way the lamp's arm goes, flat on z 0. DIM gives its
 // lowest and highest point and how far out it goes; the drawing below is in rough metres and stretched to that.

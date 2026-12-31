@@ -6,7 +6,8 @@ python -P -E tools/test_lost_graphics.py [--browser chromium|firefox|webkit|all]
 The context lost by WEBGL_lose_context, half a second later given back, as a phone's browser does. On the city's page, in
 the line game and in the city's review mode: the card comes up over everything; nothing is drawn and no step is taken from the
 loss on, also after the context is back; no error on the page. The city's card says that the ride is kept, and after its
-reload Continue in the menu begins it at its place and clock. The line game's names the stop, and its reload opens the
+reload Continue in the menu begins it at its place and clock. With the browser's storage full since the ride was last kept
+the card says so and from when Continue goes on, and Continue does (#1652; every way a write fails: test_ride_books). The line game's names the stop, and its reload opens the
 menu on the same trip from that stop, on line 9's way back too, where its stops have the names of the way out. A loss behind the city's menu, no ride driven: the card alone.
 --shots DIR: the two cards, in English and Czech."""
 import os
@@ -73,6 +74,34 @@ def body(name, pw, base, check, shots=None):
     now = page.evaluate(CITY)
     check(now["edge"] == was["edge"] and abs(now["off"] - was["off"]) < 0.5 and abs(now["clock"] - was["clock"]) < 0.05,
           f"reloaded, Continue: the ride at its place: {now}, lost at {was}")
+    page.context.close()
+
+    page = opened(browser)
+    page.goto(base + RIDE)
+    page.wait_for_function(READY)
+    page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(2); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); window.cityPage.keep(); }")
+    kept = page.evaluate(CITY)
+    full = """() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (k === 'tram.cityPlace') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
+      const A = window.ride; A.paused = true; A.tram.eq.setLever(2); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); A.paused = false; }"""
+    page.evaluate(full)
+    text = lose(page, "the storage full")
+    was = page.evaluate(CITY)
+    at = "%02d:%02d" % (kept["clock"] // 3600, kept["clock"] % 3600 // 60)
+    check(was["clock"] > kept["clock"] + 10 and "Your ride is kept" not in text and "could not be saved" in text and f"from {at}" in text,
+          f"the storage full: the card says from when Continue goes on, {at}, lost at {was['clock']:.1f}, kept at {kept['clock']:.1f}")
+    page.click("#glReload")
+    page.wait_for_function("() => performance.now() < 200000 && !document.getElementById('glReload')")
+    page.wait_for_function(MENU)
+    page.click("#btnContinue")
+    page.wait_for_function("() => window.cityPage?.ride && !window.cityPage.ride.backdrop && window.ride?.game.paused && document.getElementById('pausePanel').classList.contains('show')")
+    now = page.evaluate(CITY)
+    check(now["edge"] == kept["edge"] and abs(now["off"] - kept["off"]) < 0.5 and abs(now["clock"] - kept["clock"]) < 0.05,
+          f"the storage full, reloaded, Continue: from there: {now}, kept at {kept}")
+    page.evaluate(full)  # (continued, the ride has an id of its own; what is kept is still under the first one's)
+    text = lose(page, "continued, the storage full")
+    check("not saved" not in text and f"from {at}" in text, f"continued and lost again, the storage still full: the card says from {at} again")
     page.context.close()
 
     page = opened(browser, lang="cs")

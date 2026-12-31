@@ -304,7 +304,7 @@ class TheSummary(unittest.TestCase):
             with open(os.path.join(out, f"{name}.bin"), "wb") as f:
                 f.write(blob)
             with open(os.path.join(out, f"{name}.json"), "w", encoding="utf-8") as f:
-                json.dump({"tile": name, "e": e, "n": n, "layout": lay["tiles"][0]["layout"], "covered": [7 + k], "digest": "d",
+                json.dump({"tile": name, "e": e, "n": n, "layout": lay["tiles"][0]["layout"], "digest": "d",
                            "built": {"triangles": 1}, "border": cg.border_of(Vq, bx)}, f)
         return out, root
 
@@ -321,7 +321,7 @@ class TheSummary(unittest.TestCase):
                 layout = json.load(f)
             with open(os.path.join(root, "data", "city.ground.bin"), "rb") as f:
                 blob = f.read()
-            self.assertEqual((len(blob), layout["triangles"], layout["covered"], [t["name"] for t in layout["tiles"]]), (size, 2, [7, 8], names[:2]))
+            self.assertEqual((len(blob), layout["triangles"], [t["name"] for t in layout["tiles"]]), (size, 2, names[:2]))
             V, by = gm.decode(blob, layout)                  # (it decodes as a line's file does)
             self.assertEqual((len(V), sum(len(f) for f in by.values())), (6, 2))
             # (against the tiles' reports alone: one the same, one with another border)
