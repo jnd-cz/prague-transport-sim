@@ -5,6 +5,45 @@ the version you play under its buttons (Version alpha-N …), and the game shows
 in brackets are the [repository's issues](https://github.com/jnd-cz/prague-transport-sim/issues). Česky: CHANGELOG.md.
 
 <!-- help -->
+## alpha-10 (31 December 2026)
+
+- **Track surface:** setts, panels and asphalt in the track as the aerial photos show them on a further 17 km of
+  track; the ballast at Nádraží Modřany is back (#1545, #1553, #1620, #1637).
+- **Signals:** stop lines stand at their own signals again, a signal takes the call of every tram that passes its
+  stop line, and each switch has one lamp; cars obey lights on 615 more lanes (#1035, #1607, #1160).
+- **Cars:** a tram no longer stands for good behind a car that never moves; cars come in ten classes at real
+  sizes, from small cars to buses and lorries (#1160, #864).
+- **Termini:** trams resting at a terminus stand on their own line's track, and a late one stays behind (#1608).
+- **Buildings:** a building with something passing through it keeps its ground floor; walls stand on the map's
+  outline, windows run unbroken along each wall (#199, #984, #732).
+- **Bridges and underpasses:** railings, parapets and lamps on nine bridges; an underpass's road and sidewalk are
+  no longer drawn over the street, track or bridge above it (#1573, #1638).
+- **Trams:** exterior line signs and six-row PID departure boards; the T3's floor joined to its chassis and the
+  front entrance open (#1572, #1250).
+- **Stops:** the new furniture is lit after dark (shelter roofs, names, sign posts) and a shelter faces its own
+  road (#1557, #889).
+- **Driving:** the autopilot no longer stalls before a contact on a climb; the first shoe-brake stage as measured
+  (13 kN); the city ride now scores passenger comfort (#1623, #1488, #1308).
+- **Timetable:** holes in the run orders filled, and trams search ahead from their kept places (#1299, #1438).
+- **Robustness:** the game survives the computer's sleep, lost graphics and slow sounds; a lost file is asked for
+  again and a script that never answers no longer holds it up (#1605, #1590).
+- **Text:** the panel and the boards look the same on every system, in a font the game brings (#1600).
+- **Overhead line:** the wires that hold the air nodes slope from height to height (#1234).
+- **Menu:** the experimental drawing switches are ticks in the Graphics tab; a link to the asset viewer
+  (#1583, #726).
+- **To try, by a switch in the address:** `&lanechange=1` cars change lane before a junction to reach their turn
+  (#1508).
+- **City rides:** Continue no longer doubles the passengers, and the card after a graphics failure
+  says truthfully whether the ride is kept and from when. **Doors:** reversed while moving they no longer jump, and
+  closing them again no longer charges the same passenger twice. After a collision, comfort points no longer drain
+  while the tram stands (#1652).
+- **Drivers' signs:** in the city they have their fixings and come in more kinds: section insulators, radio
+  receivers and signs added from photographs. They are drawn without setting anything; the Graphics tab can turn
+  them off (#1521).
+- **Christmas lights on the lamps** follow the season by day, without a tick of their own (#1089).
+- **Known faults:** low ceilings deep inside the depot halls; notches in the sidewalk at Divadelní, a dip in
+  Legerova and a few small pits beside the track on lines 17 and 37 (#199, #1638).
+
 ## alpha-9 (2026-12-26)
 
 - **Performance:** about twice the frames on a slow computer (the test Intel N100: from 12 to 24 a second) and no

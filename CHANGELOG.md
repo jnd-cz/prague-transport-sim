@@ -5,6 +5,42 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 úkoly v [repozitáři](https://github.com/jnd-cz/prague-transport-sim/issues). English: CHANGELOG.en.md.
 
 <!-- help -->
+## alpha-10 (31. 12. 2026)
+
+- **Povrch tratě:** dlažba, panely a asfalt v kolejích podle leteckých snímků na dalších 17 km tratí; u Nádraží
+  Modřany je zpět štěrk (#1545, #1553, #1620, #1637).
+- **Návěstidla:** stopčáry stojí zase u svých návěstidel, návěstidlo přijme výzvu každé tramvaje, která jeho stopčáru
+  míjí, a každá výhybka má jednu návěst; auta se řídí světly na dalších 615 pruzích (#1035, #1607, #1160).
+- **Auta:** tramvaj už nezůstane navždy stát za autem, které se nehne; auta mají deset druhů ve skutečných
+  rozměrech, od malých vozů po autobusy a nákladní (#1160, #864).
+- **Konečné:** tramvaje odstavené na konečné stojí na koleji své linky a opožděná zůstane vzadu (#1608).
+- **Domy:** dům, kterým něco prochází, si nechá přízemí; zdi stojí na obrysu z mapy, okna běží po celé stěně
+  (#199, #984, #732).
+- **Mosty a podjezdy:** zábradlí, parapety a lampy na devíti mostech; silnice a chodník v podjezdu se už nekreslí
+  přes ulici, koleje nebo most nad ním (#1573, #1638).
+- **Tramvaje:** vnější linkové tabule a šestiřádkové odjezdové tabule PID; u T3 spojená podlaha s podvozkem a
+  volný přední nástup (#1572, #1250).
+- **Zastávky:** nové vybavení svítí po setmění (střechy přístřešků, názvy, označníky) a přístřešek se obrací
+  ke své silnici (#1557, #889).
+- **Jízda:** autopilot už nezůstane stát před kontaktem ve stoupání; první stupeň čelisťové brzdy podle měření
+  (13 kN); jízda městem nově hodnotí pohodlí cestujících (#1623, #1488, #1308).
+- **Jízdní řád:** doplněné mezery v pořadích a tramvaje, které hledají cestu před sebou ze svých míst (#1299, #1438).
+- **Spolehlivost:** hra přečká uspání počítače, ztrátu grafiky i pomalé zvuky; ztracený soubor si vyžádá znovu a
+  skript, který neodpovídá, ji už nezdrží (#1605, #1590).
+- **Písmo:** panel a tabule vypadají na každém systému stejně, písmem, které si hra přináší (#1600).
+- **Trolej:** dráty držící vzdušné uzly se svažují od výšky k výšce (#1234).
+- **Menu:** zkušební přepínače kreslení jsou zaškrtávací políčka na kartě Grafika; odkaz na prohlížeč modelů
+  (#1583, #726).
+- **Na zkoušku, přepínačem v adrese:** `&lanechange=1` auta se před křižovatkou řadí do pruhu pro svůj směr (#1508).
+- **Jízda ve městě:** Pokračovat už nezdvojí cestující a karta po výpadku grafiky řekne po pravdě,
+  jestli a odkdy je jízda uložená. **Dveře:** když je během pohybu otočíte, neskočí, a za opakované zavření se tentýž
+  cestující nepočítá dvakrát. Po srážce už neubývají body za pohodlí, když tramvaj stojí (#1652).
+- **Návěsti pro řidiče:** ve městě mají uchycení a je jich víc druhů: úsekové děliče, přijímače rádiového
+  signálu a návěsti doplněné podle fotografií. Kreslí se bez nastavování, na kartě Grafika je lze vypnout (#1521).
+- **Vánoční ozdoby na lampách** se ve dne řídí obdobím, bez vlastního políčka (#1089).
+- **Známé chyby:** nízké stropy hluboko v halách vozoven; zářezy v chodníku u Divadelní, prohlubeň v Legerově a
+  několik jamek u kolejí linek 17 a 37 (#199, #1638).
+
 ## alpha-9 (26. 12. 2026)
 
 - **Výkon:** na slabém počítači asi dvojnásobek snímků (zkušební Intel N100: z 12 na 24 za sekundu) a žádné dlouhé
