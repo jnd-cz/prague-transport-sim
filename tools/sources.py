@@ -181,8 +181,7 @@ SOURCES = {
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
-    # the bus routes' stops, read off both flights (#1603; the tool, tools/trolleybus_reading.py --bus, and the reading's note come
-    # with PR #1604: this entry went ahead of them so that a snapshot can pin the files). No layer reads them yet. A tool that
+    # the bus routes' stops, read off both flights (tools/trolleybus_reading.py --bus, #1603). No layer reads them yet. A tool that
     # does takes each record through unfit() below: the blind re-read (PR #1628) found two things in them not fit to build from
     "bus-stops-read": Source("the bus routes' stops (how the bus stands, the bay, the kerb, the stop's paint, shelters, the sign post, a bus "
                              "lane before and after), read from IPR Praha's orthophotos of both flights (tools/trolleybus_reading.py --bus)",

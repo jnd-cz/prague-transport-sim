@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Prague's trolleybus routes read from the orthophoto (#1543): what holds the trolley wire and where there is none, the
-stops, the loops and terminals, and the set of the routes' junctions no other reading has. Records only: no build reads them.
+stops, the loops and terminals, and the set of the routes' junctions no other reading has. And the bus routes' stops (#1603), by the stops'
+method. Records only: no build reads them.
 
     python -P -E tools/trolleybus_reading.py --plan                       # the routes, what the tram's reading covers, the pictures: plan.json
     python -P -E tools/trolleybus_reading.py --junctions                  # junctions/plan.json, for tools/junction_reading.py --out
@@ -15,7 +16,19 @@ stops, the loops and terminals, and the set of the routes' junctions no other re
     python -P -E tools/trolleybus_reading.py --unpack FILE [--blind]      # a pack's files back into --out (--blind: nothing a reader wrote)
     python -P -E tools/trolleybus_reading.py --sample SEED                # what an independent check reads again
 
-What a reader is told: docs/research/trolleybus-reading.md. What was found: docs/research/trolleybus-reading-2026-12.md.
+    python -P -E tools/trolleybus_reading.py --bus --plan                 # the bus routes' stops (#1603): reports/bus-stop-reading/plan.json
+    python -P -E tools/trolleybus_reading.py --bus --draws --batches      # ... the calibration, the second reader's tenth, every reader's batches
+    python -P -E tools/trolleybus_reading.py --bus --tiles --fetch --step 120   # ... tiles of both flights, 120 pictures' at a time
+    python -P -E tools/trolleybus_reading.py --bus --await 24             # ... draws as the tiles come, until 24 batches are ready to read
+    python -P -E tools/trolleybus_reading.py --bus --progress             # ... what is fetched, drawn and read; the batches to read next
+    python -P -E tools/trolleybus_reading.py --bus --ran H001 A 81234     # ... a reader's run and its tokens, into the journal
+    python -P -E tools/trolleybus_reading.py --bus --again                # ... the stops to read once more round the timetable's point
+    python -P -E tools/trolleybus_reading.py --bus --changed              # ... the stops said to differ between the flights, to look at again for works
+    python -P -E tools/trolleybus_reading.py --bus --same FILE            # ... a pack unpacked gives the same readings by place
+(--bus: every other step as above, in reports/bus-stop-reading and raw/bus-stop-reading.)
+
+What a reader is told: docs/research/trolleybus-reading.md, docs/research/bus-stop-reading.md. What was found: docs/research/trolleybus-reading-2026-12.md,
+docs/research/bus-stop-reading-2026-12.md.
 
 **The routes** are the shapes of the pinned timetable's trolleybus lines (route type 11). Each street is taken once: a piece of STEP m that
 earlier pictures show has none of its own.
@@ -37,9 +50,22 @@ timetable's point; its reader is told where that point is, and its record stands
 
 **Two flights**: 7 and 8 April 2026, 12 and 13 August 2026. The wire of LATE lines was finished in June 2026: there August is the photo to read,
 April's shows the building site (`late`).
+
+**The bus routes' stops** (`--bus`, #1603): every stop point of the timetable's zones P, 0 and B (Prague) a bus calls at, but those a trolleybus calls
+at too, which #1543 read (`held` in the plan). Numbers from BUS_FIRST; a second picture round the timetable's point has BUS_AGAIN more. April above,
+August below; the record says which of the two it goes by (`by`) and whether they differ (`changed`). No trolley wire is asked for.
+The pictures are read in batches of BATCH (batches.json): K the calibration's, read by every reader; H the rest, read by A or C; S the second
+reader's tenth, read by B or D; R the second pictures, read by C; V the pictures a reader said to differ between the flights before `works` was a
+word for it, read anew by BUS_OVER, whose record then counts before the first reader's (#1604: August showed works at one such stop, and its
+temporary post was taken for the stop's); T every other picture whose record counts, read by D after the hand-over (31 December 2026), so that
+each record has a second reader; U the pictures where the first two differ in a word, read by F. A third reader's record is kept with the
+others; by place it adds its letter to `read` and nothing else. A reader's letter says its model (BUS_READERS), and so does each record. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
+Fetches take turns with any other session's on the machine: one lock file in the tiles' cache, held for each request and its pause (`turn`).
 """
 import argparse
+import contextlib
 import csv
+import datetime
 import glob
 import io
 import json
@@ -79,9 +105,34 @@ CALIBRATION = 20
 CONTROLS = 5            # ... times ROWS rows of wired streets among the strips
 AT_POLE = SR.SAME       # m: a support read this near a pole of DPP's is that one
 
+BUS_OUT = os.path.join(ROOT, "reports", "bus-stop-reading")
+BUS_RAW = os.path.join(ROOT, "raw", "bus-stop-reading")
+BUS_ZONES = ("P", "0", "B")   # the timetable's tariff zones that lie in Prague
+BUS_FIRST, BUS_AGAIN = 10001, 5000
+BUS_SEED = 1603
+BUS_ACROSS = 10.0       # m below a picture's middle line the timetable's point may lie: a frame is moved across the street until it does (the point
+#                         lies a metre behind the kerb in the middle, so past this the shelter's place falls off the frame's lower edge at 15 m)
+BUS_MOVED_FROM = 10470  # the first picture moved so: those before it were with their readers when the first 272 records showed the need
+BATCH = 12              # pictures a reader's batch
+BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6", "E": "claude-opus-5-6", "F": "claude-opus-5-6"}   # a letter is one model's: A and C read
+#                         first, B and D second (the maintainer, 28 December 2026: every reader started from that evening on is Opus 5.6); F third, where the first two differ
+BUS_OVER = "E"          # the reader of batches V: its record of a picture counts before any other's
+BUS_ONCE = 50           # the first batch H from which a stop point at the very place of an earlier one is not read again (the feed has many posts twice, under
+#                         a number with P at its end and one without): it takes the other's reading (`same`), but where the second reader has it
+BUS_LATER = {"H": 40, "S": 4}   # the first batches read by C and D; those before them were read by A and B, or were with them, when that was said
+SUN_REACH = 2000.0      # m from a pole whose shadow was measured within which its way is drawn beside a picture (two such poles 1.2 to 2.5 km
+#                         apart differ by 8 degrees in the middle and 12 at 90 %, farther ones by 18 and 26: this reading's own sun.json)
+AGAIN_FAR = 25.0        # m from the timetable's point to the read post past which the stop is read once more round the point
+AGAIN_EDGE = 3.0        # m from a picture's upper or lower edge within which the timetable's point makes a second picture round it
+TWIN_ALONG, TWIN_ASIDE = (8.0, 45.0), 5.0   # m along and across within which another stop point of the timetable is on the same kerb and has a post
+#                         of its own (where a line ends, one for those who get off and one further on for those who board: Přední Kopanina)
+AGAIN_ON = 30.0         # m further along, or back, a second picture lies where the first shows the stop running past its edge
+
 FORMS = ("loop", "stands", "street", "roundabout", "block", "yard", "?")
 STANDS = ("lane", "bay", "island", "buslane", "road", "?")
 BUSLANE = ("yes", "no", "?")
+BY = ("april", "august")
+CHANGED = ("no", "yes", "works", "?")   # (works: one flight shows works under way at the stop, and `by` is the other)
 YES = ("yes", "part", "no", "?")
 ENDS = ("start", "end", "gap", "branch")
 WIRES = ("both", "along", "against", "none", "?")
@@ -90,27 +141,41 @@ WIRES = ("both", "along", "against", "none", "?")
 # ---------------------------------------------------------------------------------------------------------------------
 # the routes
 
-def timetable(path=GTFS):
-    """({shape: {"line", "trips", "xy"}}, {stop point: {"name", "code", "lines", "xy", "shapes"}}) of the trolleybus lines."""
+def numbered(line):
+    """A line's place among others: by its number, those with a letter in their name after them."""
+    return (not line.isdigit(), int(line) if line.isdigit() else 0, line)
+
+
+def timetable(path=GTFS, kinds=("11",), zones=None):
+    """({shape: {"line", "trips", "xy"}}, {stop point: {"name", "code", "lines", "xy", "shapes", "end", "types", "calls", "passing"}}) of the lines of
+    the timetable's route types `kinds` (11 the trolleybus, 3 the bus). zones: the stop points of these tariff zones alone, and the shapes that
+    call at them. `types`: the route types of everything that calls at the point; `calls`: how many calls of `kinds` the feed has there;
+    `passing`: whether every line of `kinds` there is substitute transport."""
     import geo
     frame = geo.Frame()
     with zipfile.ZipFile(path) as z:
         def rows(name):
             return csv.DictReader(io.TextIOWrapper(z.open(name), "utf-8-sig"))
-        line = {r["route_id"]: r["route_short_name"] for r in rows("routes.txt") if r["route_type"] == "11"}
-        trip = {r["trip_id"]: r for r in rows("trips.txt") if r["route_id"] in line}
-        n, of, pts = Counter(t["shape_id"] for t in trip.values()), {t["shape_id"]: line[t["route_id"]] for t in trip.values()}, defaultdict(list)
-        for r in rows("shapes.txt"):
-            if r["shape_id"] in of:
-                pts[r["shape_id"]].append((int(r["shape_pt_sequence"]), float(r["shape_pt_lat"]), float(r["shape_pt_lon"])))
-        calls, ends = defaultdict(set), defaultdict(list)
+        routes = {r["route_id"]: r for r in rows("routes.txt")}
+        line = {k: r["route_short_name"] for k, r in routes.items() if r["route_type"] in kinds}
+        every = {r["trip_id"]: r for r in rows("trips.txt")}
+        trip = {k: r for k, r in every.items() if r["route_id"] in line}
+        n, of = Counter(t["shape_id"] for t in trip.values()), {t["shape_id"]: line[t["route_id"]] for t in trip.values()}
+        calls, ends, types, many, kept = defaultdict(set), defaultdict(list), defaultdict(set), Counter(), defaultdict(set)
         for r in rows("stop_times.txt"):
-            t = trip.get(r["trip_id"])
-            if t:
+            t = every[r["trip_id"]]
+            types[r["stop_id"]].add(routes[t["route_id"]]["route_type"])
+            if t["route_id"] in line:
                 calls[r["stop_id"]].add(t["shape_id"])
                 ends[r["trip_id"]].append((int(r["stop_sequence"]), r["stop_id"]))
+                many[r["stop_id"]] += 1
+                kept[r["stop_id"]].add(routes[t["route_id"]].get("is_substitute_transport") == "1")
         last = {q for v in ends.values() for q in (min(v)[1], max(v)[1])}
-        stops = {r["stop_id"]: r for r in rows("stops.txt") if r["stop_id"] in calls}
+        stops = {r["stop_id"]: r for r in rows("stops.txt") if r["stop_id"] in calls and (zones is None or set(r["zone_id"].split(",")) & set(zones))}
+        used, pts = of if zones is None else {s for k in stops for s in calls[k]}, defaultdict(list)
+        for r in rows("shapes.txt"):
+            if r["shape_id"] in used:
+                pts[r["shape_id"]].append((int(r["shape_pt_sequence"]), float(r["shape_pt_lat"]), float(r["shape_pt_lon"])))
     shapes = {}
     for k in sorted(pts):
         p = np.array(sorted(pts[k]))
@@ -120,7 +185,8 @@ def timetable(path=GTFS):
         r = stops[k]
         x, y = frame.xy(np.array([float(r["stop_lat"])]), np.array([float(r["stop_lon"])]))
         out[k] = {"name": r["stop_name"], "code": r["platform_code"], "xy": [float(x[0]), float(y[0])], "shapes": sorted(calls[k]),
-                  "lines": sorted({of[s] for s in calls[k]}, key=int), "end": k in last}
+                  "lines": sorted({of[s] for s in calls[k]}, key=numbered), "end": k in last, "types": sorted(types[k], key=int), "calls": many[k],
+                  "passing": kept[k] == {True}}
     return shapes, out
 
 
@@ -240,6 +306,20 @@ def pieces(shapes, wired, tram, log=print):
     return out
 
 
+def stop_frame(s, shapes, rnd, along):
+    """(place, heading) of a stop's frame: the way as the shape with the most trips drives there, the point moved off the middle. `along`: the
+    shapes' lines with a place each metre, kept from one stop to the next."""
+    shape = max(s["shapes"], key=lambda q: shapes[q]["trips"])
+    if shape not in along:
+        line = shapely.LineString(shapes[shape]["xy"])
+        ms = np.arange(0.0, line.length, 1.0)
+        along[shape] = (line, ms, shapely.get_coordinates(line.interpolate(ms)))
+    line, ms, p = along[shape]
+    m = float(ms[int(np.argmin(np.hypot(*(p - s["xy"]).T)))])
+    # (at a terminus the shape ends at the stop: the frame's heading is that of its last metres)
+    return aimed(line, min(max(m, 12.0), line.length - 12.0), 12.0, shift=rnd.uniform(-STOP_ASIDE, STOP_ASIDE) - STOP_BACK)
+
+
 def tram_holds(root, out):
     """A question: does the tram's reading (#1511) hold a place, that is, within TRAM m of a tram route's track and on one of its pictures a reader
     read ({"read": {picture: how clear}} in tram-read.json; all it planned without that file: it left half of them unread)."""
@@ -334,15 +414,9 @@ def planned(root=ROOT, out=OUT, log=print):
                 at = [aimed(shapely.LineString(shapes[q["shape"]]["xy"]), (q["a"] + q["b"]) / 2, ROW / 2) for q in of]
                 add("strip", rows=[{"at": a, "heading": h, "m": round(ROW)} for a, h in at], lines=sorted({q["line"] for q in of}), late=late_ones, control=True, added=True)
     # the stops, the way as the shape with the most trips drives there; the point is moved off the middle
-    rnd = random.Random(SEED)
+    rnd, along = random.Random(SEED), {}
     for k, s in stops.items():
-        shape = max(s["shapes"], key=lambda q: shapes[q]["trips"])
-        line = shapely.LineString(shapes[shape]["xy"])
-        ms = np.arange(0.0, line.length, 1.0)
-        p = shapely.get_coordinates(line.interpolate(ms))
-        m = float(ms[int(np.argmin(np.hypot(*(p - s["xy"]).T)))])
-        # (at a terminus the shape ends at the stop: the frame's heading is that of its last metres)
-        at, h = aimed(line, min(max(m, 12.0), line.length - 12.0), 12.0, shift=rnd.uniform(-STOP_ASIDE, STOP_ASIDE) - STOP_BACK)
+        at, h = stop_frame(s, shapes, rnd, along)
         add("stop", at=at, heading=h, size=[STOP_WIDE, STOP_HIGH, STOP_SCALE], lines=s["lines"], late=late(s["lines"]), stop=k, name=s["name"], code=s["code"])
     # those named in again.json ({picture: why}, by hand: no stop in the frame, or its reader took the stop beside): once more round the point itself,
     # which is told to the reader then
@@ -437,8 +511,206 @@ def junctions(root=ROOT, out=OUT, others=(), log=print):
     return {"near": jr.NEAR, "lanes": city.doc["build"], "roads": city.R["build"], "data": None, "counts": dict(n), "junctions": keep}
 
 
+def bus_planned(log=print):
+    """The bus routes' stops: one picture for each stop point of BUS_ZONES a bus calls at, as the trolleybus's stops (`stop_frame`), but those a
+    trolleybus calls at too (`held`: #1543 has them). `point` is the timetable's own place, `tram` says a tram calls there as well, `passing` that
+    only substitute lines do, `calls` how many calls of buses the feed has there."""
+    shapes, stops = timetable(kinds=("3",), zones=BUS_ZONES)
+    held = sorted(k for k, s in stops.items() if "11" in s["types"])
+    rnd, along, pictures = random.Random(BUS_SEED), {}, []
+    for k, s in stops.items():
+        if k in held:
+            continue
+        at, h = stop_frame(s, shapes, rnd, along)
+        pictures.append({"n": BUS_FIRST + len(pictures), "set": "stop", "bus": True, "at": at, "heading": h, "size": [STOP_WIDE, STOP_HIGH, STOP_SCALE], "lines": s["lines"],
+                         "late": False, "stop": k, "name": s["name"], "code": s["code"], "point": [round(v, 2) for v in s["xy"]], "end": s["end"], "calls": s["calls"],
+                         **({"tram": True} if "0" in s["types"] else {}), **({"passing": True} if s["passing"] else {})})
+    first = set(draws({"seed": BUS_SEED, "pictures": pictures})["stop"]["calibration"])      # (read before the rule as well)
+    for p in pictures:
+        v = view_of(p).uv(*p["point"])[1]
+        if p["n"] >= BUS_MOVED_FROM and p["n"] not in first and v < -BUS_ACROSS:
+            d = v + BUS_ACROSS
+            p["at"], p["moved"] = [round(p["at"][0] - d * p["heading"][1], 2), round(p["at"][1] + d * p["heading"][0], 2)], round(d, 1)
+    at = {}
+    for p in pictures:
+        q = next((q for q in at.setdefault(tuple(p["point"]), []) if p["heading"][0] * q["heading"][0] + p["heading"][1] * q["heading"][1] > 0.9), None)
+        if q:
+            p["same"] = q["n"]
+        else:
+            at[tuple(p["point"])].append(p)
+    n = {"stop points with a bus": len(stops), "of them with a trolleybus too, held by #1543": len(held), "left": len(pictures),
+         "of them at the place of an earlier one": sum(1 for p in pictures if "same" in p), "of them with a tram too": sum(1 for p in pictures if p.get("tram")), "of them with substitute lines alone": sum(1 for p in pictures if p.get("passing")),
+         "frames moved across the street to the timetable's point": sum(1 for p in pictures if "moved" in p)}
+    log(json.dumps(n))
+    return {"bus": True, "seed": BUS_SEED, "zones": list(BUS_ZONES), "counts": n, "held": {"trolleybus": held}, "pictures": pictures}
+
+
+def batches(plan, held):
+    """Every reader's batches of BATCH pictures: {name: {"reader": letters, "pictures": [numbers]}}. K: the calibration, read by all; H: the others in
+    the plan's order, read by A, from BUS_LATER on by C; S: the second reader's tenth, read by B, from there on by D. (R, the second pictures, are added by `again`.)"""
+    out = {}
+
+    def cut(letter, ns, readers, width, later=None):
+        for i in range(0, len(ns), BATCH):
+            k = i // BATCH + 1
+            out[f"{letter}{k:0{width}d}"] = {"reader": later if later and k >= BUS_LATER[letter] else readers, "pictures": ns[i:i + BATCH]}
+    first = set(held["stop"]["calibration"])
+    cut("K", sorted(first), "ABCD", 2)
+    ps = [p for p in plan["pictures"] if p["set"] == "stop" and p["n"] not in first and "again" not in p]
+    k = BATCH * (BUS_ONCE - 1)
+    cut("H", [p["n"] for i, p in enumerate(ps) if i < k or "same" not in p or p["n"] in held["stop"]["second"]], "A", 3, "C")
+    cut("S", sorted(held["stop"]["second"]), "B", 3, "D")
+    return out
+
+
+def journal(out, **entry):
+    """One more entry of what was done, with its time: journal.json, a list."""
+    path = os.path.join(out, "journal.json")
+    with turn(os.path.join(out, "journal.lock")):      # (a fetch and a reader's run may end at once)
+        doc = SR.load(path) if os.path.exists(path) else []
+        doc.append({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **entry})
+        SR.save(path, doc)
+
+
+def progress(plan, out=BUS_OUT, log=print):
+    """What is fetched, drawn and read, by batch: {"ready": [(batch, reader)] whose pictures are all drawn and whose file is not there or not whole,
+    "waiting": [...] with a picture not drawn, "done": [...]} and the journal's sums."""
+    path = os.path.join(out, "batches.json")
+    got, drawn_ = (SR.load(path) if os.path.exists(path) else {}), {p["n"] for p in plan["pictures"] if os.path.exists(os.path.join(out, f"{p['n']:04d}.jpg"))}
+    state = {"ready": [], "waiting": [], "done": []}
+    for name, b in got.items():
+        for letter in b["reader"]:
+            f = os.path.join(out, "read", f"{letter}-{name}.json")
+            try:        # (a reader may be writing it this moment)
+                have = {r["n"] for r in SR.load(f)["pictures"]} if os.path.exists(f) else set()
+            except (ValueError, KeyError, TypeError):
+                have = set()
+            state["done" if have >= set(b["pictures"]) else "ready" if set(b["pictures"]) <= drawn_ else "waiting"].append((name, letter))
+    path = os.path.join(out, "journal.json")
+    said = SR.load(path) if os.path.exists(path) else []
+    runs = [e for e in said if e.get("what") == "run"]
+    try:
+        read = SR.everyone(out)
+    except (ValueError, KeyError, TypeError):
+        read = {}
+    log(f"pictures: {len(plan['pictures'])} planned, {len(drawn_)} drawn; read by {', '.join(f'{k} {len(v)}' for k, v in read.items()) or 'none'}")
+    log(f"batches: {len(state['done'])} done, {len(state['ready'])} ready, {len(state['waiting'])} waiting for pictures")
+    log(f"tiles asked for: {sum(e.get('tiles', 0) for e in said if e.get('what') == 'tiles')}, {sum(e.get('bytes', 0) for e in said if e.get('what') == 'tiles') / 1e9:.2f} GB; "
+        f"readers' runs: {len(runs)}, {sum(e.get('tokens', 0) for e in runs) / 1e6:.2f} million tokens")
+    log("ready: " + " ".join(f"{letter}-{name}" for name, letter in state["ready"][:40]) + (" ..." if len(state["ready"]) > 40 else ""))
+    return state
+
+
+def awaited(plan, out, n, every=60.0, most=6 * 3600.0, log=print, sleep=None, draw=None):
+    """Draws what the tiles here allow, again and again, until `n` batches are ready to read or every picture is drawn (or `most` s are over):
+    the state as `progress` gives it. So a reader's turn starts when the fetch has come far enough, with no one asking in between."""
+    import time
+    sleep, draw, t0 = sleep or time.sleep, draw or pictures, time.monotonic()
+    path = os.path.join(out, "batches.json")
+    only = {k for b in SR.load(path).values() for k in b["pictures"]} if os.path.exists(path) else None
+    while True:
+        missing = draw(plan, only, out, log=lambda *_, **__: None)
+        state = progress(plan, out, log=lambda *_: None)
+        if len(state["ready"]) >= n or not missing or time.monotonic() - t0 > most:
+            progress(plan, out, log)
+            return state
+        sleep(every)
+
+
+def twins(pictures):
+    """{picture: [(m along, its picture)]} of the stop points with another one on the same kerb, the same way, TWIN_ALONG m before or behind."""
+    tree, out = shapely.STRtree([shapely.Point(p["point"]) for p in pictures]), {}
+    for p in pictures:
+        v = view_of(p)
+        u, w = v.uv(*p["point"])
+        for i in tree.query(shapely.Point(p["point"]).buffer(TWIN_ALONG[1] + TWIN_ASIDE)).tolist():
+            q = pictures[i]
+            du, dw = (a - b for a, b in zip(v.uv(*q["point"]), (u, w)))
+            if TWIN_ALONG[0] <= abs(du) <= TWIN_ALONG[1] and abs(dw) <= TWIN_ASIDE and p["heading"][0] * q["heading"][0] + p["heading"][1] * q["heading"][1] > 0.9:
+                out.setdefault(p["n"], []).append((round(float(du), 1), q["n"]))
+    return out
+
+
+def again(plan, out=BUS_OUT, log=print):
+    """The stops to read once more, by the first reader's record: {picture: {"why", "at"}}. `at` is the second picture's middle: the timetable's own
+    point, or a place AGAIN_ON m along the first picture where that shows the stop running past its edge with no post read. None for a picture under
+    a roof or hidden (unreadable) unless the point lies at its edge, nor for one read a second time already."""
+    read, why = SR.everyone(out), {}
+    first = {}
+    for name in sorted(read, reverse=True):
+        first.update(read[name])
+    beside = twins([p for p in plan["pictures"] if "point" in p and "again" not in p])
+    for p in plan["pictures"]:
+        r = first.get(p["n"])
+        if p["set"] != "stop" or "again" in p or r is None:
+            continue
+        v, to = view_of(p), None
+        if r["q"] == "unreadable" and not ("point" in p and abs(v.uv(*p["point"])[1]) > STOP_HIGH / 2 - AGAIN_EDGE):
+            continue
+        ends = [q for q in (r["paint"] and r["paint"][:2], r["bay"] and [r["bay"][0], r["bay"][3]]) if q]
+        if "point" in p and abs(v.uv(*p["point"])[1]) > STOP_HIGH / 2 - AGAIN_EDGE:
+            say = "the timetable's point lies at the frame's edge or outside it"
+        elif r["stand"] == "?" and not r["sign"] and not r["paint"] and not r["shelters"]:
+            say = "no stop told in the frame"
+        elif not r["sign"] and not r["paint"] and not r["shelters"] and not r["bay"]:
+            say = "nothing read that marks a stop"
+        elif r["sign"] and any(abs(r["sign"][0] - v.uv(*p["point"])[0]) > abs(r["sign"][0] - v.uv(*p["point"])[0] - du) for du, _ in beside.get(p["n"], ())):
+            say = "the post read is another stop point's on the same kerb"
+        elif not r["sign"] and ends and max(q[1] for q in ends) >= STOP_WIDE - 1.0:
+            say, to = "the stop runs past the right edge", v.place(STOP_WIDE / 2 + AGAIN_ON, 0.0)
+        elif not r["sign"] and ends and min(q[0] for q in ends) <= 1.0 and max(q[1] for q in ends) < STOP_WIDE / 2:
+            say, to = "the stop runs past the left edge", v.place(STOP_WIDE / 2 - AGAIN_ON, 0.0)
+        elif r["sign"] and "point" in p and math.dist(v.uv(*p["point"]), r["sign"][:2]) > AGAIN_FAR:
+            say = "the post read lies far from the timetable's point"
+        else:
+            continue
+        why[str(p["n"])] = {"why": say, "at": [round(c, 2) for c in (to or p["point"])]}
+    log(f"{len(why)} stops to read once more: {dict(Counter(w['why'] for w in why.values()))}")
+    return why
+
+
+def with_again(plan, why, held=None):
+    """The plan with a second picture, BUS_AGAIN (AGAIN for a trolleybus's) further on, round the timetable's point for each stop of `why`, and the
+    batches R of them for reader C: (plan, batches)."""
+    far = BUS_AGAIN if plan.get("bus") else AGAIN
+    have, more = {p["n"] for p in plan["pictures"]}, []
+    for k in sorted(why, key=int):
+        p = next(q for q in plan["pictures"] if q["n"] == int(k))
+        if p["n"] + far not in have:
+            more.append({**p, "n": p["n"] + far, "at": why[k]["at"], "again": p["n"], "why": why[k]["why"], "added": True})
+    plan = {**plan, "pictures": plan["pictures"] + more}
+    ns = sorted(p["n"] for p in plan["pictures"] if "again" in p)
+    return plan, {f"R{i // BATCH + 1:03d}": {"reader": "C", "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
+
+
+def changed_again(plan, out=BUS_OUT, log=print):
+    """The batches V for reader BUS_OVER: every picture a reader of batches K, H or S said to differ between the flights (`changed` `yes`), but one
+    with a second picture, which stands for it and whose reader had the word `works` already."""
+    read = SR.everyone(out)
+    twice = {p["again"] for p in plan["pictures"] if "again" in p} | {p["n"] for p in plan["pictures"] if "again" in p}
+    ns = sorted({n for k, rs in read.items() if k != BUS_OVER for n, r in rs.items() if r.get("changed") == "yes"} - twice)
+    log(f"{len(ns)} pictures said to differ between the flights, to look at again for works")
+    return {f"V{i // BATCH + 1:03d}": {"reader": BUS_OVER, "pictures": ns[i:i + BATCH]} for i in range(0, len(ns), BATCH)}
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the photo's tiles and the pictures
+
+@contextlib.contextmanager
+def turn(path=None):
+    """One request of the photo's service at a time among the sessions of a machine: the lock file of the tiles' cache, held for a request and its pause."""
+    import lane_marks
+    path = path or os.path.join(lane_marks.cache_dir(), "fetch.lock")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a+") as f:
+        try:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX)
+        except ImportError:      # (Windows)
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
+        yield
 
 def tiles_of(pictures):
     import lane_marks
@@ -458,40 +730,75 @@ def flights_of(p):
     return ("summer", "leafoff") if p["late"] else ("leafoff", "summer")
 
 
-def tiles(pictures, fetch=False, log=print):
-    """What the pictures need of each flight; fetch: asked for one by one until all are here or one is not given."""
+def tiles(pictures, fetch=False, log=print, step=None, said=None, photos=None, lock=None):
+    """What the pictures need of each flight; fetch: asked for one by one, each in its turn (`turn`), until all are here or one is not given.
+    step: so many pictures at a time, both flights of them before the next ones'. said: called with what each part asked for."""
     import lane_marks
-    for flight in ("leafoff", "summer"):
-        photo = lane_marks.Photo(flight, fetch=False, log=log)
-        need = tiles_of([p for p in pictures if flight in flights_of(p)])
-        lack, size = [q for q in need if not photo.has(*q)], 0
-        log(f"{flight}: {len(need)} tiles, {len(lack)} to ask for", flush=True)
-        for i, q in enumerate(lack if fetch else ()):
-            try:
-                given = photo.download(*q)
-            except lane_marks.Refused as err:
-                log(f"refused: {err}")
-                given = False
-            if not given:
-                log(f"stopped at tile {q}: {len(lack) - i} still lacking")
-                return False
-            size += os.path.getsize(photo.path(*q))
-            if (i + 1) % 100 == 0 or i + 1 == len(lack):
-                log(f"{flight}: {i + 1} of {len(lack)}, {size / 1e6:.0f} MB", flush=True)
+    photos = photos or {f: lane_marks.Photo(f, fetch=False, log=log) for f in ("leafoff", "summer")}
+    for a in range(0, len(pictures), step or max(1, len(pictures))):
+        part = pictures[a:a + (step or len(pictures))]
+        for flight, photo in photos.items():
+            need = tiles_of([p for p in part if flight in flights_of(p)])
+            lack, size, t0 = [q for q in need if not photo.has(*q)], 0, datetime.datetime.now()
+            if step is None or lack:
+                log(f"{flight}{'' if step is None else f', pictures {part[0]['n']} to {part[-1]['n']}'}: {len(need)} tiles, {len(lack)} to ask for", flush=True)
+            for i, q in enumerate(lack if fetch else ()):
+                try:
+                    with turn(lock):
+                        given = photo.download(*q)
+                except lane_marks.Refused as err:
+                    log(f"refused: {err}")
+                    given = False
+                except KeyboardInterrupt:      # (stopped by hand: what was asked for so far is said all the same)
+                    if said:
+                        said(flight=flight, tiles=i, bytes=size, seconds=round((datetime.datetime.now() - t0).total_seconds()), pictures=[part[0]["n"], part[-1]["n"]], stopped="by hand")
+                    raise
+                if given:
+                    size += os.path.getsize(photo.path(*q))
+                if not given or (i + 1) % 100 == 0 or i + 1 == len(lack):
+                    log(f"{flight}: {i + given} of {len(lack)}, {size / 1e6:.0f} MB", flush=True)
+                if not given or i + 1 == len(lack):
+                    if said:
+                        said(flight=flight, tiles=i + given, bytes=size, seconds=round((datetime.datetime.now() - t0).total_seconds()), pictures=[part[0]["n"], part[-1]["n"]],
+                             **({} if given else {"stopped": list(q)}))
+                if not given:
+                    log(f"stopped at tile {q}: {len(lack) - i} still lacking")
+                    return False
     return True
 
 
 WORDS = {"leafoff": "APRIL 2026", "summer": "AUGUST 2026"}
 
 
+class Sun(SR.Shadows):
+    """Which way shadows fall at a place, or None farther than `reach` m from every pole whose shadow was measured."""
+
+    def __init__(self, points, reach=SUN_REACH):
+        super().__init__(points)
+        self.reach = reach
+
+    def way(self, x, y):
+        return super().way(x, y) if self.tree.query((x, y))[0] <= self.reach else None
+
+
 def frame(v, photo, shadows, title, lift=False):
-    """A photo in its rulers with a mast's shadow beside it (None without a tile): (image, share in shade)."""
+    """A photo in its rulers with a mast's shadow beside it (None without a tile): (image, share in shade). Where the shadows' way is not known
+    (`Sun`), the picture says so in the shadow's place."""
     a = v.photo(photo)
     if a is None:
         return None, 0.0
     shaded = float((a.mean(axis=2) < SR.SHADE).mean())
     b = SR.RR.lifted(a) if lift else SR.stretched(a)
-    return SR.sheet(v, b, title, shadows.way(v.x, v.y), SR.FLOWN_BY[photo.flight])[0], shaded
+    way = shadows.way(v.x, v.y)
+    im, d = SR.sheet(v, b, title, 0.0 if way is None else way, SR.FLOWN_BY[photo.flight])
+    if way is None:
+        x = SR.RULER + v.w + 11
+        d.rectangle((x, SR.RULER - 8, im.width, im.height), fill=(20, 20, 20))
+        for m in range(-int(v.high / 2), int(v.high / 2) + 1, 5):       # (the right ruler's numbers, which the shadow's words ran into)
+            d.text((x + 1, SR.RULER + (v.high / 2 - m) * v.scale), str(m), fill=SR.YELLOW, font=SR.font(15), anchor="lm")
+        x += 24
+        d.text(((x + im.width) // 2, SR.RULER + 40), "shadows' way\nnot measured\nhere: see the\nlamp posts'\nand trees' own", fill=SR.CYAN, font=SR.font(13), anchor="ma", align="center")
+    return im, shaded
 
 
 def stacked(images):
@@ -504,6 +811,14 @@ def stacked(images):
     return im
 
 
+def second_words(p, v):
+    """What a bus stop's second picture says above each photo: where the timetable has its point, which its reader goes by, and that the picture lies
+    further along where the first one cut the stop at its edge (the point then lies well behind or before the stop)."""
+    a, b = v.uv(*p["point"])
+    on = {"the stop runs past the right edge": " further on, the first cut the stop at its right edge", "the stop runs past the left edge": " further back, the first cut the stop at its left edge"}
+    return f"SECOND PICTURE{on.get(p.get('why'), '')}, the timetable's stop point at u {a:.0f}, v {b:.0f}" + ("" if v.holds(*p["point"]) else " (outside)") + "; u along, v up"
+
+
 def drawn(p, photos, shadows):
     """{the end of a file's name: image} of a planned picture; None without a tile."""
     first, *rest = flights_of(p)
@@ -513,6 +828,8 @@ def drawn(p, photos, shadows):
         return None if any(g is None for g in got) else {"": stacked(got)}
     v = view_of(p)
     way = "north up; u to the east, v to the north" if p["set"] == "loop" else "the bus drives to the right; u along, v up" if p["set"] == "stop" else "the way runs to the right; u along it, v up"
+    if p.get("bus") and "again" in p:
+        way = second_words(p, v)
     pair = []
     for f in (first, *rest):
         im, shaded = frame(v, photos[f], shadows[f], f"{say}{WORDS[f]}; {way}; metres")
@@ -529,11 +846,14 @@ def drawn(p, photos, shadows):
 def pictures(plan, only=None, out=OUT, log=print):
     import lane_marks
     photos = {f: lane_marks.Photo(f, fetch=False, log=log) for f in ("leafoff", "summer")}
-    shadows = {f: SR.Shadows(SR.load(os.path.join(out, SR.SUN_FILE[f]))["poles"]) for f in photos}
+    shadows = {f: (Sun if plan.get("bus") else SR.Shadows)(SR.load(os.path.join(out, SR.SUN_FILE[f]))["poles"]) for f in photos}
     n, missing = 0, []
     for p in plan["pictures"]:
         base = os.path.join(out, f"{p['n']:04d}")
         if only is not None and p["n"] not in only or os.path.exists(base + ".jpg"):
+            continue
+        if plan.get("bus") and not all(photos[f].has(*q) for f in photos for q in tiles_of([p])):     # (not tried: a tile is opened to know)
+            missing.append(p["n"])
             continue
         got = drawn(p, photos, shadows)
         if got is None:
@@ -554,7 +874,9 @@ def draws(plan):
     out = {}
     for i, which in enumerate(SETS):
         ns = [p["n"] for p in plan["pictures"] if p["set"] == which and not p.get("added")]   # (added after the draw)
-        rnd = random.Random(SEED + i)
+        if not ns:
+            continue
+        rnd = random.Random(plan.get("seed", SEED) + i)
         first = sorted(rnd.sample(ns, min(CALIBRATION, len(ns))))
         left = [n for n in ns if n not in first]
         out[which] = {"calibration": first, "second": sorted(rnd.sample(left, math.ceil(len(left) / 10)))}
@@ -603,7 +925,8 @@ def strip_problems(r, rows):
     return out
 
 
-def stop_problems(r):
+def stop_problems(r, bus=False):
+    """bus: a bus route's stop (#1603): which flight the record goes by and whether the two differ, and no trolley wire."""
     out = []
     if r.get("q") not in SR.QUALITY or r.get("q") != "clear" and not r.get("why"):
         out.append(f"q is one of {SR.QUALITY}; say in `why` what cannot be seen")
@@ -628,7 +951,14 @@ def stop_problems(r):
         out.append("sign: [u, v, sure] or null")
     if not isinstance(r.get("buslane"), list) or len(r["buslane"]) != 2 or set(r["buslane"]) - set(BUSLANE):
         out.append(f"buslane: [before, after], each one of {BUSLANE}")
-    if r.get("wire") not in YES:
+    if bus:
+        if r.get("by") not in BY:
+            out.append(f"by is one of {BY}")
+        if r.get("changed") not in CHANGED:
+            out.append(f"changed is one of {CHANGED}")
+        if r.get("changed") in ("yes", "works") and not r.get("note"):
+            out.append("changed: say in the note what differs between the two flights, or which of them shows works")
+    elif r.get("wire") not in YES:
         out.append(f"wire is one of {YES}")
     return out
 
@@ -660,15 +990,21 @@ def loop_problems(r):
 def problems(r, p):
     if p["set"] == "strip":
         return strip_problems(r, len(p["rows"]))
-    return {"wire": wire_problems, "stop": stop_problems, "loop": loop_problems}[p["set"]](r)
+    if p["set"] == "stop":
+        return stop_problems(r, bool(p.get("bus")))
+    return {"wire": wire_problems, "loop": loop_problems}[p["set"]](r)
 
 
-def checked(path, plan, log=print):
+def checked(path, plan, log=print, batch=None):
+    """batch: the pictures the file is to hold, all of them and no other."""
     by, bad = {p["n"]: p for p in plan["pictures"]}, 0
     doc = SR.load(path)
     named = [r["n"] for r in doc["pictures"]]
     if len(set(named)) != len(named):
         log(f"a picture twice: {[n for n, k in Counter(named).items() if k > 1]}")
+        bad += 1
+    if batch is not None and set(named) != set(batch):
+        log(f"the batch's pictures without a record: {sorted(set(batch) - set(named))}; records of others: {sorted(set(named) - set(batch))}")
         bad += 1
     for r in doc["pictures"]:
         got = problems(r, by[r["n"]]) if r["n"] in by else ["no such picture"]
@@ -723,14 +1059,17 @@ def agree_stop(a, b, n, off):
     if "?" not in (a["stand"], b["stand"]):
         n["how the bus stands", a["stand"] == b["stand"]] += 1
         n["a bay or not", (a["stand"] == "bay") == (b["stand"] == "bay")] += 1
+        n["an island or not", (a["stand"] == "island") == (b["stand"] == "island")] += 1
     if a["bay"] and b["bay"]:
         off["a bay's four places along"] += [abs(x - y) for x, y in zip(a["bay"][:4], b["bay"][:4])]
     if a["kerb"] and b["kerb"]:
         off["the kerb's place across"].append(abs(a["kerb"][0] - b["kerb"][0]))
     n["stop paint seen or not", bool(a["paint"]) == bool(b["paint"])] += 1
+    n["a shelter or none", bool(a["shelters"]) == bool(b["shelters"])] += 1
     n["as many shelters", len(a["shelters"]) == len(b["shelters"])] += 1
     for x, y in zip(sorted(a["shelters"]), sorted(b["shelters"])):
         if len(a["shelters"]) == len(b["shelters"]):
+            n["... a shelter's length (1 m)", abs((x[2] - x[0]) - (y[2] - y[0])) <= 1.0] += 1
             off["a shelter's length"].append(abs((x[2] - x[0]) - (y[2] - y[0])))
             off["a shelter's middle"].append(math.dist(((x[0] + x[2]) / 2, (x[1] + x[3]) / 2), ((y[0] + y[2]) / 2, (y[1] + y[3]) / 2)))
     n["the sign seen or not", bool(a["sign"]) == bool(b["sign"])] += 1
@@ -741,8 +1080,12 @@ def agree_stop(a, b, n, off):
     for i, w in enumerate(("before", "after")):
         if "?" not in (a["buslane"][i], b["buslane"][i]):
             n[f"a bus lane {w}", a["buslane"][i] == b["buslane"][i]] += 1
-    if "?" not in (a["wire"], b["wire"]):
+    if "?" not in (a.get("wire", "?"), b.get("wire", "?")):
         n["a trolley wire over it", a["wire"] == b["wire"]] += 1
+    if "by" in a and "by" in b:
+        n["the flight gone by", a["by"] == b["by"]] += 1
+        if "?" not in (a["changed"], b["changed"]):
+            n["the two flights differ or not", a["changed"] == b["changed"]] += 1
 
 
 def agree_loop(a, b, n, off):
@@ -800,15 +1143,63 @@ def known_shelters():
     return out
 
 
+OSM_STOP = 15.0         # m from the timetable's point within which a stop node of OSM's without the timetable's number is that stop's
+OSM_LANE = 7.0          # m from a picture's middle line within which a road of OSM's with a bus lane's tag is that street's
+
+
+def osm_stops():
+    """What local OSM says of bus stops without having been shown to a reader: ({the timetable's stop number: shelter yes / no}, [(x, y, yes / no)] of
+    the nodes with no such number, the roads with a bus lane's tag as one shape)."""
+    import geo
+    import osm_local
+    frame, by, loose, roads = geo.Frame(), {}, [], []
+    for n in osm_local.nodes(lambda t: (t.get("highway") == "bus_stop" or t.get("public_transport") == "platform") and t.get("shelter") in ("yes", "no")):
+        if n["tags"].get("ref:PID"):
+            by[n["tags"]["ref:PID"]] = n["tags"]["shelter"]
+        else:
+            x, y = frame.xy(n["lat"], n["lon"])
+            loose.append((float(x), float(y), n["tags"]["shelter"]))
+    lane = ("busway", "bus:lanes", "psv:lanes", "lanes:bus", "lanes:psv")
+    for w in osm_local.ways(lambda t: t.get("highway") and any(k.startswith(lane) and v not in ("no", "none") for k, v in t.items()), bbox=osm_local.BOX):
+        g = np.array([(q["lat"], q["lon"]) for q in w["geometry"]])
+        if len(g) > 1:
+            roads.append(shapely.LineString(np.stack(frame.xy(g[:, 0], g[:, 1]), axis=1)))
+    return by, loose, shapely.union_all(roads) if roads else shapely.LineString()
+
+
+def judge_bus(plan, read, known, n, only=None):
+    """A bus stop's records against local OSM: its stop node's shelter tag, and whether a road with a bus lane's tag runs along the picture."""
+    by, loose, lanes = known
+    for p in plan["pictures"]:
+        r = read.get(p["n"])
+        if r is None or r["q"] == "unreadable" or r["stand"] == "?" or only is not None and p["n"] not in only:
+            continue
+        said = by.get(p["stop"])
+        if said is None:
+            near = sorted((math.dist(p["point"], q[:2]), q[2]) for q in loose if abs(q[0] - p["point"][0]) <= OSM_STOP and abs(q[1] - p["point"][1]) <= OSM_STOP)
+            said = near[0][1] if near and near[0][0] <= OSM_STOP else None
+        if said is not None:
+            n[f"OSM's stop has shelter={said}", "a shelter read" if r["shelters"] else "none read"] += 1
+        v = view_of(p)
+        axis = shapely.LineString([v.place(0, 0), v.place(v.wide, 0)])
+        n["OSM has a bus lane along the picture" if axis.distance(lanes) <= OSM_LANE and axis.buffer(OSM_LANE).intersection(lanes).length >= 20 else "OSM has none",
+          "a bus lane read" if "yes" in r["buslane"] or r["stand"] == "buslane" else "none read" if "no" in r["buslane"] else "not told"] += 1
+
+
 def judge(plan, out=OUT, only=None, names=None, log=print):
     """The readers held to what they were not shown: DPP's trolleybus poles in the technical map, the timetable's stop points, OSM's shelters."""
-    poles, stops, n, off = dpp_poles(), timetable()[1], Counter(), defaultdict(list)
+    wire = any(p["set"] == "wire" for p in plan["pictures"])
+    poles, n, off = dpp_poles() if wire else [], Counter(), defaultdict(list)
+    stops = {} if all("point" in p for p in plan["pictures"] if p["set"] == "stop") else timetable()[1]
     tree = shapely.STRtree([shapely.Point(p[:2]) for p in poles])
     roofs = known_shelters()
     roof = shapely.STRtree(roofs)
+    known = osm_stops() if plan.get("bus") else None
     for name, read in SR.everyone(out).items():
         if names and name not in names:
             continue
+        if known:
+            judge_bus(plan, read, known, n, only)
         for p in plan["pictures"]:
             r = read.get(p["n"])
             if r is None or only is not None and p["n"] not in only or r.get("q") == "unreadable" or p["set"] == "loop":
@@ -833,7 +1224,7 @@ def judge(plan, out=OUT, only=None, names=None, log=print):
                     if v.holds(*q, 1.0):
                         n[f"{s['k']} {s['sure']}", "on a pole of DPP's" if j in have else "on none"] += 1
             else:
-                x, y = v.uv(*stops[p["stop"]]["xy"])
+                x, y = v.uv(*(p.get("point") or stops[p["stop"]]["xy"]))
                 if r["sign"]:
                     m = math.dist((x, y), r["sign"][:2])
                     off["the sign from the timetable's point"].append(m)
@@ -849,7 +1240,8 @@ def judge(plan, out=OUT, only=None, names=None, log=print):
                 for i, j, m in hit:
                     c = shapely.get_coordinates(near[j].minimum_rotated_rectangle)
                     off["a shelter's length against OSM's"].append(abs(max(math.dist(c[0], c[1]), math.dist(c[1], c[2])) - (r["shelters"][i][2] - r["shelters"][i][0])))
-    against_osm(plan, out, log)
+    if wire:
+        against_osm(plan, out, log)
     tally({k if isinstance(k, str) else ": ".join(k): v for k, v in sorted(n.items(), key=str)}, log)
     tally({f"{k}, m off (median, 90 %)": SR.shares(v) for k, v in off.items() if v}, log)
     return n, off
@@ -872,14 +1264,17 @@ def by_place(plan, out=OUT, log=print):
     """Every reading in the city's frame. A picture's first reader is the first letter's; a support has who else has it, and the ids of the points it stands
     on: `dpp` a trolleybus pole of DPP's, `tram` a support of the tram's sources, `archive` another pole or lamp post of the city's archive."""
     readers, doc = SR.everyone(out), {"supports": [], "wire": [], "ends": [], "loose": [], "nodes": [], "strips": [], "stops": [], "loops": []}
-    poles, rows, n, known = dpp_poles(), [], Counter(), surveyed()
+    wire = any(p["set"] == "wire" for p in plan["pictures"])
+    poles, rows, n, known = dpp_poles() if wire else [], [], Counter(), surveyed() if wire else None
     instead = {p["again"] for p in plan["pictures"] if "again" in p and any(p["n"] in r for r in readers.values())}
     for p in plan["pictures"]:
         records = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         if not records:
             n[p["set"], "not read"] += 1
             continue
-        r, v, lines = records[0][1], view_of(p), {"lines": p["lines"], "picture": p["n"]}
+        over = [x for x in records if x[0] == BUS_OVER] if p.get("bus") and len(records) > 1 else []     # (a picture looked at again for works)
+        records = [x for x in records if x not in over]
+        r, v, lines = (over or records)[0][1], view_of(p), {"lines": p["lines"], "picture": p["n"]}
         n[p["set"], "read"] += 1
         if p["set"] == "wire":
             for s, who, of, _ in SR.settled(records):
@@ -909,11 +1304,23 @@ def by_place(plan, out=OUT, log=print):
                                  "kerb": r["kerb"] and [*(located(v, (u, r["kerb"][0])) for u in (0, STOP_WIDE)), r["kerb"][1]],
                                  "paint": r["paint"] and [*(located(v, (u, r["kerb"][0] if r["kerb"] else -4.0)) for u in r["paint"][:2]), r["paint"][2]],
                                  "shelters": [box(v, s) for s in r["shelters"]], "sign": r["sign"] and [*located(v, r["sign"]), r["sign"][2]],
-                                 "buslane": r["buslane"], "wire": r["wire"], "note": r.get("note", "")})
+                                 "buslane": r["buslane"], "note": r.get("note", ""),
+                                 **({"wire": r["wire"]} if "wire" in r else {}), **{k: r[k] for k in ("by", "changed") if k in r},
+                                 **{k: p[k] for k in ("point", "tram", "passing", "again") if k in p}, **second(records),
+                                 **({"reader": (over or records)[0][0], "model": BUS_READERS.get((over or records)[0][0], "?")} if p.get("bus") else {}),
+                                 **({"first": records[0][0]} if over else {})})
         else:
             doc["loops"].append({**lines, "name": p["name"], "q": r["q"], "why": r.get("why", ""), "form": r["form"], "wire": r["wire"], "way": [located(v, q) for q in r["way"]],
                                  **{k: r[k] and located(v, r[k]) for k in ("in", "out")}, "masts": [[*located(v, q), q[2]] for q in r.get("masts", ())],
                                  **{k: [[*located(v, s[:2]), *located(v, s[2:4]), *s[4:]] for s in r[k]] for k in ("stands", "platforms", "shelters")}, "note": r.get("note", "")})
+    # (a stop point at another's place, not read itself, has the other's reading under its own name)
+    have = {r.get("again", r["picture"]): r for r in doc["stops"]}
+    for p in plan["pictures"]:
+        if p.get("same") in have and p["n"] not in have and "again" not in p:
+            doc["stops"].append({**{k: v for k, v in have[p["same"]].items() if k not in ("tram", "passing")}, "lines": p["lines"], "stop": p["stop"], "code": p["code"], "name": p["name"],
+                                 "same": p["same"], **{k: p[k] for k in ("tram", "passing") if k in p}})
+            n[p["set"], "not read"] -= 1
+            n[p["set"], "read at another's place"] += 1
     rows.sort(key=lambda q: (SR.SURE.index(q["sure"]), -q["edge"]))
     kept = SR.together(rows)
     for q in kept:
@@ -931,42 +1338,83 @@ def by_place(plan, out=OUT, log=print):
     return doc
 
 
-PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "tram-read.json", "again.json")
+def second(records):
+    """What a stop's second reader has against its first, where there is one: {"read": the letters of all who read it, "agree": {field: whether, or
+    m apart}} of the first two."""
+    if len(records) < 2:
+        return {}
+    a, b, who = records[0][1], records[1][1], "".join(k for k, _ in records)
+    if "unreadable" in (a["q"], b["q"]):
+        return {"read": who, "agree": {"readable": a["q"] == b["q"]}}
+    got = {"stand": a["stand"] == b["stand"], "shelters": len(a["shelters"]) == len(b["shelters"]), "buslane": a["buslane"] == b["buslane"]}
+    if len(a["shelters"]) == len(b["shelters"]) and a["shelters"]:
+        got["shelter m"] = round(max(abs((x[2] - x[0]) - (y[2] - y[0])) for x, y in zip(sorted(a["shelters"]), sorted(b["shelters"]))), 1)
+    got["sign"] = round(math.dist(a["sign"][:2], b["sign"][:2]), 1) if a["sign"] and b["sign"] else bool(a["sign"]) == bool(b["sign"])
+    return {"read": who, "agree": got}
+
+
+def readings(plan, out=OUT, log=print):
+    return {"format": 1, "flights": SR.FLOWN_BY["leafoff"].isoformat() + ", " + SR.FLOWN_BY["summer"].isoformat(), **by_place(plan, out, log)}
+
+
+PACKED = ("plan.json", "draws.json", "sun.json", "sun-august.json", "tram-read.json", "again.json", "batches.json", "journal.json")
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
     """Every reading by place, and every reader's file with the plan, the draws and the junctions' own, into raw/trolleybus-reading/."""
-    doc = {"format": 1, "flights": SR.FLOWN_BY["leafoff"].isoformat() + ", " + SR.FLOWN_BY["summer"].isoformat(), **by_place(plan, out, log)}
+    doc = readings(plan, out, log)
     a = SR.squeezed(os.path.join(raw, "readings.json.gz"), doc)
     pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}, "readings": doc}
-    # (calibration/: the first round's stops and loops, read by other frames and words than the ones that count)
-    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "read", "*.json")) + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
+    # (calibration/: the first round's stops and loops, read by other frames and words than the ones that count; the bus stops' rounds each in a folder)
+    for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "*", "read", "*.json"))
+                       + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
                        + glob.glob(os.path.join(out, "junctions", "[0-9]*.json")) + glob.glob(os.path.join(out, "junctions", "plan.json")) + glob.glob(os.path.join(out, "junctions", "draws.json"))):
         pack["read"][os.path.relpath(path, out).replace(os.sep, "/")] = SR.load(path)
     if glob.glob(os.path.join(out, "junctions", "read", "*.json")):      # (tools/junction_reading.py's own form, first reader before second)
         import junction_reading as jr
         pack["junctions"] = jr.gather(["S", "T"], os.path.join(out, "junctions"), os.path.join(raw, "junctions.json.gz"), log, tracks=jr.network())
     b = SR.squeezed(os.path.join(raw, "readers.json.gz"), pack)
-    log(f"raw/trolleybus-reading: readings.json.gz {a / 1000:.0f} kB, readers.json.gz {b / 1000:.0f} kB")
+    log(f"{os.path.relpath(raw, ROOT)}: readings.json.gz {a / 1000:.0f} kB, readers.json.gz {b / 1000:.0f} kB")
     return doc
 
 
+def same(path, log=print):
+    """Whether a pack unpacked into an empty folder gives the readings by place it holds: the proof that a pack is whole."""
+    import tempfile
+    doc = SR.load(path)
+    with tempfile.TemporaryDirectory() as tmp:
+        unpack(path, tmp, log=lambda *_: None)
+        got = readings(SR.load(os.path.join(tmp, "plan.json")), tmp, log=lambda *_: None)
+    differ = sorted(k for k in set(got) | set(doc["readings"]) if json.dumps(got.get(k), sort_keys=True) != json.dumps(doc["readings"].get(k), sort_keys=True))
+    log(f"{path}: {len(doc['read'])} readers' files unpacked give " + ("the same readings by place" if not differ else f"other readings in {differ}")
+        + f" ({', '.join(f'{k} {len(v)}' for k, v in got.items() if isinstance(v, list) and v)})")
+    return not differ
+
+
 BLIND = {"wire": 4, "strip": 4, "stop": 15, "loop": 4}   # pictures of a check's sample: of the wire so many a line
+BLIND_BUS = 100         # ... and of the bus routes' stops
 BLIND_JUNCTIONS = 8
 
 
 def sample(plan, held, junctions, seed):
     """What an independent reader reads again before any use: {set: [numbers]}, by a seed of the check's own. `held`: the draws of the calibration
-    and the second reader, left out; so are the pictures added later and the control strips. The wire's are drawn line by line."""
+    and the second reader, left out; so are the pictures added later and the control strips. The wire's are drawn line by line. Of the bus routes'
+    stops it is the picture whose record counts, so a stop's second picture where it has one, and no stop point that takes another's record."""
     rnd, out = random.Random(seed), {}
     for which, k in BLIND.items():
+        if which not in held:
+            continue
+        k = BLIND_BUS if plan.get("bus") else k
         # (nearly every loop was in the calibration, and all were read again after it by other words: only the second reader's are left out)
         done = {n for name, v in held[which].items() for n in v if which != "loop" or name == "second"}
-        left = [p for p in plan["pictures"] if p["set"] == which and p["n"] not in done and not p.get("added")]
+        left = [p for p in plan["pictures"] if p["set"] == which and p["n"] not in done and not p.get("added") and not (plan.get("bus") and "same" in p)]
         if which == "wire":
             out[which] = sorted(n for line in sorted({p["lines"][0] for p in left}, key=int) for n in rnd.sample([p["n"] for p in left if p["lines"][0] == line], k))
         else:
             out[which] = sorted(rnd.sample([p["n"] for p in left], min(k, len(left))))
+    if plan.get("bus"):     # (the picture whose record counts: a stop's second one where it has one; a stop point at another's place has no record of its own)
+        counts = {p["again"]: p["n"] for p in plan["pictures"] if "again" in p}
+        out["stop"] = sorted(counts.get(n, n) for n in out["stop"])
     if junctions:
         out["junctions"] = sorted(rnd.sample(junctions, min(BLIND_JUNCTIONS, len(junctions))))
     return out
@@ -987,45 +1435,79 @@ def unpack(path, out=OUT, log=print, blind=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather"):
+    for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather", "bus", "batches", "progress", "again", "changed"):
         ap.add_argument(f"--{name}", action="store_true")
+    ap.add_argument("--step", type=int, help="--tiles: so many pictures at a time, both flights of them before the next")
+    ap.add_argument("--await", dest="wait", type=int, metavar="N", help="--bus: draw as tiles come, until N batches are ready to read")
+    ap.add_argument("--ran", nargs=3, metavar=("BATCH", "READER", "TOKENS"), help="--bus: a reader's run into the journal")
+    ap.add_argument("--same", metavar="FILE", help="a pack unpacked gives the same readings by place")
+    ap.add_argument("--raw", help="--gather: where to (default raw/trolleybus-reading, raw/bus-stop-reading with --bus)")
     ap.add_argument("--other", nargs="*", default=[], help="--junctions: plans whose junctions are read already")
     ap.add_argument("--only", help="these pictures: 12,20-31")
     ap.add_argument("--check", metavar="FILE")
-    ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
+    ap.add_argument("--agree", nargs=2, metavar=("A", "B"), help="two readers, or two groups of them as AC BD: the first letter that has a picture counts")
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--unpack", metavar="FILE")
     ap.add_argument("--blind", action="store_true", help="--unpack: the plan and the draws alone, nothing a reader wrote")
     ap.add_argument("--sample", type=int, metavar="SEED", help="the pictures and junctions an independent check reads again")
-    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--out")
     a = ap.parse_args(argv)
+    a.out, a.raw = a.out or (BUS_OUT if a.bus else OUT), a.raw or (BUS_RAW if a.bus else RAW)
+    if a.same:
+        return 0 if same(a.same) else 1
     os.makedirs(a.out, exist_ok=True)
     path, only = os.path.join(a.out, "plan.json"), SR.ranged(a.only) if a.only else None
     if a.unpack:
         unpack(a.unpack, a.out, blind=a.blind)
     if a.plan:
-        SR.save(path, planned(ROOT, a.out))
+        SR.save(path, bus_planned() if a.bus else planned(ROOT, a.out))
     if a.junctions:
         SR.save(os.path.join(a.out, "junctions", "plan.json"), junctions(ROOT, a.out, a.other))
     plan = SR.load(path) if os.path.exists(path) else None
-    if a.tiles and not tiles([p for p in plan["pictures"] if only is None or p["n"] in only], a.fetch):
+    if a.tiles and not tiles([p for p in plan["pictures"] if only is None or p["n"] in only], a.fetch, step=a.step,
+                             said=(lambda **kw: journal(a.out, what="tiles", **kw)) if a.fetch and a.bus else None):
         return 1
     if a.sun:
         import lane_marks
+        # (the bus routes' stops lie all over the city: the tram's poles of DPP's serve as well, wherever a tile under one is here)
+        poles = dpp_poles() + (SR.known_poles(ROOT) if a.bus else [])
         for f, far in (("leafoff", 6.0), ("summer", 4.0)):
-            SR.save(os.path.join(a.out, SR.SUN_FILE[f]), {"flight": f, "poles": SR.sun(lane_marks.Photo(f, fetch=False), dpp_poles(), far=far)})
+            got, to = SR.sun(lane_marks.Photo(f, fetch=False, log=lambda *_: None), poles, far=far), os.path.join(a.out, SR.SUN_FILE[f])
+            if a.bus and os.path.exists(to):      # (tiles come by and by: a pole measured before stays, also one of #1543's own file put there)
+                have = {(q[0], q[1]) for q in got}
+                got += [q for q in SR.load(to)["poles"] if (q[0], q[1]) not in have]
+            SR.save(to, {"flight": f, "poles": sorted(got)})
     if a.draws:
         SR.save(os.path.join(a.out, "draws.json"), draws(plan))
+    if a.batches:
+        SR.save(os.path.join(a.out, "batches.json"), batches(plan, SR.load(os.path.join(a.out, "draws.json"))))
+    if a.again:
+        why = again(plan, a.out)
+        SR.save(os.path.join(a.out, "again.json"), why)
+        plan, more = with_again(plan, why)
+        SR.save(path, plan)
+        SR.save(os.path.join(a.out, "batches.json"), {**{k: v for k, v in SR.load(os.path.join(a.out, "batches.json")).items() if k[0] != "R"}, **more})
+    if a.changed:
+        path = os.path.join(a.out, "batches.json")
+        SR.save(path, {**{k: v for k, v in SR.load(path).items() if k[0] != "V"}, **changed_again(plan, a.out)})
+    if a.ran:
+        journal(a.out, what="run", batch=a.ran[0], reader=a.ran[1], tokens=int(a.ran[2]), model=BUS_READERS.get(a.ran[1], "?"))
+    if a.wait is not None:
+        awaited(plan, a.out, a.wait)
+    if a.progress:
+        progress(plan, a.out)
     if a.pictures and pictures(plan, only, a.out):
         return 1
     if a.check:
-        return 1 if checked(a.check, plan) else 0
+        path = os.path.join(a.out, "batches.json")
+        batch = SR.load(path).get(os.path.basename(a.check)[2:-5], {}).get("pictures") if os.path.exists(path) else None
+        return 1 if checked(a.check, plan, batch=batch) else 0
     if a.agree:
-        agree(*(SR.reader(x, a.out) for x in a.agree), plan, only)
+        agree(*({n: r for letter in reversed(x) for n, r in SR.reader(letter, a.out).items()} for x in a.agree), plan, only)
     if a.judge:
         judge(plan, a.out, only, a.readers)
     if a.gather:
-        gather(plan, a.out)
+        gather(plan, a.out, a.raw)
     if a.sample is not None:
         path = os.path.join(a.out, "junctions", "plan.json")
         second = SR.load(os.path.join(a.out, "junctions", "draws.json")) if os.path.exists(os.path.join(a.out, "junctions", "draws.json")) else {}
