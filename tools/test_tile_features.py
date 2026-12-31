@@ -219,6 +219,10 @@ class Cut(unittest.TestCase):
         self.assertEqual(cover["on"], ["ground", "deck", "ground", "deck", "deck"])
         self.assertEqual(log, Counter({("deck", "open", "cover"): 2, ("ground", "street", "cover"): 1, ("deck", "fact", "cover"): 1}))
         self.assertEqual((pole["gz"], "on" in pole), ([200.0], False))   # (a support has its own rule: none without heights)
+        # (a lamp the orthophoto's reading found is on the deck, over a street too: the photo shows the upper level)
+        lamp = {"kind": "light_on_pole", "source": "lamps-found", "mount": "ground", "id": ["read"], "xy": [50.0, 20.0]}
+        lamp = tf.cut({"version": 1, "groups": [lamp]}, ground, T, E0, N0, decks=decks)[(0, 0)][0]
+        self.assertEqual((lamp["gz"], lamp["on"]), ([210.02], ["deck"]))
         near = tf.cut(f, low, T, E0, N0, decks=decks)[(0, 0)][0]
         self.assertEqual(near["gz"][1], 209.0)   # (a deck within DECK_OVER of the ground there: the ground's)
 

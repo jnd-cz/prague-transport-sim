@@ -2,7 +2,9 @@
 """Which lamps hang on a wire over the street and which are left out of the roadway (tools/lamp_wires.py, #1089):
 python -P -E tools/test_lamp_wires.py. No data needed: a street of made-up houses, 20 m from front to front."""
 import contextlib
+import gzip
 import io
+import json
 import os
 import sys
 import tempfile
@@ -147,6 +149,14 @@ class Wires(unittest.TestCase):
                 self.assertIn(name, str(e.exception))
             with self.assertRaises(SystemExit):
                 lw.Walls({"tile": 500.0, "origin": [0, 0], "tiles": [{"e": 0, "n": 0, "name": "a", "ground": {}}]}, d)
+
+    def test_a_lamp_the_third_reader_has_gone_is_left_to_the_changes(self):
+        row = lambda i, stands, *said, **k: {"id": i, "stands": stands, "readers": list(said), **k}  # noqa: E731
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "raw/lamp-reading"))
+            with gzip.open(os.path.join(d, "raw/lamp-reading/lamps.json.gz"), "wt", encoding="utf-8") as f:
+                json.dump({"lamps": [row("a", "none", "none", "none"), row("b", "none", "none", "there"), row("c", "none", "none", "there", third="gone"), row("d", "there", "there")]}, f)
+            self.assertEqual(lw.reading_of(d), {"a": "gone", "d": "stands"})
 
     def test_the_same_whatever_the_order(self):
         lamps, hooks = [(40 + 25 * i, (-1) ** i * 3) for i in range(12)], [(40 + 25 * i, (-1) ** i * 10) for i in range(12)]

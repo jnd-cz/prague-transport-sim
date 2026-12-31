@@ -127,13 +127,16 @@ def hooks_of(root=ROOT):
 
 
 def reading_of(root=ROOT):
-    """{id of an archive's point: `span`, `stands`, `off` or `gone`} of the reading's checked tiers."""
+    """{id of an archive's point: `span`, `stands`, `off` or `gone`} of the reading's checked tiers. `gone` only where every reader sees none: of the lamps
+    gone for one of two the blind check has 15 of 19 standing or in doubt (#1656). One the third reader settled as gone is left to tools/lamp_changes.py, which
+    keeps it where its street would go dark."""
+    from lamp_reading import agreed_gone
     out = {}
     for r in load(needed(READING, root))["lamps"]:
         if r.get("unchecked"):
             continue
         # (one read off its point, ["off", x, y], stands elsewhere: at its own point there is none, and its light falls there all the same)
-        word = ("span" if r.get("form") == "span" else "stands" if r["stands"] == "there" else None if r["stands"] == "?"
+        word = ("span" if r.get("form") == "span" else "stands" if r["stands"] == "there" else None if r["stands"] == "?" or r["stands"] == "none" and (not agreed_gone(r) or r.get("third"))
                 else "gone" if r["stands"] == "none" else "off")
         if word:
             for i in [r["id"], *(r.get("also") or [])]:

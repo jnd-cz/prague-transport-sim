@@ -401,7 +401,9 @@ def on_decks(g, xy, z, decks, facts=None, log=None):
             continue
         cls, zd, under, _ = o
         said = (facts or {}).get(g["id"][i])
-        to, why = (said, "fact") if said in ("deck", "ground") else ("deck", under) if under == "open" else ("ground", under)
+        # (a lamp the orthophoto's reading found stands on the level a photo from above shows: #1542)
+        read = g.get("source") == "lamps-found"
+        to, why = (said, "fact") if said in ("deck", "ground") else ("deck", "seen") if read else ("deck", under) if under == "open" else ("ground", under)
         if to == "deck":
             z[i], on[i] = zd + DECK_LIFT, "deck"
         if log is not None:
@@ -546,8 +548,10 @@ def write(out, graph, version, index, root=ROOT):
     tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no record now: its old file)
     index.setdefault("layers", {})[LAYER] = {"version": version}
     import sources
+    new = sum(len(g["id"]) for groups in out.values() for g in groups if g.get("source") == "lamps-found")   # (tools/lamp_changes.py: #1542)
     index["provenance"] = sources.stamp("tile_features.py", prev=index.get("provenance"), lists={
-        "features": sources.single("furniture", "dtmpoints", total, "features, cut to the tiles, on the tiles' ground")}, root=root)
+        "features": sources.entry("furniture", [{"dtmpoints": total - new, "lamps-found": new}.get(s, 0) for s in sources.LAYERS["furniture"]],
+                                  "features, cut to the tiles, on the tiles' ground")}, root=root)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
     tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)
@@ -626,6 +630,7 @@ def main():
         by = {k[1]: c for k, c in log.items() if len(k) == 2 and k[0] == what}
         print(f"  supports: {sum(by.values())} {say} ({', '.join(f'{s} {c}' for s, c in sorted(by.items(), key=lambda kv: -kv[1])) or 'none'})")
     for (to, why), say in ((("deck", "fact"), "on a deck by the answers"), (("deck", "open"), "on a deck over the water or no surveyed surface"),
+                           (("deck", "seen"), "on a deck, found there by the orthophoto's reading"),
                            (("ground", "fact"), "under a deck by the answers"),
                            (("ground", "street"), "under a deck over a surveyed street, until the review set's rule (asked)")):
         by = {k[2]: c for k, c in log.items() if len(k) == 3 and k[:2] == (to, why)}
