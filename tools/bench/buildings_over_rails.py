@@ -29,7 +29,7 @@ SIDE = 1.2    # m: about half a tram's width
 FROM = 0.3    # m
 TRAM = 3.2    # m over the rail: a tram's roof, its pantograph down
 PLACE = 80.0  # m: samples this near are one place (a hall)
-SEEN = 30000  # samples under a building at the least (32,573 on 31 December): with fewer, tiles were left out
+SEEN = 33000  # samples under a building at the least (33,178 on 31 December): with fewer, tiles were left out
 LOWER = 0.05  # m: a known place's lowest face may move this much, the tile files' step
 # {place: (its middle, samples, the lowest, why)}: no ceiling of ours: the model's own roof, or its step to the next
 KNOWN = {

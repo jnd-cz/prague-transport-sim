@@ -273,6 +273,8 @@ class Buildings(unittest.TestCase):
             y = float(lining[:, 1].max())
             self.assertLess(spanned(lining[:, [1, 0, 2]], y, step - 0.3, 203.0, 205.0), 0.01)
             self.assertGreater(spanned(lining[:, [1, 0, 2]], y, step + 0.3, 200.0, 205.0), 0.99)
+            for x in np.arange(step - 0.29, step - 0.01, 0.04):      # (none of it stands through the lower roof)
+                self.assertLess(spanned(lining[:, [1, 0, 2]], y, x, 203.0, 205.0), 0.02)
 
     def test_what_lies_over_or_under_the_tracks_level_is_not_touched(self):
         for z0, z1 in ((206.0, 215.0), (190.0, 199.0)):
