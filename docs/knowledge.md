@@ -2158,6 +2158,16 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     side, where the two differ by 0.5 m or more, that is nearer the survey's own height and that the lidar, or the
     survey within 0.5 m, has there too: by those stairs the lidar's well lies over the sidewalk. (Before Divadelní's
     passage, (-625, -601), the lidar has 193.2 m over a road the survey has at 187.9 m: a hump in the road, as before.)
+  - **A street beside a passage runs down to its floor.** The street surface is one level a place, so its fill joins
+    the street to the floor beside it over some 4 m, not only on the deck's edge: by Divadelní the sidewalk of 193.3 m lay
+    at 191.0 m a metre and more away from the deck, Legerova, (517, -1151), a metre too low. `ground_mesh.off_the_floor`
+    holds a street's corner within 4 m of a deck, of a triangle beside it, to the lower of the survey's own height and the
+    lidar; the lidar 2.5 m out from the deck counts too where it has the survey's height within 0.3 m, there and
+    a metre further, since its own cells at the edge are half the floor's. Neither source alone will do: by many decks the survey's outline takes the deck's
+    top, 1-8 m over the street that is there, and before a passage the lidar can lie over a road surveyed on its floor.
+    Under a deck both can be wrong: by the railway's edge at Hlavní nádraží, (1291, -226), the walk's outline and the
+    raster run up its wall. `street_over_decks.py --beside` counts what lies 0.4 m or more under both: 1,143 m2 in data
+    2026-12-28a.
     Inside the deck's edge the passage's floor is halfway too: a lip of 193.0 m across U Kina's road at (-2497, -9066),
     191.8 m in the survey and the lidar. `ground_mesh.off_the_deck` lays such a corner on the lidar from 0.5 m on where
     the survey's height is nearer the lidar; without the survey's word it takes 2 m. One of the survey's own points there

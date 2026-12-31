@@ -1377,6 +1377,14 @@ class BesideAStrip(unittest.TestCase):
         # road surveyed at the floor: the street stays)
         self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, low, street, lambda px, py: np.full(len(px), 188.0))[1].any())
         self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, low, low, lambda px, py: np.full(len(px), 193.3))[1].any())
+        # (a wall's top out there is not the street's level: only what the raster has at the corner itself counts)
+        wall = gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]),
+                                lambda px, py: np.where(np.asarray(px) > 11, 198.0, 188.0))
+        self.assertFalse(wall[1].any())
+        # (nor its face, which passes the survey's height on the way up)
+        face = gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]),
+                                lambda px, py: 188.0 + 1.6 * np.maximum(np.asarray(px, float) - 10, 0))
+        self.assertFalse(np.any(face[0] > 189))
         # (never down, and nothing without a deck or a survey; under the deck the lidar is asked at the corner alone)
         self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, np.full(6, 194.0), street, lidar)[1].any())
         self.assertFalse(gm.off_the_floor(None, x, y, tx, y, z, street, lidar)[1].any())
