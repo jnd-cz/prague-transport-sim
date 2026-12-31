@@ -514,6 +514,7 @@ def compare(out=OUT, table=None, log=print):
 LIVE = ("realtime", "yes", "digital", "interactive")     # OSM's departures_board that is a display
 NEAR_OSM = 8.0           # m from a platform's track within which an OSM object without its ref:PID is that platform's
 HUB = 150.0              # m from a platform to a metro's or a railway's stop
+GTFS = os.path.join(ROOT, "raw", "PID_GTFS.zip")
 DAY = "20261021"         # a Wednesday of the pinned timetable
 
 
@@ -550,7 +551,7 @@ def osm_words(ways):
     return out, how
 
 
-def timetable(day=DAY, path=os.path.join(ROOT, "raw", "PID_GTFS.zip")):
+def timetable(day=DAY, path=GTFS):
     """({tram stop point: departures that day}, {"1" metro, "2" rail: [(lat, lon)] of their stop points})."""
     import csv
     import datetime
