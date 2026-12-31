@@ -3,7 +3,7 @@
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
-**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; past 80 m 2,110 of 7,605 are read. Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
+**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; past 80 m 5,349 of 7,605 are read (31 December). Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
 **30 December: 282 lamps read as gone stand where another level lies over or under the street, which the photo cannot show. They count as `?` now (below, "Another level"). Gone are 1,850, and 383 more stand on another point.**
 
@@ -154,13 +154,40 @@ small globes without a shadow, thin posts taken for signs, and feet under a crow
 
 Also learnt: posts of about 1 m by a path are bollard lamps, which the check had refused; globes side by side at the top throw one shadow, so `two` is again rather too few.
 
+### 80 to 150 m, where the photo is at hand
+
+Read on 31 December, records only. The band's order was made anew first: the places all three pictures of which lay here whole came into batches 446 to 481 (3,239 lamps and 217 controls), the others, which lack 1,787 tiles, into 482 to 506. No tile was
+fetched. With the first quarter's 2,110 that is 5,349 of the band's 7,605 lamps; **2,256 are left.**
+
+| | lamps | | form of the 3,997 that stand | lamps |
+|---|---|---|---|---|
+| stand at the archive's point | 3,882 | | luminaire on the top, no arm | 2,188 |
+| stand 1 to 6 m off | 115 | | one luminaire on an arm | 1,254 |
+| gone, the lamp stands on another point | 50 | | two luminaires | 244 |
+| **gone** | **409 (8 %)** | | three or more / hung on a wire / wall | 44 / 43 / 21 |
+| cannot be told | 893 (17 %) | | cannot be told | 203 |
+
+2,181 are street lamps, 1,666 park lamps, 51 historic. 2,533 have a height, 401 of them rough. 46 more were read as gone and are off the list, because another level lies there (next section); they are among those that cannot be told.
+
+| two readers, batches 446 to 481 | the same |
+|---|---|
+| stands, gone, cannot be told | 227 of 261 (87 %) |
+| form / family, where both tell it | 148 of 160 (92 %) / 149 of 158 (94 %) |
+| height | 0.21 m apart in the middle, 0.60 at 90 % |
+| bare control places called a lamp there | 1 of 217 |
+
+**All 409 gone lamps have a second, blind reading** (batches 5047 to 5049 and 5054 to 5059, where places that stand are mixed among them): **317 are gone for both, at 53 the second cannot tell, at 39 it sees a lamp.** At a few of the 39 both saw the lamp in
+April and not in August; others are garden lights under 1 m, sign posts and lamps hung on a wire. The row's `readers` has both words: a removal list should take the 317. Nearer the track most gone lamps have one reader only (818 of tier 1's 995, 612 of tier 2's 710 up to 80 m).
+
+One record (24014) keeps the check's flag: a column of 18 m by its shadow, looked at twice.
+
 ## Another level: not readable from above
 
 The photo shows the top level. The archive has a lamp's place without its height, so a lamp under a bridge is read as gone: bare carriageway, in truth the deck over it. The maintainer (30 December): such lamps come off the removal
 list if there is something beneath. `tools/lamp_levels.py` finds them from the survey's areas of another level (`data/city.dtm.json`) and OSM's bridges, roofs, passages and underpasses within 2 m; its text has the rule. `data/city.decks.json` and
 `city.structures.json` hold only the tram's own bridges and tunnels, which come from the same OSM ways.
 
-| off the removal list | tier 1 | 20 to 40 m | 40 to 80 m | 80 to 150 m, read so far | all |
+| off the removal list | tier 1 | 20 to 40 m | 40 to 80 m | 80 to 150 m, read by 30 December | all |
 |---|---:|---:|---:|---:|---:|
 | under a bridge or a street above | 115 | 30 | 30 | 16 | 191 |
 | in an underpass or a tunnel below | 53 | 10 | 7 | 1 | 71 |
@@ -266,6 +293,9 @@ The bar was 85 % in light. Two readers alone missed it, so the third reading was
 
 **What was missed in light**, 41 lamps: 24 nobody marked, most of them under a crown or among a junction's signals; 10 were marked and the third reader could not tell; 5 he denied; 2 have their foot read 2.5 to 4 m off. At the overhead line's poles 22 of 34 are found, elsewhere 166 of 195 (85 %).
 In the rebuilt streets 5 of the 11 were marked and left open. "In light" is said of the whole window, so a lamp under a tree in the sun is among them. What is missed leaves a gap; it makes no wrong lamp.
+
+**A second look at the open places (31 December) settles little.** A fourth reader at high effort had 258 of the 259 on the closer sheets, with 36 unsettled marks of the hidden windows and 42 settled places mixed in: a lamp at 27, nothing at 53, 178 stay open. With it 194 of 229 known lamps in light
+would be found (85 %), but 8 of the 27 are doubtful to my eye (bare masts, a round sign, a bin). None is counted. More effort on the same three pictures is no way over the bar.
 
 **The overhead line's poles.** False finds were mostly a tram's mast without a lamp. A find within 2 m of one of the 9,666 poles in the built features, or one a reader calls a mast without telling its form, counts only where the third reader makes out the luminaire.
 Rebuilt streets are the weakest set: new masts at the building sites are on no list, and about 10 of 40 finds there I could not confirm.
