@@ -21,6 +21,8 @@ Stdlib only (tools run with -I). `python -I tools/sources.py` prints the table w
 the licence table (Markdown).
 """
 from dataclasses import dataclass
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -200,10 +202,12 @@ SOURCES = {
                             "(tools/railway_reading.py, tools/railway_marks.py)",
                             "railway-reading", f"Railways read (orthophoto): {IPR}; signals and ways onto platforms: © OpenStreetMap contributors (ODbL)",
                             "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12-29", "capture", licence="odbl-1.0",
-                            note="NOT FIT to build from, by the blind re-read of 180 pictures and 144 turnouts (PR #1621, 2026-12-30): a dwarf signal "
-                                 "(the same foot at 11 of 34), a signal read `low` (23 of 35), sleepers read `low` (108 of 175), a yellow plate only one "
-                                 "flight shows (15 of 19, the rest trains' roofs) and a way onto a platform the reader alone has. unfit() names them "
-                                 "per record. Fit: platforms, supports, signals on masts and gantries, the wire, sleepers read `high` or `medium`, "
+                            note="NOT FIT to build from on the first reader's word, by the blind re-read of 180 pictures and 144 turnouts (PR #1621, 2026-12-30): "
+                                 "a dwarf signal (the same foot at 11 of 34), a signal read `low` (23 of 35), sleepers read `low` (108 of 175), a yellow "
+                                 "plate only one flight shows (15 of 19, the rest trains' roofs) and a way onto a platform the reader alone has. Later "
+                                 "readers and OSM (2026-12-31) settled 264 of the 412 signals, 240 of the 479 plates and, with a caveat (84 %), 1,049 of the "
+                                 "1,828 sleepers, and found 30 plates of both flights to be none: settled() puts that on the records, unfit() names what is "
+                                 "left. Fit: platforms, supports, signals on masts and gantries, the wire, sleepers read `high` or `medium`, "
                                  "crossings, plates of both flights, fouling point markers. Weak: how many tracks a yard's row or a crossing has, wood "
                                  "read `medium` (71 of 83), plates missed (10 of 60), `low` supports in yards (9 of 12). Ways onto a platform are "
                                  "OSM's. docs/research/railway-reading-2026-12.md"),
@@ -227,7 +231,8 @@ SOURCES = {
 
 # The project's own readings that were read again blind before any use (AGENTS.md: calibrate by case against independent evidence), each held
 # to the files it was handed over as (tools/test_sources.py): `files` {path: (bytes, SHA-256)} as the snapshot pins them; `pack` the hand-over in
-# the store's hand-off folder and the file here that it is, byte for byte; `checked` where the re-read and the decision on it are written;
+# the store's hand-off folder and the file here that it is, byte for byte (`later` the same of later readers); `awaits` the files a coming
+# snapshot pins, registered ahead of it; `checked` where the re-read and the decision on it are written;
 # `unfit` {field of a record: (whether this record's value is one a build leaves out, why)}. A tool reads a record through unfit(), so that what
 # is not fit reaches no build unawares; it may still show such a value as a guess, never build from it alone.
 READINGS = {
@@ -247,26 +252,50 @@ READINGS = {
                         "a cycle strip or the stop's own strip is taken for one"),
         },
     },
-    # (a record is one of any of its lists: `rows`, `supports`, `signals`, `plates`, `platforms` ...; a signal alone has `faces`, a plate `flights`)
+    # (a record is one of any of its lists: `rows`, `supports`, `signals`, `plates`, `platforms` ...; a signal alone has `faces`, a plate `flights`.
+    # `settled`, `osm` and `seen` are the later readers' and OSM's word, put on it by settled(); a record without them is judged by the first reading alone)
     "railways-read": {
         "files": {"raw/railway-reading/readings.json.gz": (492026, "0fee74e26316aa0bd9661c4b581a032505470bc8084d8887ee0f81810bdfac6d"),
-                  "raw/railway-reading/readers.json.gz": (1018246, "573adf475eae2591762e4eb22e2685ae34719d8c266f7d2b32592f5f3df163c5")},
+                  "raw/railway-reading/readers.json.gz": (1018246, "573adf475eae2591762e4eb22e2685ae34719d8c266f7d2b32592f5f3df163c5"),
+                  "raw/railway-reading/settled.json.gz": (5969, "29218e27a9d700d83969d68dc091fb67761fc49b4a38bb9097f3062003168948"),
+                  "raw/railway-reading/second-readers.json.gz": (284470, "b5218f9b001cfd0f5b4827e54c1eacbc6a68b49bc055611a2b7c9004b9f8e251")},
+        "awaits": {"raw/railway-reading/settled.json.gz", "raw/railway-reading/second-readers.json.gz"},
         "pack": ("railway-reading-laptop-2026-12-29a.json.gz", "raw/railway-reading/readers.json.gz"),
+        "later": ("railway-reading-second-laptop-2026-12-31a.json.gz", "raw/railway-reading/second-readers.json.gz"),
         "checked": "PR #1621: 180 pictures and 144 turnouts read again blind on 2026-12-30, seed 1463476039, against a bar posted before "
-                   "(fit from 90 %, with a caveat from 80 %)",
+                   "(fit from 90 %, with a caveat from 80 %); 97 later readers on 2026-12-31 and OSM's signals on what was not fit, taken in on "
+                   "the maintainer's word of that day",
         "unfit": {
-            "bed": (lambda r: isinstance(r.get("tracks"), list) and any(t[-1] == "low" for t in r["tracks"]),
-                    "what a track lies on, where its last word is `low`: the blind reader had the same sleepers at 108 of 175 (62 %); the "
-                    "row's other tracks and every track's place are fit"),
-            "signal": (lambda r: "faces" in r and (r["k"] == "dwarf" or r["sure"] == "low"),
-                       "a dwarf's foot (the same at 11 of 34) or a signal read `low` (23 of 35); OSM's signal itself, its name and direction stand"),
-            "plate": (lambda r: "flights" in r and r["flights"] != "both",
-                      "a plate only one flight shows: the blind reader had 15 of 19, the other four are trains' roofs"),
+            "bed": (lambda r: isinstance(r.get("tracks"), list) and any(
+                        t[-1] == "low" and not (r.get("settled") and r["settled"][i] is True) for i, t in enumerate(r["tracks"])),
+                    "what a track lies on, where its last word is `low` and no second reader says the same: the blind reader had the same sleepers at "
+                    "108 of 175 (62 %), a third what two agree on at 218 of 261 (84 %); the row's other tracks and every track's place are fit"),
+            "signal": (lambda r: "faces" in r and (r["k"] == "dwarf" or r["sure"] == "low") and r.get("osm") is not True,
+                       "a dwarf's foot (the same at 11 of 34) or a signal read `low` (23 of 35) with no signal of OSM's within 4 m, which 3 to 5 in 100 "
+                       "have by chance; OSM's signal itself, its name and direction stand"),
+            "plate": (lambda r: "flights" in r and (r.get("seen") is False or r["flights"] != "both" and r.get("seen") is not True),
+                      "a plate only one flight shows and no reader confirms, or one no reader sees at all: wagon loads, engines' roofs, a glinting rail"),
             "access_read_alone": (lambda r: bool(r.get("access_read_alone")),
                                   "ways onto a platform OSM does not have: mostly the staff's steps; as many ways at 29 of 45"),
         },
     },
 }
+
+
+def settled(readings, words):
+    """The railways' readings with the later readers' and OSM's word on each weak record, for unfit(): both files' bytes as they are in raw/. A row gets
+    `settled` (per track: true, false, or null where nobody could say), a signal `osm` and `second`, a plate `seen`. The words are by the records'
+    numbers, so they hold for that one file of readings and are refused for any other."""
+    doc, said = json.loads(gzip.decompress(readings)), json.loads(gzip.decompress(words))
+    if hashlib.sha256(readings).hexdigest() != said["of"]:
+        raise ValueError("sources: settled.json.gz was made for another readings.json.gz")
+    for i, them in said["beds"].items():
+        doc["rows"][int(i)]["settled"] = them
+    for i, them in said["signals"].items():
+        doc["signals"][int(i)].update(them)
+    for r, seen in zip(doc["plates"], said["plates"], strict=True):
+        r["seen"] = seen
+    return doc
 
 
 def unfit(sid, record):
