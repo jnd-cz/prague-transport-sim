@@ -17,6 +17,8 @@ tools/serve.py's handler on a free port, Chromium on the GPU (tools/gpu.py). Che
   programs made beside its frames;
 - the stops' furniture as models (`gfx=stops`, src/stopModels.js) at night: the lights under the shelters' roofs are in the
   street's light, and by day none is;
+- the Christmas lights on the lamps' masts (`gfx=lamps`, #1640) by day as after dark: on 6 January and in Advent they hang by
+  Vozovna Žižkov, on 7 January and in July none does, with the lamps standing; nothing of them is fetched before a day of the season;
 - the menu's Light: shown for the city, hidden for a line; night picked at noon, then day: the first picture's lights again,
   the lamps gone; the address goes before the menu; a seeded ride keeps the day's light at any hour.
 --shots DIR: a picture of each hour there.
@@ -63,6 +65,9 @@ STATE = """() => { const W = window.weather, L = window.tileObjects.lamps, s = W
   return { sky: s.background.getHexString(), fog: s.fog.color.getHexString(), sun: +W.sun.intensity.toFixed(4), hemi: +W.hemi.intensity.toFixed(4), sunColour: W.sun.color.getHexString(),
     hemiColour: W.hemi.color.getHexString(), from: a(W.sun.position.clone().normalize()), lamps: s.userData.lamps ?? 0, code: !!s.userData.nightCode,
     drawn: L ? { glow: L.level ? L.drawn.glow : 0, stand: [...L.meshes.values()].some((m) => m.visible) } : null, beam: window.ride.daylight?.facts().beam ?? 0, facts: window.ride.daylight?.facts() ?? null }; }"""
+# the Christmas figures and the lamps of the tiles held
+HUNG = """async () => { const FIGURES = ["star", "comet", "angel", "girl", "bell"], L = window.tileObjects.lamps, n = (t, k) => (t.by.get(k)?.m.length ?? 0) / 16, T = [...(L?.tiles.values() ?? [])];
+  return { figures: T.reduce((s, t) => s + FIGURES.reduce((a, k) => a + n(t, k), 0), 0), lamps: T.reduce((s, t) => s + [...t.by.keys()].filter((k) => !FIGURES.includes(k)).reduce((a, k) => a + n(t, k), 0), 0) }; }"""
 LOOK_DAY = """async () => { const { lookDay } = await import('/src/season.js'), today = '2026-12-25', first = '2026-10-21', of = (o) => lookDay({ today, ...o });
   return [of({ day: first }), of({}), of({ asked: first, day: first, standIn: first }), of({ asked: first, day: first }), of({ asked: '2026-10-23', day: '2026-10-23', standIn: first }),
     of({ asked: '2026-12-28', day: first, standIn: first }), of({ asked: 'x', day: first, standIn: first }), of({ asked: first, day: first, standIn: first, fixed: true }), of({ day: first, fixed: true })]; }"""
@@ -212,6 +217,20 @@ def main():
                 under.append(page.evaluate(roofs))
             print(f"the lights under the shelters' roofs, noon, night, day: {under}", flush=True)
             check(all(u["held"] >= 2 for u in under) and [bool(u["cast"]) for u in under] == [False, True, False], f"the lights under the shelters' roofs: {under}")
+            check(not errors, f"page errors: {errors[:3]}")
+            # the Christmas lights by the ride's day (src/season.js), the lamps standing by day: one page through the season's end
+            asked = []
+            page.on("request", lambda r: asked.append(r.url))
+            page.goto(f"{base}&from={SHELTERS}&day=2027-01-07&trams=0&cars=0&time=12:00&gfx=lamps", timeout=300000)
+            page.wait_for_function(READY, timeout=300000)
+            hung, season = [[page.evaluate(HUNG), any(u.endswith("/xmasModels.js") for u in asked)]], ride.replace(FROM, SHELTERS)
+            for day_, time in (("2027-01-06", "12:00"), ("2027-01-07", "12:00"), ("2026-11-29", "12:00"), ("2026-07-01", "12:00"), ("2027-01-06", "22:00"), ("2027-01-07", "22:00")):
+                begin(f"{season.replace('2026-12-24', day_)}&time={time}", f"figures-{day_}-{time[:2]}", 500)
+                hung.append([page.evaluate(HUNG), page.evaluate("() => window.ride.lookDay")])
+            print(f"the Christmas lights, 7 January, then 6 and 7 January, Advent, July at noon, 6 and 7 January at 22:00: {hung}", flush=True)
+            check(not hung[0][1] and [h[1] for h in hung[1:]] == ["2027-01-06", "2027-01-07", "2026-11-29", "2026-07-01", "2027-01-06", "2027-01-07"], f"the days, and nothing fetched before the season: {hung}")
+            check(all(h[0]["lamps"] > 20 for h in hung) and [h[0]["figures"] >= 2 for h in hung] == [False, True, False, True, False, True, False] and not any(hung[i][0]["figures"] for i in (0, 2, 4, 6)),
+                  f"the Christmas lights by the day: {hung}")
             check(not errors, f"page errors: {errors[:3]}")
             # a page driven by a program, the flag left as it is
             test = browser.new_page(viewport={"width": 1280, "height": 720})

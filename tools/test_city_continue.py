@@ -6,7 +6,8 @@ tiles, data/city.routes.json and data/tram.gtfs.zip).
 A run of the pinned feed's first day (test_run_end's pick) begun two calls before its first trip's end, by its address,
 drops its part of the address once begun, and is driven on the autopilot past its next stop. The page reloaded opens the
 menu with Continue saying the run, its trip, its next stop and its points; Continue begins it again paused where it was:
-its place along its route, its clock, its points, its stops' states, and driven on it serves its next stop. Back to menu
+its place along its route, its clock, its points, its stops' states, those aboard (as many after a second Continue: the run
+begun at a later stop draws a load of its own each time, #1652), and driven on it serves its next stop. Back to menu
 and Continue on the same page give the same ride back, not rebuilt. Start over the kept run with points says that it
 replaces it, and only the second Start begins. A free ride guided to an end stop, kept and reloaded, continues at its
 place with its guide and clock."""
@@ -41,7 +42,7 @@ PAST = """async ([n, max]) => {
 NOW = """() => {
   const A = window.ride, G = A.game, R = A.ride, L = R.line, q = (id) => document.getElementById(id);
   return { id: window.cityPage.ride?.id, rel: L ? R.s - L.s0 : null, s: R.s, edge: R.place.edge, off: R.place.off, clock: G.clock, score: G.score,
-    log: G.log.length, next: G.nextStop, done: G.stops.filter((x) => x.done).length, onRun: G.onRun, paused: G.paused,
+    log: G.log.length, aboard: G.pax?.aboard ?? null, desk: G.tram.passengers, next: G.nextStop, done: G.stops.filter((x) => x.done).length, onRun: G.onRun, paused: G.paused,
     pause: q('pausePanel').classList.contains('show'), menu: !q('menu').classList.contains('hidden'), search: location.search,
     guide: A.guide ? A.guide.name : null, cont: q('contBox').hidden ? null : q('contWhat').textContent, startWhat: q('startWhat').textContent };
 }"""
@@ -102,6 +103,13 @@ def main_test(base):
               and b["log"] == a["log"] and b["done"] == a["done"] and b["next"] == a["next"] and b["onRun"],
               f"Continue: the run where it was: {b['rel']:.1f} m (kept {a['rel']:.1f}), clock {b['clock']:.1f} (kept {k['clock']:.1f}), "
               f"{b['score']:.0f} points ({a['score']:.0f}), stops {b['log']}/{b['done']}/{b['next']} ({a['log']}/{a['done']}/{a['next']})")
+        page.reload()
+        page.wait_for_function(MENU)
+        page.click("#btnContinue")
+        page.wait_for_function("() => window.ride && window.ride.ride.line && window.ride.game.paused && document.getElementById('pausePanel').classList.contains('show')")
+        b2 = page.evaluate(NOW)
+        aboard = [[x["aboard"], x["desk"]] for x in (a, b, b2)]
+        check(a["aboard"] > 0 and aboard == [aboard[0]] * 3 and a["aboard"] == a["desk"], f"Continue twice: as many aboard as when it was kept: {aboard}")
         page.click("#btnResume")
         page.evaluate(PAST, [a["log"] + 1, 40000])
         c = page.evaluate("() => { const G = window.ride.game; return { log: G.log.slice(-1)[0], onRun: G.onRun, penalties: G.penalties }; }")

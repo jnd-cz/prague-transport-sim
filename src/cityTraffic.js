@@ -352,9 +352,9 @@ export function cityTraffic({ scene, graph, ride, game, tiles, index, files, jun
   return {
     traffic, view, feed, game: G, gameView, viewOf,
     // one step: the traffic stepped round our tram's front; what it found on our track handed to the ride's game
-    step(h, clock = null) {
+    step(h) {
       cars = walkers = null;
-      traffic.update(h, traffic.focus(), clock?.cars(h), clock?.walkers(h));
+      traffic.update(h, traffic.focus());
       game.carsOnTrack = G.carsOnTrack;
       game.carsCrossing = G.carsCrossing || [];
     },
