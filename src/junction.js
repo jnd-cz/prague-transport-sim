@@ -556,6 +556,39 @@ export class Junction {
     return g.kind === 'tram' ? 'stop' : 'red';
   }
 
+  // ------------------------------------------------------------ what src/cityJunctions.js reads (src/coreProgram.js has the same)
+
+  // the s until the group goes (0 while it goes; Infinity while no change to it is under way)
+  toGo(id) {
+    if (this.green.has(id)) return 0;
+    const at = this.starting.get(id);
+    return at === undefined ? Infinity : Math.max(0, at - this.clock);
+  }
+
+  // the s its warning lasts yet (0 unless it shows one)
+  warnLeft(id) {
+    const at = this.ending.get(id);
+    return at === undefined ? 0 : Math.max(0, AMBER - (this.clock - at));
+  }
+
+  // the s a committed tram can still be held for
+  holdLeft(id) {
+    return Math.max(0, PHASE_HOLD - (this.ending.has(id) ? this.stretched.get(id) ?? 0 : this.held));
+  }
+
+  // the program and its phase in a line (F8), as the signal of group `id` has it
+  describe(id) {
+    const st = this.stages[this.stage];
+    return `stage ${this.stage + 1}/${this.stages.length}${this.next !== null ? `→${this.next + 1}` : ''} [${st.groups.map((x) => (x === id ? 'this' : this.byId.get(x).kind)).join(' ')}], ` +
+      `${this.aspect(id)}${this.waiting(id) ? `, ${this.waiting(id)} called` : ''}`;
+  }
+
+  // the shared section the group enters ('' for none)
+  shared(id) {
+    const other = this.sect.get(id);
+    return other === undefined ? '' : `, shared section: ${this.inside.get(id).length} collectors in from here, ${this.inside.get(other).length} from the other end`;
+  }
+
   // whether a group may move into the junction now (its go, green, warning or amber)
   open(id) {
     return this.green.has(id) || (this.ending.has(id) && this.byId.get(id).kind !== 'walk');

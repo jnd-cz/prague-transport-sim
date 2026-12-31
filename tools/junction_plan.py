@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """One controller per junction area (#33): the areas, their conflicts, intergreens and stages, worked out from the city's
-graphs. A prototype beside tools/junctions.py: it writes no file under data/ and nothing in the game reads it yet
-(docs/decisions/2026-12-23-junction-controller.md; src/junctionCore.js runs its plans).
+graphs (docs/decisions/2026-12-23-junction-controller.md; src/junctionCore.js runs its plans). The areas are a prototype
+beside tools/junctions.py that nothing in the game reads yet. **`--records` is a step of the build:** data/city.plans.json,
+a plan for each of today's records on its own (`records`), which the city's page runs with `?core=1` (src/coreProgram.js).
 
+    python -P -E tools/junction_plan.py --records          # data/city.plans.json (tools/rebuild.py's city phase)
     python -P -E tools/junction_plan.py                    # the city's counts
     python -P -E tools/junction_plan.py --at j25972472     # the area that holds a controller of today's, printed
     python -P -E tools/junction_plan.py --out reports/junction-plans.json   # every area's plan
@@ -58,6 +60,7 @@ import json
 import math
 import os
 import sys
+import zlib
 from collections import Counter, defaultdict
 
 import numpy as np
@@ -66,8 +69,13 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import city_lanes as cl  # noqa: E402
 import junctions as jn  # noqa: E402
+import sources  # noqa: E402
+from atomic import replacing  # noqa: E402
+from track_graph import edge_points  # noqa: E402
 
 ROOT = jn.ROOT
+OUT = os.path.join(ROOT, "data", "city.plans.json")
+FORMAT = 1
 STEP = 0.5                          # m between a path's samples
 FAR = {"tram": 60.0, "car": 60.0}   # m a movement is followed with no signal of its own before (measured: the record)
 NEAR = {("tram", "tram"): 2.6, ("car", "tram"): 2.3, ("tram", "walk"): 2.8, ("car", "car"): 2.0, ("car", "walk"): 2.5}
@@ -94,6 +102,9 @@ CYCLE = 90
 LEFTS = {"own": "own", "yield": "full"}    # --lefts: one kind for every left turn, to measure
 ORDER = 7                           # stages up to which every order is tried
 ALONE = (AMBER + 1, 5)              # s from a lone tram head's go to the cross street's green and back (`plan`)
+ON_DEMAND = 5.0                     # m from both stop lines to where a lone head's trams and its walkers meet (src/cityJunctions.js ALONE_MEET)
+SETTLE = 3                          # s after an entry's warning before a shared section's other entry may go: a tram that passed as its go
+                                    # ended has reached the contact that counts it in (src/junction.js SETTLE)
 TRACK = 1.5                         # m across: two tram stop lines within it are on one track
 TWIN = 2.5                          # m: two crossings whose ends are this near are one
 PEAK = 0.03                         # of the feed's trips in a weekday's busiest hour (16,252 in it, 7,302 on Tuesday 2026-10-27, 16-17 h)
@@ -781,7 +792,7 @@ def plan(name, groups, prs, busy=None, **more):
         r = {"id": g["id"], "kind": g["kind"], "min": MIN_GREEN}
         if g["kind"] == "walk":
             r["min"] = max(MIN_GREEN, math.ceil(ACROSS * g.get("walk", 0) / WALK))
-        for k in ("button", "yields", "assumed", "also", "turns", "blind"):
+        for k in ("button", "yields", "assumed", "asks", "also", "turns", "blind"):
             if g.get(k):
                 r[k] = g[k]
         if g.get("left"):    # (its left turns' kind, and where that comes from)
@@ -829,12 +840,27 @@ def plan(name, groups, prs, busy=None, **more):
             "stages": stages, "cycle": lost + sum(s["green"] for s in stages), "lost": lost}
 
 
-def from_record(rec):
+def from_record(rec, demand=False, **more):
     """The plan of one of today's records (data/city.junctions.json) on its own: its conflicts are the first meeting's
-    metres alone, so each is cleared by the two kinds' speeds on straight track, and none is permitted."""
-    kind = {g["id"]: g["kind"] for g in rec["groups"]}
+    metres alone, so each is cleared by the two kinds' speeds on straight track, and none is permitted. As src/junction.js
+    reads the record: a lone head's cross street (`plan`), or the walkers with a button of an on-demand crossing (`demand`,
+    #1309), who give way to the trams (`yields`); a shared section's two entries (`sections`, #1218) never go together, each
+    goes only when a tram asks (`asks`), and takes the conflicts of the heads on its way through."""
+    groups, meets = [dict(g) for g in rec["groups"]], {(a, b): (ma, mb) for a, b, ma, mb in rec["conflicts"]}
+    if demand:
+        meets.update({(g["id"], f"{rec['ctl']}~walk"): (ON_DEMAND, ON_DEMAND) for g in groups})
+        groups.append({"id": f"{rec['ctl']}~walk", "kind": "walk", "button": True, "yields": True, "assumed": True})
+    kind, entries = {g["id"]: g["kind"] for g in groups}, {}
+    for s in rec.get("sections", ()):
+        entries[tuple(s["groups"])] = {"ig": (AMBER + SETTLE, AMBER + SETTLE)}
+        for g, ws in zip(s["groups"], s.get("with", ())):
+            next(x for x in groups if x["id"] == g)["asks"] = True
+            for w, *_ in ws:
+                for (a, b), (ma, mb) in list(meets.items()):
+                    if w in (a, b) and (x := b if a == w else a) != g and not {(g, x), (x, g)} & {*meets, *entries}:
+                        meets[(g, x)] = (ma, mb) if a == w else (mb, ma)
     out = {}
-    for a, b, ma, mb in rec["conflicts"]:
+    for (a, b), (ma, mb) in meets.items():
         def run(k, m, clear):
             if k == "walk":
                 return m / WALK
@@ -844,7 +870,71 @@ def from_record(rec):
         wide = {"tram": 2.6, "car": 2.0, "walk": 3.0}    # (tools/junctions.py WIDTH: past the meeting by the other's)
         out[(a, b)] = {"ig": (max(least(ka, kb), seconds(run(ka, ma + wide[kb], True) - run(kb, mb, False))),
                               max(least(kb, ka), seconds(run(kb, mb + wide[ka], True) - run(ka, ma, False))))}
-    return plan(rec["ctl"], rec["groups"], out)
+    return plan(rec["ctl"], groups, {**out, **entries}, **more)
+
+
+def records(root=ROOT, facts=None):
+    """The plan of every record of data/city.junctions.json, as the page runs them with `?core=1`: (plans, the junction file
+    as read, its CRC-32). A record with an on-demand head of the placement (`demand`) has its walkers. Of the
+    facts (`programs`), those of whole junctions are used: no preference (`prefer`, with the trips of its trams for their
+    stage's green) and two timed for one go (`lead`). A street's left turns (`left`) and what is one junction (`apart`,
+    `together`) are the areas' (`city`)."""
+    def load(name):
+        with open(os.path.join(root, "data", name), "rb") as f:
+            return f.read()
+    raw = load("city.junctions.json")
+    J, place, H, RT, g = (json.loads(b) for b in (raw, *map(load, ("city.placement.json", "city.heads.json", "city.routes.json", "city.graph.json"))))
+    if not J["graph"] == g["build"] == H["graph"]:
+        raise SystemExit(f"junction_plan: city.junctions.json is of graph {J['graph']}, city.heads.json of {H['graph']}, the graph is {g['build']}")
+    facts = programs(root) if facts is None else facts
+    on = {f"{str(d['id']).split('/')[-1]}@{d['at'][0]}{'+' if d['dir'] > 0 else '-'}" for d in place["signals"] if d.get("demand")}
+    demand = {r["ctl"] for r in J["junctions"] if any(h in on for x in r["groups"] if x["kind"] == "tram" for h in x["heads"])}
+    for r in J["junctions"]:
+        if r["ctl"] in demand and (r["conflicts"] or r.get("sections") or any(x["kind"] != "tram" for x in r["groups"])):
+            demand.discard(r["ctl"])    # (it has streets or walkers of its own: src/cityJunctions.js `alone`)
+    of = {x["id"]: r["ctl"] for r in J["junctions"] for x in r["groups"]}
+    stop = {h["group"]: h["stop"] for h in H["heads"] if h["kind"] == "tram"}
+    runs = defaultdict(list)
+    for r in RT["routes"]:
+        for e, d, a, b, *_ in r.get("edges", ()):
+            runs[(int(e), int(d))].append((min(a, b) - 0.5, max(a, b) + 0.5, r.get("trips", 0)))
+
+    def trips(i):
+        e, mm, d = stop[i]
+        return sum(n for a, b, n in runs[(e, d)] if a <= mm / 1000 <= b)
+
+    def line(i):
+        p = np.asarray(edge_points(g, stop[i][0]))
+        cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        return np.interp(stop[i][1] / 1000, cum, p[:, 0]), np.interp(stop[i][1] / 1000, cum, p[:, 1])
+    none, leads = set(), defaultdict(list)
+    for f in facts:
+        if f.get("prefer") == 0:
+            if set(f["controllers"]) - set(of.values()):
+                raise ValueError(f"junction_plan: {f['id']}: no controller {f['controllers']}")
+            none.update(f["controllers"])
+        for a, b in f.get("lead", ()):
+            if not {a, b} <= set(of) or of[a] == of[b]:
+                raise ValueError(f"junction_plan: {f['id']}: {[a, b]} are not two junctions' groups")
+            leads[of[a]].append([a, of[b], b, round(after_go(math.dist(line(a), line(b))))])
+    out = []
+    for r in J["junctions"]:
+        c = r["ctl"]
+        p = from_record(r, c in demand, **({"prefer": 0, "busy": {x["id"]: trips(x["id"]) * PEAK for x in r["groups"] if x["kind"] == "tram"}} if c in none else {}),
+                        **({"leads": leads[c]} if c in leads else {}))
+        out.append({k: v for k, v in p.items() if v or k not in ("soft", "left", "lost")})
+    return out, J, f"{zlib.crc32(raw):08x}"
+
+
+def write_records(out=OUT, root=ROOT):
+    """data/city.plans.json: the plans of `records`, `graph` the graph's build and `junctions` the CRC-32 of the junction file
+    they were made from, which the page holds against the one it loaded (src/coreProgram.js readPlans)."""
+    plans, J, crc = records(root)
+    prov = sources.stamp("junction_plan.py", {"plans": sources.entry("signals", [len(plans), len(plans)], "controllers")}, root=root)
+    doc = {"format": FORMAT, "graph": J["graph"], "junctions": crc, "plans": plans, "provenance": prov, "attribution": sources.attribution(prov)}
+    with replacing(out, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    return doc
 
 
 def city(lefts=None, far=None, log=print, facts=None):
@@ -894,6 +984,7 @@ def by_far(fars, log=print):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--at", help="a controller of today's: its area's plan, printed")
+    ap.add_argument("--records", action="store_true", help="write data/city.plans.json: the plan of each of today's records")
     ap.add_argument("--out", help="write every area's plan")
     ap.add_argument("--lefts", choices=LEFTS, help="every left turn on a green of its own, or giving way, whatever the place says")
     ap.add_argument("--far", type=float, nargs="+", help="m a movement is followed: the areas for each")
@@ -901,6 +992,13 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.far:
         by_far(a.far)
+        return 0
+    if a.records:
+        doc = write_records()
+        n = Counter(len(p["stages"]) for p in doc["plans"])
+        print(f"{len(doc['plans'])} plans of data/city.junctions.json {doc['junctions']} ({doc['graph']}), stages {sorted(n.items())}, "
+              f"{sum(any(g.get('assumed') for g in p['groups']) for p in doc['plans'])} with a cross street or walkers assumed, "
+              f"{sum(p.get('prefer') == 0 for p in doc['plans'])} with no preference; wrote {os.path.basename(OUT)} ({os.path.getsize(OUT) / 1000:.0f} kB)")
         return 0
     plans, groups, prs = city(a.lefts)
     if a.at:

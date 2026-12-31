@@ -469,7 +469,7 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 **The build** writes `data/city.plans.json`, one plan per record of today (`from_record`), 102 kB compressed. Only
 `?core=1` loads it. The rebuild owner publishes it; no line is rebuilt. Step 3 folds the plans into the junction file.
 
-**The page** changes `src/cityJunctions.js` (after PR #1470, which changes it too):
+**The page** changes `src/cityJunctions.js`; `src/coreProgram.js` is the core under today's names:
 
 | today's `Junction` | the core |
 |---|---|
@@ -478,11 +478,11 @@ but it does need **a new built file**: the core takes stages, intergreens and le
 | `clock`, `green.has(id)` | `now`, `toGo(id) === 0` |
 | `starting` (the call bar's last 3 s, the hand call) | `toGo(id)`, null while nothing is decided |
 | `stage`, `next`, `waiting` (the overlay's line) | `report()` |
-| `pulse(cid)`: a wire contact calls or checks out | **to write.** One check-in may call several groups, and the check-out withdraws the others |
-| `sect`, `inside`, `gone`: collectors counted in a shared section | **to write** beside the core: it counts them and says `block(entry, true)` |
-| `ending`, `stretched`, `held` (seconds of warning and hold left, for the autopilot) | **to write:** two readers |
-| `yields`: the walkers of a crossing on demand wait for a gap between trams (#1309) | **to write:** the plan has it, the core does not read it yet |
-| `flush`: cars queued before a tram on its track (#1190) | only the line games use it: step 6 |
+| `pulse(cid)`: a wire contact calls or checks out | one check-in is one call to several groups, and its check-out withdraws it from all. The page names the tram, so a check-out takes that tram's own call |
+| `sect`, `inside`, `gone`: collectors counted in a shared section | counted beside the core, which is told `block(entry, true)`. The two ends take turns: the one that waited while the other had its go comes next |
+| `ending`, `stretched`, `held` (seconds of warning and hold left, for the autopilot) | `warnLeft`, `holdLeft`, on both programs |
+| `yields`: the walkers of a crossing on demand wait for a gap between trams (#1309) | the core reads it: they wait while a tram has called, but no longer than their own limit |
+| `flush`: cars queued before a tram on its track (#1190) | the city uses it too (`CityJunctions.queue`), so the core has it: the cars' stage first, and the tram's limit put off by 20 s at most |
 
 **Its proof**, with `?core=1` against without, the same trips and seeds:
 
