@@ -1356,6 +1356,33 @@ class BesideAStrip(unittest.TestCase):
                                   lambda k: np.full(len(k), 235.4), lambda px, py: np.full(len(px), 235.4))
         self.assertEqual((z.tolist(), held.tolist()), ([235.4], [True]))
 
+    def test_a_street_beside_a_passage_stays_off_its_floor(self):
+        # (#1638, beside Divadelní's passage, line 9 (-618, -600): the sidewalk of 193.3 m and the floor of 188 m, the street
+        # surface running down to it over 4 m, the raster over 2 m)
+        deck = shapely.box(0, 0, 10, 20)
+
+        def fill(d, reach):
+            return 193.3 - 5.3 * np.clip(1 - np.asarray(d, float) / reach, 0, 1)
+
+        def lidar(px, py):
+            return fill(np.asarray(px, float) - 10, 2.0)
+        x = np.array([10.2, 11.0, 12.5, 13.5, 14.5, 9.0])
+        y, tx = np.full(6, 10.0), np.array([10.6, 11.4, 12.9, 13.9, 14.9, 8.7])
+        z = np.r_[fill(x[:5] - 10, 4.8), 188.0]
+        street, low = np.array([193.3] * 5 + [188.0]), np.full(6, 188.0)   # (the last corner is the floor's, under the deck)
+        got, up = gm.off_the_floor(deck, x, y, tx, y, z, street, lidar)
+        np.testing.assert_allclose(got, np.r_[np.full(4, 193.3), z[4], 188.0], atol=1e-9)
+        self.assertEqual(up.tolist(), [True, True, True, True, False, False])   # (4.5 m out: past FLOOR_REACH)
+        # (the survey's outline has the deck's top and the lidar the low street all the way out, or the raster lies over a
+        # road surveyed at the floor: the street stays)
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, low, street, lambda px, py: np.full(len(px), 188.0))[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, low, low, lambda px, py: np.full(len(px), 193.3))[1].any())
+        # (never down, and nothing without a deck or a survey; under the deck the lidar is asked at the corner alone)
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, np.full(6, 194.0), street, lidar)[1].any())
+        self.assertFalse(gm.off_the_floor(None, x, y, tx, y, z, street, lidar)[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, z, np.full(6, np.nan), lidar)[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x[5:], y[5:], tx[5:], y[5:], z[5:], np.array([193.3]), lidar)[1].any())
+
     def test_past_a_walls_corner_a_corner_reads_out_towards_itself(self):
         # (#812, as under Letná's wall, line 17 (-176.28, 582.61): past the strip's corner (10, 0) the surface is the
         # ramp's, 194.8 m; square to the strip's south edge, beside the strip, the platform's 197.4 m. A corner 0.5 m

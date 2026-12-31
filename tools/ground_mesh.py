@@ -1715,6 +1715,8 @@ def off_the_deck(z, zl, outline=None):
 DECK_MEETS = 0.5  # m: the ground this near a deck's level comes to it (yard_at_deck)
 LAND_IN = 3.0  # m in from a deck's edge: a street's outline runs on under the deck this far (lands_inside)
 OFF_EDGE = 0.3  # m out from a deck's edge: whether a street's area lies off the deck there (lands_inside)
+FLOOR_REACH = 4.0  # m from a deck: the street surface's fill runs down to a passage's floor over this (off_the_floor)
+FLOOR_CLEAR = 2.5  # m out from a deck's edge: IPR's 1 m raster is past the passage's cells there (off_the_floor)
 DECK_EDGE = 1.5  # m round a deck that is not ours: still under its edge (under_decks; a wall's hold, wall_lines.HOLD)
 
 
@@ -1851,6 +1853,37 @@ def off_the_edge(edges, x, y, tx, ty, z, own, outline, lidar):
             zo[k[down]] = zl[down]
             held[k] = np.abs(zo[k] - zs) < np.abs(z[k] - zs)
     return np.where(held, zo, z), held
+
+
+def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
+    """Heights z of street corners (x, y), of triangles centred at (tx, ty), with those within FLOOR_REACH of a deck that
+    lie under both the survey's own height (own: at the corners) and the lidar raised to the lower of the two: (z, which
+    ones). The street surface is one level a place, and its fill runs the street down to the floor of a passage beside
+    it over some 4 m: beside Divadelní's passage, line 9 (-618, -600), the sidewalk of 193.3 m lay at 191.0 m, and
+    Legerova, (517, -1151), a metre under both. Under a deck, or before a passage, one of the two has the floor, and
+    the corner stays: the survey alone is not enough, since by many decks an outline takes the deck's own top.
+    Within 1-2 m of the edge the raster's own cells are half the floor's, so of a triangle beside the deck the lidar is
+    also asked FLOOR_CLEAR out from it: the road by the same passage, (-627, -600), surveyed at 193.0 m, has 191.1 m at
+    itself and 193.2 m from a metre out on."""
+    x, y, tx, ty, own = (np.asarray(v, float) for v in (x, y, tx, ty, own))
+    z = np.array(z, float)
+    up = np.zeros(len(z), bool)
+    if deck is None or not len(z):
+        return z, up
+    k = np.flatnonzero(np.isfinite(z) & shapely.dwithin(deck, shapely.points(x, y), FLOOR_REACH))
+    if not len(k):
+        return z, up
+    zl = np.array(lidar(x[k], y[k]), float)
+    i, n, at = out_from(deck, x[k], y[k], tx[k], ty[k])
+    if len(i):
+        q = at + FLOOR_CLEAR * n
+        near = np.hypot(x[k[i]] - at[:, 0], y[k[i]] - at[:, 1]) < FLOOR_CLEAR
+        zl[i[near]] = np.fmax(zl[i[near]], np.asarray(lidar(q[near, 0], q[near, 1]), float))
+    to = np.minimum(own[k], zl)
+    with np.errstate(invalid="ignore"):
+        ok = to - z[k] >= SMEAR_MIN
+    z[k[ok]], up[k[ok]] = to[ok], True
+    return z, up
 
 
 def lands(deck, x, y, tx, ty, z, lidar):
@@ -3625,6 +3658,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     deck_up = deck_area(D, box)
     at_deck = deck_edges(deck_up)
     n_edge = 0
+    at_side = np.zeros(len(m), bool)   # (corners of a triangle beside the deck that off_the_edge set)
 
     def surveyed(k, tops=()):
         """The survey's own height at the corners k (of m): their area's outline, triangulated (tops: off_the_tops)."""
@@ -3650,6 +3684,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
             zs[mm], sided = off_the_edge(at_deck, cx[m][mm], cy[m][mm], c3[:, 0], c3[:, 1], zs[mm],
                                          lambda px, py, kd=kd: streets.at(kd, px, py), lambda k, at=corners: surveyed(at[k]), lidar_)
             n_edge += int(sided.sum())
+            at_side[corners[sided]] = ~shapely.contains_xy(deck_up, c3[sided, 0], c3[sided, 1])
     # (a tree pit or a small bed in a sidewalk lies flush with it, on the sidewalk's street surface: pits, #696)
     in_pit = np.isnan(zs) & ~on_terrace & ~on_span & np.isin(sa, sorted(pits(D, np.unique(sa).tolist())))
     if in_pit.any():
@@ -3658,6 +3693,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     # off_the_deck, #761)
     # (but not a street that comes to the deck at its height: lands, #733)
     n_under = n_lands = 0
+    under_deck &= ~at_side   # (their own side's height by the survey: the raster's there is half the floor's, #1638)
     k = np.flatnonzero(under_deck & ~under_span & np.isfinite(zs))
     if len(k):
         c3 = fc[m[k] // 3].mean(1)
@@ -3674,6 +3710,13 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         zs[k], low = off_the_deck(zs[k], lidar_(cx[m][k], cy[m][k]),
                                   lambda q: np.where(floor[q], surveyed(k[q], tops), np.nan))
         n_under = int(low.sum())
+    # (and a street beside a passage lies on what the survey and the lidar both have there: off_the_floor, #1638)
+    n_floor = 0
+    k = np.flatnonzero(np.isin(sc, list(STREETS_ROAD | STREETS_WALK)) & ~on_span & ~on_terrace & np.isfinite(zs))
+    if deck_up is not None and len(k):
+        c3 = fc[m[k] // 3].mean(1)
+        zs[k], up = off_the_floor(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], surveyed(k), lidar_)
+        n_floor = int(up.sum())
     # (a lawn, a yard, a railway yard on the lidar ground (`g`, tools/zps_inside.py) has surveyed heights on its outline
     # only, and the page laid it on the lidar inside (src/terrain.js DtmSurface, #444): here the city mesh's, its outline
     # too, so it meets the terrain beside it. Its outline on a slope stood up to 5.5 m under the terrain, a wall, and a
@@ -3875,7 +3918,7 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
     nan = np.isnan(zc)
     no_height = {str(c): int(n) for c, n in zip(*np.unique(np.where(kind[nan] == "", corner_cls[nan], kind[nan]), return_counts=True))}
     log(f"  heights: {int(nan.sum())} corners without one {no_height}, {len(walls)} wall stretches hold "
-        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_lands:,} at a deck's end at its height, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {n_edge:,} street corners at a deck's edge read on theirs, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
+        f"{int(at_wall.sum()):,} corners, {n_under:,} street corners under a deck on the lidar, {n_floor:,} beside one off its floor, {n_lands:,} at a deck's end at its height, {n_cover:,} lidar corners on a cover, {n_smear:,} road corners beside a wall off its smear, {n_side:,} sidewalk corners by a wall read on their side, {n_edge:,} street corners at a deck's edge read on theirs, {int(on_hill.sum()):,} in a rock tunnel at the rails' level, {int(on_floor.sum()):,} of the tram's area in a covered tunnel, {int(belt.sum()):,} road corners at a raised tram belt's kerb, {surface.missed:,} survey corners off their area's triangles on the nearest one's surface, {time.time() - t1:.0f} s")
     if nan.any():  # (a survey area without heights: the lidar's)
         zc[nan] = lidar_w(cx[nan], cy[nan])
 
