@@ -4783,7 +4783,9 @@ D 1/2, the exam sets and the training manual (docs/research/prazsketramvaje/READ
   the last bit of the summed lengths said left or right, and a tree pit of six sides gave a sidewalk's corner 218.31 m
   on one machine and 218.20 on the other. Two changes of a junction path's curve, (2, 1.4) and (2.8, 1), are the same
   change, and a logarithm's last bit chose between them on 112 of 107,761 paths. Round before comparing, then let the
-  given order decide.
+  given order decide. Where OSM's node is itself the bend, both segments touch it and 1 mm says which one counts:
+  a signalled crossing on a bend of its street lost the walkers' heads on its carriageway (node 244214244), and half a
+  weir's bend had its water on the wrong side. Read the direction a little before and after the node, not at it.
 - A built file holds no time of its own build: `counts.seconds` made `city.carriageway.json` and `city.lanes.json` other
   files in every build, on one machine too (#1618). Times go to the log.
 - Python `-I` and `-E` ignore `PYTHONIOENCODING`: scripts call `sys.stdout.reconfigure(encoding="utf-8")`, and
