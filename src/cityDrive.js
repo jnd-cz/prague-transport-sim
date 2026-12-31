@@ -136,6 +136,7 @@ import { railFor } from './rail.js';
 import { Inspect } from './inspect.js';
 import { SkipButton, waitFor, mmss } from './skipWait.js';
 import { fmtTime } from './game.js';
+import { KEPT, keptWord, readRide as keptRec, writeRide } from './rideKeep.js';
 import { junctionTurns, indicating } from './indicators.js';
 import { PerfLog, machine, frameParts as P, GpuPasses } from './perf.js';
 import { CityPerfTest, PerfOverlay, offerPerf } from './perfTest.js';
@@ -146,8 +147,6 @@ import { AUTO, TrafficAuto, autoLevel, keepVerdict } from './trafficAuto.js';
 
 const FIRST = 250;    // m round the tram held before the page opens (tiles of 500 m: four at most)
 const LEFT = { thrown: 'a switch thrown against it', end: 'its end passed' };
-// where the last ride stood on this device: { build (the graph's), edge, off, dir (the way along it), x, y }
-const KEPT = 'tram.cityPlace'; // (the last ride, `keep`: its place, and since #1261 what Continue begins)
 const RIDE = ['from', 'to', 'trip', 'day', 'route', 'dir', 'at', 'place', 'stop', 'depot', 'watch', 'served', 'via', 'intro', 'clock']; // an address's ride; its other switches go on with each ride
 const IDLE_MS = 250;  // ms between the draws behind the menu or a pause (src/main.js's, #149)
 const LEAD = 20;      // s before its departure a run begins at its stop, the doors open (the user, 2026-12-11; the line game's 40)
@@ -274,24 +273,26 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // there (src/cityStep.js `record`). A ride the page opened under the menu (`backdrop`) keeps nothing. A ride begun as
   // a first ride (`guest`, #1450) leaves another kept run with points as it is, so Continue still begins that run:
   // the first rides are tried beside a shift, they do not end one (the maintainer's report of 2026-12-26).
+  // Returns the record where it is kept now (src/rideKeep.js), else null.
   const keep = (rec = null) => {
-    if (!cur || cur.backdrop || cur.benchmark) return;
+    if (!cur || cur.backdrop || cur.benchmark) return null;
     const k = cur.guest ? keptRec() : null;
-    if (k?.kind === 'run' && k.label?.score && k.id !== cur.id) return;
-    try { localStorage.setItem(KEPT, JSON.stringify({ ...(rec ?? cur.record()), build: graph.build, saved: Date.now() })); } catch { /* storage unavailable */ }
+    if (k?.kind === 'run' && k.label?.score && k.id !== cur.id) return null;
+    try {
+      const r = { ...(rec ?? cur.record()), build: graph.build, saved: Date.now() };
+      return writeRide(r) ? r : null;
+    } catch { return null; } // (a ride that cannot say where it is does not hold up the next one, or the menu)
   };
-  // the kept ride Continue begins, or null (none, or only a place kept before #1261)
-  const keptRec = () => { try { const k = JSON.parse(localStorage.getItem(KEPT) || 'null'); return k && typeof k.url === 'string' ? k : null; } catch { return null; } };
   addEventListener('pagehide', () => keep());
   // a lost graphics context (src/graphics.js): the ride stands and is kept now, not only as the page goes (a phone short
-  // of memory may end the page first), and after the reload the menu's Continue goes on with it
+  // of memory may end the page first), and after the reload the menu's Continue goes on with it. The card says so only
+  // where it was kept; else from when Continue goes on, or that this ride ends (#1652)
   onLost(() => {
     keepAwake(false);
     audio.setActive(false);
     if (!cur || cur.backdrop) return null;
     cur.send('pause', true);
-    keep();
-    return keptRec()?.id === cur.id ? { say: t('gl.keptRide') } : null;
+    return { say: keptWord(cur.ids, keep(), cur.game.clock) };
   });
   fetchForecast(); // the outdoor temperature by the timetable clock (src/weather.js)
   // (the address's other switches, `trams`, `time`, `seed`, `controls`, `debug` …, go on with each ride from the menu)
@@ -375,6 +376,8 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
     if (!S.first) { window.menu.back(); await load.show(t(replay ? 'pt.lowRun' : 'load.tram')); }
     ends.hide();
     ends.trip(null);
+    // (the ids a ride's record may stand under: a ride begun again has a new one, and its first write may fail, #1652)
+    if (resume) resume = { ...resume, ids: cur?.ids?.includes(resume.id) ? cur.ids : [resume.id] };
     if (cur) { keep(); release(); }
     try { await rideCity(S, q, resume, backdrop, benchmark); } catch (e) {
       release();
@@ -1441,7 +1444,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     at: (s) => { const p = ride.at(s); return { x: p[0], y: p[1] }; },
     height: (s) => ride.height(s),
   };
-  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, guest: !!(run && intro), record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
+  S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, guest: !!(run && intro), record: () => core.record(), skip: () => send('skip'), core, send, id, ids: [id, ...(resume?.ids ?? [])], url: rideUrl, backdrop, benchmark, model, inspectTrack });
   if (params.has('inspect') && !backdrop && !page.inspect.active) page.inspect.toggle(true); // (`?inspect`: begun in it)
   if (!backdrop && audio.tellLate()) send('say', t('msg.soundsLate'), 'info', 7);
   window.ride = api;

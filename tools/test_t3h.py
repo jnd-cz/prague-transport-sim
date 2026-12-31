@@ -211,7 +211,7 @@ SYNTHETIC = r"""async () => {
 
 GAME = """() => {
   const u = window.tramModel.userData, r = u.cars[0].userData.rig;
-  return { hybrid: !!u.rigged && u.vehicle === 't3h', cars: u.cars.length, doors: r.doors, open: window.game.doorOpenness,
+  return { hybrid: !!u.rigged && u.vehicle === 't3h', cars: u.cars.length, doors: r.doors, open: window.game.otherDoorsOpenness,
     credit: /SimonStrikesBack/.test(document.body.innerHTML + (window.game.data?.attribution || '')) };
 }"""
 
