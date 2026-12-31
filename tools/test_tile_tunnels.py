@@ -6,6 +6,7 @@ import os
 import struct
 import sys
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -251,6 +252,20 @@ class Shape(unittest.TestCase):
             tt.profile = was
         for (c, _, P), (_, _, Q) in zip(own, other, strict=True):
             np.testing.assert_allclose(np.asarray(P, float), np.asarray(Q, float), atol=1e-9, err_msg=str(c))
+
+    def test_a_portals_pieces_are_triangulated_on_a_tenth_of_a_millimetre(self):
+        # (the arch's outer edge is a buffer's: its corners come from the C library's sines, #1618)
+        import shapely
+        seen, was = [], shapely.constrained_delaunay_triangles
+
+        def looked(poly):
+            seen.append(shapely.get_coordinates(poly))
+            return was(poly)
+        with mock.patch.object(shapely, "constrained_delaunay_triangles", looked):
+            tt.tunnel(made(ground=hill(215.0)), hill(215.0))
+        c = np.concatenate(seen)
+        self.assertGreater(len(c), 40)
+        np.testing.assert_array_equal(c, np.round(c, 4))
 
     def test_the_wing_walls_hold_the_hill_beside_the_cut_and_end_where_it_does(self):
         def ground(xs, ys):

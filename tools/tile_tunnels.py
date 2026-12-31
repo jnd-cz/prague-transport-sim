@@ -786,6 +786,8 @@ def portal(p, i, sign, prof, parts, over, ground):
         for part in shapely.get_parts(poly):
             if part.geom_type != "Polygon" or part.area < 1e-4:
                 continue
+            # (on 0.1 mm again: the arch's outer edge is a buffer's, its corners the C library's sines, #1618)
+            part = shapely.transform(part, lambda c: np.round(c, 4))
             for t in shapely.constrained_delaunay_triangles(part).geoms:
                 dst += [A.at(i, lt, h, along) for lt, h in list(t.exterior.coords)[:3]]
     # (on 0.1 mm: the arch is the same to both sides of its middle, so which of a square's two diagonals its triangles take
