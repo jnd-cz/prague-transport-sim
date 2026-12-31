@@ -57,6 +57,8 @@ FAMILY = {"park": "park", "stop": "park", "historic": "lantern"}   # what a lamp
 ROAD = 12.0      # m from a carriageway's middle: 39,434 of the 59,898 lamps
 TURN = 40.0      # m: a lamp farther from any road turns nowhere
 SAME = 1.6       # m: two records of one lamp
+READ_AT = 3.0    # m from a bridge's mast: a lamp the orthophoto's reading found there is that mast's
+FOUND = "lamps-found"   # (the source of those: tools/lamp_changes.py add())
 INNER = ((-30.0, -20.0), 2200.0)   # the Old Town Square and a radius, m: the photographed columns are dark green inside, grey outside
 ALONG = 16.0     # m from a named street's line: the lamps of a fact's street
 STEP = 2.0       # m between the points a road's line is searched by
@@ -256,7 +258,7 @@ def bridge_lamps(out, profiles):
     # A lamp's survey point may be on the ground below its own mast (Trojský most).
     linked = {tuple(g["mast"][i]): j for j, (_, g, i) in enumerate(points)
               if g["kind"] in KINDS and g["mast"][i] and g["lamp"][i] != "none"}
-    used, moved, added = set(), {}, {}
+    used, moved, added, lit = set(), {}, {}, []
     for r in profiles:
         if not (head := r.get("head")):
             continue
@@ -339,12 +341,20 @@ def bridge_lamps(out, profiles):
             elif not ("standalone" in r and r["standalone"][0] <= s <= r["standalone"][1]):
                 continue
             used.add(j)
+            lit.append(mast or xy[j].tolist())
             turn = 0 if head == "pendants" else math.copysign(90, l) * (-1 if head == "short" else 1)
             g["lamp"][i], g["lampBy"][i], g["mast"][i] = head, "bridge", mast
             g["heading"][i] = round((along + turn) % 360, 3)
             if not isinstance(g.get("headingFrom"), list):
                 g["headingFrom"] = [g.get("headingFrom")] * len(g["id"])
             g["headingFrom"][i] = r["id"]
+    # A lamp the orthophoto's reading found here is the bridge's own, whatever its height: its foot is read at the head,
+    # up to an arm's length beside the deck, where the ground is the river's (17 of 3,033; #1542).
+    for at in lit:
+        for j in tree.query_ball_point(at, READ_AT):
+            _, g, i = points[j]
+            if j not in used and g.get("source") == FOUND and g["lamp"][i] != "none":
+                g["lamp"][i], g["lampBy"][i], g["heading"][i] = "none", "same", None
     # One owner even when the lamp point and mast straddle a seam.
     for k in sorted(moved, reverse=True):
         owner, g, i = points[k]

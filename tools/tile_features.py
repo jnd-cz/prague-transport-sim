@@ -401,7 +401,9 @@ def on_decks(g, xy, z, decks, facts=None, log=None):
             continue
         cls, zd, under, _ = o
         said = (facts or {}).get(g["id"][i])
-        to, why = (said, "fact") if said in ("deck", "ground") else ("deck", under) if under == "open" else ("ground", under)
+        # (a lamp the orthophoto's reading found stands on the level a photo from above shows: #1542)
+        read = g.get("source") == "lamps-found"
+        to, why = (said, "fact") if said in ("deck", "ground") else ("deck", "seen") if read else ("deck", under) if under == "open" else ("ground", under)
         if to == "deck":
             z[i], on[i] = zd + DECK_LIFT, "deck"
         if log is not None:
@@ -628,6 +630,7 @@ def main():
         by = {k[1]: c for k, c in log.items() if len(k) == 2 and k[0] == what}
         print(f"  supports: {sum(by.values())} {say} ({', '.join(f'{s} {c}' for s, c in sorted(by.items(), key=lambda kv: -kv[1])) or 'none'})")
     for (to, why), say in ((("deck", "fact"), "on a deck by the answers"), (("deck", "open"), "on a deck over the water or no surveyed surface"),
+                           (("deck", "seen"), "on a deck, found there by the orthophoto's reading"),
                            (("ground", "fact"), "under a deck by the answers"),
                            (("ground", "street"), "under a deck over a surveyed street, until the review set's rule (asked)")):
         by = {k[2]: c for k, c in log.items() if len(k) == 3 and k[:2] == (to, why)}
