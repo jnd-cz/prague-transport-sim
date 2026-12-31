@@ -1385,11 +1385,17 @@ class BesideAStrip(unittest.TestCase):
         face = gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]),
                                 lambda px, py: 188.0 + 1.6 * np.maximum(np.asarray(px, float) - 10, 0))
         self.assertFalse(np.any(face[0] > 189))
-        # (never down, and nothing without a deck or a survey; under the deck the lidar is asked at the corner alone)
+        # (at a wall's foot the outline and the raster climb the wall together: the lane a step on keeps the road where it
+        # is, out from the deck as well as into the triangle)
+        for lane in (lambda px, py: np.where(np.asarray(px) > 11.5, 188.0, 193.3), lambda px, py: np.where(np.asarray(py) > 10.8, 188.0, 193.3)):
+            foot = gm.off_the_floor(deck, x[1:2], y[1:2], tx[1:2], y[1:2] + 0.5, np.array([188.0]), np.array([191.0]), lane)
+            self.assertFalse(foot[1].any())
+        # (under the deck nothing is raised, whatever the two have there)
+        self.assertFalse(gm.off_the_floor(deck, x[5:], y[5:], tx[5:], y[5:], z[5:], np.array([193.3]), lambda px, py: np.full(len(px), 193.3))[1].any())
+        # (never down, and nothing without a deck or a survey)
         self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, np.full(6, 194.0), street, lidar)[1].any())
         self.assertFalse(gm.off_the_floor(None, x, y, tx, y, z, street, lidar)[1].any())
         self.assertFalse(gm.off_the_floor(deck, x, y, tx, y, z, np.full(6, np.nan), lidar)[1].any())
-        self.assertFalse(gm.off_the_floor(deck, x[5:], y[5:], tx[5:], y[5:], z[5:], np.array([193.3]), lidar)[1].any())
 
     def test_past_a_walls_corner_a_corner_reads_out_towards_itself(self):
         # (#812, as under Letná's wall, line 17 (-176.28, 582.61): past the strip's corner (10, 0) the surface is the

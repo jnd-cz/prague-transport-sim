@@ -1867,7 +1867,8 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     outline takes the deck's own top. Within 1-2 m of the edge the raster's own cells are half the floor's, so the lidar is
     also asked FLOOR_CLEAR out from it: the road by the same passage, (-627, -600), surveyed at 193.0 m, has 191.1 m at
     itself and 193.2 m from a metre out on. What it has there counts where it is the survey's height within FLOOR_SAME, a
-    metre further out too: it can be a wall's top or, by (-3477, -5365), its face."""
+    metre further out too: it can be a wall's top or, by (-3477, -5365), its face. And none is raised where the lidar a step on, out from the
+    deck or into the triangle, is nearer the height it has."""
     x, y, tx, ty, own = (np.asarray(v, float) for v in (x, y, tx, ty, own))
     z = np.array(z, float)
     up = np.zeros(len(z), bool)
@@ -1887,8 +1888,20 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
             level = (np.abs(far - own[k[i]]) <= FLOOR_SAME) & (np.abs(on - own[k[i]]) <= FLOOR_SAME)
         zl[i[level]] = np.fmax(zl[i[level]], far[level])
     to = np.minimum(own[k], zl)
+    # (at a wall's foot both climb the wall, and the raster a step on has the street: the lane by the same passage,
+    # (-624, -646), 189.1 m, where the outline has 190.9 m and the wall's own cells 192.9 m)
+    i, n, _ = out_from(deck, x[k], y[k], tx[k], ty[k])
+    c = np.column_stack([tx[k[i]] - x[k[i]], ty[k[i]] - y[k[i]]])
+    c /= np.maximum(np.hypot(*c.T), 1e-9)[:, None]
+    into = (c * n).sum(axis=1) >= 0      # (not back towards the passage)
+    street = np.zeros(len(k), bool)
+    for way, far, of in ((n, 1.0, slice(None)), (n, 2.0, slice(None)), (n, 3.0, slice(None)), (c, 1.0, into), (c, 2.0, into)):
+        j = i[of]
+        on = np.asarray(lidar(x[k[j]] + far * way[of, 0], y[k[j]] + far * way[of, 1]), float)
+        with np.errstate(invalid="ignore"):
+            street[j] |= on < (z[k[j]] + to[j]) / 2
     with np.errstate(invalid="ignore"):
-        ok = to - z[k] >= SMEAR_MIN
+        ok = (to - z[k] >= SMEAR_MIN) & ~street
     z[k[ok]], up[k[ok]] = to[ok], True
     return z, up
 
@@ -3716,7 +3729,9 @@ def build(ln, mesh=None, threads=8, log=print, within=None):
         n_under = int(low.sum())
     # (and a street beside a passage lies on what the survey and the lidar both have there: off_the_floor, #1638)
     n_floor = 0
-    k = np.flatnonzero(np.isin(sc, list(STREETS_ROAD | STREETS_WALK)) & ~on_span & ~on_terrace & np.isfinite(zs))
+    k = np.flatnonzero((np.isin(sc, list(STREETS_ROAD | STREETS_WALK)) | in_pit) & ~on_span & ~on_terrace & np.isfinite(zs))
+    if deck_up is not None and len(k):   # (a pit in a sidewalk goes with it)
+        k = k[shapely.dwithin(deck_up, shapely.points(cx[m][k], cy[m][k]), FLOOR_REACH)]
     if deck_up is not None and len(k):
         c3 = fc[m[k] // 3].mean(1)
         zs[k], up = off_the_floor(deck_up, cx[m][k], cy[m][k], c3[:, 0], c3[:, 1], zs[k], surveyed(k), lidar_)
