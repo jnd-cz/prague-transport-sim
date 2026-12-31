@@ -25,7 +25,7 @@ The file: `plates` [{id, kind, edge, m, dir, at, rule, ...}] in the placement re
 the way the sign is read (0: both ways), `at` [x, y] where a sign does not hang right of its track's clearance (the
 diamonds), `twin` the other track [edge, m] a diamond hangs beside, `by` what gave a diamond its tracks where no span did and `on` that rope's or support's id, `mount` what a photo shows it on, `fact` its id in data/truth.json, `fixed` what the fact set over the rule.
 `counts` by rule and kind. Built after the placement and the features (tools/rebuild.py); the page reads it with the
-signs' switch on only (src/signPlates.js, `?gfx=signs`).
+signs' plates on only (src/signPlates.js, off with `?gfx=nosigns`).
 """
 import argparse
 import json
