@@ -50,7 +50,9 @@ changed files are uploaded (each to a .part name, then renamed), files no longer
 deleted, the manifest is written last, and every 20 files on the way of what is up by then. A connection the host
 drops is opened again and the step tried again (#861); a deploy that stops all the same is resumed by the next run.
 A deploy that changes anything first writes "uncertain" into the manifest for every name it will change, so the next
-one, of this version or of another (a rollback), sends or deletes each of them wherever this one stopped (#1654).
+one, of this version or of another (a rollback), sends or deletes each of them wherever this one stopped (#1654). A
+deploy.py from before #1654 (--tag runs the tag's own) cannot read a manifest whose replacing stopped: end the newer
+version's deploy first, then roll back.
 Then, before the first file, it puts up the host's own version.json with "updating" (the
 commit going up and since when, #1459): the page then tells its player the game is being updated. The new
 version.json replaces it last; a deploy that stops leaves the mark, and the next one clears it.
@@ -412,9 +414,10 @@ def keep_review_sets(ftp, local, hashes, remote, up, gone):
     """A deploy of main keeps the sets the host's index lists that main does not send (#1076: every deploy of main
     dropped the branches' sets, uploaded by hand, from the review directory, #447): review_sets.kept on the host's
     index and the names in its reports/review/ after the deploy. Returns local, hashes and the plan with that index."""
-    raw = ftp.again(INDEX, lambda: fetch(ftp, INDEX))
+    raw = ftp.again(INDEX, lambda: last(ftp, INDEX))
     folder = review_sets.PREFIX.rstrip("/")
-    on_host = set(ftp.again(folder, lambda: listing(ftp, folder))) - {r.rsplit("/", 1)[-1] for r in gone if r.startswith(review_sets.PREFIX)}
+    there = set(ftp.again(folder, lambda: listing(ftp, folder)))
+    on_host = there - {r.rsplit("/", 1)[-1] for r in gone if r.startswith(review_sets.PREFIX)}
     shas = {r: h for r, h in hashes.items() if r.startswith(review_sets.PREFIX)}
     index, keep, closed = review_sets.kept(json.loads(local[INDEX]), as_json(raw), on_host, set(up), shas,
                                            info=review_sets.issues)
@@ -425,7 +428,9 @@ def keep_review_sets(ftp, local, hashes, remote, up, gone):
     local = {**local, INDEX: json.dumps(index, ensure_ascii=False, indent=1).encode()}
     hashes = {**hashes, INDEX: digest(local[INDEX])}
     # (the index is compared with the host's own, not with the manifest's record of it: a branch's upload changed it)
-    up, gone = plan(hashes, {**remote, INDEX: digest(raw) if raw is not None else None})
+    # (a .part beside it: its replacing stopped, so it goes up again whatever it says, #1654)
+    half = INDEX.rsplit("/", 1)[-1] + ".part" in there
+    up, gone = plan(hashes, {**remote, INDEX: digest(raw) if raw is not None and not half else None})
     return local, hashes, up, gone
 
 
@@ -454,7 +459,7 @@ def review_set_up(conf, names, connect, dry_run=False):
     ftp = Host(connect, cfg, password(cfg))
     try:
         def merged():
-            return review_sets.with_sets(as_json(ftp.again(INDEX, lambda: fetch(ftp, INDEX))), ours, set(files), branch, shas)
+            return review_sets.with_sets(as_json(ftp.again(INDEX, lambda: last(ftp, INDEX))), ours, set(files), branch, shas)
         index = merged()
         print(f"{cfg['name']}: {len(files)} review sets of {branch} ({', '.join(os.path.basename(f) for f in files)}); "
               f"the index then lists {len(index['sets'])} sets")
@@ -584,7 +589,8 @@ TRIES, PAUSE = 4, 5
 # the manifest of what is up goes up every so many files, so a deploy that stops is resumed, not started over
 MANIFEST_EVERY = 20
 # what the manifest holds in place of a digest for a name a deploy is about to change: no file has it, so the next
-# deploy, of any version (an older deploy.py too), sends the file again or deletes it
+# deploy, of any version (an older deploy.py too, but for a stop as the manifest itself was replaced: last()), sends the
+# file again or deletes it
 UNCERTAIN = "uncertain"
 
 
@@ -623,20 +629,28 @@ class Host:
 
 
 def remote_manifest(ftp, folder=""):
-    raw = fetch(ftp, folder + MANIFEST)
-    if raw is None:  # (a first deploy, or one that stopped as it replaced the manifest: settle())
-        return as_json(fetch(ftp, f"{folder}{MANIFEST}.part")) or {}
-    return json.loads(raw or b"{}")
+    return json.loads(last(ftp, folder + MANIFEST) or b"{}")  # ({}: a first deploy)
 
 
-def settle(ftp, folder=""):
-    """The manifest under its name again after a deploy that stopped, or was dropped, between the two halves of
-    upload()'s replacing: its .part is then the only copy, whole, and the next upload would write over it."""
-    if fetch(ftp, folder + MANIFEST) is None and as_json(fetch(ftp, f"{folder}{MANIFEST}.part")) is not None:
-        ftp.rename(f"{folder}{MANIFEST}.part", folder + MANIFEST)
+def last(ftp, rel):
+    """The last whole copy of a JSON file only the host has (the manifest, the review index), None when there is none:
+    under its name, or its .part where a run stopped, or was dropped, between the delete and the rename of upload()."""
+    raw = fetch(ftp, rel)
+    if raw is None:
+        raw = fetch(ftp, f"{rel}.part")
+        raw = raw if as_json(raw) is not None else None  # (half sent: a first one, that replaced nothing)
+    return raw
+
+
+def settle(ftp, rel):
+    """That last copy under its name again: the next upload would write over the .part."""
+    if fetch(ftp, rel) is None and last(ftp, rel) is not None:
+        ftp.rename(f"{rel}.part", rel)
 
 
 def upload(ftp, rel, value, made):
+    if rel == INDEX or rel.endswith(MANIFEST):
+        settle(ftp, rel)
     parts = rel.split("/")
     for i in range(1, len(parts)):
         d = "/".join(parts[:i])
@@ -665,11 +679,7 @@ def replace(ftp, local, hashes, remote, up, gone, folder="", mark=None):
 
     def record(m):
         body = json.dumps(m, indent=0).encode()
-
-        def put():
-            settle(ftp, folder)
-            upload(ftp, folder + MANIFEST, body, made)
-        ftp.again(folder + MANIFEST, put)
+        ftp.again(folder + MANIFEST, lambda: upload(ftp, folder + MANIFEST, body, made))
 
     # (what is on the host as it goes: a deploy that stops leaves it there, and the next one sends only the rest, #861)
     now = dict(remote)

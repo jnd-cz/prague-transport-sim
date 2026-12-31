@@ -4,6 +4,7 @@ import base64
 import ftplib
 from functools import cache
 import io
+import itertools
 import json
 import os
 from pathlib import Path
@@ -1101,14 +1102,33 @@ class DeployTest(unittest.TestCase):
 
     # two versions of a site: a file that stays, some that change, some only in the one or the other
     VERSIONS = {v: {"index.html": f"page {v}", "src/main.js": f"main {v}", "src/route.js": f"route {v}", "src/same.js": "same",
-                    f"src/only{v}.js": f"only {v}", f"src/new{v}/x.js": f"x {v}", "reports/review/index.json": '{"sets": []}',
+                    f"src/only{v}.js": f"only {v}", f"src/new{v}/x.js": f"x {v}", f"reports/review/{v}.json": f"set {v}",
+                    "reports/review/index.json": json.dumps({"sets": [{"file": f"reports/review/{v}.json", "issue": 1}]}, indent=1),
                     "version.json": json.dumps({"commit": v * 40})} for v in "ab"}
+
+    def branched(self, files):
+        """The host with a set beside main's, as a branch's --review-set leaves it: its file, and its entry in the index."""
+        index = json.loads(files["reports/review/index.json"])
+        index["sets"].append({"file": "reports/review/branch.json", "issue": 2, "branch": "2-x", "issueInfo": None, "waitsForInfo": None})
+        return {**files, "reports/review/branch.json": b"a branch's set", "reports/review/index.json": json.dumps(index, indent=1).encode()}
+
+    def off(self, files, v, viewer, start=None):
+        """What is not as it should be on a host after a deploy of v that ended: against v itself, its own manifest, and the
+        same deploy with no stop before it."""
+        whole = dict(start or {})
+        self.send(v, StopHost(whole), viewer)
+        folder = "viewer/" if viewer else ""
+        man = json.loads(files.get(folder + deploy.MANIFEST, b"{}"))
+        said = {folder + r: b.encode() for r, b in self.VERSIONS[v].items() if viewer or r != "reports/review/index.json"}
+        return sorted({r for r in {*files, *whole} if files.get(r) != whole.get(r)} | {r for r, b in said.items() if files.get(r) != b}
+                      | {r for r, h in man.items() if r not in files or deploy.digest(files[r]) != h})
 
     def send(self, v, host, viewer=False):
         """Version v deployed onto a StopHost."""
         files = {r: b.encode() for r, b in self.VERSIONS[v].items()}
         with mock.patch.object(deploy, "site", lambda *a, **k: files), mock.patch.object(deploy, "PAUSE", 0), \
                 mock.patch.object(deploy, "viewer_commit", lambda public: (v * 40, [])), \
+                mock.patch.object(deploy.review_sets, "issues", lambda numbers: {}), \
                 mock.patch.object(deploy, "viewer_site", lambda commit: {"viewer/" + r: b for r, b in files.items()}), \
                 mock.patch("sys.stdout", new_callable=io.StringIO):
             deploy.main(["--viewer"] if viewer else ["--dirty"], connect=lambda cfg, pw: host)
@@ -1130,34 +1150,31 @@ class DeployTest(unittest.TestCase):
         # a deploy that stops leaves the host's record behind what is on it: a rollback skipped the files replaced since,
         # and left the new ones (the record went up every 20 files and at the end)
         for viewer in (False, True):
-            clean = {}
-            for v in "ab":
-                clean[v] = {}
-                self.send(v, StopHost(clean[v]), viewer)
-            for first, start in (("nothing", {}), ("a", clean["a"])):
-                for every in (3, 20):
-                    wrong, n = [], 0
-                    with mock.patch.object(deploy, "MANIFEST_EVERY", every):
-                        for at, files in self.stopped(start, "b", viewer):
-                            for to in "ab":
-                                n += 1
-                                host = dict(files)
-                                self.send(to, StopHost(host), viewer)
-                                if host != clean[to]:
-                                    wrong.append(f"{at}; then {to}: " + ", ".join(sorted(r for r in {*host, *clean[to]} if host.get(r) != clean[to].get(r))))
-                    with self.subTest(viewer=viewer, first=first, every=every):
-                        self.assertEqual(wrong, [], f"{len(wrong)} of {n} restarts end with other files")
+            a = {}
+            self.send("a", StopHost(a), viewer)
+            starts = {"nothing": {}, "a": a, **({} if viewer else {"a and a branch's set": self.branched(a)})}
+            for (first, start), every in itertools.product(starts.items(), (3, 20)):
+                wrong, n = [], 0
+                with mock.patch.object(deploy, "MANIFEST_EVERY", every):
+                    for at, files in self.stopped(start, "b", viewer):
+                        for to in "ab":
+                            n += 1
+                            host = dict(files)
+                            self.send(to, StopHost(host), viewer)
+                            if bad := self.off(host, to, viewer, start):
+                                wrong.append(f"{at}; then {to}: {', '.join(bad)}")
+                with self.subTest(viewer=viewer, first=first, every=every):
+                    self.assertEqual(wrong, [], f"{len(wrong)} of {n} restarts end with other files")
 
     def test_a_second_stop_and_a_dropped_answer_leave_the_record_whole_too(self):
         # the record itself is replaced by a delete and a rename: it is never the only copy while it is written over
         for viewer in (False, True):
-            clean = {}
-            for v in "ab":
-                clean[v] = {}
-                self.send(v, StopHost(clean[v]), viewer)
+            a = {}
+            self.send("a", StopHost(a), viewer)
+            start = a if viewer else self.branched(a)
             wrong, n = [], 0
-            ends = [(f"dropped after {d}, {at}", files) for d in range(1, 40) for at, files in self.stopped(clean["a"], "b", viewer, drop=d)]
-            ends += [(f"{one}; {two}", files) for one, left in self.stopped(clean["a"], "b", viewer) for two, files in self.stopped(left, "a", viewer)]
+            ends = [(f"dropped after {d}, {at}", files) for d in range(1, 45) for at, files in self.stopped(start, "b", viewer, drop=d)]
+            ends += [(f"{one}; {two}", files) for one, left in self.stopped(start, "b", viewer) for two, files in self.stopped(left, "a", viewer)]
             seen = set()
             for at, files in ends:
                 key = tuple(sorted(files.items()))
@@ -1168,10 +1185,44 @@ class DeployTest(unittest.TestCase):
                     n += 1
                     host = dict(files)
                     self.send(to, StopHost(host), viewer)
-                    if host != clean[to]:
-                        wrong.append(f"{at}; then {to}: " + ", ".join(sorted(r for r in {*host, *clean[to]} if host.get(r) != clean[to].get(r))))
+                    if bad := self.off(host, to, viewer, start):
+                        wrong.append(f"{at}; then {to}: {', '.join(bad)}")
             with self.subTest(viewer=viewer):
                 self.assertEqual(wrong[:5], [], f"{len(wrong)} of {n} restarts end with other files")
+
+    def test_a_review_set_that_stops_loses_no_other_branchs_set(self):
+        # (the host's index is the only list of the branches' sets: the checkout cannot make it again)
+        host, wt = {}, os.path.join(self.tmp, "wt")
+        self.send("a", StopHost(host))
+        host = self.branched(host)
+        os.makedirs(os.path.join(wt, "reports", "review"))
+        for n in ("mine", "third"):
+            with open(os.path.join(wt, "reports", "review", n + ".json"), "w") as fh:
+                fh.write(n)
+        ours = {"sets": [{"file": f"reports/review/{n}.json", "issue": 3} for n in ("mine", "third")], "questions": []}
+
+        def put(name, host):
+            with mock.patch.object(deploy, "ROOT", wt), mock.patch.object(deploy, "git", lambda *a: "3-y"), mock.patch.object(deploy, "PAUSE", 0), \
+                    mock.patch.object(review_sets, "build", return_value=ours), mock.patch("sys.stdout", new_callable=io.StringIO):
+                deploy.main(["--review-set", f"reports/review/{name}.json"], connect=lambda cfg, pw: host)
+
+        def lists(files):
+            return {s["file"].rsplit("/", 1)[-1] for s in json.loads(files["reports/review/index.json"])["sets"]}
+        for k in range(1, 20):
+            files = dict(host)
+            try:
+                put("mine", StopHost(files, stop=k))
+            except Stops as e:
+                for what, then in (("another set", lambda h: put("third", h)), ("a deploy", lambda h: self.send("a", h)), ("the next version", lambda h: self.send("b", h))):
+                    left = dict(files)
+                    then(StopHost(left))
+                    with self.subTest(at=str(e), then=what):
+                        self.assertIn("branch.json", lists(left))
+                        self.assertNotIn("reports/review/index.json.part", left)
+            else:
+                self.assertEqual(lists(files), {"a.json", "branch.json", "mine.json"})
+                break
+        self.assertGreater(k, 5)
 
     def test_the_record_says_what_is_uncertain_before_anything_changes(self):
         for viewer, folder in ((False, ""), (True, "viewer/")):
