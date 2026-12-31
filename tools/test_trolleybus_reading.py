@@ -146,6 +146,84 @@ class Readers(unittest.TestCase):
         self.assertNotIn("a bus lane after", got["stop"])                       # (one cannot tell)
         self.assertEqual(got["loop"]["stands both have (5 m)"], 1)
 
+    def test_each_difference_with_its_place(self):
+        """What two readers have otherwise is listed by picture and field, with what each wrote; also a stop only one could tell, which `agree`
+        leaves out, and a support one alone has with its own place. The same records differ in nothing."""
+        one = {1: wire(1, [mast(1, 10, 5), mast(2, 30, 5)]), 2001: stop(), 1001: strip(), 3001: loop()}
+        two = {1: wire(1, [mast(1, 10.2, 5, hold="span")]), 2001: stop(stand="lane", bay=None, sign=[50.0, -6.0, "low"], shelters=[]), 1001: strip(wire=[[0, 20, "high"]]), 3001: loop(form="street")}
+        self.assertEqual(T.differing(one, one, plan()), [])
+        got = {(r["n"], r["field"]): r for r in T.differing(one, two, plan())}
+        self.assertEqual(set(got), {(1, "what a support is or holds"), (1, "a support one alone has"), (1001, "a row has a wire or not"), (2001, "how the bus stands"), (2001, "a shelter or none"),
+                                    (2001, "as many shelters"), (2001, "... the same post (1.5 m)"), (3001, "the form")})
+        self.assertEqual((got[1, "a support one alone has"]["uv"], got[1, "a support one alone has"]["two"]), ([30, 5], None))
+        self.assertEqual([got[2001, "how the bus stands"][k] for k in ("one", "two", "name")], ["bay", "lane", "Prosecká"])
+        two[2001] = stop(stand="?", bay=None, buslane=["?", "?"])
+        self.assertEqual({r["field"] for r in T.differing(one, two, plan(), only={2001})}, {"a stop told or not", "a bus lane before told or not"})
+        two[2001] = stop(q="unreadable", why="a roof")
+        self.assertEqual([r["field"] for r in T.differing(one, two, plan(), only={2001})], ["readable or not"])
+
+    def test_blind_pack(self):
+        """An independent check's pack holds its own answers and notes alone, with the differences, and comes back by `unpack`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out, path = os.path.join(tmp, "out"), os.path.join(tmp, "blind.json.gz")
+            SR.save(os.path.join(out, "read", "A-H01.json"), {"reader": "A", "batch": "H01", "pictures": [stop()]})
+            SR.save(os.path.join(out, "read", "X-X01.json"), {"reader": "X", "batch": "X01", "pictures": [stop(stand="lane", bay=None)]})
+            SR.save(os.path.join(out, "blind.json"), {"seed": 7, "verdicts": []})
+            doc = T.blind_pack(path, "A", "X", plan(), out, log=lambda *_: None)
+            self.assertEqual((list(doc["read"]), len(doc["differ"])), (["read/X-X01.json"], 1))
+            T.unpack(path, os.path.join(tmp, "back"), log=lambda *_: None)
+            self.assertEqual(SR.load(os.path.join(tmp, "back", "blind.json"))["seed"], 7)
+            self.assertEqual(SR.reader("X", os.path.join(tmp, "back"))[2001]["stand"], "lane")
+
+    def test_holds(self):
+        """The masts of a picture with a `span` are asked for once by place and without the first word; the answers come into the supports beside it."""
+        with tempfile.TemporaryDirectory() as out:
+            SR.save(os.path.join(out, "read", "A-W01.json"), {"reader": "A", "batch": "W01", "pictures": [
+                wire(supports=[mast(1, 52, -8, hold="span"), mast(2, 20, 6)]), wire(n=2, supports=[mast(1, 2.4, -8, hold="span"), {**mast(2, 30, 9), "k": "pole", "hold": "?"}])]})
+            keep, T.dpp_poles, T.surveyed = (T.dpp_poles, T.surveyed), lambda *_: [], lambda *_: type("None_", (), {"near": lambda *_: []})()
+            try:
+                held = T.holds_planned(plan(), out, log=lambda *_: None)
+                self.assertEqual((len(held["masts"]), sorted(sum(held["batches"].values(), []))), (2, [1, 2]))
+                self.assertFalse(any("hold" in s for s in held["masts"]))
+                SR.save(os.path.join(out, "holds", "plan.json"), held)
+                m = min(held["masts"], key=lambda s: math.dist(s["at"], (125, 192)))["m"]
+                path, doc = os.path.join(out, "holds", "read", "M-M01.json"), {"reader": "M", "batch": "M01", "masts": [{"m": m, "hold": "arm", "sure": "high", "note": ""}, {"m": 3 - m, "hold": "?", "sure": "low", "note": ""}]}
+                SR.save(path, doc)
+                self.assertEqual(T.holds_checked(path, held, log=lambda *_: None), 1)       # (a `?` says why)
+                doc["masts"][1]["note"] = "a crown over it"
+                SR.save(path, doc)
+                self.assertEqual(T.holds_checked(path, held, log=lambda *_: None), 0)
+                SR.save(os.path.join(out, "holds", "read", "N-S01.json"), {"reader": "N", "batch": "S01", "masts": [{"m": m, "hold": "span", "sure": "medium", "note": ""}]})
+                pack = os.path.join(out, "holds.json.gz")
+                got = {(s["k"], s["hold"], s.get("first"), s.get("held")) for s in T.holds_pack(pack, plan(), out, log=lambda *_: None)["supports"]}
+                T.unpack(pack, os.path.join(out, "back"), log=lambda *_: None)
+                self.assertEqual((T.holds_read(os.path.join(out, "back")), SR.load(os.path.join(out, "back", "holds", "plan.json"))), (T.holds_read(out), held))
+            finally:
+                T.dpp_poles, T.surveyed = keep
+            self.assertEqual([s["said"] for s in SR.load(pack)["supports"] if "said" in s and len(s["said"]) > 2], [["span", "arm", "span"]])
+            self.assertEqual(got, {("mast", "span", "span", "medium"), ("mast", "?", "arm", "low"), ("pole", "?", None, None)})
+
+    def test_held_again(self):
+        """Read again once, the new word counts; more often, the word most readers said, the first one too; with no such word it is not known."""
+        for first, again, want in (("span", [("arm", "low")], ("arm", "low")), ("span", [("arm", "high"), ("span", "low")], ("span", "low")),
+                                   ("arm", [("span", "low"), ("span", "medium")], ("span", "medium")), ("span", [("arm", "high"), ("none", "high")], ("?", "low")),
+                                   ("span", [("arm", "high"), ("span", "low"), ("arm", "low")], ("?", "low")), ("span", [("span", "high"), ("span", "low")], ("span", "high"))):
+            with tempfile.TemporaryDirectory() as out:
+                SR.save(os.path.join(out, "holds", "plan.json"), {"masts": [{"m": 1, "n": 1, "at": [5.0, 5.0]}], "batches": {}})
+                for c, (word, sure) in zip("MNO", again):
+                    SR.save(os.path.join(out, "holds", "read", f"{c}-X01.json"), {"reader": c, "batch": "X01", "masts": [{"m": 1, "hold": word, "sure": sure, "note": ""}]})
+                s = {"k": "mast", "at": [5.0, 5.0], "hold": first}
+                T.held_again([s], out, log=lambda *_: None)
+                self.assertEqual((s["hold"], s["held"], s["first"], s.get("said")), (*want, first, [first, *(w for w, _ in again)] if {first} != {w for w, _ in again} else None))
+
+    def test_hold_view(self):
+        """A mast's picture reaches over the whole road, whichever side it stands on, and has the mast on it."""
+        p = plan()["pictures"][0]
+        for w in (-14, -8, 0, 8, 14):
+            at = T.view_of(p).place(20, w)
+            v = T.hold_view({"at": at}, p)
+            self.assertTrue(v.holds(*at, 4.9) and v.holds(*T.view_of(p).place(20, -max(-7, min(7, w))), 0.9), w)
+
     def test_by_place_and_pack(self):
         """A support on two pictures is one; places are the city's; a pack comes back as it went in."""
         with tempfile.TemporaryDirectory() as d:

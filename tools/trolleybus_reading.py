@@ -15,6 +15,11 @@ method. Records only: no build reads them.
     python -P -E tools/trolleybus_reading.py --gather                     # by place, and every reader's file: raw/trolleybus-reading/
     python -P -E tools/trolleybus_reading.py --unpack FILE [--blind]      # a pack's files back into --out (--blind: nothing a reader wrote)
     python -P -E tools/trolleybus_reading.py --sample SEED                # what an independent check reads again
+    python -P -E tools/trolleybus_reading.py --differ A X [--only 1-20]   # ... each field the two have otherwise, by picture, with its place
+    python -P -E tools/trolleybus_reading.py --blind-pack FILE A X        # ... the check's sample, answers, differences and verdicts (blind.json) in a pack
+    python -P -E tools/trolleybus_reading.py --holds [--fetch]            # the masts of the pictures with a `span`, each on a picture of its own: holds/
+    python -P -E tools/trolleybus_reading.py --holds-check FILE           # ... a reader's file of them held to the rules; --gather puts them in
+    python -P -E tools/trolleybus_reading.py --holds-pack FILE            # ... the answers and the supports with them in, one file for --unpack
 
     python -P -E tools/trolleybus_reading.py --bus --plan                 # the bus routes' stops (#1603): reports/bus-stop-reading/plan.json
     python -P -E tools/trolleybus_reading.py --bus --draws --batches      # ... the calibration, the second reader's tenth, every reader's batches
@@ -257,6 +262,8 @@ def view_of(p):
 
 
 def views(p):
+    if "view" in p:      # (a mast's, `hold_view`)
+        return [p["view"]]
     v = view_of(p)
     return v if isinstance(v, list) else [v]
 
@@ -1129,6 +1136,206 @@ def agree(one, two, plan, only=None, log=print):
     return result
 
 
+FIELDS = {"how the bus stands": "stand", "a stop told or not": "stand", "stop paint seen or not": "paint", "a shelter or none": "shelters", "as many shelters": "shelters",
+          "... a shelter's length (1 m)": "shelters", "the sign seen or not": "sign", "... the same post (1.5 m)": "sign", "a bus lane before": "buslane", "a bus lane after": "buslane",
+          "a bus lane before told or not": "buslane", "a bus lane after told or not": "buslane", "a trolley wire over it": "wire", "the flight gone by": "by", "the two flights differ or not": "changed",
+          "the form": "form", "the wire": "wire", "as many stands": "stands", "as many platforms": "platforms",
+          "wire there or not, a place each 5 m": "wire", "... over the same ways": "wire", "a row has a wire or not": "rows", "a row has a mast or not": "rows"}   # what of a record a difference is about
+
+
+def differing(one, two, plan, only=None):
+    """Each field two readers have otherwise, by picture: [{"n", "set", "name", "at" (the picture's middle), "field", "one", "two"}]. As `agree` counts
+    them, and besides what `agree` leaves out: a stop, or a bus lane, that only one of the two could tell, and a picture only one could read. Of the
+    wire's supports each that one alone has, and each both have but hold otherwise, with its own place."""
+    rows, by = [], {"wire": agree_wire, "strip": agree_strip, "stop": agree_stop, "loop": agree_loop}
+    for p in plan["pictures"]:
+        a, b, which = one.get(p["n"]), two.get(p["n"]), p["set"]
+        if a is None or b is None or only is not None and p["n"] not in only:
+            continue
+        v = views(p)[0]
+        middle = {"n": p["n"], "set": which, "name": p.get("name") or "line " + ", ".join(p["lines"]), "at": [round(c, 1) for c in v.place(v.wide / 2, 0.0)]}
+
+        def put(field, x, y, middle=middle, **more):
+            rows.append({**middle, "field": field, "one": x, "two": y, **more})
+        if which != "strip" and "unreadable" in (a["q"], b["q"]):
+            if a["q"] != b["q"]:
+                put("readable or not", a["q"], b["q"])
+            continue
+        n = Counter()
+        by[which](a, b, n, defaultdict(list))
+        for k in n:
+            if isinstance(k, tuple) and k[1] is False and k[0] in FIELDS:
+                put(k[0], a[FIELDS[k[0]]], b[FIELDS[k[0]]])
+        if which == "stop":
+            if (a["stand"] == "?") != (b["stand"] == "?"):
+                put("a stop told or not", a["stand"], b["stand"])
+            for i, w in enumerate(("before", "after")):
+                if (a["buslane"][i] == "?") != (b["buslane"][i] == "?"):
+                    put(f"a bus lane {w} told or not", a["buslane"], b["buslane"])
+        if which == "wire":
+            A, B = SR.stands(a), SR.stands(b)
+            two_ = SR.pairs([s["at"] for s in A], [s["at"] for s in B], SR.SAME)
+            for i, j, _ in two_:
+                if (A[i]["k"], A[i]["hold"]) != (B[j]["k"], B[j]["hold"]):
+                    put("what a support is or holds", [A[i]["k"], A[i]["hold"], A[i]["sure"]], [B[j]["k"], B[j]["hold"], B[j]["sure"]], uv=A[i]["at"])
+            for side, have in ((A, {i for i, _, _ in two_}), (B, {j for _, j, _ in two_})):
+                for i, s in enumerate(side):
+                    if i not in have and 1 <= s["at"][0] <= WIDE - 1 and abs(s["at"][1]) <= HIGH / 2 - 1:
+                        said = [s["k"], s["hold"], s["sure"]]
+                        put("a support one alone has", *((said, None) if side is A else (None, said)), uv=s["at"])
+    return rows
+
+
+def blind_pack(path, one, two, plan, out=OUT, log=print):
+    """What an independent check leaves behind, one file: its answers (every file of the letters `two`, the junctions' too), what they are held to
+    (`agree`, `differ`), and blind.json, the check's own notes: seed, sample, runs, and its verdict on each difference. `unpack` puts the files back."""
+    letters = lambda x: {n: r for k in reversed(x) for n, r in SR.reader(k, out).items()}      # noqa: E731
+    a, b, own = letters(one), letters(two), os.path.join(out, "blind.json")
+    doc = {"format": 1, "of": [one, two], "read": {}, "files": {"blind.json": SR.load(own)} if os.path.exists(own) else {}, "agree": agree(a, b, plan, log=lambda *_: None), "differ": differing(a, b, plan)}
+    for k in two:
+        for f in sorted(glob.glob(os.path.join(out, "read", f"{k}-*.json")) + glob.glob(os.path.join(out, "junctions", "read", f"{k}-*.json"))):
+            doc["read"][os.path.relpath(f, out).replace(os.sep, "/")] = SR.load(f)
+    size = SR.squeezed(path, doc)
+    log(f"{path}: {len(doc['read'])} readers' files, {len(b)} pictures, {len(doc['differ'])} differences, {size} bytes")
+    return doc
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# what each mast holds, read again mast by mast (#1628: `span` was written for an arm at 6 of 20 masts)
+
+HOLD_WIDE, HOLD_HIGH, HOLD_SCALE = 20.0, 34.0, 30       # m along, m across, px a m: the mast and the road's whole width
+MAST_HOLDS = ("arm", "both", "span", "arm+span", "none", "?")
+MASTS_A_BATCH = 40
+
+
+def holds_planned(plan, out=OUT, log=print):
+    """The masts of every picture where a reader wrote `span`, each once by place, mixed so that a batch says nothing of a street: [{"m", "n", "at"}],
+    and their batches. Without the word that is read again: a reader is given this file's numbers alone."""
+    kept = [s for s in by_place(plan, out, log=lambda *_: None)["supports"] if s["k"] == "mast"]
+    asked = {n for s in kept if "span" in s["hold"] for n in s["pictures"]}
+    masts = [{"n": s["pictures"][0], "at": s["at"]} for s in kept if asked & set(s["pictures"])]
+    random.Random(SEED).shuffle(masts)
+    masts = [{"m": i, **s} for i, s in enumerate(masts, 1)]
+    size = math.ceil(len(masts) / max(1, round(len(masts) / MASTS_A_BATCH)))
+    log(f"{len(masts)} masts of {len(asked)} pictures")
+    return {"masts": masts, "batches": {f"M{i // size + 1:02d}": [s["m"] for s in masts[i:i + size]] for i in range(0, len(masts), size)}}
+
+
+def hold_view(mast, p):
+    """The frame of a mast's picture: turned as its street's, from 5 m behind the mast to over the road; a mast in the road's middle at its middle."""
+    v = view_of(p)
+    u, w = v.uv(*mast["at"])
+    aside = 0.0 if abs(w) < 4 else math.copysign(HOLD_HIGH / 2 - 5, -w)
+    return SR.View(*v.place(u, w + aside), v.hx, v.hy, HOLD_WIDE, HOLD_HIGH, HOLD_SCALE)
+
+
+def mast_sheet(v, mast, shown):
+    """The photos [(words, image)] of a mast's frame side by side, a ring round its foot on each."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (len(shown) * (v.w + 6) - 6, v.h + 24), (20, 20, 20))
+    d = ImageDraw.Draw(im)
+    x, y = (c - SR.RULER for c in v.px(*mast["at"]))
+    for i, (words, a) in enumerate(shown):
+        left = i * (v.w + 6)
+        im.paste(Image.fromarray(a), (left, 24))
+        d.text((left + 4, 3), f"M{mast['m']:03d}   {words}", fill=SR.YELLOW, font=SR.font(15))
+        d.ellipse((left + x - 24, 24 + y - 24, left + x + 24, 24 + y + 24), outline=(255, 60, 255), width=2)
+    return im
+
+
+def hold_pictures(plan, masts, out=OUT, log=print, photos=None):
+    """holds/MNNN.jpg: a mast in a ring on both flights side by side; MNNN.lift.jpg the same with the shade taken out, where either lies in shade."""
+    if photos is None:
+        import lane_marks
+        photos = {f: lane_marks.Photo(f, fetch=False, log=log) for f in ("leafoff", "summer")}
+    by, missing = {p["n"]: p for p in plan["pictures"]}, []
+    os.makedirs(os.path.join(out, "holds"), exist_ok=True)
+    for s in sorted(masts, key=lambda s: s["n"]):      # (street by street: a tile is opened once)
+        to = os.path.join(out, "holds", f"M{s['m']:03d}.jpg")
+        if os.path.exists(to):
+            continue
+        p = by[s["n"]]
+        v, shown, lifted, shade = hold_view(s, p), [], [], False
+        for f in flights_of(p):
+            a = v.photo(photos[f])
+            if a is None:
+                break
+            shown.append((WORDS[f], SR.stretched(a)))
+            lifted.append((WORDS[f] + ", shade taken out", SR.RR.lifted(a)))
+            shade |= float((a.mean(axis=2) < SR.SHADE).mean()) >= SR.SHADED
+        else:
+            for end, pair in ((".lift", lifted),) * shade + (("", shown),):      # (the first one last: a mast with it is whole)
+                with SR.replacing(to[:-4] + end + ".jpg", "wb") as g:
+                    mast_sheet(v, s, pair).save(g, format="JPEG", quality=90)
+            continue
+        missing.append(s["m"])
+    log(f"{len(masts) - len(missing)} masts drawn; without a tile: {sorted(missing) or 'none'}")
+    return missing
+
+
+def holds_checked(path, held, log=print):
+    """A reader's file of masts held to the rules: its batch's masts, each once, and the brief's words."""
+    doc, bad = SR.load(path), 0
+    named, due = [r.get("m") for r in doc["masts"]], held["batches"].get(doc.get("batch"), [])
+    if sorted(named, key=str) != sorted(due, key=str):
+        log(f"without a record: {sorted(set(due) - set(named))}; twice or of another batch: {[m for m, k in Counter(named).items() if k > 1 or m not in due]}")
+        bad += 1
+    for r in doc["masts"]:
+        if r.get("hold") not in MAST_HOLDS or r.get("sure") not in SR.SURE or r.get("hold") in ("none", "?") and not r.get("note"):
+            log(f"{r.get('m')}: hold is one of {MAST_HOLDS}, sure one of {SR.SURE}; `none` and `?` have a note")
+            bad += 1
+    log(f"{len(named)} masts, {bad} with something wrong")
+    return bad
+
+
+def holds_read(out=OUT):
+    """{reader: {mast's number: record}} of holds/read/."""
+    got = defaultdict(dict)
+    for f in sorted(glob.glob(os.path.join(out, "holds", "read", "*-*.json"))):
+        got[os.path.basename(f).split("-")[0]].update({r["m"]: r for r in SR.load(f)["masts"]})
+    return dict(got)
+
+
+def held_again(supports, out=OUT, log=print):
+    """Puts what the masts were read again to hold into the supports by place: `hold` the word that counts, `first` the one of the picture's reader, `held`
+    how sure, `said` every reader's word in turn, the first one's too, where they are not all the same. One reader again: that word counts. More: the word
+    most of them all said, the first one too (`held` the surest of its readers again); no such word: `?`."""
+    path, n = os.path.join(out, "holds", "plan.json"), Counter()
+    if not os.path.exists(path):
+        return n
+    said = defaultdict(list)
+    for _, r in sorted(holds_read(out).items()):
+        for m, q in r.items():
+            said[m].append(q)
+    for s in SR.load(path)["masts"]:
+        near = [q for q in supports if q["k"] == "mast" and math.dist(q["at"], s["at"]) <= 0.1]
+        if s["m"] in said and near:
+            q, again = near[0], said[s["m"]]
+            words = [q["hold"], *(r["hold"] for r in again)]
+            (word, most), *rest = Counter(words).most_common()
+            if len(again) == 1:
+                word = again[0]["hold"]
+            elif rest and rest[0][1] == most:
+                word = "?"
+            n[q["hold"], word] += 1
+            q.update(first=q["hold"], hold=word, held=min((r["sure"] for r in again if r["hold"] == word), key=SR.SURE.index, default="low"))
+            if len(set(words)) > 1:
+                q["said"] = words
+    log("read again, first and now: " + ", ".join(f"{a} {b} {k}" for (a, b), k in n.most_common()))
+    return n
+
+
+def holds_pack(path, plan, out=OUT, log=print):
+    """The masts' answers in one file, for `unpack` beside the reading they belong to: holds/ (its plan, every reader's file, and notes.json, the
+    reading's own notes: runs, calibration), and the supports by place as they now stand."""
+    doc = {"format": 1, "read": {os.path.relpath(f, out).replace(os.sep, "/"): SR.load(f) for f in sorted(glob.glob(os.path.join(out, "holds", "read", "*.json")))},
+           "files": {f"holds/{k}": SR.load(os.path.join(out, "holds", k)) for k in ("plan.json", "notes.json") if os.path.exists(os.path.join(out, "holds", k))},
+           "supports": by_place(plan, out, log)["supports"]}
+    size = SR.squeezed(path, doc)
+    log(f"{path}: {len(doc['read'])} readers' files, {sum('first' in s for s in doc['supports'])} masts read again of {len(doc['supports'])} supports, {size} bytes")
+    return doc
+
+
 def known_shelters():
     """OSM's shelters drawn as areas: [polygon] of the city frame."""
     import geo
@@ -1331,6 +1538,8 @@ def by_place(plan, out=OUT, log=print):
             if on:
                 q[name] = on[0][1][2]
     doc["supports"] = sorted(kept, key=lambda q: (q["pictures"][0], q["at"]))
+    if wire:
+        held_again(doc["supports"], out, log)
     log(json.dumps({" ".join(k): v for k, v in sorted(n.items())}))
     log(f"{len(rows)} supports read, {len(kept)} by place")
     return doc
@@ -1365,7 +1574,7 @@ def gather(plan, out=OUT, raw=RAW, log=print):
     pack = {"read": {}, "files": {k: SR.load(os.path.join(out, k)) for k in PACKED if os.path.exists(os.path.join(out, k))}, "readings": doc}
     # (calibration/: the first round's stops and loops, read by other frames and words than the ones that count; the bus stops' rounds each in a folder)
     for path in sorted(glob.glob(os.path.join(out, "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "read", "*.json")) + glob.glob(os.path.join(out, "calibration", "*", "read", "*.json"))
-                       + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
+                       + glob.glob(os.path.join(out, "holds", "read", "*.json")) + glob.glob(os.path.join(out, "holds", "plan.json")) + glob.glob(os.path.join(out, "junctions", "read", "*.json"))
                        + glob.glob(os.path.join(out, "junctions", "[0-9]*.json")) + glob.glob(os.path.join(out, "junctions", "plan.json")) + glob.glob(os.path.join(out, "junctions", "draws.json"))):
         pack["read"][os.path.relpath(path, out).replace(os.sep, "/")] = SR.load(path)
     if glob.glob(os.path.join(out, "junctions", "read", "*.json")):      # (tools/junction_reading.py's own form, first reader before second)
@@ -1433,7 +1642,7 @@ def unpack(path, out=OUT, log=print, blind=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather", "bus", "batches", "progress", "again", "changed"):
+    for name in ("plan", "junctions", "tiles", "fetch", "sun", "pictures", "draws", "judge", "gather", "bus", "batches", "progress", "again", "changed", "holds"):
         ap.add_argument(f"--{name}", action="store_true")
     ap.add_argument("--step", type=int, help="--tiles: so many pictures at a time, both flights of them before the next")
     ap.add_argument("--await", dest="wait", type=int, metavar="N", help="--bus: draw as tiles come, until N batches are ready to read")
@@ -1444,6 +1653,10 @@ def main(argv=None):
     ap.add_argument("--only", help="these pictures: 12,20-31")
     ap.add_argument("--check", metavar="FILE")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"), help="two readers, or two groups of them as AC BD: the first letter that has a picture counts")
+    ap.add_argument("--differ", nargs=2, metavar=("A", "B"), help="as --agree: each difference, a line of JSON")
+    ap.add_argument("--blind-pack", nargs=3, metavar=("FILE", "A", "B"), help="an independent check's answers B, held to A, with its blind.json")
+    ap.add_argument("--holds-check", metavar="FILE", help="a reader's file of --holds held to the rules")
+    ap.add_argument("--holds-pack", metavar="FILE", help="the masts' answers and the supports with them in, one file")
     ap.add_argument("--readers", help="--judge: these letters alone")
     ap.add_argument("--unpack", metavar="FILE")
     ap.add_argument("--blind", action="store_true", help="--unpack: the plan and the draws alone, nothing a reader wrote")
@@ -1502,6 +1715,23 @@ def main(argv=None):
         return 1 if checked(a.check, plan, batch=batch) else 0
     if a.agree:
         agree(*({n: r for letter in reversed(x) for n, r in SR.reader(letter, a.out).items()} for x in a.agree), plan, only)
+    if a.differ:
+        for row in differing(*({n: r for letter in reversed(x) for n, r in SR.reader(letter, a.out).items()} for x in a.differ), plan, only):
+            print(json.dumps(row, ensure_ascii=False))
+    if a.blind_pack:
+        blind_pack(*a.blind_pack, plan, a.out)
+    if a.holds:
+        held = holds_planned(plan, a.out)
+        SR.save(os.path.join(a.out, "holds", "plan.json"), held)
+        by = {p["n"]: p for p in plan["pictures"]}      # (a mast's frame reaches a few m past its picture's)
+        if a.fetch and not tiles([{"n": s["m"], "set": "mast", "late": by[s["n"]]["late"], "view": hold_view(s, by[s["n"]])} for s in held["masts"]], True):
+            return 1
+        if hold_pictures(plan, held["masts"], a.out):
+            return 1
+    if a.holds_check:
+        return 1 if holds_checked(a.holds_check, SR.load(os.path.join(a.out, "holds", "plan.json"))) else 0
+    if a.holds_pack:
+        holds_pack(a.holds_pack, plan, a.out)
     if a.judge:
         judge(plan, a.out, only, a.readers)
     if a.gather:

@@ -1,6 +1,6 @@
 # The trolleybus routes read from the orthophoto: what is there, and how far it can be trusted (#1543)
 
-Records for later, asked by the maintainer on 24 December 2026. **No build reads them, and none should before an independent blind re-read** ([below](#before-any-use-a-blind-re-read)).
+Records for later, asked by the maintainer on 24 December 2026. **No build reads them yet.** The independent blind re-read is done: [what is fit to build from](#the-blind-re-read-of-29-december-2026).
 Read on 24 and 25 December 2026 from IPR Praha's two flights of 7 and 8 April and 12 and 13 August 2026. Tool: `tools/trolleybus_reading.py`; the junctions with `tools/junction_reading.py`.
 What each reader was told: [trolleybus-reading.md](trolleybus-reading.md) and [junction-reading.md](junction-reading.md).
 
@@ -118,6 +118,70 @@ The same model twice on the same picture: agreement, not proof. The first 20 pic
 
 Also: the junctions' instructions and pictures call the second flight "summer 2024". It is August 2026 (#1511).
 
+## The blind re-read of 29 December 2026
+
+43 pictures and 8 junctions, seed 20261229, drawn as [below](#before-any-use-a-blind-re-read) before anything was looked at: nine readers (Opus 5.6, high effort), 0.98 million tokens. They had a folder outside the repository with the pictures, the briefs and a plan without the reasons; their logs show nothing else opened,
+and their files were hashed before the pack was unpacked in full. The junctions' readers saved what they saw on the plain photo before they opened the build's lines. I then looked at each difference on both flights, knowing which reading was which.
+
+| | Blind and first agree | Where they differ: first right / blind right / either, or cannot be read | Verdict |
+|---|---|---|---|
+| **wire**, 20 pictures: a support of the first reading found again | 73 of 77 (0.14 m in the middle, 0.40 m at 90 %); 5 more by the blind reader alone | 7 / 0 / 2 | fit |
+| a mast or a pole without a wire | 67 of 73 | 0 / 0 / 6 | fit |
+| **what a mast holds** | **38 of 50 (76 %)** | 1 / 7 / 4 | `arm` fit, **`span` not**; [read again since](#what-each-mast-holds-read-again) |
+| a wire or none, a place each 5 m; over which ways | 208 of 215; 198 of 207 | 1 / 0 / 0; 1 / 1 / 1 | fit |
+| **strips**, 4 pictures: a row has a wire; a mast | 12 of 12; 12 of 12 | | fit as before: an empty row is weak evidence |
+| **stops**, 15: how the bus stands | 13 of 14 | 0 / 0 / 1 | fit |
+| a shelter or none; its length within 1 m | 14 of 14; 7 of 7 | | fit |
+| the post seen or not; the same post within 1.5 m | 13 of 14; 10 of 10 | 1 / 0 / 0 | fit, but `low` as for the bus stops |
+| a bus lane before / after; a wire over it | 12 of 12 / 14 of 14; 12 of 12 | | fit |
+| **loops**, 4: the form; the wire; as many shelters | 4 of 4 each | | fit |
+| as many stands; the same stand within 5 m | 3 of 4; 10 of 13 (77 %) | 1 / 0 / 0 | `high` fit, the count not |
+| as many platforms | 1 of 4 | 0 / 1 / 2 | not fit |
+| **junctions**, 8 with 29 arms: lanes in; out; arrows | 27; 28; 27 of 29 | 5 / 0 / 0 | fit |
+| the lanes' places | 50 of 58 (86 %) | 3 / 0 / 5 | fit; a `guess` is a guess |
+| ways allowed | 74 of 84 (88 %) | 1 / 0 / 9 | fit with that caveat |
+| a path of the build right | 38 of 42 (90 %) | 0 / 3 / 1 | fit |
+
+- **`span` against `arm`**: of the 20 masts for which the first reading writes `span` and the blind one a hold too, six have an arm (95, 486 twice, 492 three times). Of its 28 with `arm`, 27 have one. So the field was [read again](#what-each-mast-holds-read-again).
+- **Against DPP's poles**: on the 20 pictures the first reading has 34 of 37, the blind one 35.
+- **Small samples**: four strips, four loops and 14 stops can show a field to be bad, not prove it good.
+
+## What each mast holds, read again
+
+**Fit to build from since 29 December 2026, with the three caveats below.** The maintainer decided that day that the pictures with a `span` are read again for this one field. `--holds` takes every mast on them, each once by place: 626 masts of 231 pictures. Each has [a picture of its own](trolleybus-reading.md#what-a-mast-holds-set-m), both flights side by side, over the road's whole width.
+18 runs and two for the calibration (Opus 5.6, high effort), 5.3 million tokens. No reader was told the first word; their logs show nothing opened but the masts' pictures, the brief and their own crops.
+
+On 31 December a third reader (O, ten runs, 3.0 million tokens) looked at 313 of them, not told what the others had said: all 112 whose word had been overturned, all 169 whose word was kept without a `high`, and 32 controls. **Now the word that most of the readings say counts, the first one among them.**
+
+| The first word | Masts | The same now | Has an arm after all | Other |
+|---|---|---|---|---|
+| `span` | 476 | 429 (90 %) | 24 (12 `arm`, 12 `arm+span`) | 11 `none`, 12 `?` |
+| `arm` | 117 | 95 (81 %) | 6 `arm+span` | 10 `span`, 4 `none`, 2 `?` |
+| `arm+span` | 30 | 17 | 2 `arm` | 9 `span`, 2 `?` |
+| `both` | 3 | 3 | | |
+
+| The third reader against the other two | Masts | Says the new word | Says the first word | Neither |
+|---|---|---|---|---|
+| overturned on 29 December | 112 | 68 | 32 | 12 |
+| kept, not `high` | 169 | 150 | | 19 |
+| controls | 32 | 31 | | 1 |
+
+So three in ten of the overturned words were the second reader's slip: one reader alone should not overturn another.
+
+| Check | Result |
+|---|---|
+| calibration, 32 masts with a settled answer, two readers | 28 and 26 right; the main reading, later, 29 |
+| the second reader's 64 masts, drawn by the seed | 58 the same (91 %): `span` 42 of 47, `arm` 11 of 11, `arm+span` 4 of 4, `both` 1 of 2 |
+| 16 overturned masts drawn by the seed, looked at with the names known | the new word right at 11, five cannot be read |
+| the 16 masts the main reader turned from `arm` to `span` | the new word right at 6, the first at 2, eight cannot be read |
+| 8 of the 412 that stayed `span` | 7 right, one cannot be read |
+
+- **Most readings count**, two at the least: a support keeps `first`, the first reading's word, beside `hold` and `held` (how sure, the surest of those who say so), and `said`, every reader's word, where they are not all the same. With no such word `hold` is `?`.
+- **Leave out what went from `arm` to `span`** (10 masts, `first` is `arm`): the photo mostly does not tell, though two readers now say the same. On a road with tram tracks in the middle a line's end is lost over the ballast.
+- **`arm+span` is the weakest word**: that something holds the wire there is safe, whether an arm or a wire besides is not.
+- **`none` (15) holds no wire**: lamp posts and traffic lights that a wire passes by. No support of the wire. `?` (16) is unknown.
+- The other 435 masts, on pictures without a `span`, keep their first word (402 `arm`, 33 `both`).
+
 ## Before any use: a blind re-read
 
 An independent session, on a machine with the tiles or the right to fetch them:
@@ -138,6 +202,13 @@ A junction's picture needs `tools/junction_reading.py --out …/junctions --pict
 
 - `raw/trolleybus-reading/readings.json.gz`, city frame, m: `supports` (`at`, `k`, `hold`, `by`, `sure`, `with`, `read` [how many have it, of how many], `pictures`, `lines`, `dpp`, `tram`, `archive`), `wire` stretches, `ends`, `loose`, `nodes`, `strips`, `stops`, `loops`.
 - `raw/trolleybus-reading/junctions.json.gz`: the form of #1505's `readings.json.gz`.
+
+The blind re-read: `store/handoff/trolleybus-reading-blind-laptop-2026-12-29a.json.gz`, 21,043 bytes, SHA-256 `744b9a619554dd6a80c26bfd1432a11c64bd5e108d5baa948f60b9889ee4df22`: the readers' files, each difference with its place, and `blind.json` (seed, sample, runs, verdicts).
+`--differ A X` lists the differences, `--blind-pack FILE A X` makes the file, `--unpack` puts it back.
+
+What the masts hold: `store/handoff/trolleybus-holds-laptop-2026-12-29a.json.gz`, 88,151 bytes, SHA-256 `cd5dcb5dc7f817cdcd14c964dfdef4e9a4b9fd7f259497e9dbb2a4153245c457`: the masts, every answer, the notes (runs, calibration, looks) and all supports by place with the new words in.
+With the third reader's answers and the new rule: `store/handoff/trolleybus-holds-laptop-2026-12-31a.json.gz`, 99,576 bytes, SHA-256 `de70d68d40891ef9e070053c0bbe9d3c194d45ca570eef36523129ee2c42b6a4`. **Use this one.**
+Unpacked beside the reading's own pack, `--gather` puts them in again.
 
 Orthophoto: IPR Praha, CC BY 4.0. 847 tiles asked for, 0.62 GB, one request at a time, no refusal. They stay in the machine's cache. Readers: 90 runs, 13.1 million tokens.
 
