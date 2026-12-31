@@ -3,12 +3,11 @@
 python -P -E tools/test_gfx_menu.py [--line 17] [--shots DIR] [--part city|looks|line]
 (tools/serve.py's handler on a free port; needs data/ with the city's files and the line game's).
 
-- The city's page offers five, off, in English and in Czech, the Christmas lights only once the lamps are ticked; no
-  experiment's module is fetched.
+- The city's page offers four, off, in English and in Czech; no experiment's module is fetched. The
+  drivers' signs are a tick of their own above them, on (#1521): off, the page says `nosigns` and does not fetch their plates.
 - A tick loads the page again with the menu on the same tab, ticked, and the page draws with it: its module fetched, its
   name in GFX.key. The antialiasing keeps the tab too, and a reload of the player's own opens on Drive.
-- The lamps off take the Christmas lights with them, kept for the lamps' return.
-- An address with gfx= draws what it names and nothing else (gfx=signs, gfx=pr1, a bare gfx=): the ticks show it and
+- An address with gfx= draws what it names and nothing else (gfx=nosigns, gfx=pr1, a bare gfx=): the ticks show it and
   cannot be changed, and those kept apply again without it. Review mode ignores the kept ones.
 - With the browser's storage full a tick goes back and a line under it says why, in both languages.
 - A line game's page offers the stops and the supports alone and draws with those kept, not with the city's own.
@@ -29,12 +28,14 @@ import menu_ui  # noqa: E402
 import serve  # noqa: E402
 
 MENU = "() => window.menu?.open && !document.getElementById('menu').classList.contains('hidden') && document.getElementById('loading').classList.contains('hidden')"
-FIVE = ["stops", "supports", "signs", "tramtypes", "lamps"]
-MODULES = {"stops": "stopModels.js", "supports": "supportModels.js", "signs": "signPlates.js", "tramtypes": "cityTramTypes.js",
-           "lamps": "lampModels.js", "xmas": "xmasModels.js"}
+FOUR = ["stops", "supports", "tramtypes", "lamps"]
+PLATES = "signPlates.js"  # (the drivers' signs, the default: src/gfx.js nosigns)
+MODULES = {"stops": "stopModels.js", "supports": "supportModels.js", "tramtypes": "cityTramTypes.js",
+           "lamps": "lampModels.js"}
 STATE = """async () => { const $ = (s) => [...document.querySelectorAll(s)], g = await import('/src/gfx.js');
   const boxes = $('#gfxTicks input'), name = (b) => b.id.replace('optGfx-', '');
   return { tab: window.menu.tab, key: g.GFX.key, query: g.gfxQuery, ticks: boxes.map(name), on: boxes.filter((b) => b.checked).map(name),
+    signs: document.getElementById('optGfx-signs')?.checked ?? null, plates: g.GFX.signs,
     locked: boxes.length > 0 && boxes.every((b) => b.disabled), text: $('[data-panel=graphics]')[0].innerText,
     kept: JSON.parse(localStorage.getItem('tram.gfx') || '{}') }; }"""
 
@@ -57,13 +58,14 @@ class Page:
 
     def __init__(self, browser, base, lang="en", kept=None):
         self.base, self.ctx = base, browser.new_context(viewport={"width": 1280, "height": 800}, locale="cs-CZ" if lang == "cs" else "en-GB")
-        self.page, self.errors, self.got = self.ctx.new_page(), [], set()
+        self.page, self.errors, self.got, self.plates = self.ctx.new_page(), [], set(), 0
         self.page.set_default_timeout(240000)
         # (daylight whatever the hour the test runs at: after dark the lamps' module is fetched without its tick, #1557)
         self.page.add_init_script("try { localStorage.setItem('tram.settings', JSON.stringify({ trafficAuto: 1, values: { optLight: 'day' } })); } catch {}")
         self.page.on("pageerror", lambda e: self.errors.append(str(e)))
         self.page.on("dialog", lambda d: d.accept())  # (Reset asks first)
         self.page.on("request", lambda r: self.got.update(k for k, f in MODULES.items() if f"/src/{f}" in r.url))
+        self.page.on("request", lambda r: setattr(self, "plates", self.plates + (f"/src/{PLATES}" in r.url)))
         if kept is not None:  # (before the page's own scripts, once: a page of the same origin that runs none)
             self.page.goto(f"{base}/src/gfx.js")
             self.keep(kept)
@@ -96,32 +98,38 @@ class Page:
 def city(browser, base, check, args):
     p = Page(browser, base)
     s = p.open()
-    check(s["ticks"] == FIVE and not s["on"] and s["key"] == "" and not s["locked"] and p.got <= {"stops"} and not furnished(p),
-          f"the city's menu: five, off, nothing fetched but the boards' stop models, no furniture: {s['ticks']} {s['on']} {p.got}")
+    check(s["ticks"] == FOUR and not s["on"] and s["key"] == "" and not s["locked"] and p.got <= {"stops"} and not furnished(p),
+          f"the city's menu: four, off, nothing fetched but the boards' stop models, no furniture: {s['ticks']} {s['on']} {p.got}")
+    check(s["signs"] is True and s["plates"], f"the drivers' signs ticked: {s['signs']} {s['plates']}")
     check("Experimental" in s["text"] or "Experimental" in p.page.text_content("[data-panel=graphics]"), "the group's name in English")
     s = p.tick("#optGfx-stops")
     check(s["tab"] == "graphics" and s["on"] == ["stops"] and s["key"] == "stops" and s["kept"].get("stops") == "on" and p.got == {"stops"} and furnished(p) > 0,
           f"the stops ticked: the page again, on Graphics, drawn with them: {s['tab']} {s['on']} {s['key']!r} {p.got}")
     s = p.tick("#optGfx-lamps")
-    check(s["ticks"] == [*FIVE, "xmas"] and s["key"] == "stops,lamps", f"the lamps ticked: the Christmas lights offered: {s['ticks']} {s['key']!r}")
-    s = p.tick("#optGfx-xmas")
-    check(s["key"] == "stops,lamps,xmas" and p.got == {"stops", "lamps", "xmas"}, f"the Christmas lights with them: {s['key']!r} {p.got}")
+    check(s["ticks"] == FOUR and s["key"] == "stops,lamps" and p.got == {"stops", "lamps"}, f"the lamps ticked: {s['ticks']} {s['key']!r} {p.got}")
     drawn = p.page.evaluate("() => { const l = window.tileObjects?.lamps; return l && { types: l.counts(), drawn: l.drawn }; }")
     print(f"      the lamps by day on this build: {drawn}")
     s = p.tick("#optGfx-lamps", on=False)
-    check(s["key"] == "stops" and s["ticks"] == FIVE and s["kept"].get("xmas") == "on", f"the lamps off take them along: {s['key']!r} {s['ticks']} {s['kept']}")
+    check(s["key"] == "stops" and s["ticks"] == FOUR, f"the lamps off again: {s['key']!r} {s['ticks']}")
     s = p.tick("#optAA", on=False)
     check(s["tab"] == "graphics" and s["key"] == "stops", f"the antialiasing keeps the tab: {s['tab']} {s['key']!r}")
+    p.plates = 0
+    s = p.tick("#optGfx-signs", on=False)
+    check(sorted(s["key"].split(",")) == ["nosigns", "stops"] and s["signs"] is False and not s["plates"] and not p.plates and s["kept"].get("signs") == "off",
+          f"the drivers' signs off: named, their plates not fetched: {s['key']!r} {s['signs']} {p.plates}")
+    s = p.tick("#optGfx-signs")
+    check(s["key"] == "stops" and s["signs"] is True, f"the signs on again: {s['key']!r} {s['signs']}")
     p.page.reload()
     s = p.ready()
     check(s["tab"] == "drive" and s["key"] == "stops", f"a reload of the player's own opens on Drive: {s['tab']} {s['key']!r}")
     check(not p.errors, f"page errors {p.errors[:3]}")
 
     # the address over those kept
-    for address, key, on in (("?gfx=signs", "signs", ["signs"]), ("?gfx=pr1", "pr1", []), ("?gfx=", "", [])):
+    for address, key, on in (("?gfx=nosigns", "nosigns", []), ("?gfx=supports", "supports", ["supports"]), ("?gfx=pr1", "pr1", []), ("?gfx=", "", [])):
         s = p.open(address)
         check(s["key"] == key and s["on"] == on and s["locked"] and s["kept"].get("stops") == "on" and s["query"] == f"&gfx={key}" and p.got <= {"stops", *on} and not furnished(p),
               f"{address}: exactly what it names, the ticks locked: {s['key']!r} {s['on']} {s['locked']} {s['query']!r} {p.got}")
+        check(s["signs"] is (key != "nosigns") and p.page.is_disabled("#optGfx-signs"), f"{address}: the signs' tick as drawn, locked: {s['signs']}")
         check("gfx=" in p.page.text_content("[data-panel=graphics]"), f"{address}: the menu says the address decides")
     p.page.evaluate("window.menu.open({ midShift: true }); window.menu.back()")
     check(p.page.evaluate(STATE)["locked"], "locked still after the settings over a paused ride")
@@ -136,8 +144,8 @@ def city(browser, base, check, args):
 
 def looks(browser, base, check, args):
     # (one page of each language, narrowed to a phone's width: a load less than a phone of its own)
-    for lang, full, words in (("en", "storage is blocked or full", ("Experimental", "Stop furniture", "Shows nothing by day yet", "Christmas lights by day")),
-                              ("cs", "Úložiště má zakázané nebo plné", ("Na zkoušku", "Vybavení zastávek", "Ve dne zatím nic neukáže", "Vánoční ozdoby ve dne"))):
+    for lang, full, words in (("en", "storage is blocked or full", ("Experimental", "Stop furniture", "lamps by their types, by day too", "Christmas lights on some masts in the season")),
+                              ("cs", "Úložiště má zakázané nebo plné", ("Na zkoušku", "Vybavení zastávek", "Lampy ve městě podle svých typů, i ve dne", "o Vánocích na některých stožárech"))):
         p = Page(browser, base, lang, kept={"stops": "on", "lamps": "on"})
         p.open()
         p.page.click("#tabGraphics")
@@ -155,7 +163,7 @@ def looks(browser, base, check, args):
         p.page.click("#optGfx-signs")
         p.page.wait_for_timeout(1000)
         r = p.page.evaluate("() => ({ same: window.samePage === true, on: document.getElementById('optGfx-signs').checked, says: document.querySelector('label:has(#optGfx-signs) + #gfxNotKept')?.innerText ?? null })")
-        check(r["same"] and not r["on"] and full in (r["says"] or ""), f"storage full, in {lang}: the tick back off, a line under it says why: {r}")
+        check(r["same"] and r["on"] and full in (r["says"] or ""), f"storage full, in {lang}: the tick back on, a line under it says why: {r}")
         if lang == "en":
             p.page.select_option("#optLang", "cs")
             check("Vybavení zastávek" in p.page.evaluate(STATE)["text"], "the language changed in the menu changes them at once")
@@ -170,14 +178,14 @@ def line_game(browser, base, check, args):
     plain = p.page.evaluate("window.tileObjects.fetched.tiles")
     check(s["ticks"] == ["stops", "supports"] and s["key"] == "" and plain > 0 and p.got <= {"stops"} and not furnished(p),
           f"line {line}: the two that change it, off: {s['ticks']} {s['key']!r} {p.got}")
-    p.keep({k: "on" for k in MODULES})
+    p.keep({**{k: "on" for k in MODULES}, "signs": "off"})
     s = p.open(f"?line={line}")
     p.page.wait_for_function("() => window.tileObjects.settled", timeout=60000)
     kinds = p.page.evaluate("() => { const at = window.tileObjects; let n = 0; at.group.traverse(() => n++); return { tiles: at.fetched.tiles, things: n }; }")
     check(s["on"] == ["stops", "supports"] and sorted(s["key"].split(",")) == ["stops", "supports"] and p.got == {"stops", "supports"},
           f"line {line}: every one kept, its own two drawn and named: {s['key']!r} {p.got} {kinds}")
     s = p.tick("#optGfx-stops", on=False)
-    check(s["tab"] == "graphics" and s["key"] == "supports" and s["kept"].get("signs") == "on", f"line {line}: one off, the city's own still kept: {s['tab']} {s['key']!r}")
+    check(s["tab"] == "graphics" and s["key"] == "supports" and s["kept"].get("signs") == "off" and s["signs"] is None, f"line {line}: one off, the city's own still kept: {s['tab']} {s['key']!r}")
     check(not p.errors, f"line {line}: page errors {p.errors[:3]}")
     p.ctx.close()
 

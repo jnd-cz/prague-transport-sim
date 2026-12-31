@@ -114,7 +114,8 @@ lamps between its two outlines and along its tails.
   draws figures of the same kind and size anew and follows none of their lines.
 - Not known: how many more hang along Hartigova (the photos show four masts), what other streets have, the day they go dark.
   The masts of the girl and the bell come from the photo's own position, which strays some 15 m.
-- Which lamp has which is `christmasLights` in `data/truth.json`.
+- Which lamp has which is `christmasLights` in `data/truth.json`. The game shows them from the first Sunday of Advent to
+  6 January, by day as after dark (`src/season.js`, the maintainer on 30 December 2026, #1640).
 
 ## Dimensions the models use
 

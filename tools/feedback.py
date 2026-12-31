@@ -529,7 +529,7 @@ def perf_table(got):
             kind = ("city ref" if p.get("city") else "reference") if p.get("reference") else f"{n['kind']} {p.get('line', n.get('line', '?'))}"
             gfx = ",".join(sorted(filter(None, str(p.get("gfx") or (n.get("machine") or {}).get("gfx") or "").split(","))))
             traffic = str(p.get("traffic") or "")
-            if p.get("carHz") and p.get("walkHz"):
+            if p.get("carHz") and p.get("walkHz"):  # (results until December 2026: the test's slower steps, #1640)
                 traffic += f" (cars {p['carHz']} Hz, walkers {p['walkHz']} Hz)"
             rows.setdefault((machine(n), browser(n), kind, version(n), gfx, traffic), []).append(
                 {**p, "pageTiming": (n.get("machine") or {}).get("pageTiming")})

@@ -199,7 +199,8 @@ export class Tram {
 
     if (this.forcedStop) {
       // held (collision, crowbar...): it can't roll away when released
-      this.v = 0; this.vw = 0; this.a = 0; this.drive = 0; this.slipping = this.slip = this.slide = false;
+      // (nor any jerk: the last step's, kept, cost comfort points on every step of the hold, #1652)
+      this.v = 0; this.vw = 0; this.a = 0; this.jerk = 0; this.drive = 0; this.slipping = this.slip = this.slide = false;
       return;
     }
 
