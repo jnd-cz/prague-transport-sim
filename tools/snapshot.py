@@ -197,11 +197,13 @@ SOURCES = [
                "reader's own with the plan (readers.json.gz: the hand-over railway-reading-laptop-2026-12-29a.json.gz, byte for byte; #1619). The "
                "plan holds local OSM's platforms, signals and ways (extract of 4 November 2026, ODbL). Read again blind at 180 pictures and 144 "
                "turnouts (PR #1621): fit to build from, EXCEPT dwarf signals, signals and sleepers read `low`, plates only one flight shows and "
-               "ways onto a platform the reader alone has (tools/sources.py READINGS, unfit())",
+               "ways onto a platform the reader alone has. 97 later readers and OSM's signals on 31 December settled part of those: their word on each record "
+               "(settled.json.gz) and all their answers (second-readers.json.gz: the hand-over railway-reading-second-laptop-2026-12-31a.json.gz, byte "
+               "for byte) (tools/sources.py READINGS, settled(), unfit())",
      "licence": "CC BY 4.0, datový podklad © IPR Praha; the plan's and the signals' OSM data ODbL, © OpenStreetMap contributors",
      "refresh": "python -P -E tools/railway_reading.py --plan, --draws --batches, --tiles --fetch, --pictures, readers by "
                 "docs/research/railway-reading.md, tools/railway_marks.py, --gather (some 19 million tokens of readers and 4.1 GB of tiles; the "
-                "maintainer approves a run), then a blind re-read by tools/railway_blind.py"},
+                "maintainer approves a run), then a blind re-read by tools/railway_blind.py and --confirm --settled"},
     {"name": "proj", "globs": ["raw/proj/*.tif"],
      "source": "ČÚZK correction grid ETRS89 -> S-JTSK (cdn.proj.org/cz_cuzk_table_-y-x_3_v1710.tif), used by tools/geo.py",
      "licence": "CC BY 4.0, ČÚZK (PROJ-data)",
