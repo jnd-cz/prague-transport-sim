@@ -1297,8 +1297,9 @@ def holds_read(out=OUT):
 
 
 def held_again(supports, out=OUT, log=print):
-    """Puts what the masts were read again to hold into the supports by place: `hold` the new word, `first` the one of the picture's reader, `held` how
-    sure. Of two readers the surer counts, of two as sure the first letter; `other` is what the second one said, where it is another word."""
+    """Puts what the masts were read again to hold into the supports by place: `hold` the word that counts, `first` the one of the picture's reader, `held`
+    how sure, `said` every reader's word in turn, the first one's too, where they are not all the same. One reader again: that word counts. More: the word
+    most of them all said, the first one too (`held` the surest of its readers again); no such word: `?`."""
     path, n = os.path.join(out, "holds", "plan.json"), Counter()
     if not os.path.exists(path):
         return n
@@ -1309,11 +1310,17 @@ def held_again(supports, out=OUT, log=print):
     for s in SR.load(path)["masts"]:
         near = [q for q in supports if q["k"] == "mast" and math.dist(q["at"], s["at"]) <= 0.1]
         if s["m"] in said and near:
-            q, (r, *more) = near[0], sorted(said[s["m"]], key=lambda x: SR.SURE.index(x["sure"]))
-            n[q["hold"], r["hold"]] += 1
-            q.update(first=q["hold"], hold=r["hold"], held=r["sure"])
-            if more and more[0]["hold"] != r["hold"]:
-                q["other"] = more[0]["hold"]
+            q, again = near[0], said[s["m"]]
+            words = [q["hold"], *(r["hold"] for r in again)]
+            (word, most), *rest = Counter(words).most_common()
+            if len(again) == 1:
+                word = again[0]["hold"]
+            elif rest and rest[0][1] == most:
+                word = "?"
+            n[q["hold"], word] += 1
+            q.update(first=q["hold"], hold=word, held=min((r["sure"] for r in again if r["hold"] == word), key=SR.SURE.index, default="low"))
+            if len(set(words)) > 1:
+                q["said"] = words
     log("read again, first and now: " + ", ".join(f"{a} {b} {k}" for (a, b), k in n.most_common()))
     return n
 

@@ -151,12 +151,22 @@ and their files were hashed before the pack was unpacked in full. The junctions'
 **Fit to build from since 29 December 2026, with the three caveats below.** The maintainer decided that day that the pictures with a `span` are read again for this one field. `--holds` takes every mast on them, each once by place: 626 masts of 231 pictures. Each has [a picture of its own](trolleybus-reading.md#what-a-mast-holds-set-m), both flights side by side, over the road's whole width.
 18 runs and two for the calibration (Opus 5.6, high effort), 5.3 million tokens. No reader was told the first word; their logs show nothing opened but the masts' pictures, the brief and their own crops.
 
+On 31 December a third reader (O, ten runs, 3.0 million tokens) looked at 313 of them, not told what the others had said: all 112 whose word had been overturned, all 169 whose word was kept without a `high`, and 32 controls. **Now the word that most of the readings say counts, the first one among them.**
+
 | The first word | Masts | The same now | Has an arm after all | Other |
 |---|---|---|---|---|
-| `span` | 476 | 412 (87 %) | 43 (16 `arm`, 26 `arm+span`, 1 `both`) | 18 `none`, 3 `?` |
-| `arm` | 117 | 86 (74 %) | 10 `arm+span` | 15 `span`, 5 `none`, 1 `?` |
-| `arm+span` | 30 | 14 | 4 `arm` | 12 `span` |
+| `span` | 476 | 429 (90 %) | 24 (12 `arm`, 12 `arm+span`) | 11 `none`, 12 `?` |
+| `arm` | 117 | 95 (81 %) | 6 `arm+span` | 10 `span`, 4 `none`, 2 `?` |
+| `arm+span` | 30 | 17 | 2 `arm` | 9 `span`, 2 `?` |
 | `both` | 3 | 3 | | |
+
+| The third reader against the other two | Masts | Says the new word | Says the first word | Neither |
+|---|---|---|---|---|
+| overturned on 29 December | 112 | 68 | 32 | 12 |
+| kept, not `high` | 169 | 150 | | 19 |
+| controls | 32 | 31 | | 1 |
+
+So three in ten of the overturned words were the second reader's slip: one reader alone should not overturn another.
 
 | Check | Result |
 |---|---|
@@ -166,10 +176,10 @@ and their files were hashed before the pack was unpacked in full. The junctions'
 | the 16 masts the main reader turned from `arm` to `span` | the new word right at 6, the first at 2, eight cannot be read |
 | 8 of the 412 that stayed `span` | 7 right, one cannot be read |
 
-- **The surer of two readers counts**, of two as sure the first letter. A support keeps `first`, the first reading's word, beside `hold` and `held` (how sure); `other` is a second reader's other word.
-- **Leave out what went from `arm` to `span`** (15 masts, `first` is `arm`): the photo mostly does not tell. On a road with tram tracks in the middle a line's end is lost over the ballast.
+- **Most readings count**, two at the least: a support keeps `first`, the first reading's word, beside `hold` and `held` (how sure, the surest of those who say so), and `said`, every reader's word, where they are not all the same. With no such word `hold` is `?`.
+- **Leave out what went from `arm` to `span`** (10 masts, `first` is `arm`): the photo mostly does not tell, though two readers now say the same. On a road with tram tracks in the middle a line's end is lost over the ballast.
 - **`arm+span` is the weakest word**: that something holds the wire there is safe, whether an arm or a wire besides is not.
-- **`none` (23) holds no wire**: lamp posts and traffic lights that a wire passes by. No support of the wire. `?` (4) is unknown.
+- **`none` (15) holds no wire**: lamp posts and traffic lights that a wire passes by. No support of the wire. `?` (16) is unknown.
 - The other 435 masts, on pictures without a `span`, keep their first word (402 `arm`, 33 `both`).
 
 ## Before any use: a blind re-read
@@ -197,6 +207,7 @@ The blind re-read: `store/handoff/trolleybus-reading-blind-laptop-2026-12-29a.js
 `--differ A X` lists the differences, `--blind-pack FILE A X` makes the file, `--unpack` puts it back.
 
 What the masts hold: `store/handoff/trolleybus-holds-laptop-2026-12-29a.json.gz`, 88,151 bytes, SHA-256 `cd5dcb5dc7f817cdcd14c964dfdef4e9a4b9fd7f259497e9dbb2a4153245c457`: the masts, every answer, the notes (runs, calibration, looks) and all supports by place with the new words in.
+With the third reader's answers and the new rule: `store/handoff/trolleybus-holds-laptop-2026-12-31a.json.gz`, 99,576 bytes, SHA-256 `de70d68d40891ef9e070053c0bbe9d3c194d45ca570eef36523129ee2c42b6a4`. **Use this one.**
 Unpacked beside the reading's own pack, `--gather` puts them in again.
 
 Orthophoto: IPR Praha, CC BY 4.0. 847 tiles asked for, 0.62 GB, one request at a time, no refusal. They stay in the machine's cache. Readers: 90 runs, 13.1 million tokens.

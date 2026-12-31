@@ -114,7 +114,7 @@ Two readers of one model on the same picture: agreement, not proof. The 20 calib
 1. **A stop marked `works` may look different today.** Its record is the flight without the works: the last whole state seen (44 stops, April) or the first after them (28, August). At 12170, 12238, 12239 and 10953 August shows only the bare pad of a shelter taken away; the record keeps April's shelter.
 2. **`low` posts are guesses**: six in ten hold against the archive map, and a second reader has the same one at seven in ten. `medium` and `high` hold at nine in ten against the archive map.
 3. **Do not move a post to the timetable's point, nor the other way.** Each stop point has a post of its own, also where two share a kerb (Přední Kopanina: one for getting off in the middle, one for boarding at the end, as the maintainer saw on the street). 142 stop points share a kerb so.
-4. **A `no` for the bus lane, and an empty `shelters`, are weak.** A `yes` and a shelter read are strong.
+4. **An empty `shelters` is weak; a shelter read is strong.** For the bus lane and the shelter take the [reading of 31 December](#bus-lanes-and-shelters-read-again) where it has the stop.
 5. **Two models read.** Fable 5.2 has 352 stop points (reader A: the first 468 pictures, less those read again), Opus 5.6 the other 2,985 (C, and E for the stops looked at again for works). Each record says its `reader` and `model`; each run's model, effort and tokens are in the journal.
 6. **The second picture's record replaces the first one's**, and the stop looked at again for works has E's record; the first readers' files are all in the pack, and `read` and `agree` on a record say who else read the picture and how they agree.
 7. **The shadows' way** is drawn beside a picture only within 2 km of a pole whose shadow #1543 measured; elsewhere the picture says that it is not measured, and the reader went by the lamp posts.
@@ -143,6 +143,38 @@ Each of the 58 differences was then looked at on both flights with the two readi
 - **Shelters missed**: where the first reading has none, there is one at 4 of 49 (one of them doubtful). Where local OSM says there is one, each reading has one at 30 of 39 and 30 of 38: what both miss, no second reader shows.
 - The differences with their places, the verdicts and the runs are in the check's pack ([the files](#the-files)).
 
+## Bus lanes and shelters, read again
+
+**A bus lane's `yes` holds in this reading: 175 of 189.** Whether a build may use it is the maintainer's decision, still open. On 31 December the two weak fields were asked for alone, on the same pictures: 52 runs (Opus 5.6, high effort), 14.5 million tokens. No reader knew the first answer or why a picture was asked for.
+
+- **P and Q**, 591 pictures each: every stop where the first reading has a bus lane, where local OSM and the first reading differ on the lane or on the shelter, where its two readers differed, and 60 controls (seed 20261231).
+- **X**: the 108 of them where P and Q differ, mixed with 16 where they agree.
+- **R**: the 603 stops where OSM says nothing of a shelter and the first reading has none, with 45 controls; **Y**: R's 39 finds again, mixed with 36 others.
+
+What two of the new readers say counts; where R alone read, R's word if the first reading says the same; otherwise `?`.
+
+| | Lane: P and Q the same | Shelter: P and Q the same |
+|---|---|---|
+| all 591 | 559 (95 %) | 534 (90 %) |
+| the 60 controls | 60 | 58 |
+| X, where P and Q agree (16) | 16 | 15 |
+
+One of the two sees a lane before the stop at 165 and both at 147 (89 %); after it at 142 and 121 (85 %). Where both have a shelter its middle is within 2 m at 297 of 302.
+
+| The first reading | Pictures | Now |
+|---|---|---|
+| has a bus lane | 189 | `yes` 175 (93 %), `no` 12, `?` 2 |
+| has none, OSM has one | 47 | `yes` 9, `no` 36, `?` 2 |
+| has no shelter, OSM has one | 220 | `yes` 30, `no` 119, `?` 71 |
+| has a shelter, OSM says none | 80 | `yes` 73 (91 %), `no` 6, `?` 1 |
+| has no shelter, OSM says nothing | 603 | `yes` 31, `no` 485, `?` 87 |
+
+- **A bus lane missed is rare**: R saw two at 603 stops nobody had asked about, and Y confirms both.
+- **OSM's lane alone is no proof of paint**: at 36 of 47 there is none to be seen by the stop.
+- **OSM's shelter alone**: the photo bears out 30 of 220. A `?` is mostly a tree or a house's shade over the place, so OSM may be right there.
+- **Twelve of the new shelters drawn by a seed, looked at with the answers known**: a roof is plain at 8, four cannot be told (two of them one spot under trees, two stop points). Two of the eight are no street shelter: a terminal's canopy and a large sheet-metal roof. Eleven of the 73 new ones are longer than 10 m, most of them such canopies, some drawn differently by the two readers: leave those out of a rule for shelters.
+- **Readers' slips.** Readers of one wave shared a scratch folder and overwrote each other's cropping script; those who noticed cut their enlargements again. Their logs show that each opened all its pictures and no other batch's enlargements or answers. Some saved less often than asked, and a few raised an enlargement's contrast or measured a line's width with a script.
+
 ## Before any use: a blind re-read
 
 An independent session, on a machine with the tiles or the right to fetch them:
@@ -169,6 +201,8 @@ the plan, the draws, the batches, the journal and the readings by place. `--bus 
 - Not registered in `tools/sources.py` and not in the data snapshot: that waits for the maintainer's word and the blind re-read.
 
 The blind re-read: `store/handoff/bus-stop-reading-blind-laptop-2026-12-29a.json.gz`, 17,194 bytes, SHA-256 `b2252bd102587fd821f77f61a8e2e2a8a66d897b53c65ab9c5234500accb3994`: the readers' files, each difference with its place, and `blind.json` (seed, sample, runs, verdicts).
+
+The bus lanes and shelters read again: `store/handoff/bus-stop-lanes-shelters-laptop-2026-12-31a.json.gz`, 113,611 bytes, SHA-256 `3cb7b5659482a103083d7fd6711012d4edbb98846a04845b6af1e81595a64404`: the brief, the design with its seeds, every reader's file, the tokens, and `result` by the timetable's stop number (`lane` before and after, `shelter`, `box` in the picture's own frame).
 
 Orthophoto: IPR Praha, CC BY 4.0. 8,953 tiles asked for, 6.44 GB, one request at a time under the cache's lock, from 28 December 20:22 to 29 December 01:39; no refusal. They stay in the machine's cache.
 

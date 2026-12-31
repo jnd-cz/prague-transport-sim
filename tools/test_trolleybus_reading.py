@@ -200,8 +200,21 @@ class Readers(unittest.TestCase):
                 self.assertEqual((T.holds_read(os.path.join(out, "back")), SR.load(os.path.join(out, "back", "holds", "plan.json"))), (T.holds_read(out), held))
             finally:
                 T.dpp_poles, T.surveyed = keep
-            self.assertEqual({s.get("other") for s in SR.load(pack)["supports"]}, {"span", None})      # (the surer of two readers counts)
-            self.assertEqual(got, {("mast", "arm", "span", "high"), ("mast", "?", "arm", "low"), ("pole", "?", None, None)})
+            self.assertEqual([s["said"] for s in SR.load(pack)["supports"] if "said" in s and len(s["said"]) > 2], [["span", "arm", "span"]])
+            self.assertEqual(got, {("mast", "span", "span", "medium"), ("mast", "?", "arm", "low"), ("pole", "?", None, None)})
+
+    def test_held_again(self):
+        """Read again once, the new word counts; more often, the word most readers said, the first one too; with no such word it is not known."""
+        for first, again, want in (("span", [("arm", "low")], ("arm", "low")), ("span", [("arm", "high"), ("span", "low")], ("span", "low")),
+                                   ("arm", [("span", "low"), ("span", "medium")], ("span", "medium")), ("span", [("arm", "high"), ("none", "high")], ("?", "low")),
+                                   ("span", [("arm", "high"), ("span", "low"), ("arm", "low")], ("?", "low")), ("span", [("span", "high"), ("span", "low")], ("span", "high"))):
+            with tempfile.TemporaryDirectory() as out:
+                SR.save(os.path.join(out, "holds", "plan.json"), {"masts": [{"m": 1, "n": 1, "at": [5.0, 5.0]}], "batches": {}})
+                for c, (word, sure) in zip("MNO", again):
+                    SR.save(os.path.join(out, "holds", "read", f"{c}-X01.json"), {"reader": c, "batch": "X01", "masts": [{"m": 1, "hold": word, "sure": sure, "note": ""}]})
+                s = {"k": "mast", "at": [5.0, 5.0], "hold": first}
+                T.held_again([s], out, log=lambda *_: None)
+                self.assertEqual((s["hold"], s["held"], s["first"], s.get("said")), (*want, first, [first, *(w for w, _ in again)] if {first} != {w for w, _ in again} else None))
 
     def test_hold_view(self):
         """A mast's picture reaches over the whole road, whichever side it stands on, and has the mast on it."""
