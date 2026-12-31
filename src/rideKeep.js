@@ -23,9 +23,12 @@ export function readRide() {
   try { const k = JSON.parse(localStorage.getItem(KEPT) || 'null'); return k && typeof k.url === 'string' ? k : null; } catch { return null; }
 }
 
-// what the card says of ride `id`, `kept` whether it was written just now: kept from here; from where it was last kept; or not
-export function keptWord(id, kept) {
-  if (kept) return t('gl.keptRide');
+// What the card says of the ride now, `ids` its own and those of the kept rides it was begun again from, `clock` its
+// clock, `rec` the record written just now (null: none was). Kept from here; kept from before a wrong turn (the record of
+// a run off its route is its last stop's, src/cityStep.js); from when it was last kept; or not
+export function keptWord(ids, rec, clock) {
+  const time = (k) => ({ time: fmtTime(k.clock).slice(0, 5) });
+  if (rec) return rec.clock < clock - 1 ? t('gl.keptTurn', time(rec)) : t('gl.keptRide');
   const k = readRide();
-  return k?.id === id && Number.isFinite(k.clock) ? t('gl.keptBefore', { time: fmtTime(k.clock).slice(0, 5) }) : t('gl.notKept');
+  return ids.includes(k?.id) && Number.isFinite(k.clock) ? t('gl.keptBefore', time(k)) : t('gl.notKept');
 }

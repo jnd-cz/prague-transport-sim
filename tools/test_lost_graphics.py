@@ -81,13 +81,14 @@ def body(name, pw, base, check, shots=None):
     page.wait_for_function(READY)
     page.evaluate("() => { const A = window.ride; A.paused = true; A.tram.eq.setLever(2); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); window.cityPage.keep(); }")
     kept = page.evaluate(CITY)
-    page.evaluate("""() => {
+    full = """() => {
       const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function (k, v) { if (k === 'tram.cityPlace') throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); };
-      const A = window.ride; A.tram.eq.setLever(2); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); A.paused = false; }""")
+      const A = window.ride; A.paused = true; A.tram.eq.setLever(2); A.step(0.05, 80); A.tram.eq.setLever(-5); A.step(0.05, 200); A.paused = false; }"""
+    page.evaluate(full)
     text = lose(page, "the storage full")
     was = page.evaluate(CITY)
-    at = "%d:%02d" % (kept["clock"] // 3600, kept["clock"] % 3600 // 60)
+    at = "%02d:%02d" % (kept["clock"] // 3600, kept["clock"] % 3600 // 60)
     check(was["clock"] > kept["clock"] + 10 and "Your ride is kept" not in text and "could not be saved" in text and f"from {at}" in text,
           f"the storage full: the card says from when Continue goes on, {at}, lost at {was['clock']:.1f}, kept at {kept['clock']:.1f}")
     page.click("#glReload")
@@ -98,6 +99,9 @@ def body(name, pw, base, check, shots=None):
     now = page.evaluate(CITY)
     check(now["edge"] == kept["edge"] and abs(now["off"] - kept["off"]) < 0.5 and abs(now["clock"] - kept["clock"]) < 0.05,
           f"the storage full, reloaded, Continue: from there: {now}, kept at {kept}")
+    page.evaluate(full)  # (continued, the ride has an id of its own; what is kept is still under the first one's)
+    text = lose(page, "continued, the storage full")
+    check("not saved" not in text and f"from {at}" in text, f"continued and lost again, the storage still full: the card says from {at} again")
     page.context.close()
 
     page = opened(browser, lang="cs")

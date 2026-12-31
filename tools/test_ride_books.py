@@ -180,6 +180,7 @@ KEPT = """async () => {
     good: {}, first: { before: null },
     full: { set() { throw new DOMException('full', 'QuotaExceededError'); } }, fullFirst: { before: null, set() { throw new DOMException('full', 'QuotaExceededError'); } },
     ignored: { set() {} }, unread: { get() { throw new DOMException('no', 'SecurityError'); } },
+    turned: { rec: { clock: 35400 } }, again: { ids: ['next', 'mine'], set() { throw new DOMException('full', 'QuotaExceededError'); } },
     otherTab: { set(k, v) { set.call(this, k, v); set.call(this, k, JSON.stringify(other)); } },
   };
   const out = {};
@@ -188,9 +189,9 @@ KEPT = """async () => {
     if (c.before !== null) set.call(real, KEPT, JSON.stringify(old));
     if (c.set) P.setItem = c.set;
     if (c.get) P.getItem = c.get;
-    const ok = writeRide(now), say = {};
+    const rec = { ...now, ...c.rec }, ok = writeRide(rec), say = {};
     P.setItem = set;
-    for (const l of ['cs', 'en']) { P.getItem = get; setLang(l); if (c.get) P.getItem = c.get; say[l] = keptWord('mine', ok); }
+    for (const l of ['cs', 'en']) { P.getItem = get; setLang(l); if (c.get) P.getItem = c.get; say[l] = keptWord(c.ids ?? ['mine'], ok ? rec : null, now.clock); }
     P.setItem = set; P.getItem = get;
     const k = readRide(); // (what Continue has after a reload)
     out[name] = { ok, say, next: k && [k.id, k.clock] };
@@ -236,12 +237,14 @@ def judge(r):
     if k is None:
         want["the ride kept: src/rideKeep.js"] = False
         return want
-    said = {"good": ("jízda je uložená", "your ride is kept"), "earlier": ("od 10:00", "from 10:00"), "none": ("není uložená", "not saved")}
+    said = {"good": ("jízda je uložená", "your ride is kept"), "earlier": ("od 10:00", "from 10:00"), "none": ("není uložená", "not saved"),
+            "turn": ("od 09:50, z místa před", "from 09:50, before the wrong turn")}
     for name, ok, words, nxt in (("good", True, "good", ["mine", 36042.5]), ("first", True, "good", ["mine", 36042.5]),
                                  ("full", False, "earlier", ["mine", 36000]), ("fullFirst", False, "none", None), ("ignored", False, "earlier", ["mine", 36000]),
-                                 ("unread", False, "none", ["mine", 36042.5]), ("otherTab", False, "none", ["theirs", 20000])):
+                                 ("unread", False, "none", ["mine", 36042.5]),
+                                 ("turned", True, "turn", ["mine", 35400]), ("again", False, "earlier", ["mine", 36000]), ("otherTab", False, "none", ["theirs", 20000])):
         c = k[name]
-        right = all(w in c["say"][lang].lower() and (words == "good" or said["good"][i] not in c["say"][lang].lower())
+        right = all(w in c["say"][lang].lower() and (words in ("good", "turn") or said["good"][i] not in c["say"][lang].lower())
                     for i, (lang, w) in enumerate(zip(("cs", "en"), said[words])))
         want[f"kept, {name}: {c['ok']}, {c['say']['en']!r}, Continue has {c['next']}"] = c["ok"] is ok and right and c["next"] == nxt
     return want
