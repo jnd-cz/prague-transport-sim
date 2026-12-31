@@ -62839,6 +62839,45 @@
     "kept": true,
     "answer": "on the deck: on the bridge or the raised surface",
     "source": "read on IPR's orthophotos of 7-8 April and 12-13 August 2026, by two readers alike, settled on the maintainer's word of 2026-12-23 that what the photo shows may be (reports/review/deck-points.json, #1174, #1545): a signal post on the upper sidewalk at the zebra, its white heads 0.3 m W 0.3 m S in August (0.1 m E 1.7 m N in April) with its own shadow on the sidewalk and zebra; the lower street lies W beyond the wall"
+   },
+   {
+    "id": "dtmp:620056",
+    "kind": "signal",
+    "x": -722.77,
+    "y": -1221.88,
+    "on": "deck",
+    "class": "street/post",
+    "deck": "sidewalk",
+    "under": "street",
+    "kept": true,
+    "answer": "on the deck: on the bridge or the raised surface",
+    "source": "read on IPR's orthophoto of 7-8 April 2026 by two readers apart, one without the question's reason, on the maintainer's word of 2026-12-23 that what the photo shows may be (#1174, #1638): a signal post at the zebra on the upper street, its foot 0.3 m E 0.6 m S of the point, its head and its 4.5 m shadow over the crossing"
+   },
+   {
+    "id": "dtmp:642039",
+    "kind": "signal",
+    "x": -711.0,
+    "y": -1186.58,
+    "on": "deck",
+    "class": "street/post",
+    "deck": "deck",
+    "under": "street",
+    "kept": true,
+    "answer": "on the deck: on the bridge or the raised surface",
+    "source": "read on IPR's orthophoto of 7-8 April 2026 by two readers apart, one without the question's reason, on the maintainer's word of 2026-12-23 that what the photo shows may be (#1174, #1638): a signal post at the end of the guiding strip on the upper sidewalk, its foot 0.2 m E 0.3 m S of the point, its head and its 4 m shadow on the paving"
+   },
+   {
+    "id": "dtmp:ads:502369",
+    "kind": "light_on_pole",
+    "x": -722.38,
+    "y": -1226.28,
+    "on": "deck",
+    "class": "street/light",
+    "deck": "sidewalk",
+    "under": "street",
+    "kept": true,
+    "answer": "on the deck: on the bridge or the raised surface",
+    "source": "read on IPR's orthophoto of 7-8 April 2026 by two readers apart, one without the question's reason, on the maintainer's word of 2026-12-23 that what the photo shows may be (#1174, #1638): a thick, tall mast on the upper sidewalk, its foot 0.2 m from the point and its shadow 11 m long over the crossing; no lamp head can be told"
    }
   ]
  },
