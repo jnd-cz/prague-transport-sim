@@ -375,7 +375,8 @@ In detail:
 - The game needs a browser with WebGL 2; where there is none, the loading screen says what to try. When the browser
   takes the graphics card away during a ride (on a phone mostly for want of memory), the ride stops and a card offers
   Reload: in the city Continue then goes on with the ride, and a line game's menu is set to the same trip from the next
-  stop.
+  stop. Where the city's ride could not be saved (the browser's storage is full, say), the card tells you from what time
+  you will go on, or that the ride ends with the reload.
 - **Experimental** (the menu's Graphics tab): unfinished drawing you can turn on: stop furniture, overhead line
   supports, drivers' signs, low-floor trams and street lamps by day, with the Christmas lights on them. By day the
   lamps and the lights show nothing yet, as the data on the lamps' types are missing; after dark the lamps always
