@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import junction_plan as jp  # noqa: E402
 import test_junction as today  # noqa: E402
 import gpu  # noqa: E402
-from headless import serve, stop_server  # noqa: E402
+from headless import serve  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 CITY = all((ROOT / "data" / f"city.{n}.json").exists() for n in ("junctions", "placement", "heads", "routes", "graph"))
