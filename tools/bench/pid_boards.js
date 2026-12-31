@@ -129,7 +129,7 @@ export async function mounted(records) {
   const day = await readRuns(zip, vehicleRuns, null, { calls: true, ids: true, boardStops: ids });
   const game = { clock: 31680, stops: [] };
   const signs = stops.stops.filter((s) => sites[s.id]).map((s) => ({ ...s, z: 200 }));
-  check(signs.length === ids.length && ids.length === 27, 'all 27 installations have a platform');
+  check(signs.length === ids.length && ids.length === 103, 'all 103 installations have a platform');
   const legacy = { sites, graph: new TrackGraph(graph), placement: async () => placement };
   const old = await boardThings(signs, legacy, null);
   const scene = { userData: { lamps: 1 } }, camera = new PerspectiveCamera();

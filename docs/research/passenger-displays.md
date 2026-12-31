@@ -71,7 +71,7 @@ match. At Anděl D the right arrow was seen on 12 and 20 displaying Na
 Knížecí. Leave the arrow blank for services continuing via that stop.
 Cooling equipment has no reliable field.
 
-The 27 cited installations are facts. 20 masts stand where they were read
+The 103 cited installations are facts. 96 masts stand where they were read
 on the orthophotos (`at`, [the reading](board-reading-2026-12.md)). The other
 seven are estimates.
 For those `tools/tile_platforms.py` starts behind the stop post, fits the foot to the

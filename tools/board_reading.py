@@ -753,10 +753,10 @@ def propose(table, path, log=print):
     days = {"april": "7-8 April", "august": "12-13 August"}
     out = {i: dict(v) for i, v in known.items()}
     for i, r in t.items():
-        if r["stands"] and i not in absent:
+        if r["stands"] and i not in absent and "at" not in known.get(i, {}):   # (one placed already stays as it is)
             read = (f"read on IPR Praha's orthophoto{'s' if len(r['flights']) > 1 else ''} of {' and '.join(days[f] for f in r['flights'])} 2026 "
                     f"by {r['readings']} reading{'s' if r['readings'] > 1 else ''}{', confirmed by a later look' if 'look' in r else ''} (#1572)")
-            out[i] = {**known.get(i, {}), "at": r["at"], "source": f"{known[i]['source'].split('; its place ')[0]}; its place {read}" if i in known else f"{r['name']}, {read}"}
+            out[i] = {**known.get(i, {}), "at": r["at"], "source": f"{known[i]['source']}; its place {read}" if i in known else f"{r['name']}, {read}"}
     SR.save(path, out)
     log(f"{len(out)} boards, {sum('at' in v for v in out.values())} with a place, {len(set(out) - set(known))} new; "
         f"known without a place: {', '.join(t[i]['name'] if i in t else i for i in known if 'at' not in out[i])}")

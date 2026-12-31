@@ -1,11 +1,11 @@
 # Departure boards read from the orthophoto (#1572)
 
 Read on 31 December 2026 to find out which tram platforms have a PID departure board and where on the platform it stands, by its shadow from above (the maintainer's idea).
-First a blind trial on 60 platforms, then all the others. Tool: `tools/board_reading.py`. What each reader was told: [board-reading.md](board-reading.md). No build reads the readings themselves: 20 places taken from them are facts in `data/truth.json` (see "What the maintainer settled").
+First a blind trial on 60 platforms, then all the others. Tool: `tools/board_reading.py`. What each reader was told: [board-reading.md](board-reading.md). No build reads the readings themselves: the 96 places taken from them are facts in `data/truth.json` (see "What the maintainer settled").
 
 # The whole city
 
-**96 platforms have a board: 20 of the 28 known and 76 that the game does not draw.** 379 show none, and 149 cannot be told from the photos. 10 more have no ends in the data and could not be framed.
+**96 platforms have a board: 20 of the 28 known and 76 that the game did not draw.** 379 show none, and 149 cannot be told from the photos. 10 more have no ends in the data and could not be framed.
 
 ## How it was read
 
@@ -61,16 +61,28 @@ OSM has 34 of the 96 boards, and where the photos can answer its yes is right at
 ## What is left
 
 - **149 not to be told**: 6 of the 28, and 143 others. Worth asking about are **20**: the 11 where the later look stayed in doubt or found a building site, and 9 others where OSM names a display.
-- **The 76 are not in the game.** They wait for the maintainer's word. `proposal.json` is what `pidBoards` would be with them: the 27 of today and the 76, each citing its flights.
-  All 76 fit their platforms by `board_read` on the city's own data. A platform holds one board there, so Sídliště Libuš C would have one of its two.
-
 ## What the maintainer settled
 
 On 31 December 2026: "Platform H doesn't have the pid style departure board, only e-paper stop sign displays. 1 - Replace the 28 estimates with read positions where available."
 
 - **Nádraží Vysočany H** left `pidBoards` for `pidBoardsAbsent`, which keeps the observation of 17 January 2025 as the value overridden. The counts on this page still say 28 known, as they were when it was read.
 - **20 boards stand where they were read** (`at`), by `tools/tile_platforms.py` `board_read`. They move 3.9 m in the middle, from 0.3 m (Kobylisy B) to 17.9 m (Želivského C). The other 7 keep their estimate.
-- Seven of the 20 have their foot at or past the far edge of the band the platform is drawn with, at most by 3.6 m (Nádraží Vysočany I): the real sidewalk is wider. The build accepts that, and refuses one in the trams' way or past the platform's end.
+- **The 76 new ones are in `pidBoards`** at their places, each citing its flights: "add the 76 boards, list the doubtful ones." (the maintainer, the same day). With them 103 platforms have a board, 96 at the place read.
+- Sídliště Libuš C has two boards and the data holds one a platform. August's is `at`, the one drawn. April's, 18.8 m from it, is kept beside it as `also`, which nothing draws yet.
+- Seven of the 20 have their foot at or past the far edge of the band the platform is drawn with, at most by 3.6 m (Nádraží Vysočany I): the real sidewalk is wider. So have 20 of the 76. The build accepts that, and refuses one in the trams' way or past the platform's end.
+
+## The doubtful six
+
+Two readers named a place and the later look could not confirm it. None is in `pidBoards`. The pictures are in the PR.
+
+| Platform | Its stop | Place read | Why in doubt |
+|---|---|---|---|
+| Arbesovo náměstí A | `U4Z1P` | -1390.43, -1083.91 | April: a line and a shadow 5 m long, longer than a board's. August: hidden by an umbrella |
+| Nuselská radnice A | `U503Z1P` | 1107.96, -2905.36 | only the head of a shadow outside the building's shade |
+| Olšanská B | `U586Z2P` | 3052.25, -861.56 | a shadow with a small round head, and no line from above |
+| Radlická C | `U957Z3P` | -2698.64, -2830.05 | April: a dark slab beside a glass roof. August: a person there |
+| Vinohradská vodárna B | `U851Z2P` | 1845.57, -1609.31 | April: a short line at a shade's edge. August: a tree's crown |
+| Vychovatelna B | `U870Z2P` | 3519.10, 3089.81 | a pale panel turned about 30 degrees from the track: a panel, but not like the others |
 
 ## Files
 
