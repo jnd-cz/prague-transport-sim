@@ -227,7 +227,7 @@ for yellow plates on 414 pictures. With those of 30 December every plate kept wa
 - **The detector misses few**: a reader alone has 46 plates, `high` or `medium`, half of them the other one of a pair; none on 53 pictures drawn from the 416 where the detector has nothing and nobody had looked. The 50 of 60 above was too dark a picture.
 - 46 of OSM's 867 signals without a foot get one from these readers (chance 1 or 2 in 100). They are in the pack, not in `signals`.
 
-`tools/railway_blind.py --confirm` says all this again from the folders. All answers, seals, runs and the outcome per record (`weak`, `plates`): `store/handoff/railway-reading-second-laptop-2026-12-31a.json.gz`, 284,470 bytes, SHA-256 `b5218f9b001cfd0f5b4827e54c1eacbc6a68b49bc055611a2b7c9004b9f8e251`.
+`tools/railway_blind.py --confirm` says all this again from the folders. With `--settled` it writes the word on each record to `raw/railway-reading/settled.json.gz`; registered on the maintainer's yes of 31 December with #1650, not pinned yet. All answers, seals, runs and the outcome per record (`weak`, `plates`): `store/handoff/railway-reading-second-laptop-2026-12-31a.json.gz`, 284,470 bytes, SHA-256 `b5218f9b001cfd0f5b4827e54c1eacbc6a68b49bc055611a2b7c9004b9f8e251`.
 
 ## How another blind re-read is drawn
 
