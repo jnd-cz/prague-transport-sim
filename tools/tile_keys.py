@@ -558,7 +558,8 @@ def _add_mesh(S, V, F, o, reach, chunk=2_000_000):
 
 
 def places(cells, root=ROOT, reach=REACH, mesh=None, size=None, origin=None, name=None, osm=True, leave=()):
-    return places_of(load(root, mesh, osm, leave), cells, reach, size, origin, name)
+    # (mesh=False: no ground, so not the ground's own file either; here, not at the callers', whose code is in their keys)
+    return places_of(load(root, mesh, osm, (*leave, FRAME) if mesh is False else leave), cells, reach, size, origin, name)
 
 
 # ---------------------------------------------------------------- what a block's process read

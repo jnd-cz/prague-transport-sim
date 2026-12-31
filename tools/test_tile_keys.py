@@ -213,6 +213,15 @@ class Places(unittest.TestCase):
         d = K.places_of(c, self.cells)
         self.assertNotEqual(b[near]["edges"], d[near]["edges"])
 
+    def test_the_frame_is_an_input_of_the_ground_alone(self):
+        # (the street's squares and the objects are keyed without a mesh: neither reads it, #1407)
+        from unittest import mock
+        for mesh, left in ((None, False), ("a folder", False), (False, True)):
+            with mock.patch.object(K, "load") as load, mock.patch.object(K, "places_of"):
+                K.places([], mesh=mesh, leave=("city.streets.json",))
+            self.assertEqual(K.FRAME in load.call_args.args[3], left)
+            self.assertIn("city.streets.json", load.call_args.args[3])
+
     def test_the_survey_by_place_and_a_line_of_no_place_everywhere(self):
         x0, y0, _, _ = box(E0, N0)
         c = city(self.edges, self.heights, self.passes)

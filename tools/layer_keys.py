@@ -159,7 +159,7 @@ def extras(cells, index, root=ROOT, reach=MARGIN):
 def now(cells, index, root=ROOT, reach=MARGIN):
     """{tile's name: {source: digest}}: tile_keys.places (no city mesh: the objects stand on the tiles' ground, keyed
     by its files) and extras()."""
-    P = tile_keys.places(cells, root, reach, mesh=False, leave=(tile_keys.FRAME,))
+    P = tile_keys.places(cells, root, reach, mesh=False)
     X = extras(cells, index, root, reach)
     return {k: {**v, **X[k]} for k, v in P.items()}
 

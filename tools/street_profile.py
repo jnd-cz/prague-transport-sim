@@ -2922,7 +2922,7 @@ def build(ln, cell=300.0, jobs=None, root=ROOT, changed=False):
         # (the squares' own file no input of their keys: with it every square holding a street was stale after each
         # build that changed one, and the file's survey log in every key made them all so, #1208)
         now = tile_keys.places(sq, root, STREET_REACH, mesh=False, size=cell, origin=(0.0, 0.0), name=square_name, osm=False,
-                               leave=(*OWN, tile_keys.FRAME))
+                               leave=OWN)
         old = old_squares(root, cell) if changed else None
         if old is not None:
             why = tile_keys.stale([square_name(*ij) for ij in sq], now, old[0], root)
