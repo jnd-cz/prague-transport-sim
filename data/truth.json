@@ -32762,6 +32762,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.06530-14.29922-p0",
+    "card": "piece-50.06530-14.29922",
+    "style": "setts",
+    "between": [
+     [
+      50.0652765,
+      14.2990941
+     ],
+     [
+      50.0652858,
+      14.2991509
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0652765,
+       14.2990941
+      ],
+      [
+       50.0652858,
+       14.2991509
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.06533-14.29943-p0",
     "card": "piece-50.06533-14.29943",
     "style": "setts",
@@ -35028,6 +35060,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.06836-14.40444-p0",
+    "card": "piece-50.06836-14.40444",
+    "style": "panels",
+    "between": [
+     [
+      50.0683209,
+      14.4042807
+     ],
+     [
+      50.0683867,
+      14.4045991
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0683209,
+       14.4042807
+      ],
+      [
+       50.0683867,
+       14.4045991
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.06849-14.49244-p0",
     "card": "piece-50.06849-14.49244",
     "style": "embedded",
@@ -35574,6 +35638,102 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.06987-14.36348-p0",
+    "card": "piece-50.06987-14.36348",
+    "style": "setts",
+    "between": [
+     [
+      50.0698696,
+      14.3634415
+     ],
+     [
+      50.0698704,
+      14.3635707
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0698696,
+       14.3634415
+      ],
+      [
+       50.0698704,
+       14.3635707
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.06988-14.36348-p0",
+    "card": "piece-50.06988-14.36348",
+    "style": "setts",
+    "between": [
+     [
+      50.0698881,
+      14.363398
+     ],
+     [
+      50.0698704,
+      14.3635703
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0698881,
+       14.363398
+      ],
+      [
+       50.0698704,
+       14.3635703
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.06988-14.36348-p1",
+    "card": "piece-50.06988-14.36348",
+    "style": "setts",
+    "between": [
+     [
+      50.0698571,
+      14.3633682
+     ],
+     [
+      50.0698246,
+      14.3635696
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0698571,
+       14.3633682
+      ],
+      [
+       50.0698246,
+       14.3635696
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.06989-14.36254-p0",
@@ -36474,6 +36634,230 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.07572-14.32957-p0",
+    "card": "piece-50.07572-14.32957",
+    "style": "ballast",
+    "between": [
+     [
+      50.0756785,
+      14.3292518
+     ],
+     [
+      50.075817,
+      14.3303884
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0756785,
+       14.3292518
+      ],
+      [
+       50.075817,
+       14.3303884
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07572-14.32957-p1",
+    "card": "piece-50.07572-14.32957",
+    "style": "setts",
+    "between": [
+     [
+      50.075817,
+      14.3303884
+     ],
+     [
+      50.0758308,
+      14.3305009
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.075817,
+       14.3303884
+      ],
+      [
+       50.0758308,
+       14.3305009
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07572-14.32957-p2",
+    "card": "piece-50.07572-14.32957",
+    "style": "ballast",
+    "between": [
+     [
+      50.0757064,
+      14.3292561
+     ],
+     [
+      50.075857,
+      14.3304929
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0757064,
+       14.3292561
+      ],
+      [
+       50.075857,
+       14.3304929
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p0",
+    "card": "piece-50.07585-14.33064",
+    "style": "setts",
+    "between": [
+     [
+      50.0758308,
+      14.3305009
+     ],
+     [
+      50.0758376,
+      14.3305572
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0758308,
+       14.3305009
+      ],
+      [
+       50.0758376,
+       14.3305572
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p1",
+    "card": "piece-50.07585-14.33064",
+    "style": "ballast",
+    "between": [
+     [
+      50.0758566,
+      14.3307123
+     ],
+     [
+      50.0758645,
+      14.3307754
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0758566,
+       14.3307123
+      ],
+      [
+       50.0758645,
+       14.3307754
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p2",
+    "card": "piece-50.07585-14.33064",
+    "style": "ballast",
+    "between": [
+     [
+      50.075857,
+      14.3304929
+     ],
+     [
+      50.075864,
+      14.3305492
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.075857,
+       14.3304929
+      ],
+      [
+       50.075864,
+       14.3305492
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.07585-14.33064-p3",
+    "card": "piece-50.07585-14.33064",
+    "style": "ballast",
+    "between": [
+     [
+      50.0758831,
+      14.3307042
+     ],
+     [
+      50.0758909,
+      14.3307673
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0758831,
+       14.3307042
+      ],
+      [
+       50.0758909,
+       14.3307673
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.07596-14.41406-p0",
     "card": "piece-50.07596-14.41406",
     "style": "panels",
@@ -36986,6 +37370,38 @@
     "by": "hole",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.07679-14.51609-p0",
+    "card": "piece-50.07679-14.51609",
+    "style": "setts",
+    "between": [
+     [
+      50.0766349,
+      14.5160082
+     ],
+     [
+      50.0765247,
+      14.5160489
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0766349,
+       14.5160082
+      ],
+      [
+       50.0765247,
+       14.5160489
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "grass",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.07690-14.41426-p0",
@@ -38278,6 +38694,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.08247-14.45647-p0",
+    "card": "piece-50.08247-14.45647",
+    "style": "panels",
+    "between": [
+     [
+      50.0824937,
+      14.4563166
+     ],
+     [
+      50.0824578,
+      14.4566189
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0824937,
+       14.4563166
+      ],
+      [
+       50.0824578,
+       14.4566189
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.08253-14.45583-p0",
     "card": "piece-50.08253-14.45583",
     "style": "panels",
@@ -38940,6 +39388,134 @@
     "by": "default",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-29 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p0",
+    "card": "piece-50.08394-14.46794",
+    "style": "setts",
+    "between": [
+     [
+      50.0839333,
+      14.4679045
+     ],
+     [
+      50.0839425,
+      14.4679629
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0839333,
+       14.4679045
+      ],
+      [
+       50.0839425,
+       14.4679629
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p1",
+    "card": "piece-50.08394-14.46794",
+    "style": "ballast",
+    "between": [
+     [
+      50.0839425,
+      14.4679629
+     ],
+     [
+      50.0839491,
+      14.468005
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0839425,
+       14.4679629
+      ],
+      [
+       50.0839491,
+       14.468005
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p2",
+    "card": "piece-50.08394-14.46794",
+    "style": "setts",
+    "between": [
+     [
+      50.0838984,
+      14.4679186
+     ],
+     [
+      50.083907,
+      14.4679728
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0838984,
+       14.4679186
+      ],
+      [
+       50.083907,
+       14.4679728
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08394-14.46794-p3",
+    "card": "piece-50.08394-14.46794",
+    "style": "ballast",
+    "between": [
+     [
+      50.083907,
+      14.4679728
+     ],
+     [
+      50.0839141,
+      14.4680176
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.083907,
+       14.4679728
+      ],
+      [
+       50.0839141,
+       14.4680176
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "panels",
+    "by": "default",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.08402-14.36864-p0",
@@ -39628,6 +40204,70 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.08511-14.37905-p0",
+    "card": "piece-50.08511-14.37905",
+    "style": "setts",
+    "between": [
+     [
+      50.0850782,
+      14.3788447
+     ],
+     [
+      50.0851405,
+      14.3792497
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0850782,
+       14.3788447
+      ],
+      [
+       50.0851405,
+       14.3792497
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08511-14.37905-p1",
+    "card": "piece-50.08511-14.37905",
+    "style": "setts",
+    "between": [
+     [
+      50.0850382,
+      14.3787809
+     ],
+     [
+      50.0851135,
+      14.3792587
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0850382,
+       14.3787809
+      ],
+      [
+       50.0851135,
+       14.3792587
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "hole",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.08514-14.37946-p0",
     "card": "piece-50.08514-14.37946",
     "style": "setts",
@@ -39658,6 +40298,70 @@
     "by": "junction",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.08517-14.44340-p0",
+    "card": "piece-50.08517-14.44340",
+    "style": "panels",
+    "between": [
+     [
+      50.0851732,
+      14.4432437
+     ],
+     [
+      50.0851569,
+      14.44355
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0851732,
+       14.4432437
+      ],
+      [
+       50.0851569,
+       14.44355
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08517-14.44340-p1",
+    "card": "piece-50.08517-14.44340",
+    "style": "panels",
+    "between": [
+     [
+      50.0851463,
+      14.4432403
+     ],
+     [
+      50.0851299,
+      14.4435467
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0851463,
+       14.4432403
+      ],
+      [
+       50.0851299,
+       14.4435467
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.08525-14.38016-p0",
@@ -39950,6 +40654,82 @@
     "by": "junction",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.08624-14.38436-p0",
+    "card": "piece-50.08624-14.38436",
+    "style": "setts",
+    "between": [
+     [
+      50.0860222,
+      14.3840689
+     ],
+     [
+      50.0865431,
+      14.3843882
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0860222,
+       14.3840689
+      ],
+      [
+       50.0862401,
+       14.384364
+      ],
+      [
+       50.0865431,
+       14.3843882
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.08624-14.38436-p1",
+    "card": "piece-50.08624-14.38436",
+    "style": "setts",
+    "between": [
+     [
+      50.0860143,
+      14.3841616
+     ],
+     [
+      50.0867024,
+      14.3844432
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0860143,
+       14.3841616
+      ],
+      [
+       50.0861959,
+       14.3844086
+      ],
+      [
+       50.0864491,
+       14.384427
+      ],
+      [
+       50.0867024,
+       14.3844432
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.08633-14.38549-p0",
@@ -41224,6 +42004,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.09086-14.40998-p0",
+    "card": "piece-50.09086-14.40998",
+    "style": "panels",
+    "between": [
+     [
+      50.0915642,
+      14.4104423
+     ],
+     [
+      50.0919966,
+      14.4110679
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0915642,
+       14.4104423
+      ],
+      [
+       50.0919966,
+       14.4110679
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.09087-14.31516-p0",
     "card": "piece-50.09087-14.31516",
     "style": "setts",
@@ -41790,6 +42602,70 @@
     "by": "scheme",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.09181-14.47685-p0",
+    "card": "piece-50.09181-14.47685",
+    "style": "panels",
+    "between": [
+     [
+      50.0917979,
+      14.4767494
+     ],
+     [
+      50.091906,
+      14.4778124
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0917979,
+       14.4767494
+      ],
+      [
+       50.091906,
+       14.4778124
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.09181-14.47685-p1",
+    "card": "piece-50.09181-14.47685",
+    "style": "panels",
+    "between": [
+     [
+      50.0917671,
+      14.476756
+     ],
+     [
+      50.091876,
+      14.4777945
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0917671,
+       14.476756
+      ],
+      [
+       50.091876,
+       14.4777945
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.09186-14.49820",
@@ -43327,6 +44203,70 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-29 (#1545)"
    },
    {
+    "id": "piece-50.09913-14.43194-p0",
+    "card": "piece-50.09913-14.43194",
+    "style": "panels",
+    "between": [
+     [
+      50.0991608,
+      14.4317998
+     ],
+     [
+      50.0991082,
+      14.4320861
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0991608,
+       14.4317998
+      ],
+      [
+       50.0991082,
+       14.4320861
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "likely",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.09913-14.43194-p1",
+    "card": "piece-50.09913-14.43194",
+    "style": "panels",
+    "between": [
+     [
+      50.0991295,
+      14.4317926
+     ],
+     [
+      50.0990785,
+      14.4320608
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0991295,
+       14.4317926
+      ],
+      [
+       50.0990785,
+       14.4320608
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.09925-14.41842-p0",
     "card": "piece-50.09925-14.41842",
     "style": "setts",
@@ -43357,6 +44297,38 @@
     "by": "default",
     "read": "likely",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.09936-14.41886-p0",
+    "card": "piece-50.09936-14.41886",
+    "style": "setts",
+    "between": [
+     [
+      50.0991711,
+      14.4176517
+     ],
+     [
+      50.0993256,
+      14.4186664
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.0991711,
+       14.4176517
+      ],
+      [
+       50.0993256,
+       14.4186664
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "grass",
+    "by": "list",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.09940-14.41942-p0",
@@ -44215,6 +45187,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, borne out on those of 7-8 April 2024 and March 2025, leaf-off by another, the other track seen the same by two; asphalt read so is laid on the maintainer's word, \"yes to asphalt\", 2026-12-24 (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.10329-14.49034-p0",
+    "card": "piece-50.10329-14.49034",
+    "style": "ballast",
+    "between": [
+     [
+      50.1032267,
+      14.4909928
+     ],
+     [
+      50.1032191,
+      14.4910758
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1032267,
+       14.4909928
+      ],
+      [
+       50.1032191,
+       14.4910758
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "grass",
+    "by": "list",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.10331-14.45846-p0",
     "card": "piece-50.10331-14.45846",
     "style": "panels",
@@ -44381,6 +45385,70 @@
     "by": "junction",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.10350-14.47332-p0",
+    "card": "piece-50.10350-14.47332",
+    "style": "panels",
+    "between": [
+     [
+      50.1034881,
+      14.4723779
+     ],
+     [
+      50.1034892,
+      14.4726183
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1034881,
+       14.4723779
+      ],
+      [
+       50.1034892,
+       14.4726183
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
+    "id": "piece-50.10350-14.47332-p1",
+    "card": "piece-50.10350-14.47332",
+    "style": "panels",
+    "between": [
+     [
+      50.1035183,
+      14.4724648
+     ],
+     [
+      50.1035193,
+      14.4726842
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1035183,
+       14.4724648
+      ],
+      [
+       50.1035193,
+       14.4726842
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.10351-14.48834-p0",
@@ -46565,6 +47633,38 @@
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart (tools/style_second.py), 2026-12-27 (#1545)"
    },
    {
+    "id": "piece-50.11117-14.50409-p0",
+    "card": "piece-50.11117-14.50409",
+    "style": "panels",
+    "between": [
+     [
+      50.1111719,
+      14.5040961
+     ],
+     [
+      50.1111078,
+      14.5044398
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1111719,
+       14.5040961
+      ],
+      [
+       50.1111078,
+       14.5044398
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "setts",
+    "by": "scheme",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
+   },
+   {
     "id": "piece-50.11127-14.50374-p0",
     "card": "piece-50.11127-14.50374",
     "style": "setts",
@@ -47609,6 +48709,38 @@
     "by": "hole",
     "read": "sure",
     "source": "read on IPR's orthophoto of 7-8 April and 12-13 August 2026 by two readers apart, the other track seen the same by two (tools/style_second.py), 2026-12-27 (#1545)"
+   },
+   {
+    "id": "piece-50.12233-14.45578-p0",
+    "card": "piece-50.12233-14.45578",
+    "style": "panels",
+    "between": [
+     [
+      50.1222367,
+      14.455716
+     ],
+     [
+      50.1224294,
+      14.4558509
+     ]
+    ],
+    "ends": [
+     [
+      [
+       50.1222367,
+       14.455716
+      ],
+      [
+       50.1224294,
+       14.4558509
+      ]
+     ]
+    ],
+    "asRead": true,
+    "drawn": "embedded",
+    "by": "junction",
+    "read": "sure",
+    "source": "read on IPR's orthophoto of 7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself (tools/style_second.py), 2026-12-31 (#1545)"
    },
    {
     "id": "piece-50.12246-14.45582-p0",

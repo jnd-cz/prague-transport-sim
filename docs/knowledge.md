@@ -2581,6 +2581,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
   2026-12-24: 101 km read again, apart, on the flights of April and August 2026; `--figures`). Where both say the same, the
   maintainer's answer is that in 14 of 14 for ballast, 12 of 12 for grass, 24 of 24 for panels, 42 of 43 for setts, and 17 of 22
   for asphalt (four of the other five are setts). A blind third reading of a fifth (31 km) said the same of 197 of 199 pieces.
+- **A third and fourth reading settle little of what two could not** (#1545, 2026-12-30: the 235 track cards still waiting, 45 km of track, each
+  track by itself with the flight of April 2024 beside those of 2026). 26 settle, 7 as built and 19 otherwise. Of the rest most are smooth paving, which
+  nobody can name for sure: asphalt and slabs without visible joints look alike. Of 37 of the maintainer's answers hidden among them each reader named 31. Both
+  were sure of asphalt on 4, and one of those is panels: so asphalt waits. **Read along the piece's own tracks**: a card's `ends` hold about three points a track,
+  and a line through them lay over 1 m beside the rails on 15 of 45 km.
 - **Which flight shows the grain of setts** (#1545, 2026-12-25). 37 places the maintainer answered, 20 setts and 17 asphalt, 18 m of each
   as one strip 6 m wide at 40 px a metre, on every flight, mixed; two readers apart, who knew neither place nor flight. Setts
   named as setts, of 20 (first, second reader), then setts taken for asphalt:

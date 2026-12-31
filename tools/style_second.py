@@ -37,6 +37,13 @@ Never against an answer of the maintainer, never what one reader could not see. 
 read it the maintainer's answer is that in 16 of 21, and worn setts are most of the rest (their rows show on the flight of March 2025). A blind third reading of a piece puts its card back where it goes against what was
 settled, and settles with either of the first two what one of them could not tell.
 
+**The cards still waiting, read again** (`again`, `again2`, the waves of #1545 from 30 December 2026): every track of each by itself, by two
+more who knew neither what is built nor what was read, on the flights of April 2024, April and August 2026. The rule was fixed before they
+read (`once_more`): on SEEN of every track the same style by both and both sure of it, each stretch laid otherwise borne out by itself,
+nothing against the maintainer's answers or against what two earlier readers said alike of that very track. Asphalt over anything
+waits for the maintainer: of the four hidden answers both were sure are asphalt one is panels. `looked` is a last look at what they would
+lay, by one who knew their readings: it settles nothing and holds what it goes against.
+
     python -P -E tools/style_second.py --facts                 # what is read otherwise than built -> data/truth.json trackPieces
     python -P -E tools/style_second.py --third                 # which stretches a third reads (before --facts: they change what is built)
     python -P -E tools/style_second.py --third --pictures      # ... and their sheets
@@ -70,7 +77,8 @@ OLDER = (("older2025", "March 2025"), ("leafoff2024", "7-8 April 2024"))
 OLDER_FLOWN = "7-8 April 2024 and March 2025, leaf-off"
 ALONE = 40.0, 1.9, 40    # m a row, m either side, px a metre: one track by itself, the rails of the one beside it out of the picture (`owns`)
 CLOSE = 40.0, 3.0, 40    # m a row, m either side, px a metre: the sheets of the older flights, near enough to see a sett's rows
-KEYS = ("second", "third", "older", "beside", "own", "own2")   # the readings KEPT holds
+KEYS = ("second", "third", "older", "beside", "own", "own2", "again", "again2", "looked")   # the readings KEPT holds
+VERY = ("beside", "own", "own2", "again", "again2", "looked")    # ... those of each track by itself
 FEW = 6          # of the maintainer's answers of each style, 18 m of them, among the stretches of other tracks unmarked
 KNOWN = 20       # of the maintainer's answers of setts and of asphalt each, 18 m of them, among the older flights' stretches unmarked
 ROWS = 3         # rows a sheet, each on both flights
@@ -80,6 +88,7 @@ GAP = 3.0        # m between two stretches side by side in a row
 SEEN = 2 / 3     # of a piece's length read alike by two for it to be settled
 TRUSTED = ("setts", "panels", "ballast", "grass")   # read alike by two readers: right in 87 of the maintainer's 89 answers
 FLOWN = "7-8 April and 12-13 August 2026"
+AGAIN_FLOWN = "7-8 April 2024, " + FLOWN
 ASKED = ("piece-50.10297-14.51381",)   # Podkovářská: the maintainer's mark of grass ran on through the stop, which lies in open ballast (2026-12-28)
 ASPHALT = 'asphalt read so is laid on the maintainer\'s word, "yes to asphalt", 2026-12-24'
 FIFTH = 5        # one settled piece in FIFTH is read by a third
@@ -501,9 +510,61 @@ WHY = {"answer": "two readings on the flights of April and August 2026 go agains
        "third": "read three times, on the flights of April and August 2026: a third reader saw something else than the first two"}
 
 
+AGAIN = {"answer": "what they show goes against an answer of yours", "unseen": "too little of it is to be seen",
+         "differ": "the readers do not say the same", "unsure": "what it is laid in cannot be told for sure on them",
+         "earlier": "the readers say the same, two earlier ones said otherwise", "asphalt": "read as asphalt by both, which waits for your word",
+         "looked": "the readers say the same, a last look at the picture does not bear them out", "once": "one reader is sure, a second has not looked"}
+READ_AGAIN = "Each track read once more by itself on the flights of April 2024, April and August 2026: "
+
+
+def once_more(p, mine, a, b, earlier=(), looked=None):
+    """(settled as, why not, a comparison) of a waiting piece by the two readings of each of its tracks by itself (`a`, `b`): "built", "read" or
+    "ruled" as `settle` says them; the comparison has its stretches to be laid in `lays`, [(track, run)], and each track's runs in `sides`.
+    None where nobody read it. A track the second was not shown is judged by the first alone, and then settles nothing ("once").
+    `earlier`: the readings before these; `looked`: the last look."""
+    if a is None or not any(a.at(*q) for t in p["tracks"] for _, *q in R.samples(t, 2.0)):
+        return None
+    sides, lays, why, ruled, alone = [], [], [], False, False
+    old = OfTrack(*earlier)
+    for k, t in enumerate(p["tracks"]):
+        second = b if b is not None and any(b.at(*q) for _, *q in R.samples(t, 2.0)) else None
+        alone |= second is None
+        raw, ln = Agreed(a, second or a).along(t), t.length
+        runs = [r for r in R.cores(raw) if r[2]]
+        how, sure = R.outcome(p["style"], R.cleaned(raw))
+        sides.append({"track": k, "runs": runs, "raw": raw, "outcome": how, "sure": sure})
+        alike = sum(r[1] - r[0] for r in raw if r[2] in R.READ)
+        no = [r for r in runs if R.against(p["style"], r)]
+        lay = [r for r in no if not (p["style"] == "setts" and r[2] == "embedded")]
+        ruled |= len(lay) < len(no)
+        sure_of = lambda r, of: borne(r, [x for x in raw if x[3] == "sure"])[0] >= SEEN * of  # noqa: E731,B023
+        said = lambda r: borne([*r[:2], r[2]], [x for x in old.along(t) if x[2] in R.READ])[1]  # noqa: E731,B023
+        if any(q[2] for q in mine(p, sides[-1])):
+            why.append("answer")
+        elif alike < SEEN * ln:
+            why.append("differ" if sum(r[1] - r[0] for r in raw if r[3] == "differ") >= ln / 6 else "unseen")
+        elif sum(r[1] - r[0] for r in raw if r[2] in R.READ and r[3] == "sure") < SEEN * ln:
+            why.append("unsure")
+        elif not all(holds(r, raw) for r in lay):
+            why.append("differ")
+        elif not all(sure_of(r, r[1] - r[0]) for r in lay):
+            why.append("unsure")
+        elif any(said(r) >= R.NEAR + 0.1 * (r[1] - r[0]) for r in lay) or not no and any(said(r) >= R.NEAR + 0.1 * ln for r in runs):
+            why.append("earlier")
+        elif looked is not None and any(borne(r, looked.along(t))[1] >= R.NEAR + 0.1 * (r[1] - r[0]) for r in runs):
+            why.append("looked")
+        elif any(r[2] == "embedded" for r in lay):
+            why.append("asphalt")
+        lays += [(k, r) for r in lay]
+    c = {**sides[lays[0][0] if lays else 0], "twin": "same", "sides": sides, "lays": lays}
+    if why or alone:
+        return None, next((w for w in AGAIN if w in why), "once"), c
+    return "read" if lays else "ruled" if ruled else "built", "", c
+
+
 def kept(root=ROOT):
     """(the second reading, the third, that of the older flights, that of the tracks beside those, the two of single tracks by
-    themselves, each None where nobody read, {one of KEYS: the kept rows}) of KEPT, or None where nothing is kept."""
+    themselves, the two of the cards still waiting and the last look at those, each None where nobody read, {one of KEYS: the kept rows}) of KEPT, or None where nothing is kept."""
     path = os.path.join(root, KEPT)
     if not os.path.exists(path):
         return None
@@ -514,8 +575,11 @@ def kept(root=ROOT):
         rows = body.get(key) or []
         lines = [shapely.LineString(r["line"]) for r in rows]
         z = [ln.length / r["length"] for ln, r in zip(lines, rows)]
-        out.append((Own if key in ("beside", "own", "own2") else R.Reading)(lines, {i: [[a * z[i], b * z[i], st, sure, ""] for a, b, st, sure in r["runs"]] for i, r in enumerate(rows)},
+        out.append((Own if key in VERY else R.Reading)(lines, {i: [[a * z[i], b * z[i], st, sure, ""] for a, b, st, sure in r["runs"]] for i, r in enumerate(rows)},
                              {i: [[0.0, lines[i].length, {"none": "unseen"}.get(r["other"], r["other"])]] for i, r in enumerate(rows)}) if rows else None)
+    for key, r in zip(KEYS, out):
+        if r is not None and key in KEYS[6:]:     # (stretches of one track that meet end to end)
+            r.seen.ends = {i: ln.length for i, ln in enumerate(r.lines)}
     return *out, body
 
 
@@ -527,7 +591,7 @@ def verdicts(ps, mine, root=ROOT):
     if not first or not got:
         return None
     alone = lambda p, c: (p["style"] == "setts" and settle(p, c, mine(p, c))[0] == "ruled")  # noqa: E731
-    second, third, old, beside, own, own2, body = got
+    second, third, old, beside, own, own2, again, again2, looked, body = got
     all4 = [r for r in (first[0], second, third, old) if r is not None]
 
     def seen(p, c):     # (the other track by all who looked, whichever of them read this one)
@@ -572,7 +636,26 @@ def verdicts(ps, mine, root=ROOT):
                 if g and (abs(g[2]) <= R.OWN or key[:3] != "own"):
                     rows[key, g[0]] = {**body[key][g[0]], "by": key}
         out.append((how, why, c, list(rows.values())))
+    before = [r for r in (first[0], second, third, old, beside, own, own2) if r is not None]
+    for n, (p, (how, why, c, rows)) in enumerate(zip(ps, out)):     # (the cards still waiting, read once more)
+        got = once_more(p, mine, again, again2, before, looked) if how is None else None
+        if got and got[0]:
+            out[n] = (*got, by_place(p, body, {"again": again, "again2": again2}))
+        elif got:
+            out[n] = (how, why, {**c, "again": got[1]}, rows)
     return out
+
+
+def by_place(p, body, readings):
+    """The kept rows, each with whose it is (`by`), of the readings that followed a piece's very tracks."""
+    rows = {}
+    for t in p["tracks"]:
+        for key, r in readings.items():
+            for _, *q in R.samples(t, 5.0) if r else ():
+                g = r.seen.near(*q)
+                if g and abs(g[2]) <= R.OWN:
+                    rows[key, g[0]] = {**body[key][g[0]], "by": key}
+    return list(rows.values())
 
 
 def once(c, rows):
@@ -585,6 +668,10 @@ def look(c, rows):
     """A settled piece's evidence in words: what two readers saw alike, and what each flight showed."""
     show = lambda k, old=False: "; ".join(dict.fromkeys(r[k] for r in rows if r.get(k) and (r.get("by") == "older") is old))  # noqa: E731
     was = f"; March 2025: {show('april', True)}; April 2024: {show('august', True)}" if show("april", True) else ""
+    if "sides" in c:
+        said = [SP.said(x["runs"]) for x in c["sides"]]
+        return (said[0] if len(set(said)) < 2 else "; ".join(f"track {k + 1}: {x}" for k, x in enumerate(said))) + (
+            f"; April 2026: {show('april')}; August 2026: {show('august')}; April 2024: {show('april2024')}")
     return f"{SP.said(c['runs'])}; April 2026: {show('april')}; August 2026: {show('august')}{was}"     # (an older row's names: `OLDER`)
 
 
@@ -595,15 +682,16 @@ def facts(p, c, card, day):
     ll = lambda x, y: [round(float(v), 7) for v in F.ll(x, y)]  # noqa: E731
     alone = len(p["tracks"]) > 1 and c["twin"] != "same"   # (asphalt on a track whose other one is laid otherwise, or was not seen)
     out = []
-    for a, b, st, sure in written(p, c):
-        ends = SP.ends_on(p, c["track"], a, b, ll)
-        if alone:
-            ends = SP.ends_on({**p, "tracks": [p["tracks"][c["track"]]]}, 0, a, b, ll)
+    again = "lays" in c    # (each track by what was read of it alone)
+    for k, (a, b, st, sure) in c["lays"] if again else [(c["track"], r) for r in written(p, c)]:
+        ends = SP.ends_on(p, k, a, b, ll)
+        if alone or again:
+            ends = SP.ends_on({**p, "tracks": [p["tracks"][k]]}, 0, a, b, ll)
         out.append({"id": f"{card}-p{len(out)}", "card": card, "style": st, "between": [ends[0][0], ends[0][-1]], "ends": ends, "asRead": True,
                     "drawn": p["style"], "by": SP.laid_by(p), "read": sure,
                     "source": f"{SP.PHOTO} IPR's orthophoto of "
-                              + (f"{FLOWN} and of {OLDER_FLOWN}, two of the four readings alike" if c.get("older") else f"{FLOWN} by two readers apart")
-                              + (", this very track by itself" if c.get("own") else "")
+                              + (f"{AGAIN_FLOWN} by two readers apart" if again else f"{FLOWN} and of {OLDER_FLOWN}, two of the four readings alike" if c.get("older") else f"{FLOWN} by two readers apart")
+                              + (", this very track by itself" if c.get("own") or again else "")
                               + (f", borne out on those of {OLDER_FLOWN} by another" if st == "embedded" and not c.get("older") else "")
                               + (", the other track seen the same by two" if len(ends) > 1 else "")
                               + (f"; {ASPHALT}" if st == "embedded" else "")
@@ -766,7 +854,8 @@ def keep(root=ROOT, out=OUT, log=print):
     reading, body = R.kept(root)
     was, both = (kept(root) or [{}])[-1], {}
     for key, folder in (("second", out), ("third", os.path.join(out, "third")), ("older", os.path.join(out, "older")),
-                        ("beside", os.path.join(out, "beside")), ("own", os.path.join(out, "own")), ("own2", os.path.join(out, "own"))):
+                        ("beside", os.path.join(out, "beside")), ("own", os.path.join(out, "own")), ("own2", os.path.join(out, "own")),
+                        ("again", os.path.join(out, "again")), ("again2", os.path.join(out, "again")), ("looked", os.path.join(out, "looked"))):
         path = os.path.join(folder, "rows.json")
         if not os.path.exists(path):
             if was.get(key):
@@ -776,7 +865,7 @@ def keep(root=ROOT, out=OUT, log=print):
             d = json.load(f)
         rows, lines = d["rows"], [shapely.LineString(q) for q in d["lines"]] if "lines" in d else reading.lines
         got = {}
-        for name in sorted(glob.glob(os.path.join(folder, "read2" if key == "own2" else "read", "*.jsonl"))):
+        for name in sorted(glob.glob(os.path.join(folder, "read2" if key in ("own2", "again2") else "read", "*.jsonl"))):
             got.update(read_file(name, rows, log)[0])
         both[key] = []
         for n, r in sorted(got.items()):
@@ -784,12 +873,12 @@ def keep(root=ROOT, out=OUT, log=print):
             ln = substring(lines[k], a, b)
             both[key].append({"line": [[round(x, 1), round(y, 1)] for x, y in ln.simplify(0.05).coords], "length": round(ln.length, 1),
                               "runs": [[x, y, st, sure] for x, y, st, sure, *_ in r["runs"]], "other": r["other"],
-                              **{q: r[q] for q in ("april", "august", "note") if r.get(q)}})
+                              **{q: r[q] for q in ("april", "august", "april2024", "note") if r.get(q)}})
         log(f"{key}: {len(got)} of {len(rows)} stretches, {sum(r['length'] for r in both[key]) / 1000:.0f} km")
     about = ("What the track of the style cards is laid in, read by eye (Claude) a second time on two flights of IPR's orthophoto by readers who "
              "knew neither the first reading nor what is built (tools/style_second.py, #1545); `third` a blind third reading of a fifth of "
              "what the two settled and of what they did not agree on; `older` a blind reading of the leaf-off flights of 2024 and 2025; `beside` one of the tracks beside those, where fewer than two had seen them; `own` and `own2` two blind readings, apart, of single tracks "
-             "whose neighbour alone had been read, each track by itself on the picture. Each stretch by its line in city metres, `runs` in metres along it.")
+             "whose neighbour alone had been read, each track by itself on the picture; `again` and `again2` two more, apart, of each track of the cards still waiting, on the flight of April 2024 too; `looked` a last look, not blind, at what those two would lay. Each stretch by its line in city metres, `runs` in metres along it.")
     with replacing(os.path.join(root, KEPT), "w", encoding="utf-8", newline="\n") as f:
         f.write("{\n" + f' "about": {json.dumps(about)},\n "flown": {json.dumps(FLOWN)}')
         for key, rows in both.items():

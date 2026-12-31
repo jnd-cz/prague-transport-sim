@@ -299,5 +299,80 @@ class Committed(unittest.TestCase):
                           if not c["v"] or not {"photo": seen, "ruling": once}[c["by"]].match(c["look"])], [])
 
 
+TWO = LineString([(0, 3), (100, 3)])
+
+
+def its(one, two=None):
+    """A reading of each track of a double track by itself: (from, to, style, sure) runs of LINE and of TWO."""
+    got = [(ln, r) for ln, r in ((LINE, one), (TWO, two)) if r]
+    return Z.Own([ln for ln, _ in got], {i: [[*x, ""] for x in r] for i, (_, r) in enumerate(got)}, {})
+
+
+class OnceMore(unittest.TestCase):
+    """The cards still waiting, each track read by itself by two more (#1545, 30 December 2026)."""
+    SETTS, SLABS, TAR = [(0, 100, "setts", "sure")], [(0, 100, "panels", "sure")], [(0, 100, "embedded", "sure")]
+    PART = [(0, 40, "panels", "sure"), (40, 100, "embedded", "sure")]
+
+    def said(self, style, a, b, mine=lambda p, c: (), two=True, **k):
+        got = Z.once_more(piece(style, two), mine, a, b, **k)
+        return got and (got[:2], [(n, round(r[0]), round(r[1]), r[2]) for n, r in got[2]["lays"]])
+
+    def test_each_track_is_laid_as_it_was_read_itself(self):
+        r = its(self.PART, self.TAR)
+        self.assertEqual(self.said("embedded", r, r), (("read", ""), [(0, 0, 40, "panels")]))
+        self.assertEqual(self.said("embedded", its(self.TAR, self.TAR), its(self.TAR, self.TAR)), (("built", ""), []))
+        self.assertEqual(self.said("setts", its(self.TAR, self.SETTS), its(self.TAR, self.SETTS)), (("ruled", ""), []))
+
+    def test_nothing_is_settled_by_one_or_on_one_track_of_two(self):
+        r = its(self.SLABS, self.SLABS)
+        self.assertIsNone(self.said("embedded", None, None))
+        self.assertIsNone(self.said("embedded", Z.Own([LineString([(500, 0), (600, 0)])], {0: [[0, 100, "setts", "sure", ""]]}, {}), None))
+        self.assertEqual(self.said("embedded", r, None)[0], (None, "once"))
+        self.assertEqual(self.said("embedded", r, its(self.SLABS))[0], (None, "once"))
+        self.assertEqual(self.said("embedded", its(self.SLABS), its(self.SLABS))[0], (None, "unseen"))
+
+    def test_both_must_be_sure_and_say_the_same(self):
+        maybe = its([(0, 100, "panels", "likely")], self.SLABS)
+        self.assertEqual(self.said("embedded", maybe, its(self.SLABS, self.SLABS))[0], (None, "unsure"))
+        self.assertEqual(self.said("embedded", its(self.SETTS, self.SLABS), its([(0, 100, "grass", "sure")], self.SLABS))[0], (None, "differ"))
+        # (a stretch to be laid is sure by itself, whatever the rest of the track is)
+        end = [(0, 80, "embedded", "sure"), (80, 100, "panels", "likely")]
+        self.assertEqual(self.said("embedded", its(end, self.TAR), its(end, self.TAR))[0], (None, "unsure"))
+
+    def test_asphalt_waits_and_so_does_what_goes_against_an_answer_or_an_earlier_two(self):
+        r, tar = its(self.SLABS, self.SLABS), its(self.TAR, self.TAR)
+        self.assertEqual(self.said("panels", tar, tar)[0], (None, "asphalt"))
+        self.assertEqual(self.said("embedded", r, r, mine=lambda p, c: [("mark-1", "grass", True, "")])[0], (None, "answer"))
+        self.assertEqual(self.said("embedded", r, r, earlier=[its(self.SETTS), its(self.SETTS)])[0], (None, "earlier"))
+        self.assertEqual(self.said("embedded", r, r, earlier=[its(self.SETTS), its(self.SLABS)])[0], ("read", ""))
+
+    def test_a_stretch_speaks_for_its_own_metres_where_the_next_one_begins(self):
+        # (two of one track end to end, the first by a hair nearer to it: the last 2 m before the join and after it)
+        halves = [LineString([(0, 0.004), (50, 0.004)]), LineString([(50, 0), (100, 0)])]
+        r = Z.Own(halves, {0: [[0, 50, "setts", "sure", ""]], 1: [[0, 50, "panels", "sure", ""]]}, {})
+        on = LineString([(0, 0.003), (100, 0.003)])
+        self.assertIn(None, [x[2] for x in r.along(on)])
+        r.seen.ends = {0: 50.0, 1: 50.0}
+        self.assertEqual([(round(a), round(b), st) for a, b, st, _ in r.along(on)], [(0, 50, "setts"), (50, 100, "panels")])
+
+    def test_a_last_look_holds_what_it_does_not_bear_out(self):
+        r = its(self.PART, self.TAR)
+        self.assertEqual(self.said("embedded", r, r, looked=its(self.TAR[:0] or None, self.SLABS))[0], (None, "looked"))
+        self.assertEqual(self.said("embedded", r, r, looked=its(self.PART, self.TAR))[0], ("read", ""))
+
+    def test_its_facts_are_of_one_track_each_and_name_the_flights(self):
+        r = its(self.SLABS, self.PART)
+        c = Z.once_more(piece("embedded", two=True), lambda p, c: (), r, r)[2]
+        with mock.patch("geo.Frame", lambda: mock.Mock(ll=lambda x, y: (50 + y / 1e5, 14 + x / 1e5))):    # (CI has no shift grid)
+            got = Z.facts(piece("embedded", two=True), c, "piece-x", "2026-12-31")
+        self.assertEqual([(f["id"], f["style"], len(f["ends"]), f["ends"][0][0][0]) for f in got],
+                         [("piece-x-p0", "panels", 1, 50.0), ("piece-x-p1", "panels", 1, 50.00003)])
+        self.assertIn("7-8 April 2024, 7-8 April and 12-13 August 2026 by two readers apart, this very track by itself", got[0]["source"])
+        self.assertTrue(got[0]["source"].startswith(SP.PHOTO))
+        words = Z.look(c, [{"by": "again", "april": "clear, joints", "august": "clear", "april2024": "joints every 3 m"}])
+        self.assertIn("track 2: ", words)
+        self.assertIn("April 2024: joints every 3 m", words)
+
+
 if __name__ == "__main__":
     unittest.main()
