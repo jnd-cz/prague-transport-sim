@@ -762,9 +762,10 @@ function placeTram(s) {
 function updateCamera(dt, t) {
   const s = drawnS();
   placeTram(s);
-  if (window.freeCam) { tramModel.visible = true; return; } // debugging: camera set from the console
+  if (window.freeCam) { tramModel.visible = true; objects?.sight(camera, null); return; } // debugging: camera set from the console
   tramModel.visible = view.chase;
   poseCamera(camera, view, { model: tramModel, s, tram, route, profile, dt, t });
+  objects?.sight(camera, view.chase && !inspect.active ? tramModel : null);
   if (view.chase) { hud.panel.setLook(0); return; }
   // the cab's frame where the eye sees it, the panel's band turned with the head
   cabFrame.draw(camera, tramModel.userData.cars[0], leadFront(tramModel), game ? game.frontDoorOpenness : 0, mirrorShown() ? $('mirror') : null);

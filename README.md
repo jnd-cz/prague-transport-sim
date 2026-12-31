@@ -241,7 +241,8 @@ tmavé sklo je hra.
 - Pravé zpětné zrcátko (Z zapíná a vypíná) ukazuje bok soupravy a dveře a nic kromě nabídek ho nezakryje. Roste
   s oknem prohlížeče a zorné pole se nemění.
 - **Pohled zvenku** (V): kamera obíhá kolem tramvaje. Tažením ji otáčíte a nakláníte, kolečkem nebo dvěma prsty
-  přibližujete, dvojklik ji vrátí za tramvaj.
+  přibližujete, dvojklik ji vrátí za tramvaj. Listí stromů mezi kamerou
+  a tramvají se nekreslí, takže ji ve stromořadí vidíte.
 
 ### Provoz
 

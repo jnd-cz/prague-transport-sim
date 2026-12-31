@@ -58,8 +58,10 @@ const NOISE = /* glsl */ `
 //   slush: snow on it looks like grey slush (carriageways)
 //   veg:   the terrain: per-vertex land class (attribute landCls: 0 ground, 1 grass, 2 wood, 3 water):
 //          only the bare ground gets wet, grass and woods turn in autumn, water takes no snow
-export function weatherize(material, { wet = 1, snow = 0, slush = false, veg = false } = {}) {
-  const key = `w${wet.toFixed(2)}s${snow}${slush ? 'l' : ''}${veg ? 'v' : ''}`;
+// `more`: further code of the material's own, { key, uniforms, declare, color }, after the weather's in the fragments'
+// (src/crownCut.js); it may read vWPos, the fragment's place in the world
+export function weatherize(material, { wet = 1, snow = 0, slush = false, veg = false, more = null } = {}) {
+  const key = `w${wet.toFixed(2)}s${snow}${slush ? 'l' : ''}${veg ? 'v' : ''}${more?.key ?? ''}`;
   material.customProgramCacheKey = () => (snowCode() ? key : `${key}n`); // (n: without the snow's code)
   material.userData.weather = { wet, snow, slush, veg };
   if (!GFX.snowAlways) {
@@ -68,7 +70,7 @@ export function weatherize(material, { wet = 1, snow = 0, slush = false, veg = f
   }
   material.onBeforeCompile = (sh) => {
     const snowy = snowCode();
-    Object.assign(sh.uniforms, WEATHER_UNIFORMS);
+    Object.assign(sh.uniforms, WEATHER_UNIFORMS, more?.uniforms);
     if (veg) {
       sh.uniforms.uAutumnGrass = { value: new THREE.Color('#7f8a4c') };
       sh.uniforms.uAutumnWood = { value: new THREE.Color('#8a6a34') };
@@ -92,7 +94,7 @@ export function weatherize(material, { wet = 1, snow = 0, slush = false, veg = f
         uniform float uWet; uniform float uSnow; uniform float uAutumn;
         ${veg ? 'uniform vec3 uAutumnGrass; uniform vec3 uAutumnWood; varying float vCls;' : ''}
         varying vec3 vWPos; varying vec3 vWNor;
-        ${snowy ? NOISE : ''}`)
+        ${snowy ? NOISE : ''}${more?.declare ?? ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         {
           float wetF = ${wet.toFixed(3)}, cover = ${snow.toFixed(3)};
@@ -110,7 +112,7 @@ export function weatherize(material, { wet = 1, snow = 0, slush = false, veg = f
           float c = uSnow * up * smoothstep(0.75 - cover, 0.95 - cover, n);
           vec3 snowCol = ${slush ? 'mix(vec3(0.38, 0.39, 0.40), vec3(0.72, 0.74, 0.77), n)' : 'vec3(0.82, 0.85, 0.89)'};
           diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, c);` : ''}
-        }`);
+        }${more?.color ?? ''}`);
   };
   material.needsUpdate = true;
   return material;
