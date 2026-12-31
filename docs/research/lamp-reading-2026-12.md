@@ -3,7 +3,7 @@
 The lamps of the city's archive within 150 m of a tram track, read place by place from IPR Praha's orthophotos. Tool: `tools/lamp_reading.py`. What each reader is
 told: [lamp-reading.md](lamp-reading.md). The method and the words are those of [support-reading-2026-12.md](support-reading-2026-12.md) (#1511).
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
-**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; past 80 m 6,079 of 7,605 are read (31 December). Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
+**29 December: tier 2 is read whole up to 80 m from the track, 9,552 lamps, not yet checked blind; from 80 to 150 m all 7,605 too (31 December), as little checked. Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
 **30 December: 282 lamps read as gone stand where another level lies over or under the street, which the photo cannot show. They count as `?` now (below, "Another level"). Gone are 1,850, and 383 more stand on another point.**
 
@@ -154,32 +154,44 @@ small globes without a shadow, thin posts taken for signs, and feet under a crow
 
 Also learnt: posts of about 1 m by a path are bollard lamps, which the check had refused; globes side by side at the top throw one shadow, so `two` is again rather too few.
 
-### 80 to 150 m, so far
+### 80 to 150 m
 
-Read on 31 December, records only. The band's order was made anew first: the places all three pictures of which lay here whole came into batches 446 to 481 (3,239 lamps and 217 controls), the others, which lacked 1,787 tiles, into 482 to 506. The maintainer
-then had those tiles fetched, and 482 to 489 were read before the morning's end. With the first quarter's 2,110 that is 6,079 of the band's 7,605 lamps; **1,526 are left** (490 to 506, and the second reader's 5050 to 5053).
+Read whole on 31 December, records only. The band's order was made anew first: the places all three pictures of which lay here whole came into batches 446 to 481 (3,239 lamps and 217 controls), the others, which lacked 1,787 tiles, into 482 to 506. The maintainer
+then had those tiles fetched, one request at a time and none refused, and the readers went on. With the first quarter's 2,110 that is all 7,605 lamps of the band.
 
-| | lamps | | form of the 4,546 that stand | lamps |
+| | lamps | | form of the 5,690 that stand | lamps |
 |---|---|---|---|---|
-| stand at the archive's point | 4,410 | | luminaire on the top, no arm | 2,399 |
-| stand 1 to 6 m off | 136 | | one luminaire on an arm | 1,490 |
-| gone, the lamp stands on another point | 53 | | two luminaires | 282 |
-| **gone** | **455 (7 %)** | | hung on a wire / three or more / wall | 64 / 49 / 27 |
-| cannot be told | 1,025 (17 %) | | cannot be told | 235 |
+| stand at the archive's point | 5,521 | | luminaire on the top, no arm | 3,025 |
+| stand 1 to 6 m off | 169 | | one luminaire on an arm | 1,853 |
+| gone, the lamp stands on another point | 62 | | two luminaires | 339 |
+| **gone** | **553 (7 %)** | | hung on a wire / three or more / wall | 77 / 66 / 34 |
+| cannot be told | 1,300 (17 %) | | cannot be told | 296 |
 
-2,553 are street lamps, 1,835 park lamps, 54 historic. 2,809 have a height, 426 of them rough. 48 more were read as gone and are off the list, because another level lies there (next section); they are among those that cannot be told.
+3,131 are street lamps, 2,326 park lamps, 77 historic. 3,507 have a height, 555 of them rough. 62 more were read as gone and are off the list, because another level lies there (next section); they are among those that cannot be told.
 
-| two readers, batches 446 to 481 | the same |
+| two readers, batches 446 to 506 | the same |
 |---|---|
-| stands, gone, cannot be told | 227 of 261 (87 %) |
-| form / family, where both tell it | 148 of 160 (92 %) / 149 of 158 (94 %) |
-| height | 0.21 m apart in the middle, 0.60 at 90 % |
-| bare control places called a lamp there | 1 of 217 |
+| stands, gone, cannot be told | 512 of 570 (90 %) |
+| form / family, where both tell it | 345 of 369 (93 %) / 360 of 374 (96 %) |
+| height | 0.21 m apart in the middle, 0.70 at 90 % |
+| bare control places called a lamp there | 2 of 353 |
 
-**The 409 gone lamps of all but the last eight batches have a second, blind reading** (batches 5047 to 5049 and 5054 to 5059, where places that stand are mixed among them): **317 are gone for both, at 53 the second cannot tell, at 39 it sees a lamp.** At a few of the 39 both saw the lamp in
-April and not in August; others are garden lights under 1 m, sign posts and lamps hung on a wire. The row's `readers` has both words: a removal list should take the 317. Nearer the track most gone lamps have one reader only (818 of tier 1's 995, 612 of tier 2's 710 up to 80 m).
+Two records (24014, 19307) keep the check's flag: columns of 18 and 16 m by their shadows, looked at twice.
 
-The 46 gone lamps of batches 482 to 489 have one reader so far. Two records (24014, 19307) keep the check's flag: columns of 18 and 16 m by their shadows, looked at twice.
+### Gone lamps have a second, blind reading
+
+A second reader had the gone lamps again (batches 5047 to 5049 and 5054 to 5077), with places that stand or cannot be told mixed among them, and did not know which was which.
+
+| gone for the first reader | lamps | gone for both | the other cannot tell | the other sees a lamp | one reader only |
+|---|---:|---:|---:|---:|---:|
+| tier 1, up to 20 m | 995 | 709 | 51 | 89 | 146 |
+| 20 to 40 m | 283 | 239 | 22 | 22 | 0 |
+| 40 to 80 m | 427 | 356 | 36 | 35 | 0 |
+| 80 to 150 m | 553 | 432 | 65 | 56 | 0 |
+| **all** | **2,258** | **1,736** | 174 | 202 | 146 |
+
+**A removal list should take the 1,736 gone for both.** The row's `readers` has both words; `stands` keeps the first's. Where the second sees a lamp it is often a mast near the track with its tip lost in a tree, a lamp seen in April and not in August, a garden light under 1 m, a sign post or a lamp hung on a wire;
+who is right is not settled. Of tier 1's 995 the 146 with one reader lack 148 tiles of the closer sheets; nothing was fetched for them. Both readers are one model on one picture: agreement, not proof.
 
 ## Another level: not readable from above
 
@@ -207,7 +219,7 @@ list if there is something beneath. `tools/lamp_levels.py` finds them from the s
 
 ## Lamps the archive has not
 
-Readers were asked for the foot of any other lamp on a panel (`others`). **308 are not in the archive within 2.5 m, 259 not within 4 m** (`extra`): 144 at places of tier 1, 164 of tier 2, by one reader each. A panel is 11 x 18 m round a known
+Readers were asked for the foot of any other lamp on a panel (`others`). **By 30 December 308 were not in the archive within 2.5 m, 259 not within 4 m; with the last band it is 400 within 2.5 m** (`extra`): 144 at places of tier 1, 164 of tier 2, by one reader each. A panel is 11 x 18 m round a known
 lamp, so this says nothing of streets without a record.
 
 What other sources say, by distance from the track (OSM's 21,424 mapped lamps, the archive's nearest over 10 m away):
