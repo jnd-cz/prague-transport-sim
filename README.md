@@ -364,6 +364,8 @@ Podrobně:
 - Hra potřebuje WebGL 2; když ho prohlížeč nemá, hra při načítání řekne, co zkusit. Když prohlížeč za jízdy odebere hře
   grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
   městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
+  Když se jízdu ve městě nepodařilo uložit (třeba je plné úložiště prohlížeče), karta řekne, odkdy budete pokračovat,
+  nebo že jízda načtením skončí. Po špatném odbočení pokračujete z místa před ním, i to karta řekne.
 - **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
   podpěry, nízkopodlažní tramvaje a pouliční lampy ve dne. Lampy
   stojí po celém městě podle svých typů, po setmění i bez této volby; od první adventní neděle do 6. ledna visí

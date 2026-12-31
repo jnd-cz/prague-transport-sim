@@ -101,6 +101,7 @@ KINDS = [
                  "src/historicTrams.js", "src/historicShow.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/fonts.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
+                 "src/rideKeep.js", "tools/test_ride_books.py",  # (the ride kept and what the page says of it, #1652)
                  "src/graphics.js", "src/awake.js", "tools/test_lost_graphics.py", "tools/test_screen_awake.py",  # (#1605)
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/patient.js", "src/missing.js", "src/later.js", "src/hud.js",
@@ -454,6 +455,8 @@ FOCUS = [
     (("tools/INDEX.md", "AGENTS.md", "DEVELOPING.md", "DATA.md", "docs/*.md"), ("tools_index",)),
     (("docs/heavy-jobs.md",), ("heavy",)),
     (("tools/page_start.py", "tools/gpu.py"), ("page_start",)),  # (every page's wait for the game, #1590)
+    (("src/rideKeep.js", "src/cityDrive.js"), ("ride_books", "city_continue", "lost_graphics")),  # (the ride kept, #1652)
+    (("src/rideGame.js", "src/game.js", "src/tram.js", "src/crowdWalk.js", "src/passengers/consist.js"), ("ride_books",)),  # (its doors, charges and those aboard)
     (("src/graphics.js",), ("lost_graphics", "cannot_start")),  # (the renderer and its loss, a browser without one, #1605)
     (("src/awake.js",), ("screen_awake",)),
     (("src/audio.js", "src/loading.js"), ("cannot_start",)),
