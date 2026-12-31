@@ -134,6 +134,63 @@ class RefusedHost:
 MISMATCH = 62, "Hostname mismatch, certificate is not valid for 'ftp.example'."
 
 
+class Stops(Exception):
+    """The deploy dies here: its process or its machine, no answer to try again."""
+
+
+class StopHost:
+    """A host held in memory ({path: bytes}) that takes the deploy with it at its write number `stop`: before it, or half
+    way through a file. `drop`: a write that is done, but whose answer is lost with the connection (#861)."""
+
+    def __init__(self, files, stop=None, half=False, drop=None, watch=None):
+        self.files, self.stop, self.half, self.drop, self.watch = files, stop, half, drop, watch
+        self.writes, self.stors = 0, []
+
+    def step(self, op, rel, do, part=None):
+        self.writes += 1
+        if self.writes == self.stop:
+            if self.half and part:
+                part()
+            raise Stops(f"write {self.writes}: {op} {rel}")
+        if self.watch:
+            self.watch(op, rel, self.files)
+        do()
+        if self.writes == self.drop:
+            raise EOFError()
+
+    def retrbinary(self, cmd, cb):
+        rel = cmd.split(" ", 1)[1]
+        if rel not in self.files:
+            raise ftplib.error_perm("550 not found")
+        cb(self.files[rel])
+
+    def storbinary(self, cmd, fh):
+        rel, body = cmd.split(" ", 1)[1], fh.read()
+        self.stors.append(rel)
+        self.step("STOR", rel, lambda: self.files.update({rel: body}), lambda: self.files.update({rel: body[:len(body) // 2]}))
+
+    def mkd(self, d):
+        self.step("MKD", d, lambda: None)
+
+    def delete(self, rel):
+        if rel not in self.files:
+            raise ftplib.error_perm("550 not found")
+        self.step("DELE", rel, lambda: self.files.pop(rel))
+
+    def rename(self, a, b):
+        if a not in self.files or b in self.files:
+            raise ftplib.error_perm("550 not found, or in the way")
+        self.step("RNTO", b, lambda: self.files.update({b: self.files.pop(a)}))
+
+    def nlst(self, d):
+        return [r for r in self.files if r.startswith(d + "/")]
+
+    def close(self):
+        pass
+
+    quit = close
+
+
 class DeployTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -875,6 +932,15 @@ class DeployTest(unittest.TestCase):
         self.assertEqual({s: sorted(os.listdir(os.path.join(store, s))) for s in sorted(os.listdir(store))},
                          {"alpha": ["fb-20261111-120000-00000002.json"], "test": ["fb-20261111-120000-00000001.json"]})
 
+    def test_a_dry_run_of_a_pull_is_refused_before_any_connection(self):
+        # it pulled for real: the notes moved off every host, and on to the data store
+        did = []
+        for flag in ("--pull", "--pull-reviews"):
+            with self.subTest(flag=flag), mock.patch.object(deploy, "pull", lambda cfg, connect: did.append(cfg["name"])), \
+                    self.assertRaisesRegex(SystemExit, "--pull has no dry run"):
+                deploy.main([flag, "--dry-run"], connect=lambda cfg, pw: did.append("connected"), sync=lambda: did.append("synced"))
+        self.assertEqual(did, [])
+
     def test_pull_copies_the_hosts_timetable_archive_and_leaves_it_there(self):
         # #1471: the public host's nights go to this machine and the store; the test site has no archive yet
         import test_timetable_archive
@@ -1029,6 +1095,101 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(self.on_server(), json.load(open(os.path.join(self.server, deploy.MANIFEST))))
         self.assertEqual(up[0], "version.json.part", "marked again first, as something was left to send")
         self.assertNotIn("updating", json.load(open(os.path.join(self.server, "version.json"))), "the mark cleared")
+
+    # two versions of a site: a file that stays, some that change, some only in the one or the other
+    VERSIONS = {v: {"index.html": f"page {v}", "src/main.js": f"main {v}", "src/route.js": f"route {v}", "src/same.js": "same",
+                    f"src/only{v}.js": f"only {v}", f"src/new{v}/x.js": f"x {v}", "reports/review/index.json": '{"sets": []}',
+                    "version.json": json.dumps({"commit": v * 40})} for v in "ab"}
+
+    def send(self, v, host, viewer=False):
+        """Version v deployed onto a StopHost."""
+        files = {r: b.encode() for r, b in self.VERSIONS[v].items()}
+        with mock.patch.object(deploy, "site", lambda *a, **k: files), mock.patch.object(deploy, "PAUSE", 0), \
+                mock.patch.object(deploy, "viewer_commit", lambda public: (v * 40, [])), \
+                mock.patch.object(deploy, "viewer_site", lambda commit: {"viewer/" + r: b for r, b in files.items()}), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            deploy.main(["--viewer"] if viewer else ["--dirty"], connect=lambda cfg, pw: host)
+
+    def stopped(self, start, v, viewer, **how):
+        """The host after each deploy of v onto `start` that stops, one for every write and for every file half sent."""
+        for half in (False, True):
+            for k in range(1, 1000):
+                files = dict(start)
+                try:
+                    self.send(v, StopHost(files, stop=k, half=half, **how), viewer)
+                except Stops as e:
+                    yield f"{e}{', half way' if half else ''}", files
+                else:
+                    self.assertGreater(k, 4)
+                    break
+
+    def test_a_restart_after_any_stop_ends_with_exactly_one_version(self):
+        # a deploy that stops leaves the host's record behind what is on it: a rollback skipped the files replaced since,
+        # and left the new ones (the record went up every 20 files and at the end)
+        for viewer in (False, True):
+            clean = {}
+            for v in "ab":
+                clean[v] = {}
+                self.send(v, StopHost(clean[v]), viewer)
+            for first, start in (("nothing", {}), ("a", clean["a"])):
+                for every in (3, 20):
+                    wrong, n = [], 0
+                    with mock.patch.object(deploy, "MANIFEST_EVERY", every):
+                        for at, files in self.stopped(start, "b", viewer):
+                            for to in "ab":
+                                n += 1
+                                host = dict(files)
+                                self.send(to, StopHost(host), viewer)
+                                if host != clean[to]:
+                                    wrong.append(f"{at}; then {to}: " + ", ".join(sorted(r for r in {*host, *clean[to]} if host.get(r) != clean[to].get(r))))
+                    with self.subTest(viewer=viewer, first=first, every=every):
+                        self.assertEqual(wrong, [], f"{len(wrong)} of {n} restarts end with other files")
+
+    def test_a_second_stop_and_a_dropped_answer_leave_the_record_whole_too(self):
+        # the record itself is replaced by a delete and a rename: it is never the only copy while it is written over
+        for viewer in (False, True):
+            clean = {}
+            for v in "ab":
+                clean[v] = {}
+                self.send(v, StopHost(clean[v]), viewer)
+            wrong, n = [], 0
+            ends = [(f"dropped after {d}, {at}", files) for d in range(1, 40) for at, files in self.stopped(clean["a"], "b", viewer, drop=d)]
+            ends += [(f"{one}; {two}", files) for one, left in self.stopped(clean["a"], "b", viewer) for two, files in self.stopped(left, "a", viewer)]
+            seen = set()
+            for at, files in ends:
+                key = tuple(sorted(files.items()))
+                if key in seen:  # (the same host as after another stop)
+                    continue
+                seen.add(key)
+                for to in "ab":
+                    n += 1
+                    host = dict(files)
+                    self.send(to, StopHost(host), viewer)
+                    if host != clean[to]:
+                        wrong.append(f"{at}; then {to}: " + ", ".join(sorted(r for r in {*host, *clean[to]} if host.get(r) != clean[to].get(r))))
+            with self.subTest(viewer=viewer):
+                self.assertEqual(wrong[:5], [], f"{len(wrong)} of {n} restarts end with other files")
+
+    def test_the_record_says_what_is_uncertain_before_anything_changes(self):
+        for viewer, folder in ((False, ""), (True, "viewer/")):
+            host, seen = {}, []
+            self.send("a", StopHost(host), viewer)
+            before = json.loads(host[folder + deploy.MANIFEST])
+
+            def watch(op, rel, files, folder=folder, seen=seen):
+                if deploy.MANIFEST not in rel and op != "MKD" and not seen:
+                    seen.append(json.loads(files[folder + deploy.MANIFEST]))
+            self.send("b", StopHost(host, watch=watch), viewer)
+            after = json.loads(host[folder + deploy.MANIFEST])
+            changing = {r for r in {*before, *after} if before.get(r) != after.get(r)}
+            with self.subTest(viewer=viewer):
+                self.assertEqual({r for r in {*before, *seen[0]} if before.get(r) != seen[0].get(r)}, changing)
+                self.assertFalse([r for r in changing if seen[0].get(r, before.get(r)) in (None, before.get(r), after.get(r))])
+            # nothing to change: the version and the record go up, once each, as ever
+            again = StopHost(host)
+            self.send("b", again, viewer)
+            with self.subTest(viewer=viewer, again=True):
+                self.assertEqual(again.stors, [folder + "version.json.part", folder + deploy.MANIFEST + ".part"])
 
     def test_the_update_mark_names_what_the_host_serves(self):
         # #1459: before the first file, the host's own version.json with "updating"; the new one last, without it
