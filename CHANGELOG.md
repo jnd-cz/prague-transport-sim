@@ -12,7 +12,7 @@ menu pod tlačítky (Verze alpha-N …), hra ukazuje tento seznam pod tlačítke
 - **Návěstidla:** stopčáry stojí zase u svých návěstidel, návěstidlo přijme výzvu každé tramvaje, která jeho stopčáru
   míjí, a každá výhybka má jednu návěst; auta se řídí světly na dalších 615 pruzích (#1035, #1607, #1160).
 - **Auta:** tramvaj už nezůstane navždy stát za autem, které se nehne; auta mají deset druhů ve skutečných
-  rozměrech, od malých vozů po autobusy a nákladní (#1160, #864).
+  rozměrech, od malých vozů po dodávky a nákladní (#1160, #864).
 - **Konečné:** tramvaje odstavené na konečné stojí na koleji své linky a opožděná zůstane vzadu (#1608).
 - **Domy:** dům, kterým něco prochází, si nechá přízemí; zdi stojí na obrysu z mapy, okna běží po celé stěně
   (#199, #984, #732).

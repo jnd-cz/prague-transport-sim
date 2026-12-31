@@ -12,7 +12,7 @@ in brackets are the [repository's issues](https://github.com/jnd-cz/prague-trans
 - **Signals:** stop lines stand at their own signals again, a signal takes the call of every tram that passes its
   stop line, and each switch has one lamp; cars obey lights on 615 more lanes (#1035, #1607, #1160).
 - **Cars:** a tram no longer stands for good behind a car that never moves; cars come in ten classes at real
-  sizes, from small cars to buses and lorries (#1160, #864).
+  sizes, from small cars to vans and lorries (#1160, #864).
 - **Termini:** trams resting at a terminus stand on their own line's track, and a late one stays behind (#1608).
 - **Buildings:** a building with something passing through it keeps its ground floor; walls stand on the map's
   outline, windows run unbroken along each wall (#199, #984, #732).
