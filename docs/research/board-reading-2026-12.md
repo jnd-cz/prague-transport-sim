@@ -69,7 +69,7 @@ On 31 December 2026: "Platform H doesn't have the pid style departure board, onl
 - **20 boards stand where they were read** (`at`), by `tools/tile_platforms.py` `board_read`. They move 3.9 m in the middle, from 0.3 m (Kobylisy B) to 17.9 m (Želivského C). The other 7 keep their estimate.
 - **The 76 new ones are in `pidBoards`** at their places, each citing its flights: "add the 76 boards, list the doubtful ones." (the maintainer, the same day). With them 103 platforms have a board, 96 at the place read.
 - Sídliště Libuš C has two boards and the data holds one a platform. August's is `at`, the one drawn. April's, 18.8 m from it, is kept beside it as `also`, which nothing draws yet.
-- Seven of the 20 have their foot at or past the far edge of the band the platform is drawn with, at most by 3.6 m (Nádraží Vysočany I): the real sidewalk is wider. So have 20 of the 76. The build accepts that, and refuses one in the trams' way or past the platform's end.
+- Seven of the 20 have their foot at or past the far edge of the band the platform is drawn with, at most by 3.6 m (Nádraží Vysočany I): the real sidewalk is wider. So have 19 of the 76. The build accepts that, and refuses one in the trams' way or past the platform's end.
 
 ## The doubtful six
 
