@@ -5,6 +5,8 @@ told: [lamp-reading.md](lamp-reading.md). The method and the words are those of 
 **State on 25 December 2026: tier 1, the 10,372 lamps within 20 m of a track, is read and checked: fit for a build under the rules below. Of tier 2 the first quarter is read, tier 3 is not.**
 **31 December: tier 2 is read whole, 17,157 lamps from 20 to 150 m from the track, and a sample of it checked blind (below). Tier 1's 261 lamps called gone in deep shade are read again: 39 stay gone (below).**
 
+**The final state, 31 December, with a third blind reader on every doubtful record: 2,079 lamps gone, 3,033 lamps the archive has not (below, "The third reader").**
+
 **30 December: 282 lamps read as gone stand where another level lies over or under the street, which the photo cannot show. They count as `?` now (below, "Another level"). Gone are 1,850, and 383 more stand on another point.**
 
 ## The set
@@ -268,6 +270,7 @@ The rule draws 10,164 of these lamps.
 | `high`, `rise`, `from`, `rough` | m to where the arm leaves the column, or the luminaire without an arm; the ground's rise in it; the flight; resting on a point nobody saw |
 | `arms` | [m, compass way in the city's frame] of each luminaire from the column's top; one much lower on the column comes out too long |
 | `readers`, `second` | each reader's word; the second one's form and family |
+| `third`, `beside` | the third reader's word on a lamp gone for one of two: `gone`, `stands`, `?`, `no tiles`; the lamp seen 2 to 6 m from a gone one that no list has, and how many readers saw it there |
 | `was` | the word before, of a lamp called gone in deep shade and read again (V-9011 on) under the stricter rule |
 | `level` | [kind, source] of another level at the place, of a lamp not seen: `deck`, `low`, `roof`, `passage` (tools/lamp_levels.py). `readers` keeps what was read |
 | `pair`, `unchecked` | the lamp within 2 m that may be the same one; a tier without a blind check |
@@ -330,15 +333,33 @@ A session that did none of the reading drew 254 places of its own on 31 December
 | class | lamps | right, of those told | its verdict |
 |---|---:|---:|---|
 | gone for both readers | 1,852 | 71 of 76 (93 %) | fit with a caveat: some 50 to 120 probably still have a lamp |
-| gone for one reader only | 406 | 15 of 19 | not fit to remove |
+| gone for one reader only | 406 | 15 of 19 stand or are in doubt | not fit to remove; settled since, below |
 | standing | 21,489 | 40 of 41 | fit with a caveat: a small sample |
 | finds, `high` or `medium` | 2,662 | 58 of 59 (98 %) | fit |
-| finds, `low` | 563 | 4 of 7 | not fit |
+| finds, `low` | 563 | 4 of 7 | not fit; settled since, below |
 
 Five of its places are corrected in `checked.json`, which goes before every reader: 3204, 17278, 18378 and 23370 are undecided now (a lamp stands there or within 2.2 m, or nobody can tell), 28041 is a sign. **So 1,848 lamps are left for a removal list.**
 
 It also found a gap: a find within 4 m of a lamp of the archive counted as that lamp even where the lamp is gone, so a new one beside it was on neither list. Now the lamps gone for every reader are left out of that comparison (`lamp_reading.left()`). It gives one lamp more, beside 24099, and 14 open places without a third reading.
 **1,458 of the 1,852 lie in no window of the search**, so nobody looked for a new lamp beside them but the readers of their own panels.
+
+## The third reader (31 December 2026): the final state
+
+The same session had a third blind reader settle the 969 records nobody could build from ([#1656](https://github.com/jnd-cz/prague-transport-sim/pull/1656)); `--final FILE` of both tools takes its words in (`final.json`), and they go before the readers':
+
+| | lamps gone for one reader | finds marked `low` |
+|---|---:|---:|
+| asked | 406 | 563 |
+| gone / a lamp | **228** | **373** |
+| stand / refused | 34 | 76 |
+| cannot be told | 125 | 111 |
+| no tiles here | 19 | 3 |
+
+- **Gone are 2,079:** 1,851 for every reader and these 228. 125 and 19 count as `?`, so the archive keeps them; the 34 have the record of the reader who saw them. 33564 and 28041 were not asked and stay with the archive.
+- **Finds are 3,033:** 2,663 `high` or `medium`, 357 of the 373 at the third reader's foot, and 13 beside gone lamps. Of the 373, 13 are low posts in rows with no light seen and three are lamps found twice.
+- **A lamp beside a gone one:** 88 of the 228 have another 2 to 6 m off, 62 of these the archive's own. Of the 26 on no list, 15 have a second reader's foot within 1.5 m. 13 of these are finds now (`set: beside`), two lie within 4 m of a lamp the archive has. The other
+  11 rest on one reader's word: a build should keep the old lamp there. I looked at all 26 on both flights: a mast or a hung light shows at nearly every one.
+- **A gone lamp hides no find any more, but its own place is none:** at Počernická two readers of the search saw the two lamps that stood in April and are gone in August.
 
 ## The blind check, and the rules it gave
 

@@ -10,6 +10,7 @@
     python -P -E tools/lamp_reading.py --check FILE              # a reader's file held to the rules
     python -P -E tools/lamp_reading.py --agree A B               # two readers' records of the same lamps
     python -P -E tools/lamp_reading.py --judge                   # the readers against the controls and the photographed streets
+    python -P -E tools/lamp_reading.py --final FILE              # the third blind reader's words on the lamps gone for one of two -> final.json
     python -P -E tools/lamp_reading.py --gather                  # every reading by lamp, and the readers' files: raw/lamp-reading/
     python -P -E tools/lamp_reading.py --unpack                  # the readers' files back from raw/lamp-reading/readers.json.gz
 
@@ -102,7 +103,9 @@ CURVED = 25.0      # ... of a column that itself curves over the road, which the
 DARK = 0.45        # share of shade from which a panel shows little of a column: `none` there says in the note why a lamp would show
 CHECKED = (1,)     # the tiers a blind check has found fit for a build; lamps of the others are marked `unchecked`
 PAIR = 2.0         # m: two standing lamps this near, one of them read off its point, may be one
-ROW = ("n", "id", "at", "tier", "track", "stands", "readers", "unchecked", "was", "level")     # what a lamp's row keeps when no reader's lamp counts
+ROW = ("n", "id", "at", "tier", "track", "stands", "readers", "unchecked", "was", "third", "level")     # what a lamp's row keeps when no reader's lamp counts
+UNLISTED = "on no list"   # final.json's `aside_list`: neither the archive nor the finds have the lamp beside
+AGREED = 1.5       # m between the feet two readers give one lamp (tools/lamp_search.py NEAR)
 KNOWN = 1.0        # m: a read foot this near the archive's point of another lamp is that lamp's
 
 
@@ -756,8 +759,26 @@ def paired(rows):
 
 
 def agreed_gone(row):
-    """Whether a lamp is gone for every reader it had, two at least: what a removal list may take."""
-    return row["stands"] == "none" and len(row["readers"]) > 1 and set(row["readers"]) == {"none"}
+    """Whether a lamp is gone for every reader it had, two at least, or for the third where these two differ: what a removal list may take."""
+    return row["stands"] == "none" and (row.get("third") == "gone" or len(row["readers"]) > 1 and set(row["readers"]) == {"none"})
+
+
+def ruled(told, rs):
+    """The record a lamp counts with after the third reader's word on it (final.json), `rs`: [(reader, record)]."""
+    if told["state"] == "stands":      # (as the reader has it who saw it)
+        return next(r for _, r in rs if word(r) in ("there", "off"))
+    return {"stands": "none" if told["state"] == "gone" else "?",
+            "note": f"the third reader: {told.get('why') or 'not read, no tiles'}; the first: {rs[0][1].get('note', '')}"}
+
+
+def beside(told, others):
+    """The lamp a third reader saw 2 to 6 m from a gone one and no list has: {"at", "readers"}, with form and family where another reader's foot is there too.
+    `others`: [(foot, record or None)] of the lamps the other readers saw round this one."""
+    if told.get("aside_list") != UNLISTED:
+        return None
+    near = sorted((d, i) for i, (q, _) in enumerate(others) if (d := math.dist(q, told["aside"])) <= AGREED)
+    r = others[near[0][1]][1] if near else None
+    return {"at": told["aside"], "readers": 1 + bool(near), **({k: r[k] for k in ("form", "family")} if r else {})}
 
 
 def left(points, lamps, rows):
@@ -783,14 +804,19 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         ground = IprDtm()
     path = os.path.join(out, "checked.json")
     settled = SR.load(path) if os.path.exists(path) else {}   # ({n: {"stands", "why"}}: what the blind check says of a record goes before every reader)
+    path = os.path.join(out, "final.json")
+    final = {r["n"]: r for r in SR.load(path)} if os.path.exists(path) else {}   # (the third reader's word on the lamps gone for one of two, #1656)
     path = os.path.join(out, lamp_levels.FILE)
     level = SR.load(path) if os.path.exists(path) else {}     # ({n: [kind, source]}: another level lies there, tools/lamp_levels.py)
-    rows, more, n = [], [], Counter()
+    rows, more, n, around = [], [], Counter(), defaultdict(list)
     for p in plan["lamps"]:
         rs = [(k, r[p["n"]]) for k, r in readers.items() if p["n"] in r]
         for k, r in rs:
-            for f, x, y in r.get("others", ()):
-                more.append((*place(panel(p["at"], legends[p["n"]][f]["way"]), x, y), k, p["n"]))
+            feet = [place(panel(p["at"], legends[p["n"]][f]["way"]), x, y) for f, x, y in r.get("others", ())]
+            more += [(*q, k, p["n"]) for q in feet]
+            around[p["n"]] += [(q, None) for q in feet]
+            if isinstance(r["stands"], list):
+                around[p["n"]].append((place(panel(p["at"], legends[p["n"]]["apr"]["way"]), *r["stands"][1:]), r))
         if p["kind"] == "control" or not rs:
             n["controls" if p["kind"] == "control" else "not read"] += 1
             continue
@@ -799,9 +825,16 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         if told or uncertain(first):
             first = {"n": p["n"], "stands": told["stands"] if told else "?", "note": f"{told['why'] if told else 'seen on an older flight only, low'}; the reader: {first.get('note', '')}"}
             n["... settled by the check" if told else "... an older flight's, low"] += 1
+        elif p["n"] in final and len(rs) > 1:
+            first = ruled(final[p["n"]], rs)
+            n[f"... the third reader's: {final[p['n']]['state']}"] += 1
         row = {k: p[k] for k in ("n", "id", "at", "tier", "track")}
         row["stands"] = first["stands"]
         row["readers"] = [word(r) for _, r in rs]
+        if p["n"] in final and not told:
+            row["third"] = final[p["n"]]["state"]
+            if b := beside(final[p["n"]], around[p["n"]]):
+                row["beside"] = {**b, "at": [round(float(v), 2) for v in b["at"]]}
         if p["tier"] not in CHECKED:
             row["unchecked"] = True
         if p["n"] in shade:
@@ -809,7 +842,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
         n[word(first)] += 1
         if word(first) not in ("none", "?"):
             row.update({k: first[k] for k in ("form", "family", "sure", "by")})
-            if len(rs) > 1 and word(rs[1][1]) not in ("none", "?"):
+            if len(rs) > 1 and rs[1][1] is not first and word(rs[1][1]) not in ("none", "?"):
                 row["second"] = {k: rs[1][1][k] for k in ("form", "family")}
             leg, got = legends[p["n"]], figure(first, legends[p["n"]])
             f = next((k for k in FLIGHTS if k in got), None)
@@ -850,7 +883,7 @@ def by_lamp(plan, legends, out=OUT, log=print, ground=None):
     return {"lamps": rows, "extra": extra}
 
 
-PACKED = ("plan.json", "sample.json", "order.json", "checked.json", lamp_levels.FILE, *SR.SUN_FILE.values())
+PACKED = ("plan.json", "sample.json", "order.json", "checked.json", "final.json", lamp_levels.FILE, *SR.SUN_FILE.values())
 
 
 def gather(plan, out=OUT, raw=RAW, log=print):
@@ -894,6 +927,7 @@ def main(argv=None):
     ap.add_argument("--flight", choices=tuple(FLIGHTS), default="apr")
     ap.add_argument("--batches", help="these batches: 1-20")
     ap.add_argument("--check", metavar="FILE")
+    ap.add_argument("--final", metavar="FILE", help="take the third reader's words on the lamps gone for one of two (#1656)")
     ap.add_argument("--agree", nargs=2, metavar=("A", "B"))
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
@@ -924,6 +958,8 @@ def main(argv=None):
         agree(*(reader(x, a.out, only) for x in a.agree), legends_of(a.out))
     if a.judge:
         judge(plan, SR.load(os.path.join(a.out, "sample.json")), legends_of(a.out), a.out)
+    if a.final:
+        SR.save(os.path.join(a.out, "final.json"), [r for r in SR.load(a.final)["records"] if "n" in r])
     if a.gather:
         gather(plan, a.out)
     return 0

@@ -7,6 +7,8 @@
     python -P -E tools/lamp_search.py --check reports/lamp-search/read/A-0001.json
     python -P -E tools/lamp_search.py --third --ask                      # sheets and tasks of a third reading where the first two differ
     python -P -E tools/lamp_search.py --pair                             # the readings of each window -> found.json, and the readers' score; with --batches the score of these alone
+    python -P -E tools/lamp_search.py --final FILE                       # the last blind reader's words on the finds marked `low` -> final.json
+    python -P -E tools/lamp_search.py --gather                           # the finds and the readers' own files -> raw/lamp-search/
 
 tools/lamp_reading.py asks of each lamp of the archive whether it stands. This one looks where the archive has none. **A window** is SIDE m square, north up,
 on both flights beside each other; lamps known to stand are ringed, and the reader (docs/research/lamp-search.md) marks the foot of every other one.
@@ -23,10 +25,13 @@ HIDDEN windows of the pilot's kind are mixed into every batch, so each reader is
 other and no lamp of the archive is within CLOSE m, those gone for both of tools/lamp_reading.py's readers left out: both readers', one of them surer than `low`; or, where one reader alone has it or both doubt, a third reader's on
 tools/lamp_reading.py's closer sheets with 2024 beside. A find at a pole of the overhead line, or one a reader calls a mast without telling its form, counts only where that third reader makes out the luminaire. `found.json` has its place in the city frame, what it hangs on, form, family, height, the window and the
 flights it was read from, and every reader's words. What stays open is in `single` and is not built.
+**The finds marked `low`** had one more blind reader (#1656, `--final`): `final` is its word. `lamp` counts, at that reader's foot; the others are in `single` (`refused`, `open`,
+`no tiles`), and so are low posts no light was seen on. A lamp that reader saw beside a gone one, where another reader's foot is too, is a find of the set `beside`.
 """
 import argparse
 import glob
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -42,8 +47,10 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import lamp_reading as L  # noqa: E402
 import support_reading as SR  # noqa: E402
+from atomic import replacing  # noqa: E402
 
 OUT = os.path.join(SR.ROOT, "reports", "lamp-search")
+RAW = os.path.join(SR.ROOT, "raw", "lamp-search")
 SIDE, SCALE = 36.0, 14       # m of a window, px a metre (April's photo has 14)
 STEP = 30.0                  # m of a street a window takes: its neighbours overlap by the rest
 ACROSS, DOWN, SHEETS = 2, 2, 12     # windows a sheet, sheets a batch
@@ -448,7 +455,35 @@ def settled(at, third, pole=False):
     return None if r["stands"] == "none" or r["foot"] is None or math.dist(r["foot"], at) > NEAR else r["foot"]
 
 
-def paired(plan, one, two, leg, known, third=(), poles=()):
+ON = {"pole": "column", "mast": "mast", "wall": "wall", "wire": "span"}      # what the last reader saw a lamp on, in this tool's words
+
+
+def last_word(row, final):
+    """(the row with the last blind reader's word on it, whether it counts); the row as it is and None where that reader was not asked. The word holds for the
+    same lamp seen from another window too."""
+    d, f = min(((math.dist(f["find"], row["at"]), f) for f in final), key=lambda q: q[0], default=(math.inf, None))
+    if d > SAME:
+        return row, None
+    counts = f["state"] == "lamp" and f["on"] in ON and "same_as_find" not in f
+    row = {**row, "final": f["state"], **({"on": f["on"]} if f.get("on") else {})}
+    if counts:
+        row.update(at=f["foot"], readings=row["readings"] + 1, **({"hang": ON[f["on"]]} if row["hang"] == "?" else {}))
+    return row, counts
+
+
+def besides(rows, known):
+    """The finds of the set `beside`: lamps two readers of tools/lamp_reading.py saw beside a gone one (its `beside`), no lamp of the archive within CLOSE m."""
+    tree, out = cKDTree(np.asarray(known, float)), []
+    for r in rows:
+        b = r.get("beside")
+        if b and b["readers"] > 1 and (near := float(tree.query(b["at"])[0])) > CLOSE:
+            form = b.get("form", "?")
+            out.append({"at": b["at"], "window": None, "set": "beside", "source": r["id"], "track": r["track"], "archive": round(near, 1), "hang": form if form in ("wall", "span") else "?",
+                        "form": form if form in FORMS else "?", "family": b.get("family", "?"), "ground": "?", "sure": "medium", "flights": [], "high": None, "readings": b["readers"], "said": []})
+    return out
+
+
+def paired(plan, one, two, leg, known, third=(), poles=(), final=(), more=()):
     """(the lamps that count, those one reading alone has or both doubt, the score on the hidden windows). `known`: the archive's places, without the lamps that are gone (lamp_reading.left())."""
     tree, rows, score, hidden = cKDTree(np.asarray(known, float)), ([], []), Counter(), defaultdict(list)
     masts = cKDTree(np.asarray(poles, float)) if len(poles) else None
@@ -466,12 +501,15 @@ def paired(plan, one, two, leg, known, third=(), poles=()):
         word = None if enough else next((v for q, v in third if math.dist(q, at) < 0.1), None)
         if word and foot:      # (the closer look tells the form better)
             told = {k: word[k] for k in ("form", "family") if word.get(k) not in (None, "?", "wall", "span")}
-        rows[0 if foot else 1].append({
+        row = {
             "at": foot or at, "window": w["n"], "set": w["set"], "source": w["source"], "track": w["track"], "archive": round(near, 1),
             **{k: said[0][k] if all(q[k] == said[0][k] for q in said) else "?" for k in ("hang", "form", "family", "ground")},
             **(told if word and foot else {}), **({"third": word} if word else {}),
             "sure": max((q["sure"] for q in said), key=SURE.index), "flights": sorted({f for q in said for f in q["flights"]}),
-            "high": round(float(np.mean(hs)), 1) if hs else None, "readings": len(said) + bool(foot and not enough), **({"pole": True} if pole else {}), "said": said})
+            "high": round(float(np.mean(hs)), 1) if hs else None, "readings": len(said) + bool(foot and not enough), **({"pole": True} if pole else {}), "said": said}
+        row, counts = last_word(row, final)
+        rows[0 if counts or foot and counts is None else 1].append(row)
+    rows[0].extend(more)
     for w in plan["windows"]:
         if w["hidden"] and w["n"] in one and w["n"] in two:
             true = [q for q in w["rings"] if max(abs(q[0] - w["at"][0]), abs(q[1] - w["at"][1])) <= SIDE / 2 - 2]      # (a foot on the window's edge is nobody's fault)
@@ -488,10 +526,10 @@ def paired(plan, one, two, leg, known, third=(), poles=()):
     out = []
     for part in rows:
         kept = []
-        for r in sorted(part, key=lambda r: (-r["readings"], SURE.index(r["sure"]))):
+        for r in sorted(part, key=lambda r: ("final" in r, -r["readings"], SURE.index(r["sure"]))):
             if r["archive"] > CLOSE and all(math.dist(r["at"], q["at"]) > SAME for q in kept + (out[0] if out else [])):
                 kept.append(r)
-        out.append(sorted(kept, key=lambda r: (r["window"], r["at"])))
+        out.append(sorted(kept, key=lambda r: (r["window"] or 0, r["at"])))
     return out[0], out[1], score
 
 
@@ -572,18 +610,40 @@ def thirds(out=OUT):
     return got
 
 
+PACKED = ("read/*", "third/read/*", "second/read/*", "second/sheets/*", "second/plan", "second/order", "second/asked", "plan", "found", "final", "third/plan", "third/order",
+          "sheets/*", "third/sheets/*")
+
+
+def gather(out=OUT, raw=RAW, log=print):
+    """The finds, and every reader's own files with the plan and what each sheet showed, into raw/lamp-search/ (tools/sources.py READINGS holds both to their hash)."""
+    files = {os.path.relpath(p, out).replace(os.sep, "/"): SR.load(p) for p in sorted(p for k in PACKED for p in glob.glob(os.path.join(out, k + ".json")))}
+    os.makedirs(raw, exist_ok=True)
+    SR.squeezed(os.path.join(raw, "found.json.gz"), files["found.json"])
+    with replacing(os.path.join(raw, "readers.json.gz"), "wb") as f:      # (a hand-over is this file, byte for byte)
+        f.write(gzip.compress(json.dumps(files, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 9, mtime=0))
+    for name in ("found.json.gz", "readers.json.gz"):
+        with open(os.path.join(raw, name), "rb") as f:
+            body = f.read()
+        log(f"raw/lamp-search/{name}: {len(body)} bytes, sha256 {hashlib.sha256(body).hexdigest()}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("plan", "tiles", "ask", "sheets", "third", "pair"):
+    for name in ("plan", "tiles", "ask", "sheets", "third", "pair", "gather"):
         ap.add_argument(f"--{name}", action="store_true")
     ap.add_argument("--batches", help="these batches: 1-20")
     ap.add_argument("--check", metavar="FILE")
+    ap.add_argument("--final", metavar="FILE")
     a = ap.parse_args(argv)
     path, only = os.path.join(OUT, "plan.json"), SR.ranged(a.batches) if a.batches else None
     if a.plan:
         if glob.glob(os.path.join(OUT, "read", "*.json")):
             raise SystemExit("windows of this plan are read already: a new plan would number them anew")
         SR.save(path, planned())
+    if a.final:
+        SR.save(os.path.join(OUT, "final.json"), [r for r in SR.load(a.final)["records"] if "find" in r])
+    if a.gather:
+        return gather()
     plan = SR.load(path)
     if a.tiles and any([tiles(plan, only, f, a.ask) for f in FLIGHTS]):
         return 1
@@ -593,20 +653,22 @@ def main(argv=None):
         return 1 if checked(a.check, plan) else 0
     if a.third or a.pair:
         with gzip.open(os.path.join(SR.ROOT, "raw", "lamp-reading", "lamps.json.gz"), "rt", encoding="utf-8") as f:
-            points = L.archive()
-            known = [p[:2] for p in L.left(points, L.once(points), json.load(f)["lamps"])]
+            points, lamps = L.archive(), json.load(f)["lamps"]
+            known = [p[:2] for p in L.left(points, L.once(points), lamps)]
     if a.third:
         return third(plan, known, a.ask)
     if a.pair:
         ns = {n for b, v in plan["batches"].items() if only is None or int(b) in only for k in v.values() for n in k}
         some = {**plan, "windows": [w for w in plan["windows"] if w["n"] in ns]}
-        both, single, score = paired(some, *(reader(r) for r in READERS), legends(plan), known, thirds(), overhead())
+        final = os.path.join(OUT, "final.json")
+        final = (SR.load(final) if os.path.exists(final) else []) + [{"find": r["at"], "state": "refused"} for r in lamps if r.get("third") == "gone"]   # (it stood in April, say)
+        both, single, score = paired(some, *(reader(r) for r in READERS), legends(plan), known, thirds(), overhead(), final, besides(lamps, known))
         if only is None:
             SR.save(os.path.join(OUT, "found.json"), {"format": 1, "found": both, "single": single})
         for who in (*READERS, "both", "counted"):
             print(f"{who}: {score[who, 'found']} of {score[who, 'known']} known lamps found, in light {score[who, 'foundlight']} of {score[who, 'knownlight']}, "
                   f"in shade {score[who, 'foundshade']} of {score[who, 'knownshade']}, {score[who, 'more']} more marked ({score['windows']} windows)")
-        for k in SETS[1:]:
+        for k in (*SETS[1:], "beside"):
             print(f"{k}: {sum(r['set'] == k for r in both)} count, {sum(r['set'] == k for r in single)} open")
     return 0
 
