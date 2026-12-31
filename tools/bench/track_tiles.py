@@ -6,7 +6,7 @@ worker's ms, the bed's vertices, triangles and draw calls, and what the first lo
     python -P -E tools/bench/track_tiles.py --built DIR --overlay reports/overlay e-1478_n-2084    # only the files and the index laid out
                                                                                                     # as data/ has them (tools/shot.py site)
 
---built: the folder of tiles built by tools/city_ground.py --build --out. The checkout's own data/tiles are the other side, and nothing there is
+--built: the folder of tiles built by tools/city_ground.py --build --out, or of tools/track_pattern.py --out. The checkout's own data/tiles are the other side, and nothing there is
 written: the page gets the built tiles from an overlay. Four pages: the game as it is and ?bed=1, each with both sides' tiles. --rounds: how often
 each tile is made; the least of them stands (the machine's other work only adds). Its own server on a free port."""
 import argparse
@@ -54,6 +54,13 @@ def overlay(built, names, to, root=ROOT):
     entries = {t["name"]: t for t in index["tiles"]}
     (to / "data" / "tiles").mkdir(parents=True, exist_ok=True)
     for name in names:
+        packed = built / f"{name}.ground.bin"      # (tools/track_pattern.py's own output: a published tile with the pattern)
+        if packed.exists():
+            blob = packed.read_bytes()
+            entries[name]["ground"] |= {"bytes": len(blob), "digest": tile_file.digest(blob), "triangles": sum(tile_file.unpack(blob)[0]["layout"]["classes"].values())}
+            with replacing(str(to / "data" / "tiles" / packed.name), "wb") as f:
+                f.write(blob)
+            continue
         layout = json.loads((built / f"{name}.json").read_text(encoding="utf-8"))["layout"]
         if (layout.get("track") or {}).get("format") != track_pattern.FORMAT:
             raise SystemExit(f"{built / name}.json: no track pattern of format {track_pattern.FORMAT}")
