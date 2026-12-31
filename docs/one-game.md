@@ -651,7 +651,7 @@ part (**port**). The tables leave out `tools/test_`.
 | `placement_page.py` | 115 | 69.7 | page's placement = the build's, five lines | goes: the line's own placement goes; test_city_placement, test_placement_along stay |
 | `repeat.py` | 113 | 48.4 | a seed's run repeats every 5 s of game time (#1304) | test_headless (same seed twice), test_city_watch; the 5 s digest **port** |
 | `review.py` | 615 | 39.2 | review mode on a phone, answers saved (#136) | test_review_city (partly); shared findings, height findings **port** |
-| `review_view.py` | 163 | 22.4 | review address views &hide &xray &section … (#1020), line 37 | **port** (test_review_city opens the city's review; to check which views it reads) |
+| `review_view.py` | 163 | 22.4 | review address views &hide &xray &section … (#1020), line 17 (37 until #1436) | **port** (test_review_city opens the city's review; it has no `heights=dem`, E2) |
 | `shift_rain.py` | 126 | 44.3 | a shift in rain starts, 2 seeds (#1188) | test_city_weather |
 | `sounds.py` | 273 | 53.5 | sound events, sample pack, impacts (#528) | **port** (test_contactor_pack covers the shipped pack) |
 | `submission_check.py` | 180 | 30.5 | package sent, checked, played (#580) | **port** (tools/submission_check.py opens a line) |
