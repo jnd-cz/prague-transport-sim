@@ -2177,11 +2177,11 @@ Sections (`tools/test_readme.py` holds this list to the headings):
     triangle back towards the deck the lidar is asked only 2 m or more off it: nearer, its cells can be the floor's.)
     What stops one triangle at a corner stops all that meet there, a road's and its sidewalk's a kerb apart too, and one
     across the deck's edge goes with the corner outside it, or the street would tear: decided one by one, 227 corners
-    by the decks tore anew. Only areas the survey has more than 0.3 m apart there decide for themselves: a step.
+    by the decks tore anew, 56 now, on the deck's edge or at a step the survey has. Only areas the survey has more than 0.3 m apart there decide for themselves: a step.
     Under a deck both are wrong too: by the railway's edge at Hlavní nádraží, (1291, -226), the walk's outline and the
     raster run up its wall. `street_over_decks.py --beside` counts what lies 0.4 m or more under both, and the humps,
     what lies that much over the lidar 1, 2 and 3 m further out: 626 m2 at 113 places and 4,331 m2 before the rule,
-    412 at 108 and 4,337 with it (2026-12-31).
+    424 at 108 and 4,333 with it (2026-12-31).
   - Left for #449: a level-0 street over a passage beside the deck, which no survey deck carries (Modřany's 3 m between
     the tram's and the road's deck (-2521, -9065), the end of Generála Šišky's east mouth (-2462, -8568)), stays closed.
 - **A street corner at a wall, against its own street** (#653, measured 2026-11-27 on batch E's ground). A wall's
