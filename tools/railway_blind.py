@@ -7,7 +7,7 @@ tools/railway_marks.py; what the re-read found: docs/research/railway-reading-20
     python -P -E tools/railway_blind.py --package DIR --of FILE                           # not a sample: {"track": [n], "yard": [n], "yellow": [n]}, batches in the file's order
     python -P -E tools/railway_blind.py --check DIR/read/R-P01.json                       # a reader's file held to the rules (all the readers run)
     python -P -E tools/railway_blind.py --compare DIR [--differ FILE]                     # against the first reading, per class; each difference a line of JSON
-    python -P -E tools/railway_blind.py --confirm DIR [DIR ...] [--third DIR] [--keep FILE]             # the first reading's weak records: what second readers say, and a third of both
+    python -P -E tools/railway_blind.py --confirm DIR [DIR ...] [--third DIR] [--keep FILE] [--settled FILE]             # the first reading's weak records: what second readers say, and a third of both
     python -P -E tools/railway_blind.py --pack DIR FILE                                   # the answers, the plan and the key in one file
 
 **The sample** is `times` the numbers of railway_reading.BLIND, of the pictures neither the calibration nor the second reader had. The yellow plates are
@@ -17,6 +17,9 @@ The folder's plan holds each picture's number, size and rows and no place, name 
 """
 import argparse
 import glob
+import gzip
+import hashlib
+import json
 import math
 import os
 import random
@@ -34,6 +37,7 @@ import support_reading as SR  # noqa: E402
 import trolleybus_reading as TR  # noqa: E402
 
 LETTER = "R"
+READINGS = os.path.join(R.RAW, "readings.json.gz")
 YELLOW = {"track": 30, "yard": 15}  # pictures of the sample whose rows are asked for yellow plates too
 SPOTS = {"photo": 96, "reader": 48}  # turnouts where the detector was sure, and where a reader said
 SHEETS = 8001                       # the first sheet's number
@@ -376,6 +380,43 @@ def keep(path, folders, weak_, plates):
     return SR.squeezed(path, doc)
 
 
+def settled(readings, sha, weak_, plates):
+    """What later readers and OSM say of the reading's weak records, list by list in the readings' own order (tools/sources.py `settled` puts it on them):
+    `beds` {row's number: [for each track true, false, or null: not asked or nobody could say]}, `signals` {number: {"osm", "second"}}, `plates` a word for
+    each; `plates_alone` what a reader alone has. `of`: the readings' SHA-256, for the numbers hold for that file only."""
+    beds, feet = defaultdict(list), [w for w in weak_ if w["what"] != "bed"]
+    for w in weak_:
+        if w["what"] == "bed":
+            beds[w["picture"], w["row"]].append(w)
+    doc = {"format": 1, "of": sha, "beds": {}, "signals": {}, "plates": [None] * len(readings["plates"]), "plates_alone": [q for q in plates if "confirmed" not in q]}
+    for i, r in enumerate(readings["rows"]):
+        low = [t for t in r["tracks"] if t[-1] == "low"]
+        if low:                                                     # (both in the reader's order; the place is mid-row there, at the row's end here)
+            them = beds[r["picture"], r["row"]]
+            if [t[2] for t in low] != [w["first"][1] for w in them]:
+                raise SystemExit(f"railway_blind: {r['picture']} {r['row']}: the readings' `low` tracks are not the first reader's")
+            said = iter(them)
+            doc["beds"][str(i)] = [next(said)["confirmed"] if t[-1] == "low" else None for t in r["tracks"]]
+    for i, r in enumerate(readings["signals"]):
+        them = [w for w in feet if r.get("at") and (r["k"] == "dwarf" or r["sure"] == "low") and math.dist(w["at"], r["at"]) < 0.05]
+        if them:
+            said = [w["confirmed"] for w in them]
+            doc["signals"][str(i)] = {"osm": any(w["osm"] for w in them), "second": True if True in said else False if False in said else None}
+    word = {(q["picture"], *q["at"]): q["confirmed"] for q in plates if "confirmed" in q}
+    for i, r in enumerate(readings["plates"]):
+        doc["plates"][i] = word.get((r["picture"], *r["at"]))
+    return doc
+
+
+def once(alone):
+    """Plates a reader alone has, each place once."""
+    out = []
+    for q in alone:
+        if not any(math.dist(q["at"], m["at"]) <= SAME_PLATE for m in out):
+            out.append(q)
+    return out
+
+
 def confirmed(second, third=None, out=R.OUT, log=print):
     """Each weak record of the first reading with what a second reader says of it, and how far two who agree can be trusted: by the third readers alone.
     `second`, `third`: folders of this tool's; the first reading's own second reader (B) counts as a second one."""
@@ -455,6 +496,7 @@ def main(argv=None):
     ap.add_argument("--differ", metavar="FILE")
     ap.add_argument("--confirm", nargs="+", metavar="DIR", help="what second readers say of the first reading's weak records, and of the plates of one flight")
     ap.add_argument("--third", metavar="DIR", help="--confirm: the third readers' folder")
+    ap.add_argument("--settled", metavar="FILE", help="--confirm: the outcome record by record of the readings gathered in raw/railway-reading/")
     ap.add_argument("--keep", metavar="FILE", help="--confirm: the answers and what came of them in one file")
     ap.add_argument("--pack", nargs=2, metavar=("DIR", "FILE"))
     ap.add_argument("--out", default=R.OUT)
@@ -468,13 +510,17 @@ def main(argv=None):
     if a.compare:
         _, differ = compare(a.compare, a.out)
         if a.differ:
-            import json
             with SR.replacing(a.differ, "w", encoding="utf-8") as f:
                 f.write("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in differ))
     if a.confirm:
         rows, plates = confirmed(a.confirm, a.third, a.out)[2], []
         for folder in a.confirm:
             plates += plates_seen(folder, a.out)[1]
+        if a.settled:
+            with open(READINGS, "rb") as f:
+                raw = f.read()
+            alone = once([q for q in plates if "confirmed" not in q])
+            print(f"{a.settled}: {SR.squeezed(a.settled, settled(json.loads(gzip.decompress(raw)), hashlib.sha256(raw).hexdigest(), rows, [q for q in plates if 'confirmed' in q] + alone))} bytes")
         if a.keep:
             print(f"{a.keep}: {keep(a.keep, a.confirm + ([a.third] if a.third else []), rows, plates)} bytes")
     if a.pack:

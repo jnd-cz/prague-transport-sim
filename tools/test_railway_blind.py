@@ -92,6 +92,16 @@ class Answers(unittest.TestCase):
         self.assertEqual([r.get("osm") for r in rows], [True, False, None])
         self.assertEqual(sum(n["dwarf, contradicted, moved aside"].values()), 20)
 
+    def test_settled(self):
+        """Each word lands on its own record, and a record nobody was asked about has none."""
+        doc = {"rows": [{"picture": 1, "row": "a", "tracks": [[0.0, 0.0, "wood", "used", "low"], [0.0, 5.0, "wood", "used", "high"], [0.0, 9.0, "?", "used", "low"]]}, {"picture": 1, "row": "b", "tracks": []}],
+               "signals": [{"at": None}, {"at": [3.0, 3.0], "k": "dwarf", "sure": "high"}, {"at": [3.0, 3.0], "k": "mast", "sure": "high"}], "plates": [{"picture": 1, "at": [1.0, 1.0]}, {"picture": 1, "at": [2.0, 9.0]}]}
+        weak = [{"what": "bed", "picture": 1, "row": "a", "at": [0.0, 0.0], "first": [0.0, "wood", "used", "low"], "confirmed": True}, {"what": "bed", "picture": 1, "row": "a", "at": [0.0, 9.0], "first": [9.0, "?", "used", "low"], "confirmed": None},
+                {"what": "dwarf", "picture": 1, "row": "a", "at": [3.0, 3.0], "confirmed": False, "osm": True}]
+        got = B.settled(doc, "x", weak, [{"picture": 1, "at": [2.0, 9.0], "confirmed": False}, {"picture": 1, "at": [7.0, 7.0], "sure": "high"}])
+        self.assertEqual((got["beds"], got["signals"], got["plates"]), ({"0": [True, None, None]}, {"1": {"osm": True, "second": False}}, [None, False]))
+        self.assertEqual([q["at"] for q in got["plates_alone"]], [[7.0, 7.0]])
+
     def test_key_of(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "blind"))
