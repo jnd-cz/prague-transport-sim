@@ -86,6 +86,12 @@ class Answers(unittest.TestCase):
         self.assertIs(B.again(*got[1], {**ROW, "signals": [["mast", 10.4, 2.2, 0, "?", "low"]]}), True)       # (a foot there, whatever it is called)
         self.assertIs(B.again(*got[1], ROW), False)
 
+    def test_by_osm(self):
+        rows = [{"what": "dwarf", "at": [0.0, 0.0], "confirmed": True}, {"what": "dwarf", "at": [500.0, 0.0], "confirmed": False}, {"what": "bed", "at": [0.0, 0.0], "confirmed": True}]
+        n = B.by_osm(rows, [[0.0, 3.0]], log=lambda *_: None)
+        self.assertEqual([r.get("osm") for r in rows], [True, False, None])
+        self.assertEqual(sum(n["dwarf, contradicted, moved aside"].values()), 20)
+
     def test_key_of(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "blind"))

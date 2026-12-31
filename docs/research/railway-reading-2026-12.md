@@ -160,7 +160,7 @@ reader found (`at`, `k`, `shadow`, `sure`; `at` null where none did), and after 
 
 ## The blind re-read of 30 December 2026
 
-**The reading holds, but for four things.** Not fit to build from: dwarf signals, signals read `low`, sleepers read `low`, and plates only one flight shows. A session that had not seen the first reading had 27 readers (Opus 5.6, medium effort, as the first) read 45 platforms, 75 pictures of main tracks,
+**The reading holds, but for four things.** What came of those on 31 December stands in the next section. Not fit to build from: dwarf signals, signals read `low`, sleepers read `low`, and plates only one flight shows. A session that had not seen the first reading had 27 readers (Opus 5.6, medium effort, as the first) read 45 platforms, 75 pictures of main tracks,
 30 of yards and 30 crossings again, plates on 45 of these pictures, and 144 turnouts. Seed 1463476039, the first eight digits of the first pack's SHA-256. The package (`tools/railway_blind.py --package`) had no answer, no place and nothing of OSM's in it; the answers were sealed before they were compared (`--compare`).
 
 The bar was [posted](https://github.com/jnd-cz/prague-transport-sim/pull/1621#issuecomment-8217868627) before any answer: fit from 90 %, with a caveat from 80 %, not fit under that, too small to say under 20 cases. The split of the signals by kind was made afterwards.
@@ -206,6 +206,28 @@ Two readers of one model agree more easily than two people would. The masts' che
 What came of it, for a tool that reads the records: of 7,737 places of a track 1,828 have a bed read `low`; 412 of 1,509 signals' feet are a dwarf's or `low`; 479 of 1,531 plates are of one flight; 64 supports in yards are `low`.
 
 The answers, the seal, the key and the comparison: `store/handoff/railway-reading-blind-laptop-2026-12-30a.json.gz`, 57,718 bytes, SHA-256 `fe333fe4737374e28290fb64e7583cbac4e9d31059b5c26d1a9ce0d35ba2ff7d`. Readers' tokens: 3.07 million.
+
+## Second and third readers for what was not fit, 31 December 2026
+
+97 more readers (Opus 5.6, medium effort, 12.6 million tokens) had the blind re-read's instructions and nothing of what was read before: a second reader for the 358 pictures of main tracks and yards with a weak record that only one had seen, a third for 132 pictures two had read, and one
+for yellow plates on 414 pictures. With those of 30 December every plate kept was asked for. Records only: nothing in `raw/railway-reading/` changed. The rule and the bar were [posted](https://github.com/jnd-cz/prague-transport-sim/pull/1621#issuecomment-8244285311) before any answer.
+
+| Not fit before | Records | Now | How sure |
+|---|---:|---|---|
+| sleepers read `low` | 1,828 | 1,049 where a second reader says the same: **with a caveat**. 365 where the two differ and 414 nobody could name stay open | a third reader has what two agree on at 218 of 261 (84 %) |
+| dwarf signals | 240 | 183 with a signal of OSM's within 4 m: **usable** | by chance 4 or 5 in 100 have one |
+| other signals read `low` | 172 | 81 with a signal of OSM's within 4 m: **usable** | by chance 3 to 5 in 100 |
+| plates one flight shows | 479 | 240 a reader sees too: **usable**; the other 239 are not | detector and reader; no third |
+
+- **For signals OSM is the better second witness than a second reader.** By the rule as posted a dwarf two readers have is confirmed by the third at 25 of 28 (89 %, a caveat), another signal read `low` at 32 of 45 (71 %, not fit). But readers overlook dwarfs: where the second had none, OSM, which no reader saw, has a
+  signal at 136 of 181 (75 %), nearly as often as where the second had one (106 of 131). The same places moved 8 to 20 m aside have one at 4 %. This rule was found after the answers were in; it does not rest on them.
+- **57 dwarfs and 91 signals read `low` have no signal of OSM's by them** and stay not fit, seen twice or not.
+- **Plates**: a reader sees 1,022 of the 1,052 both flights show and 240 of the 479 one shows (April 203 of 304, August 37 of 175). 24 disputed ones were looked at in both flights: of 18 the reader has not, 16 are wagon loads, engines' roofs, a glinting rail, a digger, a mark on a
+  crossing, a cabinet or nothing; two (1503 a, 1075 c) are small orange things between the rails that stay open. All 6 a reader alone has are plates. So the 30 of both flights no reader sees are better left out too.
+- **The detector misses few**: a reader alone has 46 plates, `high` or `medium`, half of them the other one of a pair; none on 53 pictures drawn from the 416 where the detector has nothing and nobody had looked. The 50 of 60 above was too dark a picture.
+- 46 of OSM's 867 signals without a foot get one from these readers (chance 1 or 2 in 100). They are in the pack, not in `signals`.
+
+`tools/railway_blind.py --confirm` says all this again from the folders. All answers, seals, runs and the outcome per record (`weak`, `plates`): `store/handoff/railway-reading-second-laptop-2026-12-31a.json.gz`, 284,470 bytes, SHA-256 `b5218f9b001cfd0f5b4827e54c1eacbc6a68b49bc055611a2b7c9004b9f8e251`.
 
 ## How another blind re-read is drawn
 

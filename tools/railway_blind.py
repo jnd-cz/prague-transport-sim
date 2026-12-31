@@ -7,7 +7,7 @@ tools/railway_marks.py; what the re-read found: docs/research/railway-reading-20
     python -P -E tools/railway_blind.py --package DIR --of FILE                           # not a sample: {"track": [n], "yard": [n], "yellow": [n]}, batches in the file's order
     python -P -E tools/railway_blind.py --check DIR/read/R-P01.json                       # a reader's file held to the rules (all the readers run)
     python -P -E tools/railway_blind.py --compare DIR [--differ FILE]                     # against the first reading, per class; each difference a line of JSON
-    python -P -E tools/railway_blind.py --confirm DIR [DIR ...] [--third DIR]             # the first reading's weak records: what second readers say, and a third of both
+    python -P -E tools/railway_blind.py --confirm DIR [DIR ...] [--third DIR] [--keep FILE]             # the first reading's weak records: what second readers say, and a third of both
     python -P -E tools/railway_blind.py --pack DIR FILE                                   # the answers, the plan and the key in one file
 
 **The sample** is `times` the numbers of railway_reading.BLIND, of the pictures neither the calibration nor the second reader had. The yellow plates are
@@ -23,6 +23,8 @@ import random
 import shutil
 import sys
 from collections import Counter, defaultdict
+
+import shapely
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -40,6 +42,7 @@ NAMES = {"platform": "P", "track": "T", "crossing": "X", "yard": "Y", "yellow": 
 SET = {"platform": "P (platforms)", "track": "T (main tracks)", "crossing": "X (level crossings)", "yard": "Y (sidings and yards, read by the words of set T)"}
 THINGS = ("plate", "small", "other")
 SAME_PLATE = 1.2                    # m between a detector's plate and a reader's
+OSM_NEAR = 4.0                      # m from a signal's foot to OSM's node on the track, at most
 SAME_MARK = 1.1                     # m between two readers' markers, or a detector's and a reader's
 
 YELLOW_BRIEF = """# Yellow plates between the rails (set E)
@@ -341,6 +344,38 @@ def again(kind, q, at, row):
     return any(math.dist(at, s[1:3]) <= R.SAME_SIGNAL for s in row.get("signals", ()))
 
 
+def by_osm(rows, nodes, log=print):
+    """Whether local OSM, which no reader saw, has a signal within OSM_NEAR of each weak signal's foot (`osm`), and how often it has one by chance: the
+    same places moved 8 to 20 m aside. OSM's node lies on the track, the foot beside it."""
+    tree, rnd, n = shapely.STRtree([shapely.Point(q) for q in nodes]), random.Random(1), defaultdict(Counter)
+    near = lambda at: len(tree.query(shapely.Point(at), predicate="dwithin", distance=OSM_NEAR)) > 0   # noqa: E731
+    for r in rows:
+        if r["what"] == "bed":
+            continue
+        r["osm"] = near(r["at"])
+        name = f"{r['what']}, {({True: 'confirmed', False: 'contradicted'}).get(r['confirmed'], 'open')}"
+        n[name][r["osm"]] += 1
+        for _ in range(20):
+            far, turn = rnd.uniform(8, 20), rnd.uniform(0, 2 * math.pi)
+            n[name + ", moved aside"][near((r["at"][0] + far * math.cos(turn), r["at"][1] + far * math.sin(turn)))] += 1
+    for k, c in sorted(n.items()):
+        log(f"  {k}: a signal of OSM's within {OSM_NEAR:g} m at {c[True]} of {c[True] + c[False]} ({c[True] / (c[True] + c[False]):.0%})")
+    return n
+
+
+def keep(path, folders, weak_, plates):
+    """All folders' answers with their plans, batches, seals and runs, and what came of them, in one file."""
+    doc = {"weak": weak_, "plates": plates, "folders": {}}
+    for folder in folders:
+        got = {"read": {os.path.basename(p): SR.load(p) for p in sorted(glob.glob(os.path.join(folder, "read", "*.json")))}}
+        for name in ("plan.json", "batches.json", "runs.json", "sealed.txt"):
+            if os.path.exists(p := os.path.join(folder, name)):
+                with open(p, encoding="utf-8") as f:
+                    got[name] = f.read()
+        doc["folders"][os.path.basename(os.path.abspath(folder))] = got
+    return SR.squeezed(path, doc)
+
+
 def confirmed(second, third=None, out=R.OUT, log=print):
     """Each weak record of the first reading with what a second reader says of it, and how far two who agree can be trusted: by the third readers alone.
     `second`, `third`: folders of this tool's; the first reading's own second reader (B) counts as a second one."""
@@ -369,23 +404,31 @@ def confirmed(second, third=None, out=R.OUT, log=print):
         log(f"{k}: {dict(c)}")
     for k, c in sorted(m.items()):
         log(f"  {k}: the third has the first's {c[True]} of {c[True] + c[False]}, could not say {c[None]}")
+    by_osm(rows, [q["node"] for q in SR.load(os.path.join(out, "plan.json"))["signals"]], log)
     return n, m, rows
 
 
 def plates_seen(folder, out=R.OUT, log=print):
-    """Each plate only one flight shows, on the pictures a reader of plates had: whether there is one to the reader."""
-    plan, plates = {p["n"]: p for p in SR.load(os.path.join(out, "plan.json"))["pictures"]}, SR.load(os.path.join(out, "marks", "plates.json"))
-    rows, n = [], defaultdict(Counter)
-    for num, r in sorted(answers(folder, ("yellow",)).items()):
-        for k, v in zip("abcdef", TR.views(plan[num])):
-            mine, seen = [q for q in plates.get(str(num), ()) if q["row"] == k], [q for q in r["rows"][k]["yellow"] if q[2] != "other"]
-            hit = {i for i, *_ in SR.pairs([tuple(float(c) for c in v.uv(*q["at"])) for q in mine], [q[:2] for q in seen], SAME_PLATE)}
-            for i, q in enumerate(mine):
-                n[f"plates, {'both flights' if q['flights'] == 'both' else 'one flight'}"][i in hit] += 1
-                rows.append({"what": "plate", "picture": num, "row": k, "at": q["at"], "flights": q["flights"], "confirmed": i in hit})
+    """Each plate kept, on the pictures a reader of plates had, with whether there is one to the reader; and what the reader alone calls a plate, `high` or
+    `medium`, each place once. A plate counts as seen where the reader has one on any of the pictures that show the place."""
+    plan, kept = {p["n"]: p for p in SR.load(os.path.join(out, "plan.json"))["pictures"]}, SR.load(os.path.join(out, "marks.json"))["plates"]
+    asked = answers(folder, ("yellow",))
+    seen = [(R.located(v, q), q, num, k) for num, r in sorted(asked.items()) for k, v in zip("abcdef", TR.views(plan[num])) for q in r["rows"][k]["yellow"] if q[2] != "other"]
+    rows, n, near = [], defaultdict(Counter), lambda at: any(math.dist(at, q[0]) <= SAME_PLATE for q in seen)
+    for q in kept:
+        if q["picture"] in asked:
+            hit = near(q["at"])
+            n[f"plates, {'both flights' if q['flights'] == 'both' else 'one flight'}"][hit] += 1
+            rows.append({"what": "plate", "picture": q["picture"], "row": q["row"], "at": q["at"], "flights": q["flights"], "confirmed": hit})
+    alone = []
+    for at, q, num, k in seen:
+        if q[2] == "plate" and q[3] != "low" and not any(math.dist(at, m["at"]) <= SAME_PLATE for m in kept) and not any(math.dist(at, m["at"]) <= SAME_PLATE for m in alone):
+            alone.append({"what": "plate, the reader alone", "picture": num, "row": k, "at": at, "sure": q[3]})
     for k, c in sorted(n.items()):
         log(f"{k}: the reader sees {c[True]} of {c[True] + c[False]}")
-    return n, rows
+    if asked:
+        log(f"plates the reader alone has, high or medium: {len(alone)} on {len({q['picture'] for q in alone})} of {len(asked)} pictures")
+    return n, rows + alone
 
 
 def pack(folder, path, out=R.OUT):
@@ -412,6 +455,7 @@ def main(argv=None):
     ap.add_argument("--differ", metavar="FILE")
     ap.add_argument("--confirm", nargs="+", metavar="DIR", help="what second readers say of the first reading's weak records, and of the plates of one flight")
     ap.add_argument("--third", metavar="DIR", help="--confirm: the third readers' folder")
+    ap.add_argument("--keep", metavar="FILE", help="--confirm: the answers and what came of them in one file")
     ap.add_argument("--pack", nargs=2, metavar=("DIR", "FILE"))
     ap.add_argument("--out", default=R.OUT)
     a = ap.parse_args(argv)
@@ -428,9 +472,11 @@ def main(argv=None):
             with SR.replacing(a.differ, "w", encoding="utf-8") as f:
                 f.write("".join(json.dumps(q, ensure_ascii=False) + "\n" for q in differ))
     if a.confirm:
-        confirmed(a.confirm, a.third, a.out)
+        rows, plates = confirmed(a.confirm, a.third, a.out)[2], []
         for folder in a.confirm:
-            plates_seen(folder, a.out)
+            plates += plates_seen(folder, a.out)[1]
+        if a.keep:
+            print(f"{a.keep}: {keep(a.keep, a.confirm + ([a.third] if a.third else []), rows, plates)} bytes")
     if a.pack:
         print(f"{a.pack[1]}: {pack(a.pack[0], a.pack[1], a.out)} bytes")
     return 0
