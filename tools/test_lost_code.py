@@ -19,6 +19,66 @@ SILENT = QUICK + """{ const K = window.Worker; let n = 0;
   window.Worker = class extends K { constructor(...a) { super(...a); this.nth = n++; this.sent = 0; } postMessage(...a) { if (this.nth || ++this.sent <= 5) super.postMessage(...a); } }; }"""
 
 
+class BridgeCode(Base):
+    def test_refused_or_silent_bridge_modules_leave_the_deck_and_the_other_samples(self):
+        for how in ("refused", "held"):
+            with self.subTest(how=how):
+                def lose(route, how=how):
+                    if how == "refused":
+                        route.abort("connectionrefused")
+
+                page = self.page({"**/bridgeModels.js": lose, "**/lampMaterials.js": lose}, init=QUICK)
+                page.goto(self.url + "/tools/bench/tile_container.html?gfx=")
+                page.evaluate("""async () => {
+                  const { TileObjects } = await import('/src/tileObjects.js'), THREE = await import('three');
+                  const key = '0,0', t = { e: 0, n: 0, objects: {}, decks: {} };
+                  const o = window.testObjects = new TileObjects(new THREE.Group(), { layers: {}, tiles: [t] },
+                    { drawn: new Map([[key, true]]) });
+                  const buf = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer;
+                  const header = { o: [0, 0, 0], runs: [[3, 80, 80, 80]], classes: ['deck'], edges: [{}] };
+                  o._file = async () => ({ layer: k => k === 'decks' ? { header, at: 0, end: buf.byteLength, buf } : null });
+                  window.normal = (await o.samples()).length;
+                  o.hasEdges = true;
+                  o.samples().then(ms => window.warmed = ms.length);
+                  o.tick();
+                }""")
+                page.wait_for_function("() => window.warmed && testObjects.settled", timeout=15000)
+                self.assertEqual(page.evaluate("""() => [warmed === normal, testObjects.held.get('0,0')?.[0].userData.part,
+                    testObjects.failed.size, missingParts.has('bridgeModels.js'), missingParts.has('lampMaterials.js')]"""),
+                                 [True, "decks", 0, True, True])
+                self.assertEqual(self.errors, [])
+
+    def test_a_late_failure_releases_the_bridge_and_pid_board_before_retry(self):
+        page = self.page(init=QUICK)
+        page.goto(self.url + "/tools/bench/tile_container.html?gfx=")
+        page.evaluate("""async () => {
+          const { TileObjects } = await import('/src/tileObjects.js'), T = await import('three');
+          const t = { e: 0, n: 0, objects: {}, decks: {}, box: [0, -10, 12, 10] };
+          const o = window.testObjects = new TileObjects(new T.Group(), { layers: {}, tiles: [t] },
+            { drawn: new Map([['0,0', true]]) });
+          const edge = { id: 'test', profile: 'iron', pitch: 2, axis: [0, 0, 12, 0], level: [[0, 201], [12, 201]],
+                         left: [[[0, 7], [12, 7]]], right: [[[0, -7], [12, -7]]] };
+          const buf = new Float32Array([0, 7, 201, 12, 7, 201, 12, 5, 201]).buffer;
+          const header = { o: [0, 0, 0], runs: [[3, 80, 80, 80]], classes: ['sidewalk'], edges: [edge] };
+          const board = { id: 'test', x: 0, y: 0, z: 201, h: 0, across: 4, back: 8 };
+          o._file = async () => ({ layer: k => k === 'decks' ? { header, at: 0, end: buf.byteLength, buf } :
+            k === 'platforms' ? { header: { boards: [board] } } : k === 'buildings' ? {} : null });
+          o._platforms = () => [new T.Group()];
+          window.counts = () => [o.bridgeEdges.size, o.bridgeLamps.size, o.bridgeHeads.tiles.size, o.pid.placements.size];
+          o._buildings = () => { window.beforeFailure = counts(); throw new Error('test failure after boards'); };
+          o.tick();
+        }""")
+        page.wait_for_function("() => testObjects.settled", timeout=15000)
+        self.assertEqual(page.evaluate("() => [window.beforeFailure, counts(), testObjects.levels.sets.length]"),
+                         [[1, 1, 1, 1], [0, 0, 0, 0], 0])
+        page.evaluate("() => { testObjects._buildings = () => []; testObjects.tick(performance.now() + 31000); }")
+        page.wait_for_function("() => testObjects.settled", timeout=5000)
+        self.assertEqual(page.evaluate("() => [counts(), testObjects.held.size]"), [[1, 1, 1, 1], 1])
+        page.evaluate("() => { testObjects.tiles.drawn.clear(); testObjects.tick(); }")
+        self.assertEqual(page.evaluate("counts()"), [0, 0, 0, 0])
+        self.assertEqual(self.errors, [])
+
+
 @unittest.skipUnless(HERE, f"needs data/line{LINE}.json (python -I tools/snapshot.py data-fetch)")
 class Code(Base):
     def start(self, page, until=ENDED):
