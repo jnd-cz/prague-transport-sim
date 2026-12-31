@@ -4,6 +4,7 @@ needed: made-up streets."""
 import os
 import sys
 import unittest
+from unittest import mock
 
 import shapely
 
@@ -66,8 +67,18 @@ class Changes(unittest.TestCase):
     def test_a_place_in_doubt_stays_and_lights_its_street(self):
         self.assertEqual(go([5, 6], MAIN, doubt=["level", None])[0], {0: "level"})
 
+    def test_a_lamp_stays_where_the_one_beside_it_is_on_no_list(self):
+        self.assertEqual(C.decide([ROW[5]], [None], ROW[:5] + ROW[6:], [], MAIN, None, [[103.0, 6.0]])[0], {0: "beside"})
+        self.assertEqual(C.decide([ROW[5]], [None], ROW[:5] + ROW[6:], [[104.0, 7.0]], MAIN, None, [[103.0, 6.0]])[0], {})      # (it is a find)
+
+    def test_a_lamp_by_a_track_off_the_street_stays(self):
+        rail = shapely.STRtree([shapely.LineString([(0, 520), (400, 520)])])
+        self.assertEqual(C.decide([[100, 500], [100, 560], [380, 6.0]], [None] * 3, ROW, [], MAIN, rail)[0], {0: "track"})      # (the second is 40 m from it)
+        with mock.patch.object(C, "BESIDE", 0):
+            self.assertEqual(C.decide([[100, 500]], [None], ROW, [], MAIN, rail)[0], {})
+
     def test_a_find_marked_low_is_no_lamp(self):
-        self.assertEqual([f["sure"] for f in C.certain([{"sure": s} for s in ("high", "medium", "low")])], ["high", "medium"])
+        self.assertEqual([f["sure"] for f in C.certain([{"sure": s} for s in ("high", "medium", "low")] + [{"sure": "low", "final": "lamp"}])], ["high", "medium", "low"])
 
 
 class Types(unittest.TestCase):

@@ -8,9 +8,11 @@ The readings (raw/lamp-reading, tools/lamp_reading.py and tools/lamp_search.py) 
 new lamps nearby or do we end up with unlit main streets. I would remove only those on the top (visible from above) level", and yes to
 the finds that are not marked `low`. So a lamp of the archive goes where
 
-- every reader it had, two at least, sees none there (lamp_reading.agreed_gone(): right at 93 % of the check's sample), and
+- every reader it had, two at least, sees none there (lamp_reading.agreed_gone(): right at 93 % of the check's sample), or the third where these two
+  differed, and
 - its place is open to the sky by every source (`doubt` names what speaks against it), and
-- no main street is left dark by it: see below.
+- no main street is left dark by it, and no place by an off-street track: see below, and
+- no lamp beside it is lost with it: of 26, 2 to 6 m off, no list knows. Where only one reader saw such a lamp and none is drawn within CLOSE m of it, the old one stays.
 
 **The level.** The archive has no height for a lamp, so its place alone decides. tools/lamp_levels.py has taken those within 2 m of another
 level off already. Here every place goes that another source leaves in doubt: another level within NEAR m, a road or path under the ground
@@ -21,6 +23,8 @@ longer than TWICE the street's usual step from lamp to lamp and than LONG m: up 
 tools/lamp_wires.py DARK has it. **A main street** is a road of MAIN, or one with a tram track within RAIL m along half of the stretch. The
 gone lamps of a main street's dark stretch stay, all of them, but for one with a new lamp within PLACED m: that one takes its place. So does one
 within WIDE m of a main street's line that no lamp would be within DARK m of: a fork parts a street's line, and a stretch over it is then two short ones.
+**By a track** within BESIDE m a gone lamp stays too where no other would be within DARK m: mostly the tram's own way off the street, which no street's line
+follows. The coordinating session's proposal of 31 December 2026, until someone has looked at them; BESIDE = 0 is the rule without it.
 """
 import gzip
 import json
@@ -40,7 +44,7 @@ import support_reading as SR  # noqa: E402
 OUT = os.path.join(SR.ROOT, "reports", "lamp-build")
 READ = os.path.join("raw", "lamp-reading", "lamps.json.gz")
 FOUND = os.path.join("raw", "lamp-search", "found.json.gz")
-NEAR = 5.0        # m to another level: 50 of the 1,848 lamps gone for every reader
+NEAR = 5.0        # m to another level: 52 of the 2,076 lamps that are gone
 UP = 2.5          # m of a roof or a deck over the terrain
 ROUND = 1.5       # m round a place the surface is asked at too: a lone branch is no roof
 WIDE = 20.0       # m from a street's line to its lamps: a wide street's far pavement
@@ -52,7 +56,9 @@ CHECKED = (1, 2)  # the tiers the blind check drew from: up to 150 m from a trac
 SOURCE = "lamps-found"   # tools/sources.py: the finds
 BY, HUNG = 1.0, 2.5      # m from a find to the overhead mast it stands on: as tools/features.py has it, and for one read as on a mast
 PLACED = 10.0     # m from a gone lamp to the new one that stands for it
-KEPT = ("street", "alone")   # why a lamp stays that is gone and open to the sky
+CLOSE = 4.0       # m: a lamp this near the one a third reader saw is that one (tools/lamp_search.py CLOSE)
+BESIDE = 30.0     # m from a track
+KEPT = ("beside", "street", "alone", "track")   # why a lamp stays that is gone and open to the sky
 STEP = 5.0        # m between the points a stretch is asked for a track at
 MAIN = {"trunk", "primary", "secondary"}
 STREETS = MAIN | {"motorway", "tertiary", "residential", "living_street", "unclassified", "pedestrian"} | {k + "_link" for k in ("trunk", "primary", "secondary", "tertiary")}
@@ -122,9 +128,10 @@ def main_streets(streets, rails=None):
     return shapely.STRtree([line for _, k, line in streets if k.replace("_link", "") in MAIN or tracked(line, 0.0, line.length, rails)])
 
 
-def decide(gone, doubt, lamps, new, streets, rails=None):
+def decide(gone, doubt, lamps, new, streets, rails=None, beside=None):
     """({index into `gone`: why it stays}, the dark stretches of main streets before any lamp was kept). `gone`: the places of the lamps every reader has as
-    gone, `doubt`: doubts() of them, `lamps`: the places of all others that give light, `new`: of the finds."""
+    gone, `doubt`: doubts() of them, `lamps`: the places of all others that give light, `new`: of the finds, `beside`: per gone lamp the place of another one
+    reader saw by it, or None."""
     stay = {i: w for i, w in enumerate(doubt) if w}
     go = [i for i in range(len(gone)) if i not in stay]
     lamps = np.asarray(lamps, float).reshape(-1, 2)
@@ -135,13 +142,18 @@ def decide(gone, doubt, lamps, new, streets, rails=None):
         d["gone"] = [i - len(lamps) for i in d["gone"]]
         if d["main"]:
             stay.update({i: "street" for i in d["gone"] if not replaced[i]})
+    drawn = np.vstack([lamps, np.asarray(new, float).reshape(-1, 2)])
+    for i in go:
+        if beside and beside[i] and i not in stay and (not len(drawn) or np.hypot(*(drawn - beside[i]).T).min() > CLOSE):
+            stay[i] = "beside"
     rest = [i for i in go if i not in stay]
     if rest:
         points = np.asarray(gone, float)[rest]
         lit = np.vstack([lamps, np.asarray(new, float).reshape(-1, 2), *(np.asarray(gone, float)[[i]] for i in stay)])
-        beside = set(main_streets(streets, rails).query(shapely.points(points), predicate="dwithin", distance=WIDE)[0].tolist())
+        by_street = set(main_streets(streets, rails).query(shapely.points(points), predicate="dwithin", distance=WIDE)[0].tolist())
+        by_rail = set(rails.query(shapely.points(points), predicate="dwithin", distance=BESIDE)[0].tolist()) if rails is not None and BESIDE else set()
         far = cKDTree(lit).query(points)[0] > DARK if len(lit) else np.ones(len(rest), bool)
-        stay.update({i: "alone" for k, i in enumerate(rest) if k in beside and far[k]})
+        stay.update({i: "alone" if k in by_street else "track" for k, i in enumerate(rest) if far[k] and k in by_street | by_rail})
     return stay, dark
 
 
@@ -155,7 +167,7 @@ def opened(path, root=SR.ROOT):
 
 
 def certain(found):
-    """The finds a build takes: not those marked `low` (#1656: 58 of 59 right against 3 of 7)."""
+    """The finds a build takes: not those marked `low` that no last reader confirmed (#1656: 58 of 59 right against 3 of 7)."""
     from sources import unfit
     return [f for f in found if not unfit(SOURCE, f)]
 
@@ -236,7 +248,8 @@ def of_city(features, root=SR.ROOT, log=print):
     doubt = doubts(xy, over, water, underground(frame), surface(xy))
     streets, rails = named_streets(xy, frame), tracks_of(root)
     lit = [k for k, r in enumerate(gone) if any(i in ids for i in twin.get(r["id"], [r["id"]]))]      # (one the build leaves dark today darkens nothing)
-    stay, dark = decide([xy[k] for k in lit], [doubt[k] for k in lit], lamps, came, streets, rails)
+    stay, dark = decide([xy[k] for k in lit], [doubt[k] for k in lit], lamps, came, streets, rails,
+                        [(gone[k].get("beside") or {}).get("at") for k in lit])
     stay = {lit[i]: w for i, w in stay.items()} | {k: w for k, w in enumerate(doubt) if w}
     for d in dark:
         d["gone"] = [gone[lit[i]]["n"] for i in d["gone"]]
@@ -268,7 +281,8 @@ def main():
             dark[len(dark)] = d
     dark = list(dark.values())
     print(f"dark stretches made by them: {len(dark)}, {sum(d['main'] for d in dark)} on main streets")
-    print(f"by a main street and no lamp within {DARK:.0f} m, in no such stretch: {[n for n, w in c['stay'].items() if w == 'alone']}")
+    for w, words in (("alone", f"by a main street and no lamp within {DARK:.0f} m, in no such stretch"), ("track", f"the same by a track within {BESIDE:.0f} m"), ("beside", "another lamp beside it on no list")):
+        print(f"{words}: {[n for n, v in c['stay'].items() if v == w]}")
     os.makedirs(OUT, exist_ok=True)
     out = []
     for d in dark:

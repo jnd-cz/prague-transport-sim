@@ -175,7 +175,7 @@ SOURCES = [
      "source": "The street lamps within 150 m of a tram track read place by place (tools/lamp_reading.py) from IPR Praha's orthophotos of 7 and 8 "
                "April 2026 and 12 and 13 August 2026 at the lamp points of its Archivní DTM: which stand, form, family, height, arms; the reading "
                "only: by lamp (lamps.json.gz) and every reader's own records with the plan (readers.json.gz: the hand-over "
-               "lamp-reading-laptop-2026-12-31e.json.gz, byte for byte; #1542). 254 places judged again blind (PR #1656): fit to build from, EXCEPT a "
+               "lamp-reading-laptop-2026-12-31f.json.gz, byte for byte; #1542). 254 places judged again blind (PR #1656): fit to build from, EXCEPT a "
                "lamp gone for one reader only (tools/sources.py READINGS, unfit())",
      "licence": "CC BY 4.0, datový podklad © IPR Praha",
      "refresh": "python -P -E tools/lamp_reading.py --plan, --order, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --gather "
@@ -184,7 +184,7 @@ SOURCES = [
      "source": "Street lamps the city's archive has not, looked for in 36 m windows along lit streets, paths and rebuilt places within 600 m of a tram track "
                "(tools/lamp_search.py) in IPR Praha's orthophotos of 7 and 8 April 2026 and 12 and 13 August 2026, on 30 and 31 December 2026; the reading "
                "only: the finds (found.json.gz) and every reader's own with the plan (readers.json.gz: the hand-over "
-               "lamp-search-laptop-2026-12-31c.json.gz, byte for byte; #1542). The plan's windows follow local OSM's streets (ODbL). 66 finds judged again blind "
+               "lamp-search-laptop-2026-12-31d.json.gz, byte for byte; #1542). The plan's windows follow local OSM's streets (ODbL). 66 finds judged again blind "
                "(PR #1656): fit to build from, EXCEPT a find marked `low` (tools/sources.py READINGS, unfit())",
      "licence": "CC BY 4.0, datový podklad © IPR Praha; the plan's street names ODbL, © OpenStreetMap contributors",
      "refresh": "python -P -E tools/lamp_search.py --plan, --tiles --ask, --sheets, readers by docs/research/lamp-reading.md, --pair, --third (the maintainer "

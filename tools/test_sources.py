@@ -194,8 +194,10 @@ class Readings(unittest.TestCase):
         self.assertEqual(named(stands="none", readers=["none", "none", "none"]), [])
         self.assertEqual(named(stands="none", readers=["none"]), ["stands"])
         self.assertEqual(named(stands="none", readers=["none", "off"]), ["stands"])
+        self.assertEqual(named(stands="none", readers=["none", "off"], third="gone"), [])
         self.assertEqual(named(stands="there", readers=["there"]), [])
         self.assertEqual([sorted(S.unfit("lamps-found", {"sure": s})) for s in ("high", "medium", "low")], [[], [], ["sure"]])
+        self.assertEqual([sorted(S.unfit("lamps-found", {"sure": "low", "final": s})) for s in ("lamp", "open")], [[], ["sure"]])
 
     @unittest.skipUnless((RAW / "lamp-search/readers.json.gz").exists(), "gather or fetch raw/lamp-search/")
     def test_the_lamps_records_have_the_form_the_verdict_reads(self):
@@ -204,8 +206,8 @@ class Readings(unittest.TestCase):
         self.assertEqual(load("lamp-reading/readers.json.gz")["lamps"], rows)      # (the hand-overs hold the very records)
         self.assertEqual(load("lamp-search/readers.json.gz")["found.json"], found)
         none = [r for r in rows["lamps"] if r["stands"] == "none"]
-        self.assertEqual((len(none), sum(not S.unfit("lamps-read", r) for r in none)), (2259, 1851))      # (three of them farther than 150 m from a track, which nobody checked)
-        self.assertEqual((len(found["found"]), sum(not S.unfit("lamps-found", f) for f in found["found"])), (3226, 2663))
+        self.assertEqual((len(none), sum(not S.unfit("lamps-read", r) for r in none)), (2081, 2079))      # (three of these farther than 150 m from a track, which nobody checked)
+        self.assertEqual((len(found["found"]), sum(not S.unfit("lamps-found", f) for f in found["found"])), (3033, 3033))
 
     @unittest.skipUnless((RAW / "bus-stop-reading/readings.json.gz").exists() and (RAW / "bus-stop-reading/readers.json.gz").exists(),
                          "gather or fetch raw/bus-stop-reading/")
