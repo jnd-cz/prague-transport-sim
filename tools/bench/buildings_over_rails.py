@@ -11,8 +11,8 @@ track and SIDE m to either side of it, each STEP m, the lowest face more than FR
 (data/city.heights.json; under it are floors and thresholds), and the upright faces the track runs through on the way to
 the next sample: the lower edge of a wall that hangs over it, 0 for one that stands on the floor.
 
-A place is a fault where that face is under TRAM. The candidate of 31 December had 939 such samples in four depots, the
-data before #1633, whose buildings had no ground floor there, none. Exit 1 with one that is not in KNOWN, or with more
+A place is a fault where that face is under TRAM. The candidate of 31 December had 951 such samples in six halls, the
+data before #1633 had 18 at four places, walls right across a track. Exit 1 with one that is not in KNOWN, or with more
 samples or a lower face than it says there, or where no building stands over a track at all."""
 import argparse
 import os
