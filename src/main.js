@@ -10,7 +10,7 @@ import { loadFurniturePack } from './furniture.js';
 import { groundStyles } from './groundDraw.js';
 import { fetchGroundTiles, GroundTiles, windowPoints } from './groundFile.js';
 import { fetchFar } from './farGround.js';
-import { TileObjects } from './tileObjects.js';
+import { boardPlacement, TileObjects } from './tileObjects.js';
 import { RoadHeights } from './roadHeights.js';
 import { NetworkFeed } from './networkFeed.js';
 import { Footways } from './footways.js';
@@ -21,7 +21,7 @@ import { Tram } from './tram.js';
 import { fmtTime, fmtDev } from './game.js';
 import { Hud, showTrip } from './hud.js';
 import { TramAudio, takeSounds } from './audio.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, loadVehicle, vehicleAsked, pickVehicle, disposeModel, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { loadRegistry, fileUrl, soundsFor } from './vehicles.js';
 import { VehicleMenu, fleetDealer, ourSet } from './vehicleMenu.js';
 import { Between } from './between.js';
@@ -32,7 +32,9 @@ import { signalsAt, tramLights } from './lamps.js';
 import { Inspect } from './inspect.js';
 import { Review, parseAt } from './review.js';
 import { startCity } from './cityMain.js';
-import { Reporter, canvasShot, place, noteError, failNote, addFacts } from './report.js';
+import { Reporter, canvasShot, place, addFacts } from './report.js';
+import { graphics, makeRenderer, onLost } from './graphics.js';
+import { keepAwake } from './awake.js';
 import { PerfLog, machine, frameParts as P, GpuPasses, watchCompiles } from './perf.js';
 import { PerfTest, PerfOverlay, offerPerf, REF_LINE } from './perfTest.js';
 import { PerfReport } from './perfReport.js';
@@ -196,7 +198,7 @@ route.ground = ground;
 // ------------------------------------------------------------------ renderer & scene
 const canvas = $('gl');
 // (GFX: the menu's drawing settings and the address's switches, src/gfx.js, #705)
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
+const renderer = makeRenderer(canvas, { antialias: GFX.antialias, logarithmicDepthBuffer: GFX.logDepth });
 // (the programs compiled, from the first; the GPU's time per pass: src/perf.js, #1225 step 6)
 watchCompiles(renderer.getContext());
 const gpu = new GpuPasses(renderer.getContext());
@@ -216,30 +218,17 @@ function applyScale() {
 applyScale();
 window.renderer = renderer; // (from the start, also in the menu: performance checks, tools/test_idle.py)
 window.gfx = GFX; // (what the page draws with and what the automatic scale decided; a bench sets .fixed: no scale steps)
-// Out of GPU memory (or the GPU reset), the browser drops the WebGL context. The world's geometry is no
-// longer kept in JS after upload (uploadWorld), so it cannot be rebuilt here: say so and offer a reload
-// instead of a frozen black screen.
-// Leaving the page (another line from the menu, a reload, a link): the graphics memory goes back at once instead of
-// whenever the browser collects the old page, and a page the browser kept for Back (its back/forward cache) loads
-// afresh rather than resuming without it (#350). Not on a hidden tab: that is visibilitychange, and the world stays.
-let leaving = false;
-addEventListener('pagehide', () => {
-  leaving = true;
-  try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* (already lost) */ }
-});
-addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-canvas.addEventListener('webglcontextlost', (e) => {
-  e.preventDefault();
-  if (leaving) return; // (our own release above, not the browser's)
-  // (window.game, not game: the context can be lost while the world uploads, before `let game` below
-  // is reached, and reading it then threw instead of showing this card)
-  if (window.game) window.game.paused = true;
-  const card = $('resultsCard');
-  card.innerHTML = `<h1>${t('gl.lost')}</h1><p>${t('gl.lostWhy')}</p><button class="primary" id="glReload">${t('gl.reload')}</button>`;
-  $('results').classList.remove('hidden');
-  $('glReload').onclick = () => location.reload();
-  noteError('contextlost', 'WebGL context lost');
-  failNote('contextlost', card);
+// A lost graphics context (src/graphics.js): the shift stands, and the reload opens the menu on its trip from its next stop
+onLost(() => {
+  // (window.game, not game: the context can be lost while the world uploads, before `let game` below is reached)
+  if (!window.game) return null;
+  keepAwake(false);
+  audio.setActive(false);
+  if (game.finished) return null;
+  game.paused = true;
+  const k = Math.min(game.nextStop, data.stops.length - 2), q = new URLSearchParams(location.search), stop = data.stops[k].name;
+  for (const [name, v] of [['line', data.line], ['from', stop], ['stop', k], ['dep', data.timetable[game.opts.tripIndex][0]]]) q.set(name, v);
+  return { say: t('gl.keptTrip', { stop }), url: `${location.pathname}?${q}` };
 });
 const scene = new THREE.Scene();
 const debugOverlay = createDebugOverlay(scene);
@@ -304,6 +293,7 @@ async function buildCity() {
   world.userData.setWeather = (w) => { setWeather(w); objects.setWeather(w); };
   // (the ground's window before the first frame round the stop the menu shows first (fillTrips), where its preview's
   // camera stands, and the route ahead of it, #30, #711; the 'gpu' step uploads its tiles with the world)
+  Object.assign(objects.pid, { sites: truth.pidBoards, graph: data.trackGraph, placement: boardPlacement(load) });
   const t0 = performance.now(), s0 = data.stops[0].s + 6;
   await groundTiles.settle(windowPoints(previewSpot(route, s0), route, s0), groundTiles.reach(scene.fog.far), null, scene.fog.far);
   window.groundTimes = { ...groundTiles.times, window: Math.round(performance.now() - t0) }; // (the workers' ms, summed; the window's wait)
@@ -452,9 +442,11 @@ function fillTrips() {
 }
 selStop.addEventListener('change', fillTrips);
 fillTrips();
-// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>
+// a trip asked for by the page's address (the run picker opening another line's world, #985): ?from=<stop>&dep=<s>;
+// &stop=<its index> where the line calls there twice (a lost context's reload, #1605)
 if (params.has('from')) {
-  const si = data.stops.slice(0, -1).findIndex((st) => st.name === params.get('from'));
+  const stops = data.stops.slice(0, -1), from = params.get('from'), k = params.has('stop') ? +params.get('stop') : -1;
+  const si = stops[k]?.name === from ? k : stops.findIndex((st) => st.name === from);
   if (si >= 0) { selStop.value = si; fillTrips(); }
 }
 if (params.has('dep')) {
@@ -478,14 +470,15 @@ function offDrawn(shape) {
   return offDrawnOf.get(shape);
 }
 const picker = initRunPicker({
-  vehicleRuns: truth.vehicleRuns, lines, routeFile: data.routeFile || null, graph: data.trackGraph || null, line: data.line,
+  vehicleRuns: truth.vehicleRuns, boardStops: Object.keys(truth.pidBoards ?? {}), lines, routeFile: data.routeFile || null, graph: data.trackGraph || null, line: data.line,
   here: () => hereIndex(data.line, data.stops[0].name, data.timetable), offDrawn, stopName: () => data.stops[+selStop.value]?.name,
   onDay: (got) => {
     const cards = cardsFor(got.trips, got.runs, data.line, data.stops[0].name, data.timetable);
+    if (objects) Object.assign(objects.pid, { day: got, lineTrips: cards });
     data.runs = cards.map((c) => (c ? { depot: c.depot, run: c.run } : undefined));
     return { cards, found: cards.filter(Boolean).length, trips: data.timetable.length };
   },
-  onNone: () => { data.runs = undefined; },
+  onNone: () => { data.runs = undefined; if (objects) Object.assign(objects.pid, { day: null, lineTrips: null }); },
   onPick: (x, stop) => {
     if (x.w.here !== undefined) {
       const si = stop ? data.stops.slice(0, -1).findIndex((st) => st.name === stop) : 0;
@@ -510,6 +503,8 @@ function menuOpts() {
     assist: $('optAssist').checked, deadman: $('optDeadman').checked, autoSwitch: $('optAutoSwitch').checked,
     obstacles: $('optObst').value, autopilot: $('optAuto').checked,
     traffic: levelFor($('optTraffic').value, { city: false }), // ("automatic" is Medium here: src/trafficAuto.js)
+    compactQueue: params.get('compactqueue') === '1',
+    laneChange: params.get('lanechange') === '1', // (the cars change lane for their turn, #1508: src/laneChange.js)
   };
 }
 $('btnStart').addEventListener('click', () => { if (!freeMenu.on()) start(); else freeMenu.start(); });
@@ -559,6 +554,10 @@ async function start(extra = {}, o = menuOpts()) {
     facts: { substations: truth.substations?.list, speedFacts: speedFacts(truth), signFacts: signFacts(truth) },
   });
   ({ game, traffic, tram } = run);
+  if (objects) {
+    objects.pid.game = game;
+    game.pidBoards = objects.pid.placements;
+  }
   // (the stop crowd's places the boarders walked from stay empty, #249: src/passengerView.js)
   if (paxView) run.gameView.usedSpots = (stop) => paxView.usedAt(stop);
   pilot = run.pilot;
@@ -603,7 +602,11 @@ async function start(extra = {}, o = menuOpts()) {
   // the shift's programs compiled and its first frame drawn behind the screen, the mirror's too (its own target compiles
   // its own programs: 0.5 s): that frame took 0.86 s on the Arc A770 PC with the screen already closed, the picture
   // frozen (#1315)
-  await compileAhead(renderer, scene, camera);
+  const samples = new THREE.Group();
+  if (objects?.hasEdges) samples.add(...await objects.samples());
+  const board = await objects?.pidSample();
+  if (board) samples.add(board);
+  await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], samples);
   updateCamera(0, performance.now() / 1000);
   drawWorld();
   $('mirror').classList.remove('hidden');
@@ -613,12 +616,14 @@ async function start(extra = {}, o = menuOpts()) {
   $('menu').classList.add('hidden');
   // (the console's and the benches' game once its shift shows: made before its programs compile and the tiles' objects
   // come under the loading screen, #1315; a bench that took it at once sent its keys to a shift still behind the menu)
+  game.bridgeEdges = objects?.bridgeEdges;
   window.game = game;
   touch.sync();
   $('results').classList.add('hidden');
   hud.show(true);
   $('mirror').classList.remove('hidden');
   game.msg(t(document.body.classList.contains('touch') ? 'msg.shiftStartTouch' : 'msg.shiftStart', { stop: game.stops[game.nextStop].name, time: fmtTime(game.stops[game.nextStop].sched).slice(0, 5) }), 'info', 7);
+  if (audio.tellLate()) game.msg(t('msg.soundsLate'), 'info', 7);
   if (params.has('bot')) streetBot();
   if (params.has('inspect')) inspect.toggle(true);
   if (params.has('debug')) debugOverlay.toggle(game, traffic, run.gameView);
@@ -744,6 +749,7 @@ function placeTram(s) {
   // lower under a structure: ground.wire, src/wire.js, #71); the indicators and the high beams
   const lights = tramLights(tram, lamps), clock = game.clock;
   if (pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, tram.s, tram.v, lights.braking);
+  setNextStop(tramModel, game.stops[game.nextStop]?.name ?? null);
   poseT3(tramModel, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights, collector: wireOverCar(tramModel) - RAIL_TOP,
     indicate: lamps.indicate, clock });
   // the indicators' relay ticks in the cab as they go on and off
@@ -863,6 +869,7 @@ function idle() {
 window.drawCount = 0; // (draws so far: tools/test_idle.py)
 
 function frame(now) {
+  if (graphics.lost !== null) return; // (nothing is drawn or stepped any more: src/graphics.js)
   requestAnimationFrame(frame); // first, so an exception in one frame can't stop the loop
   // (the page's own time in this frame, and of it the game's steps and the draws' calls, for the frame log: src/perf.js)
   const began = performance.now();
@@ -879,6 +886,7 @@ function frame(now) {
     // (the tiles' network layers round the tram as it goes, as they come: no check reads a frame's, src/networkFeed.js)
     if (ground.network) { const q = route.at(tram.s); ground.network.frame(q.x, q.y); }
     const sounding = !inMenu && !game.paused && !game.finished && !(inspect.active && inspect.paused);
+    keepAwake(sounding); // (a ride that runs: src/awake.js)
     audio.setActive(sounding, !inMenu && !game.paused && game.finished && !(inspect.active && inspect.paused));
     // (inspecting: several game steps per frame, or none while paused)
     const steps = inspect.active ? inspect.steps(span) : fixedSteps(span);
@@ -946,7 +954,7 @@ function frame(now) {
     if (people && game) people.sync(camera, run.trafficView, run.gameView, mirrorCam,
       paxView.sync(game, tramModel, run.gameView, !!pickVehicle(tramModel.userData.vehicle)?.passengers));
     P.end();
-    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam); P.end();
+    P.begin('cars'); if (cars && game) cars.sync(camera, run.trafficView, run.gameView, mirrorCam, renderer.domElement.height, mirror.target.height); P.end();
     if (debugOverlay.on) debugOverlay.update(game, traffic); // (what holds each standing car, #560)
     placeLive?.tick(); // (F8's place watch, Alt+click: tools/bench/placeWatch.js, #1338)
     // (window.headlessDraw false: what a draw does for the checks, the world matrices the lints read, without its
@@ -960,6 +968,7 @@ function frame(now) {
       // (a refill redraws the mirror's cached picture too: paused at a shift's start it kept the first frame's, without
       // the trees then around the cab)
       P.begin('near');
+      objects?.eye(camera, renderer.domElement.height, scene.fog.far, renderer);
       if (world?.userData.near?.update(camera, renderer.domElement.height, scene.fog.far) && window.mirror) window.mirror.last = null;
       P.end();
       const from = performance.now();

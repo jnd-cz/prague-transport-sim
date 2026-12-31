@@ -195,6 +195,7 @@ Bdělostní pedál, je-li v menu zapnutý, je držený `Shift`.
   skrytými za obloukem.
 - Křižovatky: každé návěstidlo patří k řadiči křižovatky, který pouští postupně tramvaje, auta a chodce. Tramvaj se
   mu přihlásí sběračem pod kontaktem v troleji před křižovatkou a má přednost; řídí se jím i ostatní tramvaje.
+  Zůstane-li výzvové návěstidlo tmavé, zastavte těsně před návěstidlem: když tramvaj stojí 10 s, přihlásí ji řidič ručně.
   Příčná doprava jede skutečnou příčnou ulicí a stojí u své čáry, dokud má tramvaj volno.
 - Splítka v Letenské (pod budovou u Malostranského náměstí): oba směry sdílejí ~65 m koleje. Návěstidla na obou
   koncích pouštějí do úseku vždy jeden směr, za vjíždějící tramvají se vrátí na stůj a druhou stranu drží, dokud
@@ -312,7 +313,10 @@ stojí i jízda s otevřenými dveřmi (100), samovolný pohyb proti zvolenému 
 zapnutý (50). Stojí-li tramvaj na pořadí před odjezdem z konečné (nebo z jiné zastávky) déle než minutu a půl,
 nabídne tlačítko pod horní lištou a klávesa **T** čekání přeskočit: čas běží 20× rychleji, řídí autopilot (popojíždí za
 odjíždějícími tramvajemi a zastaví v zastávce s otevřenými dveřmi) a minutu před odjezdem vrátí tramvaj řidiči.
-Kterýkoli ovladač vrátí čas na ×1 dřív. Ve hře
+Kterýkoli ovladač vrátí čas na ×1 dřív. Čeká-li na konečné před vámi jiná tramvaj, uvádí horní lišta s nápovědou při
+jízdě její linku a pořadí a kdy odjíždí. Kde je známo, která kolej smyčky patří které lince, stojí vaše tramvaj na koleji
+své linky, i když tam čeká za jinou tramvají téže linky; kde má linka známou i náhradní kolej (18 ve Vozovně Pankrác),
+jede na ni, když je ta její plná. Ve hře
 na lince nastaví spoj této linky zastávku a spoj a spoj, který síť pokrývá, otevře stránku města; spoj jiné postavené
 linky otevře její svět, ostatní ukážou, že jejich trasa zatím postavená není. Ostatní karty drží nastavení, uložená
 v tomto zařízení:
@@ -355,6 +359,9 @@ Podrobně:
   se slabým provozem. Rozlišení a vyhlazování hran zůstanou stejné.
 - Hra ve výchozím nastavení drží rozlišení na 100 %. V menu lze zvolit 75 %, 50 % nebo automatické snížení
   při pomalém vykreslování. Vyhlazování hran jde vypnout (stránka se znovu načte). Prohlížeč si obě volby pamatuje.
+- Hra potřebuje WebGL 2; když ho prohlížeč nemá, hra při načítání řekne, co zkusit. Když prohlížeč za jízdy odebere hře
+  grafickou kartu (na telefonu nejčastěji pro nedostatek paměti), jízda se zastaví a karta nabídne Načíst znovu: ve
+  městě pak v jízdě pokračujete tlačítkem Pokračovat, hra na lince má v menu nastavený stejný spoj od další zastávky.
 - **Na zkoušku** (menu, karta Grafika): nehotové kreslení, které si můžete zapnout: vybavení zastávek, trolejové
   podpěry, návěsti pro řidiče, nízkopodlažní tramvaje a pouliční lampy ve dne, s nimi i vánoční ozdoby. Lampy
   a ozdoby ve dne zatím nic neukážou, chybějí jim data o typech lamp; po setmění lampy stojí vždy. Hra na lince má jen
@@ -377,11 +384,14 @@ Podrobně:
 - V nabídce **Zvuky** mají všechny tři modely T3 jako výchozí **T2R 6004 · zvuk ze salonu 1.4**.
   Jan Tichavský nahrál dveře a stykače ve voze 6004 a zvonek ve voze 6003. Zvuk pohonu vychází z měření ve voze 7290.
   Pro čistě syntetický zvuk zvolte **Vestavěné**. Hra si volbu pamatuje pro každý model zvlášť a použije ji
-  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky.
+  od příští jízdy. Když se balíček nenačte, hra použije vestavěné zvuky. Na nahrávky čeká začátek jízdy nejvýš 8 sekund:
+  co do té doby nedorazí, zní zatím vestavěně, hra to jednou oznámí a nahrávka zvuk převezme, jakmile dorazí.
   Když pro zvolený model nainstalujete jeden zvukový balíček, hra ho pro příští jízdu rovnou vybere.
 - Hlášení zastávek: vyberte hlas Aoede, Algieba či Sulafat nebo dostupný český hlas prohlížeče a nastavte jeho
   hlasitost. Hlášení zazní na začátku směny a pak 100 m nebo 50 m před označníkem či po zastavení. Hra stáhne
   celý soubor vybraného hlasu a jednotlivé nahrávky z něj připravuje místně. Hlášení je slyšet i v kabině.
+  Když nahrávka nedorazí do 3 sekund od chvíle, kdy má zaznít, nebo se nenačte, řekne hlášení český hlas prohlížeče,
+  pokud ho zařízení má. Bez něj se na nahrávku čeká.
   Podle nástupiště řekne také přestup na metro nebo vlak, pokud v tu dobu jezdí, a výstup do vozovky (ten ne ve výchozí zastávce).
   [Jak vytvořit vlastní hlas hlášení](docs/announcement-packs.md).
 - Balíčky (Vozidla a doplňky): od jiných autorů (tramvaj, nátěr, zvuky nebo vozový park), instalované ze souboru .zip, ze
@@ -415,6 +425,11 @@ v pauze na **Ovládání**.
 **Celá obrazovka** funguje na výšku i na šířku. Hra se zeptá v menu při prvním spuštění.
 Tlačítko ⛶ najdete v menu i v pauze (dvě svislé čárky vlevo nahoře). Na iPhonu v Safari použijte
 Sdílet → Přidat na plochu a hru spouštějte z této ikony.
+
+**Displej při jízdě nezhasne**, ani když řídí autopilot a nikdo se obrazovky nedotýká. V menu, v pauze a po konci jízdy
+už zase platí nastavení zařízení. Umí to Chrome a Edge od verze 84, Safari od 16.4 (z ikony na ploše iPhonu od iOS 18.4)
+a Firefox od 126. V jiném prohlížeči, nebo když to zařízení kvůli úspoře baterie odmítne, displej zhasne jako obvykle:
+prodlužte si v nastavení zařízení dobu do zhasnutí.
 
 ### S herním ovladačem
 
@@ -474,8 +489,9 @@ Rozhraní i tato nápověda jsou česky nebo anglicky (Jazyk nahoře v menu; pro
 
 ## Vlastní model do ulice
 
-Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů: za adresu hry připište
-`asset-viewer.html` (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
+Kreslíte pro hru lampu, návěstidlo nebo stožár? Prohlédněte si je sami v prohlížeči modelů na
+[sim.8b.cz/viewer](https://sim.8b.cz/viewer/). Vede na něj i odkaz v menu na kartě Vozidla a doplňky, v části Přihlásit
+balíček do projektu (na vlastním počítači `http://localhost:8742/asset-viewer.html`). Město se při tom nenačítá.
 
 - **Soubor:** přetáhněte na stránku `.glb`, nebo `.gltf` i s jeho soubory, případně ho vyberte z disku. Zůstane ve
   vašem prohlížeči, nic se neodesílá.

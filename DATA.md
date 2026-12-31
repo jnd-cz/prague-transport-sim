@@ -124,7 +124,8 @@ wrote it and read alone by its entry of the table; a new layer is one more secti
 decision. The index `data/tiles.json` holds every tile's box, the bytes and digest of its two files (`ground`,
 `objects`) and each layer's own bytes, digest and count. A rebuild of every line writes the
 ground's (`city_ground.py --city --build --changed --publish`), then the layers on that ground (`tile_objects.py`:
-the buildings, trees and retaining walls, each object in the tile of its middle, its heights from the build;
+the buildings, their walls on the survey's outline (`tile_walls.py`, from `raw/dtm/`), trees and retaining walls, each
+object in the tile of its middle, its heights from the build;
 `tile_tracks.py`, `tile_features.py`, `tile_zebras.py`, `tile_tunnels.py`, `tile_decks.py`, `tile_platforms.py`;
 `tile_network.py`, what walkers and cars read in a tile: the footway graph's runs with heights and sidewalks, the
 crossings, doors, platforms' accesses and the roads' heights, #1189, read by `src/tileNetwork.js`; then `bridge_ways.py`

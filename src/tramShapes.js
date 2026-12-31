@@ -13,7 +13,7 @@
 //   wells     the skirt cut away over the bogies: [d0, d1, top]
 //   ends      { f, r }: `from` where the end leaves the straight side; `nose` [[height, d of the face], ...]; `plan`
 //             [[share of the half width, share of the way from `from` to the face], ...] from the side to the middle;
-//             `paint` { k: [the plan's columns], y, c, side }; `lamps` { x, y, r | w, h, on }; `board` the line's number
+//             `paint` { k: [the plan's columns], y, c, side }; `lamps` { x, y, r | w, h, on }; `board` the end panel
 //   bogie     { wheel, cover: { half, y, c } }; pantograph: { base: [d, height], head: d, arms: [lower, upper], knee: 1 to
 //             the front, -1 to the rear }
 export const COLOURS = {
@@ -33,6 +33,11 @@ const pin = (at, bogie) => ({ at, yaw: 0.6, pitch: null, ...(bogie ? { bogie: { 
 const both = (...L) => L;
 
 // --- Škoda 15T ForCity Alfa
+// Exterior signs (#1572). d in metres from the leading end, adjusted to the
+// clear glazing of these models. The opposite side's position and role are
+// independent of those on the door side. KT8 is turned end for end on reversal.
+const display = (d, y, w = 1.20, side = 'R') => ({ d, y, w, side });
+const repeater = (d, y) => ({ d, y, w: 0.36, side: 'L', number: true });
 const T15 = {
   id: '15T', name: 'Škoda 15T ForCity Alfa', length: 31.4,
   gear: { sections: [sec(0, 10.90, free(2.16, 1.85)), sec(10.90, 20.51), sec(20.51, 31.40, free(29.22, 29.57))],
@@ -58,12 +63,12 @@ const T15 = {
     far: [0, 2, 4, 8, 10, 12], plan: [[1, 0], [1, 0.30], [0.985, 0.62], [0.93, 0.83], [0.80, 0.94], [0.45, 0.99], [0, 1]], farPlan: [0, 2, 4, 6],
     paint: [{ k: [0, 2], y: [0.33, 0.78], c: 'gap' }, { k: [1, 2], y: [1.40, 2.55], c: 'cab' }, { k: [3, 6], y: [1.40, 3.0], c: 'cab' }, { k: [2, 3], y: [1.15, 3.25], c: 'red15' }, { k: [2, 6], y: [3.0, 3.38], c: 'red15' }, { k: [3, 6], y: [2.93, 3.0], c: 'cab' }],
     lamps: [{ x: 0.86, y: 0.98, w: 0.30, h: 0.11, on: 'head' }, { x: 1.03, y: 1.0, w: 0.10, h: 0.10, on: 'ind' }, { x: 0.80, y: 0.62, w: 0.14, h: 0.06, on: 'pos' }],
-    board: { x: 0, y: 2.80, w: 1.0, h: 0.24 },
+    board: { x: 0, y: 2.80, w: 1.48, h: 0.235 },
   }, r: {
     paint: [{ k: [0, 2], y: [0.33, 0.78], c: 'gap' }, { k: [1, 2], y: [1.40, 2.55], c: 'glass' }, { k: [3, 6], y: [1.40, 3.0], c: 'glass' }, { k: [3, 6], y: [2.93, 3.0], c: 'glass' }],
     lamps: [{ x: 0.90, y: 1.02, w: 0.16, h: 0.11, on: 'tail' }, { x: 0.72, y: 1.0, w: 0.14, h: 0.10, on: 'brake' }, { x: 1.04, y: 1.0, w: 0.09, h: 0.10, on: 'ind' }, { x: 0.80, y: 0.62, w: 0.14, h: 0.06, on: 'tail' }],
   } },
-  sideBoards: [{ d: 6.1, y: 2.30 }],
+  sideBoards: [display(6.12, 2.30), display(15.70, 2.30), display(25.24, 2.30), repeater(9.20, 2.28)],
   boxes: [{ d: [0.80, 0.98], x: [1.30, 1.44], y: [1.95, 2.45], c: 'black' }, { d: [0.80, 0.98], x: [-1.44, -1.30], y: [1.95, 2.45], c: 'black' }],
   bogie: { wheel: 0.333, cover: { half: 1.28, y: [0.27, 0.72], c: 'red15', rim: 'gap' } },
   pantograph: { base: [2.95, 3.50], head: 2.30, arms: [1.55, 1.75], knee: -1 },
@@ -95,12 +100,13 @@ const KT8 = {
   ends: { f: { ...KT_END,
     paint: [{ k: [0, 2], y: [1.55, 2.87], c: 'cab' }, { k: [2, 5], y: [1.55, 2.87], c: 'cab' }, { k: [2, 3], y: [1.55, 2.87], c: 'greyKT' }],
     lamps: [{ x: 0.74, y: 1.10, r: 0.115, on: 'head' }, { x: 0.50, y: 1.06, r: 0.065, on: 'pos' }, { x: 1.10, y: 1.28, w: 0.09, h: 0.13, on: 'ind' }, { x: 1.10, y: 1.0, w: 0.09, h: 0.11, on: 'tail0' }],
-    board: { x: 0, y: 2.66, w: 1.05, h: 0.24 },
+    board: { x: 0, y: 2.66, w: 1.24, h: 0.23 },
   }, r: { ...KT_END,
     paint: [{ k: [0, 2], y: [1.55, 2.87], c: 'cab' }, { k: [2, 5], y: [1.55, 2.87], c: 'cab' }, { k: [2, 3], y: [1.55, 2.87], c: 'greyKT' }],
     lamps: [{ x: 0.74, y: 1.10, r: 0.115, on: 'off' }, { x: 0.50, y: 1.06, r: 0.065, on: 'brake' }, { x: 1.10, y: 1.28, w: 0.09, h: 0.13, on: 'ind' }, { x: 1.10, y: 1.0, w: 0.09, h: 0.11, on: 'tail' }],
   } },
-  sideBoards: [{ d: 3.22, y: 2.45 }],
+  sideBoards: [display(6.28, 2.60), display(17.33, 2.60),
+    display(14.01, 2.60, 1.20, 'L'), display(25.06, 2.60, 1.20, 'L')],
   boxes: [
     ...both([0.40, 0.72], [30.62, 30.94]).flatMap((d) => [{ d, x: [-0.98, -0.12], y: [0.72, 0.86], c: 'silver' }, { d, x: [0.12, 0.98], y: [0.72, 0.86], c: 'silver' }]),
     { d: [0, 1.0], x: [-0.09, 0.09], y: [0.50, 0.68], c: 'gap' }, { d: [30.34, 31.34], x: [-0.09, 0.09], y: [0.50, 0.68], c: 'gap' },
@@ -148,11 +154,11 @@ const T14 = {
     far: [0, 2, 3, 6, 8, 10], plan: [[1, 0], [0.985, 0.34], [0.90, 0.74], [0.80, 0.90], [0.42, 0.985], [0, 1]], farPlan: [0, 2, 3, 5],
     paint: [{ k: [0, 6], y: [0.28, 3.20], c: 'greyPID' }, { k: [0, 2], y: [1.60, 2.65], c: 'cab' }, { k: [3, 6], y: [1.35, 2.90], c: 'cab' }, { k: [3, 6], y: [0.28, 1.35], c: 'redPID', side: 'L' }],
     lamps: [{ x: 0.93, y: 1.02, r: 0.075, on: 'ind' }, { x: 0.94, y: 0.86, r: 0.08, on: 'head' }, { x: 0.93, y: 0.70, r: 0.065, on: 'pos' }, { x: 0.86, y: 0.45, w: 0.14, h: 0.05, on: 'pos' }],
-    board: { x: 0, y: 2.62, w: 1.1, h: 0.25 },
+    board: { x: 0, y: 2.62, w: 1.24, h: 0.23 },
   }, r: {
     lamps: [{ x: 0.93, y: 1.05, r: 0.09, on: 'tail' }, { x: 0.94, y: 0.87, r: 0.07, on: 'brake' }, { x: 0.93, y: 0.71, r: 0.07, on: 'ind' }, { x: 0.86, y: 0.45, w: 0.16, h: 0.05, on: 'tail' }],
   } },
-  sideBoards: [{ d: 5.6, y: 2.24 }],
+  sideBoards: [display(5.28, 2.25), display(15.86, 2.25), display(24.97, 2.25), repeater(8.10, 2.25)],
   boxes: [
     { d: [0.50, 0.62], x: [1.22, 1.42], y: [1.95, 2.45], c: 'black' }, { d: [0.55, 1.25], x: [1.24, 1.30], y: [2.86, 2.94], c: 'black' },
     { d: [0.95, 1.10], x: [-1.40, -1.24], y: [1.75, 2.15], c: 'black' },
@@ -189,11 +195,11 @@ const T52 = {
     far: [0, 2, 3, 4, 8, 10, 12], plan: [[1, 0], [1, 0.30], [0.975, 0.62], [0.90, 0.82], [0.78, 0.93], [0.28, 0.995], [0, 1]], farPlan: [0, 2, 3, 5, 6],
     paint: [{ k: [0, 1], y: [0.24, 0.72], c: 'gap' }, { k: [1, 2], y: [1.30, 2.5], c: 'cab' }, { k: [2, 3], y: [0.96, 3.08], c: 'greyPID' }, { k: [3, 6], y: [0.96, 3.45], c: 'black' }, { k: [3, 6], y: [1.30, 2.5], c: 'cab' }, { k: [3, 6], y: [2.5, 3.0], c: 'cab' }, { k: [5, 6], y: [0.24, 0.96], c: 'redPID' }],
     lamps: [{ x: 0.84, y: 1.10, w: 0.26, h: 0.11, on: 'head' }, { x: 1.04, y: 1.10, w: 0.09, h: 0.11, on: 'ind' }, { x: 0.63, y: 1.10, w: 0.10, h: 0.07, on: 'pos' }],
-    board: { x: 0, y: 2.72, w: 1.1, h: 0.24 },
+    board: { x: 0, y: 2.72, w: 1.48, h: 0.235 },
   }, r: {
     lamps: [{ x: 0.90, y: 1.10, w: 0.18, h: 0.11, on: 'tail' }, { x: 0.70, y: 1.10, w: 0.14, h: 0.09, on: 'brake' }, { x: 1.04, y: 1.10, w: 0.09, h: 0.11, on: 'ind' }],
   } },
-  sideBoards: [{ d: 3.27, y: 2.33 }],
+  sideBoards: [{ ...display(3.27, 2.30, 1.13), short: true }, display(12.36, 2.30), display(21.22, 2.30), { ...display(28.72, 2.30, 1.13), short: true }, repeater(5.1, 2.30)],
   boxes: [{ d: [0.86, 1.02], x: [1.30, 1.46], y: [1.95, 2.45], c: 'black' }, { d: [0.86, 1.02], x: [-1.46, -1.30], y: [1.95, 2.45], c: 'black' },
     ...[[4.4, 8.6], [14.4, 17.6], [23.4, 27.6]].map((d) => ({ d, x: [-0.70, 0.70], y: [3.42, 3.52], c: 'step' }))],
   bogie: { wheel: 0.32, cover: { half: 1.08, y: [0.20, 0.64], c: 'greyPID', rim: 'gap' } },
@@ -202,6 +208,6 @@ const T52 = {
 
 for (const T of [T15, KT8, T14, T52]) {
   // (the rear end: its own paint and lamps over the front's shape, and its number)
-  T.ends.r = { board: { ...T.ends.f.board }, ...Object.fromEntries(['from', 'nose', 'far', 'plan', 'farPlan', 'paint'].map((k) => [k, T.ends.f[k]])), ...T.ends.r };
+  T.ends.r = { board: T === KT8 ? { ...T.ends.f.board } : { x: 0, y: T.ends.f.board.y, w: 0.365, h: 0.23 }, ...Object.fromEntries(['from', 'nose', 'far', 'plan', 'farPlan', 'paint'].map((k) => [k, T.ends.f[k]])), ...T.ends.r };
 }
 export const SHAPES = { '15T': T15, KT8, '14T': T14, '52T': T52 };

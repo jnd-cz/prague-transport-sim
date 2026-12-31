@@ -63,7 +63,7 @@ KINDS = [
                    "tools/runs_answer_key.py", "tools/test_runs_answer_key.py",  # (a day's own feed as the key, #1299)
                    "tools/tram_feed.py", "tools/test_tram_feed.py", "src/runPicker.js", "src/runMenu.js", "tools/test_run_picker.py",
                    "tools/stop_depots.py", "tools/test_stop_depots.py", "src/cityRun.js", "tools/test_run_ride.py", "src/dayRoutes.js", "tools/test_day_routes.py", "src/routeMatch.js", "src/routeMatchWorker.js", "tools/test_route_match.py",
-                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py",
+                   "src/cityJunctions.js", "tools/test_city_signals.py", "tools/bench/shared_section.js", "tools/bench/shared_section.py", "tools/bench/head_calls.py",
                    "tools/city_shifts.py", "tools/test_city_shifts.py", "tools/bench/city_shift.js", "tools/bench/city_day.js",  # (whole shifts, #1017)
                    "src/cityTrackSigns.js", "src/signPlates.js", "tools/test_city_track_signs.py"),  # (the city's signals, read on a run, #1195; its track signs, #1314, #1521)
      # (the page module against the tool, #985)
@@ -89,10 +89,10 @@ KINDS = [
                         "src/features.js", "src/heights.js", "src/platforms.js", "src/pedestrianCrossings.js", "src/structures.js",
                         "src/gameView.js", "src/platformRules.js", "tools/lint.js"),
      f"--checks {DRAWN} on every line; every seedless move needs a reason", "seeded checks"),
-    ("drawing", ("src/models.js", "src/buildings.js", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
+    ("drawing", ("src/models.js", "src/buildings.js", "src/wallRuns.js", "tools/test_wall_windows.py", "src/furniture.js", "src/lamps.js", "src/figures.js", "src/rigged.js",
                  "src/vehicles.js", "src/t3simple.js", "src/t3photo.js", "src/cabframe.js", "src/mirror.js", "src/weather.js",
                  "src/landmarks.js", "src/farTrams.js", "src/nearTrams.js", "src/settle.js", "src/standardLight.js", "tools/test_standard_light.py", "src/ledPanels.js", "src/indicators.js", "src/boxes.js", "src/nearbatch.js",
-                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js", "src/shine.js",
+                 "src/benches.js", "src/shelters.js", "src/solids.js", "src/bridgeModels.js", "src/lampMaterials.js", "src/supportModels.js", "src/signalModels.js", "src/lampModels.js", "src/stopModels.js", "src/shine.js",
                  "src/xmasModels.js", "src/nightLight.js", "src/daylight.js", "src/sun.js", "src/litMaterials.js",
                  "tools/test_city_light.py",  # (the light by the clock, #1557)
                  "src/season.js", "src/christmasTram.js", "tools/test_christmas_tram.py", "tools/test_dressed_trams.py",  # (the season's trams, #1547)
@@ -101,6 +101,7 @@ KINDS = [
                  "src/historicTrams.js", "src/historicShow.js",
                  "src/catenary.js", "src/wire.js", "src/speedSigns.js", "src/fonts.js", "src/packages.js", "src/packageRules.json", "src/audio.js",
                  "src/announcementPacks.js",
+                 "src/graphics.js", "src/awake.js", "tools/test_lost_graphics.py", "tools/test_screen_awake.py",  # (#1605)
                  "src/perf.js", "src/webgpu.js", "tools/test_webgpu.py", "src/gfx.js", "src/autoscale.js", "src/trafficAuto.js", "src/between.js", "src/groundFile.js", "src/groundWorker.js",
                  "src/farGround.js", "src/farMesh.js", "src/cityLandmarks.js", "src/loading.js", "src/patient.js", "src/missing.js", "src/later.js", "src/hud.js",
                  "src/trackSurface.js",  # (the track bed's look, #1407)
@@ -113,6 +114,8 @@ KINDS = [
                  "src/trafficView.js", "src/streetLights.js", "tools/test_street_lights.py", "src/cars.js",
                  "src/carTypes.js", "src/passengerView.js", "src/mintPeople.js", "tools/frametime.py", "tools/drawcost.py", "tools/bench/drawcost.js", "tools/shot.py",
                  # (the timetable's trams' types: tools/test_tram_models.py, tools/test_city_tram_types.py, #1520)
+                 "src/passengerSigns.js", "src/matrixSurface.js", "src/tramMatrix.js", "src/tramGlyphs.js", "tools/test_tram_matrix.py",
+                 "src/pidBoards.js", "src/pidDisplay.js", "src/pidFont.js", "src/pidDepartures.js", "tools/bench/pid_boards.js", "tools/test_pid_boards.py",
                  "src/tramShapes.js", "src/tramTypes.js", "src/cityTramTypes.js"),
      "screenshots main vs branch (tools/shot.py), tools/frametime.py; for a load cut, the world after load compared "
      "with main's", "seeded checks"),
@@ -121,7 +124,7 @@ KINDS = [
                  "src/loading.js", "src/localFiles.js", "src/patient.js", "src/missing.js", "src/later.js"),
      "a smoke drive per line as a player loads it beside the checks' world (--checks u3 --seeds 1 --player): the same "
      "counts, or each move with its heights from the 10 m grid (#710)", ""),
-    ("simulation", ("src/traffic.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
+    ("simulation", ("src/traffic.js", "src/laneChange.js", "src/trackView.js", "src/roadHeights.js", "src/waits.js", "src/autopilot.js", "src/tram.js", "src/tr37.js", "src/electric.js",
                     "src/game.js", "src/stopRules.js", "src/people.js", "src/streetbot.js", "src/route.js", "src/speedRules.js", "src/speedSwitch.js",
                     "src/consist.js", "src/articulated.js", "src/random.js", "src/geo.js", "src/main.js", "src/compileAhead.js", "src/run.js",
                     "src/input.js", "src/cabCommands.js", "src/vehicleMenu.js", "src/lineFiles.js", "src/weather.js", "src/rail.js",
@@ -451,6 +454,9 @@ FOCUS = [
     (("tools/INDEX.md", "AGENTS.md", "DEVELOPING.md", "DATA.md", "docs/*.md"), ("tools_index",)),
     (("docs/heavy-jobs.md",), ("heavy",)),
     (("tools/page_start.py", "tools/gpu.py"), ("page_start",)),  # (every page's wait for the game, #1590)
+    (("src/graphics.js",), ("lost_graphics", "cannot_start")),  # (the renderer and its loss, a browser without one, #1605)
+    (("src/awake.js",), ("screen_awake",)),
+    (("src/audio.js", "src/loading.js"), ("cannot_start",)),
     (("tools/bench/sim_messages*",), ("sim_messages",)),  # (the bench's page and worker: its test runs them, #37)
     (("tools/deploy.py", "tools/data_release.py", "tools/make_dist.py"), ("deploy", "data_release")),
     (("tools/deploy.py",), ("overview",)),   # (what a public target answers)
@@ -469,7 +475,9 @@ FOCUS = [
     (("src/junctionCore.js", "tools/junction_plan.py", "tools/bench/junction_core.*"), ("junction_core",)),
     (("src/cityRun.js", "src/runPicker.js", "src/runMenu.js"), ("run_picker", "run_ride")),
     (("src/cityLandmarks.js",), ("landmarks",)),
+    (("tools/bench/walls.py",), ("tile_walls",)),   # (its section is what the rule's test measures by, #984)
     (("src/traffic.js", "src/cityTraffic.js"), ("traffic_scenes",)),
+    (("src/traffic.js", "src/laneChange.js", "tools/bench/lane_scenes.js", "tools/bench/lane_place.json"), ("lane_change",)),
     (("src/input.js", "src/keys.js", "src/cabCommands.js"), ("touch", "gamepad")),
     # (the city's step and what it is driven through: its boundary, a tape replayed, the ends it says, #37)
     (("src/cityStep.js", "src/cabCommands.js", "src/skipRules.js", "src/cityDrive.js"), ("city_step", "city_replay", "skip_wait", "run_end", "off_route")),
@@ -489,7 +497,7 @@ FOCUS = [
 # The loading tier also selects a player-vs-bench drive. Shared entry points and formats
 # need the full matrix even if their other checks are entirely synthetic.
 SHARED = {"index.html", "src/boot.js", "src/main.js", "src/cityMain.js", "src/compileAhead.js", "src/deployState.js",
-          "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
+          "src/graphics.js", "src/lineFiles.js", "src/routeFile.js", "src/tileObjects.js", "src/tileNetwork.js",
           "src/timetablePack.js", "src/packageRules.json", "tools/tile_file.py", "tools/tile_files.py",
           "tools/timetable_pack.php", "tools/timetable_pack.py", "tools/placement_record.py"}
 

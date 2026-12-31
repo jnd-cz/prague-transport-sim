@@ -12,6 +12,10 @@
 // the middle dot for MOVE s first (the maintainer, #1252). It blinks while the switch is locked for a tram: from the
 // tram's front passing the switch's receiver until its rear has left the frog (src/switchRadio.js, #1254): a tram's
 // route request holds it (src/trackGraph.js Switch.lock) from the receiver on, and the tram over it (`over`) to its frog.
+//
+// Where tracks join at the fork's very node the graph has a switch for each way in and the street one set of points:
+// one lamp (`lampOf`, tools/city_placement.py hang_lamps; Vinice's 639 hung twice, only one blinking, #1607). It shows
+// the way in a tram holds, else the one that moved last.
 
 import * as THREE from 'three';
 import { makeSwitchIndicator, makeSpeedSwitchSignal, disposeModel, onePiece } from './models.js';
@@ -43,8 +47,14 @@ export class CityLamps {
     this.group = still(new THREE.Group());
     this.drawn = new Map(); // record id -> { rec, sw, mesh, names, leg, moving, shown }
     this.recs = [];
+    this.joined = new Map(); // a lamp's trunk -> the switches of the other ways in it stands for: [{ sw, shows }]
     for (const rec of records || []) {
       const sw = graph.switchAt(rec.trunk);
+      if (sw && rec.lampOf !== undefined) {
+        if (!this.joined.has(rec.lampOf)) this.joined.set(rec.lampOf, []);
+        this.joined.get(rec.lampOf).push({ sw, shows: rec.lampShows });
+        continue;
+      }
       // (none: worked by hand, the maintainer's answer, or in a hall, `lamp` null)
       if (!sw || rec.lamp === null || !(rec.lamp || rec.indicator) || rec.lampShows === 'none') continue;
       const at = graph.pointAlong(rec.at[0], 0, rec.at[1]);
@@ -87,7 +97,8 @@ export class CityLamps {
     if (!rec.speed && r.mount >= 0) [hx, hy] = unit(r.x - b[0], r.y - b[1]);
     const names = this._names(sw, rec.lampShows);
     // P diverts right and L diverts left. For the other turn this switch stays straight.
-    if (r.turn) for (const [leg, name] of names) if (name !== r.turn) names.set(leg, 'straight');
+    const ways = [{ sw, names }, ...(this.joined.get(t) || []).map((j) => ({ sw: j.sw, names: this._names(j.sw, j.shows) }))];
+    if (r.turn) for (const w of ways) for (const [leg, name] of w.names) if (name !== r.turn) w.names.set(leg, 'straight');
     let x = r.x, y = r.y, ze = rec.at[0], zm = rec.at[1], lat = r.mount === -1 ? -0.4 : 0;
     if (r.mount === -1) [ze, zm] = rec.indicator;
     if (rec.speed) {
@@ -116,7 +127,7 @@ export class CityLamps {
       mesh.add(arm);
     }
     mesh.userData.lamp = rec.id;
-    return { rec, sw, mesh, names, leg: sw.set, moving: 0, shown: null, ropeless: rope === undefined };
+    return { rec, sw, ways, mesh, names, leg: sw.set, moving: 0, shown: null, ropeless: rope === undefined };
   }
 
   // each leg's name as the lamp shows it: the leg most in line 'straight', the others 'left' or 'right' of the way in;
@@ -135,6 +146,10 @@ export class CityLamps {
   update(clock, numbers = null) {
     const off = Math.floor(clock * BLINK) % 2 === 1;
     for (const l of this.drawn.values()) {
+      if (l.ways.length > 1) {
+        const w = l.ways.find((x) => this._locked(x)) ?? l.ways.reduce((a, b) => (b.sw.until > a.sw.until ? b : a));
+        l.sw = w.sw; l.names = w.names;
+      }
       if (l.sw.set !== l.leg) {
         if (l.names.get(l.sw.set) !== l.names.get(l.leg)) l.moving = clock + MOVE;
         l.leg = l.sw.set;

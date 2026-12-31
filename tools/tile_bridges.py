@@ -35,6 +35,8 @@ each model, `k` 1), against what the tiles draw: the edges with their top of rai
    The page has three rules for this (the bed in the trams' sweep, the survey's street within 40 m of the route, the
    survey's deck); on the tiles the three are one surface, the ground's own, with the decks fitted to it (#1106). The
    tiles' ground holds one level a place, the highest: under a deck there is none.
+6. **The exposed rim below the parapet**: PavingEdges projects a low corner just outside a surveyed
+   sidewalk or strip of edge paving onto that outline too, including corners on the uncut pieces.
 """
 import math
 
@@ -344,17 +346,52 @@ def under_ground(T, levels, on_deck=None):
     return T, drop, some, whole
 
 
+class PavingEdges:
+    """Mosty 3D often stops a few decimetres outside ZPS, where under_ground has no hit.
+    Sink those low rim corners too. Keep the faces to the water and every higher part
+    (notably a through arch). Project onto the fitted ring, equally for repeated corners."""
+    REACH = 0.45    # m beyond pavement (0.30 m at the north Hlávkův approach)
+    ABOVE = 0.75    # m: up to 0.49 over the paving of Čechův most, 0.63 at a Legií pavilion
+
+    def __init__(self, decks):
+        import shapely
+        rings = [ring for j, cls in enumerate(decks.cls) if cls in ("sidewalk", "paved") for ring in decks.rings[j]]
+        self.tree = None
+        if rings:
+            self.a = np.concatenate(rings)
+            self.d = np.concatenate([np.roll(ring, -1, axis=0) for ring in rings]) - self.a
+            self.tree = shapely.STRtree(shapely.linestrings(np.stack([self.a, self.a + self.d], axis=1)[:, :, :2]))
+
+    def sink(self, points):
+        """Lower the corners in place. Also handles edges of the triangles kept unsplit."""
+        import shapely
+        if self.tree is None or not len(points):
+            return 0
+        i, j = self.tree.query(shapely.points(points[:, :2]), predicate="dwithin", distance=self.REACH)
+        if not len(i):
+            return 0
+        a, d = self.a[j], self.d[j]
+        v = points[i, :2] - a[:, :2]
+        t = np.clip(np.sum(v * d[:, :2], axis=1) / np.maximum(1e-12, np.sum(d[:, :2] ** 2, axis=1)), 0, 1)
+        z = a[:, 2] + t * d[:, 2]
+        dz = points[i, 2] - z
+        hit = (dz > -MODEL_UNDER) & (dz < self.ABOVE)
+        np.minimum.at(points[:, 2], i[hit], z[hit] - MODEL_UNDER)
+        return len(np.unique(i[hit]))
+
+
 class Cutter:
     """`cut(P)`: a bridge model's corners (n, 3), three a triangle, as the tiles draw it. `counts` sums what was done."""
 
-    def __init__(self, tracks, lifts, levels, on_deck=None, not_over=()):
+    def __init__(self, tracks, lifts, levels, on_deck=None, not_over=(), paving=None):
         """`not_over`: [(x, y, reach, {edge, ...})], the tracks a place's structure does not cross (3a)."""
         import shapely
         self.tracks, self.lifts, self.levels, self.on_deck, self.not_over = tracks, lifts, levels, on_deck, list(not_over)
+        self.paving = paving
         self.tree = shapely.STRtree(tracks.lines())
         self.counts = {"models": 0, "triangles in": 0, "pieces asked": 0, "pieces changed": 0, "underside corners lifted": 0, "clipped": 0,
                        "in the trams' space": 0, "over a track not crossed": 0, "corners under the bed": 0, "over a deck's carriageway": 0, "corners under the ground": 0, "wholly under the ground": 0,
-                       "triangles out": 0}
+                       "corners under the paving edge": 0, "triangles out": 0}
 
     def _not_over(self, x, y, z):
         """Whether a point lies over a track a place's structure does not cross, within the trams' half width there and
@@ -489,6 +526,8 @@ class Cutter:
             out.append(K[changed[pid] & ~drop & ~whole])
         C["pieces changed"] += int(changed.sum())
         out = np.concatenate(out)
+        if self.paving is not None:
+            C["corners under the paving edge"] += self.paving.sink(out.reshape(-1, 3))
         # (a piece the cuts or the ground left with no area is none)
         a, b, c = out[:, 0], out[:, 1], out[:, 2]
         out = out[np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-6]

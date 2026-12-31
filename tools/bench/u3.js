@@ -39,6 +39,12 @@ function bodyTo(route, p, c) {
   return best;
 }
 
+// two lanes in a row with one stop line: the same group of the city's lights (src/traffic.js _cityLights, #1035) and the
+// line at one place, within ONE_LINE m, as each lane has it before its end; `gap`: m from the first's end to the second
+const ONE_LINE = 3;
+const oneLine = (p, q, gap) => !!p.light?.group && p.light.group === q?.light?.group && Math.abs(p.light.back + gap + q.path.length - q.light.back) < ONE_LINE;
+const between = (p, q) => { const a = p.path.at(p.path.length), b = q.path.at(0); return Math.hypot(b.x - a.x, b.y - a.y); };
+
 // The cars round our tram on a drive, counted as u3 counts them (#602, #560), every step a watcher on whatever page
 // drives: before() ahead of the step (the lights the cars come to, each car's lane as it was), after() past it;
 // result(), u3's car counts. G: the drive's route (at, nearest), the track's height along it, our tram, the cars
@@ -56,7 +62,8 @@ export function carsWatch(traffic, G, rel = (s) => Math.round(s)) {
   let lit = null;
   return {
     before() {
-      lit = new Map(traffic.cars.filter((c) => c.active && !c.conn && c.lane?.light).map((c) => [c, { lane: c.lane, a: traffic.lightAspect(c.lane.light), go: c.lightGo === c.lane, v: c.vNow, age: c._age = (c._lane === c.lane ? (c._age || 0) + 1 : 0), spawnedOn: c._spawnLane === c.lane, front: c.toEnd - c.lane.light.back - 3.2 }]));
+      for (const c of traffic.cars) if (c._atLine && c._atLine.id !== c.id) c._atLine = null; // (another car in its slot)
+      lit = new Map(traffic.cars.filter((c) => c.active && !c.conn && c.lane?.light).map((c) => [c, { id: c.id, lane: c.lane, a: traffic.lightAspect(c.lane.light), go: c.lightGo === c.lane, v: c.vNow, age: c._age = (c._lane === c.lane ? (c._age || 0) + 1 : 0), spawnedOn: c._spawnLane === c.lane, front: c.toEnd - c.lane.light.back - 3.2 }]));
       for (const c of traffic.cars) { if (c.active && c._lane !== c.lane) { if (c._lane === undefined || c.id !== c._id) { c._spawnLane = c.lane; c._spawnS = c.s; } c._lane = c.lane; c._id = c.id; } }
     },
     after() {
@@ -84,14 +91,24 @@ export function carsWatch(traffic, G, rel = (s) => Math.round(s)) {
         }
       }
       for (const [c, b] of lit) {
-        if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
+        if (!c.conn && c.lane === b.lane && b.front > -0.5 && c.toEnd - b.lane.light.back - 3.2 <= -0.5) c._atLine = { id: c.id, lane: b.lane, a: traffic.lightAspect(b.lane.light), go: c.lightGo === b.lane };
         // (a lane whose line is at its start: the car crossed it coming onto the lane, judged by the aspect then; one that
         // stood on it, past its line, for the next lane's red was counted on its own red when it went on, #566)
-        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { lane: b.lane, a: b.a, go: b.go };
+        else if (c._atLine?.lane !== b.lane && b.age === 0 && b.front <= -0.5) c._atLine = { id: c.id, lane: b.lane, a: b.a, go: b.go };
       }
       for (const [c, b0] of lit) {
-        if (!c.conn || c.lane !== b0.lane) continue;
-        const b = c._atLine?.lane === b0.lane ? { ...b0, a: c._atLine.a, go: c._atLine.go } : b0;
+        if (!c.conn && c.lane === b0.lane) continue;
+        // (it left the lane, by a path or straight onto one that touches it: what it crossed the line on ends here)
+        const at = c._atLine?.lane === b0.lane ? c._atLine : null, path = c.conn && c.lane === b0.lane ? c.conn : null;
+        c._atLine = null;
+        if (b0.id !== undefined && c.id !== b0.id) continue; // (a new car has its id from its first step on)
+        // (a lane in the junction's mouth past the line of the lane before it, both with its light: the car crossed that one
+        // line, so it is counted here and not again where it leaves the next. Judged again there, one that crossed on amber
+        // was a red run, line 17 seed 1; counted only there, none was where that lane touches the one after it, by line 37, #1607)
+        const to = path ? path.to : c.lane, one = oneLine(b0.lane, to, path ? path.path.length : between(b0.lane, to));
+        if (one) c._atLine = { id: c.id, lane: to, counted: true };
+        if (at?.counted || !(path || one)) continue;
+        const b = at ? { ...b0, a: at.a, go: at.go } : b0;
         if ((b.a === 'red' || b.a === 'redamber') && !b.go) { R.carRed = (R.carRed || 0) + 1; (R.carRedWhy ||= []).push({ v: +(b.v ?? 0).toFixed(1), stepsOnLane: b.age, spawnedOnThisLane: b.spawnedOn, aspect: b.a, bold: !!c.bold, yielding: !!c.yielding, lane: b.lane.id, src: b.lane.light.src, back: +b.lane.light.back.toFixed(1), len: Math.round(b.lane.path.length), spawnS: c._spawnS != null ? +c._spawnS.toFixed(1) : null, sig: b.lane.light.sig ? Math.round(b.lane.light.sig.cross) : b.lane.light.group, kind: b.lane.light.kind }); }
         else if (b.a === 'amber') R.carAmber = (R.carAmber || 0) + 1;
         else R.carGreen = (R.carGreen || 0) + 1;

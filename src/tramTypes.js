@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The timetable's modern trams as geometry built from src/tramShapes.js (#1520): one whole tram a geometry, its sections,
 // bogies and collector told apart by the vertex (its `bone`) and posed by the instance (src/cityTramTypes.js), so every tram
-// of a type is one draw. Colours ride on the vertices, no texture; what lights up or moves is told by a vertex's `code`:
+// of a type is one draw. Colours ride on the vertices; what lights up or moves is told by a vertex's `code`:
 //   aCol   [r, g, b (sRGB), CODE]
 //   aBone  [bone, second bone, its weight / 255, 0]: a bellows' ring between two sections has a share of each
-//   aOpen  int16 [x, y, z in mm, digit segment or -1]: how far the vertex goes as the doors open; on a bellows (99 the
-//          fourth) the shift of the second bone's frame along z
+//   aOpen  int16 [x, y, z in mm, matrix band or -1]: how far the vertex goes as the doors open; on a bellows (99 the
+//          fourth) the shift of the second bone's frame along z. On a sign: UV in thousandths, 0, band.
 // The bones in order: the sections front to rear, the bogies front to rear, the collector's lower arm, upper arm and head.
 // A section's frame: its origin on the rail plane in the middle of its from..to, +z ahead, +x left (src/consist.js
 // poseSection). Two levels: near (windows, doors, lamps, bogies, the number), far (a box train in the livery's areas with
@@ -282,26 +282,32 @@ function end(M, T, which, far) {
     const t = [c.n[2] * fw, 0, -c.n[0] * fw], q = ([u, v]) => [c.p[0] + t[0] * u, y + v, c.p[2] + t[2] * u + lean * v];
     const P = opt.r ? Array.from({ length: far ? 4 : 8 }, (_, i) => { const s = ((i + 0.5) / (far ? 4 : 8)) * 2 * Math.PI; return [opt.r * Math.cos(s), opt.r * Math.sin(s)]; }) : [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
     M.face(k, P.map(q), [c.n[0], 0, c.n[2]], colour, opt);
-    return (u0, v0, u1, v1, seg) => M.face(k, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => { const r = q([u * fw, v]); return [r[0] + c.n[0] * 0.012, r[1], r[2] + c.n[2] * 0.012]; }), [c.n[0], 0, c.n[2]], RGB.digit, { code: CODE.digit, seg });
+    return (u, v) => {
+      const p = q([u * fw, v]);
+      p[2] += fw * 0.004;
+      return p;
+    };
   };
   for (const L of E.lamps) for (const sg of [1, -1]) {
     if (far && !['head', 'tail', 'brake', 'ind'].includes(L.on)) continue;
     const [c, code] = L.on === 'ind' ? ['amber', sg > 0 ? CODE.left : CODE.right] : ON[L.on], grow = far ? 1.5 : 1;
     plate(sg * L.x, L.y, (L.w || 0) * grow, (L.h || 0) * grow, 0.012, RGB[c], { r: L.r && L.r * grow, code });
   }
-  if (!far) { const B = E.board; number(plate(B.x, B.y, B.w, B.h, 0.012, RGB.board, {}), B.h * 0.8); }
+  if (!far) {
+    const B = E.board, at = plate(B.x, B.y, B.w, B.h, 0.014, RGB.board, {});
+    panel(M, k, [0, 0, fw], fw > 0 || T.id === 'KT8' ? 0 : 2, B.w, B.h, at);
+  }
 }
 
-// a two-digit number in seven segments each, `put(u0, v0, u1, v1, seg)` a bar in the board's plane (u to the reader's
-// right): the segments a..g from the top round and the middle, the tens' first
-const BARS = [[0, 1, 1, 1], [1, 0.5, 1, 1], [1, 0, 1, 0.5], [0, 0, 1, 0], [0, 0, 0, 0.5], [0, 0.5, 0, 1], [0, 0.5, 1, 0.5]];
-function number(put, h) {
-  const w = h * 0.52, t = h * 0.075;
-  for (let n = 0; n < 2; n++) BARS.forEach(([u0, v0, u1, v1], i) => {
-    const x = (n ? 0.42 : -0.42) * h - w / 2, y = -h / 2;
-    put(x + u0 * w - t, y + v0 * h - t, x + u1 * w + t, y + v1 * h + t, n * 7 + i);
-  });
+// Top-down UV in the door attribute. A sign already moves with its section.
+// Inset the active area inside the dark backing without a second material.
+function panel(M, k, normal, band, w, h, at) {
+  const uv = [[0, 1], [1, 1], [1, 0], [0, 0]];
+  M.face(k, uv.map(([u, v]) => at((u - 0.5) * (w - 0.04), (0.5 - v) * (h - 0.035))),
+    normal, RGB.board, { code: CODE.digit, open: uv.map(([u, v]) => [u, v, 0, band]) });
 }
+
+// Retained for the seven-segment reference in the geometry bench.
 const SEG = ['abcdef', 'bc', 'abdeg', 'abcdg', 'bcfg', 'acdfg', 'acdefg', 'abc', 'abcdefg', 'abcdfg'].map((s) => [...s].reduce((m, c) => m | (1 << (c.charCodeAt(0) - 97)), 0));
 // a line's lit segments as bits: its last two digits; none for a line with no digit
 export function digitBits(line) {
@@ -377,10 +383,17 @@ export function* buildSteps(id, far = false) {
     shell(M, T, k, far);
     if (k === 0) end(M, T, 'f', far);
     if (k === T.shells.length - 1) end(M, T, 'r', far); else bellows(M, T, k, far);
-    if (!far) for (const q of T.sideBoards.filter((s) => within(s.d, T.shells[k]))) for (const sg of [1, -1]) {
-      const S = T.gear.sections[k], z = (S.from + S.to) / 2 - q.d, x = sg * (T.body.width / 2 + 0.006), h = 0.2;
-      M.face(k, [[x, q.y - h / 2, z - 0.24], [x, q.y - h / 2, z + 0.24], [x, q.y + h / 2, z + 0.24], [x, q.y + h / 2, z - 0.24]], [sg, 0, 0], RGB.board);
-      number((u0, v0, u1, v1, seg) => M.face(k, [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => [x + sg * 0.006, q.y + v, z - sg * u]), [sg, 0, 0], RGB.digit, { code: CODE.digit, seg }), h * 0.75);
+    if (!far) for (const q of T.sideBoards.filter((s) => within(s.d, T.shells[k]))) {
+      const S = T.gear.sections[k], z = (S.from + S.to) / 2 - q.d;
+      const sg = q.side === 'R' ? -1 : 1, w = q.w, h = 0.225;
+      const x = sg * (halfWidth(T, q.y) + 0.006);
+      const at = (u, v, gap = 0) => [x + sg * gap, q.y + v, z - sg * u];
+      M.face(k, [at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)], [sg, 0, 0], RGB.board);
+      const paired = T.id === '15T' && !q.number;
+      panel(M, k, [sg, 0, 0], q.number ? 2 : q.short ? 3 : paired ? 4 : 1, w, h, (u, v) => at(u, v, 0.004));
+      // Older 15T units also have a small, separate number immediately under
+      // the main case. Collapse its two triangles on cars without that box.
+      if (paired) panel(M, k, [sg, 0, 0], 5, 0.65, 0.245, (u, v) => at(u, v - 0.235, 0.004));
     }
     yield k;
   }

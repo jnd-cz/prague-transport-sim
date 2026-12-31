@@ -51,6 +51,24 @@ def cutter(levels=no_ground, lifted=(), wire_h=N, on_deck=None):
     return tb.Cutter(tracks(wire_h), tb.Lifts(list(lifted)), levels, on_deck)
 
 
+class Edges(unittest.TestCase):
+    def test_sunken_rim_keeps_outer_faces_and_high_parts(self):
+        import tile_decks
+        decks = tile_decks.Decks([{"c": "sidewalk", "l": 1,
+                                  "r": [[0, 5, 210], [10, 5, 210.2], [10, 8, 210.2], [0, 8, 210]]}])
+        cutter = tb.Cutter(tracks(), tb.Lifts([]), no_ground, paving=tb.PavingEdges(decks))
+        # A face 30 cm outside even the last sidewalk triangle, with a repeated corner.
+        p, q = (2, 8.3, 210.36), (4, 8.3, 210.71)
+        u, v = (4, 8.3, 209), (2, 8.3, 209)
+        out = cutter.cut([p, q, u, p, u, v])
+        self.assertEqual(len(out), 6)
+        np.testing.assert_allclose(sorted(out[:, 2]), [209, 209, 209, 209.99, 209.99, 210.03])
+        self.assertEqual(cutter.counts["corners under the paving edge"], 3)
+        for y, z in ((8.3, 214), (9, 210.4), (8.3, 208)):
+            other = slab(2, 4, y, y + 1, z)
+            np.testing.assert_allclose(sorted(map(tuple, cutter.cut(other))), sorted(other))
+
+
 class NotOver(unittest.TestCase):
     def test_nothing_of_a_model_over_a_track_its_structure_does_not_cross(self):
         # (a landing 4 m wide across track 7, from y -6 to 6 at 6.5 m over the rails, and a deck beside it at x 30: within
@@ -151,6 +169,16 @@ class Ground(unittest.TestCase):
         T, _, some, whole = tb.under_ground(np.asarray(slab(0, 6, 30, 40, 201.3), float).reshape(-1, 3, 3), two)
         self.assertTrue(np.allclose(T[:, :, 2], 201.2 - tb.MODEL_UNDER))
         self.assertTrue(some.all() and whole.all())
+
+    def test_pavement_side_fascia_survives_the_clearance_cut(self):
+        # The bridge equipment stands on the footway after the cut. The road and the underside
+        # of its slab must remain the same with a footway at the edge.
+        road = ground((-50, 50, 3, 5, 200.0, "survey", "road"), (-50, 50, 5, 8, 200.16, "survey", "sidewalk"))
+        c = cutter(road, on_deck=lambda xy: np.ones(len(xy), bool))
+        self.assertEqual(len(c.cut(slab(0, 4, 3.5, 4.5, 201))), 0)
+        lower = c.cut(slab(0, 4, 7, 8, 198.5))
+        self.assertAlmostEqual(area(lower), 4.0)
+        self.assertTrue(np.allclose(lower.reshape(-1, 3)[:, 2], 198.5))
 
     def test_nothing_of_a_model_in_the_vehicles_space_over_a_decks_carriageway(self):
         road = ground((-50, 50, 20, 60, 210.0, "survey", "road"))

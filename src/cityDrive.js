@@ -78,12 +78,13 @@
 import * as THREE from 'three';
 import { Tram, PANTO_FROM_FRONT, CAR_PITCH } from './tram.js';
 import { fontsMissing } from './fonts.js';
-import { makeT3, placeConsist, poseT3, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
+import { makeT3, placeConsist, poseT3, setNextStop, setConsistLine, setConsistDetail, makeTramSignal, disposeModel, loadVehicle, vehicleAsked, makePerson, pickVehicle, CONTACT_WIRE, RAIL_TOP } from './models.js';
 import { RunCrowd } from './runCrowd.js';
 import { StopAccess } from './stopAccess.js';
 import { soundsFor } from './vehicles.js';
 import { RideLists } from './rideLists.js';
 import { speedFacts, FROG } from './speedRules.js';
+import { turnsText } from './laneChange.js';
 import { checkLimits } from './edgeLimits.js';
 import { makeView, poseCamera, poseMirror, leadFront, lookMax } from './cameras.js';
 import { FreeRide, depotEdges, nearestEdge, pickRoute } from './freeRide.js';
@@ -125,7 +126,9 @@ import { showWelcome, wantsWelcome, readWelcome, rideNames, keepLesson } from '.
 import { actionOf } from './keys.js';
 import { createCityOverlay } from './cityOverlay.js';
 import { t, onLangChange } from './i18n.js';
-import { Reporter, canvasShot, place, addFacts, noteError, failNote } from './report.js';
+import { Reporter, canvasShot, place, addFacts } from './report.js';
+import { graphics, onLost } from './graphics.js';
+import { keepAwake } from './awake.js';
 import { RunEnd } from './runEnd.js';
 import { playerMessage } from './deployState.js';
 import { WEATHER_LOOK, fetchForecast, outdoorTemperature } from './weather.js';
@@ -280,25 +283,15 @@ export async function driveCity({ load, scene, camera, renderer, world, tiles, g
   // the kept ride Continue begins, or null (none, or only a place kept before #1261)
   const keptRec = () => { try { const k = JSON.parse(localStorage.getItem(KEPT) || 'null'); return k && typeof k.url === 'string' ? k : null; } catch { return null; } };
   addEventListener('pagehide', () => keep());
-  // Leaving the page: the graphics memory goes back at once, and a page the browser kept for Back loads afresh rather
-  // than resuming without it; out of GPU memory (or the GPU reset), the browser drops the WebGL context: a card says so
-  // and offers a reload, not a frozen black screen (as the line game's, src/main.js, #350; on this page #1313)
-  let leaving = false;
-  addEventListener('pagehide', () => {
-    leaving = true;
-    try { renderer.dispose(); renderer.forceContextLoss(); } catch { /* (already lost) */ }
-  });
-  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
-  renderer.domElement.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    if (leaving) return; // (our own release above, not the browser's)
-    cur?.send('pause', true);
-    const card = $('resultsCard');
-    card.innerHTML = `<h1>${t('gl.lost')}</h1><p>${t('gl.lostWhy')}</p><button class="primary" id="glReload">${t('gl.reload')}</button>`;
-    $('results').classList.remove('hidden');
-    $('glReload').onclick = () => location.reload();
-    noteError('contextlost', 'WebGL context lost');
-    failNote('contextlost', card);
+  // a lost graphics context (src/graphics.js): the ride stands and is kept now, not only as the page goes (a phone short
+  // of memory may end the page first), and after the reload the menu's Continue goes on with it
+  onLost(() => {
+    keepAwake(false);
+    audio.setActive(false);
+    if (!cur || cur.backdrop) return null;
+    cur.send('pause', true);
+    keep();
+    return keptRec()?.id === cur.id ? { say: t('gl.keptRide') } : null;
   });
   fetchForecast(); // the outdoor temperature by the timetable clock (src/weather.js)
   // (the address's other switches, `trams`, `time`, `seed`, `controls`, `debug` …, go on with each ride from the menu)
@@ -539,6 +532,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // a platform and an end stop from the menu (`&from`, `&to`): the city's platforms, read once
   const params0 = q, fromId = params0.get('from'), toName = params0.get('to');
   let placement = null, platforms = null, platform = null;
+  // Keep this closure local to the ride. Tiles outlive it and have their own reader in cityMain (#1572).
   const readPlacement = async () => {
     if (placement) return placement;
     const r = await load.get('data/city.placement.json');
@@ -650,11 +644,14 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   const model = makeT3({ line: line ? line.route : '', cars: tram.cars, vehicle, dealt: ourSet(dealer, vehicle, tram.cars) });
   world.add(model);
   // what stands along the route (src/rideLists.js), where the build's placement and the facts are there
+  if (objects && dayCtx?.truth.pidBoards) objects.pid.sites = dayCtx.truth.pidBoards;
   let lists = null;
   try {
     // (the placement as the menu read it, #1146; the limits' file per edge and direction, #1056)
     const [tr, lm] = await Promise.all(['truth.json', 'city.limits.json'].map((f) => load.get(`data/${f}`)));
-    if (tr.ok && lm.ok) lists = new RideLists(ride, await readPlacement(), speedFacts(await tr.json()), await lm.json());
+    const truth = tr.ok ? await tr.json() : null;
+    if (objects && truth?.pidBoards) objects.pid.sites = truth.pidBoards;
+    if (truth && lm.ok) lists = new RideLists(ride, await readPlacement(), speedFacts(truth), await lm.json());
   } catch (e) { console.warn('free ride: the stops, signals and limits not read', e); }
   // the junctions' controllers (#1195): the build's records, where the data has them and the placement
   let junctions = null;
@@ -816,6 +813,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   }
   const chaseWas = view.chase;
   game.trams = trams;
+  game.bridgeEdges = objects?.bridgeEdges;
+  if (objects) game.pidBoards = objects.pid.placements;
+  if (objects) Object.assign(objects.pid, { game, day: dayCtx?.day, date: lookDate });
   // (the timetable's hybrid T3s far off in five draws, #908; without them each draws itself at any distance)
   let farTrams = null;
   if (trams && GFX.farTrams && trams.vehicle === 't3h') try { farTrams = new FarTrams(world, trams.vehicle); } catch (e) { console.warn('the far trams drawn as their own models', e); }
@@ -834,7 +834,9 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     try {
       const files = await (S.carFiles ??= readCarFiles(load));
       if (files) {
-        traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams });
+        traffic = cityTraffic({ scene: world, graph, ride, game, tiles, index: S.index, files, junctions, rand: rng(runSeed() ^ 0x1193), level, dealer, trams,
+          laneChange: q.get('lanechange') === '1', compactQueue: q.get('compactqueue') === '1' });
+        game.laneTurns = traffic.game.laneTurns; // (what the cars' lane changes for a turn came to, #1508)
         traffic.traffic.trafficScan = GFX.trafficScan;
         page.traffic = traffic.traffic; // (F8's overlay: the line game's traffic markers)
         mirror.hidden = [traffic.view.lights.group, traffic.view.pedLights.group]; // (the street's signals: those ahead alone, #908)
@@ -980,6 +982,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     const lights = tramLights(tram, lamps);
     headsOn = lights.highBeam ? 2 : lights.head ? 1 : 0;
     if (core.pilot) lamps.indicate = indicating(lamps.turns, lamps.kerb, s, tram.v, lights.braking); // (src/main.js placeTram)
+    setNextStop(model, game.stops[game.nextStop]?.name ?? null);
     poseT3(model, { doors: game.otherDoorsOpenness, front: game.frontDoorOpenness, ...lights,
       collector: wireOver(s) - RAIL_TOP, indicate: lamps.indicate, clock: game.clock });
     // the indicators' relay ticks in the cab as they go on and off (src/main.js placeTram)
@@ -1100,7 +1103,10 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // too: each compiled in the frame its material first showed in, 11 to 41 ms of it at half this processor's rate, #908;
   // the samples: the walkers' and the tiles' that are not in the scene yet)
   const compiled = performance.now(), samples = new THREE.Group();
-  for (const m of [...(objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
+  for (const m of [...(await objects?.samples() ?? []), ...(people?.samples() ?? [])]) samples.add(m);
+  const board = await objects?.pidSample();
+  if (board) samples.add(board);
+  if (daylight) daylight.samples = samples;
   await compileAhead(renderer, scene, camera, 5000, [null, mirror.target], samples);
   S.compiledAhead = { ms: Math.round(performance.now() - compiled), programs: renderer.info.programs.length };
   const opened = { tiles: tiles.drawn.size, at: [x0, y0], edge: start.edge, off: start.off, dir: way, drive: !!drive, route: line ? line.shape : null, asked,
@@ -1169,7 +1175,8 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // (F8: the next signal's controller, its stage and calls)
     const sg = overlay.on && junctions ? game.signals.find((x) => x.s > ride.s) : null;
     const sigText = sg ? `signal in ${(sg.s - ride.s).toFixed(0)} m: ${junctions.describe(sg.jn)}\n` : '';
-    return `${head}${clockText}${sigText}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
+    const lt = overlay.on ? game.laneTurns : null, lanes = lt ? `${turnsText(lt)}\n` : ''; // (F8: `&lanechange=1`, #1508)
+    return `${head}${clockText}${sigText}${lanes}${under}${t('ride.edge', { e: ride.place.edge })}${ride.end - ride.s < 400 ? ` · ${t('ride.end', { d: (ride.end - ride.s).toFixed(0) })}` : ''}`;
   };
   // the guide's lines: the end stop and how far, the next switch on the way and whether it lies so
   const guideText = (guide) => {
@@ -1185,7 +1192,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     return s;
   };
   const frame = (now) => {
-    if (!live) return; // (the ride stopped: the next one's frames go on)
+    if (!live || graphics.lost !== null) return; // (the ride stopped: the next one's frames go on; no graphics: none do)
     requestAnimationFrame(frame);
     // (a dev tool steps the ride itself, tools/bench/city_run.js: drawn once a second, none with headlessDraw false, as
     // src/main.js; the frame steps nothing then, #1308)
@@ -1217,6 +1224,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     if (menuOn && page.inspect.active) page.inspect.toggle(false);
     const insp = page.inspect.active;
     if (core.fast && (api.paused || game.paused || menuOn || insp)) send('unskip');
+    keepAwake(!game.paused && !menuOn && !S.ends.shown && !(insp && page.inspect.paused)); // (a ride that runs: src/awake.js)
     audio.setActive(!game.paused && !menuOn && !core.fast && !(insp && page.inspect.paused)); // (no sound while a wait is skipped)
     if (!api.paused && !game.paused && !menuOn && insp) {
       tell();
@@ -1254,7 +1262,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
     // Cars beside the doors and people on the steps need the same two views for detail and culling.
     const rear = mirrorShown() && !insp ? (poseOurMirror(mirror.camera), mirror.camera) : null;
     P.end();
-    if (traffic) { P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView, rear); P.end(); }
+    if (traffic) { P.begin('cars'); cars?.sync(camera, traffic.view, traffic.gameView, rear, renderer.domElement.height, mirror.target.height, daylight?.dusk); P.end(); }
     // (the timetable's trams' small parts by their size on screen, the set's nearer end: src/t3simple.js detailSimple, #705)
     if (trams) {
       P.begin('trams pose');
@@ -1273,6 +1281,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       }
       farTrams?.sync(trams.near.values(), camera, k, rear, rearK);
       nearTrams?.sync(camera, rear, model); // (ours in the mirror's picture as one of them)
+      trams.types?.night(daylight?.lit ?? 0);
       trams.types?.sync(camera, k);
       P.end();
     }
@@ -1363,6 +1372,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   // (their requests of the switches let go: the switches stay as they lie), what it stood in the world
   const stop = () => {
     live = false;
+    keepAwake(false);
     if (page.inspect.active) page.inspect.toggle(false);
     audio.setActive(false);
     hud.releaseRide();
@@ -1400,6 +1410,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
       root.removeFromParent();
       disposeModel(root);
     }
+    if (objects?.pid.game === game) Object.assign(objects.pid, { game: null, day: null });
     if (window.ride === api) window.ride = null;
   };
   core.begun();
@@ -1432,6 +1443,7 @@ async function rideCity(S, q, resume = null, backdrop = false, benchmark = false
   };
   S.set({ ride, tram, game, overlay, api, stop, key: onTab, facts, guest: !!(run && intro), record: () => core.record(), skip: () => send('skip'), core, send, id, url: rideUrl, backdrop, benchmark, model, inspectTrack });
   if (params.has('inspect') && !backdrop && !page.inspect.active) page.inspect.toggle(true); // (`?inspect`: begun in it)
+  if (!backdrop && audio.tellLate()) send('say', t('msg.soundsLate'), 'info', 7);
   window.ride = api;
   requestAnimationFrame(frame);
 }
@@ -1474,7 +1486,7 @@ async function readDay(load, graph, date) {
     if (its !== now) standIn = its;
     if (d && !pick?.pack) layouts = await layoutsFor(d, archive, kept);
   }
-  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts });
+  const day = await readRuns(buffer, { ...truth.vehicleRuns, track: depots.stops }, on, { calls: true, ids: true, shapes: true, layouts, boardStops: Object.keys(truth.pidBoards ?? {}) });
   if (day.layout) console.log(`free ride: ${day.date}'s run order from the timetable ${day.layout} (#1201)`);
   // (the day's routes, #1017: the file's that calls at a shape's trips' stops and runs its way, under whatever ID, the
   // others matched over the graph in the page; where that cannot be, the file's by the stops alone, else a stand-in that
@@ -1514,11 +1526,11 @@ async function greasingOf(ctx, look, graph) {
 
 // the day's vehicles over the graph (src/cityRuns.js), planned once a day with the player's among them (#1247: its run
 // takes its vehicle's turns, and the others plan their tracks with it there; planned again for the player's vehicle,
-// `ours` by its first trip, where the plan gave that one a spare track: Fleet's `ours`, #1017)
+// `ours` by its first trip, where the plan gave that one a spare track or one not its line's by a fact: Fleet's `ours`, #1017, #1608)
 function dayFleet(ctx, greasing, ours = null) {
   const G = greasing?.make ? greasing : null, kept = G ?? ctx;
-  const spare = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare));
-  if (kept.fleet && (!ours || kept.fleet.ours === ours || !spare(kept.fleet))) return kept.fleet;
+  const other = (F) => F.vehicles.some((v) => v.trips[0].id === ours && F.plan(v)?.some((m) => m.spare || m.whose?.by === 'fact' && !m.whose.own));
+  if (kept.fleet && (!ours || kept.fleet.ours === ours || !other(kept.fleet))) return kept.fleet;
   if (!kept.fleet && ours) { dayFleet(ctx, G); return dayFleet(ctx, G, ours); }
   const { routes, truth, day, rests, ways, limits } = ctx;
   // (the limits: the trams drive at the track's and wait at the stops for their departures, #1195)

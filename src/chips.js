@@ -16,6 +16,7 @@ import { keyOf } from './keys.js';
 
 const NARROW = 600, ROWS = [2, 1]; // rows of chips where the room is under NARROW px, and else
 const GAP = { touch: 4, desk: 8 }, SIDES = { touch: 18, desk: 28 }; // px between chips, and a chip's padding and borders (index.html, src/panel.css)
+const hhmm = (s) => `${Math.floor(s / 3600) % 24}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 const arrow = (side) => t(`dir.${side}`).split(' ')[0];
 
 // The chips for this moment, the most important first: { id, text, kind ('ok', 'bad' or ''), must }.
@@ -51,7 +52,10 @@ export function chipsOf(game, assist, { st, sw, ct, ahead, ready, touch }) {
       add(ok ? info : act, 'contact', t('chip.contactNext', { d: Math.max(0, Math.round(ct.contact - tram.panto)), how }), ok ? 'ok' : 'bad');
     }
     const gap = game.tramAheadGap();
-    if (gap !== null && gap < 150) add(gap < 25 ? act : info, 'tram', t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) }), gap < 25 ? 'bad' : '');
+    // (at a terminus, whom we wait behind and when that one leaves: no fault of ours, so not in the warning colour)
+    const wait = gap !== null ? game.waitsBehind?.(gap) : null;
+    if (wait) add(gap < 25 ? act : info, 'tram', t(wait.late > 60 ? 'chip.tramWaitsLate' : 'chip.tramWaits', { run: wait.run, time: hhmm(wait.dep), d: Math.max(0, Math.round(gap)) }), '');
+    else if (gap !== null && gap < 150) add(gap < 25 ? act : info, 'tram', t('chip.tramAhead', { d: Math.max(0, Math.round(gap)) }), gap < 25 ? 'bad' : '');
     if (ahead) add(tram.v * 3.6 > ahead.v ? act : info, 'limit', t('chip.limit', { v: ahead.v, d: Math.round(ahead.d) }));
     if (st && st.request && st.target - tram.s < 300 && st.target - tram.s > 0) {
       const need = st.waiting > 0 || st.alightFrac > 0;
@@ -97,9 +101,10 @@ const widthOf = (touch) => (text) => {
 };
 
 // The chips to draw now. The room: beside the pause button and the mirror on a touch screen (src/touch.js --head), else
-// most of the window (index.html #assist)
+// half the window: #assist stands at left: 50 % (index.html), so its row wraps there, and on 1280 px the minimap begins
+// 17 px past it. Counted at 80 % before, a second row lay under the button to skip a wait (#1608)
 export function chipsShown(game, assist, near) {
-  const room = near.touch ? parseFloat(document.body.style.getPropertyValue('--head')) || innerWidth * 0.8 : innerWidth * 0.8;
+  const room = near.touch ? parseFloat(document.body.style.getPropertyValue('--head')) || innerWidth * 0.8 : innerWidth * 0.5;
   const said = game.prompted; // (what a prompt over the desk says now, the lesson's or the ride's strip: not said twice, #1450)
   const chips = chipsOf(game, assist, near).filter((c) => !said?.has(c.id === 'contact' ? 'switch' : c.id));
   return fitChips(chips, room, GAP[near.touch ? 'touch' : 'desk'], widthOf(near.touch));

@@ -92,6 +92,7 @@ const SECTION_PENALTY = 300; // points for a shared section's entry head passed 
 const TRAM_PENALTY = 400; // points for running into the tram ahead (src/game.js _collision's 'obj.tramAhead')
 const CAR_PENALTY = 300;  // points for a car driven into (src/game.js _collision's default)
 const RECOVER = 10;      // s the tram is held after a collision, or once set back on the rails (the user, 2026-12-14, #1309)
+const WAITS = 60;        // m to a tram ahead at a terminus the top bar names (waitsBehind, #1608)
 const END_SHORT = 1;    // m short of a run's pull-in's end the autopilot stands (#1247): the yard's track end
 const PULL_END = 5;     // m from it a tram standing has pulled in: the run's end
 export const OFF_ROUTE = 150; // points for leaving a run's route by a switch (the line game's wrong switch, src/game.js)
@@ -128,6 +129,7 @@ export class RideGame {
     this.came = { aboard: 0, left: 0, ran: 0, waited: 0 }; // (of those coming: boarded, left behind, ran, waited for and got on)
     this.stopAccess = null; // (the run stops' accesses with the city's walkers, src/stopAccess.js: src/cityDrive.js sets it)
     this.carsOnTrack = [];
+    this.putRight = null; // (where a switch stands that its contact threw against the run's route under the autopilot, which has it set back: src/cityStep.js _work)
     this.line = '';
     this.profile = ride; // (its height(s))
     this.messages = [];
@@ -697,7 +699,11 @@ export class RideGame {
     if (!L || L.made !== R.made) return;
     const P = R.route.pieces, s = this.tram.s, on = new Set();
     for (const w of L.switches) {
-      if (!w.speed || s - this.tram.length > w.s + (w.speed.frog ?? FROG)) continue;
+      // (held while the rear is in the metre where its stretch of the limits ends: they are read in whole metres,
+      // src/edgeLimits.js. Let go at the frog itself, the last part of it was the facing switch's 15 km/h again, with the
+      // tram at 28-30 on every run of line 17, #1607)
+      const rear = s - this.tram.length, frog = w.s + (w.speed?.frog ?? FROG);
+      if (!w.speed || Math.floor(rear) > Math.floor(frog)) continue;
       const p = P[w.pieces[0]], sw = p.facing, st = this._fast(sw.trunk), plate = this._plate(w);
       on.add(sw.trunk);
       if (!st.registered && prevS < plate && s >= plate) {
@@ -714,7 +720,7 @@ export class RideGame {
       }
       const open = st.leg !== null && sw.set === st.leg;
       st.open = open;
-      st.number = open && s >= (w.speed.entry ?? w.s - ENTRY_BACK) ? shownNumber(st.v, this.tram.eq.mode === 'arcade') : null;
+      st.number = open && rear <= frog && s >= (w.speed.entry ?? w.s - ENTRY_BACK) ? shownNumber(st.v, this.tram.eq.mode === 'arcade') : null;
     }
     for (const trunk of [...this.fast.keys()]) if (!on.has(trunk)) this.fast.delete(trunk);
     for (const q of L.lim.speedSwitches || []) { const st = this.fast.get(q.trunk); q.open = !!st?.open && st.leg === q.leg; }
@@ -879,6 +885,32 @@ export class RideGame {
     if (!this.trams) return null;
     const room = this.trams.roomAhead(this.ride.route, this.tram.s, this.tram.v), give = this.trams.yieldAhead(this.tram.s);
     return room === null ? give : give === null ? room : Math.min(room, give);
+  }
+
+  // Whom our tram waits behind at a terminus, and when that one leaves (the maintainer, 2026-12-24, #733; the top bar,
+  // src/chips.js): { line, run, dep, late, gap } of the tram ahead, or of the one we give way to where that is nearer,
+  // within WAITS m on a run's way round a terminus (before its trip's last stop or its next one's first, or on the
+  // resting track), or null
+  waitsBehind(gap = this.tramAheadGap()) {
+    const st = this.onRun ? this.stops[this.nextStop] : null, T = this.trams;
+    const u = !T || gap === null || gap >= WAITS ? null : T.yieldAhead(this.tram.s) === gap ? T.meYield.to : T.aheadOf;
+    if (!st || !u) return null;
+    const first = !this.stops[this.nextStop - 1] || this.stops[this.nextStop - 1].trip !== st.trip;
+    if (!first && !st.last) return null;
+    const x = this.trams.leaves(u);
+    return x && x.dep > this.clock - 600 ? { ...x, gap } : null;
+  }
+
+  // The terminus's track the run rests on next (or stands on), and how it is known to be its line's (window.game; F8 is
+  // the map's): { place, track, line, by ('fact': data/truth.json loopTracks; 'rule': the maintainer's rule, no fact;
+  // 'only': the one its platform leads to), own, tracks, theirs }, or null (src/cityRuns.js whoseTrack)
+  restTrack() {
+    const L = this.ride.line, turns = this.onRun ? L?.rec.turns : null;
+    for (const x of turns || []) {
+      const legs = x.rest?.legs;
+      if (legs && L.s0 + x.s + legs[legs.length - 1].s1 >= this.tram.s - 1) return { place: x.place, track: x.track, ...x.rest.whose };
+    }
+    return null;
   }
 
   // Our tram against the timetable's (#1195): it does not drive into one. Touching one (its tail on our track, or its

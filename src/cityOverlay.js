@@ -14,7 +14,8 @@
 //                          tools/height_vertices.py, #1510)
 //   on each tile the ground holds (the city's junction heads fetched with the first toggle):
 //     cyan / yellow /      a car's stop line (data/city.heads.json `stopSrc`, on data/city.roads.json's edge): from an
-//       white / blue bar   OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json
+//       white / blue /     OSM node / at the computed junction edge / at a zebra / a fact of data/truth.json /
+//       green bar          back at the survey's signal before it (#1035)
 //     yellow ball          a car's signal head (its pole)
 //     upright line         what carries a signal head, a tram's, a car's or a walkers' (`carrier`, tools/signal_carriers.py,
 //                          #1035; the ride does not draw it yet): white the survey's pole, blue the maintainer's, amber
@@ -44,14 +45,15 @@ import { smoothPolyline } from './route.js';
 const MM = 1000;
 const TRACK_SRC = { osm: 0xff8c00, dtmp: 0x9acd32, ortho: 0xff66cc };
 const HEIGHT_SRC = { curve: 0x22e5e5, review: 0x3a6cff, lidar: 0xe0c020, surface: 0xff3030 };
-const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff };
+const STOP_SRC = { osm: 0x00ffff, edge: 0xffee00, zebra: 0xffffff, fact: 0x3a6cff, survey: 0x30d158 };
 // a street lamp's colour by the rule that chose its type (tools/lamp_types.py `lampBy`, #1089): known from a
 // photo magenta, the archive's decorative code orange, a street's yellow, the inner city's green, a park's cyan, a second
 // record of one lamp, not drawn, dark grey. Over a roadway (tools/lamp_wires.py): hung on a wire by a hook, the archive's code, the
 // orthophoto's reading or a photo blue; left out with its light kept, a column in the roadway nobody has seen red, one with no house
 // to hang from brown and one the reading saw stand a few metres off its point pink; left out and dark, no lamp there today by the
 // reading, dark red
-const LAMP_BY = { fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040, hook: 0x3a6cff, wall: 0x3a6cff, read: 0x3a6cff, photo: 0x3a6cff, roadway: 0xff3030, gone: 0xa01818, nowire: 0x8a5a2a, off: 0xff9ab0 };
+// Bridge heads are coral and points under arch hangers grey-violet.
+const LAMP_BY = { bridge: 0xff5566, hanger: 0x908090, fact: 0xff40ff, code: 0xff8c00, street: 0xffe066, inner: 0x40e060, park: 0x40d0ff, same: 0x404040, hook: 0x3a6cff, wall: 0x3a6cff, read: 0x3a6cff, photo: 0x3a6cff, roadway: 0xff3030, gone: 0xa01818, nowire: 0x8a5a2a, off: 0xff9ab0 };
 // the division's strips by kind (tools/carriageway.py KINDS), and a driving lane on the rails
 const STRIP = { drive: 0xe8e8e8, bus: 0xffb000, cycle: 0x3ad15b, parking: 0x3e9dff, shoulder: 0x8a8f98, tram: 0xc04bff, median: 0x2f6f3a };
 const ON_RAILS = 0xff5a36;

@@ -121,6 +121,7 @@ export class Hud {
     this.panel = new Panel();
     this.mini = $('minimap').getContext('2d');
     this.lastMsgKey = '';
+    this.lastChipKey = '';
     const ns = $('nextstop'), clock = $('clock'), score = $('score'), pax = $('pax');
     this.el = {
       nsName: ns.querySelector('.name'), nsSub: ns.querySelector('.sub'), clockText: clock.firstChild, dev: clock.querySelector('.dev'),
@@ -276,7 +277,17 @@ export class Hud {
 
     // assist chips: which, in what order and how many there is room for (src/chips.js)
     const chips = chipsShown(game, opts.assist, { st, sw, ct, ahead, ready, touch: !!this.touch?.on });
-    put(e.assist, 'innerHTML', chips.map((c) => `<div class="chip ${c.kind}">${c.text}</div>`).join(''));
+    // (as text: one names a tram by its run, from the timetable, #1608)
+    const chipKey = chips.map((c) => `${c.kind}|${c.text}`).join('\n');
+    if (chipKey !== this.lastChipKey) {
+      this.lastChipKey = chipKey;
+      e.assist.replaceChildren(...chips.map((c) => {
+        const d = document.createElement('div');
+        d.className = `chip ${c.kind}`;
+        d.textContent = c.text;
+        return d;
+      }));
+    }
     this.help.hint(game);
 
     // messages
