@@ -38,7 +38,7 @@
 //   gap between them only (`yields`, src/junction.js), and a tram's call ends it once it had its minimum (the user,
 //   2026-12-14, #1309: "the walkers can press the button when they want to cross and wait for the green signal.
 //   Controller would usually give priority to the trams"). `walks` keeps their waits and the trams' calls held by it.
-import { Junction, PHASE_HOLD } from './junction.js';
+import { Junction, PHASE_HOLD, headShow } from './junction.js';
 import { CoreProgram, readPlans } from './coreProgram.js';
 import { link } from './junctionCore.js';
 import { PlacementAlong, PASS_NEAR } from './placementAlong.js';
