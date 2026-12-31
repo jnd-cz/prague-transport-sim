@@ -57,6 +57,7 @@ HALVINGS = 8       # of a cell's side: to a mm
 SMOOTH = 0.012     # m: a border's line may be simplified by
 THIN = 0.03        # m: a piece thinner goes with its neighbour; a new corner this near another is that one
 MEET = 10          # mm: two corners inside a triangle this near are one
+SLIDE = 6         # mm: a corner on a side may be put this far along it from where the border crosses
 BEND = 0.03        # m: a side leaves its track's frame by this at the most
 REACH = 0.30       # m from a rail within which its course of stones or its casting is drawn (src/trackSurface.js COURSE, PLATE)
 PIECE = 1.0        # m: a triangle with more than two rails in reach is halved down to this
@@ -262,6 +263,34 @@ class Mesh:
         self.more.append((math.floor(x + 0.5), math.floor(y + 0.5), math.floor(z + 0.5)))
         return len(self.V) + len(self.more) - 1
 
+    def on_side(self, v, w, u):
+        """A new vertex on the side from v to w, u of its length from v, or up to SLIDE mm along from there: where a whole mm lies nearest to the side. Rounded where it
+        falls it would lie up to 0.7 mm beside the side, and a bank of 36 cm on 5 mm, as kerbs and beds have here and there, then stood 23 mm higher or lower at a place."""
+        a, b = sorted((self.at(v).tolist(), self.at(w).tolist()))      # (the same from both ends, and in both blocks)
+        if a != self.at(v).tolist():
+            u = 1 - u
+        dx, dy, dz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+        l2 = dx * dx + dy * dy
+        if not l2:
+            return self.add(a[0], a[1], a[2] + u * dz)
+        k, m = (0, 1) if abs(dx) >= abs(dy) else (1, 0)
+        d, best = (dx, dy), None
+        mid = a[k] + u * d[k]
+        for q in range(math.ceil(mid - SLIDE), math.floor(mid + SLIDE) + 1):
+            t = (q - a[k]) / d[k]
+            if not 0 < t < 1:
+                continue
+            c = [0, 0]
+            c[k], c[m] = q, math.floor(a[m] + t * d[m] + 0.5)
+            off = abs((c[0] - a[0]) * dy - (c[1] - a[1]) * dx) / math.sqrt(l2)
+            got = (round(off, 2), abs(q - mid), c)
+            if best is None or got < best:
+                best = got
+        if best is None:
+            return self.add(a[0] + u * dx, a[1] + u * dy, a[2] + u * dz)
+        x, y = best[2]
+        return self.add(x, y, a[2] + ((x - a[0]) * dx + (y - a[1]) * dy) / l2 * dz)
+
     def at(self, v):
         return self.V[v] if v < len(self.V) else np.array(self.more[v - len(self.V)])
 
@@ -400,8 +429,7 @@ def cut_along(M, pat, mat, segs, log):
             elif L - u < THIN:
                 i = w
             else:
-                q = V[v] + (V[w] - V[v]) * (u / L)
-                i = M.add(*q.tolist())
+                i = M.on_side(v, w, u / L)
                 on.setdefault((v, w), []).append(i)
             for _, t, x, y in at[k:j + 1]:
                 inner[(t, x, y)] = i
@@ -526,8 +554,7 @@ def halve(M, keys, own):
         todo = {tuple(e) for e in e[~on_border(V, e)].tolist()} - done
     on = {}
     for v, w in sorted(done):
-        q = (V[v] + V[w]) / 2
-        on[(v, w)] = [M.add(*q.tolist())]
+        on[(v, w)] = [M.on_side(v, w, 0.5)]
     return M.replace({t: fan(F[t].tolist(), on, M.at) for t in with_side(F, done)})
 
 

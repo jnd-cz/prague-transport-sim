@@ -232,6 +232,24 @@ class Cut(unittest.TestCase):
         self.assertAlmostEqual(area(V2, F2).sum(), area(V, F).sum(), delta=0.01)
 
 
+    def test_a_corner_on_a_steep_slivers_side_keeps_its_height(self):
+        # (e-1470_n-2084: a bank of 36 cm over 5 mm. A corner rounded where the border crosses lay beside the side, and the bank there 23 mm off)
+        pat = pattern(line(-20, 60, 0), line(-20, 60, 3))
+        off = []
+        for k in range(12):
+            a, b = np.array([1000 + 7 * k, 900, 200000]), np.array([1171 + 7 * k, 2140 + 13 * k, 200000])
+            c = np.round((a + b) / 2 + np.array([5, -1, -360])).astype(int)
+            V = np.array([a, b, c, a - [3000, 0, 0], b + [3000, 0, 0]])
+            V2 = cut(pat, V, np.array([(0, 2, 1), (0, 1, 3), (0, 4, 2), (2, 4, 1)]))[0]
+            for v in V2.astype(float):
+                if (v != V).any(1).all():
+                    # (on the bank's edges alone: those of the wide triangles round it are as flat as the street)
+                    d = [abs((q - p)[0] * (v - p)[1] - (q - p)[1] * (v - p)[0]) / np.linalg.norm((q - p)[:2]) for p, q in ((a, b), (b, c), (c, a))]
+                    off += [min(d)] if min(d) < 1 else []
+        self.assertGreater(len(off), 12)
+        self.assertLess(max(off), 0.25)       # mm beside the edge
+
+
 class Section(unittest.TestCase):
     def tile(self):
         pat = pattern(*SWITCH, [[x, -3.2] for x in range(150, -1, -5)], areas=[shapely.box(55, -4, 80, 12)])
