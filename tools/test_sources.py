@@ -175,10 +175,11 @@ class Readings(unittest.TestCase):
         held = 0
         for sid, r in S.READINGS.items():
             for path, (size, sha) in r["files"].items():
-                if path in listed:
+                earlier = r.get("earlier", {}).get(path)      # (the snapshot pins the reading before this one: the next one takes these files)
+                if path in listed and listed[path]["sha256"] != earlier:
                     self.assertEqual((listed[path]["size"], listed[path]["sha256"]), (size, sha), f"the snapshot's {path}")
                     held += 1
-                if (RAW.parent / path).exists():
+                if (RAW.parent / path).exists() and snapshot.sha256(RAW.parent / path) != earlier:
                     self.assertEqual(((RAW.parent / path).stat().st_size, snapshot.sha256(RAW.parent / path)), (size, sha), path)
                     held += 1
             of_group = {p for p, f in listed.items() if fnmatch.fnmatch(p, f"raw/{S.SOURCES[sid].group}/*")}
@@ -186,6 +187,25 @@ class Readings(unittest.TestCase):
                 self.assertEqual(of_group, set(r["files"]), sid)
         if not held:
             self.skipTest("no reading's files in raw/ and no snapshot pins them yet")
+
+    def test_what_is_not_fit_is_named_for_the_lamps(self):
+        named = lambda **r: sorted(S.unfit("lamps-read", r))  # noqa: E731
+        self.assertEqual(named(stands="none", readers=["none", "none"]), [])
+        self.assertEqual(named(stands="none", readers=["none", "none", "none"]), [])
+        self.assertEqual(named(stands="none", readers=["none"]), ["stands"])
+        self.assertEqual(named(stands="none", readers=["none", "off"]), ["stands"])
+        self.assertEqual(named(stands="there", readers=["there"]), [])
+        self.assertEqual([sorted(S.unfit("lamps-found", {"sure": s})) for s in ("high", "medium", "low")], [[], [], ["sure"]])
+
+    @unittest.skipUnless((RAW / "lamp-search/readers.json.gz").exists(), "gather or fetch raw/lamp-search/")
+    def test_the_lamps_records_have_the_form_the_verdict_reads(self):
+        load = lambda name: json.loads(gzip.decompress((RAW / name).read_bytes()))  # noqa: E731
+        rows, found = load("lamp-reading/lamps.json.gz"), load("lamp-search/found.json.gz")
+        self.assertEqual(load("lamp-reading/readers.json.gz")["lamps"], rows)      # (the hand-overs hold the very records)
+        self.assertEqual(load("lamp-search/readers.json.gz")["found.json"], found)
+        none = [r for r in rows["lamps"] if r["stands"] == "none"]
+        self.assertEqual((len(none), sum(not S.unfit("lamps-read", r) for r in none)), (2259, 1851))      # (three of them farther than 150 m from a track, which nobody checked)
+        self.assertEqual((len(found["found"]), sum(not S.unfit("lamps-found", f) for f in found["found"])), (3226, 2663))
 
     @unittest.skipUnless((RAW / "bus-stop-reading/readings.json.gz").exists() and (RAW / "bus-stop-reading/readers.json.gz").exists(),
                          "gather or fetch raw/bus-stop-reading/")

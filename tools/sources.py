@@ -111,6 +111,7 @@ RAW = {
     "lane-marks": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "support-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "lamp-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
+    "lamp-search": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "bus-stop-reading": (True, "the project's reading of IPR's orthophoto: CC BY 4.0, changed"),
     "railway-reading": (True, "the project's reading of IPR's orthophoto, CC BY 4.0, changed, with OSM's signals, platforms and ways onto them: "
                               "ODbL, with OSM's notice"),
@@ -180,6 +181,19 @@ SOURCES = {
     "paint": Source("painted lines along the streets, read from IPR Praha's leaf-off orthophoto (tools/lane_marks.py)",
                     "lane-marks", f"Road paint (orthophoto): {IPR}",
                     "flown 7 and 8 April 2026, 7 cm a pixel; read 2026-12", "capture"),
+    # the street lamps, read off both flights (#1542): which of the archive's stand (tools/lamp_reading.py), and those it has not (tools/lamp_search.py).
+    # tools/lamp_changes.py is the one that takes lamps away and adds them by these; tools/lamp_wires.py asks the first about lamps over a roadway
+    "lamps-read": Source("the street lamps of the city's archive within 150 m of a tram track, looked for one by one in IPR Praha's orthophotos of both "
+                         "flights (tools/lamp_reading.py)", "lamp-reading", f"Street lamps read (orthophoto): {IPR}",
+                         "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12", "capture",
+                         note="NOT FIT to build from, by the blind check (PR #1656, 2026-12-31): a lamp gone for one reader only (15 of 19 stand or cannot be "
+                              "told). Fit: a lamp that stands (40 of 41); fit with a caveat: one gone for every reader (71 of 76). Not checked: form, "
+                              "height, and the lamps farther than 150 m from a track"),
+    "lamps-found": Source("street lamps the city's archive has not, found in IPR Praha's orthophotos of both flights along lit streets within 600 m of a "
+                          "tram track (tools/lamp_search.py)", "lamp-search", f"Street lamps found (orthophoto): {IPR}",
+                          "flown 7 and 8 April 2026, 7 cm a pixel, and 12 and 13 August 2026; read 2026-12-30 and 31", "capture",
+                          note="NOT FIT to build from, by the blind check (PR #1656, 2026-12-31): a find marked `low` (4 of 7 not right). Fit: one marked "
+                               "`high` or `medium` (58 of 59). Not checked: form, height, what the search misses"),
     # the bus routes' stops, read off both flights (#1603; the tool, tools/trolleybus_reading.py --bus, and the reading's note come
     # with PR #1604: this entry went ahead of them so that a snapshot can pin the files). No layer reads them yet. A tool that
     # does takes each record through unfit() below: the blind re-read (PR #1628) found two things in them not fit to build from
@@ -229,8 +243,32 @@ SOURCES = {
 # to the files it was handed over as (tools/test_sources.py): `files` {path: (bytes, SHA-256)} as the snapshot pins them; `pack` the hand-over in
 # the store's hand-off folder and the file here that it is, byte for byte; `checked` where the re-read and the decision on it are written;
 # `unfit` {field of a record: (whether this record's value is one a build leaves out, why)}. A tool reads a record through unfit(), so that what
-# is not fit reaches no build unawares; it may still show such a value as a guess, never build from it alone.
+# is not fit reaches no build unawares; it may still show such a value as a guess, never build from it alone. `earlier` {path: SHA-256}: the files
+# of an earlier reading that the snapshot pins until these take their place.
 READINGS = {
+    "lamps-read": {
+        "files": {"raw/lamp-reading/lamps.json.gz": (1014732, "be833701be42719eed9eb3460d66c77ee3cace6b452211fa45d633f33e4c9187"),
+                  "raw/lamp-reading/readers.json.gz": (2996678, "36fb8df4b3268bb2b39f453c8af0e3f59f05a0383a62f997247a6786223b4323")},
+        "earlier": {"raw/lamp-reading/lamps.json.gz": "5a5f155add29b41512810d50244d9c9ffea3a440dcb65929b8f1a6d0914613a4",
+                    "raw/lamp-reading/readers.json.gz": "0c00f64750d0f48fcb59e46ae6d881959238ee8a386e025cb0ec17ff809973f3"},
+        "pack": ("lamp-reading-laptop-2026-12-31e.json.gz", "raw/lamp-reading/readers.json.gz"),
+        "checked": "PR #1656: 254 places of both readings judged again blind on 2026-12-31; the maintainer's decision of the same day (PR #1624): lamps gone for "
+                   "every reader are removed where the place is open to the sky and no main street goes dark; those in doubt get a third reader",
+        "unfit": {
+            "stands": (lambda r: r.get("stands") == "none" and (len(r["readers"]) < 2 or set(r["readers"]) != {"none"}),
+                       "gone for one reader only: the check has 15 of 19 such lamps standing or in doubt"),
+        },
+    },
+    "lamps-found": {
+        "files": {"raw/lamp-search/found.json.gz": (262600, "302e5aabef0c75393c7212f01f3f3c09ec819e4ac1ddfa372f97dc8ffaa4e4f6"),
+                  "raw/lamp-search/readers.json.gz": (793276, "18eb61e7440e06a961f2af6ea4f246cd91c670486c614816c03cbab6950027f8")},
+        "pack": ("lamp-search-laptop-2026-12-31c.json.gz", "raw/lamp-search/readers.json.gz"),
+        "checked": "PR #1656: 66 finds judged again blind on 2026-12-31; the maintainer's decision of the same day (PR #1624): those marked `high` or `medium` "
+                   "are built, those marked `low` get a third reader",
+        "unfit": {
+            "sure": (lambda r: r.get("sure") == "low", "a find marked `low`: the check has 4 of 7 not right"),
+        },
+    },
     "bus-stops-read": {
         "files": {"raw/bus-stop-reading/readings.json.gz": (604053, "31aa452c6cfa9602b0bfdb209392ee92efbeb346922029f6a5b1e295c4674207"),
                   "raw/bus-stop-reading/readers.json.gz": (1270466, "9c9bbd6f7a4fffe1455478be259d42fd30b157307650ab18c6e5861b296bc916")},
@@ -294,7 +332,7 @@ LAYERS = {
     "structures": ("zps", "mosty3d", "osm"),  # bridge decks (survey) over the model over OSM tags (#13)
     # the feature layer (#14, tools/features.py): the maintainer's objects, the archive survey's points, the survey's
     # shelter footprints, OSM's nodes of the kinds the survey lacks, rules
-    "furniture": ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm", "rule:placement"),  # (dtm-ti-wms: the overhead
+    "furniture": ("truth", "dtm-ti-wms", "dtmpoints", "zps", "osm", "lamps-found", "rule:placement"),  # (dtm-ti-wms: the overhead
                                                                                        # line's poles, #277)
     "buildings": ("lod2", "osm"),
     "walls": ("zps", "walls", "rule:placement"),

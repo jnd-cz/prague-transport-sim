@@ -546,8 +546,10 @@ def write(out, graph, version, index, root=ROOT):
     tile_file.prune((LAYER,), keep, root, index.get("tiles") or [])    # (a tile with no record now: its old file)
     index.setdefault("layers", {})[LAYER] = {"version": version}
     import sources
+    new = sum(len(g["id"]) for groups in out.values() for g in groups if g.get("source") == "lamps-found")   # (tools/lamp_changes.py: #1542)
     index["provenance"] = sources.stamp("tile_features.py", prev=index.get("provenance"), lists={
-        "features": sources.single("furniture", "dtmpoints", total, "features, cut to the tiles, on the tiles' ground")}, root=root)
+        "features": sources.entry("furniture", [{"dtmpoints": total - new, "lamps-found": new}.get(s, 0) for s in sources.LAYERS["furniture"]],
+                                  "features, cut to the tiles, on the tiles' ground")}, root=root)
     index["attribution"] = sources.attribution(index["provenance"])
     index["tiles"] = [t for _, t in sorted(entries.items()) if any(isinstance(v, dict) and "bytes" in v for v in t.values())]
     tile_file.pack_objects(index, root)   # (the tiles' objects files, of every layer: #1149)

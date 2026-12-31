@@ -55,6 +55,19 @@ The rule is in `tools/lamp_types.py`, its order and figures there. The build wri
 (`lampBy`), its mast and its way to the carriageway into the tiles; F8 paints every lamp in its rule's colour and
 `tileObjects.lamps.counts()` counts them. Only the streets of `streetLamps` in `data/truth.json` are known from a photo. All others are the rule's guess.
 
+## Lamps the orthophoto's reading takes away and adds
+
+The archive is of June 2024. The reading of the 2026 photos (#1542, [lamp-reading.md](lamp-reading.md)) says which of its lamps are gone and
+finds others. `tools/lamp_changes.py` decides what the build takes from it, on the maintainer's words of 31 December 2026: "I would
+remove only those on the top (visible from above) level", and no unlit main streets. Its order and figures are in its own text.
+
+- **Removed:** a lamp every reader has as gone, open to the sky by every source, and no main street dark by it: 1,718 of 1,848. The 130
+  others stay: 85 may lie under or beside another level, 45 would leave a main street dark.
+- **Added:** the finds marked `high` or `medium`, 2,663. The blind check (PR #1656) has 58 of 59 of these right.
+- **Their type** follows what each was read as: a park's low post, a historic lantern, one on a wire, else the rules above. Form and height were
+  not checked, so two arms on one column (198 finds) are drawn as the common lamp with one. Ten on house walls give light and have no model.
+- **F8** paints a lamp added white (`lampBy: found`) and the place of one removed dark red (`gone`).
+
 ## Lamps on wires over the street, and none in the roadway
 
 The maintainer, 27 December 2026: in Revoluční the lamps stood in the middle of the street, where they hang on wires between the

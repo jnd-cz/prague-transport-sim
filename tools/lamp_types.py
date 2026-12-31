@@ -14,6 +14,11 @@ historic ones of most Legií. So the type is a decision (`lampBy` names the rule
 - `gone`, `off`, `read`, `wall`, `hook`, `photo`, `roadway`, `nowire`: a lamp over a roadway. It hangs on a wire between the houses, `span`, with its
             `wire`, or is left out: no column stands in a roadway unless the orthophoto's reading saw it (tools/lamp_wires.py). One left
             out is `light`, nothing drawn and its light kept, but where the reading shows no lamp: `none`
+- `gone`    also off the roadway: every reader of the orthophoto sees none there, the place is open to the sky and no main street goes dark
+            by it (tools/lamp_changes.py, #1542): none, and no light
+- `found`   a lamp the reading saw where the archive has none (the same). Its type: a photographed street's, then the family it was read as
+            (`park`, historic `lantern`), then the rules by place, where a street's lamp is never a park's; hung on a wire where it was read so; one on a
+            house wall has no model yet, `light`
 - `fact`    data/truth.json `streetLamps`: the type the maintainer's photo of that street shows
 - `code`    the archive's decorative code beside a carriageway: the historic `lantern`
 - `street`  a carriageway within ROAD m: the swan-neck lamp, `crook`, grey
@@ -48,6 +53,7 @@ SUPPORTS = ("catenary_pole", "wall_rosette")
 UNDRAWN = ("none", "light")   # no lamp is drawn: none there, or one nobody has seen whose light is kept (tools/lamp_wires.py UNSEEN)
 FIGURES = ("star", "comet", "angel", "girl", "bell")   # (src/xmasModels.js)
 HERE = 3.0       # m from a fact's place to its lamp
+FAMILY = {"park": "park", "stop": "park", "historic": "lantern"}   # what a lamp the reading found was read as; any other goes by its place
 ROAD = 12.0      # m from a carriageway's middle: 39,434 of the 59,898 lamps
 TURN = 40.0      # m: a lamp farther from any road turns nowhere
 SAME = 1.6       # m: two records of one lamp
@@ -133,7 +139,7 @@ def doubles(xy, held):
     return gone
 
 
-def over_roads(groups, features, masts, known, gone, surfaces, town, reading):
+def over_roads(groups, features, masts, known, gone, surfaces, town, reading, removed=(), found=()):
     """tools/lamp_wires.py's decisions on the lamps' groups and on those the archive has on buildings: ({index into the first's
     lamps: (lamp, by, wire)}, the same of the second's)."""
     import lamp_wires as W
@@ -144,14 +150,23 @@ def over_roads(groups, features, masts, known, gone, surfaces, town, reading):
     xy = [q["xy"] for q in points]
     by, _ = nearest(np.asarray(stand, float).reshape(-1, 2), np.asarray(xy, float).reshape(-1, 2))
     for i, q in enumerate(points):
-        q["on"] = i < n and (masts[i] is not None or i in gone) or not q["wall"] and by[i] <= W.FOOT
+        q["on"] = q["id"] in removed or i < n and (masts[i] is not None or i in gone) or not q["wall"] and by[i] <= W.FOOT
+        if q["id"] in found:      # (a foot two readers put there: it hangs where they say so, and nowhere else)
+            q["on"] = found[q["id"]]["hang"] != "span"
+    reading = {**reading, **{k: "span" for k, f in dict(found).items() if f["hang"] == "span"}}
     got = W.decide(points, surfaces.inside(xy), town, reading, {i for i, t in known.items() if t == "span"})
     return {i: v for i, v in got.items() if i < n}, {i - n: v for i, v in got.items() if i >= n}
 
 
-def assign(features, roads, names, facts, xmas=(), streets=None):
+def assign(features, roads, names, facts, xmas=(), streets=None, removed=(), found=None):
     """Writes `lamp`, `lampBy`, `mast`, `heading`, `xmas` and `wire` into the lamps' groups of a feature layer; the counts by (type, rule).
-    `streets`: (surfaces, town, reading) of tools/lamp_wires.py, without which no lamp hangs and none is left out of a roadway."""
+    `streets`: (surfaces, town, reading) of tools/lamp_wires.py, without which no lamp hangs and none is left out of a roadway. `removed`: the ids of
+    the lamps that are gone, `found`: {id: {"hang", "family"}} of those the reading added (tools/lamp_changes.py)."""
+    found = found or {}
+    for g in features["groups"]:      # (named once before: tools/lamp_changes.py asks which lamps give light first)
+        for k in ("wire", *(("lamp", "lampBy") if g["kind"] == WALL else ())):
+            if g["kind"] in (*KINDS, WALL):
+                g.pop(k, None)
     groups = [g for g in features["groups"] if g["kind"] in KINDS and len(g["id"])]
     log = Counter()
     if not groups:
@@ -163,26 +178,36 @@ def assign(features, roads, names, facts, xmas=(), streets=None):
     P, street = carriageways(roads)
     to_street, _ = nearest(P[street], xy)
     to_road, road = nearest(P, xy)
-    known, gone = fact_types(facts, names, xy), doubles(xy, masts)
+    ids = [i for g in groups for i in g["id"]]
+    out = {k for k, i in enumerate(ids) if i in removed}
+    left = [k for k in range(len(xy)) if k not in out]      # (a new lamp beside a gone one is no second record of it)
+    known, gone = fact_types(facts, names, xy), {left[k] for k in doubles(xy[left], [masts[k] for k in left])}
     inner = np.hypot(xy[:, 0] - INNER[0][0], xy[:, 1] - INNER[0][1]) <= INNER[1]
-    over, walls = over_roads(groups, features, masts, known, gone, *streets) if streets else ({}, {})
+    over, walls = over_roads(groups, features, masts, known, gone, *streets, removed, found) if streets else ({}, {})
     rows = []
     for i in range(len(xy)):
-        on = masts[i] is not None
+        on, new = masts[i] is not None, found.get(ids[i])
+        if i in out:
+            rows.append(("none", "gone", None, None, None))
+            continue
         if i in gone:
             rows.append(("none", "same", None, None, None))
             continue
         if i in over:
             lamp, by, wire = over[i]
+            by = "found" if new and lamp == "span" else by
             rows.append((lamp, by, None, None, wire))
             continue
         lamp, by = known.get(i), "fact"
         if lamp == "span" or lamp in ON_MAST and not on:
             lamp = None
         if lamp is None:
-            near = to_street[i] <= ROAD or on
-            lamp, by = (("lantern", "code") if code[i] and near else ("park", "park") if not near else
+            family = new and FAMILY.get(new["family"])
+            near = to_street[i] <= ROAD or on or bool(new) and new["family"] == "street"
+            lamp, by = (family, "found") if family else (("lantern", "code") if code[i] and near else ("park", "park") if not near else
                         ("crook:green", "inner") if inner[i] else ("crook", "street"))
+        if new:
+            lamp, by = "light" if new["hang"] == "wall" else lamp, "found"
         turn = None
         if to_road[i] <= TURN:
             d = P[road[i]] - xy[i]
@@ -354,10 +379,10 @@ def read(name, root=ROOT):
         return json.load(f)
 
 
-def of_city(features, root=ROOT, areas=None, walls=None, ground=None):
+def of_city(features, root=ROOT, areas=None, walls=None, ground=None, changes=True):
     """assign() with the city's own files (tools/tile_features.py main); `areas`: data/city.dtm.json's, `walls`: lamp_wires.Walls
     and `ground`: tile_objects.CityGround, if the caller has them. The hanging lamps' wires are tied to the tiles' buildings, so
-    those are built before."""
+    those are built before. `changes`: with the lamps the orthophoto's reading takes away and adds (tools/lamp_changes.py), else the archive's alone."""
     import lamp_wires as W
     import tile_file
     import track_graph
@@ -367,8 +392,14 @@ def of_city(features, root=ROOT, areas=None, walls=None, ground=None):
     graph = read("city.graph.json", root)
     town = W.Town(W.houses_of(root), W.hooks_of(root), [track_graph.edge_points(graph, i) for i in range(len(graph["edges"]["a"]))],
                   walls or W.Walls(index, root), ground or CityGround(index, root))
-    return assign(features, read("city.roads.json", root), names, truth["streetLamps"]["streets"], truth["christmasLights"]["figures"],
-                  (W.Surfaces(areas or read("city.dtm.json", root)["areas"]), town, W.reading_of(root)))
+    rest = (read("city.roads.json", root), names, truth["streetLamps"]["streets"], truth["christmasLights"]["figures"],
+            (W.Surfaces(areas or read("city.dtm.json", root)["areas"]), town, W.reading_of(root)))
+    log = assign(features, *rest)
+    if not changes:
+        return log
+    import lamp_changes
+    got = lamp_changes.of_city(features, root)
+    return assign(features, *rest, got["go"], lamp_changes.add(features, got["new"]))
 
 
 def say(log):

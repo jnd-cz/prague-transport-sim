@@ -7,6 +7,7 @@
     python -P -E tools/lamp_search.py --check reports/lamp-search/read/A-0001.json
     python -P -E tools/lamp_search.py --third --ask                      # sheets and tasks of a third reading where the first two differ
     python -P -E tools/lamp_search.py --pair                             # the readings of each window -> found.json, and the readers' score; with --batches the score of these alone
+    python -P -E tools/lamp_search.py --gather                           # the finds and the readers' own files -> raw/lamp-search/
 
 tools/lamp_reading.py asks of each lamp of the archive whether it stands. This one looks where the archive has none. **A window** is SIDE m square, north up,
 on both flights beside each other; lamps known to stand are ringed, and the reader (docs/research/lamp-search.md) marks the foot of every other one.
@@ -27,6 +28,7 @@ flights it was read from, and every reader's words. What stays open is in `singl
 import argparse
 import glob
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -42,8 +44,10 @@ from scipy.spatial import cKDTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # (python -P leaves it out)
 import lamp_reading as L  # noqa: E402
 import support_reading as SR  # noqa: E402
+from atomic import replacing  # noqa: E402
 
 OUT = os.path.join(SR.ROOT, "reports", "lamp-search")
+RAW = os.path.join(SR.ROOT, "raw", "lamp-search")
 SIDE, SCALE = 36.0, 14       # m of a window, px a metre (April's photo has 14)
 STEP = 30.0                  # m of a street a window takes: its neighbours overlap by the rest
 ACROSS, DOWN, SHEETS = 2, 2, 12     # windows a sheet, sheets a batch
@@ -572,9 +576,26 @@ def thirds(out=OUT):
     return got
 
 
+PACKED = ("read/*", "third/read/*", "second/read/*", "second/sheets/*", "second/plan", "second/order", "second/asked", "plan", "found", "third/plan", "third/order",
+          "sheets/*", "third/sheets/*")
+
+
+def gather(out=OUT, raw=RAW, log=print):
+    """The finds, and every reader's own files with the plan and what each sheet showed, into raw/lamp-search/ (tools/sources.py READINGS holds both to their hash)."""
+    files = {os.path.relpath(p, out).replace(os.sep, "/"): SR.load(p) for p in sorted(p for k in PACKED for p in glob.glob(os.path.join(out, k + ".json")))}
+    os.makedirs(raw, exist_ok=True)
+    SR.squeezed(os.path.join(raw, "found.json.gz"), files["found.json"])
+    with replacing(os.path.join(raw, "readers.json.gz"), "wb") as f:      # (a hand-over is this file, byte for byte)
+        f.write(gzip.compress(json.dumps(files, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 9, mtime=0))
+    for name in ("found.json.gz", "readers.json.gz"):
+        with open(os.path.join(raw, name), "rb") as f:
+            body = f.read()
+        log(f"raw/lamp-search/{name}: {len(body)} bytes, sha256 {hashlib.sha256(body).hexdigest()}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for name in ("plan", "tiles", "ask", "sheets", "third", "pair"):
+    for name in ("plan", "tiles", "ask", "sheets", "third", "pair", "gather"):
         ap.add_argument(f"--{name}", action="store_true")
     ap.add_argument("--batches", help="these batches: 1-20")
     ap.add_argument("--check", metavar="FILE")
@@ -584,6 +605,8 @@ def main(argv=None):
         if glob.glob(os.path.join(OUT, "read", "*.json")):
             raise SystemExit("windows of this plan are read already: a new plan would number them anew")
         SR.save(path, planned())
+    if a.gather:
+        return gather()
     plan = SR.load(path)
     if a.tiles and any([tiles(plan, only, f, a.ask) for f in FLIGHTS]):
         return 1
