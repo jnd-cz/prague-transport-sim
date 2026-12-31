@@ -1869,7 +1869,8 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     also asked FLOOR_CLEAR out from it: the road by the same passage, (-627, -600), surveyed at 193.0 m, has 191.1 m at
     itself and 193.2 m from a metre out on. What it has there counts where it is the survey's height within FLOOR_SAME, a
     metre further out too: it can be a wall's top or, by (-3477, -5365), its face. And none is raised where the lidar a step on, out from the
-    deck or into the triangle, is nearer the height it has."""
+    deck or into the triangle, is nearer the height it has, or has nothing. The triangles that meet at one corner of one
+    street decide together: raised by one and left by the next, the street would tear there."""
     x, y, tx, ty, own = (np.asarray(v, float) for v in (x, y, tx, ty, own))
     z = np.array(z, float)
     up = np.zeros(len(z), bool)
@@ -1888,7 +1889,12 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
         with np.errstate(invalid="ignore"):
             level = (np.abs(far - own[k[i]]) <= FLOOR_SAME) & (np.abs(on - own[k[i]]) <= FLOOR_SAME)
         zl[i[level]] = np.fmax(zl[i[level]], far[level])
-    to = np.minimum(own[k], zl)
+    # (one corner of one street, however many of its triangles meet there: what holds for one of them holds for all, or
+    # the street would tear at it)
+    same = np.unique(np.round(np.column_stack([x[k], y[k], own[k]]), 3), axis=0, return_inverse=True)[1].ravel()
+    most = np.full(len(k), -np.inf)
+    np.maximum.at(most, same, np.where(np.isnan(zl), -np.inf, zl))
+    to = np.minimum(own[k], most[same])
     # (at a wall's foot both climb the wall, and the raster a step on has the street: the lane by the same passage,
     # (-624, -646), 189.1 m, where the outline has 190.9 m and the wall's own cells 192.9 m)
     i, n, _ = out_from(deck, x[k], y[k], tx[k], ty[k])
@@ -1899,12 +1905,14 @@ def off_the_floor(deck, x, y, tx, ty, z, own, lidar):
     # of its triangle, 190.5 m)
     into = [((c * n).sum(axis=1) >= 0)
             | ~shapely.dwithin(deck, shapely.points(x[k[i]] + far * c[:, 0], y[k[i]] + far * c[:, 1]), FLOOR_PIT) for far in (1.0, 2.0)]
-    street = np.zeros(len(k), bool)
+    street = np.ones(len(k), bool)       # (a corner in under the deck has no way out from it, and stays)
+    street[i] = False
     for way, far, of in ((n, 1.0, slice(None)), (n, 2.0, slice(None)), (n, 3.0, slice(None)), (c, 1.0, into[0]), (c, 2.0, into[1])):
         j = i[of]
         on = np.asarray(lidar(x[k[j]] + far * way[of, 0], y[k[j]] + far * way[of, 1]), float)
         with np.errstate(invalid="ignore"):
-            street[j] |= on < (z[k[j]] + to[j]) / 2
+            street[j] |= ~(on >= (z[k[j]] + to[j]) / 2)      # (nor is one raised where the raster has nothing)
+    street = np.bincount(same, street)[same] > 0
     with np.errstate(invalid="ignore"):
         ok = (to - z[k] >= SMEAR_MIN) & ~street
     z[k[ok]], up[k[ok]] = to[ok], True

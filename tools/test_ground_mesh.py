@@ -1395,6 +1395,29 @@ class BesideAStrip(unittest.TestCase):
         def mouth(px, py):
             return np.where(np.asarray(px) > 13.2, 193.3, 188.0)
         self.assertFalse(gm.off_the_floor(deck, x[3:4], y[3:4], tx[3:4] - 1.1, y[3:4], np.array([188.0]), np.array([193.3]), mouth)[1].any())
+        # (only the look out from the deck sees this lane: the triangle runs along the edge)
+        along = gm.off_the_floor(deck, x[1:2], y[1:2], x[1:2], y[1:2] + 3, np.array([188.0]), np.array([191.0]),
+                                 lambda px, py: np.where(np.asarray(px) > 11.5, 188.0, 193.3))
+        self.assertFalse(along[1].any())
+        # (a wall square to the deck's edge: the triangle back towards the deck sees no lane, the one along it does, and the
+        # corner they share stays for both, or the street would tear there; another street's corner there has its own say)
+        def square(px, py):
+            return np.where(np.abs(np.asarray(py) - 10) < 0.8, 193.0, 188.0)
+        two = gm.off_the_floor(deck, np.full(3, 11.5), np.full(3, 10.0), np.array([11.5, 10.6, 10.6]), np.array([12.0, 10.4, 10.4]),
+                               np.full(3, 188.0), np.array([191.0, 191.0, 192.0]), square)
+        self.assertEqual(two[1].tolist(), [False, False, True])
+        # (the raster 2.5 m out has the survey's level and a metre on has not: a face passing it, not the street)
+        def step(px, py):
+            return np.interp(px, [10.0, 10.9, 11.1, 12.3, 12.5, 13.5], [188.0, 188.0, 190.1, 190.1, 192.0, 193.0])
+        self.assertFalse(gm.off_the_floor(deck, x[:1], y[:1], tx[:1], y[:1], np.array([188.0]), np.array([192.0]), step)[1].any())
+        # (past those 2.5 m the raster at the corner itself is what counts: a gutter in the street)
+        self.assertFalse(gm.off_the_floor(deck, np.array([13.9]), y[:1], np.array([14.9]), y[:1], np.array([188.0]), np.array([193.3]),
+                                          lambda px, py: np.where(np.abs(np.asarray(px) - 13.9) < 0.2, 188.0, 193.3))[1].any())
+        # (a corner in under the deck, its triangle outside; and where the raster has nothing a step on)
+        self.assertFalse(gm.off_the_floor(deck, np.array([9.5]), y[:1], np.array([10.4]), y[:1], np.array([188.0]), np.array([193.3]),
+                                          lambda px, py: np.full(len(px), 193.3))[1].any())
+        self.assertFalse(gm.off_the_floor(deck, x[3:4], y[3:4], tx[3:4], y[3:4], np.array([188.0]), np.array([193.3]),
+                                          lambda px, py: np.where(np.asarray(px) > 14, np.nan, 193.3))[1].any())
         # (under the deck nothing is raised, whatever the two have there)
         self.assertFalse(gm.off_the_floor(deck, x[5:], y[5:], tx[5:], y[5:], z[5:], np.array([193.3]), lambda px, py: np.full(len(px), 193.3))[1].any())
         # (never down, and nothing without a deck or a survey)
