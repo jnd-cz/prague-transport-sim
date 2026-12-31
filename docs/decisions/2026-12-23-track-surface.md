@@ -268,8 +268,9 @@ The city's other 606 tiles have no bed, or beds in asphalt alone (31 tiles), whi
 With today's look nobody sees the pattern but everybody loads it. The build of the ground takes about 15 minutes more over all its blocks (57 before)
 and no more memory (7 GB for the largest block).
 
-The areas in the build are those of `tools/junction_setts.py` without the orthophoto's readings, because those are in no pinned source: 59,847 m²
-against the prototype's 59,779, of which 56,186 are the same. At Otakarova a part of the junction (408 m²) stays asphalt that the prototype filled.
+The areas in the build are those of `tools/junction_setts.py` without the orthophoto's readings, because those are in no pinned source: 59,851 m²
+against the prototype's 59,779, of which 56,187 are the same. So 3,591 m² of the prototype's are missing (408 at Otakarova stay asphalt) and 3,664
+are laid that it left out: at Národní divadlo the straight tracks have the junction's grey setts where the readings kept the street's mixed ones (150 m²).
 
 ## Limits
 
