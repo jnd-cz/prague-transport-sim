@@ -41,6 +41,12 @@ def openings(ys=(0.0,), ways=(), roofs=(), known=None, **more):
     return Openings(tb.Tracks([track(e, y) for e, y in enumerate(ys)]), ways, lambda xs, ys: np.full(len(xs), 200.0), roofs, known, **more)
 
 
+def op_front(ys, P):
+    """The front wall at x = -40 of a hall over level tracks."""
+    out, _, _ = openings(ys).one(P)
+    return out[np.repeat(np.abs(out.reshape(-1, 3, 3)[:, :, 0].mean(axis=1) + 40) < 0.1, 3)]
+
+
 def area(P):
     T = P.reshape(-1, 3, 3)
     return float(np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2)
@@ -157,6 +163,27 @@ class Buildings(unittest.TestCase):
         self.assertEqual(sorted({round(p.centroid.y, 1) for p in piers}), [-4.8, -1.6, 1.6, 4.8])
         self.assertEqual(len(piers), 4)
         self.assertLess(max(p.bounds[3] - p.bounds[1] for p in piers), 0.5)
+
+    def test_a_hall_whose_rails_climb_inside_has_its_ceiling_over_the_highest(self):
+        """Žižkov's rails climb 3.3 m from the doors to the far end: the lintel is by the rails at the front, the ceiling by
+        the highest inside (samples of the city's hall tracks with a face under 3.2 m over the rail: 318, now 5)."""
+        ys = (-6.4, -3.2, 1.8, 5.0)
+        climb = [(e, [(-100.0, y), (-40.0, y), (30.0, y), (39.0, y)], [200.0, 200.0, 203.3, 203.3], [5.5] * 4) for e, y in enumerate(ys)]
+        P = box(-40, -11, 40, 9, 197.5, 212.0)
+        op = Openings(tb.Tracks(climb), (), lambda xs, ys: np.full(len(xs), 200.0))
+        out, lining, what = op.one(P)
+        self.assertEqual(what["kinds"], ["track"])
+        self.assertAlmostEqual(float(lining[:, 2].max()), 203.3 + tp.DOOR)
+        T = lining.reshape(-1, 3, 3)
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        flat = np.abs(n[:, 2]) > 0.9 * np.linalg.norm(n, axis=1)
+        self.assertTrue(flat.any())
+        self.assertAlmostEqual(float(T[flat][:, :, 2].min()), 203.3 + tp.DOOR)      # (no part of it at the lintel's height)
+        # (the doors stay as high as they were, and over them the room is closed towards the wall)
+        front = out[np.repeat(np.abs(out.reshape(-1, 3, 3)[:, :, 0].mean(axis=1) + 40) < 0.1, 3)]
+        self.assertAlmostEqual(area(front), area(op_front(ys, P)), places=3)
+        self.assertGreater(inside(lining, -40, -39.9, -8, 7, 200.0 + tp.DOOR, 203.3 + tp.DOOR), 0)
+        self.assertEqual(inside(lining, -39.4, 38.5, -7.0, 6.0, 199.5, 203.3 + tp.DOOR - 0.1), 0)
 
     def test_what_lies_over_or_under_the_tracks_level_is_not_touched(self):
         for z0, z1 in ((206.0, 215.0), (190.0, 199.0)):
