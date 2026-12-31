@@ -98,6 +98,52 @@ Two readers of one model on the same picture: agreement, not proof. The 20 calib
 - **The timetable's stop point is no place for the post**: 5.7 m from the post read in the middle, 19 m at 90 %, over 10 m at 29 %, over 25 m at 126 posts even after the second pictures. On picture 15013 it lies 50 m behind the post of the only stop there.
 - **The post stands at the front end of the stop's paint**: 0.4 m behind it in the middle, where both are read (1,027).
 
+### A second reader for every record, a third where they differ (31 December 2026)
+
+Read after the hand-over and the pin, on the maintainer's word of 31 December for the orthophoto readers; the pinned records are not changed by it. No new picture, no tile and no new field: the brief as it stands, the pictures as drawn.
+
+- **Second reader** (D, Opus 5.6, medium effort; batches T): the 2,665 pictures whose record counts and that had no second reader: 2,410 in a random order (seed 1603 + 3); then the 114 whose record is E's; then the 141 with a bus lane's `yes`,
+  once #1628's readers had saved their own look at the lane there. 2,665 pictures, 223 runs, 21.4 million tokens. With the tenth, **each of the 2,942 pictures whose record counts has a second reader**, and so has each of the 3,337 stop points.
+- **Third reader** (F, Opus 5.6, high effort; batches U): the 319 pictures where the second reader differs from the record that counts in a word: how the bus stands (both telling it), how many shelters, the stop's paint seen or not,
+  whether the flights differ (both telling it), a bus lane's `yes` against `no`. Not for the post alone: by the decision of 29 December a `low` post is not read again. 28 runs, 2.8 million tokens.
+
+| The second reader against the record that counts | All 2,942 pictures | The tenth with the calibration, 352 |
+|---|---|---|
+| how the bus stands | 2,732 of 2,847 | 291 of 302 |
+| a bay or not; an island or not | 2,771 and 2,829 of 2,847 | 296 and 300 of 302 |
+| the stop's paint seen or not | 2,849 of 2,895 | 343 of 347 |
+| a shelter or none; as many | 2,813 and 2,794 of 2,895 | 341 and 338 of 347 |
+| a shelter's length within 1 m | 1,482 of 1,513 | 181 of 184 |
+| a post written or none | 2,684 of 2,895 | 320 of 347 |
+| the same post within 1.5 m, where both wrote one | 2,252 of 2,391 (0.1 m in the middle, 0.6 m at 90 %) | 238 of 244 |
+| a bus lane before / after | 2,633 of 2,650 / 2,659 of 2,674 | 281 of 281 / 280 of 281 |
+| the two flights differ or not | 2,602 of 2,682 | 298 of 306 |
+| a bay's four places along, 90 % | 3.0 m | 2.5 m |
+| unreadable to one or both | 47 | 5 |
+
+- **The post by its sureness**: where the record says `high` the second reader has the same post at 991 of 996; `medium` 874 of 930 (another at 35, none at 21); `low` 387 of 577 (another at 101, none at 89). Where the record has no post, the second
+  reader writes one at 99 of 392. So a `low` post is the same guess twice at two in three, as the tenth and the blind re-read had it.
+- **Shelters**: where the record has none the second reader sees one at 40 of 1,380; where it has one the second sees none at 42 of 1,515.
+- **A bus lane's `yes`** in the record: the second reader says `yes` too at 111 of 130 before the stop (`no` at 10, not to be told at 9) and at 87 of 107 after it (`no` 10, not to be told 10). A `no` in the record: `yes` at 7 of 2,615 and 5 of 2,651.
+- **Works**: on the 114 pictures looked at again for works the second reader, who had the word `works` too, says `works` at 29 of E's 39 and sees no change at 19 of the 67 where E says the stop changed. A `no` for a change stays weak.
+
+| A word in dispute, and whose the third reader has | Pictures | The record's | The second reader's | Neither's, or not to be told |
+|---|---|---|---|---|
+| how the bus stands | 115 | 54 | 57 | 4 |
+| how many shelters | 101 | 45 | 52 | 4 |
+| the stop's paint seen or not | 46 | 19 | 27 | 0 |
+| whether the flights differ | 80 | 36 | 41 | 3 |
+| a bus lane | 28 | 8 | 13 | 7 |
+| all | 370 | 162 | 190 | 18 |
+
+**Where two readers differ, neither is the better one.** The third reader, at higher effort, has the record's word at 162 of 370 and the second reader's at 190. So a word in dispute is doubtful whoever wrote it, and the record that counts is no
+more than the one read first. What stands is agreement: how the bus stands is undisputed at 96 % of the pictures, a shelter or none at 97 %. A user who needs a disputed word has two against one in the readers' files; no rule that settles
+them is written, and the records by place are as they were but for `read` (the letters of all who read the picture) and `agree`.
+
+**The night's files**: `store/handoff/bus-stop-reading-laptop-2026-12-31a.json.gz`, 1,574,545 bytes, SHA-256 `41e82246075f892e8c0744701d9f322a52f45b77d9b7a4a5f4510c22e5baaf0d`: all 600 readers' files, the plan, the batches and the journal;
+`--bus --same FILE` gets the same 3,337 records back from it, here and from the copy fetched back from the store. Not pinned and not registered: the pinned `raw/bus-stop-reading/` is the reading of 29 December, and the readings by place gathered from
+this pack differ from it in `read` at 3,051 stop points and in `agree` at 3,014, and in nothing else. The night's readers: 251 runs, 24.1 million tokens, 2,984 picture readings in 35 minutes; no tile was asked for.
+
 ## What could not be read
 
 - **38 pictures, 43 stop points**: under the roofs of Kačerov, Černý Most, Palmovka, Roztyly and Anděl; under road and railway bridges (Florenc, Na Hůrce, Peluněk, Záběhlice, Lihovar, Odra); in the deep shade of tall houses in both flights

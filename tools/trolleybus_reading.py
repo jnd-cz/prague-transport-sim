@@ -57,7 +57,9 @@ August below; the record says which of the two it goes by (`by`) and whether the
 The pictures are read in batches of BATCH (batches.json): K the calibration's, read by every reader; H the rest, read by A or C; S the second
 reader's tenth, read by B or D; R the second pictures, read by C; V the pictures a reader said to differ between the flights before `works` was a
 word for it, read anew by BUS_OVER, whose record then counts before the first reader's (#1604: August showed works at one such stop, and its
-temporary post was taken for the stop's). A reader's letter says its model (BUS_READERS), and so does each record. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
+temporary post was taken for the stop's); T every other picture whose record counts, read by D after the hand-over (31 December 2026), so that
+each record has a second reader; U the pictures where the first two differ in a word, read by F. A third reader's record is kept with the
+others; by place it adds its letter to `read` and nothing else. A reader's letter says its model (BUS_READERS), and so does each record. A batch is read once all its pictures are drawn, and a picture is drawn once every tile under it is here.
 Fetches take turns with any other session's on the machine: one lock file in the tiles' cache, held for each request and its pause (`turn`).
 """
 import argparse
@@ -112,8 +114,8 @@ BUS_ACROSS = 10.0       # m below a picture's middle line the timetable's point 
 #                         lies a metre behind the kerb in the middle, so past this the shelter's place falls off the frame's lower edge at 15 m)
 BUS_MOVED_FROM = 10470  # the first picture moved so: those before it were with their readers when the first 272 records showed the need
 BATCH = 12              # pictures a reader's batch
-BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6", "E": "claude-opus-5-6"}   # a letter is one model's: A and C read
-#                         first, B and D second (the maintainer, 28 December 2026: every reader started from that evening on is Opus 5.6)
+BUS_READERS = {"A": "claude-fable-5-2", "B": "claude-fable-5-2", "C": "claude-opus-5-6", "D": "claude-opus-5-6", "E": "claude-opus-5-6", "F": "claude-opus-5-6"}   # a letter is one model's: A and C read
+#                         first, B and D second (the maintainer, 28 December 2026: every reader started from that evening on is Opus 5.6); F third, where the first two differ
 BUS_OVER = "E"          # the reader of batches V: its record of a picture counts before any other's
 BUS_ONCE = 50           # the first batch H from which a stop point at the very place of an earlier one is not read again (the feed has many posts twice, under
 #                         a number with P at its end and one without): it takes the other's reading (`same`), but where the second reader has it
