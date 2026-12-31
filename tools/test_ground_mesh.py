@@ -132,6 +132,15 @@ class File(unittest.TestCase):
         np.testing.assert_array_equal(np.unique(W, axis=0), np.unique(W2, axis=0))
         np.testing.assert_array_equal(W * Q, np.round(W * Q))
 
+    def test_the_file_is_the_same_whatever_order_the_triangles_come_in(self):
+        """(#1618: the triangulation gives them in the machine's order. Here a fan, all of whose triangles share their
+        lowest vertex)"""
+        V = mm([0, 0, 200000], [1000, 0, 200100], [1000, -500, 199900], [1000, -1000, 200000], [500, -1000, 201234], [0, -1000, 200000])
+        F = np.array([[0, i, i + 1] for i in range(1, 5)])
+        cls, draw = np.ones(4, int), np.array(["road", "sidewalk", "road", "green"], dtype=object)
+        got = {gm.encode(V, F[o], cls, shapely.box(0, -1, 1, 0), draw[o], draw[o])[0] for o in map(list, ([0, 1, 2, 3], [2, 0, 3, 1], [3, 2, 1, 0]))}
+        self.assertEqual(len(got), 1)
+
     def test_draw_classes_round_trip_with_their_triangles(self):
         V = mm([0, 0, 200000], [1000, 0, 200100], [1000, -1000, 199900], [0, -1000, 200000], [500, -500, 201234])
         F = np.array([[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]])

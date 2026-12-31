@@ -211,7 +211,9 @@ def classify(G, Tn, gi, X, L, reach=REACH, near=NEAR):
     out = []
     for p, nn, ts in zip(G, nrm, twin):
         best = None
-        for q in tx.query_ball_point(p, reach):
+        # (in the strokes' order: where two colours' strokes end at one point, both are as near and the first drawn is
+        # taken. The index hands its hits over in the order the compiler's sort packed it in, #1618)
+        for q in sorted(tx.query_ball_point(p, reach)):
             v = X[q] - p
             lat = float(v @ nn)
             if abs(lat) < near or (ts != 0 and np.sign(lat) == ts):

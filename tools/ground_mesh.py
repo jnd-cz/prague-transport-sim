@@ -4381,7 +4381,8 @@ def hilbert(x, y, order=20):
 def encode(V, F, cls, box, draw=None, area=None):
     """(bytes, layout): the vertices along a Hilbert curve over the box's 1 m cells, as differences of x, y, z in mm from
     the box's north-west corner and its base; per class its triangles, each turned to start at its lowest index (its
-    winding kept), sorted by it: that index's difference to the previous one's and the other two as differences to it.
+    winding kept), sorted by it and then by the other two: that index's difference to the previous one's and the other
+    two as differences to it.
     (Line 37, 2.45 M triangles: by rows 12.0 MB gzip, along the curve 8.7 MB, brotli 7.3 MB.)
     Per triangle names, "" for none, after all the triangles: `draw` (what the page draws it as) and then `area` (the
     survey's class under it, what the page's lookup answers), each per class with names in the same order as runs (index
@@ -4403,7 +4404,9 @@ def encode(V, F, cls, box, draw=None, area=None):
         r = t.argmin(1) if len(t) else np.zeros(0, int)
         k = np.arange(len(t))
         t = np.stack([t[k, r], t[k, (r + 1) % 3], t[k, (r + 2) % 3]], 1) if len(t) else t.reshape(0, 3)
-        o = np.argsort(t[:, 0], kind="stable")
+        # (by all three corners: those that share their lowest came in the order the triangulation gave them, the machine's:
+        # of the 682 ground tiles that differed between Windows and Linux 470 held the same triangles in another order, #1618)
+        o = np.lexsort((t[:, 2], t[:, 1], t[:, 0]))
         t = t[o]
         first = t[:, 0]
         dd = np.column_stack([np.diff(np.concatenate([[0], first])), t[:, 1] - first, t[:, 2] - first])

@@ -44,6 +44,16 @@ class Geometry(unittest.TestCase):
         self.assertAlmostEqual(out[-1][1], 30, places=9)
         self.assertGreater(min(math.hypot(x - 30, y) for x, y in out), 1)  # (the corner rounded)
 
+    def test_a_street_that_ends_on_a_crossing_touches_it_whichever_way_the_last_bit_falls(self):
+        """(#1618: the crossing on line 22 at (92.5, -758.9), whose street ends at its node)"""
+        a, b, end, on = (90.349, -761.83), (95.311, -755.071), (92.5, -758.9), (90.067, -757.114)
+        t = ((end[0] - a[0]) * (b[0] - a[0]) + (end[1] - a[1]) * (b[1] - a[1])) / ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)
+        for bit in (-1e-9, 0.0, 1e-9):
+            q = a[0] + (b[0] - a[0]) * t + bit, a[1] + (b[1] - a[1]) * t
+            self.assertTrue(nw.crosses(*a, *b, *q, *on))
+        self.assertFalse(nw.crosses(*a, *b, 91.5, -758.1, *on))   # (1.2 m short of it)
+        self.assertFalse(nw.crosses(0, 0, 5, 0, 5, 0, 9, 0))      # (on in one line)
+
     def test_path_at(self):
         p = nw.Path([[0, 0], [10, 0], [10, 10]])
         x, y, hx, hy = p.at(np.array([-5, 5, 15, 99]))

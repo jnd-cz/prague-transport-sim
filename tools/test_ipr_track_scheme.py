@@ -89,6 +89,14 @@ class Classify(unittest.TestCase):
         self.assertTrue(np.all(c[:8] == "grass"))
         self.assertEqual(c[-1], "none")
 
+    def test_of_two_colours_ending_at_one_point_the_first_drawn_is_taken(self):
+        """The index hands equal points over in an order of its own, another one on another machine (#1618)."""
+        x = np.arange(2.5, 500, 5.0)
+        G, spot = np.column_stack([x, np.zeros_like(x)]), np.column_stack([x, np.full_like(x, -20.0)])
+        c = S.classify(G, np.tile([1.0, 0.0], (len(G), 1)), np.zeros(len(x), int), np.vstack([spot, spot]),
+                       np.array(["grass"] * len(x) + ["setts"] * len(x)))
+        self.assertEqual(set(c), {"grass"})
+
     def test_runs_join_the_samples(self):
         r = S.runs_of(np.array([0, 0, 0, 1]), np.array([2.5, 7.5, 12.5, 2.5]), np.array(["grass", "grass", "setts", "open"]))
         self.assertEqual(r, {0: [[0.0, 10.0, "grass"], [10.0, 15.0, "setts"]], 1: [[0.0, 5.0, "open"]]})

@@ -86,7 +86,7 @@ class Ring:
         if len(r) > 1 and (r[0, :2] == r[-1, :2]).all():
             r = r[:-1]
         self.xy = r[:, :2]
-        seg = np.hypot(*(np.roll(self.xy, -1, axis=0) - self.xy).T)
+        seg = ties.hypot(*(np.roll(self.xy, -1, axis=0) - self.xy).T)
         self.cum = np.concatenate([[0.0], np.cumsum(seg)[:-1]])
         self.L = float(seg.sum())
         ok = np.isfinite(r[:, 2])
@@ -362,11 +362,11 @@ class SurveyStreet:
         e1 = P - np.roll(P, 1, axis=0)
         e2 = np.roll(P, -1, axis=0) - P
         for e in (e1, e2):
-            e /= np.maximum(np.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
+            e /= np.maximum(ties.hypot(e[:, 0], e[:, 1]), 1e-9)[:, None]
         nb = np.column_stack([-e1[:, 1], e1[:, 0]]) + np.column_stack([-e2[:, 1], e2[:, 0]])
-        flat = np.hypot(nb[:, 0], nb[:, 1]) < 1e-6
+        flat = ties.hypot(nb[:, 0], nb[:, 1]) < 1e-6
         nb[flat] = np.column_stack([-e1[flat, 1], e1[flat, 0]])
-        nb /= np.maximum(np.hypot(nb[:, 0], nb[:, 1]), 1e-9)[:, None]
+        nb /= np.maximum(ties.hypot(nb[:, 0], nb[:, 1]), 1e-9)[:, None]
         q = P + 0.5 * nb
         nb[~shapely.contains_xy(poly, q[:, 0], q[:, 1])] *= -1
         reads = []
@@ -473,7 +473,7 @@ class SurveyStreet:
             on_edge = (inside & out4)[1:-1, 1:-1]
             if on_edge.any():
                 ux, uy = gx_[1:-1, 1:-1][on_edge], -gy_[1:-1, 1:-1][on_edge]
-                u = np.maximum(np.hypot(ux, uy), 1e-9)
+                u = np.maximum(ties.hypot(ux, uy), 1e-9)
                 rj, ri = np.nonzero(on_edge)
                 ex, ey = PX[1:-1, 1:-1][on_edge], PY[1:-1, 1:-1][on_edge]
                 kn = rings_at(v["rings"], ex, ey, known=True)[2]
